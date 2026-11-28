@@ -30,10 +30,11 @@ export function PlaquinhaQueCopia({ icone: Icone, rotulo, children }: { icone: L
     <span aria-live="polite" className="inline-flex max-w-full min-w-0">
       <button
         type="button"
+        data-etiqueta
         onClick={() => void copiar()}
         // parado, o nome é "Copiar matrícula 100123-4"; com o aviso na plaquinha, o nome é o próprio aviso (é o que o leitor de tela anuncia)
         aria-label={parado ? `Copiar ${rotulo} ${children}` : undefined}
-        title={parado ? `Copiar ${rotulo}: ${children}` : undefined}
+        title={parado ? children : undefined}
         className={cn(
           'inline-flex h-6 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-apoio leading-none font-medium transition-colors',
           estado === 'falhou' ? 'border-pendencia/40 bg-pendencia-fundo text-pendencia' : 'border-linha bg-passa text-tinta hover:border-tinta',

@@ -17,7 +17,8 @@ const MILITARES: LinhaMilitar[] = [
   { id: 'm2', matricula: '990002-2', posto: 'CB', quadro: null, nomeGuerra: 'BARRETO', nomeCompleto: 'Maria Barreto', equipe: null, jornada: 'adm', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [] },
 ];
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
-const linhaDe = (nome: string) => screen.getByText(nome, { selector: 'span.font-cond' }).closest('a')!;
+// a linha inteira: o <li> (no Pecúlio o link cobre só a parte de cima e as plaquinhas ficam fora dele, 6.78)
+const linhaDe = (nome: string) => screen.getByText(nome, { selector: 'span.font-cond' }).closest('li')!;
 
 describe('a lista do Pecúlio', () => {
   it('linha 1: patente e nome de guerra; linha 2: o nome completo em 15 px, tinta; linha 3: etiquetas com ícone (matrícula, telefone, e-mail)', async () => {
