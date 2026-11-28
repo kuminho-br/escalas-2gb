@@ -10,13 +10,11 @@ import { ArvoreDeMarcar } from './ArvoreDeMarcar';
 import { CRITERIOS_VAZIOS, PROCURAR_EM_INICIAL, type Criterios, type ProcurarEm } from './EstadoDaPesquisa';
 import { contarExtras, FiltrosDaPesquisa } from './FiltrosDaPesquisa';
 
-export type Aba = 'texto' | 'arvore' | 'arquivo' | 'outros';
+export type Aba = 'arvore' | 'arquivo' | 'outros';
 
-/** Quantos critérios de cada aba a pessoa montou (o número vai na aba). Na aba "Nome e matrícula", o que foge do padrão de onde procurar. */
+/** Quantos critérios de cada aba a pessoa montou (o número vai na aba). */
 export function contasDasAbas(c: Criterios): Record<Aba, number> {
-  const p = c.procurarEm;
   return {
-    texto: (p.nomeCompleto ? 1 : 0) + (p.matricula ? 0 : 1) + (p.nomeDeGuerra ? 0 : 1),
     arvore: c.marcas.length,
     arquivo: c.matriculas.length > 0 ? 1 : 0,
     outros: contarExtras(c.extras),
@@ -51,39 +49,37 @@ function Contagem({ n }: { n: number }) {
   return <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-pendencia-fundo px-1 text-xs leading-none font-semibold text-pendencia">{n}</span>;
 }
 
-function AbaNomeEMatricula({ valor, aoMudar }: { valor: ProcurarEm; aoMudar: (p: ProcurarEm) => void }) {
+/**
+ * A linha "Pesquisar por" (6.63.1), logo acima da caixa de busca: onde o texto procura. Pelo menos um lugar fica ligado, e "Voltar ao padrão" só aparece fora do padrão.
+ * É rascunho, como era na aba: só vale no "Buscar".
+ */
+export function PesquisarPor({ valor, aoMudar }: { valor: ProcurarEm; aoMudar: (p: ProcurarEm) => void }) {
+  const rotulo = useId();
   const ligados = [valor.matricula, valor.nomeDeGuerra, valor.nomeCompleto].filter(Boolean).length;
   // pelo menos um lugar fica ligado: o último não se desliga
-  const campo = (chave: keyof ProcurarEm, rotulo: string, nota?: string) => (
-    <label key={chave} className="flex items-start gap-2 text-corpo">
-      <Checkbox className="mt-0.5" checked={valor[chave]} disabled={valor[chave] && ligados === 1} onChange={(e) => aoMudar({ ...valor, [chave]: e.target.checked })} />
-      <span>
-        {rotulo}
-        {nota && <small className="block text-apoio text-apagado">{nota}</small>}
-      </span>
+  const campo = (chave: keyof ProcurarEm, nome: string, dica?: string) => (
+    <label key={chave} title={dica} className="flex items-center gap-2 text-corpo">
+      <Checkbox checked={valor[chave]} disabled={valor[chave] && ligados === 1} onChange={(e) => aoMudar({ ...valor, [chave]: e.target.checked })} />
+      {nome}
     </label>
   );
+  const foraDoPadrao = valor.matricula !== PROCURAR_EM_INICIAL.matricula || valor.nomeDeGuerra !== PROCURAR_EM_INICIAL.nomeDeGuerra || valor.nomeCompleto !== PROCURAR_EM_INICIAL.nomeCompleto;
   return (
-    <div className="grid gap-3">
-      <p className="max-w-[60ch] text-apagado">O texto da barra de busca procura nestes campos. Pelo menos um fica ligado.</p>
-      <fieldset className="grid gap-2">
-        <legend className="sr-only">Procurar em</legend>
-        {campo('matricula', 'Matrícula')}
-        {campo('nomeDeGuerra', 'Nome de guerra')}
-        {campo('nomeCompleto', 'Nome completo', 'Vem desligado: com ele, um sobrenome comum traz muita gente.')}
-      </fieldset>
-      {(valor.matricula !== PROCURAR_EM_INICIAL.matricula || valor.nomeDeGuerra !== PROCURAR_EM_INICIAL.nomeDeGuerra || valor.nomeCompleto !== PROCURAR_EM_INICIAL.nomeCompleto) && (
-        <div>
-          <Button type="button" variant="discreto" size="sm" onClick={() => aoMudar({ ...PROCURAR_EM_INICIAL })}>Voltar ao padrão</Button>
-        </div>
-      )}
-    </div>
+    <fieldset aria-labelledby={rotulo} className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span id={rotulo} className="text-apagado">
+        Pesquisar por<span aria-hidden>:</span>
+      </span>
+      {campo('matricula', 'Matrícula')}
+      {campo('nomeDeGuerra', 'Nome de guerra')}
+      {campo('nomeCompleto', 'Nome completo', 'Vem desligado: com ele, um sobrenome comum traz muita gente.')}
+      {foraDoPadrao && <Button type="button" variant="discreto" size="sm" onClick={() => aoMudar({ ...PROCURAR_EM_INICIAL })}>Voltar ao padrão</Button>}
+    </fieldset>
   );
 }
 
 /**
- * O painel "Critérios de pesquisa" (6.63): quatro abas, cada uma com o conteúdo do filtro de antes ("Pela árvore", "Arquivo de matrículas" e "Outros filtros" só para quem tem nível
- * de acesso), e "Buscar" embaixo. O campo principal fica na barra, fora daqui. Os critérios são o rascunho: só valem no "Buscar".
+ * O painel "Critérios de pesquisa" (6.63): três abas ("Pela árvore" e, só para quem tem nível de acesso, "Arquivo de matrículas" e "Outros filtros"), e "Buscar" embaixo. O campo principal e a linha
+ * "Pesquisar por" ficam na barra, fora daqui. Os critérios são o rascunho: só valem no "Buscar".
  */
 function ConteudoDosCriterios({
   criterios, aoMudar, nivel, unidades, aba, aoMudarAba, aoBuscar, aoLimpar, aoFechar, erro,
@@ -100,7 +96,7 @@ function ConteudoDosCriterios({
   erro?: string | null;
 }) {
   const contas = contasDasAbas(criterios);
-  const abas: [Aba, string][] = [['texto', 'Nome e matrícula'], ['arvore', 'Pela árvore'], ...(nivel ? ([['arquivo', 'Arquivo de matrículas'], ['outros', 'Outros filtros']] as [Aba, string][]) : [])];
+  const abas: [Aba, string][] = [['arvore', 'Pela árvore'], ...(nivel ? ([['arquivo', 'Arquivo de matrículas'], ['outros', 'Outros filtros']] as [Aba, string][]) : [])];
   const algumCriterio = JSON.stringify(criterios) !== JSON.stringify(CRITERIOS_VAZIOS);
   return (
     <Tabs value={aba} onValueChange={(v) => aoMudarAba(v as Aba)} className="min-h-0 flex-1 gap-0">
@@ -113,10 +109,9 @@ function ConteudoDosCriterios({
         ))}
       </TabsList>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <TabsContent value="texto"><AbaNomeEMatricula valor={criterios.procurarEm} aoMudar={(procurarEm) => aoMudar({ procurarEm })} /></TabsContent>
         <TabsContent value="arvore">
           <div className="grid gap-3">
-            <p className="max-w-[60ch] text-apagado">Marque várias unidades. Com unidades marcadas, “Lotados em” fica de lado.</p>
+            <p className="max-w-[60ch] text-apagado">Marque várias unidades.</p>
             <ArvoreDeMarcar unidades={unidades} marcas={criterios.marcas} aoMudar={(marcas) => aoMudar({ marcas })} />
           </div>
         </TabsContent>

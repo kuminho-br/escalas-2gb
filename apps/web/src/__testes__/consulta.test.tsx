@@ -2,11 +2,11 @@ import type { FichaDeConsulta, LinhaDaConsulta, UnidadeDaConsulta } from 'contra
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { abrir, chamadasA, escolherNaArvore, EU_EXEMPLO, nosDaArvore, simularApi } from './apoio';
+import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 
 // Entrega 6.11, Task 7: a consulta de militares (todo militar com conta) e a ficha de consulta, só para leitura. Dados fictícios (D7).
 const COMUM = { ...EU_EXEMPLO, papeis: [], lotacao: EU_EXEMPLO.unidades[0]! };
-const MENSAGEM_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade.';
+const MENSAGEM_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade em “Critérios de pesquisa”.';
 const AVISO_MAIS = 'Há mais militares. Refine a busca.';
 
 const linha = (id: string, nomeGuerra: string, extra: Partial<LinhaDaConsulta> = {}): LinhaDaConsulta => ({
@@ -46,29 +46,13 @@ describe('a consulta de militares', () => {
     expect(pedidos(f)).toHaveLength(0);
   });
 
-  it('6.45: "Lotados em" começa em "Toda a corporação" e abre a árvore nó a nó, com "Abrir tudo"; nenhuma lista plana', async () => {
+  it('a barra não tem mais "Lotados em": a lotação é da aba "Pela árvore" dos critérios (6.63.1)', async () => {
     const f = api();
     abrir('/peculio/pesquisar');
-    const unidade = await screen.findByLabelText('Lotados em');
-    expect(unidade).toHaveTextContent('Toda a corporação');
-    expect(unidade.tagName).not.toBe('SELECT');
+    await campoDaBusca();
     await waitFor(() => expect(chamadasA(f, 'GET /api/consulta/unidades')).toBe(1));
-    await userEvent.click(unidade);
-    await screen.findByRole('tree', { name: 'Lotados em' });
-    await waitFor(() => expect(nosDaArvore()).toEqual(['CBMPE', '2º GB, em CBMPE']));
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir tudo' }));
-    expect(nosDaArvore()).toEqual(['CBMPE', '2º GB, em CBMPE', 'DivOp, em 2º GB', '1ª SB, em DivOp']);
-  });
-
-  it('6.45: "Limpar" tira a unidade e volta a "Toda a corporação"', async () => {
-    const f = api();
-    abrir('/peculio/pesquisar');
-    await waitFor(() => expect(chamadasA(f, 'GET /api/consulta/unidades')).toBe(1));
-    await escolherNaArvore(await screen.findByLabelText('Lotados em'), 'DivOp, em 2º GB');
-    expect(screen.getByLabelText('Lotados em')).toHaveTextContent('2º GB / DivOp');
-    await userEvent.click(screen.getByLabelText('Lotados em'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Limpar' }));
-    expect(screen.getByLabelText('Lotados em')).toHaveTextContent('Toda a corporação');
+    expect(screen.queryByLabelText('Lotados em')).toBeNull();
+    expect(screen.queryByText('Lotados em')).toBeNull();
   });
 
   it('(pool 52 g) a lista da pesquisa e a ficha de consulta dizem a unidade pelo caminho, e o caminho longo corta com reticências sem espremer o nome (h)', async () => {
@@ -117,16 +101,6 @@ describe('a consulta de militares', () => {
     expect(lista.textContent).not.toMatch(/CPF|nascimento|endereço|telefone/i);
   });
 
-  it('com a unidade escolhida, manda a unidade; só a unidade já basta', async () => {
-    const f = api();
-    abrir('/peculio/pesquisar');
-    await waitFor(() => expect(chamadasA(f, 'GET /api/consulta/unidades')).toBe(1));
-    await escolherNaArvore(screen.getByLabelText('Lotados em'), 'DivOp, em 2º GB');
-    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
-    await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(pedidos(f)[0]).toEqual({ unidades: [{ id: 'u-divop', comAsDeBaixo: true }] });
-  });
-
   it('texto curto e nenhuma unidade: mostra a mensagem fixa e não pede nada à API', async () => {
     const f = api();
     abrir('/peculio/pesquisar');
@@ -157,13 +131,24 @@ describe('a consulta de militares', () => {
     expect(screen.queryByText(AVISO_MAIS)).toBeNull();
   });
 
-  it('a busca fica no endereço: abrir /consulta?texto=...&unidade=... já mostra o resultado e preenche os campos', async () => {
+  it('a busca fica no endereço: abrir /peculio/pesquisar?texto=... já mostra o resultado e preenche o campo', async () => {
+    const f = api();
+    abrir('/peculio/pesquisar?texto=andrade');
+    await screen.findByRole('list', { name: 'Militares encontrados' });
+    expect(pedidos(f)[0]).toEqual({ texto: 'andrade' });
+    expect(screen.getByLabelText('Matrícula ou nome de guerra')).toHaveValue('andrade');
+  });
+
+  it('endereço antigo com ?unidade= abre sem erro e sem filtro de unidade', async () => {
     const f = api();
     abrir('/peculio/pesquisar?texto=andrade&unidade=u-divop');
     await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(pedidos(f)[0]).toEqual({ texto: 'andrade', unidades: [{ id: 'u-divop', comAsDeBaixo: true }] });
+    expect(pedidos(f)[0]).toEqual({ texto: 'andrade' });
     expect(screen.getByLabelText('Matrícula ou nome de guerra')).toHaveValue('andrade');
-    await waitFor(() => expect(screen.getByLabelText('Lotados em')).toHaveTextContent('2º GB / DivOp'));
+    // só com a unidade, não há o que buscar: a tela orienta, sem erro
+    abrir('/peculio/pesquisar?unidade=u-divop');
+    expect(await screen.findByText(/Busque pela matrícula/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('um endereço com texto curto e sem unidade não pede nada', async () => {
@@ -176,7 +161,7 @@ describe('a consulta de militares', () => {
 
   it('erro da API aparece na tela', async () => {
     api({ [BUSCA]: { status: 404, corpo: { erro: 'Unidade não encontrada.' } } });
-    abrir('/peculio/pesquisar?unidade=x');
+    abrir('/peculio/pesquisar?texto=abc');
     expect(await screen.findByRole('alert')).toHaveTextContent('Unidade não encontrada.');
   });
 
@@ -274,7 +259,8 @@ describe('a ficha de consulta', () => {
     ficha(FICHA_MINIMA);
     abrir('/peculio/militar/m1?de=pesquisa&texto=andrade&unidade=u-divop');
     const voltar = await screen.findByRole('link', { name: 'Voltar' });
-    expect(voltar).toHaveAttribute('href', '/peculio/pesquisar?texto=andrade&unidade=u-divop');
+    // o endereço guarda só o texto (um `unidade` antigo não volta)
+    expect(voltar).toHaveAttribute('href', '/peculio/pesquisar?texto=andrade');
   });
 
   it('o militar sem lotação hoje: o resumo diz isso e só a identificação aparece', async () => {

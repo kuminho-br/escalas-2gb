@@ -29,15 +29,56 @@ function api(eu: unknown = NIVEL, extra: Parameters<typeof simularApi>[0] = {}) 
 }
 const corpos = (f: ReturnType<typeof simularApi>) =>
   f.mock.calls.filter(([e, i]) => String(e).endsWith('/api/consulta/militares/buscar') && i?.method === 'POST').map(([, i]) => JSON.parse(String(i!.body)));
-const campo = (rotulo = 'Matrícula ou nome de guerra') => screen.findByLabelText(rotulo);
+// a caixa de busca (e não as caixas "Pesquisar por", que também se chamam "Nome completo")
+const campo = (rotulo = 'Matrícula ou nome de guerra') => screen.findByRole('searchbox', { name: rotulo });
 const lista = () => screen.findByRole('list', { name: 'Militares encontrados' });
 
-describe('onde o texto procura (6.63)', () => {
+describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', () => {
+  it('a linha "Pesquisar por" fica acima da busca, com Matrícula e Nome de guerra ligados e Nome completo desligado', async () => {
+    api();
+    abrir('/peculio/pesquisar');
+    const caixa = await campo();
+    const grupo = screen.getByRole('group', { name: 'Pesquisar por' });
+    expect(within(grupo).getAllByRole('checkbox').map((c) => [c.closest('label')!.textContent, (c as HTMLInputElement).checked])).toEqual([['Matrícula', true], ['Nome de guerra', true], ['Nome completo', false]]);
+    // a linha vem antes da caixa de busca, no mesmo formulário
+    expect(grupo.compareDocumentPosition(caixa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grupo.closest('form')).toBe(caixa.closest('form'));
+    // a nota do nome completo é dica de passar o mouse, e não texto da tela
+    expect(screen.getByRole('checkbox', { name: /^Nome completo/ }).closest('label')).toHaveAttribute('title', 'Vem desligado: com ele, um sobrenome comum traz muita gente.');
+    expect(screen.queryByText('Vem desligado: com ele, um sobrenome comum traz muita gente.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Voltar ao padrão' })).toBeNull();
+  });
+
+  it('"Voltar ao padrão" aparece só fora do padrão e volta às três caixas de antes', async () => {
+    api();
+    abrir('/peculio/pesquisar');
+    await campo();
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Matrícula' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar ao padrão' }));
+    expect(screen.getByRole('checkbox', { name: 'Matrícula' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^Nome completo/ })).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Voltar ao padrão' })).toBeNull();
+  });
+
+  it('ligar Nome completo vale no Buscar, com a etiqueta', async () => {
+    const f = api();
+    abrir('/peculio/pesquisar');
+    await userEvent.type(await campo(), 'julio');
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
+    // rascunho: nada foi buscado ainda
+    expect(corpos(f)).toHaveLength(0);
+    await clicarBuscar();
+    await waitFor(() => expect(corpos(f)).toHaveLength(1));
+    expect(corpos(f)[0]).toEqual({ texto: 'julio', procurarEm: { matricula: true, nomeDeGuerra: true, nomeCompleto: true } });
+    expect(await screen.findByRole('group', { name: 'Critérios em uso' })).toHaveTextContent('Procura também no nome completo');
+  });
+
   it('começa em matrícula e nome de guerra; o rótulo do campo acompanha o que está ligado', async () => {
     api();
     abrir('/peculio/pesquisar');
     expect(await campo()).toBeInTheDocument();
-    await abrirCriterios('Nome e matrícula');
     expect(screen.getByRole('checkbox', { name: 'Matrícula' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /^Nome completo/ })).not.toBeChecked();
@@ -52,7 +93,7 @@ describe('onde o texto procura (6.63)', () => {
   it('não dá para desligar os três: o último ligado fica travado', async () => {
     api();
     abrir('/peculio/pesquisar');
-    await abrirCriterios('Nome e matrícula');
+    await campo();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Matrícula' }));
     expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeChecked();
@@ -70,9 +111,7 @@ describe('onde o texto procura (6.63)', () => {
     // o padrão não é critério: nada em uso
     expect(screen.queryByRole('group', { name: 'Critérios em uso' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Critérios de pesquisa' })).toBeInTheDocument();
-    await abrirCriterios('Nome e matrícula');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
-    expect(screen.getByRole('tab', { name: /^Nome e matrícula.*1/ })).toBeInTheDocument();
     await clicarBuscar();
     await waitFor(() => expect(corpos(f)).toHaveLength(2));
     expect(corpos(f)[1]).toEqual({ texto: 'julio', procurarEm: { matricula: true, nomeDeGuerra: true, nomeCompleto: true } });
@@ -96,7 +135,6 @@ describe('onde o texto procura (6.63)', () => {
     expect(within(itens[0]!).getByText('JÚLIO', { selector: 'mark' })).toBeInTheDocument();
     expect(itens[1]!.querySelector('mark')).toBeNull();
     // ligando o nome completo e buscando de novo, o "Júlio" do nome completo também é marcado
-    await abrirCriterios('Nome e matrícula');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
     await clicarBuscar();
     await screen.findByRole('group', { name: 'Critérios em uso' });
@@ -287,7 +325,7 @@ describe('no celular (6.63)', () => {
     abrir('/peculio/pesquisar');
     await userEvent.click(await screen.findByRole('button', { name: /^Critérios de pesquisa/ }));
     const folha = within(await screen.findByRole('dialog', { name: 'Critérios de pesquisa' }));
-    expect(folha.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Nome e matrícula', 'Pela árvore', 'Arquivo de matrículas', 'Outros filtros']);
+    expect(folha.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pela árvore', 'Arquivo de matrículas', 'Outros filtros']);
     await userEvent.click(folha.getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -299,7 +337,7 @@ describe('no celular (6.63)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Critérios de pesquisa/ }));
     const folha = within(await screen.findByRole('dialog', { name: 'Critérios de pesquisa' }));
     await userEvent.click(folha.getByRole('button', { name: 'Buscar' }));
-    expect(await folha.findByRole('alert')).toHaveTextContent('Digite pelo menos 3 letras ou escolha uma unidade.');
+    expect(await folha.findByRole('alert')).toHaveTextContent('Digite pelo menos 3 letras ou escolha uma unidade em “Critérios de pesquisa”.');
   });
 
   it('o aviso do limite de 5000 aparece na barra de baixo, fora da folha', async () => {

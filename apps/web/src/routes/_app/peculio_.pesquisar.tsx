@@ -7,10 +7,9 @@ import { mensagemDe } from '@/api/cliente';
 import { buscarTodos, consultaDaBuscaComFiltros, consultaUnidadesDaBusca } from '@/api/consulta';
 import { ehMilitarComum } from '@/api/eu';
 import { podeCadastrarMilitar, unidadeDoPeculio } from '@/api/peculio';
-import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { Moldura } from '@/componentes/Moldura';
-import { BotaoDosCriterios, PainelDosCriterios, rotuloDoCampo, type Aba } from '@/componentes/peculio/CriteriosDePesquisa';
+import { BotaoDosCriterios, PainelDosCriterios, PesquisarPor, rotuloDoCampo, type Aba } from '@/componentes/peculio/CriteriosDePesquisa';
 import { CRITERIOS_VAZIOS, usePesquisaDoPeculio, type Criterios, type ProcurarEm } from '@/componentes/peculio/EstadoDaPesquisa';
 import { EtiquetasDosCriterios, semOCriterio, useEtiquetasDosCriterios } from '@/componentes/peculio/EtiquetasDosCriterios';
 import { ExportarMilitares } from '@/componentes/peculio/ExportarMilitares';
@@ -21,36 +20,35 @@ import { useSelecao } from '@/componentes/peculio/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
-import { Label } from '@/componentes/ui/label';
 import { marcarTrecho, palavrasDoCampo } from '@/lib/marcar-trecho';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { cn } from '@/lib/utils';
 
-export const MSG_BUSCA_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade.';
+export const MSG_BUSCA_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade em “Critérios de pesquisa”.';
 export const MSG_HA_MAIS = 'Há mais militares. Refine a busca.';
 /** Tirar a última etiqueta deixa a busca sem critério: a tela pede um, sem apagar o texto da barra nem a seleção (6.63). */
 export const MSG_ESCOLHA_UM_FILTRO = 'Escolha pelo menos um filtro.';
-const DICA_DA_BUSCA = 'Busque pela matrícula ou pelo nome de guerra. Para ver quem está lotado numa unidade, escolha a unidade em “Lotados em”.';
+const DICA_DA_BUSCA = 'Busque pela matrícula ou pelo nome de guerra. Para ver quem está lotado numa unidade, abra “Critérios de pesquisa” e marque a unidade na aba “Pela árvore”.';
 const SEM_UNIDADES: UnidadeDaConsulta[] = [];
 
-type Busca = { texto?: string; unidade?: string };
+type Busca = { texto?: string };
 
 export const Route = createFileRoute('/_app/peculio_/pesquisar')({
   // a busca fica no endereço: voltar da ficha de consulta traz o mesmo resultado
   validateSearch: (s: Record<string, unknown>): Busca => ({
+    // um endereço antigo com `?unidade=` abre igual, sem erro e sem filtro de unidade (a lotação é da aba "Pela árvore")
     texto: typeof s.texto === 'string' && s.texto.trim() ? s.texto.trim() : undefined,
-    unidade: typeof s.unidade === 'string' && s.unidade ? s.unidade : undefined,
   }),
   component: Consulta,
 });
 
 const ehPadrao = (p: ProcurarEm) => p.matricula === PROCURAR_EM_PADRAO.matricula && p.nomeDeGuerra === PROCURAR_EM_PADRAO.nomeDeGuerra && p.nomeCompleto === PROCURAR_EM_PADRAO.nomeCompleto;
 
-/** Os filtros da busca: o texto da barra, "Lotados em" (ou as marcas da árvore, que valem no lugar) e os critérios das abas. O padrão de onde procurar nem vai. */
-function filtrosDe(campo: string, escolhida: string, c: Criterios, nivel: boolean): FiltrosDaBusca {
+/** Os filtros da busca: o texto da barra, as unidades marcadas na árvore e os critérios das abas. O padrão de onde procurar nem vai. */
+function filtrosDe(campo: string, c: Criterios, nivel: boolean): FiltrosDaBusca {
   return {
     ...(campo.trim() ? { texto: campo.trim() } : {}),
-    ...(c.marcas.length ? { unidades: c.marcas } : escolhida ? { unidades: [{ id: escolhida, comAsDeBaixo: true }] } : {}),
+    ...(c.marcas.length ? { unidades: c.marcas } : {}),
     ...(ehPadrao(c.procurarEm) ? {} : { procurarEm: c.procurarEm }),
     ...(nivel && c.matriculas.length ? { matriculas: c.matriculas } : {}),
     ...(nivel ? extrasParaFiltros(c.extras) : {}),
@@ -69,9 +67,9 @@ const temBusca = (f: FiltrosDaBusca): boolean => (f.texto ?? '').length >= 3 || 
 function Consulta() {
   const { eu } = Route.useRouteContext();
   const nivel = !ehMilitarComum(eu);
-  const { texto = '', unidade = '' } = Route.useSearch();
+  const { texto = '' } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const chaveDoEndereco = `${texto}|${unidade}`;
+  const chaveDoEndereco = texto;
   const { reler } = useSelecao();
   // o que a pessoa montou (os critérios das abas, a busca em vigor) vive acima das rotas (6.52): abrir a ficha e voltar não o perde
   const { estado, mudar, reiniciar } = usePesquisaDoPeculio();
@@ -86,29 +84,28 @@ function Consulta() {
   const criterios: Criterios = { marcas: estado.marcas, matriculas: estado.matriculas, extras: estado.extras, procurarEm: estado.procurarEm };
 
   /** Faz a busca com os critérios dados; devolve a frase do que falta, ou null quando a busca saiu. `semFiltro`: a frase para quando nada está valendo. */
-  const buscar = (campo: string, escolhida: string, c: Criterios, semFiltro = MSG_BUSCA_CURTA, rascunho: Criterios = c): string | null => {
-    const f = filtrosDe(campo, escolhida, c, nivel);
+  const buscar = (campo: string, c: Criterios, semFiltro = MSG_BUSCA_CURTA, rascunho: Criterios = c): string | null => {
+    const f = filtrosDe(campo, c, nivel);
     if (campo.trim().length < 3 && !f.unidades?.length && !f.matriculas?.length && contarExtras(c.extras) === 0) {
       return semFiltro;
     }
-    // o endereço guarda só o texto e a unidade escolhida no campo (os critérios das abas ficam no estado, que o acompanha pela chave)
+    // o endereço guarda só o texto (os critérios das abas ficam no estado, que o acompanha pela chave)
     const novoTexto = campo.trim();
-    const novaUnidade = c.marcas.length ? '' : escolhida;
-    mudar({ ...rascunho, aplicados: f, valendo: c, chave: `${novoTexto}|${novaUnidade}` });
-    void navigate({ search: { texto: novoTexto || undefined, unidade: novaUnidade || undefined } });
+    mudar({ ...rascunho, aplicados: f, valendo: c, chave: novoTexto });
+    void navigate({ search: { texto: novoTexto || undefined } });
     return null;
   };
   /** O x de uma etiqueta (ou "Limpar critérios"): tira o critério dos que valem e busca de novo; sem nada que buscar, o resultado some e a tela pede um critério. */
-  const aplicarCriterios = (tirar: (c: Criterios) => Criterios, texto: string, escolhida: string): string | null => {
-    // a busca refeita é a que estava valendo, menos o critério (o texto e a unidade são os da busca em vigor, não os que a pessoa está digitando); o que ela mexeu nas abas sem buscar fica
+  const aplicarCriterios = (tirar: (c: Criterios) => Criterios, texto: string): string | null => {
+    // a busca refeita é a que estava valendo, menos o critério (o texto é o da busca em vigor, não o que a pessoa está digitando); o que ela mexeu nas abas sem buscar fica
     const novo = tirar(valendo);
     const rascunho = tirar(criterios);
-    const problema = buscar(texto, escolhida, novo, MSG_ESCOLHA_UM_FILTRO, rascunho);
+    const problema = buscar(texto, novo, MSG_ESCOLHA_UM_FILTRO, rascunho);
     if (problema) mudar({ ...rascunho, aplicados: {}, valendo: novo });
     return problema;
   };
 
-  const vigentes: FiltrosDaBusca = aplicados ?? { ...(texto ? { texto } : {}), ...(unidade ? { unidades: [{ id: unidade, comAsDeBaixo: true }] } : {}) };
+  const vigentes: FiltrosDaBusca = aplicados ?? { ...(texto ? { texto } : {}) };
   const unidadeDoPecu = unidadeDoPeculio(eu);
   return (
     <Moldura
@@ -125,17 +122,16 @@ function Consulta() {
       <Formulario
         key={chaveDoEndereco}
         texto={texto}
-        unidade={unidade}
         nivel={nivel}
         criterios={criterios}
         valendo={valendo}
         aoMudar={(parte) => mudar(parte)}
-        aoBuscar={(campo, escolhida) => buscar(campo, escolhida, criterios)}
-        aoTirar={(chave) => aplicarCriterios((c) => semOCriterio(c, chave), texto, unidade)}
-        aoLimpar={() => aplicarCriterios(() => CRITERIOS_VAZIOS, texto, unidade)}
+        aoBuscar={(campo) => buscar(campo, criterios)}
+        aoTirar={(chave) => aplicarCriterios((c) => semOCriterio(c, chave), texto)}
+        aoLimpar={() => aplicarCriterios(() => CRITERIOS_VAZIOS, texto)}
       />
       <div className={cn('grid gap-5', nivel && 'md:grid-cols-[minmax(0,1fr)_20rem] md:items-start')}>
-        <Resultado filtros={vigentes} nivel={nivel} endereco={{ texto, unidade }} />
+        <Resultado filtros={vigentes} nivel={nivel} endereco={{ texto }} />
         {nivel && <PainelDeSelecionados />}
       </div>
     </Moldura>
@@ -143,30 +139,28 @@ function Consulta() {
 }
 
 function Formulario({
-  texto, unidade, nivel, criterios, valendo, aoMudar, aoBuscar, aoTirar, aoLimpar,
+  texto, nivel, criterios, valendo, aoMudar, aoBuscar, aoTirar, aoLimpar,
 }: {
   texto: string;
-  unidade: string;
   nivel: boolean;
   criterios: Criterios;
   valendo: Criterios;
   aoMudar: (parte: Partial<Criterios>) => void;
-  aoBuscar: (campo: string, escolhida: string) => string | null;
+  aoBuscar: (campo: string) => string | null;
   aoTirar: (chave: string) => string | null;
   aoLimpar: () => string | null;
 }) {
   const unidades = useQuery(consultaUnidadesDaBusca);
   const [campo, setCampo] = useState(texto);
-  const [escolhida, setEscolhida] = useState(unidade);
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
-  const [aba, setAba] = useState<Aba>('texto');
+  const [aba, setAba] = useState<Aba>('arvore');
   const celular = useEhCelular();
   const idDoPainel = useId();
   const etiquetas = useEtiquetasDosCriterios(valendo, unidades.data ?? SEM_UNIDADES);
   const buscar = (e?: FormEvent) => {
     e?.preventDefault();
-    const problema = aoBuscar(campo, escolhida);
+    const problema = aoBuscar(campo);
     setErro(problema);
     // buscou: o painel se fecha, para o resultado aparecer logo abaixo; o que ele montou fica resumido nas etiquetas
     if (!problema) setAberto(false);
@@ -177,25 +171,19 @@ function Formulario({
   };
   return (
     <div className="grid gap-3">
-      <form onSubmit={buscar} role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem_auto_auto] sm:items-end">
-        <div className="grid min-w-0 gap-1.5 sm:col-auto">
-          <Label htmlFor="consulta-texto">{rotuloDoCampo(criterios.procurarEm)}</Label>
-          <Input
-            id="consulta-texto"
-            type="search"
-            value={campo}
-            onChange={(e) => setCampo(e.target.value)}
-            className="bg-superficie"
-            aria-invalid={erro ? true : undefined}
-            aria-describedby={erro ? 'consulta-erro' : undefined}
-            autoComplete="off"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="consulta-unidade">Lotados em</Label>
-          {/* pela árvore, nó a nó (6.45): a busca pega a unidade escolhida e as de baixo; sem unidade, toda a corporação. Com nós marcados na árvore dos critérios, valem eles */}
-          <EscolherUnidade id="consulta-unidade" rotulo="Lotados em" unidades={unidades.data ?? []} valor={criterios.marcas.length ? '' : escolhida} aoEscolher={setEscolhida} permiteLimpar textoVazio={criterios.marcas.length ? 'Marcadas na árvore' : 'Toda a corporação'} disabled={criterios.marcas.length > 0} />
-        </div>
+      <form onSubmit={buscar} role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+        <PesquisarPor valor={criterios.procurarEm} aoMudar={(procurarEm) => aoMudar({ procurarEm })} />
+        <Input
+          id="consulta-texto"
+          type="search"
+          aria-label={rotuloDoCampo(criterios.procurarEm)}
+          value={campo}
+          onChange={(e) => setCampo(e.target.value)}
+          className="min-w-0 bg-superficie"
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={erro ? 'consulta-erro' : undefined}
+          autoComplete="off"
+        />
         <BotaoDosCriterios emUso={etiquetas.length} aberto={aberto} aoAlternar={() => setAberto((a) => !a)} idDoPainel={idDoPainel} />
         <Button type="submit">
           <Search aria-hidden />
@@ -227,7 +215,7 @@ function Formulario({
   );
 }
 
-function Resultado({ filtros, nivel, endereco }: { filtros: FiltrosDaBusca; nivel: boolean; endereco: { texto: string; unidade: string } }) {
+function Resultado({ filtros, nivel, endereco }: { filtros: FiltrosDaBusca; nivel: boolean; endereco: { texto: string } }) {
   const tem = temBusca(filtros);
   const busca = useQuery({ ...consultaDaBuscaComFiltros(filtros), enabled: tem });
   if (!tem) return <p className="max-w-xl text-apagado">{DICA_DA_BUSCA}</p>;
@@ -250,7 +238,7 @@ function Resultado({ filtros, nivel, endereco }: { filtros: FiltrosDaBusca; nive
           {/* a seleção é de quem tem nível de acesso: o militar comum vê só a lista */}
           {nivel && <SelecionarEstes key={JSON.stringify(filtros)} militares={militares} haMais={haMais} filtros={filtros} />}
           <ListaDeMilitares rotulo="Militares encontrados">
-            {militares.map((m) => <LinhaDaPesquisa key={m.id} m={m} selecionavel={nivel} texto={endereco.texto} unidade={endereco.unidade} palavras={palavras} em={em} />)}
+            {militares.map((m) => <LinhaDaPesquisa key={m.id} m={m} selecionavel={nivel} texto={endereco.texto} palavras={palavras} em={em} />)}
           </ListaDeMilitares>
         </>
       )}
@@ -322,7 +310,7 @@ function Marcado({ texto, palavras, ligado }: { texto: string; palavras: string[
  * fica marcado, nos campos em que ela procurou. Para quem tem nível de acesso (`selecionavel`), a marca de selecionar fica ao lado, fora do link: marcar não abre a ficha.
  * Quem a pessoa não pode alterar tem a marca desligada.
  */
-function LinhaDaPesquisa({ m, texto, unidade, palavras, em, selecionavel = false }: { m: LinhaDaConsulta & Partial<LinhaDaBusca>; texto: string; unidade: string; palavras: string[]; em: ProcurarEm; selecionavel?: boolean }) {
+function LinhaDaPesquisa({ m, texto, palavras, em, selecionavel = false }: { m: LinhaDaConsulta & Partial<LinhaDaBusca>; texto: string; palavras: string[]; em: ProcurarEm; selecionavel?: boolean }) {
   const selecao = useSelecao();
   const situacao = [m.equipe, m.jornada === 'pronto' ? 'Pronto' : m.jornada === 'adm' ? 'ADM' : null, m.situacao].filter(Boolean);
   const alteravel = m.podeAlterar === true;
@@ -339,7 +327,7 @@ function LinhaDaPesquisa({ m, texto, unidade, palavras, em, selecionavel = false
           />
         </span>
       )}
-      <Link to="/peculio/militar/$id" params={{ id: m.id }} search={{ de: 'pesquisa', texto: texto || undefined, unidade: unidade || undefined }} className={`${classeDaLinhaDeMilitar} min-w-0 flex-1`}>
+      <Link to="/peculio/militar/$id" params={{ id: m.id }} search={{ de: 'pesquisa', texto: texto || undefined }} className={`${classeDaLinhaDeMilitar} min-w-0 flex-1`}>
         <span className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 font-cond text-apoio text-apagado">{m.postoGrad}</span>
           <span className="shrink-0 font-cond text-base font-semibold"><Marcado texto={m.nomeGuerra} palavras={palavras} ligado={em.nomeDeGuerra} /></span>
