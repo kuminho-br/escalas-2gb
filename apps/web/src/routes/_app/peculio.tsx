@@ -7,6 +7,7 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarPeculio, consultaPeculio, podeCadastrarMilitar, unidadeDoPeculio } from '@/api/peculio';
 import { EtiquetaDeDado } from '@/componentes/EtiquetaDeDado';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
+import { PlaquinhaQueCopia } from '@/componentes/PlaquinhaQueCopia';
 import { NovoMilitar } from '@/componentes/militares/NovoMilitar';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
@@ -19,7 +20,7 @@ import { correspondeABusca, normalizarBusca } from '@/lib/texto';
 import { cn } from '@/lib/utils';
 import { classeItemEscolhido } from '@/componentes/ListaDetalhe';
 import { Moldura } from '@/componentes/Moldura';
-import { classeDaLinhaDeMilitar, ListaDeMilitares } from '@/componentes/peculio/ListaDeMilitares';
+import { ListaDeMilitares } from '@/componentes/peculio/ListaDeMilitares';
 import { Espera } from '@/componentes/resposta/Espera';
 
 export const Route = createFileRoute('/_app/peculio')({
@@ -62,6 +63,8 @@ function Peculio() {
   };
   const [busca, setBusca] = useState('');
   const [lotacao, setLotacao] = useState('');
+  // "Só com pendência de cadastro" (6.78): vem desmarcada a cada visita, sem lembrança no navegador
+  const [soComPendencia, setSoComPendencia] = useState(false);
   const [novo, setNovo] = useState(false);
   // a lista aparece de 100 em 100 (a busca e o filtro olham a lista inteira); mudar o filtro volta aos 100 primeiros
   const [limite, setLimite] = useState(100);
@@ -84,9 +87,9 @@ function Peculio() {
     // escolher um nó filtra por ele e pelas unidades de baixo
     const doNo = filtro ? abaixoDe(unidadesDoFiltro, filtro) : null;
     return (lista.data?.militares ?? []).filter(
-      (m) => (!doNo || doNo.has(m.lotacaoId)) && (!b || correspondeABusca(`${m.nomeGuerra} ${m.nomeCompleto ?? ''} ${m.matricula}`, busca)),
+      (m) => (!doNo || doNo.has(m.lotacaoId)) && (!soComPendencia || m.pendencias.length > 0) && (!b || correspondeABusca(`${m.nomeGuerra} ${m.nomeCompleto ?? ''} ${m.matricula}`, busca)),
     );
-  }, [lista.data, busca, filtro, unidadesDoFiltro]);
+  }, [lista.data, busca, filtro, unidadesDoFiltro, soComPendencia]);
   // com texto na busca e um resultado só, ele fica em destaque e o Enter abre a ficha (a ficha nunca abre sozinha)
   const unico = busca.trim() !== '' && filtrados.length === 1 ? filtrados[0]! : null;
 
@@ -95,7 +98,11 @@ function Peculio() {
       titulo="Pecúlio da unidade"
       acaoPrincipal={
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2">
+                <Checkbox id="so-com-pendencia" checked={soComPendencia} onChange={(e) => { setSoComPendencia(e.target.checked); setLimite(100); }} />
+                <Label htmlFor="so-com-pendencia">Só com pendência de cadastro</Label>
+              </div>
               {/* a importação é de quem cuida do pessoal (nível acima das seções), a mesma regra do cadastro de militar novo */}
               {podeCadastrarMilitar(eu) && <ImportarPlanilha cadastro="peculio" rotulo="o Pecúlio" unidadeId={unidade.id} destino={unidade.sigla} aoConcluir={() => atualizarPeculio(queryClient)} />}
               {podeCadastrarMilitar(eu) && (
@@ -146,6 +153,7 @@ function Peculio() {
         {lista.data && (
         <ListaDeMilitares rotulo="Militares do Pecúlio">
           {filtrados.slice(0, limite).map((m) => <ItemDoPeculioNaLista key={m.militarId} m={m} destaque={m.militarId === unico?.militarId} />)}
+          {lista.data.militares.length > 0 && filtrados.length === 0 && soComPendencia && <li className="p-4 text-apagado">Nenhum militar com pendência de cadastro.</li>}
           {lista.data.militares.length === 0 && (
             <li className="p-4 text-apagado">
               {incluirAsDeBaixo
@@ -163,30 +171,34 @@ function Peculio() {
   );
 }
 
+/**
+ * A ficha de um militar na lista do Pecúlio. O `<li>` é o cartão; o link para a ficha cobre só a parte de cima (posto, nome de guerra, ⚠, lotação e nome completo), e as plaquinhas
+ * que copiam (matrícula, telefone e e-mail) ficam abaixo, fora do link: clicar numa plaquinha copia e nunca abre a ficha (6.78). O destaque e o Enter do resultado único são do link.
+ */
 function ItemDoPeculioNaLista({ m, destaque }: { m: ItemDoPeculio; destaque: boolean }) {
   return (
-    <li>
+    <li className={cn('hover:bg-accent', destaque && classeItemEscolhido)}>
       <Link
         to="/peculio/militar/$id"
         params={{ id: m.militarId }}
         search={{}}
         aria-current={destaque ? 'true' : undefined}
-        className={cn(classeDaLinhaDeMilitar, destaque && classeItemEscolhido)}
+        className="grid gap-0.5 px-4 pt-3"
       >
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="font-cond text-apoio text-apagado">{m.posto}</span>
           <span className="font-cond text-base font-semibold">{m.nomeGuerra}</span>
           {m.pendencias.length > 0 && <TriangleAlert className="size-4 text-pendencia" role="img" aria-label={`Cadastro incompleto: ${m.pendencias.join('; ')}`} />}
           <span className="ml-auto rounded-md border border-linha px-2 font-cond text-apoio font-medium">{m.lotacao}</span>
         </span>
         {m.nomeCompleto && <span className="text-corpo leading-[22px] text-tinta">{m.nomeCompleto}</span>}
-        <span className="mt-1 flex flex-wrap gap-1.5">
-          <EtiquetaDeDado icone={IdCard}>{m.matricula}</EtiquetaDeDado>
-          {m.telefone ? <EtiquetaDeDado icone={Phone}>{m.telefone}</EtiquetaDeDado> : <EtiquetaDeDado icone={Phone} falta>Sem telefone</EtiquetaDeDado>}
-          {m.email ? <EtiquetaDeDado icone={Mail}>{m.email}</EtiquetaDeDado> : <EtiquetaDeDado icone={Mail} falta>Sem e-mail</EtiquetaDeDado>}
-          {m.lotacaoAPartirDe && <EtiquetaDeDado icone={CalendarClock}>{`Lotação a partir de ${dataBr(m.lotacaoAPartirDe)}`}</EtiquetaDeDado>}
-        </span>
       </Link>
+      <div className="flex flex-wrap gap-1.5 px-4 pt-1 pb-3">
+        <PlaquinhaQueCopia icone={IdCard} rotulo="matrícula">{m.matricula}</PlaquinhaQueCopia>
+        {m.telefone ? <PlaquinhaQueCopia icone={Phone} rotulo="telefone">{m.telefone}</PlaquinhaQueCopia> : <EtiquetaDeDado icone={Phone} falta>Sem telefone</EtiquetaDeDado>}
+        {m.email ? <PlaquinhaQueCopia icone={Mail} rotulo="e-mail">{m.email}</PlaquinhaQueCopia> : <EtiquetaDeDado icone={Mail} falta>Sem e-mail</EtiquetaDeDado>}
+        {m.lotacaoAPartirDe && <EtiquetaDeDado icone={CalendarClock}>{`Lotação a partir de ${dataBr(m.lotacaoAPartirDe)}`}</EtiquetaDeDado>}
+      </div>
     </li>
   );
 }
