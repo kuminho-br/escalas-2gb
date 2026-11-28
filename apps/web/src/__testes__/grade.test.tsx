@@ -713,7 +713,7 @@ describe('grade geral: o filtro de equipes e o clique', () => {
 
 describe('grade geral: as gravações invalidam a grade', () => {
   const ESCALA = { escalaId: 'e1', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 } };
-  const EFETIVO: EfetivoDoDia = { data: dia(2), meta: { origem: 'dia', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [] };
+  const EFETIVO: EfetivoDoDia = { data: dia(2), meta: { origem: 'dia', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semFuncao: [] };
 
   it('escalar e desativar uma guarnição marcam a grade como desatualizada', async () => {
     simularApi({

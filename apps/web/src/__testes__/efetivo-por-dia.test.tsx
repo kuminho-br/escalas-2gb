@@ -12,8 +12,8 @@ const DIA = '2026-12-12';
 const SEGUINTE = '2026-12-13';
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
 const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8' };
-const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO): TrechoNoEfetivo => ({
-  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, servico, acumulo: false, alocacoes },
+const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO): TrechoNoEfetivo => ({
+  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, servico, motorista: false, cnh: [], acumulo: false, alocacoes },
 });
 const vaga = (inicio: number, fim: number, opcoes = [{ escalaId: 'e-ord', escala: 'Ordinário', inicio: '20:00', fim: '08:00' }]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes });
 const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({
@@ -29,7 +29,7 @@ const EFETIVO: EfetivoDoDia = {
       funcoes: [{
         funcaoId: 'f-Motorista', funcao: 'Motorista', minimo: 2, cnhExigida: 'D',
         linhas: [
-          [ocupado('ALFA', 480, 1920, [{ alocacaoId: 'a-1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }, { alocacaoId: 'a-2', acumuloId: null, inicio: '20:00', fim: '08:00', acumulaCom: ['Chefe ABT'] }])],
+          [ocupado('ALFA', 480, 1920, [{ alocacaoId: 'a-1', escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }, { alocacaoId: 'a-2', escalaId: 'e1', acumuloId: null, inicio: '20:00', fim: '08:00', acumulaCom: ['Chefe ABT'] }])],
           [ocupado('BRAVO', 480, 1200), vaga(1200, 1920)],
         ],
       }],
@@ -43,8 +43,9 @@ const EFETIVO: EfetivoDoDia = {
   ],
   desativadas: [],
   cotas: [{ servicoId: 's-jes', servico: 'JES', cor: '#6E56A8', quantidade: 40, usadas: 2 }],
+  semFuncao: [],
 };
-const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [] };
+const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semFuncao: [] };
 const MODELOS: LinhaGuarnicao[] = [
   { id: 'g1', nome: 'ABT', viatura: null, prioridade: null, ativa: true, minimo: 1, maximo: 1, aPartirDe: null },
   { id: 'g2', nome: 'ACO', viatura: null, prioridade: null, ativa: true, minimo: 1, maximo: 1, aPartirDe: null },
@@ -657,7 +658,7 @@ describe('efetivo por dia: escalar e remover', () => {
   });
 
   it('no trecho de acúmulo, "Tirar acúmulo" tira só o acúmulo', async () => {
-    const acumulo: TrechoNoEfetivo = { ...ocupado('ECHO', 480, 1200, [{ alocacaoId: 'a-9', acumuloId: 'ac-1', inicio: '08:00', fim: '20:00', acumulaCom: ['Motorista ABT'] }]) };
+    const acumulo: TrechoNoEfetivo = { ...ocupado('ECHO', 480, 1200, [{ alocacaoId: 'a-9', escalaId: 'e1', acumuloId: 'ac-1', inicio: '08:00', fim: '20:00', acumulaCom: ['Motorista ABT'] }]) };
     acumulo.ocupante!.acumulo = true;
     const f = api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Resgate', funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[acumulo]] }] })] }, EU_EXEMPLO, {
       'DELETE /api/acumulos/ac-1': { status: 200, corpo: ESCALA_VAZIA('e-ord') },

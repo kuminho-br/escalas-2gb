@@ -194,8 +194,8 @@ describe('acúmulo (decisão do design)', () => {
   it('o trecho de acúmulo traz o acumuloId, e o da vaga original não', async () => {
     const e = await ler(d);
     // acumulaCom: no acúmulo, a vaga original; na vaga original, os acúmulos (os avisos do "Remover", como na Escala do mês)
-    expect(card(e, 'ACO').funcoes[0]!.linhas[0]![0]!.ocupante!.alocacoes).toEqual([{ alocacaoId, acumuloId, inicio: '08:00', fim: '20:00', acumulaCom: ['Motorista ABT'] }]);
-    expect(card(e, 'ABT').funcoes[0]!.linhas[0]![0]!.ocupante!.alocacoes).toEqual([{ alocacaoId, acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: ['Auxiliar ACO'] }]);
+    expect(card(e, 'ACO').funcoes[0]!.linhas[0]![0]!.ocupante!.alocacoes).toEqual([{ alocacaoId, escalaId: ordinario, acumuloId, inicio: '08:00', fim: '20:00', acumulaCom: ['Motorista ABT'] }]);
+    expect(card(e, 'ABT').funcoes[0]!.linhas[0]![0]!.ocupante!.alocacoes).toEqual([{ alocacaoId, escalaId: ordinario, acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: ['Auxiliar ACO'] }]);
     expect(card(e, 'ACO').alocados).toBe(1);
   });
 });
@@ -353,6 +353,37 @@ describe('cotas restantes', () => {
   });
 });
 
+describe('quem está sem função e o que a tela precisa para dar função (6.76)', () => {
+  const d = dia(6);
+  it('o efetivo do dia traz quem está sem função, por escala e faixa, em ordem de início', async () => {
+    await alocar('AUX-NOITE', ordinario, pronto.id, pronto.b, d, null, null);
+    await alocar('AUX-DIA', ordinario, pronto.id, pronto.a, d, null, null);
+    const e = await ler(d);
+    expect(e.semFuncao).toEqual([
+      { escalaId: ordinario, escala: 'Ordinário', inicio: '08:00', fim: '20:00', militares: [expect.objectContaining({ nomeGuerra: 'AUX-DIA', posto: 'SD-E', servico: { id: pronto.id, nome: 'Pronto', cor: '#2F8F5B' }, motorista: false, cnh: [] })] },
+      { escalaId: ordinario, escala: 'Ordinário', inicio: '20:00', fim: '08:00', militares: [expect.objectContaining({ nomeGuerra: 'AUX-NOITE' })] },
+    ]);
+    expect(e.semFuncao[0]!.militares[0]).toHaveProperty('alocacaoId');
+    expect(e.semFuncao[0]!.militares[0]).toHaveProperty('militarId');
+  });
+
+  it('um dia sem ninguém sem função não tem grupo vazio', async () => {
+    expect((await ler(dia(7))).semFuncao).toEqual([]);
+  });
+
+  it('a alocação do trecho traz a escala, e o ocupante traz motorista e CNH', async () => {
+    const dd = dia(8);
+    await definirMeta(dd, [salvamento]);
+    await api.banco.query("update militar set motorista = true, cnh = '{D}' where id = $1", [militares['MOT-A']]);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, dd, salvamento, motorista);
+    const g = card(await ler(dd), 'Salvamento');
+    const t = g.funcoes[0]!.linhas.flat().find((x) => x.ocupante)!;
+    expect(t.ocupante).toMatchObject({ nomeGuerra: 'MOT-A', motorista: true, cnh: ['D'] });
+    expect(t.ocupante!.alocacoes[0]).toMatchObject({ escalaId: ordinario });
+    await api.banco.query("update militar set motorista = false, cnh = '{}' where id = $1", [militares['MOT-A']]);
+  });
+});
+
 describe('acesso', () => {
   it('o escalante lê; o militar sem papel e outra seção são 403; a data precisa existir', async () => {
     expect((await efetivo(dia(1))).status).toBe(200);
@@ -363,6 +394,6 @@ describe('acesso', () => {
 
   it('um dia sem nada é um painel vazio, e a meta padrão vazia não quebra', async () => {
     // bem longe do dia da cota (dia(5)), para nunca cair no mesmo mês dela
-    expect(await ler(dia(400))).toEqual({ data: dia(400), meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [] });
+    expect(await ler(dia(400))).toEqual({ data: dia(400), meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semFuncao: [] });
   });
 });

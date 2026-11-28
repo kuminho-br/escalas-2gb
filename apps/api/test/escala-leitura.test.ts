@@ -107,6 +107,18 @@ describe('leitura da escala do mês', () => {
     expect(e.resumo.preenchidas).toBe(1);
   });
 
+  it('o ocupante da vaga traz motorista e CNH (6.76)', async () => {
+    await api.banco.query("update militar set motorista = true, cnh = '{D,B}' where id = $1", [militar]);
+    await alocar(6, pronto.turnoA, { guarnicao: abt, funcao: motorista });
+    await alocar(7, pronto.turnoA, { guarnicao: null, funcao: null });
+    const e = await escalaDoMes();
+    const naVaga = cardDe(e, 6, FAIXA_A, 'ABT')!.funcoes[0]!.ocupantes[0]!;
+    expect(naVaga).toMatchObject({ nomeGuerra: 'LEITURA', motorista: true, cnh: ['D', 'B'] });
+    // quem está sem posto também traz, para a tela acender as vagas onde ele cabe
+    expect(faixa(e, 7, FAIXA_A).semPosto[0]).toMatchObject({ motorista: true, cnh: ['D', 'B'] });
+    await api.banco.query("update militar set motorista = false, cnh = '{}' where id = $1", [militar]);
+  });
+
   it('alocação sem guarnição vai para "sem posto"', async () => {
     await alocar(5, pronto.turnoA, { guarnicao: null, funcao: null });
     const e = await escalaDoMes();

@@ -97,10 +97,10 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   const alocacoes = (
     await c.query<{
       id: string; militar_id: string; data: string; turno_id: string; guarnicao_id: string | null; funcao_id: string | null;
-      nome_guerra: string; matricula: string; posto: string;
+      nome_guerra: string; matricula: string; posto: string; motorista: boolean; cnh: OcupanteDaVaga['cnh'];
     }>(
       `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.guarnicao_id, a.funcao_id,
-              m.nome_guerra, m.matricula, p.sigla as posto
+              m.nome_guerra, m.matricula, p.sigla as posto, m.motorista, m.cnh
          from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
         where a.escala_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month')`,
       [escalaId, inicioDoMes],
@@ -109,7 +109,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     const t = turnos.find((x) => x.id === a.turno_id);
     if (!t) return [];
     return [{
-      alocacaoId: a.id, acumuloId: null, acumulaCom: [], militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra, matricula: a.matricula,
+      alocacaoId: a.id, acumuloId: null, acumulaCom: [], militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra, matricula: a.matricula, motorista: a.motorista, cnh: a.cnh,
       servico: { id: t.servicoId, nome: t.servico, cor: t.cor }, letra: t.letra, data: a.data, turnoId: a.turno_id, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id,
     }];
   });

@@ -45,6 +45,9 @@ export type OcupanteDaVaga = {
   posto: string;
   nomeGuerra: string;
   matricula: string;
+  /** a CNH de quem ocupa: a tela acende as vagas onde ele cabe (6.76) */
+  motorista: boolean;
+  cnh: CategoriaCnh[];
   servico: { id: string; nome: string; cor: string };
   letra: LetraTurno;
   /** só no ocupante de Saldo (do Adm): a cota do mês ao lado da etiqueta do Saldo */

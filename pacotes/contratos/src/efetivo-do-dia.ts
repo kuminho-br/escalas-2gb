@@ -1,4 +1,8 @@
 // Efetivo do dia: o painel das guarnições do dia (a meta de ativação, quem está nelas, o que falta) e as cotas restantes do mês.
+import type { z } from 'zod';
+import type { CategoriaCnh as Categoria } from './militares.ts';
+
+type CategoriaCnh = z.infer<typeof Categoria>;
 
 /** Cota restante de um serviço no mês: a soma das cotas (interna e externa) e das alocações já distribuídas nelas. */
 export type CotaRestante = { servicoId: string; servico: string; cor: string; quantidade: number; usadas: number };
@@ -6,6 +10,8 @@ export type CotaRestante = { servicoId: string; servico: string; cor: string; qu
 /** Uma alocação dentro de um trecho ocupado: o trecho junta os turnos que o militar emenda na mesma função e no mesmo serviço. */
 export type AlocacaoNoTrecho = {
   alocacaoId: string;
+  /** a escala da alocação (6.76): o dar função só mexe dentro da mesma escala */
+  escalaId: string;
   /** o id do acúmulo quando ele ocupa a função por acúmulo; null na vaga original */
   acumuloId: string | null;
   /** HH:MM do turno da alocação */
@@ -27,6 +33,9 @@ export type TrechoNoEfetivo = {
     posto: string;
     nomeGuerra: string;
     servico: { id: string; nome: string; cor: string };
+    /** a CNH de quem ocupa: a tela acende as vagas onde ele cabe (6.76) */
+    motorista: boolean;
+    cnh: CategoriaCnh[];
     /** true quando ele ocupa esta função por acúmulo (já está escalado em outra vaga no mesmo turno) */
     acumulo: boolean;
     alocacoes: AlocacaoNoTrecho[];
@@ -63,6 +72,16 @@ export type GuarnicaoNoEfetivo = {
 
 import type { DesfazerDesativacao } from './meta.ts';
 
+/** Quem está alocado no turno sem função no dia (6.76), por escala e faixa: é de onde se arrasta para uma vaga. */
+export type SemFuncaoNoEfetivo = {
+  escalaId: string;
+  escala: string;
+  /** HH:MM */
+  inicio: string;
+  fim: string;
+  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[] }[];
+};
+
 export type EfetivoDoDia = {
   data: string;
   meta: { origem: 'padrao' | 'dia'; total: number; ativadas: number };
@@ -70,6 +89,8 @@ export type EfetivoDoDia = {
   /** as guarnições da meta padrão do dia que não estão na meta do dia ("Desativadas hoje"); vazio quando o dia segue o padrão */
   desativadas: { guarnicaoId: string; nome: string; viatura: string | null }[];
   cotas: CotaRestante[];
+  /** quem está sem função no dia, por escala e faixa, em ordem de início; grupo sem militar não entra */
+  semFuncao: SemFuncaoNoEfetivo[];
 };
 
 /** Desativar uma guarnição: o efetivo do dia já atualizado e o que ela tirou, para o "Desfazer". */
