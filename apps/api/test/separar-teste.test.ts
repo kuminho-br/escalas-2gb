@@ -51,16 +51,24 @@ async function montar(b: Banco, marcar = true) {
   await inserir(b, 'conta', { usuario_id: usuarioTeste, conta_id: usuarioTeste, provedor_id: 'credential', senha: 'x' });
   await inserir(b, 'papel_usuario', { usuario_id: usuarioTeste, unidade_id: secao, papel: 'escalante', desde: '2020-01-01' });
   await b.transacao(async (tx) => {
-    const permuta = (await tx.query<{ id: string }>("insert into permuta (mes) values ('2026-12-01') returning id")).rows[0]!.id;
-    await tx.query('insert into permuta_item (permuta_id, alocacao_id, militar_original_id) values ($1, $2, $3), ($1, $4, $5)', [permuta, aloc1, t1, alocRealNaPermuta, reais[1]]);
+    const permuta = (await tx.query<{ id: string }>("insert into permuta (mes, unidade_id, numero, ano, motivo, situacao, registrada_como) values ('2026-12-01', $1, 1, 2026, 'teste', 'autorizada', 'gestor') returning id", [secao])).rows[0]!.id;
+    await tx.query(
+      `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, militar_novo_id, data, servico_id, turno_id)
+        values ($1, $2, $3, $4, '2026-12-05', $8, $9), ($1, $5, $6, $7, '2026-12-06', $8, $9)`,
+      [permuta, aloc1, t1, reais[1], alocRealNaPermuta, reais[1], t1, servico, turno],
+    );
   });
   // uma permuta já feita: a alocação X, que era do real, está com o de teste; a Y, que era do de teste, está com o real. Cada item aponta para o outro lado
   const t3 = await um("select id from militar where matricula = '100003-3'");
   const alocX = await inserir(b, 'alocacao', { militar_id: t3, escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-08', origem: 'permuta' });
   const alocY = await inserir(b, 'alocacao', { militar_id: reais[0], escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-09', origem: 'permuta' });
   await b.transacao(async (tx) => {
-    const permuta = (await tx.query<{ id: string }>("insert into permuta (mes) values ('2026-12-01') returning id")).rows[0]!.id;
-    await tx.query('insert into permuta_item (permuta_id, alocacao_id, militar_original_id) values ($1, $2, $3), ($1, $4, $5)', [permuta, alocX, reais[0], alocY, t3]);
+    const permuta = (await tx.query<{ id: string }>("insert into permuta (mes, unidade_id, numero, ano, motivo, situacao, registrada_como) values ('2026-12-01', $1, 2, 2026, 'teste', 'autorizada', 'gestor') returning id", [secao])).rows[0]!.id;
+    await tx.query(
+      `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, militar_novo_id, data, servico_id, turno_id)
+        values ($1, $2, $3, $4, '2026-12-08', $8, $9), ($1, $5, $6, $7, '2026-12-09', $8, $9)`,
+      [permuta, alocX, reais[0], t3, alocY, t3, reais[0], servico, turno],
+    );
   });
   // uma alocação REAL marcada (presença) por uma conta de teste: a linha fica, só perde o "quem marcou"; e uma de teste marcada pela mesma conta, que sai
   const alocPresenca = await inserir(b, 'alocacao', { militar_id: reais[2], escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-07', origem: 'manual', presenca_por: usuarioTeste });

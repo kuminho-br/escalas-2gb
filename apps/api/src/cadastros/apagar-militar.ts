@@ -65,7 +65,7 @@ async function rodar(tx: Consulta, militarIds: string[], apagar: boolean): Promi
   // a permuta precisa de exatamente 2 itens: a que tem um item dele sai inteira (os dois itens), e a alocação do outro militar fica
   const permutas = (
     await tx.query<{ permuta_id: string }>(
-      'select distinct permuta_id from permuta_item where militar_original_id = any($1) or alocacao_id in (select id from alocacao where militar_id = any($1))',
+      'select distinct permuta_id from permuta_item where militar_original_id = any($1) or militar_novo_id = any($1) or alocacao_id in (select id from alocacao where militar_id = any($1))',
       [militarIds],
     )
   ).rows.map((r) => r.permuta_id);

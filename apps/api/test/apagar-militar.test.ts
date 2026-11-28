@@ -58,8 +58,12 @@ beforeAll(async () => {
   // uma permuta entre ele e o outro militar (a permuta precisa de exatamente 2 itens): ela sai inteira, e a alocação do outro fica
   alocDoOutroNaPermuta = await inserir(api.banco, 'alocacao', { militar_id: outro, escala_id: escala, servico_id: servico, turno_id: turno, data: '2026-12-02', origem: 'permuta' });
   await api.banco.transacao(async (tx) => {
-    const permuta = (await tx.query<{ id: string }>("insert into permuta (mes) values ('2026-12-01') returning id")).rows[0]!.id;
-    await tx.query('insert into permuta_item (permuta_id, alocacao_id, militar_original_id) values ($1, $2, $3), ($1, $4, $5)', [permuta, aloc2, alvo, alocDoOutroNaPermuta, outro]);
+    const permuta = (await tx.query<{ id: string }>("insert into permuta (mes, unidade_id, numero, ano, motivo, situacao, registrada_como) values ('2026-12-01', $1, 1, 2026, 'teste', 'autorizada', 'gestor') returning id", [api.ids.secao])).rows[0]!.id;
+    await tx.query(
+      `insert into permuta_item (permuta_id, alocacao_id, militar_original_id, militar_novo_id, data, servico_id, turno_id)
+        values ($1, $2, $3, $4, '2026-12-01', $8, $9), ($1, $5, $6, $7, '2026-12-02', $8, $9)`,
+      [permuta, aloc2, alvo, outro, alocDoOutroNaPermuta, outro, alvo, servico, turno],
+    );
   });
   // afastamento, voluntariado e disponibilidade
   const tipo = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;

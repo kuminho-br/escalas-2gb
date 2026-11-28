@@ -7,6 +7,19 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
     chave: 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', grupo: 'Voluntariado', rotulo: 'Flexibilidade do voluntariado (horas)', tipo: 'inteiro', padrao: 0, min: 0, max: 3,
     descricao: 'Horas que podem faltar no começo ou no fim do turno para o militar ainda contar como voluntário. Buraco no meio do turno não conta.',
   },
+  // 6.85: as permutas (decisão de 28/11)
+  {
+    chave: 'PERMUTA_SERVICOS_DIFERENTES', grupo: 'Permutas', rotulo: 'Permitir permutas entre serviços diferentes (de mesma carga horária)?', tipo: 'simnao', padrao: false,
+    descricao: 'Desligado, só se troca o mesmo serviço (um Pronto por outro Pronto). Ligado, também se troca, por exemplo, um JES por um Pronto de mesma carga horária.',
+  },
+  {
+    chave: 'PERMUTA_FUNCOES_DIFERENTES', grupo: 'Permutas', rotulo: 'Permitir permutas entre funções diferentes da guarnição?', tipo: 'simnao', padrao: false,
+    descricao: 'Desligado, só se troca a mesma função (motorista por motorista). Ligado, quem não puder ocupar a vaga do colega entra no turno sem função.',
+  },
+  {
+    chave: 'PERMUTA_PRECISA_ACEITE', grupo: 'Permutas', rotulo: 'Pedidos de permuta precisam do aceite de ambas as partes', tipo: 'simnao', padrao: true,
+    descricao: 'Ligado, o pedido feito pelo militar espera o aceite do colega antes de ir para o gestor. Vale para os pedidos feitos pelo próprio militar.',
+  },
 ];
 
 /** A definição de uma chave: primeiro o catálogo do protótipo, depois os parâmetros do sistema novo. */

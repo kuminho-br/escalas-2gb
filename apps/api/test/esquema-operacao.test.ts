@@ -86,8 +86,8 @@ describe('erros esperados', () => {
     const a = await alocacao(m, { data: '2026-11-06' });
     await expect(
       banco.transacao(async (tx) => {
-        const p = await inserir(tx, 'permuta', { mes: '2026-11-01' });
-        await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a, militar_original_id: m });
+        const p = await inserir(tx, 'permuta', { mes: '2026-11-01', unidade_id: unidade, numero: 1, ano: 2026, motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+        await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a, militar_original_id: m, militar_novo_id: m, data: '2026-11-06', servico_id: pronto, turno_id: turnoA });
       }),
     ).rejects.toThrow(/exatamente 2/);
   });
@@ -130,9 +130,9 @@ describe('casos validos', () => {
     const a1 = await alocacao(m1, { data: '2026-11-07' });
     const a2 = await alocacao(m2, { data: '2026-11-08' });
     await banco.transacao(async (tx) => {
-      const p = await inserir(tx, 'permuta', { mes: '2026-11-01' });
-      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a1, militar_original_id: m1 });
-      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a2, militar_original_id: m2 });
+      const p = await inserir(tx, 'permuta', { mes: '2026-11-01', unidade_id: unidade, numero: 2, ano: 2026, motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a1, militar_original_id: m1, militar_novo_id: m2, data: '2026-11-07', servico_id: pronto, turno_id: turnoA });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: a2, militar_original_id: m2, militar_novo_id: m1, data: '2026-11-08', servico_id: pronto, turno_id: turnoA });
     });
     const { rows } = await banco.query<{ n: number }>('select count(*)::int as n from permuta_item');
     expect(rows[0]!.n).toBe(2);
