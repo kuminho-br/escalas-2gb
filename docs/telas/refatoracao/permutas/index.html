@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Permutas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="permutas.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Permutas</h1>
+  <p>Dois militares trocam dois serviços do mesmo mês, e o gestor da unidade autoriza no sistema. Aqui estão as telas das três etapas: o escalante registra e o gestor autoriza; o próprio militar pede e o colega aceita; e o documento para o SEI.</p>
+  <p class="menor">Versão 1, para a sua revisão (pedido de 28/11/2026, com as regras fechadas com a VALIDAÇÃO). É um assunto novo: a Grade, o Efetivo do dia, a Minha escala e as Configurações ganham peças; o "Trocar" de hoje no painel do dia não muda. Nomes, datas e endereços são fictícios.</p>
+  <div class="pm-controles">
+    <div role="radiogroup" aria-label="Marca da permuta"><span class="rot">Marca na Grade</span>
+      <label class="marcar"><input type="radio" name="marca" value="triangulo" checked><span>Triângulo no canto</span></label>
+      <label class="marcar"><input type="radio" name="marca" value="setas"><span>Setas ⇄ no canto</span></label></div>
+    <div role="radiogroup" aria-label="Quem usa"><span class="rot">Quem usa</span>
+      <label class="marcar"><input type="radio" name="nivel" value="gestor" checked><span>Gestor da unidade</span></label>
+      <label class="marcar"><input type="radio" name="nivel" value="escalante"><span>Escalante</span></label></div>
+  </div>
+</header>
+
+<section class="bloco largo" id="marca">
+  <div class="regra">
+    <h2>1. A marca na Grade</h2>
+    <p>O serviço que mudou de dono por permuta ganha uma marca no canto de cima, à direita, do quadradinho. Ela não mexe na cor do serviço, na letra do turno, no contorno do choque nem no traço do afastado. A legenda ganha "Permuta". Compare as duas marcas no seletor acima.</p>
+    <p class="nota">Aqui: SD CORREIA e SD BRAGA trocaram o dia 5 (A) e o dia 7 (B), permuta já autorizada. A permuta pendente de CB TAVARES e CB LIMA não aparece: até a autorização, a Grade não muda.</p>
+  </div>
+  <div class="pm-quadros"><figure><div class="pm" data-pm></div><figcaption>Computador, fora do modo Permutas.</figcaption></figure></div>
+</section>
+
+<section class="bloco largo" id="modo">
+  <div class="regra">
+    <h2>2. O modo Permutas e o painel</h2>
+    <p>O botão "Permutas", ao lado da legenda, mostra quantas estão pendentes. Ligado, só as permutas ficam acesas e as pendentes ficam tracejadas. Clicar numa contorna o par na Grade e abre o painel: quem deixa e quem assume o quê, o motivo, a situação, quem registrou e quem autorizou, os avisos e os botões.</p>
+    <p class="nota">Experimente com "Gestor da unidade": abra a pendente (dia 9 de CB TAVARES) e autorize; ou abra a 12 e desfaça. Com "Escalante", o painel só mostra e diz que é o gestor quem autoriza ou desfaz. Os avisos de função (sem a CNH: ele entra no turno sem função) e das 48 horas não impedem.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-modo data-abre="13"></div><figcaption>Computador: a permuta pendente aberta, com os dois avisos.</figcaption></figure>
+    <figure class="medio"><div class="pm" data-pm data-modo data-abre="12"></div><figcaption>768 px: o painel aparece em cima da Grade, com o par contornado logo abaixo.</figcaption></figure>
+    <figure class="celular"><div class="pm" data-pm data-modo data-abre="13"></div><figcaption>Celular, 390 px.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="registrar">
+  <div class="regra">
+    <h2>3. Registrar uma permuta</h2>
+    <p>No modo Permutas, "Registrar permuta" abre uma janela: os dois militares e o serviço que cada um deixa; embaixo, quem assume o quê, a conferência das regras e o motivo, que é obrigatório. O escalante registra e a permuta vai ao gestor; o gestor tem também "Registrar e autorizar", num passo só.</p>
+    <p class="nota">A conferência mostra o que vale e o que só avisa. Quando uma regra de alocação impede (choque, voluntário JES, uma diária por dia, afastamento), o botão não grava e a frase diz qual regra e de quem, como no exemplo embaixo.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-modo data-registrar></div><figcaption>Computador. Troque "Quem usa" para ver o botão do escalante.</figcaption></figure>
+    <figure class="celular"><div class="pm" data-pm data-modo data-registrar></div><figcaption>Celular: a janela sobe de baixo.</figcaption></figure>
+  </div>
+  <div class="prancha" style="margin-top:20px"><div class="peca">
+    <ul class="pm-confere pm-solta" aria-label="Exemplo de recusa" style="max-width:600px">
+      <li class="ok"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>Mesmo mês, mesmo serviço (JES) e mesma duração (12 h).</li>
+      <li class="nao"><svg class="i" aria-hidden="true"><use href="#i-erro"/></svg><span><b>Não dá para registrar:</b> SD MOURA não tem o cadastro de voluntário JES, que o serviço JES exige.</span></li>
+    </ul>
+  </div></div>
+</section>
+
+<section class="bloco" id="efetivo">
+  <div class="regra">
+    <h2>4. No Efetivo do dia</h2>
+    <p>A permuta não retifica a escala publicada. Depois de autorizada, o Efetivo do dia mostra, na guarnição, o nome do militar original riscado e, ao lado, "Permuta" e o novo militar.</p>
+  </div>
+  <div class="prancha"><div class="peca">
+    <section class="guarnicao pm-solta" aria-label="1º ABT, sábado 5" style="max-width:520px;background:var(--superficie)">
+      <header><div><h6>1º ABT</h6><p>ABT-009 · sábado, 5/12, 7h às 19h</p></div><span class="estado etiqueta">ativada</span></header>
+      <div class="pm-linha-ef"><p class="rotulo"><b>Chefe</b></p><span class="placa parada" style="--servico:var(--pronto)"><span class="quem"><span class="posto">2º SGT</span><span class="nome">RAMALHO</span></span></span></div>
+      <div class="pm-linha-ef"><p class="rotulo"><b>Auxiliar</b></p><div class="pm-permutado"><s aria-label="Antes: SD CORREIA">SD CORREIA</s><span class="etiqueta" title="Permuta nº 12/2026, autorizada por 2º TEN MARQUES">Permuta</span><span class="placa parada" style="--servico:var(--pronto)"><span class="quem"><span class="posto">SD</span><span class="nome">BRAGA</span></span></span></div></div>
+    </section>
+  </div></div>
+</section>
+
+<section class="bloco largo" id="pedido">
+  <div class="regra">
+    <h2>5. O militar pede, o colega aceita (etapa 2)</h2>
+    <p>Na Minha escala, o militar toca num serviço dele e escolhe "Pedir permuta". Depois escolhe o colega e o serviço do colega (só os que podem trocar: mesmo mês e, pelas configurações, mesmo serviço e duração) e escreve o motivo. Com o aceite ligado nas configurações, o colega recebe o pedido e aceita ou recusa; aceito, o pedido vai ao gestor. A lista "Minhas permutas" mostra em que pé está cada uma.</p>
+  </div>
+  <div class="pm-celulares">
+    <figure>
+      <div class="pm-tel">
+        <div><h3>Minha escala</h3><p class="sub">Dezembro de 2026 · SD PEIXOTO</p></div>
+        <ul class="pm-servs">
+          <li><button type="button" class="pm-serv escolhido"><span class="d"><b>3</b><small>qui</small></span><span class="o">Pronto, 19h às 7h<small>Auxiliar da ABT</small></span><span class="etiqueta">B</span></button></li>
+          <li><button type="button" class="pm-serv"><span class="d"><b>7</b><small>seg</small></span><span class="o">Pronto, 19h às 7h<small>Auxiliar da ABT</small></span><span class="etiqueta">B</span></button></li>
+        </ul>
+        <div style="flex:1"></div>
+        <div class="pm-folha" style="margin-top:auto">
+          <p class="sub">Quinta, 3/12, 19h às 7h</p>
+          <button type="button" class="botao secundario"><svg class="i" aria-hidden="true"><use href="#i-troca"/></svg>Pedir permuta</button>
+          <button type="button" class="botao discreto">Ver a guarnição</button>
+        </div>
+      </div>
+      <figcaption>1. Ele toca no serviço e escolhe "Pedir permuta".</figcaption>
+    </figure>
+    <figure>
+      <div class="pm-tel">
+        <div><h3>Pedir permuta</h3><p class="sub">Você deixa: quinta, 3/12, 19h às 7h (Pronto)</p></div>
+        <ol class="pm-passos"><li class="feito">Seu serviço</li><li class="agora">Colega</li><li>Motivo</li></ol>
+        <label class="campo"><span>Colega</span><select class="pm-escolha"><option>2º SGT RAMALHO</option></select></label>
+        <p class="sub">Serviços dele que podem trocar com o seu:</p>
+        <ul class="pm-servs">
+          <li><button type="button" class="pm-serv escolhido"><span class="d"><b>1</b><small>ter</small></span><span class="o">Pronto, 7h às 19h<small>Chefe da ABT</small></span><span class="etiqueta">A</span></button></li>
+          <li><button type="button" class="pm-serv"><span class="d"><b>9</b><small>qua</small></span><span class="o">Pronto, 7h às 19h<small>Chefe da ABT</small></span><span class="etiqueta">A</span></button></li>
+        </ul>
+        <label class="campo"><span>Motivo (obrigatório)</span><textarea style="width:100%;min-height:60px;padding:8px 12px;border:1px solid var(--encaixe);border-radius:var(--raio);font:inherit">Compromisso de família no dia 3.</textarea></label>
+        <button type="button" class="botao principal" style="min-height:44px">Enviar pedido a 2º SGT RAMALHO</button>
+      </div>
+      <figcaption>2. O colega e o serviço dele, e o motivo.</figcaption>
+    </figure>
+    <figure>
+      <div class="pm-tel">
+        <div><h3>Minhas permutas</h3><p class="sub">2º SGT RAMALHO</p></div>
+        <article class="pm-pedido">
+          <div class="topo"><b>Pedido de SD PEIXOTO</b><span class="etiqueta pend-e">Esperando você</span></div>
+          <table class="pm-tabelinha"><thead><tr><th scope="col"></th><th scope="col">Você</th><th scope="col">SD PEIXOTO</th></tr></thead><tbody><tr><th scope="row">Deixa</th><td>ter 1, 7h às 19h</td><td>qui 3, 19h às 7h</td></tr><tr><th scope="row">Assume</th><td>qui 3, 19h às 7h</td><td>ter 1, 7h às 19h</td></tr></tbody></table>
+          <p>Motivo: compromisso de família no dia 3. Aceito, o pedido vai ao gestor da unidade.</p>
+          <div class="acoes"><button type="button" class="botao secundario">Recusar</button><button type="button" class="botao principal">Aceitar</button></div>
+        </article>
+        <article class="pm-pedido"><div class="topo"><b>Com CB LIMA</b><span class="etiqueta pend-e">Aguardando o gestor</span></div><p>Você deixa sex 11 e assume qua 9. Nº 13/2026.</p></article>
+        <article class="pm-pedido"><div class="topo"><b>Com SD DUARTE</b><span class="etiqueta aut-e">Autorizada</span></div><p>Você deixa sáb 21 e assume dom 22. Nº 9/2026.</p></article>
+        <article class="pm-pedido"><div class="topo"><b>Com SD MOURA</b><span class="etiqueta rec-e">Recusada</span></div><p>Recusada pelo gestor: SD MOURA ficaria em choque com o JES do dia 18.</p></article>
+      </div>
+      <figcaption>3. O colega aceita ou recusa; a lista mostra a situação de cada uma.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="bloco" id="configuracoes">
+  <div class="regra">
+    <h2>6. As configurações e o endereço da unidade</h2>
+    <p>Em Configurações da escala, aba "Regras do processo", entram três parâmetros novos, no mesmo formato dos outros: herdados da unidade de cima e com vigência por mês. O endereço da unidade, em campos separados como o do militar, fica na Estrutura; sem endereço, vale o da unidade de cima mais próxima, e a tela diz qual.</p>
+  </div>
+  <div class="prancha"><div class="peca" style="display:grid;gap:20px">
+    <div class="pm-solta" style="max-width:760px">
+      <h4 style="font:600 var(--t17)/22px var(--cond);margin-bottom:10px">Regras do processo · 1ª SB</h4>
+      <div class="pm-cartao">
+        <div class="pm-param"><span><b>Permitir permutas entre serviços diferentes (de mesma carga horária)?</b><span class="nova">nova</span><small>Desde dezembro de 2026 · vem do 2º GB</small></span><span class="valor">Não</span><button type="button" class="botao secundario">Mudar</button></div>
+        <div class="pm-param"><span><b>Permitir permutas entre funções diferentes da guarnição?</b><span class="nova">nova</span><small>Desde dezembro de 2026 · vem do 2º GB</small></span><span class="valor">Sim</span><button type="button" class="botao secundario">Mudar</button></div>
+        <div class="pm-param"><span><b>Pedidos de permuta precisam do aceite de ambas as partes</b><span class="nova">nova</span><small>Desde dezembro de 2026 · desta unidade</small></span><span class="valor">Sim</span><button type="button" class="botao secundario">Mudar</button></div>
+      </div>
+    </div>
+    <div class="pm-solta" style="max-width:760px">
+      <h4 style="font:600 var(--t17)/22px var(--cond);margin-bottom:10px">Endereço da 1ª SB</h4>
+      <div class="pm-end">
+        <label class="campo"><span>CEP</span><input type="text" value="55000-000"></label>
+        <label class="campo largo"><span>Logradouro</span><input type="text" value="Avenida Exemplo"></label>
+        <label class="campo"><span>Número</span><input type="text" value="100"></label>
+        <label class="campo largo"><span>Complemento</span><input type="text" value=""></label>
+        <label class="campo"><span>Bairro</span><input type="text" value="Centro"></label>
+        <label class="campo largo"><span>Cidade</span><input type="text" value="Caruaru"></label>
+        <label class="campo"><span>UF</span><input type="text" value="PE"></label>
+        <p class="heranca">A cidade sai no documento da permuta ("Caruaru, 28 de novembro de 2026"). Uma unidade sem endereço usa o da unidade de cima mais próxima; ali a tela mostra "Usando o endereço do 2º GB", com "Cadastrar o próprio".</p>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="bloco" id="documento">
+  <div class="regra">
+    <h2>7. O documento para o SEI (etapa 3)</h2>
+    <p>"Exportar .docx", no painel da permuta autorizada, baixa o documento de uma permuta. A estrutura é a que você aprovou; o texto ainda vai ser ajustado por você. Em âmbar, o que vem do cadastro.</p>
+  </div>
+  <div class="prancha"><div class="peca">
+    <article class="pm-doc" aria-label="Prévia do documento">
+      <p class="timbre">CORPO DE BOMBEIROS MILITAR DE PERNAMBUCO<span><mark>2º GRUPAMENTO DE BOMBEIROS · 1ª SEÇÃO DE BOMBEIROS</mark></span></p>
+      <h4>TERMO DE PERMUTA DE SERVIÇO</h4>
+      <p>Fica autorizada a permuta de serviço entre os militares abaixo, no mês de <mark>dezembro de 2026</mark>, no serviço <mark>Pronto</mark>, conforme o quadro:</p>
+      <table>
+        <thead><tr><th scope="col">Militar</th><th scope="col">Deixa o serviço do dia</th><th scope="col">Assume o serviço do dia</th></tr></thead>
+        <tbody>
+          <tr><td><mark>SD BM 000000-1 JOÃO CORREIA DA SILVA</mark></td><td><mark>05/12/2026, 1º turno (A), 7h às 19h</mark></td><td><mark>07/12/2026, 2º turno (B), 19h às 7h</mark></td></tr>
+          <tr><td><mark>SD BM 000000-2 PEDRO BRAGA SOUZA</mark></td><td><mark>07/12/2026, 2º turno (B), 19h às 7h</mark></td><td><mark>05/12/2026, 1º turno (A), 7h às 19h</mark></td></tr>
+        </tbody>
+      </table>
+      <p>Motivo: <mark>curso de capacitação no dia 7.</mark></p>
+      <p class="refs">Referências: normas internas de escala de serviço do CBMPE (texto fixo, por enquanto).</p>
+      <p class="local"><mark>Caruaru</mark>, <mark>27 de novembro de 2026</mark>.</p>
+      <p class="assina"><mark>JOSÉ CARLOS MARQUES DE OLIVEIRA</mark> – <mark>2º TEN</mark><br><mark>Chefe da 1ª SB</mark></p>
+      <div class="rodape"><span>Permuta nº <mark>12/2026</mark></span><span>Sistema de Gestão - 2º GB</span></div>
+    </article>
+  </div></div>
+</section>
+
+<section class="bloco" id="o-que-muda">
+  <div class="regra"><h2>O que muda e o que é proposta</h2></div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Onde</th><th scope="col" class="quebra">O que entra</th><th scope="col" class="quebra">De onde vem</th></tr></thead>
+        <tbody>
+          <tr><td>Grade</td><td class="quebra">A marca no canto do serviço permutado e "Permuta" na legenda. <b>Comportamento novo.</b></td><td class="quebra">Regras com a VALIDAÇÃO (a). Triângulo ou setas: você escolhe.</td></tr>
+          <tr><td>Grade</td><td class="quebra">O botão "Permutas" com a contagem das pendentes; o modo que apaga o resto; o painel da permuta. <b>Comportamento novo.</b></td><td class="quebra">Regras com a VALIDAÇÃO (b). A contagem no botão é proposta minha.</td></tr>
+          <tr><td>Grade</td><td class="quebra">"Registrar permuta" dentro do modo Permutas, numa janela, com a conferência das regras.</td><td class="quebra">Regras (c). O lugar do botão é proposta minha.</td></tr>
+          <tr><td>Efetivo do dia</td><td class="quebra">O nome riscado, "Permuta" e o novo militar.</td><td class="quebra">Regra 9.</td></tr>
+          <tr><td>Minha escala</td><td class="quebra">"Pedir permuta" no serviço; "Minhas permutas" com o aceite do colega.</td><td class="quebra">Sua escolha de 28/11 (no serviço, na Minha escala).</td></tr>
+          <tr><td>Configurações</td><td class="quebra">Três parâmetros novos em Regras do processo; o endereço da unidade na Estrutura.</td><td class="quebra">Regras (f) e (g). O lugar do endereço é proposta minha.</td></tr>
+          <tr><td>Documento</td><td class="quebra">O .docx de uma permuta.</td><td class="quebra">Estrutura aprovada por você; o texto é seu.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que preciso que você decida</h2>
+  <ul>
+    <li><b>A marca:</b> triângulo ou setas (seletor no alto da página).</li>
+    <li><b>A contagem de pendentes</b> no botão "Permutas": proponho que sim, para o gestor ver que tem permuta para autorizar sem ligar o modo.</li>
+    <li><b>O endereço da unidade</b> na Estrutura (junto da unidade), e não em Configurações da escala: proponho a Estrutura, porque o endereço é da unidade, não da escala.</li>
+  </ul>
+  <p>Fechadas as telas, a VALIDAÇÃO leva o pacote à PLANEJAMENTO. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="../pecas.js"></script>
+<script src="permutas.js"></script>
+<script>
+(function () {
+  'use strict';
+  var marca = 'triangulo', nivel = 'gestor';
+  function montarTodas() {
+    document.querySelectorAll('[data-pm]').forEach(function (r) {
+      var novo = r.cloneNode(false); r.replaceWith(novo); novo.dataset.marca = marca;
+      window.Permutas.montar(novo, { nivel: nivel, modo: novo.hasAttribute('data-modo'), abre: novo.dataset.abre, registrar: novo.hasAttribute('data-registrar') });
+    });
+  }
+  document.querySelector('.pm-controles').addEventListener('change', function (e) {
+    if (e.target.name === 'marca') { marca = e.target.value; document.querySelectorAll('[data-pm]').forEach(function (r) { r.dataset.marca = marca; var leg = r.querySelector('.pm-leg .tri, .pm-leg .set'); if (leg) leg.className = marca === 'setas' ? 'set' : 'tri'; }); }
+    if (e.target.name === 'nivel') { nivel = e.target.value; montarTodas(); }
+  });
+  montarTodas();
+})();
+</script>
+</body>
+</html>
