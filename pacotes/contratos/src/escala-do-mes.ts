@@ -179,6 +179,22 @@ export const Troca = z.union([
 ]);
 export type Troca = z.infer<typeof Troca>;
 
+/** Uma vaga do turno: a guarnição e a função (6.76). */
+export const VagaDoMovimento = z.object({ guarnicaoId: Id, funcaoId: Id });
+/**
+ * Um movimento no turno (6.76): a alocação vai de `de` para `para`; nulo é "sem função, no mesmo turno". `de` é a posição que a tela viu: se a de agora for outra, a escala mudou
+ * enquanto a pessoa mexia (409).
+ */
+export const Movimento = z
+  .object({ alocacaoId: Id, de: VagaDoMovimento.nullable(), para: VagaDoMovimento.nullable() })
+  .refine((m) => JSON.stringify(m.de) !== JSON.stringify(m.para), 'Nada para mover.');
+/** Um ou dois movimentos, numa operação só (a troca de dois é uma operação). O Desfazer manda os mesmos movimentos com `de` e `para` trocados. */
+export const Movimentos = z
+  .object({ movimentos: z.array(Movimento).min(1).max(2), justificativa: Justificativa })
+  .refine((d) => new Set(d.movimentos.map((m) => m.alocacaoId)).size === d.movimentos.length, 'Cada militar entra uma vez só.');
+export type Movimento = z.infer<typeof Movimento>;
+export type Movimentos = z.infer<typeof Movimentos>;
+
 /** Um militar já escalado no dia, com onde ele está ("Ordinário, 20h–08h, Motorista do ABT"); `permuta` quando os dois serviços são ordinários. */
 export type EscaladoNoDia = {
   militarId: string;

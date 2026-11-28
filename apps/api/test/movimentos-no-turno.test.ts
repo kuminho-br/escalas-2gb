@@ -1,0 +1,214 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { inserir } from './banco-teste.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+
+// 6.76, Task 1: POST /alocacoes/movimentos (dar função arrastando). Cenário fictício (D7), dezembro de 2026: escala Ordinário com o serviço Pronto (A 08–20, B 20–08);
+// ABT (Motorista CNH D, 1 vaga; Combatente, 1 a 2 vagas) nas duas faixas e ASU (Combatente, 1 vaga) só na faixa 08–20. Cada teste usa o seu dia.
+let api: ApiDeTeste;
+let escala: string;
+let abt: string;
+let asu: string;
+let motorista: string;
+let combatente: string;
+let pronto: { id: string; a: string; b: string };
+const militar: Record<string, string> = {};
+const dia = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
+const secao = () => `/api/unidades/${api.ids.secao}`;
+
+type Vaga = { guarnicaoId: string; funcaoId: string } | null;
+const abtMotorista = () => ({ guarnicaoId: abt, funcaoId: motorista });
+const abtCombatente = () => ({ guarnicaoId: abt, funcaoId: combatente });
+const asuCombatente = () => ({ guarnicaoId: asu, funcaoId: combatente });
+
+const alocar = (nome: string, data: string, vaga: Vaga = null, letra: 'a' | 'b' = 'a') =>
+  inserir(api.banco, 'alocacao', {
+    militar_id: militar[nome], escala_id: escala, servico_id: pronto.id, turno_id: pronto[letra], data,
+    guarnicao_id: vaga?.guarnicaoId ?? null, funcao_id: vaga?.funcaoId ?? null, origem: 'manual',
+  });
+const mov = (alocacaoId: string, de: Vaga, para: Vaga) => ({ alocacaoId, de, para });
+const mover = (movimentos: unknown[], quem: 'escalante' | 'semPapel' = 'escalante', extra: object = {}) => api.pedir(quem, 'POST', '/api/alocacoes/movimentos', { movimentos, ...extra });
+const posicao = async (id: string) => {
+  const l = (await api.banco.query<{ guarnicao_id: string | null; funcao_id: string | null }>('select guarnicao_id, funcao_id from alocacao where id = $1', [id])).rows[0]!;
+  return l.guarnicao_id ? { guarnicaoId: l.guarnicao_id, funcaoId: l.funcao_id } : null;
+};
+
+beforeAll(async () => {
+  api = await montarApi();
+  motorista = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Motorista' });
+  combatente = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente' });
+  const sid = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
+  pronto = {
+    id: sid,
+    a: await inserir(api.banco, 'turno', { servico_id: sid, letra: 'A', inicio: '08:00', fim: '20:00' }),
+    b: await inserir(api.banco, 'turno', { servico_id: sid, letra: 'B', inicio: '20:00', fim: '08:00' }),
+  };
+  const g = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
+    nome: 'ABT', vigencia: '2026-12',
+    versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: 'D' }, { funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }] },
+  });
+  abt = (await g.json()).id;
+  const g2 = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
+    nome: 'ASU', vigencia: '2026-12',
+    versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: combatente, minimo: 1, maximo: 1, cnhExigida: null }] },
+  });
+  asu = (await g2.json()).id;
+  escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto.id] })).status).toBe(200);
+  const v = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/2026-12`, {
+    itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: asu, inicio: '08:00', fim: '20:00' }],
+  });
+  expect(v.status).toBe(200);
+  const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
+  const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+  let seq = 0;
+  for (const [nome, cnh] of [['A', ['E']], ['B', ['E']], ['C', ['E']], ['D', ['E']], ['E', ['E']], ['SEMCNH', ['B']], ['F', ['E']], ['G', ['E']]] as [string, string[]][]) {
+    seq++;
+    const id = await inserir(api.banco, 'militar', { matricula: `100${String(500 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: cnh.length > 0, cnh });
+    militar[nome] = id;
+    await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-11-01' });
+  }
+});
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('mover no turno (6.76)', () => {
+  it('do turno sem função para uma vaga vazia', async () => {
+    const id = await alocar('A', dia(1));
+    const r = await mover([mov(id, null, asuCombatente())]);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ escalaId: escala, mes: '2026-12' });
+    expect(await posicao(id)).toEqual(asuCombatente());
+  });
+
+  it('de uma vaga para outra do mesmo turno', async () => {
+    const id = await alocar('A', dia(2), asuCombatente());
+    expect((await mover([mov(id, asuCombatente(), abtCombatente())])).status).toBe(200);
+    expect(await posicao(id)).toEqual(abtCombatente());
+  });
+
+  it('de uma vaga de volta para sem função, no mesmo turno', async () => {
+    const id = await alocar('A', dia(3), abtCombatente());
+    expect((await mover([mov(id, abtCombatente(), null)])).status).toBe(200);
+    expect(await posicao(id)).toBeNull();
+    // o militar continua no turno: a alocação existe, com a escala e o turno de antes
+    const l = (await api.banco.query<{ escala_id: string; turno_id: string }>('select escala_id, turno_id from alocacao where id = $1', [id])).rows[0]!;
+    expect(l).toEqual({ escala_id: escala, turno_id: pronto.a });
+  });
+
+  it('troca dois na mesma operação, mesmo com as duas funções de máximo 1', async () => {
+    const a = await alocar('A', dia(4), asuCombatente());
+    const b = await alocar('B', dia(4), abtMotorista());
+    const r = await mover([mov(a, asuCombatente(), abtMotorista()), mov(b, abtMotorista(), asuCombatente())]);
+    expect(r.status).toBe(200);
+    expect(await posicao(a)).toEqual(abtMotorista());
+    expect(await posicao(b)).toEqual(asuCombatente());
+  });
+
+  it('a troca em que o outro fica sem função', async () => {
+    const a = await alocar('A', dia(5));
+    const b = await alocar('B', dia(5), abtMotorista());
+    expect((await mover([mov(a, null, abtMotorista()), mov(b, abtMotorista(), null)])).status).toBe(200);
+    expect(await posicao(a)).toEqual(abtMotorista());
+    expect(await posicao(b)).toBeNull();
+  });
+
+  it('a posição mudou: 409 com a frase e nada gravado (nem o primeiro movimento)', async () => {
+    const a = await alocar('A', dia(6), asuCombatente());
+    const b = await alocar('B', dia(6), abtCombatente());
+    // o segundo movimento diz que B estava no motorista, mas ele está no combatente
+    const r = await mover([mov(a, asuCombatente(), abtMotorista()), mov(b, abtMotorista(), asuCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
+    expect(await posicao(a)).toEqual(asuCombatente());
+    expect(await posicao(b)).toEqual(abtCombatente());
+  });
+
+  it('a alocação que não existe mais: 409 com a mesma frase', async () => {
+    const id = await alocar('A', dia(7));
+    await api.banco.query('delete from alocacao where id = $1', [id]);
+    const r = await mover([mov(id, null, asuCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
+  });
+
+  it('outro turno ou outro dia: 409 "Só dá para mover dentro do mesmo turno."', async () => {
+    const a = await alocar('A', dia(8), asuCombatente());
+    const b = await alocar('B', dia(8), abtCombatente(), 'b');
+    const r = await mover([mov(a, asuCombatente(), abtCombatente()), mov(b, abtCombatente(), asuCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Só dá para mover dentro do mesmo turno.');
+    // a guarnição que não está na faixa também é recusada (o ASU só existe das 08h às 20h)
+    const c = await alocar('C', dia(8), null, 'b');
+    const r2 = await mover([mov(c, null, asuCombatente())]);
+    expect(r2.status).toBe(409);
+    expect((await r2.json()).erro).toBe('Esta guarnição não está nesta faixa neste mês.');
+    expect(await posicao(a)).toEqual(asuCombatente());
+  });
+
+  it('sem a CNH da vaga: 409 com a frase do motor', async () => {
+    const id = await alocar('SEMCNH', dia(9));
+    const r = await mover([mov(id, null, abtMotorista())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toMatch(/CNH/);
+    expect(await posicao(id)).toBeNull();
+  });
+
+  it('vaga já completa: 409, e nada gravado', async () => {
+    await alocar('A', dia(10), asuCombatente());
+    const b = await alocar('B', dia(10));
+    const r = await mover([mov(b, null, asuCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A função Combatente já está completa nesta guarnição.');
+    expect(await posicao(b)).toBeNull();
+  });
+
+  it('com acúmulo: 409 "Tire o acúmulo antes de mudar de função."', async () => {
+    const id = await alocar('A', dia(11), abtMotorista());
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: abt, funcao_id: combatente });
+    const r = await mover([mov(id, abtMotorista(), null)]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Tire o acúmulo antes de mudar de função.');
+    expect(await posicao(id)).toEqual(abtMotorista());
+  });
+
+  it('a escala da rodada recusa', async () => {
+    const rodada = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Rodada', titulo: 'ESCALA RODADA', militares_doc: 'escalados', dias_doc: 'com_escalados', distribuicao: 'rodada_de_cotas', monta_blocos_voluntariado: false });
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [rodada, pronto.id]);
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.C, escala_id: rodada, servico_id: pronto.id, turno_id: pronto.a, data: dia(12), guarnicao_id: null, funcao_id: null, origem: 'manual' });
+    const r = await mover([mov(id, null, asuCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Esta escala é uma rodada de cotas: os lançamentos dela são feitos em Oficiais.');
+  });
+
+  it('o Desfazer é a mesma operação com os movimentos invertidos', async () => {
+    const a = await alocar('A', dia(13), asuCombatente());
+    const b = await alocar('B', dia(13), abtMotorista());
+    const ida = [mov(a, asuCombatente(), abtMotorista()), mov(b, abtMotorista(), null)];
+    expect((await mover(ida)).status).toBe(200);
+    expect(await posicao(a)).toEqual(abtMotorista());
+    expect(await posicao(b)).toBeNull();
+    const volta = ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de }));
+    expect((await mover(volta)).status).toBe(200);
+    expect(await posicao(a)).toEqual(asuCombatente());
+    expect(await posicao(b)).toEqual(abtMotorista());
+    // desfazer de novo, depois que a escala mudou, dá a frase de posição
+    const r = await mover(volta);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
+  });
+
+  it('de igual a para é 400; sem movimentos e mais de dois também', async () => {
+    const id = await alocar('A', dia(14), asuCombatente());
+    expect((await mover([mov(id, asuCombatente(), asuCombatente())])).status).toBe(400);
+    expect((await mover([mov(id, null, null)])).status).toBe(400);
+    expect((await mover([])).status).toBe(400);
+    expect((await mover([mov(id, null, abtCombatente()), mov(id, null, abtCombatente()), mov(id, null, abtCombatente())])).status).toBe(400);
+  });
+
+  it('sem o papel de cadastro: 403, e nada muda', async () => {
+    const id = await alocar('A', dia(15));
+    expect((await mover([mov(id, null, asuCombatente())], 'semPapel')).status).toBe(403);
+    expect(await posicao(id)).toBeNull();
+  });
+});
