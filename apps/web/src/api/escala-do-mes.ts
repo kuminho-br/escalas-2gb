@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca } from 'contratos';
+import type { AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca } from 'contratos';
 import { pedir } from './cliente';
 
 export const consultaEscalaDoMes = (escalaId: string, mes: string) =>
@@ -53,6 +53,23 @@ async function gravando(queryClient: QueryClient, pedido: Promise<EscalaDoMes>):
   }
 }
 
+/**
+ * Dar função arrastando (6.76): um ou dois movimentos no mesmo turno, numa operação só. O Desfazer é a mesma chamada com os movimentos invertidos. A API devolve só a escala e o mês:
+ * a tela lê de novo o que depende deles, com a gravação feita ou recusada (a recusa quase sempre é "a escala mudou enquanto você mexia").
+ */
+export async function mover(queryClient: QueryClient, d: Movimentos): Promise<void> {
+  const reler = () => {
+    void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+    void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
+    atualizarQuemDependeDaEscala(queryClient);
+  };
+  try {
+    await pedir<{ escalaId: string; mes: string }>('POST', '/api/alocacoes/movimentos', d);
+    gravacoes++;
+  } finally {
+    reler();
+  }
+}
 export const escalar = (queryClient: QueryClient, escalaId: string, d: NovaAlocacao) =>
   gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/alocacoes`, d));
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
