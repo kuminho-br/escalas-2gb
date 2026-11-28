@@ -162,6 +162,7 @@
 | [telas/refatoracao/grade-geral/index.html](telas/refatoracao/grade-geral/index.html) | Área "Grade geral e menu lateral": a Grade redesenhada (borda da rolagem, afastados, célula do nome, legenda, painel do dia, celular) e o menu largo com os itens de hoje (dados fictícios) | DESIGN | aprovado em 26/11/2026 (entrega B) |
 | [telas/refatoracao/pesquisar/index.html](telas/refatoracao/pesquisar/index.html) | Área "Pesquisar militares", versão 2: "Selecionados" em painel lateral com agrupamento, Importar e Exportar no alto, o botão "Critérios de pesquisa" com a marca âmbar (dados fictícios) | DESIGN | aprovado em 26/11/2026 (entrega 6.63) |
 | [telas/refatoracao/instrucoes/index.html](telas/refatoracao/instrucoes/index.html) | Área "Instrução do dia" (módulo Instruções): o militar, o adjunto de dia, a SICT e o painel, no computador e no celular (dados fictícios) | DESIGN | versão 2 em revisão |
+| [telas/refatoracao/escala-e-efetivo/index.html](telas/refatoracao/escala-e-efetivo/index.html) | Área "Escala do mês e Efetivo por dia": as duas telas com o dar função arrastando (ou tocando) e o "Escolher militar" em abas, entrega 6.76 (dados fictícios) | DESIGN | versão 1 em revisão |
 
 As versões v5 a v11 dos esboços ficam só na pasta local `.superpowers/` (fora do git) e estão superadas pela v12.
 
