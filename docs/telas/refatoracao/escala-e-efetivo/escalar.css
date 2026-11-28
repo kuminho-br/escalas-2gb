@@ -1,7 +1,7 @@
 /* Área "Escala do mês e Efetivo por dia" do Manual (entrega 6.76): as duas telas de escalar, com o "dar função arrastando".
-   Layout das duas telas: o cabeçalho com os controles; no Efetivo por dia, a faixa "Alocados no dia, sem função" em cima dos cartões, que
+   Layout das duas telas: o cabeçalho com os controles; no Efetivo por dia, a faixa "Alocados sem função" em cima dos cartões, que
    encolhe a cada militar que recebe função e some quando acaba; os cartões das guarnições com a linha do dia (7h a 7h). Na Escala do mês,
-   um dia por bloco (o número parado à esquerda) e, em cada turno, os cartões e a lista "Sem guarnição".
+   um dia por bloco (o número parado à esquerda) e, em cada turno, os cartões e a lista "Alocados sem função".
    Ao pegar um militar (arrastando, ou tocando nele), as vagas onde ele cabe acendem e o resto apaga; a vaga ocupada onde ele cabe mostra
    "Trocar"; a faixa de quem está sem função vira o lugar de soltar para tirar a função. "Escolher militar" é uma janela flutuante, em abas. */
 
@@ -27,7 +27,7 @@
 .es-barra .direita{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
 .es-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;font-weight:500}
 
-/* a faixa "Alocados no dia, sem função" (Efetivo por dia) e a lista "Sem guarnição" (Escala do mês) */
+/* a faixa "Alocados sem função" (Efetivo por dia) e a lista "Alocados sem função" (Escala do mês) */
 .es-sem{margin-top:16px;padding:12px 14px 14px;border:1px solid var(--linha);border-left:4px solid var(--pendencia);border-radius:var(--raio-sup);background:var(--superficie);transition:border-color .15s,background .15s}
 .es-sem > header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
 .es-sem > header h4{font:600 var(--t17)/22px var(--cond)}
@@ -160,3 +160,19 @@
 .es-janela .abas button{padding:0 10px}
 @container cartao (max-width:339px){.es .funcao .rotulo{justify-content:flex-start}}
 .es .lugares li,.es .es-dia > li{overflow:visible}
+
+/* a divisória entre os turnos do mesmo dia (Escala do mês), só quando o dia tem mais de um turno; seis opções para comparar (data-div na moldura) */
+.es-faixa + .es-faixa{position:relative;padding-top:18px}
+.es[data-div="clara"] .es-faixa + .es-faixa{border-top:1px solid var(--linha)}
+.es[data-div="pontilhada"] .es-faixa + .es-faixa{border-top:2px dotted var(--encaixe)}
+.es[data-div="tracejada"] .es-faixa + .es-faixa{border-top:1.5px dashed var(--encaixe)}
+.es[data-div="dupla"] .es-faixa + .es-faixa{border-top:3px double var(--linha)}
+.es[data-div="horario"] .es-faixa + .es-faixa{padding-top:6px}
+.es[data-div="horario"] .es-faixa + .es-faixa > p::after{content:"";flex:1 1 40px;min-width:40px;height:0;border-top:1.5px solid var(--encaixe);margin-left:6px}
+.es[data-div="fundo"] .es-faixas{gap:10px}
+.es[data-div="fundo"] .es-faixa + .es-faixa{padding:12px;margin:0 -12px -12px;border-radius:0 0 var(--raio-sup) 0;background:color-mix(in srgb,var(--tinta) 5%,var(--superficie))}
+.es[data-div="fundo"] .es-faixa + .es-faixa .guarnicao{background:var(--superficie)}
+.es-div-escolha{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-bottom:10px}
+.es-div-escolha .rot{font-weight:500;min-width:170px}
+.es-div-notas{margin:0 0 16px;padding-left:18px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado);max-width:80ch}
+.es-div-notas li + li{margin-top:4px}
