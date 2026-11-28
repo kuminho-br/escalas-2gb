@@ -14,7 +14,7 @@
   var VOLUNT_JES = { ramalho: 1, almeida: 1, tavares: 1, nunes: 1, lima: 1 };   // quem tem o cadastro de voluntário JES (exemplo)
   var VAGAS_LIVRES = ['Auxiliar da ABT', 'Socorrista da APH', 'Despachante do Apoio'];   // as vagas livres do dia em que ele cabe (exemplo)
   var TURNO_TXT = { A: '7h às 19h', B: '19h às 7h' };
-  var EMENDA_PERMITIDA = false;   // parâmetro novo em Regras do processo: "Permitir emenda de serviços" (hoje: não)
+  var PJES_ANTES_DO_PRONTO = false;   // parâmetro novo em Regras do processo: "Permitir PJES antes do Pronto ou do Saldo?" (hoje: não)
 
   function inicial() {
     var c = {};
@@ -61,20 +61,22 @@
     }
     function nomeDe(id) { var g = GENTE.filter(function (x) { return x.id === id; })[0]; return g.p + ' ' + g.n; }
     /** No lote "Escalar": o motivo de a célula travar, ou '' se dá para escalar ali. */
-    /** A emenda: um serviço começa na hora em que o outro termina. Turno A (7h às 19h) emenda com o B da noite anterior (termina às 7h)
-        e com o B do mesmo dia (começa às 19h). Devolve 'anterior', 'mesmo' ou ''. */
+    /** A regra em análise (parâmetro "Permitir PJES antes do Pronto ou do Saldo?", hoje Não): quem tira um serviço do tipo PJES (JES é uma espécie)
+        não pode emendar com um Pronto ou Saldo. O inverso (Pronto e depois PJES) é permitido. Aqui: escalar um Pronto no turno A trava quando o PJES
+        da noite anterior termina às 7h; no turno B, quando o PJES do mesmo dia termina às 19h. Devolve 'anterior', 'mesmo' ou ''. */
     function emenda(id, d) {
-      if (est.lote.turno !== 'A' || EMENDA_PERMITIDA) return '';
-      var temB = function (dia) { return (cel[id + '|' + dia] || []).some(function (x) { return x.l === 'B'; }); };
-      return temB(d - 1) ? 'anterior' : temB(d) ? 'mesmo' : '';
+      if (est.lote.serv !== 'pronto' || PJES_ANTES_DO_PRONTO) return '';
+      var temJes = function (dia, turno) { return (cel[id + '|' + dia] || []).some(function (x) { return x.s === 'jes' && x.l === turno; }); };
+      if (est.lote.turno === 'A') return temJes(d - 1, 'B') ? 'anterior' : '';
+      return temJes(d, 'A') ? 'mesmo' : '';
     }
     function trava(id, d) {
       var L = est.lote, a = AFASTADO[id], xs = cel[id + '|' + d] || [];
       if (a && d >= a[0] && d <= a[1]) return 'afastado (férias, 10 a 14/12)';
       if (xs.some(function (x) { return x.l === L.turno; })) return 'já está de serviço neste horário';
       var em = emenda(id, d);
-      if (em === 'anterior') return 'emenda: sai às 7h do serviço da noite do dia ' + (d - 1) + ' e entraria às 7h. Emenda não permitida em Regras do processo';
-      if (em === 'mesmo') return 'emenda: sairia às 19h e entra às 19h no serviço da noite. Emenda não permitida em Regras do processo';
+      if (em === 'anterior') return 'emenda: sai às 7h do JES da noite do dia ' + (d - 1) + ' e entraria às 7h no Pronto. PJES antes do Pronto não é permitido em Regras do processo';
+      if (em === 'mesmo') return 'emenda: sai às 19h do JES deste dia e entraria às 19h no Pronto. PJES antes do Pronto não é permitido em Regras do processo';
       if (L.serv === 'jes' && !VOLUNT_JES[id]) return 'não tem o cadastro de voluntário JES';
       if (L.serv === 'jes' && L.cota - feitos('escalou') <= 0) return 'a cota de JES de dezembro acabou';
       return '';
@@ -174,7 +176,7 @@
       raiz.classList.toggle('modo', est.modo); raiz.classList.toggle('com-janela', est.registrar || !!(est.lote && est.lote.perguntaQ)); raiz.classList.toggle('lote', !!est.lote);
       var logAberto = est.lote && est.lote.verLog;
       raiz.innerHTML = '<header class="pm-cab"><h3>Grade geral</h3>' + (est.modo ? '<button type="button" class="botao principal" data-registrar>' + ic('mais') + 'Registrar permuta</button>' : '') + '</header>' +
-        '<div class="pm-barra"><ul class="pm-leg" aria-label="Legenda"><li><span class="pm-q" style="background:var(--pronto)">A</span>Pronto</li><li><span class="pm-q" style="background:var(--jes)">A</span>JES</li><li><span class="pm-tr"></span>Afastado</li><li><span class="' + (raiz.dataset.marca === 'triangulo' ? 'tri' : 'set') + '"></span>Permuta</li>' + (est.modo ? '<li><span class="pend"></span>Permuta pendente</li>' : '') + (est.lote ? '<li><span class="leg-lote"></span>Feito neste lote</li><li><span class="leg-trav"></span>Travada</li>' + (est.lote.acao === 'escalar' && est.lote.turno === 'A' ? '<li><span class="leg-emenda"></span>Emenda</li>' : '') : '') + '</ul>' +
+        '<div class="pm-barra"><ul class="pm-leg" aria-label="Legenda"><li><span class="pm-q" style="background:var(--pronto)">A</span>Pronto</li><li><span class="pm-q" style="background:var(--jes)">A</span>JES</li><li><span class="pm-tr"></span>Afastado</li><li><span class="' + (raiz.dataset.marca === 'triangulo' ? 'tri' : 'set') + '"></span>Permuta</li>' + (est.modo ? '<li><span class="pend"></span>Permuta pendente</li>' : '') + (est.lote ? '<li><span class="leg-lote"></span>Feito neste lote</li><li><span class="leg-trav"></span>Travada</li>' + (est.lote.acao === 'escalar' && est.lote.serv === 'pronto' ? '<li><span class="leg-emenda"></span>PJES antes do Pronto</li>' : '') : '') + '</ul>' +
         '<span class="pm-botoes"><button type="button" class="botao secundario pm-modo" data-liga-lote aria-pressed="' + !!est.lote + '">Em lote</button>' +
         '<button type="button" class="botao secundario pm-modo" data-modo aria-pressed="' + est.modo + '">Permutas' + (pendentes() ? '<span class="n" aria-label="' + pendentes() + ' pendente">' + pendentes() + '</span>' : '') + '</button></span></div>' +
         (est.lote ? faixaDoLote() : '') +
@@ -273,6 +275,7 @@
       if (op.lote === 'cada') est.lote.vaga = 'cada';
       if (op.lote === 'feito' || op.lote === 'historico') { escalar('ramalho|3', 'Sem função'); escalar('almeida|7', 'Sem função'); }
       if (op.lote === 'historico') { escalar('tavares|2', 'Socorrista da APH'); est.lote.log[0].desfeito = false; est.lote.verLog = true; }
+      if (op.lote === 'emenda') { est.lote.serv = 'pronto'; est.lote.turno = 'A'; }
       if (op.lote === 'qualquer') { est.lote.acao = 'remover'; est.lote.serv = 'pronto'; est.lote.perguntaQ = true; }
       if (op.lote === 'cada') est.lote.menu = { k: 'nunes|5', tipo: 'vaga' };
       if (op.lote === 'acumula') { est.lote.acao = 'remover'; est.lote.serv = 'pronto'; est.lote.menu = { k: 'ramalho|9', tipo: 'acumula' }; }
