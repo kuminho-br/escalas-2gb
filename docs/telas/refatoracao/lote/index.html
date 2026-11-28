@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escalar em lote</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../permutas/permutas.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Escalar e remover em lote</h1>
+  <p>Na Grade geral, escolher um serviço e um turno e ir clicando nas células: cada clique escala (ou tira) aquele militar naquele dia, na hora. Quem não pode ser escalado tem a célula travada, com o motivo. Desenhado junto com as Permutas, na mesma Grade.</p>
+  <p class="menor">Versão 1, para a sua revisão (pedido de 28/11/2026, item 11 do pool da VALIDAÇÃO). A Grade é a mesma amostra da área Permutas (14 dias, 8 militares). Nomes e datas fictícios.</p>
+</header>
+
+<section class="bloco largo" id="escalar">
+  <div class="regra">
+    <h2>1. Escalar em lote</h2>
+    <p>"Em lote", ao lado de "Permutas", abre uma faixa entre a legenda e a tabela: Escalar ou Remover, o serviço, o turno e a vaga. Os campos não têm rótulo em cima: cada caixa diz o que é ("Serviço: JES"). Cada célula livre mostra um encaixe tracejado; clicar escala ali, na hora, sem perguntar. A faixa conta o que foi feito, mostra o que resta da cota, e tem "Desfazer" (abre o histórico do lote) e "Concluir".</p>
+    <p><b>PJES antes do Pronto.</b> Quem tira um serviço do tipo PJES (JES é uma espécie) não pode emendar com um Pronto ou um Saldo: se o PJES termina às 7h, o Pronto das 7h trava. O inverso, tirar Pronto ou Saldo e depois um PJES, é permitido. A trava aparece como um contorno só, contínuo, envolvendo os dois serviços, e a regra vira o parâmetro "Permitir PJES antes do Pronto ou do Saldo?" em Regras do processo, hoje em Não. Escalando um JES, nada disso trava.</p>
+    <p class="nota"><b>Muda o comportamento:</b> a célula trava. Hoje o painel do dia não bloqueia nada; no lote, afastamento, choque, voluntariado, CNH e cota travam a célula (decidido por você). A trava é só do lote: o painel do dia continua como é, e o escalante nunca fica impedido de fechar a escala.</p>
+    <p class="nota">Experimente: com JES, turno A, clique em três células livres. Na terceira, a cota de dezembro acaba e o resto trava. Passe o mouse numa célula hachurada (ou no contorno vermelho claro, que é o PJES antes do Pronto) para ver o motivo; no celular, toque nela e o motivo aparece na faixa.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-lote="escalar"></div><figcaption>Computador: JES, turno A (7h às 19h), vaga sem função. Hachuradas: afastado, já de serviço no horário ou sem o cadastro de voluntário JES. </figcaption></figure>
+    <figure><div class="pm" data-pm data-lote="emenda"></div><figcaption>Pronto, turno A: o contorno contínuo envolve o JES da noite do dia 9 (termina às 7h) e o Pronto do dia 10 que começaria às 7h. No dia 12, o JES das 7h às 19h trava o Pronto B das 19h (o contorno cobre só a célula, porque os dois serviços são do mesmo dia).</figcaption></figure>
+    <figure class="medio"><div class="pm" data-pm data-lote="feito"></div><figcaption>768 px: dois já escalados neste lote (contorno vinho); resta 1 da cota.</figcaption></figure>
+    <figure class="celular"><div class="pm" data-pm data-lote="escalar"></div><figcaption>Celular, 390 px: a faixa empilha; tocar numa célula travada escreve o motivo na faixa.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="vaga">
+  <div class="regra">
+    <h2>2. Escolher a vaga a cada clique</h2>
+    <p>Com a vaga em "Escolher a cada clique", o clique abre, colado na célula, um menu de plaquinhas: uma por vaga livre daquele dia em que o militar cabe, com "Sem função" em primeiro (tracejada). Sem título e sem "Cancelar": o nome e o dia já estão na Grade, e clicar fora (ou Esc) fecha sem gravar. Escolher grava e fecha.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-lote="cada"></div><figcaption>O menu de 3º SGT NUNES no dia 5.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="remover">
+  <div class="regra">
+    <h2>3. Remover em lote</h2>
+    <p>Em "Remover", acendem só os serviços daquele serviço e turno (contorno tracejado); o resto apaga. Clicar tira na hora. Se o militar tem mais de um serviço no mesmo dia, as plaquinhas perguntam qual sai (ou os dois).</p>
+    <p><b>"Qualquer serviço":</b> uma caixa na faixa liga um modo em que todo serviço acende e o clique tira o que estiver na célula. Antes de ligar, um aviso explica o risco e pede confirmação.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-lote="remover"></div><figcaption>Pronto, turno A.</figcaption></figure>
+    <figure><div class="pm" data-pm data-lote="acumula"></div><figcaption>2º SGT RAMALHO, no dia 9, está no Pronto A e no JES B: as plaquinhas perguntam.</figcaption></figure>
+    <figure><div class="pm" data-pm data-lote="qualquer"></div><figcaption>Ao marcar "Qualquer serviço", o aviso do risco.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="historico">
+  <div class="regra">
+    <h2>4. Desfazer: o histórico do lote</h2>
+    <p>"Desfazer", na faixa, abre à direita o histórico do lote: cada clique numa linha (quem, que dia, que serviço, que vaga), o mais novo em cima, cada um com o seu "Desfazer". Embaixo, "Desfazer tudo". Vale para escalar e para remover; o que foi desfeito fica riscado na lista.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-lote="historico"></div><figcaption>Três escalados neste lote, com o histórico aberto.</figcaption></figure>
+    <figure class="celular"><div class="pm" data-pm data-lote="historico"></div><figcaption>Celular: o histórico aparece em cima da Grade.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco" id="emenda">
+  <div class="regra">
+    <h2>5. PJES antes do Pronto, em Regras do processo</h2>
+    <p>Um parâmetro novo, no mesmo formato dos outros (herdado e com vigência por mês).</p>
+  </div>
+  <div class="prancha"><div class="peca"><div class="pm-solta" style="max-width:760px"><div class="pm-cartao"><div class="pm-param"><span><b>Permitir PJES antes do Pronto ou do Saldo?</b><span class="nova">nova</span><small>Desde dezembro de 2026 · vem do 2º GB. A regra é do tipo de serviço (PJES), não de um serviço cadastrado. O inverso, Pronto ou Saldo e depois PJES, é sempre permitido.</small></span><span class="valor">Não</span><button type="button" class="botao secundario">Mudar</button></div></div></div></div></div>
+</section>
+
+<section class="bloco" id="convivencia">
+  <div class="regra">
+    <h2>Lote e Permutas na mesma Grade</h2>
+    <p>Os dois botões ficam juntos ao lado da legenda. Ligar um desliga o outro (decidido por você), porque os dois mudam o que a Grade mostra. A marca da permuta no quadradinho continua sempre à vista, inclusive no lote.</p>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Item</th><th scope="col" class="quebra">Como fica</th><th scope="col" class="quebra">De onde vem</th></tr></thead>
+        <tbody>
+          <tr><td>Escalar clicando</td><td class="quebra">Serviço e turno escolhidos na faixa; cada clique grava na hora, sem confirmação. <b>Comportamento novo.</b></td><td class="quebra">Decisão sua (item 11).</td></tr>
+          <tr><td>Célula travada</td><td class="quebra">Hachurada e apagada, sem clique; o motivo na dica e, no toque, na faixa. <b>Muda o comportamento</b> (hoje nada trava).</td><td class="quebra">Decisão sua. O motivo na faixa, no toque, é proposta (no lugar do toque longo).</td></tr>
+          <tr><td>Cores das células</td><td class="quebra">Sem verde nem vermelho: encaixe tracejado para a livre, hachura para a travada, contorno vinho para o feito no lote.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
+          <tr><td>Vaga</td><td class="quebra">"Sem função" (padrão) ou "Escolher a cada clique", com plaquinhas coladas na célula; clicar fora fecha.</td><td class="quebra">Decisão sua de 28/11 (menu enxuto, de plaquinhas).</td></tr>
+          <tr><td>Remover</td><td class="quebra">Acende o serviço e o turno escolhidos; com outro serviço no dia, pergunta se sai dos dois.</td><td class="quebra">Decisão sua; a pergunta é proposta da VALIDAÇÃO.</td></tr>
+          <tr><td>Cota</td><td class="quebra">A faixa mostra quanto resta; acabou, as células travam com o motivo.</td><td class="quebra">Proposta da VALIDAÇÃO.</td></tr>
+          <tr><td>Desfazer e Concluir</td><td class="quebra">"Desfazer" abre o histórico, com desfazer por clique e "Desfazer tudo"; "Concluir" fecha o lote e diz quantos foram feitos.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
+          <tr><td>PJES antes do Pronto</td><td class="quebra">Trava com um desenho contínuo nos dois serviços; vira o parâmetro "Permitir PJES antes do Pronto ou do Saldo?" (hoje Não). <b>Parâmetro novo.</b></td><td class="quebra">Decisão sua de 28/11.</td></tr>
+          <tr><td>Qualquer serviço</td><td class="quebra">No Remover, tira o que estiver na célula; liga só depois do aviso do risco.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que preciso que você decida</h2>
+  <ul>
+    <li><b>Toque no celular:</b> no lugar do toque longo, tocar na célula travada escreve o motivo na faixa (ela não tem clique mesmo). Serve?</li>
+    <li><b>Os rótulos dos campos:</b> entendi "o texto em cima do botão" como os rótulos acima das caixas (Serviço, Turno, Vaga), que saíram e foram para dentro de cada caixa. Era isso?</li>
+  </ul>
+  <p>Fechadas as telas, a VALIDAÇÃO leva o pacote à PLANEJAMENTO, junto com as Permutas. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="../pecas.js"></script>
+<script src="../permutas/permutas.js"></script>
+<script>
+(function () {
+  'use strict';
+  document.querySelectorAll('[data-pm]').forEach(function (r) { r.dataset.marca = 'setas'; window.Permutas.montar(r, { nivel: 'gestor', lote: r.dataset.lote }); });
+})();
+</script>
+</body>
+</html>

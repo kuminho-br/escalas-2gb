@@ -15,6 +15,12 @@
 .area-linha .pedido a{color:var(--tinta);text-decoration:underline;text-underline-offset:3px}
 .area-linha .estado{grid-column:2;grid-row:1;justify-self:end}
 .etiqueta.feita{background:var(--tinta);border-color:transparent;color:var(--claro)}
+.filtro-estado{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filtro-estado button{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);color:var(--tinta);font:500 var(--t13)/1 var(--texto);cursor:pointer}
+.filtro-estado button:hover{border-color:var(--encaixe)}
+.filtro-estado button[aria-pressed="true"]{border-color:var(--tinta);box-shadow:0 0 0 1px var(--tinta)}
+.filtro-estado button > span:last-child{color:var(--apagado);font-weight:600}
+.area-linha[hidden]{display:none}
 .legenda-de-estado{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:var(--t13);color:var(--apagado)}
 .legenda-de-estado span{display:inline-flex;align-items:center;gap:8px}
 .fecho code{font:inherit;font-weight:500;overflow-wrap:anywhere}
@@ -36,21 +42,22 @@
 
 <section class="bloco largo" id="areas">
   <div class="prancha">
-    <p class="legenda-de-estado">
-      <span><span class="etiqueta falta">Em revisão por você</span>espera a sua aprovação</span>
-      <span><span class="etiqueta feita">Aprovada</span>pode ir para o plano</span>
-      <span><span class="etiqueta neutra">Por fazer</span>ainda sem mockup</span>
-    </p>
+    <div class="filtro-estado" role="group" aria-label="Mostrar as áreas" data-filtro-estado>
+      <button type="button" data-f="todas" aria-pressed="true">Todas <span></span></button>
+      <button type="button" data-f="fazer" aria-pressed="false"><span class="etiqueta neutra">Por fazer</span><span></span></button>
+      <button type="button" data-f="revisao" aria-pressed="false"><span class="etiqueta falta">Em revisão por você</span><span></span></button>
+      <button type="button" data-f="aprovada" aria-pressed="false"><span class="etiqueta feita">Aprovada</span><span></span></button>
+    </div>
     <div class="sup areas">
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><a href="diretrizes-gerais/index.html">Diretrizes gerais</a></h3>
-        <span class="estado etiqueta feita">Aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 1</span>
         <p>A identidade, as cores, a letra, a forma, os ícones, a placa e o encaixe, os componentes, a resposta do sistema e a moldura da tela. Vale para todas as telas.</p>
         <p class="pedido"><b>Já pedido por você:</b> patente sem "BM", o botão de ações da placa sempre à mostra, menu com ícones e o topo do menu com o brasão e o nome da unidade escolhida.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Grade geral</h3>
         <span class="estado etiqueta neutra">Por fazer, é a próxima</span>
         <p>O mês inteiro à vista, os totais compactos e o painel do dia por cima da tabela.</p>
@@ -58,21 +65,21 @@
         <p class="pedido"><b>Já decidido para a entrega 6.46</b> (DESIGN, a pedido seu, 24/11/2026): a <a href="diretrizes-gerais/index.html#tabela-com-rolagem">fronteira da rolagem</a> é uma linha de 2 px na cor do encaixe, contínua, à direita da coluna do militar, embaixo do cabeçalho das datas e, na tela larga, à esquerda de PJES. Na célula do militar, a matrícula fica à esquerda e a barra da cota de saldo encostada à direita. As equipes viram um <a href="diretrizes-gerais/index.html#grupo-de-filtro">grupo de filtro</a> com o rótulo "Equipe"; a marcada fica em tinta, com visto. "Adm" passa a "ADM".</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><span class="tipo">Tela</span><a href="escala-e-efetivo/index.html#escala-do-mes">Escala do mês</a></h3>
-        <span class="estado etiqueta feita">Versão 1 aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 1</span>
         <p>O mês inteiro numa tela, com os dias um depois do outro, e a escolha do militar para cada vaga.</p>
         <p class="pedido"><b>Já pedido por você:</b> todos os dias na mesma tela, com os turnos em colunas, e um cartão por guarnição em cada turno, que reúne a equipe que sai junta na viatura naquele turno.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><span class="tipo">Tela</span><a href="escala-e-efetivo/index.html#efetivo">Efetivo por dia</a></h3>
-        <span class="estado etiqueta feita">Versão 1 aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 1</span>
         <p>Quem está de serviço num dia, com as mesmas placas e cartões da Escala do mês.</p>
         <p class="pedido"><b>Pedido por você</b> (28/11, entrega 6.76): dar função arrastando, nas duas telas, na mesma área da Escala do mês; a faixa "Alocados sem função" em cima dos cartões, encolhendo até sumir; no celular, tocar no militar e depois na vaga; "Escolher militar" em abas, continuando janela flutuante. <b>Aprovada por você</b> em 28/11/2026, com "Alocados sem função" nas duas telas, a linha tracejada entre os turnos e Desfazer em todo movimento; entra no site na entrega 6.76.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Escala dos oficiais</h3>
         <span class="estado etiqueta neutra">Por fazer</span>
         <p>A escala do mês dos oficiais e o painel de Cotas, na moldura nova.</p>
@@ -80,48 +87,62 @@
         <p class="pedido"><b>Já decidido:</b> as etapas do mês numa linha de processo com setas: Participantes e cotas, Escolhas, Escala fechada e Mês encerrado. A ação do próximo passo fica sobre a seta que sai do passo atual; no celular, em coluna (PLANEJAMENTO, a pedido do usuário, 23/11/2026).</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Voluntariado e Cotas</h3>
         <span class="estado etiqueta neutra">Por fazer</span>
         <p>O voluntariado por faixa de horário e as cotas de cada serviço no mês.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Pecúlio</h3>
         <span class="estado etiqueta neutra">Por fazer</span>
         <p>Os dados de contato, os aniversariantes, as pendências do cadastro e a importação da planilha.</p>
         <p class="pedido"><b>Já decidido:</b> a linha da lista em três linhas. Patente (13 px, apagada) e nome de guerra (17 px, estreita); o nome completo em 15 px, em tinta; e os dados (matrícula, telefone e e-mail) em etiquetas neutras com ícone. O dado que falta vira etiqueta âmbar ("Sem telefone"). Sem uma cor por tipo de dado (PLANEJAMENTO, com aval do usuário, 23/11/2026).</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><a href="grade-geral/index.html">Grade geral e menu lateral</a></h3>
-        <span class="estado etiqueta feita">Versão 3 aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 3</span>
         <p>A Grade inteira redesenhada, com o menu lateral largo. O que é normal fica calado e o que foge do normal fala alto.</p>
         <p class="pedido"><b>Já pedido por você</b> (26/11): redesenhar a Grade para o melhor uso; a borda da área que rola mais grossa e escura; o menu no modelo do mockup, com os itens de hoje; os afastados marcados com um traço; a célula inteira do nome clicável. <b>Respondido por você</b> (26/11): os cinco pontos da versão 1, com o menu que se esconde de vez e a tela cheia no celular; o expediente fica na cor cadastrada. Na versão 3, também respondido: os botões do menu no alto, a tela cheia no computador e a dica do Shift. <b>Aprovada por você</b> em 26/11/2026, com o tracejado âmbar no afastado; entra no site na entrega B, depois da 6.61 e da 6.67.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><a href="pesquisar/index.html">Pesquisar militares</a></h3>
-        <span class="estado etiqueta feita">Versão 2 aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 2</span>
         <p>A busca de qualquer militar da corporação, a seleção para a atualização em lote e a exportação para o Excel.</p>
         <p class="pedido"><b>Já pedido por você</b> (26/11): "Selecionados" num painel lateral, com a matrícula e o agrupamento; "Exportar" perto de "Importar"; um botão só, "Critérios de pesquisa", com o nome completo desligado; e a marca âmbar dos critérios em uso. <b>Aprovada por você</b> em 26/11/2026, com o campo na barra, o agrupamento só no painel e "Importar" nesta tela; entra no site na entrega 6.63.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="revisao">
+        <h3><span class="tipo">Tela</span><a href="lote/index.html">Escalar e remover em lote</a></h3>
+        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
+        <p>Na Grade geral, escolher serviço e turno e ir clicando nas células para escalar ou tirar; a célula de quem não pode fica travada, com o motivo. Junto com as Permutas, na mesma Grade.</p>
+        <p class="pedido"><b>Pedido por você</b> (28/11, item 11 do pool da VALIDAÇÃO): serviço e turno, clicar nas células; quem não pode tem a célula travada; a vaga num menu flutuante; o lote também remove. <b>Respondido por você:</b> sem verde nem vermelho nas células; o lote e o modo Permutas desligam um ao outro; o PJES antes do Pronto ou do Saldo vira parâmetro, com desenho contínuo; plaquinhas no lugar do menu; "Qualquer serviço" no Remover, com aviso; o histórico com desfazer por clique.</p>
+      </div>
+
+      <div class="area-linha" data-estado="revisao">
+        <h3><a href="permutas/index.html">Permutas</a></h3>
+        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
+        <p>A marca da permuta na Grade, o modo Permutas com o painel, o registro e a autorização, a nota no Efetivo do dia, o pedido do militar com o aceite do colega, as configurações, o endereço da unidade e o documento para o SEI.</p>
+        <p class="pedido"><b>Pedido por você</b> (28/11, regras fechadas com a VALIDAÇÃO): as três etapas; o pedido do militar no serviço, na Minha escala. <b>Respondido por você</b> (28/11): as setas ⇄ como marca; a contagem de pendentes no botão; o endereço na Estrutura; "Aguardando aprovação"; sem o aviso das 48 horas; o documento na letra do SEI.</p>
+      </div>
+
+      <div class="area-linha" data-estado="fazer">
         <h3>Militares e ficha</h3>
         <span class="estado etiqueta neutra">Por fazer</span>
         <p>A lista com filtro de pendências e a ficha com um salvar só, numa barra parada embaixo. O campo que falta aparece marcado, com a orientação.</p>
         <p class="pedido"><b>Já decidido:</b> a linha da lista em três linhas. Patente (13 px, apagada) e nome de guerra (17 px, estreita); o nome completo em 15 px, em tinta; e os dados (matrícula, jornada e equipe, CNH como "Motorista B") em etiquetas neutras com ícone. O dado que falta vira etiqueta âmbar ("Sem telefone"). Sem uma cor por tipo de dado (PLANEJAMENTO, com aval do usuário, 23/11/2026).</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="revisao">
         <h3><a href="historico-de-rastreio/index.html">Histórico de rastreio</a></h3>
-        <span class="estado etiqueta falta">Em revisão por você</span>
+        <span class="estado etiqueta falta">Versão 1 em revisão por você</span>
         <p>Uma seção da ficha do militar: o quadro "Hoje", com a lotação, a equipe, a jornada, o quadro e a situação, e a linha do tempo das mudanças, com a data e quem fez.</p>
         <p class="pedido"><b>Já pedido por você:</b> mais espaço entre as situações; recolhida, só a unidade e a jornada ao lado do título, e aberta, nada; a linha do tempo à esquerda fica; os afastamentos saem dela e ficam só na seção Afastamentos.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Configurações e Estrutura</h3>
         <span class="estado etiqueta neutra">Por fazer</span>
         <p>Duas partes. O painel geral, aberto por um cartão "Configurações" na tela inicial: Minhas preferências, Estrutura, Tipos de unidade, Postos e graduações, Funções, Situações, Tipos de afastamento e Quem vê o quê. E as Configurações da escala, no módulo de escalas: Regras do processo, Voluntariado, Modelos de guarnição e Meta de ativação. Cada pessoa vê só o que o seu nível permite; o militar comum vê só as preferências.</p>
@@ -129,28 +150,28 @@
         <p class="pedido"><b>Já decidido por você</b> (23/11/2026): a árvore genérica e a divisão das configurações em duas. Entra nas entregas 6.25 e 6.26 sem mockup; a implementação adequa com estas diretrizes.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><a href="tela-inicial/index.html">Tela inicial</a> e moldura</h3>
-        <span class="estado etiqueta feita">Versão 3 aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 3</span>
         <p>A cena de combate menor, com a saudação, os próximos serviços e os avisos dentro dela; embaixo, os atalhos dos módulos e o próximo serviço. Da moldura: o menu (com "Configurações da escala" no módulo de escalas), o topo, o seletor de unidade e o roteiro de preparação da primeira escala.</p>
         <p class="pedido"><b>Já pedido por você:</b> o brasão e o nome do topo do menu acompanham a unidade escolhida. O desenho do topo já está nas diretrizes gerais.</p>
         <p class="pedido"><b>Versão 2 aprovada por você</b> em 24/11/2026; a cena menor e os atalhos já estão no site (entrega 6.42). <b>Versão 3 aprovada por você</b> em 26/11/2026: os cartões dos próximos serviços, a cena até 400 px, o cabeçalho novo com o nome "Sistema de Gestão - 2º GB" e a unidade em degraus. Entra no site em três entregas: a cena e os cartões (6.55), os avisos (6.56) e o cabeçalho (6.61).</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="aprovada">
         <h3><a href="entrada/index.html">Entrada</a></h3>
-        <span class="estado etiqueta feita">Versão 2 aprovada</span>
+        <span class="estado etiqueta feita">Aprovada na versão 2</span>
         <p>O login e a animação das mangueiras, do clique em Entrar até a tela inicial. A versão 1 foi aprovada em 22/11/2026 e está no site (entregas 6.4 e 6.14).</p>
         <p class="pedido"><b>Aprovado por você em 26/11/2026</b> (pedidos de 23, 25 e 26/11): a foto nova do quartel só no fundo do login, com a marca fora das bandeiras e do céu aberto, um enquadramento por plataforma; mais brasas (um terço a menos que na primeira revisão, pedido de 26/11), três em cada quatro esfriando até virar cinza, sumindo em 4 s; mais fracas sobre a saudação; e o pouso no quadro da tela inicial, agora com teto de 400 px.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Turnos, Escalas e Feriados</h3>
         <span class="estado etiqueta neutra">Por fazer</span>
         <p>Os cadastros da seção. Não ganham mockup próprio se as diretrizes gerais bastarem.</p>
       </div>
 
-      <div class="area-linha">
+      <div class="area-linha" data-estado="fazer">
         <h3>Consulta no celular</h3>
         <span class="estado etiqueta neutra">Por fazer, com a fase 7</span>
         <p>A Visualização de escalas e a Minha escala, para todos os militares. Nascem primeiro no celular.</p>
@@ -170,3 +191,15 @@
 </div>
 
 <script src="pecas.js"></script>
+<script>
+/* o filtro do alto: por fazer, em revisão por você, aprovada (pedido do usuário, 28/11) */
+(function () {
+  var grupo = document.querySelector("[data-filtro-estado]"), areas = [].slice.call(document.querySelectorAll(".area-linha[data-estado]"));
+  [].forEach.call(grupo.querySelectorAll("button"), function (b) { var f = b.dataset.f; b.lastElementChild.textContent = f === "todas" ? areas.length : areas.filter(function (a) { return a.dataset.estado === f; }).length; });
+  grupo.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    [].forEach.call(grupo.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    areas.forEach(function (a) { a.hidden = b.dataset.f !== "todas" && a.dataset.estado !== b.dataset.f; });
+  });
+})();
+</script>
