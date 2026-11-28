@@ -2,7 +2,7 @@
 // (`PlacaPegavel`) e onde se solta (`AlvoDaVaga`, `AlvoSemFuncao`). O arraste usa Pointer Events, sem biblioteca.
 import { useQueryClient } from '@tanstack/react-query';
 import { textoFaixa, type Movimento } from 'contratos';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -51,7 +51,7 @@ const vaga = (l: { guarnicaoId: string; funcaoId: string } | null) => (l ? { gua
 /**
  * O provedor: guarda quem está pego e cuida do arraste. `aoMudar` relê os dados da tela (a escala mudou enquanto a pessoa mexia).
  */
-export function DarFuncao({ aoMudar, children }: { aoMudar: () => void; children: ReactNode }) {
+export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => void; /** um botão a mais na barra "Escolha a vaga para…" (o Efetivo por dia põe "Ver alocações"); recebe quem está pego e como soltá-lo */ barraExtra?: (pego: Pegavel, cancelar: () => void) => ReactNode; children: ReactNode }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const [pego, setPego] = useState<Pegavel | null>(null);
@@ -248,6 +248,7 @@ export function DarFuncao({ aoMudar, children }: { aoMudar: () => void; children
           <p className="min-w-0">
             Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
           </p>
+          {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
         </div>
       )}
@@ -278,18 +279,21 @@ export function DarFuncao({ aoMudar, children }: { aoMudar: () => void; children
  * Envolve a placa de quem pode ser pego. Mouse e caneta: apertar e mover mais de 6 px arrasta. Toque: segurar 380 ms arrasta (mexer 8 px antes é rolagem). Clique ou toque curto:
  * pega (modo de tocar). Teclado: a placa recebe foco, Enter ou Espaço pega. `parada` é a dica de quem não se pega (a placa fica como está, sem gesto).
  */
-export function PlacaPegavel({ pegavel, parada, children, className }: { pegavel: Pegavel; parada?: string; children: ReactNode; className?: string }) {
+export function PlacaPegavel({ pegavel, parada, children, className, style }: { pegavel: Pegavel; parada?: string; children: ReactNode; className?: string; style?: CSSProperties }) {
   const d = usar();
   if (parada) {
     return (
-      <div data-parada title={parada} aria-description={parada} className={className}>
+      <div data-parada title={parada} aria-description={parada} className={className} style={style}>
         {children}
       </div>
     );
   }
   const ehPego = d.pego?.alocacaoId === pegavel.alocacaoId;
-  // o menu da placa e os botões dela não começam arraste
-  const dosBotoes = (e: { target: EventTarget }) => (e.target as HTMLElement).closest('button, a, input, select, textarea, [role=menuitem]');
+  // o menu da placa e os botões dela não começam arraste (a própria placa, `data-placa`, mesmo sendo um botão, é o que se pega)
+  const dosBotoes = (e: { target: EventTarget }) => {
+    const b = (e.target as HTMLElement).closest('button, a, input, select, textarea, [role=menuitem]');
+    return b !== null && !b.hasAttribute('data-placa');
+  };
   const aoApertar = (e: PointerEvent) => {
     if (e.button > 0 || dosBotoes(e) || d.modo === 'tocar') return;
     d.comecarGesto(e, pegavel);
@@ -317,6 +321,7 @@ export function PlacaPegavel({ pegavel, parada, children, className }: { pegavel
       onClick={aoClicar}
       onKeyDown={aoTeclar}
       className={cn('cursor-grab touch-none rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta data-[pego]:opacity-40', className)}
+      style={style}
     >
       {children}
     </div>
@@ -332,7 +337,7 @@ const useChave = () => useRef(`alvo-${++contador}`).current;
  * Uma vaga onde se solta. Com alguém pego: onde ele cabe fica acesa ("Soltar aqui" na vazia, "Trocar" na ocupada), onde não cabe fica apagada, com o motivo na dica, e não aceita soltar.
  * Com alguém pego, o clique solta (a vaga vazia não abre o "Escolher militar").
  */
-export function AlvoDaVaga({ alvo, children, className }: { alvo: Alvo; children: ReactNode; className?: string }) {
+export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; children: ReactNode; className?: string; style?: CSSProperties }) {
   const d = usar();
   const chave = useChave();
   const { registrar } = d;
@@ -356,6 +361,7 @@ export function AlvoDaVaga({ alvo, children, className }: { alvo: Alvo; children
       title={estado === 'nao' ? (motivo ?? undefined) : undefined}
       aria-description={estado === 'nao' ? (motivo ?? undefined) : undefined}
       onClickCapture={aoClicarNaCaptura}
+      style={style}
       className={cn(
         'relative rounded-controle',
         'data-[estado=nao]:cursor-not-allowed data-[estado=nao]:opacity-40',

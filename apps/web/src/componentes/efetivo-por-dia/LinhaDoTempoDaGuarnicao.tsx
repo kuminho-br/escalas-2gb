@@ -1,7 +1,9 @@
 import type { FuncaoNoEfetivo, GuarnicaoNoEfetivo, TrechoNoEfetivo } from 'contratos';
 import { useState } from 'react';
+import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
+import { MSG_TIRE_O_ACUMULO, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { posicao, type Janela } from '@/lib/efetivo';
 import type { CSSProperties } from 'react';
 import { textoMinutos } from '@/lib/turnos';
@@ -10,6 +12,8 @@ import { cn } from '@/lib/utils';
 export type AcoesDaLinha = {
   /** Numa unidade só de consulta: a vaga e o trecho ocupado são só para ver (nada para clicar). */
   soLeitura?: boolean;
+  /** Quem pode escalar dá função arrastando (6.76): as vagas e os trechos viram alvos, e o trecho de uma alocação só se pega. O provedor `DarFuncao` fica em volta da tela. */
+  dar?: boolean;
   aoClicarVaga?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
   aoClicarOcupado?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
 };
@@ -23,7 +27,10 @@ export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
   return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}` : `${funcao}: vaga ${faixa(t)}`;
 }
 
-function Trecho({ funcao, t, janela, acoes }: { funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; janela: Janela; acoes: AcoesDaLinha }) {
+const DICA_EMENDA = 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.';
+
+function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; janela: Janela; acoes: AcoesDaLinha }) {
+  const { pego } = useDarFuncao();
   const estilo = { left: posicao(janela, t.inicio), width: `calc(${posicao(janela, t.fim)} - ${posicao(janela, t.inicio)})` };
   // o trecho mede a própria largura (container query): o horário e a etiqueta só aparecem quando cabem ao lado do nome, que nunca cede lugar a eles
   const base = '@container absolute inset-y-0 flex min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
@@ -42,8 +49,12 @@ function Trecho({ funcao, t, janela, acoes }: { funcao: FuncaoNoEfetivo; t: Trec
       </div>
     );
   }
+  const lugar = { guarnicaoId: g.guarnicaoId, funcaoId: funcao.funcaoId, lugar: `${funcao.funcao} da ${g.nome}`, cnhExigida: funcao.cnhExigida };
   if (!t.ocupante) {
-    return (
+    // com `dar`, a vaga é um alvo (precisa de uma escala e faixa por onde escalar); o que o pego quer é a opção da faixa dele, e sem ela a vaga apaga ("Outro turno")
+    const opcao = pego ? (t.opcoes.find((o) => o.escalaId === pego.escalaId && o.inicio === pego.inicio && o.fim === pego.fim) ?? t.opcoes[0]) : t.opcoes[0];
+    const comoAlvo = !!acoes.dar && !!opcao;
+    const botao = (
       <button
         type="button"
         aria-label={nomeDoTrecho(funcao.funcao, t)}
@@ -52,23 +63,51 @@ function Trecho({ funcao, t, janela, acoes }: { funcao: FuncaoNoEfetivo; t: Trec
         // a faixa só traz vagas até o mínimo da função: toda vaga aqui é obrigatória (a extra só existe na Escala do mês)
         data-obrigatoria
         // o mesmo desenho das vagas vazias da Escala do mês; sem estilo de cor: a cor de serviço é de quem já está escalado
-        className={cn(base, classeDoEncaixe(true), 'pl-2 text-apoio')}
-        style={estilo}
+        className={cn(comoAlvo ? semPosicao(base) : base, classeDoEncaixe(true), 'pl-2 text-apoio')}
+        style={comoAlvo ? undefined : estilo}
       >
         <span className="truncate">vaga</span>
         <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
       </button>
     );
+    if (!comoAlvo) return botao;
+    return (
+      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, inicio: opcao!.inicio, fim: opcao!.fim, ocupante: null }} className="absolute inset-y-0" style={estilo}>
+        {botao}
+      </AlvoDaVaga>
+    );
   }
   const o = t.ocupante;
-  return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
+  if (!acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
+  const a = o.alocacoes[0]!;
+  const pegavel: Pegavel = { alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, escalaId: a.escalaId, inicio: a.inicio, fim: a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar } };
+  // só o trecho de uma alocação, sem acúmulo, se pega: quem emenda turnos ou acumula se muda pela Escala do mês
+  const parada = o.acumulo || a.acumulaCom.length > 0 || a.acumuloId !== null ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > 1 ? DICA_EMENDA : undefined;
+  if (parada) {
+    return (
+      <PlacaPegavel pegavel={pegavel} parada={parada} className="absolute inset-y-0" style={estilo}>
+        <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro dica={`${faixa(t)}. ${parada}`} />
+      </PlacaPegavel>
+    );
+  }
+  const alvo: Alvo = { ...lugar, escalaId: a.escalaId, inicio: a.inicio, fim: a.fim, ocupante: pegavel };
+  return (
+    <AlvoDaVaga alvo={alvo} className="absolute inset-y-0" style={estilo}>
+      <PlacaPegavel pegavel={pegavel} className="h-full">
+        <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro pegavel />
+      </PlacaPegavel>
+    </AlvoDaVaga>
+  );
 }
+
+/** O trecho dentro de um alvo ou de uma placa que se pega: quem posiciona é o envoltório, e o trecho só o preenche. */
+const semPosicao = (base: string) => base.replace('absolute inset-y-0', 'h-full w-full');
 
 /**
  * O trecho ocupado: o horário não fica no texto visível (informação mais leve). Está no `title` (mouse), aparece ao focar (teclado) e
  * ao tocar (celular, onde não há "passar o mouse"), e sempre no nome acessível.
  */
-function TrechoOcupado({ funcao, t, o, base, estilo, acoes }: { funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; o: NonNullable<TrechoNoEfetivo['ocupante']>; base: string; estilo: CSSProperties; acoes: AcoesDaLinha }) {
+function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pegavel = false, dica }: { funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; o: NonNullable<TrechoNoEfetivo['ocupante']>; base: string; estilo?: CSSProperties; acoes: AcoesDaLinha; /** dentro de um alvo ou de uma placa que se pega (6.76) */ dentro?: boolean; /** o trecho que se pega: o clique é do dar função, e o nome acessível é o da placa que se pega */ pegavel?: boolean; dica?: string }) {
   const [mostrarHorario, setMostrarHorario] = useState(false);
   return (
     // o trecho é a placa do militar, no lugar e na largura do horário dele; sem o menu das ações: clicar abre as alocações do trecho
@@ -76,18 +115,18 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes }: { funcao: FuncaoNo
       onFocus={() => setMostrarHorario(true)}
       onBlur={() => setMostrarHorario(false)}
       onTouchStart={() => setMostrarHorario(true)}
-      className={cn(base, 'overflow-visible p-0')}
-      style={estilo}
+      className={cn(dentro ? semPosicao(base) : base, 'overflow-visible p-0')}
+      style={dentro ? undefined : estilo}
     >
       <Placa
         patente={o.posto}
         nome={o.nomeGuerra}
         servico={{ nome: o.servico.nome, cor: o.servico.cor }}
         servicoSoSeAmplo
-        aoClicar={acoes.soLeitura ? undefined : () => acoes.aoClicarOcupado?.(funcao, t)}
+        aoClicar={acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t)}
         role={acoes.soLeitura ? 'group' : undefined}
-        rotuloAcessivel={nomeDoTrecho(funcao.funcao, t)}
-        dica={faixa(t)}
+        rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
+        dica={dica ?? faixa(t)}
         extra={
           <>
             {o.acumulo && <span className="shrink-0 text-apoio text-apagado">acumula</span>}
@@ -117,7 +156,7 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
               <span aria-hidden className="hidden sm:block" />
             )}
             <div className="relative h-(--altura-controle) rounded-controle bg-tinta/5">
-              {linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} funcao={f} t={t} janela={janela} acoes={acoes} />)}
+              {linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} janela={janela} acoes={acoes} />)}
             </div>
           </div>
         )),

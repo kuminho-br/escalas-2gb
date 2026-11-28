@@ -6,7 +6,9 @@ import { useEffect, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaEfetivoDoDia, desativar, desfazerDesativacao, gravarMetaDoDia, voltarMetaAoPadrao } from '@/api/efetivo-do-dia';
 import { CotasRestantes } from '@/componentes/CotasRestantes';
+import { DarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { AdicionarGuarnicao } from '@/componentes/efetivo-por-dia/AdicionarGuarnicao';
+import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFuncao';
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
 import { EscolherHorarioDaVaga } from '@/componentes/efetivo-por-dia/EscolherHorarioDaVaga';
@@ -149,7 +151,7 @@ function EfetivoPorDia() {
       salvando,
     };
   };
-  return (
+  const corpo = (
     <Moldura titulo="Efetivo por dia">
       <div className="flex flex-wrap items-end gap-3">
         <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior" onClick={() => irPara(somarDias(data, -1))}>
@@ -191,6 +193,8 @@ function EfetivoPorDia() {
             )}
           </div>
           <CotasRestantes cotas={e.cotas} />
+          {/* 6.76: quem está sem função no dia, por turno; só quem pode escalar vê a faixa (é de onde se arrasta) */}
+          {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} />}
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}
           {e.guarnicoes.length === 0 ? (
             <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
@@ -201,7 +205,7 @@ function EfetivoPorDia() {
                   key={g.guarnicaoId}
                   g={g}
                   janela={janela}
-                  acoes={soConsulta ? { soLeitura: true } : { aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }) }}
+                  acoes={soConsulta ? { soLeitura: true } : { dar: true, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }) }}
                   meta={soConsulta ? undefined : controlesDa(g)}
                 />
               ))}
@@ -253,5 +257,36 @@ function EfetivoPorDia() {
         </>
       )}
     </Moldura>
+  );
+  // as alocações do trecho de quem está pego: "Ver alocações" abre o painel de antes (remover, ver os acúmulos), que o clique no trecho abria
+  const alocacoesDe = (alocacaoId: string) => {
+    for (const g of e?.guarnicoes ?? []) {
+      for (const f of g.funcoes) {
+        for (const linha of f.linhas) {
+          const trecho = linha.find((t) => t.ocupante?.alocacoes.some((a) => a.alocacaoId === alocacaoId));
+          if (trecho) return { funcao: f.funcao, trecho };
+        }
+      }
+    }
+    return null;
+  };
+  // quem pode escalar dá função arrastando (6.76); numa unidade só de consulta nada se arrasta
+  return soConsulta ? (
+    corpo
+  ) : (
+    <DarFuncao
+      aoMudar={() => void dados.refetch()}
+      barraExtra={(pego, cancelar) => {
+        const dele = alocacoesDe(pego.alocacaoId);
+        if (!dele) return null;
+        return (
+          <Button type="button" variant="secundario" size="sm" onClick={() => { cancelar(); setOcupado(dele); }}>
+            Ver alocações
+          </Button>
+        );
+      }}
+    >
+      {corpo}
+    </DarFuncao>
   );
 }

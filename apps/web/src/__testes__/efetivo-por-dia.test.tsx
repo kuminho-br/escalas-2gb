@@ -123,7 +123,8 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const aco = await screen.findByRole('region', { name: '1º ACO' });
     expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' })).toBeInTheDocument();
-    expect(within(aco).getByRole('button', { name: 'Motorista: SD BRAVO, 08h–20h, Pronto' })).toBeInTheDocument();
+    // quem tem um turno só se pega (6.76): a placa dele é um grupo, e não mais o botão que abria as alocações
+    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO' })).toBeInTheDocument();
     expect(within(aco).getByRole('button', { name: 'Motorista: vaga 20h–08h' })).toBeInTheDocument();
     // o nome da função só na primeira linha dela
     expect(within(aco).getAllByText('Motorista', { selector: '[data-funcao]' })).toHaveLength(1);
@@ -155,7 +156,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o trecho de um serviço que não é o Pronto traz o nome dele, só quando cabe', async () => {
     api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('CHARLIE', 480, 1200, undefined, JES)]] }] })] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const charlie = await screen.findByRole('button', { name: 'Auxiliar: SD CHARLIE, 08h–20h, JES' });
+    const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
     expect(within(charlie).getByText('JES')).toHaveClass('hidden', '@min-[14rem]:inline');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
@@ -165,16 +166,17 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o horário de um trecho ocupado não está no texto visível: aparece no title, ao focar e ao tocar', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
-    expect(within(alfa).queryByText('08h–08h')).toBeNull();
-    expect(alfa).toHaveAttribute('title', '08h–08h');
-    fireEvent.focus(alfa);
-    expect(within(alfa).getByText('08h–08h')).toBeInTheDocument();
-    fireEvent.blur(alfa);
-    expect(within(alfa).queryByText('08h–08h')).toBeNull();
+    // o BRAVO tem um turno só: a placa dele se pega (6.76), e o horário continua no title, ao focar e ao tocar
+    const bravo = (await screen.findByRole('group', { name: 'SD BRAVO, Motorista da ACO' })).querySelector('[data-placa]') as HTMLElement;
+    expect(within(bravo).queryByText('08h–20h')).toBeNull();
+    expect(bravo).toHaveAttribute('title', '08h–20h');
+    fireEvent.focus(bravo);
+    expect(within(bravo).getByText('08h–20h')).toBeInTheDocument();
+    fireEvent.blur(bravo);
+    expect(within(bravo).queryByText('08h–20h')).toBeNull();
     // o toque no celular: não há "passar o mouse", então o toque mostra o horário
-    fireEvent.touchStart(alfa);
-    expect(within(alfa).getByText('08h–08h')).toBeInTheDocument();
+    fireEvent.touchStart(bravo);
+    expect(within(bravo).getByText('08h–20h')).toBeInTheDocument();
   });
 
   it('o nome do militar nunca perde lugar: o trecho mede a própria largura e o nome é quem corta, com reticências', async () => {
@@ -192,8 +194,9 @@ describe('efetivo por dia: a linha do tempo', () => {
     const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
     expect(vagaDoAco.tagName).toBe('BUTTON');
     expect(vagaDoAco).toHaveClass('border-dashed', 'bg-pendencia-fundo', 'border-pendencia');
-    // continua presa na régua (posicionada pela faixa), como o trecho ocupado: o estilo da vaga não pode trocar o `absolute` por `relative`
-    expect(vagaDoAco).toHaveClass('absolute', 'inset-y-0', 'focus-visible:z-20');
+    // continua presa na régua (posicionada pela faixa), como o trecho ocupado: quem a posiciona é o alvo que a envolve (6.76), e o estilo da vaga não pode trocar o `absolute` por `relative`
+    expect(vagaDoAco.closest('[data-alvo]')).toHaveClass('absolute', 'inset-y-0');
+    expect(vagaDoAco).toHaveClass('focus-visible:z-20');
     expect(vagaDoAco).not.toHaveClass('relative');
     expect(vagaDoAco.className).not.toMatch(/repeating-linear-gradient|F2C200|FFF3B8/);
     // a faixa da API só traz vagas até o mínimo da função: toda vaga aqui é obrigatória (falta para a guarnição sair)
@@ -202,6 +205,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     // só posição e largura no estilo: a cor do serviço é de quem já está escalado
     expect(vagaDoAco.style.backgroundColor).toBe('');
     expect(vagaDoAco.style.color).toBe('');
+    expect(vagaDoAco.style.left).toBe('');
     const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
     expect(ocupado.querySelector('[data-faixa-servico]')).not.toBeNull();
   });
