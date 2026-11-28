@@ -135,8 +135,73 @@ describe('configurações', () => {
     abrir('/configuracoes');
     await userEvent.click(await screen.findByRole('tab', { name: 'Tipos de afastamento' }));
     expect(await screen.findByText('Férias')).toBeInTheDocument();
+    // o desativado fica escondido até marcar a caixa (6.79)
+    expect(screen.queryByText('desativado')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mostrar os desativados (1)' }));
     expect(screen.getByText('desativado')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Incluir' })).toBeNull();
+  });
+
+  describe('a caixa "Mostrar os desativados" (6.79)', () => {
+    const ADMIN_RAIZ = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'raiz', unidadeSigla: 'CBMPE' }] };
+    const abrirTipos = async () => userEvent.click(await screen.findByRole('tab', { name: 'Tipos de afastamento' }));
+
+    it('Tipos de afastamento esconde os desativados e a caixa os mostra', async () => {
+      const tres = [...TIPOS, { id: 't3', nome: 'Licença', ativo: true }];
+      api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: tres } });
+      abrir('/configuracoes');
+      await abrirTipos();
+      expect(await screen.findByText('Férias')).toBeInTheDocument();
+      expect(screen.getByText('Licença')).toBeInTheDocument();
+      expect(screen.queryByText('Curso')).toBeNull();
+      const caixa = screen.getByRole('checkbox', { name: 'Mostrar os desativados (1)' });
+      expect(caixa).not.toBeChecked();
+      await userEvent.click(caixa);
+      expect(screen.getByText('Curso')).toBeInTheDocument();
+      expect(screen.getByText('desativado')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'Mostrar os desativados' })).toBeChecked();
+    });
+
+    it('desativar com a caixa desmarcada tira o item da lista e aumenta a contagem', async () => {
+      let tipos = TIPOS.map((t) => ({ ...t }));
+      const f = api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: tipos } }, ADMIN_RAIZ);
+      const padrao = f.getMockImplementation()!;
+      f.mockImplementation(async (entrada, init) => {
+        const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+        if (url.endsWith('/api/sistema/tipos-afastamento/t1') && init?.method === 'PATCH') {
+          tipos = tipos.map((t) => (t.id === 't1' ? { ...t, ativo: false } : t));
+          return new Response(JSON.stringify(tipos[0]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (url.endsWith('/api/sistema/tipos-afastamento') && (init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify(tipos), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return padrao(entrada, init);
+      });
+      abrir('/configuracoes');
+      await abrirTipos();
+      expect(await screen.findByText('Férias')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'Mostrar os desativados (1)' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Desativar' }));
+      await waitFor(() => expect(screen.queryByText('Férias')).toBeNull());
+      expect(await screen.findByRole('checkbox', { name: 'Mostrar os desativados (2)' })).toBeInTheDocument();
+    });
+
+    it('sem desativados, a caixa não aparece', async () => {
+      api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [{ id: 't1', nome: 'Férias', ativo: true }] } });
+      abrir('/configuracoes');
+      await abrirTipos();
+      expect(await screen.findByText('Férias')).toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: /Mostrar os desativados/ })).toBeNull();
+    });
+
+    it('tudo desativado mostra a frase para marcar a caixa', async () => {
+      api({ 'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [{ id: 't1', nome: 'Férias', ativo: false }, { id: 't2', nome: 'Curso', ativo: false }] } });
+      abrir('/configuracoes');
+      await abrirTipos();
+      expect(await screen.findByText('Nenhum tipo ativo. Marque “Mostrar os desativados” para ver os outros.')).toBeInTheDocument();
+      expect(screen.queryByText('Férias')).toBeNull();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Mostrar os desativados (2)' }));
+      expect(screen.getByText('Férias')).toBeInTheDocument();
+      expect(screen.queryByText(/Nenhum tipo ativo/)).toBeNull();
+    });
   });
 
   it('administrador inclui um tipo', async () => {

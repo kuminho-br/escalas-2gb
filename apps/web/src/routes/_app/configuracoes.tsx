@@ -12,6 +12,7 @@ import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
 import { SituacoesDoMilitar } from '@/componentes/configuracoes/SituacoesDoMilitar';
 import { Button } from '@/componentes/ui/button';
+import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { PainelComMenu } from '@/componentes/PainelComMenu';
@@ -106,6 +107,8 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
   const { data, error, isPending } = useQuery(consultaCatalogo(catalogo));
   const [novo, setNovo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  // os desativados ficam escondidos (6.79); a caixa vem desmarcada a cada visita, sem lembrança
+  const [mostrarDesativados, setMostrarDesativados] = useState(false);
 
   async function executar(acao: () => Promise<unknown>) {
     setErro(null);
@@ -127,13 +130,24 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
   if (isPending) return <Espera className="py-6" />;
   if (error) return <p role="alert" className="py-6 text-alerta">{mensagemDe(error)}</p>;
 
+  const desativados = data.filter((i) => !i.ativo).length;
+  const itens = mostrarDesativados ? data : data.filter((i) => i.ativo);
   return (
     <div className="max-w-xl rounded-xl border border-linha bg-superficie">
-      <p className="border-b border-linha px-4 py-3 text-sm text-apagado">
-        Lista do sistema todo. {podeEditar ? 'Desativar tira da lista de escolha, mas mantém nos registros antigos.' : 'Só o administrador altera.'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-linha px-4 py-3">
+        <p className="text-sm text-apagado">
+          Lista do sistema todo. {podeEditar ? 'Desativar tira da lista de escolha, mas mantém nos registros antigos.' : 'Só o administrador altera.'}
+        </p>
+        {desativados > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={mostrarDesativados} onChange={(e) => setMostrarDesativados(e.target.checked)} />
+            {mostrarDesativados ? 'Mostrar os desativados' : `Mostrar os desativados (${desativados})`}
+          </label>
+        )}
+      </div>
       <ul className="divide-y divide-linha">
-        {data.map((item) => (
+        {itens.length === 0 && data.length > 0 && <li className="px-4 py-3 text-sm text-apagado">Nenhum tipo ativo. Marque “Mostrar os desativados” para ver os outros.</li>}
+        {itens.map((item) => (
           <ItemDoCatalogo key={item.id} item={item} podeEditar={podeEditar} aoSalvar={(dados) => executar(() => editarNoCatalogo(catalogo, item.id, dados))} />
         ))}
       </ul>
