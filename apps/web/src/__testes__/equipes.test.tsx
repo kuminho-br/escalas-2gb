@@ -17,11 +17,11 @@ const GESTOR: EuDaApi = {
 const ADMIN: EuDaApi = { ...GESTOR, papeis: [{ papel: 'administrador', unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE' }] };
 const AUXILIAR: EuDaApi = { ...GESTOR, papeis: [{ papel: 'escalante', unidadeId: 'u-gb', unidadeSigla: '2º GB' }] };
 
-const padrao = (id: string, nome: string, tipo: Equipe['tipo'], posicaoCiclo: number | null): Equipe => ({ id, nome, tipo, posicaoCiclo, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true });
+const padrao = (id: string, nome: string, tipo: Equipe['tipo'], posicaoCiclo: number | null): Equipe => ({ id, nome, tipo, posicaoCiclo, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true, padrao: true });
 const PADRAO: Equipe[] = [
   padrao('e1', 'Alfa', 'pronto', 1), padrao('e2', 'Bravo', 'pronto', 2), padrao('e3', 'Charlie', 'pronto', 3), padrao('e4', 'Delta', 'pronto', 4), padrao('e5', 'ADM', 'adm', null), padrao('e6', 'Externa', 'externa', null),
 ];
-const DO_GB: Equipe = { id: 'e7', nome: 'Plantão do GB', tipo: 'adm', posicaoCiclo: null, ativa: true, unidadeId: 'u-gb', unidadeSigla: '2º GB', daCorporacao: false, herdada: false };
+const DO_GB: Equipe = { id: 'e7', nome: 'Plantão do GB', tipo: 'adm', posicaoCiclo: null, ativa: true, unidadeId: 'u-gb', unidadeSigla: '2º GB', daCorporacao: false, herdada: false, padrao: false };
 const ROTA = 'GET /api/unidades/u-gb/equipes';
 
 function api(eu: EuDaApi, equipes: Equipe[], extra: Parameters<typeof simularApi>[0] = {}) {
@@ -59,11 +59,10 @@ describe('a aba Equipes das Configurações (6.64)', () => {
     expect(within(linha('ADM', 'Plantão do GB')).getByRole('button', { name: 'Excluir Plantão do GB' })).toBeInTheDocument();
   });
 
-  it('o administrador renomeia as padrão (mas só exclui a ADM); o PATCH leva só o nome', async () => {
+  it('o administrador renomeia as padrão; o PATCH leva só o nome', async () => {
     const f = api(ADMIN, PADRAO, { 'PATCH /api/equipes/e1': { status: 200, corpo: { ...PADRAO[0], nome: 'Equipe 1' } } });
     await abrirAba();
     expect(within(linha('Pronto', 'Alfa')).queryByRole('button', { name: /^Excluir/ })).toBeNull();
-    expect(within(linha('ADM', 'ADM')).getByRole('button', { name: 'Excluir ADM' })).toBeInTheDocument();
     await userEvent.click(within(linha('Pronto', 'Alfa')).getByRole('button', { name: 'Renomear Alfa' }));
     const campo = screen.getByLabelText('Novo nome de Alfa');
     await userEvent.clear(campo);
@@ -103,6 +102,28 @@ describe('a aba Equipes das Configurações (6.64)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar a exclusão de Plantão do GB' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/equipes/e7')).toBe(1));
     expect(await screen.findByText('A equipe já foi usada; ela foi desativada em vez de apagada.')).toBeInTheDocument();
+  });
+
+  it('o administrador vê só Renomear na ADM da corporação', async () => {
+    api(ADMIN, PADRAO);
+    await abrirAba();
+    expect(within(linha('ADM', 'ADM')).getByRole('button', { name: 'Renomear ADM' })).toBeInTheDocument();
+    expect(within(linha('ADM', 'ADM')).queryByRole('button', { name: 'Excluir ADM' })).toBeNull();
+  });
+
+  it('a ADM criada pela unidade continua com Excluir', async () => {
+    api(GESTOR, [...PADRAO, DO_GB]);
+    await abrirAba();
+    expect(DO_GB.padrao).toBe(false);
+    expect(within(linha('ADM', 'Plantão do GB')).getByRole('button', { name: 'Excluir Plantão do GB' })).toBeInTheDocument();
+  });
+
+  it('com duas ADM ativas na corporação, as duas mostram Excluir', async () => {
+    const duas = PADRAO.map((e) => (e.tipo === 'adm' ? { ...e, padrao: false } : e));
+    api(ADMIN, [...duas, { ...PADRAO[4]!, id: 'e8', nome: 'ADM da diretoria', padrao: false }]);
+    await abrirAba();
+    expect(within(linha('ADM', 'ADM')).getByRole('button', { name: 'Excluir ADM' })).toBeInTheDocument();
+    expect(within(linha('ADM', 'ADM da diretoria')).getByRole('button', { name: 'Excluir ADM da diretoria' })).toBeInTheDocument();
   });
 
   it('a desativada aparece marcada, e quem pode mudar a reativa', async () => {

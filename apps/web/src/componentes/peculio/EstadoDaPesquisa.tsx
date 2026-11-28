@@ -8,7 +8,7 @@ import { SelecaoDeMilitares } from './Selecao';
 export type ProcurarEm = { matricula: boolean; nomeDeGuerra: boolean; nomeCompleto: boolean };
 export const PROCURAR_EM_INICIAL: ProcurarEm = { ...PROCURAR_EM_PADRAO };
 
-/** Os critérios da pesquisa além do texto da barra e de "Lotados em": o que a pessoa monta nas abas de "Critérios de pesquisa". */
+/** Os critérios da pesquisa além do texto da barra: onde o texto procura (a linha "Pesquisar por") e o que a pessoa monta nas abas de "Critérios de pesquisa". */
 export type Criterios = { marcas: Marca[]; matriculas: string[]; extras: Extras; procurarEm: ProcurarEm };
 export const CRITERIOS_VAZIOS: Criterios = { marcas: [], matriculas: [], extras: EXTRAS_VAZIOS, procurarEm: PROCURAR_EM_INICIAL };
 
@@ -18,7 +18,7 @@ export const CRITERIOS_VAZIOS: Criterios = { marcas: [], matriculas: [], extras:
  * (cada visita começa no padrão).
  */
 export type EstadoDaPesquisa = Criterios & { aplicados: FiltrosDaBusca | null; valendo: Criterios; chave: string };
-export const ESTADO_VAZIO: EstadoDaPesquisa = { ...CRITERIOS_VAZIOS, aplicados: null, valendo: CRITERIOS_VAZIOS, chave: '|' };
+export const ESTADO_VAZIO: EstadoDaPesquisa = { ...CRITERIOS_VAZIOS, aplicados: null, valendo: CRITERIOS_VAZIOS, chave: '' };
 
 type Contexto = { estado: EstadoDaPesquisa; mudar: (parte: Partial<EstadoDaPesquisa>) => void; reiniciar: (chave: string) => void };
 const Ctx = createContext<Contexto | null>(null);

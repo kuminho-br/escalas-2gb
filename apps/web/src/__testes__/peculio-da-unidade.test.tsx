@@ -1,5 +1,5 @@
 import type { LinhaDaConsulta, ListaDoPeculio } from 'contratos';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
@@ -214,5 +214,120 @@ describe('o filtro de lotação com o interruptor desligado (6.53, item 22)', ()
     await screen.findByText('BARRETO');
     const desligado = await abrirOFiltro();
     expect(desligado).toEqual(['2º GB']);
+  });
+});
+
+// 6.78: as plaquinhas da ficha copiam (matrícula, telefone, e-mail) sem abrir a ficha, e "Só com pendência de cadastro" filtra a lista. Dados fictícios.
+describe('as plaquinhas que copiam e a caixa "Só com pendência de cadastro" (6.78)', () => {
+  const COMPLETO = { militarId: 'm1', matricula: '100123-4', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: '(81) 90000-0001', email: 'andrade@exemplo.test', pendencias: [] };
+  const SEM_CONTATO = { militarId: 'm2', matricula: '100124-5', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: 'Maria Barreto', lotacao: '2º GB', lotacaoId: 'u-gb', telefone: null, email: null, pendencias: ['Telefone', 'E-mail'] };
+  const OUTRO = { militarId: 'm3', matricula: '100125-6', posto: 'SD', nomeGuerra: 'CARVALHO', nomeCompleto: 'Pedro Carvalho', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: '(81) 90000-0003', email: 'carvalho@exemplo.test', pendencias: [] };
+  const TRES: ListaDoPeculio = { militares: [COMPLETO, SEM_CONTATO, OUTRO] };
+  /** A ficha (o item da lista) do militar de nome de guerra `nome`. */
+  const ficha = async (nome: string) => {
+    const lista = await screen.findByRole('list', { name: 'Militares do Pecúlio' });
+    return within(await waitFor(() => {
+      const li = within(lista).queryAllByRole('listitem').find((i) => i.textContent?.includes(nome));
+      if (!li) throw new Error(`sem a ficha de ${nome}`);
+      return li;
+    }));
+  };
+  const clipboard = (writeText: (t: string) => Promise<void>) => Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+  it('clicar na matrícula copia e não abre a ficha', async () => {
+    const copiar = vi.fn().mockResolvedValue(undefined);
+    clipboard(copiar);
+    api(TRES, TRES);
+    const roteador = abrir('/peculio');
+    const andrade = await ficha('ANDRADE');
+    await userEvent.click(andrade.getByRole('button', { name: 'Copiar matrícula 100123-4' }));
+    expect(copiar).toHaveBeenCalledWith('100123-4');
+    expect(await andrade.findByText('Copiado')).toBeInTheDocument();
+    expect(roteador.state.location.pathname).toBe('/peculio');
+    // o telefone e o e-mail também copiam
+    await userEvent.click(andrade.getByRole('button', { name: 'Copiar telefone (81) 90000-0001' }));
+    expect(copiar).toHaveBeenLastCalledWith('(81) 90000-0001');
+    await userEvent.click(andrade.getByRole('button', { name: 'Copiar e-mail andrade@exemplo.test' }));
+    expect(copiar).toHaveBeenLastCalledWith('andrade@exemplo.test');
+    expect(roteador.state.location.pathname).toBe('/peculio');
+  });
+
+  it('"Copiado" some depois de 1,5 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      clipboard(vi.fn().mockResolvedValue(undefined));
+      api(TRES, TRES);
+      abrir('/peculio');
+      const andrade = await ficha('ANDRADE');
+      await userEvent.click(andrade.getByRole('button', { name: 'Copiar matrícula 100123-4' }));
+      expect(await andrade.findByText('Copiado')).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
+      expect(andrade.queryByText('Copiado')).toBeNull();
+      expect(andrade.getByRole('button', { name: 'Copiar matrícula 100123-4' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cópia recusada mostra "Não foi possível copiar."', async () => {
+    clipboard(vi.fn().mockRejectedValue(new Error('negado')));
+    api(TRES, TRES);
+    const roteador = abrir('/peculio');
+    const andrade = await ficha('ANDRADE');
+    await userEvent.click(andrade.getByRole('button', { name: 'Copiar matrícula 100123-4' }));
+    expect(await andrade.findByText('Não foi possível copiar.')).toBeInTheDocument();
+    expect(andrade.queryByText('Copiado')).toBeNull();
+    expect(roteador.state.location.pathname).toBe('/peculio');
+  });
+
+  it('"Sem e-mail" e "Sem telefone" não são botões', async () => {
+    api(TRES, TRES);
+    abrir('/peculio');
+    const barreto = await ficha('BARRETO');
+    expect(barreto.getByText('Sem telefone')).toBeInTheDocument();
+    expect(barreto.getByText('Sem e-mail')).toBeInTheDocument();
+    expect(barreto.queryByRole('button', { name: /Sem (telefone|e-mail)/ })).toBeNull();
+    // só a matrícula copia, nessa ficha
+    expect(barreto.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Copiar matrícula 100124-5']);
+  });
+
+  it('o nome ainda abre a ficha, e as plaquinhas ficam fora do link', async () => {
+    api(TRES, TRES);
+    const roteador = abrir('/peculio');
+    const andrade = await ficha('ANDRADE');
+    const link = andrade.getByRole('link', { name: /ANDRADE/ });
+    expect(link).toHaveAttribute('href', '/peculio/militar/m1');
+    expect(within(link).queryByRole('button')).toBeNull();
+    await userEvent.click(link);
+    await waitFor(() => expect(roteador.state.location.pathname).toBe('/peculio/militar/m1'));
+  });
+
+  it('"Só com pendência de cadastro" mostra só quem tem ⚠', async () => {
+    api(TRES, TRES);
+    abrir('/peculio');
+    const caixa = await screen.findByRole('checkbox', { name: 'Só com pendência de cadastro' });
+    expect(caixa).not.toBeChecked();
+    await ficha('CARVALHO');
+    expect(within(screen.getByRole('list', { name: 'Militares do Pecúlio' })).getAllByRole('listitem')).toHaveLength(3);
+    await userEvent.click(caixa);
+    const itens = within(screen.getByRole('list', { name: 'Militares do Pecúlio' })).getAllByRole('listitem');
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toHaveTextContent('BARRETO');
+    // com uma busca que não o pega, a lista diz que não há
+    await userEvent.type(screen.getByRole('textbox', { name: 'Buscar por nome ou matrícula' }), 'andrade');
+    expect(await screen.findByText('Nenhum militar com pendência de cadastro.')).toBeInTheDocument();
+    // desmarcada, volta quem a busca pega
+    await userEvent.click(caixa);
+    expect(screen.queryByText('Nenhum militar com pendência de cadastro.')).toBeNull();
+    expect(within(screen.getByRole('list', { name: 'Militares do Pecúlio' })).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('a caixa vem desmarcada a cada visita, sem lembrança no navegador', async () => {
+    api(TRES, TRES);
+    abrir('/peculio');
+    const caixa = await screen.findByRole('checkbox', { name: 'Só com pendência de cadastro' });
+    await userEvent.click(caixa);
+    expect(window.localStorage.getItem('peculio:so-com-pendencia')).toBeNull();
+    expect(Object.keys(window.localStorage).some((k) => k.includes('pendencia'))).toBe(false);
   });
 });

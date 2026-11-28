@@ -53,18 +53,18 @@ describe('lerMatriculas: o arquivo de matrículas (Review Focus 3)', () => {
 });
 
 describe('os filtros na tela', () => {
-  it('quem tem nível de acesso vê as quatro abas dos critérios; o militar comum só "Nome e matrícula" e "Pela árvore"', async () => {
+  it('quem tem nível de acesso vê as três abas dos critérios; o militar comum só "Pela árvore"', async () => {
     api();
     abrir('/peculio/pesquisar');
     await userEvent.click(await screen.findByRole('button', { name: /^Critérios de pesquisa/ }));
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Nome e matrícula', 'Pela árvore', 'Arquivo de matrículas', 'Outros filtros']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pela árvore', 'Arquivo de matrículas', 'Outros filtros']);
   });
 
   it('o militar comum não vê os filtros restritos nem o arquivo', async () => {
     api({}, COMUM);
     abrir('/peculio/pesquisar');
     await userEvent.click(await screen.findByRole('button', { name: /^Critérios de pesquisa/ }));
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Nome e matrícula', 'Pela árvore']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pela árvore']);
   });
 
   it('"Outros filtros" abre os filtros além do texto e da lotação', async () => {
@@ -237,7 +237,8 @@ describe('achado da revisão da 6.51', () => {
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
     expect(screen.getByText('ANDRADE')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    // nenhuma marca de selecionar (as caixas de "Pesquisar por" são outra coisa)
+    expect(screen.queryAllByRole('checkbox', { name: /^Selecionar / })).toEqual([]);
     expect(screen.queryByText(/ficam? de fora/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Selecionar estes/ })).toBeNull();
   });

@@ -181,7 +181,8 @@ describe('a seleção na pesquisa (6.51)', () => {
     abrir('/peculio/pesquisar');
     await buscar('abc');
     await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    // nenhuma marca de selecionar (as caixas de "Pesquisar por" são outra coisa)
+    expect(screen.queryAllByRole('checkbox', { name: /^Selecionar / })).toEqual([]);
     expect(screen.queryByRole('button', { name: /Selecionar estes/ })).toBeNull();
     expect(painel()).toBeNull();
   });

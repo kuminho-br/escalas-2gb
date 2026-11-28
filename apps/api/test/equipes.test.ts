@@ -161,3 +161,32 @@ describe('excluir', () => {
     expect((await excluir('escalante', apoio.id)).status).toBe(403);
   });
 });
+
+// 6.64.1: a regra de "padrão" é uma só (a coluna `padrao` do SELECT) e a tela a recebe pronta.
+describe('as equipes padrão da corporação (6.64.1)', () => {
+  const MSG_PADRAO = 'As equipes padrão da corporação não se excluem: só se renomeiam.';
+  const padraoDe = (l: Equipe[]) => Object.fromEntries(l.map((e) => [e.nome, e.padrao]));
+
+  it('GET /equipes marca as padrão da corporação', async () => {
+    const l = await ler(api.ids.secao);
+    expect(padraoDe(l)).toMatchObject({ Alfa: true, Bravo: true, Charlie: true, Delta: true, ADM: true, Externa: true });
+    // as criadas pelas unidades nunca são padrão
+    const dasUnidades = l.filter((e) => !e.daCorporacao);
+    expect(dasUnidades.length).toBeGreaterThan(0);
+    expect(dasUnidades.every((e) => !e.padrao)).toBe(true);
+  });
+
+  it('com duas ADM ativas na corporação, nenhuma é padrão; excluída uma, a outra volta a ser', async () => {
+    const criada = await criar('admin', api.ids.raiz, { nome: 'ADM da diretoria', tipo: 'adm' });
+    expect(criada.status).toBe(201);
+    const nova = (await criada.json()) as Equipe;
+    expect(nova.padrao).toBe(false);
+    expect(padraoDe(await ler(api.ids.gb))).toMatchObject({ ADM: false, 'ADM da diretoria': false });
+    // as duas se excluem (a segunda não foi usada e some)
+    expect((await excluir('admin', nova.id)).status).toBe(200);
+    expect(padraoDe(await ler(api.ids.gb))).toMatchObject({ ADM: true });
+    const r = await excluir('admin', padrao.get('ADM')!);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(MSG_PADRAO);
+  });
+});
