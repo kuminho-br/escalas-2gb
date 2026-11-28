@@ -14,6 +14,7 @@
   var VOLUNT_JES = { ramalho: 1, almeida: 1, tavares: 1, nunes: 1, lima: 1 };   // quem tem o cadastro de voluntário JES (exemplo)
   var VAGAS_LIVRES = ['Auxiliar da ABT', 'Socorrista da APH', 'Despachante do Apoio'];   // as vagas livres do dia em que ele cabe (exemplo)
   var TURNO_TXT = { A: '7h às 19h', B: '19h às 7h' };
+  var EMENDA_PERMITIDA = false;   // parâmetro novo em Regras do processo: "Permitir emenda de serviços" (hoje: não)
 
   function inicial() {
     var c = {};
@@ -37,9 +38,9 @@
     '13': { sit: 'pendente', a: ['tavares', 9], b: ['lima', 11],
       linhas: [['CB TAVARES', 'qua 9, 7h às 19h, Motorista da ABT', 'sex 11, 19h às 7h, Motorista da APH'], ['CB LIMA', 'sex 11, 19h às 7h, Motorista da APH', 'qua 9, 7h às 19h, Motorista da ABT']],
       motivo: 'Consulta médica marcada para o dia 9 (CB TAVARES).', registrou: 'CB ALMEIDA, 28/11 às 9h05', autorizou: '',
-      avisos: ['CB TAVARES fica 48 horas seguidas de serviço, de sex 11 às 19h a dom 13 às 19h. Só aviso: não impede.', 'CB LIMA não tem a CNH C que a vaga de Motorista da ABT pede. Se você autorizar, ele entra no turno sem função.'] }
+      avisos: ['CB LIMA não tem a CNH C que a vaga de Motorista da ABT pede. Se você autorizar, ele entra no turno sem função.'] }
   };
-  var SIT = { pendente: ['Aguardando o gestor', 'pend-e'], autorizada: ['Autorizada', 'aut-e'], recusada: ['Recusada', 'rec-e'], desfeita: ['Desfeita', 'rec-e'] };
+  var SIT = { pendente: ['Aguardando aprovação', 'pend-e'], autorizada: ['Autorizada', 'aut-e'], recusada: ['Recusada', 'rec-e'], desfeita: ['Desfeita', 'rec-e'] };
 
   function montar(raiz, op) {
     op = op || {};
@@ -54,19 +55,28 @@
       var lote = x.lote ? ' lote' : '';
       if (est.modo && marca) return '<button type="button" class="pm-q' + marca + par + '" style="background:' + COR[x.s] + '" data-p="' + qual + '" aria-label="' + rot + ', abrir a permuta">' + x.l + '</button>';
       // no lote "Remover", acende o serviço e o turno escolhidos: clicar tira
-      if (est.lote && est.lote.acao === 'remover' && x.s === est.lote.serv && x.l === est.lote.turno)
+      if (est.lote && est.lote.acao === 'remover' && (est.lote.qualquer || (x.s === est.lote.serv && x.l === est.lote.turno)))
         return '<button type="button" class="pm-q alvo' + marca + lote + '" style="background:' + COR[x.s] + '" data-r="' + id + '|' + d + '" aria-label="Remover ' + nomeDe(id) + ' de ' + rot + ' no dia ' + d + '">' + x.l + '</button>';
       return '<span class="pm-q' + marca + par + lote + '" style="background:' + COR[x.s] + '" title="' + rot + '">' + x.l + '</span>';
     }
     function nomeDe(id) { var g = GENTE.filter(function (x) { return x.id === id; })[0]; return g.p + ' ' + g.n; }
     /** No lote "Escalar": o motivo de a célula travar, ou '' se dá para escalar ali. */
+    /** A emenda: um serviço começa na hora em que o outro termina. Turno A (7h às 19h) emenda com o B da noite anterior (termina às 7h)
+        e com o B do mesmo dia (começa às 19h). Devolve 'anterior', 'mesmo' ou ''. */
+    function emenda(id, d) {
+      if (est.lote.turno !== 'A' || EMENDA_PERMITIDA) return '';
+      var temB = function (dia) { return (cel[id + '|' + dia] || []).some(function (x) { return x.l === 'B'; }); };
+      return temB(d - 1) ? 'anterior' : temB(d) ? 'mesmo' : '';
+    }
     function trava(id, d) {
       var L = est.lote, a = AFASTADO[id], xs = cel[id + '|' + d] || [];
       if (a && d >= a[0] && d <= a[1]) return 'afastado (férias, 10 a 14/12)';
       if (xs.some(function (x) { return x.l === L.turno; })) return 'já está de serviço neste horário';
-      if (L.turno === 'A' && (cel[id + '|' + (d - 1)] || []).some(function (x) { return x.l === 'B'; }) && L.serv === 'jes') return 'sai às 7h do serviço da noite anterior: choque com o JES das 7h';
+      var em = emenda(id, d);
+      if (em === 'anterior') return 'emenda: sai às 7h do serviço da noite do dia ' + (d - 1) + ' e entraria às 7h. Emenda não permitida em Regras do processo';
+      if (em === 'mesmo') return 'emenda: sairia às 19h e entra às 19h no serviço da noite. Emenda não permitida em Regras do processo';
       if (L.serv === 'jes' && !VOLUNT_JES[id]) return 'não tem o cadastro de voluntário JES';
-      if (L.serv === 'jes' && L.cota - L.feitos.length <= 0) return 'a cota de JES de dezembro acabou';
+      if (L.serv === 'jes' && L.cota - feitos('escalou') <= 0) return 'a cota de JES de dezembro acabou';
       return '';
     }
     function tabela() {
@@ -78,9 +88,10 @@
           var xs = cel[g.id + '|' + d.n] || [], extra = '', cls = d.s === 'sáb' || d.s === 'dom' ? 'fds' : '', at = '';
           if (est.lote && est.lote.acao === 'escalar') {
             var m = trava(g.id, d.n);
-            if (m) { cls += ' trav'; at = ' title="' + nomeDe(g.id) + ', dia ' + d.n + ': ' + m + '" data-mot="' + nomeDe(g.id) + ', dia ' + d.n + ': ' + m + '"'; }
+            if (m) { var em2 = m.indexOf('emenda') === 0 ? emenda(g.id, d.n) : ''; cls += ' trav' + (em2 === 'anterior' ? ' em-fim' : em2 === 'mesmo' ? ' em-so' : ''); at = ' title="' + nomeDe(g.id) + ', dia ' + d.n + ': ' + m + '" data-mot="' + nomeDe(g.id) + ', dia ' + d.n + ': ' + m + '"'; }
             else extra = '<button type="button" class="pm-enc" data-l="' + g.id + '|' + d.n + '" aria-label="Escalar ' + nomeDe(g.id) + ' no dia ' + d.n + '">' + ic('mais') + '</button>';
-          } else if (est.lote) { if (!xs.some(function (x) { return x.s === est.lote.serv && x.l === est.lote.turno; })) cls += ' apaga'; }
+            if (d.n < 14 && trava(g.id, d.n + 1).indexOf('emenda: sai às 7h') === 0) cls += ' em-ini';
+          } else if (est.lote && !est.lote.qualquer) { if (!xs.some(function (x) { return x.s === est.lote.serv && x.l === est.lote.turno; })) cls += ' apaga'; }
           h += '<td class="' + cls.trim() + '"' + at + ' data-k="' + g.id + '|' + d.n + '"><div class="pm-cel">' + (afast ? '<span class="afast" title="Férias: 10 a 14/12"></span>' : '') + xs.map(function (x) { return quad(x, g.id, d.n); }).join('') + extra + '</div></td>';
         });
         h += '</tr>';
@@ -106,74 +117,91 @@
           '<div class="pm-lado"><span>Primeiro militar</span><select class="pm-escolha" aria-label="Primeiro militar"><option>SD PEIXOTO</option></select><select class="pm-escolha" aria-label="Serviço que ele deixa"><option>Deixa: qui 3, 19h às 7h · Pronto B · Auxiliar da ABT</option></select></div>' +
           '<div class="pm-lado"><span>Segundo militar</span><select class="pm-escolha" aria-label="Segundo militar"><option>2º SGT RAMALHO</option></select><select class="pm-escolha" aria-label="Serviço que ele deixa"><option>Deixa: ter 1, 7h às 19h · Pronto A · Chefe da ABT</option></select></div></div>' +
         '<p class="pm-resumo">SD PEIXOTO assume <b>ter 1, 7h às 19h</b> (Chefe da ABT). 2º SGT RAMALHO assume <b>qui 3, 19h às 7h</b> (Auxiliar da ABT).</p>' +
-        '<ul class="pm-confere" aria-label="Conferência"><li class="ok">' + ic('ok') + 'Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).</li><li class="av">' + ic('alerta') + 'Funções diferentes (Chefe e Auxiliar). Permitido em Regras do processo; o gestor é avisado.</li><li class="ok">' + ic('ok') + 'Sem choque, sem afastamento, ninguém passa de 48 horas seguidas.</li></ul>' +
+        '<ul class="pm-confere" aria-label="Conferência"><li class="ok">' + ic('ok') + 'Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).</li><li class="av">' + ic('alerta') + 'Funções diferentes (Chefe e Auxiliar). Permitido em Regras do processo; o gestor é avisado.</li><li class="ok">' + ic('ok') + 'Sem choque e sem afastamento.</li></ul>' +
         '<label class="campo"><span>Motivo (obrigatório)</span><textarea placeholder="Ex.: consulta médica, curso, compromisso de família.">Compromisso de família no dia 3 (SD PEIXOTO).</textarea></label>' +
         '<div class="pe"><button type="button" class="botao discreto" data-fechar>Cancelar</button>' + (gestor ? '<button type="button" class="botao secundario" data-acao="registrar">Só registrar</button><button type="button" class="botao principal" data-acao="registrar-autorizar">' + ic('ok') + 'Registrar e autorizar</button>' : '<button type="button" class="botao principal" data-acao="registrar">Registrar e enviar ao gestor</button>') + '</div>' +
         '</div></div>';
     }
     function pendentes() { return Object.keys(sit).filter(function (k) { return sit[k] === 'pendente'; }).length; }
-    /* ---- o lote: a faixa no alto da Grade, entre a legenda e a tabela ---- */
+    /* ---- o lote: a faixa no alto da Grade, entre a legenda e a tabela ----
+       Sem rótulo em cima dos campos (pedido do usuário, 28/11): cada caixa diz o que é ("Serviço: JES"). */
+    function feitos(tipo) { return est.lote.log.filter(function (e) { return !e.desfeito && (!tipo || e.tipo === tipo); }).length; }
     function faixaDoLote() {
-      var L = est.lote, esc = L.acao === 'escalar', resta = L.cota - L.feitos.length;
-      var conta = L.feitos.length ? (esc ? L.feitos.length + (L.feitos.length === 1 ? ' escalado' : ' escalados') : L.feitos.length + (L.feitos.length === 1 ? ' removido' : ' removidos')) + ' neste lote' : (esc ? 'Clique nas células para escalar.' : 'Clique num serviço aceso para tirar.');
-      var cota = L.serv === 'jes' ? (resta > 0 ? ' · Cota de JES em dezembro: restam ' + resta : ' · A cota de JES de dezembro acabou: as células travaram') : '';
+      var L = est.lote, esc = L.acao === 'escalar', n = feitos(), resta = L.cota - feitos('escalou');
+      var conta = n ? n + (esc ? (n === 1 ? ' escalado' : ' escalados') : (n === 1 ? ' removido' : ' removidos')) + ' neste lote' : (esc ? 'Clique nas células para escalar' : L.qualquer ? 'Clique em qualquer serviço para tirar' : 'Clique num serviço aceso para tirar');
+      var cota = esc && L.serv === 'jes' ? (resta > 0 ? '. Cota de JES em dezembro: restam ' + resta : '. A cota de JES de dezembro acabou: as células travaram') : '';
+      var sel = function (campo, ops, rot) { return '<select class="pm-escolha" data-campo="' + campo + '" aria-label="' + rot + '"' + (!esc && L.qualquer && campo !== 'vaga' ? ' disabled' : '') + '>' + ops.map(function (o) { return '<option value="' + o[0] + '"' + (L[campo] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
       return '<section class="pm-lote" aria-label="Escalar e remover em lote">' +
         '<div class="linha"><span class="pm-seg" role="group" aria-label="O que fazer"><button type="button" data-acao-lote="escalar" aria-pressed="' + esc + '">Escalar</button><button type="button" data-acao-lote="remover" aria-pressed="' + !esc + '">Remover</button></span>' +
-          '<label class="mini"><span>Serviço</span><select class="pm-escolha" data-campo="serv"><option value="jes"' + (L.serv === 'jes' ? ' selected' : '') + '>JES</option><option value="pronto"' + (L.serv === 'pronto' ? ' selected' : '') + '>Pronto</option></select></label>' +
-          '<label class="mini"><span>Turno</span><select class="pm-escolha" data-campo="turno"><option value="A"' + (L.turno === 'A' ? ' selected' : '') + '>A, 7h às 19h</option><option value="B"' + (L.turno === 'B' ? ' selected' : '') + '>B, 19h às 7h</option></select></label>' +
-          (esc ? '<label class="mini"><span>Vaga</span><select class="pm-escolha" data-campo="vaga"><option value="sem"' + (L.vaga === 'sem' ? ' selected' : '') + '>Sem função</option><option value="cada"' + (L.vaga === 'cada' ? ' selected' : '') + '>Escolher a cada clique</option></select></label>' : '') +
-          '<span class="fim"><button type="button" class="botao secundario" data-desfazer-lote' + (L.pilha.length ? '' : ' disabled') + '>Desfazer</button><button type="button" class="botao principal" data-concluir>Concluir</button></span></div>' +
-        '<p class="estado" role="status">' + (conta + cota).replace(/.$/, '') + '.' + (L.motivo ? ' <b>' + L.motivo + '.</b>' : '') + '</p></section>';
+          sel('serv', [['jes', 'Serviço: JES'], ['pronto', 'Serviço: Pronto']], 'Serviço') + sel('turno', [['A', 'Turno A, 7h às 19h'], ['B', 'Turno B, 19h às 7h']], 'Turno') +
+          (esc ? sel('vaga', [['sem', 'Vaga: sem função'], ['cada', 'Vaga: escolher a cada clique']], 'Vaga') : '<label class="marcar pm-qualquer"><input type="checkbox" data-qualquer' + (L.qualquer ? ' checked' : '') + '><span>Qualquer serviço</span></label>') +
+          '<span class="fim"><button type="button" class="botao secundario" data-historico aria-pressed="' + !!L.verLog + '"' + (L.log.length ? '' : ' disabled') + '>Desfazer' + (n ? ' <span class="n">' + n + '</span>' : '') + '</button><button type="button" class="botao principal" data-concluir>Concluir</button></span></div>' +
+        '<p class="estado" role="status">' + conta + cota + '.' + (L.motivo ? ' <b>' + L.motivo + '.</b>' : '') + '</p></section>';
     }
+    /* o menu de plaquinhas: sem título nem "Cancelar" (clicar fora fecha); uma plaquinha por função, como num menu de jogo */
     function menuDoLote() {
-      var M = est.lote.menu, id = M.k.split('|')[0], d = M.k.split('|')[1];
-      if (M.tipo === 'vaga') return '<div class="pm-menu" role="menu" aria-label="Vaga de ' + nomeDe(id) + ' no dia ' + d + '" data-menu><p>' + nomeDe(id) + ', dia ' + d + ', ' + TURNO_TXT[est.lote.turno] + '</p>' +
-        ['Sem função'].concat(VAGAS_LIVRES).map(function (v, i) { return '<button type="button" role="menuitem" data-vaga="' + v + '">' + v + (i === 0 ? '<small>fica no turno</small>' : '') + '</button>'; }).join('') + '<button type="button" role="menuitem" class="cancela" data-fecha-menu>Cancelar</button></div>';
-      var NOME = { pronto: 'Pronto', jes: 'JES' }, outro = (cel[M.k] || []).filter(function (x) { return !(x.s === est.lote.serv && x.l === est.lote.turno); }).map(function (x) { return NOME[x.s] + ' ' + x.l; }).join(' e ');
-      return '<div class="pm-menu" role="menu" aria-label="Remover ' + nomeDe(id) + '" data-menu><p>' + nomeDe(id) + ' também está em ' + outro + ' neste dia.</p><button type="button" role="menuitem" data-tira="so">Tirar só do ' + NOME[est.lote.serv] + ' ' + est.lote.turno + '</button><button type="button" role="menuitem" data-tira="dois">Tirar dos dois</button><button type="button" role="menuitem" class="cancela" data-fecha-menu>Cancelar</button></div>';
+      var M = est.lote.menu, id = M.k.split('|')[0], d = M.k.split('|')[1], NOME = { pronto: 'Pronto', jes: 'JES' };
+      var placas = M.tipo === 'vaga'
+        ? ['Sem função'].concat(VAGAS_LIVRES).map(function (v, i) { return '<button type="button" class="pm-plaquinha' + (i === 0 ? ' sem' : '') + '" data-vaga="' + v + '">' + v + '</button>'; })
+        : (cel[M.k] || []).map(function (x, i) { return '<button type="button" class="pm-plaquinha" data-tira="' + i + '" style="--servico:' + COR[x.s] + '">' + NOME[x.s] + ' ' + x.l + '</button>'; }).concat(['<button type="button" class="pm-plaquinha dois" data-tira="todos">Os dois</button>']);
+      var rot = M.tipo === 'vaga' ? 'Vaga de ' + nomeDe(id) + ' no dia ' + d : 'Qual serviço tirar de ' + nomeDe(id) + ' no dia ' + d;
+      return '<div class="pm-menu" role="menu" aria-label="' + rot + '" data-menu>' + placas.join('') + '</div>';
     }
     function posicionarMenu() {
       var m = raiz.querySelector('[data-menu]'); if (!m) return;
       var td = raiz.querySelector('[data-k="' + est.lote.menu.k + '"]'), a = td.getBoundingClientRect(), b = raiz.getBoundingClientRect();
-      var x = a.right - b.left + 6, y = a.top - b.top;
-      if (x + m.offsetWidth > raiz.clientWidth - 8) x = Math.max(8, a.left - b.left - m.offsetWidth - 6);
-      y = Math.min(y - 8, raiz.clientHeight - m.offsetHeight - 8);
-      m.style.left = x + 'px'; m.style.top = Math.max(8, y) + 'px';
+      var x = a.right - b.left + 4, y = a.top - b.top + a.height / 2 - m.offsetHeight / 2;
+      if (x + m.offsetWidth > raiz.clientWidth - 8) { x = Math.max(8, a.left - b.left - m.offsetWidth - 4); m.classList.add('a-esquerda'); }
+      y = Math.max(8, Math.min(y, raiz.clientHeight - m.offsetHeight - 8));
+      m.style.left = x + 'px'; m.style.top = y + 'px';
       var primeiro = m.querySelector('button'); if (primeiro) primeiro.focus();
     }
+    /* o histórico do lote, à direita: cada clique com o seu "Desfazer", e "Desfazer tudo" (pedido do usuário, 28/11) */
+    function historico() {
+      var L = est.lote, vivos = feitos();
+      return '<aside class="pm-painel pm-log" aria-label="Feito neste lote"><header><div><h4>Feito neste lote</h4><p>' + (vivos ? vivos + (vivos === 1 ? ' ação' : ' ações') + '; a mais nova em cima' : 'Tudo desfeito') + '</p></div><button type="button" class="botao discreto so-icone pm-fechar" data-fecha-log aria-label="Fechar o histórico">' + ic('x') + '</button></header>' +
+        '<ol class="pm-log-lista">' + L.log.slice().reverse().map(function (e) {
+          return '<li class="' + (e.desfeito ? 'desfeito' : '') + '"><span><b>' + (e.tipo === 'escalou' ? 'Escalou' : 'Tirou') + '</b> ' + e.texto + '</span>' + (e.desfeito ? '<small>desfeito</small>' : '<button type="button" class="botao discreto" data-desfaz="' + e.id + '">Desfazer</button>') + '</li>'; }).join('') + '</ol>' +
+        '<div class="pm-acoes"><button type="button" class="botao secundario" data-desfaz-tudo' + (vivos ? '' : ' disabled') + '>Desfazer tudo</button></div></aside>';
+    }
+    function janelaQualquer() {
+      return '<div class="pm-veu" data-fundo-q><div class="pm-janela curta" role="alertdialog" aria-modal="true" aria-labelledby="q-' + (raiz.dataset.n || '') + '"><header><div><h4 id="q-' + (raiz.dataset.n || '') + '">Remover qualquer serviço?</h4></div></header>' +
+        '<p class="texto">Neste modo, cada clique tira <b>o serviço que estiver na célula</b>, seja qual for: Pronto, JES, diária ou outro, de qualquer turno. Um clique errado tira alguém de um serviço que você não escolheu, e a escala muda na hora.</p>' +
+        '<p class="texto">Dá para voltar cada clique em "Desfazer", enquanto o lote estiver aberto.</p>' +
+        '<div class="pe"><button type="button" class="botao discreto" data-q="nao">Cancelar</button><button type="button" class="botao perigoso cheio" data-q="sim">Ligar mesmo assim</button></div></div></div>';
+    }
     function desenhar() {
-      raiz.classList.toggle('modo', est.modo); raiz.classList.toggle('com-janela', est.registrar); raiz.classList.toggle('lote', !!est.lote);
+      raiz.classList.toggle('modo', est.modo); raiz.classList.toggle('com-janela', est.registrar || !!(est.lote && est.lote.perguntaQ)); raiz.classList.toggle('lote', !!est.lote);
+      var logAberto = est.lote && est.lote.verLog;
       raiz.innerHTML = '<header class="pm-cab"><h3>Grade geral</h3>' + (est.modo ? '<button type="button" class="botao principal" data-registrar>' + ic('mais') + 'Registrar permuta</button>' : '') + '</header>' +
-        '<div class="pm-barra"><ul class="pm-leg" aria-label="Legenda"><li><span class="pm-q" style="background:var(--pronto)">A</span>Pronto</li><li><span class="pm-q" style="background:var(--jes)">A</span>JES</li><li><span class="pm-tr"></span>Afastado</li><li><span class="' + (raiz.dataset.marca === 'setas' ? 'set' : 'tri') + '"></span>Permuta</li>' + (est.modo ? '<li><span class="pend"></span>Permuta pendente</li>' : '') + (est.lote ? '<li><span class="leg-lote"></span>Feito neste lote</li><li><span class="leg-trav"></span>Travada</li>' : '') + '</ul>' +
+        '<div class="pm-barra"><ul class="pm-leg" aria-label="Legenda"><li><span class="pm-q" style="background:var(--pronto)">A</span>Pronto</li><li><span class="pm-q" style="background:var(--jes)">A</span>JES</li><li><span class="pm-tr"></span>Afastado</li><li><span class="' + (raiz.dataset.marca === 'triangulo' ? 'tri' : 'set') + '"></span>Permuta</li>' + (est.modo ? '<li><span class="pend"></span>Permuta pendente</li>' : '') + (est.lote ? '<li><span class="leg-lote"></span>Feito neste lote</li><li><span class="leg-trav"></span>Travada</li>' + (est.lote.acao === 'escalar' && est.lote.turno === 'A' ? '<li><span class="leg-emenda"></span>Emenda</li>' : '') : '') + '</ul>' +
         '<span class="pm-botoes"><button type="button" class="botao secundario pm-modo" data-liga-lote aria-pressed="' + !!est.lote + '">Em lote</button>' +
         '<button type="button" class="botao secundario pm-modo" data-modo aria-pressed="' + est.modo + '">Permutas' + (pendentes() ? '<span class="n" aria-label="' + pendentes() + ' pendente">' + pendentes() + '</span>' : '') + '</button></span></div>' +
         (est.lote ? faixaDoLote() : '') +
         (est.modo && !est.abre ? '<p class="pm-dica-modo" style="margin-top:8px">Modo Permutas: só as permutas ficam acesas; as pendentes, tracejadas. Clique numa para ver o par.</p>' : '') +
-        '<div class="pm-corpo' + (est.abre ? ' com-painel' : '') + '"><div class="pm-tab" tabindex="0" role="region" aria-label="Grade geral, dezembro de 2026">' + tabela() + '</div>' + (est.abre ? painel() : '') + '</div>' +
+        '<div class="pm-corpo' + (est.abre || logAberto ? ' com-painel' : '') + '"><div class="pm-tab" tabindex="0" role="region" aria-label="Grade geral, dezembro de 2026">' + tabela() + '</div>' + (est.abre ? painel() : logAberto ? historico() : '') + '</div>' +
         (est.aviso ? '<div class="pm-aviso" role="status"><p>' + est.aviso + '</p></div>' : '') +
         (est.lote && est.lote.menu ? menuDoLote() : '') +
-        (est.registrar ? janela() : '');
+        (est.registrar ? janela() : '') + (est.lote && est.lote.perguntaQ ? janelaQualquer() : '');
       if (est.lote && est.lote.menu) posicionarMenu();
     }
-    function copiaCel() { var c = {}; for (var k in cel) c[k] = cel[k].map(function (x) { var y = {}; for (var j in x) y[j] = x[j]; return y; }); return c; }
+    var seq = 0;
     function escalar(k, vaga) {
-      var L = est.lote; L.pilha.push({ cel: copiaCel(), feitos: L.feitos.slice() });
-      (cel[k] = cel[k] || []).push({ s: L.serv, l: L.turno, lote: true }); L.feitos.push(k); L.menu = null; L.motivo = '';
-      est.aviso = null; L.ultimo = nomeDe(k.split('|')[0]) + ', dia ' + k.split('|')[1] + (vaga && vaga !== 'Sem função' ? ', ' + vaga : ', sem função');
+      var L = est.lote, item = { s: L.serv, l: L.turno, lote: true }, id = k.split('|')[0], d = k.split('|')[1];
+      (cel[k] = cel[k] || []).push(item); L.menu = null; L.motivo = ''; est.aviso = null;
+      L.log.push({ id: ++seq, tipo: 'escalou', k: k, itens: [item], texto: nomeDe(id) + ', dia ' + d + ', ' + (L.serv === 'jes' ? 'JES ' : 'Pronto ') + L.turno + (vaga && vaga !== 'Sem função' ? ', ' + vaga : ', sem função') });
     }
-    function remover(k, dos2) {
-      var L = est.lote; L.pilha.push({ cel: copiaCel(), feitos: L.feitos.slice() });
-      cel[k] = (cel[k] || []).filter(function (x) { return dos2 ? false : !(x.s === L.serv && x.l === L.turno); }); L.feitos.push(k); L.menu = null;
+    function remover(k, quais) {   // quais: índices dos serviços da célula a tirar; sem ele, o serviço e o turno escolhidos
+      var L = est.lote, xs = cel[k] || [], id = k.split('|')[0], d = k.split('|')[1], NOME = { pronto: 'Pronto', jes: 'JES' };
+      var sai = quais ? xs.filter(function (x, i) { return quais.indexOf(i) >= 0; }) : xs.filter(function (x) { return x.s === L.serv && x.l === L.turno; });
+      cel[k] = xs.filter(function (x) { return sai.indexOf(x) < 0; }); L.menu = null;
+      L.log.push({ id: ++seq, tipo: 'removeu', k: k, itens: sai, texto: nomeDe(id) + ', dia ' + d + ', ' + sai.map(function (x) { return NOME[x.s] + ' ' + x.l; }).join(' e ') });
     }
-    function trocarPar(k) {   // autorizar: os dois serviços trocam de dono e ganham a marca
-      var p = PERMUTAS[k], ka = p.a[0] + '|' + p.a[1], kb = p.b[0] + '|' + p.b[1], xa = cel[ka][0], xb = cel[kb][0];
-      cel[ka] = []; cel[kb] = [];
-      cel[p.a[0] + '|' + p.b[1]] = [{ s: xb.s, l: xb.l, perm: k }]; cel[p.b[0] + '|' + p.a[1]] = [{ s: xa.s, l: xa.l, perm: k }];
-    }
-    function voltarPar(k) {   // desfazer: cada serviço volta ao dono original
-      var p = PERMUTAS[k], na = p.a[0] + '|' + p.b[1], nb = p.b[0] + '|' + p.a[1], xa = cel[nb][0], xb = cel[na][0];
-      cel[na] = []; cel[nb] = [];
-      cel[p.a[0] + '|' + p.a[1]] = [{ s: xa.s, l: xa.l }]; cel[p.b[0] + '|' + p.b[1]] = [{ s: xb.s, l: xb.l }];
+    function desfazer(e) {
+      if (e.desfeito) return;
+      if (e.tipo === 'escalou') cel[e.k] = (cel[e.k] || []).filter(function (x) { return e.itens.indexOf(x) < 0; });
+      else cel[e.k] = (cel[e.k] || []).concat(e.itens);
+      e.desfeito = true;
     }
     raiz.addEventListener('click', function (e) {
       var t = e.target;
@@ -188,22 +216,31 @@
       if (t.closest('[data-modo]')) { est.modo = !est.modo; est.lote = null; est.abre = null; est.aviso = null; return desenhar(); }
       if (est.lote) {
         var L = est.lote;
+        if (L.perguntaQ) { var q = t.closest('[data-q]'); if (q) { L.qualquer = q.dataset.q === 'sim'; L.perguntaQ = false; return desenhar(); } return; }
         if (L.menu) {
           var v = t.closest('[data-vaga]'); if (v) { escalar(L.menu.k, v.dataset.vaga); return desenhar(); }
-          var tr = t.closest('[data-tira]'); if (tr) { remover(L.menu.k, tr.dataset.tira === 'dois'); return desenhar(); }
-          if (t.closest('[data-fecha-menu]') || !t.closest('[data-menu]')) { L.menu = null; return desenhar(); }
+          var tr = t.closest('[data-tira]');
+          if (tr) { var xs = cel[L.menu.k] || []; remover(L.menu.k, tr.dataset.tira === 'todos' ? xs.map(function (x, i) { return i; }) : [+tr.dataset.tira]); return desenhar(); }
+          if (!t.closest('[data-menu]')) { L.menu = null; return desenhar(); }   // clicar fora fecha
           return;
         }
         var al = t.closest('[data-acao-lote]'); if (al) { L.acao = al.dataset.acaoLote; L.motivo = ''; return desenhar(); }
-        if (t.closest('[data-desfazer-lote]') && L.pilha.length) { var p = L.pilha.pop(); cel = p.cel; L.feitos = p.feitos; L.motivo = ''; return desenhar(); }
+        if (t.closest('[data-historico]')) { L.verLog = !L.verLog; return desenhar(); }
+        if (t.closest('[data-fecha-log]')) { L.verLog = false; return desenhar(); }
+        var df = t.closest('[data-desfaz]'); if (df) { desfazer(L.log.filter(function (e) { return e.id === +df.dataset.desfaz; })[0]); return desenhar(); }
+        if (t.closest('[data-desfaz-tudo]')) { L.log.forEach(desfazer); return desenhar(); }
         if (t.closest('[data-concluir]')) {
-          var n = L.feitos.length, acao = L.acao; for (var c in cel) cel[c].forEach(function (x) { delete x.lote; });
+          var n = feitos(), acao = L.acao; for (var c in cel) cel[c].forEach(function (x) { delete x.lote; });
           est.lote = null; est.aviso = 'Lote concluído: ' + n + (acao === 'escalar' ? (n === 1 ? ' escalado.' : ' escalados.') : (n === 1 ? ' removido.' : ' removidos.')); return desenhar();
         }
         var en = t.closest('[data-l]');
         if (en) { if (L.vaga === 'cada') { L.menu = { k: en.dataset.l, tipo: 'vaga' }; return desenhar(); } escalar(en.dataset.l, 'Sem função'); return desenhar(); }
         var rm = t.closest('[data-r]');
-        if (rm) { var k2 = rm.dataset.r; if ((cel[k2] || []).length > 1) { L.menu = { k: k2, tipo: 'acumula' }; return desenhar(); } remover(k2, false); return desenhar(); }
+        if (rm) {
+          var k2 = rm.dataset.r, todos = cel[k2] || [], alvo = L.qualquer ? todos : todos.filter(function (x) { return x.s === L.serv && x.l === L.turno; });
+          if (todos.length > 1) { L.menu = { k: k2, tipo: 'acumula' }; return desenhar(); }   // com mais de um serviço no dia, pergunta qual
+          remover(k2, alvo.map(function (x) { return todos.indexOf(x); })); return desenhar();
+        }
         var tv = t.closest('td.trav'); if (tv) { L.motivo = 'Travada: ' + tv.dataset.mot; return desenhar(); }   // no toque, o motivo aparece na faixa
         return;
       }
@@ -219,20 +256,24 @@
       desenhar();
     });
     raiz.addEventListener('change', function (e) {
+      if (e.target.hasAttribute('data-qualquer') && est.lote) { if (e.target.checked) { est.lote.perguntaQ = true; } else est.lote.qualquer = false; return desenhar(); }
       var c = e.target.dataset.campo; if (!c || !est.lote) return;
       est.lote[c] = e.target.value; est.lote.menu = null; est.lote.motivo = ''; desenhar();
     });
     raiz.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (est.lote && est.lote.menu) { est.lote.menu = null; return desenhar(); }
+      if (est.lote && est.lote.perguntaQ) { est.lote.perguntaQ = false; return desenhar(); }
       if (est.registrar || est.abre) { est.registrar = false; est.abre = null; desenhar(); }
     });
-    function novoLote() { return { acao: 'escalar', serv: 'jes', turno: 'A', vaga: 'sem', cota: 3, feitos: [], pilha: [], menu: null, motivo: '' }; }
+    function novoLote() { return { acao: 'escalar', serv: 'jes', turno: 'A', vaga: 'sem', cota: 3, log: [], menu: null, motivo: '', qualquer: false, verLog: false, perguntaQ: false }; }
     if (op.lote) {
       est.lote = novoLote();
       if (op.lote === 'remover') { est.lote.acao = 'remover'; est.lote.serv = 'pronto'; }
       if (op.lote === 'cada') est.lote.vaga = 'cada';
-      if (op.lote === 'feito') { escalar('ramalho|3', 'Sem função'); escalar('almeida|7', 'Sem função'); }
+      if (op.lote === 'feito' || op.lote === 'historico') { escalar('ramalho|3', 'Sem função'); escalar('almeida|7', 'Sem função'); }
+      if (op.lote === 'historico') { escalar('tavares|2', 'Socorrista da APH'); est.lote.log[0].desfeito = false; est.lote.verLog = true; }
+      if (op.lote === 'qualquer') { est.lote.acao = 'remover'; est.lote.serv = 'pronto'; est.lote.perguntaQ = true; }
       if (op.lote === 'cada') est.lote.menu = { k: 'nunes|5', tipo: 'vaga' };
       if (op.lote === 'acumula') { est.lote.acao = 'remover'; est.lote.serv = 'pronto'; est.lote.menu = { k: 'ramalho|9', tipo: 'acumula' }; }
     }

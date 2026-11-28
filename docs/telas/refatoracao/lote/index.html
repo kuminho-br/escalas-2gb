@@ -21,12 +21,13 @@
 <section class="bloco largo" id="escalar">
   <div class="regra">
     <h2>1. Escalar em lote</h2>
-    <p>"Em lote", ao lado de "Permutas", abre uma faixa entre a legenda e a tabela: Escalar ou Remover, o serviço, o turno e a vaga. Cada célula livre mostra um encaixe tracejado; clicar escala ali, na hora, sem perguntar. A faixa conta o que foi feito, mostra o que resta da cota, e tem "Desfazer" (o último clique) e "Concluir".</p>
+    <p>"Em lote", ao lado de "Permutas", abre uma faixa entre a legenda e a tabela: Escalar ou Remover, o serviço, o turno e a vaga. Os campos não têm rótulo em cima: cada caixa diz o que é ("Serviço: JES"). Cada célula livre mostra um encaixe tracejado; clicar escala ali, na hora, sem perguntar. A faixa conta o que foi feito, mostra o que resta da cota, e tem "Desfazer" (abre o histórico do lote) e "Concluir".</p>
+    <p><b>A emenda</b> (um serviço começa na hora em que o outro termina) trava, e o desenho é um só, contínuo, envolvendo os dois serviços: a noite que termina às 7h e o dia que começaria às 7h. Ela vira um parâmetro de Regras do processo, "Permitir emenda de serviços", hoje em Não; ligado, a emenda deixa de travar.</p>
     <p class="nota"><b>Muda o comportamento:</b> a célula trava. Hoje o painel do dia não bloqueia nada; no lote, afastamento, choque, voluntariado, CNH e cota travam a célula (decidido por você). A trava é só do lote: o painel do dia continua como é, e o escalante nunca fica impedido de fechar a escala.</p>
-    <p class="nota">Experimente: com JES, turno A, clique em três células livres. Na terceira, a cota de dezembro acaba e o resto trava. "Desfazer" volta um passo. Passe o mouse numa célula hachurada para ver o motivo; no celular, toque nela e o motivo aparece na faixa.</p>
+    <p class="nota">Experimente: com JES, turno A, clique em três células livres. Na terceira, a cota de dezembro acaba e o resto trava. Passe o mouse numa célula hachurada (ou na emenda, em vermelho claro) para ver o motivo; no celular, toque nela e o motivo aparece na faixa.</p>
   </div>
   <div class="pm-quadros">
-    <figure><div class="pm" data-pm data-lote="escalar"></div><figcaption>Computador: JES, turno A (7h às 19h), vaga "Sem função". Hachuradas: afastado, já de serviço no horário, choque com a noite anterior ou sem o cadastro de voluntário JES.</figcaption></figure>
+    <figure><div class="pm" data-pm data-lote="escalar"></div><figcaption>Computador: JES, turno A (7h às 19h), vaga sem função. Hachuradas: afastado, já de serviço no horário ou sem o cadastro de voluntário JES. Em vermelho claro, contínuas: as emendas com o serviço da noite.</figcaption></figure>
     <figure class="medio"><div class="pm" data-pm data-lote="feito"></div><figcaption>768 px: dois já escalados neste lote (contorno vinho); resta 1 da cota.</figcaption></figure>
     <figure class="celular"><div class="pm" data-pm data-lote="escalar"></div><figcaption>Celular, 390 px: a faixa empilha; tocar numa célula travada escreve o motivo na faixa.</figcaption></figure>
   </div>
@@ -35,7 +36,7 @@
 <section class="bloco largo" id="vaga">
   <div class="regra">
     <h2>2. Escolher a vaga a cada clique</h2>
-    <p>Com a vaga em "Escolher a cada clique", o clique abre um menu ao lado da célula com as vagas livres daquele dia em que o militar cabe, com "Sem função" em primeiro. Escolher grava e fecha; Esc ou "Cancelar" fecha sem gravar.</p>
+    <p>Com a vaga em "Escolher a cada clique", o clique abre, colado na célula, um menu de plaquinhas: uma por vaga livre daquele dia em que o militar cabe, com "Sem função" em primeiro (tracejada). Sem título e sem "Cancelar": o nome e o dia já estão na Grade, e clicar fora (ou Esc) fecha sem gravar. Escolher grava e fecha.</p>
   </div>
   <div class="pm-quadros">
     <figure><div class="pm" data-pm data-lote="cada"></div><figcaption>O menu de 3º SGT NUNES no dia 5.</figcaption></figure>
@@ -45,12 +46,33 @@
 <section class="bloco largo" id="remover">
   <div class="regra">
     <h2>3. Remover em lote</h2>
-    <p>Em "Remover", acendem só os serviços daquele serviço e turno (contorno tracejado); o resto apaga. Clicar tira na hora. Se o militar tem outro serviço no mesmo dia, um menu pergunta se ele sai só deste ou dos dois.</p>
+    <p>Em "Remover", acendem só os serviços daquele serviço e turno (contorno tracejado); o resto apaga. Clicar tira na hora. Se o militar tem mais de um serviço no mesmo dia, as plaquinhas perguntam qual sai (ou os dois).</p>
+    <p><b>"Qualquer serviço":</b> uma caixa na faixa liga um modo em que todo serviço acende e o clique tira o que estiver na célula. Antes de ligar, um aviso explica o risco e pede confirmação.</p>
   </div>
   <div class="pm-quadros">
     <figure><div class="pm" data-pm data-lote="remover"></div><figcaption>Pronto, turno A.</figcaption></figure>
-    <figure><div class="pm" data-pm data-lote="acumula"></div><figcaption>2º SGT RAMALHO, no dia 9, está no Pronto A e no JES B: o menu pergunta.</figcaption></figure>
+    <figure><div class="pm" data-pm data-lote="acumula"></div><figcaption>2º SGT RAMALHO, no dia 9, está no Pronto A e no JES B: as plaquinhas perguntam.</figcaption></figure>
+    <figure><div class="pm" data-pm data-lote="qualquer"></div><figcaption>Ao marcar "Qualquer serviço", o aviso do risco.</figcaption></figure>
   </div>
+</section>
+
+<section class="bloco largo" id="historico">
+  <div class="regra">
+    <h2>4. Desfazer: o histórico do lote</h2>
+    <p>"Desfazer", na faixa, abre à direita o histórico do lote: cada clique numa linha (quem, que dia, que serviço, que vaga), o mais novo em cima, cada um com o seu "Desfazer". Embaixo, "Desfazer tudo". Vale para escalar e para remover; o que foi desfeito fica riscado na lista.</p>
+  </div>
+  <div class="pm-quadros">
+    <figure><div class="pm" data-pm data-lote="historico"></div><figcaption>Três escalados neste lote, com o histórico aberto.</figcaption></figure>
+    <figure class="celular"><div class="pm" data-pm data-lote="historico"></div><figcaption>Celular: o histórico aparece em cima da Grade.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco" id="emenda">
+  <div class="regra">
+    <h2>5. A emenda em Regras do processo</h2>
+    <p>Um parâmetro novo, no mesmo formato dos outros (herdado e com vigência por mês).</p>
+  </div>
+  <div class="prancha"><div class="peca"><div class="pm-solta" style="max-width:760px"><div class="pm-cartao"><div class="pm-param"><span><b>Permitir emenda de serviços (um começa na hora em que o outro termina)?</b><span class="nova">nova</span><small>Desde dezembro de 2026 · vem do 2º GB</small></span><span class="valor">Não</span><button type="button" class="botao secundario">Mudar</button></div></div></div></div></div>
 </section>
 
 <section class="bloco" id="convivencia">
@@ -66,10 +88,12 @@
           <tr><td>Escalar clicando</td><td class="quebra">Serviço e turno escolhidos na faixa; cada clique grava na hora, sem confirmação. <b>Comportamento novo.</b></td><td class="quebra">Decisão sua (item 11).</td></tr>
           <tr><td>Célula travada</td><td class="quebra">Hachurada e apagada, sem clique; o motivo na dica e, no toque, na faixa. <b>Muda o comportamento</b> (hoje nada trava).</td><td class="quebra">Decisão sua. O motivo na faixa, no toque, é proposta (no lugar do toque longo).</td></tr>
           <tr><td>Cores das células</td><td class="quebra">Sem verde nem vermelho: encaixe tracejado para a livre, hachura para a travada, contorno vinho para o feito no lote.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
-          <tr><td>Vaga</td><td class="quebra">"Sem função" (padrão) ou "Escolher a cada clique", com o menu ao lado da célula.</td><td class="quebra">Decisão sua; o desenho do menu é proposta da VALIDAÇÃO.</td></tr>
+          <tr><td>Vaga</td><td class="quebra">"Sem função" (padrão) ou "Escolher a cada clique", com plaquinhas coladas na célula; clicar fora fecha.</td><td class="quebra">Decisão sua de 28/11 (menu enxuto, de plaquinhas).</td></tr>
           <tr><td>Remover</td><td class="quebra">Acende o serviço e o turno escolhidos; com outro serviço no dia, pergunta se sai dos dois.</td><td class="quebra">Decisão sua; a pergunta é proposta da VALIDAÇÃO.</td></tr>
           <tr><td>Cota</td><td class="quebra">A faixa mostra quanto resta; acabou, as células travam com o motivo.</td><td class="quebra">Proposta da VALIDAÇÃO.</td></tr>
-          <tr><td>Desfazer e Concluir</td><td class="quebra">"Desfazer" volta o último clique; "Concluir" fecha o lote e diz quantos foram feitos.</td><td class="quebra">Proposta da VALIDAÇÃO.</td></tr>
+          <tr><td>Desfazer e Concluir</td><td class="quebra">"Desfazer" abre o histórico, com desfazer por clique e "Desfazer tudo"; "Concluir" fecha o lote e diz quantos foram feitos.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
+          <tr><td>Emenda</td><td class="quebra">Trava com um desenho contínuo nos dois serviços; vira o parâmetro "Permitir emenda de serviços" (hoje Não). <b>Parâmetro novo.</b></td><td class="quebra">Decisão sua de 28/11.</td></tr>
+          <tr><td>Qualquer serviço</td><td class="quebra">No Remover, tira o que estiver na célula; liga só depois do aviso do risco.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
         </tbody>
       </table>
     </div>
@@ -79,8 +103,8 @@
 <section class="fecho" id="decidir">
   <h2>O que preciso que você decida</h2>
   <ul>
-    <li><b>Toque no celular:</b> no lugar do toque longo, proponho que tocar na célula travada escreva o motivo na faixa (ela não tem clique mesmo). Serve?</li>
-    <li><b>"Desfazer" só o último clique</b> ou desfazer vários seguidos (como está no mockup, um por vez, até o início do lote)?</li>
+    <li><b>Toque no celular:</b> no lugar do toque longo, tocar na célula travada escreve o motivo na faixa (ela não tem clique mesmo). Serve?</li>
+    <li><b>Os rótulos dos campos:</b> entendi "o texto em cima do botão" como os rótulos acima das caixas (Serviço, Turno, Vaga), que saíram e foram para dentro de cada caixa. Era isso?</li>
   </ul>
   <p>Fechadas as telas, a VALIDAÇÃO leva o pacote à PLANEJAMENTO, junto com as Permutas. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
@@ -90,7 +114,7 @@
 <script>
 (function () {
   'use strict';
-  document.querySelectorAll('[data-pm]').forEach(function (r) { r.dataset.marca = 'triangulo'; window.Permutas.montar(r, { nivel: 'gestor', lote: r.dataset.lote }); });
+  document.querySelectorAll('[data-pm]').forEach(function (r) { r.dataset.marca = 'setas'; window.Permutas.montar(r, { nivel: 'gestor', lote: r.dataset.lote }); });
 })();
 </script>
 </body>

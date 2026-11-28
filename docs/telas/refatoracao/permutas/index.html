@@ -17,9 +17,7 @@
   <p>Dois militares trocam dois serviços do mesmo mês, e o gestor da unidade autoriza no sistema. Aqui estão as telas das três etapas: o escalante registra e o gestor autoriza; o próprio militar pede e o colega aceita; e o documento para o SEI.</p>
   <p class="menor">Versão 1, para a sua revisão (pedido de 28/11/2026, com as regras fechadas com a VALIDAÇÃO). É um assunto novo: a Grade, o Efetivo do dia, a Minha escala e as Configurações ganham peças; o "Trocar" de hoje no painel do dia não muda. Nomes, datas e endereços são fictícios.</p>
   <div class="pm-controles">
-    <div role="radiogroup" aria-label="Marca da permuta"><span class="rot">Marca na Grade</span>
-      <label class="marcar"><input type="radio" name="marca" value="triangulo" checked><span>Triângulo no canto</span></label>
-      <label class="marcar"><input type="radio" name="marca" value="setas"><span>Setas ⇄ no canto</span></label></div>
+    
     <div role="radiogroup" aria-label="Quem usa"><span class="rot">Quem usa</span>
       <label class="marcar"><input type="radio" name="nivel" value="gestor" checked><span>Gestor da unidade</span></label>
       <label class="marcar"><input type="radio" name="nivel" value="escalante"><span>Escalante</span></label></div>
@@ -29,7 +27,7 @@
 <section class="bloco largo" id="marca">
   <div class="regra">
     <h2>1. A marca na Grade</h2>
-    <p>O serviço que mudou de dono por permuta ganha uma marca no canto de cima, à direita, do quadradinho. Ela não mexe na cor do serviço, na letra do turno, no contorno do choque nem no traço do afastado. A legenda ganha "Permuta". Compare as duas marcas no seletor acima.</p>
+    <p>O serviço que mudou de dono por permuta ganha duas setas ⇄ no canto de cima, à direita, do quadradinho (escolhidas por você em 28/11, entre setas e triângulo). Elas não mexem na cor do serviço, na letra do turno, no contorno do choque nem no traço do afastado. A legenda ganha "Permuta".</p>
     <p class="nota">Aqui: SD CORREIA e SD BRAGA trocaram o dia 5 (A) e o dia 7 (B), permuta já autorizada. A permuta pendente de CB TAVARES e CB LIMA não aparece: até a autorização, a Grade não muda.</p>
   </div>
   <div class="pm-quadros"><figure><div class="pm" data-pm></div><figcaption>Computador, fora do modo Permutas.</figcaption></figure></div>
@@ -39,10 +37,10 @@
   <div class="regra">
     <h2>2. O modo Permutas e o painel</h2>
     <p>O botão "Permutas", ao lado da legenda, mostra quantas estão pendentes. Ligado, só as permutas ficam acesas e as pendentes ficam tracejadas. Clicar numa contorna o par na Grade e abre o painel: quem deixa e quem assume o quê, o motivo, a situação, quem registrou e quem autorizou, os avisos e os botões.</p>
-    <p class="nota">Experimente com "Gestor da unidade": abra a pendente (dia 9 de CB TAVARES) e autorize; ou abra a 12 e desfaça. Com "Escalante", o painel só mostra e diz que é o gestor quem autoriza ou desfaz. Os avisos de função (sem a CNH: ele entra no turno sem função) e das 48 horas não impedem.</p>
+    <p class="nota">Experimente com "Gestor da unidade": abra a pendente (dia 9 de CB TAVARES) e autorize; ou abra a 12 e desfaça. Com "Escalante", o painel só mostra e diz que é o gestor quem autoriza ou desfaz. O aviso de função (sem a CNH, ele entra no turno sem função) não impede.</p>
   </div>
   <div class="pm-quadros">
-    <figure><div class="pm" data-pm data-modo data-abre="13"></div><figcaption>Computador: a permuta pendente aberta, com os dois avisos.</figcaption></figure>
+    <figure><div class="pm" data-pm data-modo data-abre="13"></div><figcaption>Computador: a permuta pendente aberta, aguardando aprovação.</figcaption></figure>
     <figure class="medio"><div class="pm" data-pm data-modo data-abre="12"></div><figcaption>768 px: o painel aparece em cima da Grade, com o par contornado logo abaixo.</figcaption></figure>
     <figure class="celular"><div class="pm" data-pm data-modo data-abre="13"></div><figcaption>Celular, 390 px.</figcaption></figure>
   </div>
@@ -126,7 +124,7 @@
           <p>Motivo: compromisso de família no dia 3. Aceito, o pedido vai ao gestor da unidade.</p>
           <div class="acoes"><button type="button" class="botao secundario">Recusar</button><button type="button" class="botao principal">Aceitar</button></div>
         </article>
-        <article class="pm-pedido"><div class="topo"><b>Com CB LIMA</b><span class="etiqueta pend-e">Aguardando o gestor</span></div><p>Você deixa sex 11 e assume qua 9. Nº 13/2026.</p></article>
+        <article class="pm-pedido"><div class="topo"><b>Com CB LIMA</b><span class="etiqueta pend-e">Aguardando aprovação</span></div><p>Você deixa sex 11 e assume qua 9. Nº 13/2026.</p></article>
         <article class="pm-pedido"><div class="topo"><b>Com SD DUARTE</b><span class="etiqueta aut-e">Autorizada</span></div><p>Você deixa sáb 21 e assume dom 22. Nº 9/2026.</p></article>
         <article class="pm-pedido"><div class="topo"><b>Com SD MOURA</b><span class="etiqueta rec-e">Recusada</span></div><p>Recusada pelo gestor: SD MOURA ficaria em choque com o JES do dia 18.</p></article>
       </div>
@@ -168,7 +166,7 @@
 <section class="bloco" id="documento">
   <div class="regra">
     <h2>7. O documento para o SEI (etapa 3)</h2>
-    <p>"Exportar .docx", no painel da permuta autorizada, baixa o documento de uma permuta. A estrutura é a que você aprovou; o texto ainda vai ser ajustado por você. Em âmbar, o que vem do cadastro.</p>
+    <p>"Exportar .docx", no painel da permuta autorizada, baixa o documento de uma permuta. A estrutura é a que você aprovou; o texto ainda vai ser ajustado por você. Primeiro passo (pedido seu de 28/11): o documento sai na mesma letra do SEI, Calibri 12 (a confirmar no SEI da corporação), para colar sem mudar a formatação. Em âmbar, o que vem do cadastro.</p>
   </div>
   <div class="prancha"><div class="peca">
     <article class="pm-doc" aria-label="Prévia do documento">
@@ -212,11 +210,14 @@
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>O que preciso que você decida</h2>
+  <h2>O que você decidiu (28/11/2026)</h2>
   <ul>
-    <li><b>A marca:</b> triângulo ou setas (seletor no alto da página).</li>
-    <li><b>A contagem de pendentes</b> no botão "Permutas": proponho que sim, para o gestor ver que tem permuta para autorizar sem ligar o modo.</li>
-    <li><b>O endereço da unidade</b> na Estrutura (junto da unidade), e não em Configurações da escala: proponho a Estrutura, porque o endereço é da unidade, não da escala.</li>
+    <li><b>A marca:</b> as setas ⇄ no canto.</li>
+    <li><b>A contagem de pendentes</b> no botão "Permutas": sim.</li>
+    <li><b>O endereço da unidade</b> fica na Estrutura, junto da unidade.</li>
+    <li><b>A situação pendente</b> se chama "Aguardando aprovação".</li>
+    <li><b>Sem o aviso das 48 horas</b> no painel e na conferência.</li>
+    <li><b>O documento</b> sai na letra do SEI; o texto você ajusta depois.</li>
   </ul>
   <p>Fechadas as telas, a VALIDAÇÃO leva o pacote à PLANEJAMENTO. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
@@ -226,7 +227,7 @@
 <script>
 (function () {
   'use strict';
-  var marca = 'triangulo', nivel = 'gestor';
+  var marca = 'setas', nivel = 'gestor';
   function montarTodas() {
     document.querySelectorAll('[data-pm]').forEach(function (r) {
       var novo = r.cloneNode(false); r.replaceWith(novo); novo.dataset.marca = marca;
