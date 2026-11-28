@@ -166,7 +166,8 @@ function Formulario({
     if (!problema) setAberto(false);
   };
   const limparRascunho = () => {
-    aoMudar(CRITERIOS_VAZIOS);
+    // a linha "Pesquisar por" é da barra, e não do painel: o "Limpar" do painel não a mexe
+    aoMudar({ ...CRITERIOS_VAZIOS, procurarEm: criterios.procurarEm });
     setErro(null);
   };
   return (

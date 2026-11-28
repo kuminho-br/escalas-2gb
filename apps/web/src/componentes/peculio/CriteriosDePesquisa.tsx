@@ -97,7 +97,8 @@ function ConteudoDosCriterios({
 }) {
   const contas = contasDasAbas(criterios);
   const abas: [Aba, string][] = [['arvore', 'Pela árvore'], ...(nivel ? ([['arquivo', 'Arquivo de matrículas'], ['outros', 'Outros filtros']] as [Aba, string][]) : [])];
-  const algumCriterio = JSON.stringify(criterios) !== JSON.stringify(CRITERIOS_VAZIOS);
+  // "Pesquisar por" é da barra: não conta para o "Limpar critérios" do painel
+  const algumCriterio = JSON.stringify({ ...criterios, procurarEm: null }) !== JSON.stringify({ ...CRITERIOS_VAZIOS, procurarEm: null });
   return (
     <Tabs value={aba} onValueChange={(v) => aoMudarAba(v as Aba)} className="min-h-0 flex-1 gap-0">
       <TabsList aria-label="Critérios de pesquisa" className="px-2 pt-1.5">

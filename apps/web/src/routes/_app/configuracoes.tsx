@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import type { ItemCatalogo } from 'contratos';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaCatalogo, editarNoCatalogo, incluirNoCatalogo, type Catalogo } from '@/api/configuracoes';
 import { ehAdministrador, ehGestorOuAdministrador, ehMilitarComum } from '@/api/eu';
@@ -109,6 +109,11 @@ function ListaDoCatalogo({ catalogo, rotuloNovo, podeEditar }: { catalogo: Catal
   const [erro, setErro] = useState<string | null>(null);
   // os desativados ficam escondidos (6.79); a caixa vem desmarcada a cada visita, sem lembrança
   const [mostrarDesativados, setMostrarDesativados] = useState(false);
+  const desativadosNaLista = data?.filter((i) => !i.ativo).length ?? 0;
+  // sem desativados a caixa some; ao voltar a haver, ela volta desmarcada
+  useEffect(() => {
+    if (desativadosNaLista === 0) setMostrarDesativados(false);
+  }, [desativadosNaLista]);
 
   async function executar(acao: () => Promise<unknown>) {
     setErro(null);

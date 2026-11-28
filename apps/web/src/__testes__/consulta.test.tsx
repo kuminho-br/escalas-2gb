@@ -151,6 +151,14 @@ describe('a consulta de militares', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('o endereço antigo /consulta?unidade= também abre sem erro e sem filtro de unidade', async () => {
+    const f = api();
+    abrir('/consulta?texto=andrade&unidade=u-divop');
+    await screen.findByRole('list', { name: 'Militares encontrados' });
+    expect(pedidos(f)[0]).toEqual({ texto: 'andrade' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('um endereço com texto curto e sem unidade não pede nada', async () => {
     const f = api();
     abrir('/peculio/pesquisar?texto=ab');

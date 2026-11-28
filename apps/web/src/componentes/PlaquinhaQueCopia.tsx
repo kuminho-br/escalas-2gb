@@ -37,7 +37,7 @@ export function PlaquinhaQueCopia({ icone: Icone, rotulo, children }: { icone: L
         title={parado ? children : undefined}
         className={cn(
           'inline-flex h-6 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-apoio leading-none font-medium transition-colors',
-          estado === 'falhou' ? 'border-pendencia/40 bg-pendencia-fundo text-pendencia' : 'border-linha bg-passa text-tinta hover:border-tinta',
+          estado === 'falhou' ? 'border-alerta bg-passa text-alerta' : 'border-linha bg-passa text-tinta hover:border-tinta',
         )}
       >
         {estado === 'copiado' ? <Check aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} /> : <Icone aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />}
