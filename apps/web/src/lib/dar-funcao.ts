@@ -4,8 +4,11 @@ import { motivoDaCnh } from 'dominio';
 
 /** Uma vaga do turno, como a tela a conhece: a guarnição, a função e o texto "Motorista da ABT". */
 export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: string; cnhExigida: string | null };
+/** A vaga que o servidor tem gravada, quando a tela a mostra como "sem função" (a guarnição saiu do mês): o `de` do movimento. */
+export const deGravado = (p: Pegavel) => (p.de ? { guarnicaoId: p.de.guarnicaoId, funcaoId: p.de.funcaoId } : (p.posicaoGravada ?? null));
+
 /** Quem se pega: uma alocação num turno de um dia de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). */
-export type Pegavel = { alocacaoId: string; nome: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null };
+export type Pegavel = { alocacaoId: string; nome: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null; /** o `de` do movimento quando `de` é nulo mas o servidor tem uma vaga gravada (só em quem a leitura põe em "sem posto") */ posicaoGravada?: { guarnicaoId: string; funcaoId: string } };
 /** Uma vaga onde se solta: o lugar, a escala e a faixa dele, e quem está lá (para a troca). */
 export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: string; fim: string; ocupante: Pegavel | null };
 
@@ -39,7 +42,7 @@ export function planoDaTroca(p: Pegavel, a: Alvo & { ocupante: Pegavel }): { mov
   const outroVaiPara = origem && !motivoDoOutro ? origem : null;
   return {
     movimentos: [
-      { alocacaoId: p.alocacaoId, de: vaga(origem), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } },
+      { alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } },
       { alocacaoId: outro.alocacaoId, de: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId }, para: vaga(outroVaiPara) },
     ],
     outroVaiPara,

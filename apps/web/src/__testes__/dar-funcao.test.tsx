@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlvoDaVaga, AlvoSemFuncao, DarFuncao, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
@@ -180,6 +180,27 @@ describe('a troca', () => {
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
     expect(chamadasA(f, MOVER)).toBe(0);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('quando o outro não cabe na origem, fica sem função e a pergunta diz o motivo, em minúsculas', async () => {
+    montar();
+    // o Lima (CNH B) vem da APH e vai para o motorista... o Ramalho (CNH C) volta para a APH e cabe; o caso sem lugar é o do Ramalho indo para a APH com origem que o Lima não ocupa
+    const D: LugarNoTurno = { guarnicaoId: 'g-x', funcaoId: 'f-x', lugar: 'Motorista da ABR', cnhExigida: 'D' };
+    cleanup();
+    function Tela2() {
+      const forte = pegavel('a-forte', 'SGT FORTE', { cnh: ['D'], de: D });
+      return (
+        <DarFuncao aoMudar={() => undefined}>
+          <PlacaPegavel pegavel={forte}><span>placa FORTE</span></PlacaPegavel>
+          <AlvoDaVaga alvo={alvo(L_APH, LIMA)}><PlacaPegavel pegavel={LIMA}><span>placa LIMA</span></PlacaPegavel></AlvoDaVaga>
+        </DarFuncao>
+      );
+    }
+    render(<QueryClientProvider client={new QueryClient()}><ProvedorDeResposta><Tela2 /></ProvedorDeResposta></QueryClientProvider>);
+    await userEvent.click(screen.getByRole('group', { name: /^SGT FORTE/ }));
+    await userEvent.click(screen.getByText('placa LIMA'));
+    const dialogo = await screen.findByRole('dialog', { name: 'Trocar os dois?' });
+    expect(dialogo).toHaveTextContent('CB LIMA fica sem função, no mesmo turno. Ele não pode ocupar Motorista da ABR (precisa de CNH D).');
   });
 
   it('soltar quem vem de sem função numa vaga ocupada: o outro fica sem função, sem motivo', async () => {

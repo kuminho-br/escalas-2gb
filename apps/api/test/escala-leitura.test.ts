@@ -119,6 +119,17 @@ describe('leitura da escala do mês', () => {
     await api.banco.query("update militar set motorista = false, cnh = '{}' where id = $1", [militar]);
   });
 
+  it('quem tem vaga gravada que nenhum cartão da faixa mostra vai para "sem posto" com a posição gravada (6.76)', async () => {
+    // a guarnição "Nova" só entra no vínculo do mês seguinte: neste mês nenhum cartão a mostra
+    await alocar(8, pronto.turnoA, { guarnicao: nova, funcao: combatente });
+    const e = await escalaDoMes();
+    const solto = faixa(e, 8, FAIXA_A).semPosto[0]!;
+    expect(solto).toMatchObject({ nomeGuerra: 'LEITURA', posicaoGravada: { guarnicaoId: nova, funcaoId: combatente } });
+    // quem está de fato sem guarnição não traz a marca
+    await alocar(9, pronto.turnoA, { guarnicao: null, funcao: null });
+    expect(faixa(await escalaDoMes(), 9, FAIXA_A).semPosto[0]).not.toHaveProperty('posicaoGravada');
+  });
+
   it('alocação sem guarnição vai para "sem posto"', async () => {
     await alocar(5, pronto.turnoA, { guarnicao: null, funcao: null });
     const e = await escalaDoMes();

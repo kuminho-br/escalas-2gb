@@ -469,7 +469,7 @@ describe('escolher militar e remover', () => {
     const abas = await within(dialogo).findAllByRole('tab');
     expect(abas.map((a) => a.textContent?.replace(/[0-9]+$/, ''))).toEqual(['Podem ocupar', 'Sem voluntariado', 'Acumular', 'Em choque']);
     expect(abas[0]).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialogo).getByRole('tab', { name: /^Podem ocupars*2$/ })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('tab', { name: /^Podem ocupar\s*2$/ })).toBeInTheDocument();
     // o conteúdo de cada aba só aparece quando ela é a escolhida
     expect(within(dialogo).getByRole('button', { name: /ZULU/ })).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: /CHEFE/ })).toBeNull();
@@ -540,7 +540,7 @@ describe('escolher militar e remover', () => {
       const dialogo = await abrirVaga();
       await userEvent.click(await within(dialogo).findByRole('button', { name: /NOTURNO/ }));
       await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-turno', data: `${MES}-02`, turnoId: 't-a', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
-      expect(await screen.findByText('SD NOTURNO saiu do turno sem guarnição e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
+      expect(await screen.findByText('SD NOTURNO saiu do turno sem função e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
       await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-turno/voltar-ao-turno')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
     });

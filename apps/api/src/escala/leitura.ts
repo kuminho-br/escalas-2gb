@@ -200,7 +200,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
       const guarnicoes: CardDaGuarnicao[] = (modeloPorFaixa.get(f.k) ?? []).map((g) => {
         const funcoes: FuncaoNoCard[] = g.composicao.map((fn) => ({
           funcaoId: fn.funcaoId, funcao: fn.funcao, minimo: fn.minimo, maximo: fn.maximo, cnhExigida: fn.cnhExigida as FuncaoNoCard['cnhExigida'],
-          ocupantes: daFaixa.filter((a) => a.guarnicaoId === g.guarnicaoId && a.funcaoId === fn.funcaoId).map(({ data: _d, turnoId: _t, guarnicaoId: _g, funcaoId: _f, ...o }) => o),
+          ocupantes: daFaixa.filter((a) => a.guarnicaoId === g.guarnicaoId && a.funcaoId === fn.funcaoId).map(({ data: _d, turnoId: _t, guarnicaoId, funcaoId, ...o }) => (guarnicaoId && funcaoId ? { ...o, posicaoGravada: { guarnicaoId, funcaoId } } : o)),
         }));
         for (const fn of funcoes) {
           obrigatorias += fn.minimo;
@@ -218,7 +218,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
         noturna: ehNoturna(f.inicio, f.fim),
         turnos: f.ts.map((t) => ({ turnoId: t.id, servicoId: t.servicoId, servico: t.servico, cor: t.cor, letra: t.letra })),
         guarnicoes,
-        semPosto: daFaixa.filter((a) => a.acumuloId === null && !noCard.has(`${a.alocacaoId}|${a.acumuloId}`)).map(({ data: _d, turnoId: _t, guarnicaoId: _g, funcaoId: _f, ...o }) => o),
+        semPosto: daFaixa.filter((a) => a.acumuloId === null && !noCard.has(`${a.alocacaoId}|${a.acumuloId}`)).map(({ data: _d, turnoId: _t, guarnicaoId, funcaoId, ...o }) => (guarnicaoId && funcaoId ? { ...o, posicaoGravada: { guarnicaoId, funcaoId } } : o)),
         removidos: remocoes.filter((r) => r.data === data && faixaDoTurno.get(r.turnoId) === f.k).map((r) => ({ remocaoId: r.remocaoId, militarId: r.militarId, nomeGuerra: r.nomeGuerra, servico: r.servico })),
       };
     });

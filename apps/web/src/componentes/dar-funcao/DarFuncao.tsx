@@ -7,7 +7,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { inverter, motivoDeNaoCaber, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { deGravado, inverter, motivoDeNaoCaber, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { cn } from '@/lib/utils';
 import { TrocarOsDois } from './TrocarOsDois';
 
@@ -44,9 +44,10 @@ export function useDarFuncao(): { pego: Pegavel | null } {
   return { pego: c?.pego ?? null };
 }
 
+/** "Precisa de CNH D" → "precisa de CNH D": só a primeira letra desce (a sigla da CNH fica). */
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const mesmoLugar = (p: Pegavel, a: { guarnicaoId: string; funcaoId: string }) => p.de?.guarnicaoId === a.guarnicaoId && p.de?.funcaoId === a.funcaoId;
 const daFaixa = (p: Pegavel, f: Faixa) => p.escalaId === f.escalaId && p.data === f.data && p.inicio === f.inicio && p.fim === f.fim;
-const vaga = (l: { guarnicaoId: string; funcaoId: string } | null) => (l ? { guarnicaoId: l.guarnicaoId, funcaoId: l.funcaoId } : null);
 
 /**
  * O provedor: guarda quem está pego e cuida do arraste. `aoMudar` relê os dados da tela (a escala mudou enquanto a pessoa mexia).
@@ -62,6 +63,9 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   const aposArraste = useRef(false);
   const pegoRef = useRef<Pegavel | null>(null);
   pegoRef.current = pego;
+  // o modo também fica numa referência: um arraste que começa e solta antes do próximo desenho da tela precisa já valer
+  const modoRef = useRef<Modo | null>(null);
+  modoRef.current = modo;
 
   const limpar = useCallback(() => {
     setPego(null);
@@ -92,7 +96,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     if (!p) return;
     // fora de lugar que serve, ou no próprio lugar: não faz nada (de toque, o militar continua pego; de arraste, é solto)
     if (motivoDeNaoCaber(p, a) || mesmoLugar(p, a) || a.ocupante?.alocacaoId === p.alocacaoId) {
-      if (modo === 'arrastar') limpar();
+      if (modoRef.current === 'arrastar') limpar();
       return;
     }
     if (a.ocupante) {
@@ -100,17 +104,17 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       limpar();
       return;
     }
-    void executar([{ alocacaoId: p.alocacaoId, de: vaga(p.de), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`);
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`);
   };
 
   const soltarNaLista = (f: Faixa) => {
     const p = pegoRef.current;
     if (!p) return;
     if (!p.de || !daFaixa(p, f)) {
-      if (modo === 'arrastar') limpar();
+      if (modoRef.current === 'arrastar') limpar();
       return;
     }
-    void executar([{ alocacaoId: p.alocacaoId, de: vaga(p.de), para: null }], `${p.nome} saiu de ${p.de.lugar} e continua no turno, sem função.`);
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: null }], `${p.nome} saiu de ${p.de.lugar} e continua no turno, sem função.`);
   };
 
   const cancelar = useCallback(() => {
@@ -173,8 +177,12 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     const comecar = (x: number, y: number) => {
       if (g.ativo || gesto.current !== g) return;
       g.ativo = true;
+      pegoRef.current = g.p;
+      modoRef.current = 'arrastar';
       setPego(g.p);
       setModo('arrastar');
+      // depois de segurar, o toque arrasta o militar e não a página (a placa deixa a rolagem vertical livre até aqui)
+      if (g.tipo === 'touch') document.addEventListener('touchmove', travarRolagem, { passive: false });
       const f = document.createElement('div');
       f.className = 'pointer-events-none fixed z-[1000] -translate-x-1/2 -translate-y-1/2 -rotate-1 rounded-controle border border-vinho bg-superficie px-3 py-1.5 font-cond text-nome font-semibold shadow-por-cima';
       f.textContent = g.p.nome;
@@ -213,7 +221,9 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       terminarGesto();
       if (ativo) ultimo.current.limpar();
     };
+    const travarRolagem = (ev: TouchEvent) => ev.preventDefault();
     g.sair = () => {
+      document.removeEventListener('touchmove', travarRolagem);
       document.removeEventListener('pointermove', aoMover);
       document.removeEventListener('pointerup', aoSoltar);
       document.removeEventListener('pointercancel', aoCancelar);
@@ -234,11 +244,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     clicouDepoisDeArrastar: () => aposArraste.current,
   };
 
-  const textoDaTroca = (t: NonNullable<typeof pergunta>) => {
-    const plano = planoDaTroca(t.p, t.alvo);
-    return { plano, outro: t.alvo.ocupante };
-  };
-  const troca = pergunta ? textoDaTroca(pergunta) : null;
+  const troca = pergunta ? { plano: planoDaTroca(pergunta.p, pergunta.alvo), outro: pergunta.alvo.ocupante } : null;
 
   return (
     <Ctx.Provider value={valor}>
@@ -265,7 +271,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
           <p><b>{pergunta.p.nome}</b> vai para {pergunta.alvo.lugar}.</p>
           <p>
             <b>{troca.outro.nome}</b> {troca.plano.outroVaiPara ? `vai para ${troca.plano.outroVaiPara.lugar}.` : 'fica sem função, no mesmo turno.'}
-            {troca.plano.motivoDoOutro && pergunta.p.de ? ` Ele não pode ocupar ${pergunta.p.de.lugar} (${troca.plano.motivoDoOutro.toLowerCase()}).` : ''}
+            {troca.plano.motivoDoOutro && pergunta.p.de ? ` Ele não pode ocupar ${pergunta.p.de.lugar} (${minuscula(troca.plano.motivoDoOutro)}).` : ''}
           </p>
         </TrocarOsDois>
       )}
@@ -316,11 +322,10 @@ export function PlacaPegavel({ pegavel, parada, children, className, style }: { 
       tabIndex={0}
       aria-label={`${pegavel.nome}, ${pegavel.de ? pegavel.de.lugar : 'sem função'}`}
       aria-description="Enter ou Espaço para pegar e dar função"
-      aria-pressed={undefined}
       onPointerDown={aoApertar}
       onClick={aoClicar}
       onKeyDown={aoTeclar}
-      className={cn('cursor-grab touch-none rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta data-[pego]:opacity-40', className)}
+      className={cn('cursor-grab touch-pan-y select-none rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta data-[pego]:opacity-40', className)}
       style={style}
     >
       {children}

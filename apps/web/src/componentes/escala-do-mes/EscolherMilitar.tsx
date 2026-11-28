@@ -35,10 +35,10 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
     setErro(null);
     try {
       await escalar(queryClient, escalaId, { militarId, data: vaga.data, turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
-      // quem estava no turno sem guarnição (6.40) foi movido para a vaga: o aviso diz e o "Desfazer" o devolve ao turno
+      // quem estava no turno sem função (6.40) foi movido para a vaga: o aviso diz e o "Desfazer" o devolve ao turno
       if (noTurno) {
         avisar({
-          texto: `${quem} saiu do turno sem guarnição e foi para a vaga de ${vaga.funcao} na ${vaga.guarnicao}.`,
+          texto: `${quem} saiu do turno sem função e foi para a vaga de ${vaga.funcao} na ${vaga.guarnicao}.`,
           desfazer: async () => void (await voltarAoTurno(queryClient, noTurno.alocacaoId, { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId })),
         });
       }

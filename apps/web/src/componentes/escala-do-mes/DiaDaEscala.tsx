@@ -1,7 +1,6 @@
 import { textoFaixa, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
 import { AlvoSemFuncao, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
-import { MSG_TIRE_O_ACUMULO } from '@/lib/dar-funcao';
 import { cn } from '@/lib/utils';
 import { CardDaGuarnicao, PlacaDoOcupante, pegavelDe, type VagaDaTela } from './CardDaGuarnicao';
 
@@ -61,7 +60,7 @@ function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover,
               const lista = (
                 <ul className="grid gap-1.5">
                   {faixa.semPosto.map((o) => {
-                    const placa = <PlacaDoOcupante o={o} vaga="Alocados sem função" acoes={aoRemover ? [{ rotulo: 'Remover do turno', aoEscolher: () => aoRemover(o, 'Alocados sem função', Number(dia.slice(8)), 'Alocados sem função') }] : undefined} dica={dar && o.acumuloId !== null ? MSG_TIRE_O_ACUMULO : undefined} />;
+                    const placa = <PlacaDoOcupante o={o} vaga="Alocados sem função" acoes={aoRemover ? [{ rotulo: 'Remover do turno', aoEscolher: () => aoRemover(o, 'Alocados sem função', Number(dia.slice(8)), 'Alocados sem função') }] : undefined} />;
                     return <li key={o.alocacaoId}>{dar ? <PlacaPegavel pegavel={pegavelDe(o, dar, null)}>{placa}</PlacaPegavel> : placa}</li>;
                   })}
                 </ul>

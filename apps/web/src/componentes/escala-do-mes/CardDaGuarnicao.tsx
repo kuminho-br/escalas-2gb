@@ -29,7 +29,7 @@ export function PlacaDoOcupante({ o, vaga, acoes, dica }: { o: OcupanteDaVaga; v
 
 /** Quem se pega, a partir do ocupante: a escala e a faixa do cartão e a vaga onde ele está (nenhuma, na lista de quem está sem função). */
 export function pegavelDe(o: OcupanteDaVaga, faixa: { escalaId: string; data: string; inicio: string; fim: string }, de: Pegavel['de']): Pegavel {
-  return { alocacaoId: o.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, ...faixa, motorista: o.motorista, cnh: o.cnh, de };
+  return { alocacaoId: o.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, ...faixa, motorista: o.motorista, cnh: o.cnh, de, ...(o.posicaoGravada ? { posicaoGravada: o.posicaoGravada } : {}) };
 }
 
 /** Um cartão por guarnição: nome, viatura, o estado ("Falta 1", "Faltam 2" ou o visto de completa) e, por função, as placas de quem ocupa e o encaixe do que falta. */

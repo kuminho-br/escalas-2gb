@@ -52,6 +52,8 @@ export type OcupanteDaVaga = {
   letra: LetraTurno;
   /** só no ocupante de Saldo (do Adm): a cota do mês ao lado da etiqueta do Saldo */
   saldos?: SaldosDoMes;
+  /** só em quem está em "sem posto" mas com uma vaga gravada que nenhum cartão da faixa mostra (a guarnição saiu do vínculo ou da composição do mês): a posição que o servidor confere ao mover (6.76) */
+  posicaoGravada?: { guarnicaoId: string; funcaoId: string };
   /** as outras vagas do mesmo militar na faixa: "Chefe ABT" (função e guarnição) ou só o nome da guarnição quando ela tem uma função só */
   acumulaCom: string[];
 };
