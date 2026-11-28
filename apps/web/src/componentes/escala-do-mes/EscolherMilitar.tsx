@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mesPorExtenso, textoFaixa, textoHora, type Candidato, type CandidatoEmChoque } from 'contratos';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { acumular, consultaCandidatos, desfazerResolucao, escalar, escalarResolvendoChoque, voltarAoTurno } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
@@ -12,6 +12,7 @@ import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { frasesDeFora } from '@/lib/escala';
 import type { VagaDaTela } from './CardDaGuarnicao';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -24,7 +25,7 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
   const mes = vaga.data.slice(0, 7);
   const candidatos = useQuery(consultaCandidatos(escalaId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }));
   const [busca, setBusca] = useState('');
-  const [mostrandoSemVoluntariado, setMostrandoSemVoluntariado] = useState(false);
+  const [aba, setAba] = useState<string>('aptos');
   const [turnoDe, setTurnoDe] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const { salvando, travar } = useTrava();
@@ -90,8 +91,13 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
   const paraAcumular = (candidatos.data?.acumular ?? []).filter(combina);
   const emChoque = (candidatos.data?.emChoque ?? []).filter(combina);
 
-  /** Uma linha da lista (apto ou de quem só não marcou voluntariado): o botão de escolher e, havendo mais de um serviço, a troca de serviço. */
-  const itemDe = (c: Candidato) => {
+  // as quatro abas, cada uma com a contagem de quem aparece nela (a busca vale para todas)
+  const ABAS: [string, string, number][] = [['aptos', 'Podem ocupar', aptos.length], ['semVoluntariado', 'Sem voluntariado', semVoluntariado.length], ['acumular', 'Acumular', paraAcumular.length], ['emChoque', 'Em choque', emChoque.length]];
+  /** A aba sem ninguém não some: diz isso (e, com busca, que ninguém tem esse nome nela). */
+  const lista = (vazia: boolean, filhos: ReactNode) => (vazia ? <p className="py-2 text-apagado">{texto ? 'Ninguém com esse nome nesta aba.' : 'Ninguém nesta aba.'}</p> : <div className="max-h-80 overflow-y-auto">{filhos}</div>);
+
+  /** Uma linha da lista (apto ou de quem só não marcou voluntariado): o botão de escolher e, havendo mais de um serviço, a troca de serviço. `acao` é o que o botão faz, quando não é só escolher. */
+  const itemDe = (c: Candidato, acao?: string) => {
     const turnoId = turnoDe[c.militarId] ?? c.servicos[0]!.turnoId;
     return (
       <li key={c.militarId} className="flex items-center gap-2">
@@ -108,7 +114,8 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
             {c.matricula}
           </span>
           <span className="text-xs text-apagado">{c.equipe ?? 'ADM'}</span>
-          {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem guarnição</span>}
+          {c.noTurno && <span className="text-apoio font-medium text-pendencia">No turno, sem função</span>}
+          <span className="ml-auto text-apoio font-medium text-vinho" aria-hidden={acao ? undefined : true}>{acao ?? 'Escolher'}</span>
         </button>
         {c.servicos.length > 1 && (
           <Selecao aria-label={`Serviço de ${c.nomeGuerra}`} value={turnoId} onChange={(e) => setTurnoDe({ ...turnoDe, [c.militarId]: e.target.value })} className="w-28">
@@ -123,7 +130,8 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
     <Dialog open onOpenChange={(v) => !v && aoFechar(false)}>
       {/* no celular (toque) o foco não vai para a busca: o teclado cobriria a lista, e só aparece quando a pessoa toca na caixa */}
       <DialogContent
-        className="max-h-[85dvh] overflow-y-auto sm:max-w-lg"
+        // no celular a janela sobe de baixo e ocupa quase a tela toda (até 90dvh, cantos de cima arredondados); do tablet para cima segue flutuante, no meio
+        className="max-h-[90dvh] overflow-y-auto max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-h-[85dvh] sm:max-w-lg"
         onOpenAutoFocus={(e) => {
           if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
             e.preventDefault();
@@ -142,24 +150,20 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
         {candidatos.isPending && <Espera />}
         {candidatos.error && <p role="alert" className="text-alerta">{mensagemDe(candidatos.error)}</p>}
         {candidatos.data && (
-          <>
-            {candidatos.data.aptos.length === 0 && candidatos.data.acumular.length === 0 ? (
-              <p className="text-apagado">Ninguém pode ocupar esta vaga agora.</p>
-            ) : candidatos.data.aptos.length > 0 && (
-              <ul className="grid max-h-80 gap-1.5 overflow-y-auto">
-                {aptos.map(itemDe)}
-              </ul>
-            )}
-            {emChoque.length > 0 && (
-              <section aria-labelledby="em-choque-titulo" className="grid gap-1.5">
-                <h3 id="em-choque-titulo" className="text-sm font-medium">Em choque com esta vaga</h3>
-                <ul className="grid max-h-80 gap-2 overflow-y-auto">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul>
-              </section>
-            )}
-            {paraAcumular.length > 0 && (
-              <section aria-labelledby="acumular-titulo" className="grid gap-1.5">
-                <h3 id="acumular-titulo" className="text-sm font-medium">Acumular com quem já está na faixa</h3>
-                <ul className="grid max-h-60 gap-1.5 overflow-y-auto">
+          <Tabs value={aba} onValueChange={setAba} className="min-h-0 gap-3">
+            <TabsList aria-label="Quem pode ocupar a vaga">
+              {ABAS.map(([chave, rotulo, n]) => (
+                <TabsTrigger key={chave} value={chave}>
+                  {rotulo}
+                  <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-passa px-1 text-xs leading-none font-semibold text-tinta">{n}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="aptos">{lista(aptos.length === 0, <ul className="grid gap-1.5">{aptos.map((c) => itemDe(c))}</ul>)}</TabsContent>
+            <TabsContent value="semVoluntariado">{lista(semVoluntariado.length === 0, <ul className="grid gap-1.5">{semVoluntariado.map((c) => itemDe(c, 'Escalar mesmo assim'))}</ul>)}</TabsContent>
+            <TabsContent value="acumular">
+              {lista(paraAcumular.length === 0, (
+                <ul className="grid gap-1.5">
                   {paraAcumular.map((c) => (
                     <li key={c.alocacaoId}>
                       <button
@@ -172,29 +176,24 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
                         <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                         <span className="text-xs text-apagado">{c.matricula}</span>
                         <span className="text-xs text-apagado">hoje em {c.vaga}</span>
+                        <span className="ml-auto text-apoio font-medium text-vinho">Acumular</span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              </section>
-            )}
+              ))}
+            </TabsContent>
+            <TabsContent value="emChoque">
+              {lista(emChoque.length === 0, (
+                <ul className="grid gap-2">{emChoque.map((c) => <ItemEmChoque key={c.militarId} c={c} dataDaVaga={vaga.data} salvando={salvando} aoResolver={(s) => void resolver(c, s)} />)}</ul>
+              ))}
+            </TabsContent>
             {candidatos.data.fora.length > 0 && (
               <p className="text-xs text-apagado">
-                Ficaram de fora: {frasesDeFora(candidatos.data.fora)}
-                {candidatos.data.semVoluntariado.length > 0 && (
-                  <button type="button" onClick={() => setMostrandoSemVoluntariado((v) => !v)} className="ml-2 rounded text-xs font-medium text-vinho underline underline-offset-2">
-                    {mostrandoSemVoluntariado ? 'Esconder' : 'Mostrar'}
-                  </button>
-                )}
+                Ficaram de fora {candidatos.data.fora.reduce((n, f) => n + f.quantidade, 0)}: {frasesDeFora(candidatos.data.fora)}
               </p>
             )}
-            {mostrandoSemVoluntariado && semVoluntariado.length > 0 && (
-              <section aria-labelledby="sem-voluntariado-titulo" className="grid gap-1.5">
-                <h3 id="sem-voluntariado-titulo" className="text-sm font-medium">Sem voluntariado neste horário</h3>
-                <ul className="grid max-h-60 gap-1.5 overflow-y-auto">{semVoluntariado.map(itemDe)}</ul>
-              </section>
-            )}
-          </>
+          </Tabs>
         )}
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
       </DialogContent>

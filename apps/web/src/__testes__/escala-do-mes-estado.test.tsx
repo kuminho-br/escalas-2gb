@@ -418,6 +418,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
     await userEvent.type(d.getByLabelText('Motivo'), MOTIVO);
     await userEvent.click(d.getByRole('button', { name: 'Confirmar' }));
     const escolha = within(await screen.findByRole('dialog', { name: 'Escolher militar' }));
+    await userEvent.click(await escolha.findByRole('tab', { name: /^Acumular/ }));
     await userEvent.click(await escolha.findByRole('button', { name: /CHEFE/ }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toBe(1));
     const envio = f.mock.calls.find(([e, i]) => String(e).endsWith('/api/alocacoes/a-CHEFE/acumulos') && i?.method === 'POST')!;
