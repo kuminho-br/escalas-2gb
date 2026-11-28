@@ -335,7 +335,7 @@ describe('a marca na Grade e no Efetivo do dia', () => {
     const a2 = await alocar('B', 'Pronto', 'a', '2026-12-04');
     const pendente = (await (await registrar(a1, a2, { comoGestor: 'so-registrar' })).json()) as Permuta;
     const antes = await blocosDe('A');
-    expect(Object.values(antes.dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeNull();
+    expect(Object.values(antes.dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeUndefined();
     expect((await decidir(pendente.id, 'autorizar')).status).toBe(200);
     const depois = await blocosDe('B');
     const bloco = Object.values(depois.dias).flat().find((b) => b.alocacaoId === a1)!;
@@ -344,7 +344,7 @@ describe('a marca na Grade e no Efetivo do dia', () => {
     expect(Object.values((await blocosDe('A')).dias).flat().find((b) => b.alocacaoId === a2)!.permuta).toEqual({ id: pendente.id, numero: pendente.numero });
     // desfeita, a marca some
     expect((await decidir(pendente.id, 'desfazer')).status).toBe(200);
-    expect(Object.values((await blocosDe('A')).dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeNull();
+    expect(Object.values((await blocosDe('A')).dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeUndefined();
   });
 
   it('o painel do dia da Grade traz a permuta no serviço', async () => {

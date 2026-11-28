@@ -138,7 +138,8 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     for (const a of dele.filter((x) => doMes(x.data, mes))) {
       (blocos[a.data] ??= []).push({
         alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim,
-        permuta: permutas.has(a.id) ? { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } : null,
+        // só o serviço numa permuta autorizada leva a marca; sem permuta, o campo nem vai
+        ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } } : {}),
       });
     }
 
