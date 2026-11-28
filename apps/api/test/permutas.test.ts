@@ -1,4 +1,4 @@
-import type { ConferenciaDaPermuta, Permuta } from 'contratos';
+import type { ConferenciaDaPermuta, EfetivoDoDia, GradeDoMes, Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
@@ -311,5 +311,46 @@ describe('depois de registrada', () => {
     const com = await registrar(a1, a2, { comoGestor: 'autorizar', justificativa: 'Combinado com a chefia na semana' });
     expect(com.status).toBe(201);
     expect(await donoDe(a1)).toBe(militar.H);
+  });
+});
+
+describe('a marca na Grade e no Efetivo do dia', () => {
+  const blocosDe = async (nome: string) => {
+    const g = (await (await api.pedir('escalante', 'GET', `${secao()}/grade/2026-12`)).json()) as GradeDoMes;
+    return g.grupos.flatMap((x) => x.linhas).find((l) => l.nomeGuerra === nome)!;
+  };
+
+  it('a Grade traz a permuta autorizada no serviço; a pendente não aparece', async () => {
+    const a1 = await alocar('A', 'Pronto', 'a', '2026-12-02');
+    const a2 = await alocar('B', 'Pronto', 'a', '2026-12-04');
+    const pendente = (await (await registrar(a1, a2, { comoGestor: 'so-registrar' })).json()) as Permuta;
+    const antes = await blocosDe('A');
+    expect(Object.values(antes.dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeNull();
+    expect((await decidir(pendente.id, 'autorizar')).status).toBe(200);
+    const depois = await blocosDe('B');
+    const bloco = Object.values(depois.dias).flat().find((b) => b.alocacaoId === a1)!;
+    expect(bloco.permuta).toEqual({ id: pendente.id, numero: pendente.numero });
+    // o outro lado também leva a marca, e um serviço sem permuta não
+    expect(Object.values((await blocosDe('A')).dias).flat().find((b) => b.alocacaoId === a2)!.permuta).toEqual({ id: pendente.id, numero: pendente.numero });
+    // desfeita, a marca some
+    expect((await decidir(pendente.id, 'desfazer')).status).toBe(200);
+    expect(Object.values((await blocosDe('A')).dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeNull();
+  });
+
+  it('o painel do dia da Grade traz a permuta no serviço', async () => {
+    const a1 = await alocar('C', 'Pronto', 'a', '2026-12-18');
+    const a2 = await alocar('D', 'Pronto', 'a', '2026-12-26');
+    const p = (await (await registrar(a1, a2, { comoGestor: 'autorizar' })).json()) as Permuta;
+    const painel = (await (await api.pedir('escalante', 'GET', `${secao()}/grade/2026-12/militares/${militar.D}/dias/2026-12-18`)).json()) as { servicos: { alocacaoId: string; permuta: { numero: string } | null }[] };
+    expect(painel.servicos.find((x) => x.alocacaoId === a1)!.permuta).toEqual({ id: p.id, numero: p.numero });
+  });
+
+  it('o efetivo traz o militar original do serviço que está numa permuta', async () => {
+    const a1 = await alocar('E', 'Pronto', 'a', '2026-12-15');
+    const a2 = await alocar('F', 'Pronto', 'a', '2026-12-16');
+    await registrar(a1, a2, { comoGestor: 'autorizar' });
+    const e = (await (await api.pedir('escalante', 'GET', `${secao()}/efetivo-do-dia/2026-12-15`)).json()) as EfetivoDoDia;
+    const trecho = e.guarnicoes.flatMap((g) => g.funcoes.flatMap((f) => f.linhas.flat())).find((t) => t.ocupante?.alocacoes.some((a) => a.alocacaoId === a1))!;
+    expect(trecho.ocupante).toMatchObject({ nomeGuerra: 'F', permutaDe: { posto: 'SD', nomeGuerra: 'E' } });
   });
 });

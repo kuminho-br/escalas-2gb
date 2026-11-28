@@ -36,6 +36,8 @@ export type TrechoNoEfetivo = {
     /** a CNH de quem ocupa: a tela acende as vagas onde ele cabe (6.76) */
     motorista: boolean;
     cnh: CategoriaCnh[];
+    /** o serviço está numa permuta autorizada (6.85): o militar original, que a tela risca ao lado do novo; nulo sem permuta */
+    permutaDe?: { posto: string; nomeGuerra: string } | null;
     /** true quando ele ocupa esta função por acúmulo (já está escalado em outra vaga no mesmo turno) */
     acumulo: boolean;
     alocacoes: AlocacaoNoTrecho[];

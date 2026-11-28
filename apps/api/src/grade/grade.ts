@@ -14,6 +14,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { somarDias } from '../datas.ts';
 import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type Tipo } from '../escala/horarios.ts';
+import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { cotasDeSaldo } from '../escala/cota-de-saldo.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
@@ -104,6 +105,8 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
         )
       ).rows
     : [];
+  // 6.85: o serviço que está numa permuta autorizada leva a marca (as duas setas)
+  const permutas = await permutasAutorizadas(c, alocacoes.map((a) => a.id));
   const pedidasPorDia = new Map<string, { data: string; minutos: number }[]>();
   if (ids.length) {
     const { rows } = await c.query<{ militar_id: string; data: string; minutos: number }>(
@@ -135,6 +138,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     for (const a of dele.filter((x) => doMes(x.data, mes))) {
       (blocos[a.data] ??= []).push({
         alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim,
+        permuta: permutas.has(a.id) ? { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } : null,
       });
     }
 

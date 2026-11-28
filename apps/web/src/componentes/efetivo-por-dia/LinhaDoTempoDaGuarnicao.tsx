@@ -7,6 +7,7 @@ import { MSG_TIRE_O_ACUMULO, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { posicao, type Janela } from '@/lib/efetivo';
 import type { CSSProperties } from 'react';
 import { textoMinutos } from '@/lib/turnos';
+import { ArrowLeftRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type AcoesDaLinha = {
@@ -24,7 +25,7 @@ const faixa = (t: TrechoNoEfetivo) => `${hora(t.inicio)}–${hora(t.fim)}`;
 
 /** O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto" ou "Motorista: vaga 00h–24h". */
 export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
-  return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}` : `${funcao}: vaga ${faixa(t)}`;
+  return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}${t.ocupante.permutaDe ? `, permuta de ${t.ocupante.permutaDe.posto} ${t.ocupante.permutaDe.nomeGuerra}` : ''}` : `${funcao}: vaga ${faixa(t)}`;
 }
 
 const DICA_EMENDA = 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.';
@@ -130,6 +131,13 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         extra={
           <>
             {o.acumulo && <span className="shrink-0 text-apoio text-apagado">acumula</span>}
+            {/* 6.85: a permuta autorizada; o nome original, riscado, só quando o trecho é largo (o nome do militar novo nunca cede lugar) */}
+            {o.permutaDe && (
+              <span data-permuta-de className="hidden shrink-0 items-center gap-1 text-apoio text-apagado @min-[16rem]:inline-flex">
+                <ArrowLeftRight aria-hidden className="size-3" strokeWidth={2} />
+                Permuta <s>{`${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}`}</s>
+              </span>
+            )}
             {mostrarHorario && <span data-horario className="shrink-0 text-apoio text-apagado">{faixa(t)}</span>}
           </>
         }

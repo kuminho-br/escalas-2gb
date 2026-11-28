@@ -1,5 +1,6 @@
 import type { GrupoDaGrade } from 'contratos';
 import { estiloDaCor } from '@/lib/cores';
+import { MarcaDePermuta } from './MarcaDePermuta';
 
 /**
  * A legenda, numa linha acima da tabela (6.70): os mesmos quadradinhos das células (a cor ajustada, lisos: a letra do turno é da célula, não da legenda, 6.74), o traço do afastado
@@ -10,9 +11,10 @@ export function LegendaDaGrade({ grupos }: { grupos: GrupoDaGrade[] }) {
   const porServico = new Map<string, { id: string; nome: string; cor: string }>();
   for (const b of blocos) if (!porServico.has(b.servico.id)) porServico.set(b.servico.id, { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor });
   const servicos = [...porServico.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const temPermuta = blocos.some((b) => b.permuta);
   const temChoque = grupos.some((g) => g.linhas.some((l) => l.choques.length > 0));
   const temAfastado = grupos.some((g) => g.linhas.some((l) => l.afastamentos.length > 0));
-  if (!servicos.length && !temChoque && !temAfastado) return null;
+  if (!servicos.length && !temChoque && !temAfastado && !temPermuta) return null;
   return (
     <ul aria-label="Legenda" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-linha px-4 py-2.5 text-[13px] text-apagado">
       {servicos.map((s) => (
@@ -25,6 +27,12 @@ export function LegendaDaGrade({ grupos }: { grupos: GrupoDaGrade[] }) {
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden className="relative h-4 w-6.5"><span data-traco-do-afastado className="afastado-traco" /></span>
           Afastado
+        </li>
+      )}
+      {temPermuta && (
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="relative h-[18px] w-5 rounded-[3px] bg-passa ring-1 ring-linha"><MarcaDePermuta /></span>
+          Permuta
         </li>
       )}
       {temChoque && (

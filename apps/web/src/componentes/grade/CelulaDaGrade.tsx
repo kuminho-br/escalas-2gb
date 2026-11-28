@@ -1,4 +1,5 @@
 import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+import { MarcaDePermuta } from './MarcaDePermuta';
 import { type AfastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-grade';
 import { estiloDaCor } from '@/lib/cores';
 import { cn } from '@/lib/utils';
@@ -57,8 +58,10 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
             aria-hidden
             className="relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold"
             style={estiloDaCor(b.servico.cor)}
+            title={b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
           >
             {b.letra}
+            {b.permuta && <MarcaDePermuta />}
           </span>
         );
       })}

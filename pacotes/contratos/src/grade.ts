@@ -9,6 +9,8 @@ export type BlocoDaGrade = {
   /** HH:MM */
   inicio: string;
   fim: string;
+  /** o serviço está numa permuta autorizada (6.85): a Grade põe as duas setas no canto do quadradinho */
+  permuta?: { id: string; numero: string } | null;
 };
 
 /**
@@ -61,6 +63,8 @@ export type ServicoNoDia = {
   guarnicao: string | null;
   funcao: string | null;
   acumulaCom: string[];
+  /** o serviço está numa permuta autorizada (6.85) */
+  permuta?: { id: string; numero: string } | null;
 };
 
 /**

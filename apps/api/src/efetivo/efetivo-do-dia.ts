@@ -8,11 +8,12 @@ import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { cotasDoMes } from '../cadastros/cotas.ts';
+import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { metaDoDia, metaPadraoDoDia } from './meta.ts';
 
 type Entrada = {
   guarnicaoId: string; funcaoId: string; acumulo: boolean; alocacaoId: string; acumuloId: string | null;
-  militarId: string; posto: string; nomeGuerra: string; inicio: string; fim: string; escalaId: string; motorista: boolean; cnh: SemFuncaoNoEfetivo['militares'][number]['cnh'];
+  militarId: string; posto: string; nomeGuerra: string; inicio: string; fim: string; escalaId: string; motorista: boolean; cnh: SemFuncaoNoEfetivo['militares'][number]['cnh']; permutaDe: { posto: string; nomeGuerra: string } | null;
   servico: { id: string; nome: string; cor: string }; intervalo: Intervalo;
 };
 type VinculoNoDia = { escalaId: string; escala: string; inicio: string; fim: string; intervalo: Intervalo };
@@ -81,9 +82,10 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
       [alocacoes.map((a) => a.id)],
     )
   ).rows;
+  const permutas = await permutasAutorizadas(c, alocacoes.map((a) => a.id));
   const entrada = (a: (typeof alocacoes)[number], guarnicaoId: string, funcaoId: string, acumuloId: string | null): Entrada => ({
     guarnicaoId, funcaoId, acumulo: acumuloId !== null, alocacaoId: a.id, acumuloId, militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra,
-    inicio: a.inicio, fim: a.fim, escalaId: a.escala_id, motorista: a.motorista, cnh: a.cnh, servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: intervaloDoTurno(a.inicio, a.fim),
+    inicio: a.inicio, fim: a.fim, escalaId: a.escala_id, motorista: a.motorista, cnh: a.cnh, permutaDe: permutas.get(a.id)?.original ? { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } : null, servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: intervaloDoTurno(a.inicio, a.fim),
   });
   return [
     ...alocacoes.map((a) => entrada(a, a.guarnicao_id, a.funcao_id, null)),
@@ -193,7 +195,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
             .map((e) => ({ alocacaoId: e.alocacaoId, escalaId: e.escalaId, acumuloId: e.acumuloId, inicio: e.inicio, fim: e.fim, acumulaCom: acumulaCom(e) }));
           return {
             inicio: t.inicio, fim: t.fim, opcoes: [],
-            ocupante: { militarId: primeira.militarId, posto: primeira.posto, nomeGuerra: primeira.nomeGuerra, servico: primeira.servico, motorista: primeira.motorista, cnh: primeira.cnh, acumulo: primeira.acumulo, alocacoes },
+            ocupante: { militarId: primeira.militarId, posto: primeira.posto, nomeGuerra: primeira.nomeGuerra, servico: primeira.servico, motorista: primeira.motorista, cnh: primeira.cnh, permutaDe: primeira.permutaDe, acumulo: primeira.acumulo, alocacoes },
           };
         }),
       ),

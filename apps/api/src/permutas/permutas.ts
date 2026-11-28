@@ -272,6 +272,21 @@ export async function alocacoesDaPermuta(c: Consulta, permutaId: string): Promis
   return (await c.query<{ alocacao_id: string }>('select alocacao_id from permuta_item where permuta_id = $1 and alocacao_id is not null', [permutaId])).rows.map((r) => r.alocacao_id);
 }
 
+/**
+ * As alocações que estão numa permuta autorizada e vigente (a marca da Grade e o "original riscado" do Efetivo do dia): por alocação, a permuta e o militar que ficou com o serviço antes.
+ * A pendente, a recusada e a desfeita não aparecem: antes de autorizada, a Grade não muda.
+ */
+export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): Promise<Map<string, { id: string; numero: string; original: { militarId: string; posto: string; nomeGuerra: string } }>> {
+  if (!alocacaoIds.length) return new Map();
+  const { rows } = await c.query<{ alocacao_id: string; id: string; numero: number; ano: number; militar_id: string; posto: string; nome_guerra: string }>(
+    `select i.alocacao_id, p.id, p.numero, p.ano, mo.id as militar_id, po.sigla as posto, mo.nome_guerra
+       from permuta_item i join permuta p on p.id = i.permuta_id join militar mo on mo.id = i.militar_original_id join posto_grad po on po.id = mo.posto_grad_id
+      where i.alocacao_id = any($1::uuid[]) and i.vigente and p.situacao = 'autorizada'`,
+    [alocacaoIds],
+  );
+  return new Map(rows.map((r) => [r.alocacao_id, { id: r.id, numero: `${r.numero}/${r.ano}`, original: { militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra } }]));
+}
+
 type LinhaDaPermuta = {
   id: string; numero: number; ano: number; situacao: SituacaoDaPermuta; motivo: string; aviso: string | null; motivo_da_recusa: string | null; registrada_em: string; decidida_em: string | null;
   registrada_por: string | null; decidida_por: string | null;
