@@ -195,3 +195,45 @@ button.pm-q{cursor:pointer}
 }
 .medio .pm,.celular .pm{min-height:620px}
 @media (max-width:720px){.pm-end{grid-template-columns:minmax(0,1fr)}.pm-end .largo{grid-column:auto}.pm-doc{padding:24px 20px}}
+
+/* ---- escalar e remover em lote (Grade geral) ----
+   A faixa entra entre a legenda e a tabela. Sem verde nem vermelho (decisão do usuário, 28/11): a célula clicável mostra um encaixe tracejado,
+   a travada fica hachurada e apagada (o motivo na dica ou, no toque, na faixa), e o que foi feito neste lote ganha um contorno vinho. */
+.pm-botoes{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.pm-botoes .pm-modo{margin-left:0}
+.pm-lote{display:grid;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid var(--linha);border-left:4px solid var(--vinho);border-radius:var(--raio-sup);background:var(--superficie)}
+.pm-lote .linha{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px}
+.pm-lote .mini{display:grid;gap:2px;font-size:var(--t13);color:var(--apagado)}
+.pm-lote .mini .pm-escolha{width:auto;min-width:120px}
+.pm-lote .fim{margin-left:auto;display:flex;gap:8px}
+.pm-lote .estado{font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.pm-lote .estado b{color:var(--tinta);font-weight:600}
+.pm-seg{display:inline-flex;border:1px solid var(--encaixe);border-radius:var(--raio);overflow:hidden}
+.pm-seg button{height:var(--h);padding:0 14px;border:0;background:var(--superficie);color:var(--tinta);font:500 var(--t15)/1 var(--texto);cursor:pointer}
+.pm-seg button + button{border-left:1px solid var(--encaixe)}
+.pm-seg button[aria-pressed="true"]{background:var(--tinta);color:var(--claro);font-weight:600}
+.pm-enc{display:grid;place-items:center;flex:none;width:20px;height:18px;padding:0;border:1px dashed var(--encaixe);border-radius:3px;background:transparent;color:transparent;cursor:pointer}
+.pm-enc .i{width:12px;height:12px}
+.pm-enc:hover,.pm-enc:focus-visible{border:1.5px solid var(--vinho);background:color-mix(in srgb,var(--vinho) 10%,var(--superficie));color:var(--vinho)}
+.pm.lote td.trav{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--tinta) 9%,transparent) 0 2px,transparent 2px 6px);cursor:help}
+.pm.lote td.trav .pm-q,.pm.lote td.trav .afast{opacity:.4}
+.pm.lote td.apaga .pm-q{opacity:.2}
+.pm-q.lote{box-shadow:0 0 0 2px var(--superficie),0 0 0 4px var(--vinho)}
+.pm-q.alvo{cursor:pointer;outline:1.5px dashed var(--vinho);outline-offset:2px}
+.pm-q.alvo:hover,.pm-q.alvo:focus-visible{outline-style:solid;outline-width:2px}
+.pm-leg .leg-lote{width:20px;height:18px;border-radius:3px;background:var(--jes);box-shadow:0 0 0 2px var(--superficie),0 0 0 4px var(--vinho)}
+.pm-leg .leg-trav{width:20px;height:18px;border-radius:3px;border:1px solid var(--linha);background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--tinta) 18%,transparent) 0 2px,transparent 2px 6px)}
+.pm-menu{position:absolute;z-index:30;display:grid;gap:2px;width:230px;padding:8px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);box-shadow:var(--por-cima)}
+.pm-menu p{padding:2px 6px 6px;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.pm-menu button{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:36px;padding:0 10px;border:0;border-radius:var(--raio);background:none;color:var(--tinta);font:500 var(--t15)/1 var(--texto);text-align:left;cursor:pointer}
+.pm-menu button small{font:400 var(--t13)/1 var(--texto);color:var(--apagado)}
+.pm-menu button:hover,.pm-menu button:focus-visible{background:var(--passa)}
+.pm-menu .cancela{color:var(--apagado);border-top:1px solid var(--linha);border-radius:0;margin-top:4px}
+@container pm (max-width:600px){
+  .pm-lote .fim{margin-left:0;width:100%}
+  .pm-lote .fim .botao{flex:1}
+  .pm-lote .mini{flex:1 1 130px}
+  .pm-lote .mini .pm-escolha{width:100%}
+  .pm-botoes{margin-left:0;width:100%}
+  .pm-menu{left:8px !important;right:8px;width:auto}
+}
