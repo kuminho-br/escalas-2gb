@@ -106,8 +106,8 @@ function Item({ equipe, podeMudar, aoRenomear, aoReativar, aoExcluir }: { equipe
     e.preventDefault();
     if (await aoRenomear(nome)) setEditando(false);
   }
-  // as padrão do Pronto e a Externa só se renomeiam; a ADM e as criadas pela unidade também se excluem
-  const podeExcluir = podeMudar && equipe.tipo === 'adm';
+  // as padrão da corporação só se renomeiam (a API diz quais são: `padrao`); a ADM extra e as criadas pela unidade também se excluem
+  const podeExcluir = podeMudar && equipe.tipo === 'adm' && !equipe.padrao;
   if (editando) {
     return (
       <li className="px-4 py-2">
