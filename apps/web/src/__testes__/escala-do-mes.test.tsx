@@ -908,15 +908,15 @@ describe('escolher militar e remover', () => {
     expect(aviso).toHaveClass('border-alerta');
   });
 
-  it('quem está em "Sem guarnição" tem "Remover do turno" no menu da placa; o aviso diz que saiu do turno', async () => {
+  it('quem está em "Alocados sem função" tem "Remover do turno" no menu da placa; o aviso diz que saiu do turno', async () => {
     const solto = ocupante('SOLTO');
     const comSolto: EscalaDoMes = { ...ESCALA, dias: ESCALA.dias.map((d, i) => (i === 2 ? { ...d, faixas: [faixa(false, card(true, true), { semPosto: [solto] }), d.faixas[1]!] } : d)) };
     const f = api(comSolto, { 'DELETE /api/alocacoes/a-SOLTO': { status: 200, corpo: { ...ESCALA, remocaoId: 'r-SOLTO' } } });
     abrir('/escala-do-mes');
     const d3 = await screen.findByRole('region', { name: 'Dia 3' });
-    const grupo = within(d3).getByText('Sem guarnição').closest('div')!;
+    const grupo = within(d3).getByText('Alocados sem função').closest('div')!;
     expect(grupo).toHaveTextContent('SOLTO');
-    await userEvent.click(within(grupo).getByRole('button', { name: 'Ações de SOLTO em Sem guarnição' }));
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Ações de SOLTO em Alocados sem função' }));
     expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Remover do turno']);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Remover do turno' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-SOLTO')).toBe(1));

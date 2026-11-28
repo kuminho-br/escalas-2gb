@@ -9,6 +9,9 @@ export type Pegavel = { alocacaoId: string; nome: string; escalaId: string; inic
 /** Uma vaga onde se solta: o lugar, a escala e a faixa dele, e quem está lá (para a troca). */
 export type Alvo = LugarNoTurno & { escalaId: string; inicio: string; fim: string; ocupante: Pegavel | null };
 
+/** Quem tem acúmulo não se pega: a dica é a frase da 6.74. */
+export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
+
 const vaga = (l: LugarNoTurno | null) => (l ? { guarnicaoId: l.guarnicaoId, funcaoId: l.funcaoId } : null);
 
 /**
