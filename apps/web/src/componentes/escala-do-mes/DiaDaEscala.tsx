@@ -20,8 +20,8 @@ type Divisor = 'linha' | 'coluna' | null;
 function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover, aoTrocar }: { faixa: FaixaDoDia; dia: string; escalaId?: string; divisor: Divisor; soVazias: boolean } & Acoes) {
   const { pego } = useDarFuncao();
   // com `escalaId` (quem pode escalar) as placas se pegam e os lugares aceitam soltar (6.76)
-  const dar = escalaId ? { escalaId, inicio: faixa.inicio, fim: faixa.fim } : undefined;
-  const listaAtiva = !!dar && !!pego?.de && pego.escalaId === escalaId && pego.inicio === faixa.inicio && pego.fim === faixa.fim;
+  const dar = escalaId ? { escalaId, data: dia, inicio: faixa.inicio, fim: faixa.fim } : undefined;
+  const listaAtiva = !!dar && !!pego?.de && pego.escalaId === escalaId && pego.data === dia && pego.inicio === faixa.inicio && pego.fim === faixa.fim;
   const cards = soVazias ? faixa.guarnicoes.filter((g) => !g.completa) : faixa.guarnicoes;
   if (soVazias && cards.length === 0) return null;
   const letras = [...new Set(faixa.turnos.map((t) => t.letra))].join(', ');

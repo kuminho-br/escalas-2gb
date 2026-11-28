@@ -194,7 +194,7 @@ function EfetivoPorDia() {
           </div>
           <CotasRestantes cotas={e.cotas} />
           {/* 6.76: quem está sem função no dia, por turno; só quem pode escalar vê a faixa (é de onde se arrasta) */}
-          {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} />}
+          {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} data={data} />}
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}
           {e.guarnicoes.length === 0 ? (
             <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
@@ -205,7 +205,7 @@ function EfetivoPorDia() {
                   key={g.guarnicaoId}
                   g={g}
                   janela={janela}
-                  acoes={soConsulta ? { soLeitura: true } : { dar: true, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }) }}
+                  acoes={soConsulta ? { soLeitura: true } : { dar: { data }, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }) }}
                   meta={soConsulta ? undefined : controlesDa(g)}
                 />
               ))}

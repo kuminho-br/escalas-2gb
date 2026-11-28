@@ -7,8 +7,8 @@ import type { Pegavel } from '@/lib/dar-funcao';
 type Militar = SemFuncaoNoEfetivo['militares'][number];
 
 /** Quem está sem função se pega pela alocação: a escala e a faixa do grupo, e nenhuma vaga de origem. */
-const pegavelDe = (m: Militar, g: Pick<SemFuncaoNoEfetivo, 'escalaId' | 'inicio' | 'fim'>): Pegavel => ({
-  alocacaoId: m.alocacaoId, nome: `${m.posto} ${m.nomeGuerra}`, escalaId: g.escalaId, inicio: g.inicio, fim: g.fim, motorista: m.motorista, cnh: m.cnh, de: null,
+const pegavelDe = (m: Militar, g: Pick<SemFuncaoNoEfetivo, 'escalaId' | 'inicio' | 'fim'>, data: string): Pegavel => ({
+  alocacaoId: m.alocacaoId, nome: `${m.posto} ${m.nomeGuerra}`, escalaId: g.escalaId, data, inicio: g.inicio, fim: g.fim, motorista: m.motorista, cnh: m.cnh, de: null,
 });
 
 /**
@@ -16,7 +16,7 @@ const pegavelDe = (m: Militar, g: Pick<SemFuncaoNoEfetivo, 'escalaId' | 'inicio'
  * porque é ela que decide onde ele cabe. A faixa encolhe a cada militar que recebe função e some quando não há ninguém; se alguém foi pego de uma vaga e o turno dele não tem
  * ninguém sem função, o grupo aparece só com a área de soltar ("Solte aqui para tirar a função. Ele continua no turno.").
  */
-export function AlocadosSemFuncao({ grupos }: { grupos: SemFuncaoNoEfetivo[] }) {
+export function AlocadosSemFuncao({ grupos, data }: { grupos: SemFuncaoNoEfetivo[]; /** o dia do efetivo */ data: string }) {
   const titulo = useId();
   const { pego } = useDarFuncao();
   const doPego = pego?.de ? { escalaId: pego.escalaId, escala: '', inicio: pego.inicio, fim: pego.fim, militares: [] } : null;
@@ -33,14 +33,14 @@ export function AlocadosSemFuncao({ grupos }: { grupos: SemFuncaoNoEfetivo[] }) 
       </header>
       <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
         {todos.map((g) => (
-          <AlvoSemFuncao key={`${g.escalaId}|${g.inicio}|${g.fim}`} escalaId={g.escalaId} inicio={g.inicio} fim={g.fim} className="grid content-start gap-1.5 p-1.5">
+          <AlvoSemFuncao key={`${g.escalaId}|${g.inicio}|${g.fim}`} escalaId={g.escalaId} data={data} inicio={g.inicio} fim={g.fim} className="grid content-start gap-1.5 p-1.5">
             <p className="flex flex-wrap items-baseline gap-x-2 font-cond text-sm font-semibold">
               <span>{textoFaixa(g.inicio, g.fim)}</span>
               {variasEscalas && g.escala && <span className="font-normal text-apagado">{g.escala}</span>}
             </p>
             <div className="flex flex-wrap gap-1.5">
               {g.militares.map((m) => (
-                <PlacaPegavel key={m.alocacaoId} pegavel={pegavelDe(m, g)} className="w-full sm:w-56">
+                <PlacaPegavel key={m.alocacaoId} pegavel={pegavelDe(m, g, data)} className="w-full sm:w-56">
                   <Placa
                     patente={m.posto}
                     nome={m.nomeGuerra}

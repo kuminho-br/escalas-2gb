@@ -111,6 +111,19 @@ describe('dar função na Escala do mês (6.76)', () => {
     expect(vazia.closest('[data-alvo]')).toHaveAttribute('title', 'Outro turno');
   });
 
+  it('a vaga de outro dia do mês fica apagada com "Outro dia": só se move dentro do mesmo dia', async () => {
+    const f = api();
+    abrir('/escala-do-mes');
+    const faixa1 = await primeiraFaixa(1);
+    await userEvent.click(faixa1.getByRole('group', { name: /^SD SOLTO/ }));
+    const d2 = within(await diaN(2));
+    const vazia = d2.getAllByRole('button', { name: 'Escolher militar para Combatente de ABT' })[0]!;
+    expect(vazia.closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
+    expect(vazia.closest('[data-alvo]')).toHaveAttribute('title', 'Outro dia');
+    await userEvent.click(vazia);
+    expect(chamadasA(f, MOVER)).toBe(0);
+  });
+
   it('o militar sem a CNH da vaga a vê apagada ("Precisa de CNH D") e quem tem a CNH, acesa', async () => {
     api(ESCALA);
     abrir('/escala-do-mes');

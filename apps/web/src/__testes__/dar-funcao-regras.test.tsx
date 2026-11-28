@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { inverter, motivoDeNaoCaber, planoDaTroca, type Alvo, type LugarNoTurno, type Pegavel } from '@/lib/dar-funcao';
 
 // 6.76: as regras puras do "dar função arrastando". Dados fictícios.
-const FAIXA = { escalaId: 'e1', inicio: '07:00', fim: '19:00' };
+const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
 const pegavel = (extra: Partial<Pegavel> = {}): Pegavel => ({ alocacaoId: 'a1', nome: 'SD MACEDO', ...FAIXA, motorista: true, cnh: ['C'], de: null, ...extra });
 const lugar = (extra: Partial<LugarNoTurno> = {}): LugarNoTurno => ({ guarnicaoId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', cnhExigida: null, ...extra });
 
 describe('motivoDeNaoCaber', () => {
+  it('"Outro dia" com a data diferente (a Escala do mês mostra todos os dias)', () => {
+    expect(motivoDeNaoCaber(pegavel(), { ...FAIXA, data: '2026-12-04', cnhExigida: null })).toBe('Outro dia');
+  });
+
   it('"Outro turno" com a faixa diferente e "Outra escala" com a escala diferente', () => {
     expect(motivoDeNaoCaber(pegavel(), { ...FAIXA, inicio: '19:00', fim: '07:00', cnhExigida: null })).toBe('Outro turno');
     expect(motivoDeNaoCaber(pegavel(), { ...FAIXA, escalaId: 'e2', cnhExigida: null })).toBe('Outra escala');

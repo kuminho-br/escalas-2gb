@@ -15,7 +15,7 @@ const SEGURAR_MS = 380;
 const MOVER_NO_TOQUE = 8;
 const MOVER_NO_MOUSE = 6;
 
-type Faixa = { escalaId: string; inicio: string; fim: string };
+type Faixa = { escalaId: string; data: string; inicio: string; fim: string };
 type Destino = { tipo: 'vaga'; alvo: Alvo } | { tipo: 'lista'; faixa: Faixa };
 type Modo = 'tocar' | 'arrastar';
 
@@ -45,7 +45,7 @@ export function useDarFuncao(): { pego: Pegavel | null } {
 }
 
 const mesmoLugar = (p: Pegavel, a: { guarnicaoId: string; funcaoId: string }) => p.de?.guarnicaoId === a.guarnicaoId && p.de?.funcaoId === a.funcaoId;
-const daFaixa = (p: Pegavel, f: Faixa) => p.escalaId === f.escalaId && p.inicio === f.inicio && p.fim === f.fim;
+const daFaixa = (p: Pegavel, f: Faixa) => p.escalaId === f.escalaId && p.data === f.data && p.inicio === f.inicio && p.fim === f.fim;
 const vaga = (l: { guarnicaoId: string; funcaoId: string } | null) => (l ? { guarnicaoId: l.guarnicaoId, funcaoId: l.funcaoId } : null);
 
 /**
@@ -372,7 +372,7 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
     >
       {children}
       {estado === 'cabe' && !alvo.ocupante && (
-        <span aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center rounded-controle bg-vinho/90 text-apoio font-semibold text-white">Soltar aqui</span>
+        <span aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center rounded-controle bg-vinho text-apoio font-semibold text-white">Soltar aqui</span>
       )}
       {estado === 'troca' && (
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 rounded-md bg-vinho px-1.5 text-apoio font-semibold text-white">Trocar</span>
@@ -384,17 +384,17 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
 /**
  * A lista de quem está sem função de uma escala e faixa: com alguém pego que veio de uma vaga dessa faixa, ela acende e aceita soltar ("Solte aqui para tirar a função. Ele continua no turno.").
  */
-export function AlvoSemFuncao({ escalaId, inicio, fim, children, className }: Faixa & { children: ReactNode; className?: string }) {
+export function AlvoSemFuncao({ escalaId, data, inicio, fim, children, className }: Faixa & { children: ReactNode; className?: string }) {
   const d = usar();
   const chave = useChave();
   const { registrar } = d;
-  useEffect(() => registrar(chave, { tipo: 'lista', faixa: { escalaId, inicio, fim } }), [registrar, chave, escalaId, inicio, fim]);
+  useEffect(() => registrar(chave, { tipo: 'lista', faixa: { escalaId, data, inicio, fim } }), [registrar, chave, escalaId, data, inicio, fim]);
   const p = d.pego;
-  const ativo = !!p?.de && daFaixa(p, { escalaId, inicio, fim });
+  const ativo = !!p?.de && daFaixa(p, { escalaId, data, inicio, fim });
   const aoClicarNaCaptura = (e: MouseEvent) => {
     if (!ativo || d.clicouDepoisDeArrastar()) return;
     e.stopPropagation();
-    d.soltarNaLista({ escalaId, inicio, fim });
+    d.soltarNaLista({ escalaId, data, inicio, fim });
   };
   return (
     <div

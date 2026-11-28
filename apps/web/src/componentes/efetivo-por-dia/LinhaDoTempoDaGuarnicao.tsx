@@ -13,7 +13,7 @@ export type AcoesDaLinha = {
   /** Numa unidade só de consulta: a vaga e o trecho ocupado são só para ver (nada para clicar). */
   soLeitura?: boolean;
   /** Quem pode escalar dá função arrastando (6.76): as vagas e os trechos viram alvos, e o trecho de uma alocação só se pega. O provedor `DarFuncao` fica em volta da tela. */
-  dar?: boolean;
+  dar?: { data: string };
   aoClicarVaga?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
   aoClicarOcupado?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
 };
@@ -72,7 +72,7 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
     if (!comoAlvo) return botao;
     return (
-      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, inicio: opcao!.inicio, fim: opcao!.fim, ocupante: null }} className="absolute inset-y-0" style={estilo}>
+      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: opcao!.inicio, fim: opcao!.fim, ocupante: null }} className="absolute inset-y-0" style={estilo}>
         {botao}
       </AlvoDaVaga>
     );
@@ -80,7 +80,7 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const o = t.ocupante;
   if (!acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
   const a = o.alocacoes[0]!;
-  const pegavel: Pegavel = { alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, escalaId: a.escalaId, inicio: a.inicio, fim: a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar } };
+  const pegavel: Pegavel = { alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar } };
   // só o trecho de uma alocação, sem acúmulo, se pega: quem emenda turnos ou acumula se muda pela Escala do mês
   const parada = o.acumulo || a.acumulaCom.length > 0 || a.acumuloId !== null ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > 1 ? DICA_EMENDA : undefined;
   if (parada) {
@@ -90,7 +90,7 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
       </PlacaPegavel>
     );
   }
-  const alvo: Alvo = { ...lugar, escalaId: a.escalaId, inicio: a.inicio, fim: a.fim, ocupante: pegavel };
+  const alvo: Alvo = { ...lugar, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, ocupante: pegavel };
   return (
     <AlvoDaVaga alvo={alvo} className="absolute inset-y-0" style={estilo}>
       <PlacaPegavel pegavel={pegavel} className="h-full">

@@ -8,7 +8,7 @@ import type { Alvo, LugarNoTurno, Pegavel } from '@/lib/dar-funcao';
 import { chamadasA, corpoEnviado, simularApi } from './apoio';
 
 // 6.76, Task 3: o núcleo do "dar função arrastando" (pegar, acender, soltar, trocar, Desfazer). Dados fictícios.
-const FAIXA = { escalaId: 'e1', inicio: '07:00', fim: '19:00' };
+const FAIXA = { escalaId: 'e1', data: '2026-12-03', inicio: '07:00', fim: '19:00' };
 const MOVER = 'POST /api/alocacoes/movimentos';
 const L_CHEFE: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-chefe', lugar: 'Chefe da ABT', cnhExigida: null };
 const L_MOTORISTA: LugarNoTurno = { guarnicaoId: 'g-abt', funcaoId: 'f-mot', lugar: 'Motorista da ABT', cnhExigida: 'C' };

@@ -4,10 +4,10 @@ import { motivoDaCnh } from 'dominio';
 
 /** Uma vaga do turno, como a tela a conhece: a guarnição, a função e o texto "Motorista da ABT". */
 export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: string; cnhExigida: string | null };
-/** Quem se pega: uma alocação num turno de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). */
-export type Pegavel = { alocacaoId: string; nome: string; escalaId: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null };
+/** Quem se pega: uma alocação num turno de um dia de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). */
+export type Pegavel = { alocacaoId: string; nome: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null };
 /** Uma vaga onde se solta: o lugar, a escala e a faixa dele, e quem está lá (para a troca). */
-export type Alvo = LugarNoTurno & { escalaId: string; inicio: string; fim: string; ocupante: Pegavel | null };
+export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: string; fim: string; ocupante: Pegavel | null };
 
 /** Quem tem acúmulo não se pega: a dica é a frase da 6.74. */
 export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
@@ -15,11 +15,12 @@ export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
 const vaga = (l: LugarNoTurno | null) => (l ? { guarnicaoId: l.guarnicaoId, funcaoId: l.funcaoId } : null);
 
 /**
- * Por que o militar não cabe no lugar: outra escala, outro turno (a faixa, início e fim) ou a CNH (a hierarquia do CTB, `motivoDaCnh` do motor). `null` quando cabe.
+ * Por que o militar não cabe no lugar: outra escala, outro dia, outro turno (a faixa, início e fim) ou a CNH (a hierarquia do CTB, `motivoDaCnh` do motor). `null` quando cabe.
  * "Sem a CNH exigida" vira "Precisa de CNH {X}"; "Fora do quadro de motoristas" fica como está.
  */
-export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; inicio: string; fim: string; cnhExigida: string | null }): string | null {
+export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; data: string; inicio: string; fim: string; cnhExigida: string | null }): string | null {
   if (p.escalaId !== lugar.escalaId) return 'Outra escala';
+  if (p.data !== lugar.data) return 'Outro dia';
   if (p.inicio !== lugar.inicio || p.fim !== lugar.fim) return 'Outro turno';
   if (!lugar.cnhExigida) return null;
   const motivo = motivoDaCnh(p, lugar.cnhExigida);
@@ -34,7 +35,7 @@ export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; inicio: 
 export function planoDaTroca(p: Pegavel, a: Alvo & { ocupante: Pegavel }): { movimentos: Movimento[]; outroVaiPara: LugarNoTurno | null; motivoDoOutro: string | null } {
   const outro = a.ocupante;
   const origem = p.de;
-  const motivoDoOutro = origem ? motivoDeNaoCaber(outro, { escalaId: p.escalaId, inicio: p.inicio, fim: p.fim, cnhExigida: origem.cnhExigida }) : null;
+  const motivoDoOutro = origem ? motivoDeNaoCaber(outro, { escalaId: p.escalaId, data: p.data, inicio: p.inicio, fim: p.fim, cnhExigida: origem.cnhExigida }) : null;
   const outroVaiPara = origem && !motivoDoOutro ? origem : null;
   return {
     movimentos: [

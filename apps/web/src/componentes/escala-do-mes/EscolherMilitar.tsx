@@ -131,7 +131,7 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
       {/* no celular (toque) o foco não vai para a busca: o teclado cobriria a lista, e só aparece quando a pessoa toca na caixa */}
       <DialogContent
         // no celular a janela sobe de baixo e ocupa quase a tela toda (até 90dvh, cantos de cima arredondados); do tablet para cima segue flutuante, no meio
-        className="max-h-[90dvh] overflow-y-auto max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-h-[85dvh] sm:max-w-lg"
+        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-h-[85dvh] sm:max-w-xl"
         onOpenAutoFocus={(e) => {
           if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
             e.preventDefault();
@@ -150,10 +150,10 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
         {candidatos.isPending && <Espera />}
         {candidatos.error && <p role="alert" className="text-alerta">{mensagemDe(candidatos.error)}</p>}
         {candidatos.data && (
-          <Tabs value={aba} onValueChange={setAba} className="min-h-0 gap-3">
+          <Tabs value={aba} onValueChange={setAba} className="min-h-0 min-w-0 gap-3">
             <TabsList aria-label="Quem pode ocupar a vaga">
               {ABAS.map(([chave, rotulo, n]) => (
-                <TabsTrigger key={chave} value={chave}>
+                <TabsTrigger key={chave} value={chave} className="px-2">
                   {rotulo}
                   <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-passa px-1 text-xs leading-none font-semibold text-tinta">{n}</span>
                 </TabsTrigger>

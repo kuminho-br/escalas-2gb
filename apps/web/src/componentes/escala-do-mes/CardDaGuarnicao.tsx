@@ -28,7 +28,7 @@ export function PlacaDoOcupante({ o, vaga, acoes, dica }: { o: OcupanteDaVaga; v
 }
 
 /** Quem se pega, a partir do ocupante: a escala e a faixa do cartão e a vaga onde ele está (nenhuma, na lista de quem está sem função). */
-export function pegavelDe(o: OcupanteDaVaga, faixa: { escalaId: string; inicio: string; fim: string }, de: Pegavel['de']): Pegavel {
+export function pegavelDe(o: OcupanteDaVaga, faixa: { escalaId: string; data: string; inicio: string; fim: string }, de: Pegavel['de']): Pegavel {
   return { alocacaoId: o.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, ...faixa, motorista: o.motorista, cnh: o.cnh, de };
 }
 
@@ -42,7 +42,7 @@ export function CardDaGuarnicao({
 }: {
   card: Card;
   /** com isto as placas se pegam e os lugares aceitam soltar (6.76): a escala e a faixa do cartão */
-  dar?: { escalaId: string; inicio: string; fim: string };
+  dar?: { escalaId: string; data: string; inicio: string; fim: string };
   aoEscolher?: (vaga: Omit<VagaDaTela, 'data' | 'inicio' | 'fim'>) => void;
   aoRemover?: (o: OcupanteDaVaga, guarnicao: string, vaga: string, daVaga: Omit<VagaDaTela, 'data' | 'inicio' | 'fim'>) => void;
   /** "Trocar militar": tira quem está na vaga e abre a escolha da mesma vaga em seguida. */
