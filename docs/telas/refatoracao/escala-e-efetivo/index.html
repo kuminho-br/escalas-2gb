@@ -21,9 +21,9 @@
 <section class="bloco largo" id="efetivo">
   <div class="regra">
     <h2>1. Efetivo por dia</h2>
-    <p>Em cima dos cartões, a faixa "Alocados no dia, sem função", separada por turno. Ela encolhe a cada militar que recebe função e some quando ninguém mais está sem função. Os cartões continuam com a linha do dia, de 7h a 7h.</p>
+    <p>Em cima dos cartões, a faixa "Alocados sem função", separada por turno. Ela encolhe a cada militar que recebe função e some quando ninguém mais está sem função. Os cartões continuam com a linha do dia, de 7h a 7h.</p>
     <p>Experimente: arraste SD MACEDO para uma vaga. As vagas onde ele cabe acendem (o turno dele e a CNH); onde já tem alguém e ele cabe, aparece "Trocar"; o resto apaga. Ou clique nele e depois na vaga. Para tirar a função, arraste a placa de volta para a faixa: ele continua no turno.</p>
-    <p class="nota"><b>Muda o comportamento:</b> a faixa é nova (hoje quem está sem função não aparece nesta tela), e o arrastar também. <span class="etiqueta espera">Proposta</span> Cada movimento mostra um aviso com "Desfazer", como o "Remover" de hoje.</p>
+    <p class="nota"><b>Muda o comportamento:</b> a faixa é nova (hoje quem está sem função não aparece nesta tela), e o arrastar também. Cada movimento mostra um aviso com "Desfazer", como o "Remover" de hoje (decidido por você em 28/11).</p>
   </div>
   <div class="es-quadros">
     <figure><div class="es" data-es="efetivo"></div><figcaption>Computador.</figcaption></figure>
@@ -35,9 +35,22 @@
 <section class="bloco largo" id="escala-do-mes">
   <div class="regra">
     <h2>2. Escala do mês</h2>
-    <p>Um bloco por dia, com o número parado à esquerda; em cada turno, os cartões das guarnições e, embaixo, a lista "Sem guarnição". A lista agora é arrastável: o militar vai para uma vaga do mesmo turno, de uma guarnição direto para outra, ou volta para a lista.</p>
+    <p>Um bloco por dia, com o número parado à esquerda; em cada turno, os cartões das guarnições e, embaixo, a lista "Alocados sem função" (hoje "Sem guarnição"). A lista agora é arrastável: o militar vai para uma vaga do mesmo turno, de uma guarnição direto para outra, ou volta para a lista.</p>
     <p class="nota"><b>Muda o comportamento:</b> o arrastar e o tocar-e-escolher. <span class="etiqueta espera">Proposta</span> Só o mesmo dia e o mesmo turno: o horário vem do turno de quem é arrastado, então um militar do turno A não acende vagas do B.</p>
   </div>
+  <div class="es-div-escolha" role="radiogroup" aria-label="Divisória entre os turnos"><span class="rot">Divisória entre os turnos</span>
+    <label class="marcar"><input type="radio" name="div" value="horario" checked><span>Linha com o horário (recomendada)</span></label>
+    <label class="marcar"><input type="radio" name="div" value="clara"><span>Linha clara</span></label>
+    <label class="marcar"><input type="radio" name="div" value="pontilhada"><span>Pontilhada</span></label>
+    <label class="marcar"><input type="radio" name="div" value="tracejada"><span>Tracejada</span></label>
+    <label class="marcar"><input type="radio" name="div" value="dupla"><span>Linha dupla fina</span></label>
+    <label class="marcar"><input type="radio" name="div" value="fundo"><span>Fundo do turno seguinte</span></label>
+  </div>
+  <ul class="es-div-notas">
+    <li><b>Linha com o horário:</b> o próprio cabeçalho do turno vira a divisória ("19h às 7h B Pronto ——"). Não acrescenta peça nova e diz onde começa o quê. É a que recomendo.</li>
+    <li><b>Linha clara, pontilhada, tracejada ou dupla:</b> uma linha de ponta a ponta acima do segundo turno. A tracejada e a pontilhada lembram a vaga vazia (que é tracejada), o que pode confundir.</li>
+    <li><b>Fundo do turno seguinte:</b> o segundo turno ganha um fundo levemente mais escuro, sem linha. Separa mais, mas pesa mais.</li>
+  </ul>
   <div class="es-quadros">
     <figure><div class="es" data-es="mes"></div><figcaption>Computador. Experimente arrastar SD CORREIA para Auxiliar da ABT, ou SD MOURA para Chefe da APH (turno B).</figcaption></figure>
     <figure class="celular"><div class="es" data-es="mes"></div><figcaption>Celular, 390 px.</figcaption></figure>
@@ -48,7 +61,7 @@
   <div class="regra">
     <h2>3. Soltar em vaga ocupada</h2>
     <p>Soltar em cima de quem já está na vaga pergunta se troca os dois. Quem estava na vaga vai para o lugar de onde o outro veio; se não couber lá (outra CNH), fica sem função no mesmo turno, e a pergunta diz isso.</p>
-    <p class="nota"><span class="etiqueta espera">Proposta</span> O que fazer quando quem sai não cabe no lugar do outro.</p>
+    <p class="nota">Decidido por você em 28/11: quem sai e não cabe no lugar do outro fica sem função no mesmo turno.</p>
   </div>
   <div class="es-quadros">
     <figure><div class="es" data-es="efetivo" data-troca="macedo|abt|mo|A|0"></div><figcaption>SD MACEDO solto na vaga de motorista da ABT, onde está CB ALMEIDA.</figcaption></figure>
@@ -76,12 +89,14 @@
       <table class="tabela es-muda">
         <thead><tr><th scope="col">Item</th><th scope="col" class="quebra">Hoje</th><th scope="col" class="quebra">Como fica</th><th scope="col" class="quebra">De onde vem</th></tr></thead>
         <tbody>
+          <tr><td>Nome da lista</td><td class="quebra">"Sem guarnição" na Escala do mês.</td><td class="quebra">"Alocados sem função" nas duas telas.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
+          <tr><td>Divisória entre turnos</td><td class="quebra">Só o espaço entre um turno e outro.</td><td class="quebra">Uma divisória entre os turnos do mesmo dia, só quando há mais de um. Seis opções para você escolher.</td><td class="quebra">Pedido seu de 28/11.</td></tr>
           <tr><td>Sem função, no Efetivo por dia</td><td class="quebra">Não aparece.</td><td class="quebra">Faixa em cima dos cartões, por turno, que encolhe até sumir. <b>Comportamento novo.</b></td><td class="quebra">Decisão sua de 28/11 (faixa em cima).</td></tr>
           <tr><td>Dar função</td><td class="quebra">Clicar na vaga e escolher na janela.</td><td class="quebra">Também arrastando, ou tocando no militar e depois na vaga. As vagas onde ele cabe acendem. <b>Comportamento novo.</b></td><td class="quebra">Roadmap 6.76; tocar e escolher decidido por você em 28/11.</td></tr>
           <tr><td>Vaga ocupada</td><td class="quebra">"Trocar militar" no menu da placa.</td><td class="quebra">Soltar em cima pergunta se troca os dois. O menu continua. <b>Comportamento novo.</b></td><td class="quebra">Roadmap 6.76.</td></tr>
           <tr><td>Tirar a função</td><td class="quebra">Só "Remover da vaga", que tira o militar do turno.</td><td class="quebra">Arrastar de volta para a faixa (ou a lista) tira a função e mantém o turno. <b>Comportamento novo.</b></td><td class="quebra">Roadmap 6.76.</td></tr>
           <tr><td>Escolher militar</td><td class="quebra">Janela com uma lista só, em grupos.</td><td class="quebra">Janela flutuante, em quatro abas com a contagem. <b>Muda o comportamento.</b></td><td class="quebra">Decisão sua de 28/11.</td></tr>
-          <tr><td>Aviso com Desfazer</td><td class="quebra">Só no remover.</td><td class="quebra">Em todo movimento de arrastar ou trocar.</td><td class="quebra">Proposta.</td></tr>
+          <tr><td>Aviso com Desfazer</td><td class="quebra">Só no remover.</td><td class="quebra">Em todo movimento de arrastar ou trocar.</td><td class="quebra">Decisão sua de 28/11.</td></tr>
         </tbody>
       </table>
     </div>
@@ -89,13 +104,13 @@
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>O que preciso que você decida</h2>
+  <h2>O que você decidiu (28/11/2026)</h2>
   <ul>
-    <li><b>Os nomes.</b> No Efetivo por dia a faixa se chama "Alocados no dia, sem função"; na Escala do mês a lista continua "Sem guarnição". Proponho um nome só nas duas: "Sem função".</li>
-    <li><b>Quem sai e não cabe no lugar do outro</b> (troca com CNH diferente): proponho que fique sem função no mesmo turno, como desenhei.</li>
-    <li><b>Desfazer</b> em todo movimento: proponho que sim.</li>
+    <li><b>O nome:</b> "Alocados sem função", nas duas telas.</li>
+    <li><b>Troca com CNH diferente:</b> quem sai e não cabe no lugar do outro fica sem função no mesmo turno.</li>
+    <li><b>Desfazer</b> em todo movimento.</li>
   </ul>
-  <p>Com a sua aprovação, a PLANEJAMENTO escreve o plano da 6.76. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+  <p>Falta escolher a divisória entre os turnos (acima, na Escala do mês) e aprovar a tela. Depois, a PLANEJAMENTO escreve o plano da 6.76. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
 </div>
 <script src="../pecas.js"></script>
@@ -103,6 +118,9 @@
 <script>
 (function () {
   'use strict';
+  function divisoria(v) { document.querySelectorAll('[data-es="mes"]').forEach(function (r) { r.dataset.div = v; }); }
+  divisoria('horario');
+  document.querySelector('.es-div-escolha').addEventListener('change', function (e) { divisoria(e.target.value); });
   document.querySelectorAll('[data-es]').forEach(function (r) {
     var op = {};
     if (r.dataset.pego) op.pego = r.dataset.pego;

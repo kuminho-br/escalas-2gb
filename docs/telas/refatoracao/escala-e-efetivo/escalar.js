@@ -88,7 +88,7 @@
       var pegoComFuncao = est.pego && pos[est.pego] !== null;
       if (!total && !pegoComFuncao) return '';
       var turnos = ['A', 'B'].filter(function (t) { return semFuncao(t).length || (pegoComFuncao && PESSOAS[est.pego].t === t); });
-      return '<section class="es-sem" aria-labelledby="sf-' + raiz.dataset.n + '"><header><h4 id="sf-' + raiz.dataset.n + '">Alocados no dia, sem função</h4>' + (total ? '<span class="conta">' + total + '</span>' : '') +
+      return '<section class="es-sem" aria-labelledby="sf-' + raiz.dataset.n + '"><header><h4 id="sf-' + raiz.dataset.n + '">Alocados sem função</h4>' + (total ? '<span class="conta">' + total + '</span>' : '') +
         '<p>' + (celular ? 'Toque no militar e depois na vaga.' : 'Arraste para uma vaga, ou clique no militar e depois na vaga.') + '</p></header>' +
         '<div class="es-sem-turnos">' + turnos.map(function (t) {
           var gente = semFuncao(t), ativa = pegoComFuncao && PESSOAS[est.pego].t === t;
@@ -128,7 +128,7 @@
     function semGuarnicao(t) {
       var gente = semFuncao(t), ativa = est.pego && pos[est.pego] !== null && PESSOAS[est.pego].t === t;
       if (!gente.length && !ativa) return '';
-      return '<div class="es-semg' + (ativa ? ' volta-ativa' : '') + '" data-volta="' + t + '"><p>Sem guarnição' + (gente.length ? ' (' + gente.length + ')' : '') + '</p>' +
+      return '<div class="es-semg' + (ativa ? ' volta-ativa' : '') + '" data-volta="' + t + '"><p>Alocados sem função' + (gente.length ? ' (' + gente.length + ')' : '') + '</p>' +
         (gente.length ? '<div class="es-placas">' + gente.map(function (id) { return placa(id, null); }).join('') + '</div>' : '') +
         (ativa ? '<p class="es-solte">Solte aqui para tirar a função. Ele continua no turno.</p>' : '') + '</div>';
     }
