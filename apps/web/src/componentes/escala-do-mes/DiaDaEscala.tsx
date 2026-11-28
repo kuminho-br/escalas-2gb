@@ -1,7 +1,8 @@
 import { textoFaixa, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
+import { AlvoSemFuncao, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { cn } from '@/lib/utils';
-import { CardDaGuarnicao, PlacaDoOcupante, type VagaDaTela } from './CardDaGuarnicao';
+import { CardDaGuarnicao, PlacaDoOcupante, pegavelDe, type VagaDaTela } from './CardDaGuarnicao';
 
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
@@ -12,7 +13,14 @@ type Acoes = {
   aoDesfazer?: (remocaoId: string) => void;
 };
 
-function Faixa({ faixa, dia, soVazias, aoEscolher, aoRemover, aoTrocar }: { faixa: FaixaDoDia; dia: string; soVazias: boolean } & Acoes) {
+/** A linha tracejada entre os turnos do dia (6.76): entre linhas; com dois turnos de uma guarnição só, que ficam lado a lado na tela larga, entre colunas. */
+type Divisor = 'linha' | 'coluna' | null;
+
+function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover, aoTrocar }: { faixa: FaixaDoDia; dia: string; escalaId?: string; divisor: Divisor; soVazias: boolean } & Acoes) {
+  const { pego } = useDarFuncao();
+  // com `escalaId` (quem pode escalar) as placas se pegam e os lugares aceitam soltar (6.76)
+  const dar = escalaId ? { escalaId, data: dia, inicio: faixa.inicio, fim: faixa.fim } : undefined;
+  const listaAtiva = !!dar && !!pego?.de && pego.escalaId === escalaId && pego.data === dia && pego.inicio === faixa.inicio && pego.fim === faixa.fim;
   const cards = soVazias ? faixa.guarnicoes.filter((g) => !g.completa) : faixa.guarnicoes;
   if (soVazias && cards.length === 0) return null;
   const letras = [...new Set(faixa.turnos.map((t) => t.letra))].join(', ');
@@ -20,7 +28,18 @@ function Faixa({ faixa, dia, soVazias, aoEscolher, aoRemover, aoTrocar }: { faix
   const servicos = [...new Map(faixa.turnos.map((t) => [t.servicoId, t])).values()];
   return (
     // o turno com mais de uma guarnição (como no Ordinário) ocupa a linha inteira; o de uma só fica lado a lado com os outros
-    <div data-faixa data-noturna={faixa.noturna ? '' : undefined} data-larga={faixa.guarnicoes.length > 1 ? '' : undefined} className={cn('flex min-w-0', faixa.guarnicoes.length > 1 && 'col-span-full')}>
+    <div
+      data-faixa
+      data-noturna={faixa.noturna ? '' : undefined}
+      data-larga={faixa.guarnicoes.length > 1 ? '' : undefined}
+      className={cn(
+        'flex min-w-0',
+        faixa.guarnicoes.length > 1 && 'col-span-full',
+        divisor && 'border-dashed border-encaixe',
+        divisor === 'linha' && 'border-t-[1.5px] pt-4',
+        divisor === 'coluna' && 'border-t-[1.5px] pt-4 xl:border-t-0 xl:border-l-[1.5px] xl:pt-0 xl:pl-4',
+      )}
+    >
       <div className="min-w-0 flex-1 grid gap-2">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-cond text-sm font-semibold">
           <span>{textoFaixa(faixa.inicio, faixa.fim)}</span>
@@ -30,20 +49,24 @@ function Faixa({ faixa, dia, soVazias, aoEscolher, aoRemover, aoTrocar }: { faix
         {cards.length > 0 && (
           <div data-cards-do-turno className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-3">
             {cards.map((g) => (
-              <CardDaGuarnicao key={g.guarnicaoId} card={g} aoEscolher={aoEscolher && ((v) => aoEscolher({ ...v, data: dia, inicio: faixa.inicio, fim: faixa.fim }))} aoRemover={aoRemover && ((o, guarnicao, vaga, daVaga) => aoRemover(o, guarnicao, Number(dia.slice(8)), vaga, daVaga))} aoTrocar={aoTrocar && aoEscolher && ((o, guarnicao, vaga, v) => aoTrocar(o, guarnicao, Number(dia.slice(8)), vaga, { ...v, data: dia, inicio: faixa.inicio, fim: faixa.fim }))} />
+              <CardDaGuarnicao key={g.guarnicaoId} card={g} dar={dar} aoEscolher={aoEscolher && ((v) => aoEscolher({ ...v, data: dia, inicio: faixa.inicio, fim: faixa.fim }))} aoRemover={aoRemover && ((o, guarnicao, vaga, daVaga) => aoRemover(o, guarnicao, Number(dia.slice(8)), vaga, daVaga))} aoTrocar={aoTrocar && aoEscolher && ((o, guarnicao, vaga, v) => aoTrocar(o, guarnicao, Number(dia.slice(8)), vaga, { ...v, data: dia, inicio: faixa.inicio, fim: faixa.fim }))} />
             ))}
           </div>
         )}
-        {faixa.semPosto.length > 0 && (
-          <div className="grid gap-1.5">
-            <p className="text-apoio font-medium text-apagado">Sem guarnição</p>
-            <ul className="grid gap-1.5">
-              {faixa.semPosto.map((o) => (
-                <li key={o.alocacaoId}>
-                  <PlacaDoOcupante o={o} vaga="Sem guarnição" acoes={aoRemover ? [{ rotulo: 'Remover do turno', aoEscolher: () => aoRemover(o, 'Sem guarnição', Number(dia.slice(8)), 'Sem guarnição') }] : undefined} />
-                </li>
-              ))}
-            </ul>
+        {(faixa.semPosto.length > 0 || listaAtiva) && (
+          <div className="grid gap-1.5" data-sem-funcao>
+            <p className="text-apoio font-medium text-apagado">Alocados sem função</p>
+            {(() => {
+              const lista = (
+                <ul className="grid gap-1.5">
+                  {faixa.semPosto.map((o) => {
+                    const placa = <PlacaDoOcupante o={o} vaga="Alocados sem função" acoes={aoRemover ? [{ rotulo: 'Remover do turno', aoEscolher: () => aoRemover(o, 'Alocados sem função', Number(dia.slice(8)), 'Alocados sem função') }] : undefined} />;
+                    return <li key={o.alocacaoId}>{dar ? <PlacaPegavel pegavel={pegavelDe(o, dar, null)}>{placa}</PlacaPegavel> : placa}</li>;
+                  })}
+                </ul>
+              );
+              return dar ? <AlvoSemFuncao {...dar}>{lista}</AlvoSemFuncao> : lista;
+            })()}
           </div>
         )}
       </div>
@@ -84,8 +107,14 @@ function Removidos({ dia, aoDesfazer }: { dia: DiaDaEscala; aoDesfazer?: Acoes['
   );
 }
 
+/** O turno depois do primeiro ganha a linha tracejada, só quando o dia tem mais de uma faixa. Dois turnos de uma guarnição só ficam lado a lado na tela larga: a linha vai entre as colunas. */
+function divisorDa(dia: DiaDaEscala, i: number): Divisor {
+  if (dia.faixas.length < 2 || i === 0) return null;
+  return dia.faixas.length === 2 && dia.faixas.every((f) => f.guarnicoes.length <= 1) ? 'coluna' : 'linha';
+}
+
 /** Um dia: o número grande parado à esquerda durante a rolagem e, ao lado, as faixas do dia. */
-export function DiaDaEscalaVista({ dia, soVazias, aoEscolher, aoRemover, aoTrocar, aoDesfazer }: { dia: DiaDaEscala; soVazias: boolean } & Acoes) {
+export function DiaDaEscalaVista({ dia, escalaId, soVazias, aoEscolher, aoRemover, aoTrocar, aoDesfazer }: { dia: DiaDaEscala; /** a escala do mês, para quem pode dar função arrastando (6.76); sem ela, as placas só se veem */ escalaId?: string; soVazias: boolean } & Acoes) {
   if (soVazias && dia.obrigatoriasVazias === 0) return null;
   const n = Number(dia.data.slice(8));
   const fimDeSemana = dia.diaDaSemana === 0 || dia.diaDaSemana === 6;
@@ -106,7 +135,7 @@ export function DiaDaEscalaVista({ dia, soVazias, aoEscolher, aoRemover, aoTroca
             {dia.metasAbaixo.map((m) => <li key={m.servico}>{m.servico}: {m.escalados} de {m.minimo} neste dia.</li>)}
           </ul>
         )}
-        {dia.faixas.map((f) => <Faixa key={`${f.inicio}|${f.fim}`} faixa={f} dia={dia.data} soVazias={soVazias} aoEscolher={aoEscolher} aoRemover={aoRemover} aoTrocar={aoTrocar} />)}
+        {dia.faixas.map((f, i) => <Faixa key={`${f.inicio}|${f.fim}`} faixa={f} dia={dia.data} escalaId={escalaId} divisor={divisorDa(dia, i)} soVazias={soVazias} aoEscolher={aoEscolher} aoRemover={aoRemover} aoTrocar={aoTrocar} />)}
         <Removidos dia={dia} aoDesfazer={aoDesfazer} />
       </div>
     </section>

@@ -55,7 +55,7 @@ const PAINEL: PainelDoDia = {
   opcoes: [],
 };
 const ocupante = (nome: string): OcupanteDaVaga => ({
-  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '990001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
+  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '990001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
 });
 const CARD: CardDaGuarnicao = {
   guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: false, faltam: ['Falta 1 Combatente'],
@@ -75,7 +75,7 @@ const COTAS: Cota[] = [{ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30
 const DIA_DO_EFETIVO = hoje();
 const trecho = (inicio: number, fim: number, ocupado: boolean): TrechoNoEfetivo => ({
   inicio, fim, opcoes: ocupado ? [] : [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '20:00' }],
-  ocupante: ocupado ? { militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, acumulo: false, alocacoes: [{ alocacaoId: 'a-alfa', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }] } : null,
+  ocupante: ocupado ? { militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, motorista: false, cnh: [], acumulo: false, alocacoes: [{ alocacaoId: 'a-alfa', escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }] } : null,
 });
 const EFETIVO: EfetivoDoDia = {
   data: DIA_DO_EFETIVO, meta: { origem: 'dia', total: 1, ativadas: 0 },
@@ -83,7 +83,7 @@ const EFETIVO: EfetivoDoDia = {
     guarnicaoId: 'g1', nome: 'ABT', viatura: null, ordem: 1, ativada: false, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [{ funcao: 'Motorista', faltam: 1, inicio: '08:00', fim: '20:00' }], alocados: 1,
     funcoes: [{ funcaoId: 'f1', funcao: 'Motorista', minimo: 2, cnhExigida: 'D', linhas: [[trecho(480, 1200, true)], [trecho(480, 1200, false)]] }],
   }],
-  desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [],
+  desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semFuncao: [],
 };
 const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '990021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
 const MES_DO_VOLUNTARIADO = (() => {

@@ -13,7 +13,7 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 const MES = mesAtual();
 const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
 const ocupante = (nome: string): OcupanteDaVaga => ({
-  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '990001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
+  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '990001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
 });
 const card = (motorista: boolean): CardDaGuarnicao => ({
   guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: motorista, faltam: motorista ? [] : ['Falta 1 Motorista (CNH D)'],
@@ -418,6 +418,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
     await userEvent.type(d.getByLabelText('Motivo'), MOTIVO);
     await userEvent.click(d.getByRole('button', { name: 'Confirmar' }));
     const escolha = within(await screen.findByRole('dialog', { name: 'Escolher militar' }));
+    await userEvent.click(await escolha.findByRole('tab', { name: /^Acumular/ }));
     await userEvent.click(await escolha.findByRole('button', { name: /CHEFE/ }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toBe(1));
     const envio = f.mock.calls.find(([e, i]) => String(e).endsWith('/api/alocacoes/a-CHEFE/acumulos') && i?.method === 'POST')!;

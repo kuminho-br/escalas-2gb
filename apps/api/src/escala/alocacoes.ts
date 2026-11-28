@@ -1,6 +1,6 @@
 // Escalar, remover e desfazer a remoção (telas: "Escolher militar", "Remover", "Desfazer").
 // A conferência e a gravação acontecem na mesma transação; a recusa sai como Recusa (409) com a frase que a tela mostra.
-import type { DesfazerResolucao, NovaAlocacao, NovoAcumulo, ResolverChoque } from 'contratos';
+import type { DesfazerResolucao, Movimento, NovaAlocacao, NovoAcumulo, ResolverChoque } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -258,6 +258,58 @@ export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { guar
   if ((await ocupantesDaFuncao(tx, a.escala_id, a.data, a, vaga.guarnicaoId, vaga.funcaoId)) >= alvo.maximo) throw new Recusa(`A função ${alvo.funcao} já está completa nesta guarnição.`);
   await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [alocacaoId, vaga.guarnicaoId, vaga.funcaoId]);
   return { escalaId: a.escala_id, mes };
+}
+
+export const MSG_ESCALA_MUDOU = 'A escala mudou enquanto você mexia. A tela foi atualizada.';
+
+/**
+ * Dar função arrastando (6.76): um ou dois movimentos de alocações do MESMO turno (mesma escala, dia e faixa), numa operação só. Cada um vai de `de` (a posição que a tela viu) para
+ * `para` (uma vaga, ou nulo: sem função, no mesmo turno). Não passa por `escalar`: o total do serviço não muda, então não confere cota nem choque.
+ * A ordem importa: as conferências do lugar na vaga vêm depois de gravar, porque numa troca a vaga passa um instante com dois. Qualquer recusa desfaz tudo (é uma transação).
+ * O Desfazer é a mesma operação com `de` e `para` trocados. Devolve a escala e o mês.
+ */
+export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promise<{ escalaId: string; mes: string }> {
+  const ids = [...new Set(movimentos.map((m) => m.alocacaoId))].sort();
+  const lidas = (
+    await tx.query<{ id: string; escala_id: string | null; data: string; guarnicao_id: string | null; funcao_id: string | null; motorista: boolean; cnh: string[]; inicio: string; fim: string }>(
+      `select a.id, a.escala_id, to_char(a.data, 'YYYY-MM-DD') as data, a.guarnicao_id, a.funcao_id, m.motorista, m.cnh, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+         from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id where a.id = any($1::uuid[]) order by a.id for update of a`,
+      [ids],
+    )
+  ).rows;
+  // alguma sumiu ou é expediente lançado (sem escala): a escala mudou desde que a tela leu
+  if (lidas.length !== ids.length || lidas.some((a) => !a.escala_id)) throw new Recusa(MSG_ESCALA_MUDOU);
+  const primeira = lidas[0]!;
+  const escalaId = primeira.escala_id!;
+  if (lidas.some((a) => a.escala_id !== escalaId || a.data !== primeira.data || a.inicio !== primeira.inicio || a.fim !== primeira.fim)) throw new Recusa('Só dá para mover dentro do mesmo turno.');
+  const faixa = { inicio: primeira.inicio, fim: primeira.fim };
+  await travaDaFaixa(tx, escalaId, primeira.data, faixa);
+  const alocacao = new Map(lidas.map((a) => [a.id, a]));
+  const igual = (a: string | null, b: string | undefined) => (a ?? null) === (b ?? null);
+  for (const m of movimentos) {
+    const a = alocacao.get(m.alocacaoId)!;
+    if (!igual(a.guarnicao_id, m.de?.guarnicaoId) || !igual(a.funcao_id, m.de?.funcaoId)) throw new Recusa(MSG_ESCALA_MUDOU);
+  }
+  if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_TIRE_O_ACUMULO);
+  const mes = primeira.data.slice(0, 7);
+  const vagas = new Map<string, VagaConferida>();
+  for (const m of movimentos) {
+    if (!m.para) continue;
+    const vaga = await conferirVaga(tx, escalaId, mes, faixa, m.para.guarnicaoId, m.para.funcaoId);
+    if (vaga.cnhExigida) {
+      const motivo = motivoDaCnh(alocacao.get(m.alocacaoId)!, vaga.cnhExigida);
+      if (motivo) throw new Recusa(motivo);
+    }
+    vagas.set(`${m.para.guarnicaoId}|${m.para.funcaoId}`, vaga);
+  }
+  for (const m of movimentos) {
+    await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [m.alocacaoId, m.para?.guarnicaoId ?? null, m.para?.funcaoId ?? null]);
+  }
+  for (const [chave, vaga] of vagas) {
+    const [guarnicaoId, funcaoId] = chave.split('|') as [string, string];
+    if ((await ocupantesDaFuncao(tx, escalaId, primeira.data, faixa, guarnicaoId, funcaoId)) > vaga.maximo) throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
+  }
+  return { escalaId, mes };
 }
 
 /** Tira só a vaga acumulada: o militar continua na vaga original e não há remoção. Devolve a escala e o mês. */

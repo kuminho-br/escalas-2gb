@@ -107,6 +107,29 @@ describe('leitura da escala do mês', () => {
     expect(e.resumo.preenchidas).toBe(1);
   });
 
+  it('o ocupante da vaga traz motorista e CNH (6.76)', async () => {
+    await api.banco.query("update militar set motorista = true, cnh = '{D,B}' where id = $1", [militar]);
+    await alocar(6, pronto.turnoA, { guarnicao: abt, funcao: motorista });
+    await alocar(7, pronto.turnoA, { guarnicao: null, funcao: null });
+    const e = await escalaDoMes();
+    const naVaga = cardDe(e, 6, FAIXA_A, 'ABT')!.funcoes[0]!.ocupantes[0]!;
+    expect(naVaga).toMatchObject({ nomeGuerra: 'LEITURA', motorista: true, cnh: ['D', 'B'] });
+    // quem está sem posto também traz, para a tela acender as vagas onde ele cabe
+    expect(faixa(e, 7, FAIXA_A).semPosto[0]).toMatchObject({ motorista: true, cnh: ['D', 'B'] });
+    await api.banco.query("update militar set motorista = false, cnh = '{}' where id = $1", [militar]);
+  });
+
+  it('quem tem vaga gravada que nenhum cartão da faixa mostra vai para "sem posto" com a posição gravada (6.76)', async () => {
+    // a guarnição "Nova" só entra no vínculo do mês seguinte: neste mês nenhum cartão a mostra
+    await alocar(8, pronto.turnoA, { guarnicao: nova, funcao: combatente });
+    const e = await escalaDoMes();
+    const solto = faixa(e, 8, FAIXA_A).semPosto[0]!;
+    expect(solto).toMatchObject({ nomeGuerra: 'LEITURA', posicaoGravada: { guarnicaoId: nova, funcaoId: combatente } });
+    // quem está de fato sem guarnição não traz a marca
+    await alocar(9, pronto.turnoA, { guarnicao: null, funcao: null });
+    expect(faixa(await escalaDoMes(), 9, FAIXA_A).semPosto[0]).not.toHaveProperty('posicaoGravada');
+  });
+
   it('alocação sem guarnição vai para "sem posto"', async () => {
     await alocar(5, pronto.turnoA, { guarnicao: null, funcao: null });
     const e = await escalaDoMes();

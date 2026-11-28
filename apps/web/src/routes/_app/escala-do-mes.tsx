@@ -12,6 +12,7 @@ import type { VagaDaTela } from '@/componentes/escala-do-mes/CardDaGuarnicao';
 
 // a vaga de uma placa, sem o dia e a faixa (a tela só precisa de quem e de onde)
 type DaVaga = Omit<VagaDaTela, 'data' | 'inicio' | 'fim'>;
+import { DarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { DiaDaEscalaVista } from '@/componentes/escala-do-mes/DiaDaEscala';
 import { EscolherMilitar } from '@/componentes/escala-do-mes/EscolherMilitar';
 import { EstadoDaEscala } from '@/componentes/escala-do-mes/EstadoDaEscala';
@@ -127,7 +128,7 @@ function EscalaDoMes() {
   const resumo = dados.data?.resumo;
   // as cotas dos serviços que aparecem nos turnos das faixas do mês
   const servicosDaEscala = [...new Set((dados.data?.dias ?? []).flatMap((d) => d.faixas.flatMap((f) => f.turnos.map((t) => t.servicoId))))];
-  return (
+  const corpo = (
     <Moldura titulo="Escala do mês">
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
@@ -168,7 +169,7 @@ function EscalaDoMes() {
           data-dias-em-grade={dados.data.dias.length > 0 && dados.data.dias.every((d) => d.faixas.length <= 1) ? '' : undefined}
           className={cn('grid gap-3', dados.data.dias.length > 0 && dados.data.dias.every((d) => d.faixas.length <= 1) && 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start')}
         >
-          {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id) => void desfazer(id)} />)}
+          {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id) => void desfazer(id)} />)}
         </div>
       )}
       {gerando && <GerarPreEscala escalaId={escalaId} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}
@@ -189,4 +190,6 @@ function EscalaDoMes() {
       )}
     </Moldura>
   );
+  // quem pode escalar dá função arrastando (6.76); numa unidade só de consulta nada se arrasta
+  return soConsulta ? corpo : <DarFuncao aoMudar={() => void dados.refetch()}>{corpo}</DarFuncao>;
 }

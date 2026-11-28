@@ -1,5 +1,5 @@
 // Escala do mês: leitura (aqui) e, nas tarefas seguintes, candidatos, escalar e remover.
-import { DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaPreEscala, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
+import { DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
 import { z } from 'zod';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -9,7 +9,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { mesPassado } from '../cadastros/guarnicoes.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { acumular, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, voltarAoTurno } from './alocacoes.ts';
+import { acumular, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, voltarAoTurno } from './alocacoes.ts';
 import { avaliarCandidatos } from './elegibilidade.ts';
 import { montarEscalaDoMes } from './leitura.ts';
 import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPermissao, respostaDoPassado, semOsQueJaComecaram, tocadoDaAlocacao, tocadoDaRemocao, tocadoDoAcumulo, type RemocaoParaORegistro, type Tocado } from './passado.ts';
@@ -198,6 +198,37 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       if (p) return p;
       if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       if (e instanceof Proibida) return c.json({ erro: e.message }, 403);
+      return respostaDoErroDoBanco(c, e);
+    }
+  });
+
+  /**
+   * Dar função arrastando (6.76): um ou dois movimentos no mesmo turno, numa transação só; o Desfazer manda os mesmos movimentos invertidos. 409 com a frase de posição
+   * quando a escala mudou desde que a tela leu; a escala da rodada recusa como o trocar e o remover. Devolve a escala e o mês.
+   */
+  r.post('/alocacoes/movimentos', async (c) => {
+    const corpo = await lerCorpo(c, Movimentos);
+    if (!corpo.ok) return corpo.resposta;
+    const { movimentos, justificativa } = corpo.dados;
+    const primeira = movimentos[0]!.alocacaoId;
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', primeira);
+    // a que já não existe tem a mesma frase de quando a escala mudou
+    if (!unidadeId) return c.json({ erro: MSG_ESCALA_MUDOU }, 409);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    if (await daRodadaDaAlocacao(primeira)) return c.json({ erro: MSG_RODADA }, 409);
+    try {
+      // cada movimento toca o turno da sua alocação (o mesmo turno, sem repetir)
+      const tocar = async (t: Consulta): Promise<Tocado[]> => {
+        const todos = (await Promise.all(movimentos.map((m) => tocadoDaAlocacao(t, m.alocacaoId)))).flat();
+        return todos.filter((x, i) => todos.findIndex((y) => y.escalaId === x.escalaId && y.data === x.data && y.turnoId === x.turnoId) === i);
+      };
+      const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => moverNoTurno(tx, movimentos)));
+      return c.json({ escalaId, mes });
+    } catch (e) {
+      const p = respostaDoPassado(c, e);
+      if (p) return p;
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       return respostaDoErroDoBanco(c, e);
     }
   });

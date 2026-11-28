@@ -3,13 +3,15 @@ import { CartaoDaGuarnicao, FuncaoDoCartao } from '@/componentes/CartaoDaGuarnic
 import { Encaixe } from '@/componentes/Encaixe';
 import { NumeroDaCota } from '@/componentes/CotaDeSaldo';
 import { Placa, type AcaoDaPlaca } from '@/componentes/Placa';
+import { AlvoDaVaga, PlacaPegavel } from '@/componentes/dar-funcao/DarFuncao';
+import { MSG_TIRE_O_ACUMULO, type Pegavel } from '@/lib/dar-funcao';
 import { listaComE, nomeDaVaga } from '@/lib/escala';
 
 /** A vaga que a tela oferece ao escalante (preenchida pelo diálogo "Escolher militar"). */
 export type VagaDaTela = { data: string; inicio: string; fim: string; guarnicaoId: string; guarnicao: string; funcaoId: string; funcao: string; cnhExigida: FuncaoNoCard['cnhExigida'] };
 
 /** Quem ocupa o lugar, como placa: o menu dela tem "Trocar militar" e "Remover da vaga" (em "Sem guarnição", "Remover do turno"). */
-export function PlacaDoOcupante({ o, vaga, acoes }: { o: OcupanteDaVaga; vaga: string; acoes?: AcaoDaPlaca[] }) {
+export function PlacaDoOcupante({ o, vaga, acoes, dica }: { o: OcupanteDaVaga; vaga: string; acoes?: AcaoDaPlaca[]; /** a dica da placa que não se pega (6.76): ela fica no lugar da dica de sempre */ dica?: string }) {
   return (
     <Placa
       patente={o.posto}
@@ -19,19 +21,28 @@ export function PlacaDoOcupante({ o, vaga, acoes }: { o: OcupanteDaVaga; vaga: s
       acumulaCom={o.acumulaCom.length > 0 ? listaComE(o.acumulaCom) : undefined}
       depoisDoServico={o.saldos ? <NumeroDaCota feitos={o.saldos.feitos} total={o.saldos.total} /> : undefined}
       acoes={acoes}
+      dica={dica}
       rotuloDasAcoes={`Ações de ${o.nomeGuerra} em ${vaga}`}
     />
   );
 }
 
+/** Quem se pega, a partir do ocupante: a escala e a faixa do cartão e a vaga onde ele está (nenhuma, na lista de quem está sem função). */
+export function pegavelDe(o: OcupanteDaVaga, faixa: { escalaId: string; data: string; inicio: string; fim: string }, de: Pegavel['de']): Pegavel {
+  return { alocacaoId: o.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, ...faixa, motorista: o.motorista, cnh: o.cnh, de, ...(o.posicaoGravada ? { posicaoGravada: o.posicaoGravada } : {}) };
+}
+
 /** Um cartão por guarnição: nome, viatura, o estado ("Falta 1", "Faltam 2" ou o visto de completa) e, por função, as placas de quem ocupa e o encaixe do que falta. */
 export function CardDaGuarnicao({
   card,
+  dar,
   aoEscolher,
   aoRemover,
   aoTrocar,
 }: {
   card: Card;
+  /** com isto as placas se pegam e os lugares aceitam soltar (6.76): a escala e a faixa do cartão */
+  dar?: { escalaId: string; data: string; inicio: string; fim: string };
   aoEscolher?: (vaga: Omit<VagaDaTela, 'data' | 'inicio' | 'fim'>) => void;
   aoRemover?: (o: OcupanteDaVaga, guarnicao: string, vaga: string, daVaga: Omit<VagaDaTela, 'data' | 'inicio' | 'fim'>) => void;
   /** "Trocar militar": tira quem está na vaga e abre a escolha da mesma vaga em seguida. */
@@ -51,16 +62,36 @@ export function CardDaGuarnicao({
                 const acoes: AcaoDaPlaca[] = [];
                 if (aoTrocar) acoes.push({ rotulo: 'Trocar militar', aoEscolher: () => aoTrocar(o, card.nome, vaga, daVaga) });
                 if (aoRemover) acoes.push({ rotulo: 'Remover da vaga', aoEscolher: () => aoRemover(o, card.nome, vaga, daVaga) });
-                return <PlacaDoOcupante key={`${o.alocacaoId}|${o.acumuloId ?? ''}`} o={o} vaga={vaga} acoes={acoes} />;
+                const chave = `${o.alocacaoId}|${o.acumuloId ?? ''}`;
+                if (!dar) return <PlacaDoOcupante key={chave} o={o} vaga={vaga} acoes={acoes} />;
+                const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, cnhExigida: f.cnhExigida };
+                // quem tem acúmulo (ou é o próprio acúmulo) não se pega: o militar ocupa mais de uma vaga, e mudar uma mexeria na outra
+                if (o.acumuloId !== null || o.acumulaCom.length > 0) {
+                  return <PlacaPegavel key={chave} pegavel={pegavelDe(o, dar, lugar)} parada={MSG_TIRE_O_ACUMULO}><PlacaDoOcupante o={o} vaga={vaga} acoes={acoes} dica={MSG_TIRE_O_ACUMULO} /></PlacaPegavel>;
+                }
+                const pegavel = pegavelDe(o, dar, lugar);
+                return (
+                  <AlvoDaVaga key={chave} alvo={{ ...lugar, ...dar, ocupante: pegavel }}>
+                    <PlacaPegavel pegavel={pegavel}><PlacaDoOcupante o={o} vaga={vaga} acoes={acoes} /></PlacaPegavel>
+                  </AlvoDaVaga>
+                );
               })}
-              {Array.from({ length: Math.max(0, f.maximo - f.ocupantes.length) }, (_, i) => (
-                <Encaixe
-                  key={`v${i}`}
-                  obrigatorio={f.ocupantes.length + i < f.minimo}
-                  rotuloAcessivel={`Escolher militar para ${f.funcao} de ${card.nome}`}
-                  aoEscolher={aoEscolher && (() => aoEscolher(daVaga))}
-                />
-              ))}
+              {Array.from({ length: Math.max(0, f.maximo - f.ocupantes.length) }, (_, i) => {
+                const encaixe = (
+                  <Encaixe
+                    key={`v${i}`}
+                    obrigatorio={f.ocupantes.length + i < f.minimo}
+                    rotuloAcessivel={`Escolher militar para ${f.funcao} de ${card.nome}`}
+                    aoEscolher={aoEscolher && (() => aoEscolher(daVaga))}
+                  />
+                );
+                if (!dar) return encaixe;
+                return (
+                  <AlvoDaVaga key={`v${i}`} alvo={{ guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, cnhExigida: f.cnhExigida, ...dar, ocupante: null }}>
+                    {encaixe}
+                  </AlvoDaVaga>
+                );
+              })}
             </FuncaoDoCartao>
           );
         })}

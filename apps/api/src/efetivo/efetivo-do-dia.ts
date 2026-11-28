@@ -1,7 +1,7 @@
 // Efetivo do dia: as guarnições da meta do dia (na ordem de ativação) e as que têm gente alocada fora da meta, com as linhas do tempo
 // de cada função (quem ocupa e as vagas, com as escalas por onde escalar), se ela fechou em todo o horário em que está vinculada e o
 // que falta. Mais as cotas restantes do mês.
-import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga } from 'contratos';
+import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga, SemFuncaoNoEfetivo } from 'contratos';
 import { avaliarAtivacao, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
@@ -12,7 +12,7 @@ import { metaDoDia, metaPadraoDoDia } from './meta.ts';
 
 type Entrada = {
   guarnicaoId: string; funcaoId: string; acumulo: boolean; alocacaoId: string; acumuloId: string | null;
-  militarId: string; posto: string; nomeGuerra: string; inicio: string; fim: string;
+  militarId: string; posto: string; nomeGuerra: string; inicio: string; fim: string; escalaId: string; motorista: boolean; cnh: SemFuncaoNoEfetivo['militares'][number]['cnh'];
   servico: { id: string; nome: string; cor: string }; intervalo: Intervalo;
 };
 type VinculoNoDia = { escalaId: string; escala: string; inicio: string; fim: string; intervalo: Intervalo };
@@ -59,11 +59,11 @@ async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string): Promi
 async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Promise<Entrada[]> {
   const alocacoes = (
     await c.query<{
-      id: string; militar_id: string; guarnicao_id: string; funcao_id: string; inicio: string; fim: string;
+      id: string; militar_id: string; guarnicao_id: string; funcao_id: string; inicio: string; fim: string; escala_id: string; motorista: boolean; cnh: Entrada['cnh'];
       servico_id: string; servico: string; cor: string; nome_guerra: string; posto: string;
     }>(
-      `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
-              s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, p.sigla as posto
+      `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id, a.escala_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
+              s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.motorista, m.cnh, p.sigla as posto
          from alocacao a
          join escala e on e.id = a.escala_id
          join turno t on t.id = a.turno_id
@@ -83,12 +83,43 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
   ).rows;
   const entrada = (a: (typeof alocacoes)[number], guarnicaoId: string, funcaoId: string, acumuloId: string | null): Entrada => ({
     guarnicaoId, funcaoId, acumulo: acumuloId !== null, alocacaoId: a.id, acumuloId, militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra,
-    inicio: a.inicio, fim: a.fim, servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: intervaloDoTurno(a.inicio, a.fim),
+    inicio: a.inicio, fim: a.fim, escalaId: a.escala_id, motorista: a.motorista, cnh: a.cnh, servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: intervaloDoTurno(a.inicio, a.fim),
   });
   return [
     ...alocacoes.map((a) => entrada(a, a.guarnicao_id, a.funcao_id, null)),
     ...acumulos.map((x) => entrada(alocacoes.find((a) => a.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id, x.id)),
   ];
+}
+
+/**
+ * Quem está alocado no turno sem função no dia (6.76): as alocações do dia, das escalas ativas da seção que se montam pela pré-escala (a rodada dos oficiais fica de fora),
+ * sem guarnição, agrupadas por escala e faixa, em ordem de início. Grupo sem militar não existe.
+ */
+async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Promise<SemFuncaoNoEfetivo[]> {
+  const { rows } = await c.query<{
+    id: string; militar_id: string; escala_id: string; escala: string; inicio: string; fim: string; servico_id: string; servico: string; cor: string;
+    nome_guerra: string; posto: string; motorista: boolean; cnh: Entrada['cnh'];
+  }>(
+    `select a.id, a.militar_id, a.escala_id, e.nome as escala, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
+            s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.motorista, m.cnh, p.sigla as posto
+       from alocacao a
+       join escala e on e.id = a.escala_id
+       join turno t on t.id = a.turno_id
+       join servico s on s.id = a.servico_id
+       join militar m on m.id = a.militar_id
+       join posto_grad p on p.id = m.posto_grad_id
+      where e.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
+      order by t.inicio, e.nome, m.nome_guerra`,
+    [unidadeId, data],
+  );
+  const grupos = new Map<string, SemFuncaoNoEfetivo>();
+  for (const r of rows) {
+    const chave = `${r.escala_id}|${r.inicio}|${r.fim}`;
+    const g = grupos.get(chave) ?? { escalaId: r.escala_id, escala: r.escala, inicio: r.inicio, fim: r.fim, militares: [] };
+    g.militares.push({ alocacaoId: r.id, militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, motorista: r.motorista, cnh: r.cnh });
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()];
 }
 
 /** Soma, por serviço, as cotas do mês (interna e externa) e as alocações já distribuídas nelas, na ordem de prioridade. */
@@ -108,6 +139,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const meta = await metaDoDia(c, unidadeId, data);
   const entradas = await entradasDoDia(c, unidadeId, data);
   const vinculos = await vinculosDoDia(c, unidadeId, mes);
+  const semFuncao = await semFuncaoDoDia(c, unidadeId, data);
 
   // as guarnições do painel: as da meta, na ordem de ativação, e depois as de fora da meta que têm gente no dia, pelo nome
   const naMeta = meta.guarnicoes.map((g) => g.guarnicaoId);
@@ -117,7 +149,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
   const doPadrao = meta.origem === 'dia' ? (await metaPadraoDoDia(c, unidadeId, data)).guarnicoes.filter((g) => !naMeta.includes(g.guarnicaoId)) : [];
   const versoesDasDesativadas = await versoesDasGuarnicoes(c, doPadrao.map((g) => g.guarnicaoId));
   const desativadas = doPadrao.map((g) => ({ guarnicaoId: g.guarnicaoId, nome: g.nome, viatura: versaoNoMes(versoesDasDesativadas.get(g.guarnicaoId) ?? [], mes)?.viatura ?? null }));
-  if (!todas.length) return { data, meta: { origem: meta.origem, total: 0, ativadas: 0 }, guarnicoes: [], desativadas, cotas: await cotasRestantes(c, unidadeId, mes) };
+  if (!todas.length) return { data, meta: { origem: meta.origem, total: 0, ativadas: 0 }, guarnicoes: [], desativadas, cotas: await cotasRestantes(c, unidadeId, mes), semFuncao };
 
   const nomes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [todas])).rows.map((g) => [g.id, g.nome]));
   const funcoes = new Map(
@@ -158,10 +190,10 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
           const alocacoes: AlocacaoNoTrecho[] = t.indices
             .map((i) => dela[i]!)
             .sort((a, b) => a.intervalo.inicio - b.intervalo.inicio)
-            .map((e) => ({ alocacaoId: e.alocacaoId, acumuloId: e.acumuloId, inicio: e.inicio, fim: e.fim, acumulaCom: acumulaCom(e) }));
+            .map((e) => ({ alocacaoId: e.alocacaoId, escalaId: e.escalaId, acumuloId: e.acumuloId, inicio: e.inicio, fim: e.fim, acumulaCom: acumulaCom(e) }));
           return {
             inicio: t.inicio, fim: t.fim, opcoes: [],
-            ocupante: { militarId: primeira.militarId, posto: primeira.posto, nomeGuerra: primeira.nomeGuerra, servico: primeira.servico, acumulo: primeira.acumulo, alocacoes },
+            ocupante: { militarId: primeira.militarId, posto: primeira.posto, nomeGuerra: primeira.nomeGuerra, servico: primeira.servico, motorista: primeira.motorista, cnh: primeira.cnh, acumulo: primeira.acumulo, alocacoes },
           };
         }),
       ),
@@ -189,5 +221,6 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
     guarnicoes,
     desativadas,
     cotas: await cotasRestantes(c, unidadeId, mes),
+    semFuncao,
   };
 }

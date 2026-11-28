@@ -1,0 +1,415 @@
+// O núcleo do "dar função arrastando" (6.76): pega o militar, acende as vagas onde ele cabe, solta, pergunta a troca e avisa com Desfazer. As telas só dizem quem se pega
+// (`PlacaPegavel`) e onde se solta (`AlvoDaVaga`, `AlvoSemFuncao`). O arraste usa Pointer Events, sem biblioteca.
+import { useQueryClient } from '@tanstack/react-query';
+import { textoFaixa, type Movimento } from 'contratos';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
+import { mover } from '@/api/escala-do-mes';
+import { useAviso } from '@/componentes/resposta/useAviso';
+import { Button } from '@/componentes/ui/button';
+import { deGravado, inverter, motivoDeNaoCaber, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { cn } from '@/lib/utils';
+import { TrocarOsDois } from './TrocarOsDois';
+
+const SEGURAR_MS = 380;
+const MOVER_NO_TOQUE = 8;
+const MOVER_NO_MOUSE = 6;
+
+type Faixa = { escalaId: string; data: string; inicio: string; fim: string };
+type Destino = { tipo: 'vaga'; alvo: Alvo } | { tipo: 'lista'; faixa: Faixa };
+type Modo = 'tocar' | 'arrastar';
+
+type Contexto = {
+  pego: Pegavel | null;
+  modo: Modo | null;
+  registrar: (chave: string, d: Destino) => () => void;
+  pegar: (p: Pegavel) => void;
+  cancelar: () => void;
+  soltarNaVaga: (a: Alvo) => void;
+  soltarNaLista: (f: Faixa) => void;
+  comecarGesto: (e: PointerEvent, p: Pegavel) => void;
+  /** o clique que vem logo depois de um arraste não é um toque: a placa o ignora */
+  clicouDepoisDeArrastar: () => boolean;
+};
+const Ctx = createContext<Contexto | null>(null);
+const usar = () => {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('Peça do "dar função" fora do <DarFuncao>.');
+  return c;
+};
+
+/** Para a tela mostrar a área de soltar quando a lista de quem está sem função está vazia. */
+export function useDarFuncao(): { pego: Pegavel | null } {
+  const c = useContext(Ctx);
+  return { pego: c?.pego ?? null };
+}
+
+/** "Precisa de CNH D" → "precisa de CNH D": só a primeira letra desce (a sigla da CNH fica). */
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const mesmoLugar = (p: Pegavel, a: { guarnicaoId: string; funcaoId: string }) => p.de?.guarnicaoId === a.guarnicaoId && p.de?.funcaoId === a.funcaoId;
+const daFaixa = (p: Pegavel, f: Faixa) => p.escalaId === f.escalaId && p.data === f.data && p.inicio === f.inicio && p.fim === f.fim;
+
+/**
+ * O provedor: guarda quem está pego e cuida do arraste. `aoMudar` relê os dados da tela (a escala mudou enquanto a pessoa mexia).
+ */
+export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => void; /** um botão a mais na barra "Escolha a vaga para…" (o Efetivo por dia põe "Ver alocações"); recebe quem está pego e como soltá-lo */ barraExtra?: (pego: Pegavel, cancelar: () => void) => ReactNode; children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const avisar = useAviso();
+  const [pego, setPego] = useState<Pegavel | null>(null);
+  const [modo, setModo] = useState<Modo | null>(null);
+  const [pergunta, setPergunta] = useState<{ p: Pegavel; alvo: Alvo & { ocupante: Pegavel } } | null>(null);
+  const destinos = useRef(new Map<string, Destino>());
+  const gesto = useRef<{ p: Pegavel; x: number; y: number; tipo: string; timer: ReturnType<typeof setTimeout> | null; ativo: boolean; fantasma: HTMLElement | null; sob: Element | null; sair: () => void } | null>(null);
+  const aposArraste = useRef(false);
+  const pegoRef = useRef<Pegavel | null>(null);
+  pegoRef.current = pego;
+  // o modo também fica numa referência: um arraste que começa e solta antes do próximo desenho da tela precisa já valer
+  const modoRef = useRef<Modo | null>(null);
+  modoRef.current = modo;
+
+  const limpar = useCallback(() => {
+    setPego(null);
+    setModo(null);
+  }, []);
+
+  const registrar = useCallback((chave: string, d: Destino) => {
+    destinos.current.set(chave, d);
+    return () => void destinos.current.delete(chave);
+  }, []);
+
+  async function executar(movimentos: Movimento[], texto: string) {
+    limpar();
+    setPergunta(null);
+    try {
+      await mover(queryClient, { movimentos });
+      avisar({ texto, desfazer: () => mover(queryClient, { movimentos: inverter(movimentos) }) });
+    } catch (e) {
+      // a pessoa desistiu do motivo do passado: nada foi feito
+      if (foiCancelado(e)) return;
+      avisar({ texto: mensagemDe(e), erro: true });
+      if (e instanceof ErroApi && e.status === 409) aoMudar();
+    }
+  }
+
+  const soltarNaVaga = (a: Alvo) => {
+    const p = pegoRef.current;
+    if (!p) return;
+    // fora de lugar que serve, ou no próprio lugar: não faz nada (de toque, o militar continua pego; de arraste, é solto)
+    if (motivoDeNaoCaber(p, a) || mesmoLugar(p, a) || a.ocupante?.alocacaoId === p.alocacaoId) {
+      if (modoRef.current === 'arrastar') limpar();
+      return;
+    }
+    if (a.ocupante) {
+      setPergunta({ p, alvo: { ...a, ocupante: a.ocupante } });
+      limpar();
+      return;
+    }
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`);
+  };
+
+  const soltarNaLista = (f: Faixa) => {
+    const p = pegoRef.current;
+    if (!p) return;
+    if (!p.de || !daFaixa(p, f)) {
+      if (modoRef.current === 'arrastar') limpar();
+      return;
+    }
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: null }], `${p.nome} saiu de ${p.de.lugar} e continua no turno, sem função.`);
+  };
+
+  const cancelar = useCallback(() => {
+    limpar();
+    setPergunta(null);
+  }, [limpar]);
+
+  const pegar = useCallback((p: Pegavel) => {
+    setPego(p);
+    setModo('tocar');
+  }, []);
+
+  // Esc solta quem está pego (a pergunta da troca tem o próprio Esc, no diálogo)
+  useEffect(() => {
+    if (!pego) return;
+    const aoTeclar = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') cancelar();
+    };
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, [pego, cancelar]);
+
+  /* ---------- o arraste: mouse e caneta (mover mais de 6 px) e dedo (segurar 380 ms; mexer mais de 8 px antes é rolagem) ---------- */
+  // os ouvintes do documento ficam com a identidade fixa (para sair no fim do gesto) e chamam sempre a versão mais nova das ações
+  const ultimo = useRef({ soltarNaVaga, soltarNaLista, limpar });
+  ultimo.current = { soltarNaVaga, soltarNaLista, limpar };
+
+  const destinoSob = (x: number, y: number): { el: Element; destino: Destino } | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-alvo]');
+    const d = el ? destinos.current.get((el as HTMLElement).dataset.alvo!) : undefined;
+    return el && d ? { el, destino: d } : null;
+  };
+
+  const terminarGesto = useCallback(() => {
+    const g = gesto.current;
+    if (!g) return;
+    if (g.timer) clearTimeout(g.timer);
+    g.fantasma?.remove();
+    g.sob?.removeAttribute('data-sob');
+    g.sair();
+    gesto.current = null;
+  }, []);
+
+  const comecarGesto = (e: PointerEvent, p: Pegavel) => {
+    if (gesto.current) terminarGesto();
+    const g: NonNullable<typeof gesto.current> = { p, x: e.clientX, y: e.clientY, tipo: e.pointerType, timer: null, ativo: false, fantasma: null, sob: null, sair: () => undefined };
+    gesto.current = g;
+
+    const seguir = (x: number, y: number) => {
+      if (!g.fantasma) return;
+      g.fantasma.style.left = `${x}px`;
+      g.fantasma.style.top = `${y}px`;
+      const sob = destinoSob(x, y)?.el ?? null;
+      if (sob !== g.sob) {
+        g.sob?.removeAttribute('data-sob');
+        sob?.setAttribute('data-sob', '');
+        g.sob = sob;
+      }
+    };
+    const comecar = (x: number, y: number) => {
+      if (g.ativo || gesto.current !== g) return;
+      g.ativo = true;
+      pegoRef.current = g.p;
+      modoRef.current = 'arrastar';
+      setPego(g.p);
+      setModo('arrastar');
+      // depois de segurar, o toque arrasta o militar e não a página (a placa deixa a rolagem vertical livre até aqui)
+      if (g.tipo === 'touch') document.addEventListener('touchmove', travarRolagem, { passive: false });
+      const f = document.createElement('div');
+      f.className = 'pointer-events-none fixed z-[1000] -translate-x-1/2 -translate-y-1/2 -rotate-1 rounded-controle border border-vinho bg-superficie px-3 py-1.5 font-cond text-nome font-semibold shadow-por-cima';
+      f.textContent = g.p.nome;
+      document.body.appendChild(f);
+      g.fantasma = f;
+      seguir(x, y);
+    };
+    const aoMover = (ev: globalThis.PointerEvent) => {
+      if (!g.ativo) {
+        const d = Math.hypot(ev.clientX - g.x, ev.clientY - g.y);
+        if (g.tipo === 'touch') {
+          // mexeu antes de segurar: é rolagem, e não pega o militar
+          if (d > MOVER_NO_TOQUE) terminarGesto();
+          return;
+        }
+        if (d <= MOVER_NO_MOUSE) return;
+        comecar(ev.clientX, ev.clientY);
+      }
+      ev.preventDefault();
+      seguir(ev.clientX, ev.clientY);
+    };
+    const aoSoltar = (ev: globalThis.PointerEvent) => {
+      const ativo = g.ativo;
+      const alvo = ativo ? destinoSob(ev.clientX, ev.clientY) : null;
+      terminarGesto();
+      // foi um clique ou um toque curto: quem cuida é o `click` da placa
+      if (!ativo) return;
+      aposArraste.current = true;
+      setTimeout(() => (aposArraste.current = false), 0);
+      if (alvo?.destino.tipo === 'vaga') ultimo.current.soltarNaVaga(alvo.destino.alvo);
+      else if (alvo?.destino.tipo === 'lista') ultimo.current.soltarNaLista(alvo.destino.faixa);
+      else ultimo.current.limpar();
+    };
+    const aoCancelar = () => {
+      const ativo = g.ativo;
+      terminarGesto();
+      if (ativo) ultimo.current.limpar();
+    };
+    const travarRolagem = (ev: TouchEvent) => ev.preventDefault();
+    g.sair = () => {
+      document.removeEventListener('touchmove', travarRolagem);
+      document.removeEventListener('pointermove', aoMover);
+      document.removeEventListener('pointerup', aoSoltar);
+      document.removeEventListener('pointercancel', aoCancelar);
+    };
+    if (e.pointerType === 'touch') {
+      const { clientX, clientY } = e;
+      g.timer = setTimeout(() => comecar(clientX, clientY), SEGURAR_MS);
+    }
+    document.addEventListener('pointermove', aoMover, { passive: false });
+    document.addEventListener('pointerup', aoSoltar);
+    document.addEventListener('pointercancel', aoCancelar);
+  };
+
+  useEffect(() => () => terminarGesto(), [terminarGesto]);
+
+  const valor: Contexto = {
+    pego, modo, registrar, pegar, cancelar, soltarNaVaga, soltarNaLista, comecarGesto,
+    clicouDepoisDeArrastar: () => aposArraste.current,
+  };
+
+  const troca = pergunta ? { plano: planoDaTroca(pergunta.p, pergunta.alvo), outro: pergunta.alvo.ocupante } : null;
+
+  return (
+    <Ctx.Provider value={valor}>
+      {children}
+      {pego && modo === 'tocar' && (
+        <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-white shadow-por-cima">
+          <p className="min-w-0">
+            Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
+          </p>
+          {barraExtra?.(pego, cancelar)}
+          <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
+        </div>
+      )}
+      {pergunta && troca && (
+        <TrocarOsDois
+          aoCancelar={cancelar}
+          aoTrocar={() =>
+            void executar(
+              troca.plano.movimentos,
+              troca.plano.outroVaiPara ? `${pergunta.p.nome} e ${troca.outro.nome} trocaram de lugar.` : `${pergunta.p.nome} e ${troca.outro.nome} trocaram de lugar; ${troca.outro.nome} ficou sem função.`,
+            )
+          }
+        >
+          <p><b>{pergunta.p.nome}</b> vai para {pergunta.alvo.lugar}.</p>
+          <p>
+            <b>{troca.outro.nome}</b> {troca.plano.outroVaiPara ? `vai para ${troca.plano.outroVaiPara.lugar}.` : 'fica sem função, no mesmo turno.'}
+            {troca.plano.motivoDoOutro && pergunta.p.de ? ` Ele não pode ocupar ${pergunta.p.de.lugar} (${minuscula(troca.plano.motivoDoOutro)}).` : ''}
+          </p>
+        </TrocarOsDois>
+      )}
+    </Ctx.Provider>
+  );
+}
+
+/* ---------- a placa que se pega ---------- */
+
+/**
+ * Envolve a placa de quem pode ser pego. Mouse e caneta: apertar e mover mais de 6 px arrasta. Toque: segurar 380 ms arrasta (mexer 8 px antes é rolagem). Clique ou toque curto:
+ * pega (modo de tocar). Teclado: a placa recebe foco, Enter ou Espaço pega. `parada` é a dica de quem não se pega (a placa fica como está, sem gesto).
+ */
+export function PlacaPegavel({ pegavel, parada, children, className, style }: { pegavel: Pegavel; parada?: string; children: ReactNode; className?: string; style?: CSSProperties }) {
+  const d = usar();
+  if (parada) {
+    return (
+      <div data-parada title={parada} aria-description={parada} className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
+  const ehPego = d.pego?.alocacaoId === pegavel.alocacaoId;
+  // o menu da placa e os botões dela não começam arraste (a própria placa, `data-placa`, mesmo sendo um botão, é o que se pega)
+  const dosBotoes = (e: { target: EventTarget }) => {
+    const b = (e.target as HTMLElement).closest('button, a, input, select, textarea, [role=menuitem]');
+    return b !== null && !b.hasAttribute('data-placa');
+  };
+  const aoApertar = (e: PointerEvent) => {
+    if (e.button > 0 || dosBotoes(e) || d.modo === 'tocar') return;
+    d.comecarGesto(e, pegavel);
+  };
+  const aoClicar = (e: MouseEvent) => {
+    if (d.clicouDepoisDeArrastar() || dosBotoes(e)) return;
+    if (ehPego) d.cancelar();
+    else d.pegar(pegavel);
+  };
+  const aoTeclar = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    e.currentTarget.click();
+  };
+  return (
+    <div
+      data-pegavel
+      data-pego={ehPego ? '' : undefined}
+      role="group"
+      tabIndex={0}
+      aria-label={`${pegavel.nome}, ${pegavel.de ? pegavel.de.lugar : 'sem função'}`}
+      aria-description="Enter ou Espaço para pegar e dar função"
+      onPointerDown={aoApertar}
+      onClick={aoClicar}
+      onKeyDown={aoTeclar}
+      className={cn('cursor-grab touch-pan-y select-none rounded-controle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta data-[pego]:opacity-40', className)}
+      style={style}
+    >
+      {children}
+    </div>
+  );
+}
+
+/* ---------- onde se solta ---------- */
+
+let contador = 0;
+const useChave = () => useRef(`alvo-${++contador}`).current;
+
+/**
+ * Uma vaga onde se solta. Com alguém pego: onde ele cabe fica acesa ("Soltar aqui" na vazia, "Trocar" na ocupada), onde não cabe fica apagada, com o motivo na dica, e não aceita soltar.
+ * Com alguém pego, o clique solta (a vaga vazia não abre o "Escolher militar").
+ */
+export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; children: ReactNode; className?: string; style?: CSSProperties }) {
+  const d = usar();
+  const chave = useChave();
+  const { registrar } = d;
+  useEffect(() => registrar(chave, { tipo: 'vaga', alvo }), [registrar, chave, alvo]);
+  const p = d.pego;
+  const motivo = p ? motivoDeNaoCaber(p, alvo) : null;
+  const origem = !!p && (mesmoLugar(p, alvo) || alvo.ocupante?.alocacaoId === p.alocacaoId);
+  const estado = !p ? undefined : origem ? 'origem' : motivo ? 'nao' : alvo.ocupante ? 'troca' : 'cabe';
+  // com alguém pego, o clique na vaga solta: a captura segura o clique antes do botão "Escolher militar" de dentro. Na ocupada que não serve, o clique segue para a placa (troca quem está pego)
+  const aoClicarNaCaptura = (e: MouseEvent) => {
+    if (!p || estado === 'origem' || d.clicouDepoisDeArrastar()) return;
+    if (estado === 'nao' && alvo.ocupante) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (estado !== 'nao') d.soltarNaVaga(alvo);
+  };
+  return (
+    <div
+      data-alvo={chave}
+      data-estado={estado}
+      title={estado === 'nao' ? (motivo ?? undefined) : undefined}
+      aria-description={estado === 'nao' ? (motivo ?? undefined) : undefined}
+      onClickCapture={aoClicarNaCaptura}
+      style={style}
+      className={cn(
+        'relative rounded-controle',
+        'data-[estado=nao]:cursor-not-allowed data-[estado=nao]:opacity-40',
+        'data-[estado=cabe]:ring-2 data-[estado=cabe]:ring-vinho data-[estado=troca]:outline-2 data-[estado=troca]:outline-offset-1 data-[estado=troca]:outline-dashed data-[estado=troca]:outline-vinho',
+        'data-[sob]:ring-4 data-[sob]:ring-vinho/35',
+        className,
+      )}
+    >
+      {children}
+      {estado === 'cabe' && !alvo.ocupante && (
+        <span aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center rounded-controle bg-vinho text-apoio font-semibold text-white">Soltar aqui</span>
+      )}
+      {estado === 'troca' && (
+        <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 rounded-md bg-vinho px-1.5 text-apoio font-semibold text-white">Trocar</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A lista de quem está sem função de uma escala e faixa: com alguém pego que veio de uma vaga dessa faixa, ela acende e aceita soltar ("Solte aqui para tirar a função. Ele continua no turno.").
+ */
+export function AlvoSemFuncao({ escalaId, data, inicio, fim, children, className }: Faixa & { children: ReactNode; className?: string }) {
+  const d = usar();
+  const chave = useChave();
+  const { registrar } = d;
+  useEffect(() => registrar(chave, { tipo: 'lista', faixa: { escalaId, data, inicio, fim } }), [registrar, chave, escalaId, data, inicio, fim]);
+  const p = d.pego;
+  const ativo = !!p?.de && daFaixa(p, { escalaId, data, inicio, fim });
+  const aoClicarNaCaptura = (e: MouseEvent) => {
+    if (!ativo || d.clicouDepoisDeArrastar()) return;
+    e.stopPropagation();
+    d.soltarNaLista({ escalaId, data, inicio, fim });
+  };
+  return (
+    <div
+      data-alvo={chave}
+      data-estado={ativo ? 'cabe' : undefined}
+      onClickCapture={aoClicarNaCaptura}
+      className={cn('rounded-controle data-[estado=cabe]:outline-2 data-[estado=cabe]:-outline-offset-2 data-[estado=cabe]:outline-dashed data-[estado=cabe]:outline-vinho data-[estado=cabe]:bg-vinho/6 data-[sob]:bg-vinho/14', className)}
+    >
+      {children}
+      {ativo && <p className="px-2 py-1 text-apoio font-medium text-vinho">Solte aqui para tirar a função. Ele continua no turno.</p>}
+    </div>
+  );
+}
