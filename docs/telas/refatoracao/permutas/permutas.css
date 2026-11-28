@@ -166,15 +166,15 @@ button.pm-q{cursor:pointer}
 .pm-end .heranca{grid-column:1 / -1;padding:8px 12px;border-radius:var(--raio);background:var(--passa);font-size:var(--t13);line-height:18px;color:var(--apagado)}
 
 /* o documento (A4 em miniatura) */
-.pm-doc{width:min(640px,100%);margin:0 auto;padding:44px 52px 28px;background:#fff;color:#111;box-shadow:var(--por-cima);font:400 15px/1.5 Calibri,Carlito,"Segoe UI",Arial,sans-serif}
-.pm-doc .timbre{text-align:center;font-weight:700;font-size:13px;line-height:1.4}
+.pm-doc{width:min(640px,100%);margin:0 auto;padding:44px 52px 28px;background:#fff;color:#111;box-shadow:var(--por-cima);font:400 12px/1.5 "DejaVu Sans",Verdana,Geneva,sans-serif}
+.pm-doc .timbre{text-align:center;font-weight:700;font-size:12px;line-height:1.4}
 .pm-doc .timbre span{display:block;font-weight:400}
-.pm-doc h4{margin:22px 0 14px;text-align:center;font:700 15px/1.3 Calibri,Carlito,"Segoe UI",Arial,sans-serif}
+.pm-doc h4{margin:22px 0 14px;text-align:center;font:700 12px/1.3 "DejaVu Sans",Verdana,Geneva,sans-serif}
 .pm-doc p{margin:0 0 10px;text-align:justify}
-.pm-doc table{width:100%;margin:6px 0 14px;border-collapse:collapse;font-size:13px}
+.pm-doc table{width:100%;margin:6px 0 14px;border-collapse:collapse;font-size:10.8px}
 .pm-doc th,.pm-doc td{padding:6px 8px;border:1px solid #333;text-align:left;vertical-align:top}
-.pm-doc th{background:#eee}
-.pm-doc .refs{font-size:12px;color:#333}
+.pm-doc th{background:#eee;font-weight:700}
+.pm-doc .refs{font-size:10.8px;color:#333}
 .pm-doc .local{margin-top:18px;text-align:right}
 .pm-doc .assina{margin:42px auto 0;width:70%;padding-top:6px;border-top:1px solid #111;text-align:center;font-size:13px;line-height:1.4}
 .pm-doc .rodape{margin-top:34px;padding-top:6px;border-top:1px solid #bbb;font-size:11px;color:#555;display:flex;justify-content:space-between}
