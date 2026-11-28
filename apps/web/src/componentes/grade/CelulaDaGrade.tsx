@@ -1,4 +1,5 @@
 import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
 import { MarcaDePermuta } from './MarcaDePermuta';
 import { type AfastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-grade';
 import { estiloDaCor } from '@/lib/cores';
@@ -15,7 +16,7 @@ export function nomeDaCelula(l: Pick<LinhaDaGrade, 'posto' | 'nomeGuerra'>, dia:
  * serviço Expediente lançado pela pré-escala, 6.71: um quadrado como os outros). O choque é um contorno vermelho. O afastado (6.70) é um tracejado âmbar no meio da célula, por trás dos quadrados, com o tipo escrito no primeiro dia do
  * período e, na dica, o período inteiro. A célula é um botão: clicar abre o painel do dia daquele militar.
  */
-export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoEscolher, afastado }: {
+export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoEscolher, afastado, permutas }: {
   linha: LinhaDaGrade;
   dia: number;
   /** 'aaaa-mm-dd': para devolver o foco a esta célula quando o painel do dia fechar */
@@ -26,11 +27,13 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
   aoEscolher: () => void;
   /** o afastamento que cobre o dia (`afastamentoDoDia`); sem ele, a célula é a de sempre */
   afastado?: AfastamentoDoDia | null;
+  /** o modo Permutas (6.85): só os serviços das permutas ficam acesos (os das pendentes, tracejados) e clicar nelas abre a permuta */
+  permutas?: ModoDaTabela;
 }) {
   return (
     <button
       type="button"
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo)}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
       data-choque={choque ? '' : undefined}
@@ -56,9 +59,17 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
           <span
             key={`${b.alocacaoId}|${i}`}
             aria-hidden
-            className="relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold"
+            className={cn(
+              'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
+              // no modo Permutas o resto apaga; a pendente fica tracejada; o par aberto ganha o contorno vinho
+              permutas && !permutas.mapa.has(b.alocacaoId) && 'opacity-20',
+              permutas?.mapa.get(b.alocacaoId)?.pendente && 'outline-[1.5px] outline-offset-1 outline-tinta outline-dashed',
+              permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta && 'outline-[2.5px] outline-offset-2 outline-vinho outline-solid',
+            )}
             style={estiloDaCor(b.servico.cor)}
             title={b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
+            data-pendente={permutas?.mapa.get(b.alocacaoId)?.pendente ? '' : undefined}
+            data-par={permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta ? '' : undefined}
           >
             {b.letra}
             {b.permuta && <MarcaDePermuta />}

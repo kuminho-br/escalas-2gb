@@ -8,6 +8,11 @@ import { mensagemDe } from '@/api/cliente';
 import { ehMilitarComum } from '@/api/eu';
 import { consultaGrade } from '@/api/grade';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
+import { consultaPermutas } from '@/api/permutas';
+import { BotaoPermutas, type MapaDePermutas } from '@/componentes/permutas/ModoPermutas';
+import { PainelDaPermuta } from '@/componentes/permutas/PainelDaPermuta';
+import { RegistrarPermuta } from '@/componentes/permutas/RegistrarPermuta';
+import { papelNaUnidade } from '@/lib/papeis';
 import { LegendaDaGrade } from '@/componentes/grade/LegendaDaGrade';
 import { FichaNaGrade } from '@/componentes/grade/FichaNaGrade';
 import { PainelDoDia } from '@/componentes/grade/PainelDoDia';
@@ -42,6 +47,24 @@ function GradeGeral() {
   const dados = useQuery({ ...consultaGrade(eu.unidade.id, mes), enabled: !comum });
   const celular = useEhCelular();
   const grade = dados.data;
+  // 6.85: o modo Permutas. Quem escala vê o botão; quem autoriza (gestão) vê também os botões do gestor no painel
+  const papel = papelNaUnidade(eu);
+  const podePermutar = papel !== null && !eu.soConsulta && !comum;
+  const ehGestor = papel === 'gestor' || papel === 'gestor_lateral' || papel === 'administrador';
+  const [modoPermutas, setModoPermutas] = useState(false);
+  const [permutaAberta, setPermutaAberta] = useState<string | null>(null);
+  const [registrando, setRegistrando] = useState(false);
+  const permutas = useQuery({ ...consultaPermutas(eu.unidade.id, mes), enabled: podePermutar });
+  const vigentes = (permutas.data ?? []).filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
+  const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
+  const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao').length;
+  const permutaDoPainel = (permutas.data ?? []).find((p) => p.id === permutaAberta) ?? null;
+  const alternarModo = () => {
+    setModoPermutas((v) => !v);
+    setPermutaAberta(null);
+    // o modo e o painel do dia não convivem: ligar o modo fecha o painel do dia
+    if (!modoPermutas) void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
+  };
   // as equipes que não existem neste mês (não têm ninguém nele) são descartadas; sem nenhuma válida vale "Todas": nunca deixa a grade em branco
   const equipes = grade ? (busca.equipes ?? []).filter((c) => grade.grupos.some((g) => g.chave === c)) : [];
   const [texto, setTexto] = useState(busca.busca ?? '');
@@ -150,6 +173,12 @@ function GradeGeral() {
             <Input id="gg-busca" type="search" value={texto} onChange={(e) => buscar(e.target.value)} placeholder="Nome ou matrícula" className="w-56" />
           </div>
         )}
+        {grade && podePermutar && (
+          <div className="flex flex-wrap items-center gap-2 self-end">
+            <BotaoPermutas pendentes={pendentes} ligado={modoPermutas} aoAlternar={alternarModo} />
+            {modoPermutas && <Button type="button" size="sm" onClick={() => setRegistrando(true)}>Registrar permuta</Button>}
+          </div>
+        )}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}
         {grade && grade.grupos.some((g) => g.linhas.some((l) => l.afastamentos.length > 0)) && (
           <label className="flex h-(--altura-controle) cursor-pointer items-center gap-2 text-corpo">
@@ -166,7 +195,7 @@ function GradeGeral() {
       {grade && grade.grupos.length > 0 && grupos.length === 0 && <p className="text-apagado">Ninguém com esse nome nas equipes escolhidas.</p>}
       {grade && grupos.length > 0 && semOsAfastados.length === 0 && <p className="text-apagado">Ninguém para mostrar: todos estão afastados o mês todo.</p>}
       {grade && semOsAfastados.length > 0 && (
-        <div className={cn('grid items-start gap-4', escolhida && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
+        <div className={cn('grid items-start gap-4', (modoPermutas ? permutaDoPainel : escolhida) && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
           {/* no celular o painel do dia cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
           <div data-grade inert={celular && !!escolhida} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
@@ -175,7 +204,8 @@ function GradeGeral() {
               grade={grade}
               grupos={semOsAfastados}
               maximos={maximosDaGrade(grade.grupos)}
-              escolhida={escolhida}
+              escolhida={modoPermutas ? null : escolhida}
+              permutas={modoPermutas ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
               aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
               aoAbrirFicha={eu.soConsulta ? undefined : (militar) => void navigate({ search: (s) => ({ ...s, ficha: militar }) })}
               recolhidas={procura ? new Set() : recolhidas}
@@ -183,7 +213,8 @@ function GradeGeral() {
               cheia={cheia}
             />
           </div>
-          {escolhida && (
+          {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => setPermutaAberta(null)} />}
+          {!modoPermutas && escolhida && (
             <PainelDoDia
               key={`${escolhida.militarId}|${escolhida.dia}`}
               unidadeId={eu.unidade.id}
@@ -198,6 +229,7 @@ function GradeGeral() {
           )}
         </div>
       )}
+      {registrando && grade && <RegistrarPermuta mes={mes} linhas={grade.grupos.flatMap((g) => g.linhas)} gestor={ehGestor} aoFechar={() => setRegistrando(false)} />}
       {busca.ficha && !eu.soConsulta && <FichaNaGrade militarId={busca.ficha} eu={eu} aoFechar={() => void navigate({ search: (s) => ({ ...s, ficha: undefined }) })} />}
     </Moldura>
   );
