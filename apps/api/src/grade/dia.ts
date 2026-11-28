@@ -11,6 +11,7 @@ import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
 import { ocupantesDaFuncao } from '../escala/alocacoes.ts';
 import { avaliarFaixa, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
+import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque } from '../escala/horarios.ts';
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -92,11 +93,13 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
         )
       ).rows
     : [];
+  const permutas = await permutasAutorizadas(c, doDia.map((a) => a.id));
   const servicos: ServicoNoDia[] = doDia.map((a) => ({
     alocacaoId: a.id, escalaId: a.escala_id, escala: a.escala,
     servico: { id: a.servico_id, nome: a.servico, cor: a.cor, tipo: a.tipo },
     letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.guarnicao, funcao: a.funcao,
     acumulaCom: acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
+    ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } } : {}),
   }));
 
   const choques = await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId));

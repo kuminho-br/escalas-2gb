@@ -6,6 +6,7 @@ export * from './militares.ts';
 export * from './servicos.ts';
 export * from './escalas.ts';
 export * from './escala-do-mes.ts';
+export * from './permutas.ts';
 export * from './cotas-feriados.ts';
 export * from './voluntariado.ts';
 export * from './visualizacao.ts';

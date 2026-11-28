@@ -8,6 +8,7 @@ import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/li
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { BarraComparativa } from './BarraComparativa';
+import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
 import { CelulaDaGrade } from './CelulaDaGrade';
 
 const SIGLA_DO_DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -56,7 +57,7 @@ const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false }: {
+export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
@@ -64,6 +65,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   maximos: { pjes: number; diarias: number };
   escolhida: { militarId: string; dia: string } | null;
   aoEscolher: (militarId: string, dia: string) => void;
+  /** o modo Permutas (6.85): clicar numa célula com permuta a abre, e as outras não fazem nada */
+  permutas?: ModoDaTabela;
   /** Clicar no militar (posto, nome e matrícula) abre a ficha dele, por cima da Grade. Sem ela (quem só consulta a unidade), o militar é só texto. */
   aoAbrirFicha?: (militarId: string) => void;
   /** As chaves das equipes recolhidas (só a faixa aparece) e o clique no nome da equipe. */
@@ -203,7 +206,12 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           blocos={l.dias[d.data] ?? []}
                           choque={l.choques.includes(d.data)}
                           escolhida={escolhida?.militarId === l.militarId && escolhida.dia === d.data}
-                          aoEscolher={() => aoEscolher(l.militarId, d.data)}
+                          aoEscolher={() => {
+                            if (!permutas) return aoEscolher(l.militarId, d.data);
+                            const doPar = (l.dias[d.data] ?? []).map((b) => permutas.mapa.get(b.alocacaoId)).find(Boolean);
+                            if (doPar) permutas.aoAbrir(doPar.id);
+                          }}
+                          permutas={permutas}
                           afastado={afastamentoDoDia(l.afastamentos, d.data)}
                         />
                       </td>

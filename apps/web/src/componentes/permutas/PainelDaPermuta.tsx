@@ -1,0 +1,146 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
+import { CircleAlert, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { foiCancelado, mensagemDe } from '@/api/cliente';
+import { autorizarPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
+import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { useAviso } from '@/componentes/resposta/useAviso';
+import { Button } from '@/componentes/ui/button';
+import { Label } from '@/componentes/ui/label';
+import { Textarea } from '@/componentes/ui/textarea';
+import { cn } from '@/lib/utils';
+
+const DIA_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const TOM_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
+  aguardando_aceite: 'bg-pendencia-fundo text-pendencia',
+  aguardando_aprovacao: 'bg-pendencia-fundo text-pendencia',
+  autorizada: 'bg-passa text-tinta',
+  recusada: 'bg-alerta/10 text-alerta',
+  desfeita: 'bg-passa text-apagado',
+};
+
+/** "sáb 5, 08h–20h": o dia da semana, o dia e o horário. */
+function quando(item: Permuta['itens'][number]): string {
+  const [a, m, d] = item.data.split('-').map(Number) as [number, number, number];
+  const hora = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
+  return `${DIA_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]} ${d}, ${hora(item.inicio)}–${hora(item.fim)}`;
+}
+/** "26/11 às 10h12" para um instante ISO (o fuso de Recife). */
+function instante(iso: string): string {
+  const p = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso));
+  const x = (t: string) => p.find((q) => q.type === t)?.value ?? '';
+  return `${x('day')}/${x('month')} às ${x('hour')}h${x('minute')}`;
+}
+
+/**
+ * O painel de uma permuta (6.85): quem deixa e quem assume o quê, o motivo, a situação, quem registrou e quem autorizou, e os avisos. Os botões vêm da situação e do papel:
+ * o gestor autoriza, recusa (com o motivo) e desfaz; o escalante vê o painel sem eles, com a frase de quem decide. No computador fica ao lado da Grade; no tablet e no celular, por cima dela.
+ */
+export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permuta; gestor: boolean; aoFechar: () => void }) {
+  const queryClient = useQueryClient();
+  const avisar = useAviso();
+  const { salvando, travar } = useTrava();
+  const [recusando, setRecusando] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const raiz = useRef<HTMLElement>(null);
+  useEffect(() => raiz.current?.focus(), [permuta.id]);
+  const teclar = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) aoFechar();
+  };
+
+  const agir = travar(async (fazer: () => Promise<Permuta>, aviso: (p: Permuta) => string) => {
+    setErro(null);
+    try {
+      avisar({ texto: aviso(await fazer()) });
+      setRecusando(false);
+      setMotivo('');
+    } catch (e) {
+      if (!foiCancelado(e)) setErro(mensagemDe(e));
+    }
+  });
+  const pendente = permuta.situacao === 'aguardando_aprovacao';
+  const autorizada = permuta.situacao === 'autorizada';
+
+  return (
+    <aside
+      ref={raiz}
+      tabIndex={-1}
+      onKeyDown={teclar}
+      aria-label={`Permuta ${permuta.numero}`}
+      className="outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:max-h-[64dvh] max-lg:overflow-hidden max-lg:rounded-t-2xl max-lg:border-t max-lg:border-linha max-lg:bg-superficie max-lg:shadow-2xl lg:sticky lg:top-4 lg:self-start"
+    >
+      <span aria-hidden className="mx-auto mt-2 mb-1 block h-1 w-10 rounded-full bg-linha lg:hidden" />
+      <div className="grid gap-4 rounded-xl border border-linha bg-superficie p-4 max-lg:max-h-[calc(64dvh-1.25rem)] max-lg:overflow-y-auto max-lg:rounded-none max-lg:border-0">
+        <header className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-cond text-2xl leading-tight font-semibold">Permuta nº {permuta.numero}</h2>
+            <span className={cn('mt-1 inline-block rounded-full px-2 py-0.5 text-apoio font-medium', TOM_DA_SITUACAO[permuta.situacao])}>{ROTULO_DA_SITUACAO[permuta.situacao]}</span>
+          </div>
+          <Button type="button" variant="discreto" size="icon" aria-label="Fechar o painel da permuta" className="max-md:h-11 max-md:w-11" onClick={aoFechar}>
+            <X aria-hidden />
+          </Button>
+        </header>
+
+        <ul className="grid gap-3">
+          {permuta.itens.map((i, k) => (
+            <li key={k} className="grid gap-0.5 text-corpo">
+              <b className="font-cond text-nome">{i.deixa.nome}</b>
+              <span className="text-apagado">Deixa <em className="text-tinta not-italic">{quando(i)}{i.servico ? `, ${i.servico}` : ''}</em></span>
+              <span className="text-apagado">Assume <em className="text-tinta not-italic">{quando(permuta.itens[1 - k]!)}, {permuta.itens[1 - k]!.servico}{permuta.itens[1 - k]!.vaga ? `, ${permuta.itens[1 - k]!.vaga}` : ''}</em></span>
+            </li>
+          ))}
+        </ul>
+
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-corpo">
+          <dt className="text-apagado">Motivo</dt>
+          <dd>{permuta.motivo}</dd>
+          <dt className="text-apagado">Registrou</dt>
+          <dd>{permuta.registradaPor}, {instante(permuta.registradaEm)}</dd>
+          {autorizada && permuta.decididaPor && (<><dt className="text-apagado">Autorizou</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
+          {permuta.situacao === 'recusada' && permuta.decididaPor && (<><dt className="text-apagado">Recusou</dt><dd>{permuta.decididaPor}, {permuta.motivoDaRecusa}</dd></>)}
+          {permuta.situacao === 'desfeita' && permuta.decididaPor && (<><dt className="text-apagado">Desfez</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
+        </dl>
+
+        {permuta.avisos.length > 0 && permuta.situacao !== 'recusada' && permuta.situacao !== 'desfeita' && (
+          <ul aria-label="Avisos" className="grid gap-1.5">
+            {permuta.avisos.map((a) => (
+              <li key={a} className="flex items-start gap-2 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
+                <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+                <span>{a}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
+
+        {recusando ? (
+          <div className="grid gap-2">
+            <Label htmlFor="motivo-da-recusa">Motivo da recusa (obrigatório)</Label>
+            <Textarea id="motivo-da-recusa" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="perigoso" disabled={salvando || motivo.trim().length < 3} onClick={() => void agir(() => recusarPermuta(queryClient, permuta.id, motivo.trim()), (p) => `Permuta nº ${p.numero} recusada.`)}>Recusar</Button>
+              <Button type="button" variant="discreto" onClick={() => setRecusando(false)}>Cancelar</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {gestor && pendente && (
+              <>
+                <Button type="button" disabled={salvando} onClick={() => void agir(() => autorizarPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} autorizada.`)}>Autorizar</Button>
+                <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
+              </>
+            )}
+            {gestor && autorizada && (
+              <Button type="button" variant="secundario" disabled={salvando} onClick={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)}>Desfazer</Button>
+            )}
+            {!gestor && (pendente || autorizada) && <p className="basis-full text-sm text-apagado">Quem autoriza ou desfaz é o gestor da unidade.</p>}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+

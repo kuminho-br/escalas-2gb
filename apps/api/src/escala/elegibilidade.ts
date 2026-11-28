@@ -30,8 +30,10 @@ import { nomeDaVaga } from './vagas.ts';
 /**
  * `tirarDoExpediente` (6.38): o escalante decidiu pôr o serviço por cima do expediente do dia; vale só para o serviço cadastrado com a opção.
  * `ignorarAfastamento` (6.70): o painel do dia da Grade escala quem está afastado depois do aviso; só o afastamento deixa de recusar, as outras regras continuam.
+ * `ignorarAlocacoes` (6.85): as alocações que a busca de choques deixa de fora. A permuta troca o dono de duas alocações e confere o novo dono: o serviço que ele assume (e o que deixou, já do colega)
+ * não pode contar como choque.
  */
-export type VagaConsultada = { escalaId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean };
+export type VagaConsultada = { escalaId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
 export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
@@ -121,7 +123,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
 
   // as alocações do dia anterior ao seguinte (o turno que passa da meia-noite pega o dia vizinho): as dos serviços da seção e, desde a 6.37, as de todas as outras unidades
   // (o choque vale em qualquer unidade; o serviço de fora entra com a sigla: "Pronto (2ª SB)")
-  const todas = await alocacoesDaJanela(c, ids, somarDias(v.data, -1), somarDias(v.data, 1), unidadeId);
+  const todas = (await alocacoesDaJanela(c, ids, somarDias(v.data, -1), somarDias(v.data, 1), unidadeId)).filter((a) => !v.ignorarAlocacoes?.includes(a.id));
   somarOutrasUnidades(regras, todas);
   const porChave = new Map(todas.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));
   // a disponibilidade lançada no dia e no dia seguinte (o turno pertence ao dia em que começa; o que passa da meia-noite usa o dia seguinte)

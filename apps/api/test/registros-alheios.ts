@@ -52,6 +52,17 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.avisos = (await pelaRaiz(api, 'POST', '/api/avisos', { unidadeId: outra, titulo: 'Alheio', texto: 'Aviso da unidade alheia.', fixado: false })).id;
   // acúmulo da alocação alheia (Fase 4.1.1)
   ids.acumulos = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.alocacoes, guarnicao_id: ids.guarnicoes, funcao_id: ids.funcoes });
+  // uma permuta da unidade alheia (6.85): autorizar, recusar e desfazer são da gestão dela
+  const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+  const outroMilitar = await inserir(api.banco, 'militar', { matricula: '990981-2', posto_grad_id: sd, nome_guerra: 'ALHEIO2' });
+  const outraAlocacao = await inserir(api.banco, 'alocacao', { ...chave, militar_id: outroMilitar, data: `${atual}-07`, origem: 'manual' });
+  await api.banco.transacao(async (tx) => {
+    const permuta = await inserir(tx, 'permuta', { unidade_id: outra, mes: `${atual}-01`, numero: 1, ano: Number(atual.slice(0, 4)), motivo: 'alheia', situacao: 'aguardando_aprovacao', registrada_como: 'gestor' });
+    ids.permutas = permuta;
+    for (const [alocacaoId, original, novo, data] of [[ids.alocacoes, militar.id, outroMilitar, `${atual}-05`], [outraAlocacao, outroMilitar, militar.id, `${atual}-07`]] as const) {
+      await inserir(tx, 'permuta_item', { permuta_id: permuta, alocacao_id: alocacaoId, militar_original_id: original, militar_novo_id: novo, data, servico_id: ids.servicos, turno_id: ids.turnos });
+    }
+  });
   return ids;
 }
 
