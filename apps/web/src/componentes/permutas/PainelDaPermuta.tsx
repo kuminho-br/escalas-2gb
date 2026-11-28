@@ -69,10 +69,10 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
       tabIndex={-1}
       onKeyDown={teclar}
       aria-label={`Permuta ${permuta.numero}`}
-      className="outline-none max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:max-h-[64dvh] max-md:overflow-hidden max-md:rounded-t-2xl max-md:border-t max-md:border-linha max-md:bg-superficie max-md:shadow-2xl md:max-lg:fixed md:max-lg:inset-0 md:max-lg:top-[var(--faixa)] md:max-lg:z-40 md:max-lg:overflow-y-auto md:max-lg:bg-fundo md:max-lg:p-3 lg:sticky lg:top-4 lg:self-start"
+      className="outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:max-h-[64dvh] max-lg:overflow-hidden max-lg:rounded-t-2xl max-lg:border-t max-lg:border-linha max-lg:bg-superficie max-lg:shadow-2xl lg:sticky lg:top-4 lg:self-start"
     >
-      <span aria-hidden className="mx-auto mt-2 mb-1 block h-1 w-10 rounded-full bg-linha md:hidden" />
-      <div className="grid gap-4 rounded-xl border border-linha bg-superficie p-4 max-md:max-h-[calc(64dvh-1.25rem)] max-md:overflow-y-auto max-md:rounded-none max-md:border-0">
+      <span aria-hidden className="mx-auto mt-2 mb-1 block h-1 w-10 rounded-full bg-linha lg:hidden" />
+      <div className="grid gap-4 rounded-xl border border-linha bg-superficie p-4 max-lg:max-h-[calc(64dvh-1.25rem)] max-lg:overflow-y-auto max-lg:rounded-none max-lg:border-0">
         <header className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="font-cond text-2xl leading-tight font-semibold">Permuta nº {permuta.numero}</h2>
