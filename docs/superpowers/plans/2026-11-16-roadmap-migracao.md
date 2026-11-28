@@ -146,7 +146,7 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 - **6.64** Equipes: modelada em 26/11 e com plano; é urgente, então entra logo depois da 6.58 e da 6.68 (migração).
 - **6.71, 6.72 e 6.73** (retorno da 6.70, 27/11): um lote só (pedido do usuário): plano `2026-11-27-fase6-71-73-retorno-da-grade.md`, uma branch, mesclado de uma vez (#313, 27/11), com a 0053 aplicada.
 - **6.74, 6.75 e 6.76** (pool da VALIDAÇÃO, 28/11): a 6.74 (painel do dia e legenda) e a 6.75 (defeito da lista por trás da Grade) são pequenas e podem ir juntas; a 6.76 (arrastar para dar função) espera os mockups da DESIGN.
-- **6.64.1, 6.63.1, 6.78 e 6.79** (pool da VALIDAÇÃO, 28/11; decisão de planejamento): nesta ordem. A 6.64.1 vem primeiro por ser defeito de tela recém-entregue; a 6.63.1 melhora o uso da pesquisa, como a 6.63; a 6.78 e a 6.79 são pequenas e podem ir juntas. Nenhuma trava o piloto de dezembro. Só começam quando o usuário mandar.
+- **6.64.1, 6.63.1, 6.78 e 6.79** (pool da VALIDAÇÃO, 28/11; decisão de planejamento): um lote só, plano `2026-11-28-fase6-retornos-da-validacao-28-11.md`, uma branch e um PR, nesta ordem de tarefas. A 6.64.1 vem primeiro por ser defeito de tela recém-entregue; a 6.63.1 melhora o uso da pesquisa, como a 6.63; a 6.78 e a 6.79 são pequenas e podem ir juntas. Nenhuma trava o piloto de dezembro. Só começam quando o usuário mandar.
 - Os números das migrações não impõem ordem: o executor aplica os arquivos pendentes por nome, e cada plano manda usar o próximo número livre se houver colisão.
 
 ## Refatoração da interface · fundação concluída
