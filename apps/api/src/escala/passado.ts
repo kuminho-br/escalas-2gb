@@ -158,6 +158,8 @@ export async function comPassado<T>(
   tx: Consulta, usuarioId: string, tocar: Tocado[] | ((tx: Consulta) => Promise<Tocado[]>), justificativa: string | undefined, fazer: () => Promise<T>, agora = agoraRecife(),
   /** Uma linha de registro que o retrato das vagas não pega (o "Permitir de novo"): chamada depois da mudança, só quando há registro. */
   maisRegistro?: (tx: Consulta, registro: { justificativa: string; alvos: Alvo[] }) => Promise<void>,
+  /** `retificar: false` (a permuta, 6.85): a mudança vale e passa pelo passado, mas não põe a escala publicada em "em retificação" (decisão de 28/11: a permuta não retifica a escala publicada) */
+  opcoes: { retificar?: boolean } = {},
 ): Promise<T> {
   const lista = typeof tocar === 'function' ? await tocar(tx) : tocar;
   const { registro, retificar } = await conferirPassado(tx, usuarioId, lista, justificativa, agora);
@@ -168,7 +170,7 @@ export async function comPassado<T>(
     await maisRegistro?.(tx, registro);
   }
   // a mudança valeu (uma recusada ou desfeita por erro não chega aqui): a escala publicada passa a "em retificação"
-  await marcarRetificacao(tx, retificar);
+  if (opcoes.retificar !== false) await marcarRetificacao(tx, retificar);
   return resultado;
 }
 

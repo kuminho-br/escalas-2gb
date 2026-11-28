@@ -38,7 +38,13 @@ export function RegistrarPermuta({ mes, linhas, gestor, aoFechar }: { mes: strin
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
-  const ordenadas = [...linhas].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'));
+  // um militar com dois períodos no mês tem duas linhas na Grade: aqui é um só, com os serviços dos dois
+  const porMilitar = new Map<string, LinhaDaGrade>();
+  for (const l of linhas) {
+    const antes = porMilitar.get(l.militarId);
+    porMilitar.set(l.militarId, antes ? { ...antes, dias: Object.fromEntries([...new Set([...Object.keys(antes.dias), ...Object.keys(l.dias)])].map((d) => [d, [...(antes.dias[d] ?? []), ...(l.dias[d] ?? [])]])) } : l);
+  }
+  const ordenadas = [...porMilitar.values()].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'));
   const [lado, setLado] = useState<[{ militarId: string; alocacaoId: string }, { militarId: string; alocacaoId: string }]>([{ militarId: '', alocacaoId: '' }, { militarId: '', alocacaoId: '' }]);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);

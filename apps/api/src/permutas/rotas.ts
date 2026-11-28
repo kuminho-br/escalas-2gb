@@ -11,6 +11,9 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { alocacoesDaPermuta, autorizar, conferir, desfazer, listar, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, recusar, registrar } from './permutas.ts';
 
+/** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
+const SEM_RETIFICAR = { retificar: false };
+
 export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
@@ -55,7 +58,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       // só muda a escala (e então confere o passado) quando autoriza na hora; registrar para aprovar depois não toca em nada
       const fazer = (tx: Consulta) => registrar(tx, d, c.get('usuarioId'), gestor ? 'gestor' : 'escalante');
       const permuta = await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
-        d.comoGestor === 'autorizar' ? comPassado(tx, c.get('usuarioId'), (t) => tocadosDe(t, [d.alocacaoA, d.alocacaoB]), d.justificativa, () => fazer(tx)) : fazer(tx),
+        d.comoGestor === 'autorizar' ? comPassado(tx, c.get('usuarioId'), (t) => tocadosDe(t, [d.alocacaoA, d.alocacaoB]), d.justificativa, () => fazer(tx), undefined, undefined, SEM_RETIFICAR) : fazer(tx),
       );
       return c.json(permuta, 201);
     } catch (e) {
@@ -74,7 +77,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (!corpo.ok) return corpo.resposta;
     try {
       const permuta = await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
-        comPassado(tx, c.get('usuarioId'), async (t) => tocadosDe(t, await alocacoesDaPermuta(t, id)), corpo.dados.justificativa, () => (acao === 'autorizar' ? autorizar(tx, id, c.get('usuarioId')) : desfazer(tx, id, c.get('usuarioId')))),
+        comPassado(tx, c.get('usuarioId'), async (t) => tocadosDe(t, await alocacoesDaPermuta(t, id)), corpo.dados.justificativa, () => (acao === 'autorizar' ? autorizar(tx, id, c.get('usuarioId')) : desfazer(tx, id, c.get('usuarioId'))), undefined, undefined, SEM_RETIFICAR),
       );
       return c.json(permuta);
     } catch (e) {

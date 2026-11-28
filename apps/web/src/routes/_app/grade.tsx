@@ -97,7 +97,7 @@ function GradeGeral() {
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
-  const painelAberto = escolhida !== null;
+  const painelAberto = escolhida !== null || (modoPermutas && permutaAberta !== null);
   // Esc recolhe a tela cheia; com o painel do dia aberto (ou uma janela por cima) o Esc é dele
   useEffect(() => {
     if (!cheia) return;

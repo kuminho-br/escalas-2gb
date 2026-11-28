@@ -300,6 +300,16 @@ describe('depois de registrada', () => {
     expect((await api.pedir('semPapel', 'GET', `${secao()}/permutas?mes=2026-12`)).status).toBe(403);
   });
 
+  it('autorizar não põe a escala publicada em retificação (a permuta não retifica)', async () => {
+    const a1 = await alocar('G', 'Pronto', 'a', dia(2));
+    const a2 = await alocar('H', 'Pronto', 'a', dia(4));
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, '2026-12-01', 'publicada', false) on conflict (escala_id, mes) do update set estado = 'publicada', em_retificacao = false", [escala]);
+    expect((await registrar(a1, a2, { comoGestor: 'autorizar' })).status).toBe(201);
+    const estado = (await api.banco.query<{ estado: string; em_retificacao: boolean }>("select estado, em_retificacao from escala_estado where escala_id = $1 and mes = '2026-12-01'", [escala])).rows[0]!;
+    expect(estado).toEqual({ estado: 'publicada', em_retificacao: false });
+    await api.banco.query("delete from escala_estado where escala_id = $1 and mes = '2026-12-01'", [escala]);
+  });
+
   it('turno no passado pede a justificativa', async () => {
     const a1 = await alocar('G', 'Pronto', 'a', '2026-11-03');
     const a2 = await alocar('H', 'Pronto', 'a', '2026-11-04');

@@ -33,7 +33,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
   return (
     <button
       type="button"
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
       data-choque={choque ? '' : undefined}

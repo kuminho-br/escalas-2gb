@@ -6,7 +6,6 @@ import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
-import { hojeRecife } from '../datas.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { JA_ESCALADO, motivoDeFora, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 
@@ -33,7 +32,7 @@ async function carregar(c: Consulta, ids: string[], travar: boolean): Promise<Ma
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/.$/, '');
 const horas = (minutos: number) => `${minutos / 60} h`.replace('.', ',');
 
 /** A frase da recusa: nomeia o militar e a regra (o voluntário JES, a uma diária por dia, o choque, o afastamento). */
@@ -165,7 +164,8 @@ export async function conferir(tx: Consulta, idA: string, idB: string): Promise<
 export async function registrar(tx: Consulta, d: NovaPermuta, usuarioId: string, papel: 'escalante' | 'gestor'): Promise<Permuta> {
   const par = await regrasDoPar(tx, d.alocacaoA, d.alocacaoB);
   const { depois, avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, 'registrar'));
-  const ano = Number(hojeRecife().slice(0, 4));
+  // o número é o próximo do ano do mês da permuta, na unidade
+  const ano = Number(par.mes.slice(0, 4));
   // o número é o próximo do ano na unidade; dois registros ao mesmo tempo esperam um ao outro
   await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`permuta|${par.unidadeId}|${ano}`]);
   const numero = (await tx.query<{ n: number }>('select coalesce(max(numero), 0)::int + 1 as n from permuta where unidade_id = $1 and ano = $2', [par.unidadeId, ano])).rows[0]!.n;
