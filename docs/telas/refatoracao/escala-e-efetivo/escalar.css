@@ -1,0 +1,178 @@
+/* Área "Escala do mês e Efetivo por dia" do Manual (entrega 6.76): as duas telas de escalar, com o "dar função arrastando".
+   Layout das duas telas: o cabeçalho com os controles; no Efetivo por dia, a faixa "Alocados sem função" em cima dos cartões, que
+   encolhe a cada militar que recebe função e some quando acaba; os cartões das guarnições com a linha do dia (7h a 7h). Na Escala do mês,
+   um dia por bloco (o número parado à esquerda) e, em cada turno, os cartões e a lista "Alocados sem função".
+   Ao pegar um militar (arrastando, ou tocando nele), as vagas onde ele cabe acendem e o resto apaga; a vaga ocupada onde ele cabe mostra
+   "Trocar"; a faixa de quem está sem função vira o lugar de soltar para tirar a função. "Escolher militar" é uma janela flutuante, em abas. */
+
+.es-quadros{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+.es-quadros figure{min-width:0}
+.es-quadros .celular{justify-self:center;width:390px;max-width:100%}
+.es-quadros figcaption{margin-top:8px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+
+/* a moldura de cada tela */
+.es{position:relative;container:es/inline-size;min-width:0;padding:20px 24px 0;background:var(--fundo);color:var(--tinta);color-scheme:light;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.es :focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.es h3,.es h4,.es p,.es ul{margin:0}
+.es ul{list-style:none;padding:0}
+.es-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.es-cab h3{font:600 var(--t28)/32px var(--cond)}
+.es-barra{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin-top:14px}
+.es-barra .campo{min-width:0}
+.es-escolha{height:var(--h);padding:0 32px 0 12px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie) no-repeat right 10px center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6675' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");font:500 var(--t15)/1 var(--texto);color:var(--tinta);appearance:none;-webkit-appearance:none}
+.es-dia-nav{display:inline-flex;align-items:center;gap:6px}
+.es-dia-nav b{min-width:150px;padding:0 10px;height:var(--h);display:inline-flex;align-items:center;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font:500 var(--t15)/1 var(--texto)}
+.es-resumo{font-size:var(--t15)}
+.es-resumo .vazias{font-weight:600;color:var(--pendencia)}
+.es-barra .direita{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.es-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;font-weight:500}
+
+/* a faixa "Alocados sem função" (Efetivo por dia) e a lista "Alocados sem função" (Escala do mês) */
+.es-sem{margin-top:16px;padding:12px 14px 14px;border:1px solid var(--linha);border-left:4px solid var(--pendencia);border-radius:var(--raio-sup);background:var(--superficie);transition:border-color .15s,background .15s}
+.es-sem > header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.es-sem > header h4{font:600 var(--t17)/22px var(--cond)}
+.es-sem > header .conta{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--pendencia-fundo);color:var(--pendencia);font:600 var(--t13)/1 var(--texto)}
+.es-sem > header p{font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.es-sem-turnos{display:grid;gap:10px;margin-top:10px}
+.es-sem-turno{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;align-items:start;padding:6px;margin:-6px;border-radius:var(--raio)}
+.es-sem-turno > span{min-height:var(--h);display:flex;align-items:center;gap:6px;font:600 var(--t15)/18px var(--cond)}
+.es-sem-turno > span small{font:400 var(--t13)/18px var(--texto);color:var(--apagado)}
+.es-placas{display:flex;flex-wrap:wrap;gap:6px}
+.es-placas .placa{width:auto;min-width:150px;max-width:220px}
+.es-vazio-turno{min-height:var(--h);display:flex;align-items:center;font-size:var(--t13);color:var(--apagado)}
+.es-semg{display:grid;gap:6px;margin-top:10px;padding:8px;margin-inline:-8px;border-radius:var(--raio)}
+.es-semg > p{font:500 var(--t13)/18px var(--texto);color:var(--apagado)}
+
+/* as placas que se pegam */
+.es .placa{cursor:grab;touch-action:none}
+.es .placa.parada{cursor:default;touch-action:auto}
+.es .placa .cnh{font:400 var(--t13)/18px var(--texto);color:var(--apagado);white-space:nowrap}
+.es .placa.pego{border-color:var(--vinho);box-shadow:0 0 0 2px var(--vinho),var(--por-cima)}
+.es.arrastando .placa.pego{opacity:.35}
+
+/* os cartões */
+.es-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:14px}
+.es .guarnicao .estado{margin-left:auto}
+.es .guarnicao .etiqueta.falta{border-color:var(--pendencia);background:var(--pendencia-fundo);color:var(--pendencia)}
+.es .guarnicao .feita-v{margin-left:auto;color:var(--encaixe)}
+.es .guarnicao .feita-v .i{width:18px;height:18px}
+.es .encaixe .i{width:16px;height:16px}
+
+/* Efetivo por dia: a linha do dia, de 7h a 7h, igual em todos os cartões */
+.es-regua{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;font-size:var(--t13);color:var(--apagado)}
+.es-regua > div{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--linha);padding-bottom:4px}
+.es-regua span + span{border-left:1px solid var(--linha);padding-left:6px}
+.es-linha{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center}
+.es-linha > .rotulo{font-size:var(--t13);line-height:16px;color:var(--apagado)}
+.es-linha > .rotulo b{display:block;font-weight:500;color:var(--tinta)}
+.es-dia{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:var(--raio);background:color-mix(in srgb,var(--tinta) 5%,transparent)}
+.es-dia > li{min-width:0}
+.es-dia > li.fora-do-horario{min-height:var(--h)}
+.es-dia .placa,.es-dia .encaixe{min-height:var(--h)}
+
+/* Escala do mês: o dia */
+.es-mes-dia{display:grid;grid-template-columns:64px 6px minmax(0,1fr);gap:12px;margin-top:16px;padding:12px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.es-mes-dia > .num{align-self:start;position:sticky;top:8px}
+.es-mes-dia > .num b{display:block;font:600 40px/1 var(--cond)}
+.es-mes-dia > .num small{font-size:var(--t13);color:var(--apagado)}
+.es-mes-dia > .barra{border-radius:3px;background:var(--linha)}
+.es-faixas{display:grid;gap:18px;min-width:0}
+.es-faixa > p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font:600 var(--t15)/20px var(--cond)}
+.es-faixa > p small{font:400 var(--t13)/18px var(--texto);color:var(--apagado)}
+.es-faixa .es-cards{margin-top:8px}
+.es-faixa .es-cards .guarnicao{background:var(--fundo)}
+.es-faixa .es-cards .placa{background:var(--superficie)}
+
+/* pegando: o que cabe acende, o resto apaga */
+.es.pegando [data-slot].nao{opacity:.38}
+.es.pegando [data-slot].nao .encaixe,.es.pegando [data-slot].nao .placa{cursor:not-allowed}
+.es.pegando [data-slot].cabe .encaixe{border:2px solid var(--vinho);background:color-mix(in srgb,var(--vinho) 9%,var(--superficie));color:var(--vinho);font-weight:600}
+.es.pegando [data-slot].troca .placa{outline:2px dashed var(--vinho);outline-offset:1px}
+.es.pegando [data-slot].troca .placa::after{content:"Trocar";position:absolute;right:4px;top:50%;transform:translateY(-50%);padding:1px 6px;border-radius:var(--raio);background:var(--vinho);color:var(--claro);font:600 11px/16px var(--texto);box-shadow:-8px 0 8px var(--superficie)}
+.es.pegando [data-slot].sob .encaixe,.es.pegando [data-slot].sob .placa{box-shadow:0 0 0 3px color-mix(in srgb,var(--vinho) 35%,transparent)}
+.es.pegando [data-slot].sob.cabe .encaixe{background:color-mix(in srgb,var(--vinho) 18%,var(--superficie))}
+.es.pegando [data-volta].volta-ativa{outline:2px dashed var(--vinho);outline-offset:-2px;background:color-mix(in srgb,var(--vinho) 6%,var(--superficie))}
+.es.pegando [data-volta].volta-ativa.sob{background:color-mix(in srgb,var(--vinho) 14%,var(--superficie))}
+.es-solte{font:500 var(--t13)/18px var(--texto);color:var(--vinho)}
+
+/* o fantasma que segue o ponteiro */
+.es-fantasma{position:fixed;z-index:1000;pointer-events:none;width:200px;transform:translate(-30px,-22px) rotate(-1.5deg)}
+.es-fantasma .placa{box-shadow:var(--por-cima);border-color:var(--vinho)}
+
+/* o rodapé: a barra de "tocar e escolher a vaga" e o aviso com Desfazer */
+.es-rodape{position:sticky;bottom:0;z-index:5;margin:16px -24px 0;padding:0 24px 16px;pointer-events:none}
+.es-rodape > *{pointer-events:auto}
+.es-tocar,.es-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;border-radius:var(--raio-sup);box-shadow:var(--por-cima)}
+.es-tocar{background:var(--tinta);color:var(--claro)}
+.es-tocar p{flex:1;min-width:180px}
+.es-tocar .botao{background:transparent;color:var(--claro);border-color:color-mix(in srgb,var(--claro) 50%,transparent)}
+.es-aviso{background:var(--superficie);border:1px solid var(--linha)}
+.es-aviso p{flex:1;min-width:180px}
+.es-aviso.erro{border-color:var(--alerta);background:var(--alerta-fundo);color:var(--alerta)}
+.es-aviso .botao{min-height:32px}
+
+/* as janelas: escolher militar e trocar os dois */
+.es.com-janela{overflow:hidden}
+.es-veu{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:var(--veu);border-radius:var(--raio-sup)}
+.es-janela{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:12px;width:min(620px,100%);max-height:min(640px,100%);padding:20px 22px;border-radius:var(--raio-sup);background:var(--superficie);box-shadow:var(--por-cima);overflow:hidden}
+.es-janela.curta{grid-template-rows:none;width:min(440px,100%)}
+.es-janela > header{display:flex;align-items:flex-start;gap:10px}
+.es-janela > header div{flex:1;min-width:0}
+.es-janela h4{font:600 var(--t20)/26px var(--cond)}
+.es-janela header p{margin-top:2px;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.es-janela .campo input{width:100%;background:var(--superficie)}
+.es-janela .abas button .n{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--passa);font:600 var(--t13)/1 var(--texto)}
+.es-janela .abas button[aria-selected="true"] .n{background:var(--tinta);color:var(--claro)}
+.es-cands{overflow:auto;min-height:120px;display:grid;gap:6px;align-content:start;padding:2px}
+.es-cand{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;width:100%;min-height:44px;padding:6px 12px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);text-align:left;font:inherit;color:inherit;cursor:pointer}
+.es-cand:hover{background:var(--passa);border-color:var(--encaixe)}
+.es-cand .posto{font-size:var(--t13);color:var(--apagado)}
+.es-cand b{font:600 var(--t17)/22px var(--cond)}
+.es-cand small{font-size:var(--t13);color:var(--apagado)}
+.es-cand .tag{padding:0 6px;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font:500 var(--t13)/20px var(--texto)}
+.es-cand .acao{margin-left:auto;font:600 var(--t13)/18px var(--texto);color:var(--vinho)}
+.es-cand.choque{border-color:color-mix(in srgb,var(--alerta) 45%,var(--linha))}
+.es-sem-ninguem{padding:16px 4px;color:var(--apagado);font-size:var(--t15)}
+.es-fora{padding-top:10px;border-top:1px solid var(--linha);font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.es-fora b{color:var(--tinta);font-weight:600}
+.es-janela .pe{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.es-janela.curta p.texto{font-size:var(--t15);line-height:22px}
+
+/* o celular */
+@container es (max-width:600px){
+  .es-sem-turno{grid-template-columns:minmax(0,1fr)}
+  .es-sem-turno > span{min-height:0}
+  .es-placas .placa{flex:1 1 140px;max-width:none}
+  .es-regua,.es-linha{grid-template-columns:minmax(0,1fr)}
+  .es-regua > span:first-child{display:none}
+  .es-linha > .rotulo b{display:inline;margin-right:6px}
+  .es-mes-dia{grid-template-columns:40px 4px minmax(0,1fr);gap:8px;padding:10px 8px}
+  .es-mes-dia > .num b{font-size:28px}
+  .es-barra .direita{margin-left:0;width:100%}
+  .es-barra .direita .botao{flex:1}
+  .es-veu{place-items:end stretch;padding:0}
+  .es-janela{width:100%;max-height:92%;border-radius:var(--raio-sup) var(--raio-sup) 0 0;padding:16px}
+  .es-janela.curta{margin:auto 0 0}
+  .es-rodape{margin-inline:-16px;padding-inline:16px}
+}
+.celular .es{padding:16px 16px 0;height:780px;overflow:auto}
+
+.es-janela .abas button{padding:0 10px}
+@container cartao (max-width:339px){.es .funcao .rotulo{justify-content:flex-start}}
+.es .lugares li,.es .es-dia > li{overflow:visible}
+
+/* a divisória entre os turnos do mesmo dia (Escala do mês), só quando o dia tem mais de um turno; seis opções para comparar (data-div na moldura) */
+.es-faixa + .es-faixa{position:relative;padding-top:18px}
+.es[data-div="clara"] .es-faixa + .es-faixa{border-top:1px solid var(--linha)}
+.es[data-div="pontilhada"] .es-faixa + .es-faixa{border-top:2px dotted var(--encaixe)}
+.es[data-div="tracejada"] .es-faixa + .es-faixa{border-top:1.5px dashed var(--encaixe)}
+.es[data-div="dupla"] .es-faixa + .es-faixa{border-top:3px double var(--linha)}
+.es[data-div="horario"] .es-faixa + .es-faixa{padding-top:6px}
+.es[data-div="horario"] .es-faixa + .es-faixa > p::after{content:"";flex:1 1 40px;min-width:40px;height:0;border-top:1.5px solid var(--encaixe);margin-left:6px}
+.es[data-div="fundo"] .es-faixas{gap:10px}
+.es[data-div="fundo"] .es-faixa + .es-faixa{padding:12px;margin:0 -12px -12px;border-radius:0 0 var(--raio-sup) 0;background:color-mix(in srgb,var(--tinta) 5%,var(--superficie))}
+.es[data-div="fundo"] .es-faixa + .es-faixa .guarnicao{background:var(--superficie)}
+.es-div-escolha{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-bottom:10px}
+.es-div-escolha .rot{font-weight:500;min-width:170px}
+.es-div-notas{margin:0 0 16px;padding-left:18px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado);max-width:80ch}
+.es-div-notas li + li{margin-top:4px}
