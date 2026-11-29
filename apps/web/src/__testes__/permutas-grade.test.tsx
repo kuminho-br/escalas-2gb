@@ -120,6 +120,17 @@ describe('o modo Permutas na Grade (6.85)', () => {
     }
   });
 
+  it('Exportar .docx com 409 (a permuta mudou de situação): mostra a frase e lê as permutas de novo', async () => {
+    const f = entrar(GESTOR, { 'GET /api/permutas/p-12/documento': { status: 409, corpo: { erro: 'Só se exporta o documento de uma permuta autorizada.' } } });
+    await ligarModo();
+    await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
+    const painel = within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' }));
+    const antes = chamadasA(f, 'GET /api/unidades/u-gb/permutas');
+    await userEvent.click(painel.getByRole('button', { name: 'Exportar .docx' }));
+    expect(await painel.findByRole('alert')).toHaveTextContent('Só se exporta o documento de uma permuta autorizada.');
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-gb/permutas')).toBeGreaterThan(antes));
+  });
+
   it('o gestor desfaz uma autorizada', async () => {
     const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer': { status: 200, corpo: { ...AUTORIZADA, situacao: 'desfeita' } } });
     await ligarModo();

@@ -96,9 +96,9 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
           </div>
         )}
         {d && mostrandoForm && (
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
+          <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
             <div className="grid gap-3 sm:grid-cols-[9rem_1fr_6rem]">
-              <Campo id="eu-cep" rotulo="CEP" erro={campos.cep}><Input id="eu-cep" inputMode="numeric" value={mascararCep(v.cep)} onChange={(e) => mudar('cep', e.target.value.replace(/\D/g, '').slice(0, 8))} /></Campo>
+              <Campo id="eu-cep" rotulo="CEP" erro={campos.cep}><Input id="eu-cep" inputMode="numeric" autoFocus={editando} value={mascararCep(v.cep)} onChange={(e) => mudar('cep', e.target.value.replace(/\D/g, '').slice(0, 8))} /></Campo>
               <Campo id="eu-logradouro" rotulo="Logradouro" erro={campos.logradouro}><Input id="eu-logradouro" value={v.logradouro} onChange={(e) => mudar('logradouro', e.target.value)} /></Campo>
               <Campo id="eu-numero" rotulo="Número" erro={campos.numero}><Input id="eu-numero" value={v.numero} onChange={(e) => mudar('numero', e.target.value)} /></Campo>
             </div>

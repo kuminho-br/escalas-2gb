@@ -122,6 +122,22 @@ describe('o documento da permuta (6.87)', () => {
     expect(rodape).toContain('Sistema de Gestão - 2º GB');
   });
 
+  it('o dia é o de Recife; caractere de controle e quebra de linha no motivo não quebram o arquivo', async () => {
+    const a = await alocar('CORREIA', 'a', '2026-12-20');
+    const b = await alocar('BRAGA', 'b', '2026-12-21');
+    const r = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: a, alocacaoB: b, motivo: 'linha um\nlinha dois\u0001 & <fim>', comoGestor: 'autorizar' });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+    const p = (await r.json()) as Permuta;
+    // 02h30 em UTC ainda é o dia anterior em Recife
+    await api.banco.query("update permuta set decidida_em = '2026-11-28T02:30:00Z' where id = $1", [p.id]);
+    const xml = (await documento(p.id)).get('word/document.xml')!;
+    const corpo = texto(xml);
+    // o XML escapa o & e os sinais de menor e maior
+    expect(corpo).toContain('Motivo: linha um linha dois &amp; &lt;fim&gt;');
+    expect(xml).not.toContain('\u0001');
+    expect(corpo).toContain('Caruaru, 27 de novembro de 2026.');
+  });
+
   it('a letra é DejaVu Sans, 12 pt no corpo e 11 pt (o mais perto de 10,8 que o Word aceita) na tabela', async () => {
     const p = await registrar(await alocar('LIMA', 'b', '2026-12-16'), await alocar('CORREIA', 'b', '2026-12-18'), 'autorizar');
     const zip = await documento(p.id);

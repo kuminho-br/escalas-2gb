@@ -10,11 +10,14 @@ type Item = { data: string; letra: string; inicio: string; fim: string; servico:
 
 const dataCurta = (d: string) => d.split('-').reverse().join('/');
 const hora = (h: string) => `${Number(h.slice(0, 2))}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;
-const dataPorExtenso = (instante: Date) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', day: 'numeric', month: 'long', year: 'numeric' }).format(instante);
+/** "2026-11-27" -> "27 de novembro de 2026" (o dia já vem calculado em Recife pelo banco; ao meio-dia UTC o dia não muda em fuso nenhum). */
+const dataPorExtenso = (dia: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dia}T12:00:00Z`));
+/** Tira os caracteres de controle que o XML do Word não aceita (o arquivo viraria "corrompido"); a quebra de linha vira espaço. */
+const limpar = (texto: string) => texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[\r\n]+/g, ' ');
 const servicoDe = (i: Item) => servicoNaTabela(dataCurta(i.data), { ordem: ORDEM_DO_TURNO[i.letra] ?? `${i.letra}º`, letra: i.letra }, `${hora(i.inicio)} às ${hora(i.fim)}`);
 const juntar = (nomes: string[]) => (nomes.length <= 1 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`);
 
-const run = (texto: string, extra: { negrito?: boolean; tamanho?: number } = {}) => new TextRun({ text: texto, font: LETRA.fonte, bold: extra.negrito, size: extra.tamanho ?? LETRA.corpo });
+const run = (texto: string, extra: { negrito?: boolean; tamanho?: number } = {}) => new TextRun({ text: limpar(texto), font: LETRA.fonte, bold: extra.negrito, size: extra.tamanho ?? LETRA.corpo });
 const paragrafo = (texto: string, extra: { negrito?: boolean; tamanho?: number; alinhar?: (typeof AlignmentType)[keyof typeof AlignmentType]; depois?: number } = {}) =>
   new Paragraph({ alignment: extra.alinhar, spacing: { after: extra.depois ?? 160 }, children: [run(texto, extra)] });
 
@@ -27,8 +30,8 @@ const celula = (texto: string, i: number, negrito = false) =>
 /** O documento da permuta como arquivo .docx. A permuta precisa existir; o gestor e o endereço podem faltar (o documento sai com o que há). */
 export async function documentoDaPermuta(c: Consulta, permutaId: string): Promise<Buffer> {
   const p = (
-    await c.query<{ numero: number; ano: number; mes: string; motivo: string; unidade_id: string; decidida_em: string | null; decidida_por: string | null }>(
-      "select numero, ano, to_char(mes, 'YYYY-MM') as mes, motivo, unidade_id, decidida_em::text as decidida_em, decidida_por from permuta where id = $1",
+    await c.query<{ numero: number; ano: number; mes: string; motivo: string; unidade_id: string; dia_da_decisao: string | null; decidida_por: string | null }>(
+      "select numero, ano, to_char(mes, 'YYYY-MM') as mes, motivo, unidade_id, to_char(decidida_em at time zone 'America/Recife', 'YYYY-MM-DD') as dia_da_decisao, decidida_por from permuta where id = $1",
       [permutaId],
     )
   ).rows[0]!;
@@ -88,7 +91,7 @@ export async function documentoDaPermuta(c: Consulta, permutaId: string): Promis
         new Paragraph({ spacing: { before: 200 }, children: [] }),
         paragrafo(motivo(p.motivo)),
         paragrafo(REFERENCIAS, { tamanho: LETRA.secundario, depois: 320 }),
-        paragrafo(localEData(cidade, p.decidida_em ? dataPorExtenso(new Date(p.decidida_em)) : '____'), { alinhar: AlignmentType.CENTER, depois: 560 }),
+        paragrafo(localEData(cidade, p.dia_da_decisao ? dataPorExtenso(p.dia_da_decisao) : '____'), { alinhar: AlignmentType.CENTER, depois: 560 }),
         ...(gestor
           ? [
               paragrafo(assinatura(gestor.nome.toUpperCase(), gestor.posto), { negrito: true, alinhar: AlignmentType.CENTER, depois: 0 }),

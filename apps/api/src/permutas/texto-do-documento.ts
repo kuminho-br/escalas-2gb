@@ -23,7 +23,7 @@ export const militarNaTabela = (posto: string, matricula: string, nome: string) 
 
 /** Um serviço na tabela: "05/12/2026, 1º turno (A), 7h às 19h". */
 export const servicoNaTabela = (data: string, turno: { ordem: string; letra: string }, horario: string) => `${data}, ${turno.ordem} turno (${turno.letra}), ${horario}`;
-/** A ordem do turno pela letra: A é o 1º, B o 2º, C o 3º. */
+/** A ordem do turno pela letra: A é o 1º, B o 2º, C o 3º (o banco só tem essas três letras desde a migração 0011). */
 export const ORDEM_DO_TURNO: Record<string, string> = { A: '1º', B: '2º', C: '3º' };
 
 export const motivo = (texto: string) => `Motivo: ${texto}`;

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
 import { CircleAlert, FileDown, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { foiCancelado, mensagemDe } from '@/api/cliente';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { autorizarPermuta, baixarDocumentoDaPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -60,6 +60,8 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
     try {
       await baixarDocumentoDaPermuta(permuta.id, permuta.numero);
     } catch (e) {
+      // 409: a permuta deixou de estar autorizada (outro gestor desfez); o painel lê de novo, para a situação e os botões acompanharem
+      if (e instanceof ErroApi && e.status === 409) void queryClient.invalidateQueries({ queryKey: ['permutas'] });
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
   });

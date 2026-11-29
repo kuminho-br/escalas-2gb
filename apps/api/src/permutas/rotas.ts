@@ -132,6 +132,8 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     return new Response(new Uint8Array(arquivo), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        // o arquivo leva nomes e matrículas: nada de guardar cópia no navegador ou num intermediário
+        'Cache-Control': 'no-store',
         'Content-Disposition': `attachment; filename="${nomeDoArquivo(`${p.numero}/${p.ano}`)}"`,
       },
     });
