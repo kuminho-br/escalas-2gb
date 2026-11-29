@@ -29,6 +29,8 @@ export type LinhaDaGrade = {
   dias: Record<string, BlocoDaGrade[]>;
   /** os dias do mês com choque de horário */
   choques: string[];
+  /** os dois dias de cada choque, em ordem (6.83): a tabela liga num contorno só as células de dias vizinhos; o dia que fica fora do mês vem também; um choque dentro de um dia só tem os dois iguais */
+  paresDeChoque: { de: string; ate: string }[];
   /** os períodos de afastamento da linha, em ordem de início; vazio sem afastamento */
   afastamentos: AfastamentoNaGrade[];
   /** quantas alocações do mês em serviços PJES e Diária */

@@ -13,17 +13,38 @@ export function nomeDaCelula(l: Pick<LinhaDaGrade, 'posto' | 'nomeGuerra'>, dia:
 }
 
 /**
+ * Como o contorno do choque desta célula se liga às vizinhas (6.83): `liga` é o dia vizinho dentro do mês, com o mesmo choque (as duas células ficam num contorno só); `aberto` é o
+ * dia vizinho fora do mês (o contorno fica aberto na borda); `null`, sem ligação.
+ */
+export type LigacaoDoChoque = { anterior: 'liga' | 'aberto' | null; seguinte: 'liga' | 'aberto' | null };
+export const SEM_LIGACAO: LigacaoDoChoque = { anterior: null, seguinte: null };
+
+/**
+ * O contorno vermelho do choque, num pseudo-elemento por cima de tudo. Ligado a um vizinho, perde a borda desse lado (e o da esquerda atravessa o vão até a célula vizinha, a linha entre
+ * as colunas, a de segunda-feira inclusive), de modo que os dois lados formam um contorno só. Aberto na borda do mês, só perde a borda.
+ */
+const contornoDoChoque = (l: LigacaoDoChoque) =>
+  cn(
+    "after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded after:border-2 after:border-alerta after:content-['']",
+    l.anterior && 'after:rounded-l-none after:border-l-0',
+    l.seguinte && 'after:rounded-r-none after:border-r-0',
+    l.seguinte === 'liga' && 'after:-right-[3px]',
+  );
+
+/**
  * Um dia de um militar: um quadrado por serviço, na cor do serviço, com a letra do turno, em ordem de início (o expediente do Adm é o
  * serviço Expediente lançado pela pré-escala, 6.71: um quadrado como os outros). O choque é um contorno vermelho. O afastado (6.70) é um tracejado âmbar no meio da célula, por trás dos quadrados, com o tipo escrito no primeiro dia do
  * período e, na dica, o período inteiro. A célula é um botão: clicar abre o painel do dia daquele militar.
  */
-export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoEscolher, afastado, permutas, escolha }: {
+export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha }: {
   linha: LinhaDaGrade;
   dia: number;
   /** 'aaaa-mm-dd': para devolver o foco a esta célula quando o painel do dia fechar */
   data: string;
   blocos: BlocoDaGrade[];
   choque: boolean;
+  /** como o contorno do choque se liga aos dias vizinhos (6.83); sem choque, não importa */
+  ligacao?: LigacaoDoChoque;
   escolhida: boolean;
   aoEscolher: () => void;
   /** o afastamento que cobre o dia (`afastamentoDoDia`); sem ele, a célula é a de sempre */
@@ -33,7 +54,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
   /** a escolha dos dois serviços da permuta (6.85.1): a célula vira um grupo, e cada serviço dela, um botão (ou hachurado, com o motivo na dica) */
   escolha?: EscolhaNaTabela;
 }) {
-  if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} afastado={afastado} escolha={escolha} />;
+  if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} />;
   return (
     <button
       type="button"
@@ -41,14 +62,17 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
       title={afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
       data-choque={choque ? '' : undefined}
+      data-choque-anterior={choque ? (ligacao.anterior ?? undefined) : undefined}
+      data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-escolhida={escolhida ? '' : undefined}
       data-afastado={afastado ? '' : undefined}
       onClick={aoEscolher}
       className={cn(
         'relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
-        (choque || escolhida) && `after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded after:ring-2 after:ring-inset after:content-['']`,
-        choque && 'after:ring-alerta',
+        // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel
+        choque && contornoDoChoque(ligacao),
+        escolhida && !choque && `after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded after:ring-2 after:ring-inset after:content-['']`,
         // o choque é o contorno vermelho; a escolhida tem o fundo vinho, também quando há choque (o contorno continua o do choque)
         choque && !escolhida && 'bg-alerta/10',
         escolhida && 'bg-vinho/15',
@@ -88,15 +112,17 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, escolhida, aoE
  * A célula na escolha da permuta (6.85.1). No 1º passo todo serviço com alocação é um alvo; no 2º, só os que a API diz que podem trocar (motivo nulo) são alvos, e os outros ficam hachurados e apagados,
  * com o motivo na dica e no nome acessível. O serviço que saiu leva o contorno vinho duplo e, clicado de novo, volta ao 1º passo.
  */
-function CelulaDeEscolha({ linha, dia, data, blocos, choque, afastado, escolha }: { linha: LinhaDaGrade; dia: number; data: string; blocos: BlocoDaGrade[]; choque: boolean; afastado?: AfastamentoDoDia | null; escolha: EscolhaNaTabela }) {
+function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, escolha }: { linha: LinhaDaGrade; dia: number; data: string; blocos: BlocoDaGrade[]; choque: boolean; ligacao: LigacaoDoChoque; afastado?: AfastamentoDoDia | null; escolha: EscolhaNaTabela }) {
   return (
     <div
       role="group"
       aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo)}
       data-data={data}
       data-choque={choque ? '' : undefined}
+      data-choque-anterior={choque ? (ligacao.anterior ?? undefined) : undefined}
+      data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-afastado={afastado ? '' : undefined}
-      className={cn('relative isolate flex h-7 w-full min-w-12 items-center justify-evenly rounded px-px max-md:h-11', choque && 'bg-alerta/10 ring-2 ring-alerta ring-inset')}
+      className={cn('relative isolate flex h-7 w-full min-w-12 items-center justify-evenly rounded px-px max-md:h-11', choque && ['bg-alerta/10', contornoDoChoque(ligacao)])}
     >
       {afastado && <span aria-hidden data-traco-do-afastado data-comeca={afastado.comeca ? '' : undefined} data-termina={afastado.termina ? '' : undefined} className="afastado-traco" />}
       {afastado?.comeca && <span aria-hidden className="pointer-events-none absolute top-1 left-1 z-10 font-cond text-[11px] leading-none font-semibold whitespace-nowrap text-pendencia">{afastado.tipo}</span>}

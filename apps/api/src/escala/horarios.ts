@@ -2,6 +2,7 @@
 // Usado pela lista "Escolher militar" (elegibilidade) e pela Grade geral.
 import { montarHorarios, type Horarios } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 
 export type Tipo = 'ordinario' | 'pjes' | 'diaria';
 export const NOME_DO_TIPO: Record<Tipo, string> = { ordinario: 'Ordinário', pjes: 'PJES', diaria: 'Diária' };
@@ -12,10 +13,17 @@ export type HorariosDeChoque = {
   tipos: Record<string, string>;
   /** os nomes dos serviços cadastrados com "Pode tirar o militar do Adm do expediente" (a regra nova do `detectarChoques`) */
   tiramDoExpediente: string[];
+  /** a emenda proibida (RN-24, 6.83): os nomes dos serviços PJES ("de") e dos ordinários, menos o Expediente ("para"); `null` com o parâmetro "Permitir PJES antes do Pronto ou do Saldo?" em Sim */
+  emenda: { de: string[]; para: string[] } | null;
 };
 
-/** Os horários de todos os turnos dos serviços da seção (mais o expediente), o tipo de cada serviço pelo nome e quais deles tiram o militar do expediente. */
-export async function horariosDaUnidade(c: Consulta, unidadeId: string): Promise<HorariosDeChoque> {
+const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente';
+
+/**
+ * Os horários de todos os turnos dos serviços da seção (mais o expediente), o tipo de cada serviço pelo nome, quais deles tiram o militar do expediente e a emenda proibida pelo tipo
+ * do serviço. O parâmetro da emenda vale pelo valor em vigor da unidade no mês `mes` ('aaaa-mm', o do serviço): o da própria unidade ou o herdado de cima.
+ */
+export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
   const doUnidade = (
     await c.query<{ nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira_do_expediente: boolean }>(
       `select s.nome, s.tipo, s.tira_do_expediente, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
@@ -26,7 +34,10 @@ export async function horariosDaUnidade(c: Consulta, unidadeId: string): Promise
   const horarios = montarHorarios(doUnidade.map((t) => ({ servico: t.nome, turno: t.letra, inicio: t.inicio, fim: t.fim }))).porChave;
   const tipos = Object.fromEntries(doUnidade.map((t) => [t.nome, NOME_DO_TIPO[t.tipo]]));
   const tiramDoExpediente = [...new Set(doUnidade.filter((t) => t.tira_do_expediente).map((t) => t.nome))];
-  return { horarios, tipos, tiramDoExpediente };
+  const permitida = (await parametroEmVigor(c, unidadeId, 'PERMITIR_PJES_ANTES_DO_PRONTO', mes)) === true;
+  const nomesDo = (serve: (t: { nome: string; tipo: Tipo }) => boolean) => [...new Set(doUnidade.filter(serve).map((t) => t.nome))];
+  const emenda = permitida ? null : { de: nomesDo((t) => t.tipo === 'pjes'), para: nomesDo((t) => t.tipo === 'ordinario' && !ehExpediente(t.nome)) };
+  return { horarios, tipos, tiramDoExpediente, emenda };
 }
 
 /**
@@ -67,5 +78,8 @@ export function somarOutrasUnidades(base: HorariosDeChoque, outras: AlocacaoDaJa
   for (const a of outras) {
     base.tipos[a.servico] ??= NOME_DO_TIPO[a.tipo];
     if (a.tira && !base.tiramDoExpediente.includes(a.servico)) base.tiramDoExpediente.push(a.servico);
+    // a emenda vale pelo tipo também nos serviços das outras unidades (a regra da unidade de trabalho)
+    if (base.emenda && a.tipo === 'pjes' && !base.emenda.de.includes(a.servico)) base.emenda.de.push(a.servico);
+    if (base.emenda && a.tipo === 'ordinario' && !ehExpediente(a.servicoNome) && !base.emenda.para.includes(a.servico)) base.emenda.para.push(a.servico);
   }
 }

@@ -24,6 +24,8 @@ async function oficial(nome: string, jornada: 'adm' | 'pronto', antiguidade: num
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.gb, jornada, desde: '2026-12-01', quadro_id: quadro.QOC });
   ids[nome] = id;
 }
+const permitirPjesAntesDoSaldo = async (valor: 'true' | 'false', vigencia: string) =>
+  expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/parametros`, { chave: 'PERMITIR_PJES_ANTES_DO_PRONTO', valor, vigencia })).status).toBe(201);
 const rota = (resto = '') => `/api/unidades/${api.ids.gb}/oficiais/${MES}${resto}`;
 const ler = async (): Promise<EscalaDosOficiais> => (await api.pedir('gestorGb', 'GET', rota())).json();
 const lancar = (d: string, letra: string, servico: 'jes' | 'saldo', nome: string, resolverChoque?: { expediente: true }) =>
@@ -41,6 +43,8 @@ beforeAll(async () => {
   await oficial('adm2', 'adm', 2);
   await oficial('pronto', 'pronto', 3);
   rodada = await escalaDaRodada(api.banco, api.ids.gb);
+  // 6.83: o JES (PJES) seguido do Saldo é emenda proibida por padrão; estes testes são do choque e do expediente, então a unidade permite (a emenda tem teste próprio no primeiro)
+  await permitirPjesAntesDoSaldo('true', '2027-01');
   const servicoExpediente = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' });
   expediente = { id: servicoExpediente, turno: await inserir(api.banco, 'turno', { servico_id: servicoExpediente, letra: 'A', inicio: '08:00', fim: '16:00' }) };
   for (const d of [8, 9]) await lancarExpediente('adm', dia(d));
@@ -63,7 +67,12 @@ describe('a escala dos oficiais confere o choque (6.39)', () => {
     const igual = await lancar(dia(4), 'A', 'jes', 'pronto');
     expect(igual.status).toBe(409);
     expect((await igual.json()).erro).toBe('Já escalado neste horário');
-    // o Saldo B (19h às 07h) do mesmo dia começa quando o JES A (07h às 19h) termina: emendar não é choque
+    // o Saldo B (19h às 07h) do mesmo dia começa quando o JES A (07h às 19h) termina: por padrão é emenda proibida (6.83), e com o parâmetro em Sim passa
+    await permitirPjesAntesDoSaldo('false', MES);
+    const emenda = await lancar(dia(4), 'B', 'saldo', 'pronto');
+    expect(emenda.status).toBe(409);
+    expect((await emenda.json()).erro).toBe('Choque de horário');
+    await permitirPjesAntesDoSaldo('true', MES);
     expect((await lancar(dia(4), 'B', 'saldo', 'pronto')).status).toBe(200);
     // um serviço de outra escala da unidade das 06h às 14h (sábado 11): o JES A (07h às 19h) se sobrepõe a ele
     const extra = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Madrugada', tipo: 'ordinario', cor: '#1F6F8B' });

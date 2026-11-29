@@ -57,7 +57,7 @@ describe('dicaDoAfastamento', () => {
 
 const bloco = (cor: string, letra: string, nome = 'Pronto'): BlocoDaGrade => ({ alocacaoId: `a-${nome}-${letra}`, servico: { id: `s-${nome}`, nome, cor, tipo: 'ordinario' }, letra, inicio: '08:00', fim: '20:00' });
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '997001-1', jornada: 'pronto', dias: {}, choques: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '997001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 
 describe('nomeDaCelula', () => {
@@ -116,7 +116,7 @@ describe('a célula do dia afastado', () => {
   it('Review Focus 2: com choque, o contorno do choque continua (e vem por cima do traço)', () => {
     const b = celula({ afastado: feriasDe10a19, choque: true });
     expect(b).toHaveAttribute('data-choque');
-    expect(b.className).toContain('after:ring-alerta');
+    expect(b.className).toContain('after:border-alerta');
   });
 
   it('sem afastamento, nada disso', () => {
@@ -184,7 +184,7 @@ describe('o fim de semana e o feriado', () => {
 });
 
 describe('a legenda', () => {
-  const grupos: GradeDoMes['grupos'] = [{ chave: 'a', nome: 'Alfa', linhas: [linha('X', { dias: { [d(5)]: [bloco('#2F8F5B', 'A', 'Pronto'), bloco('#6E56A8', 'B', 'JES')] }, choques: [d(5)], afastamentos: [af('Férias', d(1), d(3))] })] }];
+  const grupos: GradeDoMes['grupos'] = [{ chave: 'a', nome: 'Alfa', linhas: [linha('X', { dias: { [d(5)]: [bloco('#2F8F5B', 'A', 'Pronto'), bloco('#6E56A8', 'B', 'JES')] }, choques: [d(5)], paresDeChoque: [], afastamentos: [af('Férias', d(1), d(3))] })] }];
 
   it('mostra, como as células, os quadradinhos na cor ajustada e lisos (sem a letra do turno), o traço do afastado e o contorno do choque', () => {
     render(<LegendaDaGrade grupos={grupos} />);

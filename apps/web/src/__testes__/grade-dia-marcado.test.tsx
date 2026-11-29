@@ -10,7 +10,7 @@ const diasDe = (mes: string) => Array.from({ length: 31 }, (_, i) => ({ data: di
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const bloco = (mes: string): BlocoDaGrade => ({ alocacaoId: `a-${mes}`, servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' });
 const linha = (mes: string, nomeGuerra: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias, choques: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
 const gradeDe = (mes: string): GradeDoMes => ({ mes, dias: diasDe(mes), grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [linha(mes, 'CABO', { [dia(mes, 2)]: [bloco(mes)] }), linha(mes, 'SD1')] }] });
 

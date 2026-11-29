@@ -10,7 +10,7 @@ const MES = '2026-12';
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const bloco = (id: string, extra: Partial<BlocoDaGrade> = {}): BlocoDaGrade => ({ alocacaoId: id, servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', permuta: null, ...extra });
-const linha = (nome: string, posto: string, dias: LinhaDaGrade['dias']): LinhaDaGrade => ({ militarId: `m-${nome}`, posto, nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 });
+const linha = (nome: string, posto: string, dias: LinhaDaGrade['dias']): LinhaDaGrade => ({ militarId: `m-${nome}`, posto, nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 });
 const GRADE: GradeDoMes = {
   mes: MES, dias: DIAS,
   grupos: [{
@@ -396,7 +396,7 @@ describe('Permutar no painel do dia (6.85.1)', () => {
   const PRONTO_A = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
   const PAINEL_DO_TAVARES = {
     militar: { militarId: 'm-TAVARES', posto: 'CB', nomeGuerra: 'TAVARES', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: true },
-    data: `${MES}-14`, afastamento: null, disponibilidade: [], choques: [], opcoes: [],
+    data: `${MES}-14`, afastamento: null, disponibilidade: [], choques: [], paresDeChoque: [], opcoes: [],
     servicos: [{ alocacaoId: 'a-t14', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO_A, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],
   };
 

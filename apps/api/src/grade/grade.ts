@@ -116,7 +116,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     for (const r of rows) pedidasPorDia.set(r.militar_id, [...(pedidasPorDia.get(r.militar_id) ?? []), { data: r.data, minutos: r.minutos }]);
   }
   const pedidas = new Map([...pedidasPorDia].map(([id, lista]) => [id, lista.reduce((soma, x) => soma + x.minutos, 0)] as const));
-  const regras = await horariosDaUnidade(c, unidadeId);
+  const regras = await horariosDaUnidade(c, unidadeId, mes);
   const { horarios } = regras;
   // 6.37: o choque olha todas as unidades. Os serviços das outras unidades não aparecem na grade (só os da seção), mas entram na conta dos choques
   const deOutras = (await alocacoesDaJanela(c, ids, antes, depois, unidadeId)).filter((a) => a.outra);
@@ -152,8 +152,12 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
       ...deOutras.filter((a) => a.militarId === p.id && dentro(a.data)).map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
     const marcados = new Set<string>();
-    for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente }).choques) {
+    const pares = new Map<string, { de: string; ate: string }>();
+    for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda }).choques) {
       for (const lado of [x.a.dia, x.b.dia]) if (doMes(lado, mes)) marcados.add(lado);
+      // os dois dias do choque em ordem, inclusive o que fica fora do mês (6.83)
+      const [de, ate] = [x.a.dia, x.b.dia].sort() as [string, string];
+      pares.set(`${de}|${ate}`, { de, ate });
     }
 
     // os afastamentos da linha: cada período só com os dias do mês em que a linha vale; as datas reais vêm do afastamento inteiro
@@ -165,7 +169,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     const doTipo = dele.filter((a) => doMes(a.data, mes) && (a.tipo === 'pjes' || a.tipo === 'diaria'));
     return {
       militarId: p.id, posto: p.posto, nomeGuerra: p.nomeGuerra, matricula: p.matricula, jornada, ...(jornada === 'adm' ? { saldos: cotas.get(p.id) } : {}),
-      dias: blocos, choques: [...marcados].sort(), afastamentos: daLinha,
+      dias: blocos, choques: [...marcados].sort(), paresDeChoque: [...pares.values()].sort((p, q) => p.de.localeCompare(q.de) || p.ate.localeCompare(q.ate)), afastamentos: daLinha,
       pjes: doTipo.filter((a) => a.tipo === 'pjes').length,
       diarias: doTipo.filter((a) => a.tipo === 'diaria').length,
       horasTiradas: doTipo.reduce((soma, a) => soma + duracao(a), 0),

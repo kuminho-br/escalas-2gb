@@ -2,7 +2,7 @@ import { mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade } 
 import { ChevronDown, ChevronRight, IdCard } from 'lucide-react';
 import { Fragment, useEffect, useRef } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
-import { hoje } from '@/lib/meses';
+import { hoje, somarDias } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
@@ -10,7 +10,7 @@ import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
 import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
-import { CelulaDaGrade } from './CelulaDaGrade';
+import { CelulaDaGrade, SEM_LIGACAO, type LigacaoDoChoque } from './CelulaDaGrade';
 
 const SIGLA_DO_DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const NOME_DO_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -19,6 +19,21 @@ const NOME_DO_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta'
 export function maximosDaGrade(grupos: GrupoDaGrade[]): { pjes: number; diarias: number } {
   const linhas = grupos.flatMap((g) => g.linhas);
   return { pjes: Math.max(0, ...linhas.map((l) => l.pjes)), diarias: Math.max(0, ...linhas.map((l) => l.diarias)) };
+}
+
+/**
+ * Como o contorno do choque do dia `data` se liga aos vizinhos (6.83): o par de dias do choque (`paresDeChoque`) que é de dias vizinhos liga as duas células; se o outro dia fica fora
+ * do mês (`diasDoMes` não o tem), o contorno fica aberto na borda. O par de dois dias não vizinhos, ou de um dia só, não liga nada.
+ */
+function ligacaoDoChoque(l: LinhaDaGrade, data: string, diasDoMes: Set<string>): LigacaoDoChoque {
+  if (!l.choques.includes(data) || l.paresDeChoque.length === 0) return SEM_LIGACAO;
+  const antes = somarDias(data, -1);
+  const depois = somarDias(data, 1);
+  const lado = (vizinho: string, tem: boolean) => (!tem ? null : diasDoMes.has(vizinho) ? ('liga' as const) : ('aberto' as const));
+  return {
+    anterior: lado(antes, l.paresDeChoque.some((p) => p.de === antes && p.ate === data)),
+    seguinte: lado(depois, l.paresDeChoque.some((p) => p.de === data && p.ate === depois)),
+  };
 }
 
 /** A linha clara à direita de cada dia, e uma mais forte à esquerda da segunda-feira (separa as semanas; no lugar da clara do domingo). */
@@ -86,6 +101,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   const jaRolou = useRef(false);
   const caixa = useSombraDaRolagem();
   /** a coluna marcada: a da célula escolhida e a do dia marcado no cabeçalho (podem ser duas) */
+  const diasDoMes = new Set(grade.dias.map((x) => x.data));
   const colunaMarcadaDe = (data: string) => escolhida?.dia === data || diaMarcado === data;
   useEffect(() => {
     if (jaRolou.current || !temHoje || !colunaDeHoje.current) return;
@@ -227,6 +243,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           data={d.data}
                           blocos={l.dias[d.data] ?? []}
                           choque={l.choques.includes(d.data)}
+                          ligacao={ligacaoDoChoque(l, d.data, diasDoMes)}
                           escolhida={escolhida?.militarId === l.militarId && escolhida.dia === d.data}
                           aoEscolher={() => {
                             if (!permutas) return aoEscolher(l.militarId, d.data);
