@@ -1,6 +1,6 @@
 // As rotas das permutas (6.85). Registrar e conferir: quem escala (`CADASTRO`); registrar "como gestor", autorizar, recusar e desfazer: a gestão da unidade. Toda rota que muda a escala passa por
 // `comPassado` com os turnos das duas alocações; a recusa das regras é 409 com a frase.
-import { DecisaoDaPermuta, Mes, NovaPermuta, ParaConferir, RecusaDaPermuta } from 'contratos';
+import { DecisaoDaPermuta, Id, Mes, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -9,7 +9,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
-import { alocacoesDaPermuta, autorizar, conferir, desfazer, listar, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, recusar, registrar } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -17,7 +17,7 @@ const SEM_RETIFICAR = { retificar: false };
 export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/permutas', '/permutas/*', '/unidades/:u/permutas']) r.use(caminho, sessao);
+  for (const caminho of ['/permutas', '/permutas/*', '/unidades/:u/permutas', '/minhas-permutas', '/minhas-permutas/*']) r.use(caminho, sessao);
 
   /** Os turnos das alocações (cada um uma vez só). */
   const tocadosDe = async (c: Consulta, ids: string[]): Promise<Tocado[]> => {
@@ -110,6 +110,81 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (!mes.success) return c.json({ erro: 'Mês inválido.' }, 400);
     return c.json(await listar(dep.banco, unidadeId, mes.data));
   });
+
+  // ---- O militar pede e o colega aceita (6.86): rotas da própria pessoa; o que vale é ser o militar da conta, e não ter nível de acesso ----
+
+  const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
+  const MSG_NAO_E_SEU = 'Este serviço não é seu.';
+  const militarDaConta = async (c: Context<AmbienteApi>): Promise<string | null> =>
+    (await dep.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [c.get('usuarioId')])).rows[0]?.militar_id ?? null;
+
+  /** As permutas em que o militar é uma das pontas, no mês pedido (sem `mes`, todas). */
+  r.get('/minhas-permutas', async (c) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const mes = c.req.query('mes');
+    if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido.' }, 400);
+    return c.json(await minhasPermutas(dep.banco, militarId, mes ?? null));
+  });
+
+  /** Os colegas e os serviços que podem trocar com um serviço do militar da conta (os do colega pedido já vêm conferidos). */
+  r.get('/minhas-permutas/opcoes', async (c) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const alocacao = Id.safeParse(c.req.query('alocacaoId'));
+    const colega = c.req.query('colegaId') === undefined ? null : Id.safeParse(c.req.query('colegaId'));
+    if (!alocacao.success || (colega && !colega.success)) return c.json({ erro: 'Serviço inválido.' }, 400);
+    try {
+      const dono = await militarDaAlocacao(dep.banco, alocacao.data);
+      if (!dono) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+      if (dono !== militarId) return c.json({ erro: MSG_NAO_E_SEU }, 403);
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => opcoesDoPedido(tx, alocacao.data, colega?.success ? colega.data : null)));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
+
+  /** O militar pede: o serviço dele precisa ser dele. Com o aceite ligado o pedido espera o colega; sem ele, vai ao gestor. */
+  r.post('/minhas-permutas', async (c) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const corpo = await lerCorpo(c, PedidoDePermuta);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    try {
+      const dono = await militarDaAlocacao(dep.banco, d.minhaAlocacao);
+      if (!dono) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+      if (dono !== militarId) return c.json({ erro: MSG_NAO_E_SEU }, 403);
+      const permuta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        const nova = await registrar(tx, { alocacaoA: d.minhaAlocacao, alocacaoB: d.alocacaoDoColega, motivo: d.motivo }, c.get('usuarioId'), 'militar');
+        return (await comoMinha(tx, [nova], militarId))[0]!;
+      });
+      return c.json(permuta, 201);
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
+
+  /** Aceitar e recusar: só o colega do pedido (nem quem pediu, nem o gestor). */
+  const doColega = (acao: 'aceitar' | 'recusar') => async (c: Context<AmbienteApi>) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const id = c.req.param('id') ?? '';
+    try {
+      const partes = await partesDoPedido(dep.banco, id);
+      if (!partes) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+      if (partes.colegaId !== militarId) return c.json({ erro: 'Só o colega do pedido aceita ou recusa.' }, 403);
+      const permuta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        const feita = acao === 'aceitar' ? await aceitar(tx, id) : await recusarPeloColega(tx, id, c.get('usuarioId'));
+        return (await comoMinha(tx, [feita], militarId))[0]!;
+      });
+      return c.json(permuta);
+    } catch (e) {
+      return resposta(c, e);
+    }
+  };
+  r.post('/minhas-permutas/:id/aceitar', doColega('aceitar'));
+  r.post('/minhas-permutas/:id/recusar', doColega('recusar'));
 
   return r;
 }

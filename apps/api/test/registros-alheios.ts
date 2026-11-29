@@ -59,6 +59,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   await api.banco.transacao(async (tx) => {
     const permuta = await inserir(tx, 'permuta', { unidade_id: outra, mes: `${atual}-01`, numero: 1, ano: Number(atual.slice(0, 4)), motivo: 'alheia', situacao: 'aguardando_aprovacao', registrada_como: 'gestor' });
     ids.permutas = permuta;
+    ids['minhas-permutas'] = permuta;
     for (const [alocacaoId, original, novo, data] of [[ids.alocacoes, militar.id, outroMilitar, `${atual}-05`], [outraAlocacao, outroMilitar, militar.id, `${atual}-07`]] as const) {
       await inserir(tx, 'permuta_item', { permuta_id: permuta, alocacao_id: alocacaoId, militar_original_id: original, militar_novo_id: novo, data, servico_id: ids.servicos, turno_id: ids.turnos });
     }
@@ -81,7 +82,7 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.method === 'ALL' || !r.path.startsWith('/api/') || r.path.startsWith('/api/lab/')) continue;
     if (!(r.path.includes(':u') || r.path.includes(':id'))) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
-    const recurso = /^\/api\/([a-z]+)\/:id/.exec(r.path)?.[1];
+    const recurso = /^\/api\/([a-z-]+)\/:id/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });

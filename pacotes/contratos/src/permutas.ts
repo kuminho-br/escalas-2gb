@@ -61,3 +61,25 @@ export type Permuta = {
 };
 
 export type ConferenciaDaPermuta = { pode: boolean; recusa: string | null; avisos: string[]; /** "Mesmo mês, mesmo serviço (JES) e mesma duração (12 h)." */ resumo: string };
+
+/** O pedido do militar pela Minha escala (6.86): o serviço dele, o serviço do colega e o motivo. */
+export const PedidoDePermuta = z.object({
+  minhaAlocacao: Id,
+  alocacaoDoColega: Id,
+  motivo: z.string().trim().min(3, 'Diga o motivo do pedido.').max(500),
+});
+export type PedidoDePermuta = z.infer<typeof PedidoDePermuta>;
+
+/** Uma permuta vista por um dos dois militares: quem pediu (pelo cadastro do militar, e não pelo nome da conta) e se o pedido espera por ele. */
+export type MinhaPermuta = Permuta & {
+  /** Quem pediu; nulo quando a permuta foi registrada pelo escalante ou pelo gestor. */
+  pediu: { militarId: string; nome: string } | null;
+  /** O pedido aguarda o aceite deste militar. */
+  esperaVoce: boolean;
+};
+
+/** Um serviço do colega que pode trocar com o do militar; `avisos` são os da conferência (valem, mas o militar precisa saber). */
+export type ServicoDoColega = { alocacaoId: string; data: string; letra: string; inicio: string; fim: string; servico: string; vaga: string | null; avisos: string[] };
+
+/** Os colegas com algum serviço que pode trocar; `servicos` são os do colega pedido (`colegaId`), já conferidos, e é nulo quando nenhum foi pedido. */
+export type OpcoesDoPedido = { colegas: { militarId: string; nome: string }[]; servicos: ServicoDoColega[] | null };
