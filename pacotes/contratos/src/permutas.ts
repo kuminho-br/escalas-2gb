@@ -70,8 +70,13 @@ export const PedidoDePermuta = z.object({
 });
 export type PedidoDePermuta = z.infer<typeof PedidoDePermuta>;
 
+/** O motivo que fica na permuta quando o colega recusa o pedido. */
+export const MOTIVO_DA_RECUSA_DO_COLEGA = 'Recusada pelo colega.';
+
 /** Uma permuta vista por um dos dois militares: quem pediu (pelo cadastro do militar, e não pelo nome da conta) e se o pedido espera por ele. */
 export type MinhaPermuta = Permuta & {
+  /** O militar que está vendo (um dos dois da permuta). */
+  euId: string;
   /** Quem pediu; nulo quando a permuta foi registrada pelo escalante ou pelo gestor. */
   pediu: { militarId: string; nome: string } | null;
   /** O pedido aguarda o aceite deste militar. */

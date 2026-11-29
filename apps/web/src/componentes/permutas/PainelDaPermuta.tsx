@@ -10,15 +10,9 @@ import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { cn } from '@/lib/utils';
+import { TOM_DA_SITUACAO } from './situacao';
 
 const DIA_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const TOM_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
-  aguardando_aceite: 'bg-pendencia-fundo text-pendencia',
-  aguardando_aprovacao: 'bg-pendencia-fundo text-pendencia',
-  autorizada: 'bg-passa text-tinta',
-  recusada: 'bg-alerta/10 text-alerta',
-  desfeita: 'bg-passa text-apagado',
-};
 
 /** "sáb 5, 08h–20h": o dia da semana, o dia e o horário. */
 function quando(item: Permuta['itens'][number]): string {

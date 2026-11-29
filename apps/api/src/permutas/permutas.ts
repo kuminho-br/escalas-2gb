@@ -1,6 +1,6 @@
 // Permutas (6.85): dois militares trocam dois serviços do mesmo mês; o gestor da unidade autoriza no sistema. Autorizar troca o `militar_id` das duas alocações no lugar: a alocação, com a vaga,
 // continua a mesma. A conferência das regras de alocação roda DEPOIS da troca, na mesma transação, e uma recusa desfaz tudo; conferir antes de gravar é a mesma função num savepoint que volta atrás.
-import type { ConferenciaDaPermuta, ItemDaPermuta, MinhaPermuta, NovaPermuta, OpcoesDoPedido, Permuta, ServicoDoColega, SituacaoDaPermuta } from 'contratos';
+import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
@@ -379,7 +379,7 @@ export async function aceitar(tx: Consulta, permutaId: string): Promise<Permuta>
 export async function recusarPeloColega(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
   const p = await travarPermuta(tx, permutaId);
   if (p.situacao !== 'aguardando_aceite') throw new Recusa(FRASE_SEM_ACEITE);
-  return recusar(tx, permutaId, usuarioId, 'Recusada pelo colega.');
+  return recusar(tx, permutaId, usuarioId, MOTIVO_DA_RECUSA_DO_COLEGA);
 }
 
 /**
@@ -444,6 +444,6 @@ export async function comoMinha(c: Consulta, permutas: Permuta[], militarId: str
   const quemPediu = new Map(rows.map((r) => [r.id, { militarId: r.militar_id, nome: r.nome }]));
   return permutas.map((p) => {
     const pediu = quemPediu.get(p.id) ?? null;
-    return { ...p, registradaPor: pediu?.nome ?? p.registradaPor, pediu, esperaVoce: p.situacao === 'aguardando_aceite' && !!pediu && pediu.militarId !== militarId };
+    return { ...p, registradaPor: pediu?.nome ?? p.registradaPor, euId: militarId, pediu, esperaVoce: p.situacao === 'aguardando_aceite' && !!pediu && pediu.militarId !== militarId };
   });
 }

@@ -2,12 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Mes, mesPorExtenso, type MeuServico } from 'contratos';
 import { diaDaSemana } from 'dominio';
+import { ArrowLeftRight } from 'lucide-react';
+import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
+import { consultaMinhasPermutas } from '@/api/permutas';
 import { consultaMinhaEscala } from '@/api/visualizacao';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { Moldura } from '@/componentes/Moldura';
+import { MinhasPermutas } from '@/componentes/permutas/MinhasPermutas';
+import { PedirPermuta } from '@/componentes/permutas/PedirPermuta';
 import { Espera } from '@/componentes/resposta/Espera';
+import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { EtiquetaDoEstado } from '@/componentes/visualizacao/EtiquetaDoEstado';
 import { mesAtual } from '@/lib/meses';
@@ -36,6 +42,11 @@ function MinhaEscala() {
   const navigate = Route.useNavigate();
   const mes = busca.mes ?? mesAtual();
   const dados = useQuery(consultaMinhaEscala(mes));
+  const permutas = useQuery(consultaMinhasPermutas(mes));
+  const [pedindo, setPedindo] = useState<MeuServico | null>(null);
+  // os serviços que já estão numa permuta viva (esperando, aguardando ou autorizada) não pedem outra
+  const emPermuta = new Map<string, string>();
+  for (const p of permutas.data ?? []) if (['aguardando_aceite', 'aguardando_aprovacao', 'autorizada'].includes(p.situacao)) for (const i of p.itens) if (i.alocacaoId) emPermuta.set(i.alocacaoId, p.numero);
   // duas unidades de mesma sigla entre os serviços do mês se distinguem pela unidade de cima, como na lista de Escalas
   const unidades = useQuery(consultaUnidadesDaBusca);
   const doMes = (dados.data?.servicos ?? []).map((s) => ({ id: s.unidadeId, sigla: s.unidadeSigla }));
@@ -49,6 +60,8 @@ function MinhaEscala() {
       </div>
       {dados.isPending && <Espera />}
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
+      {permutas.data && permutas.data.length > 0 && <MinhasPermutas permutas={permutas.data} />}
+      {permutas.error && <p className="max-w-xl text-apoio text-apagado">Não deu para carregar as suas permutas agora.</p>}
       {dados.data && porDia.size === 0 && <p className="max-w-xl text-apagado">{`Você não tem serviço em ${mesPorExtenso(mes)} nas escalas que já foram abertas.`}</p>}
       {dados.data && porDia.size > 0 && (
         <div className="grid max-w-3xl gap-3">
@@ -59,17 +72,18 @@ function MinhaEscala() {
                 <span className="block text-xs text-apagado">{SEMANA[diaDaSemana(data)]}</span>
               </div>
               <ul className="grid gap-3">
-                {servicos.map((s) => <Servico key={s.alocacaoId} s={s} unidade={rotuloDaUnidade({ id: s.unidadeId, sigla: s.unidadeSigla }, doMes, unidades.data)} />)}
+                {servicos.map((s) => <Servico key={s.alocacaoId} s={s} unidade={rotuloDaUnidade({ id: s.unidadeId, sigla: s.unidadeSigla }, doMes, unidades.data)} emPermuta={emPermuta.get(s.alocacaoId) ?? null} aoPedir={() => setPedindo(s)} />)}
               </ul>
             </section>
           ))}
         </div>
       )}
+      {pedindo && <PedirPermuta servico={pedindo} aoFechar={() => setPedindo(null)} />}
     </Moldura>
   );
 }
 
-function Servico({ s, unidade }: { s: MeuServico; unidade: string }) {
+function Servico({ s, unidade, emPermuta, aoPedir }: { s: MeuServico; unidade: string; emPermuta: string | null; aoPedir: () => void }) {
   return (
     <li className="grid gap-1.5 border-t border-linha pt-3 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -98,6 +112,16 @@ function Servico({ s, unidade }: { s: MeuServico; unidade: string }) {
         </>
       ) : (
         <p className="text-corpo text-apagado">Guarnição a definir</p>
+      )}
+      {emPermuta ? (
+        <p className="text-apoio text-apagado">Em permuta, nº {emPermuta}.</p>
+      ) : (
+        <div>
+          <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" aria-label={`Pedir permuta do serviço do dia ${Number(s.data.slice(8))}, ${horarioDe(s)}`} onClick={aoPedir}>
+            <ArrowLeftRight aria-hidden />
+            Pedir permuta
+          </Button>
+        </div>
       )}
     </li>
   );
