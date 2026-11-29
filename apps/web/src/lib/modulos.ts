@@ -72,7 +72,7 @@ export const MODULOS: Modulo[] = [
         { nome: 'Grade geral', icone: LayoutGrid, para: '/grade' },
         { nome: 'Escala do mês', icone: ListTree, para: '/escala-do-mes' },
         { nome: 'Efetivo por dia', icone: Sun, para: '/efetivo-por-dia' },
-        { nome: 'Oficiais', icone: Medal, para: '/oficiais', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
+        { nome: 'Escala dos oficiais', icone: Medal, para: '/oficiais', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
       ],
       [
         { nome: 'Voluntariado', icone: CalendarCheck, para: '/voluntariado' },

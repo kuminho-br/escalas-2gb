@@ -32,23 +32,32 @@ describe('o item Oficiais e a rota', () => {
     '/api/unidades/u-gb/servicos': { status: 200, corpo: [] },
   });
 
-  it('o gestor vê "Oficiais" logo depois de "Efetivo por dia", e o auxiliar não vê', async () => {
+  it('o menu mostra "Escala dos oficiais"', async () => {
+    simularApi(rotas(GESTOR));
+    abrir('/grade');
+    const nav = await screen.findByRole('navigation', { name: 'Navegação principal' });
+    expect(await within(nav).findByRole('link', { name: 'Escala dos oficiais' })).toHaveAttribute('href', '/oficiais');
+    // o nome antigo saiu do menu
+    expect(within(nav).queryByRole('link', { name: /^Oficiais$/ })).toBeNull();
+  });
+
+  it('o gestor vê "Escala dos oficiais" logo depois de "Efetivo por dia", e o auxiliar não vê', async () => {
     simularApi(rotas(GESTOR));
     abrir('/grade');
     const nav = await screen.findByRole('navigation', { name: 'Navegação principal' });
     const nomes = within(nav).getAllByRole('link').map((l) => l.textContent);
-    expect(nomes.indexOf('Oficiais')).toBe(nomes.indexOf('Efetivo por dia') + 1);
+    expect(nomes.indexOf('Escala dos oficiais')).toBe(nomes.indexOf('Efetivo por dia') + 1);
     cleanup();
     simularApi(rotas(comPapel('escalante')));
     abrir('/grade');
     const nav2 = await screen.findByRole('navigation', { name: 'Navegação principal' });
-    expect(within(nav2).queryByRole('link', { name: 'Oficiais' })).toBeNull();
+    expect(within(nav2).queryByRole('link', { name: 'Escala dos oficiais' })).toBeNull();
   });
 
   it('o administrador também vê o item', async () => {
     simularApi(rotas(comPapel('administrador')));
     abrir('/grade');
-    expect(await within(await screen.findByRole('navigation', { name: 'Navegação principal' })).findByRole('link', { name: 'Oficiais' })).toBeInTheDocument();
+    expect(await within(await screen.findByRole('navigation', { name: 'Navegação principal' })).findByRole('link', { name: 'Escala dos oficiais' })).toBeInTheDocument();
   });
 
   it('o auxiliar em /oficiais volta ao início, com o aviso de outra área', async () => {

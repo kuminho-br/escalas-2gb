@@ -11,7 +11,7 @@ async function clicarSair() {
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
 }
 
-/** Os itens que são degraus (fora o botão "Ver todas as unidades", 6.73). */
+/** Os itens que são degraus (fora o botão "Ver esta unidade e as de baixo", 6.73). */
 const doDegrau = (li: HTMLElement) => !li.hasAttribute('data-todas-as-unidades');
 
 describe('sair', () => {

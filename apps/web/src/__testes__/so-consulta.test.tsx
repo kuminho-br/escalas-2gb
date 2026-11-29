@@ -286,7 +286,7 @@ describe('o trilho e o endereço numa unidade só de consulta', () => {
     abrirEmConsulta('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     expect(within(trilho).getAllByRole('link').filter((l) => l.getAttribute('aria-label') !== 'Ir para o início').map((l) => l.textContent)).toEqual(['Grade geral', 'Escala do mês', 'Efetivo por dia', 'Voluntariado', 'Cotas']);
-    for (const fora of ['Oficiais', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações', 'Estrutura', 'Histórico', 'Ajuda']) expect(within(trilho).queryByText(fora), fora).toBeNull();
+    for (const fora of ['Escala dos oficiais', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações', 'Estrutura', 'Histórico', 'Ajuda']) expect(within(trilho).queryByText(fora), fora).toBeNull();
   });
 
   it('abrir uma tela de cadastro nesse modo leva à Grade geral (Militares, Turnos, Escalas, Feriados, Oficiais e Configurações da escala)', async () => {

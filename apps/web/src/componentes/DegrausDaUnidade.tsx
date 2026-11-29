@@ -17,7 +17,7 @@ const DEGRAU = 'flex h-8 items-center gap-1 rounded-controle border border-linha
  *
  * `aoEscolher` guarda a unidade e leva à lista da tela (a escolha de sempre do Topo); devolve false se a pessoa desistiu (alteração pendente), e aí nada muda.
  */
-export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEscolher, todasAsUnidades }: { arvore: No[]; unidade: UnidadeDeTrabalho; soConsulta: boolean; acessoDe: (id: string) => Acesso | undefined; aoEscolher: (id: string, soConsulta: boolean) => boolean; /** o botão da árvore inteira (6.73): fica no fim dos degraus e, no celular, dentro do painel */ todasAsUnidades?: ReactNode }) {
+export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEscolher, todasAsUnidades }: { arvore: No[]; unidade: UnidadeDeTrabalho; soConsulta: boolean; acessoDe: (id: string) => Acesso | undefined; aoEscolher: (id: string, soConsulta: boolean) => boolean; /** o botão da árvore da unidade (6.73, 6.80): fica no fim dos degraus e, no celular, dentro do painel */ todasAsUnidades?: ReactNode }) {
   const base = degrausDoCaminho(arvore, unidade.id).map((d) => d.no);
   // o caminho a meio, enquanto a pessoa desce (pode terminar numa passagem); fora disso vale o da unidade de trabalho
   const [parcial, setParcial] = useState<No[] | null>(null);

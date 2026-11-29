@@ -58,6 +58,16 @@ export function todosOsNos(nos: No[]): No[] {
   return nos.flatMap((n) => [n, ...todosOsNos(n.filhos)]);
 }
 
+/**
+ * O ramo de `id`: só ele e as unidades de baixo, sem as de cima (6.80: o botão da árvore do cabeçalho). Devolve `[no]` quando acha e `[]` quando não está na árvore.
+ * O `nivel` do ramo recomeça de 0, para a árvore não aparecer recuada (o recuo e a navegação pelo teclado leem o `nivel`).
+ */
+export function ramoDe(nos: No[], id: string): No[] {
+  const recuar = (n: No, base: number): No => ({ ...n, nivel: n.nivel - base, filhos: n.filhos.map((f) => recuar(f, base)) });
+  const no = todosOsNos(nos).find((n) => n.id === id);
+  return no ? [recuar(no, no.nivel)] : [];
+}
+
 /** Os ids dos nós de cima de `id` (do alto até a mãe); vazio se ele está no alto ou não está na árvore. */
 export function acimaDe(nos: No[], id: string): string[] {
   const achar = (lista: No[]): string[] | null => {

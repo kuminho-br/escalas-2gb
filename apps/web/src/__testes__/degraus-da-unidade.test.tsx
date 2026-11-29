@@ -59,7 +59,7 @@ describe('os degraus', () => {
     await waitFor(() => expect(degraus(n)).toEqual(['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB']));
     const botoes = within(n).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
     // 6.73: o 2º GB, de uma opção só mas com acesso, também é botão; os de cima (sem acesso) seguem texto
-    expect(botoes.filter((b) => !b!.startsWith('Unidade de trabalho:') && b !== 'Ver todas as unidades')).toEqual(['2º GB', '1ª SB']);
+    expect(botoes.filter((b) => !b!.startsWith('Unidade de trabalho:') && b !== 'Ver esta unidade e as de baixo')).toEqual(['2º GB', '1ª SB']);
     // o último degrau é o atual
     expect(itensDosDegraus(n).at(-1)!.querySelector('[aria-current="location"]')).not.toBeNull();
   });
@@ -297,7 +297,7 @@ describe('o cabeçalho com uma unidade só', () => {
   });
 });
 
-describe('o nível de uma opção só e a árvore inteira (6.73)', () => {
+describe('o nível de uma opção só e o ramo da unidade (6.73, 6.80)', () => {
   it('o nível de uma opção só é botão quando a pessoa tem acesso a ele: clicar faz dele a unidade de trabalho e abre o nível de baixo; sem acesso, continua texto', async () => {
     guardarUnidade('u-1sb');
     api(GESTOR);
@@ -322,13 +322,13 @@ describe('o nível de uma opção só e a árvore inteira (6.73)', () => {
     expect(lerUnidadeGuardada()).toBe('u-1sb');
   });
 
-  it('"Ver todas as unidades" abre a árvore inteira, e escolher nela troca a unidade de trabalho', async () => {
-    guardarUnidade('u-1sb');
+  it('"Ver esta unidade e as de baixo" abre o ramo da unidade de trabalho, e escolher nele troca a unidade de trabalho', async () => {
+    guardarUnidade('u-gb');
     api(GESTOR);
     const router = abrir('/militares');
     const n = await nav();
     await waitFor(() => expect(degraus(n)).toHaveLength(5));
-    await userEvent.click(botao(n, 'Ver todas as unidades'));
+    await userEvent.click(botao(n, 'Ver esta unidade e as de baixo'));
     const arvore = await screen.findByRole('tree', { name: 'Unidade de trabalho' });
     await userEvent.click(within(arvore).getByRole('treeitem', { name: /^2ª SB/ }));
     await waitFor(() => expect(lerUnidadeGuardada()).toBe('u-2sb'));
@@ -336,15 +336,15 @@ describe('o nível de uma opção só e a árvore inteira (6.73)', () => {
     await waitFor(() => expect(screen.queryByRole('tree')).toBeNull());
   });
 
-  it('a árvore traz, num grupo à parte, as unidades só de consulta', async () => {
+  it('o ramo é só o da unidade de trabalho: as unidades só de consulta (outro ramo) não entram nele', async () => {
     guardarUnidade('u-1sb');
     api(COM_CONSULTA);
     abrir('/militares');
     const n = await nav();
     await waitFor(() => expect(degraus(n)).toHaveLength(5));
-    await userEvent.click(botao(n, 'Ver todas as unidades'));
-    expect(await screen.findByRole('tree', { name: 'Só consulta' })).toBeInTheDocument();
-    expect(screen.getByRole('tree', { name: 'Unidade de trabalho' })).toBeInTheDocument();
+    await userEvent.click(botao(n, 'Ver esta unidade e as de baixo'));
+    expect(await screen.findByRole('tree', { name: 'Unidade de trabalho' })).toBeInTheDocument();
+    expect(screen.queryByRole('tree', { name: 'Só consulta' })).toBeNull();
   });
 
   it('no celular, o botão fica dentro do painel dos degraus (só aparece com o painel aberto)', async () => {
@@ -354,7 +354,7 @@ describe('o nível de uma opção só e a árvore inteira (6.73)', () => {
     const n = await nav();
     await waitFor(() => expect(degraus(n)).toHaveLength(5));
     const lista = within(n).getByRole('list');
-    expect(lista).toContainElement(botao(n, 'Ver todas as unidades'));
+    expect(lista).toContainElement(botao(n, 'Ver esta unidade e as de baixo'));
     expect(lista.className).toContain('max-md:hidden');
     await userEvent.click(botao(n, /^Unidade de trabalho:/));
     expect(lista.className).not.toContain('max-md:hidden');

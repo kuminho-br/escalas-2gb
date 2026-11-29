@@ -57,7 +57,7 @@ function EscalaDoMes() {
   const [erro, setErro] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
   const [gravadas, setGravadas] = useState<number | null>(null);
-  // a escala de rodada de cotas (a dos oficiais) é montada em Oficiais: não aparece aqui
+  // a escala de rodada de cotas (a dos oficiais) é montada na Escala dos oficiais: não aparece aqui
   const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala') ?? [];
   const ativas = daPreEscala.filter((e) => e.ativa);
   // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos); sem ela, a primeira ativa. `?escala=` vence sempre
