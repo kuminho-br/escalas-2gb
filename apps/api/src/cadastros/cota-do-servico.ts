@@ -47,6 +47,9 @@ export async function escaladosDosServicos(c: Consulta, unidadeId: string, servi
 
 const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 
+/** A frase do "Desfazer" que passaria da cota (6.81), para qualquer das recusas da cota: sem cota, esgotada, máximo do dia ou o que está reservado. */
+export const fraseDoDesfazerSemCota = (nomeDoServico: string, mes: string): string => `Não dá para desfazer: a cota de ${nomeDoServico} em ${mesPorExtenso(mes)} acabou.`;
+
 /**
  * A frase da recusa de pôr mais um militar neste serviço neste dia, ou null se cabe. Sem cota do serviço no mês vale cota zero (6.72.1): o escalante não cria
  * cota do nada, o caminho é cadastrá-la na tela Cotas. Só se chama para serviço PJES ou diária. `nomeDoServico` entra nas frases.
