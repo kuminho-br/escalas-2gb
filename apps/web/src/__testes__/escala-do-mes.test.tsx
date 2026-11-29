@@ -140,7 +140,7 @@ describe('escala do mês', () => {
     });
   });
 
-  it('a escala de rodada de cotas (a dos oficiais) não aparece aqui: ela é montada em Oficiais (6.27)', async () => {
+  it('a escala de rodada de cotas (a dos oficiais) não aparece aqui: ela é montada na Escala dos oficiais (6.27)', async () => {
     api(ESCALA, { 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [{ id: 'e-of', nome: 'Oficiais de operações', ativa: true, servicos: ['JES', 'Saldo'], montaBlocosVoluntariado: false, distribuicao: 'rodada_de_cotas' }, ...LISTA] } });
     abrir('/escala-do-mes');
     const campo = await screen.findByLabelText('Escala');

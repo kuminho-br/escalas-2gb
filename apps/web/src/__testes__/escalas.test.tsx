@@ -385,7 +385,7 @@ describe('recarregar o bloco com dado novo do servidor (revisão final da revis�
     expect(campo).toHaveValue('pre_escala');
     expect(screen.getByText('Esta escala é montada na Escala do mês, com a pré-escala.')).toBeInTheDocument();
     await userEvent.selectOptions(campo, 'rodada_de_cotas');
-    expect(screen.getByText(/Esta escala é montada em Oficiais: o JES é lançado à mão e o que sobra vai pela rodada, como Saldo\./)).toBeInTheDocument();
+    expect(screen.getByText(/Esta escala é montada na Escala dos oficiais: o JES é lançado à mão e o que sobra vai pela rodada, como Saldo\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e1')).toMatchObject({ distribuicao: 'rodada_de_cotas' }));
   });

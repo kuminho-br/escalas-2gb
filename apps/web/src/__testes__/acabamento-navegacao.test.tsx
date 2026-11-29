@@ -43,7 +43,7 @@ describe('o seletor de unidade (6.16, Task 3)', () => {
     expect(within(lista).getByRole('option', { name: /^2ª SB/ })).toBeInTheDocument();
   });
 
-  it('item 6: o item "Oficiais" do trilho olha o nível de acesso na unidade escolhida, e não em qualquer unidade', async () => {
+  it('item 6: o item "Escala dos oficiais" do trilho olha o nível de acesso na unidade escolhida, e não em qualquer unidade', async () => {
     const eu: EuDaApi = {
       ...EU_EXEMPLO,
       papeis: [{ papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }, { papel: 'gestor', unidadeId: 'u-2sb', unidadeSigla: '2ª SB' }],
@@ -56,7 +56,7 @@ describe('o seletor de unidade (6.16, Task 3)', () => {
     expect(within(trilho).queryByRole('link', { name: 'Escala dos oficiais' })).toBeNull();
   });
 
-  it('item 6 (conferência): escolhida a unidade onde a pessoa é gestor, o "Oficiais" aparece', async () => {
+  it('item 6 (conferência): escolhida a unidade onde a pessoa é gestor, o "Escala dos oficiais" aparece', async () => {
     const eu: EuDaApi = {
       ...EU_EXEMPLO,
       papeis: [{ papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }, { papel: 'gestor', unidadeId: 'u-2sb', unidadeSigla: '2ª SB' }],

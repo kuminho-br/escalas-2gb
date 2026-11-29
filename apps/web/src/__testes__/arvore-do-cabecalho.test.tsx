@@ -75,6 +75,8 @@ describe('a árvore do cabeçalho a partir da unidade (6.80)', () => {
     await abrirArvore();
     const arvore = await screen.findByRole('tree', { name: 'Unidade de trabalho' });
     expect(nomesDaArvore(arvore).map((x) => x!.replace(/\s+/g, ' ').trim())).toEqual([expect.stringMatching(/^2º GB/), expect.stringMatching(/^1ª SB/), expect.stringMatching(/^2ª SB/)]);
+    // a raiz do ramo é o primeiro nível, sem recuo
+    expect(within(arvore).getByRole('treeitem', { name: /^2º GB/ })).toHaveAttribute('aria-level', '1');
     for (const fora of ['CBMPE', 'DGO', 'DInter/1', '4º GB']) expect(within(arvore).queryByText(fora), fora).toBeNull();
   });
 
