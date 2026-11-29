@@ -61,6 +61,8 @@ function GradeGeral() {
   const [motivos, setMotivos] = useState<MotivosDaTroca | null>(null);
   const [avisoDaFaixa, setAvisoDaFaixa] = useState<string | null>(null);
   const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
+  // 6.89: o dia marcado no cabeçalho (um por vez; trocar de mês tira a marca)
+  const [diaMarcado, setDiaMarcado] = useState<string | null>(null);
   // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
   const pedidoDasOpcoes = useRef(0);
   const encerrarEscolha = () => {
@@ -110,6 +112,7 @@ function GradeGeral() {
   };
   // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior
   useEffect(() => {
+    setDiaMarcado(null);
     pedidoDasOpcoes.current++;
     setEscolha(null);
     setMotivos(null);
@@ -286,6 +289,8 @@ function GradeGeral() {
               escolhida={modoPermutas || escolha ? null : escolhida}
               permutas={modoPermutas && !escolha ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
               escolha={escolhaNaTabela}
+              diaMarcado={diaMarcado}
+              aoMarcarDia={(data) => setDiaMarcado((atual) => (atual === data ? null : data))}
               aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
               aoAbrirFicha={eu.soConsulta ? undefined : (militar) => void navigate({ search: (s) => ({ ...s, ficha: militar }) })}
               recolhidas={procura ? new Set() : recolhidas}
