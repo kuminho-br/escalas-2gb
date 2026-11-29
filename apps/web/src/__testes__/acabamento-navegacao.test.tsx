@@ -53,7 +53,7 @@ describe('o seletor de unidade (6.16, Task 3)', () => {
     localStorage.setItem('unidade-de-trabalho', 'u-1sb');
     abrir('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
-    expect(within(trilho).queryByRole('link', { name: 'Oficiais' })).toBeNull();
+    expect(within(trilho).queryByRole('link', { name: 'Escala dos oficiais' })).toBeNull();
   });
 
   it('item 6 (conferência): escolhida a unidade onde a pessoa é gestor, o "Oficiais" aparece', async () => {
@@ -66,7 +66,7 @@ describe('o seletor de unidade (6.16, Task 3)', () => {
     localStorage.setItem('unidade-de-trabalho', 'u-2sb');
     abrir('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
-    expect(await within(trilho).findByRole('link', { name: 'Oficiais' })).toBeInTheDocument();
+    expect(await within(trilho).findByRole('link', { name: 'Escala dos oficiais' })).toBeInTheDocument();
   });
 });
 
