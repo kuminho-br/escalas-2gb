@@ -1,0 +1,41 @@
+import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+
+/** O que a tabela da Grade precisa do lote (6.84) para desenhar e tratar cada célula. */
+export type EstadoDaCelulaDoLote = {
+  /**
+   * `livre`: encaixe tracejado, clicar escala (ou, no Remover, `alvo`: tem serviço que o clique tira). `travada`: hachurada, com o motivo na dica. `feita`: contorno vinho (feito neste lote).
+   * `apagada`: no Remover, a célula sem nada para tirar. Sem verde e sem vermelho.
+   */
+  tipo: 'livre' | 'travada' | 'feita' | 'alvo' | 'apagada';
+  motivo: string | null;
+  /** o pedido desta célula está em andamento (o clique duplo grava uma vez só) */
+  ocupada: boolean;
+  /** no Remover: as alocações que acendem (as que o clique tira); as outras do dia se apagam */
+  acesos: Set<string> | null;
+};
+export type LoteNaTabela = {
+  estado: (linha: LinhaDaGrade, data: string, blocos: BlocoDaGrade[]) => EstadoDaCelulaDoLote;
+  /** `elemento`: a célula clicada, onde o menu de vagas se cola */
+  aoClicar: (linha: LinhaDaGrade, data: string, elemento: HTMLElement) => void;
+};
+
+/** Um clique do lote no histórico: o que foi feito, com o que o "Desfazer" precisa. */
+export type ItemDoHistorico = {
+  id: number;
+  tipo: 'escalou' | 'removeu';
+  militarId: string;
+  /** "SD ALFA" */
+  quem: string;
+  data: string;
+  /** "JES A" */
+  servico: string;
+  /** "sem função" ou "Motorista, ABT"; só no escalar */
+  vaga: string | null;
+  alocacaoId: string | null;
+  /** o turno em que escalou (a célula "feita" vale só para ele: em outro turno do mesmo dia o mapa é quem diz) */
+  turnoId: string | null;
+  vagaIds: { guarnicaoId: string | null; funcaoId: string | null };
+  remocaoId: string | null;
+  estado: 'feito' | 'desfeito' | 'nao-desfeito';
+  erro: string | null;
+};

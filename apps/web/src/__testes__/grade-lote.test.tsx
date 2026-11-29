@@ -1,0 +1,361 @@
+import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, LinhaEscala, MapaDoLote, PainelDoDia, Servico } from 'contratos';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+
+// 6.84: escalar e remover em lote na Grade geral. Dezembro de 2026; três militares fictícios; o JES (PJES) e o Pronto (ordinário), turnos A (7h às 19h) e B (19h às 7h).
+const MES = '2026-12';
+const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
+const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
+const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const };
+const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
+const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A'): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null });
+const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
+  militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+});
+const gradeCom = (a: LinhaDaGrade['dias'] = {}, b: LinhaDaGrade['dias'] = {}): GradeDoMes => ({ mes: MES, dias: DIAS, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [linha('ANDRADE', a), linha('BRAVO', b), linha('CORDEIRO')] }] });
+const ESCALAS: LinhaEscala[] = [{ id: 'e-1', nome: 'Ordinário', ativa: true, servicos: ['JES', 'Pronto'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' }];
+const turno = (id: string, letra: 'A' | 'B') => ({ id, letra, inicio: letra === 'A' ? '07:00' : '19:00', fim: letra === 'A' ? '19:00' : '07:00', duracaoMinutos: 720, turnosPadrao: [] });
+const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico => ({ ...s, operacao: null, rotuloImpressao: null, tiraDoExpediente: false, ativo: true, fixo: true, turnos: [turno(ids[0], 'A'), turno(ids[1], 'B')] });
+const SERVICOS = [servico(JES, ['t-jes-a', 't-jes-b']), servico(PRONTO, ['t-pronto-a', 't-pronto-b'])];
+const MILITARES = ['ANDRADE', 'BRAVO', 'CORDEIRO'];
+const mapa = (motivos: Record<string, string | null> = {}, cota: MapaDoLote['cota'] = { quantidade: 10, usadas: 2 }): MapaDoLote => ({
+  turnoId: 't-jes-a', servico: 'JES', cota,
+  celulas: MILITARES.flatMap((n) => DIAS.map((d) => ({ militarId: `m-${n}`, data: d.data, motivo: motivos[`${n}|${d.data}`] ?? null }))),
+});
+const painel = (): PainelDoDia =>
+  ({
+    opcoes: [
+      { escalaId: 'e-1', escala: 'Ordinário', inicio: '07:00', fim: '19:00', guarnicaoId: 'g-abt', guarnicao: 'ABT', funcaoId: 'f-mot', funcao: 'Motorista', servicos: [{ servicoId: 's-jes', turnoId: 't-jes-a', nome: 'JES', semVoluntariado: false }], semVoluntariado: false, ordinario: true },
+      { escalaId: 'e-1', escala: 'Ordinário', inicio: '07:00', fim: '19:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null, servicos: [{ servicoId: 's-jes', turnoId: 't-jes-a', nome: 'JES', semVoluntariado: false }], semVoluntariado: false, ordinario: true },
+    ],
+  }) as unknown as PainelDoDia;
+
+function api(extra: Parameters<typeof simularApi>[0] = {}, g: GradeDoMes = gradeCom()) {
+  return simularApi({
+    '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+    [`GET /api/unidades/u-1sb/grade/${MES}`]: { status: 200, corpo: g },
+    'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: ESCALAS },
+    'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: SERVICOS },
+    [`GET /api/escalas/e-1/mes/${MES}/lote`]: { status: 200, corpo: mapa() },
+    'POST /api/escalas/e-1/alocacoes': { status: 201, corpo: { alocacaoId: 'n-1' } },
+    ...extra,
+  });
+}
+const celula = (nome: string, n: number) => screen.findByRole('button', { name: new RegExp(`^SD ${nome}, dia ${n}:`) });
+const ligar = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Em lote' }));
+  return screen.findByRole('region', { name: 'Lote' });
+};
+const livre = async (nome: string, n: number) => {
+  const c = await celula(nome, n);
+  await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'livre'));
+  return c;
+};
+
+afterEach(() => localStorage.clear());
+
+describe('o lote na Grade (6.84)', () => {
+  it('Em lote liga a faixa e desliga o modo Permutas (e o contrário)', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const permutas = await screen.findByRole('button', { name: /^Permutas/ });
+    await userEvent.click(permutas);
+    expect(permutas).toHaveAttribute('aria-pressed', 'true');
+    const faixa = await ligar();
+    expect(permutas).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Em lote' })).toHaveAttribute('aria-pressed', 'true');
+    // a faixa abre com Escalar, o primeiro serviço, o primeiro turno e "Vaga: sem função"
+    expect(within(faixa).getByRole('button', { name: 'Escalar' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(faixa).getByRole('combobox', { name: 'Serviço' })).toHaveDisplayValue('Serviço: JES');
+    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toHaveDisplayValue('Turno A, 07:00 às 19:00');
+    expect(within(faixa).getByRole('combobox', { name: 'Vaga' })).toHaveDisplayValue('Vaga: sem função');
+    expect(within(faixa).getByText('Feitos neste lote: 0. Resta da cota: 8.')).toBeInTheDocument();
+    // ligar as Permutas fecha o lote
+    await userEvent.click(permutas);
+    expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull();
+    expect(permutas).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('clicar na célula livre escala na hora e marca com o contorno vinho', async () => {
+    const f = api();
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toEqual({ militarId: 'm-ANDRADE', data: dia(5), turnoId: 't-jes-a', guarnicaoId: null, funcaoId: null }));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    expect(c).toHaveClass('ring-vinho');
+    expect(screen.getByText(/^Feitos neste lote: 1\./)).toBeInTheDocument();
+  });
+
+  it('a célula travada não tem clique e mostra o motivo na dica; no toque, na faixa', async () => {
+    const f = api({ [`GET /api/escalas/e-1/mes/${MES}/lote`]: { status: 200, corpo: mapa({ [`BRAVO|${dia(5)}`]: 'Afastado' }) } });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const c = await celula('BRAVO', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'travada'));
+    expect(c).toHaveAttribute('aria-disabled', 'true');
+    expect(c).toHaveAttribute('title', 'Afastado');
+    expect(c).toHaveClass('lote-travada');
+    await userEvent.click(c);
+    // no toque não há dica: o motivo aparece na faixa, e nada é gravado
+    expect(await screen.findByRole('alert')).toHaveTextContent('Afastado');
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
+  });
+
+  it('na terceira escalada a cota acaba e as livres travam, sem recarregar', async () => {
+    const FRASE = 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.';
+    const f = api();
+    // o mapa acompanha o que foi escalado: depois de três, a cota esgotada trava toda célula livre
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (new URL(url, 'http://localhost').pathname === `/api/escalas/e-1/mes/${MES}/lote`) {
+        const feitas = chamadasA(f, 'POST /api/escalas/e-1/alocacoes');
+        const esgotada = feitas >= 3;
+        const motivos = esgotada ? Object.fromEntries(MILITARES.flatMap((n) => DIAS.map((d) => [`${n}|${d.data}`, FRASE]))) : {};
+        return new Response(JSON.stringify(mapa(motivos, { quantidade: 3, usadas: feitas })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(entrada, init);
+    });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    for (const n of [5, 6, 7]) {
+      const c = await livre('ANDRADE', n);
+      await userEvent.click(c);
+      await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    }
+    const outra = await celula('CORDEIRO', 9);
+    await waitFor(() => expect(outra).toHaveAttribute('data-lote-estado', 'travada'));
+    expect(outra).toHaveAttribute('title', FRASE);
+    expect(screen.getByText(/Resta da cota: 0\./)).toBeInTheDocument();
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(3);
+  });
+
+  it('a recusa do servidor (a cota usada por outra pessoa) fica na faixa e trava a célula', async () => {
+    api({ 'POST /api/escalas/e-1/alocacoes': { status: 409, corpo: { erro: 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.' } } });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const c = await livre('CORDEIRO', 8);
+    await userEvent.click(c);
+    expect(await screen.findByRole('alert')).toHaveTextContent('A cota de JES em dezembro de 2026 acabou.');
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'travada'));
+  });
+
+  it('Escolher a cada clique abre as plaquinhas com Sem função primeiro; Esc fecha sem gravar', async () => {
+    const f = api({ [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-ANDRADE/dias/${dia(5)}`]: { status: 200, corpo: painel() } });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Vaga' }), 'cada');
+    await userEvent.click(await livre('ANDRADE', 5));
+    const menu = await screen.findByRole('dialog', { name: 'Escolher a vaga' });
+    await waitFor(() => expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sem função', 'Motorista, ABT']));
+    expect(within(menu).queryByRole('button', { name: 'Cancelar' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escolher a vaga' })).toBeNull());
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
+    // o lote continua ligado
+    expect(screen.getByRole('region', { name: 'Lote' })).toBeInTheDocument();
+    // escolher grava e fecha
+    await userEvent.click(await livre('ANDRADE', 5));
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Escolher a vaga' })).findByRole('button', { name: 'Motorista, ABT' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toMatchObject({ guarnicaoId: 'g-abt', funcaoId: 'f-mot' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escolher a vaga' })).toBeNull());
+  });
+
+  it('Remover acende só o serviço e o turno escolhidos, e o clique tira na hora', async () => {
+    const f = api(
+      { 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } } },
+      gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }),
+    );
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    // só o Pronto A acende (contorno tracejado); o JES do mesmo dia apaga
+    const acesos = [...c.querySelectorAll('[data-aceso]')];
+    expect(acesos).toHaveLength(1);
+    expect(acesos[0]).toHaveClass('escolha-alvo');
+    expect(c.querySelectorAll('span.opacity-20')).toHaveLength(1);
+    // a célula sem nada para tirar fica apagada e sem clique
+    expect(await celula('CORDEIRO', 5)).toHaveAttribute('data-lote-estado', 'apagada');
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(0);
+  });
+
+  it('com dois serviços no dia que podem sair, as plaquinhas perguntam qual, ou Os dois', async () => {
+    const f = api(
+      { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } }, 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } } },
+      gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }),
+    );
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await userEvent.click(within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
+    await userEvent.click(await celula('ANDRADE', 5));
+    const menu = await screen.findByRole('dialog', { name: 'Escolher o que sai' });
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['JES A', 'Pronto A', 'Os dois']);
+    await userEvent.click(within(menu).getByRole('button', { name: 'Os dois' }));
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+  });
+
+  it('Qualquer serviço pede a confirmação, e Cancelar não liga', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    const caixa = within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' });
+    await userEvent.click(caixa);
+    expect(await screen.findByText('Com "Qualquer serviço", o clique tira o serviço que estiver na célula, seja qual for. Confira antes de clicar.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ligar mesmo assim' })).toBeNull());
+    expect(caixa).not.toBeChecked();
+    await userEvent.click(caixa);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
+    await waitFor(() => expect(caixa).toBeChecked());
+  });
+
+  it('o histórico desfaz um clique e risca; Desfazer tudo para no primeiro erro', async () => {
+    let n = 0;
+    const f = api({
+      'DELETE /api/alocacoes/x': { status: 200, corpo: {} },
+      'POST /api/alocacoes/n-3/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
+      'POST /api/alocacoes/n-2/desfazer-escalada': { status: 409, corpo: { erro: 'A escala mudou desde então. Não dá mais para desfazer.' } },
+      'POST /api/alocacoes/n-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
+    });
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (new URL(url, 'http://localhost').pathname === '/api/escalas/e-1/alocacoes' && init?.method === 'POST') {
+        n++;
+        return new Response(JSON.stringify({ alocacaoId: `n-${n}` }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(entrada, init);
+    });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    for (const d of [5, 6, 7]) {
+      const c = await livre('ANDRADE', d);
+      await userEvent.click(c);
+      await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    const itens = () => within(historico).getAllByRole('listitem');
+    // o mais novo em cima
+    expect(itens().map((i) => i.textContent)).toEqual([expect.stringContaining('dia 7'), expect.stringContaining('dia 6'), expect.stringContaining('dia 5')]);
+    // desfaz um: ele fica riscado como desfeito
+    await userEvent.click(within(historico).getByRole('button', { name: /^Desfazer: SD ANDRADE, dia 7/ }));
+    await waitFor(() => expect(itens()[0]).toHaveAttribute('data-estado', 'desfeito'));
+    expect(corpoEnviado(f, 'POST /api/alocacoes/n-3/desfazer-escalada')).toEqual({ guarnicaoId: null, funcaoId: null });
+    // Desfazer tudo: do mais novo ao mais antigo, e para no primeiro que falha (o do dia 6); o do dia 5 fica como estava
+    await userEvent.click(within(historico).getByRole('button', { name: 'Desfazer tudo' }));
+    await waitFor(() => expect(itens()[1]).toHaveAttribute('data-estado', 'nao-desfeito'));
+    expect(itens()[1]).toHaveTextContent('não desfeita: A escala mudou desde então. Não dá mais para desfazer.');
+    expect(itens()[2]).toHaveAttribute('data-estado', 'feito');
+    expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
+  });
+
+  it('Concluir tira os contornos e avisa quantos foram feitos', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const duas = [await livre('ANDRADE', 5), await livre('ANDRADE', 6)];
+    for (const c of duas) {
+      await userEvent.click(c);
+      await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(await screen.findByText('Lote concluído: 2 escalados e 0 removidos.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull();
+    expect(document.querySelector('[data-lote-estado]')).toBeNull();
+    expect(duas.every((c) => !c.classList.contains('ring-vinho'))).toBe(true);
+  });
+
+  it('Esc fecha o lote', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull());
+  });
+
+  it('clique duplo na mesma célula grava uma vez só', async () => {
+    let solta: () => void = () => {};
+    const espera = new Promise<void>((r) => (solta = r));
+    const f = api({ 'POST /api/escalas/e-1/alocacoes': { status: 201, corpo: { alocacaoId: 'n-1' }, espera } });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const c = await livre('ANDRADE', 5);
+    fireEvent.click(c);
+    fireEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('aria-busy', 'true'));
+    solta();
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(1);
+  });
+
+  it('mudar o serviço com o histórico aberto mantém o histórico e recalcula as células', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
+    expect(within(historico).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toHaveDisplayValue('Turno A, 07:00 às 19:00');
+  });
+
+  it('a recusa do servidor trava a célula só no turno em que veio: trocar de serviço volta ao que o mapa diz', async () => {
+    api({ 'POST /api/escalas/e-1/alocacoes': { status: 409, corpo: { erro: 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.' } } });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('CORDEIRO', 8);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'travada'));
+    // o Pronto é ordinário e não tem a cota do JES: a célula segue o mapa (livre)
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'livre'));
+  });
+
+  it('a célula feita vale só para o turno em que escalou: em outro serviço do mesmo dia o mapa é quem diz', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 10);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'livre'));
+    expect(c).not.toHaveClass('ring-vinho');
+  });
+
+  it('o segundo clique no Remover antes de a Grade ser relida não manda o mesmo DELETE', async () => {
+    const f = api(
+      { 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } } },
+      gradeCom({ [dia(5)]: [bloco('a-2', PRONTO)] }),
+    );
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+    // a Grade do teste continua com o bloco (não foi relida): a célula já não é alvo
+    await waitFor(() => expect(c).not.toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1);
+  });
+});

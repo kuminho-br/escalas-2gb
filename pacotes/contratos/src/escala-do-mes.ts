@@ -217,3 +217,13 @@ export type OpcoesDeTroca = { livres: Candidatos; escalados: EscaladoNoDia[]; va
 
 /** As escalas mexidas pela troca: a tela busca de novo o que depende delas. */
 export type ResultadoDaTroca = { escalas: { escalaId: string; mes: string }[] };
+
+// 6.84: escalar e remover em lote na Grade geral.
+/** A célula de um militar num dia, para o serviço e o turno do lote: `motivo` nulo quer dizer livre; senão é a frase de por que a célula trava (só no lote). */
+export type CelulaDoLote = { militarId: string; data: string; motivo: string | null };
+/** O mapa do lote no mês: uma célula por militar e dia, e a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado. */
+export type MapaDoLote = { turnoId: string; servico: string; cota: { quantidade: number; usadas: number } | null; celulas: CelulaDoLote[] };
+
+/** Desfazer uma escalada do lote: a vaga é a que a tela escalou (a API confere que a alocação continua nela). */
+export const DesfazerEscalada = z.object({ guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), justificativa: Justificativa });
+export type DesfazerEscalada = z.infer<typeof DesfazerEscalada>;

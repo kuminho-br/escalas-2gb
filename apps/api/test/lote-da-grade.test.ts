@@ -1,0 +1,204 @@
+import { mesPorExtenso, type MapaDoLote, type PainelDoDia } from 'contratos';
+import { diasDoMes } from 'dominio';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
+import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+
+// 6.84, Tarefa 1: o mapa do lote (as células livres e travadas de um serviço e turno no mês) e o desfazer da escalada. Cenário fictício (D7): uma seção com o JES (PJES) e o Pronto
+// (ordinário), turnos A (7h às 19h) e B (19h às 7h), numa escala só, com o modelo ABT (Motorista e Chefe, que pede CNH D) vinculado à faixa das 7h às 19h.
+let api: ApiDeTeste;
+let escalaId: string;
+let abt: string;
+let motorista: string;
+let chefe: string;
+const servico: Record<string, { id: string; A: string; B: string }> = {};
+const militar: Record<string, string> = {};
+const secao = () => `/api/unidades/${api.ids.secao}`;
+const proximoMes = (mes: string) => {
+  const [a, m] = mes.split('-').map(Number) as [number, number];
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`;
+};
+const mes = proximoMes(hojeRecife().slice(0, 7));
+const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+
+const criarMilitar = async (nome: string, n: number, extra: Record<string, unknown> = {}) => {
+  const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${950 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true, ...extra });
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+};
+const alocar = (nome: string, servicoNome: string, turno: 'A' | 'B', data: string, extra: Record<string, unknown> = {}) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]![turno], data, origem: 'manual', ...extra });
+const disponivel = (nome: string, data: string) => inserir(api.banco, 'disponibilidade', { militar_id: militar[nome], data, inicio_min: 420, fim_min: 1140, origem: 'manual' });
+const mapa = async (servicoNome: string, turno: 'A' | 'B', quem: 'escalante' | 'semPapel' = 'escalante') => {
+  const r = await api.pedir(quem, 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=${servico[servicoNome]![turno]}`);
+  return { status: r.status, corpo: (await r.json()) as MapaDoLote };
+};
+const celula = (m: MapaDoLote, nome: string, data: string) => m.celulas.find((c) => c.militarId === militar[nome] && c.data === data);
+const criarCota = async (quantidade: number) => {
+  const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: servico.JES!.id, quantidade, prioridade: 1 });
+  expect(r.status).toBe(201);
+};
+const escalar = (nome: string, servicoNome: string, turno: 'A' | 'B', data: string, vaga: { guarnicaoId: string; funcaoId: string } | null = null) =>
+  api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[nome], data, turnoId: servico[servicoNome]![turno], guarnicaoId: vaga?.guarnicaoId ?? null, funcaoId: vaga?.funcaoId ?? null });
+const desfazer = (alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }) => api.pedir('escalante', 'POST', `/api/alocacoes/${alocacaoId}/desfazer-escalada`, vaga);
+const existe = async (id: string) => (await api.banco.query('select 1 from alocacao where id = $1', [id])).rows.length === 1;
+
+beforeAll(async () => {
+  api = await montarApi();
+  for (const [nome, tipo] of [['JES', 'pjes'], ['Pronto', 'ordinario']] as const) {
+    const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B' });
+    servico[nome] = { id, A: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '07:00', fim: '19:00' }), B: await inserir(api.banco, 'turno', { servico_id: id, letra: 'B', inicio: '19:00', fim: '07:00' }) };
+  }
+  escalaId = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.JES!.id, servico.Pronto!.id] })).status).toBe(200);
+  motorista = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Motorista' });
+  chefe = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Chefe' });
+  const modelo = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
+    nome: 'ABT', vigencia: mes, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: [{ funcaoId: motorista, minimo: 1, maximo: 3, cnhExigida: null }, { funcaoId: chefe, minimo: 1, maximo: 1, cnhExigida: 'D' }] },
+  });
+  abt = ((await modelo.json()) as { id: string }).id;
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+  await criarMilitar('ALFA', 1);
+  await criarMilitar('BRAVO', 2, { voluntario_jes: false });
+  await criarMilitar('CHARLIE', 3);
+  await criarMilitar('DELTA', 4);
+  await criarMilitar('ECHO', 5);
+  const tipo = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where ativo limit 1')).rows[0]!.id;
+  await inserir(api.banco, 'afastamento', { militar_id: militar.CHARLIE, tipo_afastamento_id: tipo, inicio: dia(2), fim: dia(3) });
+});
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
+  it('o mapa trava o afastado, o que já está no turno, o sem voluntário JES e o sem voluntariado', async () => {
+    await criarCota(20);
+    await disponivel('ALFA', dia(5));
+    await disponivel('ALFA', dia(6));
+    await alocar('ALFA', 'JES', 'A', dia(6));
+    await disponivel('CHARLIE', dia(2));
+    const { status, corpo } = await mapa('JES', 'A');
+    expect(status).toBe(200);
+    expect(corpo.servico).toBe('JES');
+    expect(corpo.cota).toEqual({ quantidade: 20, usadas: 1 });
+    // uma célula por militar da seção e por dia do mês
+    expect(corpo.celulas).toHaveLength(5 * diasDoMes(mes).length);
+    expect(celula(corpo, 'ALFA', dia(5))!.motivo).toBeNull();
+    expect(celula(corpo, 'ALFA', dia(6))!.motivo).toBe('Já está neste turno.');
+    expect(celula(corpo, 'BRAVO', dia(5))!.motivo).toBe('Não é voluntário JES');
+    expect(celula(corpo, 'CHARLIE', dia(2))!.motivo).toBe('Afastado');
+    expect(celula(corpo, 'DELTA', dia(5))!.motivo).toBe('Não marcou voluntariado neste horário');
+    // quem não tem nada contra: a célula livre de um dia com voluntariado marcado é a única livre do dia
+    expect(corpo.celulas.filter((c) => c.data === dia(5) && c.motivo === null).map((c) => c.militarId)).toEqual([militar.ALFA]);
+  });
+
+  it('com a cota esgotada, toda célula livre trava com a frase da cota', async () => {
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    await criarCota(1);
+    await alocar('DELTA', 'JES', 'A', dia(8));
+    await disponivel('ALFA', dia(9));
+    const { corpo } = await mapa('JES', 'A');
+    expect(corpo.cota).toEqual({ quantidade: 1, usadas: 1 });
+    expect(celula(corpo, 'ALFA', dia(9))!.motivo).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
+    // quem já tinha outro motivo continua com o dele
+    expect(celula(corpo, 'BRAVO', dia(9))!.motivo).toBe('Não é voluntário JES');
+    expect(corpo.celulas.every((c) => c.motivo !== null)).toBe(true);
+  });
+
+  it('o Pronto, que é ordinário, não depende da cota: sem cota nenhuma, a célula do Pronto fica livre', async () => {
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    const { corpo } = await mapa('Pronto', 'A');
+    expect(corpo.cota).toBeNull();
+    expect(celula(corpo, 'ECHO', dia(10))!.motivo).toBeNull();
+  });
+
+  it('o PJES antes do Pronto trava a célula do Pronto (6.83)', async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    // o JES da noite do dia 10 termina às 7h do dia 11, quando o Pronto A começa
+    await alocar('ECHO', 'JES', 'B', dia(10));
+    const { corpo } = await mapa('Pronto', 'A');
+    expect(celula(corpo, 'ECHO', dia(11))!.motivo).toBe('Choque de horário');
+    // o inverso é permitido: o Pronto da noite do dia 20 e o JES das 7h do dia 21 não travam o JES
+    await alocar('ECHO', 'Pronto', 'B', dia(20));
+    await disponivel('ECHO', dia(21));
+    await criarCota(20);
+    const jes = await mapa('JES', 'A');
+    expect(celula(jes.corpo, 'ECHO', dia(21))!.motivo).toBeNull();
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
+  });
+
+  it('o mapa só vale para quem escala (403), e o turno de outra escala é 404', async () => {
+    expect((await mapa('JES', 'A', 'semPapel')).status).toBe(403);
+    const r = await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=00000000-0000-4000-8000-000000000999`);
+    expect(r.status).toBe(404);
+  });
+});
+
+describe('desfazer a escalada (POST /alocacoes/:id/desfazer-escalada)', () => {
+  beforeAll(async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+  });
+
+  it('desfazer a escalada apaga sem marca de remoção; a pré-escala poderia escalar de novo', async () => {
+    const r = await escalar('ECHO', 'Pronto', 'A', dia(12));
+    expect(r.status).toBe(201);
+    const { alocacaoId } = (await r.json()) as { alocacaoId: string };
+    expect(await existe(alocacaoId)).toBe(true);
+    const d = await desfazer(alocacaoId, { guarnicaoId: null, funcaoId: null });
+    expect(d.status).toBe(200);
+    expect(await existe(alocacaoId)).toBe(false);
+    expect((await api.banco.query('select 1 from remocao where militar_id = $1 and data = $2::date', [militar.ECHO, dia(12)])).rows).toHaveLength(0);
+    // sem a marca, escalar de novo (como a pré-escala faria) funciona
+    expect((await escalar('ECHO', 'Pronto', 'A', dia(12))).status).toBe(201);
+  });
+
+  it('desfazer a escalada que mudou de vaga é 409 e nada muda', async () => {
+    const r = await escalar('ECHO', 'Pronto', 'A', dia(13), { guarnicaoId: abt, funcaoId: motorista });
+    expect(r.status).toBe(201);
+    const { alocacaoId } = (await r.json()) as { alocacaoId: string };
+    // a tela diz outra vaga (a do clique era a do Motorista; aqui a alocação foi movida para "sem função")
+    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [alocacaoId]);
+    const d = await desfazer(alocacaoId, { guarnicaoId: abt, funcaoId: motorista });
+    expect(d.status).toBe(409);
+    expect((await d.json()).erro).toBe('A escala mudou desde então. Não dá mais para desfazer.');
+    expect(await existe(alocacaoId)).toBe(true);
+  });
+
+  it('com acúmulo, com a origem que não é manual ou que já sumiu, também é 409', async () => {
+    const comAcumulo = (await (await escalar('ECHO', 'Pronto', 'A', dia(14), { guarnicaoId: abt, funcaoId: motorista })).json()) as { alocacaoId: string };
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: comAcumulo.alocacaoId, guarnicao_id: abt, funcao_id: chefe });
+    expect((await desfazer(comAcumulo.alocacaoId, { guarnicaoId: abt, funcaoId: motorista })).status).toBe(409);
+    expect(await existe(comAcumulo.alocacaoId)).toBe(true);
+    const daPreEscala = await alocar('ALFA', 'Pronto', 'A', dia(15), { origem: 'pre_escala' });
+    expect((await desfazer(daPreEscala, { guarnicaoId: null, funcaoId: null })).status).toBe(409);
+    expect(await existe(daPreEscala)).toBe(true);
+    expect((await desfazer('00000000-0000-4000-8000-000000000999', { guarnicaoId: null, funcaoId: null })).status).toBe(404);
+  });
+
+  it('quem não escala é 403', async () => {
+    const id = await alocar('ALFA', 'Pronto', 'A', dia(16));
+    const r = await api.pedir('semPapel', 'POST', `/api/alocacoes/${id}/desfazer-escalada`, { guarnicaoId: null, funcaoId: null });
+    expect(r.status).toBe(403);
+    expect(await existe(id)).toBe(true);
+  });
+});
+
+describe('as vagas do dia para o menu do lote (o painel do dia, filtrado pelo turno)', () => {
+  it('trazem "Sem função" e só as vagas em que ele cabe (sem CNH D, o Chefe fica de fora)', async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    const r = await api.pedir('escalante', 'GET', `${secao()}/grade/${mes}/militares/${militar.ECHO}/dias/${dia(18)}`);
+    expect(r.status).toBe(200);
+    const painel = (await r.json()) as PainelDoDia;
+    const doTurno = painel.opcoes.filter((o) => o.escalaId === escalaId && o.servicos.some((s) => s.turnoId === servico.Pronto!.A));
+    const funcoes = doTurno.map((o) => o.funcao);
+    expect(funcoes).toContain(null);
+    expect(funcoes).toContain('Motorista');
+    expect(funcoes).not.toContain('Chefe');
+    // o turno B (outra faixa) não traz a vaga do modelo, que está vinculado às 7h às 19h
+    const doB = painel.opcoes.filter((o) => o.servicos.some((s) => s.turnoId === servico.Pronto!.B));
+    expect(doB.map((o) => o.funcao)).toEqual([null]);
+  });
+});

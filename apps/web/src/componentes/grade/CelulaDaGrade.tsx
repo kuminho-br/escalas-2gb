@@ -2,6 +2,7 @@ import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
 import { motivoDoQueNaoVeio, type EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
 import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
 import { MarcaDePermuta } from './MarcaDePermuta';
+import type { LoteNaTabela } from './lote/lote';
 import { type AfastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-grade';
 import { estiloDaCor } from '@/lib/cores';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ const contornoDoChoque = (l: LigacaoDoChoque) =>
  * serviço Expediente lançado pela pré-escala, 6.71: um quadrado como os outros). O choque é um contorno vermelho. O afastado (6.70) é um tracejado âmbar no meio da célula, por trás dos quadrados, com o tipo escrito no primeiro dia do
  * período e, na dica, o período inteiro. A célula é um botão: clicar abre o painel do dia daquele militar.
  */
-export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha }: {
+export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha, lote }: {
   linha: LinhaDaGrade;
   dia: number;
   /** 'aaaa-mm-dd': para devolver o foco a esta célula quando o painel do dia fechar */
@@ -53,22 +54,34 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   permutas?: ModoDaTabela;
   /** a escolha dos dois serviços da permuta (6.85.1): a célula vira um grupo, e cada serviço dela, um botão (ou hachurado, com o motivo na dica) */
   escolha?: EscolhaNaTabela;
+  /** o lote (6.84): a célula é livre (encaixe tracejado), travada (hachurada, com o motivo na dica), feita neste lote (contorno vinho) ou, no Remover, aceso ou apagado */
+  lote?: LoteNaTabela;
 }) {
+  const noLote = lote?.estado(linha, data, blocos) ?? null;
+  const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} />;
   return (
     <button
       type="button"
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
-      title={afastado ? dicaDoAfastamento(afastado) : undefined}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
+      data-lote-estado={noLote?.tipo}
+      aria-disabled={travadaNoLote ? true : undefined}
+      aria-busy={noLote?.ocupada ? true : undefined}
       data-choque={choque ? '' : undefined}
       data-choque-anterior={choque ? (ligacao.anterior ?? undefined) : undefined}
       data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-escolhida={escolhida ? '' : undefined}
       data-afastado={afastado ? '' : undefined}
-      onClick={aoEscolher}
+      onClick={lote ? (e) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
       className={cn(
-        'relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
+        'group/celula relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
+        // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
+        noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-black/[0.04]',
+        noLote?.tipo === 'travada' && 'lote-travada',
+        noLote?.tipo === 'apagada' && 'cursor-default opacity-45',
+        noLote?.tipo === 'feita' && 'ring-2 ring-vinho ring-inset',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
         // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel
         choque && contornoDoChoque(ligacao),
@@ -80,6 +93,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
         !blocos.length && !choque && !escolhida && 'hover:bg-black/[0.06]',
       )}
     >
+      {noLote?.tipo === 'livre' && blocos.length === 0 && <span aria-hidden className="pointer-events-none absolute inset-0 hidden place-items-center text-corpo font-semibold text-apagado group-hover/celula:grid">+</span>}
       {afastado && <span aria-hidden data-traco-do-afastado data-comeca={afastado.comeca ? '' : undefined} data-termina={afastado.termina ? '' : undefined} className="afastado-traco" />}
       {afastado?.comeca && <span aria-hidden data-rotulo-do-afastado className="pointer-events-none absolute top-1 left-1 z-10 font-cond text-[11px] leading-none font-semibold whitespace-nowrap text-pendencia">{afastado.tipo}</span>}
       {blocos.map((b, i) => {
@@ -87,8 +101,11 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
           <span
             key={`${b.alocacaoId}|${i}`}
             aria-hidden
+            data-aceso={noLote?.acesos?.has(b.alocacaoId) ? '' : undefined}
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
+              // no Remover (6.84) acendem, com o contorno tracejado, só os serviços que o clique tira; o resto apaga
+              noLote?.acesos && (noLote.acesos.has(b.alocacaoId) ? 'escolha-alvo' : 'opacity-20'),
               // no modo Permutas o resto apaga; a pendente fica tracejada; o par aberto ganha o contorno vinho
               permutas && !permutas.mapa.has(b.alocacaoId) && 'opacity-20',
               permutas?.mapa.get(b.alocacaoId)?.pendente && 'outline-[1.5px] outline-offset-1 outline-tinta outline-dashed',

@@ -24,6 +24,8 @@ function atualizarQuemDependeDaEscala(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['cotas'] });
   void queryClient.invalidateQueries({ queryKey: ['efetivo-do-dia'] });
   void queryClient.invalidateQueries({ queryKey: ['grade'] });
+  // o mapa do lote da Grade (6.84) depende do que está escalado e da cota
+  void queryClient.invalidateQueries({ queryKey: ['lote'] });
   // uma alteração justificada no passado grava uma linha no registro: a lista das alterações no passado volta a ser buscada
   void queryClient.invalidateQueries({ queryKey: ['registro-do-passado'] });
 }
@@ -173,3 +175,30 @@ export const republicarEscala = (queryClient: QueryClient, escalaId: string, mes
 /** As alterações no passado da escala no mês, da mais nova para a mais velha (quem lê a escala da unidade as lê; o militar comum recebe 403). */
 export const consultaRegistroDoPasado = (escalaId: string, mes: string) =>
   queryOptions({ queryKey: ['registro-do-passado', escalaId, mes], queryFn: () => pedir<RegistroDeAlteracao[]>('GET', `/api/escalas/${escalaId}/mes/${mes}/registro`), retry: false });
+
+/**
+ * O lote da Grade (6.84): escalar devolve também o id da alocação criada (o histórico do lote desfaz por ele). A recusa (409) quase sempre é a cota, o choque ou outra pessoa que mexeu antes.
+ */
+export async function escalarNoLote(queryClient: QueryClient, escalaId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null }> {
+  let alocacaoId: string | null = null;
+  await gravando(
+    queryClient,
+    pedir<EscalaDoMes & { alocacaoId?: string }>('POST', `/api/escalas/${escalaId}/alocacoes`, d).then(({ alocacaoId: id, ...e }) => {
+      alocacaoId = id ?? null;
+      return e;
+    }),
+  );
+  return { alocacaoId };
+}
+
+/** "Desfazer" uma escalada do lote: apaga a alocação sem a marca de remoção. A API recusa (409) se a vaga mudou, se há acúmulo ou se a origem não é manual. */
+export async function desfazerEscalada(queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }): Promise<void> {
+  try {
+    await pedir<{ escalaId: string | null; mes: string }>('POST', `/api/alocacoes/${alocacaoId}/desfazer-escalada`, vaga);
+  } finally {
+    // com a gravação feita ou recusada, o que depende da escala é lido de novo
+    void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+    void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
+    atualizarQuemDependeDaEscala(queryClient);
+  }
+}
