@@ -36,9 +36,12 @@ O módulo nasce no Laboratório.
   - frases da recusa: "O arquivo passa de 4 MB." e "Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.".
 - **Quem faz o quê:**
   - o cronograma, e "Registrar a leitura" por outro militar: gestor da unidade (`GESTAO`). O auxiliar da SICT fica para quando o DOMÍNIO definir a estrutura;
-  - registrar a aplicação do dia: o adjunto de dia daquele dia na unidade, ou o gestor;
+  - registrar a aplicação do dia: quem estava de serviço na unidade naquele dia (o adjunto escalado, ou quem o substituiu), ou o gestor;
   - ler e marcar a leitura: qualquer militar com conta.
-- **O adjunto de dia** é quem está alocado, naquele dia, numa vaga da função escolhida como adjunto. A função se escolhe por unidade, na tela do cronograma, em "Função do adjunto de dia". Ela é herdada da unidade de cima e não fica fixa no código, como pede o princípio de cadastro pelo usuário. Sem função escolhida, só o gestor registra.
+- **O adjunto de dia** (resposta do usuário em 28/11: "o escalado pode vir pré-marcado, mas é pra deixar o usuário mudar, se quiser"):
+  - o registro tem o campo "Adjunto de dia". Ele vem pré-marcado com quem está alocado, naquele dia, numa vaga da função escolhida como adjunto, e quem registra pode trocar por outro militar de serviço no dia;
+  - a função se escolhe por unidade, na tela do cronograma, em "Função do adjunto de dia". Ela é herdada da unidade de cima e não fica fixa no código. Sem função escolhida, o campo vem vazio, e quem registra escolhe;
+  - o adjunto escolhido fica guardado no registro (`adjunto_id`).
 - **De qual unidade é a instrução do militar:** a da lotação dele no dia. Se essa unidade não tiver instrução no período, vale a da unidade de cima mais próxima que tenha.
 - **Quem conta na leitura:** os militares lotados na unidade e nas de baixo, sem os afastados no período inteiro da instrução.
 - **Quem estava de serviço:** quem tem alocação, nas escalas da unidade ou no expediente lançado, cujo turno cobre o horário informado naquele dia. Isso inclui o turno do dia anterior que passa da meia-noite. Sai quem está afastado naquele dia.
@@ -76,7 +79,7 @@ O módulo nasce no Laboratório.
   - `instrucao` (id, `unidade_id`, titulo, objetivo, `inicio date`, `fim date` com `check (fim >= inicio)`, `quem_ministra text`, `cadastrada_por`, `cadastrada_em`);
   - `instrucao_material` (id, `instrucao_id` com `on delete cascade`, titulo, link `text null`, `arquivo_id null` com `on delete set null`, ordem). Há um `check`: link ou arquivo, um dos dois;
   - `instrucao_leitura` (`instrucao_id`, `militar_id`, `lida_em`, `registrada_por` usuario, `pelo_proprio boolean`), com `primary key (instrucao_id, militar_id)`;
-  - `instrucao_aplicacao` (id, `instrucao_id`, `unidade_id`, data, horario `time`, `quem_ministrou text`, `registrada_por`, `enviada_em`, observacao), com `unique (instrucao_id, unidade_id, data)`;
+  - `instrucao_aplicacao` (id, `instrucao_id`, `unidade_id`, data, horario `time`, `quem_ministrou text`, `adjunto_id` militar, nulo, `registrada_por`, `enviada_em`, observacao), com `unique (instrucao_id, unidade_id, data)`;
   - `instrucao_participacao` (`aplicacao_id` com `on delete cascade`, `militar_id`, presente `boolean`, motivo `text null`), com `primary key (aplicacao_id, militar_id)`;
   - `instrucao_config` (`unidade_id` como chave, `funcao_adjunto_id` uuid de função, nulo).
 - Produz em `arquivos.ts`:
@@ -139,15 +142,17 @@ O módulo nasce no Laboratório.
 
 **Interfaces:**
 - `deServicoNoHorario(c, unidadeId, data, horario): Promise<{ militarId; posto; nomeGuerra; servico: string; letra: string }[]>`: segue a regra das Restrições gerais. A ordem é por antiguidade, como nas outras listas.
-- `ehAdjuntoDoDia(c, unidadeId, data, militarId): Promise<boolean>`: tem alocação naquele dia numa vaga da função escolhida em `instrucao_config`.
+- `adjuntoEscalado(c, unidadeId, data): Promise<{ militarId; nome } | null>`: quem tem alocação naquele dia numa vaga da função escolhida em `instrucao_config` (o primeiro, se houver mais de um). É o valor pré-marcado do campo "Adjunto de dia".
+- `podeRegistrar(c, unidadeId, data, usuario): Promise<boolean>`: o gestor, ou um militar com alocação na unidade naquele dia.
 - Rotas:
   - `GET /unidades/:id/aplicacao?data=&horario=`: a instrução vigente no dia, o registro já enviado (se houver) e a lista de presença.
     - Sem registro, todos vêm marcados como presentes.
     - Com registro, vem a lista guardada. Pedir outro horário recalcula a lista e mantém os desmarcados que continuam nela.
-    - Pode o adjunto do dia ou o gestor.
-  - `PUT /unidades/:id/aplicacao`, com corpo `{ instrucaoId, data, horario, quemMinistrou, observacao?, participacao: { militarId, presente, motivo? }[] }`.
+    - Traz também `adjuntoEscalado`, o valor pré-marcado.
+    - Pode quem passa em `podeRegistrar`.
+  - `PUT /unidades/:id/aplicacao`, com corpo `{ instrucaoId, data, horario, quemMinistrou, adjuntoId: Id | null, observacao?, participacao: { militarId, presente, motivo? }[] }`. O `adjuntoId` precisa estar de serviço na unidade naquele dia.
     - Grava ou substitui o registro e a lista inteira numa transação.
-    - O adjunto só corrige até o fim do dia da aplicação (hora de Recife). Depois, a recusa é "O registro só pode ser corrigido até o fim do dia.". O gestor corrige sempre.
+    - Quem não é gestor só corrige até o fim do dia da aplicação (hora de Recife). Depois, a recusa é "O registro só pode ser corrigido até o fim do dia.". O gestor corrige sempre.
   - `GET /unidades/:id/instrucoes/painel?semana=AAAA-MM-DD` (`CADASTRO`): a segunda-feira da semana. A resposta tem o formato:
     ```ts
     {
@@ -172,7 +177,9 @@ O módulo nasce no Laboratório.
   - `it('o afastado no dia não entra na lista')`
   - `it('sem registro, todos vêm marcados')`
   - `it('enviar grava a lista, e a escala mudar depois não muda o registro')`
-  - `it('o adjunto do dia registra; outro militar recebe 403; o gestor registra')`
+  - `it('o adjunto escalado vem pré-marcado e pode ser trocado por outro militar de serviço no dia')`
+  - `it('quem estava de serviço registra; militar de folga recebe 403; o gestor registra')`
+  - `it('adjuntoId de quem não está de serviço no dia é recusado')`
   - `it('o adjunto corrige no mesmo dia e é recusado no dia seguinte; o gestor corrige')`
   - `it('o painel conta leram e total sem os afastados, marca os dias sem registro e lista os pendentes, com semAcesso')`
 - [ ] **Passo 2:** rodar os testes. Esperado: FALHA.
@@ -199,7 +206,8 @@ O módulo nasce no Laboratório.
   - "Li o material" e, depois de marcado, "Desfazer".
   - Ao lado, as próximas instruções.
 - **"Registrar a instrução de hoje":**
-  - Só aparece para o adjunto do dia ou para o gestor.
+  - Aparece para quem estava de serviço na unidade no dia e para o gestor.
+  - O campo "Adjunto de dia" vem pré-marcado com o escalado e é uma lista dos militares de serviço no dia, para trocar se quiser.
   - Em cima ficam a instrução, o horário e quem ministrou.
   - Embaixo fica a lista compacta, sem grupos, todos marcados. Desmarcar alguém abre o motivo, em texto livre.
   - Mudar o horário recarrega a lista. "Enviar o registro" grava.
@@ -217,6 +225,7 @@ O módulo nasce no Laboratório.
   - `it('fora do Laboratório o módulo não aparece')`
   - `it('Li o material marca, e Desfazer desmarca')`
   - `it('o adjunto vê todos marcados; desmarcar pede o motivo; mudar o horário recarrega')`
+  - `it('o campo Adjunto de dia vem com o escalado e troca por outro')`
   - `it('arquivo de 5 MB mostra a frase sem enviar')`
   - `it('o cronograma mostra o aviso de período cruzado e salva')`
   - `it('o painel mostra "sem registro" e Registrar a leitura para quem não tem acesso')`
