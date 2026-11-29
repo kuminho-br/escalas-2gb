@@ -11,7 +11,7 @@ export function FaixaDaGrade({ texto, acoes, aviso, aoCancelar, semCancelar = fa
   cancelar.current = aoCancelar;
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]:not([data-ajuda])')) return;
       e.preventDefault();
       cancelar.current();
     };

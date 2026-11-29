@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
+import type { ChaveDeAjuda } from 'contratos';
 import type { ReactNode } from 'react';
 import { Moldura } from '@/componentes/Moldura';
 import { cn } from '@/lib/utils';
@@ -10,19 +11,22 @@ import { cn } from '@/lib/utils';
  */
 export function ListaDetalhe({
   titulo,
+  ajuda,
   acoes,
   lista,
   detalhe,
   temDetalhe,
 }: {
   titulo: string;
+  /** a chave da ajuda da tela (6.91): repassada à Moldura */
+  ajuda?: ChaveDeAjuda;
   acoes?: ReactNode;
   lista: ReactNode;
   detalhe: ReactNode;
   temDetalhe: boolean;
 }) {
   return (
-    <Moldura titulo={titulo} acaoPrincipal={acoes}>
+    <Moldura titulo={titulo} ajuda={ajuda} acaoPrincipal={acoes}>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         {/* a lista fica parada e só os itens dela rolam (a lista marca a área com data-lista-rolavel); o detalhe rola com a página. 10rem = o que está acima da coluna ao abrir a página, para o rodapé da lista caber à vista */}
         <div

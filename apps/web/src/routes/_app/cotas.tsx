@@ -73,6 +73,7 @@ function Cotas() {
   return (
     <Moldura
       titulo="Cotas"
+      ajuda="cotas"
       acaoPrincipal={
         <>
           {!soConsulta && (

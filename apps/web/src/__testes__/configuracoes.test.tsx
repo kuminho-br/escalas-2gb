@@ -116,12 +116,12 @@ describe('configurações', () => {
     expect(await screen.findByText('Só dá para mudar a partir de novembro de 2026.')).toBeInTheDocument();
   });
 
-  it('Configurações da escala não tem a aba Atividades, só as quatro da escala', async () => {
+  it('Configurações da escala não tem a aba Atividades, só as da escala (cinco, com a Ajuda)', async () => {
     api();
     abrir('/configuracoes-da-escala');
     await screen.findByRole('tab', { name: 'Regras do processo' });
     expect(screen.queryByRole('tab', { name: 'Atividades' })).toBeNull();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
   });
 
   it('o endereço antigo com ?aba=atividades abre a primeira aba', async () => {

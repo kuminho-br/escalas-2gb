@@ -1,3 +1,4 @@
+export * from './ajuda.ts';
 export * from './comum.ts';
 export * from './configuracoes.ts';
 export * from './guarnicoes.ts';

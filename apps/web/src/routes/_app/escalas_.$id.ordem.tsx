@@ -30,6 +30,7 @@ function Ordem() {
     <ProvedorDePendencias>
       <Moldura
         titulo={`Ordem de escalação${escala.data ? ` — ${escala.data.nome}` : ''}`}
+        ajuda="escalas"
         antes={<Link to="/escalas/$id" params={{ id }} className="text-sm font-medium text-vinho underline underline-offset-2">Voltar para a escala</Link>}
       >
         <div className="grid gap-1.5">

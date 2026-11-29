@@ -9,6 +9,7 @@ import { ehGestorNaUnidade, podeMudarParametro } from '@/api/eu';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ColetaDoVoluntariado } from '@/componentes/configuracoes/ColetaDoVoluntariado';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
+import { TextosDeAjuda } from '@/componentes/configuracoes/TextosDeAjuda';
 import { MilitaresDeOutrasUnidades } from '@/componentes/configuracoes/MilitaresDeOutrasUnidades';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { Button } from '@/componentes/ui/button';
@@ -42,6 +43,7 @@ function ConfiguracoesDaEscala() {
   return (
     <Moldura
       titulo="Configurações da escala"
+      ajuda="configuracoes-da-escala"
       acaoPrincipal={
         <>
           {podeMudar && <ImportarPlanilha cadastro="configuracoes" rotulo="as configurações" aoConcluir={() => queryClient.invalidateQueries({ queryKey: ['parametros'] })} />}
@@ -49,7 +51,7 @@ function ConfiguracoesDaEscala() {
       }
     >
       <PainelComMenu
-        secoes={[{ valor: 'regras', nome: 'Regras do processo' }, { valor: 'voluntariado', nome: 'Voluntariado' }, { valor: 'modelos', nome: 'Modelos de guarnição' }, { valor: 'meta', nome: 'Meta de ativação' }]}
+        secoes={[{ valor: 'regras', nome: 'Regras do processo' }, { valor: 'voluntariado', nome: 'Voluntariado' }, { valor: 'modelos', nome: 'Modelos de guarnição' }, { valor: 'meta', nome: 'Meta de ativação' }, { valor: 'ajuda', nome: 'Ajuda' }]}
         valor={aba}
         rotulo="Seção das configurações da escala"
         aoEscolher={(v) => void navigate({ search: { aba: ABAS_DA_ESCALA.find((a) => a === v) }, replace: true })}
@@ -76,6 +78,12 @@ function ConfiguracoesDaEscala() {
         <TabsContent value="meta">
           <div className="mt-4">
             <MetaDeAtivacao unidadeId={eu.unidade.id} podeMudar={podeMudar} />
+          </div>
+        </TabsContent>
+        <TabsContent value="ajuda">
+          {/* os textos do botão "?" das telas (6.91): o gestor na unidade de trabalho (ou acima dela) muda */}
+          <div className="mt-4">
+            <TextosDeAjuda unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
           </div>
         </TabsContent>
       </PainelComMenu>

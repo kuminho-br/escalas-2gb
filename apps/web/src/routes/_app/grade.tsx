@@ -14,6 +14,7 @@ import type { EscolhaDaPermuta, EscolhaNaTabela, MotivosDaTroca } from '@/compon
 import { BotaoPermutas, type MapaDePermutas } from '@/componentes/permutas/ModoPermutas';
 import { PainelDaPermuta } from '@/componentes/permutas/PainelDaPermuta';
 import { RegistrarPermuta } from '@/componentes/permutas/RegistrarPermuta';
+import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
 import { FaixaDoLote } from '@/componentes/grade/lote/FaixaDoLote';
 import { HistoricoDoLote } from '@/componentes/grade/lote/HistoricoDoLote';
 import { MenuDeVagas } from '@/componentes/grade/lote/MenuDeVagas';
@@ -207,7 +208,7 @@ function GradeGeral() {
   useEffect(() => {
     if (!cheia) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || painelAberto || escolha !== null || document.querySelector('[role="dialog"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || painelAberto || escolha !== null || document.querySelector('[role="dialog"]:not([data-ajuda])')) return;
       void navigate({ search: (s) => ({ ...s, cheia: undefined }) });
     };
     document.addEventListener('keydown', aoTeclar);
@@ -246,6 +247,7 @@ function GradeGeral() {
   return (
     <Moldura
       titulo="Grade geral"
+      ajuda="grade"
       tituloOculto={cheia}
       acaoPrincipal={!cheia && grade ? <Button type="button" variant="secundario" onClick={alternarCheia}><Maximize2 aria-hidden />Expandir grade</Button> : undefined}
     >
@@ -286,6 +288,8 @@ function GradeGeral() {
             </Button>
             <BotaoPermutas pendentes={pendentes} ligado={modoPermutas} aoAlternar={alternarModo} />
             {modoPermutas && <Button type="button" data-registrar-permuta onClick={ligarEscolha}>Registrar permuta</Button>}
+            {/* a ajuda das permutas só existe com o modo ligado (e, abaixo, na faixa de registrar, quando ela veio do painel do dia sem o modo) */}
+            {modoPermutas && <BotaoDeAjuda chave="permutas" />}
           </div>
         )}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}
@@ -310,7 +314,7 @@ function GradeGeral() {
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
             <LegendaDaGrade grupos={semOsAfastados} />
             {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}
-            {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} />}
+            {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={modoPermutas ? undefined : <BotaoDeAjuda chave="permutas" />} />}
             <TabelaDaGrade
               grade={grade}
               grupos={semOsAfastados}

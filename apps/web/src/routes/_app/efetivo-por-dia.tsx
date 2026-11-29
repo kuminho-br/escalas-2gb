@@ -164,7 +164,7 @@ function EfetivoPorDia() {
     };
   };
   const corpo = (
-    <Moldura titulo="Efetivo por dia">
+    <Moldura titulo="Efetivo por dia" ajuda="efetivo-por-dia">
       <div className="flex flex-wrap items-end gap-3">
         <Button type="button" variant="secundario" size="icon" aria-label="Dia anterior" onClick={() => irPara(somarDias(data, -1))}>
           <ChevronLeft aria-hidden />

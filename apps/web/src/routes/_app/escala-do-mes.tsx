@@ -121,7 +121,7 @@ function EscalaDoMes() {
   if (escalas.error) return <p role="alert" className="text-alerta">{mensagemDe(escalas.error)}</p>;
   if (!escalaId) {
     return (
-      <Moldura titulo="Escala do mês">
+      <Moldura titulo="Escala do mês" ajuda="escala-do-mes">
         {/* numa unidade só de consulta a pessoa não cria escala: sem o caminho */}
         <Vazio titulo="Nenhuma escala ativa" frase={soConsulta ? 'Esta unidade ainda não tem escala ativa.' : 'Crie uma escala para montar o mês.'} acao={soConsulta ? undefined : { rotulo: 'Ir para Escalas', para: '/escalas' }} />
       </Moldura>
@@ -132,7 +132,7 @@ function EscalaDoMes() {
   // as cotas dos serviços que aparecem nos turnos das faixas do mês
   const servicosDaEscala = [...new Set((dados.data?.dias ?? []).flatMap((d) => d.faixas.flatMap((f) => f.turnos.map((t) => t.servicoId))))];
   const corpo = (
-    <Moldura titulo="Escala do mês">
+    <Moldura titulo="Escala do mês" ajuda="escala-do-mes">
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="em-escala">Escala</Label>
