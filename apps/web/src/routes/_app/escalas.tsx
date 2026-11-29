@@ -30,6 +30,7 @@ function Escalas() {
   return (
     <ListaDetalhe
       titulo="Escalas"
+      ajuda="escalas"
       temDetalhe={Boolean(id)}
       acoes={
         <>

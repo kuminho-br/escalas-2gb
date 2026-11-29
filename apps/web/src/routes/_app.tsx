@@ -3,6 +3,7 @@ import { JustificarPassado } from '@/componentes/JustificarPassado';
 import { PesquisaDoPeculio } from '@/componentes/peculio/EstadoDaPesquisa';
 import { useEffect, useRef, useState } from 'react';
 import { consultaEu, ehMilitarComum, type Eu } from '@/api/eu';
+import { ProvedorDeAjuda } from '@/componentes/ajuda/ProvedorDeAjuda';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
 import { Topo } from '@/componentes/Topo';
 import { Trilho } from '@/componentes/Trilho';
@@ -102,6 +103,7 @@ function Casca() {
   return (
     <ProvedorDeResposta>
     <JustificarPassado>
+    <ProvedorDeAjuda>
     {emLaboratorio && <Faixa />}
     <div className={cn('min-h-dvh', comMenu && estado === 'largo' && 'md:grid md:grid-cols-[240px_1fr]', comMenu && estado === 'recolhido' && 'md:grid md:grid-cols-[84px_1fr]')}>
       {comMenu && <Trilho modulo={modulo} eu={eu} aberto={menuAberto} aoFechar={fecharMenu} estado={estado} aoMudarEstado={escolher} />}
@@ -129,6 +131,7 @@ function Casca() {
         </main>
       </div>
     </div>
+    </ProvedorDeAjuda>
     </JustificarPassado>
     </ProvedorDeResposta>
   );

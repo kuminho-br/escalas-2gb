@@ -57,7 +57,7 @@ function Voluntariado() {
 
   return (
     <ProvedorDePendencias>
-      <Moldura titulo="Voluntariado">
+      <Moldura titulo="Voluntariado" ajuda="voluntariado">
         <div className="grid gap-1.5">
           <Label htmlFor="vo-mes">Mês</Label>
           <CampoDeMes id="vo-mes" valor={mes} aoMudar={(m) => void navigate({ search: { mes: m } })} />

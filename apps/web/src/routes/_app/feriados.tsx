@@ -78,6 +78,7 @@ function Feriados() {
   return (
     <Moldura
       titulo="Feriados"
+      ajuda="feriados"
       acaoPrincipal={
         <>
           <div className="flex flex-wrap gap-2">

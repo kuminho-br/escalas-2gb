@@ -26,6 +26,7 @@ function Militares() {
   return (
     <ListaDetalhe
       titulo="Militares"
+      ajuda="militares"
       temDetalhe={Boolean(id)}
       lista={<ListaDeMilitares unidadeId={eu.unidade.id} escolhido={id} />}
       detalhe={<Outlet />}

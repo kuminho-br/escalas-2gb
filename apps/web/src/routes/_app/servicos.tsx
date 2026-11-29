@@ -33,6 +33,7 @@ function Servicos() {
   return (
     <ListaDetalhe
       titulo="Turnos"
+      ajuda="turnos"
       temDetalhe={Boolean(id)}
       acoes={
         <>

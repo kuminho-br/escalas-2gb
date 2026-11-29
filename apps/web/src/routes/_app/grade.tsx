@@ -246,6 +246,7 @@ function GradeGeral() {
   return (
     <Moldura
       titulo="Grade geral"
+      ajuda="grade"
       tituloOculto={cheia}
       acaoPrincipal={!cheia && grade ? <Button type="button" variant="secundario" onClick={alternarCheia}><Maximize2 aria-hidden />Expandir grade</Button> : undefined}
     >

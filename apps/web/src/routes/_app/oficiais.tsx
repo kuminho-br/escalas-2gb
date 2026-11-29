@@ -48,7 +48,7 @@ function Oficiais() {
   const irPara = (a: Aba) => void navigate({ search: (s) => ({ ...s, aba: a }) });
 
   return (
-    <Moldura titulo="Escala dos oficiais" subtitulo="Oficiais QOC e QOA.">
+    <Moldura titulo="Escala dos oficiais" ajuda="oficiais" subtitulo="Oficiais QOC e QOA.">
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="oficiais-mes">Mês</Label>

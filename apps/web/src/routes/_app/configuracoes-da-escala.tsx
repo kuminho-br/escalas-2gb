@@ -42,6 +42,7 @@ function ConfiguracoesDaEscala() {
   return (
     <Moldura
       titulo="Configurações da escala"
+      ajuda="configuracoes-da-escala"
       acaoPrincipal={
         <>
           {podeMudar && <ImportarPlanilha cadastro="configuracoes" rotulo="as configurações" aoConcluir={() => queryClient.invalidateQueries({ queryKey: ['parametros'] })} />}
