@@ -8,7 +8,7 @@ import { podeDescartar } from '@/componentes/AlteracoesPendentes';
 import { DegrausDaUnidade } from '@/componentes/DegrausDaUnidade';
 import { TodasAsUnidades } from '@/componentes/TodasAsUnidades';
 import { useSair } from '@/componentes/useSair';
-import { montarArvore } from '@/lib/arvore-de-unidades';
+import { montarArvore, ramoDe } from '@/lib/arvore-de-unidades';
 import { iniciaisDe, nomeDoPapel, papelNaUnidade } from '@/lib/papeis';
 import { cn } from '@/lib/utils';
 import { guardarUnidade, guardarUnidadeDeConsulta } from '@/lib/unidade-de-trabalho';
@@ -35,7 +35,7 @@ export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEsco
   // os degraus (6.61): as unidades da pessoa, de trabalho e só de consulta, numa árvore só; a árvore da corporação dá lugar às unidades de cima (passagens)
   const todas = useQuery({ ...consultaUnidadesDaBusca, enabled: temSeletor }).data;
   const arvore = useMemo(() => montarArvore([...trabalho, ...consulta], todas), [trabalho, consulta, todas]);
-  // a árvore inteira ("Ver todas as unidades"): as de trabalho e, à parte, as só de consulta
+  // o ramo da unidade de trabalho ("Ver esta unidade e as de baixo", 6.80): no grupo das de trabalho ou, se ela é só de consulta, no grupo à parte
   const arvoreDeTrabalho = useMemo(() => montarArvore(trabalho, todas), [trabalho, todas]);
   const arvoreDeConsulta = useMemo(() => montarArvore(consulta, todas), [consulta, todas]);
   const acessoDe = (id: string) => (consulta.some((u) => u.id === id) ? ('consulta' as const) : trabalho.some((u) => u.id === id) ? ('trabalho' as const) : undefined);
@@ -86,7 +86,7 @@ export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEsco
           soConsulta={eu.soConsulta}
           acessoDe={acessoDe}
           aoEscolher={escolher}
-          todasAsUnidades={<TodasAsUnidades valor={eu.unidade.id} trabalho={arvoreDeTrabalho} consulta={arvoreDeConsulta} aoEscolher={escolher} />}
+          todasAsUnidades={<TodasAsUnidades valor={eu.unidade.id} trabalho={ramoDe(arvoreDeTrabalho, eu.unidade.id)} consulta={ramoDe(arvoreDeConsulta, eu.unidade.id)} aoEscolher={escolher} />}
         />
       ) : (
         // com uma unidade só (o auxiliar de uma seção, o militar comum) o caminho é só para leitura; no celular só a seção atual cabe
