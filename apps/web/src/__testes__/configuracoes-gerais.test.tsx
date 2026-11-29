@@ -138,12 +138,12 @@ describe('as configurações da escala ficam no módulo de escalas (6.26)', () =
   const PARAMS = '/api/unidades/u-1sb/parametros';
   const escala = (eu: typeof EU_EXEMPLO) => api(eu, { [`GET ${PARAMS}`]: { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/meta-padrao': { status: 200, corpo: [] } });
 
-  it('o trilho de escalas tem "Configurações da escala", e a tela tem as quatro abas', async () => {
+  it('o trilho de escalas tem "Configurações da escala", e a tela tem as cinco abas (6.91: com a Ajuda)', async () => {
     escala(AUXILIAR);
     abrir('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     await userEvent.click(await within(trilho).findByRole('link', { name: 'Configurações da escala' }));
-    expect(await abas()).toEqual(['Regras do processo', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação']);
+    expect(await abas()).toEqual(['Regras do processo', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
     expect(screen.getByRole('tablist', { name: 'Seção das configurações da escala' })).toHaveAttribute('aria-orientation', 'vertical');
     expect(await screen.findByRole('heading', { level: 1, name: 'Configurações da escala' })).toBeInTheDocument();
     // o item do trilho não é mais "Configurações" (esse é o cartão da tela inicial)
