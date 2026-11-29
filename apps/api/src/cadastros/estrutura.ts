@@ -3,8 +3,8 @@
 // as de baixo, e move, extingue e exclui só as de baixo, nunca a própria. Mover muda na hora quem alcança a unidade, porque o acesso é conferido
 // pelo caminho da unidade a cada pedido. Toda mudança passa por `comUsuario`: a auditoria registra quem fez.
 import {
-  AlteracaoDeUnidade, ExtinguirUnidade, NovaUnidade,
-  type EfeitoDeMover, type HerancaDaUnidade, type LigadosAUnidade, type NoDaArvore, type PessoaNoEfeito,
+  AlteracaoDeUnidade, EnderecoDaUnidade, ExtinguirUnidade, NovaUnidade,
+  type EfeitoDeMover, type EnderecoDaUnidadeNaTela, type HerancaDaUnidade, type LigadosAUnidade, type NoDaArvore, type PessoaNoEfeito,
 } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, temPapel, temPapelAcima, type AmbienteApi, type Papel } from '../acesso.ts';
@@ -12,6 +12,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife, inicioDoMes } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
+import { enderecoEmVigor, enderecoProprio } from './endereco-da-unidade.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORDEM = new Intl.Collator('pt-BR', { numeric: true });
@@ -233,7 +234,7 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
 export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/estrutura', '/unidades', '/unidades/:id', '/unidades/:id/extinguir', '/unidades/:id/efeito-de-mover']) r.use(caminho, sessao);
+  for (const caminho of ['/estrutura', '/unidades', '/unidades/:id', '/unidades/:id/extinguir', '/unidades/:id/efeito-de-mover', '/unidades/:id/endereco']) r.use(caminho, sessao);
 
   // a árvore a partir de `raiz`; sem ela, a unidade mais alta em que a pessoa tem nível de acesso (a raiz, para o administrador)
   r.get('/estrutura', async (c) => {
@@ -318,6 +319,46 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (aviso) return c.json({ erro: aviso, campos: { sigla: aviso } }, 409);
     return c.json((await arvoreDaUnidade(banco, un.id, c.get('usuarioId'), hoje))!);
   });
+
+  // o endereço da unidade (6.87): quem escala lê; a gestão da unidade (ou de cima) grava e tira o próprio. Sem endereço próprio vale o da unidade de cima mais próxima que tenha cidade
+  r.get('/unidades/:id/endereco', async (c) => {
+    const banco = c.get('banco');
+    const un = await unidadePorId(banco, c.req.param('id'), hojeRecife());
+    if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
+    const negado = await exigirPapel(c, un.id, CADASTRO);
+    if (negado) return negado;
+    const { endereco, daUnidade } = await enderecoEmVigor(banco, un.id);
+    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor: endereco, daUnidade };
+    return c.json(resposta);
+  });
+
+  const gravarEndereco = async (c: Context<AmbienteApi>, endereco: EnderecoDaUnidade | null) => {
+    const banco = c.get('banco');
+    const un = await unidadePorId(banco, c.req.param('id') ?? '', hojeRecife());
+    if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
+    const negado = await exigirPapel(c, un.id, GESTAO);
+    if (negado) return negado;
+    if (un.extinta) return c.json({ erro: 'Esta unidade foi extinta.' }, 409);
+    await comUsuario(banco, c.get('usuarioId'), (tx) =>
+      tx.query('update unidade set cep = $2, logradouro = $3, numero = $4, complemento = $5, bairro = $6, cidade = $7, uf = $8 where id = $1', [
+        un.id, endereco?.cep ?? null, endereco?.logradouro ?? null, endereco?.numero ?? null, endereco?.complemento ?? null, endereco?.bairro ?? null, endereco?.cidade ?? null, endereco?.uf ?? null,
+      ]),
+    );
+    const { endereco: emVigor, daUnidade } = await enderecoEmVigor(banco, un.id);
+    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor, daUnidade };
+    return c.json(resposta);
+  };
+  r.put('/unidades/:id/endereco', async (c) => {
+    const un = await unidadePorId(c.get('banco'), c.req.param('id'), hojeRecife());
+    if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
+    const negado = await exigirPapel(c, un.id, GESTAO);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, EnderecoDaUnidade);
+    if (!corpo.ok) return corpo.resposta;
+    return gravarEndereco(c, corpo.dados);
+  });
+  /** Tirar o endereço próprio: a unidade volta a usar o da de cima. */
+  r.delete('/unidades/:id/endereco', (c) => gravarEndereco(c, null));
 
   // o aviso antes de mover: o que muda para quem alcança a unidade, o que ela herda e quem passa a ser irmã dela
   r.get('/unidades/:id/efeito-de-mover', async (c) => {

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AlteracaoDeTipoDeUnidade, AlteracaoDeUnidade, EfeitoDeMover, NoDaArvore, NovaUnidade, NovoTipoDeUnidade, TipoDeUnidadeComUso } from 'contratos';
+import type { AlteracaoDeTipoDeUnidade, AlteracaoDeUnidade, EfeitoDeMover, EnderecoDaUnidade, EnderecoDaUnidadeNaTela, NoDaArvore, NovaUnidade, NovoTipoDeUnidade, TipoDeUnidadeComUso } from 'contratos';
 import { pedir } from './cliente';
 
 /** A árvore de unidades a partir de `raiz`; sem ela, a API devolve a mais alta em que a pessoa tem nível de acesso. */
@@ -20,3 +20,8 @@ export const consultaTiposDeUnidade = queryOptions({ queryKey: ['tipos-de-unidad
 export const criarTipoDeUnidade = (d: NovoTipoDeUnidade) => pedir<TipoDeUnidadeComUso>('POST', '/api/tipos-de-unidade', d);
 export const alterarTipoDeUnidade = (id: string, d: AlteracaoDeTipoDeUnidade) => pedir<TipoDeUnidadeComUso>('PATCH', `/api/tipos-de-unidade/${id}`, d);
 export const excluirTipoDeUnidade = (id: string) => pedir<null>('DELETE', `/api/tipos-de-unidade/${id}`);
+
+/** O endereço da unidade (6.87): o próprio e o que vale (o da unidade de cima mais próxima, se ela não tem). */
+export const consultaEnderecoDaUnidade = (id: string) => queryOptions({ queryKey: ['estrutura', 'endereco', id], queryFn: () => pedir<EnderecoDaUnidadeNaTela>('GET', `/api/unidades/${id}/endereco`), staleTime: 0 });
+export const gravarEnderecoDaUnidade = (id: string, d: EnderecoDaUnidade) => pedir<EnderecoDaUnidadeNaTela>('PUT', `/api/unidades/${id}/endereco`, d);
+export const tirarEnderecoDaUnidade = (id: string) => pedir<EnderecoDaUnidadeNaTela>('DELETE', `/api/unidades/${id}/endereco`);
