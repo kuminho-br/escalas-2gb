@@ -8,6 +8,7 @@ import { conferirPermuta, registrarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
+import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
@@ -115,7 +116,11 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
     <Dialog open onOpenChange={(aberto) => !aberto && aoFechar()}>
       <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Registrar permuta</DialogTitle>
+          {/* a janela é modal: a ajuda das permutas abre aqui dentro */}
+          <div className="flex flex-wrap items-center gap-2">
+            <DialogTitle>Registrar permuta</DialogTitle>
+            <BotaoDeAjuda chave="permutas" dentro />
+          </div>
           <DialogDescription>{mesPorExtenso(mes)}. Os dois serviços trocam de dono.</DialogDescription>
         </DialogHeader>
         <ul aria-label="Os dois serviços" className="grid gap-2">

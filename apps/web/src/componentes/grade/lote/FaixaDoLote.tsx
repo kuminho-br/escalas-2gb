@@ -2,6 +2,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Button } from '@/componentes/ui/button';
 import { Selecao } from '@/componentes/Selecao';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
+import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
 import { FaixaDaGrade } from '../FaixaDaGrade';
 
 export type CamposDoLote = {
@@ -76,6 +77,7 @@ export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }
               Qualquer serviço
             </label>
           )}
+          <BotaoDeAjuda chave="lote" />
           <Button type="button" variant="secundario" aria-pressed={campos.historicoAberto} className="max-md:h-11" onClick={aoAlternarHistorico}>Desfazer</Button>
           <Button type="button" className="max-md:h-11" onClick={aoConcluir}>Concluir</Button>
         </div>

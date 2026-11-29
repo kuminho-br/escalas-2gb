@@ -3,7 +3,7 @@ import type { ChaveDeAjuda } from 'contratos';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { JanelaDeAjuda } from './JanelaDeAjuda';
 
-type Ajuda = { aberta: ChaveDeAjuda | null; alternar: (chave: ChaveDeAjuda, origem: HTMLElement | null) => void; fechar: () => void };
+type Ajuda = { aberta: ChaveDeAjuda | null; alternar: (chave: ChaveDeAjuda, origem: HTMLElement | null) => void; fechar: () => void; /** fecha só se a janela aberta é a desta chave (a função que a explica foi desligada) */ fecharSe: (chave: ChaveDeAjuda) => void };
 const ContextoDaAjuda = createContext<Ajuda | null>(null);
 
 /** Quem controla a janela da ajuda (6.91): uma só por vez (abrir outra troca o conteúdo), e sair da tela a fecha. Fica na casca, em volta de todas as telas. */
@@ -21,7 +21,8 @@ export function ProvedorDeAjuda({ children }: { children: ReactNode }) {
     origem.current = de;
     setAberta((atual) => (atual === chave ? null : chave));
   }, []);
-  const valor = useMemo(() => ({ aberta, alternar, fechar }), [aberta, alternar, fechar]);
+  const fecharSe = useCallback((chave: ChaveDeAjuda) => setAberta((atual) => (atual === chave ? null : atual)), []);
+  const valor = useMemo(() => ({ aberta, alternar, fechar, fecharSe }), [aberta, alternar, fechar, fecharSe]);
   return (
     <ContextoDaAjuda.Provider value={valor}>
       {children}

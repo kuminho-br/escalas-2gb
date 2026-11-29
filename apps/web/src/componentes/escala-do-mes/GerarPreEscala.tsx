@@ -8,6 +8,7 @@ import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Label } from '@/componentes/ui/label';
 import { Espera } from '@/componentes/resposta/Espera';
+import { BotaoDeAjuda } from '@/componentes/ajuda/BotaoDeAjuda';
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -40,7 +41,11 @@ export function GerarPreEscala({ escalaId, mes, aoFechar, aoGravar }: { escalaId
     <Dialog open onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Gerar pré-escala</DialogTitle>
+          {/* a janela é modal: a ajuda abre aqui dentro, e não na janela flutuante (que ficaria inerte atrás) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <DialogTitle>Gerar pré-escala</DialogTitle>
+            <BotaoDeAjuda chave="pre-escala" dentro />
+          </div>
           <DialogDescription>Coloca a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, e cada um vai para uma vaga depois, à mão.</DialogDescription>
         </DialogHeader>
         {previa.isPending && <Espera />}
