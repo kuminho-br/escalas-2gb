@@ -58,7 +58,7 @@ const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha }: {
+export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, diaMarcado = null, aoMarcarDia }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
@@ -68,6 +68,9 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   aoEscolher: (militarId: string, dia: string) => void;
   /** o modo Permutas (6.85): clicar numa célula com permuta a abre, e as outras não fazem nada */
   permutas?: ModoDaTabela;
+  /** o dia marcado pelo clique no cabeçalho (6.89): a coluna toda leva o mesmo fundo da coluna da célula escolhida; sem `aoMarcarDia` o cabeçalho é só texto */
+  diaMarcado?: string | null;
+  aoMarcarDia?: (data: string) => void;
   /** a escolha dos dois serviços da permuta (6.85.1): os serviços viram botões, e a célula não abre o painel do dia */
   escolha?: EscolhaNaTabela;
   /** Clicar no militar (posto, nome e matrícula) abre a ficha dele, por cima da Grade. Sem ela (quem só consulta a unidade), o militar é só texto. */
@@ -82,6 +85,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   const colunaDeHoje = useRef<HTMLTableCellElement>(null);
   const jaRolou = useRef(false);
   const caixa = useSombraDaRolagem();
+  /** a coluna marcada: a da célula escolhida e a do dia marcado no cabeçalho (podem ser duas) */
+  const colunaMarcadaDe = (data: string) => escolhida?.dia === data || diaMarcado === data;
   useEffect(() => {
     if (jaRolou.current || !temHoje || !colunaDeHoje.current) return;
     jaRolou.current = true;
@@ -110,13 +115,27 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                   data-feriado={d.feriado ? '' : undefined}
                   data-fim-de-semana={fds ? '' : undefined}
                   data-coluna={d.data}
-                  data-coluna-marcada={escolhida?.dia === d.data ? '' : undefined}
+                  data-coluna-marcada={colunaMarcadaDe(d.data) ? '' : undefined}
                   title={d.feriado ?? undefined}
-                  className={cn('sticky top-0 z-20 min-w-12 px-px pt-2 pb-1.5 text-center text-[13px] font-medium text-apagado', 'bg-superficie', cheia && 'max-md:min-w-11', FRONTEIRA_DO_CABECALHO, escolhida?.dia === d.data && FUNDO_DA_MARCA_NO_CABECALHO, ...bordasDoDia(grade, i))}
+                  className={cn('sticky top-0 z-20 min-w-12 px-px pt-2 pb-1.5 text-center text-[13px] font-medium text-apagado', 'bg-superficie', cheia && 'max-md:min-w-11', FRONTEIRA_DO_CABECALHO, colunaMarcadaDe(d.data) && FUNDO_DA_MARCA_NO_CABECALHO, ...bordasDoDia(grade, i))}
                 >
-                  <span aria-hidden className={cn('block text-base font-semibold', vinho ? 'text-vinho' : 'text-tinta')}>{n}</span>
-                  <span aria-hidden className={cn(vinho && 'text-vinho')}>{SIGLA_DO_DIA[d.diaDaSemana]}</span>
-                  {d.feriado && <span aria-hidden data-ponto-feriado className="mx-auto mt-0.5 block size-1 rounded-full bg-vinho" />}
+                  {(() => {
+                    const conteudo = (
+                      <>
+                        <span aria-hidden className={cn('block text-base font-semibold', vinho ? 'text-vinho' : 'text-tinta')}>{n}</span>
+                        <span aria-hidden className={cn(vinho && 'text-vinho')}>{SIGLA_DO_DIA[d.diaDaSemana]}</span>
+                        {d.feriado && <span aria-hidden data-ponto-feriado className="mx-auto mt-0.5 block size-1 rounded-full bg-vinho" />}
+                      </>
+                    );
+                    // o cabeçalho do dia é um botão que marca a coluna (6.89): só marca, não abre nada
+                    return aoMarcarDia ? (
+                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
+                        {conteudo}
+                      </button>
+                    ) : (
+                      conteudo
+                    );
+                  })()}
                 </th>
               );
             })}
@@ -191,7 +210,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                   </th>
                   {grade.dias.map((d, i) => {
                     const fds = d.diaDaSemana === 0 || d.diaDaSemana === 6;
-                    const colunaMarcada = escolhida?.dia === d.data;
+                    const colunaMarcada = colunaMarcadaDe(d.data);
                     return (
                       <td
                         key={d.data}

@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { Moldura } from '@/componentes/Moldura';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Espera } from '@/componentes/resposta/Espera';
+import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { Vazio } from '@/componentes/resposta/Vazio';
 
 export const Route = createFileRoute('/_app/escala-do-mes')({
@@ -62,7 +63,9 @@ function EscalaDoMes() {
   // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos); sem ela, a primeira ativa. `?escala=` vence sempre
   const doOrdinario = ativas.find((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
   const escalaId = busca.escala ?? doOrdinario?.id ?? ativas[0]?.id;
-  const mes = busca.mes ?? mesAtual();
+  // o mês lembrado é lido uma vez, ao abrir a tela (outra aba que grave outro mês não muda o mês desta no meio do trabalho)
+  const [lembradoAoAbrir] = useState(mesLembrado);
+  const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
   const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', mes), enabled: Boolean(escalaId) });
   const cotas = useQuery({ ...consultaCotas(eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const opcoes = daPreEscala.filter((e) => e.ativa || e.id === escalaId);
@@ -139,7 +142,10 @@ function EscalaDoMes() {
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="em-mes">Mês</Label>
-          <CampoDeMes id="em-mes" valor={mes} aoMudar={(m) => void navigate({ search: (s) => ({ ...s, mes: m }) })} />
+          <CampoDeMes id="em-mes" valor={mes} aoMudar={(m) => {
+            lembrarMes(m);
+            void navigate({ search: (s) => ({ ...s, mes: m }) });
+          }} />
         </div>
         {resumo && (
           <p className="text-sm">
