@@ -40,6 +40,8 @@ beforeAll(async () => {
   await oficial('a', 1, true);
   await oficial('b', 2);
   rodada = await escalaDaRodada(api.banco, api.ids.gb);
+  // 6.83: o JES (PJES) seguido do Saldo é emenda proibida por padrão; estes testes são dos dias vermelhos, então a unidade permite
+  expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/parametros`, { chave: 'PERMITIR_PJES_ANTES_DO_PRONTO', valor: 'true', vigencia: '2027-01' })).status).toBe(201);
 });
 afterAll(async () => {
   await api.fechar();

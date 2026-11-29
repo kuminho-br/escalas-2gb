@@ -102,7 +102,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));
 
-  const choques = await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId));
+  const choques = await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)));
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   const opcoes = await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento);
@@ -127,7 +127,7 @@ async function frasesDeChoque(
     return h ? textoFaixa(hhmm(h.ini % 1440), hhmm((h.ini + h.dur) % 1440)) : '';
   };
   const lado = (l: Choque['a']) => `${l.servico} ${l.turno} (${faixa(l.servico, l.turno)})${l.dia === data ? '' : ` do dia ${diaMes(l.dia)}`}`;
-  return detectarChoques(existentes, horarios, { tiramDoExpediente: regras.tiramDoExpediente })
+  return detectarChoques(existentes, horarios, { tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda })
     .choques.filter((x) => x.a.dia === data || x.b.dia === data)
     .map((x) => {
       if (x.tipo === 'emenda') return `Emenda proibida: ${lado(x.a)} termina quando ${lado(x.b)} começa`;

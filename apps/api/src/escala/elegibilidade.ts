@@ -118,7 +118,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
       ? (await c.query<{ militar_id: string }>('select militar_id from afastamento where militar_id = any($1) and inicio <= $2::date and fim >= $2::date', [ids, v.data])).rows.map((r) => r.militar_id)
       : [],
   );
-  const regras = await horariosDaUnidade(c, unidadeId);
+  const regras = await horariosDaUnidade(c, unidadeId, v.data.slice(0, 7));
   const { horarios, tipos } = regras;
 
   // as alocações do dia anterior ao seguinte (o turno que passa da meia-noite pega o dia vizinho): as dos serviços da seção e, desde a 6.37, as de todas as outras unidades
@@ -205,7 +205,9 @@ export function choqueDoTurno(d: {
   const candidata: AlocChoque = { mat: d.militarId, dia: d.data, turno: turno.letra, servico: d.poePorCima ? turno.nome : `${turno.nome}${NOVA}` };
   regras.horarios[`${candidata.servico}|${turno.letra}`] = regras.horarios[`${turno.nome}|${turno.letra}`]!;
   const chave = chaveAloc(candidata);
-  const { choques } = detectarChoques([...d.existentes, candidata], regras.horarios, { tiramDoExpediente: regras.tiramDoExpediente });
+  // a candidata leva o sufixo NOVA no nome (a menos que ponha por cima): a emenda a reconhece com ele
+  const emenda = regras.emenda ? { de: [...regras.emenda.de, ...regras.emenda.de.map((n) => n + NOVA)], para: [...regras.emenda.para, ...regras.emenda.para.map((n) => n + NOVA)] } : null;
+  const { choques } = detectarChoques([...d.existentes, candidata], regras.horarios, { tiramDoExpediente: regras.tiramDoExpediente, emenda });
   const dela = choques.filter((x) => x.a.chave === chave || x.b.chave === chave);
   if (!dela.length) return null;
   const lados = dela.flatMap((x) => [x.a, x.b]).filter((l) => l.chave !== chave && !l.implicito);

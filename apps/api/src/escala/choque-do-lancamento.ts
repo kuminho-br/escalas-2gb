@@ -38,7 +38,7 @@ export async function choqueDoLancamento(
       [d.militarId, d.data],
     )
   ).rows[0];
-  const regras = await horariosDaUnidade(c, d.unidadeId);
+  const regras = await horariosDaUnidade(c, d.unidadeId, d.data.slice(0, 7));
   const janela = await alocacoesDaJanela(c, [d.militarId], somarDias(d.data, -1), somarDias(d.data, 1), d.unidadeId);
   if (janela.some((a) => a.data === d.data && a.inicio === turno.inicio && a.fim === turno.fim)) return { motivo: JA_ESCALADO, podeResolver: false };
   somarOutrasUnidades(regras, janela);

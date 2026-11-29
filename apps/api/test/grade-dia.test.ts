@@ -271,7 +271,7 @@ describe('quanto custa abrir o painel', () => {
     return n;
   }
 
-  it('o painel do dia faz no máximo 42 consultas no cenário mais cheio (40 para o Pronto, 42 para o Adm)', async () => {
+  it('o painel do dia faz no máximo 44 consultas no cenário mais cheio (42 para o Pronto, 44 para o Adm)', async () => {
     const natal = `${MES}-25`;
     await inserir(api.banco, 'feriado', { unidade_id: api.ids.secao, data: natal, descricao: 'Natal' });
     const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
@@ -292,8 +292,9 @@ describe('quanto custa abrir o painel', () => {
     const nPronto = await contar('CHEIO', natal);
     const nAdm = await contar('CHEIOADM', natal);
     // medido com uma escala, três faixas (08–20, 20–08 e a do Bioma, 08–16) e uma guarnição: cada faixa custa cerca de 9 consultas, então o
-    // número cresce com escalas, faixas e funções. Acima de 40 (o Adm já passa) entra "otimizar o painel do dia" na fase 8; nada muda no código agora.
-    expect(nPronto).toBeLessThanOrEqual(40);
-    expect(nAdm).toBeLessThanOrEqual(42);
+    // número cresce com escalas, faixas e funções. Acima de 42 (o Adm já passa) entra "otimizar o painel do dia" na fase 8; nada muda no código agora.
+    // 6.83: cada leitura dos horários da unidade ganhou uma consulta, a do parâmetro "Permitir PJES antes do Pronto ou do Saldo?" (40 e 42 antes).
+    expect(nPronto).toBeLessThanOrEqual(42);
+    expect(nAdm).toBeLessThanOrEqual(44);
   });
 });

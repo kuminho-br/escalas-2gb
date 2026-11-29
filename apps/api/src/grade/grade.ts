@@ -116,7 +116,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     for (const r of rows) pedidasPorDia.set(r.militar_id, [...(pedidasPorDia.get(r.militar_id) ?? []), { data: r.data, minutos: r.minutos }]);
   }
   const pedidas = new Map([...pedidasPorDia].map(([id, lista]) => [id, lista.reduce((soma, x) => soma + x.minutos, 0)] as const));
-  const regras = await horariosDaUnidade(c, unidadeId);
+  const regras = await horariosDaUnidade(c, unidadeId, mes);
   const { horarios } = regras;
   // 6.37: o choque olha todas as unidades. Os serviços das outras unidades não aparecem na grade (só os da seção), mas entram na conta dos choques
   const deOutras = (await alocacoesDaJanela(c, ids, antes, depois, unidadeId)).filter((a) => a.outra);
@@ -152,7 +152,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
       ...deOutras.filter((a) => a.militarId === p.id && dentro(a.data)).map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
     const marcados = new Set<string>();
-    for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente }).choques) {
+    for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda }).choques) {
       for (const lado of [x.a.dia, x.b.dia]) if (doMes(lado, mes)) marcados.add(lado);
     }
 
