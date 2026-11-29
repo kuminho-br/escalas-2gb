@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { saudacao } from '@/lib/saudacao';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -185,5 +186,61 @@ describe('tela inicial', () => {
     const router = abrir('/');
     (await screen.findByRole('link', { name: /Minha ficha/ })).click();
     await waitFor(() => expect(router.state.location.pathname).toBe('/minha-ficha'));
+  });
+});
+
+// 6.90: a tela inicial do Laboratório em duas colunas (os módulos à esquerda, as ferramentas em teste à direita); fora do Laboratório, nada muda
+describe('tela inicial no Laboratório (6.90)', () => {
+  const FERRAMENTAS = [
+    { id: 'f1', nome: 'Grade nova', oQueTestar: 'Abra a grade e marque um serviço.', caminho: '/grade', situacao: 'em_teste', inicio: '2026-11-27', fim: null },
+  ];
+  const base = {
+    '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+    '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO },
+    'GET /api/laboratorio/eu': { status: 200, corpo: { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor' } },
+    '/api/laboratorio/ferramentas': { status: 200, corpo: FERRAMENTAS },
+  };
+  afterEach(() => {
+    sairDoModo();
+    sessionStorage.clear();
+  });
+
+  it('no Laboratório, os módulos e as ferramentas em teste ficam em duas colunas', async () => {
+    simularApi(base);
+    entrarNoModo();
+    abrir('/');
+    const secao = await screen.findByRole('region', { name: 'Ferramentas em teste' });
+    const colunas = document.querySelector<HTMLElement>('[data-colunas-do-laboratorio]')!;
+    expect(colunas).not.toBeNull();
+    // as duas regiões estão no mesmo contêiner: os módulos primeiro (à esquerda, e em cima no celular), as ferramentas depois
+    const modulos = screen.getByRole('navigation', { name: 'Módulos' });
+    expect(colunas).toContainElement(modulos);
+    expect(colunas).toContainElement(secao);
+    expect(modulos.compareDocumentPosition(secao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // a grade de duas colunas vale a partir de md, com a das ferramentas mais larga; no celular é uma coluna só
+    expect(colunas.className).toMatch(/md:grid-cols-\[minmax\(0,5fr\)_minmax\(0,7fr\)\]/);
+    expect(colunas).not.toHaveClass('grid-cols-2');
+    // os módulos usam duas colunas de cartões dentro da coluna da esquerda, e não três
+    const lista = modulos.querySelector('ul')!;
+    expect(lista).toHaveClass('grid-cols-2');
+    expect(lista).not.toHaveClass('md:grid-cols-3');
+  });
+
+  it('fora do Laboratório a tela não tem coluna de ferramentas, e os módulos seguem em três colunas', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+    abrir('/');
+    const modulos = await screen.findByRole('navigation', { name: 'Módulos' });
+    expect(document.querySelector('[data-colunas-do-laboratorio]')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Ferramentas em teste' })).toBeNull();
+    expect(modulos.querySelector('ul')).toHaveClass('grid-cols-2', 'md:grid-cols-3');
+  });
+
+  it('as ferramentas em teste continuam com Abrir e Deixar retorno', async () => {
+    simularApi(base);
+    entrarNoModo();
+    abrir('/');
+    const secao = await screen.findByRole('region', { name: 'Ferramentas em teste' });
+    expect(await within(secao).findByRole('link', { name: 'Abrir Grade nova' })).toHaveAttribute('href', '/grade');
+    expect(within(secao).getByRole('button', { name: 'Deixar retorno' })).toBeInTheDocument();
   });
 });

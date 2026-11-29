@@ -179,9 +179,12 @@ function Inicio() {
       {aviso === 'outro-papel' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
       )}
+      {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda e as ferramentas em teste à direita, numa coluna mais larga; no celular, uma coluna só, com as
+          ferramentas embaixo. Fora do Laboratório, o contêiner não tem grade e a tela é a de sempre */}
+      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : undefined}>
       {/* os módulos, um atalho por módulo que a pessoa pode usar: o nome e uma linha do que está acontecendo nele */}
       <nav aria-label="Módulos" className="pt-5 pb-8 md:pt-6 md:pb-10">
-        <ul className="grid grid-cols-2 gap-2 md:grid-cols-3">
+        <ul className={emLaboratorio ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 md:grid-cols-3'}>
           {MODULOS.filter((m) => m.ve(eu)).map((m, i) => (
             <li key={m.id} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className="cartao-da-chegada flex min-w-0">
               <Atalho modulo={m} eu={eu} agora={agora} />
@@ -206,7 +209,8 @@ function Inicio() {
         </ul>
       </nav>
       {/* dentro do Laboratório: as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
-      {emLaboratorio && <FerramentasEmTeste />}
+      {emLaboratorio && <div className="md:pt-6"><FerramentasEmTeste /></div>}
+      </div>
       {/* o detalhe do primeiro cartão (6.55) */}
       {primeiro && <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada pb-8 md:pb-10"><SeuProximoServico servico={primeiro} /></div>}
       {/* a janela de publicar, editar e retirar um aviso (6.56): uma só, fora do painel, que muda de lugar com a largura da tela */}
