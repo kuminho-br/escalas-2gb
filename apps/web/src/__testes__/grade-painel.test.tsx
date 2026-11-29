@@ -51,6 +51,20 @@ function api(painel: PainelDoDia = PAINEL, extra: Parameters<typeof simularApi>[
 const painel = () => screen.findByRole('complementary', { name: 'Dia de SD CABO' });
 
 describe('grade geral: o painel do dia', () => {
+  it('o cartão risca quem saiu e mostra o novo e o número da permuta', async () => {
+    const servico = { ...PAINEL.servicos[0]!, permuta: { id: 'p-12', numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'FARIAS' } } };
+    api({ ...PAINEL, servicos: [servico] });
+    abrir(ABERTA);
+    const cartao = within(await screen.findByRole('listitem', { name: /^Pronto A,/ }));
+    // quem saiu aparece riscado, o novo (o militar do painel) logo depois, e o número da permuta
+    const riscado = cartao.getByText('CB FARIAS');
+    expect(riscado.tagName).toBe('S');
+    expect(cartao.getByText('SD CABO')).toBeInTheDocument();
+    expect(cartao.getByText('Permuta nº 12/2026')).toBeInTheDocument();
+    expect(riscado.compareDocumentPosition(cartao.getByText('SD CABO')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // sem permuta, o cartão não tem nada disso
+  });
+
   it('abrir com militar e dia na busca mostra o militar, os horários marcados e os serviços', async () => {
     api();
     abrir(ABERTA);

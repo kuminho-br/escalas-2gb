@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { textoFaixa, type OpcaoDeServico, type ServicoNoDia } from 'contratos';
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { escalar, removerAlocacao } from '@/api/escala-do-mes';
@@ -134,6 +134,17 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                         )}
                       </div>
                       <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                      {/* a permuta autorizada (6.85.1): quem saiu, riscado; o novo (o militar do painel); e o número */}
+                      {s.permuta && (
+                        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+                          <span className="sr-only">Saiu:</span>
+                          <s className="text-apagado">{s.permuta.deixou.posto} {s.permuta.deixou.nomeGuerra}</s>
+                          <ArrowRight aria-hidden className="size-3.5 text-apagado" />
+                          <span className="sr-only">Assumiu:</span>
+                          <b className="font-semibold">{nome}</b>
+                          <span className="rounded-full border border-linha px-2 text-apoio text-apagado">Permuta nº {s.permuta.numero}</span>
+                        </p>
+                      )}
                       {s.acumulaCom.length > 0 && <p className="text-xs text-apagado">Acumula {listaComE(s.acumulaCom)}.</p>}
                       {/* o aviso do "Remover" que fica aqui é o do acúmulo; a frase da pré-escala só existe na Escala do mês (6.74) */}
                       {!soConsulta && s.acumulaCom.length > 0 && <p className="text-xs text-apagado">Sai também de: {listaComE(s.acumulaCom)}.</p>}

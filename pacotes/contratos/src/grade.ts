@@ -63,8 +63,8 @@ export type ServicoNoDia = {
   guarnicao: string | null;
   funcao: string | null;
   acumulaCom: string[];
-  /** o serviço está numa permuta autorizada (6.85) */
-  permuta?: { id: string; numero: string } | null;
+  /** o serviço está numa permuta autorizada (6.85); `deixou` é quem tinha o serviço e o deixou (o dono original, 6.85.1) */
+  permuta?: { id: string; numero: string; deixou: { posto: string; nomeGuerra: string } } | null;
 };
 
 /**
