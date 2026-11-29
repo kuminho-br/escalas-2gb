@@ -98,6 +98,28 @@ describe('o botão de ajuda e a janela flutuante (6.91)', () => {
     expect(await screen.findAllByRole('dialog', { name: /^Ajuda:/ })).toHaveLength(1);
   });
 
+  it('o foco vai para a janela ao abrir e volta ao botão ao fechar', async () => {
+    simularApi(base());
+    abrir('/cotas');
+    const b = await botao('cotas');
+    await userEvent.click(b);
+    const janela = await screen.findByRole('dialog', { name: 'Ajuda: Cotas' });
+    await waitFor(() => expect(janela).toHaveFocus());
+    await userEvent.click(within(janela).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajuda: Cotas' })).toBeNull());
+    expect(b).toHaveFocus();
+  });
+
+  it('escolher um item da lista (que muda o endereço dentro da mesma tela) não fecha a janela', async () => {
+    simularApi(base());
+    const router = abrir('/escalas');
+    await userEvent.click(await botao('escalas'));
+    expect(await screen.findByRole('dialog', { name: 'Ajuda: Escalas' })).toBeInTheDocument();
+    await router.navigate({ to: '/escalas/$id', params: { id: 'e1' } });
+    await botao('escalas');
+    expect(screen.getByRole('dialog', { name: 'Ajuda: Escalas' })).toBeInTheDocument();
+  });
+
   it('toda tela do módulo de escalas tem o botão, com a chave dela', async () => {
     const telas: [string, ChaveDeAjuda][] = [
       ['/grade', 'grade'], ['/escala-do-mes', 'escala-do-mes'], ['/efetivo-por-dia', 'efetivo-por-dia'], ['/oficiais', 'oficiais'], ['/voluntariado', 'voluntariado'], ['/cotas', 'cotas'],

@@ -71,6 +71,20 @@ describe('a ajuda própria das funções (6.91)', () => {
   });
 });
 
+describe('a ajuda aberta não tira o Esc da Grade (6.91)', () => {
+  it('com o lote ligado e a ajuda aberta, o Esc com o foco fora da janela fecha o lote', async () => {
+    simularApi(base);
+    abrir(`/grade?mes=${MES}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Em lote' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajuda: Escalar e remover em lote' }));
+    await screen.findByRole('dialog', { name: 'Ajuda: Escalar e remover em lote' });
+    // o foco sai da janela (volta para a página) e o Esc segue sendo da faixa do lote
+    screen.getByRole('button', { name: 'Concluir' }).focus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull());
+  });
+});
+
 describe('a ajuda da pré-escala (6.91)', () => {
   const MES_ATUAL = mesAtual();
   const PREVIA: PreviaDaPreEscala = {

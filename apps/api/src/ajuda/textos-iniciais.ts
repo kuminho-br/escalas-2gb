@@ -8,7 +8,7 @@ const FIM = 'Este texto pode ser mudado em Configurações da escala.';
 export const TEXTOS_INICIAIS: Record<ChaveDeAjuda, string> = {
   grade: `A Grade geral mostra todo o efetivo da unidade no mês, em equipes, com um dia por coluna. Clique num dia de um militar para ver como ele está e pôr ou tirar serviço.
 
-Para produzir a escala do mês, na ordem em que o sistema pede:
+Para produzir a escala do mês, na ordem do processo do mês:
 1. O gestor abre a coleta do voluntariado, e os militares marcam o mês em Meu voluntariado.
 2. Confira a meta de ativação das guarnições, no Efetivo por dia.
 3. Cadastre as cotas do mês, na tela Cotas.
@@ -48,12 +48,12 @@ ${FIM}`,
   oficiais: `A Escala dos oficiais é a escala dos oficiais QOC e QOA, montada por rodada de cotas.
 
 O mês tem etapas, e a tela mostra em qual você está:
-1. Participantes e cotas: o gestor escolhe quem participa do mês, e cada oficial recebe a sua cota de Saldo.
-2. Escolhas: cada turno recebe o nome de um oficial, e o JES é lançado à mão.
-3. Escala fechada: as escolhas estão feitas. Trocar um nome passa a ser uma cobertura, e o registro guarda quem saiu e quem entrou.
-4. Mês encerrado.
+1. Abrir o mês: o gestor marca quem participa e abre o mês, e as cotas se refazem sozinhas.
+2. Escolhas: o JES é lançado à mão primeiro, e o resto sai pela rodada, como Saldo.
+3. Escala fechada: trocar um nome passa a ser uma cobertura, e o registro guarda quem saiu e quem entrou.
+4. Mês encerrado: o saldo entra no acumulado.
 
-Os dias vermelhos (fim de semana e feriado) contam à parte no saldo de cada um. A escala dos oficiais confere o choque de horário e a cota como as outras.
+O escalante pode marcar os dias vermelhos (dias ruins): eles contam à parte no saldo, só no Saldo. A escala dos oficiais confere o choque de horário e a cota como as outras.
 
 ${FIM}`,
 
@@ -103,7 +103,7 @@ ${FIM}`,
 
 - Crie a escala e escolha os serviços dela.
 - Em cada mês, ligue as guarnições às faixas de horário da escala. É isso que cria as vagas da Escala do mês.
-- "Ordem de escalação" define quem vem primeiro quando o sistema precisa escolher.
+- "Ordem de escalação" é a sequência das vagas da escala. Por ora fica guardada, para a montagem automática.
 - A escala ativa aparece na Escala do mês. Desative a que não for mais usada.
 - A escala dos oficiais (rodada de cotas) também é cadastrada aqui, mas é montada na Escala dos oficiais.
 
@@ -111,7 +111,7 @@ ${FIM}`,
 
   feriados: `Aqui ficam os feriados da unidade, que valem também para as unidades de baixo.
 
-- "Adicionar feriado": a data e o nome. Marque "fixo" se ele cai no mesmo dia todo ano.
+- "Novo feriado": a data e o nome. A opção "Cai no mesmo dia todo ano" marca o feriado fixo.
 - "Copiar feriados fixos" leva os fixos de um ano para o outro.
 - O feriado aparece marcado nas telas de escala. O expediente do ADM não cai em fim de semana nem em feriado da unidade.
 

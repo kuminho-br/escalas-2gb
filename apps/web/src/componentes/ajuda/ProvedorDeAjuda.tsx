@@ -11,8 +11,9 @@ export function ProvedorDeAjuda({ children }: { children: ReactNode }) {
   const [aberta, setAberta] = useState<ChaveDeAjuda | null>(null);
   // o botão que abriu: o foco volta a ele quando a janela fecha
   const origem = useRef<HTMLElement | null>(null);
-  const caminho = useLocation({ select: (l) => l.pathname });
-  useEffect(() => setAberta(null), [caminho]);
+  // fecha ao mudar de tela, e não ao escolher um item dela (em Militares, Turnos e Escalas o item escolhido muda o endereço): vale o primeiro trecho do caminho
+  const tela = useLocation({ select: (l) => l.pathname.split('/')[1] ?? '' });
+  useEffect(() => setAberta(null), [tela]);
   const fechar = useCallback(() => {
     setAberta(null);
     origem.current?.focus();

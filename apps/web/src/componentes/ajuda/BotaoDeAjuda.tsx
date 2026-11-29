@@ -19,7 +19,8 @@ export function BotaoDeAjuda({ chave, dentro = false }: { chave: ChaveDeAjuda; d
   const [bloco, setBloco] = useState(false);
   const texto = lista.data?.find((t) => t.chave === chave);
   const fecharSe = ajuda?.fecharSe;
-  useEffect(() => () => fecharSe?.(chave), [fecharSe, chave]);
+  // quando o botão some (a função foi desligada), a janela flutuante dele fecha; o botão do modo dentro nunca a abre, então não mexe nela
+  useEffect(() => (dentro ? undefined : () => fecharSe?.(chave)), [fecharSe, chave, dentro]);
   if (!ajuda || !texto) return null;
   const aberta = dentro ? bloco : ajuda.aberta === chave;
   const botao = (

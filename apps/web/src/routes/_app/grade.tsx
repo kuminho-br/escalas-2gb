@@ -208,7 +208,7 @@ function GradeGeral() {
   useEffect(() => {
     if (!cheia) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || painelAberto || escolha !== null || document.querySelector('[role="dialog"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || painelAberto || escolha !== null || document.querySelector('[role="dialog"]:not([data-ajuda])')) return;
       void navigate({ search: (s) => ({ ...s, cheia: undefined }) });
     };
     document.addEventListener('keydown', aoTeclar);

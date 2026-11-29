@@ -106,6 +106,15 @@ describe('mudar o texto (PUT e DELETE)', () => {
     expect((await api.pedir('gestorGb', 'DELETE', `${ajuda(api.ids.secao)}/inexistente`)).status).toBe(400);
   });
 
+  it('a permissão vem antes da validação: o escalante com chave inválida recebe 403, e a unidade que não existe nunca grava', async () => {
+    expect((await gravar('escalante', api.ids.secao, 'inexistente', 'Texto.')).status).toBe(403);
+    expect((await gravar('escalante', api.ids.secao, 'grade', '')).status).toBe(403);
+    const sem = '00000000-0000-4000-8000-000000000999';
+    expect([403, 404]).toContain((await gravar('admin', sem, 'grade', 'Texto.')).status);
+    expect([403, 404]).toContain((await api.pedir('admin', 'DELETE', `${ajuda(sem)}/grade`)).status);
+    expect(await linhas()).toBe(0);
+  });
+
   it('DELETE volta ao texto de cima; sem linha própria responde 204 sem erro', async () => {
     await gravar('admin', api.ids.raiz, 'grade', 'De cima.');
     await gravar('gestorGb', api.ids.secao, 'grade', 'Da seção.');

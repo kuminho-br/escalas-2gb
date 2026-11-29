@@ -22,6 +22,7 @@ export function JanelaDeAjuda({ chave, aoFechar }: { chave: ChaveDeAjuda; aoFech
     <div
       ref={painel}
       role="dialog"
+      data-ajuda
       aria-modal="false"
       aria-labelledby="titulo-da-ajuda"
       tabIndex={-1}
@@ -31,7 +32,7 @@ export function JanelaDeAjuda({ chave, aoFechar }: { chave: ChaveDeAjuda; aoFech
           aoFechar();
         }
       }}
-      className="fixed right-4 bottom-4 z-40 grid max-h-[60dvh] w-[min(26rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-superficie border border-linha bg-superficie p-4 font-sans text-tinta shadow-por-cima outline-none max-md:inset-x-4 max-md:w-auto"
+      className="fixed right-4 bottom-4 z-30 grid max-h-[60dvh] w-[min(26rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-superficie border border-linha bg-superficie p-4 font-sans text-tinta shadow-por-cima outline-none max-md:inset-x-4 max-md:w-auto"
     >
       <div className="flex items-start justify-between gap-2">
         <h2 id="titulo-da-ajuda" className="font-cond text-nome leading-tight font-semibold">{`Ajuda: ${texto.rotulo}`}</h2>
