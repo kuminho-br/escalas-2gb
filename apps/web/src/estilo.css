@@ -435,3 +435,32 @@
   background-color: var(--color-laboratorio);
   background-image: repeating-linear-gradient(-45deg, var(--color-laboratorio) 0 14px, var(--color-laboratorio-escuro) 14px 28px);
 }
+
+/* Escolher os dois serviços de uma permuta na Grade (6.85.1, o mesmo vocabulário do lote, 6.84): o serviço que pode ser escolhido ganha um encaixe tracejado vinho (liso ao passar o mouse ou focar),
+   o que não pode fica hachurado e apagado (o motivo na dica) e o que já foi escolhido para sair leva um contorno vinho duplo. Sem verde nem vermelho. */
+.escolha-alvo {
+  cursor: pointer;
+  outline: 1.5px dashed var(--color-vinho);
+  outline-offset: 2px;
+}
+.escolha-alvo:hover,
+.escolha-alvo:focus-visible {
+  outline-style: solid;
+  outline-width: 2px;
+}
+.escolha-travado {
+  cursor: help;
+  opacity: 0.45;
+}
+.escolha-travado::after,
+.escolha-placa-travada::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 40%, transparent) 0 2px, transparent 2px 6px);
+  pointer-events: none;
+}
+.escolha-sai {
+  box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho);
+}

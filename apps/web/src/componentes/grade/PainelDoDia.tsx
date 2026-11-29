@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textoFaixa, type OpcaoDeServico } from 'contratos';
+import { textoFaixa, type OpcaoDeServico, type ServicoNoDia } from 'contratos';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -21,7 +21,7 @@ import { Espera } from '@/componentes/resposta/Espera';
  * O painel do dia de um militar na Grade geral: como ele está naquele dia (afastamento, horários marcados, serviços, choques) e o que dá para
  * fazer: adicionar um serviço onde ele pode entrar e remover. No computador fica ao lado da grade; no celular ocupa a tela.
  */
-export function PainelDoDia({ unidadeId, militarId, data, aoFechar }: { unidadeId: string; militarId: string; data: string; aoFechar: () => void }) {
+export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }: { unidadeId: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
   const queryClient = useQueryClient();
   // numa unidade só de consulta o painel mostra o dia e nada mais: sem trocar, remover nem adicionar
   const soConsulta = useSoConsulta();
@@ -119,6 +119,11 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar }: { unidadeI
                         <span aria-hidden className="text-sm">{textoFaixa(s.inicio, s.fim)}</span>
                         {!soConsulta && (
                           <span className="ml-auto flex gap-1.5">
+                            {aoPermutar && s.escalaId !== null && !s.permuta && (
+                              <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => aoPermutar(s)}>
+                                Permutar
+                              </Button>
+                            )}
                             <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => setTrocando({ alocacaoId: s.alocacaoId, acumulaCom: s.acumulaCom })}>
                               Trocar
                             </Button>

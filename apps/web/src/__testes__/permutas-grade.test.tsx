@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, Permuta } from 'contratos';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -154,63 +154,107 @@ describe('o modo Permutas na Grade (6.85)', () => {
   });
 });
 
-describe('Registrar permuta (6.85)', () => {
+describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
   const CONFERE = (corpo: object) => ({ 'POST /api/permutas/conferir': { status: 200, corpo } });
-  async function abrirJanela(eu: EuDaApi, extra: Parameters<typeof simularApi>[0] = {}) {
-    const f = entrar(eu, { ...CONFERE({ pode: true, recusa: null, avisos: [], resumo: 'Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).' }), ...extra });
+  const OK = { pode: true, recusa: null, avisos: [], resumo: 'Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).' };
+  // as opções do serviço que sai (a-t14 do TAVARES): o NUNES pode; o resto traz o motivo
+  const OPCOES = { 'GET /api/permutas/opcoes': { status: 200, corpo: [
+    { alocacaoId: 'a-n20', motivo: null }, { alocacaoId: 'a-t9', motivo: 'Já está numa permuta.' }, { alocacaoId: 'a-l11', motivo: 'Função diferente.' }, { alocacaoId: 'a-b5', motivo: 'Já está numa permuta.' }, { alocacaoId: 'a-c7', motivo: 'Já está numa permuta.' },
+  ] } };
+  // a célula na escolha é um grupo, e cada serviço dela, um botão
+  const servicoDe = (nome: string, dia: number) => within(screen.getByRole('group', { name: new RegExp(`${nome}, dia ${dia}:`) })).getByRole('button');
+  const FAIXA = (texto: string) => screen.findByText(texto);
+  async function ligarFaixa(eu: EuDaApi = GESTOR, extra: Parameters<typeof simularApi>[0] = {}) {
+    const f = entrar(eu, { ...OPCOES, ...CONFERE(OK), ...extra });
     await ligarModo();
     await userEvent.click(await screen.findByRole('button', { name: 'Registrar permuta' }));
-    const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
-    return { f, janela };
+    await FAIXA('Clique no serviço que sai.');
+    return f;
   }
-  async function escolherPar(janela: ReturnType<typeof within>) {
-    await userEvent.selectOptions(janela.getByLabelText('Primeiro militar'), 'm-TAVARES');
-    await userEvent.selectOptions(janela.getByLabelText('Serviço que o primeiro deixa'), 'a-t14');
-    await userEvent.selectOptions(janela.getByLabelText('Segundo militar'), 'm-NUNES');
-    await userEvent.selectOptions(janela.getByLabelText('Serviço que o segundo deixa'), 'a-n20');
+  async function escolherOsDois() {
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    await userEvent.click(servicoDe('NUNES', 20));
+    return within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
   }
 
-  it('o gestor vê "Registrar e autorizar" e "Só registrar"; o escalante, "Registrar e enviar ao gestor"', async () => {
-    const g = await abrirJanela(GESTOR);
-    expect(g.janela.getByRole('button', { name: 'Registrar e autorizar' })).toBeInTheDocument();
-    expect(g.janela.getByRole('button', { name: 'Só registrar' })).toBeInTheDocument();
-    expect(g.janela.queryByRole('button', { name: 'Registrar e enviar ao gestor' })).toBeNull();
+  it('Registrar permuta liga a faixa com "Clique no serviço que sai."', async () => {
+    await ligarFaixa();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    // a célula vira grupo e os serviços viram botões; nada de janela ainda
+    expect(servicoDe('TAVARES', 14)).toBeEnabled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('o escalante vê só "Registrar e enviar ao gestor"', async () => {
-    const e = await abrirJanela(EU_EXEMPLO);
-    expect(e.janela.getByRole('button', { name: 'Registrar e enviar ao gestor' })).toBeInTheDocument();
-    expect(e.janela.queryByRole('button', { name: 'Registrar e autorizar' })).toBeNull();
-    expect(e.janela.queryByRole('button', { name: 'Só registrar' })).toBeNull();
+  it('o 1º clique acende só os que podem trocar e hachura os outros com o motivo na dica', async () => {
+    const f = await ligarFaixa();
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    expect(chamadasA(f, 'GET /api/permutas/opcoes')).toBe(1);
+    expect(servicoDe('TAVARES', 14)).toHaveAttribute('data-sai');
+    expect(servicoDe('NUNES', 20)).not.toHaveAttribute('data-travado');
+    expect(servicoDe('TAVARES', 9)).toHaveAttribute('data-travado');
+    expect(servicoDe('TAVARES', 9)).toHaveAttribute('title', 'Já está numa permuta.');
+    expect(servicoDe('LIMA', 11)).toHaveAttribute('title', 'Função diferente.');
+    expect(servicoDe('LIMA', 11)).toHaveAttribute('aria-disabled', 'true');
+    // clicar num serviço hachurado não faz nada
+    await userEvent.click(servicoDe('LIMA', 11));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('mostra quem assume o quê e a conferência; sem motivo, não grava; com motivo, grava e avisa', async () => {
-    const { f, janela } = await abrirJanela(GESTOR, { 'POST /api/permutas': { status: 201, corpo: { ...PENDENTE, numero: '14/2026', situacao: 'autorizada' } } });
-    await escolherPar(janela);
+  it('se o serviço escolhido não pode entrar em permuta, a faixa mostra a frase e continua no 1º passo', async () => {
+    await ligarFaixa(GESTOR, { 'GET /api/permutas/opcoes': { status: 409, corpo: { erro: 'Expediente não entra em permuta.' } } });
+    await userEvent.click(servicoDe('NUNES', 20));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Expediente não entra em permuta.');
+    expect(screen.getByText('Clique no serviço que sai.')).toBeInTheDocument();
+  });
+
+  it('o 2º clique abre a janela com os dois lados em texto, e sem motivo não grava; com motivo, grava e avisa', async () => {
+    const f = await ligarFaixa(GESTOR, { 'POST /api/permutas': { status: 201, corpo: { ...PENDENTE, numero: '14/2026', situacao: 'autorizada' } } });
+    const janela = await escolherOsDois();
+    const lados = within(janela.getByRole('list', { name: 'Os dois serviços' })).getAllByRole('listitem');
+    expect(lados[0]).toHaveTextContent(/CB TAVARES deixa .+, Pronto A → assume .+, Pronto A/);
+    expect(lados[1]).toHaveTextContent(/3º SGT NUNES deixa .+, Pronto A → assume .+, Pronto A/);
     expect(await janela.findByText('Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).')).toBeInTheDocument();
-    expect(janela.getByText(/CB TAVARES assume/)).toBeInTheDocument();
     const autorizar = janela.getByRole('button', { name: 'Registrar e autorizar' });
-    // sem o motivo, não grava
     expect(autorizar).toBeDisabled();
     await userEvent.type(janela.getByLabelText('Motivo (obrigatório)'), 'Compromisso de família');
     expect(autorizar).toBeEnabled();
     await userEvent.click(autorizar);
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/permutas')).toEqual({ alocacaoA: 'a-t14', alocacaoB: 'a-n20', motivo: 'Compromisso de família', comoGestor: 'autorizar' }));
     expect(await screen.findByText('Permuta nº 14/2026 autorizada.')).toBeInTheDocument();
+    // registrada, a faixa sai
+    await waitFor(() => expect(screen.queryByText('Agora o serviço do colega.')).toBeNull());
+  });
+
+  it('o gestor vê "Registrar e autorizar" e "Só registrar"; o escalante, "Registrar e enviar ao gestor"', async () => {
+    await ligarFaixa(GESTOR);
+    const g = await escolherOsDois();
+    expect(g.getByRole('button', { name: 'Registrar e autorizar' })).toBeInTheDocument();
+    expect(g.getByRole('button', { name: 'Só registrar' })).toBeInTheDocument();
+    expect(g.queryByRole('button', { name: 'Registrar e enviar ao gestor' })).toBeNull();
+  });
+
+  it('o escalante vê só "Registrar e enviar ao gestor"', async () => {
+    await ligarFaixa(EU_EXEMPLO);
+    const e = await escolherOsDois();
+    expect(e.getByRole('button', { name: 'Registrar e enviar ao gestor' })).toBeInTheDocument();
+    expect(e.queryByRole('button', { name: 'Registrar e autorizar' })).toBeNull();
+    expect(e.queryByRole('button', { name: 'Só registrar' })).toBeNull();
   });
 
   it('"Só registrar" manda o modo certo e avisa "registrada"', async () => {
-    const { f, janela } = await abrirJanela(GESTOR, { 'POST /api/permutas': { status: 201, corpo: { ...PENDENTE, numero: '15/2026' } } });
-    await escolherPar(janela);
+    const f = await ligarFaixa(GESTOR, { 'POST /api/permutas': { status: 201, corpo: { ...PENDENTE, numero: '15/2026' } } });
+    const janela = await escolherOsDois();
     await userEvent.type(janela.getByLabelText('Motivo (obrigatório)'), 'Curso');
     await userEvent.click(await waitFor(() => { const b = janela.getByRole('button', { name: 'Só registrar' }); if ((b as HTMLButtonElement).disabled) throw new Error('espera'); return b; }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/permutas')).toMatchObject({ comoGestor: 'so-registrar' }));
     expect(await screen.findByText('Permuta nº 15/2026 registrada.')).toBeInTheDocument();
   });
 
-  it('Registrar permuta mostra a recusa da conferência e não deixa gravar', async () => {
-    const { f, janela } = await abrirJanela(GESTOR, CONFERE({ pode: false, recusa: 'Não dá para registrar: SD NUNES não tem o cadastro de voluntário JES, que o serviço JES exige.', avisos: [], resumo: '' }));
-    await escolherPar(janela);
+  it('a janela mostra a recusa da conferência (a regra de alocação só aparece aqui) e não deixa gravar', async () => {
+    const f = await ligarFaixa(GESTOR, CONFERE({ pode: false, recusa: 'Não dá para registrar: SD NUNES não tem o cadastro de voluntário JES, que o serviço JES exige.', avisos: [], resumo: '' }));
+    const janela = await escolherOsDois();
     await userEvent.type(janela.getByLabelText('Motivo (obrigatório)'), 'Curso');
     expect(await janela.findByRole('alert')).toHaveTextContent('SD NUNES não tem o cadastro de voluntário JES, que o serviço JES exige.');
     expect(janela.getByRole('button', { name: 'Registrar e autorizar' })).toBeDisabled();
@@ -218,9 +262,117 @@ describe('Registrar permuta (6.85)', () => {
     expect(chamadasA(f, 'POST /api/permutas')).toBe(0);
   });
 
-  it('os serviços que já estão numa permuta não são oferecidos', async () => {
-    const { janela } = await abrirJanela(GESTOR);
-    await userEvent.selectOptions(janela.getByLabelText('Primeiro militar'), 'm-BRAGA');
-    expect(janela.getByText('Sem serviço neste mês')).toBeInTheDocument();
+  it('Trocar num lado volta a faixa àquele passo', async () => {
+    await ligarFaixa();
+    let janela = await escolherOsDois();
+    await userEvent.click(janela.getByRole('button', { name: /^Trocar o serviço de 3º SGT NUNES/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Agora o serviço do colega.')).toBeInTheDocument();
+    await userEvent.click(servicoDe('NUNES', 20));
+    janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+    await userEvent.click(janela.getByRole('button', { name: /^Trocar o serviço de CB TAVARES/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Clique no serviço que sai.')).toBeInTheDocument();
+  });
+
+  it('Esc no 2º passo volta ao 1º; Esc no 1º desliga; nada fica gravado', async () => {
+    const f = await ligarFaixa();
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    await userEvent.keyboard('{Escape}');
+    expect(await screen.findByText('Clique no serviço que sai.')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText('Clique no serviço que sai.')).toBeNull());
+    expect(chamadasA(f, 'POST /api/permutas')).toBe(0);
+  });
+
+  it('Cancelar na faixa faz o mesmo que Esc', async () => {
+    await ligarFaixa();
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(await screen.findByText('Clique no serviço que sai.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByText('Clique no serviço que sai.')).toBeNull());
+  });
+
+  it('ou procure pelo nome: escolher o militar mostra as plaquinhas, e só as que podem trocar são clicáveis', async () => {
+    await ligarFaixa();
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await FAIXA('Agora o serviço do colega.');
+    await userEvent.click(servicoDe('NUNES', 20));
+    const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+    await userEvent.click(janela.getByRole('button', { name: 'ou procure pelo nome' }));
+    await userEvent.type(janela.getByLabelText('Buscar por nome ou matrícula'), 'lim');
+    await userEvent.click(await janela.findByRole('button', { name: 'CB LIMA' }));
+    const placa = within(janela.getByRole('list', { name: 'Serviços de CB LIMA' })).getByRole('button');
+    expect(placa).toHaveAttribute('aria-disabled', 'true');
+    expect(placa).toHaveAttribute('title', 'Função diferente.');
+    // o NUNES pode: a plaquinha dele é clicável e troca o serviço do colega
+    await userEvent.clear(janela.getByLabelText('Buscar por nome ou matrícula'));
+    await userEvent.type(janela.getByLabelText('Buscar por nome ou matrícula'), 'nunes');
+    await userEvent.click(await janela.findByRole('button', { name: '3º SGT NUNES' }));
+    expect(within(janela.getByRole('list', { name: 'Serviços de 3º SGT NUNES' })).getByRole('button')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('no celular, depois do 1º clique a janela abre direto, pela procura pelo nome', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
+    try {
+      await ligarFaixa();
+      await userEvent.click(servicoDe('TAVARES', 14));
+      const janela = within(await screen.findByRole('dialog', { name: 'Registrar permuta' }));
+      // o colega ainda falta: a procura já está aberta, e os botões de gravar esperam
+      expect(janela.getByLabelText('Buscar por nome ou matrícula')).toBeInTheDocument();
+      expect(janela.getByText('Falta escolher o serviço do colega.')).toBeInTheDocument();
+      expect(janela.getByRole('button', { name: 'Registrar e autorizar' })).toBeDisabled();
+      await userEvent.type(janela.getByLabelText('Buscar por nome ou matrícula'), 'nunes');
+      await userEvent.click(await janela.findByRole('button', { name: '3º SGT NUNES' }));
+      await userEvent.click(within(janela.getByRole('list', { name: 'Serviços de 3º SGT NUNES' })).getByRole('button'));
+      expect(await janela.findByText('Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).')).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('o botão Permutas tem o tamanho dos outros e fica depois de Expandir grade', async () => {
+    entrar(EU_EXEMPLO);
+    const permutas = await botaoPermutas();
+    expect(permutas).toHaveAttribute('data-size', 'default');
+    const expandir = await screen.findByRole('button', { name: 'Expandir grade' });
+    expect(expandir.compareDocumentPosition(permutas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('os outros modos: ligar o modo Permutas desliga a faixa', async () => {
+    await ligarFaixa();
+    await userEvent.click(await botaoPermutas());
+    await waitFor(() => expect(screen.queryByText('Clique no serviço que sai.')).toBeNull());
+  });
+});
+
+describe('Permutar no painel do dia (6.85.1)', () => {
+  const PRONTO_A = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
+  const PAINEL_DO_TAVARES = {
+    militar: { militarId: 'm-TAVARES', posto: 'CB', nomeGuerra: 'TAVARES', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: true },
+    data: `${MES}-14`, afastamento: null, disponibilidade: [], choques: [], opcoes: [],
+    servicos: [{ alocacaoId: 'a-t14', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO_A, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],
+  };
+
+  it('Permutar no cartão do serviço liga a faixa já no passo do colega, com esse serviço como o que sai', async () => {
+    const f = simularApi({
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      [`GET /api/unidades/u-1sb/grade/${MES}`]: { status: 200, corpo: GRADE },
+      [`GET /api/unidades/u-1sb/permutas`]: { status: 200, corpo: [] },
+      [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-TAVARES/dias/${MES}-14`]: { status: 200, corpo: PAINEL_DO_TAVARES },
+      'GET /api/permutas/opcoes': { status: 200, corpo: [{ alocacaoId: 'a-n20', motivo: null }] },
+    });
+    abrir(`/grade?mes=${MES}&militar=m-TAVARES&dia=${MES}-14`);
+    const painel = within(await screen.findByRole('complementary', { name: 'Dia de CB TAVARES' }));
+    await userEvent.click(await painel.findByRole('button', { name: 'Permutar' }));
+    expect(await screen.findByText('Agora o serviço do colega.')).toBeInTheDocument();
+    expect(String(f.mock.calls.map(([e]) => String(e)).filter((u) => u.includes('/api/permutas/opcoes')).at(-1))).toContain('alocacaoId=a-t14');
+    // o painel do dia saiu, e o serviço escolhido para sair está marcado
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Dia de CB TAVARES' })).toBeNull());
+    expect(within(screen.getByRole('group', { name: /TAVARES, dia 14:/ })).getByRole('button')).toHaveAttribute('data-sai');
   });
 });

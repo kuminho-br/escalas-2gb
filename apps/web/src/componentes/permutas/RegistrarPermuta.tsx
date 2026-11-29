@@ -1,40 +1,57 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BlocoDaGrade, LinhaDaGrade, NovaPermuta } from 'contratos';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { mesPorExtenso } from 'contratos';
+import { CircleAlert, CircleCheck, Search } from 'lucide-react';
 import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { conferirPermuta, registrarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
-import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
+import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
-import { mesPorExtenso } from 'contratos';
+import { estiloDaCor } from '@/lib/cores';
+import { normalizarBusca } from '@/lib/texto';
+import { cn } from '@/lib/utils';
+import { motivoDoQueNaoVeio, type MotivosDaTroca } from './escolha-da-permuta';
+import { diaCurto } from './situacao';
 
-const DIA_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const hora = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
 const nomeDe = (l: LinhaDaGrade) => `${l.posto} ${l.nomeGuerra}`;
 
-type Servico = { alocacaoId: string; data: string; texto: string };
+type Servico = { alocacaoId: string; data: string; bloco: BlocoDaGrade; linha: LinhaDaGrade };
+/** "qui 3, Pronto A" */
+const textoDe = (s: Servico) => `${diaCurto(s.data)}, ${s.bloco.servico.nome} ${s.bloco.letra}`;
 
-/** Os serviços que o militar pode deixar: os do mês que ainda não estão numa permuta (o do expediente sem escala a API recusa). */
+/** Os serviços do mês de um militar (os dele numa permuta já feita ficam de fora: a marca está na Grade). */
 function servicosDe(l: LinhaDaGrade): Servico[] {
   return Object.entries(l.dias)
-    .flatMap(([data, blocos]) => blocos.filter((b: BlocoDaGrade) => !b.permuta).map((b) => ({ b, data })))
-    .sort((x, y) => x.data.localeCompare(y.data) || x.b.inicio.localeCompare(y.b.inicio))
-    .map(({ b, data }) => {
-      const [a, m, d] = data.split('-').map(Number) as [number, number, number];
-      return { alocacaoId: b.alocacaoId, data, texto: `${DIA_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]} ${d}, ${hora(b.inicio)}–${hora(b.fim)} · ${b.servico.nome} ${b.letra}` };
-    });
+    .flatMap(([data, blocos]) => blocos.filter((b) => !b.permuta).map((bloco) => ({ alocacaoId: bloco.alocacaoId, data, bloco, linha: l })))
+    .sort((x, y) => x.data.localeCompare(y.data) || x.bloco.inicio.localeCompare(y.bloco.inicio));
 }
 
 /**
- * "Registrar permuta" (6.85): pede os dois militares e o serviço que cada um deixa; embaixo mostra quem assume o quê e a conferência das regras (a cada mudança), e o motivo obrigatório.
- * Os botões são os do papel: o gestor vê "Registrar e autorizar" e "Só registrar"; o escalante, "Registrar e enviar ao gestor". Uma recusa na conferência desabilita os botões e a frase aparece.
+ * "Registrar permuta" (6.85, refeita na 6.85.1): abre com os dois serviços já escolhidos na Grade, cada lado em texto com "Trocar". "ou procure pelo nome" é o outro caminho para o serviço do colega:
+ * o militar pelo nome ou matrícula e os serviços dele do mês em plaquinhas (só as que podem trocar são clicáveis; as outras trazem o motivo na dica). Embaixo, a conferência das regras (a cada mudança)
+ * e o motivo obrigatório. Os botões são os do papel: o gestor vê "Registrar e autorizar" e "Só registrar"; o escalante, "Registrar e enviar ao gestor". Uma recusa na conferência desabilita os botões.
  */
-export function RegistrarPermuta({ mes, linhas, gestor, aoFechar }: { mes: string; linhas: LinhaDaGrade[]; gestor: boolean; aoFechar: () => void }) {
+export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, aoTrocar, aoEscolherColega, aoFechar, aoRegistrada }: {
+  mes: string;
+  linhas: LinhaDaGrade[];
+  gestor: boolean;
+  /** o serviço que sai, escolhido na Grade */
+  sai: string;
+  /** o serviço do colega; nulo quando ainda falta (no celular a janela abre antes dele) */
+  colega: string | null;
+  /** os motivos das opções do serviço que sai: o que a procura pelo nome habilita */
+  motivos: MotivosDaTroca | null;
+  /** "Trocar" num lado: a Grade volta àquele passo */
+  aoTrocar: (lado: 'sai' | 'colega') => void;
+  aoEscolherColega: (alocacaoId: string) => void;
+  aoFechar: () => void;
+  aoRegistrada: () => void;
+}) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
@@ -44,52 +61,55 @@ export function RegistrarPermuta({ mes, linhas, gestor, aoFechar }: { mes: strin
     const antes = porMilitar.get(l.militarId);
     porMilitar.set(l.militarId, antes ? { ...antes, dias: Object.fromEntries([...new Set([...Object.keys(antes.dias), ...Object.keys(l.dias)])].map((d) => [d, [...(antes.dias[d] ?? []), ...(l.dias[d] ?? [])]])) } : l);
   }
-  const ordenadas = [...porMilitar.values()].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'));
-  const [lado, setLado] = useState<[{ militarId: string; alocacaoId: string }, { militarId: string; alocacaoId: string }]>([{ militarId: '', alocacaoId: '' }, { militarId: '', alocacaoId: '' }]);
+  const militares = [...porMilitar.values()].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'));
+  const todos = new Map<string, Servico>(militares.flatMap((l) => [...servicosDe(l), ...Object.entries(l.dias).flatMap(([data, bs]) => bs.filter((b) => b.permuta).map((bloco) => ({ alocacaoId: bloco.alocacaoId, data, bloco, linha: l }))) ].map((s) => [s.alocacaoId, s] as const)));
+  const a = todos.get(sai);
+  const b = colega ? todos.get(colega) : undefined;
+
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
-  const linhaDe = (id: string) => ordenadas.find((l) => l.militarId === id);
-  const escolher = (k: 0 | 1, parte: Partial<(typeof lado)[0]>) => setLado((antes) => antes.map((x, i) => (i === k ? { ...x, ...parte } : x)) as typeof lado);
-  const pronto = lado[0].alocacaoId !== '' && lado[1].alocacaoId !== '';
+  const [procurando, setProcurando] = useState(colega === null);
+  const [texto, setTexto] = useState('');
+  const [militarDaBusca, setMilitarDaBusca] = useState<string | null>(null);
+  const pronto = !!a && !!b;
   // a conferência a cada mudança dos dois serviços; nunca grava
-  const conferencia = useQuery({ queryKey: ['permutas', 'conferir', lado[0].alocacaoId, lado[1].alocacaoId], queryFn: () => conferirPermuta(lado[0].alocacaoId, lado[1].alocacaoId), enabled: pronto, gcTime: 0, staleTime: 0, retry: false });
+  const conferencia = useQuery({ queryKey: ['permutas', 'conferir', sai, colega], queryFn: () => conferirPermuta(sai, colega!), enabled: pronto, gcTime: 0, staleTime: 0, retry: false });
   const c = conferencia.data;
   const podeGravar = pronto && !!c?.pode && motivo.trim().length >= 3 && !salvando;
 
   const gravar = travar(async (comoGestor: NovaPermuta['comoGestor']) => {
     setErro(null);
     try {
-      const p = await registrarPermuta(queryClient, { alocacaoA: lado[0].alocacaoId, alocacaoB: lado[1].alocacaoId, motivo: motivo.trim(), ...(comoGestor ? { comoGestor } : {}) });
+      const p = await registrarPermuta(queryClient, { alocacaoA: sai, alocacaoB: colega!, motivo: motivo.trim(), ...(comoGestor ? { comoGestor } : {}) });
       avisar({ texto: p.situacao === 'autorizada' ? `Permuta nº ${p.numero} autorizada.` : `Permuta nº ${p.numero} registrada.` });
-      aoFechar();
+      aoRegistrada();
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
   });
 
-  const seletor = (k: 0 | 1, rotulo: string) => {
-    const l = linhaDe(lado[k].militarId);
-    const servicos = l ? servicosDe(l) : [];
-    // o outro lado não repete o militar
-    const outro = lado[k === 0 ? 1 : 0].militarId;
-    return (
-      <div className="grid gap-2">
-        <span className="text-sm font-medium text-apagado">{rotulo}</span>
-        <Selecao aria-label={rotulo} value={lado[k].militarId} onChange={(e) => escolher(k, { militarId: e.target.value, alocacaoId: '' })}>
-          <option value="">Escolha o militar</option>
-          {ordenadas.filter((x) => x.militarId !== outro).map((x) => <option key={x.militarId} value={x.militarId}>{nomeDe(x)}</option>)}
-        </Selecao>
-        <Selecao aria-label={`Serviço que ${k === 0 ? 'o primeiro' : 'o segundo'} deixa`} value={lado[k].alocacaoId} disabled={!l} onChange={(e) => escolher(k, { alocacaoId: e.target.value })}>
-          <option value="">{l ? (servicos.length ? 'Serviço que ele deixa' : 'Sem serviço neste mês') : 'Escolha o militar antes'}</option>
-          {servicos.map((s) => <option key={s.alocacaoId} value={s.alocacaoId}>Deixa: {s.texto}</option>)}
-        </Selecao>
-      </div>
-    );
-  };
-  const a = linhaDe(lado[0].militarId);
-  const b = linhaDe(lado[1].militarId);
-  const sa = a && servicosDe(a).find((s) => s.alocacaoId === lado[0].alocacaoId);
-  const sb = b && servicosDe(b).find((s) => s.alocacaoId === lado[1].alocacaoId);
+  // a procura pelo nome: nome de guerra ou matrícula (só os dígitos), sem acento nem maiúscula; o militar que sai não entra
+  const procura = normalizarBusca(texto);
+  const digitos = /^[\d.\-\s]+$/.test(procura) ? procura.replace(/\D/g, '') : '';
+  const achados = procura
+    ? militares.filter((l) => l.militarId !== a?.linha.militarId && (normalizarBusca(l.nomeGuerra).includes(procura) || (digitos !== '' && l.matricula.replace(/\D/g, '').includes(digitos)))).slice(0, 6)
+    : [];
+  const doBuscado = militarDaBusca ? porMilitar.get(militarDaBusca) : undefined;
+
+  const lado = (rotulo: 'sai' | 'colega', quem: Servico | undefined, recebe: Servico | undefined) => (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="min-w-0 flex-1 text-corpo">
+        {quem ? (
+          <>
+            <b>{nomeDe(quem.linha)}</b> deixa {textoDe(quem)} <span aria-hidden>→</span> assume {recebe ? textoDe(recebe) : <span className="text-apagado">o serviço do colega</span>}
+          </>
+        ) : (
+          <span className="text-apagado">Falta escolher o serviço do colega.</span>
+        )}
+      </p>
+      {quem && <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" aria-label={`Trocar o serviço de ${nomeDe(quem.linha)}`} onClick={() => aoTrocar(rotulo)}>Trocar</Button>}
+    </li>
+  );
 
   return (
     <Dialog open onOpenChange={(aberto) => !aberto && aoFechar()}>
@@ -98,15 +118,67 @@ export function RegistrarPermuta({ mes, linhas, gestor, aoFechar }: { mes: strin
           <DialogTitle>Registrar permuta</DialogTitle>
           <DialogDescription>{mesPorExtenso(mes)}. Os dois serviços trocam de dono.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {seletor(0, 'Primeiro militar')}
-          {seletor(1, 'Segundo militar')}
-        </div>
-        {pronto && a && b && sa && sb && (
-          <p className="text-corpo">
-            {nomeDe(a)} assume <b>{sb.texto.split(' · ')[0]}</b>. {nomeDe(b)} assume <b>{sa.texto.split(' · ')[0]}</b>.
-          </p>
+        <ul aria-label="Os dois serviços" className="grid gap-2">
+          {lado('sai', a, b)}
+          {b || colega === null ? lado('colega', b, a) : null}
+        </ul>
+
+        {!procurando ? (
+          <div>
+            <Button type="button" variant="link" className="h-auto p-0" onClick={() => setProcurando(true)}>ou procure pelo nome</Button>
+          </div>
+        ) : (
+          <div className="grid gap-2 rounded-lg border border-linha p-3">
+            <Label htmlFor="registrar-busca">Buscar por nome ou matrícula</Label>
+            <div className="relative">
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-apagado" />
+              <Input id="registrar-busca" type="search" className="pl-9" value={texto} onChange={(e) => { setTexto(e.target.value); setMilitarDaBusca(null); }} autoFocus={colega === null} />
+            </div>
+            {procura && !doBuscado && (
+              achados.length > 0 ? (
+                <ul aria-label="Militares achados" className="flex flex-wrap gap-1.5">
+                  {achados.map((l) => (
+                    <li key={l.militarId}>
+                      <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" onClick={() => setMilitarDaBusca(l.militarId)}>{nomeDe(l)}</Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-apagado">Ninguém com esse nome ou matrícula.</p>
+              )
+            )}
+            {doBuscado && (
+              <div className="grid gap-1.5">
+                <p className="text-sm text-apagado">Serviços de {nomeDe(doBuscado)} em {mesPorExtenso(mes)}:</p>
+                {servicosDe(doBuscado).length === 0 && <p className="text-sm text-apagado">Sem serviço neste mês.</p>}
+                <ul aria-label={`Serviços de ${nomeDe(doBuscado)}`} className="flex flex-wrap gap-1.5">
+                  {servicosDe(doBuscado).map((s) => {
+                    const motivoDaPlaca = motivos === null ? 'Escolha antes o serviço que sai.' : motivos.has(s.alocacaoId) ? motivos.get(s.alocacaoId)! : motivoDoQueNaoVeio(s.bloco.servico.nome);
+                    const livre = motivoDaPlaca === null;
+                    const marcada = s.alocacaoId === colega;
+                    return (
+                      <li key={s.alocacaoId}>
+                        <button
+                          type="button"
+                          aria-label={livre ? `${textoDe(s)}` : `${textoDe(s)}: não pode trocar. ${motivoDaPlaca}`}
+                          aria-disabled={livre ? undefined : true}
+                          aria-pressed={livre ? marcada : undefined}
+                          title={livre ? undefined : motivoDaPlaca!}
+                          onClick={() => (livre ? aoEscolherColega(s.alocacaoId) : undefined)}
+                          className={cn('relative inline-flex min-h-8 items-center gap-1.5 rounded-controle border px-2 font-cond text-corpo font-semibold max-sm:min-h-11', livre ? (marcada ? 'border-tinta bg-passa' : 'border-encaixe hover:border-tinta hover:bg-passa') : 'escolha-placa-travada cursor-help border-linha text-apagado')}
+                        >
+                          <span aria-hidden className="h-[18px] w-5 rounded-sm" style={estiloDaCor(s.bloco.servico.cor)} />
+                          {diaCurto(s.data)} · {s.bloco.letra}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
+
         {pronto && (
           <ul aria-label="Conferência" className="grid gap-1.5 text-sm">
             {conferencia.isPending && <li className="text-apagado">Conferindo…</li>}
@@ -126,14 +198,14 @@ export function RegistrarPermuta({ mes, linhas, gestor, aoFechar }: { mes: strin
         </div>
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         <DialogFooter className="gap-2 sm:justify-end">
-          <Button type="button" variant="discreto" onClick={aoFechar}>Cancelar</Button>
+          <Button type="button" variant="discreto" className="max-sm:min-h-11" onClick={aoFechar}>Cancelar</Button>
           {gestor ? (
             <>
-              <Button type="button" variant="secundario" disabled={!podeGravar} onClick={() => void gravar('so-registrar')}>Só registrar</Button>
-              <Button type="button" disabled={!podeGravar} onClick={() => void gravar('autorizar')}>Registrar e autorizar</Button>
+              <Button type="button" variant="secundario" className="max-sm:min-h-11" disabled={!podeGravar} onClick={() => void gravar('so-registrar')}>Só registrar</Button>
+              <Button type="button" className="max-sm:min-h-11" disabled={!podeGravar} onClick={() => void gravar('autorizar')}>Registrar e autorizar</Button>
             </>
           ) : (
-            <Button type="button" disabled={!podeGravar} onClick={() => void gravar(undefined)}>Registrar e enviar ao gestor</Button>
+            <Button type="button" className="max-sm:min-h-11" disabled={!podeGravar} onClick={() => void gravar(undefined)}>Registrar e enviar ao gestor</Button>
           )}
         </DialogFooter>
       </DialogContent>
