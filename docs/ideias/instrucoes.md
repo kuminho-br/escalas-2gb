@@ -27,7 +27,8 @@ Um módulo novo, com foco em aprendizado, em três áreas:
 7. **Quem faltou:** o efetivo previsto é o da escala do dia. Quem não foi fica ausente, com o motivo, conforme o caso.
 8. **Adjunto que não registra:** o dia fica "sem registro" no painel. Nada mais.
 9. **O envio de fotos de comprovação fica fora da primeira etapa.** A estrutura deixa o lugar pronto.
-10. **O painel está aprovado** e é modelado aqui. **O quiz da semana está aprovado,** mas será projetado mais à frente.
+10. **O afastado** (licença, férias) previsto na escala sai sozinho das contas de leitura e de participação do painel.
+11. **O painel está aprovado** e é modelado aqui. **O quiz da semana está aprovado,** mas será projetado mais à frente.
 
 ### Como está hoje
 
@@ -59,13 +60,12 @@ Mostra, por unidade e semana, e nunca guarda dado próprio (tudo sai das tabelas
 
 ## Perguntas em aberto
 
-1. **Como a SICT entra nos níveis de acesso:** o "gestor" já existe; o "auxiliar administrativo" é um nível novo, uma função, ou o escalante da unidade?
-2. **O afastado** (licença, férias) sai das contas do painel sozinho? A DESIGN propôs que sim, a confirmar.
-3. **Limite do depósito:** tamanho e tipos de arquivo aceitos no material (decisão técnica, da PLANEJAMENTO com a DESENVOLVIMENTO).
+1. **Como a SICT entra nos níveis de acesso:** o gestor já existe; como o auxiliar administrativo ganha o poder de cadastrar o cronograma ainda não está definido. Depende da ontologia da estrutura organizacional (sessão DOMÍNIO). Até lá, o plano não deve fixar a regra: cadastrar o cronograma fica com o gestor, e o auxiliar entra quando a estrutura for definida.
+2. **Limite do depósito:** tamanho e tipos de arquivo aceitos no material (decisão técnica, da PLANEJAMENTO com a DESENVOLVIMENTO).
 
 ## Mockups
 
-A DESIGN desenhou as telas (militar, adjunto de dia, responsável e painel, no computador e no celular) na área "Instrução do dia" do Manual de Identidade Visual e em `docs/telas/refatoracao/instrucoes/` (branch `docs-manual-instrucoes`). Estão em revisão pelo usuário; a DESIGN marca como aprovada.
+**Aprovados pelo usuário na versão 2 (28/11/2026).** A DESIGN desenhou as telas no computador e no celular: militar ("Esta semana"), adjunto de dia ("Registrar a instrução de hoje", com o horário e quem ministrou, e a lista de quem estava de serviço nesse horário), SICT ("Cronograma") e painel, além do cartão na tela inicial em três estados. Estão na área "Instrução do dia" do Manual de Identidade Visual e em `docs/telas/refatoracao/instrucoes/`, na branch `docs-manual-instrucoes-v2`. O mockup é guia, não gabarito: as propostas da DESIGN vêm marcadas na própria página.
 
 ## Para o Laboratório
 
