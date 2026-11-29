@@ -1,0 +1,150 @@
+/* Área "Quiz" do Manual (módulo Instruções): a competição ao vivo no fim da instrução, o acervo por tema, a carga da planilha e as estatísticas.
+   A peça principal é a simulação: três telas ligadas (o celular de quem conduz, o celular de um militar e a tela projetada) que andam juntas.
+   A marca do quiz é o manômetro: cada guarnição é uma equipe, e os acertos sobem a pressão da linha dela (proposta da DESIGN). */
+
+.qz-palco{display:grid;grid-template-columns:300px 300px minmax(0,1fr);gap:20px;align-items:start}
+.qz-palco figure{margin:0;min-width:0}
+.qz-palco figcaption,.qz-legenda{margin-top:8px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+@media (max-width:1180px){.qz-palco{grid-template-columns:300px 300px}.qz-palco .proj{grid-column:1 / -1}}
+@media (max-width:700px){.qz-palco{grid-template-columns:minmax(0,300px);justify-content:center}}
+
+/* os celulares */
+.qz-cel{position:relative;display:flex;flex-direction:column;height:600px;padding:14px;border:1px solid var(--pg-linha);border-radius:22px;background:var(--fundo);color:var(--tinta);color-scheme:light;overflow:hidden}
+.qz-cel :focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.qz-cel h3,.qz-cel h4,.qz-cel p,.qz-cel ul{margin:0}
+.qz-cel ul{list-style:none;padding:0}
+.qz-topo{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--linha);font-size:var(--t13);color:var(--apagado)}
+.qz-topo b{color:var(--tinta);font:600 var(--t15)/18px var(--cond)}
+.qz-topo .eq{margin-left:auto}
+.qz-meio{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding-top:12px;min-height:0}
+.qz-grande{font:600 26px/30px var(--cond);text-wrap:balance}
+.qz-sub{font-size:var(--t15);line-height:22px;color:var(--apagado)}
+.qz-eq{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--raio);background:var(--superficie);border:1px solid var(--linha);font:600 var(--t13)/20px var(--texto);color:var(--tinta)}
+.qz-eq i{width:8px;height:8px;border-radius:50%;background:var(--eq)}
+
+/* as alternativas: letra, forma e cor, para quem não distingue cor */
+.qz-alts{display:grid;gap:8px}
+.qz-alt{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 12px;border:0;border-radius:10px;background:var(--alt);color:#fff;font:600 var(--t15)/19px var(--texto);text-align:left;cursor:pointer;box-shadow:0 3px 0 color-mix(in srgb,var(--alt) 60%,#000)}
+.qz-alt:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--alt) 60%,#000)}
+.qz-alt .forma{flex:none;width:22px;height:22px;display:grid;place-items:center}
+.qz-alt .forma svg{width:20px;height:20px;fill:#fff}
+.qz-alt[disabled]{cursor:default;opacity:.35;box-shadow:none}
+.qz-alt.minha{opacity:1;outline:3px solid var(--tinta);outline-offset:2px}
+.qz-tempo{height:8px;border-radius:4px;background:var(--linha);overflow:hidden}
+.qz-tempo i{display:block;height:100%;background:var(--tinta);transition:width .25s linear}
+.qz-tempo.pouco i{background:var(--alerta)}
+.qz-resultado{display:grid;gap:10px;justify-items:center;text-align:center}
+.qz-selo{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;color:#fff}
+.qz-selo svg{width:48px;height:48px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.qz-selo.certo{background:#2F8F5B}
+.qz-selo.errado{background:var(--alerta)}
+.qz-pontos{font:700 34px/1 var(--cond)}
+.qz-seq{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:14px;background:var(--pendencia-fundo);color:var(--pendencia);font:600 var(--t13)/18px var(--texto)}
+
+/* o celular de quem conduz */
+.qz-acao{display:grid;gap:8px;margin-top:auto}
+.qz-acao .botao{min-height:52px;font-size:var(--t17)}
+.qz-estado{display:grid;gap:6px;padding:12px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie)}
+.qz-estado .linha{display:flex;justify-content:space-between;font-size:var(--t13);color:var(--apagado)}
+.qz-estado .linha b{color:var(--tinta);font-weight:600}
+.qz-sala{display:flex;flex-wrap:wrap;gap:4px}
+.qz-sala li{padding:2px 6px;border-radius:4px;background:var(--passa);font:500 var(--t13)/18px var(--cond)}
+.qz-sala li.fora{color:var(--apagado);text-decoration:line-through}
+
+/* a tela projetada (16:9): escura, letras grandes, medidas em relação à largura */
+.qz-proj{container:proj/inline-size;position:relative;aspect-ratio:16/9;width:100%;border-radius:10px;background:#141A22;color:#F2F4F7;overflow:hidden;color-scheme:dark}
+.qz-proj > div{position:absolute;inset:0;display:flex;flex-direction:column;padding:3.2cqw 4cqw}
+.qz-proj h3,.qz-proj h4,.qz-proj p,.qz-proj ul{margin:0}
+.qz-proj ul{list-style:none;padding:0}
+.qz-pcab{display:flex;align-items:baseline;gap:2cqw;font:500 max(11px,1.5cqw)/1.2 var(--texto);color:#A9B3C1}
+.qz-pcab b{font:600 max(13px,1.9cqw)/1 var(--cond);color:#F2F4F7}
+.qz-pcab .dir{margin-left:auto}
+.qz-pq{margin-top:2.4cqw;font:600 3.6cqw/1.15 var(--cond);text-wrap:balance;max-width:80%}
+.qz-relogio{position:absolute;right:4cqw;top:6.5cqw;width:9cqw;height:9cqw}
+.qz-relogio svg{width:100%;height:100%;transform:rotate(-90deg)}
+.qz-relogio circle{fill:none;stroke-width:5}
+.qz-relogio .fundo{stroke:#2C3542}
+.qz-relogio .arco{stroke:#F2F4F7;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.qz-relogio.pouco .arco{stroke:#E5484D}
+.qz-relogio b{position:absolute;inset:0;display:grid;place-items:center;font:700 3.4cqw/1 var(--cond)}
+.qz-palts{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw}
+.qz-palt{display:flex;align-items:center;gap:1.4cqw;min-height:6.4cqw;padding:0 1.6cqw;border-radius:.8cqw;background:var(--alt);font:600 max(12px,1.9cqw)/1.2 var(--texto)}
+.qz-palt svg{width:2.4cqw;height:2.4cqw;fill:#fff;flex:none}
+.qz-palt.apaga{opacity:.25}
+.qz-palt .n{margin-left:auto;font:700 2.4cqw/1 var(--cond)}
+.qz-palt .barra{position:relative;flex:1;height:1.2cqw;border-radius:.6cqw;background:rgba(255,255,255,.18);overflow:hidden}
+.qz-palt .barra i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:.6cqw}
+.qz-contador{margin-top:1.4cqw;font:500 max(12px,1.6cqw)/1 var(--texto);color:#A9B3C1}
+.qz-contador b{color:#F2F4F7;font:700 max(15px,2.2cqw)/1 var(--cond)}
+
+/* o manômetro de cada guarnição: a pressão sobe com os acertos da equipe */
+.qz-equipes{display:grid;gap:1.6cqw;margin-top:2.4cqw}
+.qz-linha{display:grid;grid-template-columns:14cqw minmax(0,1fr) 9cqw;align-items:center;gap:1.6cqw}
+.qz-linha b{font:600 2.2cqw/1 var(--cond)}
+.qz-linha small{display:block;margin-top:.4cqw;font:400 max(10px,1.2cqw)/1 var(--texto);color:#A9B3C1}
+.qz-mang{position:relative;height:3cqw;border-radius:1.5cqw;background:#232B36;box-shadow:inset 0 0 0 .25cqw #2E3845;overflow:hidden}
+.qz-mang i{position:absolute;inset:.45cqw auto .45cqw .45cqw;border-radius:1.2cqw;background:linear-gradient(90deg,#6F1414,#C23B2F 70%,#FF8A3D);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.qz-mang .marcas{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.12) calc(10% - 1px) 10%)}
+.qz-linha .psi{text-align:right;font:700 max(16px,2.6cqw)/1 var(--cond)}
+.qz-linha .psi small{text-align:right}
+.qz-top{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1cqw;margin-top:auto}
+.qz-top li{padding:1cqw 1.2cqw;border-radius:.8cqw;background:#1D2530;font:500 max(11px,1.3cqw)/1.3 var(--texto);color:#A9B3C1}
+.qz-top li b{display:block;font:600 max(13px,1.9cqw)/1.1 var(--cond);color:#F2F4F7}
+.qz-top li .pos{font:700 max(11px,1.4cqw)/1 var(--cond);color:#FF8A3D}
+.qz-podio{margin-top:auto;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:1.6cqw}
+.qz-degrau{display:grid;justify-items:center;gap:.8cqw;text-align:center}
+.qz-degrau b{font:600 2.4cqw/1 var(--cond)}
+.qz-degrau small{font:400 max(11px,1.3cqw)/1 var(--texto);color:#A9B3C1}
+.qz-degrau .bloco{width:100%;display:grid;place-items:center;border-radius:.8cqw .8cqw 0 0;background:#232B36;font:700 4cqw/1 var(--cond);color:#FF8A3D}
+.qz-espera-lista{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2cqw;margin-top:2.6cqw}
+.qz-espera-lista h4{font:600 2cqw/1 var(--cond);margin-bottom:1cqw}
+.qz-espera-lista li{font:500 max(12px,1.5cqw)/1.6 var(--cond);color:#C9D1DC}
+
+/* a simulação: os comandos de fora das telas */
+.qz-sim{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.qz-sim .nota{font-size:var(--t13);color:var(--pg-apagado)}
+
+/* acervo, carga e estatísticas (peças paradas) */
+.qz-solta{padding:16px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--fundo);color:var(--tinta);color-scheme:light}
+.qz-solta h3,.qz-solta h4,.qz-solta p,.qz-solta ul{margin:0}
+.qz-solta ul{list-style:none;padding:0}
+.qz-acervo{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start}
+.qz-arvore{padding:8px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);font-size:var(--t15)}
+.qz-arvore li{padding:6px 8px;border-radius:var(--raio)}
+.qz-arvore li.sub{padding-left:24px}
+.qz-arvore li.sub2{padding-left:40px}
+.qz-arvore li.atual{background:var(--passa);font-weight:600;box-shadow:inset 3px 0 0 var(--vinho)}
+.qz-arvore small{color:var(--apagado);margin-left:4px}
+.qz-tema{display:grid;gap:12px}
+.qz-tema > header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.qz-tema > header h4{margin-right:auto;font:600 var(--t20)/26px var(--cond)}
+.qz-baralhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.qz-baralho{position:relative;padding:12px 12px 12px 14px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);box-shadow:3px 3px 0 -1px var(--superficie),3px 3px 0 0 var(--linha),6px 6px 0 -1px var(--superficie),6px 6px 0 0 var(--linha)}
+.qz-baralho b{display:block;font:600 var(--t17)/22px var(--cond)}
+.qz-baralho small{display:block;font-size:var(--t13);color:var(--apagado)}
+.qz-baralho .etiqueta{margin-top:8px}
+.qz-docs li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);font-size:var(--t15)}
+.qz-docs li + li{margin-top:6px}
+.qz-docs .i{width:18px;height:18px;color:var(--vinho)}
+.qz-de-baixo{padding:10px 12px;border:1px dashed var(--encaixe);border-radius:var(--raio-sup);font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.qz-de-baixo b{color:var(--tinta)}
+.qz-carga{display:grid;gap:12px;max-width:640px;padding:18px;border-radius:var(--raio-sup);background:var(--superficie);box-shadow:var(--por-cima)}
+.qz-carga h4{font:600 var(--t20)/26px var(--cond)}
+.qz-tabela{width:100%;border-collapse:collapse;font-size:var(--t13);line-height:18px}
+.qz-tabela th,.qz-tabela td{padding:6px 8px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
+.qz-tabela th{color:var(--apagado);font-weight:500}
+.qz-tabela .erro td{background:var(--alerta-fundo);color:var(--alerta)}
+.qz-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.qz-card{padding:14px 16px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.qz-card h4{font:600 var(--t17)/22px var(--cond);margin-bottom:10px}
+.qz-acerto li{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;align-items:center;gap:10px;padding:5px 0;font-size:var(--t15)}
+.qz-acerto .b{height:10px;border-radius:5px;background:var(--linha);overflow:hidden}
+.qz-acerto .b i{display:block;height:100%;background:var(--tinta)}
+.qz-acerto .b i.baixo{background:var(--alerta)}
+.qz-acerto span:last-child{text-align:right;font-weight:600}
+.qz-erros li{padding:8px 0;border-top:1px solid var(--linha);font-size:var(--t15);line-height:20px}
+.qz-erros li:first-child{border-top:0}
+.qz-erros small{display:block;font-size:var(--t13);color:var(--apagado)}
+.qz-pr{display:inline-block;margin-right:4px;padding:0 6px;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font:600 var(--t13)/18px var(--texto)}
+@media (max-width:760px){.qz-acervo,.qz-stats{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.qz-mang i,.qz-tempo i,.qz-relogio .arco{transition:none}}
