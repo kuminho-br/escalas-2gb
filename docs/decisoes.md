@@ -157,3 +157,8 @@ Siglas dos documentos:
 | 28/11/2026 | "Adicionar serviço" (Grade): a vaga escolhida passa a ser guardada pela vaga (guarnição e função), não pela posição na lista. |
 | 28/11/2026 | "Dias da cota" vira um calendário pequeno e flutuante do mês: clicar num dia abre ali o controle "− n +" com o número no dia, o "−" até zero tira a meta, no topo "Metas: X de Y" e "Copiar do mês anterior", fim de semana e feriado marcados, clicar fora fecha, e o máximo vai junto. A auditoria de cota_dia passa a guardar a unidade. |
 | 28/11/2026 | Menu: "Oficiais" vira "Escala dos oficiais". Cabeçalho: o botão ao lado das unidades mostra só a unidade em que a pessoa está e as de baixo, não a árvore toda desde o CBMPE (há usuários que não sobem até a raiz). |
+| 28/11/2026 | Instrução do dia (28/11, decidido com o usuário): o cronograma é cadastrado pelo responsável da SICT (gestor e auxiliar administrativo; o auxiliar entra quando a estrutura organizacional for definida pelo DOMÍNIO). Quem ministra é texto livre, não militar do cadastro. |
+| 28/11/2026 | Instrução do dia: o material é arquivo ou link. O depósito de arquivos entra na primeira etapa e serve também às fotos e ao Acervo depois. |
+| 28/11/2026 | Instrução do dia: o militar lê o material e marca que leu (quem não tem conta, a SICT registra por ele). A participação é de quem estava de serviço no horário informado pelo adjunto, com a escala do dia; o afastado sai sozinho das contas. |
+| 28/11/2026 | Instrução do dia: o adjunto de dia é a vaga do Apoio Operacional Aquartelado (RN-96). Adjunto que não registra deixa o dia "sem registro" no painel, e nada trava. |
+| 28/11/2026 | Instrução do dia: fotos de comprovação, Acervo e Quiz ficam fora da primeira etapa. |
