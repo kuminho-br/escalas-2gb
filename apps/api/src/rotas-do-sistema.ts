@@ -22,6 +22,7 @@ import { rotasImportacao } from './importacao/rotas.ts';
 import { rotasEfetivo } from './efetivo/rotas.ts';
 import { rotasOficiais } from './oficiais/rotas.ts';
 import { rotasInstrucoes } from './instrucoes/rotas.ts';
+import { rotasAjuda } from './ajuda/rotas.ts';
 import { rotasPermutas } from './permutas/rotas.ts';
 import { rotasEscalaDoMes } from './escala/rotas.ts';
 import { rotasGrade } from './grade/rotas.ts';
@@ -58,6 +59,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasEscalaDoMes(comAuth));
   app.route(prefixo, rotasPermutas(comAuth));
   app.route(prefixo, rotasInstrucoes(comAuth));
+  app.route(prefixo, rotasAjuda(comAuth));
   app.route(prefixo, rotasVisualizacao({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasAvisos({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasEfetivo(comAuth));

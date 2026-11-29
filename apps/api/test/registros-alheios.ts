@@ -85,10 +85,12 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     // o Laboratório (/api/lab) tem a varredura dele, em laboratorio-isolamento.test.ts: aqui valem as rotas do real
     if (r.method === 'ALL' || !r.path.startsWith('/api/') || r.path.startsWith('/api/lab/')) continue;
     if (!(r.path.includes(':u') || r.path.includes(':id'))) continue;
+    // a leitura da ajuda (6.91) é de qualquer conta com sessão (não é dado sensível, e quem só consulta a unidade também vê a Grade): só a escrita é da gestão da unidade
+    if (r.method === 'GET' && r.path === '/api/unidades/:u/ajuda') continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     const recurso = /^\/api\/([a-z-]+)\/:id/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
-    const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados');
+    const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });
   }
   return rotas;
