@@ -47,13 +47,13 @@
 **Arquivos:**
 - Modificar: `pacotes/contratos/src/efetivo-do-dia.ts`. O `ocupante` de `TrechoNoEfetivo` ganha `matricula: string`.
 - Modificar: `apps/api/src/efetivo/efetivo-do-dia.ts`, onde o ocupante é montado.
-- Teste: o teste do efetivo na API (procure `efetivo-do-dia` em `apps/api/test`).
+- Teste: `apps/api/test/efetivo-do-dia.test.ts`.
 - Ajustar: os objetos fictícios dos testes do site (o `typecheck` aponta quais).
 
 - [ ] **Passo 1: o teste que falha:** `it('o ocupante do trecho traz a matrícula')`.
 - [ ] **Passo 2:** rodar o teste. Esperado: FALHA.
 - [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** rodar `pnpm --filter api test efetivo` e `pnpm typecheck`. Esperado: PASSA.
+- [ ] **Passo 4:** rodar `pnpm --filter api test efetivo-do-dia` e `pnpm typecheck`. Esperado: PASSA.
 - [ ] **Passo 5:** commit `6.90: o ocupante do efetivo traz a matrícula`.
 
 ### Tarefa 2: a placa empilhada, com o nome inteiro e a dica
@@ -72,7 +72,7 @@
   - Ao focar ou tocar, o horário que aparece (`data-horario`) vira "{serviço} · {horário}".
   - **A altura da linha da régua:** hoje é fixa, `h-(--altura-controle)` (`LinhaDoTempoDaGuarnicao.tsx`, na `div relative` de cada linha), e os trechos são `absolute inset-y-0` dentro dela. Uma placa de duas linhas seria cortada. A linha passa a ter altura fixa de duas linhas, `h-12` (48 px), em todas as linhas da guarnição, com ou sem ocupante, para os cartões ficarem iguais. A vaga vazia continua centrada nessa altura.
   - Os envoltórios do dar função (`PlacaPegavel` e `AlvoDaVaga`, com `absolute inset-y-0`) acompanham a altura sem mudança.
-- Teste: `apps/web/src/__testes__/efetivo-por-dia.test.tsx`, ajustando o que existe.
+- Teste: `apps/web/src/__testes__/efetivo-por-dia.test.tsx` e `efetivo-por-dia-arrastar.test.tsx` (as placas pegáveis usam o mesmo trecho), ajustando o que existe.
 
 - [ ] **Passo 1: os testes que falham**
   - `it('a matrícula aparece embaixo do nome na placa do trecho')`
