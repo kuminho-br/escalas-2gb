@@ -339,8 +339,10 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
   });
 }
 
-const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em, ur.nome as registrada_por, ud.nome as decidida_por
-                           from permuta p left join usuario ur on ur.id = p.registrada_por left join usuario ud on ud.id = p.decidida_por`;
+const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
+                                  coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por
+                           from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
+                           left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
 
 export async function lerPermuta(c: Consulta, id: string): Promise<Permuta | null> {
   return (await montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.id = $1`, [id])).rows))[0] ?? null;
