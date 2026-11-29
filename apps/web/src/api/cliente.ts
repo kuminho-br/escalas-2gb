@@ -124,8 +124,9 @@ async function pedirUma<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', 
   return resposta<T>(r);
 }
 
-export async function enviarArquivo<T>(caminho: string, arquivo: File): Promise<T> {
+export async function enviarArquivo<T>(caminho: string, arquivo: File, campos: Record<string, string> = {}): Promise<T> {
   const corpo = new FormData();
+  for (const [k, v] of Object.entries(campos)) corpo.append(k, v);
   corpo.append('arquivo', arquivo);
   let r: Response;
   try {

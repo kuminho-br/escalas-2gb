@@ -2,6 +2,13 @@
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
 
+/** O depósito de arquivos: no máximo 4 MB (o corpo de um pedido na Vercel vai até 4,5 MB) e estes tipos. */
+export const LIMITE_DO_ARQUIVO = 4 * 1024 * 1024;
+export const MSG_ARQUIVO_GRANDE = 'O arquivo passa de 4 MB.';
+export const MSG_ARQUIVO_TIPO = 'Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.';
+/** As extensões que o depósito aceita (para o campo de arquivo e a conferência antes de enviar). */
+export const EXTENSOES_DO_ARQUIVO = ['pdf', 'docx', 'xlsx', 'pptx', 'jpg', 'jpeg', 'png'] as const;
+
 const Titulo = z.string().trim().min(1, 'Informe o tema.').max(200, 'Use no máximo 200 caracteres.');
 
 /** Uma instrução: tema e período livres (uma semana é o comum); quem ministra é texto livre (um militar, o adjunto de dia, alguém de fora…). */
@@ -57,6 +64,8 @@ export type MinhasInstrucoes = {
   proximas: { id: string; titulo: string; inicio: string; fim: string; quemMinistra: string }[];
   /** Quantas das instruções vigentes ele ainda não marcou como lidas (a marca âmbar do cartão). */
   naoLidas: number;
+  /** Hoje ele é o adjunto de dia escalado na unidade dele e há instrução vigente: o cartão leva a "Registrar a instrução de hoje" (`enviado`: o registro de hoje já foi enviado, e o cartão volta ao normal). */
+  registrarHoje: { unidadeId: string; data: string; enviado: boolean } | null;
 };
 
 /** A função do adjunto de dia, por unidade; herdada da unidade de cima mais próxima que tenha escolhido. */

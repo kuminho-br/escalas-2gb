@@ -75,7 +75,7 @@ export async function unidadeDaInstrucao(c: Consulta, id: string): Promise<strin
  */
 export async function minhasInstrucoes(c: Consulta, militarId: string, hoje: string): Promise<MinhasInstrucoes> {
   const lotacao = await lotacaoVigente(c, militarId, hoje);
-  if (!lotacao) return { vigentes: [], proximas: [], naoLidas: 0 };
+  if (!lotacao) return { vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null };
   const cadeia = await cadeiaDaUnidade(c, lotacao);
   let vigentes: Instrucao[] = [];
   let daUnidade: string | null = null;
@@ -95,7 +95,7 @@ export async function minhasInstrucoes(c: Consulta, militarId: string, hoje: str
       break;
     }
   }
-  return { vigentes, proximas, naoLidas: vigentes.filter((i) => !i.lidaPorMim).length };
+  return { vigentes, proximas, naoLidas: vigentes.filter((i) => !i.lidaPorMim).length, registrarHoje: null };
 }
 
 /** O militar pode ver (e marcar a leitura de) uma instrução da unidade dada? Só se a lotação dele é nessa unidade ou numa de baixo. */

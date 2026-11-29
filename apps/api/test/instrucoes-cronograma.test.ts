@@ -133,7 +133,7 @@ describe('o cronograma (6.88)', () => {
     expect((await minhas(soldado)).proximas.map((x) => x.titulo)).toEqual(['Semana que vem']);
     expect(doGb.id).not.toBe(daSb.id);
     // quem não tem lotação não vê nada
-    expect(await (await api.pedir('semPapel', 'GET', '/api/minhas-instrucoes')).json()).toEqual({ vigentes: [], proximas: [], naoLidas: 0 });
+    expect(await (await api.pedir('semPapel', 'GET', '/api/minhas-instrucoes')).json()).toEqual({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null });
   });
 
   it('Li o material e Desfazer', async () => {

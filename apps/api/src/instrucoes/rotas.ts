@@ -7,10 +7,10 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
-import { gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
+import { adjuntoEscalado, gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
 import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE } from './arquivos.ts';
-import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao } from './cronograma.ts';
+import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
 
 const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 const MSG_INSTRUCAO_NAO_ENCONTRADA = 'Instrução não encontrada.';
@@ -160,8 +160,19 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   // ---- o que o militar vê e a leitura ----
   r.get('/minhas-instrucoes', async (c) => {
     const militarId = await militarDaConta(c);
-    if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0 });
-    return c.json(await minhasInstrucoes(dep.banco, militarId, hojeRecife()));
+    if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null });
+    const hoje = hojeRecife();
+    const minhas = await minhasInstrucoes(dep.banco, militarId, hoje);
+    // o adjunto de dia escalado hoje na unidade da lotação dele, com instrução vigente: o cartão leva ao registro do dia (e volta ao normal quando o registro é enviado)
+    const lotacao = await lotacaoVigente(dep.banco, militarId, hoje);
+    if (lotacao && (await adjuntoEscalado(dep.banco, lotacao, hoje))?.militarId === militarId) {
+      const vigentes = await vigentesNaUnidade(dep.banco, lotacao, hoje);
+      if (vigentes.length) {
+        const enviado = (await dep.banco.query('select 1 from instrucao_aplicacao where unidade_id = $1 and data = $2::date and instrucao_id = any($3::uuid[])', [lotacao, hoje, vigentes.map((i) => i.id)])).rows.length > 0;
+        minhas.registrarHoje = { unidadeId: lotacao, data: hoje, enviado };
+      }
+    }
+    return c.json(minhas);
   });
 
   /** "Li o material" e "Desfazer": do próprio militar, só em instrução da unidade dele (ou de cima). */

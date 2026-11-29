@@ -1,7 +1,9 @@
 // O depósito de arquivos (6.88): o conteúdo fica no Postgres (`bytea`), até 4 MB, porque um pedido na Vercel vai até 4,5 MB. Serve ao material da instrução agora e às fotos e ao Acervo depois.
 import type { Consulta } from '../banco/banco.ts';
 
-export const TAMANHO_MAXIMO = 4 * 1024 * 1024;
+import { LIMITE_DO_ARQUIVO, MSG_ARQUIVO_GRANDE, MSG_ARQUIVO_TIPO } from 'contratos';
+
+export const TAMANHO_MAXIMO = LIMITE_DO_ARQUIVO;
 /** Os tipos aceitos: PDF, Word, Excel, PowerPoint, JPG e PNG, pelo tipo que o navegador declara (ou, sem ele, pela extensão do nome). */
 export const TIPOS_ACEITOS = [
   'application/pdf',
@@ -13,8 +15,7 @@ export const TIPOS_ACEITOS = [
 ] as const;
 const PELA_EXTENSAO: Record<string, (typeof TIPOS_ACEITOS)[number]> = { pdf: TIPOS_ACEITOS[0], docx: TIPOS_ACEITOS[1], xlsx: TIPOS_ACEITOS[2], pptx: TIPOS_ACEITOS[3], jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 
-export const MSG_ARQUIVO_GRANDE = 'O arquivo passa de 4 MB.';
-export const MSG_ARQUIVO_TIPO = 'Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.';
+export { MSG_ARQUIVO_GRANDE, MSG_ARQUIVO_TIPO };
 
 /** Uma recusa do depósito (tamanho ou tipo): a rota responde 400 com a frase. */
 export class RecusaDoArquivo extends Error {}

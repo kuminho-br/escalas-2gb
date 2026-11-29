@@ -161,7 +161,12 @@ describe('o registro do adjunto (6.88)', () => {
     await alocar('FALCAO', 'a', hoje, funcaoAdjunto);
     await alocar('ALMEIDA', 'a', hoje);
     const hojeCorpo = (extra: object = {}) => ({ instrucaoId: nova, data: hoje, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
+    // o cartão do adjunto: no dia dele leva ao registro; depois de enviado, volta ao normal (enviado)
+    const antes = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown };
+    expect(antes.registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: false });
+    expect(((await (await pessoa.ALMEIDA!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toBeNull();
     expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo())).status).toBe(200);
+    expect(((await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown }).registrarHoje).toEqual({ unidadeId: api.ids.secao, data: hoje, enviado: true });
     expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo({ quemMinistrou: 'De novo' }))).status).toBe(200);
   });
 });
