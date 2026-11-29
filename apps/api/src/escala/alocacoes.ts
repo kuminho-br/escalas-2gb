@@ -4,7 +4,7 @@ import type { DesfazerResolucao, Movimento, NovaAlocacao, NovoAcumulo, ResolverC
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { recusaDaCota } from '../cadastros/cota-do-servico.ts';
+import { fraseDoDesfazerSemCota, recusaDaCota } from '../cadastros/cota-do-servico.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
@@ -16,6 +16,13 @@ export const JA_ESCALADO_NO_TURNO = 'Este militar já está escalado neste turno
 export class Recusa extends Error {
   /** `militarId`: na troca, o militar que impede (a Grade marca a linha dele no diálogo). */
   constructor(mensagem: string, readonly militarId?: string) {
+    super(mensagem);
+  }
+}
+
+/** A recusa de pôr mais um militar por causa da cota (6.72). O "Desfazer" (6.81) a troca pela frase própria dele, com o serviço e o mês. */
+export class RecusaDaCota extends Recusa {
+  constructor(mensagem: string, readonly servico: string, readonly mes: string) {
     super(mensagem);
   }
 }
@@ -69,7 +76,7 @@ const travaDaFaixa = (tx: Consulta, escalaId: string, data: string, faixa: { ini
   tx.query('select pg_advisory_xact_lock(hashtext($1))', [`${escalaId}|${data}|${faixa.inicio}|${faixa.fim}`]);
 
 /** Escala o militar na vaga e devolve o mês da alocação. */
-export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, opcoes: { tirarDoExpediente?: boolean; /** a troca e o "Desfazer" tiram e põem de volta: o total do serviço não muda, então a cota não é conferida (6.72) */ cotaJaContada?: boolean } = {}): Promise<string> {
+export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, opcoes: { tirarDoExpediente?: boolean; /** a troca tira e põe de volta: o total do serviço não muda, então a cota não é conferida (6.72); o "Desfazer" confere (6.81) */ cotaJaContada?: boolean } = {}): Promise<string> {
   const turno = (
     await tx.query<{ servico_id: string; inicio: string; fim: string; servico: string; tipo: string; unidade_id: string }>(
       `select t.servico_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.tipo, e.unidade_id
@@ -108,7 +115,7 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
     // trava o serviço no mês: dois escalantes ao mesmo tempo (dias ou faixas diferentes) não leem a mesma contagem e passam da cota
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`cota|${turno.unidade_id}|${turno.servico_id}|${mes}`]);
     const recusa = await recusaDaCota(tx, { unidadeId: turno.unidade_id, servicoId: turno.servico_id, nomeDoServico: turno.servico, data: d.data });
-    if (recusa) throw new Recusa(recusa);
+    if (recusa) throw new RecusaDaCota(recusa, turno.servico, mes);
   }
   try {
     await tx.query(
@@ -174,8 +181,10 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
     return { escalaId: null, mes: r.data.slice(0, 7) };
   }
   try {
-    await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id }, { cotaJaContada: true });
+    await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id });
   } catch (e) {
+    // o serviço tinha saído da conta da cota: voltar passa pela mesma conferência do escalar (6.81)
+    if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
     throw e instanceof Recusa ? new Recusa(NAO_DA_PARA_DESFAZER) : e;
   }
   // as vagas acumuladas voltam se ainda couberem: o que não cabe mais fica de fora, sem desfazer o resto

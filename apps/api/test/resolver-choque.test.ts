@@ -231,12 +231,15 @@ describe('o expediente do Adm (6.38)', () => {
 describe('desfazer a resolução (6.38)', () => {
   it('devolve o serviço de lá e tira o daqui; a remoção some', async () => {
     const x = await criar('DESFAZ', { unidade: api.ids.secao });
+    // 6.81: o serviço que volta passa pela cota, então o JES tem a cota dele (sem cota o Desfazer seria recusado)
+    expect((await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/cotas`, { mes: atual, servicoId: unidades.secao.servico.JES, quantidade: 50, prioridade: 1 })).status).toBe(201);
     const jes = await alocar(x, unidades.secao, 'JES', dia(13));
     const feito = (await (await escalarAqui('escalante', unidades.secao, x, 'Pronto', dia(13), { alocacaoId: jes })).json()) as AlocacaoResolvida;
     const r = await api.pedir('escalante', 'POST', '/api/resolucoes/desfazer', feito.desfazer);
     expect(r.status).toBe(200);
     expect(await doMilitar(x, dia(13))).toEqual(['JES']);
     expect(await remocoes(x, dia(13))).toBe(0);
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
   });
 
   it('do expediente: tira o serviço de cima, e o expediente lançado volta (o choque volta)', async () => {

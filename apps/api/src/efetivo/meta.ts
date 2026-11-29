@@ -1,7 +1,8 @@
 // Meta de ativação no banco: a meta padrão (versões por data) e os dias diferentes (lista própria por dia).
 import type { DesfazerDesativacao, ItemDaMeta, MetaDoDia, VersaoDaMetaPadrao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
-import { acumular, escalar, JA_ESCALADO_NO_TURNO, Recusa, remover, vagaTemLugar } from '../escala/alocacoes.ts';
+import { acumular, escalar, JA_ESCALADO_NO_TURNO, Recusa, RecusaDaCota, remover, vagaTemLugar } from '../escala/alocacoes.ts';
+import { fraseDoDesfazerSemCota } from '../cadastros/cota-do-servico.ts';
 
 /** Os dados do "Desfazer" não batem com esta seção (400). */
 export class DadosInvalidos extends Error {}
@@ -186,6 +187,8 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
 
   // a recusa de uma regra de escalar vira a frase do "Desfazer"; o lugar já ocupado pelo mesmo militar tem a frase própria
   const comoRecusaDoDesfazer = (e: unknown): never => {
+    // o serviço de volta passa pela conferência da cota, como no escalar (6.81)
+    if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
     if (e instanceof Recusa) {
       const jaDiz = e.message.startsWith('Não deu para desfazer') || e.message === ESCALA_MUDOU;
       throw new Recusa(e.message === JA_ESCALADO_NO_TURNO ? NAO_DEU_PARA_DESFAZER : jaDiz ? e.message : `Não deu para desfazer: ${e.message}`);
@@ -214,7 +217,7 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
       await acumular(tx, x.alocacaoId, { guarnicaoId: x.acumuloGuarnicaoId, funcaoId: x.acumuloFuncaoId });
     }
     for (const a of d.alocacoes) {
-      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId }, { cotaJaContada: true });
+      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId });
       // a alocação volta com a origem que tinha (o `escalar` grava "manual")
       const { rows } = await tx.query<{ id: string }>(
         'update alocacao set origem = $5 where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4 returning id',
