@@ -114,6 +114,23 @@ describe('o cronograma (6.88)', () => {
     expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(404);
   });
 
+  it('o link só vale com http ou https; o tipo declarado não vence a extensão; o mesmo arquivo em dois materiais só sai com o último', async () => {
+    await limpar();
+    const i = await nova();
+    for (const ruim of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'ftp://exemplo.test/a']) {
+      expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Ruim', link: ruim })).status, ruim).toBe(400);
+    }
+    // um .exe com o tipo de PDF não entra; um .pdf sem tipo declarado entra
+    expect((await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('programa.exe', 'application/pdf', 10))).status).toBe(400);
+    const com = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, arquivoDe('ok.pdf', '', 10))).json()) as Instrucao;
+    const arquivoId = com.materiais[0]!.arquivo!.id;
+    // dois materiais com o mesmo arquivo (pelo ramo arquivoId): tirar um não apaga o arquivo do outro
+    const dois = (await (await api.pedir('gestorGb', 'POST', `/api/instrucoes/${i.id}/materiais`, { titulo: 'Repetido', arquivoId })).json()) as Instrucao;
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/materiais/${dois.materiais[1]!.id}`)).status).toBe(200);
+    expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).status).toBe(200);
+    expect((await soldado.pedir('GET', `/api/arquivos/${arquivoId}`)).headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
   it('o militar vê a instrução da lotação e, sem ela, a da unidade de cima', async () => {
     await limpar();
     // só o 2º GB tem instrução hoje: o soldado (lotado na 1ª SB) vê a de cima

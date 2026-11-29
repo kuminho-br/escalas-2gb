@@ -17,7 +17,7 @@ describe('os módulos e quem os vê', () => {
   });
 
   it('cada módulo tem a sua rota (a Visualização abre em Minha escala, 7.5)', () => {
-    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
+    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['instrucoes', '/instrucoes'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
   });
 });
 

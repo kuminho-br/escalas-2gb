@@ -50,6 +50,14 @@ describe('o módulo Instruções no Laboratório (6.88)', () => {
     expect(screen.queryByRole('link', { name: /Instruções/ })).toBeNull();
   });
 
+  it('fora do Laboratório o endereço do módulo volta ao início com o aviso', async () => {
+    sairDoModo();
+    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
+    abrir('/instrucoes');
+    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
+  });
+
   it('no Laboratório o cartão aparece, com a marca de quem ainda não leu', async () => {
     api();
     abrir('/');

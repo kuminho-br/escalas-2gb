@@ -171,6 +171,40 @@ describe('o registro do adjunto (6.88)', () => {
   });
 });
 
+describe('os casos de borda do registro (6.88)', () => {
+  it('data que não existe e participante repetido são 400, e a instrução precisa estar vigente no dia', async () => {
+    expect((await pessoa.FALCAO!.pedir('GET', `${secao()}/aplicacao?data=2026-13-45`)).status).toBe(400);
+    expect((await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/painel?semana=2026-02-31`)).status).toBe(400);
+    expect((await enviar('gestorGb', { data: '2026-13-45' })).status).toBe(400);
+    expect((await enviar(pessoa.FALCAO!, { participacao: [...participacaoDe('ALMEIDA'), ...participacaoDe('ALMEIDA')] })).status).toBe(400);
+    // 2026-12-09 não está no período da instrução (1 a 6/12)
+    await alocar('FALCAO', 'a', '2026-12-09', funcaoAdjunto);
+    const fora = await enviar('gestorGb', { data: '2026-12-09' });
+    expect(fora.status).toBe(400);
+    expect(((await fora.json()) as { erro: string }).erro).toBe('Esta instrução não está vigente neste dia.');
+  });
+
+  it('o adjunto afastado no dia não vem pré-marcado', async () => {
+    await alocar('CORREIA', 'a', '2026-12-04', funcaoAdjunto);
+    const tipoAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: militar.CORREIA, tipo_afastamento_id: tipoAfastamento, inicio: '2026-12-04', fim: '2026-12-04' });
+    expect((await ler('gestorGb', '2026-12-04')).adjuntoEscalado).toBeNull();
+  });
+
+  it('o painel da unidade que aplica a instrução da de cima mostra a instrução e os registros dela', async () => {
+    const doGb = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.gb, titulo: 'Do 2º GB', inicio: '2027-02-01', fim: '2027-02-06', quem_ministra: 'X' });
+    await alocar('FALCAO', 'a', '2027-02-02', funcaoAdjunto);
+    await alocar('ALMEIDA', 'a', '2027-02-02');
+    expect((await enviar('gestorGb', { instrucaoId: doGb, data: '2027-02-02', participacao: participacaoDe('ALMEIDA') })).status).toBe(200);
+    const doSb = (await (await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/painel?semana=2027-02-01`)).json()) as { instrucoes: { id: string; dias: { data: string; registrado: boolean }[] }[] };
+    expect(doSb.instrucoes.map((i) => i.id)).toEqual([doGb]);
+    expect(doSb.instrucoes[0]!.dias.find((d) => d.data === '2027-02-02')!.registrado).toBe(true);
+    // e o painel do 2º GB conta o registro da 1ª SB, que é de baixo dele
+    const doGbPainel = (await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/instrucoes/painel?semana=2027-02-01`)).json()) as { instrucoes: { id: string; dias: { data: string; registrado: boolean }[] }[] };
+    expect(doGbPainel.instrucoes[0]!.dias.find((d) => d.data === '2027-02-02')!.registrado).toBe(true);
+  });
+});
+
 describe('o painel (6.88)', () => {
   it('conta leram e total sem os afastados, marca os dias sem registro e lista os pendentes, com semAcesso', async () => {
     // a instrução do painel: semana 30/11 a 6/12, só dela

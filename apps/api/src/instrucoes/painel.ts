@@ -2,6 +2,7 @@
 import type { PainelDaInstrucao, PainelDaSemana } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
+import { cadeiaDaUnidade } from './cronograma.ts';
 
 /** A segunda-feira da semana que contém o dia. */
 export function segundaDaSemana(dia: string): string {
@@ -14,9 +15,14 @@ type Linha = { id: string; titulo: string; inicio: string; fim: string };
 export async function painelDaSemana(c: Consulta, unidadeId: string, diaDaSemana: string): Promise<PainelDaSemana> {
   const de = segundaDaSemana(diaDaSemana);
   const ate = somarDias(de, 6);
-  const instrucoes = (
-    await c.query<Linha>("select id, titulo, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from instrucao where unidade_id = $1 and inicio <= $3::date and fim >= $2::date order by inicio, titulo", [unidadeId, de, ate])
-  ).rows;
+  // as instruções da semana: as da unidade ou, se ela não tem nenhuma, as da unidade de cima mais próxima que tenha (a unidade aplica a instrução herdada)
+  let instrucoes: Linha[] = [];
+  for (const u of await cadeiaDaUnidade(c, unidadeId)) {
+    instrucoes = (
+      await c.query<Linha>("select id, titulo, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from instrucao where unidade_id = $1 and inicio <= $3::date and fim >= $2::date order by inicio, titulo", [u.id, de, ate])
+    ).rows;
+    if (instrucoes.length) break;
+  }
   const hoje = hojeRecife();
   const resultado: PainelDaInstrucao[] = [];
   for (const i of instrucoes) {
@@ -35,14 +41,14 @@ export async function painelDaSemana(c: Consulta, unidadeId: string, diaDaSemana
         [unidadeId, i.id, referencia, i.inicio, i.fim],
       )
     ).rows;
-    const registrados = new Set((await c.query<{ data: string }>("select to_char(data, 'YYYY-MM-DD') as data from instrucao_aplicacao where instrucao_id = $1 and unidade_id = $2", [i.id, unidadeId])).rows.map((r) => r.data));
+    const registrados = new Set((await c.query<{ data: string }>("select to_char(a.data, 'YYYY-MM-DD') as data from instrucao_aplicacao a join unidade ua on ua.id = a.unidade_id join unidade pu on pu.id = $2 where a.instrucao_id = $1 and pu.caminho @> ua.caminho", [i.id, unidadeId])).rows.map((r) => r.data));
     const dias: PainelDaInstrucao['dias'] = [];
     for (let d = de; d <= ate; d = somarDias(d, 1)) if (d >= i.inicio && d <= i.fim) dias.push({ data: d, registrado: registrados.has(d) });
     const ausentes = (
       await c.query<{ militar_id: string; nome: string; data: string; motivo: string | null }>(
         `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, to_char(a.data, 'YYYY-MM-DD') as data, p.motivo
-           from instrucao_participacao p join instrucao_aplicacao a on a.id = p.aplicacao_id join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
-          where a.instrucao_id = $1 and a.unidade_id = $2 and a.data between $3::date and $4::date and not p.presente
+           from instrucao_participacao p join instrucao_aplicacao a on a.id = p.aplicacao_id join unidade ua on ua.id = a.unidade_id join unidade pu on pu.id = $2 and pu.caminho @> ua.caminho join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
+          where a.instrucao_id = $1 and a.data between $3::date and $4::date and not p.presente
           order by a.data, po.ordem desc, m.antiguidade nulls last, m.nome_guerra`,
         [i.id, unidadeId, de, ate],
       )

@@ -38,7 +38,9 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const instrucoes = lista.data ?? [];
-  const atual = selecionada && selecionada !== 'nova' ? instrucoes.find((i) => i.id === selecionada) : undefined;
+  // a instrução que acabou de ser gravada: até a lista ler de novo, ela vale (senão a tela voltaria a "Nova instrução" e um segundo Salvar criaria outra)
+  const [recemGravada, setRecemGravada] = useState<Instrucao | null>(null);
+  const atual = selecionada && selecionada !== 'nova' ? (instrucoes.find((i) => i.id === selecionada) ?? (recemGravada?.id === selecionada ? recemGravada : undefined)) : undefined;
   // o formulário vem preenchido com a instrução escolhida (e vazio na nova)
   useEffect(() => {
     setF(selecionada === 'nova' || !atual ? VAZIO : deInstrucao(atual));
@@ -57,6 +59,7 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
     try {
       const gravada = atual ? await alterarInstrucao(queryClient, atual.id, f) : await criarInstrucao(queryClient, unidadeId, f);
       avisar({ texto: atual ? 'Instrução salva.' : 'Instrução criada. Agora dá para juntar o material.' });
+      setRecemGravada(gravada);
       setSelecionada(gravada.id);
     } catch (e) {
       if (foiCancelado(e)) return;
@@ -105,7 +108,8 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
         </section>
 
         {selecionada !== null && (
-          <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} aria-label={atual ? 'Editar instrução' : 'Nova instrução'} className="grid gap-3 rounded-xl border border-linha bg-superficie p-4">
+          <div className="grid gap-3 rounded-xl border border-linha bg-superficie p-4">
+          <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} aria-label={atual ? 'Editar instrução' : 'Nova instrução'} className="grid gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-cond text-bloco font-semibold">{atual ? 'Editar instrução' : 'Nova instrução'}</h2>
               <Button type="button" variant="discreto" className="max-sm:min-h-11" onClick={() => setSelecionada(null)}>‹ Cronograma da {sigla}</Button>
@@ -126,8 +130,9 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
               <Button type="button" variant="discreto" className="max-sm:min-h-11" onClick={() => setSelecionada(null)}>{atual ? 'Fechar' : 'Cancelar'}</Button>
               {atual && <Button type="button" variant="perigoso" className="max-sm:min-h-11 sm:ml-auto" disabled={salvando} onClick={() => void apagar()}>Apagar a instrução</Button>}
             </div>
-            {atual ? <MaterialDaInstrucaoNoForm instrucao={atual} /> : <p className="text-apoio text-apagado">Salve a instrução para juntar o material (arquivo ou link).</p>}
           </form>
+            {atual ? <MaterialDaInstrucaoNoForm key={atual.id} instrucao={atual} /> : <p className="text-apoio text-apagado">Salve a instrução para juntar o material (arquivo ou link).</p>}
+          </div>
         )}
       </div>
     </div>

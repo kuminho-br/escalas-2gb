@@ -20,12 +20,13 @@ export { MSG_ARQUIVO_GRANDE, MSG_ARQUIVO_TIPO };
 /** Uma recusa do depósito (tamanho ou tipo): a rota responde 400 com a frase. */
 export class RecusaDoArquivo extends Error {}
 
-/** O tipo que vale para o arquivo: o declarado, se é um dos aceitos; senão o da extensão do nome; senão null. */
+/** O tipo que vale para o arquivo: a extensão do nome precisa ser de um tipo aceito, e o tipo declarado, quando vem, precisa ser o dela (um .exe com o tipo de PDF não passa); sem tipo declarado, vale o da extensão. */
 export function tipoAceito(nome: string, declarado: string): string | null {
-  if ((TIPOS_ACEITOS as readonly string[]).includes(declarado)) return declarado;
-  const extensao = nome.toLowerCase().split('.').at(-1) ?? '';
-  // o navegador às vezes não sabe o tipo (application/octet-stream ou vazio): vale a extensão, mas só nesses casos
-  return !declarado || declarado === 'application/octet-stream' ? (PELA_EXTENSAO[extensao] ?? null) : null;
+  const daExtensao = PELA_EXTENSAO[nome.toLowerCase().split('.').at(-1) ?? ''];
+  if (!daExtensao) return null;
+  // o navegador às vezes não sabe o tipo (application/octet-stream ou vazio): vale a extensão
+  if (!declarado || declarado === 'application/octet-stream') return daExtensao;
+  return declarado === daExtensao ? daExtensao : null;
 }
 
 export type ArquivoGuardado = { id: string; nome: string; tipo: string; tamanho: number };

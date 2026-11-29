@@ -29,7 +29,7 @@ export const AlteracaoDaInstrucao = z
 export type AlteracaoDaInstrucao = z.infer<typeof AlteracaoDaInstrucao>;
 
 /** Um material: um link ou (já enviado ao depósito) um arquivo; nunca os dois. */
-export const MaterialNovo = z.union([z.object({ titulo: Titulo, link: z.string().trim().url('Use um endereço completo, com https://.').max(500) }), z.object({ titulo: Titulo, arquivoId: Id })]);
+export const MaterialNovo = z.union([z.object({ titulo: Titulo, link: z.string().trim().url('Use um endereço completo, com https://.').max(500).refine((l) => l.toLowerCase().startsWith('http://') || l.toLowerCase().startsWith('https://'), 'Use um endereço com http:// ou https://.') }), z.object({ titulo: Titulo, arquivoId: Id })]);
 export type MaterialNovo = z.infer<typeof MaterialNovo>;
 
 export type MaterialDaInstrucao = {
@@ -113,7 +113,7 @@ export const NovoRegistroDoAdjunto = z.object({
   quemMinistrou: z.string().trim().max(200, 'Use no máximo 200 caracteres.'),
   adjuntoId: Id.nullable(),
   observacao: z.string().trim().max(500, 'Use no máximo 500 caracteres.').optional(),
-  participacao: z.array(z.object({ militarId: Id, presente: z.boolean(), motivo: z.string().trim().max(300, 'Use no máximo 300 caracteres.').optional() })).max(400),
+  participacao: z.array(z.object({ militarId: Id, presente: z.boolean(), motivo: z.string().trim().max(300, 'Use no máximo 300 caracteres.').optional() })).max(400).refine((p) => new Set(p.map((x) => x.militarId)).size === p.length, 'Cada militar aparece uma vez na lista.'),
 });
 export type NovoRegistroDoAdjunto = z.infer<typeof NovoRegistroDoAdjunto>;
 

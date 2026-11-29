@@ -11,10 +11,10 @@ export const consultaCronograma = (unidadeId: string, de: string, ate: string) =
   queryOptions({ queryKey: ['instrucoes', 'cronograma', unidadeId, de, ate], queryFn: () => pedir<Instrucao[]>('GET', `/api/unidades/${unidadeId}/instrucoes?de=${de}&ate=${ate}`) });
 export const consultaConfigDoAdjunto = (unidadeId: string) => queryOptions({ queryKey: ['instrucoes', 'config', unidadeId], queryFn: () => pedir<ConfigDoAdjunto>('GET', `/api/unidades/${unidadeId}/instrucoes/config`) });
 /** A tela do adjunto: sempre busca de novo (a escala muda), e mantém a lista anterior enquanto a nova chega. */
-export const consultaAplicacao = (unidadeId: string, data: string, horario: string) =>
+export const consultaAplicacao = (unidadeId: string, data: string, horario: string, instrucaoId: string) =>
   queryOptions({
-    queryKey: ['instrucoes', 'aplicacao', unidadeId, data, horario],
-    queryFn: () => pedir<AplicacaoDoDia>('GET', `/api/unidades/${unidadeId}/aplicacao?data=${data}${horario ? `&horario=${horario}` : ''}`),
+    queryKey: ['instrucoes', 'aplicacao', unidadeId, data, horario, instrucaoId],
+    queryFn: () => pedir<AplicacaoDoDia>('GET', `/api/unidades/${unidadeId}/aplicacao?data=${data}${horario ? `&horario=${horario}` : ''}${instrucaoId ? `&instrucaoId=${instrucaoId}` : ''}`),
     staleTime: 0,
     retry: false,
   });

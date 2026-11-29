@@ -23,7 +23,7 @@ export function AtalhoDeInstrucoes({ className }: { className: string }) {
       <GraduationCap aria-hidden className="row-span-2 size-[22px] justify-self-center" />
       <b className="font-cond text-nome leading-5 font-semibold">Instruções</b>
       <small className="text-apoio leading-[18px] text-apagado md:truncate">{situacao}</small>
-      {marca > 0 && <span aria-label={`${marca} para ler`} className="absolute top-1.5 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-pendencia-fundo px-1.5 text-apoio leading-none font-semibold text-pendencia">{marca}</span>}
+      {marca > 0 && <span role="img" aria-label={`${marca} para ler`} className="absolute top-1.5 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-pendencia-fundo px-1.5 text-apoio leading-none font-semibold text-pendencia">{marca}</span>}
     </Link>
   );
 }

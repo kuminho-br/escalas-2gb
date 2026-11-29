@@ -11,7 +11,6 @@ export const MSG_ADJUNTO_DE_SERVICO = 'O adjunto precisa estar de serviço neste
 export const MSG_FORA_DA_LISTA = 'Alguém da lista não estava de serviço nesse horário. Atualize a lista.';
 
 export type DeServico = { militarId: string; nome: string; servico: string };
-const ORDEM = 'po.ordem desc, m.antiguidade nulls last, m.nome_guerra';
 /** Os turnos que cobrem o horário no dia: o que começa no dia e ainda não acabou, e o que começou no dia anterior e passa da meia-noite (fim <= início). */
 const COBRE = `((a.data = $2::date and ((t.inicio < t.fim and $3::time >= t.inicio and $3::time < t.fim) or (t.inicio >= t.fim and $3::time >= t.inicio)))
               or (a.data = $2::date - 1 and t.inicio >= t.fim and $3::time < t.fim))`;
@@ -52,7 +51,7 @@ export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: stri
   const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
     `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra
        from alocacao a join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where s.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3`,
+      where s.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}`,
     [unidadeId, data, funcaoId],
   );
   const primeiro = rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade)[0];
@@ -110,8 +109,9 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
 
 /** Grava (ou substitui) o registro e a lista inteira, numa transação. Quem não é gestor só corrige até o fim do dia da aplicação (hora de Recife). Recusa com a frase: adjunto que não estava de serviço, participante fora da lista, correção atrasada. */
 export async function gravarAplicacao(tx: Consulta, unidadeId: string, usuarioId: string, d: NovoRegistroDoAdjunto, gestor: boolean): Promise<void> {
-  const instrucao = (await tx.query<{ unidade_id: string }>('select unidade_id from instrucao where id = $1', [d.instrucaoId])).rows[0];
+  const instrucao = (await tx.query<{ unidade_id: string; inicio: string; fim: string }>("select unidade_id, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from instrucao where id = $1", [d.instrucaoId])).rows[0];
   if (!instrucao || !(await cadeiaDaUnidade(tx, unidadeId)).some((u) => u.id === instrucao.unidade_id)) throw new Recusa('Instrução não encontrada.');
+  if (d.data < instrucao.inicio || d.data > instrucao.fim) throw new Recusa('Esta instrução não está vigente neste dia.');
   const existente = await registroGuardado(tx, unidadeId, d.instrucaoId, d.data);
   if (existente && !gestor && hojeRecife() > d.data) throw new Recusa(MSG_CORRIGIR_ATE_O_FIM_DO_DIA);
   if (d.adjuntoId && !(await deServicoNoDia(tx, unidadeId, d.data)).some((p) => p.militarId === d.adjuntoId)) throw new Recusa(MSG_ADJUNTO_DE_SERVICO);

@@ -1,5 +1,5 @@
 // As rotas das instruções (6.88): o cronograma e o material (a gestão da unidade), o depósito de arquivos, a leitura (cada militar, ou a gestão por ele) e a função do adjunto de dia.
-import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Id, LeituraPorOutro, MaterialNovo, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
+import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Data, Id, LeituraPorOutro, MaterialNovo, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -35,7 +35,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const unidadeId = c.req.param('u');
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
-    const data = /^\d{4}-\d{2}-\d{2}$/;
+    const data = { test: (s: string) => Data.safeParse(s).success };
     const de = c.req.query('de');
     const ate = c.req.query('ate');
     if ((de && !data.test(de)) || (ate && !data.test(ate))) return c.json({ erro: 'Período inválido.' }, 400);
@@ -137,7 +137,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (negado) return negado;
     await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await tx.query('delete from instrucao_material where id = $1', [id]);
-      if (m.arquivo_id) await apagarArquivo(tx, m.arquivo_id);
+      // o arquivo sai junto, a menos que outro material o use
+      if (m.arquivo_id && !(await tx.query('select 1 from instrucao_material where arquivo_id = $1 limit 1', [m.arquivo_id])).rows.length) await apagarArquivo(tx, m.arquivo_id);
     });
     return c.json(await lerInstrucao(dep.banco, m.instrucao_id));
   });
@@ -153,7 +154,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!pode) return c.json({ erro: 'Você não tem acesso a este arquivo.' }, 403);
     const ascii = a.nome.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
     return new Response(new Uint8Array(a.conteudo), {
-      headers: { 'Content-Type': a.tipo, 'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome)}`, 'Cache-Control': 'private, no-store' },
+      headers: { 'Content-Type': a.tipo, 'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
     });
   });
 
@@ -209,7 +210,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   });
 
   // ---- o registro do adjunto de dia: quem estava de serviço na unidade naquele dia (ou o gestor) ----
-  const DATA = /^\d{4}-\d{2}-\d{2}$/;
+  // a data precisa existir no calendário (2026-13-45 não passa)
+  const DATA = { test: (s: string) => Data.safeParse(s).success };
   r.get('/unidades/:u/aplicacao', async (c) => {
     const unidadeId = c.req.param('u');
     const data = c.req.query('data') ?? hojeRecife();

@@ -31,18 +31,19 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
   const [adjunto, setAdjunto] = useState('');
   const [observacao, setObservacao] = useState('');
   const [fora, setFora] = useState<Fora>({});
-  const [instrucaoId, setInstrucaoId] = useState<string | null>(null);
+  // a instrução escolhida no seletor (quando há mais de uma vigente); sem escolha, a primeira que a API devolve
+  const [escolhida, setEscolhida] = useState<string | null>(null);
   const [corrigindo, setCorrigindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [carregado, setCarregado] = useState(false);
-  const dados = useQuery({ ...consultaAplicacao(unidadeId, data, horario), placeholderData: keepPreviousData });
+  const dados = useQuery({ ...consultaAplicacao(unidadeId, data, horario, escolhida ?? ''), placeholderData: keepPreviousData });
   const d = dados.data;
 
   // ao abrir: o registro que já foi enviado (horário, quem ministrou, adjunto, observação, desmarcados) ou, sem ele, o adjunto escalado
   useEffect(() => {
-    if (!d || carregado) return;
+    // com a lista antiga ainda na tela (a nova está chegando), nada é preenchido
+    if (!d || carregado || dados.isPlaceholderData) return;
     setCarregado(true);
-    setInstrucaoId(d.instrucaoId);
     if (d.registro) {
       setHorario(d.registro.horario);
       setQuem(d.registro.quemMinistrou);
@@ -52,11 +53,11 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
     } else {
       setAdjunto(d.adjuntoEscalado?.militarId ?? '');
     }
-  }, [d, carregado]);
+  }, [d, carregado, dados.isPlaceholderData]);
 
   if (dados.isPending) return <Espera />;
   if (dados.error || !d) return <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>;
-  const instrucao = d.instrucoes.find((i) => i.id === (instrucaoId ?? d.instrucaoId));
+  const instrucao = d.instrucoes.find((i) => i.id === (escolhida ?? d.instrucaoId));
   if (!instrucao) return <p className="max-w-xl text-apagado">Não há instrução vigente nesta unidade hoje.</p>;
 
   const estaFora = (id: string) => fora[id]?.fora ?? false;
@@ -97,7 +98,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
 
   return (
     <div className="grid max-w-3xl gap-4">
-      <section aria-labelledby="registro-instrucao" className="grid gap-3 rounded-xl border border-linha bg-superficie p-4">
+      <section aria-label="A instrução da semana" className="grid gap-3 rounded-xl border border-linha bg-superficie p-4">
         <div className="flex flex-wrap items-center gap-2 text-corpo text-apagado">
           <span className="rounded-controle bg-passa px-2 py-0.5 text-apoio font-medium text-tinta">Instrução da semana</span>
           <span>{periodoCurto(instrucao.inicio, instrucao.fim)}</span>
@@ -105,7 +106,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
         {d.instrucoes.length > 1 ? (
           <div className="grid gap-1.5">
             <Label htmlFor="registro-qual">Instrução</Label>
-            <Selecao id="registro-qual" value={instrucao.id} onChange={(e) => setInstrucaoId(e.target.value)}>
+            <Selecao id="registro-qual" value={instrucao.id} onChange={(e) => { setEscolhida(e.target.value); setCarregado(false); setFora({}); setQuem(''); setObservacao(''); setCorrigindo(false); }}>
               {d.instrucoes.map((i) => <option key={i.id} value={i.id}>{i.titulo}</option>)}
             </Selecao>
           </div>
@@ -167,7 +168,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-apoio text-apagado">Você pode corrigir o registro até o fim do dia.</p>
-          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !horario || d.lista.length === 0} onClick={() => void enviar()}>Enviar o registro</Button>
+          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !horario || d.lista.length === 0 || dados.isPlaceholderData} onClick={() => void enviar()}>Enviar o registro</Button>
         </div>
       </div>
     </div>
