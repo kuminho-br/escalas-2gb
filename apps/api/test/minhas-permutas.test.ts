@@ -50,6 +50,8 @@ beforeAll(async () => {
   for (const mes of ['2026-11', '2026-12']) {
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }, { guarnicaoId: abt, inicio: '20:00', fim: '08:00' }, { guarnicaoId: abt, inicio: '08:00', fim: '16:00' }] })).status).toBe(200);
   }
+  // a escala está publicada em dezembro: o militar só pede com escala que já saiu do rascunho
+  await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2026-12-01', estado: 'publicada' });
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   peixoto = await entrarComo(api, { matricula: '100950-1', nome: 'PEIXOTO' });
   ramalho = await entrarComo(api, { matricula: '100951-2', nome: 'RAMALHO' });
@@ -124,7 +126,7 @@ describe('o pedido do militar', () => {
     await api.banco.query('update alocacao set data = $2 where id = $1', [dele, dia(17)]);
     const r = await ramalho.pedir('POST', `/api/minhas-permutas/${p.id}/aceitar`, {});
     expect(r.status).toBe(409);
-    expect(await erro(r)).toBe('A escala mudou desde o registro. Registre a permuta de novo.');
+    expect(await erro(r)).toBe('A escala mudou desde o pedido. Recuse e peça de novo.');
     expect((await api.banco.query<{ situacao: string }>('select situacao from permuta where id = $1', [p.id])).rows[0]!.situacao).toBe('aguardando_aceite');
   });
 
@@ -134,6 +136,21 @@ describe('o pedido do militar', () => {
     const r = await pedir(peixoto, minha, curta);
     expect(r.status).toBe(409);
     expect(await erro(r)).toBe('Os dois serviços precisam ter a mesma duração.');
+  });
+
+  it('escala em rascunho: nem pede nem aparece nas opções; id que não é uuid é 404', async () => {
+    const outra = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Rascunho' })).json()).id as string;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${outra}/servicos`, { servicoIds: [servico.Pronto!.id] })).status).toBe(200);
+    const aloc = (militarNome: string, escalaId: string, data: string) =>
+      inserir(api.banco, 'alocacao', { militar_id: militar[militarNome], escala_id: escalaId, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.a, data, guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const minha = await aloc('PEIXOTO', escala, dia(1));
+    const dele = await aloc('COL1', outra, dia(1));
+    const r = await pedir(peixoto, minha, dele);
+    expect(r.status).toBe(409);
+    expect(await erro(r)).toBe('A escala deste serviço ainda não foi aberta.');
+    const opcoes = (await (await peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${minha}&colegaId=${militar.COL1}`)).json()) as OpcoesDoPedido;
+    expect(opcoes.servicos).toEqual([]);
+    expect((await ramalho.pedir('POST', '/api/minhas-permutas/x/aceitar', {})).status).toBe(404);
   });
 
   it('o militar não pede com o serviço de outro: 403; o motivo é obrigatório: 400', async () => {

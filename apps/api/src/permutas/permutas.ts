@@ -13,6 +13,13 @@ export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registr
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
 const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
+const MSG_ESCALA_FECHADA = 'A escala deste serviço ainda não foi aberta.';
+const MSG_ESCALA_MUDOU_DESDE_O_PEDIDO = 'A escala mudou desde o pedido. Recuse e peça de novo.';
+
+/** Quantas das alocações estão numa escala que já saiu do rascunho no mês (tem linha em `escala_estado`). */
+async function escalasAbertas(c: Consulta, ids: string[]): Promise<number> {
+  return (await c.query<{ n: number }>("select count(*)::int as n from alocacao a join escala_estado k on k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date where a.id = any($1::uuid[])", [ids])).rows[0]!.n;
+}
 
 type Aloc = {
   id: string; militar_id: string; escala_id: string; unidade_id: string; data: string; servico_id: string; servico: string; turno_id: string; letra: string; inicio: string; fim: string;
@@ -166,6 +173,8 @@ export async function conferir(tx: Consulta, idA: string, idB: string): Promise<
  */
 export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
   const par = await regrasDoPar(tx, d.alocacaoA, d.alocacaoB);
+  // o militar só pede com escala que já saiu do rascunho (a Minha escala só mostra essas)
+  if (papel === 'militar' && (await escalasAbertas(tx, [d.alocacaoA, d.alocacaoB])) !== 2) throw new Recusa(MSG_ESCALA_FECHADA);
   const { depois, avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, papel === 'militar' ? 'pedir' : 'registrar'));
   const situacao: SituacaoDaPermuta = papel === 'militar' && (await parametroEmVigor(tx, par.unidadeId, 'PERMUTA_PRECISA_ACEITE', par.mes)) === true ? 'aguardando_aceite' : 'aguardando_aprovacao';
   // o número é o próximo do ano do mês da permuta, na unidade
@@ -361,7 +370,9 @@ export async function partesDoPedido(c: Consulta, permutaId: string): Promise<{ 
   );
   const p = rows[0];
   if (!p) return null;
-  return { unidadeId: p.unidade_id, pediuId: p.registrada_como === 'militar' ? p.pediu : null, colegaId: p.registrada_como === 'militar' ? (p.partes.find((m) => m !== p.pediu) ?? null) : null };
+  // só o pedido do militar tem colega, e quem pediu precisa ser uma das duas pontas
+  const doMilitar = p.registrada_como === 'militar' && !!p.pediu && p.partes.includes(p.pediu);
+  return { unidadeId: p.unidade_id, pediuId: doMilitar ? p.pediu : null, colegaId: doMilitar ? (p.partes.find((m) => m !== p.pediu) ?? null) : null };
 }
 
 /** O colega aceita: o pedido confere de novo (a escala pode ter mudado) e vai ao gestor. Uma recusa na conferência deixa o pedido como estava. */
@@ -370,7 +381,10 @@ export async function aceitar(tx: Consulta, permutaId: string): Promise<Permuta>
   if (p.situacao !== 'aguardando_aceite') throw new Recusa(FRASE_SEM_ACEITE);
   const guardados = await itensGuardados(tx, permutaId);
   const itens = guardados.map((i): ItemParaAplicar => ({ alocacaoId: i.alocacao_id, militarOriginal: i.militar_original_id, data: i.data, turnoId: i.turno_id, guarnicaoOriginal: i.guarnicao_original_id, funcaoOriginal: i.funcao_original_id })) as [ItemParaAplicar, ItemParaAplicar];
-  const { avisos } = await semGravar(tx, () => aplicar(tx, itens, itens[0].funcaoOriginal !== itens[1].funcaoOriginal, 'aceitar'));
+  const { avisos } = await semGravar(tx, () => aplicar(tx, itens, itens[0].funcaoOriginal !== itens[1].funcaoOriginal, 'aceitar')).catch((e: unknown) => {
+    // quem aceita não registrou nada: a frase da escala que mudou fala em pedido
+    throw e instanceof Recusa && e.message === MSG_ESCALA_MUDOU_DESDE_O_REGISTRO ? new Recusa(MSG_ESCALA_MUDOU_DESDE_O_PEDIDO) : e;
+  });
   await tx.query("update permuta set situacao = 'aguardando_aprovacao', aviso = $2 where id = $1", [permutaId, avisos.join('\n') || null]);
   return (await lerPermuta(tx, permutaId))!;
 }
@@ -392,6 +406,7 @@ export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: st
   if (!minha) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
   if ((await tx.query('select 1 from permuta_item where alocacao_id = $1 and vigente limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
+  if ((await escalasAbertas(tx, [minhaId])) !== 1) throw new Recusa(MSG_ESCALA_FECHADA);
   const mes = minha.data.slice(0, 7);
   const servicosDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
   const funcoesDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
@@ -406,6 +421,7 @@ export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: st
       where e.unidade_id = $1 and a.data >= ($2 || '-01')::date and a.data < (($2 || '-01')::date + interval '1 month') and a.militar_id <> $3
         and not exists (select 1 from alocacao_acumulo y where y.alocacao_id = a.id)
         and not exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente)
+        and exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date)
       order by a.data, t.inicio, s.nome`,
     [minha.unidade_id, mes, minha.militar_id],
   );

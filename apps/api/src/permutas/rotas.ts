@@ -170,6 +170,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const militarId = await militarDaConta(c);
     if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
     const id = c.req.param('id') ?? '';
+    if (!Id.safeParse(id).success) return c.json({ erro: 'Permuta não encontrada.' }, 404);
     try {
       const partes = await partesDoPedido(dep.banco, id);
       if (!partes) return c.json({ erro: 'Permuta não encontrada.' }, 404);

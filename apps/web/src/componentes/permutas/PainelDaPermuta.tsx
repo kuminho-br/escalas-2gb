@@ -127,6 +127,9 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
                 <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
               </>
             )}
+            {gestor && permuta.situacao === 'aguardando_aceite' && (
+              <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
+            )}
             {gestor && autorizada && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)}>Desfazer</Button>
             )}

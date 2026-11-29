@@ -68,7 +68,7 @@ export function PedirPermuta({ servico, aoFechar }: { servico: MeuServico; aoFec
             const atual = i === passo;
             return (
               <li key={nome} aria-current={atual ? 'step' : undefined} className={cn('flex items-center gap-1.5', feito ? 'text-tinta' : atual ? 'font-medium text-tinta' : 'text-apagado')}>
-                <span aria-hidden className={cn('grid size-5 place-items-center rounded-full border text-[0.7rem] leading-none', feito ? 'border-tinta bg-tinta text-superficie' : atual ? 'border-tinta' : 'border-linha')}>{i + 1}</span>
+                <span aria-hidden className={cn('grid size-5 place-items-center rounded-full border text-apoio leading-none', feito ? 'border-tinta bg-tinta text-superficie' : atual ? 'border-tinta' : 'border-linha')}>{i + 1}</span>
                 {nome}
               </li>
             );
@@ -76,7 +76,7 @@ export function PedirPermuta({ servico, aoFechar }: { servico: MeuServico; aoFec
         </ol>
 
         <div className="grid gap-1.5">
-          <Label htmlFor="pedido-colega">Colega</Label>
+          {colegas.data && colegas.data.colegas.length > 0 ? <Label htmlFor="pedido-colega">Colega</Label> : <span className="text-sm leading-none font-medium">Colega</span>}
           {colegas.isPending && <p className="text-apagado">Procurando quem pode trocar…</p>}
           {colegas.error && <p role="alert" className="text-alerta">{mensagemDe(colegas.error)}</p>}
           {colegas.data && colegas.data.colegas.length === 0 && <p className="text-apagado">Ninguém tem, neste mês, um serviço que possa trocar com este.</p>}
@@ -114,7 +114,7 @@ export function PedirPermuta({ servico, aoFechar }: { servico: MeuServico; aoFec
                           <span>{s.servico}, {horarioCurto(s.inicio, s.fim)}</span>
                           {s.vaga && <small className="text-apoio text-apagado">{s.vaga}</small>}
                         </span>
-                        <span aria-label={`Turno ${s.letra}`} className="rounded-full border border-linha px-2 text-apoio text-apagado">{s.letra}</span>
+                        <span className="rounded-full border border-linha px-2 text-apoio text-apagado"><span className="sr-only">Turno </span>{s.letra}</span>
                       </button>
                       {marcado && s.avisos.length > 0 && (
                         <ul aria-label="Avisos" className="mt-1.5 grid gap-1">

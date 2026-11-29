@@ -126,6 +126,19 @@ describe('o modo Permutas na Grade (6.85)', () => {
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/permutas/p-13/recusar')).toEqual({ motivo: 'Falta gente' }));
   });
 
+  it('o pedido que espera o colega: o gestor só tem Recusar (não autoriza antes do aceite)', async () => {
+    const ESPERA: Permuta = { ...PENDENTE, situacao: 'aguardando_aceite' };
+    const f = entrar(GESTOR, { 'POST /api/permutas/p-13/recusar': { status: 200, corpo: { ...ESPERA, situacao: 'recusada', motivoDaRecusa: 'Colega sem resposta' } } }, [AUTORIZADA, ESPERA]);
+    await ligarModo();
+    await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
+    const painel = within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' }));
+    expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
+    await userEvent.click(painel.getByRole('button', { name: 'Recusar' }));
+    await userEvent.type(painel.getByLabelText('Motivo da recusa (obrigatório)'), 'Colega sem resposta');
+    await userEvent.click(painel.getAllByRole('button', { name: 'Recusar' })[0]!);
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/permutas/p-13/recusar')).toEqual({ motivo: 'Colega sem resposta' }));
+  });
+
   it('o escalante vê o painel sem Autorizar e sem Desfazer', async () => {
     entrar(EU_EXEMPLO);
     await ligarModo();
