@@ -13,7 +13,7 @@ const SEGUINTE = '2026-12-13';
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
 const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8' };
 const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO): TrechoNoEfetivo => ({
-  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, servico, motorista: false, cnh: [], acumulo: false, alocacoes },
+  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', servico, motorista: false, cnh: [], acumulo: false, alocacoes },
 });
 const vaga = (inicio: number, fim: number, opcoes = [{ escalaId: 'e-ord', escala: 'Ordinário', inicio: '20:00', fim: '08:00' }]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes });
 const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({

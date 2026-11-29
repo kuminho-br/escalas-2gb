@@ -75,7 +75,7 @@ const COTAS: Cota[] = [{ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30
 const DIA_DO_EFETIVO = hoje();
 const trecho = (inicio: number, fim: number, ocupado: boolean): TrechoNoEfetivo => ({
   inicio, fim, opcoes: ocupado ? [] : [{ escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '20:00' }],
-  ocupante: ocupado ? { militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, motorista: false, cnh: [], acumulo: false, alocacoes: [{ alocacaoId: 'a-alfa', escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }] } : null,
+  ocupante: ocupado ? { militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100003-3', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, motorista: false, cnh: [], acumulo: false, alocacoes: [{ alocacaoId: 'a-alfa', escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }] } : null,
 });
 const EFETIVO: EfetivoDoDia = {
   data: DIA_DO_EFETIVO, meta: { origem: 'dia', total: 1, ativadas: 0 },

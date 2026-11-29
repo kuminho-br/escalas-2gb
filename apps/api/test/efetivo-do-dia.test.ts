@@ -382,6 +382,17 @@ describe('quem está sem função e o que a tela precisa para dar função (6.76
     expect(t.ocupante!.alocacoes[0]).toMatchObject({ escalaId: ordinario });
     await api.banco.query("update militar set motorista = false, cnh = '{}' where id = $1", [militares['MOT-A']]);
   });
+
+  // 6.90: a placa do Efetivo por dia mostra a matrícula embaixo do nome
+  it('o ocupante do trecho traz a matrícula', async () => {
+    const dd = dia(9);
+    await definirMeta(dd, [salvamento]);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, dd, salvamento, motorista);
+    const matricula = (await api.banco.query<{ matricula: string }>('select matricula from militar where id = $1', [militares['MOT-A']])).rows[0]!.matricula;
+    const t = card(await ler(dd), 'Salvamento').funcoes[0]!.linhas.flat().find((x) => x.ocupante)!;
+    expect(matricula).toMatch(/^\d{6}-\d$/);
+    expect(t.ocupante!.matricula).toBe(matricula);
+  });
 });
 
 describe('acesso', () => {

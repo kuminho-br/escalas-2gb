@@ -32,6 +32,8 @@ export type TrechoNoEfetivo = {
     militarId: string;
     posto: string;
     nomeGuerra: string;
+    /** a matrícula: a placa a mostra embaixo do nome (6.90) */
+    matricula: string;
     servico: { id: string; nome: string; cor: string };
     /** a CNH de quem ocupa: a tela acende as vagas onde ele cabe (6.76) */
     motorista: boolean;

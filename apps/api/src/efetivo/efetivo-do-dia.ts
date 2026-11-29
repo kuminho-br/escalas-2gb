@@ -13,7 +13,7 @@ import { metaDoDia, metaPadraoDoDia } from './meta.ts';
 
 type Entrada = {
   guarnicaoId: string; funcaoId: string; acumulo: boolean; alocacaoId: string; acumuloId: string | null;
-  militarId: string; posto: string; nomeGuerra: string; inicio: string; fim: string; escalaId: string; motorista: boolean; cnh: SemFuncaoNoEfetivo['militares'][number]['cnh']; permutaDe?: { posto: string; nomeGuerra: string };
+  militarId: string; posto: string; nomeGuerra: string; matricula: string; inicio: string; fim: string; escalaId: string; motorista: boolean; cnh: SemFuncaoNoEfetivo['militares'][number]['cnh']; permutaDe?: { posto: string; nomeGuerra: string };
   servico: { id: string; nome: string; cor: string }; intervalo: Intervalo;
 };
 type VinculoNoDia = { escalaId: string; escala: string; inicio: string; fim: string; intervalo: Intervalo };
@@ -61,10 +61,10 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
   const alocacoes = (
     await c.query<{
       id: string; militar_id: string; guarnicao_id: string; funcao_id: string; inicio: string; fim: string; escala_id: string; motorista: boolean; cnh: Entrada['cnh'];
-      servico_id: string; servico: string; cor: string; nome_guerra: string; posto: string;
+      servico_id: string; servico: string; cor: string; nome_guerra: string; matricula: string; posto: string;
     }>(
       `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id, a.escala_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
-              s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.motorista, m.cnh, p.sigla as posto
+              s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.matricula, m.motorista, m.cnh, p.sigla as posto
          from alocacao a
          join escala e on e.id = a.escala_id
          join turno t on t.id = a.turno_id
@@ -84,7 +84,7 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
   ).rows;
   const permutas = await permutasAutorizadas(c, alocacoes.map((a) => a.id));
   const entrada = (a: (typeof alocacoes)[number], guarnicaoId: string, funcaoId: string, acumuloId: string | null): Entrada => ({
-    guarnicaoId, funcaoId, acumulo: acumuloId !== null, alocacaoId: a.id, acumuloId, militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra,
+    guarnicaoId, funcaoId, acumulo: acumuloId !== null, alocacaoId: a.id, acumuloId, militarId: a.militar_id, posto: a.posto, nomeGuerra: a.nome_guerra, matricula: a.matricula,
     inicio: a.inicio, fim: a.fim, escalaId: a.escala_id, motorista: a.motorista, cnh: a.cnh, ...(permutas.get(a.id) ? { permutaDe: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } : {}), servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: intervaloDoTurno(a.inicio, a.fim),
   });
   return [
@@ -195,7 +195,7 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
             .map((e) => ({ alocacaoId: e.alocacaoId, escalaId: e.escalaId, acumuloId: e.acumuloId, inicio: e.inicio, fim: e.fim, acumulaCom: acumulaCom(e) }));
           return {
             inicio: t.inicio, fim: t.fim, opcoes: [],
-            ocupante: { militarId: primeira.militarId, posto: primeira.posto, nomeGuerra: primeira.nomeGuerra, servico: primeira.servico, motorista: primeira.motorista, cnh: primeira.cnh, ...(primeira.permutaDe ? { permutaDe: primeira.permutaDe } : {}), acumulo: primeira.acumulo, alocacoes },
+            ocupante: { militarId: primeira.militarId, posto: primeira.posto, nomeGuerra: primeira.nomeGuerra, matricula: primeira.matricula, servico: primeira.servico, motorista: primeira.motorista, cnh: primeira.cnh, ...(primeira.permutaDe ? { permutaDe: primeira.permutaDe } : {}), acumulo: primeira.acumulo, alocacoes },
           };
         }),
       ),
