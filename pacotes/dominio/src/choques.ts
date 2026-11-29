@@ -5,7 +5,7 @@
 // Regras extras: EMENDA (JES terminando quando o Pronto começa) e EXPEDIENTE implícito do Adm.
 import { chaveAloc, normalizar, numeroDoDia, partesDaChave } from './nucleo.ts';
 
-// emenda proibida: o serviço 'de' terminando exatamente quando o serviço 'para' começa
+// emenda proibida: o serviço 'de' terminando exatamente quando o serviço 'para' começa (a regra do protótipo, pelo nome; o sistema novo passa as listas em `op.emenda`)
 export const EMENDA_PROIBIDA = { de: 'JES', para: 'PRONTO' };
 // serviços que ocupam o lugar do expediente no dia em que se sobrepõem a ele (a regra do protótipo; o sistema novo usa
 // `op.tiramDoExpediente`, a lista dos serviços cadastrados com essa opção)
@@ -72,11 +72,13 @@ const lado = (x: Intervalo, implicito: boolean): LadoDoChoque => ({ dia: x.dia, 
  * op.tiramDoExpediente: a regra do sistema novo (6.37), a que vale na API. Lista dos nomes dos serviços que podem tirar o militar do expediente. O
  * expediente implícito choca com **qualquer** serviço (op.tipos é ignorado) e some do dia só sob um serviço real da lista que se sobrepõe a ele
  * (ou sob o próprio Adm real do dia). Sem a opção, vale a regra do protótipo.
+ * op.emenda: a emenda proibida (RN-24) do sistema novo (6.83), pelas listas dos nomes dos serviços: `de` (os PJES) terminando quando um `para` (Pronto, Saldo) começa. Com `null`,
+ * não há emenda proibida. Sem a opção, vale a regra do protótipo (JES → PRONTO pelo nome).
  */
 export function detectarChoques(
   alocs: AlocChoque[],
   horarios: Horarios,
-  op?: { mes?: string; tipos?: Record<string, string> | null; tiramDoExpediente?: string[] | null } | null,
+  op?: { mes?: string; tipos?: Record<string, string> | null; tiramDoExpediente?: string[] | null; emenda?: { de: string[]; para: string[] } | null } | null,
 ): { choques: Choque[]; semHorario: { servico: string; turno: string; qtd: number }[] } {
   const o = op || {};
   const porMat: Record<string, Intervalo[]> = Object.create(null);
@@ -110,6 +112,14 @@ export function detectarChoques(
     });
   });
 
+  // a emenda proibida: sem a opção, JES → PRONTO pelo nome (protótipo); com as listas, pelos nomes delas; com null, nenhuma
+  const emendaDe = o.emenda ? new Set(o.emenda.de.map(normalizar)) : null;
+  const emendaPara = o.emenda ? new Set(o.emenda.para.map(normalizar)) : null;
+  const emendaProibida = (x: Intervalo, y: Intervalo): boolean => {
+    if (o.emenda === undefined) return normalizar(x.servico) === EMENDA_PROIBIDA.de && normalizar(y.servico) === EMENDA_PROIBIDA.para;
+    return !!emendaDe && !!emendaPara && emendaDe.has(normalizar(x.servico)) && emendaPara.has(normalizar(y.servico));
+  };
+
   const choques: Choque[] = [];
   Object.keys(porMat).sort().forEach((mat) => {
     const l = porMat[mat].sort((x, y) => x.ini - y.ini || x.fim - y.fim);
@@ -133,7 +143,7 @@ export function detectarChoques(
         const x = l[i];
         const y = l[j];
         if (y.ini !== x.fim) continue;
-        if (normalizar(x.servico) !== EMENDA_PROIBIDA.de || normalizar(y.servico) !== EMENDA_PROIBIDA.para) continue;
+        if (!emendaProibida(x, y)) continue;
         if (o.mes && x.dia.slice(0, 7) !== o.mes && y.dia.slice(0, 7) !== o.mes) continue;
         choques.push({ mat, tipo: 'emenda', a: lado(x, false), b: lado(y, false), minutos: 0 });
       }
