@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { mesPorExtenso, somarMeses, type Cota, type DiaDaCota } from 'contratos';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { mesPorExtenso, somarMeses, type Cota } from 'contratos';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
-import { atualizarCotas, consultaCotas, copiarCotas, criarCota, editarCota, removerCota, trocarDiasDaCota } from '@/api/cotas';
+import { atualizarCotas, consultaCotas, copiarCotas, criarCota, editarCota, removerCota } from '@/api/cotas';
 import { consultaServicos } from '@/api/servicos';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { CalendarioDaCota } from '@/componentes/cotas/CalendarioDaCota';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
@@ -35,9 +36,6 @@ function Cotas() {
   const [mes, setMes] = useState(mesAtual());
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
   const [dialogo, setDialogo] = useState<{ cota?: Cota } | null>(null);
-  const [idDosDias, setIdDosDias] = useState<string | null>(null);
-  // a janela dos dias lê a cota da lista de agora (não uma cópia de quando abriu): reabrir depois de salvar mostra os dias novos
-  const dosDias = cotas.data?.find((x) => x.id === idDosDias) ?? null;
   const avisar = useAviso();
   const confirmar = useConfirmar();
   const anterior = somarMeses(mes, -1);
@@ -121,7 +119,7 @@ function Cotas() {
                 </tr>
               </thead>
               <tbody>
-                {cotas.data.map((c) => <LinhaCota key={c.id} c={c} aoEditar={soConsulta ? undefined : () => setDialogo({ cota: c })} aoRemover={soConsulta ? undefined : () => void remover(c)} aoVerDias={soConsulta ? undefined : () => setIdDosDias(c.id)} />)}
+                {cotas.data.map((c) => <LinhaCota key={c.id} c={c} aoEditar={soConsulta ? undefined : () => setDialogo({ cota: c })} aoRemover={soConsulta ? undefined : () => void remover(c)} unidadeId={soConsulta ? undefined : eu.unidade.id} />)}
               </tbody>
             </table>
           </div>
@@ -138,13 +136,12 @@ function Cotas() {
           aoFechar={() => setDialogo(null)}
         />
       )}
-      {dosDias && <DiasDialogo key={dosDias.id} cota={dosDias} aoFechar={() => setIdDosDias(null)} />}
     </Moldura>
   );
 }
 
 /** Sem `aoEditar` e `aoRemover` (unidade só de consulta) a linha não tem a coluna dos botões. */
-function LinhaCota({ c, aoEditar, aoRemover, aoVerDias }: { c: Cota; aoEditar?: () => void; aoRemover?: () => void; aoVerDias?: () => void }) {
+function LinhaCota({ c, aoEditar, aoRemover, unidadeId }: { c: Cota; aoEditar?: () => void; aoRemover?: () => void; /** só quem grava (fora da consulta) tem o calendário dos dias */ unidadeId?: string }) {
   const passou = c.distribuidas > c.quantidade;
   const nome = c.servico;
   return (
@@ -178,11 +175,7 @@ function LinhaCota({ c, aoEditar, aoRemover, aoVerDias }: { c: Cota; aoEditar?: 
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span className="text-apagado">{c.dias.length === 0 ? 'Só o total' : `${c.dias.length} ${c.dias.length === 1 ? 'dia' : 'dias'} com meta`}</span>
-          {aoVerDias && (
-            <Button type="button" size="sm" variant="secundario" aria-label={`Dias da cota de ${c.servico}`} onClick={aoVerDias}>
-              Dias da cota
-            </Button>
-          )}
+          {unidadeId && <CalendarioDaCota unidadeId={unidadeId} cota={c} />}
         </div>
       </td>
       {aoEditar && aoRemover && (
@@ -259,91 +252,6 @@ function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { un
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>
             <Button type="submit" disabled={salvando || !escolhido}>Salvar</Button>
-          </DialogFooter>
-        </form>
-        {descarte.confirmacao}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** O último dia do mês 'aaaa-mm', como 'aaaa-mm-dd' (limite do campo de data). */
-const ultimoDiaDoMes = (mes: string) => `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
-
-type LinhaDoDia = { chave: number; data: string; minimo: string; maximo: number | null };
-
-/**
- * Os dias da cota (6.72): cada linha é um dia do mês com a meta (o mínimo de militares naquele dia). O resto do total vale nos outros dias. O máximo do dia fica
- * no banco e na regra, sem tela por agora: ao salvar, o que já estava gravado volta igual. A recusa da API fica na janela, com o que foi digitado.
- */
-function DiasDialogo({ cota, aoFechar }: { cota: Cota; aoFechar: () => void }) {
-  const queryClient = useQueryClient();
-  const descarte = useDescartarDigitado(aoFechar);
-  const [linhas, setLinhas] = useState<LinhaDoDia[]>(() => cota.dias.map((d: DiaDaCota, i) => ({ chave: i, data: d.data, minimo: String(d.minimo), maximo: d.maximo })));
-  const [proxima, setProxima] = useState(cota.dias.length);
-  const [erro, setErro] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
-  const soma = linhas.reduce((total, l) => total + (Number(l.minimo) || 0), 0);
-
-  const mudar = (chave: number, campo: 'data' | 'minimo', valor: string) => setLinhas((atuais) => atuais.map((l) => (l.chave === chave ? { ...l, [campo]: valor } : l)));
-  const acrescentar = () => {
-    setLinhas((atuais) => [...atuais, { chave: proxima, data: '', minimo: '1', maximo: null }]);
-    setProxima((n) => n + 1);
-  };
-
-  async function salvar(e: FormEvent) {
-    e.preventDefault();
-    setErro(null);
-    setSalvando(true);
-    try {
-      await trocarDiasDaCota(cota.id, linhas.filter((l) => l.data).map((l) => ({ data: l.data, minimo: Number(l.minimo), maximo: l.maximo })).sort((a, b) => a.data.localeCompare(b.data)));
-      atualizarCotas(queryClient);
-      aoFechar();
-    } catch (err) {
-      setErro(mensagemComCampo(err));
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={descarte.aoMudarAberto}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Dias da cota de {cota.servico}</DialogTitle>
-          <DialogDescription>
-            Cota de {mesPorExtenso(cota.mes)}: {cota.quantidade}. Em cada dia, a meta é o mínimo de militares. O resto da cota vale nos outros dias.
-          </DialogDescription>
-        </DialogHeader>
-        <form ref={descarte.ref} onSubmit={salvar} className="grid gap-3">
-          {linhas.length === 0 && <p className="text-sm text-apagado">Nenhum dia com meta: vale só o total do mês.</p>}
-          <ul className="grid gap-2">
-            {linhas.map((l, i) => (
-              <li key={l.chave} className="grid grid-cols-[1fr_5.5rem_auto] items-end gap-2">
-                <div className="grid gap-1">
-                  <Label htmlFor={`dia-${l.chave}`} className="text-xs text-apagado">Dia</Label>
-                  <Input id={`dia-${l.chave}`} type="date" min={`${cota.mes}-01`} max={ultimoDiaDoMes(cota.mes)} value={l.data} onChange={(e) => mudar(l.chave, 'data', e.target.value)} aria-label={`Dia ${i + 1}`} required />
-                </div>
-                <div className="grid gap-1">
-                  <Label htmlFor={`meta-${l.chave}`} className="text-xs text-apagado">Meta</Label>
-                  <Input id={`meta-${l.chave}`} type="number" min={1} max={10000} value={l.minimo} onChange={(e) => mudar(l.chave, 'minimo', e.target.value)} aria-label={`Meta do dia ${i + 1}`} required />
-                </div>
-                <Button type="button" size="icon" variant="discreto" aria-label={`Tirar o dia ${i + 1}`} onClick={() => setLinhas((atuais) => atuais.filter((x) => x.chave !== l.chave))}>
-                  <X aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center justify-between gap-3">
-            <Button type="button" variant="secundario" size="sm" onClick={acrescentar}>
-              <Plus aria-hidden />
-              Adicionar dia
-            </Button>
-            {linhas.length > 0 && <span className={soma > cota.quantidade ? 'text-sm font-medium text-alerta' : 'text-sm text-apagado'}>Metas: {soma} de {cota.quantidade}</span>}
-          </div>
-          {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
-          <DialogFooter>
-            <Button type="submit" disabled={salvando}>Salvar</Button>
           </DialogFooter>
         </form>
         {descarte.confirmacao}

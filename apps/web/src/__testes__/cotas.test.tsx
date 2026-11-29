@@ -1,4 +1,4 @@
-import { mesPorExtenso, somarMeses, type Cota, type Servico } from 'contratos';
+import { mesPorExtenso, somarMeses, type Cota, type DiaDaCota, type Servico } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -263,12 +263,6 @@ describe('cotas', () => {
 
 describe('os dias da cota (6.72)', () => {
   const COM_DIAS: Cota[] = [cota({ dias: [{ data: `${mes}-05`, minimo: 3, maximo: 6 }] }), COTAS[1]!];
-  const abrirDias = async (cotas: Cota[], extra: Parameters<typeof simularApi>[0] = {}) => {
-    const f = api(extra, cotas);
-    abrir('/cotas');
-    await userEvent.click(await screen.findByRole('button', { name: 'Dias da cota de JES' }));
-    return { f, dialogo: await screen.findByRole('dialog', { name: 'Dias da cota de JES' }) };
-  };
 
   it('a linha diz se vale só o total ou quantos dias têm meta', async () => {
     api({}, COM_DIAS);
@@ -276,57 +270,135 @@ describe('os dias da cota (6.72)', () => {
     expect(within(await linhaDe('JES')).getByText('1 dia com meta')).toBeInTheDocument();
     expect(within(await linhaDe('PE Seguro')).getByText('Só o total')).toBeInTheDocument();
   });
+});
 
-  it('"Dias da cota" abre a lista: sem dias, a frase do total; "Adicionar dia" põe uma linha com data e meta', async () => {
-    const { dialogo } = await abrirDias(COTAS);
-    expect(within(dialogo).getByText('Nenhum dia com meta: vale só o total do mês.')).toBeInTheDocument();
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Adicionar dia' }));
-    expect(within(dialogo).getByLabelText('Dia 1')).toHaveValue('');
-    expect(within(dialogo).getByLabelText('Meta do dia 1')).toHaveValue(1);
-    expect(within(dialogo).getByText('Metas: 1 de 30')).toBeInTheDocument();
-    expect(within(dialogo).queryByLabelText(/máximo/i)).toBeNull();
+// 6.81: "Dias da cota" é um calendário pequeno e flutuante do mês. Abril de 2027 fixo: o dia 3 é sábado, o 5 é segunda e o 21 (Tiradentes) é feriado da unidade.
+describe('os dias da cota em calendário (6.81)', () => {
+  const ABR = '2027-04';
+  const FERIADOS = [{ id: 'f1', data: `${ABR}-21`, descricao: 'Tiradentes', fixo: true, unidadeSigla: '1ª SB' }];
+  const JES = (dias: DiaDaCota[] = []) => cota({ mes: ABR, quantidade: 10, dias });
+  const dia = (calendario: HTMLElement, n: number) => within(calendario).getByRole('button', { name: new RegExp(`^Dia ${n},`) });
+  async function abrirCalendario(dias: DiaDaCota[] = [], extra: Parameters<typeof simularApi>[0] = {}) {
+    const f = api({ 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: FERIADOS }, ...extra }, [JES(dias), COTAS[1]!]);
+    abrir('/cotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Dias da cota de JES' }));
+    const calendario = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
+    // os feriados chegam depois de abrir
+    await waitFor(() => expect(dia(calendario, 21)).toHaveAttribute('aria-label', expect.stringContaining('feriado: Tiradentes')));
+    return { f, calendario };
+  }
+  const fechar = () => userEvent.keyboard('{Escape}');
+
+  it('o calendário mostra o mês com fim de semana e feriado marcados, e o número da meta no dia', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 3, maximo: null }]);
+    expect(within(calendario).getAllByRole('button', { name: /^Dia \d+,/ })).toHaveLength(30);
+    expect(dia(calendario, 3)).toHaveAccessibleName(/sábado/);
+    expect(dia(calendario, 3)).toHaveClass('bg-passa');
+    expect(dia(calendario, 4)).toHaveClass('bg-passa');
+    expect(dia(calendario, 5)).not.toHaveClass('bg-passa');
+    expect(dia(calendario, 21)).toHaveClass('bg-alerta-fundo');
+    expect(dia(calendario, 7)).toHaveAccessibleName(/meta 3/);
+    expect(dia(calendario, 7)).toHaveTextContent('3');
+    expect(dia(calendario, 8)).not.toHaveAccessibleName(/meta/);
+    // a semana começa na segunda
+    expect(within(calendario).getAllByText(/^(seg|ter|qua|qui|sex|sáb|dom)$/).map((e) => e.textContent)).toEqual(['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']);
   });
 
-  it('salvar manda a lista toda para a API (o máximo que já estava gravado volta igual) e fecha', async () => {
-    const { f, dialogo } = await abrirDias(COM_DIAS, { 'PUT /api/cotas/c1/dias': { status: 200, corpo: COM_DIAS[0]! } });
-    expect(within(dialogo).getByLabelText('Dia 1')).toHaveValue(`${mes}-05`);
-    expect(within(dialogo).getByLabelText('Meta do dia 1')).toHaveValue(3);
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Adicionar dia' }));
-    fireEvent.change(within(dialogo).getByLabelText('Dia 2'), { target: { value: `${mes}-02` } });
-    fireEvent.change(within(dialogo).getByLabelText('Meta do dia 2'), { target: { value: '2' } });
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
-    await waitFor(() =>
-      expect(corpoEnviado(f, 'PUT /api/cotas/c1/dias')).toEqual({ dias: [{ data: `${mes}-02`, minimo: 2, maximo: null }, { data: `${mes}-05`, minimo: 3, maximo: 6 }] }),
+  it('clicar no dia abre "− n +" ali mesmo; "+" põe a meta; "−" até zero tira a meta e o máximo', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: 4 }]);
+    expect(within(calendario).queryByRole('group', { name: /^Meta do dia/ })).toBeNull();
+    await userEvent.click(dia(calendario, 8));
+    const controle = within(calendario).getByRole('group', { name: 'Meta do dia 8' });
+    expect(controle).toHaveTextContent('0');
+    expect(within(calendario).getByLabelText('Máximo do dia 8')).toBeDisabled();
+    await userEvent.click(within(controle).getByRole('button', { name: 'Aumentar meta do dia 8' }));
+    await userEvent.click(within(controle).getByRole('button', { name: 'Aumentar meta do dia 8' }));
+    expect(controle).toHaveTextContent('2');
+    expect(dia(calendario, 8)).toHaveAccessibleName(/meta 2/);
+    const maximo = within(calendario).getByLabelText('Máximo do dia 8');
+    expect(maximo).toBeEnabled();
+    fireEvent.change(maximo, { target: { value: '5' } });
+    expect(maximo).toHaveValue(5);
+    // o dia que já tinha meta e máximo mostra os dois
+    await userEvent.click(dia(calendario, 7));
+    expect(within(calendario).getByLabelText('Máximo do dia 7')).toHaveValue(4);
+    // até zero tira a meta e o máximo
+    const do7 = within(calendario).getByRole('group', { name: 'Meta do dia 7' });
+    await userEvent.click(within(do7).getByRole('button', { name: 'Diminuir meta do dia 7' }));
+    await userEvent.click(within(do7).getByRole('button', { name: 'Diminuir meta do dia 7' }));
+    expect(dia(calendario, 7)).not.toHaveAccessibleName(/meta/);
+    expect(within(calendario).getByLabelText('Máximo do dia 7')).toBeDisabled();
+    expect(within(calendario).getByLabelText('Máximo do dia 7')).toHaveValue(null);
+  });
+
+  it('"Metas: 3 de 10" acompanha as mudanças e fica âmbar quando passa do total (sem impedir)', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 3, maximo: null }]);
+    expect(within(calendario).getByText('Metas: 3 de 10')).not.toHaveClass('text-pendencia');
+    await userEvent.click(dia(calendario, 8));
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' }));
+    expect(within(calendario).getByText('Metas: 4 de 10')).toBeInTheDocument();
+    for (let i = 0; i < 7; i++) await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' }));
+    expect(within(calendario).getByText('Metas: 11 de 10')).toHaveClass('text-pendencia');
+    expect(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 8' })).toBeEnabled();
+  });
+
+  it('Copiar do mês anterior traz os dias que existem no mês, ignora os que não existem e diz quantos', async () => {
+    const f = api(
+      { 'GET /api/unidades/u-1sb/feriados': { status: 200, corpo: FERIADOS } },
+      [JES([{ data: `${ABR}-07`, minimo: 1, maximo: null }]), COTAS[1]!],
     );
+    // o mês anterior (março) tem o dia 10, o 31 (abril só tem 30 dias) e o 7, que o calendário já tem
+    const marco: Cota[] = [cota({ id: 'c-marco', mes: '2027-03', dias: [{ data: '2027-03-07', minimo: 5, maximo: null }, { data: '2027-03-10', minimo: 2, maximo: 3 }, { data: '2027-03-31', minimo: 1, maximo: null }] })];
+    const resposta = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      return url.includes('/cotas?mes=2027-03') ? new Response(JSON.stringify(marco), { status: 200, headers: { 'Content-Type': 'application/json' } }) : resposta(entrada, init);
+    });
+    abrir('/cotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Dias da cota de JES' }));
+    const calendario = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Copiar do mês anterior' }));
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('1 dia copiado de março de 2027. 1 ficou de fora: o dia não existe em abril de 2027.');
+    expect(dia(calendario, 10)).toHaveAccessibleName(/meta 2/);
+    // o dia que já tinha meta não é trocado
+    expect(dia(calendario, 7)).toHaveAccessibleName(/meta 1/);
+    expect(within(calendario).getByText('Metas: 3 de 10')).toBeInTheDocument();
+  });
+
+  it('Copiar do mês anterior sem cota nem dias no mês anterior diz isso', async () => {
+    const { calendario } = await abrirCalendario();
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Copiar do mês anterior' }));
+    expect(await within(calendario).findByRole('status')).toHaveTextContent('Nenhum dia para copiar');
+  });
+
+  it('fechar grava e avisa; fechar sem mudar não grava e não avisa', async () => {
+    const { f, calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }], { 'PUT /api/cotas/c1/dias': { status: 200, corpo: JES() } });
+    // sem mudar nada: fecha sem gravar
+    await fechar();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
+    expect(screen.queryByText('Dias da cota de JES salvos.')).toBeNull();
+    // mudando: grava ao fechar (clicando fora), com a lista toda ordenada por data
+    await userEvent.click(screen.getByRole('button', { name: 'Dias da cota de JES' }));
+    const aberto = await screen.findByRole('dialog', { name: 'Dias da cota de JES' });
+    await userEvent.click(dia(aberto, 2));
+    await userEvent.click(within(aberto).getByRole('button', { name: 'Aumentar meta do dia 2' }));
+    await userEvent.click(document.body);
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/cotas/c1/dias')).toEqual({ dias: [{ data: `${ABR}-02`, minimo: 1, maximo: null }, { data: `${ABR}-07`, minimo: 2, maximo: null }] }));
+    expect(await screen.findByText('Dias da cota de JES salvos.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+    void calendario;
   });
 
-  it('tirar o dia tira a linha, e salvar sem nenhum dia limpa a lista', async () => {
-    const { f, dialogo } = await abrirDias(COM_DIAS, { 'PUT /api/cotas/c1/dias': { status: 200, corpo: cota({}) } });
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Tirar o dia 1' }));
-    expect(within(dialogo).queryByLabelText('Dia 1')).toBeNull();
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/cotas/c1/dias')).toEqual({ dias: [] }));
-  });
-
-  it('a recusa da API fica na janela, com o que foi digitado', async () => {
-    const { dialogo } = await abrirDias(COTAS, { 'PUT /api/cotas/c1/dias': { status: 400, corpo: { erro: 'A soma das metas dos dias passa da cota do mês.' } } });
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Adicionar dia' }));
-    fireEvent.change(within(dialogo).getByLabelText('Dia 1'), { target: { value: `${mes}-07` } });
-    fireEvent.change(within(dialogo).getByLabelText('Meta do dia 1'), { target: { value: '40' } });
-    expect(within(dialogo).getByText('Metas: 40 de 30')).toHaveClass('text-alerta');
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('A soma das metas dos dias passa da cota do mês.');
-    expect(within(dialogo).getByLabelText('Dia 1')).toHaveValue(`${mes}-07`);
-    expect(within(dialogo).getByLabelText('Meta do dia 1')).toHaveValue(40);
-  });
-
-  it('o campo de data só aceita dias do mês da cota', async () => {
-    const { dialogo } = await abrirDias(COTAS);
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Adicionar dia' }));
-    const campo = within(dialogo).getByLabelText('Dia 1');
-    expect(campo).toHaveAttribute('min', `${mes}-01`);
-    expect(campo.getAttribute('max')).toMatch(new RegExp(`^${mes}-(28|29|30|31)$`));
+  it('erro ao gravar deixa o calendário aberto com a frase do servidor, com o que foi digitado', async () => {
+    const { calendario } = await abrirCalendario([], { 'PUT /api/cotas/c1/dias': { status: 400, corpo: { erro: 'O máximo não pode ser menor que a meta.' } } });
+    await userEvent.click(dia(calendario, 9));
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 9' }));
+    await fechar();
+    expect(await within(calendario).findByRole('alert')).toHaveTextContent('O máximo não pode ser menor que a meta.');
+    expect(screen.getByRole('dialog', { name: 'Dias da cota de JES' })).toBeInTheDocument();
+    expect(dia(calendario, 9)).toHaveAccessibleName(/meta 1/);
+    expect(screen.queryByText('Dias da cota de JES salvos.')).toBeNull();
   });
 });
 
