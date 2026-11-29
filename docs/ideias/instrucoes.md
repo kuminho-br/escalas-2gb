@@ -8,7 +8,7 @@ Um módulo novo, com foco em aprendizado, em três áreas:
 
 1. **Instrução do dia:** o cronograma de instruções da unidade, para publicar o que há de estudo e instrução em cada semana. É a área detalhada neste documento.
 2. **Acervo:** documentos arquivados para consulta. Fica para um próximo documento.
-3. **Quiz:** perguntas e respostas em cartões, no estilo Kahoot. Fica para depois: a Instrução do dia já deixa o gancho (um baralho ligado ao tema da semana).
+3. **Quiz:** competição ao vivo de perguntas e respostas, no estilo Kahoot, no fim da instrução. Em elucidação (seção "Quiz" abaixo).
 
 ## Instrução do dia
 
@@ -58,7 +58,40 @@ Mostra, por unidade e semana, e nunca guarda dado próprio (tudo sai das tabelas
 - **Militares pendentes:** quem esteve de serviço e não aparece como presente, e quem ainda não leu.
 - Painel sucinto, com pouca informação na tela. Nada trava: o painel só mostra, não bloqueia o fechamento da escala.
 
-## Perguntas em aberto
+## Quiz (em elucidação, 29/11/2026)
+
+**Para que serve:** rastrear as deficiências de cada militar, de um jeito divertido. A meta do usuário é que seja mais divertido que o Kahoot.
+
+### O que o usuário já disse (29/11/2026)
+
+1. **A SICT carrega as perguntas e respostas por planilha** (modelo fixo do sistema, como nas outras importações).
+2. **A competição é ao vivo, no fim da instrução.** Cada militar já está com o sistema aberto no celular e entra na sessão pelo próprio sistema, sem código nem QR code. As perguntas aparecem no celular de cada um.
+3. **Só o instrutor libera o questionário:** antes disso, ninguém vê as perguntas.
+4. **O instrutor projeta numa tela, em tempo real,** as estatísticas da sessão (quantos responderam, como se dividem as respostas, o placar).
+5. **Depois, o sistema gera estatísticas de perguntas e respostas** por militar, para rastrear as deficiências.
+6. **Pasta de temas, como no Anki:** uma tela própria em que os cartões ficam organizados por tema. Os níveis de cima conseguem pegar cartões criados pelos de baixo.
+
+### Propostas da CONCEPÇÃO, a confirmar
+
+- **Acervo único por tema:** "Acervo" já era a área dos documentos. Proposta: um só Acervo, organizado por tema, em que cada tema guarda documentos e baralhos. A instrução puxa os dois do tema.
+- **Quem entra na sessão:** os militares de serviço no horário da instrução, como na presença do adjunto.
+- **Cada resposta guarda** quem respondeu, a alternativa, se acertou e o tempo que levou.
+
+### Esboço da estrutura (inicial)
+
+- **Tema** (pasta do Acervo): unidade, nome, tema de cima (se houver).
+- **Baralho:** tema, unidade, nome, quem criou. **Cartão:** baralho, pergunta, alternativas, a correta, tempo para responder, origem (de qual unidade veio, quando pego de um nível de baixo).
+- **Sessão ao vivo:** baralho, instrução e dia (se houver), quem conduz, estado (espera, em andamento, encerrada), pergunta atual e hora em que começou.
+- **Jogador da sessão:** sessão, militar, pontos. **Resposta:** sessão, cartão, militar, alternativa, acertou, tempo.
+
+### Perguntas em aberto
+
+1. O que torna o quiz mais divertido que o Kahoot.
+2. Como o nível de cima "pega" um cartão de baixo: cópia própria, ou o mesmo cartão compartilhado.
+3. Tipos de pergunta além da múltipla escolha (verdadeiro ou falso, imagem).
+4. Quem vê as estatísticas de deficiência de cada militar.
+
+## Perguntas em aberto (Instrução do dia)
 
 1. **Como a SICT entra nos níveis de acesso:** o gestor já existe; como o auxiliar administrativo ganha o poder de cadastrar o cronograma ainda não está definido. Depende da ontologia da estrutura organizacional (sessão DOMÍNIO). Até lá, o plano não deve fixar a regra: cadastrar o cronograma fica com o gestor, e o auxiliar entra quando a estrutura for definida.
 2. **Limite do depósito:** tamanho e tipos de arquivo aceitos no material (decisão técnica, da PLANEJAMENTO com a DESENVOLVIMENTO).
