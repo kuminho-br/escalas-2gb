@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { GrupoDaGrade } from 'contratos';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Maximize2, Minimize2 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
@@ -14,6 +14,10 @@ import type { EscolhaDaPermuta, EscolhaNaTabela, MotivosDaTroca } from '@/compon
 import { BotaoPermutas, type MapaDePermutas } from '@/componentes/permutas/ModoPermutas';
 import { PainelDaPermuta } from '@/componentes/permutas/PainelDaPermuta';
 import { RegistrarPermuta } from '@/componentes/permutas/RegistrarPermuta';
+import { FaixaDoLote } from '@/componentes/grade/lote/FaixaDoLote';
+import { HistoricoDoLote } from '@/componentes/grade/lote/HistoricoDoLote';
+import { MenuDeVagas } from '@/componentes/grade/lote/MenuDeVagas';
+import { useLoteDaGrade } from '@/componentes/grade/lote/useLoteDaGrade';
 import { papelNaUnidade } from '@/lib/papeis';
 import { LegendaDaGrade } from '@/componentes/grade/LegendaDaGrade';
 import { FichaNaGrade } from '@/componentes/grade/FichaNaGrade';
@@ -111,7 +115,19 @@ function GradeGeral() {
   const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
   const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao').length;
   const permutaDoPainel = (permutas.data ?? []).find((p) => p.id === permutaAberta) ?? null;
+  // 6.84: o lote. Ligar um desliga o outro: o lote fecha o modo Permutas (e o painel do dia) e o modo Permutas fecha o lote
+  const lote = useLoteDaGrade({
+    unidadeId: eu.unidade.id,
+    mes,
+    aoLigar: () => {
+      setModoPermutas(false);
+      setPermutaAberta(null);
+      encerrarEscolha();
+      void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
+    },
+  });
   const alternarModo = () => {
+    if (!modoPermutas) lote.concluir();
     setModoPermutas((v) => !v);
     setPermutaAberta(null);
     encerrarEscolha();
@@ -264,6 +280,10 @@ function GradeGeral() {
         )}
         {grade && podePermutar && (
           <div className="ml-auto flex flex-wrap items-center gap-2 self-end">
+            <Button type="button" variant="secundario" data-botao-lote aria-pressed={lote.ligado} onClick={() => (lote.ligado ? lote.concluir() : lote.ligar())} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
+              <ListChecks aria-hidden />
+              Em lote
+            </Button>
             <BotaoPermutas pendentes={pendentes} ligado={modoPermutas} aoAlternar={alternarModo} />
             {modoPermutas && <Button type="button" data-registrar-permuta onClick={ligarEscolha}>Registrar permuta</Button>}
           </div>
@@ -284,19 +304,21 @@ function GradeGeral() {
       {grade && grade.grupos.length > 0 && grupos.length === 0 && <p className="text-apagado">Ninguém com esse nome nas equipes escolhidas.</p>}
       {grade && grupos.length > 0 && semOsAfastados.length === 0 && <p className="text-apagado">Ninguém para mostrar: todos estão afastados o mês todo.</p>}
       {grade && semOsAfastados.length > 0 && (
-        <div className={cn('grid items-start gap-4', (modoPermutas ? permutaDoPainel : escolhida) && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
+        <div className={cn('grid items-start gap-4', (lote.historico || (modoPermutas ? permutaDoPainel : escolhida)) && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
           {/* no celular o painel do dia cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
           <div data-grade inert={celular && !!escolhida} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
             <LegendaDaGrade grupos={semOsAfastados} />
+            {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}
             {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} />}
             <TabelaDaGrade
               grade={grade}
               grupos={semOsAfastados}
               maximos={maximosDaGrade(grade.grupos)}
-              escolhida={modoPermutas || escolha ? null : escolhida}
+              escolhida={modoPermutas || escolha || lote.ligado ? null : escolhida}
               permutas={modoPermutas && !escolha ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
               escolha={escolhaNaTabela}
+              lote={lote.tabela}
               diaMarcado={diaMarcado}
               aoMarcarDia={(data) => setDiaMarcado((atual) => (atual === data ? null : data))}
               aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
@@ -306,8 +328,9 @@ function GradeGeral() {
               cheia={cheia}
             />
           </div>
+          {lote.historico && <HistoricoDoLote {...lote.historico} />}
           {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => setPermutaAberta(null)} />}
-          {!modoPermutas && escolhida && (
+          {!modoPermutas && !lote.ligado && escolhida && (
             <PainelDoDia
               key={`${escolhida.militarId}|${escolhida.dia}`}
               unidadeId={eu.unidade.id}
@@ -323,6 +346,7 @@ function GradeGeral() {
           )}
         </div>
       )}
+      {lote.menu && <MenuDeVagas {...lote.menu} />}
       {janela && grade && (
         <RegistrarPermuta
           mes={mes}

@@ -461,6 +461,20 @@
   background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 40%, transparent) 0 2px, transparent 2px 6px);
   pointer-events: none;
 }
+/* 6.84: a célula travada do lote: hachurada e apagada, sem clique (o motivo vai na dica e, no toque, na faixa). Usa o ::before: o ::after da célula é do contorno do choque. */
+.lote-travada {
+  cursor: help;
+  opacity: 0.55;
+}
+.lote-travada::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 30%, transparent) 0 2px, transparent 2px 6px);
+  pointer-events: none;
+}
 .escolha-sai {
   box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho);
 }

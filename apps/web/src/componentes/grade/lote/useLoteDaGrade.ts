@@ -1,0 +1,279 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mensagemDe } from '@/api/cliente';
+import { consultaEscalas } from '@/api/escalas';
+import { desfazerEscalada, devolverRemocao, escalarNoLote, removerAlocacao } from '@/api/escala-do-mes';
+import { consultaPainelDoDia } from '@/api/grade';
+import { consultaMapaDoLote } from '@/api/lote-da-grade';
+import { consultaServicos } from '@/api/servicos';
+import { useAviso } from '@/componentes/resposta/useAviso';
+import type { CamposDoLote } from './FaixaDoLote';
+import type { Plaquinha } from './MenuDeVagas';
+import type { EstadoDaCelulaDoLote, ItemDoHistorico, LoteNaTabela } from './lote';
+
+type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
+const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem função' };
+type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada'; qualquer: boolean };
+type Menu = { tipo: 'vaga'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; vagas: Vaga[] | null } | { tipo: 'saida'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; blocos: BlocoDaGrade[] };
+
+const chaveDa = (militarId: string, data: string) => `${militarId}|${data}`;
+const quemDe = (l: LinhaDaGrade) => `${l.posto} ${l.nomeGuerra}`;
+
+/**
+ * O lote da Grade geral (6.84): o escalante escolhe um serviço e um turno e vai clicando nas células; cada clique escala ou remove na hora, e o histórico guarda cada um com o "Desfazer".
+ * A trava é só do lote: quem diz se a célula está livre é o mapa da API (todo motivo trava), e o painel do dia continua sem bloquear. Este gancho guarda o estado e devolve o que a faixa, a tabela,
+ * o histórico e o menu de vagas desenham. \`aoLigar\` é o gancho da tela para desligar o modo Permutas e fechar o painel do dia (o lote e as permutas desligam um ao outro).
+ */
+export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string; mes: string; aoLigar: () => void }) {
+  const queryClient = useQueryClient();
+  const avisar = useAviso();
+  const [ligado, setLigado] = useState(false);
+  const [config, setConfig] = useState<Configuracao>({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', qualquer: false });
+  const [historico, setHistorico] = useState<ItemDoHistorico[]>([]);
+  const [historicoAberto, setHistoricoAberto] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [avisoDoHistorico, setAvisoDoHistorico] = useState<string | null>(null);
+  const [ocupadoDoHistorico, setOcupadoDoHistorico] = useState(false);
+  // as células com pedido em andamento e as que a API recusou no meio do lote (a cota usada por outra pessoa, por exemplo): travam com a frase
+  const pendentes = useRef(new Set<string>());
+  const [, desenhar] = useState(0);
+  const [travadas, setTravadas] = useState<Map<string, string>>(new Map());
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const proximoId = useRef(1);
+  const pedidoDoMenu = useRef(0);
+
+  const escalas = useQuery({ ...consultaEscalas(unidadeId), enabled: ligado });
+  const servicos = useQuery({ ...consultaServicos(unidadeId), enabled: ligado });
+  // os serviços de cada escala de pré-escala ativa (as de rodada de cotas são dos oficiais); um item por escala e serviço. A lista de escalas traz os nomes; o nome do serviço é único na unidade
+  const opcoes = useMemo(
+    () =>
+      (escalas.data ?? [])
+        .filter((e) => e.ativa && e.distribuicao === 'pre_escala')
+        .flatMap((e) =>
+          e.servicos.flatMap((nome) => {
+            const s = (servicos.data ?? []).find((x) => x.nome === nome && x.ativo);
+            return s && s.turnos.length ? [{ chave: `${e.id}|${s.id}`, escalaId: e.id, servicoId: s.id, nome: s.nome, turnos: s.turnos }] : [];
+          }),
+        ),
+    [escalas.data, servicos.data],
+  );
+  // o que vale agora: o escolhido, ou o primeiro serviço e o primeiro turno dele (o padrão ao ligar)
+  const atual = opcoes.find((o) => o.chave === config.servico) ?? opcoes[0] ?? null;
+  const turno = atual?.turnos.find((t) => t.id === config.turno) ?? atual?.turnos[0] ?? null;
+  const mapa = useQuery({ ...consultaMapaDoLote(atual?.escalaId ?? '', mes, turno?.id ?? ''), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno });
+  const porChave = useMemo(() => new Map((mapa.data?.celulas ?? []).map((c) => [chaveDa(c.militarId, c.data), c.motivo] as const)), [mapa.data]);
+  const feitas = useMemo(() => new Set(historico.filter((i) => i.estado === 'feito').map((i) => chaveDa(i.militarId, i.data))), [historico]);
+
+  const marcar = (chave: string, ligar: boolean) => {
+    if (ligar) pendentes.current.add(chave);
+    else pendentes.current.delete(chave);
+    desenhar((n) => n + 1);
+  };
+  const guardar = (item: Omit<ItemDoHistorico, 'id' | 'estado' | 'erro'>) => setHistorico((h) => [...h, { ...item, id: proximoId.current++, estado: 'feito', erro: null }]);
+
+  function ligar() {
+    if (ligado) return;
+    aoLigar();
+    setConfig({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', qualquer: false });
+    setHistorico([]);
+    setHistoricoAberto(false);
+    setAviso(null);
+    setTravadas(new Map());
+    setLigado(true);
+  }
+  /** Fecha o lote: tira os contornos e, se algo foi feito, avisa quantos. Esc faz o mesmo. */
+  const concluir = useCallback(() => {
+    const ativos = historico.filter((i) => i.estado === 'feito');
+    const escalados = ativos.filter((i) => i.tipo === 'escalou').length;
+    const removidos = ativos.filter((i) => i.tipo === 'removeu').length;
+    setLigado(false);
+    setHistorico([]);
+    setHistoricoAberto(false);
+    setMenu(null);
+    setAviso(null);
+    setTravadas(new Map());
+    pendentes.current.clear();
+    if (escalados + removidos > 0) avisar({ texto: `Lote concluído: ${escalados} escalados e ${removidos} removidos.` });
+  }, [historico, avisar]);
+  // trocar de mês fecha o lote (com o aviso do que foi feito): o mapa e os serviços escolhidos são do mês anterior
+  const concluirRef = useRef(concluir);
+  concluirRef.current = concluir;
+  useEffect(() => {
+    if (ligado) concluirRef.current();
+    // só a troca de mês conta
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mes]);
+
+  function mudar(parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'qualquer'>>) {
+    setMenu(null);
+    setAviso(null);
+    setConfig((c) => {
+      const novo = { ...c, ...parcial, servico: parcial.servico ?? (c.servico || atual?.chave || ''), turno: parcial.turno ?? (c.turno || turno?.id || '') };
+      // trocar o serviço leva ao primeiro turno dele; o histórico fica (é do lote inteiro) e as células são recalculadas pelo mapa
+      if (parcial.servico !== undefined && parcial.turno === undefined) novo.turno = '';
+      if (parcial.modo === 'escalar') novo.qualquer = false;
+      return novo;
+    });
+  }
+
+  /** A célula clicada: no Escalar grava (ou abre o menu de vagas); no Remover tira (ou pergunta qual sai). A célula travada só diz o motivo na faixa (no toque não há dica). */
+  function aoClicar(linha: LinhaDaGrade, data: string, elemento: HTMLElement) {
+    setAviso(null);
+    const e = estadoDaCelula(linha, data, linha.dias[data] ?? []);
+    // o pedido da célula está em andamento (clique duplo): o segundo clique não faz nada, nem avisa
+    if (e.ocupada) return;
+    if (e.tipo === 'travada') return setAviso(e.motivo);
+    if (e.tipo !== 'livre' && e.tipo !== 'alvo') return;
+    if (config.modo === 'escalar') {
+      if (config.vaga === 'sem') return void escalarNa(linha, data, SEM_FUNCAO);
+      // escolher a cada clique: o menu abre colado na célula e busca as vagas livres do dia (o painel do dia já as lê, com a CNH e as vagas ocupadas)
+      const meu = ++pedidoDoMenu.current;
+      setMenu({ tipo: 'vaga', linha, data, elemento, vagas: null });
+      void queryClient
+        .fetchQuery({ ...consultaPainelDoDia(unidadeId, mes, linha.militarId, data), staleTime: 0 })
+        .then((painel) => {
+          if (meu !== pedidoDoMenu.current) return;
+          const doTurno = painel.opcoes.filter((o) => o.escalaId === atual?.escalaId && o.servicos.some((s) => s.turnoId === turno?.id));
+          const vagas: Vaga[] = doTurno.filter((o) => o.guarnicaoId && o.funcaoId).map((o) => ({ guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, rotulo: `${o.funcao}, ${o.guarnicao}` }));
+          setMenu((m) => (m && m.tipo === 'vaga' && meu === pedidoDoMenu.current ? { ...m, vagas: [SEM_FUNCAO, ...vagas] } : m));
+        })
+        .catch(() => setMenu((m) => (m && m.tipo === 'vaga' ? { ...m, vagas: [SEM_FUNCAO] } : m)));
+      return;
+    }
+    const acesos = e.acesos ? (linha.dias[data] ?? []).filter((b) => e.acesos!.has(b.alocacaoId)) : [];
+    if (acesos.length > 1) return setMenu({ tipo: 'saida', linha, data, elemento, blocos: acesos });
+    if (acesos[0]) void removerNa(linha, data, [acesos[0]]);
+  }
+
+  async function escalarNa(linha: LinhaDaGrade, data: string, vaga: Vaga) {
+    if (!atual || !turno) return;
+    const chave = chaveDa(linha.militarId, data);
+    // clique duplo: a célula trava enquanto o pedido está em andamento, e o segundo clique não grava
+    if (pendentes.current.has(chave)) return;
+    marcar(chave, true);
+    try {
+      const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
+      guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null });
+    } catch (err) {
+      // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase
+      const frase = mensagemDe(err);
+      setAviso(frase);
+      setTravadas((t) => new Map(t).set(chave, frase));
+    } finally {
+      marcar(chave, false);
+    }
+  }
+
+  async function removerNa(linha: LinhaDaGrade, data: string, blocos: BlocoDaGrade[]) {
+    const chave = `${chaveDa(linha.militarId, data)}|remover`;
+    if (pendentes.current.has(chave)) return;
+    marcar(chave, true);
+    try {
+      for (const b of blocos) {
+        const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId);
+        guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId });
+      }
+    } catch (err) {
+      setAviso(mensagemDe(err));
+    } finally {
+      marcar(chave, false);
+    }
+  }
+
+  async function desfazerUm(item: ItemDoHistorico): Promise<boolean> {
+    try {
+      if (item.tipo === 'escalou' && item.alocacaoId) await desfazerEscalada(queryClient, item.alocacaoId, item.vagaIds);
+      else if (item.tipo === 'removeu' && item.remocaoId) await devolverRemocao(queryClient, item.remocaoId);
+      setHistorico((h) => h.map((i) => (i.id === item.id ? { ...i, estado: 'desfeito' } : i)));
+      return true;
+    } catch (err) {
+      // a escala mudou desde então: o item fica riscado como "não desfeito", com a frase
+      const frase = mensagemDe(err);
+      setHistorico((h) => h.map((i) => (i.id === item.id ? { ...i, estado: 'nao-desfeito', erro: frase } : i)));
+      setAvisoDoHistorico(frase);
+      return false;
+    }
+  }
+  async function desfazerEste(item: ItemDoHistorico) {
+    setAvisoDoHistorico(null);
+    setOcupadoDoHistorico(true);
+    await desfazerUm(item);
+    setOcupadoDoHistorico(false);
+  }
+  /** Do mais novo ao mais antigo; para no primeiro que falhar, mostrando a frase. */
+  async function desfazerTudo() {
+    setAvisoDoHistorico(null);
+    setOcupadoDoHistorico(true);
+    for (const item of [...historico].reverse()) {
+      if (item.estado !== 'feito') continue;
+      if (!(await desfazerUm(item))) break;
+    }
+    setOcupadoDoHistorico(false);
+  }
+
+  /** A escolha no menu de vagas: grava (ou tira) e fecha. */
+  function escolherNoMenu(chave: string) {
+    const m = menu;
+    setMenu(null);
+    if (!m) return;
+    if (m.tipo === 'vaga') {
+      const vaga = (m.vagas ?? [SEM_FUNCAO]).find((v) => `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}` === chave) ?? SEM_FUNCAO;
+      void escalarNa(m.linha, m.data, vaga);
+    } else {
+      void removerNa(m.linha, m.data, chave === 'todos' ? m.blocos : m.blocos.filter((b) => b.alocacaoId === chave));
+    }
+  }
+
+  const estadoDaCelula = (linha: LinhaDaGrade, data: string, blocos: BlocoDaGrade[]): EstadoDaCelulaDoLote => {
+    const chave = chaveDa(linha.militarId, data);
+    const ocupada = pendentes.current.has(chave) || pendentes.current.has(`${chave}|remover`);
+    if (config.modo === 'remover') {
+      // acendem só os serviços daquele serviço e turno (o resto apaga); com "Qualquer serviço", todos
+      const acesos = new Set(blocos.filter((b) => config.qualquer || (b.servico.id === atual?.servicoId && b.letra === turno?.letra)).map((b) => b.alocacaoId));
+      if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos };
+      if (feitas.has(chave) && acesos.size === 0) return { tipo: 'feita', motivo: null, ocupada, acesos };
+      return acesos.size > 0 ? { tipo: 'alvo', motivo: null, ocupada, acesos } : { tipo: 'apagada', motivo: null, ocupada, acesos };
+    }
+    if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos: null };
+    if (feitas.has(chave)) return { tipo: 'feita', motivo: null, ocupada, acesos: null };
+    if (!mapa.data) return { tipo: 'travada', motivo: 'Buscando o mapa do lote…', ocupada, acesos: null };
+    const motivo = travadas.get(chave) ?? (porChave.has(chave) ? porChave.get(chave)! : 'Este militar não está no lote.');
+    return motivo === null ? { tipo: 'livre', motivo: null, ocupada, acesos: null } : { tipo: 'travada', motivo, ocupada, acesos: null };
+  };
+
+  const feitos = historico.filter((i) => i.estado === 'feito' && (config.modo === 'escalar' ? i.tipo === 'escalou' : i.tipo === 'removeu')).length;
+  const resta = config.modo === 'escalar' && mapa.data?.cota ? Math.max(0, mapa.data.cota.quantidade - mapa.data.cota.usadas) : null;
+  const campos: CamposDoLote = {
+    modo: config.modo,
+    servicos: opcoes.map((o) => ({ chave: o.chave, nome: o.nome })),
+    servico: atual?.chave ?? '',
+    turnos: (atual?.turnos ?? []).map((t) => ({ id: t.id, texto: `Turno ${t.letra}, ${t.inicio} às ${t.fim}` })),
+    turno: turno?.id ?? '',
+    vaga: config.vaga,
+    qualquer: config.qualquer,
+    feitos,
+    resta,
+    aviso,
+    historicoAberto,
+  };
+  const tabela: LoteNaTabela | undefined = ligado ? { estado: estadoDaCelula, aoClicar } : undefined;
+  const plaquinhas: Plaquinha[] =
+    menu?.tipo === 'vaga'
+      ? (menu.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }))
+      : menu?.tipo === 'saida'
+        ? [...menu.blocos.map((b) => ({ chave: b.alocacaoId, texto: `${b.servico.nome} ${b.letra}` })), { chave: 'todos', texto: 'Os dois' }]
+        : [];
+
+  return {
+    ligado,
+    ligar,
+    concluir,
+    mudar,
+    campos,
+    tabela,
+    menu: menu ? { ancora: menu.elemento, plaquinhas, carregando: menu.tipo === 'vaga' && menu.vagas === null, aoEscolher: escolherNoMenu, aoFechar: () => setMenu(null) } : null,
+    alternarHistorico: () => setHistoricoAberto((v) => !v),
+    historico: historicoAberto ? { itens: historico, ocupado: ocupadoDoHistorico, aviso: avisoDoHistorico, aoDesfazer: desfazerEste, aoDesfazerTudo: desfazerTudo, aoFechar: () => setHistoricoAberto(false) } : null,
+  };
+}

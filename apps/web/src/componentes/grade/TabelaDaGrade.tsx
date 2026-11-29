@@ -10,6 +10,7 @@ import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
 import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
+import type { LoteNaTabela } from './lote/lote';
 import { CelulaDaGrade, SEM_LIGACAO, type LigacaoDoChoque } from './CelulaDaGrade';
 
 const SIGLA_DO_DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -73,7 +74,7 @@ const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, diaMarcado = null, aoMarcarDia }: {
+export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
@@ -88,6 +89,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   aoMarcarDia?: (data: string) => void;
   /** a escolha dos dois serviços da permuta (6.85.1): os serviços viram botões, e a célula não abre o painel do dia */
   escolha?: EscolhaNaTabela;
+  /** o lote (6.84): o estado de cada célula e o que o clique faz */
+  lote?: LoteNaTabela;
   /** Clicar no militar (posto, nome e matrícula) abre a ficha dele, por cima da Grade. Sem ela (quem só consulta a unidade), o militar é só texto. */
   aoAbrirFicha?: (militarId: string) => void;
   /** As chaves das equipes recolhidas (só a faixa aparece) e o clique no nome da equipe. */
@@ -252,6 +255,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           }}
                           permutas={permutas}
                           escolha={escolha}
+                          lote={lote}
                           afastado={afastamentoDoDia(l.afastamentos, d.data)}
                         />
                       </td>
