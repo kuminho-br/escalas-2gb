@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/componentes/ui/button';
 
 /**
@@ -6,15 +6,18 @@ import { Button } from '@/componentes/ui/button';
  * Esc chama `aoCancelar` (a menos que uma janela esteja aberta por cima, que fica com o Esc). `aviso` é uma frase de recusa que fica junto do texto.
  */
 export function FaixaDaGrade({ texto, acoes, aviso, aoCancelar }: { texto: string; acoes?: ReactNode; aviso?: string | null; aoCancelar: () => void }) {
+  // o ouvinte do Esc fica o mesmo entre os desenhos da tela; ele chama sempre a versão mais nova
+  const cancelar = useRef(aoCancelar);
+  cancelar.current = aoCancelar;
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
       e.preventDefault();
-      aoCancelar();
+      cancelar.current();
     };
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
-  }, [aoCancelar]);
+  }, []);
   return (
     <section aria-label="Escolha na grade" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-linha border-l-4 border-l-vinho bg-superficie px-3 py-2.5">
       <div className="min-w-0 flex-1">

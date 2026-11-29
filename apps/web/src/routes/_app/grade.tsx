@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import type { GrupoDaGrade } from 'contratos';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { ehMilitarComum } from '@/api/eu';
 import { consultaGrade } from '@/api/grade';
@@ -61,13 +61,19 @@ function GradeGeral() {
   const [motivos, setMotivos] = useState<MotivosDaTroca | null>(null);
   const [avisoDaFaixa, setAvisoDaFaixa] = useState<string | null>(null);
   const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
+  // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
+  const pedidoDasOpcoes = useRef(0);
   const encerrarEscolha = () => {
+    pedidoDasOpcoes.current++;
+    // o foco volta ao botão que ligou a escolha: as células trocam de elemento ao sair dela
+    setTimeout(() => (document.querySelector<HTMLElement>('[data-registrar-permuta]') ?? document.querySelector<HTMLElement>('[data-botao-permutas]'))?.focus(), 0);
     setEscolha(null);
     setMotivos(null);
     setAvisoDaFaixa(null);
     setJanela(null);
   };
   const voltarAoPrimeiroPasso = () => {
+    pedidoDasOpcoes.current++;
     setEscolha({ etapa: 'sai' });
     setMotivos(null);
     setAvisoDaFaixa(null);
@@ -76,14 +82,16 @@ function GradeGeral() {
   /** O 1º clique: pede as opções do serviço que sai; se ele não pode entrar em permuta (Expediente, acúmulo, já numa permuta), a frase fica na faixa e a escolha continua no 1º passo. */
   const escolherSai = async (alocacaoId: string, militarId: string) => {
     setAvisoDaFaixa(null);
+    const meu = ++pedidoDasOpcoes.current;
     try {
       const lista = await queryClient.fetchQuery(consultaOpcoesDaPermuta(alocacaoId));
+      if (meu !== pedidoDasOpcoes.current) return;
       setMotivos(new Map(lista.map((o) => [o.alocacaoId, o.motivo])));
       setEscolha({ etapa: 'colega', sai: { alocacaoId, militarId } });
       // no celular a janela abre direto, pela procura pelo nome: acertar o quadradinho de um serviço numa grade que rola é difícil
       if (celular) setJanela({ sai: alocacaoId, colega: null });
     } catch (e) {
-      setAvisoDaFaixa(mensagemDe(e));
+      if (meu === pedidoDasOpcoes.current) setAvisoDaFaixa(mensagemDe(e));
     }
   };
   /** Esc e "Cancelar": do 2º passo volta ao 1º; do 1º desliga a faixa. Nada fica gravado. */
@@ -102,6 +110,7 @@ function GradeGeral() {
   };
   // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior
   useEffect(() => {
+    pedidoDasOpcoes.current++;
     setEscolha(null);
     setMotivos(null);
     setAvisoDaFaixa(null);
@@ -139,6 +148,14 @@ function GradeGeral() {
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
+  const escolhaLigada = useRef(escolha);
+  escolhaLigada.current = escolha;
+  const militarNoEndereco = busca.militar;
+  const diaNoEndereco = busca.dia;
+  useEffect(() => {
+    if (militarNoEndereco && diaNoEndereco && escolhaLigada.current !== null) encerrarEscolha();
+    // só a mudança do endereço conta: ligar a escolha pelo painel do dia (Permutar) fecha o painel depois
+  }, [militarNoEndereco, diaNoEndereco]);
   /** "Registrar permuta": liga a faixa no 1º passo, e o painel do dia e o painel da permuta saem. */
   const ligarEscolha = () => {
     void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
@@ -149,6 +166,7 @@ function GradeGeral() {
     ? {
         sai: escolha.etapa === 'colega' ? escolha.sai.alocacaoId : null,
         motivos: escolha.etapa === 'colega' ? motivos : null,
+        aoTravado: (motivo) => setAvisoDaFaixa(motivo),
         aoClicar: (bloco, linha) => {
           if (escolha.etapa === 'sai') return void escolherSai(bloco.alocacaoId, linha.militarId);
           // clicar de novo no que saiu desfaz a escolha; num serviço aceso, abre a janela com os dois
@@ -236,7 +254,7 @@ function GradeGeral() {
         {grade && podePermutar && (
           <div className="ml-auto flex flex-wrap items-center gap-2 self-end">
             <BotaoPermutas pendentes={pendentes} ligado={modoPermutas} aoAlternar={alternarModo} />
-            {modoPermutas && <Button type="button" size="sm" onClick={ligarEscolha}>Registrar permuta</Button>}
+            {modoPermutas && <Button type="button" data-registrar-permuta onClick={ligarEscolha}>Registrar permuta</Button>}
           </div>
         )}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}

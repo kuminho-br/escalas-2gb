@@ -9,7 +9,7 @@ export type ModoDaTabela = { mapa: MapaDePermutas; aberta: string | null; aoAbri
 /** O botão "Permutas" (do tamanho dos outros, na ponta direita, logo abaixo de "Expandir grade"): liga o modo e leva a contagem das que aguardam a aprovação. */
 export function BotaoPermutas({ pendentes, ligado, aoAlternar }: { pendentes: number; ligado: boolean; aoAlternar: () => void }) {
   return (
-    <Button type="button" variant="secundario" aria-pressed={ligado} onClick={aoAlternar} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
+    <Button type="button" variant="secundario" data-botao-permutas aria-pressed={ligado} onClick={aoAlternar} className="aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
       <ArrowLeftRight aria-hidden />
       Permutas
       {pendentes > 0 && (

@@ -119,7 +119,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                         <span aria-hidden className="text-sm">{textoFaixa(s.inicio, s.fim)}</span>
                         {!soConsulta && (
                           <span className="ml-auto flex gap-1.5 max-md:basis-full max-md:justify-end">
-                            {aoPermutar && s.escalaId !== null && !s.permuta && (
+                            {aoPermutar && s.escalaId !== null && !s.permuta && s.acumulaCom.length === 0 && (
                               <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => aoPermutar(s)}>
                                 Permutar
                               </Button>

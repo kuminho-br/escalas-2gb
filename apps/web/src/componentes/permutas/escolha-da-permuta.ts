@@ -16,4 +16,4 @@ export const motivoDoQueNaoVeio = (servico: string) => (servico === 'Expediente'
 import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
 
 /** O que a tabela da Grade precisa na escolha da permuta: o serviço que já saiu (se saiu), os motivos (no 2º passo) e o clique num serviço. */
-export type EscolhaNaTabela = { sai: string | null; motivos: MotivosDaTroca | null; aoClicar: (bloco: BlocoDaGrade, linha: LinhaDaGrade) => void };
+export type EscolhaNaTabela = { sai: string | null; motivos: MotivosDaTroca | null; aoClicar: (bloco: BlocoDaGrade, linha: LinhaDaGrade) => void; /** tocar num serviço hachurado: no toque a dica não aparece, então o motivo vai para a faixa */ aoTravado?: (motivo: string) => void };

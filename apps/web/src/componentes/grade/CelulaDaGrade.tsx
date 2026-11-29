@@ -116,7 +116,7 @@ function CelulaDeEscolha({ linha, dia, data, blocos, choque, afastado, escolha }
             title={alvo ? undefined : motivo!}
             data-travado={alvo ? undefined : ''}
             data-sai={ehSai ? '' : undefined}
-            onClick={() => (alvo ? escolha.aoClicar(b, linha) : undefined)}
+            onClick={() => (alvo ? escolha.aoClicar(b, linha) : escolha.aoTravado?.(motivo!))}
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
               ehSai ? 'escolha-sai' : alvo ? 'escolha-alvo' : 'escolha-travado',

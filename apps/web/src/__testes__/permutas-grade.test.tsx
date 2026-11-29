@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, Permuta } from 'contratos';
 import { describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from './apoio';
 
 // 6.85, Task 4: o modo Permutas da Grade, o painel da permuta e "Registrar permuta". Dados fictícios (D7), dezembro de 2026.
 const MES = '2026-12';
@@ -197,9 +197,10 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
     expect(servicoDe('TAVARES', 9)).toHaveAttribute('title', 'Já está numa permuta.');
     expect(servicoDe('LIMA', 11)).toHaveAttribute('title', 'Função diferente.');
     expect(servicoDe('LIMA', 11)).toHaveAttribute('aria-disabled', 'true');
-    // clicar num serviço hachurado não faz nada
+    // clicar num serviço hachurado não abre nada; o motivo vai para a faixa (no toque a dica não aparece)
     await userEvent.click(servicoDe('LIMA', 11));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Função diferente.');
   });
 
   it('se o serviço escolhido não pode entrar em permuta, a faixa mostra a frase e continua no 1º passo', async () => {
@@ -284,6 +285,18 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Clique no serviço que sai.')).toBeNull());
     expect(chamadasA(f, 'POST /api/permutas')).toBe(0);
+  });
+
+  it('a resposta das opções que chega depois do cancelamento não religa a faixa', async () => {
+    const segurada = trava();
+    await ligarFaixa(GESTOR, { 'GET /api/permutas/opcoes': { ...OPCOES['GET /api/permutas/opcoes'], espera: segurada.espera } });
+    await userEvent.click(servicoDe('TAVARES', 14));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText('Clique no serviço que sai.')).toBeNull());
+    segurada.soltar();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText('Agora o serviço do colega.')).toBeNull();
+    expect(screen.queryByText('Clique no serviço que sai.')).toBeNull();
   });
 
   it('Cancelar na faixa faz o mesmo que Esc', async () => {
