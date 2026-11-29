@@ -27,6 +27,13 @@ export type PropsDaPlaca = {
   dica?: string;
   /** O nome do serviço só aparece quando a própria placa é larga (14 rem): na linha do tempo, o trecho estreito não perde o nome do militar para ele. */
   servicoSoSeAmplo?: boolean;
+  /**
+   * Empilhada (6.90, só o Efetivo por dia): duas linhas, o nome (patente e nome de guerra, sem reticências) e a matrícula embaixo. A altura é a do conteúdo, e o nome usa um passo menor de fonte.
+   * Sem espaço para a patente e o nome na mesma linha, a patente vai para cima do nome (e a matrícula, que não cabe, fica na dica e no nome acessível); o nome longo quebra no meio da palavra.
+   */
+  empilhada?: boolean;
+  /** Na empilhada: o horário que aparece ao focar ou tocar. Fica na segunda linha, no lugar da matrícula, para a placa não ganhar uma terceira linha nem espremer o nome. */
+  horarioEmbaixo?: ReactNode;
   /** Algo à direita do nome (o horário do trecho). */
   extra?: ReactNode;
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
@@ -45,14 +52,15 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
  * A placa do sistema de estilo: um militar num lugar. Altura de controle, borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
  * Patente em 13 px, nome em 17 px estreita pela linha de base; quem corta, com reticências, é o nome. Os três pontos das ações ficam sempre à mostra.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, extra, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, empilhada = false, horarioEmbaixo, extra, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const dica = dicaDeFora ?? [`${patente} ${nome}`, matricula, servico?.nome].filter(Boolean).join(', ');
   const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !ehServicoPronto(servico.nome) ? servico.nome : null;
   const com = estado === 'choque' && choque;
   const classe = cn(
     servicoSoSeAmplo && '@container',
-    'relative flex h-(--altura-controle) min-w-0 items-center gap-1.5 overflow-hidden rounded-controle border bg-superficie pr-1 pl-[15px] text-left shadow-apoiada',
+    'relative flex min-w-0 items-center gap-1.5 overflow-hidden rounded-controle border bg-superficie pr-1 pl-[15px] text-left shadow-apoiada',
+    empilhada ? 'min-h-(--altura-controle) py-0.5' : 'h-(--altura-controle)',
     estado === 'normal' && 'border-linha hover:border-encaixe hover:bg-passa has-[[data-state=open]]:border-tinta has-[[data-state=open]]:ring-1 has-[[data-state=open]]:ring-tinta',
     estado === 'escolhida' && 'border-tinta ring-1 ring-tinta',
     estado === 'choque' && 'border-alerta ring-1 ring-alerta',
@@ -61,12 +69,27 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
   const corpo = (
     <>
       <i aria-hidden data-faixa-servico className="absolute inset-y-0 left-0 w-[5px] bg-linha" style={servico ? { backgroundColor: servico.cor } : undefined} />
-      <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className="shrink-0 text-apoio font-medium text-apagado">{patente}</span>
-        <span className="min-w-0 truncate font-cond text-nome font-semibold tracking-[0.01em]">{nome}</span>
-      </span>
+      {empilhada ? (
+        <span className="flex min-w-0 flex-1 flex-col justify-center">
+          <span className="flex min-w-0 flex-col items-start @min-[9rem]:flex-row @min-[9rem]:flex-wrap @min-[9rem]:items-baseline @min-[9rem]:gap-x-1.5">
+            <span className="shrink-0 text-apoio leading-tight font-medium text-apagado">{patente}</span>
+            <span className="min-w-0 font-cond text-corpo leading-tight font-semibold tracking-[0.01em] [overflow-wrap:anywhere]">{nome}</span>
+          </span>
+          {/* a segunda linha é o horário (ao focar ou tocar) ou a matrícula; a matrícula só cabe com o trecho largo, e no estreito fica na dica e no nome acessível */}
+          {horarioEmbaixo ? (
+            <span data-horario className="text-apoio leading-tight text-apagado">{horarioEmbaixo}</span>
+          ) : (
+            matricula && <span data-matricula className="hidden text-apoio leading-tight text-apagado @min-[9rem]:block">{matricula}</span>
+          )}
+        </span>
+      ) : (
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="shrink-0 text-apoio font-medium text-apagado">{patente}</span>
+          <span className="min-w-0 truncate font-cond text-nome font-semibold tracking-[0.01em]">{nome}</span>
+        </span>
+      )}
       {antesDaMatricula}
-      {matricula && <span className="shrink-0 text-apoio text-apagado">{matricula}</span>}
+      {!empilhada && matricula && <span className="shrink-0 text-apoio text-apagado">{matricula}</span>}
       {extra}
       {aoLado && <span className={cn('ml-auto shrink-0 pl-1 text-apoio text-apagado', servicoSoSeAmplo && 'hidden @min-[14rem]:inline')}>{aoLado}{depoisDoServico && <span className="ml-1.5">{depoisDoServico}</span>}</span>}
     </>

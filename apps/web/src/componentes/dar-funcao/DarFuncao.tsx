@@ -320,7 +320,7 @@ export function PlacaPegavel({ pegavel, parada, children, className, style }: { 
       data-pego={ehPego ? '' : undefined}
       role="group"
       tabIndex={0}
-      aria-label={`${pegavel.nome}, ${pegavel.de ? pegavel.de.lugar : 'sem função'}`}
+      aria-label={`${pegavel.nome}, ${pegavel.de ? pegavel.de.lugar : 'sem função'}${pegavel.matricula ? `, matrícula ${pegavel.matricula}` : ''}`}
       aria-description="Enter ou Espaço para pegar e dar função"
       onPointerDown={aoApertar}
       onClick={aoClicar}

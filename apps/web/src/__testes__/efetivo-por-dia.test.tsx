@@ -1,7 +1,8 @@
 import type { AlocacaoNoTrecho, DiaDaEscala, EfetivoDoDia, EscalaDoMes, GuarnicaoNoEfetivo, LinhaEscala, LinhaGuarnicao, TrechoNoEfetivo } from 'contratos';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CartaoDaGuarnicao } from '@/componentes/CartaoDaGuarnicao';
 import { janelaDoDia } from '@/lib/efetivo';
 import { diaDaSemanaPorExtenso, hoje, mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
@@ -12,8 +13,8 @@ const DIA = '2026-12-12';
 const SEGUINTE = '2026-12-13';
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
 const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8' };
-const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO): TrechoNoEfetivo => ({
-  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, servico, motorista: false, cnh: [], acumulo: false, alocacoes },
+const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO, matricula = '100001-1'): TrechoNoEfetivo => ({
+  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, servico, motorista: false, cnh: [], acumulo: false, alocacoes },
 });
 const vaga = (inicio: number, fim: number, opcoes = [{ escalaId: 'e-ord', escala: 'Ordinário', inicio: '20:00', fim: '08:00' }]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes });
 const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({
@@ -91,13 +92,12 @@ describe('efetivo por dia: os cards', () => {
   it('aparecem na ordem da API, com o número só na meta e o estado; a frase "Falta…" não aparece em card nenhum', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByRole('heading', { name: '1º ACO' });
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['1º ACO', '2º Resgate', 'ABT', 'Antigo']);
-    const aco = cartao('1º ACO');
-    expect(within(aco).getByText('não ativada')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'ACO' });
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['ACO', 'Resgate', 'ABT', 'Antigo']);
+    const aco = cartao('ACO');
     expect(within(aco).queryByText(/Falta/)).toBeNull();
     expect(screen.queryByText(/^Falta/)).toBeNull();
-    expect(within(cartao('2º Resgate')).getByText('ativada')).toBeInTheDocument();
+    expect(within(cartao('Resgate')).getByText('ativada')).toBeInTheDocument();
   });
 
   it('o card fora da meta não tem número, e a falta de ativação não muda a posição dele', async () => {
@@ -117,14 +117,82 @@ describe('efetivo por dia: os cards', () => {
   });
 });
 
+// 6.90: o cartão sem "não ativada" e com a ordem num selo no canto de cima, à esquerda
+describe('efetivo por dia: o cartão da guarnição (6.90)', () => {
+  it('o cartão não tem a etiqueta "não ativada"', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    // a ACO não está ativada (falta motorista): continua no cartão, sem etiqueta nenhuma de "não ativada"
+    const aco = await screen.findByRole('region', { name: 'ACO' });
+    expect(within(aco).queryByText('não ativada')).toBeNull();
+    expect(screen.queryByText('não ativada')).toBeNull();
+  });
+
+  it('a guarnição ativada mostra "ativada"', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    expect(within(await screen.findByRole('region', { name: 'Resgate' })).getByText('ativada')).toBeInTheDocument();
+  });
+
+  it('o nome do cartão não leva o número da ordem', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    expect(await screen.findByRole('heading', { name: 'ACO' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'ACO' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^1º/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^1º/ })).toBeNull();
+  });
+
+  it('o número da ordem aparece no selo, com a dica "Posição 1 na meta do dia."', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const aco = await screen.findByRole('region', { name: 'ACO' });
+    const selo = within(aco).getByRole('img', { name: 'Posição 1 na meta do dia' });
+    expect(selo).toHaveAttribute('data-ordem');
+    expect(selo).toHaveAttribute('title', 'Posição 1 na meta do dia.');
+    expect(selo).toHaveTextContent('1');
+    // o selo vem antes do nome, no canto de cima à esquerda do cabeçalho
+    const cabeca = aco.querySelector('header')!;
+    expect(cabeca.firstElementChild).toBe(selo);
+    expect(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('img', { name: 'Posição 2 na meta do dia' })).toHaveTextContent('2');
+  });
+
+  it('a guarnição fora da meta não tem selo, e o canto fica vazio', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const abt = await screen.findByRole('region', { name: 'ABT' });
+    expect(abt.querySelector('[data-ordem]')).toBeNull();
+    expect(within(abt).queryByRole('img', { name: /^Posição/ })).toBeNull();
+    expect(abt.querySelector('header')!.firstElementChild).toBe(within(abt).getByRole('heading', { name: 'ABT' }).parentElement);
+  });
+
+  it('as setas de mover e o "Desativar guarnição" continuam onde estavam', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const aco = await screen.findByRole('region', { name: 'ACO' });
+    expect(within(aco).getByRole('button', { name: 'Mover ACO para depois' })).toBeInTheDocument();
+    expect(within(aco).getByRole('button', { name: 'Desativar guarnição' })).toBeInTheDocument();
+    expect(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Mover Resgate para antes' })).toBeInTheDocument();
+  });
+
+  it('o cartão da Escala do mês (sem selo) fica como era: o selo é opcional', () => {
+    const { container } = render(<CartaoDaGuarnicao nome="ABT" rotulo="ABT" faltam={0}><p>corpo</p></CartaoDaGuarnicao>);
+    expect(container.querySelector('[data-ordem]')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'ABT' }).parentElement).toBe(container.querySelector('header')!.firstElementChild);
+    cleanup();
+    render(<CartaoDaGuarnicao nome="ABT" rotulo="ABT" selo={<span data-ordem>1</span>}><p>corpo</p></CartaoDaGuarnicao>);
+    expect(document.querySelector('header')!.firstElementChild).toHaveAttribute('data-ordem');
+  });
+});
+
 describe('efetivo por dia: a linha do tempo', () => {
   it('o militar que emenda turnos é uma barra só, e a vaga aparece na linha', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const aco = await screen.findByRole('region', { name: '1º ACO' });
-    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' })).toBeInTheDocument();
+    const aco = await screen.findByRole('region', { name: 'ACO' });
+    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
     // quem tem um turno só se pega (6.76): a placa dele é um grupo, e não mais o botão que abria as alocações
-    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO' })).toBeInTheDocument();
+    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).toBeInTheDocument();
     expect(within(aco).getByRole('button', { name: 'Motorista: vaga 20h–08h' })).toBeInTheDocument();
     // o nome da função só na primeira linha dela
     expect(within(aco).getAllByText('Motorista', { selector: '[data-funcao]' })).toHaveLength(1);
@@ -133,7 +201,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('a tela não tem a régua, e os cards ficam numa grade que se ajusta à largura (4.2)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByRole('region', { name: '1º ACO' });
+    await screen.findByRole('region', { name: 'ACO' });
     expect(screen.queryByTestId('regua-do-dia')).toBeNull();
     expect(screen.queryByText('D+1')).toBeNull();
     const grade = document.querySelector('[data-cards-do-efetivo]') as HTMLElement;
@@ -147,7 +215,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço só aparece quando não é o Pronto', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveAttribute('data-placa');
     expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(47, 143, 91)');
     expect(within(alfa).queryByText('Pronto')).toBeNull();
@@ -156,7 +224,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o trecho de um serviço que não é o Pronto traz o nome dele, só quando cabe', async () => {
     api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('CHARLIE', 480, 1200, undefined, JES)]] }] })] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma' })).querySelector('[data-placa]') as HTMLElement;
+    const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
     expect(within(charlie).getByText('JES')).toHaveClass('hidden', '@min-[14rem]:inline');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
@@ -167,24 +235,25 @@ describe('efetivo por dia: a linha do tempo', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     // o BRAVO tem um turno só: a placa dele se pega (6.76), e o horário continua no title, ao focar e ao tocar
-    const bravo = (await screen.findByRole('group', { name: 'SD BRAVO, Motorista da ACO' })).querySelector('[data-placa]') as HTMLElement;
-    expect(within(bravo).queryByText('08h–20h')).toBeNull();
-    expect(bravo).toHaveAttribute('title', '08h–20h');
+    const bravo = (await screen.findByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
+    expect(within(bravo).queryByText('Pronto · 08h–20h')).toBeNull();
+    expect(bravo).toHaveAttribute('title', 'Pronto · 08h–20h');
     fireEvent.focus(bravo);
-    expect(within(bravo).getByText('08h–20h')).toBeInTheDocument();
+    expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
     fireEvent.blur(bravo);
-    expect(within(bravo).queryByText('08h–20h')).toBeNull();
-    // o toque no celular: não há "passar o mouse", então o toque mostra o horário
+    expect(within(bravo).queryByText('Pronto · 08h–20h')).toBeNull();
+    // o toque no celular: não há "passar o mouse", então o toque mostra o serviço e o horário
     fireEvent.touchStart(bravo);
-    expect(within(bravo).getByText('08h–20h')).toBeInTheDocument();
+    expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
   });
 
-  it('o nome do militar nunca perde lugar: o trecho mede a própria largura e o nome é quem corta, com reticências', async () => {
+  it('o nome do militar nunca perde lugar: o trecho mede a própria largura e o nome quebra no meio da palavra, sem reticências (6.90)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveClass('@container');
-    expect(within(alfa).getByText('ALFA')).toHaveClass('truncate');
+    expect(within(alfa).getByText('ALFA')).not.toHaveClass('truncate');
+    expect(within(alfa).getByText('ALFA')).toHaveClass('[overflow-wrap:anywhere]');
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('hidden');
   });
 
@@ -206,16 +275,16 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(vagaDoAco.style.backgroundColor).toBe('');
     expect(vagaDoAco.style.color).toBe('');
     expect(vagaDoAco.style.left).toBe('');
-    const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(ocupado.querySelector('[data-faixa-servico]')).not.toBeNull();
   });
 
   it('o texto sobre a cor do serviço não usa transparência: o contraste de 4,5:1 vale para o posto e o horário também', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     fireEvent.focus(alfa);
-    expect(await within(alfa).findByText('08h–08h')).toBeInTheDocument();
+    expect(await within(alfa).findByText('Pronto · 08h–08h')).toBeInTheDocument();
     expect(alfa.querySelectorAll('[class*="opacity-"]')).toHaveLength(0);
   });
 
@@ -249,6 +318,106 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByText('Nenhuma guarnição neste dia');
     expect(document.querySelector('[data-cards-do-efetivo]')).toBeNull();
+  });
+});
+
+// 6.90: a placa do trecho com a matrícula embaixo do nome, o nome inteiro e a dica "serviço · horário"
+describe('efetivo por dia: a placa do trecho (6.90)', () => {
+  const comTrechos = (linhas: TrechoNoEfetivo[][], nome = 'Bioma') =>
+    api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome, ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas }] })] });
+  const placaDe = async (nome: string) => (await screen.findByRole('group', { name: new RegExp(`^SD ${nome},`) })).querySelector('[data-placa]') as HTMLElement;
+  const noite = (nome: string, extra: Partial<NonNullable<TrechoNoEfetivo['ocupante']>> = {}): TrechoNoEfetivo => {
+    const t = ocupado(nome, 1200, 1920, [{ alocacaoId: `a-${nome}`, escalaId: 'e1', acumuloId: null, inicio: '20:00', fim: '08:00', acumulaCom: [] }], JES);
+    return { ...t, ocupante: { ...t.ocupante!, ...extra } };
+  };
+
+  it('a matrícula aparece embaixo do nome na placa do trecho', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const placa = await placaDe('CLAYTON');
+    const matricula = placa.querySelector('[data-matricula]') as HTMLElement;
+    expect(matricula).toHaveTextContent('100001-1');
+    // o nome e a matrícula ficam em linhas diferentes (uma coluna), e o nome vem antes
+    expect(matricula.parentElement).toHaveClass('flex-col');
+    expect(matricula.previousElementSibling).toContainElement(within(placa).getByText('CLAYTON'));
+  });
+
+  it('o nome de guerra não tem truncate no trecho, e quebra no meio da palavra quando não cabe', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const nome = within(await placaDe('CLAYTON')).getByText('CLAYTON');
+    expect(nome).not.toHaveClass('truncate');
+    expect(nome).toHaveClass('[overflow-wrap:anywhere]');
+    expect(nome).not.toHaveClass('hidden');
+  });
+
+  it('a dica da placa é "JES · 20h–08h"', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    expect(await placaDe('CLAYTON')).toHaveAttribute('title', 'JES · 20h–08h');
+  });
+
+  it('no toque (e ao focar), aparece "JES · 20h–08h"', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const placa = await placaDe('CLAYTON');
+    expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+    fireEvent.touchStart(placa);
+    const horario = within(placa).getByText('JES · 20h–08h');
+    expect(horario).toHaveAttribute('data-horario');
+    // o horário ocupa a segunda linha, no lugar da matrícula: a placa não ganha uma terceira linha
+    expect(placa.querySelector('[data-matricula]')).toBeNull();
+    expect(horario.parentElement).toContainElement(within(placa).getByText('CLAYTON'));
+    fireEvent.blur(placa);
+    expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+    expect(placa.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
+  });
+
+  it('o nome acessível leva a matrícula, no trecho que se clica e no que se pega', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const aco = await screen.findByRole('region', { name: 'ACO' });
+    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
+    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).toBeInTheDocument();
+  });
+
+  it('dois turnos na mesma função mostram os dois nomes inteiros, sem truncate', async () => {
+    comTrechos([[ocupado('CLAYTON', 480, 840, undefined, PRONTO, '100010-0'), ocupado('NUNES', 840, 1200, undefined, PRONTO, '100020-0')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const bioma = await screen.findByRole('region', { name: 'Bioma' });
+    for (const nome of ['CLAYTON', 'NUNES']) {
+      const el = within(bioma).getByText(nome);
+      expect(el).not.toHaveClass('truncate');
+      expect(el).not.toHaveClass('hidden');
+    }
+    // cada placa tem a matrícula do próprio militar
+    expect(bioma.querySelectorAll('[data-matricula]')).toHaveLength(2);
+    expect((await placaDe('CLAYTON')).querySelector('[data-matricula]')).toHaveTextContent('100010-0');
+    expect((await placaDe('NUNES')).querySelector('[data-matricula]')).toHaveTextContent('100020-0');
+  });
+
+  it('o trecho de acúmulo e o de permuta continuam com o extra, sem perder o nome nem a matrícula', async () => {
+    comTrechos([[noite('CLAYTON', { acumulo: true })], [{ ...noite('MOURA', { permutaDe: { posto: 'CB', nomeGuerra: 'SOUZA' } }), inicio: 480, fim: 1920 }]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const acumula = (await screen.findByText('CLAYTON')).closest('[data-placa]') as HTMLElement;
+    expect(within(acumula).getByText('acumula')).toBeInTheDocument();
+    expect(within(acumula).getByText('CLAYTON')).toBeInTheDocument();
+    expect(acumula.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
+    const permuta = (await screen.findByText('MOURA')).closest('[data-placa]') as HTMLElement;
+    expect(permuta.querySelector('[data-permuta-de]')).not.toBeNull();
+    expect(within(permuta).getByText('MOURA')).toBeInTheDocument();
+    expect(permuta.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
+  });
+
+  it('a linha da régua tem a altura de duas linhas (h-12), com ou sem ocupante', async () => {
+    comTrechos([[noite('CLAYTON')], [vaga(480, 1200)]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const placa = await placaDe('CLAYTON');
+    const linhaDaPlaca = placa.closest('div[class*="bg-tinta/5"]')!;
+    expect(linhaDaPlaca).toHaveClass('h-12');
+    expect(linhaDaPlaca).not.toHaveClass('h-(--altura-controle)');
+    const linhaDaVaga = (await screen.findByRole('button', { name: /^Auxiliar: vaga/ })).closest('div[class*="bg-tinta/5"]')!;
+    expect(linhaDaVaga).toHaveClass('h-12');
   });
 });
 
@@ -294,7 +463,7 @@ describe('efetivo por dia: o topo', () => {
     window.localStorage.setItem('efetivo-por-dia:ultimo-dia', DIA);
     const f = api();
     abrir('/efetivo-por-dia');
-    await screen.findByRole('heading', { name: '1º ACO' });
+    await screen.findByRole('heading', { name: 'ACO' });
     expect(chamadasA(f, `GET /api/unidades/u-1sb/efetivo-do-dia/${DIA}`)).toBe(1);
   });
 
@@ -325,19 +494,19 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     expect(screen.queryByRole('button', { name: /^Subir/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Descer/ })).toBeNull();
-    await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Mover Resgate para antes' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Mover Resgate para antes' }));
     await waitFor(() => expect(corpoEnviado(f, PUT)).toEqual({ guarnicoes: ['g3', 'g2'] }));
-    await userEvent.click(within(screen.getByRole('region', { name: '1º ACO' })).getByRole('button', { name: 'Mover ACO para depois' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'ACO' })).getByRole('button', { name: 'Mover ACO para depois' }));
     await waitFor(() => expect(chamadasA(f, PUT)).toBe(2));
     // o 1º não tem "antes" e o 2º não tem "depois"
-    expect(within(screen.getByRole('region', { name: '1º ACO' })).queryByRole('button', { name: 'Mover ACO para antes' })).toBeNull();
-    expect(within(screen.getByRole('region', { name: '2º Resgate' })).queryByRole('button', { name: 'Mover Resgate para depois' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'ACO' })).queryByRole('button', { name: 'Mover ACO para antes' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Resgate' })).queryByRole('button', { name: 'Mover Resgate para depois' })).toBeNull();
   });
 
   it('o botão do card é "Desativar guarnição"; não existe "Tirar da meta"', async () => {
     api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const resgate = await screen.findByRole('region', { name: '2º Resgate' });
+    const resgate = await screen.findByRole('region', { name: 'Resgate' });
     expect(within(resgate).getByRole('button', { name: 'Desativar guarnição' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tirar da meta' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Só tirar da meta' })).toBeNull();
@@ -346,7 +515,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('sem ninguém escalado, desativa direto, sem perguntar, e mostra "Desfazer"', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
     await waitFor(() => expect(corpoEnviado(f, DESATIVAR)).toEqual({ guarnicaoId: 'g3' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     const aviso = await screen.findByRole('status');
@@ -358,7 +527,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
     const pedido = { status: 400, corpo: { erro: 'Diga o motivo da alteração (pelo menos 10 letras).', campos: { justificativa: 'Diga o motivo da alteração (pelo menos 10 letras).' } } };
     const f = api(EFETIVO, EU_EXEMPLO, { ...rotas, [DESATIVAR]: pedido });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Alterar o passado' });
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -370,14 +539,14 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('com gente escalada, pergunta "Desativar a ACO?"; "Desativar" envia e "Cancelar" não', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '1º ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Desativar a ACO?' });
     expect(within(dialogo).getByText('Quem está escalado só nela neste dia será desescalado. Quem também está em outra guarnição continua nessa.')).toBeInTheDocument();
     expect(within(dialogo).queryByText(/militares escalados/)).toBeNull();
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(chamadasA(f, DESATIVAR)).toBe(0);
-    await userEvent.click(within(screen.getByRole('region', { name: '1º ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desativar' }));
     await waitFor(() => expect(corpoEnviado(f, DESATIVAR)).toEqual({ guarnicaoId: 'g2' }));
   });
@@ -385,7 +554,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('"Desfazer" manda de volta o que a desativação devolveu; com 409, a frase aparece no aviso', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, { ...rotas, [DESFAZER]: { status: 409, corpo: { erro: 'Não deu para desfazer: alguém já ocupa um desses lugares.' } } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
     const aviso = await screen.findByRole('status');
     await userEvent.click(within(aviso).getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(corpoEnviado(f, DESFAZER)).toEqual(O_QUE_TIROU));
@@ -395,7 +564,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('o "Desfazer" bem-sucedido some com o aviso', async () => {
     api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
     await userEvent.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
@@ -403,7 +572,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('o aviso some ao trocar de dia e depois de outra ação de meta', async () => {
     api(EFETIVO, EU_EXEMPLO, { ...rotas, [`GET /api/unidades/u-1sb/efetivo-do-dia/${SEGUINTE}`]: { status: 200, corpo: { ...VAZIO, data: SEGUINTE } } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }));
     await screen.findByRole('status');
     await userEvent.click(screen.getByRole('button', { name: 'Dia seguinte' }));
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
@@ -414,7 +583,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
     try {
       api(EFETIVO, EU_EXEMPLO, rotas);
       abrir(`/efetivo-por-dia?data=${DIA}`);
-      await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }), { delay: null });
+      await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }), { delay: null });
       await screen.findByRole('status');
       await act(async () => {
         vi.advanceTimersByTime(10_000);
@@ -432,7 +601,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
       const espera = new Promise<void>((r) => (soltar = r));
       api(EFETIVO, EU_EXEMPLO, { ...rotas, [DESFAZER]: { status: 409, corpo: { erro: 'Não deu para desfazer: alguém já ocupa um desses lugares.' }, espera } });
       abrir(`/efetivo-por-dia?data=${DIA}`);
-      await userEvent.click(within(await screen.findByRole('region', { name: '2º Resgate' })).getByRole('button', { name: 'Desativar guarnição' }), { delay: null });
+      await userEvent.click(within(await screen.findByRole('region', { name: 'Resgate' })).getByRole('button', { name: 'Desativar guarnição' }), { delay: null });
       await userEvent.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Desfazer' }), { delay: null });
       // a resposta demora mais que os 10 segundos do aviso
       await act(async () => {
@@ -451,7 +620,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('a recusa ao desativar aparece dentro do diálogo', async () => {
     api(EFETIVO, EU_EXEMPLO, { ...rotas, [DESATIVAR]: { status: 409, corpo: { erro: 'Esta guarnição não está na meta deste dia.' } } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(within(await screen.findByRole('region', { name: '1º ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'ACO' })).getByRole('button', { name: 'Desativar guarnição' }));
     const dialogo = await screen.findByRole('dialog');
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Desativar' }));
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Esta guarnição não está na meta deste dia.');
@@ -470,7 +639,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('sem desativadas, o grupo não aparece', async () => {
     api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByRole('region', { name: '1º ACO' });
+    await screen.findByRole('region', { name: 'ACO' });
     expect(screen.queryByRole('region', { name: 'Desativadas hoje' })).toBeNull();
   });
 
@@ -522,7 +691,7 @@ describe('efetivo por dia: a meta do dia pela própria tela', () => {
   it('"Alterar a meta deste dia" e "Tirar da meta" não existem mais', async () => {
     api(EFETIVO, EU_EXEMPLO, rotas);
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByRole('region', { name: '1º ACO' });
+    await screen.findByRole('region', { name: 'ACO' });
     expect(screen.queryByRole('button', { name: 'Alterar a meta deste dia' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tirar da meta' })).toBeNull();
   });
@@ -542,7 +711,7 @@ describe('efetivo por dia: a navegação', () => {
     const router = abrir(`/efetivo-do-dia?data=${DIA}`);
     await waitFor(() => expect(router.state.location.pathname).toBe('/efetivo-por-dia'));
     expect((router.state.location.search as { data?: string }).data).toBe(DIA);
-    expect(await screen.findByRole('heading', { name: '1º ACO' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ACO' })).toBeInTheDocument();
   });
 
   describe('a Escala do mês com o dia na busca', () => {
@@ -650,7 +819,7 @@ describe('efetivo por dia: escalar e remover', () => {
   it('o trecho ocupado mostra as alocações dele, e "Remover" tira a escolhida', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, { 'DELETE /api/alocacoes/a-2': { status: 200, corpo: ESCALA_VAZIA('e-ord') } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'SD ALFA' });
     expect(within(dialogo).getByText('08h–20h')).toBeInTheDocument();
     // os mesmos avisos da Escala do mês (achado da revisão final)
@@ -668,7 +837,7 @@ describe('efetivo por dia: escalar e remover', () => {
       'DELETE /api/acumulos/ac-1': { status: 200, corpo: ESCALA_VAZIA('e-ord') },
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: SD ECHO, 08h–20h, Pronto' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: SD ECHO, 08h–20h, Pronto, matrícula 100001-1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'SD ECHO' });
     expect(within(dialogo).queryByRole('button', { name: /^Remover/ })).toBeNull();
     expect(within(dialogo).getByText('Ele continua em Motorista ABT.')).toBeInTheDocument();

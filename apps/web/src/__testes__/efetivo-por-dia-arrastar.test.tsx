@@ -10,7 +10,7 @@ const MOVER = 'POST /api/alocacoes/movimentos';
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
 const aloc = (alocacaoId: string, inicio: string, fim: string, extra: Partial<AlocacaoNoTrecho> = {}): AlocacaoNoTrecho => ({ alocacaoId, escalaId: 'e1', acumuloId: null, inicio, fim, acumulaCom: [], ...extra });
 const ocupado = (nome: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[], cnh: string[] = ['D']): TrechoNoEfetivo => ({
-  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, servico: PRONTO, motorista: true, cnh: cnh as never, acumulo: false, alocacoes },
+  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', servico: PRONTO, motorista: true, cnh: cnh as never, acumulo: false, alocacoes },
 });
 const vaga = (inicio: number, fim: number, faixa: [string, string]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes: [{ escalaId: 'e1', escala: 'Ordinário', inicio: faixa[0], fim: faixa[1] }] });
 const ABT: GuarnicaoNoEfetivo = {
@@ -39,7 +39,7 @@ function api(efetivo: EfetivoDoDia = EFETIVO(), extra: Parameters<typeof simular
   });
 }
 const faixaDosSemFuncao = () => screen.findByRole('region', { name: 'Alocados sem função' });
-const cartao = () => screen.findByRole('region', { name: '1º ABT' });
+const cartao = () => screen.findByRole('region', { name: 'ABT' });
 const placa = (nome: string) => screen.getByRole('group', { name: new RegExp(`^SD ${nome}|^CB ${nome}`) });
 
 describe('a faixa "Alocados sem função"', () => {

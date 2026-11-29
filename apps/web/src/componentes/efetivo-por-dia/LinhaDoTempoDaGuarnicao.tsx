@@ -23,10 +23,13 @@ export type AcoesDaLinha = {
 const hora = (m: number) => (m === 1440 ? '24h' : textoMinutos(m));
 const faixa = (t: TrechoNoEfetivo) => `${hora(t.inicio)}–${hora(t.fim)}`;
 
-/** O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto" ou "Motorista: vaga 00h–24h". */
+/** O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1" ou "Motorista: vaga 00h–24h". */
 export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
-  return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}${t.ocupante.permutaDe ? `, permuta de ${t.ocupante.permutaDe.posto} ${t.ocupante.permutaDe.nomeGuerra}` : ''}` : `${funcao}: vaga ${faixa(t)}`;
+  return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}${t.ocupante.permutaDe ? `, permuta de ${t.ocupante.permutaDe.posto} ${t.ocupante.permutaDe.nomeGuerra}` : ''}, matrícula ${t.ocupante.matricula}` : `${funcao}: vaga ${faixa(t)}`;
 }
+
+/** A dica da placa e o que aparece ao focar ou tocar (6.90): "JES · 20h–08h" (o serviço e depois o horário do turno). */
+const dicaDoTrecho = (t: TrechoNoEfetivo) => `${t.ocupante!.servico.nome} · ${faixa(t)}`;
 
 const DICA_EMENDA = 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.';
 
@@ -81,13 +84,13 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const o = t.ocupante;
   if (!acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
   const a = o.alocacoes[0]!;
-  const pegavel: Pegavel = { alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar } };
+  const pegavel: Pegavel = { alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, matricula: o.matricula, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar } };
   // só o trecho de uma alocação, sem acúmulo, se pega: quem emenda turnos ou acumula se muda pela Escala do mês
   const parada = o.acumulo || a.acumulaCom.length > 0 || a.acumuloId !== null ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > 1 ? DICA_EMENDA : undefined;
   if (parada) {
     return (
       <PlacaPegavel pegavel={pegavel} parada={parada} className="absolute inset-y-0" style={estilo}>
-        <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro dica={`${faixa(t)}. ${parada}`} />
+        <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro dica={`${dicaDoTrecho(t)}. ${parada}`} />
       </PlacaPegavel>
     );
   }
@@ -123,11 +126,14 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         patente={o.posto}
         nome={o.nomeGuerra}
         servico={{ nome: o.servico.nome, cor: o.servico.cor }}
+        matricula={o.matricula}
+        empilhada
+        horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
         servicoSoSeAmplo
         aoClicar={acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t)}
         role={acoes.soLeitura ? 'group' : undefined}
         rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
-        dica={dica ?? faixa(t)}
+        dica={dica ?? dicaDoTrecho(t)}
         extra={
           <>
             {o.acumulo && <span className="shrink-0 text-apoio text-apagado">acumula</span>}
@@ -138,7 +144,6 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
                 Permuta <s>{`${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}`}</s>
               </span>
             )}
-            {mostrarHorario && <span data-horario className="shrink-0 text-apoio text-apagado">{faixa(t)}</span>}
           </>
         }
         className="h-full w-full"
@@ -163,7 +168,8 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
             ) : (
               <span aria-hidden className="hidden sm:block" />
             )}
-            <div className="relative h-(--altura-controle) rounded-controle bg-tinta/5">
+            {/* a placa tem duas linhas (o nome e a matrícula): a linha da régua tem a altura delas em todas as linhas da guarnição, com ou sem ocupante */}
+            <div className="relative h-12 rounded-controle bg-tinta/5">
               {linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} janela={janela} acoes={acoes} />)}
             </div>
           </div>
