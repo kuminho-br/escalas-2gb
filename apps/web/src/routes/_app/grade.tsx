@@ -44,7 +44,9 @@ function GradeGeral() {
   const { eu } = Route.useRouteContext();
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
-  const mes = busca.mes ?? mesLembrado() ?? mesAtual();
+  // o mês lembrado é lido uma vez, ao abrir a tela: outra aba que grave outro mês não muda o mês desta no meio do trabalho
+  const [lembradoAoAbrir] = useState(mesLembrado);
+  const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
   /** Trocar de mês (o campo ou as setas da tela cheia): a Grade passa a abrir nele (6.89). */
   const trocarMes = (m: string) => {
     lembrarMes(m);

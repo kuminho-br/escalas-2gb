@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Data, type DesfazerDesativacao, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type OpcaoDaVaga, type TrechoNoEfetivo } from 'contratos';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaEfetivoDoDia, desativar, desfazerDesativacao, gravarMetaDoDia, voltarMetaAoPadrao } from '@/api/efetivo-do-dia';
 import { CotasRestantes } from '@/componentes/CotasRestantes';
@@ -55,9 +55,11 @@ function EfetivoPorDia() {
     return lembrado === mesAtual() ? hoje() : `${lembrado}-01`;
   });
   const data = busca.data ?? inicial;
+  // o mês só é lembrado quando a pessoa troca de dia: abrir a tela (pelo menu ou por um link com ?data=) não grava, para não prender as outras telas num mês velho
+  const primeiroDia = useRef(data);
   useEffect(() => {
     guardarUltimoDia(data);
-    lembrarMes(data.slice(0, 7));
+    if (data !== primeiroDia.current) lembrarMes(data.slice(0, 7));
   }, [data]);
   const dados = useQuery(consultaEfetivoDoDia(eu.unidade.id, data));
   const [adicionando, setAdicionando] = useState(false);

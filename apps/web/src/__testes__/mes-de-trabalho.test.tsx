@@ -20,7 +20,7 @@ describe('lib/mes-de-trabalho', () => {
     expect(mesLembrado()).toBeNull();
     lembrarMes('2026-10');
     expect(mesLembrado()).toBe('2026-10');
-    for (const ruim of ['lixo', '2026-13', '2026-1', '26-10', '', '2026-10-01']) {
+    for (const ruim of ['lixo', '2026-13', '2026-00', '1899-12', '2026-1', '26-10', '', '2026-10-01']) {
       localStorage.setItem(CHAVE_DO_MES, ruim);
       expect(mesLembrado(), ruim).toBeNull();
     }
@@ -93,11 +93,25 @@ describe('as telas lembram o mês (6.89)', () => {
     await waitFor(() => expect(chamadas(f, `/efetivo-do-dia/${hojeStr}`).length).toBeGreaterThan(0));
   });
 
-  it('trocar de dia no Efetivo por dia lembra também o mês', async () => {
+  it('trocar de dia no Efetivo por dia lembra também o mês; só abrir a tela, não', async () => {
     const f = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/efetivo-por-dia?data=2026-09-30');
     await waitFor(() => expect(chamadas(f, '/efetivo-do-dia/2026-09-30').length).toBeGreaterThan(0));
-    expect(mesLembrado()).toBe('2026-09');
+    expect(mesLembrado()).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Dia seguinte' }));
+    await waitFor(() => expect(mesLembrado()).toBe('2026-10'));
+  });
+
+  it('outra aba que grave outro mês não muda o mês da Grade aberta', async () => {
+    lembrarMes('2026-10');
+    const f = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/unidades/u-1sb/grade/2026-10': { status: 200, corpo: VAZIA } });
+    abrir('/grade');
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/grade/2026-10')).toBe(1));
+    // a outra aba grava janeiro; esta tela segue em outubro mesmo ao se redesenhar
+    lembrarMes('2027-01');
+    await userEvent.click(await screen.findByRole('button', { name: 'Expandir grade' }).catch(() => document.body));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(chamadas(f, '/grade/2027-01')).toHaveLength(0);
   });
 
   it('?mes= no endereço vence o lembrado', async () => {

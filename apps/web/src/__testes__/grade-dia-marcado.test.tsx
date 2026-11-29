@@ -79,5 +79,10 @@ describe('clicar no dia marca a coluna (6.89)', () => {
     await waitFor(() => expect(screen.getByRole('table', { name: /janeiro de 2027/i })).toBeInTheDocument());
     expect(marcadas()).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Marcar o dia 5' })).toHaveAttribute('aria-pressed', 'false');
+    // voltar a dezembro: o dia 5 não volta marcado (a marca saiu na troca, e não só ficou fora de vista)
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(screen.getByRole('table', { name: /dezembro de 2026/i })).toBeInTheDocument());
+    expect(marcadas()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Marcar o dia 5' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
