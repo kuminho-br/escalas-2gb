@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { ConferenciaDaPermuta, MinhaPermuta, NovaPermuta, OpcoesDoPedido, PedidoDePermuta, Permuta } from 'contratos';
+import type { ConferenciaDaPermuta, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, OpcoesDoPedido, PedidoDePermuta, Permuta } from 'contratos';
 import { pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
@@ -44,3 +44,7 @@ export const consultaOpcoesDoPedido = (alocacaoId: string, colegaId: string | nu
 export const pedirPermuta = (queryClient: QueryClient, d: PedidoDePermuta) => gravando(queryClient, pedir<MinhaPermuta>('POST', '/api/minhas-permutas', d));
 export const aceitarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/aceitar`, {}));
 export const recusarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/recusar`, {}));
+
+/** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês, com o motivo de quem não pode. Sempre busca de novo. */
+export const consultaOpcoesDaPermuta = (alocacaoId: string) =>
+  queryOptions({ queryKey: ['permutas', 'opcoes-da-grade', alocacaoId], queryFn: () => pedir<OpcoesDaPermuta>('GET', `/api/permutas/opcoes?alocacaoId=${alocacaoId}`), gcTime: 0, staleTime: 0, retry: false });

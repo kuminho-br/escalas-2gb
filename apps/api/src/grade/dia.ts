@@ -99,7 +99,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     servico: { id: a.servico_id, nome: a.servico, cor: a.cor, tipo: a.tipo },
     letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.guarnicao, funcao: a.funcao,
     acumulaCom: acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
-    ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } } : {}),
+    ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));
 
   const choques = await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId));

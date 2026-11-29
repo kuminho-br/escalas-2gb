@@ -244,6 +244,27 @@ describe('as regras do par', () => {
   });
 });
 
+describe('o nome de quem registrou e de quem autorizou (6.85.1)', () => {
+  it('Registrou e Autorizou mostram o posto e o nome de guerra do cadastro, e não o nome da conta', async () => {
+    // o nome da conta é outro: o que vale é o militar ligado a ela
+    await api.banco.query("update usuario set nome = 'Nome da Conta' where id = any($1::uuid[])", [[api.usuarios.gestorGb, api.usuarios.escalante]]);
+    // dois militares só deste teste, para não disputar dia com os outros
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    for (const [k, n] of ['N1', 'N2'].entries()) {
+      militar[n] = await inserir(api.banco, 'militar', { matricula: `10097${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_jes: false });
+      await inserir(api.banco, 'rastreio', { militar_id: militar[n], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
+    }
+    const a1 = await alocar('N1', 'Pronto', 'a', dia(2));
+    const a2 = await alocar('N2', 'Pronto', 'a', dia(3));
+    const p = (await (await registrar(a1, a2, {}, 'escalante')).json()) as Permuta;
+    expect(p.registradaPor).toBe('SD ESCALANTE');
+    const aut = (await (await decidir(p.id, 'autorizar')).json()) as Permuta;
+    expect(aut).toMatchObject({ registradaPor: 'SD ESCALANTE', decididaPor: 'SD GESTORGB' });
+    const lista = (await (await api.pedir('gestorGb', 'GET', `${secao()}/permutas?mes=2026-12`)).json()) as Permuta[];
+    expect(lista.find((x) => x.id === p.id)).toMatchObject({ registradaPor: 'SD ESCALANTE', decididaPor: 'SD GESTORGB' });
+  });
+});
+
 describe('depois de registrada', () => {
   it('autorizar depois de a escala mudar: 409 com a frase, e a permuta fica como estava', async () => {
     const a1 = await alocar('E', 'Pronto', 'a', dia(3));
@@ -347,12 +368,13 @@ describe('a marca na Grade e no Efetivo do dia', () => {
     expect(Object.values((await blocosDe('A')).dias).flat().find((b) => b.alocacaoId === a1)!.permuta).toBeUndefined();
   });
 
-  it('o painel do dia da Grade traz a permuta no serviço', async () => {
+  it('a Grade manda quem deixou o serviço na permuta (o painel do dia da Grade traz a permuta no serviço)', async () => {
     const a1 = await alocar('C', 'Pronto', 'a', '2026-12-18');
     const a2 = await alocar('D', 'Pronto', 'a', '2026-12-26');
     const p = (await (await registrar(a1, a2, { comoGestor: 'autorizar' })).json()) as Permuta;
     const painel = (await (await api.pedir('escalante', 'GET', `${secao()}/grade/2026-12/militares/${militar.D}/dias/2026-12-18`)).json()) as { servicos: { alocacaoId: string; permuta: { numero: string } | null }[] };
-    expect(painel.servicos.find((x) => x.alocacaoId === a1)!.permuta).toEqual({ id: p.id, numero: p.numero });
+    // o serviço a1 era do C e passou ao D: o painel do D diz que o C o deixou
+    expect(painel.servicos.find((x) => x.alocacaoId === a1)!.permuta).toEqual({ id: p.id, numero: p.numero, deixou: { posto: 'SD', nomeGuerra: 'C' } });
   });
 
   it('o efetivo traz o militar original do serviço que está numa permuta', async () => {

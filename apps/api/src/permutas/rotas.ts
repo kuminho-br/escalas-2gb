@@ -9,7 +9,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -30,6 +30,21 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
     return respostaDoErroDoBanco(c, e);
   };
+
+  /** As opções de troca de um serviço para a Grade: cada serviço do mês, com o motivo de quem não pode trocar. Só lê; quem escala na unidade do serviço. */
+  r.get('/permutas/opcoes', async (c) => {
+    const alocacao = Id.safeParse(c.req.query('alocacaoId'));
+    if (!alocacao.success) return c.json({ erro: 'Serviço inválido.' }, 400);
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', alocacao.data);
+    if (!unidadeId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    try {
+      return c.json(await opcoesDaPermuta(dep.banco, alocacao.data));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
 
   r.post('/permutas/conferir', async (c) => {
     const corpo = await lerCorpo(c, ParaConferir);

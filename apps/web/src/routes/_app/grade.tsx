@@ -1,14 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { GrupoDaGrade } from 'contratos';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { ehMilitarComum } from '@/api/eu';
 import { consultaGrade } from '@/api/grade';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
-import { consultaPermutas } from '@/api/permutas';
+import { consultaOpcoesDaPermuta, consultaPermutas } from '@/api/permutas';
+import { FaixaDaGrade } from '@/componentes/grade/FaixaDaGrade';
+import type { EscolhaDaPermuta, EscolhaNaTabela, MotivosDaTroca } from '@/componentes/permutas/escolha-da-permuta';
 import { BotaoPermutas, type MapaDePermutas } from '@/componentes/permutas/ModoPermutas';
 import { PainelDaPermuta } from '@/componentes/permutas/PainelDaPermuta';
 import { RegistrarPermuta } from '@/componentes/permutas/RegistrarPermuta';
@@ -53,7 +55,47 @@ function GradeGeral() {
   const ehGestor = papel === 'gestor' || papel === 'gestor_lateral' || papel === 'administrador';
   const [modoPermutas, setModoPermutas] = useState(false);
   const [permutaAberta, setPermutaAberta] = useState<string | null>(null);
-  const [registrando, setRegistrando] = useState(false);
+  // 6.85.1: registrar a permuta escolhendo na Grade. A faixa pede o serviço que sai e depois o do colega; a janela abre com os dois (ou, no celular, logo depois do 1º, pela procura pelo nome)
+  const queryClient = useQueryClient();
+  const [escolha, setEscolha] = useState<EscolhaDaPermuta | null>(null);
+  const [motivos, setMotivos] = useState<MotivosDaTroca | null>(null);
+  const [avisoDaFaixa, setAvisoDaFaixa] = useState<string | null>(null);
+  const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
+  // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
+  const pedidoDasOpcoes = useRef(0);
+  const encerrarEscolha = () => {
+    pedidoDasOpcoes.current++;
+    // o foco volta ao botão que ligou a escolha: as células trocam de elemento ao sair dela
+    setTimeout(() => (document.querySelector<HTMLElement>('[data-registrar-permuta]') ?? document.querySelector<HTMLElement>('[data-botao-permutas]'))?.focus(), 0);
+    setEscolha(null);
+    setMotivos(null);
+    setAvisoDaFaixa(null);
+    setJanela(null);
+  };
+  const voltarAoPrimeiroPasso = () => {
+    pedidoDasOpcoes.current++;
+    setEscolha({ etapa: 'sai' });
+    setMotivos(null);
+    setAvisoDaFaixa(null);
+    setJanela(null);
+  };
+  /** O 1º clique: pede as opções do serviço que sai; se ele não pode entrar em permuta (Expediente, acúmulo, já numa permuta), a frase fica na faixa e a escolha continua no 1º passo. */
+  const escolherSai = async (alocacaoId: string, militarId: string) => {
+    setAvisoDaFaixa(null);
+    const meu = ++pedidoDasOpcoes.current;
+    try {
+      const lista = await queryClient.fetchQuery(consultaOpcoesDaPermuta(alocacaoId));
+      if (meu !== pedidoDasOpcoes.current) return;
+      setMotivos(new Map(lista.map((o) => [o.alocacaoId, o.motivo])));
+      setEscolha({ etapa: 'colega', sai: { alocacaoId, militarId } });
+      // no celular a janela abre direto, pela procura pelo nome: acertar o quadradinho de um serviço numa grade que rola é difícil
+      if (celular) setJanela({ sai: alocacaoId, colega: null });
+    } catch (e) {
+      if (meu === pedidoDasOpcoes.current) setAvisoDaFaixa(mensagemDe(e));
+    }
+  };
+  /** Esc e "Cancelar": do 2º passo volta ao 1º; do 1º desliga a faixa. Nada fica gravado. */
+  const cancelarEscolha = () => (escolha?.etapa === 'colega' ? voltarAoPrimeiroPasso() : encerrarEscolha());
   const permutas = useQuery({ ...consultaPermutas(eu.unidade.id, mes), enabled: podePermutar });
   const vigentes = (permutas.data ?? []).filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
   const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
@@ -62,9 +104,18 @@ function GradeGeral() {
   const alternarModo = () => {
     setModoPermutas((v) => !v);
     setPermutaAberta(null);
+    encerrarEscolha();
     // o modo e o painel do dia não convivem: ligar o modo fecha o painel do dia
     if (!modoPermutas) void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
   };
+  // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior
+  useEffect(() => {
+    pedidoDasOpcoes.current++;
+    setEscolha(null);
+    setMotivos(null);
+    setAvisoDaFaixa(null);
+    setJanela(null);
+  }, [mes]);
   // as equipes que não existem neste mês (não têm ninguém nele) são descartadas; sem nenhuma válida vale "Todas": nunca deixa a grade em branco
   const equipes = grade ? (busca.equipes ?? []).filter((c) => grade.grupos.some((g) => g.chave === c)) : [];
   const [texto, setTexto] = useState(busca.busca ?? '');
@@ -97,17 +148,44 @@ function GradeGeral() {
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
+  const escolhaLigada = useRef(escolha);
+  escolhaLigada.current = escolha;
+  const militarNoEndereco = busca.militar;
+  const diaNoEndereco = busca.dia;
+  useEffect(() => {
+    if (militarNoEndereco && diaNoEndereco && escolhaLigada.current !== null) encerrarEscolha();
+    // só a mudança do endereço conta: ligar a escolha pelo painel do dia (Permutar) fecha o painel depois
+  }, [militarNoEndereco, diaNoEndereco]);
+  /** "Registrar permuta": liga a faixa no 1º passo, e o painel do dia e o painel da permuta saem. */
+  const ligarEscolha = () => {
+    void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
+    setPermutaAberta(null);
+    voltarAoPrimeiroPasso();
+  };
+  const escolhaNaTabela: EscolhaNaTabela | undefined = escolha
+    ? {
+        sai: escolha.etapa === 'colega' ? escolha.sai.alocacaoId : null,
+        motivos: escolha.etapa === 'colega' ? motivos : null,
+        aoTravado: (motivo) => setAvisoDaFaixa(motivo),
+        aoClicar: (bloco, linha) => {
+          if (escolha.etapa === 'sai') return void escolherSai(bloco.alocacaoId, linha.militarId);
+          // clicar de novo no que saiu desfaz a escolha; num serviço aceso, abre a janela com os dois
+          if (bloco.alocacaoId === escolha.sai.alocacaoId) return voltarAoPrimeiroPasso();
+          setJanela({ sai: escolha.sai.alocacaoId, colega: bloco.alocacaoId });
+        },
+      }
+    : undefined;
   const painelAberto = escolhida !== null || (modoPermutas && permutaAberta !== null);
   // Esc recolhe a tela cheia; com o painel do dia aberto (ou uma janela por cima) o Esc é dele
   useEffect(() => {
     if (!cheia) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || painelAberto || document.querySelector('[role="dialog"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || painelAberto || escolha !== null || document.querySelector('[role="dialog"]')) return;
       void navigate({ search: (s) => ({ ...s, cheia: undefined }) });
     };
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
-  }, [cheia, painelAberto, navigate]);
+  }, [cheia, painelAberto, escolha, navigate]);
   /** Liga ou desliga uma equipe; sem nenhuma ligada, ou com todas, a seleção some ("Todas"). */
   function alternar(chave: string | undefined) {
     if (!grade) return;
@@ -174,9 +252,9 @@ function GradeGeral() {
           </div>
         )}
         {grade && podePermutar && (
-          <div className="flex flex-wrap items-center gap-2 self-end">
+          <div className="ml-auto flex flex-wrap items-center gap-2 self-end">
             <BotaoPermutas pendentes={pendentes} ligado={modoPermutas} aoAlternar={alternarModo} />
-            {modoPermutas && <Button type="button" size="sm" onClick={() => setRegistrando(true)}>Registrar permuta</Button>}
+            {modoPermutas && <Button type="button" data-registrar-permuta onClick={ligarEscolha}>Registrar permuta</Button>}
           </div>
         )}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}
@@ -200,12 +278,14 @@ function GradeGeral() {
           <div data-grade inert={celular && !!escolhida} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
             <LegendaDaGrade grupos={semOsAfastados} />
+            {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} />}
             <TabelaDaGrade
               grade={grade}
               grupos={semOsAfastados}
               maximos={maximosDaGrade(grade.grupos)}
-              escolhida={modoPermutas ? null : escolhida}
-              permutas={modoPermutas ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
+              escolhida={modoPermutas || escolha ? null : escolhida}
+              permutas={modoPermutas && !escolha ? { mapa: mapaDePermutas, aberta: permutaAberta, aoAbrir: setPermutaAberta } : undefined}
+              escolha={escolhaNaTabela}
               aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
               aoAbrirFicha={eu.soConsulta ? undefined : (militar) => void navigate({ search: (s) => ({ ...s, ficha: militar }) })}
               recolhidas={procura ? new Set() : recolhidas}
@@ -218,6 +298,7 @@ function GradeGeral() {
             <PainelDoDia
               key={`${escolhida.militarId}|${escolhida.dia}`}
               unidadeId={eu.unidade.id}
+              aoPermutar={podePermutar ? (s) => { ligarEscolha(); void escolherSai(s.alocacaoId, escolhida.militarId); } : undefined}
               militarId={escolhida.militarId}
               data={escolhida.dia}
               aoFechar={() => {
@@ -229,7 +310,25 @@ function GradeGeral() {
           )}
         </div>
       )}
-      {registrando && grade && <RegistrarPermuta mes={mes} linhas={grade.grupos.flatMap((g) => g.linhas)} gestor={ehGestor} aoFechar={() => setRegistrando(false)} />}
+      {janela && grade && (
+        <RegistrarPermuta
+          mes={mes}
+          linhas={grade.grupos.flatMap((g) => g.linhas)}
+          gestor={ehGestor}
+          sai={janela.sai}
+          colega={janela.colega}
+          motivos={motivos}
+          aoTrocar={(lado) => {
+            if (lado === 'sai') return voltarAoPrimeiroPasso();
+            // "Trocar" o colega: no celular a janela fica e volta à procura; no computador a faixa volta a pedir o serviço do colega
+            if (celular) setJanela({ ...janela, colega: null });
+            else setJanela(null);
+          }}
+          aoEscolherColega={(id) => setJanela({ ...janela, colega: id })}
+          aoFechar={() => setJanela(null)}
+          aoRegistrada={encerrarEscolha}
+        />
+      )}
       {busca.ficha && !eu.soConsulta && <FichaNaGrade militarId={busca.ficha} eu={eu} aoFechar={() => void navigate({ search: (s) => ({ ...s, ficha: undefined }) })} />}
     </Moldura>
   );

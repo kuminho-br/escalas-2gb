@@ -32,12 +32,13 @@ export interface FiltroDeRetornos {
 /** A lista do administrador: os mais novos primeiro, com o nome e a matrícula da conta real (`conta` é null se a conta foi apagada: o retorno fica, sem autoria). O período vale pela data de Recife. */
 export async function listarRetornos(c: Consulta, f: FiltroDeRetornos): Promise<RetornoListado[]> {
   const { rows } = await c.query<{ id: string; ferramenta_id: string; ferramenta: string; nome: string | null; matricula: string | null; perfil_de_teste: string; tela: string; texto: string; nota: number; criado_em: string }>(
-    `select r.id, r.ferramenta_id, f.nome as ferramenta, u.nome, m.matricula, r.perfil_de_teste, r.tela, r.texto, r.nota::int as nota,
+    `select r.id, r.ferramenta_id, f.nome as ferramenta, coalesce(p.sigla || ' ' || m.nome_guerra, u.nome) as nome, m.matricula, r.perfil_de_teste, r.tela, r.texto, r.nota::int as nota,
             to_char(r.criado_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as criado_em
        from retorno_laboratorio r
        join ferramenta_teste f on f.id = r.ferramenta_id
        left join usuario u on u.id = r.usuario_id
        left join militar m on m.id = u.militar_id
+       left join posto_grad p on p.id = m.posto_grad_id
       where ($1::uuid is null or r.ferramenta_id = $1)
         and ($2::date is null or (r.criado_em at time zone 'America/Recife')::date >= $2)
         and ($3::date is null or (r.criado_em at time zone 'America/Recife')::date <= $3)

@@ -139,7 +139,10 @@ describe('o retorno', () => {
     const todos = (await (await api.pedir('admin', 'GET', '/api/laboratorio/retornos')).json()) as { ferramenta: string; conta: { nome: string; matricula: string }; perfilDeTeste: string; tela: string; texto: string; nota: number; criadoEm: string }[];
     const doA = todos.find((r) => r.texto === 'Texto A')!;
     expect(doA).toMatchObject({ ferramenta: 'Filtro A', perfilDeTeste: 'Gestor de teste', tela: '/militares/:id', nota: 2, conta: { matricula: '100908-8' } });
-    expect(doA.conta.nome).toBeTruthy();
+    // o nome é o do militar do cadastro (posto e nome de guerra), e não o nome da conta
+    await api.banco.query("update usuario set nome = 'Nome da Conta' where id = $1", [api.usuarios.gestorGb]);
+    const depois = (await (await api.pedir('admin', 'GET', '/api/laboratorio/retornos')).json()) as { texto: string; conta: { nome: string } }[];
+    expect(depois.find((r) => r.texto === 'Texto A')!.conta.nome).toBe('SD GESTORGB');
     expect(doA.criadoEm).toMatch(/^\d{4}-\d\d-\d\dT/);
     const filtrado = (await (await api.pedir('admin', 'GET', `/api/laboratorio/retornos?ferramenta=${b.id}`)).json()) as { texto: string }[];
     expect(filtrado.map((r) => r.texto)).toEqual(['Texto B']);

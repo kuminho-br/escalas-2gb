@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { textoFaixa, type OpcaoDeServico } from 'contratos';
-import { X } from 'lucide-react';
+import { textoFaixa, type OpcaoDeServico, type ServicoNoDia } from 'contratos';
+import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { escalar, removerAlocacao } from '@/api/escala-do-mes';
@@ -21,7 +21,7 @@ import { Espera } from '@/componentes/resposta/Espera';
  * O painel do dia de um militar na Grade geral: como ele está naquele dia (afastamento, horários marcados, serviços, choques) e o que dá para
  * fazer: adicionar um serviço onde ele pode entrar e remover. No computador fica ao lado da grade; no celular ocupa a tela.
  */
-export function PainelDoDia({ unidadeId, militarId, data, aoFechar }: { unidadeId: string; militarId: string; data: string; aoFechar: () => void }) {
+export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }: { unidadeId: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
   const queryClient = useQueryClient();
   // numa unidade só de consulta o painel mostra o dia e nada mais: sem trocar, remover nem adicionar
   const soConsulta = useSoConsulta();
@@ -112,13 +112,18 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar }: { unidadeI
                 <ul className="grid gap-3">
                   {p.servicos.map((s) => (
                     <li key={s.alocacaoId} aria-label={`${s.servico.nome} ${s.letra}, ${textoFaixa(s.inicio, s.fim)}`} className="grid gap-1 rounded-lg border border-linha p-3">
-                      <div className="flex items-center gap-2">
-                        <span aria-hidden className="rounded px-1.5 font-cond text-sm font-semibold" style={estiloDaCor(s.servico.cor)}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span aria-hidden className="rounded px-1.5 font-cond text-sm font-semibold whitespace-nowrap" style={estiloDaCor(s.servico.cor)}>
                           {s.servico.nome} {s.letra}
                         </span>
                         <span aria-hidden className="text-sm">{textoFaixa(s.inicio, s.fim)}</span>
                         {!soConsulta && (
-                          <span className="ml-auto flex gap-1.5">
+                          <span className="ml-auto flex gap-1.5 max-md:basis-full max-md:justify-end">
+                            {aoPermutar && s.escalaId !== null && !s.permuta && s.acumulaCom.length === 0 && (
+                              <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => aoPermutar(s)}>
+                                Permutar
+                              </Button>
+                            )}
                             <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => setTrocando({ alocacaoId: s.alocacaoId, acumulaCom: s.acumulaCom })}>
                               Trocar
                             </Button>
@@ -129,6 +134,17 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar }: { unidadeI
                         )}
                       </div>
                       <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                      {/* a permuta autorizada (6.85.1): quem saiu, riscado; o novo (o militar do painel); e o número */}
+                      {s.permuta && (
+                        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+                          <span className="sr-only">Saiu:</span>
+                          <s className="text-apagado">{s.permuta.deixou.posto} {s.permuta.deixou.nomeGuerra}</s>
+                          <ArrowRight aria-hidden className="size-3.5 text-apagado" />
+                          <span className="sr-only">Assumiu:</span>
+                          <b className="font-semibold">{nome}</b>
+                          <span className="rounded-full border border-linha px-2 text-apoio text-apagado">Permuta nº {s.permuta.numero}</span>
+                        </p>
+                      )}
                       {s.acumulaCom.length > 0 && <p className="text-xs text-apagado">Acumula {listaComE(s.acumulaCom)}.</p>}
                       {/* o aviso do "Remover" que fica aqui é o do acúmulo; a frase da pré-escala só existe na Escala do mês (6.74) */}
                       {!soConsulta && s.acumulaCom.length > 0 && <p className="text-xs text-apagado">Sai também de: {listaComE(s.acumulaCom)}.</p>}

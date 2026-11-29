@@ -88,3 +88,6 @@ export type ServicoDoColega = { alocacaoId: string; data: string; letra: string;
 
 /** Os colegas com algum serviço que pode trocar; `servicos` são os do colega pedido (`colegaId`), já conferidos, e é nulo quando nenhum foi pedido. */
 export type OpcoesDoPedido = { colegas: { militarId: string; nome: string }[]; servicos: ServicoDoColega[] | null };
+
+/** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês e da unidade, menos o escolhido; `motivo` nulo quer dizer que pode trocar. As regras de alocação (choque, voluntário JES, afastamento) ficam na conferência da janela. */
+export type OpcoesDaPermuta = { alocacaoId: string; motivo: string | null }[];

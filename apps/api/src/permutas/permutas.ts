@@ -1,6 +1,6 @@
 // Permutas (6.85): dois militares trocam dois serviços do mesmo mês; o gestor da unidade autoriza no sistema. Autorizar troca o `militar_id` das duas alocações no lugar: a alocação, com a vaga,
 // continua a mesma. A conferência das regras de alocação roda DEPOIS da troca, na mesma transação, e uma recusa desfaz tudo; conferir antes de gravar é a mesma função num savepoint que volta atrás.
-import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
+import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
@@ -13,6 +13,10 @@ export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registr
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
 const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
+const MSG_SERVICO_NAO_EXISTE = 'Um dos serviços não existe mais. Atualize a tela.';
+const MSG_EXPEDIENTE = 'Expediente não entra em permuta.';
+const MOTIVO_NUMA_PERMUTA = 'Já está numa permuta.';
+const MOTIVO_ACUMULO = 'Tem acúmulo.';
 const MSG_ESCALA_FECHADA = 'A escala deste serviço ainda não foi aberta.';
 const MSG_ESCALA_MUDOU_DESDE_O_PEDIDO = 'A escala mudou desde o pedido. Recuse e peça de novo.';
 
@@ -339,8 +343,10 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
   });
 }
 
-const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em, ur.nome as registrada_por, ud.nome as decidida_por
-                           from permuta p left join usuario ur on ur.id = p.registrada_por left join usuario ud on ud.id = p.decidida_por`;
+const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
+                                  coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por
+                           from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
+                           left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
 
 export async function lerPermuta(c: Consulta, id: string): Promise<Permuta | null> {
   return (await montar(c, (await c.query<LinhaDaPermuta>(`${SELECT_PERMUTAS} where p.id = $1`, [id])).rows))[0] ?? null;
@@ -396,6 +402,28 @@ export async function recusarPeloColega(tx: Consulta, permutaId: string, usuario
   return recusar(tx, permutaId, usuarioId, MOTIVO_DA_RECUSA_DO_COLEGA);
 }
 
+type AlocacaoDoMes = {
+  id: string; militar_id: string; nome: string; servico_id: string; funcao_id: string | null; data: string; letra: string; inicio: string; fim: string; servico: string; vaga: string | null;
+  numa_permuta: boolean; acumulo: boolean; aberta: boolean;
+};
+
+/** Todas as alocações das escalas da unidade no mês, com o que decide se entram numa permuta (já está numa, tem acúmulo, a escala já saiu do rascunho). Só lê, sem trava: serve às opções, e não ao registro. */
+async function alocacoesDoMes(c: Consulta, unidadeId: string, mes: string): Promise<AlocacaoDoMes[]> {
+  return (
+    await c.query<AlocacaoDoMes>(
+      `select a.id, a.militar_id, p.sigla || ' ' || m.nome_guerra as nome, a.servico_id, a.funcao_id, to_char(a.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
+              s.nome as servico, case when f.nome is not null and g.nome is not null then f.nome || ' da ' || g.nome end as vaga,
+              exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) as numa_permuta, exists (select 1 from alocacao_acumulo y where y.alocacao_id = a.id) as acumulo,
+              exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date) as aberta
+         from alocacao a join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
+         join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
+        where e.unidade_id = $1 and a.data >= ($2 || '-01')::date and a.data < (($2 || '-01')::date + interval '1 month')
+        order by a.data, t.inicio, s.nome`,
+      [unidadeId, mes],
+    )
+  ).rows;
+}
+
 /**
  * Os colegas e os serviços que podem trocar com o serviço do militar: mesmo mês e mesma unidade, de outro militar, com a mesma duração, o mesmo serviço e a mesma função (a menos que os parâmetros da unidade
  * deixem), fora de permuta vigente e sem acúmulo. O Expediente sem escala não é uma alocação e não entra. Dos serviços de `colegaId` volta só o que a conferência das regras aceita (com os avisos dela);
@@ -411,20 +439,7 @@ export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: st
   const servicosDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
   const funcoesDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
-  const { rows } = await tx.query<{
-    id: string; militar_id: string; nome: string; servico_id: string; funcao_id: string | null; data: string; letra: string; inicio: string; fim: string; servico: string; vaga: string | null;
-  }>(
-    `select a.id, a.militar_id, p.sigla || ' ' || m.nome_guerra as nome, a.servico_id, a.funcao_id, to_char(a.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
-            s.nome as servico, case when f.nome is not null and g.nome is not null then f.nome || ' da ' || g.nome end as vaga
-       from alocacao a join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
-       join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
-      where e.unidade_id = $1 and a.data >= ($2 || '-01')::date and a.data < (($2 || '-01')::date + interval '1 month') and a.militar_id <> $3
-        and not exists (select 1 from alocacao_acumulo y where y.alocacao_id = a.id)
-        and not exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente)
-        and exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date)
-      order by a.data, t.inicio, s.nome`,
-    [minha.unidade_id, mes, minha.militar_id],
-  );
+  const rows = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter((r) => r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta);
   const podem = rows.filter((r) => duracaoMinutos(r.inicio, r.fim) === duracao && (servicosDiferentes || r.servico_id === minha.servico_id) && (funcoesDiferentes || r.funcao_id === minha.funcao_id));
   const colegas = [...new Map(podem.map((r) => [r.militar_id, { militarId: r.militar_id, nome: r.nome }])).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!colegaId) return { colegas, servicos: null };
@@ -462,4 +477,38 @@ export async function comoMinha(c: Consulta, permutas: Permuta[], militarId: str
     const pediu = quemPediu.get(p.id) ?? null;
     return { ...p, registradaPor: pediu?.nome ?? p.registradaPor, euId: militarId, pediu, esperaVoce: p.situacao === 'aguardando_aceite' && !!pediu && pediu.militarId !== militarId };
   });
+}
+
+/**
+ * As opções de troca de um serviço para a Grade (6.85.1): cada serviço do mês na unidade, menos o escolhido, com o motivo de quem não pode (`null` pode). Só os motivos baratos (militar, duração, serviço e função
+ * conforme os parâmetros, permuta e acúmulo); choque, voluntário JES e afastamento ficam na conferência da janela. Não trava nada. O serviço escolhido que não pode entrar em permuta
+ * (Expediente sem escala, já numa permuta, com acúmulo) é recusa, com o motivo.
+ */
+export async function opcoesDaPermuta(c: Consulta, alocacaoId: string): Promise<OpcoesDaPermuta> {
+  const crua = (await c.query<{ escala_id: string | null }>('select escala_id from alocacao where id = $1', [alocacaoId])).rows[0];
+  if (!crua) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
+  if (crua.escala_id === null) throw new Recusa(MSG_EXPEDIENTE);
+  const minha = (await carregar(c, [alocacaoId], false)).get(alocacaoId);
+  if (!minha) throw new Recusa(MSG_SERVICO_NAO_EXISTE);
+  const mes = minha.data.slice(0, 7);
+  const todas = await alocacoesDoMes(c, minha.unidade_id, mes);
+  const eu = todas.find((x) => x.id === alocacaoId);
+  if (eu?.numa_permuta) throw new Recusa(MOTIVO_NUMA_PERMUTA);
+  if (eu?.acumulo) throw new Recusa(MOTIVO_ACUMULO);
+  const servicosDiferentes = (await parametroEmVigor(c, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
+  const funcoesDiferentes = (await parametroEmVigor(c, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
+  const duracao = duracaoMinutos(minha.inicio, minha.fim);
+  return todas
+    .filter((x) => x.id !== alocacaoId)
+    .map((x) => ({
+      alocacaoId: x.id,
+      motivo:
+        x.militar_id === minha.militar_id ? 'O mesmo militar.'
+        : x.numa_permuta ? MOTIVO_NUMA_PERMUTA
+        : x.acumulo ? MOTIVO_ACUMULO
+        : duracaoMinutos(x.inicio, x.fim) !== duracao ? 'Duração diferente.'
+        : !servicosDiferentes && x.servico_id !== minha.servico_id ? 'Serviço diferente.'
+        : !funcoesDiferentes && x.funcao_id !== minha.funcao_id ? 'Função diferente.'
+        : null,
+    }));
 }
