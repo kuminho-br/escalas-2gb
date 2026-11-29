@@ -1,7 +1,166 @@
 // Os textos iniciais da ajuda (6.91): o que a tela mostra enquanto nenhuma unidade tiver escrito o seu. Ficam todos aqui, num lugar só, para o usuário rever.
-// Texto simples: linhas em branco separam parágrafos, e cada linha começando com "1.", "2." ou "- " é um item. Nada de HTML nem de Markdown.
-import { CHAVES_DE_AJUDA, ROTULO_DA_AJUDA, type ChaveDeAjuda } from 'contratos';
+// São um rascunho, escrito a partir de docs/negocio (glossário, processo do mês e regras) e de docs/decisoes.md; o da Grade geral segue as etapas do processo do mês, e a VALIDAÇÃO e o usuário
+// conferem antes do piloto. Texto simples: linhas em branco separam parágrafos, e cada linha começando com "1.", "2." ou "- " é um item. Nada de HTML nem de Markdown (nada de sinais de menor ou maior).
+import type { ChaveDeAjuda } from 'contratos';
 
-export const TEXTOS_INICIAIS: Record<ChaveDeAjuda, string> = Object.fromEntries(
-  CHAVES_DE_AJUDA.map((c) => [c, `Ajuda de ${ROTULO_DA_AJUDA[c]}.\n\nEste texto pode ser mudado em Configurações da escala.`]),
-) as Record<ChaveDeAjuda, string>;
+const FIM = 'Este texto pode ser mudado em Configurações da escala.';
+
+export const TEXTOS_INICIAIS: Record<ChaveDeAjuda, string> = {
+  grade: `A Grade geral mostra todo o efetivo da unidade no mês, em equipes, com um dia por coluna. Clique num dia de um militar para ver como ele está e pôr ou tirar serviço.
+
+Para produzir a escala do mês, na ordem em que o sistema pede:
+1. O gestor abre a coleta do voluntariado, e os militares marcam o mês em Meu voluntariado.
+2. Confira a meta de ativação das guarnições, no Efetivo por dia.
+3. Cadastre as cotas do mês, na tela Cotas.
+4. Confira os militares e os afastamentos.
+5. Em Escalas, veja quais escalas serão produzidas.
+6. Na Escala do mês, gere a pré-escala (a equipe no Pronto e o ADM no expediente).
+7. Lance à mão o Saldo, o JES e as diárias.
+8. O gestor publica a escala.
+9. Durante o mês, registre as permutas e corrija o que mudar.
+
+Aqui você vê o resultado de tudo isso e pode escalar vários de uma vez, pelo botão "Em lote".
+
+${FIM}`,
+
+  'escala-do-mes': `A Escala do mês mostra uma escala dia a dia: cada dia tem turnos, e cada turno tem as vagas das guarnições.
+
+- Escolha a escala e o mês no alto.
+- "Gerar pré-escala" põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido.
+- Clique numa vaga para escolher quem entra. A lista diz por que alguém não pode (afastamento, choque de horário, CNH, voluntariado ou cota).
+- Arraste um militar de uma vaga para outra para dar função.
+- "Remover" tira o militar da vaga, e o aviso tem "Desfazer".
+- A escala passa por estados: rascunho, prévia e publicada. Só o gestor publica. Mudar uma escala já publicada abre a retificação, e o turno que já começou só o gestor altera, com justificativa.
+
+${FIM}`,
+
+  'efetivo-por-dia': `O Efetivo por dia mostra, para um dia, cada guarnição da meta com as funções ao longo do horário.
+
+- O número no canto do cartão é a posição da guarnição na meta do dia. As setas mudam a ordem.
+- "Desativar guarnição" tira a guarnição só deste dia. "Voltar ao padrão" devolve a meta padrão.
+- A placa mostra o nome e a matrícula. Passe o mouse (ou toque) para ver o serviço e o horário do turno.
+- A vaga tracejada pede alguém: clique nela para escalar. Para dar função, arraste a placa de um militar para outra vaga.
+- Quem está escalado mas ainda sem função aparece à parte.
+- Trocar o dia faz a tela mostrar a meta e o efetivo do novo dia.
+
+${FIM}`,
+
+  oficiais: `A Escala dos oficiais é a escala dos oficiais QOC e QOA, montada por rodada de cotas.
+
+O mês tem etapas, e a tela mostra em qual você está:
+1. Participantes e cotas: o gestor escolhe quem participa do mês, e cada oficial recebe a sua cota de Saldo.
+2. Escolhas: cada turno recebe o nome de um oficial, e o JES é lançado à mão.
+3. Escala fechada: as escolhas estão feitas. Trocar um nome passa a ser uma cobertura, e o registro guarda quem saiu e quem entrou.
+4. Mês encerrado.
+
+Os dias vermelhos (fim de semana e feriado) contam à parte no saldo de cada um. A escala dos oficiais confere o choque de horário e a cota como as outras.
+
+${FIM}`,
+
+  voluntariado: `O Voluntariado mostra, por militar e dia, quando cada um se ofereceu para tirar JES e diárias no mês.
+
+- O gestor abre a coleta do mês em Configurações da escala, na aba Voluntariado. Aberta a coleta, cada militar marca o próprio mês em Meu voluntariado.
+- O escalante pode lançar por quem não marcou. Corrigir o que o militar marcou também é possível, mas fica no registro.
+- Para ser escalado em JES ou PJES, o militar precisa ter o atributo "voluntário JES" no cadastro. Quem não marcou o horário aparece na lista com o motivo, e o escalante decide se combina direto com o militar.
+
+${FIM}`,
+
+  cotas: `A cota é quanto de um serviço (PJES ou diária) a unidade pode usar no mês.
+
+1. Escolha o mês.
+2. "Adicionar cota": serviço, quantidade e prioridade. A prioridade 1 é preenchida primeiro.
+3. "Dias da cota" abre um calendário: clique num dia para pôr uma meta (o mínimo de militares naquele dia) e, se quiser, um máximo. Ao fechar o calendário, o que mudou é gravado.
+4. "Copiar do mês anterior" traz as cotas do mês passado.
+
+A barra mostra quantos já foram escalados. Com a cota esgotada, a escala não deixa pôr mais ninguém naquele serviço: o caminho é aumentar a cota aqui. Serviço de PJES ou diária sem cota no mês vale cota zero.
+
+${FIM}`,
+
+  militares: `Os Militares mostram quem é da unidade, com busca por nome ou matrícula e filtros de equipe e jornada.
+
+- Clique num militar para abrir a ficha da escala.
+- A seção edita só as Habilitações (o quadro de motoristas e a CNH). O resto da ficha vem do Pecúlio, e aqui só se vê.
+- Os afastamentos aparecem na ficha: quem está afastado no dia não é escalado.
+- O atributo "voluntário JES" também vem do cadastro. Sem ele, o militar não é escalado em JES nem em PJES.
+
+Quem sai da unidade ou muda de equipe deixa de aparecer nas escalas a partir do dia da mudança.
+
+${FIM}`,
+
+  turnos: `Em Turnos ficam os serviços e os turnos de cada um.
+
+- Serviço é de onde vem a hora: Pronto, Saldo, JES, Expediente, diárias e outros que a unidade cadastrar. Cada um tem um tipo (ordinário, PJES ou diária) e uma cor.
+- Cada serviço tem turnos (A, B e C), com início e fim. O turno que passa da meia-noite termina no dia seguinte.
+- PJES e diária usam cota e voluntariado. O ordinário (como o Pronto) não usa cota.
+- O Saldo pode tirar o militar do ADM do expediente.
+- Os serviços fixos do sistema (Pronto, Saldo, Expediente e JES) não mudam de nome nem de tipo.
+
+Um serviço só entra na escala depois de ligado a ela, em Escalas.
+
+${FIM}`,
+
+  escalas: `Uma escala junta os serviços que têm a mesma demanda de pessoas, como o ordinário.
+
+- Crie a escala e escolha os serviços dela.
+- Em cada mês, ligue as guarnições às faixas de horário da escala. É isso que cria as vagas da Escala do mês.
+- "Ordem de escalação" define quem vem primeiro quando o sistema precisa escolher.
+- A escala ativa aparece na Escala do mês. Desative a que não for mais usada.
+- A escala dos oficiais (rodada de cotas) também é cadastrada aqui, mas é montada na Escala dos oficiais.
+
+${FIM}`,
+
+  feriados: `Aqui ficam os feriados da unidade, que valem também para as unidades de baixo.
+
+- "Adicionar feriado": a data e o nome. Marque "fixo" se ele cai no mesmo dia todo ano.
+- "Copiar feriados fixos" leva os fixos de um ano para o outro.
+- O feriado aparece marcado nas telas de escala. O expediente do ADM não cai em fim de semana nem em feriado da unidade.
+
+Confira o ano inteiro antes de gerar a pré-escala dos meses.
+
+${FIM}`,
+
+  'configuracoes-da-escala': `As Configurações da escala valem para a unidade de trabalho e para as de baixo.
+
+- Regras do processo: os valores em vigor, com vigência por mês. Uma mudança vale a partir do mês escolhido, e os meses anteriores ficam como estavam. A unidade mais próxima vence.
+- Voluntariado: o gestor abre e fecha a coleta do mês, escolhe quais escalas entram nos blocos do dia e traz militares de outras unidades.
+- Modelos de guarnição: o que cada guarnição leva (funções, mínimo e máximo, CNH).
+- Meta de ativação: as guarnições que o dia precisa ter, na ordem.
+- Ajuda: os textos do botão "?" das telas.
+
+Só o gestor (ou quem está acima) muda; o escalante vê.
+
+${FIM}`,
+
+  permutas: `A permuta é a troca de dois serviços entre dois militares, sempre no mesmo mês. Por padrão trocam serviços iguais e de mesma duração; as Regras do processo podem liberar outros casos.
+
+1. Ligue o modo Permutas, na Grade geral.
+2. "Registrar permuta": clique no serviço que sai e, depois, no do colega. Escreva o motivo.
+3. O gestor registra e autoriza, ou só registra. O escalante registra e envia ao gestor. A Grade só muda depois de autorizada.
+4. O militar também pode pedir pela Minha escala e acompanhar em Minhas permutas.
+
+O gestor pode desfazer: os dois serviços voltam aos donos. Para desligar o modo, clique em "Permutas" de novo.
+
+${FIM}`,
+
+  lote: `O lote escala ou tira vários militares seguidos, sem abrir o painel de cada dia.
+
+1. Ligue "Em lote", ao lado de "Permutas".
+2. Na faixa, escolha Escalar ou Remover, o serviço e o turno. No Escalar, escolha também a vaga: sem função ou "escolher a cada clique".
+3. Clique nas células livres. Cada clique grava na hora.
+4. A célula hachurada está travada: o motivo aparece ao passar o mouse (no celular, na faixa). A de contorno vinho foi feita neste lote.
+5. "Desfazer" abre o histórico, onde dá para desfazer um clique ou tudo. "Concluir" fecha o lote e conta o que foi feito.
+
+No Remover, "Qualquer serviço" tira o que estiver na célula, seja qual for: confira antes de clicar.
+
+${FIM}`,
+
+  'pre-escala': `A pré-escala põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Ela não distribui ninguém nas guarnições: depois, cada um é movido do turno para uma vaga, à mão.
+
+1. Na Escala do mês, clique em "Gerar pré-escala".
+2. Confira a equipe do dia 1. O sistema sugere a do mês anterior, e dá para trocar.
+3. Veja o resumo do que entra e clique em "Gravar pré-escala".
+
+Gerar de novo só completa lacunas: ninguém é tirado, e quem foi removido não volta. Para fechar a janela sem gravar, use "Cancelar".
+
+${FIM}`,
+};
