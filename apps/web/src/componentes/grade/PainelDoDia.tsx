@@ -112,13 +112,13 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                 <ul className="grid gap-3">
                   {p.servicos.map((s) => (
                     <li key={s.alocacaoId} aria-label={`${s.servico.nome} ${s.letra}, ${textoFaixa(s.inicio, s.fim)}`} className="grid gap-1 rounded-lg border border-linha p-3">
-                      <div className="flex items-center gap-2">
-                        <span aria-hidden className="rounded px-1.5 font-cond text-sm font-semibold" style={estiloDaCor(s.servico.cor)}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span aria-hidden className="rounded px-1.5 font-cond text-sm font-semibold whitespace-nowrap" style={estiloDaCor(s.servico.cor)}>
                           {s.servico.nome} {s.letra}
                         </span>
                         <span aria-hidden className="text-sm">{textoFaixa(s.inicio, s.fim)}</span>
                         {!soConsulta && (
-                          <span className="ml-auto flex gap-1.5">
+                          <span className="ml-auto flex gap-1.5 max-md:basis-full max-md:justify-end">
                             {aoPermutar && s.escalaId !== null && !s.permuta && (
                               <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => aoPermutar(s)}>
                                 Permutar
