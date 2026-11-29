@@ -21,7 +21,6 @@ export function maximosDaGrade(grupos: GrupoDaGrade[]): { pjes: number; diarias:
   return { pjes: Math.max(0, ...linhas.map((l) => l.pjes)), diarias: Math.max(0, ...linhas.map((l) => l.diarias)) };
 }
 
-/** A linha clara à direita de cada dia, e uma mais forte à esquerda da segunda-feira (separa as semanas; no lugar da clara do domingo). */
 /**
  * Como o contorno do choque do dia `data` se liga aos vizinhos (6.83): o par de dias do choque (`paresDeChoque`) que é de dias vizinhos liga as duas células; se o outro dia fica fora
  * do mês (`diasDoMes` não o tem), o contorno fica aberto na borda. O par de dois dias não vizinhos, ou de um dia só, não liga nada.
@@ -37,6 +36,7 @@ function ligacaoDoChoque(l: LinhaDaGrade, data: string, diasDoMes: Set<string>):
   };
 }
 
+/** A linha clara à direita de cada dia, e uma mais forte à esquerda da segunda-feira (separa as semanas; no lugar da clara do domingo). */
 function bordasDoDia(grade: GradeDoMes, i: number): string[] {
   const segunda = grade.dias[i]!.diaDaSemana === 1;
   const vesperaDeSegunda = grade.dias[i + 1]?.diaDaSemana === 1;

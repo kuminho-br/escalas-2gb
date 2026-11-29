@@ -47,6 +47,9 @@ afterAll(async () => {
   await api.fechar();
 });
 
+const grade = async () => (await api.pedir('escalante', 'GET', `${secao()}/grade/${mes}`)).json() as Promise<{ grupos: { linhas: { militarId: string; paresDeChoque: { de: string; ate: string }[]; choques: string[] }[] }[] }>;
+const linhaDe = async (nome: string) => (await grade()).grupos.flatMap((g) => g.linhas).find((l) => l.militarId === militar[nome])!;
+
 describe('a emenda proibida pelo tipo do serviço (6.83)', () => {
   it('o parâmetro aparece em Regras do processo com "Não"', async () => {
     const lista = (await (await api.pedir('escalante', 'GET', `${secao()}/parametros?mes=${mes}`)).json()) as { chave: string; rotulo: string; descricao: string; tipo: string; valor: unknown; origem: string }[];
@@ -85,5 +88,27 @@ describe('a emenda proibida pelo tipo do serviço (6.83)', () => {
     await alocar('ALFA', 'Pronto', sextas[2]!);
     const depois = await escalar('ALFA', 'Bioma', sextas[2]!);
     expect(depois.status, JSON.stringify(await depois.clone().json())).toBe(201);
+  });
+
+  it('o PJES lançado antes de um Pronto que já existe também é recusado (a candidata é o lado "de")', async () => {
+    await permitir('false');
+    await alocar('ALFA', 'Pronto', sabado(sextas[3]!));
+    const r = await escalar('ALFA', 'Bioma', sextas[3]!);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Choque de horário');
+  });
+
+  it('a Grade marca a emenda e manda o par de dias, e com o parâmetro em Sim a emenda some', async () => {
+    await permitir('false');
+    // o PJES da sexta e o Pronto do sábado de ALFA (o primeiro par do teste anterior ficou gravado: o PJES de sextas[0])
+    await alocar('ALFA', 'Pronto', sabado(sextas[0]!));
+    const linha = await linhaDe('ALFA');
+    expect(linha.paresDeChoque).toContainEqual({ de: sextas[0]!, ate: sabado(sextas[0]!) });
+    expect(linha.choques).toEqual(expect.arrayContaining([sextas[0]!, sabado(sextas[0]!)]));
+    await permitir('true');
+    const livre = await linhaDe('ALFA');
+    expect(livre.paresDeChoque).not.toContainEqual({ de: sextas[0]!, ate: sabado(sextas[0]!) });
+    expect(livre.choques).not.toContain(sextas[0]!);
+    await permitir('false');
   });
 });
