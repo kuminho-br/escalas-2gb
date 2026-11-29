@@ -400,6 +400,46 @@ describe('os dias da cota em calendário (6.81)', () => {
     expect(dia(calendario, 9)).toHaveAccessibleName(/meta 1/);
     expect(screen.queryByText('Dias da cota de JES salvos.')).toBeNull();
   });
+
+  it('com erro, "Descartar as mudanças e fechar" fecha sem gravar mais nada', async () => {
+    const { f, calendario } = await abrirCalendario([], { 'PUT /api/cotas/c1/dias': { status: 400, corpo: { erro: 'A soma das metas dos dias passa da cota do mês.' } } });
+    await userEvent.click(dia(calendario, 9));
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Aumentar meta do dia 9' }));
+    await fechar();
+    await within(calendario).findByRole('alert');
+    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(1);
+    await userEvent.click(within(calendario).getByRole('button', { name: 'Descartar as mudanças e fechar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(1);
+  });
+
+  it('o máximo que fica abaixo da meta volta a ser a meta ao sair do campo', async () => {
+    const { calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 3, maximo: null }]);
+    await userEvent.click(dia(calendario, 7));
+    const maximo = within(calendario).getByLabelText('Máximo do dia 7');
+    fireEvent.change(maximo, { target: { value: '1' } });
+    expect(maximo).toHaveValue(1);
+    fireEvent.blur(maximo);
+    expect(maximo).toHaveValue(3);
+  });
+
+  it('a lista da tela que muda com o calendário aberto (outro escalante) não é desfeita ao fechar sem mexer', async () => {
+    const { f, calendario } = await abrirCalendario([{ data: `${ABR}-07`, minimo: 2, maximo: null }], { 'PUT /api/cotas/c1/dias': { status: 200, corpo: JES() } });
+    // com o calendário aberto, a lista da tela chega com um dia a mais (alguém gravou)
+    const resposta = f.getMockImplementation()!;
+    const chamadasAntes = chamadasA(f, 'GET /api/unidades/u-1sb/cotas');
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      return new URL(url, 'http://localhost').pathname === '/api/unidades/u-1sb/cotas'
+        ? new Response(JSON.stringify([JES([{ data: `${ABR}-07`, minimo: 2, maximo: null }, { data: `${ABR}-10`, minimo: 1, maximo: null }]), COTAS[1]!]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : resposta(entrada, init);
+    });
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/cotas')).toBeGreaterThan(chamadasAntes));
+    await fechar();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dias da cota de JES' })).toBeNull());
+    expect(chamadasA(f, 'PUT /api/cotas/c1/dias')).toBe(0);
+  });
 });
 
 describe('restantesPorServico', () => {

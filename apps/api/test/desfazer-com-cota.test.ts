@@ -45,7 +45,8 @@ beforeAll(async () => {
   funcao = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Motorista' });
   for (const [nome, tipo] of [['Pronto', 'ordinario'], ['JES', 'pjes']] as const) {
     const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B' });
-    servico[nome] = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '08:00', fim: '20:00' }) };
+    // o Pronto começa uma hora antes do JES: bate com ele sem ser o mesmo horário (o mesmo horário é "já escalado", e não choque)
+    servico[nome] = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: nome === 'Pronto' ? '07:00' : '08:00', fim: nome === 'Pronto' ? '19:00' : '20:00' }) };
   }
   escalaId = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [servico.Pronto!.id, servico.JES!.id] })).status).toBe(200);
@@ -114,6 +115,24 @@ describe('o "Desfazer" da remoção confere a cota', () => {
   });
 });
 
+describe('o "Desfazer" da resolução de choque confere a cota', () => {
+  it('tirar o JES de lá para escalar o Pronto e desfazer, com a cota do JES ocupada por outro, é recusado e nada muda', async () => {
+    await criarCota(1);
+    const jes = await alocar('ALFA', 'JES', dia(5));
+    // o Pronto bate com o JES: o escalante pede "tirar de lá e escalar aqui"
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(5), turnoId: servico.Pronto!.turno, guarnicaoId: null, funcaoId: null, resolverChoque: { alocacaoId: jes } });
+    expect(r.status).toBe(201);
+    const feito = (await r.json()) as { desfazer: unknown };
+    await alocar('BRAVO', 'JES', dia(6));
+    const d = await api.pedir('escalante', 'POST', '/api/resolucoes/desfazer', feito.desfazer);
+    expect(d.status).toBe(409);
+    expect((await d.json()).erro).toBe(FRASE);
+    // nada mudou: o Pronto continua, e o JES continua fora
+    const servicosDe = (await api.banco.query<{ servico_id: string }>('select servico_id from alocacao where militar_id = $1 and data = $2::date', [militar.ALFA, dia(5)])).rows.map((x) => x.servico_id);
+    expect(servicosDe).toEqual([servico.Pronto!.id]);
+  });
+});
+
 describe('o "Desfazer" da desativação confere a cota', () => {
   const gravarDia = (data: string) => api.pedir('escalante', 'PUT', `${secao()}/meta-do-dia/${data}`, { guarnicoes: [abt] });
   const desativar = (data: string) => api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${data}/desativar`, { guarnicaoId: abt });
@@ -129,6 +148,23 @@ describe('o "Desfazer" da desativação confere a cota', () => {
     const r = await desfazer(dia(5), c.desfazer);
     expect(r.status).toBe(200);
     expect(await alocacoesDe('ALFA', dia(5))).toBe(1);
+  });
+
+  it('desativação com dois militares e cota para um só: o Desfazer recusa e não volta nenhum dos dois', async () => {
+    await criarCota(2);
+    expect((await gravarDia(dia(5))).status).toBe(200);
+    await alocar('ALFA', 'JES', dia(5), abt);
+    await alocar('BRAVO', 'JES', dia(5), abt);
+    const c = (await (await desativar(dia(5))).json()) as { desfazer: { alocacoes: unknown[] } };
+    expect(c.desfazer.alocacoes).toHaveLength(2);
+    // enquanto isso, outro militar ocupou uma das duas vagas da cota
+    await alocar('CHARLIE', 'JES', dia(6));
+    const r = await desfazer(dia(5), c.desfazer);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(FRASE);
+    expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
+    expect(await alocacoesDe('BRAVO', dia(5))).toBe(0);
+    expect((await (await api.pedir('escalante', 'GET', `${secao()}/meta-do-dia/${dia(5)}`)).json()).guarnicoes).toEqual([]);
   });
 
   it('desfazer a desativação de uma guarnição que passaria da cota é recusado', async () => {

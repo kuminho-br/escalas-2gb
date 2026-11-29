@@ -1,7 +1,7 @@
 .superpowers/
 node_modules/
 dist/
-.dados/
+.dados*/
 .env*
 !.env.exemplo
 .vercel/

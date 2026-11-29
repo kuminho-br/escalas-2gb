@@ -31,6 +31,8 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
   const avisar = useAviso();
   const [aberto, setAberto] = useState(false);
   const [rascunho, setRascunho] = useState<Rascunho>({});
+  // os dias de quando o calendário abriu: "mudou" compara com eles, não com a lista da tela de agora (que pode se atualizar com o calendário aberto, e aí fechar sem mexer desfaria a gravação)
+  const [aoAbrir, setAoAbrir] = useState<DiaDaCota[]>([]);
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [situacao, setSituacao] = useState<string | null>(null);
@@ -40,12 +42,13 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
   const feriadoDe = new Map((feriados.data ?? []).map((f) => [f.data, f.descricao]));
 
   const lista = paraLista(rascunho);
-  const mudou = !igual(lista, cota.dias);
+  const mudou = !igual(lista, aoAbrir);
   const soma = lista.reduce((total, d) => total + d.minimo, 0);
 
   function aoMudarAberto(v: boolean) {
     if (v) {
       setRascunho(doRascunho(cota.dias));
+      setAoAbrir(cota.dias);
       setEscolhido(null);
       setErro(null);
       setSituacao(null);
@@ -64,7 +67,9 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
     setErro(null);
     setSalvando(true);
     try {
-      await trocarDiasDaCota(cota.id, lista);
+      const gravada = await trocarDiasDaCota(cota.id, lista);
+      // a lista da tela já recebe a cota gravada: reabrir logo em seguida mostra os dias novos, sem esperar a lista voltar do servidor
+      queryClient.setQueryData(consultaCotas(unidadeId, cota.mes).queryKey, (atual) => atual?.map((c) => (c.id === gravada.id ? gravada : c)));
       atualizarCotas(queryClient);
       avisar({ texto: `Dias da cota de ${cota.servico} salvos.` });
       setAberto(false);
@@ -82,6 +87,15 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
       // o máximo nunca fica abaixo da meta: subir a meta por cima dele leva o máximo junto
       const maximo = anterior?.maximo != null && anterior.maximo < n ? n : (anterior?.maximo ?? null);
       return { ...resto, [data]: { minimo: n, maximo } };
+    });
+  }
+
+  /** Ao sair do campo: o máximo que ficou abaixo da meta (ou fora do que o servidor aceita) volta a ser a meta. */
+  function acertarMaximo(data: string) {
+    setRascunho((atual) => {
+      const d = atual[data];
+      if (!d || d.maximo === null || (Number.isInteger(d.maximo) && d.maximo >= d.minimo)) return atual;
+      return { ...atual, [data]: { ...d, maximo: d.minimo } };
     });
   }
 
@@ -173,7 +187,7 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
                     {semana.map((data, j) => (data ? <Dia key={data} data={data} meta={rascunho[data]?.minimo ?? 0} cor={cota.cor} feriado={feriadoDe.get(data)} escolhido={escolhido === data} aoEscolher={() => setEscolhido((atual) => (atual === data ? null : data))} /> : <span key={`b${j}`} />))}
                   </div>
                   {escolhido && semana.includes(escolhido) && (
-                    <ControleDoDia data={escolhido} dia={rascunho[escolhido]} feriado={feriadoDe.get(escolhido)} aoMudarMeta={(n) => mudarMeta(escolhido, n)} aoMudarMaximo={(t) => mudarMaximo(escolhido, t)} />
+                    <ControleDoDia data={escolhido} dia={rascunho[escolhido]} feriado={feriadoDe.get(escolhido)} aoMudarMeta={(n) => mudarMeta(escolhido, n)} aoMudarMaximo={(t) => mudarMaximo(escolhido, t)} aoSairDoMaximo={() => acertarMaximo(escolhido)} />
                   )}
                 </div>
               ))}
@@ -181,7 +195,12 @@ export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota:
           </div>
 
           {situacao && <p role="status" className="text-apoio text-apagado">{situacao}</p>}
-          {erro && <p role="alert" className="text-apoio text-alerta">{erro}</p>}
+          {erro && (
+            <div className="grid gap-2">
+              <p role="alert" className="text-apoio text-alerta">{erro}</p>
+              <Button type="button" size="sm" variant="discreto" disabled={salvando} onClick={() => setAberto(false)}>Descartar as mudanças e fechar</Button>
+            </div>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -218,7 +237,7 @@ function Dia({ data, meta, cor, feriado, escolhido, aoEscolher }: { data: string
 }
 
 /** O controle do dia escolhido, logo abaixo da semana dele: o "− n +" da meta e o máximo (que só existe com meta). */
-function ControleDoDia({ data, dia, feriado, aoMudarMeta, aoMudarMaximo }: { data: string; dia: { minimo: number; maximo: number | null } | undefined; feriado: string | undefined; aoMudarMeta: (n: number) => void; aoMudarMaximo: (texto: string) => void }) {
+function ControleDoDia({ data, dia, feriado, aoMudarMeta, aoMudarMaximo, aoSairDoMaximo }: { data: string; dia: { minimo: number; maximo: number | null } | undefined; feriado: string | undefined; aoMudarMeta: (n: number) => void; aoMudarMaximo: (texto: string) => void; aoSairDoMaximo: () => void }) {
   const n = Number(data.slice(8, 10));
   const meta = dia?.minimo ?? 0;
   return (
@@ -239,6 +258,7 @@ function ControleDoDia({ data, dia, feriado, aoMudarMeta, aoMudarMaximo }: { dat
             disabled={meta === 0}
             value={dia?.maximo ?? ''}
             onChange={(e) => aoMudarMaximo(e.target.value)}
+            onBlur={aoSairDoMaximo}
           />
         </div>
       </div>
