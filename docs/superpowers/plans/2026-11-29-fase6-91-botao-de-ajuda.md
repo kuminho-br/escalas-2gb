@@ -47,7 +47,7 @@
   - o gestor da unidade (papel `GESTAO` naquela unidade, ou acima dela) muda o texto da unidade e vale para as de baixo;
   - o administrador, na raiz, muda o texto da corporação;
   - ninguém muda o texto de outra unidade fora da sua árvore.
-- **Quem lê:** quem escala na unidade (`CADASTRO`).
+- **Quem lê:** qualquer conta com sessão. A ajuda não é dado sensível, e quem só consulta uma unidade (as camadas de visão) também vê a Grade. Se a leitura exigisse `CADASTRO`, essa pessoa receberia 403.
 - **Textos iniciais:**
   - ficam todos em `apps/api/src/ajuda/textos-iniciais.ts`, num lugar só, para o usuário rever;
   - a DESENVOLVIMENTO escreve um rascunho curto de cada um, em português simples e sem jargão, a partir dos documentos do repositório: `docs/negocio/glossario.md`, as regras e as decisões;
@@ -87,7 +87,7 @@
   export const NovoTextoDeAjuda = z.object({ texto: z.string().trim().min(1).max(4000) });
   ```
 - Produz (rotas):
-  - `GET /unidades/:u/ajuda` (`CADASTRO`): os textos em vigor, um por chave, na ordem da lista.
+  - `GET /unidades/:u/ajuda` (só sessão; 404 se a unidade não existe): os textos em vigor, um por chave, na ordem da lista.
   - `PUT /unidades/:u/ajuda/:chave` (`GESTAO`): grava o texto da unidade. Responde 400 para chave desconhecida ou texto vazio.
   - `DELETE /unidades/:u/ajuda/:chave` (`GESTAO`): volta ao texto de cima (apaga a linha da unidade; sem linha, responde 204 sem erro).
 - A busca da unidade de cima segue o caminho da árvore (`caminho @>`), como os parâmetros.
@@ -98,6 +98,7 @@
   - `it('o texto da corporação vale para as unidades de baixo')`
   - `it('o texto da própria unidade vence o de cima')`
   - `it('o gestor muda o texto da unidade; o escalante recebe 403')`
+  - `it('quem só consulta a unidade lê a ajuda')`
   - `it('o gestor de outra unidade recebe 403 e nada é gravado')`
   - `it('chave desconhecida e texto vazio dão 400; texto acima de 4000 caracteres dá 400')`
   - `it('DELETE volta ao texto de cima')`
@@ -112,8 +113,13 @@
 **Arquivos:**
 - Criar: `apps/web/src/api/ajuda.ts` (a consulta dos textos).
 - Criar: `apps/web/src/componentes/ajuda/BotaoDeAjuda.tsx` e `apps/web/src/componentes/ajuda/JanelaDeAjuda.tsx`.
-- Modificar: `apps/web/src/componentes/Moldura.tsx`. Novo parâmetro `ajuda?: ChaveDeAjuda`. Quando existe, o `BotaoDeAjuda` aparece à direita do título.
-- Modificar: as telas do módulo de escalas, uma linha em cada, passando a chave: `grade.tsx`, `escala-do-mes.tsx`, `efetivo-por-dia.tsx`, `oficiais.tsx`, `voluntariado.tsx`, `cotas.tsx`, `servicos.tsx` (Turnos), `escalas.tsx`, `feriados.tsx`, `militares.tsx` e `configuracoes-da-escala.tsx`.
+- Modificar: `apps/web/src/componentes/Moldura.tsx`. Novo parâmetro `ajuda?: ChaveDeAjuda`. Quando existe, o `BotaoDeAjuda` aparece à direita do título. Com `tituloOculto` (a Grade em tela cheia), o botão não aparece.
+- Modificar: `apps/web/src/componentes/ListaDetalhe.tsx`. Ganha o mesmo `ajuda` e o repassa à `Moldura`. Militares, Turnos e Escalas usam a `ListaDetalhe`, e não a `Moldura`.
+- Modificar: as telas do módulo de escalas, uma linha em cada, passando a chave:
+  - pela `Moldura`: `grade.tsx`, `escala-do-mes.tsx`, `efetivo-por-dia.tsx`, `oficiais.tsx`, `voluntariado.tsx`, `cotas.tsx`, `feriados.tsx` e `configuracoes-da-escala.tsx`;
+  - pela `ListaDetalhe`: `militares.tsx`, `servicos.tsx` (Turnos) e `escalas.tsx`;
+  - a tela de ordem de escalação (`escalas_.$id.ordem.tsx`) usa a chave `escalas`.
+- A tela que tem duas `Moldura` (a do estado vazio, como "Nenhuma escala ativa") passa a chave nas duas.
 - Teste: `apps/web/src/__testes__/ajuda.test.tsx`.
 
 **Interfaces:**
@@ -141,6 +147,9 @@
   - `it('texto com tags aparece como texto')`
   - `it('toda tela do módulo de escalas tem o botão')`: percorra as rotas da lista.
   - `it('uma tela sem a chave não mostra o botão')`
+  - `it('a Grade em tela cheia não mostra o botão')`
+  - `it('Militares, Turnos e Escalas mostram o botão pela ListaDetalhe')`
+  - `it('salvar o texto nas Configurações muda a janela sem recarregar')`: a consulta `['ajuda', unidadeId]` é invalidada.
 - [ ] **Passo 2:** rodar `pnpm --filter web test ajuda`. Esperado: FALHA.
 - [ ] **Passo 3:** implementar.
 - [ ] **Passo 4:** rodar os testes. Esperado: PASSA. Conferir nas três larguras.
@@ -149,7 +158,9 @@
 ### Tarefa 3: a ajuda das funções (permutas, lote e pré-escala)
 
 **Arquivos:**
-- Modificar: a faixa do lote (`apps/web/src/componentes/grade/lote/FaixaDoLote.tsx`), o modo Permutas (`apps/web/src/componentes/permutas/`) e a pré-escala (`apps/web/src/componentes/escala-do-mes/GerarPreEscala.tsx`): cada um mostra o seu `BotaoDeAjuda` com a chave da função.
+- Modificar: a faixa do lote (`apps/web/src/componentes/grade/lote/FaixaDoLote.tsx`), o modo Permutas (o botão do modo e a faixa de registrar, em `apps/web/src/componentes/permutas/`) e a pré-escala (`apps/web/src/componentes/escala-do-mes/GerarPreEscala.tsx`): cada um mostra o seu `BotaoDeAjuda` com a chave da função.
+- **A pré-escala é uma janela modal** (`Dialog`): tudo o que fica fora dela fica inerte enquanto ela está aberta. Por isso, ali a ajuda não abre na janela flutuante, e sim dentro do próprio `Dialog`, como um bloco que abre e fecha logo abaixo do título. O `BotaoDeAjuda` ganha o modo `dentro` para isso.
+- Do mesmo modo, no celular, se o painel da permuta abrir como `Dialog`, a ajuda das permutas usa o modo `dentro`.
 - Teste: `apps/web/src/__testes__/ajuda-das-funcoes.test.tsx`.
 
 O que muda:
@@ -163,6 +174,7 @@ O que muda:
   - `it('a ajuda do lote só aparece com o lote ligado')`
   - `it('a ajuda das permutas só aparece com o modo Permutas ligado')`
   - `it('a ajuda da pré-escala só aparece na área de gerar')`
+  - `it('a ajuda da pré-escala abre dentro da janela, e não atrás dela')`
   - `it('desligar a função fecha a janela da ajuda dela')`
   - `it('cada botão abre o texto da própria função')`
 - [ ] **Passo 2:** rodar os testes. Esperado: FALHA.
@@ -204,7 +216,7 @@ O que muda:
 - Teste: `apps/api/test/ajuda-textos-iniciais.test.ts`.
 
 O que fazer:
-- Escrever o texto inicial de cada chave, em português simples e sem jargão, curto (até 900 caracteres) e como passos quando a tela for uma sequência.
+- Escrever o texto inicial de cada chave, em português simples e sem jargão, curto (até 1200 caracteres) e como passos quando a tela for uma sequência.
 - O da Grade geral descreve as etapas de produzir a escala do mês, na ordem em que o sistema as pede hoje. Confira a ordem nas telas e nos documentos, e não invente etapa que o sistema não tem.
 - Os das funções (permutas, lote e pré-escala) explicam só a função: o que ela faz, como se liga e como se desliga.
 - Cada texto termina com a linha "Este texto pode ser mudado em Configurações da escala.".
@@ -212,7 +224,7 @@ O que fazer:
 
 - [ ] **Passo 1: os testes que falham**
   - `it('toda chave tem texto inicial')`
-  - `it('nenhum texto passa de 900 caracteres')`
+  - `it('nenhum texto passa de 1200 caracteres')`
   - `it('nenhum texto tem marcação (< ou >)')`
 - [ ] **Passo 2:** rodar o teste. Esperado: FALHA.
 - [ ] **Passo 3:** escrever os textos.
