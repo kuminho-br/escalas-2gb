@@ -181,7 +181,7 @@ function Inicio() {
       )}
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda e as ferramentas em teste à direita, numa coluna mais larga; no celular, uma coluna só, com as
           ferramentas embaixo. Fora do Laboratório, o contêiner não tem grade e a tela é a de sempre */}
-      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : undefined}>
+      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : 'contents'}>
       {/* os módulos, um atalho por módulo que a pessoa pode usar: o nome e uma linha do que está acontecendo nele */}
       <nav aria-label="Módulos" className="pt-5 pb-8 md:pt-6 md:pb-10">
         <ul className={emLaboratorio ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 md:grid-cols-3'}>

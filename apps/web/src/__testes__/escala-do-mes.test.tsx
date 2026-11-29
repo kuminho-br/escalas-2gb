@@ -69,6 +69,9 @@ describe('o aviso do dia abaixo da meta da cota (6.72)', () => {
     api(COM_META());
     abrir(`/escala-do-mes?mes=${MES}`);
     const dia2 = await screen.findByRole('region', { name: 'Dia 2' });
+    // 6.90: o selo da ordem é do Efetivo por dia; o cartão da guarnição da Escala do mês não o tem
+    expect(document.querySelector('[data-cartao]')).not.toBeNull();
+    expect(document.querySelector('[data-ordem]')).toBeNull();
     const avisos = within(dia2).getByRole('list', { name: 'Metas do dia 2' });
     expect(within(avisos).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['JES: 1 de 3 neste dia.', 'Bioma: 0 de 2 neste dia.']);
   });

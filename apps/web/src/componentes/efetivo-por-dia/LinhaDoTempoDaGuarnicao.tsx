@@ -128,6 +128,7 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         servico={{ nome: o.servico.nome, cor: o.servico.cor }}
         matricula={o.matricula}
         empilhada
+        horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
         servicoSoSeAmplo
         aoClicar={acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t)}
         role={acoes.soLeitura ? 'group' : undefined}
@@ -143,7 +144,6 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
                 Permuta <s>{`${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}`}</s>
               </span>
             )}
-            {mostrarHorario && <span data-horario className="shrink-0 text-apoio text-apagado">{dicaDoTrecho(t)}</span>}
           </>
         }
         className="h-full w-full"

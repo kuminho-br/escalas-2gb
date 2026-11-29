@@ -13,8 +13,8 @@ const DIA = '2026-12-12';
 const SEGUINTE = '2026-12-13';
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' };
 const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8' };
-const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO): TrechoNoEfetivo => ({
-  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', servico, motorista: false, cnh: [], acumulo: false, alocacoes },
+const ocupado = (nomeGuerra: string, inicio: number, fim: number, alocacoes: AlocacaoNoTrecho[] = [{ alocacaoId: `a-${nomeGuerra}`, escalaId: 'e1', acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }], servico = PRONTO, matricula = '100001-1'): TrechoNoEfetivo => ({
+  inicio, fim, opcoes: [], ocupante: { militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, servico, motorista: false, cnh: [], acumulo: false, alocacoes },
 });
 const vaga = (inicio: number, fim: number, opcoes = [{ escalaId: 'e-ord', escala: 'Ordinário', inicio: '20:00', fim: '08:00' }]): TrechoNoEfetivo => ({ inicio, fim, ocupante: null, opcoes });
 const guarnicao = (g: Partial<GuarnicaoNoEfetivo> & Pick<GuarnicaoNoEfetivo, 'guarnicaoId' | 'nome'>): GuarnicaoNoEfetivo => ({
@@ -363,9 +363,14 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     const placa = await placaDe('CLAYTON');
     expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
     fireEvent.touchStart(placa);
-    expect(within(placa).getByText('JES · 20h–08h')).toHaveAttribute('data-horario');
+    const horario = within(placa).getByText('JES · 20h–08h');
+    expect(horario).toHaveAttribute('data-horario');
+    // o horário ocupa a segunda linha, no lugar da matrícula: a placa não ganha uma terceira linha
+    expect(placa.querySelector('[data-matricula]')).toBeNull();
+    expect(horario.parentElement).toContainElement(within(placa).getByText('CLAYTON'));
     fireEvent.blur(placa);
     expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+    expect(placa.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
   });
 
   it('o nome acessível leva a matrícula, no trecho que se clica e no que se pega', async () => {
@@ -377,7 +382,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
   });
 
   it('dois turnos na mesma função mostram os dois nomes inteiros, sem truncate', async () => {
-    comTrechos([[{ ...ocupado('CLAYTON', 480, 840), ocupante: { ...ocupado('CLAYTON', 480, 840).ocupante!, matricula: '100001-1' } }, ocupado('NUNES', 840, 1200)]]);
+    comTrechos([[ocupado('CLAYTON', 480, 840, undefined, PRONTO, '100010-0'), ocupado('NUNES', 840, 1200, undefined, PRONTO, '100020-0')]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const bioma = await screen.findByRole('region', { name: 'Bioma' });
     for (const nome of ['CLAYTON', 'NUNES']) {
@@ -385,7 +390,10 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
       expect(el).not.toHaveClass('truncate');
       expect(el).not.toHaveClass('hidden');
     }
+    // cada placa tem a matrícula do próprio militar
     expect(bioma.querySelectorAll('[data-matricula]')).toHaveLength(2);
+    expect((await placaDe('CLAYTON')).querySelector('[data-matricula]')).toHaveTextContent('100010-0');
+    expect((await placaDe('NUNES')).querySelector('[data-matricula]')).toHaveTextContent('100020-0');
   });
 
   it('o trecho de acúmulo e o de permuta continuam com o extra, sem perder o nome nem a matrícula', async () => {
