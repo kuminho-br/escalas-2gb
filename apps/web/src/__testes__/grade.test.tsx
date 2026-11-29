@@ -20,7 +20,7 @@ const bloco = (servico: typeof PRONTO | typeof JES | typeof EXPEDIENTE, letra: s
 });
 const EXPEDIENTE = { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' as const };
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '990001-1', jornada: 'pronto', dias: {}, choques: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '990001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const GRADE: GradeDoMes = {
   mes: MES,
@@ -31,7 +31,7 @@ const GRADE: GradeDoMes = {
       linhas: [
         linha('CABO', {
           dias: { [dia(2)]: [bloco(PRONTO, 'A')], [dia(31)]: [bloco(PRONTO, 'B', '20:00', '08:00')] },
-          choques: [dia(31)], afastamentos: [], pjes: 4, diarias: 0, horasTiradas: 24 * 60, horasPedidas: 60 * 60,
+          choques: [dia(31)], paresDeChoque: [], afastamentos: [], pjes: 4, diarias: 0, horasTiradas: 24 * 60, horasPedidas: 60 * 60,
         }),
         linha('SD1', { dias: { [dia(5)]: [bloco(PRONTO, 'A'), bloco(JES, 'A', '20:00', '23:00')] }, pjes: 8, diarias: 2, horasTiradas: 90, horasPedidas: 180 }),
       ],
@@ -293,7 +293,7 @@ describe('grade geral: a tabela', () => {
     await waitFor(() => expect(c).toHaveAttribute('data-escolhida'));
     expect(c).toHaveAttribute('data-choque');
     // o contorno é um pseudo-elemento sobre a célula (6.70: o traço do afastado nunca o esconde)
-    expect(c).toHaveClass('after:ring-alerta', 'bg-vinho/15');
+    expect(c).toHaveClass('after:border-alerta', 'bg-vinho/15');
     expect(c).not.toHaveClass('after:ring-vinho');
   });
 
@@ -302,7 +302,7 @@ describe('grade geral: a tabela', () => {
     abrir(`/?mes=${MES}`);
     const c = await screen.findByRole('button', { name: 'SD CABO, dia 31: Pronto B, choque' });
     expect(c).toHaveAttribute('data-choque');
-    expect(c).toHaveClass('after:ring-alerta');
+    expect(c).toHaveClass('after:border-alerta');
     const exp = celula('ADM', 2, 'Expediente A');
     expect(exp).toBeInTheDocument();
     expect(within(exp).getByText('A')).toBeInTheDocument();

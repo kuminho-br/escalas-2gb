@@ -178,6 +178,20 @@ describe('choques (Review Focus 1)', () => {
     expect(linhaDe(await ler(), 'ADM').choques).toEqual([dia(22), dia(24), dia(29)]);
   });
 
+  // 6.83: a Grade manda os dois dias de cada choque, em ordem, para a tabela ligar as células vizinhas num contorno só (o lado que fica fora do mês vem também)
+  it('a Grade manda o par de dias do choque', async () => {
+    const g = await ler();
+    // o B do dia 30 com a Madrugada do dia 31: dias vizinhos
+    expect(linhaDe(g, 'SD1').paresDeChoque).toEqual([{ de: dia(30), ate: dia(31) }]);
+    // o B do dia 31 com a manhã de 1º de janeiro: o par traz o dia que fica fora do mês
+    expect(linhaDe(g, 'CABO').paresDeChoque).toEqual([{ de: dia(31), ate: '2027-01-01' }]);
+    // o choque dentro de um dia só (com o expediente lançado) é um par de um dia só
+    expect(linhaDe(g, 'ADM').paresDeChoque).toEqual([22, 24, 29].map((n) => ({ de: dia(n), ate: dia(n) })));
+    // quem não tem choque vem com a lista vazia, e `choques` continua como era
+    expect(linhaDe(g, 'SD2').paresDeChoque).toEqual([]);
+    expect(linhaDe(g, 'SD1').choques).toEqual([dia(30), dia(31)]);
+  });
+
   it('o Saldo de um dia sem expediente lançado não é choque, e quem não tem choque vem com a lista vazia', async () => {
     const g = await ler();
     expect(linhaDe(g, 'SD2').choques).toEqual([]);

@@ -13,7 +13,7 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const linha = (nomeGuerra: string, matricula: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, jornada: 'pronto', dias: {}, choques: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const CABO = linha('CABO', '990001-1', { dias: { [DIA]: [BLOCO] }, choques: [DIA] });
 const GRADE: GradeDoMes = {
@@ -203,7 +203,7 @@ describe('o painel do dia: o expediente lançado e o ADM (pool 18 e K1)', () => 
   const EXPEDIENTE_LANCADO = {
     alocacaoId: 'a-exp', escalaId: null, escala: 'Expediente', servico: { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '16:00', guarnicao: null, funcao: null, acumulaCom: [],
   };
-  const DO_ADM = { ...PAINEL, militar: { ...PAINEL.militar, jornada: 'adm' as const, equipe: null }, choques: [], servicos: [EXPEDIENTE_LANCADO] };
+  const DO_ADM = { ...PAINEL, militar: { ...PAINEL.militar, jornada: 'adm' as const, equipe: null }, choques: [], paresDeChoque: [], servicos: [EXPEDIENTE_LANCADO] };
 
   it('"ADM" no painel vem da mesma função das outras telas', async () => {
     simularApi({ ...ROTAS, [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}`]: { status: 200, corpo: DO_ADM } });
