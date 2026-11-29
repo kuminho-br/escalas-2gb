@@ -28,6 +28,7 @@ import { buscaDaGrade } from '@/lib/busca-da-grade';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { somarMeses } from 'contratos';
 import { mesAtual, mesCurto } from '@/lib/meses';
+import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { normalizarBusca } from '@/lib/texto';
 import { cn } from '@/lib/utils';
 import { Moldura } from '@/componentes/Moldura';
@@ -43,7 +44,12 @@ function GradeGeral() {
   const { eu } = Route.useRouteContext();
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
-  const mes = busca.mes ?? mesAtual();
+  const mes = busca.mes ?? mesLembrado() ?? mesAtual();
+  /** Trocar de mês (o campo ou as setas da tela cheia): a Grade passa a abrir nele (6.89). */
+  const trocarMes = (m: string) => {
+    lembrarMes(m);
+    void navigate({ search: (s) => ({ ...s, mes: m, militar: undefined, dia: undefined }) });
+  };
   // o militar comum não vê a grade (é dos auxiliares administrativos e gestores): sem consulta e sem alerta. Quem a vê só para consulta (as camadas de visão) a abre
   const comum = ehMilitarComum(eu) && !eu.soConsulta;
   const dados = useQuery({ ...consultaGrade(eu.unidade.id, mes), enabled: !comum });
@@ -228,11 +234,11 @@ function GradeGeral() {
       {cheia && (
         <section aria-label="Barra da tela cheia" className="flex min-w-0 items-center gap-3">
           <span className="flex shrink-0 items-center overflow-hidden rounded-controle border border-encaixe bg-superficie">
-            <Button type="button" variant="discreto" size="icon" className="rounded-none max-md:size-9" aria-label="Mês anterior" onClick={() => void navigate({ search: (s) => ({ ...s, mes: somarMeses(mes, -1), militar: undefined, dia: undefined }) })}>
+            <Button type="button" variant="discreto" size="icon" className="rounded-none max-md:size-9" aria-label="Mês anterior" onClick={() => trocarMes(somarMeses(mes, -1))}>
               <ChevronLeft aria-hidden />
             </Button>
             <span className="min-w-24 px-2 text-center font-cond text-nome font-semibold max-md:min-w-0 max-md:px-0.5">{mesCurto(mes)}</span>
-            <Button type="button" variant="discreto" size="icon" className="rounded-none max-md:size-9" aria-label="Próximo mês" onClick={() => void navigate({ search: (s) => ({ ...s, mes: somarMeses(mes, 1), militar: undefined, dia: undefined }) })}>
+            <Button type="button" variant="discreto" size="icon" className="rounded-none max-md:size-9" aria-label="Próximo mês" onClick={() => trocarMes(somarMeses(mes, 1))}>
               <ChevronRight aria-hidden />
             </Button>
           </span>
@@ -246,7 +252,7 @@ function GradeGeral() {
       {!cheia && <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="gg-mes">Mês</Label>
-          <CampoDeMes id="gg-mes" valor={mes} aoMudar={(m) => void navigate({ search: (s) => ({ ...s, mes: m, militar: undefined, dia: undefined }) })} />
+          <CampoDeMes id="gg-mes" valor={mes} aoMudar={trocarMes} />
         </div>
         {grade && (
           <div className="grid gap-1.5">

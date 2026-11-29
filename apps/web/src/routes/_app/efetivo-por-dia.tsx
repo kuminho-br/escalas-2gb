@@ -23,7 +23,8 @@ import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { guardarUltimoDia, janelaDoDia, ultimoDiaVisto } from '@/lib/efetivo';
-import { diaDaSemanaPorExtenso, hoje, somarDias } from '@/lib/meses';
+import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
+import { diaDaSemanaPorExtenso, hoje, mesAtual, somarDias } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -45,10 +46,19 @@ function EfetivoPorDia() {
   const queryClient = useQueryClient();
   // numa unidade só de consulta o dia se vê e não se altera: sem voltar ao padrão, adicionar, desativar, reativar, mover, escalar nem remover
   const soConsulta = eu.soConsulta;
-  // sem data no endereço, abre no último dia visto nesta tela (guardado no navegador); sem ele, hoje
-  const [inicial] = useState(() => ultimoDiaVisto() ?? hoje());
+  // sem data no endereço, abre no último dia visto nesta tela (guardado no navegador); sem ele, hoje. Com um mês lembrado (6.89), o último dia só vale se é desse mês; senão abre no dia 1 dele, ou em hoje quando ele é o atual
+  const [inicial] = useState(() => {
+    const ultimo = ultimoDiaVisto();
+    const lembrado = mesLembrado();
+    if (!lembrado) return ultimo ?? hoje();
+    if (ultimo?.startsWith(lembrado)) return ultimo;
+    return lembrado === mesAtual() ? hoje() : `${lembrado}-01`;
+  });
   const data = busca.data ?? inicial;
-  useEffect(() => guardarUltimoDia(data), [data]);
+  useEffect(() => {
+    guardarUltimoDia(data);
+    lembrarMes(data.slice(0, 7));
+  }, [data]);
   const dados = useQuery(consultaEfetivoDoDia(eu.unidade.id, data));
   const [adicionando, setAdicionando] = useState(false);
   const [desativando, setDesativando] = useState<GuarnicaoNoEfetivo | null>(null);
