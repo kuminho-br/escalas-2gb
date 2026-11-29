@@ -122,9 +122,9 @@ describe('efetivo por dia: a linha do tempo', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const aco = await screen.findByRole('region', { name: '1º ACO' });
-    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' })).toBeInTheDocument();
+    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
     // quem tem um turno só se pega (6.76): a placa dele é um grupo, e não mais o botão que abria as alocações
-    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO' })).toBeInTheDocument();
+    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).toBeInTheDocument();
     expect(within(aco).getByRole('button', { name: 'Motorista: vaga 20h–08h' })).toBeInTheDocument();
     // o nome da função só na primeira linha dela
     expect(within(aco).getAllByText('Motorista', { selector: '[data-funcao]' })).toHaveLength(1);
@@ -147,7 +147,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço só aparece quando não é o Pronto', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveAttribute('data-placa');
     expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(47, 143, 91)');
     expect(within(alfa).queryByText('Pronto')).toBeNull();
@@ -156,7 +156,7 @@ describe('efetivo por dia: a linha do tempo', () => {
   it('o trecho de um serviço que não é o Pronto traz o nome dele, só quando cabe', async () => {
     api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome: 'Bioma', ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('CHARLIE', 480, 1200, undefined, JES)]] }] })] });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma' })).querySelector('[data-placa]') as HTMLElement;
+    const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
     expect(within(charlie).getByText('JES')).toHaveClass('hidden', '@min-[14rem]:inline');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
@@ -167,24 +167,25 @@ describe('efetivo por dia: a linha do tempo', () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     // o BRAVO tem um turno só: a placa dele se pega (6.76), e o horário continua no title, ao focar e ao tocar
-    const bravo = (await screen.findByRole('group', { name: 'SD BRAVO, Motorista da ACO' })).querySelector('[data-placa]') as HTMLElement;
-    expect(within(bravo).queryByText('08h–20h')).toBeNull();
-    expect(bravo).toHaveAttribute('title', '08h–20h');
+    const bravo = (await screen.findByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
+    expect(within(bravo).queryByText('Pronto · 08h–20h')).toBeNull();
+    expect(bravo).toHaveAttribute('title', 'Pronto · 08h–20h');
     fireEvent.focus(bravo);
-    expect(within(bravo).getByText('08h–20h')).toBeInTheDocument();
+    expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
     fireEvent.blur(bravo);
-    expect(within(bravo).queryByText('08h–20h')).toBeNull();
-    // o toque no celular: não há "passar o mouse", então o toque mostra o horário
+    expect(within(bravo).queryByText('Pronto · 08h–20h')).toBeNull();
+    // o toque no celular: não há "passar o mouse", então o toque mostra o serviço e o horário
     fireEvent.touchStart(bravo);
-    expect(within(bravo).getByText('08h–20h')).toBeInTheDocument();
+    expect(within(bravo).getByText('Pronto · 08h–20h')).toBeInTheDocument();
   });
 
-  it('o nome do militar nunca perde lugar: o trecho mede a própria largura e o nome é quem corta, com reticências', async () => {
+  it('o nome do militar nunca perde lugar: o trecho mede a própria largura e o nome quebra no meio da palavra, sem reticências (6.90)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveClass('@container');
-    expect(within(alfa).getByText('ALFA')).toHaveClass('truncate');
+    expect(within(alfa).getByText('ALFA')).not.toHaveClass('truncate');
+    expect(within(alfa).getByText('ALFA')).toHaveClass('[overflow-wrap:anywhere]');
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('hidden');
   });
 
@@ -206,16 +207,16 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(vagaDoAco.style.backgroundColor).toBe('');
     expect(vagaDoAco.style.color).toBe('');
     expect(vagaDoAco.style.left).toBe('');
-    const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(ocupado.querySelector('[data-faixa-servico]')).not.toBeNull();
   });
 
   it('o texto sobre a cor do serviço não usa transparência: o contraste de 4,5:1 vale para o posto e o horário também', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' });
+    const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     fireEvent.focus(alfa);
-    expect(await within(alfa).findByText('08h–08h')).toBeInTheDocument();
+    expect(await within(alfa).findByText('Pronto · 08h–08h')).toBeInTheDocument();
     expect(alfa.querySelectorAll('[class*="opacity-"]')).toHaveLength(0);
   });
 
@@ -249,6 +250,98 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByText('Nenhuma guarnição neste dia');
     expect(document.querySelector('[data-cards-do-efetivo]')).toBeNull();
+  });
+});
+
+// 6.90: a placa do trecho com a matrícula embaixo do nome, o nome inteiro e a dica "serviço · horário"
+describe('efetivo por dia: a placa do trecho (6.90)', () => {
+  const comTrechos = (linhas: TrechoNoEfetivo[][], nome = 'Bioma') =>
+    api({ ...EFETIVO, guarnicoes: [guarnicao({ guarnicaoId: 'g7', nome, ordem: null, funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas }] })] });
+  const placaDe = async (nome: string) => (await screen.findByRole('group', { name: new RegExp(`^SD ${nome},`) })).querySelector('[data-placa]') as HTMLElement;
+  const noite = (nome: string, extra: Partial<NonNullable<TrechoNoEfetivo['ocupante']>> = {}): TrechoNoEfetivo => {
+    const t = ocupado(nome, 1200, 1920, [{ alocacaoId: `a-${nome}`, escalaId: 'e1', acumuloId: null, inicio: '20:00', fim: '08:00', acumulaCom: [] }], JES);
+    return { ...t, ocupante: { ...t.ocupante!, ...extra } };
+  };
+
+  it('a matrícula aparece embaixo do nome na placa do trecho', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const placa = await placaDe('CLAYTON');
+    const matricula = placa.querySelector('[data-matricula]') as HTMLElement;
+    expect(matricula).toHaveTextContent('100001-1');
+    // o nome e a matrícula ficam em linhas diferentes (uma coluna), e o nome vem antes
+    expect(matricula.parentElement).toHaveClass('flex-col');
+    expect(matricula.previousElementSibling).toContainElement(within(placa).getByText('CLAYTON'));
+  });
+
+  it('o nome de guerra não tem truncate no trecho, e quebra no meio da palavra quando não cabe', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const nome = within(await placaDe('CLAYTON')).getByText('CLAYTON');
+    expect(nome).not.toHaveClass('truncate');
+    expect(nome).toHaveClass('[overflow-wrap:anywhere]');
+    expect(nome).not.toHaveClass('hidden');
+  });
+
+  it('a dica da placa é "JES · 20h–08h"', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    expect(await placaDe('CLAYTON')).toHaveAttribute('title', 'JES · 20h–08h');
+  });
+
+  it('no toque (e ao focar), aparece "JES · 20h–08h"', async () => {
+    comTrechos([[noite('CLAYTON')]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const placa = await placaDe('CLAYTON');
+    expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+    fireEvent.touchStart(placa);
+    expect(within(placa).getByText('JES · 20h–08h')).toHaveAttribute('data-horario');
+    fireEvent.blur(placa);
+    expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
+  });
+
+  it('o nome acessível leva a matrícula, no trecho que se clica e no que se pega', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const aco = await screen.findByRole('region', { name: '1º ACO' });
+    expect(within(aco).getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' })).toBeInTheDocument();
+    expect(within(aco).getByRole('group', { name: 'SD BRAVO, Motorista da ACO, matrícula 100001-1' })).toBeInTheDocument();
+  });
+
+  it('dois turnos na mesma função mostram os dois nomes inteiros, sem truncate', async () => {
+    comTrechos([[{ ...ocupado('CLAYTON', 480, 840), ocupante: { ...ocupado('CLAYTON', 480, 840).ocupante!, matricula: '100001-1' } }, ocupado('NUNES', 840, 1200)]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const bioma = await screen.findByRole('region', { name: 'Bioma' });
+    for (const nome of ['CLAYTON', 'NUNES']) {
+      const el = within(bioma).getByText(nome);
+      expect(el).not.toHaveClass('truncate');
+      expect(el).not.toHaveClass('hidden');
+    }
+    expect(bioma.querySelectorAll('[data-matricula]')).toHaveLength(2);
+  });
+
+  it('o trecho de acúmulo e o de permuta continuam com o extra, sem perder o nome nem a matrícula', async () => {
+    comTrechos([[noite('CLAYTON', { acumulo: true })], [{ ...noite('MOURA', { permutaDe: { posto: 'CB', nomeGuerra: 'SOUZA' } }), inicio: 480, fim: 1920 }]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const acumula = (await screen.findByText('CLAYTON')).closest('[data-placa]') as HTMLElement;
+    expect(within(acumula).getByText('acumula')).toBeInTheDocument();
+    expect(within(acumula).getByText('CLAYTON')).toBeInTheDocument();
+    expect(acumula.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
+    const permuta = (await screen.findByText('MOURA')).closest('[data-placa]') as HTMLElement;
+    expect(permuta.querySelector('[data-permuta-de]')).not.toBeNull();
+    expect(within(permuta).getByText('MOURA')).toBeInTheDocument();
+    expect(permuta.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
+  });
+
+  it('a linha da régua tem a altura de duas linhas (h-12), com ou sem ocupante', async () => {
+    comTrechos([[noite('CLAYTON')], [vaga(480, 1200)]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const placa = await placaDe('CLAYTON');
+    const linhaDaPlaca = placa.closest('div[class*="bg-tinta/5"]')!;
+    expect(linhaDaPlaca).toHaveClass('h-12');
+    expect(linhaDaPlaca).not.toHaveClass('h-(--altura-controle)');
+    const linhaDaVaga = (await screen.findByRole('button', { name: /^Auxiliar: vaga/ })).closest('div[class*="bg-tinta/5"]')!;
+    expect(linhaDaVaga).toHaveClass('h-12');
   });
 });
 
@@ -650,7 +743,7 @@ describe('efetivo por dia: escalar e remover', () => {
   it('o trecho ocupado mostra as alocações dele, e "Remover" tira a escolhida', async () => {
     const f = api(EFETIVO, EU_EXEMPLO, { 'DELETE /api/alocacoes/a-2': { status: 200, corpo: ESCALA_VAZIA('e-ord') } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'SD ALFA' });
     expect(within(dialogo).getByText('08h–20h')).toBeInTheDocument();
     // os mesmos avisos da Escala do mês (achado da revisão final)
@@ -668,7 +761,7 @@ describe('efetivo por dia: escalar e remover', () => {
       'DELETE /api/acumulos/ac-1': { status: 200, corpo: ESCALA_VAZIA('e-ord') },
     });
     abrir(`/efetivo-por-dia?data=${DIA}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: SD ECHO, 08h–20h, Pronto' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar: SD ECHO, 08h–20h, Pronto, matrícula 100001-1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'SD ECHO' });
     expect(within(dialogo).queryByRole('button', { name: /^Remover/ })).toBeNull();
     expect(within(dialogo).getByText('Ele continua em Motorista ABT.')).toBeInTheDocument();
