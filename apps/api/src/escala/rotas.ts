@@ -1,5 +1,5 @@
 // Escala do mês: leitura (aqui) e, nas tarefas seguintes, candidatos, escalar e remover.
-import { DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
+import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
 import { z } from 'zod';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -9,8 +9,9 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { mesPassado } from '../cadastros/guarnicoes.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { acumular, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, voltarAoTurno } from './alocacoes.ts';
+import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, voltarAoTurno } from './alocacoes.ts';
 import { avaliarCandidatos } from './elegibilidade.ts';
+import { mapaDoLote } from './lote.ts';
 import { montarEscalaDoMes } from './leitura.ts';
 import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPermissao, respostaDoPassado, semOsQueJaComecaram, tocadoDaAlocacao, tocadoDaRemocao, tocadoDoAcumulo, type RemocaoParaORegistro, type Tocado } from './passado.ts';
 import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
@@ -192,7 +193,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'))), desfazer: feito.desfazer }, 201);
       }
       const mes = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga)));
-      return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId')), 201);
+      // o id da alocação criada (6.84): o histórico do lote desfaz por ele
+      const criada = (await dep.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [vaga.militarId, vaga.data, vaga.turnoId])).rows[0];
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'))), ...(criada ? { alocacaoId: criada.id } : {}) }, 201);
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -293,6 +296,44 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       const p = respostaDoPassado(c, e);
       if (p) return p;
       throw e;
+    }
+  });
+
+  /** O mapa do lote da Grade (6.84): o estado de cada célula (militar e dia) para o turno escolhido. Quem escala lê. */
+  r.get('/escalas/:id/mes/:mes/lote', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
+    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    if (await daRodada(id)) return c.json({ erro: MSG_RODADA }, 409);
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const q = z.object({ turnoId: Id }).safeParse(c.req.query());
+    if (!q.success) return c.json({ erro: 'Escolha o turno.', campos: { turnoId: 'Escolha o turno.' } }, 400);
+    const mapa = await mapaDoLote(dep.banco, id, mes, q.data.turnoId);
+    if (!mapa) return c.json({ erro: 'Este turno não faz parte desta escala.' }, 404);
+    return c.json(mapa);
+  });
+
+  /** "Desfazer" uma escalada do lote (6.84): apaga a alocação sem a marca de remoção; 409 se a vaga mudou, se há acúmulo ou se a origem não é manual. */
+  r.post('/alocacoes/:id/desfazer-escalada', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', id);
+    if (!unidadeId) return c.json({ erro: 'Alocação não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    if (await daRodadaDaAlocacao(id)) return c.json({ erro: MSG_RODADA }, 409);
+    const corpo = await lerCorpo(c, DesfazerEscalada);
+    if (!corpo.ok) return corpo.resposta;
+    try {
+      const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, id), corpo.dados.justificativa, () => desfazerEscalada(tx, id, corpo.dados)));
+      return c.json({ escalaId, mes });
+    } catch (e) {
+      const p = respostaDoPassado(c, e);
+      if (p) return p;
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
+      return respostaDoErroDoBanco(c, e);
     }
   });
 

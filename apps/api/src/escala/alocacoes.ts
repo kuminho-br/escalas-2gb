@@ -152,6 +152,24 @@ export async function remover(tx: Consulta, alocacaoId: string, usuarioId: strin
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7), remocaoId };
 }
 
+/**
+ * "Desfazer" uma escalada do lote (6.84): apaga a alocação, sem deixar a marca de remoção (a pré-escala pode escalar de novo). Só vale se ela continua como o lote a deixou: de origem
+ * manual, na vaga que a tela diz (guarnição e função, ou as duas nulas) e sem acúmulo; senão a escala mudou desde então e nada muda. Devolve a escala e o mês.
+ */
+export async function desfazerEscalada(tx: Consulta, alocacaoId: string, vaga: { guarnicaoId: string | null; funcaoId: string | null }): Promise<{ escalaId: string | null; mes: string }> {
+  const a = (
+    await tx.query<{ escala_id: string | null; data: string }>(
+      `select a.escala_id, to_char(a.data, 'YYYY-MM-DD') as data from alocacao a
+        where a.id = $1 and a.origem = 'manual' and a.guarnicao_id is not distinct from $2::uuid and a.funcao_id is not distinct from $3::uuid
+          and not exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id) for update`,
+      [alocacaoId, vaga.guarnicaoId, vaga.funcaoId],
+    )
+  ).rows[0];
+  if (!a) throw new Recusa(NAO_DA_PARA_DESFAZER);
+  await tx.query('delete from alocacao where id = $1', [alocacaoId]);
+  return { escalaId: a.escala_id, mes: a.data.slice(0, 7) };
+}
+
 /** Desfaz a remoção. Devolve a escala e o mês. */
 export async function desfazerRemocao(tx: Consulta, remocaoId: string): Promise<{ escalaId: string | null; mes: string }> {
   const r = (await tx.query<{ escala_id: string | null; data: string }>(`delete from remocao where id = $1 returning escala_id, to_char(data, 'YYYY-MM-DD') as data`, [remocaoId])).rows[0]!;
