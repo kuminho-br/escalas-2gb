@@ -32,6 +32,8 @@ export type ItemDoHistorico = {
   /** "sem função" ou "Motorista, ABT"; só no escalar */
   vaga: string | null;
   alocacaoId: string | null;
+  /** o turno em que escalou (a célula "feita" vale só para ele: em outro turno do mesmo dia o mapa é quem diz) */
+  turnoId: string | null;
   vagaIds: { guarnicaoId: string | null; funcaoId: string | null };
   remocaoId: string | null;
   estado: 'feito' | 'desfeito' | 'nao-desfeito';

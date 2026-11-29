@@ -3,7 +3,7 @@
 import { mesParaData, type MapaDoLote } from 'contratos';
 import { diasDoMes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { cotaDoServico, escaladosDosServicos, recusaDaCota } from '../cadastros/cota-do-servico.ts';
+import { cotaDoServico, escaladosDosServicos, frasePelaCota } from '../cadastros/cota-do-servico.ts';
 import { avaliarFaixa } from './elegibilidade.ts';
 
 export const JA_NO_TURNO = 'Já está neste turno.';
@@ -29,11 +29,14 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
       )
     ).rows.map((r) => `${r.militar_id}|${r.data}`),
   );
+  // a cota (PJES e diária) é lida uma vez só para o mês inteiro; cada dia só confere
+  const daCota = turno.tipo === 'ordinario' ? null : await cotaDoServico(c, turno.unidade_id, turno.servico_id, mes);
+  const escalados = turno.tipo === 'ordinario' ? { total: 0, porDia: {} } : ((await escaladosDosServicos(c, turno.unidade_id, [turno.servico_id], mes)).get(turno.servico_id) ?? { total: 0, porDia: {} });
   // um dia de cada vez custa uma leitura inteira da elegibilidade: os dias vão em blocos de seis ao mesmo tempo (só leituras), e as células voltam na ordem dos dias
   const doDia = async (data: string): Promise<MapaDoLote['celulas']> => {
     const { avaliados } = await avaliarFaixa(c, { escalaId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: null, funcaoId: null });
     // a cota (PJES e diária): sem cota no mês, esgotada, no máximo do dia ou com o que resta reservado, toda célula livre do dia trava com a frase da cota
-    const recusaDaCotaNoDia = turno.tipo === 'ordinario' ? null : await recusaDaCota(c, { unidadeId: turno.unidade_id, servicoId: turno.servico_id, nomeDoServico: turno.servico, data });
+    const recusaDaCotaNoDia = turno.tipo === 'ordinario' ? null : frasePelaCota(daCota, escalados, { nomeDoServico: turno.servico, data });
     return avaliados.map((a) => {
       const id = a.candidato.militarId;
       const doTurno = a.porTurno.find((t) => t.turno.turnoId === turnoId);
@@ -43,10 +46,6 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   };
   const celulas: MapaDoLote['celulas'] = [];
   for (let i = 0; i < dias.length; i += 6) celulas.push(...(await Promise.all(dias.slice(i, i + 6).map(doDia))).flat());
-  let cota: MapaDoLote['cota'] = null;
-  if (turno.tipo !== 'ordinario') {
-    const daCota = await cotaDoServico(c, turno.unidade_id, turno.servico_id, mes);
-    if (daCota) cota = { quantidade: daCota.quantidade, usadas: (await escaladosDosServicos(c, turno.unidade_id, [turno.servico_id], mes)).get(turno.servico_id)?.total ?? 0 };
-  }
+  const cota: MapaDoLote['cota'] = daCota ? { quantidade: daCota.quantidade, usadas: escalados.total } : null;
   return { turnoId, servico: turno.servico, cota, celulas };
 }

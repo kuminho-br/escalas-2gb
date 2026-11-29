@@ -57,8 +57,14 @@ export const fraseDoDesfazerSemCota = (nomeDoServico: string, mes: string): stri
 export async function recusaDaCota(c: Consulta, d: { unidadeId: string; servicoId: string; nomeDoServico: string; data: string }): Promise<string | null> {
   const mes = d.data.slice(0, 7);
   const cota = await cotaDoServico(c, d.unidadeId, d.servicoId, mes);
+  const escalados = cota ? ((await escaladosDosServicos(c, d.unidadeId, [d.servicoId], mes)).get(d.servicoId) ?? { total: 0, porDia: {} }) : { total: 0, porDia: {} };
+  return frasePelaCota(cota, escalados, d);
+}
+
+/** A mesma conferência sobre a cota e a contagem já lidas (o mapa do lote, 6.84, confere o mês inteiro lendo a cota uma vez só). */
+export function frasePelaCota(cota: CotaDoServico | null, escalados: { total: number; porDia: Record<string, number> }, d: { nomeDoServico: string; data: string }): string | null {
+  const mes = d.data.slice(0, 7);
   if (!cota) return `Não há cota de ${d.nomeDoServico} em ${mesPorExtenso(mes)}. Cadastre na tela Cotas.`;
-  const escalados = (await escaladosDosServicos(c, d.unidadeId, [d.servicoId], mes)).get(d.servicoId) ?? { total: 0, porDia: {} };
   const recusa = conferirCota({ quantidade: cota.quantidade, dias: cota.dias, escaladosNoMes: escalados.total, escaladosPorDia: escalados.porDia, data: d.data });
   if (recusa === 'esgotada') return `A cota de ${d.nomeDoServico} em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`;
   if (recusa === 'maximo_do_dia') return `${d.nomeDoServico} já tem o máximo da cota em ${ddmm(d.data)}.`;
