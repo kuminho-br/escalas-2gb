@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
-import { CircleAlert, X } from 'lucide-react';
+import { CircleAlert, FileDown, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
-import { autorizarPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
+import { autorizarPermuta, baixarDocumentoDaPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -50,6 +50,15 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
       avisar({ texto: aviso(await fazer()) });
       setRecusando(false);
       setMotivo('');
+    } catch (e) {
+      if (!foiCancelado(e)) setErro(mensagemDe(e));
+    }
+  });
+  /** "Exportar .docx" (6.87): baixa o termo da permuta autorizada; o erro da API (a permuta mudou de situação) fica no painel. */
+  const exportar = travar(async () => {
+    setErro(null);
+    try {
+      await baixarDocumentoDaPermuta(permuta.id, permuta.numero);
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
@@ -129,6 +138,12 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
             )}
             {gestor && permuta.situacao === 'aguardando_aceite' && (
               <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
+            )}
+            {autorizada && (
+              <Button type="button" variant="secundario" disabled={salvando} onClick={() => void exportar()}>
+                <FileDown aria-hidden />
+                Exportar .docx
+              </Button>
             )}
             {gestor && autorizada && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)}>Desfazer</Button>

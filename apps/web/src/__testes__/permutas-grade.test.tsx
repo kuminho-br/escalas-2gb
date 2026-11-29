@@ -102,6 +102,24 @@ describe('o modo Permutas na Grade (6.85)', () => {
     expect(await screen.findByText('Permuta nº 13/2026 autorizada.')).toBeInTheDocument();
   });
 
+  it('Exportar .docx baixa o documento da permuta autorizada; a pendente não tem o botão', async () => {
+    const original = URL.createObjectURL;
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() }));
+    try {
+      const f = entrar(EU_EXEMPLO, { 'GET /api/permutas/p-12/documento': { status: 200, corpo: {} } });
+      await ligarModo();
+      await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
+      expect(within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' })).queryByRole('button', { name: 'Exportar .docx' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Fechar o painel da permuta' }));
+      await userEvent.click(celula('BRAGA', 5));
+      await userEvent.click(within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' })).getByRole('button', { name: 'Exportar .docx' }));
+      await waitFor(() => expect(chamadasA(f, 'GET /api/permutas/p-12/documento')).toBe(1));
+      expect(URL.createObjectURL).toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: original }));
+    }
+  });
+
   it('o gestor desfaz uma autorizada', async () => {
     const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer': { status: 200, corpo: { ...AUTORIZADA, situacao: 'desfeita' } } });
     await ligarModo();

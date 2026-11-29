@@ -9,6 +9,8 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
+import { documentoDaPermuta } from './documento.ts';
+import { nomeDoArquivo } from './texto-do-documento.ts';
 import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
@@ -115,6 +117,24 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     } catch (e) {
       return resposta(c, e);
     }
+  });
+
+  /** O documento .docx de uma permuta autorizada, para o SEI (6.87): quem escala na unidade da permuta baixa; as outras situações são 409. */
+  r.get('/permutas/:id/documento', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
+    if (!unidadeId) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    const p = (await dep.banco.query<{ situacao: string; numero: number; ano: number }>('select situacao, numero, ano from permuta where id = $1', [id])).rows[0]!;
+    if (p.situacao !== 'autorizada') return c.json({ erro: 'Só se exporta o documento de uma permuta autorizada.' }, 409);
+    const arquivo = await documentoDaPermuta(dep.banco, id);
+    return new Response(new Uint8Array(arquivo), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Disposition': `attachment; filename="${nomeDoArquivo(`${p.numero}/${p.ano}`)}"`,
+      },
+    });
   });
 
   r.get('/unidades/:u/permutas', async (c) => {
