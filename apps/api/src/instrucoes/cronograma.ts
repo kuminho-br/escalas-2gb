@@ -55,6 +55,15 @@ export async function instrucoesDaUnidade(c: Consulta, unidadeId: string, de: st
   return montar(c, rows, null);
 }
 
+/** As instruções vigentes no dia na unidade ou, se ela não tem nenhuma, na unidade de cima mais próxima que tenha (o mesmo critério do que o militar vê). */
+export async function vigentesNaUnidade(c: Consulta, unidadeId: string, dia: string): Promise<Instrucao[]> {
+  for (const u of await cadeiaDaUnidade(c, unidadeId)) {
+    const { rows } = await c.query<Linha>(`${SELECT} where i.unidade_id = $1 and i.inicio <= $2::date and i.fim >= $2::date order by i.inicio, i.titulo`, [u.id, dia]);
+    if (rows.length) return montar(c, rows, null);
+  }
+  return [];
+}
+
 /** A unidade da instrução (para conferir o acesso); null se não existe. */
 export async function unidadeDaInstrucao(c: Consulta, id: string): Promise<string | null> {
   return (await c.query<{ unidade_id: string }>('select unidade_id from instrucao where id = $1', [id])).rows[0]?.unidade_id ?? null;

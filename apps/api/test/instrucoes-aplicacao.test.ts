@@ -1,0 +1,209 @@
+import type { Instrucao } from 'contratos';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife, somarDias } from '../src/datas.ts';
+import { inserir } from './banco-teste.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+
+// 6.88, Task 3: o registro do adjunto e o painel. Dados fictícios (D7), dezembro de 2026: Pronto A (07–19) e B (19–07) na 1ª SB, abaixo do 2º GB (gestorGb).
+// Dia 3: o adjunto FALCAO (vaga "Adjunto de dia"), ALMEIDA e CORREIA no A; VIEIRA no B; DUARTE no B do dia 2 (vira o dia às 07h); LIMA no A, mas afastado; FOLGA não está escalado.
+let api: ApiDeTeste;
+let escala: string;
+let servico: { id: string; a: string; b: string };
+let funcaoAdjunto: string;
+let funcaoComum: string;
+let instrucao: string;
+const pessoa: Record<string, Pessoa> = {};
+const militar: Record<string, string> = {};
+const DATA = '2026-12-03';
+const secao = () => `/api/unidades/${api.ids.secao}`;
+const nome = (n: string) => `SD ${n}`;
+
+const alocar = (quem: string, letra: 'a' | 'b', data: string, funcao: string | null = funcaoComum) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[quem], escala_id: escala, servico_id: servico.id, turno_id: servico[letra], data, funcao_id: funcao, origem: 'manual' });
+type Lista = { militarId: string; nome: string; presente: boolean; motivo: string | null }[];
+type Resposta = {
+  instrucoes: Instrucao[]; instrucaoId: string | null; podeCorrigir: boolean; adjuntoEscalado: { militarId: string; nome: string } | null; deServicoNoDia: { militarId: string; nome: string }[];
+  registro: { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null } | null; lista: Lista;
+};
+const ler = async (quem: Pessoa | 'gestorGb', data = DATA, horario = ''): Promise<Resposta> => {
+  const caminho = `${secao()}/aplicacao?data=${data}${horario ? `&horario=${horario}` : ''}`;
+  const r = quem === 'gestorGb' ? await api.pedir('gestorGb', 'GET', caminho) : await quem.pedir('GET', caminho);
+  expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+  return (await r.json()) as Resposta;
+};
+const nomes = (l: Lista) => l.map((x) => x.nome);
+const enviar = (quem: Pessoa | 'gestorGb', extra: object = {}, data = DATA) => {
+  const corpo = { instrucaoId: instrucao, data, horario: '10:00', quemMinistrou: 'O adjunto de dia', adjuntoId: null, participacao: [], ...extra };
+  return quem === 'gestorGb' ? api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, corpo) : quem.pedir('PUT', `${secao()}/aplicacao`, corpo);
+};
+const participacaoDe = (...quem: string[]) => quem.map((q) => ({ militarId: militar[q]!, presente: true }));
+
+beforeAll(async () => {
+  api = await montarApi();
+  funcaoAdjunto = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Adjunto de dia' });
+  funcaoComum = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente' });
+  const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
+  servico = { id, a: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '07:00', fim: '19:00' }), b: await inserir(api.banco, 'turno', { servico_id: id, letra: 'B', inicio: '19:00', fim: '07:00' }) };
+  escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [servico.id] })).status).toBe(200);
+  for (const [k, n] of ['FALCAO', 'ALMEIDA', 'CORREIA', 'VIEIRA', 'DUARTE', 'LIMA', 'FOLGA'].entries()) {
+    pessoa[n] = await entrarComo(api, { matricula: `10098${k}-${k + 1}`, nome: n });
+    militar[n] = pessoa[n]!.militarId;
+    await inserir(api.banco, 'rastreio', { militar_id: militar[n], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
+  }
+  await alocar('FALCAO', 'a', DATA, funcaoAdjunto);
+  await alocar('ALMEIDA', 'a', DATA);
+  await alocar('CORREIA', 'a', DATA);
+  await alocar('LIMA', 'a', DATA);
+  await alocar('VIEIRA', 'b', DATA);
+  await alocar('DUARTE', 'b', '2026-12-02');
+  const tipoAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
+  await inserir(api.banco, 'afastamento', { militar_id: militar.LIMA, tipo_afastamento_id: tipoAfastamento, inicio: DATA, fim: DATA });
+  instrucao = (await (await api.pedir('gestorGb', 'POST', `${secao()}/instrucoes`, { titulo: 'Salvamento aquático', objetivo: '', inicio: '2026-12-01', fim: '2026-12-06', quemMinistra: 'O adjunto de dia' })).json() as Instrucao).id;
+  expect((await api.pedir('gestorGb', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: funcaoAdjunto })).status).toBe(200);
+});
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('quem estava de serviço no horário (6.88)', () => {
+  it('a lista das 10:00 traz o turno A; a das 20:00, o B', async () => {
+    expect(nomes((await ler('gestorGb', DATA, '10:00')).lista)).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('FALCAO')]);
+    expect(nomes((await ler('gestorGb', DATA, '20:00')).lista)).toEqual([nome('VIEIRA')]);
+    // o limite: às 19:00 em ponto já é o B
+    expect(nomes((await ler('gestorGb', DATA, '19:00')).lista)).toEqual([nome('VIEIRA')]);
+    expect(nomes((await ler('gestorGb', DATA, '07:00')).lista)).toContain(nome('FALCAO'));
+  });
+
+  it('às 03:00 entra quem está no turno de 19h às 7h que começou no dia anterior', async () => {
+    const lista = nomes((await ler('gestorGb', DATA, '03:00')).lista);
+    expect(lista).toEqual([nome('DUARTE')]);
+    // às 07:00 o turno da madrugada já acabou
+    expect(nomes((await ler('gestorGb', DATA, '07:00')).lista)).not.toContain(nome('DUARTE'));
+  });
+
+  it('o afastado no dia não entra na lista', async () => {
+    expect(nomes((await ler('gestorGb', DATA, '10:00')).lista)).not.toContain(nome('LIMA'));
+  });
+
+  it('sem registro, todos vêm marcados; sem horário, a lista vem vazia', async () => {
+    const r = await ler('gestorGb', DATA, '10:00');
+    expect(r.registro).toBeNull();
+    expect(r.lista.every((x) => x.presente && x.motivo === null)).toBe(true);
+    expect((await ler('gestorGb', DATA)).lista).toEqual([]);
+    expect(r.instrucaoId).toBe(instrucao);
+    expect(r.instrucoes.map((i) => i.id)).toEqual([instrucao]);
+  });
+});
+
+describe('o registro do adjunto (6.88)', () => {
+  it('quem estava de serviço registra; militar de folga recebe 403; o gestor registra', async () => {
+    expect((await ler(pessoa.FALCAO!, DATA, '10:00')).lista).toHaveLength(3);
+    expect((await pessoa.FOLGA!.pedir('GET', `${secao()}/aplicacao?data=${DATA}`)).status).toBe(403);
+    expect((await enviar(pessoa.FOLGA!, { participacao: participacaoDe('ALMEIDA') })).status).toBe(403);
+    expect((await api.pedir('escalante', 'PUT', `${secao()}/aplicacao`, { instrucaoId: instrucao, data: DATA, horario: '10:00', quemMinistrou: 'x', adjuntoId: null, participacao: [] })).status).toBe(403);
+    expect((await enviar(pessoa.FALCAO!, { participacao: participacaoDe('FALCAO', 'ALMEIDA', 'CORREIA') })).status).toBe(200);
+    expect((await enviar('gestorGb', { participacao: participacaoDe('FALCAO', 'ALMEIDA', 'CORREIA') })).status).toBe(200);
+  });
+
+  it('o adjunto escalado vem pré-marcado e pode ser trocado por outro militar de serviço no dia', async () => {
+    const r = await ler(pessoa.FALCAO!, DATA, '10:00');
+    expect(r.adjuntoEscalado).toEqual({ militarId: militar.FALCAO, nome: nome('FALCAO') });
+    // de serviço no dia: quem tem alocação nele (e o turno do dia anterior que ainda vale de madrugada), sem o afastado
+    expect(r.deServicoNoDia.map((x) => x.nome).sort()).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('DUARTE'), nome('FALCAO'), nome('VIEIRA')]);
+    // trocar por outro militar de serviço no dia (VIEIRA está no B do mesmo dia)
+    expect((await enviar(pessoa.FALCAO!, { adjuntoId: militar.VIEIRA, participacao: participacaoDe('ALMEIDA') })).status).toBe(200);
+    expect((await ler(pessoa.FALCAO!, DATA)).registro).toMatchObject({ adjuntoId: militar.VIEIRA });
+    // quem não está de serviço no dia não pode ser o adjunto
+    const folga = await enviar(pessoa.FALCAO!, { adjuntoId: militar.FOLGA, participacao: participacaoDe('ALMEIDA') });
+    expect(folga.status).toBe(400);
+    expect(((await folga.json()) as { erro: string }).erro).toBe('O adjunto precisa estar de serviço neste dia.');
+  });
+
+  it('enviar grava a lista, e a escala mudar depois não muda o registro; pedir outro horário recalcula e mantém os desmarcados', async () => {
+    const r = await enviar(pessoa.FALCAO!, { horario: '10:00', quemMinistrou: '1º SGT FALCÃO', observacao: 'No pátio, por causa da chuva.', participacao: [{ militarId: militar.FALCAO, presente: true }, { militarId: militar.ALMEIDA, presente: false, motivo: 'Consulta médica' }, { militarId: militar.CORREIA, presente: true }] });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    // a escala muda depois: sai o ALMEIDA do serviço, entra o VIEIRA no A
+    await api.banco.query('delete from alocacao where militar_id = $1 and data = $2', [militar.ALMEIDA, DATA]);
+    const guardado = await ler(pessoa.FALCAO!, DATA);
+    expect(guardado.registro).toMatchObject({ horario: '10:00', quemMinistrou: '1º SGT FALCÃO', observacao: 'No pátio, por causa da chuva.' });
+    expect(guardado.lista.map((x) => [x.nome, x.presente, x.motivo]).sort()).toEqual([[nome('ALMEIDA'), false, 'Consulta médica'], [nome('CORREIA'), true, null], [nome('FALCAO'), true, null]]);
+    // outro horário recalcula pela escala de agora; quem já estava desmarcado e continua na lista fica desmarcado (o ALMEIDA saiu da escala: não volta)
+    const novo = await ler(pessoa.FALCAO!, DATA, '12:00');
+    expect(novo.lista.map((x) => [x.nome, x.presente])).toEqual([[nome('CORREIA'), true], [nome('FALCAO'), true]]);
+    await alocar('ALMEIDA', 'a', DATA);
+    const volta = await ler(pessoa.FALCAO!, DATA, '12:00');
+    expect(volta.lista.find((x) => x.nome === nome('ALMEIDA'))).toMatchObject({ presente: false, motivo: 'Consulta médica' });
+    // o registro enviado antes continua como estava
+    expect((await ler(pessoa.FALCAO!, DATA)).lista).toHaveLength(3);
+  });
+
+  it('o participante que não está na lista do horário é recusado', async () => {
+    const r = await enviar(pessoa.FALCAO!, { horario: '10:00', participacao: participacaoDe('VIEIRA') });
+    expect(r.status).toBe(400);
+  });
+
+  it('o adjunto corrige no mesmo dia e é recusado no dia seguinte; o gestor corrige', async () => {
+    // o registro de um dia que já passou: o adjunto daquele dia não corrige mais; o gestor sim
+    const ontem = somarDias(hojeRecife(), -1);
+    await alocar('FALCAO', 'a', ontem, funcaoAdjunto);
+    await alocar('ALMEIDA', 'a', ontem);
+    const nova = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'De ontem', inicio: somarDias(ontem, -2), fim: somarDias(ontem, 4), quem_ministra: 'X' });
+    const dia = (extra: object = {}) => ({ instrucaoId: nova, data: ontem, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
+    // o primeiro envio do dia (ainda não há registro) vale
+    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia())).status).toBe(200);
+    const recusado = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia({ quemMinistrou: 'Corrigido' }));
+    expect(recusado.status).toBe(409);
+    expect(((await recusado.json()) as { erro: string }).erro).toBe('O registro só pode ser corrigido até o fim do dia.');
+    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, dia({ quemMinistrou: 'Corrigido pelo gestor' }))).status).toBe(200);
+    // no próprio dia, o adjunto corrige quantas vezes quiser
+    const hoje = hojeRecife();
+    await alocar('FALCAO', 'a', hoje, funcaoAdjunto);
+    await alocar('ALMEIDA', 'a', hoje);
+    const hojeCorpo = (extra: object = {}) => ({ instrucaoId: nova, data: hoje, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
+    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo())).status).toBe(200);
+    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, hojeCorpo({ quemMinistrou: 'De novo' }))).status).toBe(200);
+  });
+});
+
+describe('o painel (6.88)', () => {
+  it('conta leram e total sem os afastados, marca os dias sem registro e lista os pendentes, com semAcesso', async () => {
+    // a instrução do painel: semana 30/11 a 6/12, só dela
+    await api.banco.exec('delete from instrucao_participacao; delete from instrucao_aplicacao; delete from instrucao_leitura');
+    // quem não criou o acesso: sem usuário (militar lotado na 1ª SB); quem está afastado a semana toda sai das contas
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    militar.SEMACESSO = await inserir(api.banco, 'militar', { matricula: '100999-9', posto_grad_id: sd, nome_guerra: 'SEMACESSO' });
+    militar.FERIAS = await inserir(api.banco, 'militar', { matricula: '100998-8', posto_grad_id: sd, nome_guerra: 'FERIAS' });
+    for (const k of ['SEMACESSO', 'FERIAS']) await inserir(api.banco, 'rastreio', { militar_id: militar[k], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
+    const tipoAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: militar.FERIAS, tipo_afastamento_id: tipoAfastamento, inicio: '2026-11-25', fim: '2026-12-10' });
+    // um militar com senha provisória (ainda não criou o acesso de verdade)
+    await api.banco.query('update usuario set senha_provisoria_ate = now() + interval \'1 day\' where militar_id = $1', [militar.FOLGA]);
+    // leram: FALCAO e ALMEIDA
+    for (const k of ['FALCAO', 'ALMEIDA']) expect((await pessoa[k]!.pedir('POST', `/api/instrucoes/${instrucao}/leitura`)).status).toBe(200);
+    // registros do adjunto: dia 2 (ALMEIDA ausente, com motivo; CORREIA ausente, sem motivo) e dia 3 (todos presentes); os outros dias, sem registro
+    await alocar('CORREIA', 'a', '2026-12-02');
+    await alocar('ALMEIDA', 'a', '2026-12-02');
+    await alocar('FALCAO', 'a', '2026-12-02', funcaoAdjunto);
+    expect((await enviar('gestorGb', { data: '2026-12-02', participacao: [{ militarId: militar.FALCAO, presente: true }, { militarId: militar.ALMEIDA, presente: false, motivo: 'Consulta médica' }, { militarId: militar.CORREIA, presente: false }] })).status).toBe(200);
+    expect((await enviar('gestorGb', { data: DATA, participacao: participacaoDe('FALCAO', 'ALMEIDA', 'CORREIA') })).status).toBe(200);
+    const r = await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/painel?semana=2026-11-30`);
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    const painel = (await r.json()) as { instrucoes: { id: string; leitura: { leram: number; total: number }; dias: { data: string; registrado: boolean }[]; pendentes: { naoLeram: { nome: string; semAcesso: boolean }[]; ausentes: { nome: string; data: string; motivo: string | null }[] } }[] };
+    const p = painel.instrucoes.find((i) => i.id === instrucao)!;
+    // total: os 7 da 1ª SB (FALCAO, ALMEIDA, CORREIA, VIEIRA, DUARTE, LIMA, FOLGA) mais SEMACESSO, menos FERIAS (afastado o período todo) = 8; leram 2
+    expect(p.leitura).toEqual({ leram: 2, total: 8 });
+    expect(p.dias.map((d) => [d.data, d.registrado])).toEqual([['2026-12-01', false], ['2026-12-02', true], ['2026-12-03', true], ['2026-12-04', false], ['2026-12-05', false], ['2026-12-06', false]]);
+    const naoLeram = p.pendentes.naoLeram.map((x) => [x.nome, x.semAcesso]);
+    expect(naoLeram).toContainEqual([nome('SEMACESSO'), true]);
+    expect(naoLeram).toContainEqual([nome('FOLGA'), true]);
+    expect(naoLeram).toContainEqual([nome('VIEIRA'), false]);
+    expect(naoLeram.map((x) => x[0])).not.toContain(nome('FERIAS'));
+    expect(naoLeram.map((x) => x[0])).not.toContain(nome('FALCAO'));
+    expect(p.pendentes.ausentes.map((a) => [a.nome, a.data, a.motivo])).toEqual([[nome('ALMEIDA'), '2026-12-02', 'Consulta médica'], [nome('CORREIA'), '2026-12-02', null]]);
+    // só quem escala vê o painel
+    expect((await pessoa.FALCAO!.pedir('GET', `${secao()}/instrucoes/painel?semana=2026-11-30`)).status).toBe(403);
+    expect((await api.pedir('escalante', 'GET', `${secao()}/instrucoes/painel?semana=2026-11-30`)).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/painel?semana=lixo`)).status).toBe(400);
+  });
+});

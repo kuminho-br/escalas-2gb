@@ -1,11 +1,14 @@
 // As rotas das instruções (6.88): o cronograma e o material (a gestão da unidade), o depósito de arquivos, a leitura (cada militar, ou a gestão por ele) e a função do adjunto de dia.
-import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Id, LeituraPorOutro, MaterialNovo, NovaInstrucao } from 'contratos';
+import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Id, LeituraPorOutro, MaterialNovo, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
+import { Recusa } from '../escala/alocacoes.ts';
+import { gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
+import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao } from './cronograma.ts';
 
@@ -17,7 +20,7 @@ const MSG_COM_REGISTROS = 'Esta instrução já tem leituras ou registros do adj
 export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/instrucoes', '/instrucoes/*', '/materiais/*', '/arquivos/*', '/minhas-instrucoes', '/unidades/:u/instrucoes', '/unidades/:u/instrucoes/*']) r.use(caminho, sessao);
+  for (const caminho of ['/instrucoes', '/instrucoes/*', '/materiais/*', '/arquivos/*', '/minhas-instrucoes', '/unidades/:u/instrucoes', '/unidades/:u/instrucoes/*', '/unidades/:u/aplicacao']) r.use(caminho, sessao);
 
   const militarDaConta = async (c: Context<AmbienteApi>): Promise<string | null> => (await dep.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [c.get('usuarioId')])).rows[0]?.militar_id ?? null;
   /** A unidade da instrução (404 se o id não é de uma). */
@@ -192,6 +195,50 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
       tx.query('insert into instrucao_leitura (instrucao_id, militar_id, registrada_por, pelo_proprio) values ($1, $2, $3, false) on conflict (instrucao_id, militar_id) do nothing', [i.id, corpo.dados.militarId, c.get('usuarioId')]),
     );
     return c.json(await lerInstrucao(dep.banco, i.id));
+  });
+
+  // ---- o registro do adjunto de dia: quem estava de serviço na unidade naquele dia (ou o gestor) ----
+  const DATA = /^\d{4}-\d{2}-\d{2}$/;
+  r.get('/unidades/:u/aplicacao', async (c) => {
+    const unidadeId = c.req.param('u');
+    const data = c.req.query('data') ?? hojeRecife();
+    const horario = c.req.query('horario') || null;
+    const instrucaoId = c.req.query('instrucaoId') || null;
+    if (!DATA.test(data) || (horario && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) || (instrucaoId && !Id.safeParse(instrucaoId).success)) return c.json({ erro: 'Data, horário ou instrução inválidos.' }, 400);
+    const existe = Id.safeParse(unidadeId).success && (await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length > 0;
+    if (!existe) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (!(await podeRegistrar(dep.banco, unidadeId, data, c.get('usuarioId')))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
+    return c.json(await lerAplicacao(dep.banco, { unidadeId, data, horario, instrucaoId, usuarioId: c.get('usuarioId') }));
+  });
+  r.put('/unidades/:u/aplicacao', async (c) => {
+    const unidadeId = c.req.param('u');
+    const existe = Id.safeParse(unidadeId).success && (await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length > 0;
+    if (!existe) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    // a permissão vem antes da validação do corpo (quem não pode não fica sabendo do formato); o dia do pedido, se houver, é o que conta
+    const pedido = (await c.req.raw.clone().json().catch(() => null)) as { data?: unknown } | null;
+    const diaDoPedido = typeof pedido?.data === 'string' && DATA.test(pedido.data) ? pedido.data : hojeRecife();
+    if (!(await podeRegistrar(dep.banco, unidadeId, diaDoPedido, c.get('usuarioId')))) return c.json({ erro: 'Só quem estava de serviço nesta unidade no dia, ou o gestor, registra a instrução.' }, 403);
+    const corpo = await lerCorpo(c, NovoRegistroDoAdjunto);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    const gestor = await temPapel(dep.banco, c.get('usuarioId'), unidadeId, GESTAO, hojeRecife());
+    try {
+      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarAplicacao(tx, unidadeId, c.get('usuarioId'), d, gestor));
+    } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, e.message.startsWith('O registro só pode') ? 409 : 400);
+      throw e;
+    }
+    return c.json(await lerAplicacao(dep.banco, { unidadeId, data: d.data, horario: null, instrucaoId: d.instrucaoId, usuarioId: c.get('usuarioId') }));
+  });
+
+  // ---- o painel da semana: só lê ----
+  r.get('/unidades/:u/instrucoes/painel', async (c) => {
+    const unidadeId = c.req.param('u');
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    const semana = c.req.query('semana') ?? hojeRecife();
+    if (!DATA.test(semana)) return c.json({ erro: 'Semana inválida.' }, 400);
+    return c.json(await painelDaSemana(dep.banco, unidadeId, semana));
   });
 
   // ---- a função do adjunto de dia, por unidade (herdada da de cima) ----

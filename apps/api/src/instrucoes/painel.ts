@@ -1,0 +1,61 @@
+// O painel da Instrução do dia (6.88): por unidade e semana, quantos leram, os dias com e sem registro do adjunto e os pendentes. Só lê: nada aqui é guardado e nada trava.
+import type { PainelDaInstrucao, PainelDaSemana } from 'contratos';
+import type { Consulta } from '../banco/banco.ts';
+import { hojeRecife, somarDias } from '../datas.ts';
+
+/** A segunda-feira da semana que contém o dia. */
+export function segundaDaSemana(dia: string): string {
+  const d = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  return somarDias(dia, -((d + 6) % 7));
+}
+
+type Linha = { id: string; titulo: string; inicio: string; fim: string };
+
+export async function painelDaSemana(c: Consulta, unidadeId: string, diaDaSemana: string): Promise<PainelDaSemana> {
+  const de = segundaDaSemana(diaDaSemana);
+  const ate = somarDias(de, 6);
+  const instrucoes = (
+    await c.query<Linha>("select id, titulo, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from instrucao where unidade_id = $1 and inicio <= $3::date and fim >= $2::date order by inicio, titulo", [unidadeId, de, ate])
+  ).rows;
+  const hoje = hojeRecife();
+  const resultado: PainelDaInstrucao[] = [];
+  for (const i of instrucoes) {
+    // quem conta: lotado na unidade ou abaixo no dia de referência (hoje, se está dentro do período; senão o início ou o fim), sem os afastados o período todo
+    const referencia = hoje < i.inicio ? i.inicio : hoje > i.fim ? i.fim : hoje;
+    const militares = (
+      await c.query<{ militar_id: string; nome: string; leu: boolean; sem_acesso: boolean }>(
+        `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra,
+                exists (select 1 from instrucao_leitura l where l.instrucao_id = $2 and l.militar_id = m.id) as leu,
+                (u.id is null or not u.ativo or u.senha_provisoria_ate is not null) as sem_acesso
+           from rastreio r join unidade l on l.id = r.unidade_id join unidade a on a.id = $1 and a.caminho @> l.caminho
+           join militar m on m.id = r.militar_id join posto_grad po on po.id = m.posto_grad_id left join usuario u on u.militar_id = m.id
+          where r.desde <= $3::date and (r.ate is null or r.ate >= $3::date)
+            and not exists (select 1 from afastamento f where f.militar_id = m.id and f.inicio <= $4::date and f.fim >= $5::date)
+          order by po.ordem desc, m.antiguidade nulls last, m.nome_guerra`,
+        [unidadeId, i.id, referencia, i.inicio, i.fim],
+      )
+    ).rows;
+    const registrados = new Set((await c.query<{ data: string }>("select to_char(data, 'YYYY-MM-DD') as data from instrucao_aplicacao where instrucao_id = $1 and unidade_id = $2", [i.id, unidadeId])).rows.map((r) => r.data));
+    const dias: PainelDaInstrucao['dias'] = [];
+    for (let d = de; d <= ate; d = somarDias(d, 1)) if (d >= i.inicio && d <= i.fim) dias.push({ data: d, registrado: registrados.has(d) });
+    const ausentes = (
+      await c.query<{ militar_id: string; nome: string; data: string; motivo: string | null }>(
+        `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, to_char(a.data, 'YYYY-MM-DD') as data, p.motivo
+           from instrucao_participacao p join instrucao_aplicacao a on a.id = p.aplicacao_id join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
+          where a.instrucao_id = $1 and a.unidade_id = $2 and a.data between $3::date and $4::date and not p.presente
+          order by a.data, po.ordem desc, m.antiguidade nulls last, m.nome_guerra`,
+        [i.id, unidadeId, de, ate],
+      )
+    ).rows;
+    resultado.push({
+      id: i.id, titulo: i.titulo, inicio: i.inicio, fim: i.fim,
+      leitura: { leram: militares.filter((m) => m.leu).length, total: militares.length },
+      dias,
+      pendentes: {
+        naoLeram: militares.filter((m) => !m.leu).map((m) => ({ militarId: m.militar_id, nome: m.nome, semAcesso: m.sem_acesso })),
+        ausentes: ausentes.map((a) => ({ militarId: a.militar_id, nome: a.nome, data: a.data, motivo: a.motivo })),
+      },
+    });
+  }
+  return { semana: { de, ate }, instrucoes: resultado };
+}

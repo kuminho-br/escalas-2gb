@@ -74,3 +74,53 @@ export type ConfigDoAdjunto = {
 /** "Registrar a leitura" por quem não criou o acesso (a SICT, por ele). */
 export const LeituraPorOutro = z.object({ militarId: Id });
 export type LeituraPorOutro = z.infer<typeof LeituraPorOutro>;
+
+// ---- O registro do adjunto de dia e o painel ----
+export type PessoaDeServico = { militarId: string; nome: string };
+/** Uma linha da lista de presença: quem estava de serviço no horário (o serviço só vem da escala de agora, e não do registro guardado). */
+export type ItemDaPresenca = { militarId: string; nome: string; servico: string | null; presente: boolean; motivo: string | null };
+export type RegistroDoAdjunto = { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string };
+
+/** A tela "Registrar a instrução de hoje": as instruções vigentes no dia, o registro já enviado (se há) e a lista de presença no horário. */
+export type AplicacaoDoDia = {
+  data: string;
+  instrucoes: Instrucao[];
+  /** A instrução do registro (a escolhida, ou a primeira vigente). */
+  instrucaoId: string | null;
+  /** O adjunto ainda pode corrigir o registro (até o fim do dia da aplicação); o gestor sempre pode. */
+  podeCorrigir: boolean;
+  /** O escalado na função do adjunto de dia, que vem pré-marcado no campo "Adjunto de dia". */
+  adjuntoEscalado: PessoaDeServico | null;
+  /** Os militares de serviço no dia, para trocar o adjunto. */
+  deServicoNoDia: PessoaDeServico[];
+  registro: RegistroDoAdjunto | null;
+  lista: ItemDaPresenca[];
+};
+
+export const NovoRegistroDoAdjunto = z.object({
+  instrucaoId: Id,
+  data: Data,
+  horario: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Escreva o horário, como 10:00.'),
+  quemMinistrou: z.string().trim().max(200, 'Use no máximo 200 caracteres.'),
+  adjuntoId: Id.nullable(),
+  observacao: z.string().trim().max(500, 'Use no máximo 500 caracteres.').optional(),
+  participacao: z.array(z.object({ militarId: Id, presente: z.boolean(), motivo: z.string().trim().max(300, 'Use no máximo 300 caracteres.').optional() })).max(400),
+});
+export type NovoRegistroDoAdjunto = z.infer<typeof NovoRegistroDoAdjunto>;
+
+/** O painel de uma semana, por unidade: só lê, nunca guarda dado próprio. */
+export type PainelDaInstrucao = {
+  id: string;
+  titulo: string;
+  inicio: string;
+  fim: string;
+  /** Quantos dos militares da unidade (e das de baixo, sem os afastados o período todo) já leram. */
+  leitura: { leram: number; total: number };
+  /** Os dias da semana que a instrução cobre; "sem registro" é `registrado: false`. */
+  dias: { data: string; registrado: boolean }[];
+  pendentes: {
+    naoLeram: { militarId: string; nome: string; semAcesso: boolean }[];
+    ausentes: { militarId: string; nome: string; data: string; motivo: string | null }[];
+  };
+};
+export type PainelDaSemana = { semana: { de: string; ate: string }; instrucoes: PainelDaInstrucao[] };
