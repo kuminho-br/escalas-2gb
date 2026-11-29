@@ -28,6 +28,7 @@ import { Route as AppEscalasDaCorporacaoRouteImport } from './routes/_app/escala
 import { Route as AppEstruturaRouteImport } from './routes/_app/estrutura'
 import { Route as AppFeriadosRouteImport } from './routes/_app/feriados'
 import { Route as AppGradeRouteImport } from './routes/_app/grade'
+import { Route as AppInstrucoesRouteImport } from './routes/_app/instrucoes'
 import { Route as AppMeuVoluntariadoRouteImport } from './routes/_app/meu-voluntariado'
 import { Route as AppMilitaresRouteImport } from './routes/_app/militares'
 import { Route as AppMinhaEscalaRouteImport } from './routes/_app/minha-escala'
@@ -42,6 +43,9 @@ import { Route as AppEscalasIndexRouteImport } from './routes/_app/escalas/index
 import { Route as AppEscalasIdRouteImport } from './routes/_app/escalas/$id'
 import { Route as AppGuarnicoesIndexRouteImport } from './routes/_app/guarnicoes/index'
 import { Route as AppGuarnicoesIdRouteImport } from './routes/_app/guarnicoes/$id'
+import { Route as AppInstrucoesCronogramaRouteImport } from './routes/_app/instrucoes_.cronograma'
+import { Route as AppInstrucoesPainelRouteImport } from './routes/_app/instrucoes_.painel'
+import { Route as AppInstrucoesRegistrarRouteImport } from './routes/_app/instrucoes_.registrar'
 import { Route as AppLaboratorioRetornosRouteImport } from './routes/_app/laboratorio.retornos'
 import { Route as AppMilitaresIndexRouteImport } from './routes/_app/militares/index'
 import { Route as AppMilitaresIdRouteImport } from './routes/_app/militares/$id'
@@ -148,6 +152,11 @@ const AppGradeRoute = AppGradeRouteImport.update({
   path: '/grade',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInstrucoesRoute = AppInstrucoesRouteImport.update({
+  id: '/instrucoes',
+  path: '/instrucoes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMeuVoluntariadoRoute = AppMeuVoluntariadoRouteImport.update({
   id: '/meu-voluntariado',
   path: '/meu-voluntariado',
@@ -217,6 +226,21 @@ const AppGuarnicoesIndexRoute = AppGuarnicoesIndexRouteImport.update({
 const AppGuarnicoesIdRoute = AppGuarnicoesIdRouteImport.update({
   id: '/guarnicoes/$id',
   path: '/guarnicoes/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInstrucoesCronogramaRoute = AppInstrucoesCronogramaRouteImport.update({
+  id: '/instrucoes_/cronograma',
+  path: '/instrucoes/cronograma',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInstrucoesPainelRoute = AppInstrucoesPainelRouteImport.update({
+  id: '/instrucoes_/painel',
+  path: '/instrucoes/painel',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInstrucoesRegistrarRoute = AppInstrucoesRegistrarRouteImport.update({
+  id: '/instrucoes_/registrar',
+  path: '/instrucoes/registrar',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLaboratorioRetornosRoute = AppLaboratorioRetornosRouteImport.update({
@@ -290,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/estrutura': typeof AppEstruturaRoute
   '/feriados': typeof AppFeriadosRoute
   '/grade': typeof AppGradeRoute
+  '/instrucoes': typeof AppInstrucoesRoute
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/militares': typeof AppMilitaresRouteWithChildren
   '/minha-escala': typeof AppMinhaEscalaRoute
@@ -302,6 +327,9 @@ export interface FileRoutesByFullPath {
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
+  '/instrucoes/cronograma': typeof AppInstrucoesCronogramaRoute
+  '/instrucoes/painel': typeof AppInstrucoesPainelRoute
+  '/instrucoes/registrar': typeof AppInstrucoesRegistrarRoute
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
   '/peculio/aniversarios': typeof AppPeculioAniversariosRoute
@@ -332,6 +360,7 @@ export interface FileRoutesByTo {
   '/estrutura': typeof AppEstruturaRoute
   '/feriados': typeof AppFeriadosRoute
   '/grade': typeof AppGradeRoute
+  '/instrucoes': typeof AppInstrucoesRoute
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/minha-escala': typeof AppMinhaEscalaRoute
   '/minha-ficha': typeof AppMinhaFichaRoute
@@ -343,6 +372,9 @@ export interface FileRoutesByTo {
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
+  '/instrucoes/cronograma': typeof AppInstrucoesCronogramaRoute
+  '/instrucoes/painel': typeof AppInstrucoesPainelRoute
+  '/instrucoes/registrar': typeof AppInstrucoesRegistrarRoute
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
   '/peculio/aniversarios': typeof AppPeculioAniversariosRoute
@@ -376,6 +408,7 @@ export interface FileRoutesById {
   '/_app/estrutura': typeof AppEstruturaRoute
   '/_app/feriados': typeof AppFeriadosRoute
   '/_app/grade': typeof AppGradeRoute
+  '/_app/instrucoes': typeof AppInstrucoesRoute
   '/_app/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/_app/militares': typeof AppMilitaresRouteWithChildren
   '/_app/minha-escala': typeof AppMinhaEscalaRoute
@@ -389,6 +422,9 @@ export interface FileRoutesById {
   '/_app/escalas-da-corporacao_/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/_app/escalas/$id': typeof AppEscalasIdRoute
   '/_app/guarnicoes/$id': typeof AppGuarnicoesIdRoute
+  '/_app/instrucoes_/cronograma': typeof AppInstrucoesCronogramaRoute
+  '/_app/instrucoes_/painel': typeof AppInstrucoesPainelRoute
+  '/_app/instrucoes_/registrar': typeof AppInstrucoesRegistrarRoute
   '/_app/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/_app/militares/$id': typeof AppMilitaresIdRoute
   '/_app/peculio_/aniversarios': typeof AppPeculioAniversariosRoute
@@ -423,6 +459,7 @@ export interface FileRouteTypes {
     | '/estrutura'
     | '/feriados'
     | '/grade'
+    | '/instrucoes'
     | '/meu-voluntariado'
     | '/militares'
     | '/minha-escala'
@@ -435,6 +472,9 @@ export interface FileRouteTypes {
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
+    | '/instrucoes/cronograma'
+    | '/instrucoes/painel'
+    | '/instrucoes/registrar'
     | '/laboratorio/retornos'
     | '/militares/$id'
     | '/peculio/aniversarios'
@@ -465,6 +505,7 @@ export interface FileRouteTypes {
     | '/estrutura'
     | '/feriados'
     | '/grade'
+    | '/instrucoes'
     | '/meu-voluntariado'
     | '/minha-escala'
     | '/minha-ficha'
@@ -476,6 +517,9 @@ export interface FileRouteTypes {
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
+    | '/instrucoes/cronograma'
+    | '/instrucoes/painel'
+    | '/instrucoes/registrar'
     | '/laboratorio/retornos'
     | '/militares/$id'
     | '/peculio/aniversarios'
@@ -508,6 +552,7 @@ export interface FileRouteTypes {
     | '/_app/estrutura'
     | '/_app/feriados'
     | '/_app/grade'
+    | '/_app/instrucoes'
     | '/_app/meu-voluntariado'
     | '/_app/militares'
     | '/_app/minha-escala'
@@ -521,6 +566,9 @@ export interface FileRouteTypes {
     | '/_app/escalas-da-corporacao_/$id'
     | '/_app/escalas/$id'
     | '/_app/guarnicoes/$id'
+    | '/_app/instrucoes_/cronograma'
+    | '/_app/instrucoes_/painel'
+    | '/_app/instrucoes_/registrar'
     | '/_app/laboratorio/retornos'
     | '/_app/militares/$id'
     | '/_app/peculio_/aniversarios'
@@ -679,6 +727,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGradeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/instrucoes': {
+      id: '/_app/instrucoes'
+      path: '/instrucoes'
+      fullPath: '/instrucoes'
+      preLoaderRoute: typeof AppInstrucoesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/meu-voluntariado': {
       id: '/_app/meu-voluntariado'
       path: '/meu-voluntariado'
@@ -775,6 +830,27 @@ declare module '@tanstack/react-router' {
       path: '/guarnicoes/$id'
       fullPath: '/guarnicoes/$id'
       preLoaderRoute: typeof AppGuarnicoesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/instrucoes_/cronograma': {
+      id: '/_app/instrucoes_/cronograma'
+      path: '/instrucoes/cronograma'
+      fullPath: '/instrucoes/cronograma'
+      preLoaderRoute: typeof AppInstrucoesCronogramaRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/instrucoes_/painel': {
+      id: '/_app/instrucoes_/painel'
+      path: '/instrucoes/painel'
+      fullPath: '/instrucoes/painel'
+      preLoaderRoute: typeof AppInstrucoesPainelRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/instrucoes_/registrar': {
+      id: '/_app/instrucoes_/registrar'
+      path: '/instrucoes/registrar'
+      fullPath: '/instrucoes/registrar'
+      preLoaderRoute: typeof AppInstrucoesRegistrarRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/laboratorio/retornos': {
@@ -905,6 +981,7 @@ interface AppRouteChildren {
   AppEstruturaRoute: typeof AppEstruturaRoute
   AppFeriadosRoute: typeof AppFeriadosRoute
   AppGradeRoute: typeof AppGradeRoute
+  AppInstrucoesRoute: typeof AppInstrucoesRoute
   AppMeuVoluntariadoRoute: typeof AppMeuVoluntariadoRoute
   AppMilitaresRoute: typeof AppMilitaresRouteWithChildren
   AppMinhaEscalaRoute: typeof AppMinhaEscalaRoute
@@ -917,6 +994,9 @@ interface AppRouteChildren {
   AppConsultaIdRoute: typeof AppConsultaIdRoute
   AppEscalasDaCorporacaoIdRoute: typeof AppEscalasDaCorporacaoIdRoute
   AppGuarnicoesIdRoute: typeof AppGuarnicoesIdRoute
+  AppInstrucoesCronogramaRoute: typeof AppInstrucoesCronogramaRoute
+  AppInstrucoesPainelRoute: typeof AppInstrucoesPainelRoute
+  AppInstrucoesRegistrarRoute: typeof AppInstrucoesRegistrarRoute
   AppLaboratorioRetornosRoute: typeof AppLaboratorioRetornosRoute
   AppPeculioAniversariosRoute: typeof AppPeculioAniversariosRoute
   AppPeculioPesquisarRoute: typeof AppPeculioPesquisarRoute
@@ -939,6 +1019,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEstruturaRoute: AppEstruturaRoute,
   AppFeriadosRoute: AppFeriadosRoute,
   AppGradeRoute: AppGradeRoute,
+  AppInstrucoesRoute: AppInstrucoesRoute,
   AppMeuVoluntariadoRoute: AppMeuVoluntariadoRoute,
   AppMilitaresRoute: AppMilitaresRouteWithChildren,
   AppMinhaEscalaRoute: AppMinhaEscalaRoute,
@@ -951,6 +1032,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppConsultaIdRoute: AppConsultaIdRoute,
   AppEscalasDaCorporacaoIdRoute: AppEscalasDaCorporacaoIdRoute,
   AppGuarnicoesIdRoute: AppGuarnicoesIdRoute,
+  AppInstrucoesCronogramaRoute: AppInstrucoesCronogramaRoute,
+  AppInstrucoesPainelRoute: AppInstrucoesPainelRoute,
+  AppInstrucoesRegistrarRoute: AppInstrucoesRegistrarRoute,
   AppLaboratorioRetornosRoute: AppLaboratorioRetornosRoute,
   AppPeculioAniversariosRoute: AppPeculioAniversariosRoute,
   AppPeculioPesquisarRoute: AppPeculioPesquisarRoute,

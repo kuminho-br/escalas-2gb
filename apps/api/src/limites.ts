@@ -1,10 +1,11 @@
-// Limite de tamanho do envio: 1 MB nas rotas comuns e 4 MB nas importações (a planilha da sandbox inteira
+// Limite de tamanho do envio: 1 MB nas rotas comuns, 4 MB nas importações e no envio de material (6.88) (a planilha da sandbox inteira
 // já chegou corrompida por ser grande demais; o modelo com só as abas cabe com folga). Os 4 MB ficam abaixo dos
 // 4,5 MB que a hospedagem aceita: acima disso ela recusa antes de a API ser chamada.
 import type { MiddlewareHandler } from 'hono';
 import type { AmbienteApi } from './acesso.ts';
 import { LIMITE_DA_IMPORTACAO_MB, MENSAGEM_ARQUIVO_GRANDE } from 'contratos';
 import { bodyLimit } from 'hono/body-limit';
+import { MSG_ARQUIVO_GRANDE, TAMANHO_MAXIMO } from './instrucoes/arquivos.ts';
 
 const MB = 1024 * 1024;
 
@@ -16,6 +17,12 @@ const comum = bodyLimit({
 const importacao = bodyLimit({
   maxSize: LIMITE_DA_IMPORTACAO_MB * MB,
   onError: (c) => c.json({ erro: MENSAGEM_ARQUIVO_GRANDE }, 413),
+});
+
+// o envio de um material (6.88): o arquivo de até 4 MB mais a folga do formulário; acima disso a frase é a do depósito
+const material = bodyLimit({
+  maxSize: TAMANHO_MAXIMO + 64 * 1024,
+  onError: (c) => c.json({ erro: MSG_ARQUIVO_GRANDE }, 413),
 });
 
 /**
@@ -39,4 +46,5 @@ export function limitarPorConta(opcoes: { max: number; janelaMs: number; mensage
 }
 
 /** Aplica o limite da importação nas rotas de importação e o comum nas demais. */
-export const limiteDeEnvio: MiddlewareHandler = (c, next) => (c.req.path.includes('/importacao/') ? importacao(c, next) : comum(c, next));
+export const limiteDeEnvio: MiddlewareHandler = (c, next) =>
+  c.req.path.includes('/importacao/') ? importacao(c, next) : c.req.method === 'POST' && /\/instrucoes\/[^/]+\/materiais$/.test(c.req.path) ? material(c, next) : comum(c, next);

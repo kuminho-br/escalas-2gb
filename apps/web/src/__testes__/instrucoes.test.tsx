@@ -1,0 +1,304 @@
+import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana } from 'contratos';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { somarDiasDe } from '@/lib/instrucoes';
+import { hoje } from '@/lib/meses';
+import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+
+// 6.88, Task 4: as telas da Instrução do dia, no modo Laboratório. Dados fictícios (D7).
+const HOJE = hoje();
+const COMUM = { ...EU_EXEMPLO, papeis: [] };
+const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
+const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
+  id: 'i-1', unidade: { id: 'u-1sb', sigla: '1ª SB' }, titulo: 'Salvamento aquático', objetivo: 'Reconhecer os sinais de afogamento.', inicio: somarDiasDe(HOJE, -2), fim: somarDiasDe(HOJE, 4), quemMinistra: '1º SGT FALCÃO',
+  materiais: [
+    { id: 'm-1', titulo: 'Manual de Salvamento, capítulo 3', link: null, arquivo: { id: 'a-1', nome: 'manual-sa.pdf', tipo: 'application/pdf', tamanho: 2400000 }, arquivoApagado: false },
+    { id: 'm-2', titulo: 'Vídeo: abordagem da vítima', link: 'https://videos.exemplo.br/abordagem', arquivo: null, arquivoApagado: false },
+  ],
+  lidaPorMim: false, avisos: [], ...extra,
+});
+const minhas = (extra: Partial<MinhasInstrucoes> = {}): MinhasInstrucoes => ({
+  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, ...extra,
+});
+const LAB = (rota: string) => rota.replace(/(^| )\/api\//, '$1/api/lab/');
+function api(rotas: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = COMUM) {
+  const f = simularApi({
+    '/api/lab/eu': { status: 200, corpo: eu },
+    '/api/lab/minhas-instrucoes': { status: 200, corpo: minhas() },
+    ...Object.fromEntries(Object.entries(rotas).map(([k, v]) => [LAB(k), v])),
+  });
+  return f;
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  entrarNoModo();
+});
+afterEach(() => {
+  sairDoModo();
+  sessionStorage.clear();
+});
+
+describe('o módulo Instruções no Laboratório (6.88)', () => {
+  it('fora do Laboratório o módulo não aparece (nem o cartão, nem o endereço)', async () => {
+    sairDoModo();
+    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
+    abrir('/');
+    await screen.findByRole('navigation', { name: 'Módulos' });
+    expect(screen.queryByRole('link', { name: /Instruções/ })).toBeNull();
+  });
+
+  it('fora do Laboratório o endereço do módulo volta ao início com o aviso', async () => {
+    sairDoModo();
+    simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
+    abrir('/instrucoes');
+    expect(await screen.findByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Instruções' })).toBeNull();
+  });
+
+  it('no Laboratório o cartão aparece, com a marca de quem ainda não leu', async () => {
+    api();
+    abrir('/');
+    const cartao = await screen.findByRole('link', { name: /Instruções/ });
+    expect(cartao).toHaveAttribute('href', '/instrucoes');
+    await waitFor(() => expect(cartao).toHaveTextContent('Esta semana: Salvamento aquático. Falta ler.'));
+    expect(within(cartao).getByLabelText('1 para ler')).toBeInTheDocument();
+    expect(cartao).not.toHaveAttribute('data-acao');
+  });
+
+  it('o cartão do adjunto, no dia dele, leva a Registrar a instrução de hoje; depois de enviado, volta ao normal', async () => {
+    const registrar = { unidadeId: 'u-1sb', data: HOJE, enviado: false };
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: registrar }) } });
+    abrir('/');
+    const cartao = await screen.findByRole('link', { name: /Registrar a instrução de hoje/ });
+    expect(cartao).toHaveAttribute('href', '/instrucoes/registrar');
+    expect(cartao).toHaveAttribute('data-acao');
+  });
+
+  it('o cartão volta ao normal depois que o registro de hoje foi enviado', async () => {
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: true }, naoLidas: 0 }) } });
+    abrir('/');
+    const cartao = await screen.findByRole('link', { name: /Instruções/ });
+    expect(cartao).toHaveAttribute('href', '/instrucoes');
+    expect(cartao).not.toHaveAttribute('data-acao');
+  });
+});
+
+describe('Esta semana (6.88)', () => {
+  it('mostra o tema, o objetivo, quem ministra, o material (arquivo e link) e as próximas', async () => {
+    api();
+    abrir('/instrucoes');
+    expect(await screen.findByRole('heading', { name: 'Salvamento aquático' })).toBeInTheDocument();
+    expect(screen.getByText('Reconhecer os sinais de afogamento.')).toBeInTheDocument();
+    expect(screen.getByText('1º SGT FALCÃO')).toBeInTheDocument();
+    const material = within(screen.getByRole('list', { name: 'Material' }));
+    expect(material.getByRole('button', { name: /Manual de Salvamento/ })).toHaveTextContent('Arquivo: manual-sa.pdf · 2,3 MB');
+    expect(material.getByRole('link', { name: /Vídeo/ })).toHaveAttribute('href', 'https://videos.exemplo.br/abordagem');
+    expect(material.getByRole('link', { name: /Vídeo/ })).toHaveTextContent('Link: videos.exemplo.br/abordagem');
+    expect(within(screen.getByRole('complementary')).getByText('Desencarcerador hidráulico')).toBeInTheDocument();
+  });
+
+  it('Li o material marca, e Desfazer desmarca', async () => {
+    const estado = { lida: false };
+    const f = api({
+      '/api/minhas-instrucoes': { status: 200, get corpo() { return estado.lida ? minhas({ vigentes: [instrucao({ lidaPorMim: true })], naoLidas: 0 }) : minhas(); } } as never,
+      'POST /api/instrucoes/i-1/leitura': { status: 200, corpo: instrucao({ lidaPorMim: true }) },
+      'DELETE /api/instrucoes/i-1/leitura': { status: 200, corpo: instrucao() },
+    });
+    const padrao = f.getMockImplementation()!;
+    f.mockImplementation(async (e, i) => {
+      const r = await padrao(e, i);
+      if (String(e).includes('/leitura')) estado.lida = (i?.method ?? 'GET').toUpperCase() === 'POST';
+      return r;
+    });
+    abrir('/instrucoes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Li o material' }));
+    expect(await screen.findByText('Você marcou que leu.')).toBeInTheDocument();
+    expect(chamadasA(f, 'POST /api/lab/instrucoes/i-1/leitura')).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(await screen.findByRole('button', { name: 'Li o material' })).toBeInTheDocument();
+    expect(chamadasA(f, 'DELETE /api/lab/instrucoes/i-1/leitura')).toBe(1);
+  });
+
+  it('sem instrução vigente, diz que não há', async () => {
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ vigentes: [], naoLidas: 0 }) } });
+    abrir('/instrucoes');
+    expect(await screen.findByText('Nenhuma instrução para esta semana.')).toBeInTheDocument();
+  });
+});
+
+describe('Registrar a instrução de hoje (6.88)', () => {
+  const pessoa = (id: string, nome: string, servico = 'Pronto A') => ({ militarId: id, nome, servico, presente: true, motivo: null as string | null });
+  const LISTA_A = [pessoa('m-fal', 'SD FALCAO'), pessoa('m-alm', 'SD ALMEIDA'), pessoa('m-cor', 'SD CORREIA')];
+  const LISTA_B = [pessoa('m-vie', 'SD VIEIRA', 'Pronto B')];
+  const aplicacao = (lista: AplicacaoDoDia['lista']): AplicacaoDoDia => ({
+    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' },
+    deServicoNoDia: [{ militarId: 'm-alm', nome: 'SD ALMEIDA' }, { militarId: 'm-cor', nome: 'SD CORREIA' }, { militarId: 'm-fal', nome: 'SD FALCAO' }, { militarId: 'm-vie', nome: 'SD VIEIRA' }], registro: null, lista,
+  });
+  /** A API simulada responde pela lista do horário pedido (10:00 e 12:00 são o turno A; 20:00, o B). */
+  function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}) {
+    const f = api({
+      '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: false } }) },
+      'PUT /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao([]) },
+      ...extra,
+    });
+    const padrao = f.getMockImplementation()!;
+    f.mockImplementation(async (e, i) => {
+      const url = new URL(String(e), 'http://localhost');
+      if (url.pathname === '/api/lab/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
+        const h = url.searchParams.get('horario');
+        const lista = !h ? [] : h >= '19:00' ? LISTA_B : LISTA_A;
+        return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })))), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return padrao(e, i);
+    });
+    abrir('/instrucoes/registrar');
+    return f;
+  }
+  const horario = () => screen.findByLabelText('Horário da instrução');
+
+  it('o adjunto vê todos marcados; desmarcar pede o motivo; mudar o horário recarrega e mantém o desmarcado', async () => {
+    abrirRegistro();
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    for (const c of lista.getAllByRole('checkbox')) expect(c).toBeChecked();
+    expect(screen.getByText('3 militares, pela escala do dia')).toBeInTheDocument();
+    // desmarcar abre o motivo (texto livre)
+    await userEvent.click(lista.getByRole('checkbox', { name: /SD ALMEIDA/ }));
+    await userEvent.type(await screen.findByLabelText('Motivo da ausência de SD ALMEIDA'), 'Consulta médica');
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && /^2 presentes · 1 ausente$/.test(el.textContent ?? ''))).toBeInTheDocument();
+    // mudar o horário dentro do mesmo turno recarrega, e o desmarcado continua desmarcado, com o motivo
+    fireEvent.change(screen.getByLabelText('Horário da instrução'), { target: { value: '12:00' } });
+    await waitFor(() => expect(screen.getByLabelText('Motivo da ausência de SD ALMEIDA')).toHaveValue('Consulta médica'));
+    // outro turno: a lista vira a do B, e todos voltam marcados
+    fireEvent.change(screen.getByLabelText('Horário da instrução'), { target: { value: '20:00' } });
+    const b = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    await waitFor(() => expect(b.getAllByRole('checkbox')).toHaveLength(1));
+    expect(b.getByRole('checkbox', { name: /SD VIEIRA/ })).toBeChecked();
+  });
+
+  it('o campo Adjunto de dia vem com o escalado e troca por outro; Enviar o registro grava a lista guardada', async () => {
+    const f = abrirRegistro();
+    const adjunto = await screen.findByLabelText('Adjunto de dia');
+    await waitFor(() => expect(adjunto).toHaveValue('m-fal'));
+    await userEvent.selectOptions(adjunto, 'm-alm');
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    await userEvent.type(screen.getByLabelText('Quem ministrou'), '1º SGT FALCÃO');
+    const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    await userEvent.click(lista.getByRole('checkbox', { name: /SD CORREIA/ }));
+    await userEvent.type(await screen.findByLabelText('Motivo da ausência de SD CORREIA'), 'Curso');
+    expect(screen.getByText('Fotos: em breve.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toBe(1));
+    expect(corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toEqual({
+      instrucaoId: 'i-1', data: HOJE, horario: '10:00', quemMinistrou: '1º SGT FALCÃO', adjuntoId: 'm-alm',
+      participacao: [{ militarId: 'm-fal', presente: true }, { militarId: 'm-alm', presente: true }, { militarId: 'm-cor', presente: false, motivo: 'Curso' }],
+    });
+    expect(await screen.findByText('Registro enviado.')).toBeInTheDocument();
+  });
+
+  it('sem horário não há lista nem envio; a recusa da API aparece e o registro continua aberto', async () => {
+    abrirRegistro({ 'PUT /api/unidades/u-1sb/aplicacao': { status: 409, corpo: { erro: 'O registro só pode ser corrigido até o fim do dia.' } } });
+    expect(await screen.findByText('Escreva o horário da instrução para ver quem estava de serviço.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar o registro' })).toBeDisabled();
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('O registro só pode ser corrigido até o fim do dia.');
+  });
+});
+
+describe('o cronograma (6.88)', () => {
+  const funcoes = [{ id: 'f-adj', nome: 'Adjunto de dia' }, { id: 'f-com', nome: 'Combatente' }];
+  function abrirCronograma(extra: Parameters<typeof simularApi>[0] = {}) {
+    return api({
+      'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [instrucao()] },
+      'GET /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } },
+      'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: funcoes },
+      ...extra,
+    }, GESTOR);
+  }
+
+  it('o cronograma mostra o aviso de período cruzado e salva', async () => {
+    const f = abrirCronograma({ 'POST /api/unidades/u-1sb/instrucoes': { status: 201, corpo: instrucao({ id: 'i-9', titulo: 'Mangueiras' }) } });
+    abrir('/instrucoes/cronograma');
+    await userEvent.click(await screen.findByRole('button', { name: /Nova instrução/ }));
+    const form = within(await screen.findByRole('form', { name: 'Nova instrução' }));
+    await userEvent.type(form.getByLabelText('Tema'), 'Mangueiras');
+    fireEvent.change(form.getByLabelText('Começa em'), { target: { value: somarDiasDe(HOJE, 1) } });
+    fireEvent.change(form.getByLabelText('Termina em'), { target: { value: somarDiasDe(HOJE, 8) } });
+    await userEvent.type(form.getByLabelText('Quem ministra'), '2º SGT RAMALHO');
+    // o período cruza com a instrução que já existe: o aviso aparece, sem impedir de salvar
+    expect(await form.findByText(/O período cruza com outra instrução desta unidade\./)).toBeInTheDocument();
+    await userEvent.click(form.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/lab/unidades/u-1sb/instrucoes')).toBe(1));
+    expect(corpoEnviado(f, 'POST /api/lab/unidades/u-1sb/instrucoes')).toMatchObject({ titulo: 'Mangueiras', inicio: somarDiasDe(HOJE, 1), fim: somarDiasDe(HOJE, 8), quemMinistra: '2º SGT RAMALHO' });
+  });
+
+  it('arquivo de 5 MB mostra a frase sem enviar', async () => {
+    const f = abrirCronograma();
+    abrir('/instrucoes/cronograma');
+    await userEvent.click(await screen.findByRole('button', { name: /Salvamento aquático/ }));
+    await screen.findByRole('form', { name: 'Editar instrução' });
+    await userEvent.type(screen.getByLabelText('Título do material'), 'Manual grande');
+    const grande = new File([new Uint8Array(5 * 1024 * 1024)], 'grande.pdf', { type: 'application/pdf' });
+    await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), grande);
+    expect(await screen.findByText('O arquivo passa de 4 MB.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Juntar o material' })).toBeDisabled();
+    expect(chamadasA(f, 'POST /api/lab/instrucoes/i-1/materiais')).toBe(0);
+  });
+
+  it('tipo fora da lista mostra a frase do tipo; a função do adjunto de dia se escolhe entre as funções da unidade', async () => {
+    const f = abrirCronograma({ 'PUT /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: 'f-adj', propria: 'f-adj', daUnidade: { id: 'u-1sb', sigla: '1ª SB' } } } });
+    abrir('/instrucoes/cronograma');
+    await userEvent.click(await screen.findByRole('button', { name: /Salvamento aquático/ }));
+    await screen.findByRole('form', { name: 'Editar instrução' });
+    await userEvent.upload(screen.getByLabelText('Arquivo (até 4 MB)'), new File(['x'], 'programa.exe', { type: 'application/x-msdownload' }), { applyAccept: false });
+    expect(await screen.findByText('Este tipo de arquivo não é aceito. Envie PDF, Word, Excel, PowerPoint, JPG ou PNG.')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Função do adjunto de dia'), 'f-adj');
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/instrucoes/config')).toEqual({ funcaoAdjuntoId: 'f-adj' }));
+  });
+});
+
+describe('o painel (6.88)', () => {
+  const painel = (): PainelDaSemana => ({
+    semana: { de: somarDiasDe(HOJE, -3), ate: somarDiasDe(HOJE, 3) },
+    instrucoes: [{
+      id: 'i-1', titulo: 'Salvamento aquático', inicio: somarDiasDe(HOJE, -2), fim: somarDiasDe(HOJE, 2), leitura: { leram: 18, total: 24 },
+      dias: [{ data: somarDiasDe(HOJE, -2), registrado: true }, { data: somarDiasDe(HOJE, -1), registrado: false }, { data: HOJE, registrado: true }, { data: somarDiasDe(HOJE, 1), registrado: false }, { data: somarDiasDe(HOJE, 2), registrado: false }],
+      pendentes: {
+        naoLeram: [{ militarId: 'm-tav', nome: 'CB TAVARES', semAcesso: true }, { militarId: 'm-cor', nome: 'SD CORREIA', semAcesso: false }],
+        ausentes: [{ militarId: 'm-alm', nome: 'CB ALMEIDA', data: somarDiasDe(HOJE, -2), motivo: 'consulta médica' }, { militarId: 'm-bra', nome: 'SD BRAGA', data: somarDiasDe(HOJE, -2), motivo: null }],
+      },
+    }],
+  });
+
+  it('o painel mostra "sem registro" e Registrar a leitura para quem não tem acesso', async () => {
+    const f = api({ 'GET /api/unidades/u-1sb/instrucoes/painel': { status: 200, corpo: painel() }, 'POST /api/instrucoes/i-1/leituras': { status: 200, corpo: instrucao() } }, GESTOR);
+    abrir('/instrucoes/painel');
+    expect(await screen.findByText('18 de 24')).toBeInTheDocument();
+    expect(screen.getByText('2 de 3')).toBeInTheDocument();
+    // o dia passado sem registro fica "sem registro"; o que vem aí, não
+    const dias = within(screen.getByRole('list', { name: 'Dias da semana' }));
+    expect(dias.getAllByText('sem registro').length).toBeGreaterThanOrEqual(1);
+    expect(dias.getAllByText('A vir')).toHaveLength(2);
+    // quem ainda não criou o acesso aparece marcado, com "Registrar a leitura"; os outros não têm o botão
+    const nao = within(screen.getByRole('region', { name: /Ainda não leram/ }));
+    expect(nao.getByText('ainda não criou o acesso')).toBeInTheDocument();
+    expect(nao.getAllByRole('button', { name: /Registrar a leitura/ })).toHaveLength(1);
+    await userEvent.click(nao.getByRole('button', { name: 'Registrar a leitura de CB TAVARES' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/instrucoes/i-1/leituras')).toEqual({ militarId: 'm-tav' }));
+    // os que estiveram de serviço e não participaram, com o motivo
+    const ausentes = within(screen.getByRole('region', { name: /Estiveram de serviço e não participaram/ }));
+    expect(ausentes.getByText(/consulta médica/)).toBeInTheDocument();
+    expect(ausentes.getByText(/sem motivo/)).toBeInTheDocument();
+  });
+
+  it('o painel é de quem escala: o militar comum vê a frase', async () => {
+    api({}, COMUM);
+    abrir('/instrucoes/painel');
+    expect(await screen.findByText('O painel é dos auxiliares administrativos e gestores.')).toBeInTheDocument();
+  });
+});

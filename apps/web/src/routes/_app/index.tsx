@@ -9,6 +9,7 @@ import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoA
 import { QuadroDeAvisos } from '@/componentes/inicio/QuadroDeAvisos';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { SeuProximoServico } from '@/componentes/inicio/SeuProximoServico';
+import { AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
 import { ehAdministrador } from '@/api/eu';
@@ -229,6 +230,8 @@ const classeDoAtalho = 'grid w-full grid-cols-[28px_minmax(0,1fr)] items-center 
 
 /** Um atalho: o ícone, o nome do módulo e a linha de situação. O módulo que ainda não existe não é link: fica tracejado, e a situação diz quando chega. */
 function Atalho({ modulo, eu, agora }: { modulo: Modulo; eu: Eu; agora: Date }) {
+  // o cartão das Instruções (6.88) lê do servidor o que há de novo para a pessoa: tem a marca âmbar e, para o adjunto, o contorno vinho
+  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes className={`${classeDoAtalho} border-linha bg-superficie text-tinta transition-colors hover:border-encaixe hover:bg-passa motion-reduce:transition-none`} />;
   const rota = modulo.rotaDe?.(eu) ?? modulo.rota;
   const Icone = modulo.icone;
   const corpo = (

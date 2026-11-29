@@ -64,6 +64,10 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
       await inserir(tx, 'permuta_item', { permuta_id: permuta, alocacao_id: alocacaoId, militar_original_id: original, militar_novo_id: novo, data, servico_id: ids.servicos, turno_id: ids.turnos });
     }
   });
+  // uma instrução, um material e um arquivo da unidade alheia (6.88): ler, marcar a leitura e mexer no cronograma são da unidade dela
+  ids.instrucoes = await inserir(api.banco, 'instrucao', { unidade_id: outra, titulo: 'Alheia', inicio: `${atual}-01`, fim: `${atual}-28`, quem_ministra: 'Fulano' });
+  ids.arquivos = await inserir(api.banco, 'arquivo', { unidade_id: outra, nome: 'alheio.pdf', tipo: 'application/pdf', tamanho: 3, conteudo: Buffer.from([1, 2, 3]) });
+  ids.materiais = await inserir(api.banco, 'instrucao_material', { instrucao_id: ids.instrucoes, titulo: 'Alheio', arquivo_id: ids.arquivos });
   return ids;
 }
 

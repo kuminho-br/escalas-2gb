@@ -8,6 +8,7 @@ import {
   Contact,
   Eye,
   FileText,
+  GraduationCap,
   LayoutGrid,
   ListTree,
   Medal,
@@ -21,13 +22,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ehGestorNaUnidade, ehMilitarComum, type Eu, type EuDaApi } from '@/api/eu';
+import { emLaboratorio } from '@/laboratorio/modo';
 import { mesPorExtenso } from '@/lib/saudacao';
 
 /** O nome do mês de um 'aaaa-mm' ('2026-12' -> 'dezembro'). */
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
 export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). */ ve?: (eu: Eu | EuDaApi) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
-export type IdModulo = 'escalas' | 'peculio' | 'visualizacao' | 'minha-ficha' | 'configuracoes' | 'estrutura';
+export type IdModulo = 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'minha-ficha' | 'configuracoes' | 'estrutura';
 
 /**
  * Um módulo do sistema: o atalho da tela inicial e o trilho de dentro dele. `itens` são os blocos do trilho (vazio = sem trilho) e `pe` os itens
@@ -124,6 +126,21 @@ export const MODULOS: Modulo[] = [
       { nome: 'Escalas', icone: Layers, para: '/escalas-da-corporacao' },
     ]],
   },
+  // as Instruções (6.88): nascem no Laboratório, para o militar com conta. "Esta semana" é de todos; o cronograma é da gestão da unidade e o painel, de quem escala
+  {
+    id: 'instrucoes',
+    nome: 'Instruções',
+    situacao: () => 'O que estudar e quem leu',
+    rota: '/instrucoes',
+    icone: GraduationCap,
+    ve: (eu) => emLaboratorio() && Boolean(eu.militar),
+    itens: [[
+      { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
+      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu) => temPapel(eu) },
+      { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
+      { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temPapel(eu) },
+    ]],
+  },
   { id: 'minha-ficha', nome: 'Minha ficha', situacao: () => 'Seus dados e o seu telefone', rota: '/minha-ficha', icone: UserRound, ve: () => true, itens: [] },
   // o painel das configurações gerais (entrega 6.26): todos abrem, e cada seção só aparece para quem a vê; as configurações da escala ficam no módulo de escalas
   { id: 'configuracoes', nome: 'Configurações', situacao: () => 'Suas preferências', rota: '/configuracoes', icone: Settings, ve: () => true, itens: [] },
@@ -145,6 +162,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   // a Consulta de militares (e a ficha de consulta) é uma tela do Pecúlio; o endereço antigo continua valendo
   if (primeiro === 'consulta') return porId('peculio');
   if (primeiro === 'estrutura') return porId('estrutura');
+  if (primeiro === 'instrucoes') return porId('instrucoes');
   if (primeiro === 'meu-voluntariado' || primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao') return porId('visualizacao');
   // o modelo de guarnição abre de dentro das configurações da escala (o endereço antigo /configuracoes/modelos-de-guarnicao/:id continua valendo)
   if (primeiro === 'configuracoes') return (caminho.split('/')[2] ?? '').toLowerCase() === 'modelos-de-guarnicao' ? porId('escalas') : porId('configuracoes');
