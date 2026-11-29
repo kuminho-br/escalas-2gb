@@ -222,7 +222,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     api();
     abrirEmConsulta(`/efetivo-por-dia?data=${DIA_DO_EFETIVO}`);
     expect(await screen.findByText(FAIXA_DE_CONSULTA)).toBeInTheDocument();
-    const card = await screen.findByRole('region', { name: '1º ABT' });
+    const card = await screen.findByRole('region', { name: 'ABT' });
     expect(within(card).getByRole('group', { name: /Motorista: SD ALFA/ })).toBeInTheDocument();
     expect(within(card).getByRole('group', { name: /Motorista: vaga/ })).toBeInTheDocument();
     expect(within(card).queryAllByRole('button')).toHaveLength(0);

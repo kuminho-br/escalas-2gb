@@ -39,7 +39,7 @@ function api(efetivo: EfetivoDoDia = EFETIVO(), extra: Parameters<typeof simular
   });
 }
 const faixaDosSemFuncao = () => screen.findByRole('region', { name: 'Alocados sem função' });
-const cartao = () => screen.findByRole('region', { name: '1º ABT' });
+const cartao = () => screen.findByRole('region', { name: 'ABT' });
 const placa = (nome: string) => screen.getByRole('group', { name: new RegExp(`^SD ${nome}|^CB ${nome}`) });
 
 describe('a faixa "Alocados sem função"', () => {
