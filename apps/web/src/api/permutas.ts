@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ConferenciaDaPermuta, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, OpcoesDoPedido, PedidoDePermuta, Permuta } from 'contratos';
-import { pedir } from './cliente';
+import { baixarPorGet, pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
 export const consultaPermutas = (unidadeId: string, mes: string) =>
@@ -48,3 +48,6 @@ export const recusarPedido = (queryClient: QueryClient, id: string) => gravando(
 /** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês, com o motivo de quem não pode. Sempre busca de novo. */
 export const consultaOpcoesDaPermuta = (alocacaoId: string) =>
   queryOptions({ queryKey: ['permutas', 'opcoes-da-grade', alocacaoId], queryFn: () => pedir<OpcoesDaPermuta>('GET', `/api/permutas/opcoes?alocacaoId=${alocacaoId}`), gcTime: 0, staleTime: 0, retry: false });
+
+/** O documento .docx de uma permuta autorizada (6.87): o nome do arquivo é o da API (permuta-12-2026.docx). */
+export const baixarDocumentoDaPermuta = (id: string, numero: string) => baixarPorGet(`/api/permutas/${id}/documento`, `permuta-${numero.replace('/', '-')}.docx`);

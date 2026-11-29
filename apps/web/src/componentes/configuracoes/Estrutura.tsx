@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEstrutura, consultaTiposDeUnidade } from '@/api/estrutura';
 import { ExcluirUnidade, ExtinguirUnidade, MoverUnidade, NovaUnidadeAbaixo, RenomearUnidade } from '@/componentes/configuracoes/AcoesDaEstrutura';
+import { EnderecoDaUnidade } from '@/componentes/configuracoes/EnderecoDaUnidade';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { Espera } from '@/componentes/resposta/Espera';
 
-type Acao = { qual: 'nova' | 'renomear' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
+type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
 
 const total = (no: NoDaArvore): number => 1 + no.filhas.reduce((n, f) => n + total(f), 0);
 /** Uma árvore grande abre só até a segunda linha de baixo; uma pequena abre inteira. */
@@ -89,6 +90,7 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
               <DropdownMenuContent align="end" className="min-w-48">
                 {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'nova', no })}>Nova unidade abaixo</DropdownMenuItem>}
                 {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'renomear', no })}>Renomear</DropdownMenuItem>}
+                {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'endereco', no })}>Endereço</DropdownMenuItem>}
                 {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'mover', no })}>Mover para…</DropdownMenuItem>}
                 {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'extinguir', no })}>Extinguir</DropdownMenuItem>}
                 {no.podeReorganizar && semNadaLigado(no) && <DropdownMenuItem variant="destructive" onSelect={() => setAcao({ qual: 'excluir', no })}>Excluir</DropdownMenuItem>}
@@ -116,6 +118,7 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
       </div>
       {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'renomear' && <RenomearUnidade no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
+      {acao?.qual === 'endereco' && <EnderecoDaUnidade no={acao.no} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'mover' && <MoverUnidade no={acao.no} arvore={arvore} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'extinguir' && <ExtinguirUnidade no={acao.no} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'excluir' && <ExcluirUnidade no={acao.no} aoFechar={() => setAcao(null)} />}

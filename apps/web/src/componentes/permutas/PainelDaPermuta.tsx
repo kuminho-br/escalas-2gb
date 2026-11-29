@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
-import { CircleAlert, X } from 'lucide-react';
+import { CircleAlert, FileDown, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { foiCancelado, mensagemDe } from '@/api/cliente';
-import { autorizarPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
+import { autorizarPermuta, baixarDocumentoDaPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -51,6 +51,17 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
       setRecusando(false);
       setMotivo('');
     } catch (e) {
+      if (!foiCancelado(e)) setErro(mensagemDe(e));
+    }
+  });
+  /** "Exportar .docx" (6.87): baixa o termo da permuta autorizada; o erro da API (a permuta mudou de situação) fica no painel. */
+  const exportar = travar(async () => {
+    setErro(null);
+    try {
+      await baixarDocumentoDaPermuta(permuta.id, permuta.numero);
+    } catch (e) {
+      // 409: a permuta deixou de estar autorizada (outro gestor desfez); o painel lê de novo, para a situação e os botões acompanharem
+      if (e instanceof ErroApi && e.status === 409) void queryClient.invalidateQueries({ queryKey: ['permutas'] });
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
   });
@@ -129,6 +140,12 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
             )}
             {gestor && permuta.situacao === 'aguardando_aceite' && (
               <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
+            )}
+            {autorizada && (
+              <Button type="button" variant="secundario" disabled={salvando} onClick={() => void exportar()}>
+                <FileDown aria-hidden />
+                Exportar .docx
+              </Button>
             )}
             {gestor && autorizada && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)}>Desfazer</Button>

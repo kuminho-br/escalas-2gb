@@ -20,6 +20,7 @@
     "@vercel/functions": "^3.11.4",
     "better-auth": "^1.7.25",
     "contratos": "workspace:*",
+    "docx": "9.15.4",
     "dominio": "workspace:*",
     "exceljs": "^4.4.0",
     "hono": "^4.13.18",

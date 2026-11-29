@@ -94,10 +94,10 @@ describe('a árvore de unidades (6.25)', () => {
     comEstrutura();
     abrir('/estrutura');
     await abrirMenu('2º GB');
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço']);
     await userEvent.keyboard('{Escape}');
     await abrirMenu('DivOp');
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Mover para…', 'Extinguir', 'Excluir']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Mover para…', 'Extinguir', 'Excluir']);
   });
 
   it('"Excluir" só aparece quando não há nada ligado: com histórico, só "Extinguir"', async () => {
@@ -105,7 +105,7 @@ describe('a árvore de unidades (6.25)', () => {
     abrir('/estrutura');
     for (const sigla of ['1ª SB', 'DA']) {
       await abrirMenu(sigla);
-      expect(screen.getAllByRole('menuitem').map((m) => m.textContent), sigla).toEqual(['Nova unidade abaixo', 'Renomear', 'Mover para…', 'Extinguir']);
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent), sigla).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Mover para…', 'Extinguir']);
       await userEvent.keyboard('{Escape}');
     }
   });
@@ -361,5 +361,70 @@ describe('o auxiliar na Estrutura (6.25)', () => {
     expect(nosDaArvore()).toEqual(['2º GB', '9º GB']);
     await userEvent.click(screen.getByRole('treeitem', { name: '9º GB' }));
     await waitFor(() => expect(f.mock.calls.map(([e]) => String(e)).filter((e) => e.includes('estrutura'))).toContain('/api/estrutura?raiz=u-gb9'));
+  });
+});
+
+describe('o endereço da unidade (6.87)', () => {
+  const ROTA = 'GET /api/unidades/u-1sb/endereco';
+  const CARUARU = { cep: '55000000', logradouro: 'Avenida Exemplo', numero: '100', complemento: null, bairro: 'Centro', cidade: 'Caruaru', uf: 'PE' };
+  const abrirEndereco = async () => {
+    await abrirMenu('1ª SB');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Endereço' }));
+    return within(await screen.findByRole('dialog', { name: 'Endereço da 1ª SB' }));
+  };
+
+  it('a tela mostra "Usando o endereço do 2º GB" quando a unidade não tem o próprio, com "Cadastrar o próprio"', async () => {
+    comEstrutura({ [ROTA]: { status: 200, corpo: { proprio: null, emVigor: CARUARU, daUnidade: { id: 'u-gb', sigla: '2º GB' } } } });
+    abrir('/estrutura');
+    const janela = await abrirEndereco();
+    expect(await janela.findByText('Usando o endereço do 2º GB.')).toBeInTheDocument();
+    expect(janela.getByText(/Caruaru/)).toBeInTheDocument();
+    expect(janela.getByRole('button', { name: 'Cadastrar o próprio' })).toBeInTheDocument();
+    expect(janela.queryByLabelText('CEP')).toBeNull();
+  });
+
+  it('sem nenhum endereço na cadeia, diz que o documento sai sem a cidade', async () => {
+    comEstrutura({ [ROTA]: { status: 200, corpo: { proprio: null, emVigor: null, daUnidade: null } } });
+    abrir('/estrutura');
+    const janela = await abrirEndereco();
+    expect(await janela.findByText('Nenhum endereço cadastrado. O documento da permuta sai sem a cidade.')).toBeInTheDocument();
+  });
+
+  it('cadastrar o próprio: os sete campos, a máscara do CEP, a UF em lista; grava o endereço todo', async () => {
+    const f = comEstrutura({
+      [ROTA]: { status: 200, corpo: { proprio: null, emVigor: null, daUnidade: null } },
+      'PUT /api/unidades/u-1sb/endereco': { status: 200, corpo: { proprio: CARUARU, emVigor: CARUARU, daUnidade: { id: 'u-1sb', sigla: '1ª SB' } } },
+    });
+    abrir('/estrutura');
+    const janela = await abrirEndereco();
+    await userEvent.click(await janela.findByRole('button', { name: 'Cadastrar o próprio' }));
+    await userEvent.type(janela.getByLabelText('CEP'), '55000000');
+    expect(janela.getByLabelText('CEP')).toHaveValue('55000-000');
+    await userEvent.type(janela.getByLabelText('Logradouro'), 'Avenida Exemplo');
+    await userEvent.type(janela.getByLabelText('Número'), '100');
+    await userEvent.type(janela.getByLabelText('Bairro'), 'Centro');
+    await userEvent.type(janela.getByLabelText('Cidade'), 'Caruaru');
+    await userEvent.selectOptions(janela.getByLabelText('UF'), 'PE');
+    await userEvent.click(janela.getByRole('button', { name: 'Salvar endereço' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/endereco')).toEqual({ cep: '55000000', logradouro: 'Avenida Exemplo', numero: '100', complemento: null, bairro: 'Centro', cidade: 'Caruaru', uf: 'PE' }));
+  });
+
+  it('com endereço próprio, "Voltar a usar o da unidade de cima" tira o próprio', async () => {
+    const f = comEstrutura({
+      [ROTA]: { status: 200, corpo: { proprio: CARUARU, emVigor: CARUARU, daUnidade: { id: 'u-1sb', sigla: '1ª SB' } } },
+      'DELETE /api/unidades/u-1sb/endereco': { status: 200, corpo: { proprio: null, emVigor: null, daUnidade: null } },
+    });
+    abrir('/estrutura');
+    const janela = await abrirEndereco();
+    expect(await janela.findByLabelText('Cidade')).toHaveValue('Caruaru');
+    await userEvent.click(janela.getByRole('button', { name: 'Voltar a usar o da unidade de cima' }));
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/unidades/u-1sb/endereco')).toBe(1));
+  });
+
+  it('o menu só traz "Endereço" para quem pode editar a unidade', async () => {
+    comEstrutura({}, GESTOR_GB, { ...ARVORE, filhas: [{ ...ARVORE.filhas[0]!, podeEditar: false, podeReorganizar: true }, ...ARVORE.filhas.slice(1)] });
+    abrir('/estrutura');
+    await abrirMenu('1ª SB');
+    expect(screen.queryByRole('menuitem', { name: 'Endereço' })).toBeNull();
   });
 });

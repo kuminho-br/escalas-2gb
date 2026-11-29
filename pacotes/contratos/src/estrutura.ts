@@ -2,6 +2,7 @@
 // nenhuma regra depende dele. A tela "Estrutura" cria, renomeia, move, extingue e exclui unidades; "Tipos de unidade" cuida do cadastro de tipos.
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
+import { Cep, type Endereco, Uf } from './militares.ts';
 import type { Papel } from './usuarios.ts';
 
 /** Um tipo de unidade: só um nome (a `ordem` serve a ordenar listas). */
@@ -79,3 +80,20 @@ export type EfeitoDeMover = {
   /** As siglas das unidades que passam a ser irmãs dela. */
   irmasNovas: string[];
 };
+
+// ---- O endereço da unidade (6.87) ----
+const TextoDoEnderecoDaUnidade = z.string().trim().min(1, 'Preencha este campo.').max(120, 'Use no máximo 120 caracteres.');
+/** O endereço de uma unidade, como se grava: cidade e UF são obrigatórias (é a cidade que sai no documento da permuta); o resto pode ficar vazio. Cada gravação troca o endereço todo. */
+export const EnderecoDaUnidade = z.object({
+  cep: Cep.nullable().optional(),
+  logradouro: TextoDoEnderecoDaUnidade.nullable().optional(),
+  numero: TextoDoEnderecoDaUnidade.nullable().optional(),
+  complemento: TextoDoEnderecoDaUnidade.nullable().optional(),
+  bairro: TextoDoEnderecoDaUnidade.nullable().optional(),
+  cidade: TextoDoEnderecoDaUnidade,
+  uf: Uf,
+});
+export type EnderecoDaUnidade = z.infer<typeof EnderecoDaUnidade>;
+
+/** O que a tela da Estrutura mostra: o endereço próprio (se tem), o que vale (o próprio ou o da unidade de cima mais próxima que tenha cidade) e de que unidade ele vem; sem nenhum, tudo nulo. */
+export type EnderecoDaUnidadeNaTela = { proprio: Endereco | null; emVigor: Endereco | null; daUnidade: { id: string; sigla: string } | null };
