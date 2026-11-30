@@ -4,7 +4,7 @@
 import type { FichaDeConsulta, LinhaDaConsulta, PeriodoDaConsulta, ResultadoDaConsulta, UnidadeDaConsulta } from 'contratos';
 import { CADASTRO, ehAdministrador, GESTAO, temPapel } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
-import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { blocosDaUnidade } from './visao.ts';
 
@@ -67,8 +67,8 @@ export async function buscarMilitares(c: Consulta, d: { texto: string; unidadeId
       limit ${LIMITE_DA_BUSCA + 1}`,
     [d.hoje, d.unidadeId, palavrasDaBusca(d.texto), COM_ACENTO, SEM_ACENTO, d.unidadeDeTrabalho ?? null],
   );
-  // a unidade de cada um pelo menor caminho que a identifica (uma leitura das unidades por busca)
-  const rotulos = rows.some((m) => m.unidade_id) ? await rotulosDoBanco(c, d.hoje, rows.map((m) => m.unidade_id)) : new Map<string, string>();
+  // a unidade de cada um pelo rótulo da lotação, as marcas do tipo (uma leitura das unidades por busca)
+  const rotulos = await rotuloDaLotacao(c, rows.map((m) => m.unidade_id), d.hoje);
   return { militares: rows.slice(0, LIMITE_DA_BUSCA).map((m) => paraLinha(m, rotulos)), haMais: rows.length > LIMITE_DA_BUSCA };
 }
 
@@ -86,7 +86,7 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
   )).rows[0];
   if (!m) return null;
   const blocos = await blocosDaUnidade(c, usuarioId, m.unidade_id, hoje);
-  const ficha: FichaDeConsulta = { ...paraLinha(m, m.unidade_id ? await rotulosDoBanco(c, hoje, [m.unidade_id]) : new Map()), // sem lotação (o militar recém-criado, o administrador da instalação) só o administrador abre a ficha, para dar a primeira
+  const ficha: FichaDeConsulta = { ...paraLinha(m, await rotuloDaLotacao(c, [m.unidade_id], hoje)), // sem lotação (o militar recém-criado, o administrador da instalação) só o administrador abre a ficha, para dar a primeira
     podeAbrirFichaCompleta: m.unidade_id ? await temPapel(c, usuarioId, m.unidade_id, CADASTRO, hoje) : await ehAdministrador(c, usuarioId, hoje) };
 
   // o militar externo: o gestor da unidade de trabalho (ou acima) vê o botão de trazer ou tirar, desde que o militar não seja da unidade nem de uma de baixo

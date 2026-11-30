@@ -115,7 +115,7 @@ describe('a busca', () => {
   it('a linha traz só a identificação: posto, nomes, matrícula, lotação e quadro', async () => {
     const r = await buscar('semPapel', 'texto=andrade');
     expect(r).toEqual({
-      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '990821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB', quadro: 'QBMG' }],
+      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '990821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB / 2º GB', quadro: 'QBMG' }],
       haMais: false,
     });
   });
@@ -188,7 +188,7 @@ describe('a busca', () => {
     expect(unidades.find((u) => u.sigla === '3ª SB')!.nivel).toBe(unidades.find((u) => u.sigla === '2º GB')!.nivel + 1);
     expect(Object.keys(unidades[0]!).sort()).toEqual(['id', 'maeId', 'nivel', 'nome', 'sigla', 'tipoNome']);
     // o nome do tipo vem do cadastro (os degraus do cabeçalho o usam para dizer "Seção", "Grupamento"); o nome da unidade, para distinguir siglas parecidas
-    expect(unidades.find((u) => u.sigla === '1ª SB')).toMatchObject({ tipoNome: 'Seção' });
+    expect(unidades.find((u) => u.sigla === '1ª SB')).toMatchObject({ tipoNome: 'Seção de Bombeiros' });
     expect(unidades.find((u) => u.sigla === '2º GB')).toMatchObject({ tipoNome: 'Grupamento' });
     expect(unidades.every((u) => typeof u.nome === 'string' && u.nome.length > 0)).toBe(true);
     // as unidades extintas não entram

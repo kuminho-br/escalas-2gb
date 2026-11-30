@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { papeisVigentes, type Papel } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
@@ -63,7 +64,7 @@ type LinhaDaFicha = {
   cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
   quadro: string | null; situacao_nome: string | null; comportamento: string | null; comportamento_boletim: string | null;
   motorista: boolean; cnh: string[]; voluntario_jes: boolean; funcao: string | null; abono_permanencia: boolean;
-  lotacao: string | null; equipe: string | null; jornada: 'pronto' | 'adm' | null;
+  lotacao: string | null; unidade_id: string | null; equipe: string | null; jornada: 'pronto' | 'adm' | null;
 };
 
 /** A ficha do próprio militar (o da sessão), só com o que ele pode ver; a situação é a do período do rastreio que cobre hoje. */
@@ -73,7 +74,7 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
             m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf, q.sigla as quadro, sm.nome as situacao_nome,
             m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_jes,
             (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.abono_permanencia,
-            un.sigla as lotacao, e.nome as equipe, r.jornada
+            un.sigla as lotacao, un.id as unidade_id, e.nome as equipe, r.jornada
        from usuario u join militar m on m.id = u.militar_id join posto_grad p on p.id = m.posto_grad_id
        left join rastreio r on r.militar_id = m.id and r.desde <= $2 and (r.ate is null or r.ate >= $2)
        left join unidade un on un.id = r.unidade_id
@@ -86,6 +87,8 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
   const m = rows[0];
   if (!m) return null;
   const cnh = [...m.cnh].sort();
+  // a lotação sai pelo rótulo único (as marcas do tipo), o mesmo da consulta e da busca
+  const lotacao = m.unidade_id ? (await rotuloDaLotacao(c, [m.unidade_id], hoje)).get(m.unidade_id) ?? m.lotacao : m.lotacao;
   return {
     postoGrad: m.posto,
     nomeGuerra: m.nome_guerra,
@@ -100,7 +103,7 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
     endereco: { cep: m.cep, logradouro: m.logradouro, numero: m.numero, complemento: m.complemento, bairro: m.bairro, cidade: m.cidade, uf: m.uf },
     comportamento: m.comportamento,
     comportamentoBoletim: m.comportamento_boletim,
-    situacao: m.lotacao && m.jornada ? { lotacao: m.lotacao, equipe: m.equipe, jornada: m.jornada, quadro: m.quadro, situacaoDoMilitar: m.situacao_nome ?? 'Ativa' } : null,
+    situacao: lotacao && m.jornada ? { lotacao, equipe: m.equipe, jornada: m.jornada, quadro: m.quadro, situacaoDoMilitar: m.situacao_nome ?? 'Ativa' } : null,
     motorista: m.motorista,
     cnh,
     cnhPorHierarquia: cnhHabilitadas(cnh).filter((x) => !cnh.includes(x)),

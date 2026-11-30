@@ -95,7 +95,7 @@ describe('a própria ficha: GET /api/eu/ficha e PATCH /api/eu/telefone', () => {
     const m = (await api.banco.query<{ id: string }>("select id from militar where matricula = '990903-3'")).rows[0]!.id;
     await api.banco.query('delete from rastreio where militar_id = $1', [m]);
     await inserir(api.banco, 'rastreio', { militar_id: m, unidade_id: api.ids.secao, jornada: 'adm', desde: inicioDoMes });
-    expect((await ficha('semPapel')).situacao).toMatchObject({ lotacao: '1ª SB', equipe: null, jornada: 'adm' });
+    expect((await ficha('semPapel')).situacao).toMatchObject({ lotacao: '1ª SB / 2º GB', equipe: null, jornada: 'adm' });
   });
 
   it('traz o CPF, o endereço, o quadro e a situação de hoje, só para leitura', async () => {
