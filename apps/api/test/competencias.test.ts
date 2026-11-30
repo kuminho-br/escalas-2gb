@@ -8,7 +8,7 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 // 6.93, Tarefa 3: a herança das competências e as rotas. Dados fictícios (D7).
 let api: ApiDeTeste;
 const hoje = hojeRecife();
-const u: Record<string, string> = {};
+const u = {} as Record<'da' | 'dot' | 'sbt1' | 'sbt2' | 'spt' | 'sb2', string>;
 const idDe = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1', [sigla])).rows[0]!.id;
 const lista = async (quem: Parameters<ApiDeTeste['pedir']>[0], unidade: string) => api.pedir(quem, 'GET', `/api/unidades/${unidade}/competencias`);
 
