@@ -66,7 +66,13 @@ describe('a migração 0060 (as marcas do tipo de unidade)', () => {
   });
 
   it('a mudança das marcas entra na auditoria', async () => {
-    const { rows } = await api.banco.query<{ acao: string }>("select acao from auditoria where tabela = 'tipo_unidade' and acao = 'update' limit 1");
+    const divisao = (await tipos()).find((t) => t.codigo === 'divisao')!;
+    const { rows } = await api.banco.query<{ usuario_id: string | null }>(
+      "select usuario_id from auditoria where tabela = 'tipo_unidade' and registro_id = $1 and acao = 'update' and usuario_id is not null order by id desc limit 1",
+      [divisao.id],
+    );
+    // a mudança feita pela rota (PATCH do administrador, nos testes acima) grava quem a fez
     expect(rows).toHaveLength(1);
+    expect(rows[0]!.usuario_id).toBe(api.usuarios.admin);
   });
 });

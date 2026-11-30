@@ -31,8 +31,10 @@ export function TiposDeUnidade() {
     try {
       await acao();
       await queryClient.invalidateQueries({ queryKey: ['tipos-de-unidade'] });
-      // o nome do tipo aparece na árvore
+      // o nome do tipo aparece na árvore, e as marcas mudam a lotação escrita na consulta e na Minha ficha
       void queryClient.invalidateQueries({ queryKey: ['estrutura'] });
+      void queryClient.invalidateQueries({ queryKey: ['consulta'] });
+      void queryClient.invalidateQueries({ queryKey: ['eu'] });
       return true;
     } catch (e) {
       const doCampo = camposDe(e);

@@ -28,6 +28,10 @@ beforeAll(async () => {
   const mae = (await api.banco.query<{ mae_id: string }>('select mae_id from unidade where id = $1', [api.ids.gb])).rows[0]!.mae_id;
   await nova('gb3', 'grupamento', '3º GB', mae);
   await nova('sb8gb3', 'secao', '8ª SB', u.gb3!);
+  // a mesma seção administrativa "SPQ" em divisões de dois grupamentos
+  await nova('spq', 'secao_administrativa', 'SPQ', u.dx!);
+  await nova('dz', 'divisao', 'DZ', u.gb3!);
+  await nova('spq3', 'secao_administrativa', 'SPQ', u.dz!);
 });
 afterAll(async () => {
   await api.fechar();
@@ -72,6 +76,20 @@ describe('o rótulo da lotação pelas marcas do tipo', () => {
     expect(rotulos.get(u.spy!)).toBe('DY / SPX');
   });
 
+  it('a mesma sigla em grupamentos diferentes: o rótulo cresce para cima, sem a Divisão, e não inverte a ordem', async () => {
+    const rotulos = await rotuloDaLotacao(api.banco, [u.spq!, u.spq3!], hoje);
+    expect(rotulos.get(u.spq!)).toBe('SPQ / 2º GB');
+    expect(rotulos.get(u.spq3!)).toBe('SPQ / 3º GB');
+  });
+
+  it('a unidade extinta com o mesmo rótulo de uma em vigor sai diferente dela', async () => {
+    const extinta = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '8ª SB', nome: 'Antiga oitava seção', mae_id: u.dx!, desde: '2018-01-01', ate: '2019-12-31' });
+    const dela = await rotulo(extinta);
+    expect(dela).toBeTruthy();
+    expect(dela).not.toBe(await rotulo(u.sb8!));
+    expect(await rotulo(u.sb8!)).toBe('8ª SB / 2º GB');
+  });
+
   it('mudar as marcas do tipo muda o rótulo, sem mexer em nenhuma unidade', async () => {
     const marcas = async (codigo: string, aparece: boolean, mostra: boolean) => {
       await api.banco.query('update tipo_unidade set aparece_na_lotacao = $2, mostra_unidade_de_cima = $3 where codigo = $1', [codigo, aparece, mostra]);
@@ -80,8 +98,8 @@ describe('o rótulo da lotação pelas marcas do tipo', () => {
       await marcas('divisao', true, false);
       expect(await rotulo(u.sb8!)).toBe('8ª SB / DX');
       await marcas('secao', true, false);
-      // sem a marca, as duas "8ª SB" (debaixo de DX e do 3º GB) saem iguais, e cada uma cai no caminho que a separa da outra
-      expect(await rotulo(u.sb8!)).toBe('DX / 8ª SB');
+      // sem a marca, as duas "8ª SB" (debaixo de DX e do 3º GB) saem iguais, e o rótulo cresce para cima até separá-las
+      expect(await rotulo(u.sb8!)).toBe('8ª SB / DX');
       await marcas('divisao', false, false);
       await marcas('secao', true, true);
       expect(await rotulo(u.sb8!)).toBe('8ª SB / 2º GB');
@@ -111,6 +129,8 @@ describe('o rótulo único em todas as telas', () => {
     expect(busca.militares[0]!.lotacaoCaminho).toBe('8ª SB / 2º GB');
     expect(ficha.lotacaoCaminho).toBe('8ª SB / 2º GB');
     expect(minha.situacao!.lotacao).toBe('8ª SB / 2º GB');
+    // o histórico da ficha de consulta escreve a lotação do mesmo jeito
+    expect(ficha.situacao?.historico[0]?.lotacao).toBe('8ª SB / 2º GB');
     // a sigla pura continua em `lotacao` (a coluna curta das listas)
     expect(busca.militares[0]!.lotacao).toBe('8ª SB');
   });

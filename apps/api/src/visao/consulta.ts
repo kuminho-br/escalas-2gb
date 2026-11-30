@@ -101,8 +101,8 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
   if (blocos.has('contato')) ficha.contato = { telefone: m.telefone, email: m.email, emailPessoal: m.email_pessoal };
 
   if (blocos.has('situacao')) {
-    const { rows } = await c.query<{ desde: string; ate: string | null; lotacao: string; equipe: string | null; jornada: 'pronto' | 'adm'; quadro: string | null; situacao: string; atual: boolean }>(
-      `select to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.sigla as lotacao, e.nome as equipe, r.jornada, q.sigla as quadro,
+    const { rows } = await c.query<{ desde: string; ate: string | null; lotacao: string; unidade_id: string; equipe: string | null; jornada: 'pronto' | 'adm'; quadro: string | null; situacao: string; atual: boolean }>(
+      `select to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.sigla as lotacao, un.id as unidade_id, e.nome as equipe, r.jornada, q.sigla as quadro,
               sm.nome as situacao, (r.desde <= $2::date and (r.ate is null or r.ate >= $2::date)) as atual
          from rastreio r
          join unidade un on un.id = r.unidade_id
@@ -114,7 +114,9 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
     );
     const atual = rows.find((r) => r.atual);
     if (atual) {
-      const historico: PeriodoDaConsulta[] = rows.map((r) => ({ desde: r.desde, ate: r.ate, lotacao: r.lotacao, equipe: r.equipe, jornada: r.jornada, quadro: r.quadro, situacaoDoMilitar: r.situacao }));
+      // cada período com a lotação escrita como no resto da ficha (o rótulo único), também a unidade que já acabou
+      const rotulos = await rotuloDaLotacao(c, rows.map((r) => r.unidade_id), hoje);
+      const historico: PeriodoDaConsulta[] = rows.map((r) => ({ desde: r.desde, ate: r.ate, lotacao: rotulos.get(r.unidade_id) ?? r.lotacao, equipe: r.equipe, jornada: r.jornada, quadro: r.quadro, situacaoDoMilitar: r.situacao }));
       ficha.situacao = { equipe: atual.equipe, jornada: atual.jornada, situacaoDoMilitar: atual.situacao, funcao: m.funcao, historico };
     }
   }

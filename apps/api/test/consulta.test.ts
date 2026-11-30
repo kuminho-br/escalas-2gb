@@ -209,7 +209,7 @@ describe('a ficha de consulta', () => {
     const f = await ficha(pessoa.oficial, 'ANDRADE');
     expect(f.contato).toEqual({ telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', emailPessoal: null });
     expect(f.situacao).toMatchObject({ equipe: null, jornada: 'pronto', situacaoDoMilitar: expect.any(String) });
-    expect(f.situacao!.historico).toEqual([{ desde: dia1, ate: null, lotacao: '2ª SB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacaoDoMilitar: f.situacao!.situacaoDoMilitar }]);
+    expect(f.situacao!.historico).toEqual([{ desde: dia1, ate: null, lotacao: '2ª SB / 2º GB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacaoDoMilitar: f.situacao!.situacaoDoMilitar }]);
     expect(f.afastamentos).toEqual([{ tipo: 'LTS', inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20) }]);
     expect(Object.keys(f.afastamentos![0]!).sort()).toEqual(['fim', 'inicio', 'tipo']);
     expect(f.dadosDaEscala).toEqual({ motorista: true, cnh: ['D'], voluntarioJes: true });
