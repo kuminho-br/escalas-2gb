@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Entrega 6.23: quem tem nível de acesso numa unidade acima move o militar para qualquer seção abaixo dela, em qualquer profundidade. Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -31,6 +31,7 @@ const lotacaoAtual = async (id: string) =>
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   const { da, divOp } = await divisoesDoGb(api);
   u.gb = api.ids.gb;
   u.secaoSemDivisao = api.ids.secao; // 1ª SB
@@ -68,9 +69,9 @@ describe('mover a lotação pela hierarquia (6.23)', () => {
     expect(await lotacaoAtual(outro)).toBe('SB-DA-1');
   });
 
-  it('a ficha diz que quem tem nível acima (no CBMPE, no grupamento, na divisão) altera a lotação, e quem tem só a seção não', async () => {
+  it('a ficha diz que quem tem nível acima ou na própria seção (no CBMPE, no grupamento, na divisão, na seção) altera a lotação (decisão 5 da 6.93); quem tem nível só em outra seção nem abre a ficha', async () => {
     const id = await militar(u.naDA);
-    for (const [papel, unidade, esperado] of [['gestor', api.ids.raiz, true], ['administrador', api.ids.raiz, true], ['gestor', u.gb, true], ['gestor_lateral', u.da, true], ['escalante', u.da, true], ['escalante', u.naDA, false]] as const) {
+    for (const [papel, unidade, esperado] of [['gestor', api.ids.raiz, true], ['administrador', api.ids.raiz, true], ['gestor', u.gb, true], ['gestor_lateral', u.da, true], ['escalante', u.da, true], ['escalante', u.naDA, true]] as const) {
       const quem = await ator(papel, unidade);
       const f = await (await quem.pedir('GET', `/api/militares/${id}`)).json();
       expect(f.podeEditar.peculio, `${papel} em ${unidade}`).toBe(esperado);
@@ -118,11 +119,11 @@ describe('mover a lotação pela hierarquia (6.23)', () => {
     const id = await militar(u.secaoSemDivisao);
     const r = await mover(quem, id, u.sb2);
     expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('A lotação é alterada por quem tem nível de acesso no 2º GB.');
+    expect((await r.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
     // a jornada do militar é 'adm' no cenário: mudar para 'pronto' é mudar a jornada, que a SB só vê
     const jornada = await mover(quem, id, u.secaoSemDivisao, { jornada: 'pronto' });
     expect(jornada.status).toBe(403);
-    expect((await jornada.json()).erro).toBe('Este campo é alterado por quem tem nível de acesso no 2º GB.');
+    expect((await jornada.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
     expect(await lotacaoAtual(id)).toBe('1ª SB');
   });
 

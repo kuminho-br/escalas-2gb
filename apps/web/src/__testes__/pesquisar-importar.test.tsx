@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { esquecerUnidadeDaAba, guardarUnidade } from '@/lib/unidade-de-trabalho';
-import { abrir, clicarBuscar, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, clicarBuscar, EU_EXEMPLO, simularApi, SO_ESCALAS } from './apoio';
 
 // 6.63, Task 4: Importar e Exportar no alto de "Pesquisar militares". O Importar é o do Pecúlio, na unidade do Pecúlio. Dados fictícios.
 const GESTOR_GB: EuDaApi = {
@@ -12,7 +12,7 @@ const GESTOR_GB: EuDaApi = {
   papeis: [{ papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB' }, { papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }],
   unidades: [{ id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null }, ...EU_EXEMPLO.unidades],
 };
-const SO_DA_SECAO = EU_EXEMPLO; // escalante só na seção: tem nível de acesso, mas não cuida do pessoal
+const SO_DA_SECAO = SO_ESCALAS; // escalante só na seção, com o assunto Escalas: tem nível de acesso, mas não cuida do Pecúlio (6.93)
 const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [] };
 const linha = (id: string, nomeGuerra: string, matricula: string, extra: Partial<LinhaDaBusca> = {}): LinhaDaBusca => ({
   id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula, lotacao: '1ª SB', quadro: 'QBMG', equipe: null, jornada: 'adm', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '2º GB / 1ª SB', podeAlterar: true, ...extra,

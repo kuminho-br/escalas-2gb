@@ -1,12 +1,12 @@
 // Importação do Pecúlio (aba PECÚLIO): a origem dos dados do militar (entrega 6.13). O banco é a fonte única; a planilha é o contrato.
 // Só a MATRÍCULA é obrigatória. Célula vazia não mexe no dado; célula inválida é ignorada, com o motivo na prévia, e as outras células da linha valem.
-// Só quem tem nível de acesso numa unidade acima das seções importa (a rota confere); aqui cada linha confere de novo o de cima da lotação dela.
-import { COMPORTAMENTOS, mesParaData, type CelulaIgnorada, type ItemPrevia, type ProblemaImportacao } from 'contratos';
+// Só quem cuida do Pecúlio importa (a competência Pecúlio; a rota confere); aqui cada linha confere de novo a lotação dela.
+import { COMPORTAMENTOS, mesParaData, MSG_SEM_PECULIO, type CelulaIgnorada, type ItemPrevia, type ProblemaImportacao } from 'contratos';
 import { conferirEquipeEJornada, normalizar } from 'dominio';
 import { equipesVisiveis } from '../cadastros/equipes.ts';
 import { mudarPeriodoAberto } from '../cadastros/periodo-aberto.ts';
 import { quadroParaOPosto } from '../cadastros/quadros.ts';
-import { CADASTRO, siglaDaUnidadeDeCima, temNivelDeCima } from '../acesso.ts';
+import { CADASTRO, podeNoAssunto, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import {
@@ -208,15 +208,10 @@ export const importadorPeculio: Importador<Plano> = {
     const cpfsDaPlanilha = new Map<string, string>();
     const papelDeCima = new Map<string, boolean>();
     const donoDe = async (unidade: string) => {
-      if (!papelDeCima.has(unidade)) papelDeCima.set(unidade, usuarioId ? await temNivelDeCima(tx, usuarioId, unidade, CADASTRO, hoje) : false);
+      if (!papelDeCima.has(unidade)) papelDeCima.set(unidade, usuarioId ? (await temPapel(tx, usuarioId, unidade, CADASTRO, hoje)) && (await podeNoAssunto(tx, usuarioId, 'peculio', { unidadeId: unidade }, hoje)) : false);
       return papelDeCima.get(unidade)!;
     };
     const siglaDe = async (unidade: string) => (await tx.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidade])).rows[0]?.sigla ?? 'outra seção';
-    // "quem tem nível de acesso no 2º GB"; a raiz não tem unidade de cima, e a frase fala do nível dela mesma
-    const quemTemNivel = async (unidade: string) => {
-      const sigla = await siglaDaUnidadeDeCima(tx, unidade);
-      return sigla ? `quem tem nível de acesso no ${sigla}` : 'quem tem nível de acesso na própria raiz';
-    };
     // as equipes que a seção vê (as da corporação, as de cima e as dela), lidas uma vez por seção
     const vistas = new Map<string, Awaited<ReturnType<typeof equipesVisiveis>>>();
     const equipesDe = async (unidade: string) => {
@@ -282,7 +277,7 @@ export const importadorPeculio: Importador<Plano> = {
         }
       }
 
-      // dono do bloco: nível de acesso acima da lotação do militar (a atual, se ele já existe; senão a da linha)
+      // dono do bloco: quem cuida do Pecúlio sobre a lotação do militar (a atual, se ele já existe; senão a da linha) e tem nível de acesso nela, como na ficha
       const referencia = e?.unidade_id ?? lotacao?.id ?? null;
       const nomeDaLinha = nomeGuerra ?? e?.nome_guerra ?? matricula;
       if (!referencia) {
@@ -292,8 +287,8 @@ export const importadorPeculio: Importador<Plano> = {
       if (!(await donoDe(referencia))) {
         const sigla = e?.unidade_sigla ?? lotacao!.sigla;
         problema(
-          e ? `${nomeDaLinha} (${matricula}) ${e.unidade_desde && e.unidade_desde > hoje ? `tem lotação marcada na ${sigla} a partir de ${e.unidade_desde.slice(8, 10)}/${e.unidade_desde.slice(5, 7)}/${e.unidade_desde.slice(0, 4)}` : `está lotado na ${sigla}`}: o Pecúlio dele é de ${await quemTemNivel(referencia)}.` : `Cadastrar militar na ${sigla} é de ${await quemTemNivel(referencia)}.`,
-          'Peça a quem tem esse nível de acesso para importar a linha.',
+          e ? `${nomeDaLinha} (${matricula}) ${e.unidade_desde && e.unidade_desde > hoje ? `tem lotação marcada na ${sigla} a partir de ${e.unidade_desde.slice(8, 10)}/${e.unidade_desde.slice(5, 7)}/${e.unidade_desde.slice(0, 4)}` : `está lotado na ${sigla}`}: ${MSG_SEM_PECULIO}` : `Cadastrar militar na ${sigla}: ${MSG_SEM_PECULIO}`,
+          'Peça a quem cuida do Pecúlio dele para importar a linha.',
         );
         continue;
       }
@@ -355,14 +350,14 @@ export const importadorPeculio: Importador<Plano> = {
       const situacao = ler('situacao', lerSituacao(texto('situacao'), cat.situacoes));
       const jornada = ler('jornada', lerJornada(texto('jornada')));
       const equipeTxt = ler('equipe', lerEquipe(texto('equipe')));
-      // o período aberto pode ser de outra seção (transferência já marcada): mexer nele pede nível de acesso acima dela, como no "Alterar situação"
+      // o período aberto pode ser de outra seção (transferência já marcada): mexer nele pede o Pecúlio dela, como no "Alterar situação"
       const periodoDeFora = Boolean(e?.aberto_unidade && e.aberto_unidade !== referencia && !(await donoDe(e.aberto_unidade)));
       // a seção das equipes: a do período aberto (no militar novo, a da LOTAÇÃO)
       const secaoDasEquipes = e?.aberto_unidade ?? lotacao?.id ?? referencia;
       const motivoDoRastreio = semPeriodo
         ? MSG_SEM_PERIODO
         : periodoDeFora
-          ? `O período aberto é da ${cat.unidades.find((u) => u.id === e!.aberto_unidade)?.sigla ?? (await siglaDe(e!.aberto_unidade!))}: muda ${await quemTemNivel(e!.aberto_unidade!)}.`
+          ? `O período aberto é da ${cat.unidades.find((u) => u.id === e!.aberto_unidade)?.sigla ?? (await siglaDe(e!.aberto_unidade!))}: ${MSG_SEM_PECULIO}`
           : null;
       if (motivoDoRastreio) {
         for (const [k, v] of [['quadro', quadro], ['situacao', situacao], ['jornada', jornada], ['equipe', equipeTxt]] as const) if (v !== undefined) ignorar(k, motivoDoRastreio);

@@ -2,7 +2,7 @@ import type { PreviaDoLote, ResultadoDoLote } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Entrega 6.52, Task 2: a prévia e o aplicar da atualização em lote. Dados fictícios (D7): matrículas 996xxx-x.
 let api: ApiDeTeste;
@@ -53,6 +53,7 @@ const motivoDe = (p: PreviaDoLote, chave: string) => p.ficamDeFora.find((x) => x
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   sb1 = api.ids.secao;
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   sb3 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB'")).rows[0]!.id;

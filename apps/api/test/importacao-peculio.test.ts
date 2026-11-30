@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { lerPlanilha } from '../src/importacao/planilha.ts';
-import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, type Quem, secaoSemPeculioProprio } from './apoio-api.ts';
 import { equipePadrao } from './banco-teste.ts';
 import { formulario, planilha } from './planilha-teste.ts';
 
@@ -61,6 +61,7 @@ const colunasIgnoradas = (p: { ignoradas: Ignorada[] }, chave: string) => p.igno
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   secao1 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '1ª SB'")).rows[0]!.id;
   // o catálogo de funções do militar (6.15): duas ativas e uma desativada
   await api.banco.query("insert into funcao_militar (nome, ativo) values ('Chefe de seção', true), ('Motorista de viatura', true), ('Função antiga', false)");
@@ -266,7 +267,7 @@ describe('quem pode importar o Pecúlio', () => {
     const antes = await auditoria();
     const previa = await enviar([ANDRADE], { quem: 'escalante', u: secao1 });
     expect(previa.status).toBe(403);
-    expect((await previa.json()).erro).toBe('A importação do Pecúlio é de quem tem nível de acesso no 2º GB.');
+    expect((await previa.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
     expect((await enviar([ANDRADE], { quem: 'escalante', u: secao1, confirmar: true })).status).toBe(403);
     expect((await api.pedir('escalante', 'GET', modelo(secao1))).status).toBe(403);
     expect(await auditoria()).toBe(antes);

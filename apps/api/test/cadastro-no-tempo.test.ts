@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { elegiveisDoMes } from '../src/oficiais/participantes.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Cenário fictício (D7), dezembro de 2026. O quadro e a situação valem por período: MUDOU é QBMG até o dia 14 e QOA a partir do 15;
 // RESERVA fica Ativa até o dia 9 e em Reserva a partir do 10.
@@ -32,6 +32,7 @@ async function criar(nome: string, postoSigla: string, periodos: { desde: string
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   for (const p of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from posto_grad')).rows) posto[p.sigla] = p.id;
   for (const q of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from quadro')).rows) quadro[q.sigla] = q.id;
   alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });

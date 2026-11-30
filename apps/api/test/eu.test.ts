@@ -149,3 +149,43 @@ describe('a própria ficha: GET /api/eu/ficha e PATCH /api/eu/telefone', () => {
     expect((await api.app.request('http://localhost:8787/api/eu/telefone', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8787' }, body: '{"telefone":"1"}' })).status).toBe(401);
   });
 });
+
+describe('os assuntos no /api/eu (6.93)', () => {
+  const doEu = async (quem: Quem) => (await (await api.pedir(quem, 'GET', '/api/eu')).json()) as { assuntos: { unidadeId: string; assunto: string; alcanceUnidadeId: string; alcanceCaminho: string[] }[] };
+  const assuntosDe = (eu: Awaited<ReturnType<typeof doEu>>) => eu.assuntos.map((a) => `${a.assunto}@${a.unidadeId === api.ids.gb ? 'gb' : a.unidadeId === api.ids.secao ? 'sb' : a.unidadeId === api.ids.raiz ? 'raiz' : '?'}`).sort();
+
+  it('o /api/eu traz os assuntos por unidade em que a pessoa tem nível de acesso, com o alcance de cada um', async () => {
+    expect(assuntosDe(await doEu('gestorGb'))).toEqual(['escalas@gb', 'instrucao@gb', 'peculio@gb']);
+    // (o escalante também tem nível na 2ª SB, dado por um teste anterior deste arquivo: aqui só a 1ª SB)
+    expect(assuntosDe(await doEu('escalante')).filter((x) => x.endsWith('@sb'))).toEqual(['escalas@sb', 'instrucao@sb', 'peculio@sb']);
+    // com a carga da 0061 o alcance é a própria árvore: a unidade do nível
+    const gb = (await doEu('gestorGb')).assuntos[0]!;
+    expect(gb.alcanceUnidadeId).toBe(api.ids.gb);
+    expect(gb.alcanceCaminho.at(-1)).toBe('2º GB');
+  });
+
+  it('o militar comum não tem assunto; o administrador tem os três na raiz', async () => {
+    expect((await doEu('semPapel')).assuntos).toEqual([]);
+    expect(assuntosDe(await doEu('admin'))).toEqual(['escalas@raiz', 'instrucao@raiz', 'peculio@raiz']);
+  });
+
+  it('o assunto some quando a competência acaba e volta com ela; a de alcance fixo traz o alcance dela', async () => {
+    await api.banco.query("update competencia set ate = '2026-01-02' where unidade_id = $1 and assunto = 'instrucao'", [api.ids.raiz]);
+    try {
+      expect(assuntosDe(await doEu('gestorGb'))).toEqual(['escalas@gb', 'peculio@gb']);
+      // o administrador segue com os três (ele passa em tudo)
+      expect(assuntosDe(await doEu('admin'))).toEqual(['escalas@raiz', 'instrucao@raiz', 'peculio@raiz']);
+    } finally {
+      await api.banco.query("update competencia set ate = null where unidade_id = $1 and assunto = 'instrucao'", [api.ids.raiz]);
+    }
+    const dona = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DIM'")).rows[0]!.id;
+    const id = (await api.banco.query<{ id: string }>("insert into competencia (unidade_id, assunto, alcance, alcance_unidade_id, desde) values ($1, 'peculio', 'unidade_fixa', $2, '2026-01-01') returning id", [api.ids.secao, dona])).rows[0]!.id;
+    try {
+      const sb = (await doEu('escalante')).assuntos.find((a) => a.assunto === 'peculio' && a.unidadeId === api.ids.secao)!;
+      expect(sb).toMatchObject({ unidadeId: api.ids.secao, alcanceUnidadeId: dona });
+      expect(sb.alcanceCaminho.at(-1)).toBe('DIM');
+    } finally {
+      await api.banco.query('delete from competencia where id = $1', [id]);
+    }
+  });
+});

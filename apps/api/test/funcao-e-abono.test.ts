@@ -2,7 +2,7 @@ import type { FichaDeConsulta, FichaMilitar, FuncaoDoMilitar, GradeDoMes, ListaD
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { criarMilitar, entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Entrega 6.15, Task 1: o catálogo "Funções do militar", a função e o abono de permanência na ficha, na Minha ficha e na consulta. Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -10,7 +10,7 @@ let oficial: Pessoa;
 let alvo: string;
 const mes = hojeRecife().slice(0, 7);
 const NOME_REPETIDO = 'Já existe uma função com esse nome.';
-const FRASE = 'Este campo é alterado por quem tem nível de acesso no 2º GB.';
+const FRASE = 'Você não cuida do Pecúlio deste militar.';
 type Quem = 'admin' | 'gestorGb' | 'escalante' | 'semPapel';
 
 const lista = async (quem: Quem = 'admin'): Promise<FuncaoDoMilitar[]> => (await api.pedir(quem, 'GET', '/api/funcoes-do-militar')).json();
@@ -22,6 +22,7 @@ const nova = async (nome: string) => ((await (await criar(nome)).json()) as Func
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   alvo = await criarMilitar(api, { matricula: '990871-1', email: null, unidadeId: api.ids.secao });
   oficial = await entrarComo(api, { matricula: '990872-2', nome: 'FOFICIAL', posto: 'CAP' });
   const qoc = (await api.banco.query<{ id: string }>("select id from quadro where sigla = 'QOC'")).rows[0]!.id;

@@ -3,7 +3,7 @@ import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, RecusaDaAltera
 import { comUsuario } from '../src/banco/banco.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Entrega 6.52, Task 1: a regra de "Alterar situação" como duas funções (conferir sem gravar; aplicar na transação). Dados fictícios (D7): matrículas 995xxx-x.
 let api: ApiDeTeste;
@@ -36,6 +36,7 @@ const periodos = async (chave: string) =>
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   sb1 = api.ids.secao;
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   equipeDaSb2 = await inserir(api.banco, 'equipe', { unidade_id: sb2, nome: 'Bravo', tipo: 'pronto', posicao_ciclo: 1 });
@@ -62,7 +63,7 @@ describe('conferirAlteracaoDeSituacao: sem gravar', () => {
   it('sem_permissao: o escalante da própria seção não muda a jornada (é do Pecúlio, de quem está acima)', async () => {
     const r = await conferir(escalanteSb, 'PODE', { jornada: 'pronto' });
     expect(r).toMatchObject({ codigo: 'sem_permissao', status: 403 });
-    expect(r!.texto).toMatch(/^Este campo é alterado por quem tem nível de acesso no /);
+    expect(r!.texto).toBe('Você não cuida do Pecúlio deste militar.');
   });
 
   it('sem_permissao: quem não tem nível nenhum recebe a frase da tela; militar que não existe é nao_achou (404)', async () => {

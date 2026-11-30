@@ -1,9 +1,11 @@
 // Quem está logado e o que pode fazer (adendo do design, "Atores").
 // Papéis valem para a unidade e as de baixo. Sem papel vigente, o usuário é militar comum:
 // entra no site, mas não vê cadastros.
+import { MSG_SEM_PECULIO, type Assunto } from 'contratos';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Auth } from './auth.ts';
 import type { Banco, Consulta } from './banco/banco.ts';
+import { alcanceDe } from './cadastros/competencia-em-vigor.ts';
 import { hojeRecife } from './datas.ts';
 import { MSG_CRIE_A_SENHA, MSG_SENHA_VENCIDA } from './usuarios/mensagens.ts';
 
@@ -62,49 +64,40 @@ export async function temPapelAcima(c: Consulta, usuarioId: string, unidadeId: s
   return rows[0]!.ok;
 }
 
+/** A unidade em que o militar está lotado hoje: a do período que cobre hoje; sem ele, a do mais recente. null se nunca teve lotação. */
+export async function unidadeAtualDoMilitar(c: Consulta, militarId: string, hoje: string): Promise<string | null> {
+  const { rows } = await c.query<{ unidade_id: string }>(
+    `select unidade_id from rastreio where militar_id = $1
+      order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1`,
+    [militarId, hoje],
+  );
+  return rows[0]?.unidade_id ?? null;
+}
+
 /**
- * O "nível de acesso de cima" do Pecúlio, com a raiz: o administrador passa em qualquer unidade, e na raiz (que não tem unidade de cima) quem tem o papel
- * nela passa também. Nas outras unidades vale o papel numa unidade acima (`temPapelAcima`).
+ * A função de acesso por assunto (6.93): a linha (o nível de acesso numa unidade) somada à competência (o assunto e o alcance). Diz sim ao administrador e a quem tem nível de acesso
+ * (`CADASTRO`) numa unidade U em que o assunto está em vigor (a competência de U ou a da mais próxima acima) e o alvo está na árvore do alcance dela. O alvo é uma unidade ou um militar
+ * (vale a unidade da lotação dele hoje; sem lotação, só o administrador). Substitui o "nível de acesso acima da lotação" do Pecúlio: a posição na árvore não decide mais, a competência decide.
+ * O que é da linha (gerir as escalas, as guarnições e a meta da unidade, dar nível de acesso) continua com o papel (`temPapel`, `temPapelAcima`).
  */
-export async function temNivelDeCima(c: Consulta, usuarioId: string, unidadeId: string, papeis: Papel[], hoje: string): Promise<boolean> {
+export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string): Promise<boolean> {
   if (await ehAdministrador(c, usuarioId, hoje)) return true;
-  const { rows } = await c.query<{ mae_id: string | null }>('select mae_id from unidade where id = $1', [unidadeId]);
-  if (rows[0] && rows[0].mae_id === null) return temPapel(c, usuarioId, unidadeId, papeis, hoje);
-  return temPapelAcima(c, usuarioId, unidadeId, papeis, hoje);
+  const unidadeAlvo = 'militarId' in alvo ? (UUID.test(alvo.militarId) ? await unidadeAtualDoMilitar(c, alvo.militarId, hoje) : null) : alvo.unidadeId;
+  if (!unidadeAlvo) return false;
+  const doNivel = new Set((await papeisVigentes(c, usuarioId, hoje)).filter((p) => CADASTRO.includes(p.papel)).map((p) => p.unidade_id));
+  for (const unidadeId of doNivel) {
+    const alcance = await alcanceDe(c, unidadeId, assunto, hoje);
+    if (!alcance) continue;
+    const { rows } = await c.query<{ ok: boolean }>('select a.caminho @> t.caminho as ok from unidade a, unidade t where a.id = $1 and t.id = $2', [alcance, unidadeAlvo]);
+    if (rows[0]?.ok) return true;
+  }
+  return false;
 }
 
-/**
- * A sigla da "unidade de cima" que as mensagens do Pecúlio citam ("quem tem nível de acesso no 2º GB"): a unidade logo acima, qualquer que seja
- * o tipo dela. null se não há unidade acima.
- */
-export async function siglaDaUnidadeDeCima(c: Consulta, unidadeId: string): Promise<string | null> {
-  const { rows } = await c.query<{ sigla: string }>(
-    `select m.sigla from unidade u join unidade m on m.id = u.mae_id where u.id = $1`,
-    [unidadeId],
-  );
-  return rows[0]?.sigla ?? null;
-}
-
-/**
- * Importar o Pecúlio é de quem tem papel numa unidade ACIMA das unidades da importação (o dono dos blocos do Pecúlio): existe, na unidade
- * importada ou abaixo dela, uma unidade cuja unidade de cima a pessoa tem. 403 com a frase de quem altera (a unidade mãe da importada, "2º GB" para a 1ª SB).
- */
-export async function exigirPapelDeCimaDasSecoes(c: Context<AmbienteApi>, unidadeId: string, papeis: Papel[]): Promise<Response | null> {
-  const banco = c.get('banco');
-  const { rows } = await banco.query<{ ok: boolean }>(
-    `select exists (
-       select 1
-         from papel_usuario pu
-         join unidade a on a.id = pu.unidade_id
-         join unidade u on u.id = $3
-         join unidade s on s.caminho <@ u.caminho
-        where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($4) and a.caminho @> s.caminho and a.id <> s.id
-     ) as ok`,
-    [c.get('usuarioId'), hojeRecife(), unidadeId, papeis],
-  );
-  if (rows[0]!.ok) return null;
-  const cima = await siglaDaUnidadeDeCima(banco, unidadeId);
-  return c.json({ erro: `A importação do Pecúlio é de quem tem nível de acesso no ${cima ?? 'nível acima'}.` }, 403);
+/** 403 com a frase fixa para quem não cuida do Pecúlio da unidade (a importação do Pecúlio). null se pode. */
+export async function exigirPeculioDaUnidade(c: Context<AmbienteApi>, unidadeId: string): Promise<Response | null> {
+  if (await podeNoAssunto(c.get('banco'), c.get('usuarioId'), 'peculio', { unidadeId }, hojeRecife())) return null;
+  return c.json({ erro: MSG_SEM_PECULIO }, 403);
 }
 
 /** O resultado de conferir a sessão: a conta, ou a recusa com o status e a frase. */

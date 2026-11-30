@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { ListaDoPeculio } from 'contratos';
 import { pedir } from './cliente';
-import type { Eu } from './eu';
+import { noAlcanceDoPeculio, type Eu } from './eu';
 
 /**
  * O Pecúlio da unidade: os militares lotados na unidade e nas de baixo no mês (`incluirAsDeBaixo`, o padrão) ou só os lotados direto nela
@@ -29,27 +29,19 @@ export function unidadeDoPeculio(eu: Eu): { id: string; sigla: string } {
 }
 
 /**
- * A unidade `u` está abaixo de alguma unidade em que a pessoa tem nível de acesso? (nunca a própria unidade do nível de acesso, salvo a raiz: ela não tem
- * unidade de cima, e quem tem nível de acesso nela age sobre o Pecúlio dela mesma, como a API.)
+ * Quem cadastra militar novo: quem cuida do assunto Pecúlio (a competência, 6.93), na unidade em que tem nível de acesso e no alcance dela. Substitui a regra de "nível acima da seção":
+ * o auxiliar da seção também cadastra na própria seção (decisão 5), e a Seção de Pessoal, em todo o grupamento. A API confere de qualquer jeito.
  */
-function abaixoDeUmNivelDeAcesso(eu: Pick<Eu, 'papeis'>, u: { id: string; caminho: string[] }): boolean {
-  const ehRaiz = u.caminho.length === 1;
-  return eu.papeis.some((p) => (p.unidadeId === u.id ? ehRaiz : u.caminho.includes(p.unidadeSigla)));
+export function podeCadastrarMilitar(eu: Pick<Eu, 'papeis' | 'unidades' | 'assuntos'>): boolean {
+  // há alguma unidade de trabalho dela no alcance do Pecúlio (o botão não aparece com a lista de seções vazia)
+  return eu.unidades.some((u) => noAlcanceDoPeculio(eu, u));
 }
 
-/**
- * Quem cadastra militar novo: quem tem nível de acesso numa unidade ACIMA de alguma seção (o cadastro é do Pecúlio, de quem cuida do pessoal).
- * O auxiliar só da seção não vê o botão. É a mesma regra da API, olhando as unidades que a pessoa alcança (a árvore, não o nível dela).
- */
-export function podeCadastrarMilitar(eu: Pick<Eu, 'papeis' | 'unidades'>): boolean {
-  return eu.unidades.some((u) => abaixoDeUmNivelDeAcesso(eu, u));
-}
-
-/** As seções em que a pessoa pode cadastrar: as que estão abaixo de um nível de acesso dela. */
-export function secoesDoCadastro<S extends { id: string }>(eu: Pick<Eu, 'papeis' | 'unidades'>, secoes: S[]): S[] {
+/** As seções em que a pessoa pode cadastrar: as que estão no alcance do Pecúlio dela. */
+export function secoesDoCadastro<S extends { id: string }>(eu: Pick<Eu, 'papeis' | 'unidades' | 'assuntos'>, secoes: S[]): S[] {
   return secoes.filter((s) => {
     const u = eu.unidades.find((x) => x.id === s.id);
-    return !!u && abaixoDeUmNivelDeAcesso(eu, u);
+    return !!u && noAlcanceDoPeculio(eu, u);
   });
 }
 

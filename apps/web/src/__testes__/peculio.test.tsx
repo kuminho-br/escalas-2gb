@@ -6,7 +6,7 @@ import type { Eu, EuDaApi } from '@/api/eu';
 import { podeCadastrarMilitar, secoesDoCadastro, unidadeDoPeculio } from '@/api/peculio';
 import { hoje, mesAtual } from '@/lib/meses';
 import { esquecerUnidadeDaAba, guardarUnidade } from '@/lib/unidade-de-trabalho';
-import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvore, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvore, simularApi, SO_ESCALAS } from './apoio';
 
 const MES = mesAtual();
 const comUnidade = (e: EuDaApi): Eu => ({ ...e, unidade: e.unidades[0]!, soConsulta: false });
@@ -208,11 +208,15 @@ describe('módulo Pecúlio', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/peculio/militar/m1'));
   });
 
-  it('o botão "Importar" só aparece para quem pode importar (nível acima das seções); o auxiliar só da seção não o vê (6.17, item 22)', async () => {
+  it('o botão "Importar" só aparece para quem cuida do assunto Pecúlio (6.17, item 22; a competência, 6.93): o auxiliar da seção o vê, e quem tem nível sem o assunto não', async () => {
+    // quem tem nível sem o assunto Pecúlio nem abre a lista do Pecúlio da unidade: volta ao início
+    api(SO_ESCALAS);
+    const router = abrir('/peculio');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    cleanup();
     api(EU_EXEMPLO);
     abrir('/peculio');
-    await militares();
-    expect(screen.queryByRole('button', { name: /^Importar/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: /^Importar/ })).toBeInTheDocument();
     cleanup();
     api(GESTOR_GB);
     abrir('/peculio');
@@ -348,16 +352,17 @@ describe('Enter na busca do Pecúlio', () => {
   });
 });
 
-describe('quem cadastra militar: nível de acesso numa unidade acima da seção', () => {
+describe('quem cadastra militar: quem cuida do assunto Pecúlio (6.93)', () => {
   const DI = { id: 'u-di', sigla: 'DInter/1', caminho: ['CBMPE', 'DGO', 'DInter/1'], nivel: 2, tipo: 'diretoria_integrada', maeId: null };
-  it('o auxiliar só da seção não pode, esteja a seção no nível que estiver da árvore', () => {
+  it('o auxiliar da seção cadastra na própria seção (decisão 5), esteja a seção no nível que estiver da árvore; sem o assunto Pecúlio, não', () => {
     const daSecao = (nivel: number): EuDaApi => ({
       ...EU_EXEMPLO,
       papeis: [{ papel: 'escalante', unidadeId: 'u-sec', unidadeSigla: 'SEC-X' }],
       unidades: [{ id: 'u-sec', sigla: 'SEC-X', caminho: ['CBMPE', 'DGO', 'DInter/1', 'SEC-X'].slice(0, nivel + 1), nivel, tipo: 'secao', maeId: null }],
     });
-    expect(podeCadastrarMilitar(daSecao(3))).toBe(false);
-    expect(podeCadastrarMilitar(daSecao(4))).toBe(false);
+    expect(podeCadastrarMilitar(daSecao(3))).toBe(true);
+    expect(podeCadastrarMilitar(daSecao(4))).toBe(true);
+    expect(podeCadastrarMilitar({ ...daSecao(4), assuntos: [] })).toBe(false);
   });
 
   it('quem tem nível de acesso numa unidade com outras abaixo pode', () => {
@@ -370,20 +375,19 @@ describe('quem cadastra militar: nível de acesso numa unidade acima da seção'
     expect(podeCadastrarMilitar(GESTOR_GB)).toBe(true);
   });
 
-  it('6.31: quem tem nível de acesso na raiz (que não tem unidade de cima) também cadastra na própria raiz; fora da raiz, a própria unidade do nível continua de fora', () => {
+  it('quem tem nível de acesso na raiz cadastra na própria raiz, e o do 2º GB, no próprio 2º GB (a unidade do nível é o alcance da própria árvore)', () => {
     const RAIZ = { id: 'u-raiz', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao', maeId: null };
     const adminDaRaiz: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-raiz', unidadeSigla: 'CBMPE' }], unidades: [RAIZ] };
     expect(podeCadastrarMilitar(adminDaRaiz)).toBe(true);
     expect(secoesDoCadastro(adminDaRaiz, [{ id: 'u-raiz', sigla: 'CBMPE', nome: '' }]).map((x) => x.sigla)).toEqual(['CBMPE']);
-    // o gestor do 2º GB não alcança a própria unidade como seção de cadastro (o 2º GB não é raiz)
-    expect(secoesDoCadastro(GESTOR_GB, [{ id: 'u-gb', sigla: '2º GB', nome: '' }])).toEqual([]);
+    expect(secoesDoCadastro(GESTOR_GB, [{ id: 'u-gb', sigla: '2º GB', nome: '' }]).map((x) => x.sigla)).toEqual(['2º GB']);
   });
 
-  it('as seções do diálogo são só as que estão abaixo de um nível de acesso da pessoa', () => {
+  it('as seções do diálogo são só as que estão no alcance do Pecúlio da pessoa', () => {
     const eu: EuDaApi = { ...GESTOR_GB, papeis: [{ papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB' }, { papel: 'escalante', unidadeId: 'u-outra', unidadeSigla: '9ª SB' }],
       unidades: [GESTOR_GB.unidades[0]!, { id: 'u-1sb', sigla: '1ª SB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB'], nivel: 4, tipo: 'secao', maeId: null }, { id: 'u-outra', sigla: '9ª SB', caminho: ['CBMPE', 'DGO', 'DInter/9', '9º GB', '9ª SB'], nivel: 4, tipo: 'secao', maeId: null }] };
     const secoes = [{ id: 'u-1sb', sigla: '1ª SB', nome: '' }, { id: 'u-outra', sigla: '9ª SB', nome: '' }, { id: 'u-x', sigla: 'X', nome: '' }];
-    expect(secoesDoCadastro(eu, secoes).map((x) => x.sigla)).toEqual(['1ª SB']);
+    expect(secoesDoCadastro(eu, secoes).map((x) => x.sigla)).toEqual(['1ª SB', '9ª SB']);
   });
 });
 
@@ -405,14 +409,18 @@ describe('o Novo militar, no Pecúlio', () => {
     return within(await screen.findByRole('dialog'));
   }
 
-  it('quem tem nível de acesso na unidade de cima vê "Novo militar"; o auxiliar só da seção não vê', async () => {
+  it('quem cuida do Pecúlio vê "Novo militar" (o gestor do grupamento e o auxiliar da seção); quem tem nível sem o assunto não vê', async () => {
     rotas();
     abrir('/peculio');
     expect(await screen.findByRole('button', { name: 'Novo militar' })).toBeInTheDocument();
     cleanup();
     api(EU_EXEMPLO);
     abrir('/peculio');
-    await screen.findByRole('list', { name: 'Militares do Pecúlio' });
+    expect(await screen.findByRole('button', { name: 'Novo militar' })).toBeInTheDocument();
+    cleanup();
+    api(SO_ESCALAS);
+    const router = abrir('/peculio');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(screen.queryByRole('button', { name: 'Novo militar' })).toBeNull();
   });
 

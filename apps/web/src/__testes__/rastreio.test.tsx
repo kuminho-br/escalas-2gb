@@ -14,7 +14,7 @@ const ficha = (rastreio: Periodo[], podeAlterar = false): FichaMilitar =>
   ({
     id: 'm1', postoGradId: 'p1', rastreio,
     afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't1', inicio: '2026-12-16', fim: '2026-12-30', motivo: null, boletim: null }],
-    podeEditar: { peculio: podeAlterar, escala: false, unidadeDeCima: null },
+    podeEditar: { peculio: podeAlterar, escala: false },
   }) as unknown as FichaMilitar;
 const mostrar = (f: FichaMilitar) => render(<Rastreio ficha={f} unidadeId="u-1sb" />);
 const abrir = async () => {

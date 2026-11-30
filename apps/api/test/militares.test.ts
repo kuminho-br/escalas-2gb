@@ -3,7 +3,7 @@ import { somarMeses, type FichaMilitar, type LinhaMilitar, type ListaDoPeculio, 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
-import { criarMilitar, entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { criarMilitar, entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
 
 let api: ApiDeTeste;
 let sd: string;
@@ -28,6 +28,7 @@ const ficha = async (id: string): Promise<FichaMilitar> => (await api.pedir('ges
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   const postos: Posto[] = await (await api.pedir('gestorGb', 'GET', '/api/postos')).json();
   sd = postos.find((p) => p.sigla === 'SD')!.id;
   cb = postos.find((p) => p.sigla === 'CB')!.id;
@@ -496,7 +497,7 @@ describe('pendência "Nome completo em falta"', () => {
 });
 
 describe('dono por bloco (Review Focus 1 e 2)', () => {
-  const MSG = 'Este campo é alterado por quem tem nível de acesso no 2º GB.';
+  const MSG = 'Você não cuida do Pecúlio deste militar.';
   const papelEmOutraSecao = async <T>(quem: 'escalante', f: () => Promise<T>) => {
     // o escalante também com papel na 2ª SB: tem as duas pontas da lotação, mas nenhuma unidade acima
     const id = await inserir(api.banco, 'papel_usuario', { usuario_id: api.usuarios[quem], unidade_id: outraSecao, papel: 'escalante', desde: '2026-01-01' });
@@ -534,12 +535,12 @@ describe('dono por bloco (Review Focus 1 e 2)', () => {
     await papelEmOutraSecao('escalante', async () => {
       const lotacao = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: outraSecao, equipeId: null, jornada: 'adm', desde: `${proximo}-01` });
       expect(lotacao.status).toBe(403);
-      expect((await lotacao.json()).erro).toBe('A lotação é alterada por quem tem nível de acesso no 2º GB.');
+      expect((await lotacao.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
       expect((await ficha(m.id)).rastreio).toHaveLength(1);
     });
     const novoM = await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('990182-2'));
     expect(novoM.status).toBe(403);
-    expect((await novoM.json()).erro).toBe('Cadastrar militar é com quem tem nível de acesso no 2º GB.');
+    expect((await novoM.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
   });
 
   it('escalante da 1ª SB: incluir, editar e remover afastamento é 403', async () => {
@@ -549,7 +550,7 @@ describe('dono por bloco (Review Focus 1 e 2)', () => {
     const afId = (await af.json()).id;
     const incluir = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/afastamentos`, { tipoAfastamentoId: ferias, inicio: `${atual}-10`, fim: `${atual}-11` });
     expect(incluir.status).toBe(403);
-    expect((await incluir.json()).erro).toBe('Os afastamentos são alterados por quem tem nível de acesso no 2º GB.');
+    expect((await incluir.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
     expect((await api.pedir('escalante', 'PATCH', `/api/afastamentos/${afId}`, { fim: `${atual}-07` })).status).toBe(403);
     expect((await api.pedir('escalante', 'DELETE', `/api/afastamentos/${afId}`)).status).toBe(403);
     expect((await ficha(m.id)).afastamentos).toHaveLength(1);
@@ -569,9 +570,9 @@ describe('dono por bloco (Review Focus 1 e 2)', () => {
   it('a ficha devolve podeEditar certo para o escalante, o gestor do 2º GB e o administrador', async () => {
     const m = await criar('990185-5');
     const de = async (quem: 'escalante' | 'gestorGb' | 'admin') => ((await (await api.pedir(quem, 'GET', `/api/militares/${m.id}`)).json()) as FichaMilitar).podeEditar;
-    expect(await de('escalante')).toEqual({ peculio: false, escala: true, unidadeDeCima: '2º GB' });
-    expect(await de('gestorGb')).toEqual({ peculio: true, escala: true, unidadeDeCima: '2º GB' });
-    expect(await de('admin')).toEqual({ peculio: true, escala: true, unidadeDeCima: '2º GB' });
+    expect(await de('escalante')).toEqual({ peculio: false, escala: true });
+    expect(await de('gestorGb')).toEqual({ peculio: true, escala: true });
+    expect(await de('admin')).toEqual({ peculio: true, escala: true });
   });
 
   it('grava e devolve os campos novos da ficha; null limpa', async () => {
@@ -793,12 +794,12 @@ describe('CPF, nascimento e endereço são de quem cuida do Pecúlio (6.11)', ()
     expect(doAuxiliarDoGb.aniversariantes!.map((a) => a.nomeGuerra)).toContain('TESTE601');
   });
 
-  it('o aniversariante é por militar: quem está lotado no próprio 2º GB só aparece para quem está acima do 2º GB', async () => {
+  it('o aniversariante é por militar: quem está lotado no próprio 2º GB aparece para quem cuida do Pecúlio dele (o gestor do 2º GB, desde a 6.93), e para o administrador', async () => {
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const id = await inserir(api.banco, 'militar', { matricula: '990603-3', posto_grad_id: posto, nome_guerra: 'NOGB', nome_completo: 'Fulano Lotado no Grupamento', nascimento_dia: 7, nascimento_mes: numeroDoMes });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.gb, jornada: 'adm', desde: `${atual}-01` });
     const nomes = async (quem: 'gestorGb' | 'admin') => ((await (await peculio(quem, api.ids.gb)).json()) as ListaDoPeculio).aniversariantes!.map((a) => a.nomeGuerra);
-    expect(await nomes('gestorGb')).not.toContain('NOGB');
+    expect(await nomes('gestorGb')).toContain('NOGB');
     expect(await nomes('gestorGb')).toContain('TESTE601');
     expect(await nomes('admin')).toContain('NOGB');
   });
@@ -817,7 +818,7 @@ describe('CPF, nascimento e endereço são de quem cuida do Pecúlio (6.11)', ()
 
 describe('a ficha da escala: o que a SB edita (6.32)', () => {
   let bravo: string;
-  const FRASE = 'Este campo é alterado por quem tem nível de acesso no 2º GB.';
+  const FRASE = 'Você não cuida do Pecúlio deste militar.';
   beforeAll(async () => {
     bravo = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Bravo-632', tipo: 'adm' });
   });
@@ -861,7 +862,7 @@ describe('a ficha da escala: o que a SB edita (6.32)', () => {
 });
 
 describe('RG funcional nos dados pessoais (6.36)', () => {
-  const FRASE = 'Este campo é alterado por quem tem nível de acesso no 2º GB.';
+  const FRASE = 'Você não cuida do Pecúlio deste militar.';
   it('a SP grava e lê o RG funcional; null limpa', async () => {
     const m = await criar('990636-1');
     const r = await api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { rgFuncional: '12345-6' });

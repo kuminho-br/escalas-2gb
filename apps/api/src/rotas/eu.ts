@@ -1,10 +1,11 @@
 import { hashPassword } from 'better-auth/crypto';
-import { NovaSenha, NovoTelefone, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, NovaSenha, NovoTelefone, type AssuntoDaUnidade, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
-import { papeisVigentes, type Papel } from '../acesso.ts';
+import { CADASTRO, papeisVigentes, type Papel } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
+import { competenciaEmVigor } from '../cadastros/competencia-em-vigor.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { hojeRecife } from '../datas.ts';
@@ -33,6 +34,28 @@ export interface Eu {
   nivelSoEmUnidadeExtinta: boolean;
   /** Os meses (aaaa-mm), do mês atual em diante, em que a coleta do voluntariado está aberta na seção da pessoa: ela pode marcar o próprio voluntariado. */
   coletasAbertas: string[];
+  /** Os assuntos de que a pessoa cuida, por unidade em que tem nível de acesso (6.93): o site decide os módulos por eles. */
+  assuntos: AssuntoDaUnidade[];
+}
+
+/**
+ * Os assuntos de cada unidade em que a pessoa tem nível de acesso (`CADASTRO`): os que têm competência em vigor ali (a da unidade ou a da mais próxima acima), com o alcance dela. O administrador
+ * passa em tudo: tem os três na unidade do nível dele, mesmo sem competência em vigor.
+ */
+export async function assuntosDaPessoa(c: Consulta, usuarioId: string, hoje: string): Promise<AssuntoDaUnidade[]> {
+  const doNivel = (await papeisVigentes(c, usuarioId, hoje)).filter((p) => CADASTRO.includes(p.papel));
+  const unidades = [...new Set(doNivel.map((p) => p.unidade_id))];
+  const caminhoDe = async (id: string) => (await c.query<{ siglas: string[] }>('select array(select a.sigla from unidade a where a.caminho @> u.caminho order by nlevel(a.caminho)) as siglas from unidade u where u.id = $1', [id])).rows[0]!.siglas;
+  const assuntos: AssuntoDaUnidade[] = [];
+  for (const unidadeId of unidades) {
+    const administra = doNivel.some((p) => p.unidade_id === unidadeId && p.papel === 'administrador');
+    for (const assunto of ASSUNTOS) {
+      const k = await competenciaEmVigor(c, unidadeId, assunto, hoje);
+      const alcanceUnidadeId = k ? (k.alcance === 'propria_arvore' ? unidadeId : k.alcanceUnidadeId!) : administra ? unidadeId : null;
+      if (alcanceUnidadeId) assuntos.push({ unidadeId, assunto, alcanceUnidadeId, alcanceCaminho: await caminhoDe(alcanceUnidadeId) });
+    }
+  }
+  return assuntos;
 }
 
 /** As unidades dos papéis vigentes e as de baixo (as extintas não entram). */
@@ -144,6 +167,7 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       trocarSenha: u.trocar_senha,
       nivelSoEmUnidadeExtinta: papeis.length > 0 && dosPapeis.length === 0,
       coletasAbertas: await coletasAbertasDoMilitar(banco, u.militar_id, `${hoje.slice(0, 7)}`),
+      assuntos: await assuntosDaPessoa(banco, u.id, hoje),
     };
     return c.json(eu);
   });

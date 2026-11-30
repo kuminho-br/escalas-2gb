@@ -4,6 +4,7 @@ import { ChevronRight, Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEstrutura, consultaTiposDeUnidade } from '@/api/estrutura';
+import { CompetenciasDaUnidade } from '@/componentes/configuracoes/CompetenciasDaUnidade';
 import { ExcluirUnidade, ExtinguirUnidade, MoverUnidade, NovaUnidadeAbaixo, RenomearUnidade } from '@/componentes/configuracoes/AcoesDaEstrutura';
 import { EnderecoDaUnidade } from '@/componentes/configuracoes/EnderecoDaUnidade';
 import { Campo } from '@/componentes/Campo';
@@ -12,7 +13,7 @@ import { Button } from '@/componentes/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { Espera } from '@/componentes/resposta/Espera';
 
-type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
+type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'competencias' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
 
 const total = (no: NoDaArvore): number => 1 + no.filhas.reduce((n, f) => n + total(f), 0);
 /** Uma árvore grande abre só até a segunda linha de baixo; uma pequena abre inteira. */
@@ -65,7 +66,6 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
   const linha = (no: NoDaArvore, profundidade: number) => {
     const aberta = !recolhidas.has(no.id);
     const temFilhas = no.filhas.length > 0;
-    const podeMexer = no.podeEditar || no.podeReorganizar;
     return (
       <li key={no.id} data-sigla={no.sigla}>
         <div className="group flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md py-1.5 pr-1 pl-1 hover:bg-fundo/70">
@@ -82,21 +82,21 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
             <span className="text-apoio text-apagado" title={`${lotados(no.ligados.militaresHoje)} aqui`}>{lotados(no.ligados.militaresNaArvore)}</span>
           )}
           {no.ate && <span className="text-apoio text-alerta">{`até ${no.ate.split('-').reverse().join('/')}`}</span>}
-          {podeMexer ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="discreto" size="icon-sm" className="ml-auto" aria-label={`Ações de ${no.sigla}`}><Ellipsis aria-hidden className="size-4" /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-48">
-                {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'nova', no })}>Nova unidade abaixo</DropdownMenuItem>}
-                {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'renomear', no })}>Renomear</DropdownMenuItem>}
-                {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'endereco', no })}>Endereço</DropdownMenuItem>}
-                {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'mover', no })}>Mover para…</DropdownMenuItem>}
-                {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'extinguir', no })}>Extinguir</DropdownMenuItem>}
-                {no.podeReorganizar && semNadaLigado(no) && <DropdownMenuItem variant="destructive" onSelect={() => setAcao({ qual: 'excluir', no })}>Excluir</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : <span aria-hidden className="ml-auto" />}
+          {/* o menu é de todos: as competências também se leem (a lista sem os botões); o resto só aparece para quem pode */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="discreto" size="icon-sm" className="ml-auto" aria-label={`Ações de ${no.sigla}`}><Ellipsis aria-hidden className="size-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'nova', no })}>Nova unidade abaixo</DropdownMenuItem>}
+              {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'renomear', no })}>Renomear</DropdownMenuItem>}
+              {no.podeEditar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'endereco', no })}>Endereço</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => setAcao({ qual: 'competencias', no })}>Competências</DropdownMenuItem>
+              {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'mover', no })}>Mover para…</DropdownMenuItem>}
+              {no.podeReorganizar && <DropdownMenuItem onSelect={() => setAcao({ qual: 'extinguir', no })}>Extinguir</DropdownMenuItem>}
+              {no.podeReorganizar && semNadaLigado(no) && <DropdownMenuItem variant="destructive" onSelect={() => setAcao({ qual: 'excluir', no })}>Excluir</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         {temFilhas && aberta && (
           <ul aria-label={`Dentro de ${no.sigla}`} className="ml-4 border-l border-linha pl-2">
@@ -119,6 +119,7 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
       {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'renomear' && <RenomearUnidade no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'endereco' && <EnderecoDaUnidade no={acao.no} aoFechar={() => setAcao(null)} />}
+      {acao?.qual === 'competencias' && <CompetenciasDaUnidade no={acao.no} arvore={arvore} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'mover' && <MoverUnidade no={acao.no} arvore={arvore} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'extinguir' && <ExtinguirUnidade no={acao.no} aoFechar={() => setAcao(null)} />}
       {acao?.qual === 'excluir' && <ExcluirUnidade no={acao.no} aoFechar={() => setAcao(null)} />}

@@ -275,11 +275,10 @@ export type FichaMilitar = LinhaMilitar & {
   /** Categorias que vêm pela hierarquia (com D: C e B), além das da carteira. */
   cnhPorHierarquia: string[];
   /**
-   * O que quem pede pode editar: `peculio` (identificação, dados pessoais, contato, comportamento, afastamentos e a lotação) é de quem tem papel numa
-   * unidade acima da lotação do militar; `escala` (as habilitações: motorista e CNH) é de quem tem papel na lotação ou acima. Equipe, jornada e voluntário JES são do Pecúlio (6.32).
-   * `unidadeDeCima` é a sigla da unidade acima da lotação que cuida do Pecúlio (a mais próxima que não é divisão: o grupamento), para a tela dizer com quem falar.
+   * O que quem pede pode editar: `peculio` (identificação, dados pessoais, contato, comportamento, afastamentos e a lotação) é de quem cuida do Pecúlio do militar (a competência
+   * Pecúlio, 6.93); `escala` (as habilitações: motorista e CNH) é de quem tem papel na lotação ou acima. Equipe, jornada e voluntário JES são do Pecúlio (6.32).
    */
-  podeEditar: { peculio: boolean; escala: boolean; unidadeDeCima: string | null };
+  podeEditar: { peculio: boolean; escala: boolean };
   /** Os períodos de lotação + equipe + jornada, do mais novo para o mais velho. */
   rastreio: {
     id: string;

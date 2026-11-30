@@ -171,25 +171,13 @@ describe('/api/eu do quinto nível', () => {
   });
 });
 
-describe('os avisos do Pecúlio citam a unidade logo acima (6.25)', () => {
-  it('o auxiliar de uma seção que está numa divisão lê "no DivOp" (a unidade logo acima) no aviso do campo, na ficha e na importação', async () => {
+describe('o Pecúlio pela competência (6.93)', () => {
+  it('o auxiliar de uma seção que está numa divisão edita o Pecúlio da própria seção, e não o de uma seção que não é a dele', async () => {
     const m = await novoMilitar(sb1);
-    const campo = await api.pedir('escalante', 'PATCH', `/api/militares/${m}`, { nomeCompleto: 'Outro Nome Completo' });
-    expect(campo.status).toBe(403);
-    expect((await campo.json()).erro).toBe('Este campo é alterado por quem tem nível de acesso no DivOp.');
-    expect((await (await api.pedir('escalante', 'GET', `/api/militares/${m}`)).json()).podeEditar.unidadeDeCima).toBe('DivOp');
-    const importar = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [['MATRÍCULA'], ['990753-3']] })));
-    expect(importar.status).toBe(403);
-    expect((await importar.json()).erro).toBe('A importação do Pecúlio é de quem tem nível de acesso no DivOp.');
-  });
-
-  it('a seção direto no grupamento continua citando o 2º GB', async () => {
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m}`, { nomeCompleto: 'Outro Nome Completo' })).status).toBe(200);
     const sb3 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB'")).rows[0]!.id;
     const auxiliar = await entrarComo(api, { matricula: '990764-4', nome: 'AUXSB3', nivel: { papel: 'escalante', unidadeId: sb3 } });
-    const m = await novoMilitar(sb3);
-    const r = await auxiliar.pedir('PATCH', `/api/militares/${m}`, { nomeCompleto: 'Outro Nome Completo' });
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Este campo é alterado por quem tem nível de acesso no 2º GB.');
+    expect((await auxiliar.pedir('PATCH', `/api/militares/${m}`, { nomeCompleto: 'Nome de Outra Seção' })).status).toBe(403);
   });
 
   it('quem cuida do Pecúlio da divisão (o quinto nível) altera o campo de um militar de uma seção de dentro', async () => {

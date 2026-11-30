@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, type Assunto, type AssuntoDaUnidade, type UnidadeDeTrabalho } from 'contratos';
 import { esquecerUnidadeDaAba } from '@/lib/unidade-de-trabalho';
 import { emLaboratorio, marcarEncerrado, sairDoModo } from '@/laboratorio/modo';
 import { buscar, ErroApi, SEM_CONEXAO } from './cliente';
@@ -24,6 +24,8 @@ export interface EuDaApi {
   nivelSoEmUnidadeExtinta: boolean;
   /** Os meses (aaaa-mm), do atual em diante, em que a coleta do voluntariado está aberta na seção da pessoa (7.1); a API sempre manda, mas as respostas antigas não têm. */
   coletasAbertas?: string[];
+  /** Os assuntos de que a pessoa cuida, por unidade em que tem nível de acesso (6.93); a API sempre manda, mas as respostas antigas não têm (valem os três para cada nível, a carga da 0061). */
+  assuntos?: AssuntoDaUnidade[];
 }
 
 /**
@@ -59,6 +61,32 @@ export async function buscarEu(): Promise<EuDaApi | null> {
 }
 
 export const consultaEu = queryOptions({ queryKey: ['eu'], queryFn: buscarEu, staleTime: 60_000 });
+
+/** Os assuntos da pessoa; sem eles (resposta antiga), os três em cada unidade em que ela tem nível de acesso, com a própria árvore como alcance. */
+export function assuntosDe(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>): AssuntoDaUnidade[] {
+  if (eu.assuntos) return eu.assuntos;
+  return eu.papeis.flatMap((p) => {
+    const caminho = eu.unidades.find((u) => u.id === p.unidadeId)?.caminho ?? [p.unidadeSigla];
+    return ASSUNTOS.map((assunto) => ({ unidadeId: p.unidadeId, assunto, alcanceUnidadeId: p.unidadeId, alcanceCaminho: caminho }));
+  });
+}
+
+/**
+ * A pessoa cuida do assunto? Sem `unidadeId`, em alguma unidade em que tem nível de acesso (decide se o módulo aparece). Com ele, numa unidade que está no alcance de algum assunto dela (a
+ * árvore da unidade do alcance, como na API). Quem decide é a competência (6.93), e não o nível de acesso: o nível diz em que unidade, a competência diz sobre o quê e sobre quem.
+ */
+export function temAssunto(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>, assunto: Assunto, unidadeId?: string): boolean {
+  const meus = assuntosDe(eu).filter((a) => a.assunto === assunto);
+  if (unidadeId === undefined) return meus.length > 0;
+  const alvo = eu.unidades.find((u) => u.id === unidadeId)?.caminho;
+  if (!alvo) return false;
+  return meus.some((a) => a.alcanceCaminho.length <= alvo.length && a.alcanceCaminho.every((sigla, i) => alvo[i] === sigla));
+}
+
+/** A unidade `u` está no alcance do Pecúlio da pessoa (a árvore da unidade do alcance de algum assunto Pecúlio dela)? */
+export function noAlcanceDoPeculio(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>, u: { caminho: string[] }): boolean {
+  return assuntosDe(eu).some((a) => a.assunto === 'peculio' && a.alcanceCaminho.length <= u.caminho.length && a.alcanceCaminho.every((sigla, i) => u.caminho[i] === sigla));
+}
 
 export const ehAdministrador = (eu: EuDaApi) => eu.papeis.some((p) => p.papel === 'administrador');
 export const ehMilitarComum = (eu: EuDaApi) => eu.papeis.length === 0;

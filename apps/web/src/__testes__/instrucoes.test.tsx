@@ -299,6 +299,6 @@ describe('o painel (6.88)', () => {
   it('o painel é de quem escala: o militar comum vê a frase', async () => {
     api({}, COMUM);
     abrir('/instrucoes/painel');
-    expect(await screen.findByText('O painel é dos auxiliares administrativos e gestores.')).toBeInTheDocument();
+    expect(await screen.findByText('O painel é de quem cuida da Instrução da unidade.')).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AlteracaoDeTipoDeUnidade, AlteracaoDeUnidade, EfeitoDeMover, EnderecoDaUnidade, EnderecoDaUnidadeNaTela, NoDaArvore, NovaUnidade, NovoTipoDeUnidade, TipoDeUnidadeComUso } from 'contratos';
+import type { AlteracaoDeCompetencia, AlteracaoDeTipoDeUnidade, CompetenciaDaUnidade, ListaDeCompetencias, NovaCompetencia, AlteracaoDeUnidade, EfeitoDeMover, EnderecoDaUnidade, EnderecoDaUnidadeNaTela, NoDaArvore, NovaUnidade, NovoTipoDeUnidade, TipoDeUnidadeComUso } from 'contratos';
 import { pedir } from './cliente';
 
 /** A árvore de unidades a partir de `raiz`; sem ela, a API devolve a mais alta em que a pessoa tem nível de acesso. */
@@ -25,3 +25,10 @@ export const excluirTipoDeUnidade = (id: string) => pedir<null>('DELETE', `/api/
 export const consultaEnderecoDaUnidade = (id: string) => queryOptions({ queryKey: ['estrutura', 'endereco', id], queryFn: () => pedir<EnderecoDaUnidadeNaTela>('GET', `/api/unidades/${id}/endereco`), staleTime: 0 });
 export const gravarEnderecoDaUnidade = (id: string, d: EnderecoDaUnidade) => pedir<EnderecoDaUnidadeNaTela>('PUT', `/api/unidades/${id}/endereco`, d);
 export const tirarEnderecoDaUnidade = (id: string) => pedir<EnderecoDaUnidadeNaTela>('DELETE', `/api/unidades/${id}/endereco`);
+
+/** As competências da unidade (6.93): as próprias e as herdadas de cima, e se quem olha pode mudá-las. */
+export const consultaCompetencias = (unidadeId: string) =>
+  queryOptions({ queryKey: ['estrutura', 'competencias', unidadeId], queryFn: () => pedir<ListaDeCompetencias>('GET', `/api/unidades/${unidadeId}/competencias`), staleTime: 0 });
+export const criarCompetencia = (unidadeId: string, d: NovaCompetencia) => pedir<CompetenciaDaUnidade>('POST', `/api/unidades/${unidadeId}/competencias`, d);
+export const alterarCompetencia = (id: string, d: AlteracaoDeCompetencia) => pedir<CompetenciaDaUnidade>('PATCH', `/api/competencias/${id}`, d);
+export const excluirCompetencia = (id: string) => pedir<null>('DELETE', `/api/competencias/${id}`);

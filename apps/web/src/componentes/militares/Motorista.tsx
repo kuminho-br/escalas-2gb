@@ -77,7 +77,7 @@ export function Motorista({ ficha }: { ficha: FichaMilitar }) {
 
   return (
     <Secao titulo="Habilitações">
-      {!podeEditar && <DonoDoBloco unidadeDeCima={ficha.podeEditar.unidadeDeCima} />}
+      {!podeEditar && <DonoDoBloco texto="Você não tem nível de acesso sobre este militar." />}
       <fieldset className="grid gap-3" disabled={!podeEditar}>
         <legend className="mb-2 text-sm">Está no quadro de motoristas?</legend>
         <div className="flex gap-4 text-sm">

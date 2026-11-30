@@ -20,7 +20,7 @@ const LISTA = [
 ];
 const FICHA: FichaMilitar = {
   ...linha({ motorista: 'D' }),
-  podeEditar: { peculio: true, escala: true, unidadeDeCima: '2º GB' },
+  podeEditar: { peculio: true, escala: true },
   postoGradId: 'p-sd', veDadosRestritos: true, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'João da Silva Andrade', sexo: 'M', nascimento: { dia: 15, mes: 3 }, telefone: '(81) 99999-0000', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamentoBoletim: 'BG 01/2026', antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: true, cnh: ['D'], cnhPorHierarquia: ['C', 'B'],
   rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
   afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't-ferias', inicio: '2026-12-01', fim: '2026-12-10', motivo: null, boletim: null }],
@@ -701,8 +701,8 @@ describe('ficha ampliada (fase 5)', () => {
   const comFicha = (extra: Partial<FichaMilitar> = {}, rotas: Parameters<typeof simularApi>[0] = {}) =>
     api({ 'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, ...extra } }, [PATCH]: { status: 200, corpo: FICHA }, ...rotas });
   // quem não cuida do Pecúlio não recebe o CPF, o nascimento e o endereço: as chaves ficam ausentes (a API não manda)
-  const SEM_PECULIO = { podeEditar: { peculio: false, escala: true, unidadeDeCima: '2º GB' }, veDadosRestritos: false, cpf: undefined, nascimento: undefined, endereco: undefined };
-  const FRASE = 'Este bloco é alterado por quem tem nível de acesso em 2º GB.';
+  const SEM_PECULIO = { podeEditar: { peculio: false, escala: true }, veDadosRestritos: false, cpf: undefined, nascimento: undefined, endereco: undefined };
+  const FRASE = 'Você não cuida do Pecúlio deste militar.';
 
   it('Identificação: o nome completo e o sexo aparecem e gravam só o que mudou', async () => {
     const f = comFicha();
@@ -1449,7 +1449,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
     const f = api({
       '/api/eu': { status: 200, corpo: ADMIN },
       'GET /api/unidades/u-raiz/equipes': { status: 200, corpo: [] },
-      'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rastreio: [], podeEditar: { peculio: true, escala: true, unidadeDeCima: null } } },
+      'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rastreio: [], podeEditar: { peculio: true, escala: true } } },
       'GET /api/situacoes-do-militar': { status: 200, corpo: SITUACOES },
       'GET /api/unidades-de-lotacao': { status: 200, corpo: SECOES },
       ...ARVORE,
@@ -1474,8 +1474,8 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
 describe('a ficha da escala (6.32)', () => {
   const NOMES = ['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema'];
   const secoes = () => screen.getAllByRole('heading', { level: 3 }).map((h) => NOMES.find((n) => (h.textContent ?? '').startsWith(n))).filter(Boolean);
-  const SEM_PECULIO: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: true, unidadeDeCima: '2º GB' } };
-  const SO_LEITURA: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: false, unidadeDeCima: '2º GB' } };
+  const SEM_PECULIO: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: true } };
+  const SO_LEITURA: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: false } };
 
   it('aberta pela aba Militares (sem "de"), mesmo para quem vê os dados restritos, a ficha traz só o que serve à escala, nesta ordem', async () => {
     api();
@@ -1508,7 +1508,7 @@ describe('a ficha da escala (6.32)', () => {
     api({ 'GET /api/militares/m1': { status: 200, corpo: SO_LEITURA } });
     abrir('/militares/m1');
     const bloco = within((await screen.findByRole('heading', { name: 'Habilitações' })).closest('section')!);
-    expect(bloco.getByText('Este bloco é alterado por quem tem nível de acesso em 2º GB.')).toBeInTheDocument();
+    expect(bloco.getByText('Você não tem nível de acesso sobre este militar.')).toBeInTheDocument();
     for (const radio of bloco.getAllByRole('radio')) expect(radio).toBeDisabled();
     for (const categoria of within(bloco.getByRole('group', { name: 'Categorias da CNH' })).getAllByRole('button')) expect(categoria).toBeDisabled();
     expect(bloco.queryByRole('button', { name: 'Salvar habilitações' })).toBeNull();

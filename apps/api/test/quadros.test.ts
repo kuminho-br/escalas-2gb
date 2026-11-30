@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { quadroParaOPosto } from '../src/cadastros/quadros.ts';
 import { inserir } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -28,6 +28,7 @@ const siglaDoQuadro = async (id: string | null) => (id === null ? null : (await 
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   for (const p of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from posto_grad')).rows) posto[p.sigla] = p.id;
   for (const q of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from quadro')).rows) quadro[q.sigla] = q.id;
   alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -139,7 +140,7 @@ describe('o quadro na ficha', () => {
     const f = await (await criar('990610-1', 'CAP')).json();
     const r = await situacao(f.id, { quadroId: quadro.QOA }, 'escalante');
     expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Este campo é alterado por quem tem nível de acesso no 2º GB.');
+    expect((await r.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
   });
 
   it('a linha da lista traz o quadro', async () => {
