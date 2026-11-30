@@ -1,7 +1,7 @@
 // As competências da unidade (6.93): o assunto de que ela cuida (Pecúlio, Escalas ou Instrução) e o alcance (a própria árvore ou uma unidade fixa). A competência vale para a unidade e as de baixo;
 // a mais próxima em vigor vence, sem somar. Quem tem nível de acesso na unidade recebe o assunto (`podeNoAssunto`, em acesso.ts). Quem muda as competências de uma unidade é o administrador ou
 // quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade fixa que ele mesmo alcança.
-import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Alcance, type Assunto, type CompetenciaDaUnidade } from 'contratos';
+import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Alcance, type Assunto, type CompetenciaDaUnidade, type ListaDeCompetencias } from 'contratos';
 import { Hono } from 'hono';
 import { ehAdministrador, exigirPapel, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -80,7 +80,10 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     const unidadeId = c.req.param('u');
     const negado = await exigirPapel(c, unidadeId, ['escalante', 'gestor', 'gestor_lateral', 'administrador']);
     if (negado) return negado;
-    return c.json(await competenciasDaUnidade(c.get('banco'), unidadeId, hojeRecife()));
+    const banco = c.get('banco');
+    const hoje = hojeRecife();
+    const resposta: ListaDeCompetencias = { podeMudar: await podeMudar(banco, c.get('usuarioId'), unidadeId, hoje), competencias: await competenciasDaUnidade(banco, unidadeId, hoje) };
+    return c.json(resposta);
   });
 
   r.post('/unidades/:u/competencias', async (c) => {

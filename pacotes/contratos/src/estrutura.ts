@@ -104,6 +104,9 @@ export type CompetenciaDaUnidade = {
   valeAqui: boolean;
 };
 
+/** A resposta de GET /api/unidades/:u/competencias: as competências e se quem pede pode mudá-las (o administrador e quem tem nível de gestão acima da unidade). */
+export type ListaDeCompetencias = { podeMudar: boolean; competencias: CompetenciaDaUnidade[] };
+
 /** Sem `alcance`, vale a unidade assessorada (a primeira acima cujo tipo aparece na lotação), como alcance fixo. */
 export const NovaCompetencia = z
   .object({

@@ -94,10 +94,10 @@ describe('a árvore de unidades (6.25)', () => {
     comEstrutura();
     abrir('/estrutura');
     await abrirMenu('2º GB');
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Competências']);
     await userEvent.keyboard('{Escape}');
     await abrirMenu('DivOp');
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Mover para…', 'Extinguir', 'Excluir']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Competências', 'Mover para…', 'Extinguir', 'Excluir']);
   });
 
   it('"Excluir" só aparece quando não há nada ligado: com histórico, só "Extinguir"', async () => {
@@ -105,7 +105,7 @@ describe('a árvore de unidades (6.25)', () => {
     abrir('/estrutura');
     for (const sigla of ['1ª SB', 'DA']) {
       await abrirMenu(sigla);
-      expect(screen.getAllByRole('menuitem').map((m) => m.textContent), sigla).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Mover para…', 'Extinguir']);
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent), sigla).toEqual(['Nova unidade abaixo', 'Renomear', 'Endereço', 'Competências', 'Mover para…', 'Extinguir']);
       await userEvent.keyboard('{Escape}');
     }
   });
@@ -341,11 +341,12 @@ describe('quem vê o módulo Estrutura (6.26)', () => {
 });
 
 describe('o auxiliar na Estrutura (6.25)', () => {
-  it('o auxiliar vê a árvore sem nenhum menu de ações', async () => {
+  it('o auxiliar vê a árvore e, no menu, só as Competências (para ler)', async () => {
     comEstrutura({}, EU_EXEMPLO, no('u-1sb', '1ª SB', '1ª Seção', 'secao', { podeEditar: false, podeReorganizar: false }));
     abrir('/estrutura');
     await screen.findByRole('list', { name: 'Estrutura de 1ª SB' });
-    expect(screen.queryByRole('button', { name: /Ações de/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Ações de 1ª SB' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Competências']);
     expect(screen.getByText(/Você só consulta/)).toBeInTheDocument();
   });
 

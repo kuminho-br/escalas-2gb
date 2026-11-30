@@ -1,4 +1,4 @@
-import type { CompetenciaDaUnidade } from 'contratos';
+import type { ListaDeCompetencias } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { alcanceDe, competenciaEmVigor } from '../src/cadastros/competencias.ts';
 import { hojeRecife } from '../src/datas.ts';
@@ -95,7 +95,7 @@ describe('as rotas das competências', () => {
   it('a lista traz as próprias e as herdadas, com a origem', async () => {
     const r = await lista('admin', u.spt);
     expect(r.status).toBe(200);
-    const itens = (await r.json()) as CompetenciaDaUnidade[];
+    const itens = ((await r.json()) as ListaDeCompetencias).competencias;
     const propriasDaSpt = itens.filter((c) => c.propria);
     expect(propriasDaSpt.map((c) => c.assunto).sort()).toEqual(['escalas', 'instrucao', 'peculio']);
     const herdada = itens.find((c) => !c.propria && c.assunto === 'instrucao')!;
@@ -108,7 +108,11 @@ describe('as rotas das competências', () => {
   it('só quem edita a estrutura cria competência: o administrador e o gestor ACIMA da unidade', async () => {
     const corpo = { assunto: 'escalas', alcance: 'propria_arvore', desde: '2026-01-01' };
     // o escalante da 1ª SB lê a lista, mas não cria
-    expect((await lista('escalante', api.ids.secao)).status).toBe(200);
+    const doEscalante = await lista('escalante', api.ids.secao);
+    expect(doEscalante.status).toBe(200);
+    expect(((await doEscalante.json()) as ListaDeCompetencias).podeMudar).toBe(false);
+    expect(((await (await lista('gestorGb', api.ids.secao)).json()) as ListaDeCompetencias).podeMudar).toBe(true);
+    expect(((await (await lista('gestorGb', api.ids.gb)).json()) as ListaDeCompetencias).podeMudar).toBe(false);
     expect((await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/competencias`, corpo)).status).toBe(403);
     // o militar comum nem lê
     expect((await lista('semPapel', api.ids.secao)).status).toBe(403);
