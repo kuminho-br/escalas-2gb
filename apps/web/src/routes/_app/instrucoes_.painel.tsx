@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ehGestorNaUnidade, ehMilitarComum } from '@/api/eu';
+import { ehGestorNaUnidade, temAssunto } from '@/api/eu';
 import { PainelDaSemana } from '@/componentes/instrucoes/PainelDaSemana';
 import { Moldura } from '@/componentes/Moldura';
 import { segundaDaSemana } from '@/lib/instrucoes';
@@ -16,7 +16,7 @@ function Painel() {
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
   const semana = segundaDaSemana(busca.semana ?? hoje());
-  if (ehMilitarComum(eu)) return <Moldura titulo="Painel das instruções"><p className="max-w-xl text-apagado">O painel é dos auxiliares administrativos e gestores.</p></Moldura>;
+  if (!temAssunto(eu, 'instrucao', eu.unidade.id)) return <Moldura titulo="Painel das instruções"><p className="max-w-xl text-apagado">O painel é de quem cuida da Instrução da unidade.</p></Moldura>;
   return (
     <Moldura titulo="Painel das instruções">
       <PainelDaSemana unidadeId={eu.unidade.id} semana={semana} aoMudarSemana={(s) => void navigate({ search: { semana: s }, replace: true })} podeRegistrarLeitura={ehGestorNaUnidade(eu) && !eu.soConsulta} />

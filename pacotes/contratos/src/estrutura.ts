@@ -75,6 +75,12 @@ export const ASSUNTOS = ['peculio', 'escalas', 'instrucao'] as const;
 export type Assunto = (typeof ASSUNTOS)[number];
 /** Como o assunto aparece na tela. */
 export const NOME_DO_ASSUNTO: Record<Assunto, string> = { peculio: 'Pecúlio', escalas: 'Escalas', instrucao: 'Instrução' };
+/**
+ * Um assunto de que a pessoa cuida (6.93), numa unidade em que ela tem nível de acesso e que tem a competência em vigor (a própria ou a herdada). `alcanceUnidadeId` é a unidade cuja árvore é o alcance
+ * (a própria unidade, na própria árvore, ou a unidade fixa) e `alcanceCaminho`, as siglas dela da raiz até ela. O `/api/eu` traz a lista; o site decide os módulos por ela.
+ */
+export type AssuntoDaUnidade = { unidadeId: string; assunto: Assunto; alcanceUnidadeId: string; alcanceCaminho: string[] };
+
 /** A recusa de quem não cuida do Pecúlio do militar (ou da unidade). */
 export const MSG_SEM_PECULIO = 'Você não cuida do Pecúlio deste militar.';
 export const ALCANCES = ['propria_arvore', 'unidade_fixa'] as const;

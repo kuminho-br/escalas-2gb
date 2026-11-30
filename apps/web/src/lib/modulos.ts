@@ -21,7 +21,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { ehGestorNaUnidade, ehMilitarComum, type Eu, type EuDaApi } from '@/api/eu';
+import { ehGestorNaUnidade, ehMilitarComum, temAssunto, type Eu, type EuDaApi } from '@/api/eu';
 import { emLaboratorio } from '@/laboratorio/modo';
 import { mesPorExtenso } from '@/lib/saudacao';
 
@@ -65,8 +65,8 @@ export const MODULOS: Modulo[] = [
     situacao: (eu, agora) => `Escalas de ${mesPorExtenso(agora)}${eu.soConsulta ? ', só para ver' : ''}`,
     rota: '/grade',
     icone: LayoutGrid,
-    // quem não tem nível de acesso mas vê a escala em montagem de alguma unidade (as camadas de visão) também a abre, só para consulta
-    ve: (eu) => temPapel(eu) || eu.unidadesSoConsulta.length > 0,
+    // quem cuida do assunto Escalas (a competência) abre a Confecção; quem não tem nível de acesso mas vê a escala em montagem de alguma unidade (as camadas de visão) também a abre, só para consulta
+    ve: (eu) => temAssunto(eu, 'escalas') || eu.unidadesSoConsulta.length > 0,
     itens: [
       [
         { nome: 'Grade geral', icone: LayoutGrid, para: '/grade' },
@@ -89,20 +89,20 @@ export const MODULOS: Modulo[] = [
       { nome: 'Configurações da escala', icone: Settings, para: '/configuracoes-da-escala' },
     ],
   },
-  // o Pecúlio é do militar com conta, e a Consulta de militares é uma tela dele (entrega 6.26): quem não tem nível de acesso entra direto na Consulta e vê só ela
-  // no trilho; quem tem nível vê a lista do Pecúlio e a Consulta
+  // o Pecúlio é do militar com conta, e a Consulta de militares é uma tela dele (entrega 6.26): quem não cuida do assunto Pecúlio entra direto na Consulta e vê só ela
+  // no trilho; quem cuida vê a lista do Pecúlio e a Consulta
   {
     id: 'peculio',
     nome: 'Pecúlio Geral',
-    situacao: (eu) => (temPapel(eu) ? 'Contatos e cadastros' : 'Pesquisar militares'),
+    situacao: (eu) => (temAssunto(eu, 'peculio') ? 'Contatos e cadastros' : 'Pesquisar militares'),
     rota: '/peculio',
-    rotaDe: (eu) => (temPapel(eu) ? '/peculio' : '/peculio/pesquisar'),
+    rotaDe: (eu) => (temAssunto(eu, 'peculio') ? '/peculio' : '/peculio/pesquisar'),
     icone: Contact,
     ve: () => true,
     itens: [[
-      { nome: 'Pecúlio da unidade', icone: Contact, para: '/peculio', ve: temPapel, exato: true },
+      { nome: 'Pecúlio da unidade', icone: Contact, para: '/peculio', ve: (eu) => temAssunto(eu, 'peculio'), exato: true },
       { nome: 'Pesquisar militares', icone: Search, para: '/peculio/pesquisar' },
-      { nome: 'Aniversários', icone: Cake, para: '/peculio/aniversarios', ve: temPapel },
+      { nome: 'Aniversários', icone: Cake, para: '/peculio/aniversarios', ve: (eu) => temAssunto(eu, 'peculio') },
     ]],
   },
   // a árvore de unidades (entrega 6.26): quem tem nível de acesso a vê; só quem tem poder sobre ela a edita (cada unidade diz o que a pessoa pode fazer)
@@ -126,7 +126,7 @@ export const MODULOS: Modulo[] = [
       { nome: 'Escalas', icone: Layers, para: '/escalas-da-corporacao' },
     ]],
   },
-  // as Instruções (6.88): nascem no Laboratório, para o militar com conta. "Esta semana" é de todos; o cronograma é da gestão da unidade e o painel, de quem escala
+  // as Instruções (6.88): nascem no Laboratório, para o militar com conta. "Esta semana" é de todos; o cronograma é da gestão da unidade (a linha) e o painel e o registro, de quem cuida do assunto Instrução
   {
     id: 'instrucoes',
     nome: 'Instruções',
@@ -136,9 +136,9 @@ export const MODULOS: Modulo[] = [
     ve: (eu) => emLaboratorio() && Boolean(eu.militar),
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
-      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu) => temPapel(eu) },
+      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu) => temAssunto(eu, 'instrucao') },
       { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
-      { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temPapel(eu) },
+      { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
     ]],
   },
   { id: 'minha-ficha', nome: 'Minha ficha', situacao: () => 'Seus dados e o seu telefone', rota: '/minha-ficha', icone: UserRound, ve: () => true, itens: [] },

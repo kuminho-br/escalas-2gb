@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-
 import { JustificarPassado } from '@/componentes/JustificarPassado';
 import { PesquisaDoPeculio } from '@/componentes/peculio/EstadoDaPesquisa';
 import { useEffect, useRef, useState } from 'react';
-import { consultaEu, ehMilitarComum, type Eu } from '@/api/eu';
+import { consultaEu, temAssunto, type Eu } from '@/api/eu';
 import { ProvedorDeAjuda } from '@/componentes/ajuda/ProvedorDeAjuda';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
 import { Topo } from '@/componentes/Topo';
@@ -33,11 +33,11 @@ export const Route = createFileRoute('/_app')({
     // quem abre o endereço de um módulo que não vê volta ao início, com o aviso (a barreira é só da tela; a API confere o papel de qualquer jeito)
     const modulo = moduloDoEndereco(location.pathname, location.search as Record<string, unknown>);
     if (modulo && !modulo.ve(eu)) throw redirect({ to: '/', search: { aviso: 'outro-papel' } });
-    // o Pecúlio é de todos, mas a lista do Pecúlio (e a ficha aberta por ela) é de quem tem nível de acesso: quem não tem só tem a Consulta
+    // o Pecúlio é de todos, mas a lista do Pecúlio (e a ficha aberta por ela) é de quem cuida do assunto Pecúlio: quem não cuida só tem a Consulta
     const primeiro = (location.pathname.split('/')[1] ?? '').toLowerCase();
-    // quem não tem nível de acesso só abre a pesquisa e a ficha de consulta dentro dele (a lista da unidade e os aniversários são de quem tem nível); /consulta redireciona
+    // quem não cuida do Pecúlio só abre a pesquisa e a ficha de consulta dentro dele (a lista da unidade e os aniversários são de quem cuida); /consulta redireciona
     const segundo = (location.pathname.split('/')[2] ?? '').toLowerCase();
-    if (modulo?.id === 'peculio' && primeiro !== 'consulta' && ehMilitarComum(eu) && !['pesquisar', 'militar'].includes(segundo)) throw redirect({ to: '/', search: { aviso: 'outro-papel' } });
+    if (modulo?.id === 'peculio' && primeiro !== 'consulta' && !temAssunto(eu, 'peculio') && !['pesquisar', 'militar'].includes(segundo)) throw redirect({ to: '/', search: { aviso: 'outro-papel' } });
     // numa unidade só de consulta a Confecção abre só nas telas de leitura: as outras (Militares, Turnos, Escalas, Feriados, Escala dos oficiais, Configurações) levam à Grade geral
     if (eu.soConsulta && modulo?.id === 'escalas' && !TELAS_DE_LEITURA.has((location.pathname.split('/')[1] ?? '').toLowerCase())) throw redirect({ to: '/grade' });
     return { eu };

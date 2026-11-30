@@ -1,7 +1,7 @@
 // As rotas das instruções (6.88): o cronograma e o material (a gestão da unidade), o depósito de arquivos, a leitura (cada militar, ou a gestão por ele) e a função do adjunto de dia.
 import { AlteracaoDaInstrucao, ConfigDoAdjuntoNova, Data, Id, LeituraPorOutro, MaterialNovo, NovaInstrucao, NovoRegistroDoAdjunto } from 'contratos';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirPapel, exigirSessao, GESTAO, podeNoAssunto, temPapel, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -249,6 +249,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const unidadeId = c.req.param('u');
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
+    // quem lê o painel cuida da Instrução da unidade (a competência); gerir as instruções (criar, o cronograma, a configuração) continua sendo da linha
+    if (!(await podeNoAssunto(dep.banco, c.get('usuarioId'), 'instrucao', { unidadeId }, hojeRecife()))) return c.json({ erro: 'Você não cuida da Instrução desta unidade.' }, 403);
     const semana = c.req.query('semana') ?? hojeRecife();
     if (!DATA.test(semana)) return c.json({ erro: 'Semana inválida.' }, 400);
     return c.json(await painelDaSemana(dep.banco, unidadeId, semana));
