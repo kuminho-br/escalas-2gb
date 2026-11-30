@@ -26,6 +26,18 @@ describe('temAssunto', () => {
     expect(temAssunto(eu, 'peculio', 'u-outra')).toBe(false);
   });
 
+  it('com a unidade, vale o alcance da competência: um alcance fixo em outra unidade não cobre a de trabalho', () => {
+    const fixa = { unidadeId: 'u-1sb', assunto: 'instrucao' as const, alcanceUnidadeId: 'u-gb', alcanceCaminho: GB.caminho };
+    const eu = { ...comAssuntos([fixa]), unidades: [GB, SB] };
+    // a competência da 1ª SB aponta para o 2º GB: o alcance é o 2º GB inteiro
+    expect(temAssunto(eu, 'instrucao', 'u-gb')).toBe(true);
+    expect(temAssunto(eu, 'instrucao', 'u-1sb')).toBe(true);
+    // um alcance fixo fora da árvore dela (na DIM) não cobre a 1ª SB
+    const naDim = { ...fixa, alcanceUnidadeId: 'u-dim', alcanceCaminho: ['CBMPE', 'DGO', 'DIM'] };
+    expect(temAssunto({ ...eu, assuntos: [naDim] }, 'instrucao', 'u-1sb')).toBe(false);
+    expect(temAssunto({ ...eu, assuntos: [naDim] }, 'instrucao')).toBe(true);
+  });
+
   it('uma resposta antiga, sem os assuntos, vale os três para cada nível de acesso (a carga da 0061)', () => {
     const antiga: EuDaApi = { ...EU_EXEMPLO };
     expect(temAssunto(antiga, 'peculio')).toBe(true);
@@ -49,9 +61,9 @@ describe('os módulos pelo assunto', () => {
     expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'minha-ficha', 'peculio', 'visualizacao']);
     expect(ve('peculio', 'Pesquisar militares', comum)).toBe(true);
     expect(ve('peculio', 'Pecúlio da unidade', comum)).toBe(false);
-    // a Confecção de escalas só abre para quem tem o assunto Escalas (ou vê uma escala em montagem)
-    expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([A('u-1sb', 'escalas')]))).toBe(true);
-    expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([A('u-1sb', 'peculio')]))).toBe(false);
+    // gerir as escalas é da linha: a Confecção abre pelo nível de acesso, qualquer que seja o assunto (o assunto Escalas entra na 6.95)
+    expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([A('u-1sb', 'peculio')]))).toBe(true);
+    expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([], { papeis: [] }))).toBe(false);
   });
 
   it('o Painel e o Registrar das instruções aparecem para quem tem o assunto Instrução', () => {

@@ -17,6 +17,7 @@ const MSG_SEM_ACIMA = 'Só o administrador e quem tem nível de gestão numa uni
 const MSG_FORA_DO_ALCANCE = 'Escolha uma unidade que você mesmo alcança.';
 const MSG_NAO_ENCONTRADA = 'Competência não encontrada.';
 const MSG_SEM_UNIDADE = 'Escolha a unidade do alcance.';
+const MSG_EXTINTA = 'Esta unidade foi extinta.';
 const msgSobreposta = (assunto: Assunto) => `Esta unidade já tem uma competência de ${NOME_DO_ASSUNTO[assunto]} nesse período.`;
 
 type Linha = {
@@ -70,7 +71,18 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
   /** O alcance fixo tem de existir e estar ao alcance de quem o aponta. Devolve a resposta de erro. */
   const conferirAlvo = async (c: Parameters<typeof exigirPapel>[0], alvoId: string, hoje: string) => {
     const banco = c.get('banco');
-    if (!UUID.test(alvoId) || !(await banco.query('select 1 from unidade where id = $1', [alvoId])).rows.length) return c.json({ erro: MSG_SEM_UNIDADE, campos: { alcanceUnidadeId: MSG_SEM_UNIDADE } }, 400);
+    const alvo = UUID.test(alvoId) ? (await banco.query<{ extinta: boolean }>('select (ate is not null and ate < $2::date) as extinta from unidade where id = $1', [alvoId, hoje])).rows[0] : undefined;
+    if (!alvo) return c.json({ erro: MSG_SEM_UNIDADE, campos: { alcanceUnidadeId: MSG_SEM_UNIDADE } }, 400);
+    // apontar uma unidade que já acabou não faz sentido (a competência que já apontava para ela continua valendo, pela árvore)
+    if (alvo.extinta) return c.json({ erro: MSG_EXTINTA, campos: { alcanceUnidadeId: MSG_EXTINTA } }, 400);
+    const uid = c.get('usuarioId');
+    if ((await ehAdministrador(banco, uid, hoje)) || (await temPapel(banco, uid, alvoId, GESTAO, hoje))) return null;
+    return c.json({ erro: MSG_FORA_DO_ALCANCE, campos: { alcanceUnidadeId: MSG_FORA_DO_ALCANCE } }, 403);
+  };
+
+  /** O alvo que já estava gravado: só se confere que quem edita o alcança (a unidade pode ter sido extinta depois, e a competência continua valendo). */
+  const conferirAlcanceDoGestor = async (c: Parameters<typeof exigirPapel>[0], alvoId: string, hoje: string) => {
+    const banco = c.get('banco');
     const uid = c.get('usuarioId');
     if ((await ehAdministrador(banco, uid, hoje)) || (await temPapel(banco, uid, alvoId, GESTAO, hoje))) return null;
     return c.json({ erro: MSG_FORA_DO_ALCANCE, campos: { alcanceUnidadeId: MSG_FORA_DO_ALCANCE } }, 403);
@@ -93,6 +105,8 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     const negado = await exigirPapel(c, unidadeId, ['escalante', 'gestor', 'gestor_lateral', 'administrador']);
     if (negado) return negado;
     if (!(await podeMudar(banco, c.get('usuarioId'), unidadeId, hoje))) return c.json({ erro: MSG_SEM_ACIMA }, 403);
+    // competência nova numa unidade extinta não se cria (a Estrutura também recusa); as que ela já tinha continuam valendo pela árvore
+    if ((await banco.query('select 1 from unidade where id = $1 and ate is not null and ate < $2::date', [unidadeId, hoje])).rows.length) return c.json({ erro: MSG_EXTINTA }, 409);
     const corpo = await lerCorpo(c, NovaCompetencia);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -133,11 +147,9 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     } else {
       alvo = d.alcanceUnidadeId ?? atual.alcance_unidade_id ?? (await unidadeAssessorada(banco, atual.unidade_id));
       if (!alvo) return c.json({ erro: MSG_SEM_UNIDADE, campos: { alcanceUnidadeId: MSG_SEM_UNIDADE } }, 400);
-      // só se confere o alvo quando ele muda: o que já está gravado não trava uma edição das datas
-      if (alvo !== atual.alcance_unidade_id) {
-        const fora = await conferirAlvo(c, alvo, hoje);
-        if (fora) return fora;
-      }
+      // o alvo se confere sempre (o gestor não reativa nem muda as datas de um alcance que ele mesmo não alcança); o administrador passa
+      const fora = alvo === atual.alcance_unidade_id ? await conferirAlcanceDoGestor(c, alvo, hoje) : await conferirAlvo(c, alvo, hoje);
+      if (fora) return fora;
     }
     const novo: Dados = { ...atual, alcance, alcance_unidade_id: alvo, desde: d.desde ?? atual.desde, ate: d.ate !== undefined ? d.ate : atual.ate };
     if (novo.ate !== null && novo.ate < novo.desde) return c.json({ erro: 'O fim não pode ser antes do início.', campos: { ate: 'O fim não pode ser antes do início.' } }, 400);

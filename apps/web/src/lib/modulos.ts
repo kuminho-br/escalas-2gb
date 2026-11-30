@@ -65,8 +65,8 @@ export const MODULOS: Modulo[] = [
     situacao: (eu, agora) => `Escalas de ${mesPorExtenso(agora)}${eu.soConsulta ? ', só para ver' : ''}`,
     rota: '/grade',
     icone: LayoutGrid,
-    // quem cuida do assunto Escalas (a competência) abre a Confecção; quem não tem nível de acesso mas vê a escala em montagem de alguma unidade (as camadas de visão) também a abre, só para consulta
-    ve: (eu) => temAssunto(eu, 'escalas') || eu.unidadesSoConsulta.length > 0,
+    // gerir as escalas da unidade é da linha (o nível de acesso); o assunto Escalas (o efetivo do alcance) entra na 6.95. Quem não tem nível de acesso mas vê a escala em montagem de alguma unidade (as camadas de visão) também a abre, só para consulta
+    ve: (eu) => temPapel(eu) || eu.unidadesSoConsulta.length > 0,
     itens: [
       [
         { nome: 'Grade geral', icone: LayoutGrid, para: '/grade' },

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ASSUNTOS, NOME_DO_ASSUNTO, type Alcance, type Assunto, type CompetenciaDaUnidade, type NoDaArvore, type TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
-import { alterarCompetencia, consultaCompetencias, criarCompetencia } from '@/api/estrutura';
+import { alterarCompetencia, consultaCompetencias, criarCompetencia, excluirCompetencia } from '@/api/estrutura';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
@@ -35,8 +35,8 @@ function assessoradaDe(no: NoDaArvore, itens: Item[], tipos: TipoDeUnidadeComUso
 type Valores = { assunto: Assunto; alcance: Alcance; unidade: string; desde: string; ate: string };
 
 /** Os campos da competência: o assunto (só ao criar), o alcance, a unidade fixa (escolhida na árvore) e as datas. */
-function Campos({ v, mudar, criando, unidades, todas, campos, prefixo }: {
-  v: Valores; mudar: (p: Partial<Valores>) => void; criando: boolean; unidades: UnidadeDaArvore[]; todas: UnidadeDaArvore[]; campos: Record<string, string>; prefixo: string;
+function Campos({ v, mudar, criando, unidades, todas, campos, prefixo, foco = false }: {
+  v: Valores; mudar: (p: Partial<Valores>) => void; criando: boolean; unidades: UnidadeDaArvore[]; todas: UnidadeDaArvore[]; campos: Record<string, string>; prefixo: string; foco?: boolean;
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -48,7 +48,7 @@ function Campos({ v, mudar, criando, unidades, todas, campos, prefixo }: {
         </Campo>
       )}
       <Campo id={`${prefixo}-alcance`} rotulo="Alcance" erro={campos.alcance}>
-        <Selecao id={`${prefixo}-alcance`} value={v.alcance} onChange={(e) => mudar({ alcance: e.target.value as Alcance })}>
+        <Selecao id={`${prefixo}-alcance`} autoFocus={foco} value={v.alcance} onChange={(e) => mudar({ alcance: e.target.value as Alcance })}>
           <option value="unidade_fixa">Uma unidade fixa</option>
           <option value="propria_arvore">A própria árvore</option>
         </Selecao>
@@ -56,7 +56,7 @@ function Campos({ v, mudar, criando, unidades, todas, campos, prefixo }: {
       {v.alcance === 'unidade_fixa' && (
         <div className="sm:col-span-2">
           <Campo id={`${prefixo}-unidade`} rotulo="Unidade do alcance" erro={campos.alcanceUnidadeId}>
-            <EscolherUnidade id={`${prefixo}-unidade`} rotulo="Unidade do alcance" unidades={unidades} todas={todas} valor={v.unidade} aoEscolher={(unidade) => mudar({ unidade })} textoVazio="A unidade que esta seção assessora" />
+            <EscolherUnidade id={`${prefixo}-unidade`} rotulo="Unidade do alcance" unidades={unidades} todas={todas} valor={v.unidade} aoEscolher={(unidade) => mudar({ unidade })} textoVazio="Escolha a unidade" />
           </Campo>
         </div>
       )}
@@ -71,20 +71,22 @@ function Campos({ v, mudar, criando, unidades, todas, campos, prefixo }: {
 }
 
 /** Uma competência na lista: o assunto, o alcance, as datas e a origem; a própria da unidade ganha "Editar" e "Encerrar" para quem muda. */
-function Linha({ k, podeMudar, aoEditar, aoEncerrar, ocupado }: { k: CompetenciaDaUnidade; podeMudar: boolean; aoEditar: () => void; aoEncerrar: () => void; ocupado: boolean }) {
+function Linha({ k, podeMudar, aoEditar, aoEncerrar, aoExcluir, ocupado }: { k: CompetenciaDaUnidade; podeMudar: boolean; aoEditar: () => void; aoEncerrar: () => void; aoExcluir: () => void; ocupado: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="font-medium">{NOME_DO_ASSUNTO[k.assunto]}</span>
       <span className="rounded border border-linha px-1.5 text-apoio text-apagado">{k.alcance === 'propria_arvore' ? 'A própria árvore' : (k.alcanceSigla ?? '—')}</span>
       <span className="text-apoio text-apagado">{k.propria ? 'desta unidade' : `vem do ${k.daUnidadeSigla}`}</span>
-      {!k.valeAqui && <span className="text-apoio text-pendencia" title="Há uma competência mais próxima do mesmo assunto: vale a mais próxima, sem somar.">não vale aqui</span>}
+      {!k.valeAqui && <span className="text-apoio text-pendencia">não vale aqui: há uma mais próxima do mesmo assunto</span>}
       <span className="basis-full text-apoio text-apagado">
         {`Desde ${dataBr(k.desde)}`}{k.ate ? ` · Até ${dataBr(k.ate)}` : ''}
       </span>
       {podeMudar && k.propria && (
         <span className="ml-auto flex gap-1">
           <Button type="button" size="sm" variant="discreto" disabled={ocupado} onClick={aoEditar}>Editar</Button>
-          {!k.ate && <Button type="button" size="sm" variant="discreto" disabled={ocupado} onClick={aoEncerrar}>Encerrar</Button>}
+          {/* a que ainda não começou não se encerra (o fim cairia antes do início): só se exclui */}
+          {!k.ate && k.desde > hoje() && <Button type="button" size="sm" variant="discreto" disabled={ocupado} onClick={aoExcluir}>Excluir</Button>}
+          {!k.ate && k.desde <= hoje() && <Button type="button" size="sm" variant="discreto" disabled={ocupado} onClick={aoEncerrar}>Encerrar</Button>}
         </span>
       )}
     </div>
@@ -168,13 +170,23 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
     }
   });
 
+  const excluir = (k: CompetenciaDaUnidade) => travar(async () => {
+    limpar();
+    try {
+      await excluirCompetencia(k.id);
+      atualizar();
+    } catch (e) {
+      registrar(e);
+    }
+  });
+
   const lista = dados.data;
   const podeMudar = lista?.podeMudar ?? false;
   return (
     <Dialog open onOpenChange={(aberto) => !aberto && aoFechar()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Competências da {no.sigla}</DialogTitle>
+          <DialogTitle>Competências de {no.sigla}</DialogTitle>
           <DialogDescription>O que esta unidade cuida e sobre quem. Vale também para as unidades de baixo, e a mais próxima de cada assunto vence.</DialogDescription>
         </DialogHeader>
         {dados.isPending && <Espera />}
@@ -184,10 +196,10 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
           <ul aria-label="Competências" className="divide-y divide-linha rounded-md border border-linha">
             {lista.competencias.map((k) => (
               <li key={k.id} className="px-3 py-2.5">
-                <Linha k={k} podeMudar={podeMudar} ocupado={salvando} aoEditar={() => abrirEdicao(k)} aoEncerrar={() => void encerrar(k)()} />
+                <Linha k={k} podeMudar={podeMudar} ocupado={salvando} aoEditar={() => abrirEdicao(k)} aoEncerrar={() => void encerrar(k)()} aoExcluir={() => void excluir(k)()} />
                 {editando === k.id && (
                   <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(k)(); }} className="mt-3 grid gap-3 border-t border-linha pt-3">
-                    <Campos v={v} mudar={mudar} criando={false} unidades={unidades} todas={todas} campos={campos} prefixo={`k-${k.id}`} />
+                    <Campos v={v} mudar={mudar} criando={false} foco unidades={unidades} todas={todas} campos={campos} prefixo={`k-${k.id}`} />
                     {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
                     <div className="flex justify-end gap-2">
                       <Button type="button" size="sm" variant="discreto" onClick={() => setEditando(null)}>Cancelar</Button>

@@ -45,7 +45,7 @@ export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId:
       titulo="Histórico de rastreio"
       recolhidaDeInicio
       resumo={resumo}
-      // alterar a situação (lotação, equipe, jornada, quadro) é de quem tem nível de acesso acima da lotação; a SB só vê o histórico
+      // alterar a situação (lotação, equipe, jornada, quadro) é de quem cuida do Pecúlio do militar
       acoes={ficha.podeEditar.peculio ? <Button size="sm" variant="secundario" onClick={() => setAlterando(true)}>Alterar situação</Button> : undefined}
     >
       <div className="@container">

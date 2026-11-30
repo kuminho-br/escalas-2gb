@@ -42,7 +42,7 @@ const abrirJanela = async () => {
   abrir('/estrutura');
   await userEvent.click(await screen.findByRole('button', { name: 'Ações de 3ª SB' }));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Competências' }));
-  return within(await screen.findByRole('dialog', { name: 'Competências da 3ª SB' }));
+  return within(await screen.findByRole('dialog', { name: 'Competências de 3ª SB' }));
 };
 
 describe('as competências na Estrutura (6.93)', () => {
@@ -62,7 +62,7 @@ describe('as competências na Estrutura (6.93)', () => {
     expect(within(itens[1]!).getByText('vem do CBMPE')).toBeInTheDocument();
     // a herdada que não vale porque há uma mais próxima
     expect(within(itens[2]!).getByText('vem do CBMPE')).toBeInTheDocument();
-    expect(within(itens[2]!).getByText('não vale aqui')).toBeInTheDocument();
+    expect(within(itens[2]!).getByText(/não vale aqui/)).toBeInTheDocument();
   });
 
   it('Nova competência vem com a unidade assessorada no alcance (a primeira acima que aparece na lotação, pulando a divisão)', async () => {
@@ -109,6 +109,24 @@ describe('as competências na Estrutura (6.93)', () => {
     await userEvent.selectOptions(within(itens[0]!).getByLabelText('Alcance'), 'propria_arvore');
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/competencias/k1')).toMatchObject({ alcance: 'propria_arvore', alcanceUnidadeId: null }));
+  });
+
+  it('a competência que ainda não começou não se encerra: só se exclui', async () => {
+    const futura = comp('k7', 'escalas', { desde: '2999-01-01' });
+    const f = api({ ...LISTA, competencias: [futura] }, { 'DELETE /api/competencias/k7': { status: 204 } });
+    const janela = await abrirJanela();
+    const item = within((await janela.findAllByRole('listitem'))[0]!);
+    expect(item.queryByRole('button', { name: 'Encerrar' })).toBeNull();
+    await userEvent.click(item.getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(f.mock.calls.some(([e, init]) => String(e).endsWith('/api/competencias/k7') && init?.method === 'DELETE')).toBe(true));
+  });
+
+  it('ao editar, o foco vai para o formulário', async () => {
+    api();
+    const janela = await abrirJanela();
+    const itens = within(await janela.findByRole('list', { name: 'Competências' })).getAllByRole('listitem');
+    await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Editar' }));
+    expect(within(itens[0]!).getByLabelText('Alcance')).toHaveFocus();
   });
 
   it('quem não edita a estrutura vê a lista sem os botões', async () => {

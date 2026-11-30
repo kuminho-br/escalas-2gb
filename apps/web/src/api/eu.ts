@@ -72,18 +72,15 @@ export function assuntosDe(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>
 }
 
 /**
- * A pessoa cuida do assunto? Sem `unidadeId`, em alguma unidade em que tem nível de acesso (decide se o módulo aparece). Com ele, numa unidade que é essa ou está acima dela (o
- * nível numa unidade vale para as de baixo, como na API). Quem decide é a competência (6.93), e não o nível de acesso: o nível diz em que unidade, a competência diz sobre o quê.
+ * A pessoa cuida do assunto? Sem `unidadeId`, em alguma unidade em que tem nível de acesso (decide se o módulo aparece). Com ele, numa unidade que está no alcance de algum assunto dela (a
+ * árvore da unidade do alcance, como na API). Quem decide é a competência (6.93), e não o nível de acesso: o nível diz em que unidade, a competência diz sobre o quê e sobre quem.
  */
 export function temAssunto(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>, assunto: Assunto, unidadeId?: string): boolean {
   const meus = assuntosDe(eu).filter((a) => a.assunto === assunto);
   if (unidadeId === undefined) return meus.length > 0;
   const alvo = eu.unidades.find((u) => u.id === unidadeId)?.caminho;
   if (!alvo) return false;
-  return meus.some((a) => {
-    const dele = eu.unidades.find((u) => u.id === a.unidadeId)?.caminho;
-    return dele !== undefined && dele.length <= alvo.length && dele.every((sigla, i) => alvo[i] === sigla);
-  });
+  return meus.some((a) => a.alcanceCaminho.length <= alvo.length && a.alcanceCaminho.every((sigla, i) => alvo[i] === sigla));
 }
 
 /** A unidade `u` está no alcance do Pecúlio da pessoa (a árvore da unidade do alcance de algum assunto Pecúlio dela)? */

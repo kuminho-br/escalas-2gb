@@ -130,6 +130,27 @@ describe('as rotas das competências', () => {
     expect(dentro.status).toBe(201);
   });
 
+  it('o gestor não reativa nem muda as datas de um alcance fixo que ele mesmo não alcança', async () => {
+    const id = await inserir(api.banco, 'competencia', { unidade_id: u.sb2, assunto: 'instrucao', alcance: 'unidade_fixa', alcance_unidade_id: api.ids.raiz, desde: '2020-01-01', ate: '2020-12-31' });
+    expect((await api.pedir('gestorGb', 'PATCH', `/api/competencias/${id}`, { ate: null })).status).toBe(403);
+    expect((await api.pedir('gestorGb', 'PATCH', `/api/competencias/${id}`, { desde: '2019-06-01' })).status).toBe(403);
+    // o administrador pode
+    expect((await api.pedir('admin', 'PATCH', `/api/competencias/${id}`, { desde: '2019-06-01' })).status).toBe(200);
+    await api.banco.query('delete from competencia where id = $1', [id]);
+  });
+
+  it('unidade extinta: não ganha competência nova, e não se aponta como alcance; a que já tinha continua valendo', async () => {
+    const extinta = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SBX', nome: 'Seção extinta de teste', mae_id: api.ids.gb, desde: '2018-01-01', ate: '2019-12-31' });
+    const nova = await api.pedir('admin', 'POST', `/api/unidades/${extinta}/competencias`, { assunto: 'escalas', alcance: 'propria_arvore', desde: '2026-01-01' });
+    expect(nova.status).toBe(409);
+    expect((await nova.json()).erro).toBe('Esta unidade foi extinta.');
+    const apontando = await api.pedir('admin', 'POST', `/api/unidades/${u.sb2}/competencias`, { assunto: 'escalas', alcance: 'unidade_fixa', alcanceUnidadeId: extinta, desde: '2030-01-01' });
+    expect(apontando.status).toBe(400);
+    // a competência que a unidade extinta já tinha segue valendo pela árvore (a herança não olha a extinção)
+    await inserir(api.banco, 'competencia', { unidade_id: extinta, assunto: 'peculio', alcance: 'unidade_fixa', alcance_unidade_id: api.ids.gb, desde: '2018-01-01' });
+    expect(await alcanceDe(api.banco, extinta, 'peculio', hoje)).toBe(api.ids.gb);
+  });
+
   it('edita e encerra a competência própria, e a exclui; a herdada não se edita pela unidade de baixo', async () => {
     const criada = await (await api.pedir('admin', 'POST', `/api/unidades/${u.sb2}/competencias`, { assunto: 'peculio', alcance: 'propria_arvore', desde: '2026-01-01' })).json();
     const encerrada = await api.pedir('gestorGb', 'PATCH', `/api/competencias/${criada.id}`, { ate: '2026-12-31' });

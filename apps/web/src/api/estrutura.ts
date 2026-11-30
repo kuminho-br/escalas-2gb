@@ -31,3 +31,4 @@ export const consultaCompetencias = (unidadeId: string) =>
   queryOptions({ queryKey: ['estrutura', 'competencias', unidadeId], queryFn: () => pedir<ListaDeCompetencias>('GET', `/api/unidades/${unidadeId}/competencias`), staleTime: 0 });
 export const criarCompetencia = (unidadeId: string, d: NovaCompetencia) => pedir<CompetenciaDaUnidade>('POST', `/api/unidades/${unidadeId}/competencias`, d);
 export const alterarCompetencia = (id: string, d: AlteracaoDeCompetencia) => pedir<CompetenciaDaUnidade>('PATCH', `/api/competencias/${id}`, d);
+export const excluirCompetencia = (id: string) => pedir<null>('DELETE', `/api/competencias/${id}`);

@@ -98,8 +98,8 @@ describe('o acesso ao Pecúlio pela competência', () => {
     expect(r.status).toBe(403);
   });
 
-  it('com a competência de alcance fixo "2º GB" numa seção, quem tem nível nela edita o GB inteiro', async () => {
-    // a Seção de Pessoal de teste, debaixo da DA, com o Pecúlio de alcance fixo no 2º GB; o escalante dela edita a 1ª SB e a 2ª SB
+  it('com a competência de alcance fixo "2º GB" numa seção, a função de acesso dá o GB inteiro a quem tem nível nela; as rotas da ficha ainda pedem o nível na lotação (6.95)', async () => {
+    // a Seção de Pessoal de teste, debaixo da DA, com o Pecúlio de alcance fixo no 2º GB
     const spt = await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPA', nome: 'Seção de Pessoal de teste', mae_id: da, desde: '2020-01-01' });
     const doSpt = await entrarComo(api, { matricula: '100716-6', nome: 'ESCSPA', nivel: { papel: 'escalante', unidadeId: spt } });
     // antes da competência: o nível na SPA cuida do Pecúlio da própria árvore, e só
@@ -108,7 +108,7 @@ describe('o acesso ao Pecúlio pela competência', () => {
     try {
       for (const militar of [militarSb1, militarSb2]) {
         expect(await podeNoAssunto(api.banco, doSpt.usuarioId, 'peculio', { militarId: militar }, hoje)).toBe(true);
-        // só o Pecúlio é dele sobre o GB: a ficha da escala (o nível de acesso na lotação) continua sendo da linha
+        // as rotas da ficha pedem antes o nível de acesso na lotação do militar (a linha): a Seção de Pessoal ainda não edita o GB inteiro por elas. Fica para a entrega que mexe no efetivo (6.95)
         const r = await doSpt.pedir('PATCH', `/api/militares/${militar}`, { nomeCompleto: 'Nome Pela Seção de Pessoal' });
         expect(r.status).toBe(403);
         expect((await r.json()).erro).not.toBe(FRASE);
