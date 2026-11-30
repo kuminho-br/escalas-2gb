@@ -5,7 +5,7 @@ import { CADASTRO, ehAdministrador, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
 import {
-  donoDoPeculioDoMilitar, FRASE_CAMPO, MSG_EQUIPE_DE_OUTRA, MSG_PERIODO_ANTES, MSG_SITUACAO_DESATIVADA, MSG_SITUACAO_NAO_ACHADA, papelDeCadastroNaUnidade, papelDeCadastroNoMilitar,
+  donoDoPeculioDoMilitar, MSG_EQUIPE_DE_OUTRA, MSG_PERIODO_ANTES, MSG_SITUACAO_DESATIVADA, MSG_SITUACAO_NAO_ACHADA, papelDeCadastroNaUnidade, papelDeCadastroNoMilitar,
   RecusaDaAlteracao, type MotivoDeRecusa,
 } from './alterar-situacao.ts';
 import { recusaDaEquipeNoRastreio } from './equipes.ts';
@@ -55,7 +55,7 @@ async function conferirAcesso(tx: Consulta, usuarioId: string, militarId: string
     const negado = await papelDeCadastroNaUnidade(tx, usuarioId, u, hoje);
     if (negado) throw new RecusaDaAlteracao(negado);
   }
-  const naoEDono = await donoDoPeculioDoMilitar(tx, usuarioId, militarId, FRASE_CAMPO, hoje);
+  const naoEDono = await donoDoPeculioDoMilitar(tx, usuarioId, militarId, hoje);
   if (naoEDono) throw new RecusaDaAlteracao(naoEDono);
   return { todos, p, anterior, seguinte, administrador };
 }

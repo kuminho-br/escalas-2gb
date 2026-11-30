@@ -2,7 +2,7 @@ import type { ItemDoPeculio, LinhaMilitar, ListaDoPeculio } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, montarApi, URL_BASE, type ApiDeTeste } from './apoio-api.ts';
+import { criarMilitar, montarApi, URL_BASE, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
 
 // Entrega 6.18, Task 7: acabamento da API. Dados fictícios (D7): matrículas 9908xx-x.
 let api: ApiDeTeste;
@@ -11,6 +11,7 @@ const SENHA = 'senha-de-teste-123';
 
 beforeAll(async () => {
   api = await montarApi();
+  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
 });
 afterAll(async () => {
   await api.fechar();

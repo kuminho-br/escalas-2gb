@@ -4,7 +4,7 @@
 import { normalizar } from 'dominio';
 import { Hono } from 'hono';
 import type { ResultadoImportacao } from 'contratos';
-import { CADASTRO, exigirPapel, exigirPapelDeCimaDasSecoes, exigirSessao, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirPapel, exigirPeculioDaUnidade, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -28,7 +28,7 @@ export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores:
     const negado = await exigirPapel(c, unidadeId, imp?.papeis ?? CADASTRO);
     if (negado) return negado;
     if (!imp) return c.json({ erro: 'Importação desconhecida.' }, 404);
-    const naoEDono = imp.exigeDonoDoPeculio ? await exigirPapelDeCimaDasSecoes(c, unidadeId, imp.papeis ?? CADASTRO) : null;
+    const naoEDono = imp.exigeDonoDoPeculio ? await exigirPeculioDaUnidade(c, unidadeId) : null;
     if (naoEDono) return naoEDono;
     const arquivo = await dep.banco.transacao(async (tx) => {
       await tx.query('set transaction read only');
@@ -45,8 +45,8 @@ export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores:
     const negado = await exigirPapel(c, unidadeId, imp?.papeis ?? CADASTRO);
     if (negado) return negado;
     if (!imp) return c.json({ erro: 'Importação desconhecida.' }, 404);
-    // o Pecúlio é de quem tem papel acima das seções: o 403 vem antes de ler o arquivo, e nada aparece na prévia
-    const naoEDono = imp.exigeDonoDoPeculio ? await exigirPapelDeCimaDasSecoes(c, unidadeId, imp.papeis ?? CADASTRO) : null;
+    // o Pecúlio é de quem cuida dele: o 403 vem antes de ler o arquivo, e nada aparece na prévia
+    const naoEDono = imp.exigeDonoDoPeculio ? await exigirPeculioDaUnidade(c, unidadeId) : null;
     if (naoEDono) return naoEDono;
 
     // formulário quebrado (sem fronteira, truncado) é erro de quem enviou, não da API

@@ -75,6 +75,8 @@ export const ASSUNTOS = ['peculio', 'escalas', 'instrucao'] as const;
 export type Assunto = (typeof ASSUNTOS)[number];
 /** Como o assunto aparece na tela. */
 export const NOME_DO_ASSUNTO: Record<Assunto, string> = { peculio: 'Pecúlio', escalas: 'Escalas', instrucao: 'Instrução' };
+/** A recusa de quem não cuida do Pecúlio do militar (ou da unidade). */
+export const MSG_SEM_PECULIO = 'Você não cuida do Pecúlio deste militar.';
 export const ALCANCES = ['propria_arvore', 'unidade_fixa'] as const;
 export type Alcance = (typeof ALCANCES)[number];
 

@@ -1,7 +1,7 @@
 // "Alterar situação" (lotação, equipe, jornada, quadro e situação a partir de um dia) como duas funções que a ficha e o lote em massa (6.52) chamam: o lote não pode dar
 // mais poder do que a ficha dá. `conferirAlteracaoDeSituacao` diz se a pessoa pode, sem gravar; `aplicarAlteracaoDeSituacao` grava dentro da transação que o chamador abriu.
-import type { AlteracaoDeSituacao } from 'contratos';
-import { CADASTRO, ehAdministrador, papeisVigentes, siglaDaUnidadeDeCima, temNivelDeCima, temPapel, unidadeDoRegistro } from '../acesso.ts';
+import { MSG_SEM_PECULIO, type AlteracaoDeSituacao } from 'contratos';
+import { CADASTRO, ehAdministrador, papeisVigentes, podeNoAssunto, temPapel, unidadeAtualDoMilitar, unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { recusaDaEquipeNoRastreio } from './equipes.ts';
@@ -29,22 +29,11 @@ export const MSG_SITUACAO_NAO_ACHADA = 'Situação não encontrada.';
 export const MSG_PERIODO_ANTES = (desde: string) => `Use uma data a partir de ${desde.slice(8, 10)}/${desde.slice(5, 7)}/${desde.slice(0, 4)}.`;
 export const MSG_EQUIPE_DE_OUTRA = 'Escolha uma equipe da unidade da lotação.';
 export const MSG_SITUACAO_MUDOU = 'A situação do militar mudou enquanto você alterava. Recarregue a ficha e tente de novo.';
-export const FRASE_DA_RAIZ = 'Esta alteração é de quem tem nível de acesso na própria raiz.';
-export const FRASE_CAMPO = (cima: string) => `Este campo é alterado por quem tem nível de acesso no ${cima}.`;
-export const FRASE_LOTACAO = (cima: string) => `A lotação é alterada por quem tem nível de acesso no ${cima}.`;
 
 const recusa = (codigo: MotivoDeRecusa['codigo'], texto: string, status: MotivoDeRecusa['status'], campo?: string): MotivoDeRecusa => ({ codigo, texto, status, ...(campo ? { campo } : {}) });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A unidade em que o militar está lotado hoje: a do período que cobre hoje; sem ele, a do mais recente. */
-export async function unidadeAtualDoMilitar(c: Consulta, militarId: string, hoje: string): Promise<string | null> {
-  const { rows } = await c.query<{ unidade_id: string }>(
-    `select unidade_id from rastreio where militar_id = $1
-      order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1`,
-    [militarId, hoje],
-  );
-  return rows[0]?.unidade_id ?? null;
-}
+export { unidadeAtualDoMilitar };
 
 /** As unidades que dão acesso ao militar: as lotações deste mês em diante; sem nenhuma, a lotação mais recente. */
 export async function unidadesDoAcesso(c: Consulta, militarId: string): Promise<string[]> {
@@ -78,19 +67,18 @@ export async function papelDeCadastroNoMilitar(c: Consulta, usuarioId: string, m
   return negado;
 }
 
-/** O "nível de acesso de cima" sobre uma unidade (o dono do Pecúlio dos militares dela); a frase diz de qual unidade. */
-export async function donoDoPeculio(c: Consulta, usuarioId: string, unidadeId: string, frase: (cima: string) => string, hoje: string): Promise<MotivoDeRecusa | null> {
-  if (await temNivelDeCima(c, usuarioId, unidadeId, CADASTRO, hoje)) return null;
-  const cima = await siglaDaUnidadeDeCima(c, unidadeId);
-  // a raiz não tem unidade de cima: a frase fala do nível de acesso nela mesma, nunca de um "nível acima"
-  return recusa('sem_permissao', cima ? frase(cima) : FRASE_DA_RAIZ, 403);
+/** Quem cuida do Pecúlio sobre uma unidade (a competência Pecúlio, 6.93): os militares dela. A recusa usa a frase fixa. */
+export async function donoDoPeculio(c: Consulta, usuarioId: string, unidadeId: string, hoje: string): Promise<MotivoDeRecusa | null> {
+  if (await podeNoAssunto(c, usuarioId, 'peculio', { unidadeId }, hoje)) return null;
+  return recusa('sem_permissao', MSG_SEM_PECULIO, 403);
 }
 
-/** O dono do Pecúlio sobre o militar, pela lotação atual dele; sem lotação só o administrador age (409 para os outros). */
-export async function donoDoPeculioDoMilitar(c: Consulta, usuarioId: string, militarId: string, frase: (cima: string) => string, hoje: string): Promise<MotivoDeRecusa | null> {
-  const ref = await unidadeAtualDoMilitar(c, militarId, hoje);
-  if (ref) return donoDoPeculio(c, usuarioId, ref, frase, hoje);
-  return (await ehAdministrador(c, usuarioId, hoje)) ? null : recusa('sem_permissao', 'Este militar ainda não tem lotação.', 409);
+/** Quem cuida do Pecúlio do militar, pela lotação atual dele; sem lotação só o administrador age (409 para os outros). */
+export async function donoDoPeculioDoMilitar(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<MotivoDeRecusa | null> {
+  if (await podeNoAssunto(c, usuarioId, 'peculio', { militarId }, hoje)) return null;
+  // sem lotação a regra não tem de onde partir: o administrador passou acima, e os outros recebem 409
+  if (!(await unidadeAtualDoMilitar(c, militarId, hoje))) return recusa('sem_permissao', 'Este militar ainda não tem lotação.', 409);
+  return recusa('sem_permissao', MSG_SEM_PECULIO, 403);
 }
 
 /**
@@ -111,19 +99,19 @@ export async function conferirAlteracaoDeSituacao(c: Consulta, usuarioId: string
     const naAberta = await papelDeCadastroNaUnidade(c, usuarioId, unidadeAberta, hoje);
     if (naAberta) return naAberta;
   }
-  // mudar a LOTAÇÃO (a unidade) é do Pecúlio: papel acima da lotação atual (a SB vê a equipe e a jornada no histórico de rastreio, mas não as muda)
+  // mudar a LOTAÇÃO (a unidade) é do Pecúlio: quem cuida do Pecúlio da unidade de origem e da de destino ("tudo com as duas": nada é só da dona)
   const lotacaoAtual = await unidadeAtualDoMilitar(c, militarId, hoje);
   if (lotacaoAtual && d.unidadeId !== (unidadeAberta ?? lotacaoAtual)) {
-    const naoEDono = await donoDoPeculio(c, usuarioId, lotacaoAtual, FRASE_LOTACAO, hoje);
+    const naoEDono = (await donoDoPeculio(c, usuarioId, lotacaoAtual, hoje)) ?? (await donoDoPeculio(c, usuarioId, d.unidadeId, hoje));
     if (naoEDono) return naoEDono;
   }
-  // o quadro e a situação são do Pecúlio, como a lotação: só quem tem nível de acesso acima da lotação os muda
+  // o quadro e a situação são do Pecúlio, como a lotação: só quem cuida do Pecúlio do militar os muda
   const mudaQuadro = d.quadroId !== undefined && d.quadroId !== (aberta0?.quadro_id ?? null);
   const mudaSituacao = d.situacaoId !== undefined && d.situacaoId !== aberta0?.situacao_id;
   const mudaEquipe = (d.equipeId ?? null) !== (aberta0?.equipe_id ?? null);
   const mudaJornada = d.jornada !== aberta0?.jornada;
   if (mudaQuadro || mudaSituacao || mudaEquipe || mudaJornada) {
-    const naoEDono = await donoDoPeculioDoMilitar(c, usuarioId, militarId, FRASE_CAMPO, hoje);
+    const naoEDono = await donoDoPeculioDoMilitar(c, usuarioId, militarId, hoje);
     if (naoEDono) return naoEDono;
   }
   // a equipe: da unidade da lotação ou de cima, ativa e combinando com a jornada (6.64). Só se confere quando a equipe, a jornada ou a unidade mudam: o que já está gravado não trava outra edição

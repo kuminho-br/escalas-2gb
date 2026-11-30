@@ -84,7 +84,7 @@ export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
 
   return (
     <Secao titulo="Identificação">
-      {!peculio && <DonoDoBloco unidadeDeCima={ficha.podeEditar.unidadeDeCima} />}
+      {!peculio && <DonoDoBloco />}
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo id="id-completo" rotulo="Nome completo" erro={campos.nomeCompleto ?? (nomeCompletoApagado ? 'Preencha este campo.' : undefined)}>

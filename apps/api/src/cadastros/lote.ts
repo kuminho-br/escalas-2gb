@@ -11,7 +11,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import {
-  aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, donoDoPeculioDoMilitar, FRASE_CAMPO, papelDeCadastroNaUnidade, papelDeCadastroNoMilitar, RecusaDaAlteracao,
+  aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, donoDoPeculioDoMilitar, papelDeCadastroNaUnidade, papelDeCadastroNoMilitar, RecusaDaAlteracao,
 } from './alterar-situacao.ts';
 import { equipesVisiveis } from './equipes.ts';
 import { quadroParaOPosto } from './quadros.ts';
@@ -169,8 +169,8 @@ async function calcular(c: Consulta, usuarioId: string, lote: LoteDeMilitares, h
     if (k.abonoPermanencia !== undefined && k.abonoPermanencia !== m.abono_permanencia) { simples.abonoPermanencia = k.abonoPermanencia; de.push(`Abono de permanência: ${sim(m.abono_permanencia)}`); para.push(`Abono de permanência: ${sim(k.abonoPermanencia)}`); }
     if (k.comportamento !== undefined && k.comportamento !== m.comportamento) { simples.comportamento = k.comportamento; de.push(`Comportamento: ${m.comportamento ?? '—'}`); para.push(`Comportamento: ${k.comportamento}`); }
     if (Object.keys(simples).length) {
-      // os campos simples são do Pecúlio, como a lotação: quem tem nível de acesso acima da lotação os muda
-      if (await donoDoPeculioDoMilitar(c, usuarioId, m.id, FRASE_CAMPO, hoje)) { fora(MSG_SEM_NIVEL); continue; }
+      // os campos simples são do Pecúlio, como a lotação: quem cuida do Pecúlio do militar os muda
+      if (await donoDoPeculioDoMilitar(c, usuarioId, m.id, hoje)) { fora(MSG_SEM_NIVEL); continue; }
       item.simples = simples;
     }
     if (!item.rastreio && !item.simples) { fora('Nada muda para este militar.'); continue; }

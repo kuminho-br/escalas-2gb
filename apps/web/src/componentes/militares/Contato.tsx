@@ -84,7 +84,7 @@ export function Contato({ ficha }: { ficha: FichaMilitar }) {
 
   return (
     <Secao titulo="Contato">
-      {!peculio && <DonoDoBloco unidadeDeCima={ficha.podeEditar.unidadeDeCima} />}
+      {!peculio && <DonoDoBloco />}
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
           <Campo id="ct-telefone" rotulo="Telefone" erro={campos.telefone}>

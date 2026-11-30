@@ -108,7 +108,7 @@ export function DadosPessoais({ ficha }: { ficha: FichaMilitar }) {
 
   return (
     <Secao titulo="Dados pessoais">
-      {!peculio && <DonoDoBloco unidadeDeCima={ficha.podeEditar.unidadeDeCima} />}
+      {!peculio && <DonoDoBloco />}
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
           <div className="grid content-start gap-3">

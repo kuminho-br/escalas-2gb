@@ -29,7 +29,7 @@ const GRADE: GradeDoMes = {
 };
 const FICHA = (id: string, nomeGuerra: string, matricula: string): FichaMilitar => ({
   id, matricula, posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra, equipe: 'Alfa', jornada: 'pronto', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [],
-  podeEditar: { peculio: true, escala: true, unidadeDeCima: '2º GB' },
+  podeEditar: { peculio: true, escala: true },
   postoGradId: 'p-sd', veDadosRestritos: false, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true },
   nomeCompleto: `Fulano ${nomeGuerra}`, sexo: 'M', nascimento: null, telefone: null, email: null, comportamento: null, comportamentoBoletim: null, antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false,
   noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [],

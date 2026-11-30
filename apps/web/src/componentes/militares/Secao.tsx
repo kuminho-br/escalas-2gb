@@ -1,3 +1,4 @@
+import { MSG_SEM_PECULIO } from 'contratos';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
@@ -51,9 +52,9 @@ export function Secao({ titulo, acoes, resumo, recolhidaDeInicio = false, childr
   );
 }
 
-/** Bloquear não é esconder: o bloco sem permissão aparece só para leitura, e esta frase diz com quem falar. */
-export function DonoDoBloco({ unidadeDeCima }: { unidadeDeCima: string | null }) {
-  return <p className="mb-3 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">{`Este bloco é alterado por quem tem nível de acesso ${unidadeDeCima ? `em ${unidadeDeCima}` : 'na raiz'}.`}</p>;
+/** Bloquear não é esconder: o bloco sem permissão aparece só para leitura, e esta frase diz por quê (por padrão, que o bloco é do Pecúlio). */
+export function DonoDoBloco({ texto = MSG_SEM_PECULIO }: { texto?: string }) {
+  return <p className="mb-3 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">{texto}</p>;
 }
 
 /** O que a tela diz perto do campo quando uma lista (postos, tipos de afastamento) não carrega: sem isso o botão ficaria apagado sem explicação. */

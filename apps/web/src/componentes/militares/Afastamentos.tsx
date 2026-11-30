@@ -72,7 +72,7 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
 
   return (
     <Secao titulo="Afastamentos">
-      {!peculio && <DonoDoBloco unidadeDeCima={ficha.podeEditar.unidadeDeCima} />}
+      {!peculio && <DonoDoBloco />}
       <ul className="mb-4 grid gap-1.5">
         {ficha.afastamentos.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">

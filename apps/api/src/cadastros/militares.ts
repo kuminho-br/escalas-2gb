@@ -8,6 +8,7 @@ import {
   MENSAGEM_FIM_ANTES_DO_INICIO,
   Mes,
   mesParaData,
+  MSG_SEM_PECULIO,
   NovoAfastamento,
   NovoMilitar,
   type Comportamento,
@@ -20,14 +21,14 @@ import {
 } from 'contratos';
 import { cnhHabilitadas, diasDoMes } from 'dominio';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, ehAdministrador, exigirAdministradorRaiz, exigirAlgumPapel, exigirPapel, exigirSessao, siglaDaUnidadeDeCima, temNivelDeCima, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, ehAdministrador, exigirAdministradorRaiz, exigirAlgumPapel, exigirPapel, exigirSessao, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
-import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, FRASE_CAMPO, FRASE_DA_RAIZ, FRASE_LOTACAO, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
+import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
 import { cancelarPeriodo, editarPeriodo, periodosQueQuemPedePodeMexer } from './mudanca-do-rastreio.ts';
 import { mudarPeriodoAberto, periodoAberto } from './periodo-aberto.ts';
 import { lerQuadros, quadroParaOPosto } from './quadros.ts';
@@ -221,7 +222,7 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
     [id, primeiro, ultimo, diaDeReferencia(mes)],
   );
   const repetidaCom = repetidasPorAntiguidade(colegas.rows.map((x) => ({ id: x.id, nomeGuerra: x.nome_guerra, antiguidade: x.antiguidade }))).get(id) ?? [];
-  // o que quem pede pode editar: o Pecúlio é de quem tem papel acima da lotação atual; a escala, de quem tem papel nela ou acima
+  // o que quem pede pode editar: o Pecúlio é de quem cuida dele (a competência Pecúlio); a escala, de quem tem papel nela ou acima
   const hoje = hojeRecife();
   const lotacaoAtual = await unidadeAtualDoMilitar(c, id, hoje);
   // o administrador age em todo militar, tenha ele lotação ou não (o militar recém-criado ainda não tem a primeira)
@@ -236,12 +237,11 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
     }
   }
   const podeEditar = {
-    peculio: lotacaoAtual ? await temNivelDeCima(c, usuarioId, lotacaoAtual, CADASTRO, hoje) : admin,
+    peculio: lotacaoAtual ? await podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: lotacaoAtual }, hoje) : admin,
     escala,
-    unidadeDeCima: lotacaoAtual ? await siglaDaUnidadeDeCima(c, lotacaoAtual) : null,
   };
   const mexe = await periodosQueQuemPedePodeMexer(c, usuarioId, rastreio.rows.map((l) => ({ id: l.id, unidadeId: l.unidade_id, desde: l.desde })), podeEditar.peculio, admin, hoje);
-  // CPF, nascimento, endereço e abono de permanência: de quem cuida do Pecúlio (nível de acesso acima da lotação) e do administrador; para os outros as chaves nem saem
+  // CPF, nascimento, endereço e abono de permanência: de quem cuida do Pecúlio e do administrador; para os outros as chaves nem saem
   const veDadosRestritos = podeEditar.peculio || admin;
   return {
     ...linhaDe(m, afastamentos.rows, mes, repetidaCom),
@@ -317,27 +317,22 @@ async function conferirTipo(c: Ctx, tipoId: string): Promise<Response | null> {
   return null;
 }
 
-/** 403 do bloco do Pecúlio: só quem tem papel numa unidade acima da lotação altera. `quem` completa a frase ("Este campo", "Os afastamentos"...). */
-async function exigirDonoDoPeculio(c: Ctx, unidadeId: string, frase: (cima: string) => string): Promise<Response | null> {
-  const banco = c.get('banco');
-  if (await temNivelDeCima(banco, c.get('usuarioId'), unidadeId, CADASTRO, hojeRecife())) return null;
-  const cima = await siglaDaUnidadeDeCima(banco, unidadeId);
-  // a raiz não tem unidade de cima: a frase fala do nível de acesso nela mesma, nunca de um "nível acima"
-  return c.json({ erro: cima ? frase(cima) : FRASE_DA_RAIZ }, 403);
+/** 403 do bloco do Pecúlio: só quem cuida do Pecúlio da unidade (a competência Pecúlio) altera, com a frase fixa. */
+async function exigirDonoDoPeculio(c: Ctx, unidadeId: string): Promise<Response | null> {
+  if (await podeNoAssunto(c.get('banco'), c.get('usuarioId'), 'peculio', { unidadeId }, hojeRecife())) return null;
+  return c.json({ erro: MSG_SEM_PECULIO }, 403);
 }
-const FRASE_CADASTRAR = (cima: string) => `Cadastrar militar é com quem tem nível de acesso no ${cima}.`;
-const FRASE_AFASTAMENTOS = (cima: string) => `Os afastamentos são alterados por quem tem nível de acesso no ${cima}.`;
 
-/** Os campos da ficha que são do Pecúlio, de quem tem nível de acesso acima da lotação. O resto do PATCH é da escala (a SB edita): as habilitações, motorista e CNH. O voluntário JES é da SP (6.32). */
+/** Os campos da ficha que são do Pecúlio, de quem cuida dele. O resto do PATCH é da escala (a SB edita): as habilitações, motorista e CNH. O voluntário JES é da SP (6.32). */
 const CAMPOS_DO_PECULIO = ['postoGradId', 'nomeCompleto', 'nomeGuerra', 'antiguidade', 'sexo', 'nascimento', 'cpf', 'rgFuncional', 'endereco', 'telefone', 'email', 'emailPessoal', 'comportamento', 'comportamentoBoletim', 'funcaoMilitarId', 'abonoPermanencia', 'voluntarioJes'] as const;
 
 const militarDoAfastamento = async (c: Consulta, afastamentoId: string): Promise<string> =>
   (await c.query<{ militar_id: string }>('select militar_id from afastamento where id = $1', [afastamentoId])).rows[0]!.militar_id;
 
 /** Exige o dono do Pecúlio sobre o militar (pela lotação atual dele); 404 se o militar não existe. */
-async function exigirDonoDoPeculioDoMilitar(c: Ctx, militarId: string, frase: (cima: string) => string): Promise<Response | null> {
+async function exigirDonoDoPeculioDoMilitar(c: Ctx, militarId: string): Promise<Response | null> {
   const ref = await unidadeAtualDoMilitar(c.get('banco'), militarId, hojeRecife());
-  if (ref) return exigirDonoDoPeculio(c, ref, frase);
+  if (ref) return exigirDonoDoPeculio(c, ref);
   // sem lotação só o administrador age (ele dá a primeira); para os outros o militar nem aparece
   return (await ehAdministrador(c.get('banco'), c.get('usuarioId'), hojeRecife())) ? null : c.json({ erro: 'Este militar ainda não tem lotação.' }, 409);
 }
@@ -470,11 +465,11 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     );
     const repetidas = repetidasPorAntiguidade(rows.filter((m) => m.ativo).map((m) => ({ id: m.id, nomeGuerra: m.nome_guerra, antiguidade: m.antiguidade })));
     const numeroDoMes = Number(mes.slice(5, 7));
-    // o nascimento é de quem cuida do Pecúlio do militar (nível de acesso acima da lotação dele, ou o administrador): a lista só traz os aniversários desses
+    // o nascimento é de quem cuida do Pecúlio do militar (ou o administrador): a lista só traz os aniversários desses
     const hoje = hojeRecife();
     const admin = await ehAdministrador(dep.banco, c.get('usuarioId'), hoje);
     const veDaUnidade = new Map<string, boolean>();
-    for (const un of new Set(rows.map((m) => m.lotacao_id))) veDaUnidade.set(un, admin || (await temNivelDeCima(dep.banco, c.get('usuarioId'), un, CADASTRO, hoje)));
+    for (const un of new Set(rows.map((m) => m.lotacao_id))) veDaUnidade.set(un, admin || (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'peculio', { unidadeId: un }, hoje)));
     const veNascimento = (m: { lotacao_id: string }) => veDaUnidade.get(m.lotacao_id) === true;
     const lista: ListaDoPeculio = {
       militares: rows.map((m) => ({
@@ -509,8 +504,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
-    // cadastrar militar é do Pecúlio: papel numa unidade acima da seção em que ele entra
-    const naoEDono = await exigirDonoDoPeculio(c, u, FRASE_CADASTRAR);
+    // cadastrar militar é do Pecúlio: quem cuida do Pecúlio da unidade em que ele entra
+    const naoEDono = await exigirDonoDoPeculio(c, u);
     if (naoEDono) return naoEDono;
     const corpo = await lerCorpo(c, NovoMilitar);
     if (!corpo.ok) return corpo.resposta;
@@ -589,7 +584,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const d = corpo.dados;
     // os campos do Pecúlio e os da escala são conferidos separadamente, antes de gravar: com um campo do Pecúlio sem permissão, nada é gravado
     if (CAMPOS_DO_PECULIO.some((k) => d[k] !== undefined)) {
-      const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id, FRASE_CAMPO);
+      const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
       if (naoEDono) return naoEDono;
     }
     // a função é do catálogo: precisa existir e estar ativa (a que o militar já tem pode ser regravada, mesmo desativada)
@@ -763,7 +758,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'militar', id);
     if (negado) return negado;
-    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id, FRASE_AFASTAMENTOS);
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
     if (naoEDono) return naoEDono;
     const corpo = await lerCorpo(c, NovoAfastamento);
     if (!corpo.ok) return corpo.resposta;
@@ -787,7 +782,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'afastamento', id);
     if (negado) return negado;
-    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, await militarDoAfastamento(dep.banco, id), FRASE_AFASTAMENTOS);
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, await militarDoAfastamento(dep.banco, id));
     if (naoEDono) return naoEDono;
     const corpo = await lerCorpo(c, EdicaoAfastamento);
     if (!corpo.ok) return corpo.resposta;
@@ -822,7 +817,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'afastamento', id);
     if (negado) return negado;
-    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, await militarDoAfastamento(dep.banco, id), FRASE_AFASTAMENTOS);
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, await militarDoAfastamento(dep.banco, id));
     if (naoEDono) return naoEDono;
     await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from afastamento where id = $1', [id]));
     return c.body(null, 204);

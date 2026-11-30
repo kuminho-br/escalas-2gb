@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FichaMilitar } from 'contratos';
+import { MSG_SEM_PECULIO, type FichaMilitar } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { alterarSituacao, atualizarMilitares, cancelarMudanca, editarMudanca, consultaEquipes, consultaQuadros, consultaUnidadesDeLotacao, consultaSituacoesDoMilitar } from '@/api/militares';
@@ -280,7 +280,7 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
               />
               {avisoDaLista(secoes) && <p className="text-xs text-alerta">{avisoDaLista(secoes)}</p>}
               {secoes.isError && <Button type="button" size="sm" variant="secundario" className="justify-self-start" disabled={secoes.isFetching} onClick={() => void secoes.refetch()}>Tentar de novo</Button>}
-              {!ficha.podeEditar.peculio && <p className="text-xs text-apagado">{`A lotação, o quadro e a situação são alterados por quem tem nível de acesso ${ficha.podeEditar.unidadeDeCima ? `em ${ficha.podeEditar.unidadeDeCima}` : 'na raiz'}.`}</p>}
+              {!ficha.podeEditar.peculio && <p className="text-xs text-apagado">{`A lotação, o quadro e a situação são do Pecúlio. ${MSG_SEM_PECULIO}`}</p>}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rs-equipe">Equipe</Label>

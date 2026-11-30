@@ -56,7 +56,7 @@ export function Comportamento({ ficha }: { ficha: FichaMilitar }) {
 
   return (
     <Secao titulo="Comportamento">
-      {!peculio && <DonoDoBloco unidadeDeCima={ficha.podeEditar.unidadeDeCima} />}
+      {!peculio && <DonoDoBloco />}
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
           <Campo id="cp-comportamento" rotulo="Comportamento" erro={campos.comportamento}>
