@@ -8,9 +8,9 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'raiz', unidadeSigla: 'CBMPE' }], unidades: [{ id: 'raiz', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao', maeId: null }] };
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 const TIPOS: TipoDeUnidadeComUso[] = [
-  { id: 't-div', codigo: 'divisao', nome: 'Divisão', ordem: 4, unidades: 2 },
-  { id: 't-sec', codigo: 'secao', nome: 'Seção', ordem: 5, unidades: 1 },
-  { id: 't-pel', codigo: 'pelotao', nome: 'Pelotão', ordem: 6, unidades: 0 },
+  { id: 't-div', codigo: 'divisao', nome: 'Divisão', ordem: 4, unidades: 2, apareceNaLotacao: false, mostraUnidadeDeCima: false },
+  { id: 't-sec', codigo: 'secao', nome: 'Seção', ordem: 5, unidades: 1, apareceNaLotacao: true, mostraUnidadeDeCima: true },
+  { id: 't-pel', codigo: 'pelotao', nome: 'Pelotão', ordem: 6, unidades: 0, apareceNaLotacao: true, mostraUnidadeDeCima: false },
 ];
 const TIPOS_ROTA = 'GET /api/tipos-de-unidade';
 function api(extra: Parameters<typeof simularApi>[0] = {}, eu: typeof ADMIN = ADMIN) {
@@ -87,6 +87,20 @@ describe('configurações: tipos de unidade (6.25)', () => {
     await userEvent.type(ordem, '3');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/tipos-de-unidade/t-pel')).toEqual({ nome: 'Pelotão de Serviço', ordem: 3 }));
+  });
+
+  it('cada tipo mostra as duas marcas da lotação, e mudar uma grava na hora, mandando só ela (6.92)', async () => {
+    const f = api({ 'PATCH /api/tipos-de-unidade/t-div': { status: 200, corpo: { ...TIPOS[0]!, apareceNaLotacao: true } }, 'PATCH /api/tipos-de-unidade/t-sec': { status: 200, corpo: { ...TIPOS[1]!, mostraUnidadeDeCima: false } } });
+    abrir('/estrutura?aba=tipos-de-unidade');
+    const aparece = await screen.findByRole('checkbox', { name: 'Aparece na lotação (Divisão)' });
+    expect(aparece).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Mostra a unidade de cima (Divisão)' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Aparece na lotação (Seção)' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Mostra a unidade de cima (Seção)' })).toBeChecked();
+    await userEvent.click(aparece);
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/tipos-de-unidade/t-div')).toEqual({ apareceNaLotacao: true }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mostra a unidade de cima (Seção)' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/tipos-de-unidade/t-sec')).toEqual({ mostraUnidadeDeCima: false }));
   });
 
   it('exclui o tipo que nenhuma unidade usa; o que está em uso fica com o botão desligado e diz por quê', async () => {

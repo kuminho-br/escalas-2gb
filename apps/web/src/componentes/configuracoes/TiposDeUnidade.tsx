@@ -6,12 +6,14 @@ import { alterarTipoDeUnidade, consultaTiposDeUnidade, criarTipoDeUnidade, exclu
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Campo } from '@/componentes/Campo';
 import { Button } from '@/componentes/ui/button';
+import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { Espera } from '@/componentes/resposta/Espera';
 
 /**
  * O cadastro "Tipos de unidade" (entrega 6.25, só o administrador): grupamento, divisão, seção, pelotão… O tipo é só um nome que aparece na árvore;
  * nenhuma regra do sistema depende dele. A ordem serve só para ordenar a lista. Só se exclui o tipo que nenhuma unidade usa, nem extinta.
+ * Duas caixas por tipo (6.92) dizem como a lotação é escrita: se a unidade deste tipo aparece e se traz junto a unidade de cima. Mudar uma caixa grava na hora.
  */
 export function TiposDeUnidade() {
   const queryClient = useQueryClient();
@@ -51,7 +53,7 @@ export function TiposDeUnidade() {
   return (
     <div className="max-w-xl rounded-xl border border-linha bg-superficie">
       <p className="border-b border-linha px-4 py-3 text-sm text-apagado">
-        O tipo é só o nome que aparece ao lado de cada unidade. Qualquer tipo fica abaixo de qualquer tipo, e a ordem só organiza a lista. Só se exclui o tipo que nenhuma unidade usa.
+        O tipo é o nome que aparece ao lado de cada unidade. Qualquer tipo fica abaixo de qualquer tipo, e a ordem só organiza a lista. As caixas dizem como a lotação do militar é escrita. Só se exclui o tipo que nenhuma unidade usa.
       </p>
       <ul className="divide-y divide-linha">
         {data.map((t) => <Item key={t.id} tipo={t} aoSalvar={(d) => executar(() => alterarTipoDeUnidade(t.id, d))} aoExcluir={() => executar(() => excluirTipoDeUnidade(t.id))} />)}
@@ -66,7 +68,7 @@ export function TiposDeUnidade() {
   );
 }
 
-function Item({ tipo, aoSalvar, aoExcluir }: { tipo: TipoDeUnidadeComUso; aoSalvar: (d: { nome?: string; ordem?: number }) => Promise<boolean>; aoExcluir: () => Promise<boolean> }) {
+function Item({ tipo, aoSalvar, aoExcluir }: { tipo: TipoDeUnidadeComUso; aoSalvar: (d: { nome?: string; ordem?: number; apareceNaLotacao?: boolean; mostraUnidadeDeCima?: boolean }) => Promise<boolean>; aoExcluir: () => Promise<boolean> }) {
   const [editando, setEditando] = useState(false);
   const [nome, setNome] = useState(tipo.nome);
   const [ordem, setOrdem] = useState(String(tipo.ordem));
@@ -74,6 +76,7 @@ function Item({ tipo, aoSalvar, aoExcluir }: { tipo: TipoDeUnidadeComUso; aoSalv
   const salvar = travar(async () => {
     if (await aoSalvar({ ...(nome !== tipo.nome ? { nome } : {}), ...(Number(ordem) !== tipo.ordem ? { ordem: Number(ordem) } : {}) })) setEditando(false);
   });
+  const marcar = travar(async (d: { apareceNaLotacao?: boolean; mostraUnidadeDeCima?: boolean }) => { await aoSalvar(d); });
   if (editando) {
     return (
       <li className="px-4 py-2">
@@ -95,6 +98,20 @@ function Item({ tipo, aoSalvar, aoExcluir }: { tipo: TipoDeUnidadeComUso; aoSalv
         {/* o tipo em uso não se exclui: o botão fica desligado e diz por quê */}
         <Button size="sm" variant="discreto" disabled={tipo.unidades > 0} title={tipo.unidades > 0 ? 'Há unidades deste tipo.' : undefined} aria-label={`Excluir ${tipo.nome}`} onClick={() => void aoExcluir()}>Excluir</Button>
       </span>
+      <span className="flex basis-full flex-wrap gap-x-5 gap-y-1 text-sm">
+        <Marca rotulo="Aparece na lotação" tipo={tipo.nome} marcada={tipo.apareceNaLotacao} desligada={salvando} aoMudar={(v) => void marcar({ apareceNaLotacao: v })} />
+        <Marca rotulo="Mostra a unidade de cima" tipo={tipo.nome} marcada={tipo.mostraUnidadeDeCima} desligada={salvando} aoMudar={(v) => void marcar({ mostraUnidadeDeCima: v })} />
+      </span>
     </li>
+  );
+}
+
+/** Uma das duas caixas do tipo. O nome do tipo vai no rótulo de leitura, para o leitor de tela distinguir a caixa de cada linha. */
+function Marca({ rotulo, tipo, marcada, desligada, aoMudar }: { rotulo: string; tipo: string; marcada: boolean; desligada: boolean; aoMudar: (v: boolean) => void }) {
+  return (
+    <label className="inline-flex items-center gap-2">
+      <Checkbox checked={marcada} disabled={desligada} aria-label={`${rotulo} (${tipo})`} onChange={(e) => aoMudar(e.target.checked)} />
+      <span aria-hidden="true">{rotulo}</span>
+    </label>
   );
 }
