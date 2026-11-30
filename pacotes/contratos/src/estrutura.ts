@@ -70,6 +70,58 @@ export type NovoTipoDeUnidade = z.infer<typeof NovoTipoDeUnidade>;
 export const AlteracaoDeTipoDeUnidade = NovoTipoDeUnidade.partial().strict().refine((d) => Object.keys(d).length > 0, 'Informe o que mudar.');
 export type AlteracaoDeTipoDeUnidade = z.infer<typeof AlteracaoDeTipoDeUnidade>;
 
+/** Os assuntos de que uma unidade pode cuidar (6.93); acompanham os módulos e crescem com eles. */
+export const ASSUNTOS = ['peculio', 'escalas', 'instrucao'] as const;
+export type Assunto = (typeof ASSUNTOS)[number];
+/** Como o assunto aparece na tela. */
+export const NOME_DO_ASSUNTO: Record<Assunto, string> = { peculio: 'Pecúlio', escalas: 'Escalas', instrucao: 'Instrução' };
+export const ALCANCES = ['propria_arvore', 'unidade_fixa'] as const;
+export type Alcance = (typeof ALCANCES)[number];
+
+/**
+ * Uma competência: o assunto de que a unidade cuida e sobre quem (o alcance: a própria árvore, relativa a cada unidade que herda, ou uma unidade fixa). `daUnidadeId` é a unidade
+ * que a tem (a própria ou uma de cima); `propria` diz se é da unidade consultada; `valeAqui`, se é a que vale para ela (a mais próxima em vigor, sem somar).
+ */
+export type CompetenciaDaUnidade = {
+  id: string;
+  assunto: Assunto;
+  alcance: Alcance;
+  alcanceUnidadeId: string | null;
+  alcanceSigla: string | null;
+  desde: string;
+  ate: string | null;
+  daUnidadeId: string;
+  daUnidadeSigla: string;
+  propria: boolean;
+  valeAqui: boolean;
+};
+
+/** Sem `alcance`, vale a unidade assessorada (a primeira acima cujo tipo aparece na lotação), como alcance fixo. */
+export const NovaCompetencia = z
+  .object({
+    assunto: z.enum(ASSUNTOS, 'Escolha o assunto.'),
+    alcance: z.enum(ALCANCES, 'Escolha o alcance.').optional(),
+    alcanceUnidadeId: Id.optional(),
+    desde: Data,
+    ate: Data.nullable().optional(),
+  })
+  .refine((d) => d.alcance !== 'propria_arvore' || d.alcanceUnidadeId === undefined, { message: 'A própria árvore não tem unidade fixa.', path: ['alcanceUnidadeId'] })
+  .refine((d) => !d.ate || d.ate >= d.desde, { message: 'O fim não pode ser antes do início.', path: ['ate'] });
+export type NovaCompetencia = z.infer<typeof NovaCompetencia>;
+
+/** O que dá para mudar: o alcance e as datas (o assunto e a unidade não mudam; para isso se cria outra). */
+export const AlteracaoDeCompetencia = z
+  .object({
+    alcance: z.enum(ALCANCES, 'Escolha o alcance.'),
+    alcanceUnidadeId: Id.nullable(),
+    desde: Data,
+    ate: Data.nullable(),
+  })
+  .partial()
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, 'Informe o que mudar.');
+export type AlteracaoDeCompetencia = z.infer<typeof AlteracaoDeCompetencia>;
+
 /** Quem tem um nível de acesso que muda com o "mover". */
 export type PessoaNoEfeito = { nome: string; papel: Papel; unidadeSigla: string };
 /** O que uma unidade de cima cadastrou e a filha herda. */

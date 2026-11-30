@@ -5,6 +5,7 @@ import type { Auth } from './auth.ts';
 import type { Banco } from './banco/banco.ts';
 import { rotasConfiguracoes } from './cadastros/configuracoes.ts';
 import { rotasCotas } from './cadastros/cotas.ts';
+import { rotasCompetencias } from './cadastros/competencias.ts';
 import { rotasEstrutura } from './cadastros/estrutura.ts';
 import { rotasTiposDeUnidade } from './cadastros/tipos-de-unidade.ts';
 import { rotasExternos } from './cadastros/externos.ts';
@@ -55,6 +56,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasExternos(comAuth));
   app.route(prefixo, rotasEstrutura(comAuth));
   app.route(prefixo, rotasTiposDeUnidade(comAuth));
+  app.route(prefixo, rotasCompetencias(comAuth));
   app.route(prefixo, rotasEscalas(comAuth));
   app.route(prefixo, rotasEscalaDoMes(comAuth));
   app.route(prefixo, rotasPermutas(comAuth));
