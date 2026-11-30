@@ -1,4 +1,4 @@
-// O cadastro de tipos de unidade (entrega 6.25): grupamento, divisão, seção, pelotão… O tipo é só um nome, e nenhuma regra do sistema depende dele.
+// O cadastro de tipos de unidade (entrega 6.25): grupamento, divisão, seção, pelotão… O tipo é um nome e duas marcas (6.92) que dizem como a lotação é escrita; nenhuma regra lê o código nem o nome.
 // Qualquer conta lê (as telas mostram o nome); só o administrador cria, renomeia, reordena e exclui.
 import { AlteracaoDeTipoDeUnidade, NovoTipoDeUnidade, type TipoDeUnidadeComUso } from 'contratos';
 import { Hono } from 'hono';
@@ -16,7 +16,8 @@ const MSG_NAO_ENCONTRADO = 'Tipo de unidade não encontrado.';
 export const codigoDoTipo = (nome: string) =>
   nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
-const SELECT = `select t.id, t.codigo, t.nome, t.ordem, (select count(*)::int from unidade u where u.tipo = t.codigo) as unidades from tipo_unidade t`;
+const SELECT = `select t.id, t.codigo, t.nome, t.ordem, t.aparece_na_lotacao as "apareceNaLotacao", t.mostra_unidade_de_cima as "mostraUnidadeDeCima",
+  (select count(*)::int from unidade u where u.tipo = t.codigo) as unidades from tipo_unidade t`;
 
 async function listar(c: Consulta): Promise<TipoDeUnidadeComUso[]> {
   return (await c.query<TipoDeUnidadeComUso>(`${SELECT} order by t.ordem, t.codigo`)).rows;
@@ -44,7 +45,7 @@ export function rotasTiposDeUnidade(dep: { banco: Banco; auth: Auth }): Hono<Amb
     if (negado) return negado;
     const corpo = await lerCorpo(c, NovoTipoDeUnidade);
     if (!corpo.ok) return corpo.resposta;
-    const { nome, ordem } = corpo.dados;
+    const { nome, ordem, apareceNaLotacao, mostraUnidadeDeCima } = corpo.dados;
     const codigo = codigoDoTipo(nome);
     if (!codigo) return c.json({ erro: 'Use letras ou números no nome.', campos: { nome: 'Use letras ou números no nome.' } }, 400);
     const id = await comUsuario(c.get('banco'), c.get('usuarioId'), async (tx) => {
@@ -52,7 +53,7 @@ export function rotasTiposDeUnidade(dep: { banco: Banco; auth: Auth }): Hono<Amb
       await tx.query('lock table tipo_unidade in share row exclusive mode');
       if (await repetido(tx, nome, null)) return null;
       const proxima = ordem ?? ((await tx.query<{ m: number | null }>('select max(ordem) as m from tipo_unidade')).rows[0]!.m ?? -1) + 1;
-      return (await tx.query<{ id: string }>('insert into tipo_unidade (codigo, nome, ordem) values ($1, $2, $3) returning id', [codigo, nome, proxima])).rows[0]!.id;
+      return (await tx.query<{ id: string }>('insert into tipo_unidade (codigo, nome, ordem, aparece_na_lotacao, mostra_unidade_de_cima) values ($1, $2, $3, $4, $5) returning id', [codigo, nome, proxima, apareceNaLotacao ?? true, mostraUnidadeDeCima ?? false])).rows[0]!.id;
     });
     if (!id) return c.json({ erro: MSG_NOME, campos: { nome: MSG_NOME } }, 409);
     return c.json(await doId(c.get('banco'), id), 201);
@@ -66,11 +67,12 @@ export function rotasTiposDeUnidade(dep: { banco: Banco; auth: Auth }): Hono<Amb
     if (!tipo) return c.json({ erro: MSG_NAO_ENCONTRADO }, 404);
     const corpo = await lerCorpo(c, AlteracaoDeTipoDeUnidade);
     if (!corpo.ok) return corpo.resposta;
-    const { nome, ordem } = corpo.dados;
+    const { nome, ordem, apareceNaLotacao, mostraUnidadeDeCima } = corpo.dados;
     const gravou = await comUsuario(banco, c.get('usuarioId'), async (tx) => {
       await tx.query('lock table tipo_unidade in share row exclusive mode');
       if (nome !== undefined && (await repetido(tx, nome, tipo.id))) return false;
-      await tx.query('update tipo_unidade set nome = coalesce($2, nome), ordem = coalesce($3, ordem) where id = $1', [tipo.id, nome ?? null, ordem ?? null]);
+      await tx.query(`update tipo_unidade set nome = coalesce($2, nome), ordem = coalesce($3, ordem), aparece_na_lotacao = coalesce($4, aparece_na_lotacao),
+          mostra_unidade_de_cima = coalesce($5, mostra_unidade_de_cima) where id = $1`, [tipo.id, nome ?? null, ordem ?? null, apareceNaLotacao ?? null, mostraUnidadeDeCima ?? null]);
       return true;
     });
     if (!gravou) return c.json({ erro: MSG_NOME, campos: { nome: MSG_NOME } }, 409);

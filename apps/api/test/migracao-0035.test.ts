@@ -105,7 +105,7 @@ describe('migração 0035: a árvore genérica', () => {
 
   it('o tipo tem id, ordem, e uma linha nova grava a auditoria com quem fez', async () => {
     const cols = (await banco.query<{ column_name: string }>("select column_name from information_schema.columns where table_name = 'tipo_unidade' order by column_name")).rows.map((r) => r.column_name);
-    expect(cols).toEqual(['codigo', 'id', 'nome', 'ordem']);
+    expect(cols).toEqual(['aparece_na_lotacao', 'codigo', 'id', 'mostra_unidade_de_cima', 'nome', 'ordem']); // as duas marcas vieram na 6.92
     // a ordem não é mais única
     await comUsuario(banco, usuario, (tx) => tx.query("insert into tipo_unidade (codigo, nome, ordem) values ('pelotao', 'Pelotão', 5)"));
     const { rows } = await banco.query<{ usuario_id: string; acao: string; registro_id: string }>(

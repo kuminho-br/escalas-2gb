@@ -11,9 +11,9 @@ const GESTOR_GB = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeI
 const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'raiz', unidadeSigla: 'CBMPE' }], unidades: [{ id: 'raiz', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao', maeId: null }, GB, SB1] };
 
 const TIPOS: TipoDeUnidadeComUso[] = [
-  { id: 't-gb', codigo: 'grupamento', nome: 'Grupamento', ordem: 3, unidades: 1 },
-  { id: 't-div', codigo: 'divisao', nome: 'Divisão', ordem: 4, unidades: 2 },
-  { id: 't-sec', codigo: 'secao', nome: 'Seção', ordem: 5, unidades: 3 },
+  { id: 't-gb', codigo: 'grupamento', nome: 'Grupamento', ordem: 3, unidades: 1, apareceNaLotacao: true, mostraUnidadeDeCima: false },
+  { id: 't-div', codigo: 'divisao', nome: 'Divisão', ordem: 4, unidades: 2, apareceNaLotacao: true, mostraUnidadeDeCima: false },
+  { id: 't-sec', codigo: 'secao', nome: 'Seção', ordem: 5, unidades: 3, apareceNaLotacao: true, mostraUnidadeDeCima: false },
 ];
 const tipo = (codigo: string) => { const t = TIPOS.find((x) => x.codigo === codigo)!; return { codigo: t.codigo, nome: t.nome, ordem: t.ordem }; };
 

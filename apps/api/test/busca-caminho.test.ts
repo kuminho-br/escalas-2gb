@@ -1,11 +1,12 @@
 import type { ResultadoDaBusca } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
-import { menorCaminhoUnico, rotulosDasUnidades, unidadesDoCaminho, type UnidadeDoCaminho } from '../src/importacao/caminho-da-unidade.ts';
+import { rotuloDaLotacao } from '../src/cadastros/rotulo-da-lotacao.ts';
+import { menorCaminhoUnico, rotulosDasUnidades, type UnidadeDoCaminho } from '../src/importacao/caminho-da-unidade.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
-// 6.62, Task 3: a unidade dos militares na busca pelo menor caminho que a identifica ("2º GB / 1ª SB"). Dados fictícios (D7).
+// 6.62, Task 3 (rótulo trocado na 6.92): a unidade dos militares na busca pelo rótulo da lotação, as marcas do tipo ("1ª SB / 2º GB"). Dados fictícios (D7).
 let api: ApiDeTeste;
 const hoje = hojeRecife();
 const dia1 = `${hoje.slice(0, 7)}-01`;
@@ -44,11 +45,11 @@ afterAll(async () => {
 });
 
 describe('a unidade pelo menor caminho na busca', () => {
-  it('Review Focus 4: duas "1ª SB" em GBs diferentes saem distintas ("2º GB / 1ª SB" e "3º GB / 1ª SB"); a sigla única continua só a sigla', async () => {
+  it('Review Focus 4: duas "1ª SB" em GBs diferentes saem distintas ("1ª SB / 2º GB" e "1ª SB / 3º GB"); a unidade que não mostra a de cima é só a sigla', async () => {
     const r = await buscar('NOGB');
     const de = (n: string) => r.militares.find((m) => m.nomeGuerra === n)!;
-    expect(de('NOGB2').lotacaoCaminho).toBe('2º GB / 1ª SB');
-    expect(de('NOGB3').lotacaoCaminho).toBe('3º GB / 1ª SB');
+    expect(de('NOGB2').lotacaoCaminho).toBe('1ª SB / 2º GB');
+    expect(de('NOGB3').lotacaoCaminho).toBe('1ª SB / 3º GB');
     expect(de('NOGB').lotacaoCaminho).toBe('2º GB');
     // a `lotacao` de hoje continua como era (a sigla só)
     expect(de('NOGB2').lotacao).toBe('1ª SB');
@@ -59,13 +60,11 @@ describe('a unidade pelo menor caminho na busca', () => {
     expect(r.militares[0]).toMatchObject({ nomeGuerra: 'SEMLOTA', lotacao: null, lotacaoCaminho: null });
   });
 
-  it('o caminho é o mesmo da exportação (menorCaminhoUnico) para cada unidade', async () => {
-    const todas = await unidadesDoCaminho(api.banco, hoje);
+  it('o rótulo é o mesmo de rotuloDaLotacao para cada unidade (o da planilha é outro contrato)', async () => {
     const r = await buscar('NOGB');
-    for (const m of r.militares) {
-      const u = todas.find((x) => x.id === m.unidadeId)!;
-      expect(m.lotacaoCaminho).toBe(menorCaminhoUnico(u, todas));
-    }
+    const rotulos = await rotuloDaLotacao(api.banco, r.militares.map((m) => m.unidadeId), hoje);
+    expect(r.militares.length).toBeGreaterThan(1);
+    for (const m of r.militares) expect(m.lotacaoCaminho).toBe(rotulos.get(m.unidadeId!));
   });
 });
 
@@ -81,33 +80,33 @@ describe('acabamento da busca (6.65, pool 52)', () => {
   it('(f) o militar numa unidade extinta tem o caminho dela, não a sigla pura: a extinta entra no cálculo do rótulo', async () => {
     const r = await buscar('NAEXTINTA');
     expect(r.militares[0]!.unidadeId).toBe(extinta);
-    // a sigla "1ª SB" se repete (as duas em vigor e a extinta): o caminho a distingue
-    expect(r.militares[0]!.lotacaoCaminho).toBe('4º GB / 1ª SB');
+    // a sigla "1ª SB" se repete (as duas em vigor e a extinta): o grupamento de cima, mesmo extinto, a distingue
+    expect(r.militares[0]!.lotacaoCaminho).toBe('1ª SB / 4º GB');
     // as unidades em vigor não mudam de rótulo por causa da extinta
     const outros = await buscar('NOGB');
-    expect(outros.militares.find((m) => m.nomeGuerra === 'NOGB2')!.lotacaoCaminho).toBe('2º GB / 1ª SB');
+    expect(outros.militares.find((m) => m.nomeGuerra === 'NOGB2')!.lotacaoCaminho).toBe('1ª SB / 2º GB');
   });
 
   it('(f, revisão) a unidade em vigor tem o mesmo rótulo com ou sem a extinta no resultado; a extinta se distingue da em vigor', async () => {
     const sozinha = await buscar('NA9ATIVA');
     const junto = await buscar('NA9');
     const de = (r: ResultadoDaBusca, n: string) => r.militares.find((m) => m.nomeGuerra === n)!.lotacaoCaminho;
-    expect(de(sozinha, 'NA9ATIVA')).toBe('9ª SB');
-    expect(de(junto, 'NA9ATIVA')).toBe('9ª SB'); // a extinta não a obriga a ficar com o caminho
-    expect(de(junto, 'NA9EXT')).toBe('4º GB / 9ª SB');
+    expect(de(sozinha, 'NA9ATIVA')).toBe('9ª SB / 3º GB');
+    expect(de(junto, 'NA9ATIVA')).toBe('9ª SB / 3º GB'); // a extinta não muda o rótulo da em vigor
+    expect(de(junto, 'NA9EXT')).toBe('9ª SB / 4º GB');
     // a mesma conta na ficha de consulta e na busca simples
     const simples = (await (await api.pedir('admin', 'GET', '/api/consulta/militares?texto=NA9')).json()) as { militares: { nomeGuerra: string; lotacaoCaminho: string | null }[] };
-    expect(simples.militares.find((m) => m.nomeGuerra === 'NA9ATIVA')!.lotacaoCaminho).toBe('9ª SB');
+    expect(simples.militares.find((m) => m.nomeGuerra === 'NA9ATIVA')!.lotacaoCaminho).toBe('9ª SB / 3º GB');
   });
 
   it('(g) a busca simples (GET /api/consulta/militares) também traz o caminho, e a ficha de consulta', async () => {
     const lista = (await (await api.pedir('admin', 'GET', '/api/consulta/militares?texto=NOGB')).json()) as { militares: { nomeGuerra: string; lotacaoCaminho: string | null; id: string }[] };
     const de = (n: string) => lista.militares.find((m) => m.nomeGuerra === n)!;
-    expect(de('NOGB2').lotacaoCaminho).toBe('2º GB / 1ª SB');
-    expect(de('NOGB3').lotacaoCaminho).toBe('3º GB / 1ª SB');
+    expect(de('NOGB2').lotacaoCaminho).toBe('1ª SB / 2º GB');
+    expect(de('NOGB3').lotacaoCaminho).toBe('1ª SB / 3º GB');
     expect(de('NOGB').lotacaoCaminho).toBe('2º GB');
     const ficha = (await (await api.pedir('admin', 'GET', `/api/consulta/militares/${de('NOGB3').id}`)).json()) as { lotacaoCaminho: string | null };
-    expect(ficha.lotacaoCaminho).toBe('3º GB / 1ª SB');
+    expect(ficha.lotacaoCaminho).toBe('1ª SB / 3º GB');
     const sem = (await (await api.pedir('admin', 'GET', '/api/consulta/militares?texto=SEMLOTA')).json()) as { militares: { lotacaoCaminho: string | null }[] };
     expect(sem.militares[0]!.lotacaoCaminho).toBeNull();
   });

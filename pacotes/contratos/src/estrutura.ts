@@ -8,7 +8,14 @@ import type { Papel } from './usuarios.ts';
 /** Um tipo de unidade: só um nome (a `ordem` serve a ordenar listas). */
 export type TipoDeUnidade = { codigo: string; nome: string; ordem: number };
 /** Um tipo do cadastro, com o `id` (que as rotas de alterar e excluir usam) e quantas unidades, nem extintas, o usam. */
-export type TipoDeUnidadeComUso = TipoDeUnidade & { id: string; unidades: number };
+export type TipoDeUnidadeComUso = TipoDeUnidade & {
+  id: string;
+  unidades: number;
+  /** A unidade deste tipo entra no rótulo da lotação (Divisão não entra). */
+  apareceNaLotacao: boolean;
+  /** O rótulo traz também a primeira unidade de cima que aparece ("1ª SB / 2º GB"). */
+  mostraUnidadeDeCima: boolean;
+};
 
 /**
  * O que está ligado a uma unidade: `unidades` são as que ainda valem abaixo dela, `militaresHoje` os lotados nela hoje (só nela: é o que a regra de extinguir
@@ -56,6 +63,8 @@ export type ExtinguirUnidade = z.infer<typeof ExtinguirUnidade>;
 export const NovoTipoDeUnidade = z.object({
   nome: z.string().trim().min(1, 'Informe o nome.').max(40, 'Use no máximo 40 caracteres.'),
   ordem: z.number().int('Use um número inteiro.').min(0, 'Use um número a partir de 0.').max(1000, 'Use um número até 1000.').optional(),
+  apareceNaLotacao: z.boolean('Use sim ou não.').optional(),
+  mostraUnidadeDeCima: z.boolean('Use sim ou não.').optional(),
 });
 export type NovoTipoDeUnidade = z.infer<typeof NovoTipoDeUnidade>;
 export const AlteracaoDeTipoDeUnidade = NovoTipoDeUnidade.partial().strict().refine((d) => Object.keys(d).length > 0, 'Informe o que mudar.');

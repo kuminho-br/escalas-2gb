@@ -21,7 +21,7 @@ afterAll(async () => {
 describe('os tipos de unidade', () => {
   it('qualquer conta lê, na ordem, com quantas unidades usam cada tipo', async () => {
     const tipos = await lista();
-    expect(tipos.map((t) => t.codigo)).toEqual(['corporacao', 'diretoria_geral', 'diretoria_integrada', 'grupamento', 'divisao', 'secao']);
+    expect(tipos.map((t) => t.codigo)).toEqual(['corporacao', 'diretoria_geral', 'diretoria_integrada', 'grupamento', 'divisao', 'secao', 'secao_administrativa']);
     expect(tipos.find((t) => t.codigo === 'divisao')).toMatchObject({ nome: 'Divisão', ordem: 4, unidades: 2, id: expect.any(String) });
     expect(tipos.find((t) => t.codigo === 'corporacao')!.unidades).toBe(1);
   });

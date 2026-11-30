@@ -115,7 +115,7 @@ describe('a busca', () => {
   it('a linha traz só a identificação: posto, nomes, matrícula, lotação e quadro', async () => {
     const r = await buscar('semPapel', 'texto=andrade');
     expect(r).toEqual({
-      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '990821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB', quadro: 'QBMG' }],
+      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '990821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB / 2º GB', quadro: 'QBMG' }],
       haMais: false,
     });
   });
@@ -188,7 +188,7 @@ describe('a busca', () => {
     expect(unidades.find((u) => u.sigla === '3ª SB')!.nivel).toBe(unidades.find((u) => u.sigla === '2º GB')!.nivel + 1);
     expect(Object.keys(unidades[0]!).sort()).toEqual(['id', 'maeId', 'nivel', 'nome', 'sigla', 'tipoNome']);
     // o nome do tipo vem do cadastro (os degraus do cabeçalho o usam para dizer "Seção", "Grupamento"); o nome da unidade, para distinguir siglas parecidas
-    expect(unidades.find((u) => u.sigla === '1ª SB')).toMatchObject({ tipoNome: 'Seção' });
+    expect(unidades.find((u) => u.sigla === '1ª SB')).toMatchObject({ tipoNome: 'Seção de Bombeiros' });
     expect(unidades.find((u) => u.sigla === '2º GB')).toMatchObject({ tipoNome: 'Grupamento' });
     expect(unidades.every((u) => typeof u.nome === 'string' && u.nome.length > 0)).toBe(true);
     // as unidades extintas não entram
@@ -209,7 +209,7 @@ describe('a ficha de consulta', () => {
     const f = await ficha(pessoa.oficial, 'ANDRADE');
     expect(f.contato).toEqual({ telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', emailPessoal: null });
     expect(f.situacao).toMatchObject({ equipe: null, jornada: 'pronto', situacaoDoMilitar: expect.any(String) });
-    expect(f.situacao!.historico).toEqual([{ desde: dia1, ate: null, lotacao: '2ª SB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacaoDoMilitar: f.situacao!.situacaoDoMilitar }]);
+    expect(f.situacao!.historico).toEqual([{ desde: dia1, ate: null, lotacao: '2ª SB / 2º GB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacaoDoMilitar: f.situacao!.situacaoDoMilitar }]);
     expect(f.afastamentos).toEqual([{ tipo: 'LTS', inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20) }]);
     expect(Object.keys(f.afastamentos![0]!).sort()).toEqual(['fim', 'inicio', 'tipo']);
     expect(f.dadosDaEscala).toEqual({ motorista: true, cnh: ['D'], voluntarioJes: true });

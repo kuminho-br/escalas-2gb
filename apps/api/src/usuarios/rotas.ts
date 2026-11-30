@@ -7,6 +7,7 @@ import { ehAdministrador, exigirSessao, GESTAO, temPapel, temPapelAcima, type Am
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { exigirPapelNoRegistro } from '../cadastros/militares.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { MSG_SEM_EMAIL, MSG_ULTIMO_GESTOR, MSG_UNICO_ADMIN } from './mensagens.ts';
@@ -104,7 +105,9 @@ async function quemPodeDar(c: Consulta, usuarioId: string, hoje: string): Promis
        from unidade u where (u.ate is null or u.ate >= $2::date) and $1::uuid is not null ${filtro} order by u.caminho`,
     [usuarioId, hoje],
   );
-  return { papeisQuePodeDar, unidadesParaPapel: rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, aceitaLateral: u.aceita_lateral })) };
+  // o rótulo da unidade é o mesmo da lotação do militar (as marcas do tipo)
+  const rotulos = await rotuloDaLotacao(c, rows.map((u) => u.id), hoje);
+  return { papeisQuePodeDar, unidadesParaPapel: rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, rotulo: rotulos.get(u.id) ?? u.sigla, aceitaLateral: u.aceita_lateral })) };
 }
 
 /** O acesso do militar, com o que quem pede pode dar. */
