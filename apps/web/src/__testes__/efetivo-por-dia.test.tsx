@@ -264,18 +264,17 @@ describe('efetivo por dia: a linha do tempo', () => {
     const vagaDoAco = await screen.findByRole('button', { name: 'Motorista: vaga 20h–08h' });
     expect(vagaDoAco.tagName).toBe('BUTTON');
     expect(vagaDoAco).toHaveClass('border-dashed', 'bg-pendencia-fundo', 'border-pendencia');
-    // continua presa na régua (posicionada pela faixa), como o trecho ocupado: quem a posiciona é o alvo que a envolve (6.76), e o estilo da vaga não pode trocar o `absolute` por `relative`
-    expect(vagaDoAco.closest('[data-alvo]')).toHaveClass('absolute', 'inset-y-0');
+    // continua presa na régua (a coluna da faixa dela, 6.97): quem a posiciona é o alvo que a envolve (6.76)
+    expect((vagaDoAco.closest('[data-alvo]') as HTMLElement).style.gridColumn).not.toBe('');
     expect(vagaDoAco).toHaveClass('focus-visible:z-20');
     expect(vagaDoAco).not.toHaveClass('relative');
     expect(vagaDoAco.className).not.toMatch(/repeating-linear-gradient|F2C200|FFF3B8/);
     // a faixa da API só traz vagas até o mínimo da função: toda vaga aqui é obrigatória (falta para a guarnição sair)
     expect(vagaDoAco).toHaveAttribute('data-obrigatoria');
     expect(vagaDoAco.querySelector('[data-barra]')).toBeNull();
-    // só posição e largura no estilo: a cor do serviço é de quem já está escalado
+    // só a posição no estilo: a cor do serviço é de quem já está escalado
     expect(vagaDoAco.style.backgroundColor).toBe('');
     expect(vagaDoAco.style.color).toBe('');
-    expect(vagaDoAco.style.left).toBe('');
     const ocupado = screen.getByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(ocupado.querySelector('[data-faixa-servico]')).not.toBeNull();
   });
@@ -346,6 +345,19 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
   });
 
   // 6.97: nenhum dado fica escondido; a matrícula aparece em qualquer largura do trecho (antes sumia abaixo de 9rem e ficava só na dica)
+  // 6.97: nenhum dado fica escondido; o trecho ocupa a coluna do horário dele (em proporção ao tempo) e a linha cresce com o que a placa precisa
+  it('a linha da régua é uma grade de colunas proporcionais ao tempo: o trecho ocupa a coluna dele e o espaço antes e depois também é coluna', async () => {
+    comTrechos([[{ ...noite('CLAYTON'), inicio: 600, fim: 840 }]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const linha = (await placaDe('CLAYTON')).closest('div[class*="bg-tinta/5"]') as HTMLElement;
+    expect(linha).toHaveClass('grid');
+    // antes (minutos até o trecho), o trecho (240 min) e depois: três colunas em fr, todas com minmax(0, …) para o texto quebrar em vez de alargar
+    const colunas = linha.style.gridTemplateColumns;
+    expect(colunas).toMatch(/^minmax\(0px?, \d+fr\) minmax\(0px?, 240fr\) minmax\(0px?, \d+fr\)$/);
+    const trecho = (await placaDe('CLAYTON')).closest('[data-alvo], [data-parada]') as HTMLElement;
+    expect(trecho.style.gridColumn).toBe('2');
+  });
+
   it('a matrícula aparece em qualquer largura do trecho', async () => {
     comTrechos([[{ ...noite('CLAYTON'), inicio: 1200, fim: 1320 }]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
@@ -433,15 +445,16 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(within(permuta).getByText('SD MOURA')).toBeInTheDocument();
   });
 
-  it('a linha da régua tem h-16 (nome, matrícula e a permuta), com ou sem ocupante', async () => {
+  it('a linha da régua tem no mínimo h-16 (nome, matrícula e a permuta) e cresce com o conteúdo, com ou sem ocupante', async () => {
     comTrechos([[noite('CLAYTON')], [vaga(480, 1200)]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const placa = await placaDe('CLAYTON');
     const linhaDaPlaca = placa.closest('div[class*="bg-tinta/5"]')!;
-    expect(linhaDaPlaca).toHaveClass('h-16');
+    expect(linhaDaPlaca).toHaveClass('min-h-16');
+    expect(linhaDaPlaca).not.toHaveClass('h-16');
     expect(linhaDaPlaca).not.toHaveClass('h-(--altura-controle)');
     const linhaDaVaga = (await screen.findByRole('button', { name: /^Auxiliar: vaga/ })).closest('div[class*="bg-tinta/5"]')!;
-    expect(linhaDaVaga).toHaveClass('h-16');
+    expect(linhaDaVaga).toHaveClass('min-h-16');
   });
 });
 

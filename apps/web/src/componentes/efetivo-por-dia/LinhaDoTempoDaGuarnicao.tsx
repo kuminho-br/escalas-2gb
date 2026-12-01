@@ -4,8 +4,8 @@ import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
 import { MSG_TIRE_O_ACUMULO, type Alvo, type Pegavel } from '@/lib/dar-funcao';
-import { posicao, type Janela } from '@/lib/efetivo';
-import type { CSSProperties } from 'react';
+import { type Janela } from '@/lib/efetivo';
+import type { CSSProperties, ReactNode } from 'react';
 import { textoMinutos } from '@/lib/turnos';
 import { cn } from '@/lib/utils';
 
@@ -30,11 +30,29 @@ export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
 /** A dica da placa e o que aparece ao focar ou tocar (6.90): "JES · 20h–08h" (o serviço e depois o horário do turno). */
 const dicaDoTrecho = (t: TrechoNoEfetivo) => `${t.ocupante!.servico.nome} · ${faixa(t)}`;
 
-function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; janela: Janela; acoes: AcoesDaLinha }) {
+/**
+ * As colunas de uma linha da régua (6.97): o espaço antes, cada trecho e o espaço depois, em `fr` proporcionais aos minutos (a janela do dia inteira). O trecho ocupa a coluna dele, e a linha
+ * tem a altura do que a placa mais alta precisa: o nome longo quebra e a matrícula e a permuta aparecem, sem cortar nada (o cartão cresce). `minmax(0, …)` deixa o texto quebrar em vez de alargar a coluna.
+ */
+export function colunasDaLinha(linha: TrechoNoEfetivo[], janela: Janela): { template: string; coluna: Map<TrechoNoEfetivo, number> } {
+  const colunas: string[] = [];
+  const coluna = new Map<TrechoNoEfetivo, number>();
+  let cursor = janela.inicio;
+  for (const t of [...linha].sort((a, b) => a.inicio - b.inicio)) {
+    if (t.inicio > cursor) colunas.push(`minmax(0, ${t.inicio - cursor}fr)`);
+    colunas.push(`minmax(0, ${Math.max(t.fim - t.inicio, 1)}fr)`);
+    coluna.set(t, colunas.length);
+    cursor = Math.max(cursor, t.fim);
+  }
+  if (cursor < janela.fim) colunas.push(`minmax(0, ${janela.fim - cursor}fr)`);
+  return { template: colunas.join(' '), coluna };
+}
+
+function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; coluna: number; acoes: AcoesDaLinha }) {
   const { pego } = useDarFuncao();
-  const estilo = { left: posicao(janela, t.inicio), width: `calc(${posicao(janela, t.fim)} - ${posicao(janela, t.inicio)})` };
+  const estilo = { gridColumn: String(coluna) };
   // o trecho mede a própria largura (container query): o horário e a etiqueta só aparecem quando cabem ao lado do nome, que nunca cede lugar a eles
-  const base = '@container absolute inset-y-0 flex min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
+  const base = '@container flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
   if (!t.ocupante && acoes.soLeitura) {
     return (
       <div
@@ -73,7 +91,7 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
     if (!comoAlvo) return botao;
     return (
-      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: opcao!.inicio, fim: opcao!.fim, ocupante: null }} className="absolute inset-y-0" style={estilo}>
+      <AlvoDaVaga alvo={{ ...lugar, escalaId: opcao!.escalaId, data: acoes.dar!.data, inicio: opcao!.inicio, fim: opcao!.fim, ocupante: null }} className="h-full min-w-0" style={estilo}>
         {botao}
       </AlvoDaVaga>
     );
@@ -92,7 +110,7 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const parada = o.acumulo || o.alocacoes.some((x) => x.acumulaCom.length > 0 || x.acumuloId !== null) ? MSG_TIRE_O_ACUMULO : undefined;
   if (parada) {
     return (
-      <PlacaPegavel pegavel={pegavel} parada={parada} className="absolute inset-y-0" style={estilo}>
+      <PlacaPegavel pegavel={pegavel} parada={parada} className="h-full min-w-0" style={estilo}>
         <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro dica={`${dicaDoTrecho(t)}. ${parada}`} />
       </PlacaPegavel>
     );
@@ -100,14 +118,14 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
   if (emenda) {
     // sem alvo de vaga em volta: nenhuma vaga o aceita (só "Alocados sem função")
     return (
-      <PlacaPegavel pegavel={pegavel} className="absolute inset-y-0" style={estilo}>
+      <PlacaPegavel pegavel={pegavel} className="h-full min-w-0" style={estilo}>
         <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro pegavel />
       </PlacaPegavel>
     );
   }
   const alvo: Alvo = { ...lugar, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, ocupante: pegavel };
   return (
-    <AlvoDaVaga alvo={alvo} className="absolute inset-y-0" style={estilo}>
+    <AlvoDaVaga alvo={alvo} className="h-full min-w-0" style={estilo}>
       <PlacaPegavel pegavel={pegavel} className="h-full">
         <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro pegavel />
       </PlacaPegavel>
@@ -154,6 +172,16 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
   );
 }
 
+/** Uma linha da régua: uma grade de colunas proporcionais ao tempo (`colunasDaLinha`), com no mínimo h-16. */
+function LinhaDaRegua({ linha, janela, children }: { linha: TrechoNoEfetivo[]; janela: Janela; children: (coluna: Map<TrechoNoEfetivo, number>) => ReactNode }) {
+  const { template, coluna } = colunasDaLinha(linha, janela);
+  return (
+    <div className="grid min-h-16 rounded-controle bg-tinta/5" style={{ gridTemplateColumns: template }}>
+      {children(coluna)}
+    </div>
+  );
+}
+
 /**
  * As funções da guarnição ao longo do dia: uma linha por vaga ocupada ou aberta, na régua comum da página. O nome da função fica só na
  * primeira linha dela; no celular, acima da barra.
@@ -170,10 +198,11 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
             ) : (
               <span aria-hidden className="hidden sm:block" />
             )}
-            {/* a placa tem três linhas (o nome, a matrícula e a permuta): a linha da régua tem a altura delas em todas as linhas da guarnição, com ou sem ocupante (6.97) */}
-            <div className="relative h-16 rounded-controle bg-tinta/5">
-              {linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} janela={janela} acoes={acoes} />)}
-            </div>
+            {/* a placa tem três linhas (o nome, a matrícula e a permuta): a linha da régua tem, no mínimo, a altura delas em todas as linhas da guarnição, com ou sem ocupante, e cresce quando o nome
+                longo quebra num trecho estreito (6.97: patente, nome e matrícula sempre inteiros) */}
+            <LinhaDaRegua linha={linha} janela={janela}>
+              {(coluna) => linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} coluna={coluna.get(t)!} acoes={acoes} />)}
+            </LinhaDaRegua>
           </div>
         )),
       )}
