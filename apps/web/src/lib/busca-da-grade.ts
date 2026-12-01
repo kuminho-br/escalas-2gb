@@ -30,7 +30,7 @@ export function buscaDaGrade(s: Record<string, unknown>): BuscaDaGrade {
 
 /**
  * A linha combina com alguma das buscas (6.97)? Cada texto olha o nome de guerra e a matrícula, sem acento e sem maiúscula; só dígitos, ponto, hífen e espaço valem como matrícula, comparada só pelos dígitos
- * ("9900011" e "990001-1" acham o mesmo militar). Sem nenhum texto, todas combinam; com mais de um, combina quem combina com um OU com outro.
+ * ("1000011" e "100001-1" acham o mesmo militar). Sem nenhum texto, todas combinam; com mais de um, combina quem combina com um OU com outro.
  */
 export function combinaComAsBuscas(l: { nomeGuerra: string; matricula: string }, textos: string[]): boolean {
   const termos = textos.map(normalizarBusca).filter((t) => t !== '');

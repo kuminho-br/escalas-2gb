@@ -17,6 +17,11 @@ export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: stri
 
 /** Quem tem acúmulo não se pega: a dica é a frase da 6.74. */
 export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
+/** O trecho com mais alocações do que a API aceita num pedido (6.99) não se pega: a dica manda mover um turno por vez. */
+export const MSG_TURNOS_DEMAIS = 'Este trecho tem turnos demais para mover de uma vez. Mova um turno por vez.';
+/** "dois" com 2 turnos, o número com mais (6.99): "dos dois turnos", "dos 3 turnos". */
+export const nTurnos = (n: number) => (n === 2 ? 'dois' : String(n));
+
 /** Quem emenda turnos não vai para uma vaga (só para "Alocados sem função"): a dica das vagas apagadas. */
 export const MSG_EMENDA = 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.';
 
