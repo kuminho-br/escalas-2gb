@@ -27,6 +27,27 @@ function api(acesso: Partial<AcessoDoMilitar> = {}, extra: Parameters<typeof sim
 }
 const bloco = async () => (await screen.findByRole('heading', { name: 'Acesso ao sistema' })).closest('section')!;
 
+// 6.93.2: quem não pode dar nível de acesso (a dona do Pecúlio sobre o 2º GB, sem nível na lotação do militar) recebe 403 da consulta do acesso: o bloco não aparece
+describe('Acesso ao sistema: quem não pode dar nível', () => {
+  it('com 403 na consulta do acesso, o bloco Acesso ao sistema não aparece', async () => {
+    const f = api({}, { 'GET /api/militares/m1/acesso': { status: 403, corpo: { erro: 'Você não tem permissão nos cadastros de 1ª SB.' } } });
+    abrir('/militares/m1');
+    await screen.findByRole('heading', { level: 2, name: /ANDRADE/ });
+    await waitFor(() => expect(chamadasA(f, 'GET /api/militares/m1/acesso')).toBeGreaterThan(0));
+    // dá tempo de a resposta chegar e a tela se acertar
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole('heading', { name: 'Acesso ao sistema' })).toBeNull();
+    expect(screen.queryByText(/Você não tem permissão/)).toBeNull();
+  });
+
+  it('com outro erro, o bloco aparece com a mensagem', async () => {
+    api({}, { 'GET /api/militares/m1/acesso': { status: 500, corpo: { erro: 'Algo deu errado do nosso lado.' } } });
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    expect(await b.findByRole('alert')).toHaveTextContent('Algo deu errado do nosso lado.');
+  });
+});
+
 describe('Acesso ao sistema', () => {
   it('mostra a situação e gera a senha, que aparece uma vez', async () => {
     const f = api({}, { 'POST /api/militares/m1/senha-provisoria': { status: 201, corpo: { senha: 'k7mq-3tav-p9xe', validaAte: '2026-12-01T15:00:00.000Z' } } });

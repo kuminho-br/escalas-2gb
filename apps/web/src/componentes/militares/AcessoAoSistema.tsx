@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { AcessoDoMilitar, FichaMilitar, Papel, SituacaoDoAcesso } from 'contratos';
 import { useState } from 'react';
 import { atualizarAcesso, consultaAcesso, darPapel, desativarAcesso, encerrarPapel, gerarSenhaProvisoria } from '@/api/acesso';
-import { camposDe, mensagemDe } from '@/api/cliente';
+import { camposDe, ErroApi, mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { consultaEu } from '@/api/eu';
 import { Campo } from '@/componentes/Campo';
@@ -42,6 +42,8 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
   // um formulário por vez: dar um nível de acesso ou encerrar um deles (os outros botões ficam desligados enquanto um está aberto)
   const [aberto, setAberto] = useState<{ tipo: 'dar' } | { tipo: 'encerrar'; papelId: string } | null>(null);
 
+  // 6.93.2: quem não pode dar nível de acesso (403: sem nível na lotação do militar, como a dona do Pecúlio sobre o 2º GB) não vê o bloco; os outros erros seguem com a mensagem
+  if (error instanceof ErroApi && error.status === 403) return null;
   if (error) return <Secao titulo="Acesso ao sistema"><p role="alert" className="text-sm text-alerta">{mensagemDe(error)}</p></Secao>;
   if (!acesso) return <Secao titulo="Acesso ao sistema"><Espera /></Secao>;
 
