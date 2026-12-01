@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ASSUNTOS, NOME_DO_ASSUNTO, type Alcance, type Assunto, type CompetenciaDaUnidade, type NoDaArvore, type TipoDeUnidadeComUso } from 'contratos';
+import { ASSUNTOS, NOME_DO_ASSUNTO, type Assunto, type CompetenciaDaUnidade, type NoDaArvore, type TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
 import { alterarCompetencia, consultaCompetencias, criarCompetencia, excluirCompetencia } from '@/api/estrutura';
@@ -9,8 +9,10 @@ import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
+import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
+import { Label } from '@/componentes/ui/label';
 import type { UnidadeDaArvore } from '@/lib/arvore-de-unidades';
 import { hoje } from '@/lib/meses';
 
@@ -32,7 +34,7 @@ function assessoradaDe(no: NoDaArvore, itens: Item[], tipos: TipoDeUnidadeComUso
   return '';
 }
 
-type Valores = { assunto: Assunto; alcance: Alcance; unidade: string; desde: string; ate: string };
+type Valores = { assunto: Assunto; unidade: string; incluiAbaixo: boolean; desde: string; ate: string };
 
 /** Os campos da competência: o assunto (só ao criar), o alcance, a unidade fixa (escolhida na árvore) e as datas. */
 function Campos({ v, mudar, criando, unidades, todas, campos, prefixo, foco = false }: {
@@ -47,19 +49,15 @@ function Campos({ v, mudar, criando, unidades, todas, campos, prefixo, foco = fa
           </Selecao>
         </Campo>
       )}
-      <Campo id={`${prefixo}-alcance`} rotulo="Alcance" erro={campos.alcance}>
-        <Selecao id={`${prefixo}-alcance`} autoFocus={foco} value={v.alcance} onChange={(e) => mudar({ alcance: e.target.value as Alcance })}>
-          <option value="unidade_fixa">Uma unidade fixa</option>
-          <option value="propria_arvore">A própria árvore</option>
-        </Selecao>
-      </Campo>
-      {v.alcance === 'unidade_fixa' && (
-        <div className="sm:col-span-2">
-          <Campo id={`${prefixo}-unidade`} rotulo="Unidade do alcance" erro={campos.alcanceUnidadeId}>
-            <EscolherUnidade id={`${prefixo}-unidade`} rotulo="Unidade do alcance" unidades={unidades} todas={todas} valor={v.unidade} aoEscolher={(unidade) => mudar({ unidade })} textoVazio="Escolha a unidade" />
-          </Campo>
-        </div>
-      )}
+      <div className="sm:col-span-2">
+        <Campo id={`${prefixo}-unidade`} rotulo="Alcance" erro={campos.alcanceUnidadeId}>
+          <EscolherUnidade id={`${prefixo}-unidade`} rotulo="Alcance" unidades={unidades} todas={todas} valor={v.unidade} aoEscolher={(unidade) => mudar({ unidade })} textoVazio="Escolha a unidade" autoFocus={foco} />
+        </Campo>
+      </div>
+      <div className="flex items-center gap-2 sm:col-span-2">
+        <Checkbox id={`${prefixo}-abaixo`} checked={v.incluiAbaixo} onChange={(e) => mudar({ incluiAbaixo: e.target.checked })} />
+        <Label htmlFor={`${prefixo}-abaixo`}>Inclui as unidades de baixo</Label>
+      </div>
       <Campo id={`${prefixo}-desde`} rotulo="Desde" erro={campos.desde}>
         <Input id={`${prefixo}-desde`} type="date" value={v.desde} onChange={(e) => mudar({ desde: e.target.value })} />
       </Campo>
@@ -75,9 +73,8 @@ function Linha({ k, podeMudar, aoEditar, aoEncerrar, aoExcluir, ocupado }: { k: 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="font-medium">{NOME_DO_ASSUNTO[k.assunto]}</span>
-      <span className="rounded border border-linha px-1.5 text-apoio text-apagado">{k.alcance === 'propria_arvore' ? 'A própria árvore' : (k.alcanceSigla ?? '—')}</span>
+      <span className="rounded border border-linha px-1.5 text-apoio text-apagado">{k.incluiAbaixo ? `${k.alcanceSigla} e as de baixo` : `só ${k.alcanceSigla}`}</span>
       <span className="text-apoio text-apagado">{k.propria ? 'desta unidade' : `vem do ${k.daUnidadeSigla}`}</span>
-      {!k.valeAqui && <span className="text-apoio text-pendencia">não vale aqui: há uma mais próxima do mesmo assunto</span>}
       <span className="basis-full text-apoio text-apagado">
         {`Desde ${dataBr(k.desde)}`}{k.ate ? ` · Até ${dataBr(k.ate)}` : ''}
       </span>
@@ -94,7 +91,7 @@ function Linha({ k, podeMudar, aoEditar, aoEncerrar, aoExcluir, ocupado }: { k: 
 }
 
 /**
- * As competências de uma unidade (6.93, na Estrutura): o assunto de que ela cuida e sobre quem. A lista traz as próprias e as herdadas de cima, e a mais próxima de cada assunto é a que vale.
+ * As competências de uma unidade (6.93, na Estrutura): o assunto de que ela cuida e sobre quem. A lista traz as próprias e as herdadas de cima; todas somam.
  * Só o administrador e o gestor de uma unidade acima mudam; quem só lê vê a lista sem os botões. "Nova competência" já vem com a unidade assessorada no alcance.
  */
 export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoDaArvore; arvore: NoDaArvore; tipos: TipoDeUnidadeComUso[]; aoFechar: () => void }) {
@@ -103,7 +100,7 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
   const { salvando, travar } = useTrava();
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
-  const [v, setV] = useState<Valores>({ assunto: 'peculio', alcance: 'unidade_fixa', unidade: '', desde: hoje(), ate: '' });
+  const [v, setV] = useState<Valores>({ assunto: 'peculio', unidade: '', incluiAbaixo: true, desde: hoje(), ate: '' });
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
 
@@ -124,13 +121,13 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
   const abrirNova = () => {
     limpar();
     setEditando(null);
-    setV({ assunto: 'peculio', alcance: 'unidade_fixa', unidade: assessoradaDe(no, itens, tipos), desde: hoje(), ate: '' });
+    setV({ assunto: 'peculio', unidade: assessoradaDe(no, itens, tipos), incluiAbaixo: true, desde: hoje(), ate: '' });
     setCriando(true);
   };
   const abrirEdicao = (k: CompetenciaDaUnidade) => {
     limpar();
     setCriando(false);
-    setV({ assunto: k.assunto, alcance: k.alcance, unidade: k.alcanceUnidadeId ?? assessoradaDe(no, itens, tipos), desde: k.desde, ate: k.ate ?? '' });
+    setV({ assunto: k.assunto, unidade: k.alcanceUnidadeId, incluiAbaixo: k.incluiAbaixo, desde: k.desde, ate: k.ate ?? '' });
     setEditando(k.id);
   };
 
@@ -139,8 +136,8 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
     try {
       await criarCompetencia(no.id, {
         assunto: v.assunto,
-        alcance: v.alcance,
-        ...(v.alcance === 'unidade_fixa' && v.unidade ? { alcanceUnidadeId: v.unidade } : {}),
+        ...(v.unidade ? { alcanceUnidadeId: v.unidade } : {}),
+        incluiAbaixo: v.incluiAbaixo,
         desde: v.desde,
         ...(v.ate ? { ate: v.ate } : {}),
       });
@@ -153,7 +150,7 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
   const salvar = (k: CompetenciaDaUnidade) => travar(async () => {
     limpar();
     try {
-      await alterarCompetencia(k.id, { alcance: v.alcance, alcanceUnidadeId: v.alcance === 'unidade_fixa' ? (v.unidade || null) : null, desde: v.desde, ate: v.ate || null });
+      await alterarCompetencia(k.id, { alcanceUnidadeId: v.unidade, incluiAbaixo: v.incluiAbaixo, desde: v.desde, ate: v.ate || null });
       atualizar();
       setEditando(null);
     } catch (e) {
@@ -187,7 +184,7 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Competências de {no.sigla}</DialogTitle>
-          <DialogDescription>O que esta unidade cuida e sobre quem. Vale também para as unidades de baixo, e a mais próxima de cada assunto vence.</DialogDescription>
+          <DialogDescription>O que esta unidade cuida e sobre quem. Vale para quem tem nível de acesso nesta unidade ou nas de baixo dela, além do que o nível já dá.</DialogDescription>
         </DialogHeader>
         {dados.isPending && <Espera />}
         {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}

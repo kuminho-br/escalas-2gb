@@ -6,7 +6,7 @@ import { conferirEquipeEJornada, normalizar } from 'dominio';
 import { equipesVisiveis } from '../cadastros/equipes.ts';
 import { mudarPeriodoAberto } from '../cadastros/periodo-aberto.ts';
 import { quadroParaOPosto } from '../cadastros/quadros.ts';
-import { CADASTRO, podeNoAssunto, temPapel } from '../acesso.ts';
+import { podeNoAssunto } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import {
@@ -208,7 +208,7 @@ export const importadorPeculio: Importador<Plano> = {
     const cpfsDaPlanilha = new Map<string, string>();
     const papelDeCima = new Map<string, boolean>();
     const donoDe = async (unidade: string) => {
-      if (!papelDeCima.has(unidade)) papelDeCima.set(unidade, usuarioId ? (await temPapel(tx, usuarioId, unidade, CADASTRO, hoje)) && (await podeNoAssunto(tx, usuarioId, 'peculio', { unidadeId: unidade }, hoje)) : false);
+      if (!papelDeCima.has(unidade)) papelDeCima.set(unidade, usuarioId ? await podeNoAssunto(tx, usuarioId, 'peculio', { unidadeId: unidade }, hoje) : false);
       return papelDeCima.get(unidade)!;
     };
     const siglaDe = async (unidade: string) => (await tx.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidade])).rows[0]?.sigla ?? 'outra seção';
@@ -277,7 +277,7 @@ export const importadorPeculio: Importador<Plano> = {
         }
       }
 
-      // dono do bloco: quem cuida do Pecúlio sobre a lotação do militar (a atual, se ele já existe; senão a da linha) e tem nível de acesso nela, como na ficha
+      // dono do bloco: quem cuida do Pecúlio sobre a lotação do militar (a atual, se ele já existe; senão a da linha): a hierarquia ou uma competência (6.93.1)
       const referencia = e?.unidade_id ?? lotacao?.id ?? null;
       const nomeDaLinha = nomeGuerra ?? e?.nome_guerra ?? matricula;
       if (!referencia) {

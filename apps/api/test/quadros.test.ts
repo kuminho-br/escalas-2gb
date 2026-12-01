@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { quadroParaOPosto } from '../src/cadastros/quadros.ts';
 import { inserir } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -22,13 +22,12 @@ const criar = (matricula: string, postoSigla: string, extra: Record<string, unkn
 const ficha = async (id: string): Promise<FichaMilitar> => (await api.pedir('gestorGb', 'GET', `/api/militares/${id}`)).json();
 const alterar = (id: string, corpo: Record<string, unknown>) => api.pedir('gestorGb', 'PATCH', `/api/militares/${id}`, corpo);
 // o quadro vale por período: muda-se pelo "Alterar situação" (a partir de hoje)
-const situacao = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' = 'gestorGb') =>
+const situacao = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' | 'semPapel' = 'gestorGb') =>
   api.pedir(quem, 'POST', `/api/militares/${id}/situacao`, { unidadeId: api.ids.secao, equipeId: alfa, jornada: 'pronto', desde: hojeRecife(), ...corpo });
 const siglaDoQuadro = async (id: string | null) => (id === null ? null : (await api.banco.query<{ sigla: string }>('select sigla from quadro where id = $1', [id])).rows[0]!.sigla);
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   for (const p of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from posto_grad')).rows) posto[p.sigla] = p.id;
   for (const q of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from quadro')).rows) quadro[q.sigla] = q.id;
   alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -136,11 +135,10 @@ describe('o quadro na ficha', () => {
     expect(depois.pendencias).toContain('Sem quadro');
   });
 
-  it('o quadro é do Pecúlio: quem só tem nível de acesso na seção não altera', async () => {
+  it('o quadro é do Pecúlio: quem não tem nível não altera; o auxiliar da seção altera (a hierarquia dá o Pecúlio dela, 6.93.1)', async () => {
     const f = await (await criar('990610-1', 'CAP')).json();
-    const r = await situacao(f.id, { quadroId: quadro.QOA }, 'escalante');
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
+    expect((await situacao(f.id, { quadroId: quadro.QOA }, 'semPapel')).status).toBe(403);
+    expect((await situacao(f.id, { quadroId: quadro.QOA }, 'escalante')).status).toBeLessThan(300);
   });
 
   it('a linha da lista traz o quadro', async () => {

@@ -1,14 +1,24 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASTA_MIGRACOES } from '../src/banco/migrar.ts';
-import { inserir } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import type { Banco } from '../src/banco/banco.ts';
+import { bancoPglite } from '../src/banco/pglite.ts';
+import { inserir, migrarReal as migrar } from './banco-teste.ts';
 
-// 6.93, Tarefa 3: a tabela das competências e a carga que reproduz o acesso de hoje. Dados fictícios (D7).
-let api: ApiDeTeste;
+// 6.93, Tarefa 3: a tabela das competências e a carga que reproduz o acesso de hoje. Dados fictícios (D7). Roda só até a 0062 (a 0063, da 6.93.1, muda a tabela: o teste dela é migracao-0063).
+async function migrarAte(banco: Banco, limite: string) {
+  const pasta = mkdtempSync(join(tmpdir(), 'migracoes-'));
+  for (const f of readdirSync(PASTA_MIGRACOES).filter((f) => f.endsWith('.sql') && f < limite)) copyFileSync(join(PASTA_MIGRACOES, f), join(pasta, f));
+  await migrar(banco, pasta);
+}
+const idDe = async (banco: Banco, sigla: string) => (await banco.query<{ id: string }>('select id from unidade where sigla = $1', [sigla])).rows[0]!.id;
+const api = {} as { banco: Banco; ids: { raiz: string; gb: string; secao: string }; fechar: () => Promise<void> };
 beforeAll(async () => {
-  api = await montarApi();
+  const banco = await bancoPglite();
+  await migrarAte(banco, '0063');
+  Object.assign(api, { banco, ids: { raiz: await idDe(banco, 'CBMPE'), gb: await idDe(banco, '2º GB'), secao: await idDe(banco, '1ª SB') }, fechar: () => banco.fechar() });
 });
 afterAll(async () => {
   await api.fechar();

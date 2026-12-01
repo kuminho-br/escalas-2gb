@@ -3,7 +3,7 @@
 import { EdicaoDeEquipe, NovaEquipe, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
 import { conferirEquipeEJornada, normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -75,8 +75,14 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
   }
 
   r.get('/unidades/:u/equipes', async (c) => {
-    const negado = await exigirPapel(c, c.req.param('u'), CADASTRO);
-    if (negado) return negado;
+    const u = c.req.param('u');
+    const negado = await exigirPapel(c, u, CADASTRO);
+    // a soma (6.93.1): quem cuida do Pecúlio ou das Escalas da unidade também lê as equipes dela (a ficha e o lote escolhem a equipe da lotação)
+    if (negado) {
+      const hoje = hojeRecife();
+      const pode = (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'peculio', { unidadeId: u }, hoje)) || (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'escalas', { unidadeId: u }, hoje));
+      if (!pode) return negado;
+    }
     return c.json(await equipesVisiveis(dep.banco, c.req.param('u')));
   });
 

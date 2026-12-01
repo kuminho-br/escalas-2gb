@@ -2,7 +2,7 @@ import type { ItemDoPeculio, LinhaMilitar, ListaDoPeculio } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, montarApi, URL_BASE, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
+import { criarMilitar, montarApi, URL_BASE, type ApiDeTeste } from './apoio-api.ts';
 
 // Entrega 6.18, Task 7: acabamento da API. Dados fictícios (D7): matrículas 9908xx-x.
 let api: ApiDeTeste;
@@ -11,7 +11,6 @@ const SENHA = 'senha-de-teste-123';
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
 });
 afterAll(async () => {
   await api.fechar();
@@ -128,14 +127,15 @@ describe('item 23: e-mail pessoal', () => {
     expect((await ficha(m.id)).emailPessoal ?? null).toBeNull();
   });
 
-  it('um e-mail malformado é 400 no campo; o escalante (que não é dono do Contato) não grava', async () => {
+  it('um e-mail malformado é 400 no campo; o escalante da seção grava (hierarquia, 6.93.1) e quem não tem nível, não', async () => {
     const m = await novoMilitar();
     for (const emailPessoal of ['sem-arroba', 'a b@c.com', 'a	b@c.com', '@c.com']) {
       const r = await api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { emailPessoal });
       expect(r.status, emailPessoal).toBe(400);
       expect(await r.json()).toMatchObject({ campos: { emailPessoal: 'Use um e-mail válido.' } });
     }
-    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { emailPessoal: 'x@y.com' })).status).toBe(403);
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { emailPessoal: 'x@y.com' })).status).toBe(200);
+    expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, { emailPessoal: 'z@y.com' })).status).toBe(403);
   });
 
   it('não pode ser igual ao e-mail institucional de ninguém (nem o do próprio militar), sem diferenciar a caixa', async () => {

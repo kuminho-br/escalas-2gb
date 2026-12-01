@@ -148,12 +148,3 @@ export async function divisoesDoGb(api: ApiDeTeste): Promise<{ da: string; divOp
   const de = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1 and mae_id = $2', [sigla, api.ids.gb])).rows[0]!.id;
   return { da: await de('DA'), divOp: await de('DivOp') };
 }
-
-/**
- * A 1ª SB como era antes da 6.93, para os testes que olham quem NÃO cuida do Pecúlio: o Pecúlio dela fica com outra unidade (o alcance é a DIM), então o escalante da seção só o vê.
- * Com a carga da 0061 (a própria árvore, na raiz) o escalante da seção passa a editar o Pecúlio dela (decisão 5), e `acesso-por-competencia.test.ts` prova isso. Devolve o id da competência.
- */
-export async function secaoSemPeculioProprio(api: ApiDeTeste): Promise<string> {
-  const dona = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DIM'")).rows[0]!.id;
-  return inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'peculio', alcance: 'unidade_fixa', alcance_unidade_id: dona, desde: '2026-01-01' });
-}

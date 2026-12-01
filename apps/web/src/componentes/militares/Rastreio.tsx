@@ -208,7 +208,8 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
   // sem lotação nenhuma (o primeiro lançamento, que o administrador faz): a unidade da tela, se for uma seção da lista; senão, nenhuma vem escolhida (a unidade da
   // tela de quem trabalha na raiz é o CBMPE, que não é seção, e uma seção escolhida por acaso lotaria o militar no lugar errado). A API só aceita seção como destino.
   const daTela = secoes.data?.find((x) => x.id === unidadeAtualId)?.id;
-  const sugerida = daLotacao ?? daTela ?? '';
+  // com lotação conhecida mas fora da lista (não deve ocorrer: a lista soma o alcance), nada vem escolhido: a unidade da tela não pode transferir o militar sem a pessoa perceber
+  const sugerida = daLotacao ?? (atual?.unidadeId ?? aberto?.unidadeId ? '' : (daTela ?? ''));
   const unidadeId = escolhida ?? sugerida;
   const equipes = useQuery({ ...consultaEquipes(unidadeId), enabled: Boolean(unidadeId) });
   const [jornada, setJornada] = useState<'pronto' | 'adm'>(atual?.jornada ?? 'pronto');

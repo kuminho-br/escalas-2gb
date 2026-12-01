@@ -2,7 +2,7 @@ import type { FichaDeConsulta, FichaMilitar, FuncaoDoMilitar, GradeDoMes, ListaD
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { criarMilitar, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // Entrega 6.15, Task 1: o catálogo "Funções do militar", a função e o abono de permanência na ficha, na Minha ficha e na consulta. Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -22,7 +22,6 @@ const nova = async (nome: string) => ((await (await criar(nome)).json()) as Func
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   alvo = await criarMilitar(api, { matricula: '990871-1', email: null, unidadeId: api.ids.secao });
   oficial = await entrarComo(api, { matricula: '990872-2', nome: 'FOFICIAL', posto: 'CAP' });
   const qoc = (await api.banco.query<{ id: string }>("select id from quadro where sigla = 'QOC'")).rows[0]!.id;
@@ -93,24 +92,23 @@ describe('a função e o abono na ficha', () => {
     expect(await (await editar(alvo, { funcaoMilitarId: null })).json()).toMatchObject({ funcao: null, funcaoMilitarId: null, abonoPermanencia: false });
   });
 
-  it('o auxiliar só da seção recebe 403 com a frase de quem altera, e nada é gravado', async () => {
+  it('quem não tem nível recebe 403 e nada é gravado; o auxiliar da seção grava (a hierarquia dá o Pecúlio dela, 6.93.1)', async () => {
     const f = await nova('Motorista da seção');
     for (const corpo of [{ funcaoMilitarId: f }, { abonoPermanencia: true }, { funcaoMilitarId: f, voluntarioJes: true }]) {
-      const r = await editar(alvo, corpo, 'escalante');
+      const r = await editar(alvo, corpo, 'semPapel');
       expect(r.status, JSON.stringify(corpo)).toBe(403);
-      expect((await r.json()).erro).toBe(FRASE);
     }
     expect(await ficha(alvo)).toMatchObject({ funcaoMilitarId: null, abonoPermanencia: false, voluntarioJes: false });
+    expect((await editar(alvo, { funcaoMilitarId: f, abonoPermanencia: true }, 'escalante')).status).toBe(200);
+    await api.banco.query('update militar set funcao_militar_id = null, abono_permanencia = false where id = $1', [alvo]);
   });
 
-  it('o abono é só de quem cuida do Pecúlio: o auxiliar da seção não recebe a chave, nem ao ler nem ao gravar outro campo (achado da revisão final)', async () => {
+  it('o abono é de quem cuida do Pecúlio: o auxiliar da seção o recebe (a hierarquia, 6.93.1); quem não tem nível nem abre a ficha', async () => {
     await api.banco.query('update militar set abono_permanencia = true where id = $1', [alvo]);
     const doAuxiliar = await ficha(alvo, 'escalante');
-    expect(doAuxiliar.veDadosRestritos).toBe(false);
-    expect('abonoPermanencia' in doAuxiliar).toBe(false);
-    const gravada = await (await editar(alvo, { voluntarioJes: false }, 'escalante')).json();
-    expect('abonoPermanencia' in gravada).toBe(false);
-    expect((await ficha(alvo)).abonoPermanencia).toBe(true);
+    expect(doAuxiliar.veDadosRestritos).toBe(true);
+    expect(doAuxiliar.abonoPermanencia).toBe(true);
+    expect((await api.pedir('semPapel', 'GET', `/api/militares/${alvo}`)).status).toBe(403);
     await api.banco.query('update militar set abono_permanencia = false where id = $1', [alvo]);
   });
 

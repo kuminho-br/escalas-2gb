@@ -1,16 +1,16 @@
-// As competências da unidade (6.93): o assunto de que ela cuida (Pecúlio, Escalas ou Instrução) e o alcance (a própria árvore ou uma unidade fixa). A competência vale para a unidade e as de baixo;
-// a mais próxima em vigor vence, sem somar. Quem tem nível de acesso na unidade recebe o assunto (`podeNoAssunto`, em acesso.ts). Quem muda as competências de uma unidade é o administrador ou
-// quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade fixa que ele mesmo alcança.
-import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Alcance, type Assunto, type CompetenciaDaUnidade, type ListaDeCompetencias } from 'contratos';
+// As competências da unidade (6.93.1): o assunto de que ela cuida (Pecúlio, Escalas ou Instrução) e o alcance, uma unidade, com a marca "inclui as unidades de baixo". Vale para quem tem nível de acesso
+// na unidade da competência ou numa de baixo, e SOMA com a hierarquia (o nível de acesso, em todos os assuntos) e com as outras competências (`podeNoAssunto`, em acesso.ts). Quem muda as competências de
+// uma unidade é o administrador ou quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade que ele mesmo alcança.
+import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Assunto, type CompetenciaDaUnidade, type ListaDeCompetencias } from 'contratos';
 import { Hono } from 'hono';
 import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { alcanceDe, competenciaEmVigor, unidadeAssessorada, VIGENTE_EM } from './competencia-em-vigor.ts';
+import { unidadeAssessorada, VIGENTE_EM } from './competencia-em-vigor.ts';
 
-export { alcanceDe, competenciaEmVigor, unidadeAssessorada };
+export { unidadeAssessorada };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MSG_SEM_ACIMA = 'Só o administrador e quem tem nível de gestão numa unidade acima mudam as competências desta unidade.';
@@ -18,47 +18,42 @@ const MSG_FORA_DO_ALCANCE = 'Escolha uma unidade que você mesmo alcança.';
 const MSG_NAO_ENCONTRADA = 'Competência não encontrada.';
 const MSG_SEM_UNIDADE = 'Escolha a unidade do alcance.';
 const MSG_EXTINTA = 'Esta unidade foi extinta.';
-const msgSobreposta = (assunto: Assunto) => `Esta unidade já tem uma competência de ${NOME_DO_ASSUNTO[assunto]} nesse período.`;
+const msgSobreposta = (assunto: Assunto) => `Esta unidade já tem uma competência de ${NOME_DO_ASSUNTO[assunto]} com o mesmo alcance nesse período.`;
 
 type Linha = {
-  id: string; assunto: Assunto; alcance: Alcance; alcance_unidade_id: string | null; alcance_sigla: string | null; desde: string; ate: string | null;
-  da_unidade_id: string; da_unidade_sigla: string; propria: boolean; nivel: number; em_vigor: boolean;
+  id: string; assunto: Assunto; alcance_unidade_id: string; alcance_sigla: string; inclui_abaixo: boolean; desde: string; ate: string | null;
+  da_unidade_id: string; da_unidade_sigla: string; propria: boolean; nivel: number;
 };
 
-/** As competências da unidade: todas as próprias e as de cima que estão em vigor, cada uma dizendo se é a que vale (a mais próxima em vigor do assunto). */
+/** As competências da unidade: todas as próprias e as de cima que estão em vigor (valem para quem tem nível nela e nas de baixo). Todas somam: nenhuma "vence" a outra. */
 export async function competenciasDaUnidade(c: Consulta, unidadeId: string, hoje: string): Promise<CompetenciaDaUnidade[]> {
   const { rows } = await c.query<Linha>(
-    `select k.id, k.assunto, k.alcance, k.alcance_unidade_id, al.sigla as alcance_sigla, to_char(k.desde, 'YYYY-MM-DD') as desde, to_char(k.ate, 'YYYY-MM-DD') as ate,
-            k.unidade_id as da_unidade_id, da.sigla as da_unidade_sigla, (k.unidade_id = u.id) as propria, nlevel(da.caminho)::int as nivel, ${VIGENTE_EM('k', '$2')} as em_vigor
-       from competencia k join unidade da on da.id = k.unidade_id join unidade u on u.id = $1 left join unidade al on al.id = k.alcance_unidade_id
+    `select k.id, k.assunto, k.alcance_unidade_id, al.sigla as alcance_sigla, k.inclui_abaixo, to_char(k.desde, 'YYYY-MM-DD') as desde, to_char(k.ate, 'YYYY-MM-DD') as ate,
+            k.unidade_id as da_unidade_id, da.sigla as da_unidade_sigla, (k.unidade_id = u.id) as propria, nlevel(da.caminho)::int as nivel
+       from competencia k join unidade da on da.id = k.unidade_id join unidade u on u.id = $1 join unidade al on al.id = k.alcance_unidade_id
       where da.caminho @> u.caminho and (k.unidade_id = u.id or ${VIGENTE_EM('k', '$2')})`,
     [unidadeId, hoje],
   );
-  const valem = new Set<string>();
-  for (const assunto of new Set(rows.map((r) => r.assunto))) {
-    const doAssunto = rows.filter((r) => r.assunto === assunto && r.em_vigor);
-    const maisPerto = doAssunto.reduce<Linha | undefined>((m, r) => (!m || r.nivel > m.nivel ? r : m), undefined);
-    if (maisPerto) valem.add(maisPerto.id);
-  }
   const ordem = ['peculio', 'escalas', 'instrucao'];
   return rows
     .sort((a, b) => Number(b.propria) - Number(a.propria) || b.nivel - a.nivel || ordem.indexOf(a.assunto) - ordem.indexOf(b.assunto) || b.desde.localeCompare(a.desde))
     .map((r) => ({
-      id: r.id, assunto: r.assunto, alcance: r.alcance, alcanceUnidadeId: r.alcance_unidade_id, alcanceSigla: r.alcance_sigla, desde: r.desde, ate: r.ate,
-      daUnidadeId: r.da_unidade_id, daUnidadeSigla: r.da_unidade_sigla, propria: r.propria, valeAqui: valem.has(r.id),
+      id: r.id, assunto: r.assunto, alcanceUnidadeId: r.alcance_unidade_id, alcanceSigla: r.alcance_sigla, incluiAbaixo: r.inclui_abaixo, desde: r.desde, ate: r.ate,
+      daUnidadeId: r.da_unidade_id, daUnidadeSigla: r.da_unidade_sigla, propria: r.propria,
     }));
 }
 
-type Dados = { unidade_id: string; assunto: Assunto; alcance: Alcance; alcance_unidade_id: string | null; desde: string; ate: string | null };
+type Dados = { unidade_id: string; assunto: Assunto; alcance_unidade_id: string; inclui_abaixo: boolean; desde: string; ate: string | null };
 const doId = async (c: Consulta, id: string): Promise<(Dados & { id: string }) | undefined> =>
   UUID.test(id)
-    ? (await c.query<Dados & { id: string }>("select id, unidade_id, assunto, alcance, alcance_unidade_id, to_char(desde, 'YYYY-MM-DD') as desde, to_char(ate, 'YYYY-MM-DD') as ate from competencia where id = $1", [id])).rows[0]
+    ? (await c.query<Dados & { id: string }>("select id, unidade_id, assunto, alcance_unidade_id, inclui_abaixo, to_char(desde, 'YYYY-MM-DD') as desde, to_char(ate, 'YYYY-MM-DD') as ate from competencia where id = $1", [id])).rows[0]
     : undefined;
 
-const sobreposta = async (c: Consulta, d: Pick<Dados, 'unidade_id' | 'assunto' | 'desde' | 'ate'>, menosId: string | null): Promise<boolean> =>
+/** Já há, na mesma unidade, para o mesmo assunto e o mesmo alcance, uma competência que se sobrepõe no tempo? */
+const sobreposta = async (c: Consulta, d: Pick<Dados, 'unidade_id' | 'assunto' | 'alcance_unidade_id' | 'desde' | 'ate'>, menosId: string | null): Promise<boolean> =>
   (await c.query(
-    `select 1 from competencia where unidade_id = $1 and assunto = $2 and id::text is distinct from $5 and daterange(desde, ate, '[]') && daterange($3::date, $4::date, '[]')`,
-    [d.unidade_id, d.assunto, d.desde, d.ate, menosId],
+    `select 1 from competencia where unidade_id = $1 and assunto = $2 and alcance_unidade_id = $6 and id::text is distinct from $5 and daterange(desde, ate, '[]') && daterange($3::date, $4::date, '[]')`,
+    [d.unidade_id, d.assunto, d.desde, d.ate, menosId, d.alcance_unidade_id],
   )).rows.length > 0;
 
 export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -110,21 +105,18 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     const corpo = await lerCorpo(c, NovaCompetencia);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
-    const alcance: Alcance = d.alcance ?? 'unidade_fixa';
-    const alvo = alcance === 'propria_arvore' ? null : (d.alcanceUnidadeId ?? (await unidadeAssessorada(banco, unidadeId)));
-    if (alcance === 'unidade_fixa' && !alvo) return c.json({ erro: MSG_SEM_UNIDADE, campos: { alcanceUnidadeId: MSG_SEM_UNIDADE } }, 400);
-    if (alvo) {
-      const fora = await conferirAlvo(c, alvo, hoje);
-      if (fora) return fora;
-    }
-    const novo: Dados = { unidade_id: unidadeId, assunto: d.assunto, alcance, alcance_unidade_id: alvo, desde: d.desde, ate: d.ate ?? null };
+    const alvo = d.alcanceUnidadeId ?? (await unidadeAssessorada(banco, unidadeId));
+    if (!alvo) return c.json({ erro: MSG_SEM_UNIDADE, campos: { alcanceUnidadeId: MSG_SEM_UNIDADE } }, 400);
+    const fora = await conferirAlvo(c, alvo, hoje);
+    if (fora) return fora;
+    const novo: Dados = { unidade_id: unidadeId, assunto: d.assunto, alcance_unidade_id: alvo, inclui_abaixo: d.incluiAbaixo ?? true, desde: d.desde, ate: d.ate ?? null };
     const id = await comUsuario(banco, c.get('usuarioId'), async (tx) => {
       // a trava no cadastro põe em fila dois pedidos da mesma unidade
       await tx.query('lock table competencia in share row exclusive mode');
       if (await sobreposta(tx, novo, null)) return null;
       return (await tx.query<{ id: string }>(
-        'insert into competencia (unidade_id, assunto, alcance, alcance_unidade_id, desde, ate) values ($1, $2, $3, $4, $5, $6) returning id',
-        [novo.unidade_id, novo.assunto, novo.alcance, novo.alcance_unidade_id, novo.desde, novo.ate],
+        'insert into competencia (unidade_id, assunto, alcance_unidade_id, inclui_abaixo, desde, ate) values ($1, $2, $3, $4, $5, $6) returning id',
+        [novo.unidade_id, novo.assunto, novo.alcance_unidade_id, novo.inclui_abaixo, novo.desde, novo.ate],
       )).rows[0]!.id;
     });
     if (!id) return c.json({ erro: msgSobreposta(d.assunto) }, 409);
@@ -140,23 +132,16 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     const corpo = await lerCorpo(c, AlteracaoDeCompetencia);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
-    const alcance: Alcance = d.alcance ?? atual.alcance;
-    let alvo: string | null = null;
-    if (alcance === 'propria_arvore') {
-      if (d.alcanceUnidadeId) return c.json({ erro: 'A própria árvore não tem unidade fixa.', campos: { alcanceUnidadeId: 'A própria árvore não tem unidade fixa.' } }, 400);
-    } else {
-      alvo = d.alcanceUnidadeId ?? atual.alcance_unidade_id ?? (await unidadeAssessorada(banco, atual.unidade_id));
-      if (!alvo) return c.json({ erro: MSG_SEM_UNIDADE, campos: { alcanceUnidadeId: MSG_SEM_UNIDADE } }, 400);
-      // o alvo se confere sempre (o gestor não reativa nem muda as datas de um alcance que ele mesmo não alcança); o administrador passa
-      const fora = alvo === atual.alcance_unidade_id ? await conferirAlcanceDoGestor(c, alvo, hoje) : await conferirAlvo(c, alvo, hoje);
-      if (fora) return fora;
-    }
-    const novo: Dados = { ...atual, alcance, alcance_unidade_id: alvo, desde: d.desde ?? atual.desde, ate: d.ate !== undefined ? d.ate : atual.ate };
+    const alvo = d.alcanceUnidadeId ?? atual.alcance_unidade_id;
+    // o alvo se confere sempre (o gestor não reativa nem muda as datas de um alcance que ele mesmo não alcança); o administrador passa
+    const fora = alvo === atual.alcance_unidade_id ? await conferirAlcanceDoGestor(c, alvo, hoje) : await conferirAlvo(c, alvo, hoje);
+    if (fora) return fora;
+    const novo: Dados = { ...atual, alcance_unidade_id: alvo, inclui_abaixo: d.incluiAbaixo ?? atual.inclui_abaixo, desde: d.desde ?? atual.desde, ate: d.ate !== undefined ? d.ate : atual.ate };
     if (novo.ate !== null && novo.ate < novo.desde) return c.json({ erro: 'O fim não pode ser antes do início.', campos: { ate: 'O fim não pode ser antes do início.' } }, 400);
     const gravou = await comUsuario(banco, c.get('usuarioId'), async (tx) => {
       await tx.query('lock table competencia in share row exclusive mode');
       if (await sobreposta(tx, novo, atual.id)) return false;
-      await tx.query('update competencia set alcance = $2, alcance_unidade_id = $3, desde = $4, ate = $5 where id = $1', [atual.id, novo.alcance, novo.alcance_unidade_id, novo.desde, novo.ate]);
+      await tx.query('update competencia set alcance_unidade_id = $2, inclui_abaixo = $3, desde = $4, ate = $5 where id = $1', [atual.id, novo.alcance_unidade_id, novo.inclui_abaixo, novo.desde, novo.ate]);
       return true;
     });
     if (!gravou) return c.json({ erro: msgSobreposta(atual.assunto) }, 409);

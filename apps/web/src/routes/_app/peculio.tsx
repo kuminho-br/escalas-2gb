@@ -4,6 +4,7 @@ import type { ItemDoPeculio } from 'contratos';
 import { CalendarClock, IdCard, Mail, Phone, TriangleAlert, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
+import { alcancePadraoDoPeculio, alcancesDoPeculio } from '@/api/eu';
 import { atualizarPeculio, consultaPeculio, podeCadastrarMilitar, unidadeDoPeculio } from '@/api/peculio';
 import { EtiquetaDeDado } from '@/componentes/EtiquetaDeDado';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
@@ -12,6 +13,7 @@ import { NovoMilitar } from '@/componentes/militares/NovoMilitar';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
+import { Selecao } from '@/componentes/Selecao';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { abaixoDe, type UnidadeDaArvore } from '@/lib/arvore-de-unidades';
@@ -46,10 +48,16 @@ function Peculio() {
   const { eu } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const unidade = unidadeDoPeculio(eu);
+  // "Pecúlio de" (6.93.1): a pessoa pode cuidar do Pecúlio de mais de uma árvore (a da hierarquia e as das competências); vem marcado o maior alcance que contém a unidade de trabalho
+  const alcances = useMemo(() => alcancesDoPeculio(eu, eu.unidade), [eu]);
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const alcance = alcances.find((a) => a.unidadeId === escolhida) ?? alcancePadraoDoPeculio(alcances, eu.unidade);
+  const unidade = alcance ? { id: alcance.unidadeId, sigla: alcance.sigla } : unidadeDoPeculio(eu);
   const mes = mesAtual();
   const [incluirAsDeBaixo, setIncluirAsDeBaixo] = useState(lembradoIncluirAsDeBaixo);
-  const lista = useQuery(consultaPeculio(unidade.id, mes, incluirAsDeBaixo));
+  // o alcance "só a unidade" não traz as de baixo: o interruptor fica desligado e travado
+  const comAsDeBaixo = incluirAsDeBaixo && (alcance?.incluiAbaixo ?? true);
+  const lista = useQuery(consultaPeculio(unidade.id, mes, comAsDeBaixo));
   const mudarIncluirAsDeBaixo = (ligado: boolean) => {
     setIncluirAsDeBaixo(ligado);
     setLimite(100);
@@ -72,14 +80,16 @@ function Peculio() {
   // na árvore dela (uma unidade encerrada, por exemplo) entra debaixo da unidade do Pecúlio: nunca falta no filtro, e filtrar pela de cima a pega
   const unidadesDoFiltro = useMemo(() => {
     const conhecidas = new Map<string, UnidadeDaArvore>([...eu.unidades, ...eu.unidadesSoConsulta].map((u) => [u.id, u]));
+    // a unidade do alcance pode não estar entre as de trabalho (a dona do 2º GB, numa seção de baixo): entra pela sigla
+    if (!conhecidas.has(unidade.id)) conhecidas.set(unidade.id, { id: unidade.id, sigla: unidade.sigla, maeId: null });
     // com o interruptor desligado só a unidade do Pecúlio está na lista (as de baixo não aparecem como opção)
-    const daUnidade = incluirAsDeBaixo ? abaixoDe([...conhecidas.values()], unidade.id) : new Set([unidade.id]);
+    const daUnidade = comAsDeBaixo ? abaixoDe([...conhecidas.values()], unidade.id) : new Set([unidade.id]);
     const doFiltro = [...conhecidas.values()].filter((u) => daUnidade.has(u.id));
     for (const m of lista.data?.militares ?? []) {
       if (!doFiltro.some((u) => u.id === m.lotacaoId)) doFiltro.push({ id: m.lotacaoId, sigla: m.lotacao, maeId: m.lotacaoId === unidade.id ? null : unidade.id });
     }
     return doFiltro;
-  }, [eu.unidades, eu.unidadesSoConsulta, unidade.id, lista.data, incluirAsDeBaixo]);
+  }, [eu.unidades, eu.unidadesSoConsulta, unidade.id, unidade.sigla, lista.data, comAsDeBaixo]);
   // o filtro só vale enquanto a unidade escolhida está na árvore: ao trocar de unidade no Topo, ele volta a "Todas" em vez de esvaziar a lista
   const filtro = unidadesDoFiltro.some((u) => u.id === lotacao) ? lotacao : '';
   const filtrados = useMemo(() => {
@@ -119,6 +129,14 @@ function Peculio() {
 
       {/* os controles ficam sempre na tela: ao mudar "Incluir as unidades de baixo" só a lista espera a resposta (a caixa não some, e o foco do teclado fica nela) */}
       <div className="mt-6 grid gap-3">
+        {alcances.length > 1 && (
+          <div className="grid max-w-xs gap-1">
+            <Label htmlFor="peculio-de" className="text-xs text-apagado">Pecúlio de</Label>
+            <Selecao id="peculio-de" value={alcance?.unidadeId ?? ''} onChange={(e) => { setEscolhida(e.target.value); setLotacao(''); setLimite(100); }}>
+              {alcances.map((a) => <option key={a.unidadeId} value={a.unidadeId}>{a.sigla}</option>)}
+            </Selecao>
+          </div>
+        )}
         <div className="grid gap-2 sm:grid-cols-[1fr_14rem]">
           <div className="grid gap-1">
             <Label htmlFor="busca-peculio" className="sr-only">Buscar por nome ou matrícula</Label>
@@ -144,7 +162,7 @@ function Peculio() {
           <p className="text-apoio text-apagado">{lista.data ? `${filtrados.length > limite ? `Mostrando ${limite} de ${filtrados.length}` : `${filtrados.length} de ${lista.data.militares.length}`} militares` : ''}</p>
           {/* ligado: a unidade e as de baixo; desligado: só quem está lotado direto nela (a lembrança fica no navegador) */}
           <div className="flex items-center gap-2">
-            <Checkbox id="incluir-as-de-baixo" checked={incluirAsDeBaixo} onChange={(e) => mudarIncluirAsDeBaixo(e.target.checked)} />
+            <Checkbox id="incluir-as-de-baixo" checked={comAsDeBaixo} disabled={alcance?.incluiAbaixo === false} onChange={(e) => mudarIncluirAsDeBaixo(e.target.checked)} />
             <Label htmlFor="incluir-as-de-baixo">Incluir as unidades de baixo</Label>
           </div>
         </div>
@@ -156,7 +174,7 @@ function Peculio() {
           {lista.data.militares.length > 0 && filtrados.length === 0 && soComPendencia && <li className="p-4 text-apagado">Nenhum militar com pendência de cadastro.</li>}
           {lista.data.militares.length === 0 && (
             <li className="p-4 text-apagado">
-              {incluirAsDeBaixo
+              {comAsDeBaixo
                 ? 'Nenhum militar lotado. Cadastre com "Novo militar" ou use "Importar".'
                 : `Nenhum militar lotado direto em ${unidade.sigla}. Ligue "Incluir as unidades de baixo".`}
             </li>

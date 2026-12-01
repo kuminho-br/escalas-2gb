@@ -3,7 +3,7 @@ import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, RecusaDaAltera
 import { comUsuario } from '../src/banco/banco.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.52, Task 1: a regra de "Alterar situação" como duas funções (conferir sem gravar; aplicar na transação). Dados fictícios (D7): matrículas 995xxx-x.
@@ -12,6 +12,7 @@ fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depend
 let api: ApiDeTeste;
 let gestorGb: Pessoa;
 let escalanteSb: Pessoa;
+let escalanteDeOutraSecao: Pessoa;
 let semPapel: Pessoa;
 let sb1: string;
 let sb2: string;
@@ -39,7 +40,6 @@ const periodos = async (chave: string) =>
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   sb1 = api.ids.secao;
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   equipeDaSb2 = await inserir(api.banco, 'equipe', { unidade_id: sb2, nome: 'Bravo', tipo: 'pronto', posicao_ciclo: 1 });
@@ -48,6 +48,7 @@ beforeAll(async () => {
   quadroOficial = (await api.banco.query<{ id: string }>("select id from quadro where sigla = 'QOC'")).rows[0]!.id;
   gestorGb = await entrarComo(api, { matricula: '995001-1', nome: 'CGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
   escalanteSb = await entrarComo(api, { matricula: '995002-2', nome: 'CESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
+  escalanteDeOutraSecao = await entrarComo(api, { matricula: '995009-9', nome: 'CESCAL2', nivel: { papel: 'escalante', unidadeId: sb2 } });
   semPapel = await entrarComo(api, { matricula: '995003-3', nome: 'CSEMPAPEL' });
   for (const [i, c] of ['PODE', 'MESMODIA', 'DEPOIS', 'ANTES', 'QUADRO', 'OUTRO', 'MUDOU'].entries()) await militar(c, `99510${i}-${i}`);
   // ANTES tem o período aberto começando amanhã
@@ -63,10 +64,10 @@ describe('conferirAlteracaoDeSituacao: sem gravar', () => {
     expect((await periodos('PODE'))[0]!.jornada).toBe('adm');
   });
 
-  it('sem_permissao: o escalante da própria seção não muda a jornada (é do Pecúlio, de quem está acima)', async () => {
-    const r = await conferir(escalanteSb, 'PODE', { jornada: 'pronto' });
+  it('o escalante da própria seção muda a jornada (a hierarquia dá o Pecúlio da seção dele, 6.93.1); o de outra seção não', async () => {
+    expect(await conferir(escalanteSb, 'PODE', { jornada: 'pronto' })).toBeNull();
+    const r = await conferir(escalanteDeOutraSecao, 'PODE', { jornada: 'pronto' });
     expect(r).toMatchObject({ codigo: 'sem_permissao', status: 403 });
-    expect(r!.texto).toBe('Você não cuida do Pecúlio deste militar.');
   });
 
   it('sem_permissao: quem não tem nível nenhum recebe a frase da tela; militar que não existe é nao_achou (404)', async () => {

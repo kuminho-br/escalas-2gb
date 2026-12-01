@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { lerPlanilha } from '../src/importacao/planilha.ts';
-import { montarApi, type ApiDeTeste, type Quem, secaoSemPeculioProprio } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
 import { equipePadrao } from './banco-teste.ts';
 import { formulario, planilha } from './planilha-teste.ts';
 
@@ -61,7 +61,6 @@ const colunasIgnoradas = (p: { ignoradas: Ignorada[] }, chave: string) => p.igno
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   secao1 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '1ª SB'")).rows[0]!.id;
   // o catálogo de funções do militar (6.15): duas ativas e uma desativada
   await api.banco.query("insert into funcao_militar (nome, ativo) values ('Chefe de seção', true), ('Motorista de viatura', true), ('Função antiga', false)");
@@ -263,13 +262,15 @@ describe('importar o Pecúlio célula por célula (Task 1)', () => {
 });
 
 describe('quem pode importar o Pecúlio', () => {
-  it('o escalante só da 1ª SB é 403, na prévia, na confirmação e no modelo, e nada é gravado', async () => {
+  it('o escalante da 1ª SB importa para a 1ª SB (a hierarquia dá o Pecúlio da seção, 6.93.1), e para o 2º GB é 403, na prévia, na confirmação e no modelo, sem gravar nada', async () => {
     const antes = await auditoria();
-    const previa = await enviar([ANDRADE], { quem: 'escalante', u: secao1 });
-    expect(previa.status).toBe(403);
-    expect((await previa.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
-    expect((await enviar([ANDRADE], { quem: 'escalante', u: secao1, confirmar: true })).status).toBe(403);
-    expect((await api.pedir('escalante', 'GET', modelo(secao1))).status).toBe(403);
+    expect((await enviar([ANDRADE], { quem: 'escalante', u: secao1 })).status).toBe(200);
+    expect((await api.pedir('escalante', 'GET', modelo(secao1))).status).toBe(200);
+    expect(await auditoria()).toBe(antes);
+    expect((await enviar([ANDRADE], { quem: 'escalante' })).status).toBe(403);
+    expect((await enviar([ANDRADE], { quem: 'escalante', confirmar: true })).status).toBe(403);
+    expect((await api.pedir('escalante', 'GET', modelo(api.ids.gb))).status).toBe(403);
+    expect((await enviar([ANDRADE], { quem: 'semPapel', u: secao1 })).status).toBe(403);
     expect(await auditoria()).toBe(antes);
   });
 

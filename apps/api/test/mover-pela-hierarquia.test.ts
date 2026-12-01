@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // Entrega 6.23: quem tem nível de acesso numa unidade acima move o militar para qualquer seção abaixo dela, em qualquer profundidade. Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -31,7 +31,6 @@ const lotacaoAtual = async (id: string) =>
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   const { da, divOp } = await divisoesDoGb(api);
   u.gb = api.ids.gb;
   u.secaoSemDivisao = api.ids.secao; // 1ª SB
@@ -113,18 +112,16 @@ describe('mover a lotação pela hierarquia (6.23)', () => {
     expect(await lotacaoAtual(id)).toBe('SB-DA-2');
   });
 
-  it('nível só na seção: mudar a lotação é 403 com a frase de sempre; mudar a jornada também (equipe e jornada são da SP desde a 6.32)', async () => {
+  it('nível só na seção: com nível nas duas seções (origem e destino) a hierarquia dá o Pecúlio das duas e o auxiliar move; com nível só na origem, o destino é 403 (6.93.1)', async () => {
     const quem = await ator('escalante', u.secaoSemDivisao);
-    await api.banco.query("insert into papel_usuario (usuario_id, unidade_id, papel, desde) values ($1, $2, 'escalante', $3)", [quem.usuarioId, u.sb2, `${hoje.slice(0, 7)}-01`]);
     const id = await militar(u.secaoSemDivisao);
-    const r = await mover(quem, id, u.sb2);
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
-    // a jornada do militar é 'adm' no cenário: mudar para 'pronto' é mudar a jornada, que a SB só vê
-    const jornada = await mover(quem, id, u.secaoSemDivisao, { jornada: 'pronto' });
-    expect(jornada.status).toBe(403);
-    expect((await jornada.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
+    // só na origem: sem nível no destino, a mudança é recusada (o destino pesa)
+    const recusada = await mover(quem, id, u.sb2);
+    expect(recusada.status).toBe(403);
     expect(await lotacaoAtual(id)).toBe('1ª SB');
+    await api.banco.query("insert into papel_usuario (usuario_id, unidade_id, papel, desde) values ($1, $2, 'escalante', $3)", [quem.usuarioId, u.sb2, `${hoje.slice(0, 7)}-01`]);
+    expect((await mover(quem, id, u.sb2)).status).toBeLessThan(300);
+    expect(await lotacaoAtual(id)).toBe('2ª SB');
   });
 
   it('período aberto já marcado para outra seção: substituir pede nível acima das duas (Review Focus 3)', async () => {

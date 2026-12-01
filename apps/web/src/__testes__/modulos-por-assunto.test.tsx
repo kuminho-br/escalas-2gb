@@ -11,7 +11,7 @@ vi.mock('@/laboratorio/modo', () => ({ emLaboratorio: () => true }));
 const GB = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null };
 const SB = EU_EXEMPLO.unidades[0]!;
 /** O assunto na unidade, com a própria árvore como alcance (a carga da 0061). */
-const A = (unidadeId: string, assunto: Assunto) => ({ unidadeId, assunto, alcanceUnidadeId: unidadeId, alcanceCaminho: unidadeId === 'u-gb' ? GB.caminho : SB.caminho });
+const A = (unidadeId: string, assunto: Assunto) => ({ unidadeId, assunto, incluiAbaixo: true, origem: 'hierarquia' as const, alcanceCaminho: unidadeId === 'u-gb' ? GB.caminho : SB.caminho });
 const comAssuntos = (assuntos: EuDaApi['assuntos'], extra: Partial<EuDaApi> = {}): EuDaApi => ({ ...EU_EXEMPLO, militar: EU_EXEMPLO.militar, assuntos, ...extra });
 const item = (modulo: string, nome: string) => MODULOS.find((m) => m.id === modulo)!.itens.flat().find((i) => i.nome === nome)!;
 const ve = (modulo: string, nome: string, eu: EuDaApi) => (item(modulo, nome).ve ?? (() => true))(eu);
@@ -27,13 +27,13 @@ describe('temAssunto', () => {
   });
 
   it('com a unidade, vale o alcance da competência: um alcance fixo em outra unidade não cobre a de trabalho', () => {
-    const fixa = { unidadeId: 'u-1sb', assunto: 'instrucao' as const, alcanceUnidadeId: 'u-gb', alcanceCaminho: GB.caminho };
+    const fixa = { unidadeId: 'u-gb', assunto: 'instrucao' as const, incluiAbaixo: true, origem: 'competencia' as const, alcanceCaminho: GB.caminho };
     const eu = { ...comAssuntos([fixa]), unidades: [GB, SB] };
     // a competência da 1ª SB aponta para o 2º GB: o alcance é o 2º GB inteiro
     expect(temAssunto(eu, 'instrucao', 'u-gb')).toBe(true);
     expect(temAssunto(eu, 'instrucao', 'u-1sb')).toBe(true);
     // um alcance fixo fora da árvore dela (na DIM) não cobre a 1ª SB
-    const naDim = { ...fixa, alcanceUnidadeId: 'u-dim', alcanceCaminho: ['CBMPE', 'DGO', 'DIM'] };
+    const naDim = { ...fixa, unidadeId: 'u-dim', alcanceCaminho: ['CBMPE', 'DGO', 'DIM'] };
     expect(temAssunto({ ...eu, assuntos: [naDim] }, 'instrucao', 'u-1sb')).toBe(false);
     expect(temAssunto({ ...eu, assuntos: [naDim] }, 'instrucao')).toBe(true);
   });
