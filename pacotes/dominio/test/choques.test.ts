@@ -9,8 +9,8 @@ describe('choques', () => {
 
   it('turno noturno do último dia do mês choca com o dia 1 do mês seguinte', () => {
     const alocs = [
-      { mat: '990001-1', dia: '2026-11-30', servico: 'Pronto', turno: 'B' },
-      { mat: '990001-1', dia: '2026-12-01', servico: 'Bioma', turno: 'A' },
+      { mat: '100001-1', dia: '2026-11-30', servico: 'Pronto', turno: 'B' },
+      { mat: '100001-1', dia: '2026-12-01', servico: 'Bioma', turno: 'A' },
     ];
     const { choques } = detectarChoques(alocs, porChave, {});
     expect(choques).toHaveLength(1);
@@ -21,8 +21,8 @@ describe('choques', () => {
 
   it('o choque aparece tanto no mês de saída quanto no de chegada', () => {
     const alocs = [
-      { mat: '990001-1', dia: '2026-11-30', servico: 'Pronto', turno: 'B' },
-      { mat: '990001-1', dia: '2026-12-01', servico: 'Bioma', turno: 'A' },
+      { mat: '100001-1', dia: '2026-11-30', servico: 'Pronto', turno: 'B' },
+      { mat: '100001-1', dia: '2026-12-01', servico: 'Bioma', turno: 'A' },
     ];
     expect(detectarChoques(alocs, porChave, { mes: '2026-11' }).choques).toHaveLength(1);
     expect(detectarChoques(alocs, porChave, { mes: '2026-12' }).choques).toHaveLength(1);
@@ -30,8 +30,8 @@ describe('choques', () => {
 
   it('dois dias depois não choca', () => {
     const alocs = [
-      { mat: '990001-1', dia: '2026-11-30', servico: 'Pronto', turno: 'B' },
-      { mat: '990001-1', dia: '2026-12-02', servico: 'Bioma', turno: 'A' },
+      { mat: '100001-1', dia: '2026-11-30', servico: 'Pronto', turno: 'B' },
+      { mat: '100001-1', dia: '2026-12-02', servico: 'Bioma', turno: 'A' },
     ];
     expect(detectarChoques(alocs, porChave, {}).choques).toHaveLength(0);
   });
