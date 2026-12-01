@@ -33,7 +33,7 @@ let seq = 0;
 async function criarMilitar(nome: string, cnh: string[] = [], voluntarioJes = false, foraDoQuadro = false) {
   seq++;
   const id = await inserir(api.banco, 'militar', {
-    matricula: `99${String(4000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: !foraDoQuadro && cnh.length > 0, cnh, voluntario_jes: voluntarioJes,
+    matricula: `10${String(4000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: !foraDoQuadro && cnh.length > 0, cnh, voluntario_jes: voluntarioJes,
   });
   militar[nome] = id;
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: equipe, jornada: 'pronto', desde: `${atual}-01` });

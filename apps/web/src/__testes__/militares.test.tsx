@@ -10,13 +10,13 @@ import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvo
 /** Uma equipe do Pronto do cadastro (6.64), herdada da corporação. */
 const EQUIPE = (id: string, nome: string, posicaoCiclo: number) => ({ id, nome, tipo: 'pronto' as const, posicaoCiclo, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true });
 const linha = (l: Partial<LinhaMilitar>): LinhaMilitar => ({
-  id: 'm1', matricula: '990001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
+  id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
   voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
 });
 const LISTA = [
   linha({}),
-  linha({ id: 'm2', matricula: '990002-2', nomeGuerra: 'BARRETO', equipe: 'Bravo', situacao: 'Férias até 12/12', pendencias: ['Sem antiguidade'] }),
-  linha({ id: 'm3', matricula: '990003-3', nomeGuerra: 'CABRAL', equipe: null, jornada: 'adm', motorista: 'D' }),
+  linha({ id: 'm2', matricula: '100002-2', nomeGuerra: 'BARRETO', equipe: 'Bravo', situacao: 'Férias até 12/12', pendencias: ['Sem antiguidade'] }),
+  linha({ id: 'm3', matricula: '100003-3', nomeGuerra: 'CABRAL', equipe: null, jornada: 'adm', motorista: 'D' }),
 ];
 const FICHA: FichaMilitar = {
   ...linha({ motorista: 'D' }),
@@ -59,7 +59,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
 }
 
 describe('lista de militares', () => {
-  const EXTERNO = linha({ id: 'm9', matricula: '990009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacaoSigla: '2ª SB' } });
+  const EXTERNO = linha({ id: 'm9', matricula: '100009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacaoSigla: '2ª SB' } });
 
   it('6.33: o militar externo aparece com a etiqueta "Externo · 2ª SB", a equipe "Externo" no filtro, e leva à ficha da Consulta (a ficha da escala é da lotação dele)', async () => {
     api({ 'GET /api/unidades/u-1sb/militares': { status: 200, corpo: [...LISTA, EXTERNO] } });
@@ -97,7 +97,7 @@ describe('lista de militares', () => {
     api();
     abrir('/militares');
     await screen.findByText('ANDRADE');
-    await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), '990003');
+    await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), '100003');
     expect(screen.getByText('CABRAL')).toBeInTheDocument();
     expect(screen.queryByText('ANDRADE')).toBeNull();
   });
@@ -1300,10 +1300,10 @@ describe('apagar um militar (6.13)', () => {
     expect(dialogo.getByText('Isto não pode ser desfeito.')).toBeInTheDocument();
     const confirmar = dialogo.getByRole('button', { name: 'Apagar' });
     expect(confirmar).toBeDisabled();
-    await userEvent.type(dialogo.getByLabelText('Digite a matrícula para confirmar.'), '990001-0');
+    await userEvent.type(dialogo.getByLabelText('Digite a matrícula para confirmar.'), '100001-0');
     expect(confirmar).toBeDisabled();
     await userEvent.clear(dialogo.getByLabelText('Digite a matrícula para confirmar.'));
-    await userEvent.type(dialogo.getByLabelText('Digite a matrícula para confirmar.'), '990001-1');
+    await userEvent.type(dialogo.getByLabelText('Digite a matrícula para confirmar.'), '100001-1');
     expect(confirmar).toBeEnabled();
   });
 
@@ -1312,9 +1312,9 @@ describe('apagar um militar (6.13)', () => {
     const router = abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Apagar militar' }));
     const dialogo = within(await screen.findByRole('dialog'));
-    await userEvent.type(await dialogo.findByLabelText('Digite a matrícula para confirmar.'), '990001-1');
+    await userEvent.type(await dialogo.findByLabelText('Digite a matrícula para confirmar.'), '100001-1');
     await userEvent.click(dialogo.getByRole('button', { name: 'Apagar' }));
-    await waitFor(() => expect(corpoEnviado(f, 'DELETE /api/militares/m1')).toEqual({ matricula: '990001-1' }));
+    await waitFor(() => expect(corpoEnviado(f, 'DELETE /api/militares/m1')).toEqual({ matricula: '100001-1' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/peculio'));
   });
 
@@ -1323,7 +1323,7 @@ describe('apagar um militar (6.13)', () => {
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Apagar militar' }));
     const dialogo = within(await screen.findByRole('dialog'));
-    await userEvent.type(await dialogo.findByLabelText('Digite a matrícula para confirmar.'), '990001-1');
+    await userEvent.type(await dialogo.findByLabelText('Digite a matrícula para confirmar.'), '100001-1');
     await userEvent.click(dialogo.getByRole('button', { name: 'Apagar' }));
     expect(await dialogo.findByRole('alert')).toHaveTextContent('Você não pode apagar o seu próprio cadastro.');
   });
@@ -1532,7 +1532,7 @@ describe('a ficha da escala (6.32)', () => {
 });
 
 describe('toda seção da ficha recolhe, e a tela lembra (6.32)', () => {
-  const FICHA2: FichaMilitar = { ...FICHA, id: 'm2', matricula: '990002-2', nomeGuerra: 'BARRETO' };
+  const FICHA2: FichaMilitar = { ...FICHA, id: 'm2', matricula: '100002-2', nomeGuerra: 'BARRETO' };
   const botaoDa = (titulo: string) => screen.getByRole('button', { name: new RegExp(`^${titulo}`) });
 
   it('o título de cada seção é um botão (aria-expanded) que fecha e abre; todas começam abertas, menos o histórico de rastreio', async () => {

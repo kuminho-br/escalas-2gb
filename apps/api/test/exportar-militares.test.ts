@@ -22,7 +22,7 @@ const TODAS = COLUNAS_DA_EXPORTACAO.map((c) => c.rotulo);
 type Extra = { jornada?: string; equipe?: string; situacao?: string; posto?: string; mil?: Record<string, unknown> };
 async function militar(chave: string, unidadeId: string, e: Extra = {}) {
   const postoId = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [e.posto ?? 'SD'])).rows[0]!.id;
-  const matricula = `990${String(500 + n).padStart(3, '0')}-${n % 10}`;
+  const matricula = `100${String(500 + n).padStart(3, '0')}-${n % 10}`;
   n++;
   const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: postoId, nome_guerra: chave, nome_completo: `Fulano ${chave}`, antiguidade: 100 + n, ...e.mil });
   await inserir(api.banco, 'rastreio', {
@@ -149,7 +149,7 @@ describe('o período aberto (o que a importação lê)', () => {
   it('Review Focus 1: com uma mudança marcada para depois, a planilha traz o período aberto (o da importação) e reimportá-la não muda nada', async () => {
     const alfa = await inserir(api.banco, 'equipe', { unidade_id: sb2, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
     const postoId = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: '990990-0', posto_grad_id: postoId, nome_guerra: 'MARCADO', nome_completo: 'Fulano MARCADO', antiguidade: 999 });
+    const id = await inserir(api.banco, 'militar', { matricula: '100990-0', posto_grad_id: postoId, nome_guerra: 'MARCADO', nome_completo: 'Fulano MARCADO', antiguidade: 999 });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: sb2, jornada: 'pronto', desde: dia1, ate: somarDias(hoje, 10), quadro_id: quadros.QBMG, equipe_id: alfa });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: sb2, jornada: 'adm', desde: somarDias(hoje, 11), quadro_id: quadros.QBMG });
     m.MARCADO = id;

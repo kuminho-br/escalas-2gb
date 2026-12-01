@@ -101,11 +101,11 @@ const dia = (n: number) => `2027-01-${String(n).padStart(2, '0')}`;
 const LETRA: Record<string, string> = { 't-a': 'A', 't-b': 'B' };
 const vazios = (): EscalaDosOficiais['turnos'] => Array.from({ length: 31 }, (_, i) => i + 1).flatMap((n) => ['t-a', 't-b'].map((turnoId) => ({ dia: dia(n), letra: LETRA[turnoId]!, turnoId, servico: null, alocacaoId: null, militarId: null as string | null, saiuMilitarId: null as string | null })));
 const oficial = (o: Partial<OficialDoMes> & Pick<OficialDoMes, 'militarId' | 'nomeGuerra' | 'posto' | 'ordem'>): OficialDoMes => ({
-  matricula: '990100-0', quadro: 'QOC', lotacao: '2º GB', semAntiguidade: false, saldoAnterior: 0, saldoPrevisto: o.saldoAnterior ?? 0, dias: 31, devido: 20.5, cota: 21, sobra: false, escolhidos: 0, jes: 0, vermelhos: 0, voluntarioJes: false, afastamentos: [], participa: true, novo: false, ...o,
+  matricula: '100100-0', quadro: 'QOC', lotacao: '2º GB', semAntiguidade: false, saldoAnterior: 0, saldoPrevisto: o.saldoAnterior ?? 0, dias: 31, devido: 20.5, cota: 21, sobra: false, escolhidos: 0, jes: 0, vermelhos: 0, voluntarioJes: false, afastamentos: [], participa: true, novo: false, ...o,
 });
-const O1 = oficial({ militarId: 'm-1', nomeGuerra: 'ALFA', posto: 'CEL', ordem: 1, matricula: '990101-1', saldoAnterior: 0.75 });
-const O2 = oficial({ militarId: 'm-2', nomeGuerra: 'BRAVO', posto: 'CAP', ordem: 2, matricula: '990102-2', semAntiguidade: true, cota: 21, sobra: true });
-const O3 = oficial({ militarId: 'm-3', nomeGuerra: 'CHARLIE', posto: 'CAP', ordem: 3, matricula: '990103-3', semAntiguidade: true, cota: 20, saldoAnterior: -0.25 });
+const O1 = oficial({ militarId: 'm-1', nomeGuerra: 'ALFA', posto: 'CEL', ordem: 1, matricula: '100101-1', saldoAnterior: 0.75 });
+const O2 = oficial({ militarId: 'm-2', nomeGuerra: 'BRAVO', posto: 'CAP', ordem: 2, matricula: '100102-2', semAntiguidade: true, cota: 21, sobra: true });
+const O3 = oficial({ militarId: 'm-3', nomeGuerra: 'CHARLIE', posto: 'CAP', ordem: 3, matricula: '100103-3', semAntiguidade: true, cota: 20, saldoAnterior: -0.25 });
 const escala = (e: Partial<EscalaDosOficiais> = {}): EscalaDosOficiais => ({
   mes: MES, etapa: 'escolhas', abertaEm: '2026-12-28T10:12:00', fechadaEm: null, encerradaEm: null,
   escala: { id: 'e-of', nome: 'Oficiais de operações' }, escalas: [{ id: 'e-of', nome: 'Oficiais de operações' }],
@@ -524,7 +524,7 @@ describe('a aba Escala do mês', () => {
     });
 
     it('sem oficial escolhido, clicar numa placa livre abre a lista dos participantes com busca por nome (sem acento nem caixa); escolher lança no serviço escolhido', async () => {
-      const acento = oficial({ militarId: 'm-4', nomeGuerra: 'JOSÉ', posto: 'TEN', ordem: 4, matricula: '990104-4' });
+      const acento = oficial({ militarId: 'm-4', nomeGuerra: 'JOSÉ', posto: 'TEN', ordem: 4, matricula: '100104-4' });
       const { lancados } = servidorVivo(escala({ oficiais: [O1, O2, O3, acento, oficial({ militarId: 'm-5', nomeGuerra: 'FORA', posto: 'MAJ', ordem: 5, participa: false, cota: null, devido: null })] }));
       await screen.findByRole('radiogroup', { name: 'Escalar:' });
       await userEvent.click(await turno(3, 'Noite'));
@@ -670,8 +670,8 @@ describe('a aba Escala do mês', () => {
   });
 
   describe('quem participa da rodada', () => {
-    const FORA = oficial({ militarId: 'm-4', nomeGuerra: 'DELTA', posto: 'MAJ', ordem: 4, matricula: '990104-4', participa: false, cota: null, devido: null });
-    const NOVO = oficial({ militarId: 'm-5', nomeGuerra: 'ECO', posto: 'CAP', ordem: 5, matricula: '990105-5', participa: false, novo: true, cota: null, devido: null });
+    const FORA = oficial({ militarId: 'm-4', nomeGuerra: 'DELTA', posto: 'MAJ', ordem: 4, matricula: '100104-4', participa: false, cota: null, devido: null });
+    const NOVO = oficial({ militarId: 'm-5', nomeGuerra: 'ECO', posto: 'CAP', ordem: 5, matricula: '100105-5', participa: false, novo: true, cota: null, devido: null });
     const URL_PART = `PUT ${URL_MES}/participantes`;
 
     it('antes de fechar, a lista mostra todos os elegíveis, cada um com a marca "Participa" (e nenhuma marca "novo")', async () => {
@@ -900,7 +900,7 @@ describe('a aba Escala do mês', () => {
 // ---- o painel de saldo e as regras ----
 const reg = (r: OficialNoSaldo['registro'][number]) => r;
 const S1: OficialNoSaldo = {
-  militarId: 'm-1', matricula: '990101-1', posto: 'CEL', nomeGuerra: 'ALFA', quadro: 'QOC', lotacao: '2º GB', saldo: 0.75,
+  militarId: 'm-1', matricula: '100101-1', posto: 'CEL', nomeGuerra: 'ALFA', quadro: 'QOC', lotacao: '2º GB', saldo: 0.75,
   vermelhos: 3, meses: [{ mes: '2026-11', valor: 0.5 }, { mes: '2026-12', valor: 0.25 }], turnos: [{ rotulo: 'Dia', quantidade: 12 }, { rotulo: 'Noite', quantidade: 10 }],
   registro: [
     reg({ tipo: 'mes', data: '2026-11-30', mes: '2026-11', valor: 0.5, texto: 'Devia 20,50, tirou 21' }),
@@ -909,7 +909,7 @@ const S1: OficialNoSaldo = {
   ],
 };
 const S2: OficialNoSaldo = {
-  militarId: 'm-2', matricula: '990102-2', posto: 'CAP', nomeGuerra: 'BRAVO', quadro: 'QOA', lotacao: '1ª SB', saldo: -0.25,
+  militarId: 'm-2', matricula: '100102-2', posto: 'CAP', nomeGuerra: 'BRAVO', quadro: 'QOA', lotacao: '1ª SB', saldo: -0.25,
   vermelhos: 0, meses: [{ mes: '2026-12', valor: -0.65 }], turnos: [{ rotulo: 'Dia', quantidade: 4 }, { rotulo: 'Noite', quantidade: 5 }],
   registro: [
     reg({ tipo: 'entrada', data: '2026-12-10', mes: '2026-12', valor: 0.4, texto: 'Entrou com a média dos saldos de quem já estava.' }),
@@ -951,7 +951,7 @@ describe('o painel de saldo', () => {
     abrirSaldo([S1, S2]);
     await userEvent.click(await screen.findByRole('button', { name: 'CAP BRAVO' }));
     const painel = screen.getByRole('region', { name: 'Registro' });
-    expect(within(painel).getByText('Registro: CAP BRAVO 990102-2')).toBeInTheDocument();
+    expect(within(painel).getByText('Registro: CAP BRAVO 100102-2')).toBeInTheDocument();
     expect(painel).toHaveTextContent('Começou com +0,40, a média dos saldos dos colegas.');
     expect(painel).toHaveTextContent('Saldo agora: −0,25');
     await userEvent.click(screen.getByRole('button', { name: 'CEL ALFA' }));
@@ -1118,7 +1118,7 @@ describe('o calendário compacto (6.29)', () => {
   });
 
   it('nome longo e patente longa: o nome corta com reticências, a patente nunca, e a dica mostra tudo', async () => {
-    const longo = oficial({ militarId: 'm-9', nomeGuerra: 'MONTENEGRO-SANTOS', posto: 'SUB TEN', ordem: 4, matricula: '990109-9' });
+    const longo = oficial({ militarId: 'm-9', nomeGuerra: 'MONTENEGRO-SANTOS', posto: 'SUB TEN', ordem: 4, matricula: '100109-9' });
     abrirEscala(escala({ oficiais: [O1, O2, O3, longo], turnos: comNome(escala(), { [`${dia(2)}|t-a`]: 'm-9' }) }));
     await screen.findByText('1 de 62 turnos com nome');
     const dica = placa('SUB TEN MONTENEGRO-SANTOS');
@@ -1244,8 +1244,8 @@ describe('acabamento do painel e da troca de turno (6.17, itens 21, 26 e 34)', (
 
   it('6.44: com 3 sobras, a frase lista do mais moderno para o mais antigo, a ordem em que a sobra é entregue', async () => {
     // a ordem de escolha é a de antiguidade (o mais antigo primeiro): ALFA, BRAVO, CHARLIE, DELTA e ECHO; as sobras vão para os três últimos
-    const delta = oficial({ militarId: 'm-4', nomeGuerra: 'DELTA', posto: 'CAP', ordem: 4, matricula: '990104-4', semAntiguidade: true, cota: 21, sobra: true });
-    const echo = oficial({ militarId: 'm-5', nomeGuerra: 'ECHO', posto: 'CAP', ordem: 5, matricula: '990105-5', semAntiguidade: true, cota: 21, sobra: true });
+    const delta = oficial({ militarId: 'm-4', nomeGuerra: 'DELTA', posto: 'CAP', ordem: 4, matricula: '100104-4', semAntiguidade: true, cota: 21, sobra: true });
+    const echo = oficial({ militarId: 'm-5', nomeGuerra: 'ECHO', posto: 'CAP', ordem: 5, matricula: '100105-5', semAntiguidade: true, cota: 21, sobra: true });
     abrirEscala(escala({ oficiais: [O1, { ...O2, sobra: false }, { ...O3, sobra: true }, delta, echo] }));
     await userEvent.click(await screen.findByRole('button', { name: 'Como as cotas foram calculadas' }));
     const conta = within(screen.getByRole('list', { name: 'Como as cotas foram calculadas' })).getAllByRole('listitem').map((li) => li.textContent);

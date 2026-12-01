@@ -23,7 +23,7 @@ let escalanteDaOutra: Pessoa;
 async function militar(periodos: P[]) {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const id = await inserir(api.banco, 'militar', { matricula: `99${String(7100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: `MUDA${seq}`, nome_completo: `Fulano ${seq}` });
+  const id = await inserir(api.banco, 'militar', { matricula: `10${String(7100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: `MUDA${seq}`, nome_completo: `Fulano ${seq}` });
   const ids: string[] = [];
   for (const p of periodos) {
     ids.push(await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: p.unidade ?? api.ids.secao, equipe_id: p.equipe ?? null, jornada: p.jornada ?? 'pronto', desde: p.desde, ate: p.ate }));

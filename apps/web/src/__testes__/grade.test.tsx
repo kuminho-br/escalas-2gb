@@ -23,7 +23,7 @@ const bloco = (servico: typeof PRONTO | typeof JES | typeof EXPEDIENTE, letra: s
 });
 const EXPEDIENTE = { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' as const };
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '990001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const GRADE: GradeDoMes = {
   mes: MES,
@@ -225,7 +225,7 @@ describe('grade geral: a tabela', () => {
     const nome = within(cabeca).getByText('CABO');
     expect(nome.tagName).toBe('STRONG');
     expect(nome.parentElement).toHaveTextContent('SD');
-    expect(within(cabeca).getByText('990001-1')).toHaveClass('text-xs');
+    expect(within(cabeca).getByText('100001-1')).toHaveClass('text-xs');
     expect(cabeca).toHaveClass('min-w-[13rem]');
     // o nome acessível da célula não muda
     expect(celula('CABO', 2, 'Pronto A')).toBeInTheDocument();
@@ -358,7 +358,7 @@ describe('a cota de saldo na Grade geral (6.38)', () => {
     await screen.findByRole('table', { name: 'Grade geral de dezembro de 2026' });
     const barra = within(linhaDe('ADM')).getByRole('img', { name: '2 de 6 saldos no mês' });
     // a matrícula vem antes da barra na ordem do documento, e a linha das duas espalha: matrícula à esquerda, barra à direita
-    const matricula = within(linhaDe('ADM')).getByText('990001-1');
+    const matricula = within(linhaDe('ADM')).getByText('100001-1');
     expect(matricula.compareDocumentPosition(barra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // a matrícula (dentro do botão do militar) à esquerda e a barra à direita, na segunda linha de uma grade de duas colunas
     // (6.70: a célula do nome é o botão de ponta a ponta, que é a grade de duas colunas; a barra vem dentro dele)
@@ -371,7 +371,7 @@ describe('a cota de saldo na Grade geral (6.38)', () => {
     // a barra continua com 28 por 6 px
     expect(barra).toHaveClass('w-7', 'h-1.5');
     // Review Focus 3: no Pronto, a matrícula fica no mesmo lugar (a mesma linha, a mesma folga), sem barra
-    const doPronto = within(linhaDe('CABO')).getByText('990001-1');
+    const doPronto = within(linhaDe('CABO')).getByText('100001-1');
     expect(doPronto.parentElement).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_auto]');
     expect(doPronto.className).toBe(matricula.className);
     expect(doPronto.parentElement).toHaveClass('pr-3');
@@ -617,8 +617,8 @@ describe('grade geral: o filtro de equipes e o clique', () => {
     const COM_NOMES: GradeDoMes = {
       ...GRADE,
       grupos: [
-        { chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('JOÃO', { matricula: '990042-7' }), linha('CABO', { matricula: '990001-1' })] },
-        { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', { matricula: '990077-3' })] },
+        { chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('JOÃO', { matricula: '100042-7' }), linha('CABO', { matricula: '100001-1' })] },
+        { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', { matricula: '100077-3' })] },
       ],
     };
 
@@ -643,7 +643,7 @@ describe('grade geral: o filtro de equipes e o clique', () => {
       api(COM_NOMES);
       abrir(`/?mes=${MES}`);
       const campo = await screen.findByLabelText('Buscar militar');
-      for (const digitado of ['9900427', '990042-7', '990042', '0042-7']) {
+      for (const digitado of ['1000427', '100042-7', '100042', '0042-7']) {
         await userEvent.clear(campo);
         await userEvent.type(campo, digitado);
         expect(await screen.findByRole('rowheader', { name: /JOÃO/ })).toBeInTheDocument();

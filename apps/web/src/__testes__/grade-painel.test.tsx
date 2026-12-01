@@ -15,7 +15,7 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const CABO: LinhaDaGrade = {
-  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '990001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
@@ -23,7 +23,7 @@ const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true, ...o,
 });
 const PAINEL: PainelDoDia = {
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '990001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
   data: DIA,
   afastamento: null,
   disponibilidade: [{ inicio: '08:00', fim: '20:00' }],
@@ -73,7 +73,7 @@ describe('grade geral: o painel do dia', () => {
     abrir(ABERTA);
     const p = await painel();
     expect(within(p).getByRole('heading', { name: 'SD CABO' })).toBeInTheDocument();
-    expect(within(p).getByText(/990001-1/)).toBeInTheDocument();
+    expect(within(p).getByText(/100001-1/)).toBeInTheDocument();
     expect(within(p).getByText(/Alfa/)).toBeInTheDocument();
     expect(within(p).getByText('CNH D')).toBeInTheDocument();
     expect(within(p).getByText('Voluntário JES')).toBeInTheDocument();

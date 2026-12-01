@@ -26,7 +26,7 @@ afterAll(async () => {
 
 describe('a marca de teste não vaza pela API', () => {
   it('criar militar grava sem marca, mesmo quando a requisição manda a marca; a resposta não traz o campo', async () => {
-    const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('990411-1', { de_teste: true, deTeste: true }));
+    const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('100411-1', { de_teste: true, deTeste: true }));
     expect(r.status).toBe(201);
     const texto = await r.text();
     expect(temMarca(texto)).toBe(false);
@@ -35,7 +35,7 @@ describe('a marca de teste não vaza pela API', () => {
   });
 
   it('editar militar não grava a marca: a requisição que a manda é recusada ou ignorada, e a ficha e a lista não a trazem', async () => {
-    const criado = await (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('990412-2'))).json();
+    const criado = await (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('100412-2'))).json();
     const comMarca = await api.pedir('gestorGb', 'PATCH', `/api/militares/${criado.id}`, { antiguidade: 7, de_teste: true, deTeste: true });
     expect([200, 400]).toContain(comMarca.status);
     expect(await marca(criado.id)).toBe(false);

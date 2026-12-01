@@ -60,7 +60,7 @@ describe('dicaDoAfastamento', () => {
 
 const bloco = (cor: string, letra: string, nome = 'Pronto'): BlocoDaGrade => ({ alocacaoId: `a-${nome}-${letra}`, servico: { id: `s-${nome}`, nome, cor, tipo: 'ordinario' }, letra, inicio: '08:00', fim: '20:00' });
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '997001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 
 describe('nomeDaCelula', () => {

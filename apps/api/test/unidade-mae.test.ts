@@ -22,7 +22,7 @@ beforeAll(async () => {
   sbDoOutroGb = await inserir(api.banco, 'unidade', { sigla: '1ª SB', nome: '1ª Seção do 9º GB', tipo: 'secao', mae_id: outroGb, desde: '2020-01-01' });
   // um militar lotado na 1ª SB, para a lista do Pecúlio
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const militar = await inserir(api.banco, 'militar', { matricula: '990645-1', posto_grad_id: posto, nome_guerra: 'ARVORE' });
+  const militar = await inserir(api.banco, 'militar', { matricula: '100645-1', posto_grad_id: posto, nome_guerra: 'ARVORE' });
   await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01' });
   extinta = await inserir(api.banco, 'unidade', { sigla: 'SB-EXT', nome: 'Seção extinta', tipo: 'secao', mae_id: outroGb, desde: '2019-01-01', ate: '2020-01-01' });
 });

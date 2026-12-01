@@ -46,7 +46,7 @@ let seq = 0;
 async function criarMilitar(nome: string, cnh: string[] = []) {
   seq++;
   militar[nome] = await inserir(api.banco, 'militar', {
-    matricula: `99${String(8000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_jes: false,
+    matricula: `10${String(8000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_jes: false,
   });
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: equipe, jornada: 'pronto', desde: `${atual}-01` });
 }
@@ -98,7 +98,7 @@ beforeAll(async () => {
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: vinculos })).status).toBe(200);
   for (let n = 1; n <= 20; n++) await criarMilitar(`M${n}`);
   await criarMilitar('MOT', ['D']);
-  coordenador = await entrarComo(api, { matricula: '990971-1', nome: 'COORDENADOR', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
+  coordenador = await entrarComo(api, { matricula: '100971-1', nome: 'COORDENADOR', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
   agora(15, 12);
 });
 afterAll(async () => {

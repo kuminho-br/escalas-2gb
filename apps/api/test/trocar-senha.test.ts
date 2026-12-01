@@ -39,7 +39,7 @@ const eu = (cookie: string) => api.app.request(`${URL_BASE}/api/eu`, { headers: 
 /** Um militar fictício com senha definitiva (ou provisória pendente). */
 async function conta(provisoria = false) {
   const email = `sicrano${++n}@bombeiros.pe.gov.br`;
-  const id = await criarMilitar(api, { matricula: `99${String(7300 + n).padStart(4, '0')}-1`, email, unidadeId: api.ids.secao });
+  const id = await criarMilitar(api, { matricula: `10${String(7300 + n).padStart(4, '0')}-1`, email, unidadeId: api.ids.secao });
   const r = await api.pedir('admin', 'POST', `/api/militares/${id}/senha-provisoria`);
   const gerada = ((await r.json()) as { senha: string }).senha;
   if (provisoria) return { id, email, senha: gerada };

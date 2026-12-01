@@ -18,7 +18,7 @@ beforeAll(async () => {
     const registrando: Banco = { ...banco, transacao: (fn) => banco.transacao((tx) => fn({ ...tx, query: ((sql: string, p?: unknown[]) => { dentroDeTransacao.push(sql); return tx.query(sql, p); }) as typeof tx.query })) };
     return criarApp({ banco: registrando, auth, limiteDeBuscas: Infinity });
   });
-  gestor = await entrarComo(api, { matricula: '997001-1', nome: 'TGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
+  gestor = await entrarComo(api, { matricula: '107001-1', nome: 'TGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -29,7 +29,7 @@ describe('o lote trava antes de calcular', () => {
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const ids: string[] = [];
     for (let i = 0; i < 2; i++) {
-      const id = await inserir(api.banco, 'militar', { matricula: `99710${i}-${i}`, posto_grad_id: posto, nome_guerra: `TRAVA${i}`, nome_completo: `Fulano ${i}`, antiguidade: 700 + i });
+      const id = await inserir(api.banco, 'militar', { matricula: `10710${i}-${i}`, posto_grad_id: posto, nome_guerra: `TRAVA${i}`, nome_completo: `Fulano ${i}`, antiguidade: 700 + i });
       await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, jornada: 'adm', desde: `${hoje.slice(0, 7)}-01` });
       ids.push(id);
     }

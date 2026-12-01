@@ -13,7 +13,7 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 const MES = mesAtual();
 const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
 const ocupante = (nome: string): OcupanteDaVaga => ({
-  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '990001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
+  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '100001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
 });
 const card = (motorista: boolean): CardDaGuarnicao => ({
   guarnicaoId: 'g-abt', nome: 'ABT', viatura: 'ABT-01', prioridade: 1, completa: motorista, faltam: motorista ? [] : ['Falta 1 Motorista (CNH D)'],
@@ -358,7 +358,7 @@ describe('as alterações no passado (Task 3)', () => {
 describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
   const pedido = { status: 400, corpo: { erro: 'Diga o motivo da alteração (pelo menos 10 letras).', campos: { justificativa: 'Diga o motivo da alteração (pelo menos 10 letras).' } } };
   const diagolo = () => screen.findByRole('dialog', { name: 'Alterar o passado' });
-  const ZULU = { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '990002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] };
+  const ZULU = { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] };
   const CANDIDATOS = { aptos: [ZULU], semVoluntariado: [], emChoque: [], fora: [], acumular: [] };
   const rotaCandidatos = `GET /api/escalas/e1/mes/${MES}/candidatos`;
   const trocarMotorista = async () => {
@@ -399,7 +399,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
   });
 
   it('achado da revisão: no "Trocar militar", quem escolhe "Acumular" também leva o motivo já digitado (o acúmulo não pede de novo)', async () => {
-    const chefe = { alocacaoId: 'a-CHEFE', militarId: 'm-chefe', posto: 'SGT', nomeGuerra: 'CHEFE', matricula: '990010-1', vaga: 'Chefe ABT' };
+    const chefe = { alocacaoId: 'a-CHEFE', militarId: 'm-chefe', posto: 'SGT', nomeGuerra: 'CHEFE', matricula: '100010-1', vaga: 'Chefe ABT' };
     const f = api(ESCALA({ estado: 'previa', em: EM }, GESTOR), { [rotaCandidatos]: { status: 200, corpo: { ...CANDIDATOS, aptos: [], acumular: [chefe] } } });
     fila(f, 'DELETE /api/alocacoes/a-MOTOR', [pedido, { status: 200, corpo: SEM_MOTOR({ estado: 'previa', em: EM }, GESTOR) }]);
     const padrao = f.getMockImplementation()!;

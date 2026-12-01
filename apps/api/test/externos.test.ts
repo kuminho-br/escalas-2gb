@@ -22,7 +22,7 @@ afterAll(async () => {
 /** Um militar fictício lotado na unidade dada (a 2ª SB por padrão), sem e-mail. */
 async function militarDe(unidadeId = outraSecao) {
   seq++;
-  return criarMilitar(api, { matricula: `990${String(700 + seq).padStart(3, '0')}-${seq % 10}`, email: null, unidadeId });
+  return criarMilitar(api, { matricula: `100${String(700 + seq).padStart(3, '0')}-${seq % 10}`, email: null, unidadeId });
 }
 const trazer = (militarId: string, quem: 'escalante' | 'gestorGb' | 'admin' | 'semPapel' = 'gestorGb', unidadeId = api.ids.secao) =>
   api.pedir(quem, 'POST', `/api/unidades/${unidadeId}/externos`, { militarId });

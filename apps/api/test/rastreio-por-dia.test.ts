@@ -40,7 +40,7 @@ beforeAll(async () => {
   let seq = 0;
   const criar = async (nome: string, periodos: { equipe: string; desde: string; ate?: string }[]) => {
     seq++;
-    const id = await inserir(api.banco, 'militar', { matricula: `99130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, antiguidade: seq });
+    const id = await inserir(api.banco, 'militar', { matricula: `10130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, antiguidade: seq });
     militar[nome] = id;
     for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: p.equipe, jornada: 'pronto', desde: p.desde, ate: p.ate ?? null });
   };
@@ -124,7 +124,7 @@ describe('uma linha por militar nas listas', () => {
 
   it('quem muda de equipe no meio do mês aparece uma vez na lista de Militares, com a equipe de hoje, e a ficha mostra desde quando', async () => {
     const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: '991399-9', posto_grad_id: sd, nome_guerra: 'MUDOU', antiguidade: 9 });
+    const id = await inserir(api.banco, 'militar', { matricula: '101399-9', posto_grad_id: sd, nome_guerra: 'MUDOU', antiguidade: 9 });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: `${mesDeHoje}-01`, ate: daquiAQuatorze });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: bravo, jornada: 'pronto', desde: `${mesDeHoje}-15` });
     const esperada = hoje <= daquiAQuatorze ? 'Alfa' : 'Bravo';

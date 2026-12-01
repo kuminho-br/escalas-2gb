@@ -19,7 +19,7 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 
 async function criar(nome: string, postoSigla: string, periodos: { desde: string; ate?: string; quadro: string | null; situacao?: string }[]) {
-  const id = await inserir(api.banco, 'militar', { matricula: `99${1400 + Object.keys(militar).length + 1}-${(Object.keys(militar).length + 1) % 10}`, posto_grad_id: posto[postoSigla], nome_guerra: nome, antiguidade: Object.keys(militar).length + 1 });
+  const id = await inserir(api.banco, 'militar', { matricula: `10${1400 + Object.keys(militar).length + 1}-${(Object.keys(militar).length + 1) % 10}`, posto_grad_id: posto[postoSigla], nome_guerra: nome, antiguidade: Object.keys(militar).length + 1 });
   militar[nome] = id;
   for (const p of periodos) {
     await inserir(api.banco, 'rastreio', {
@@ -101,7 +101,7 @@ describe('a Grade com duas situações no mês (revisão final)', () => {
   });
 
   it('o Adm em Reserva a partir do dia 10 continua na Grade, só com o que foi lançado (6.71: não há expediente calculado)', async () => {
-    const id = await inserir(api.banco, 'militar', { matricula: '991499-9', posto_grad_id: posto['SD'], nome_guerra: 'ADMRES', antiguidade: 99 });
+    const id = await inserir(api.banco, 'militar', { matricula: '101499-9', posto_grad_id: posto['SD'], nome_guerra: 'ADMRES', antiguidade: 99 });
     const base = { militar_id: id, unidade_id: api.ids.secao, jornada: 'adm', quadro_id: quadro.QBMG };
     await inserir(api.banco, 'rastreio', { ...base, desde: '2026-11-01', ate: dia(9), situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
     await inserir(api.banco, 'rastreio', { ...base, desde: dia(10), situacao_id: await situacaoDoMilitar(api.banco, 'Reserva') });

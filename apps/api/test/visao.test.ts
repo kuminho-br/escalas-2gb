@@ -49,18 +49,18 @@ beforeAll(async () => {
   const divOp9 = await inserir(api.banco, 'unidade', { tipo: 'divisao', sigla: 'DivOp', nome: 'Divisão Operacional', mae_id: gb9, desde: '2026-11-01' });
   sb9 = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: '9ª Seção', mae_id: divOp9, desde: '2026-11-01' });
 
-  alvo.sb1 = await lotado('990811-1', sb1);
-  alvo.sb2 = await lotado('990812-2', sb2);
-  alvo.sb3 = await lotado('990813-3', sb3);
-  alvo.sb9 = await lotado('990819-9', sb9);
-  alvo.semLotacao = await lotado('990810-0', null);
+  alvo.sb1 = await lotado('100811-1', sb1);
+  alvo.sb2 = await lotado('100812-2', sb2);
+  alvo.sb3 = await lotado('100813-3', sb3);
+  alvo.sb9 = await lotado('100819-9', sb9);
+  alvo.semLotacao = await lotado('100810-0', null);
 
   // quem olha: o militar comum, o oficial (um capitão do QOC, lotado na 3ª SB), o gestor da DivOp (a hierarquia dá tudo dentro dela, e as camadas não mudam), e o gestor que também é oficial
-  pessoa.comum = await entrarComo(api, { matricula: '990801-1', nome: 'VCOMUM' });
-  pessoa.oficial = await entrarComo(api, { matricula: '990802-2', nome: 'VOFICIAL', posto: 'CAP' });
+  pessoa.comum = await entrarComo(api, { matricula: '100801-1', nome: 'VCOMUM' });
+  pessoa.oficial = await entrarComo(api, { matricula: '100802-2', nome: 'VOFICIAL', posto: 'CAP' });
   await inserir(api.banco, 'rastreio', { militar_id: pessoa.oficial.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, quadro_id: quadro.QOC });
-  pessoa.chefe = await entrarComo(api, { matricula: '990803-3', nome: 'VCHEFE', nivel: { papel: 'gestor', unidadeId: divOp } });
-  pessoa.chefeOficial = await entrarComo(api, { matricula: '990804-4', nome: 'VCHEFEOF', posto: 'MAJ', nivel: { papel: 'gestor', unidadeId: divOp } });
+  pessoa.chefe = await entrarComo(api, { matricula: '100803-3', nome: 'VCHEFE', nivel: { papel: 'gestor', unidadeId: divOp } });
+  pessoa.chefeOficial = await entrarComo(api, { matricula: '100804-4', nome: 'VCHEFEOF', posto: 'MAJ', nivel: { papel: 'gestor', unidadeId: divOp } });
   await inserir(api.banco, 'rastreio', { militar_id: pessoa.chefeOficial.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, quadro_id: quadro.QOA });
 });
 afterAll(async () => {
@@ -117,7 +117,7 @@ describe('os blocos que a pessoa vê de um militar (a borda inicial)', () => {
   });
 
   it('uma lotação que só começa no mês que vem não conta: hoje o militar está sem lotação', async () => {
-    const futuro = await lotado('990814-4', null);
+    const futuro = await lotado('100814-4', null);
     await inserir(api.banco, 'rastreio', { militar_id: futuro, unidade_id: sb1, jornada: 'adm', desde: somarDias(hoje, 40) });
     expect(await blocosDoMilitar(api.banco, pessoa.chefe.usuarioId, futuro, hoje)).toEqual(SO_IDENTIFICACAO);
     expect(await blocosDoMilitar(api.banco, api.usuarios.escalante, futuro, hoje)).toEqual(SO_IDENTIFICACAO);
@@ -150,7 +150,7 @@ describe('a borda se ajusta, e as camadas se somam', () => {
   });
 
   it('a camada do oficial vale pelo quadro de hoje: quem muda para o QBMG no mês que vem ainda a tem hoje (Review Focus 4)', async () => {
-    const quemMuda = await entrarComo(api, { matricula: '990806-6', nome: 'VMUDA', posto: 'CAP' });
+    const quemMuda = await entrarComo(api, { matricula: '100806-6', nome: 'VMUDA', posto: 'CAP' });
     await inserir(api.banco, 'rastreio', { militar_id: quemMuda.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, ate: somarDias(hoje, 29), quadro_id: quadro.QOC });
     await inserir(api.banco, 'rastreio', { militar_id: quemMuda.militarId, unidade_id: sb3, jornada: 'adm', desde: somarDias(hoje, 30), quadro_id: quadro.QBMG });
     expect(await camadasSobreUnidade(api.banco, quemMuda.usuarioId, sb2, hoje)).toEqual(['todos', 'oficial']);

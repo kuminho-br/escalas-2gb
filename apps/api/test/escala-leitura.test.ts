@@ -57,7 +57,7 @@ beforeAll(async () => {
   // a partir do mês seguinte, a escala passa a ter a guarnição Nova (e só ela e a ABT)
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${proximo}`, { itens: itens(abt, nova) })).status).toBe(200);
   const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-L', nome: 'Soldado L', ordem: 910 });
-  militar = await inserir(api.banco, 'militar', { matricula: '990992-2', posto_grad_id: posto, nome_guerra: 'LEITURA' });
+  militar = await inserir(api.banco, 'militar', { matricula: '100992-2', posto_grad_id: posto, nome_guerra: 'LEITURA' });
   await inserir(api.banco, 'feriado', { unidade_id: api.ids.secao, data: `${atual}-15`, descricao: 'Feriado de teste' });
 });
 afterAll(async () => {
@@ -99,7 +99,7 @@ describe('leitura da escala do mês', () => {
     const e = await escalaDoMes();
     const noDia3 = cardDe(e, 3, FAIXA_B, 'ABT')!.funcoes.find((f) => f.funcao === 'Combatente')!;
     expect(noDia3.ocupantes).toEqual([
-      expect.objectContaining({ militarId: militar, posto: 'SD-L', nomeGuerra: 'LEITURA', matricula: '990992-2', letra: 'B', servico: expect.objectContaining({ id: pronto.id, nome: 'Pronto' }) }),
+      expect.objectContaining({ militarId: militar, posto: 'SD-L', nomeGuerra: 'LEITURA', matricula: '100992-2', letra: 'B', servico: expect.objectContaining({ id: pronto.id, nome: 'Pronto' }) }),
     ]);
     expect(cardDe(e, 3, FAIXA_A, 'ABT')!.funcoes[1]!.ocupantes).toHaveLength(0);
     expect(cardDe(e, 4, FAIXA_B, 'ABT')!.funcoes[1]!.ocupantes).toHaveLength(0);

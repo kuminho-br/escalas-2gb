@@ -27,7 +27,7 @@ const MSG_SEM_NIVEL = 'Você não tem nível de acesso sobre este militar.';
 
 async function militar(chave: string, unidadeId: string | null, e: { desde?: string; equipe?: string | null; ate?: string | null; jornada?: string; mil?: Record<string, unknown> } = {}) {
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const matricula = `9960${String(n).padStart(2, '0')}-${n % 10}`;
+  const matricula = `1060${String(n).padStart(2, '0')}-${n % 10}`;
   n++;
   const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: posto, nome_guerra: chave, nome_completo: `Fulano ${chave}`, antiguidade: 100 + n, ...e.mil });
   if (unidadeId) {
@@ -63,8 +63,8 @@ beforeAll(async () => {
   // 6.64: a Alfa é a padrão da corporação, que toda seção herda
   alfa1 = await equipePadrao(api.banco, 'Alfa');
   alfa2 = alfa1;
-  gestorGb = await entrarComo(api, { matricula: '996901-1', nome: 'LGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
-  escalanteSb = await entrarComo(api, { matricula: '996902-2', nome: 'LESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
+  gestorGb = await entrarComo(api, { matricula: '106901-1', nome: 'LGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
+  escalanteSb = await entrarComo(api, { matricula: '106902-2', nome: 'LESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
 });
 afterAll(async () => {
   await api.fechar();

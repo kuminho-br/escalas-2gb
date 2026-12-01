@@ -28,7 +28,7 @@ async function enviarArquivo() {
 }
 
 const PREVIA = {
-  novos: [{ chave: '990001-1', descricao: 'SD ANDRADE' }, { chave: '990002-2', descricao: 'SD BARRETO' }],
+  novos: [{ chave: '100001-1', descricao: 'SD ANDRADE' }, { chave: '100002-2', descricao: 'SD BARRETO' }],
   alterados: [],
   iguais: 3,
   ignoradas: [],

@@ -14,7 +14,7 @@ beforeAll(async () => {
   const raiz = (await banco.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
   unidade = await inserir(banco, 'unidade', { tipo: 'secao', sigla: 'SEC-44', nome: 'Seção 44', mae_id: raiz, desde: '2026-11-01' });
   const posto = await inserir(banco, 'posto_grad', { sigla: 'SD-44', nome: 'Soldado 44', ordem: 944 });
-  militar = await inserir(banco, 'militar', { matricula: '990944-4', posto_grad_id: posto, nome_guerra: 'COLETA' });
+  militar = await inserir(banco, 'militar', { matricula: '100944-4', posto_grad_id: posto, nome_guerra: 'COLETA' });
   usuario = await inserir(banco, 'usuario', { nome: 'Coleta', email: 'coleta44@exemplo.test', militar_id: militar });
   escala = await inserir(banco, 'escala', { unidade_id: unidade, nome: 'Ordinário', titulo: 'Escala', militares_doc: 'todos', dias_doc: 'todos' });
 });

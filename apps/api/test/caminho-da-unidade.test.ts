@@ -163,7 +163,7 @@ describe('no banco e nas planilhas', () => {
 
   it('Review Focus 2: a LOTAÇÃO exportada com sigla repetida volta reconhecida na importação de um grupamento onde a sigla é única (sem célula ignorada)', async () => {
     const postoId = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: '990871-1', posto_grad_id: postoId, nome_guerra: 'CAMINHO', nome_completo: 'Fulano CAMINHO', antiguidade: 871 });
+    const id = await inserir(api.banco, 'militar', { matricula: '100871-1', posto_grad_id: postoId, nome_guerra: 'CAMINHO', nome_completo: 'Fulano CAMINHO', antiguidade: 871 });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: sbB, jornada: 'adm', desde: `${hoje.slice(0, 7)}-01` });
     const r = await api.pedir('gestorGb', 'POST', '/api/consulta/militares/exportar', { ids: [id], colunas: ['NOME DE GUERRA', 'LOTAÇÃO'] });
     const wb = new ExcelJS.Workbook();
@@ -180,14 +180,14 @@ describe('no banco e nas planilhas', () => {
 
   it('o formato antigo "1ª SB (2º GB)" não é mais aceito: a célula é ignorada com a mensagem fixa', async () => {
     const cab = ['MATRÍCULA', 'LOTAÇÃO'];
-    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.raiz}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [cab, ['990871-1', '1ª SB (2º GB)']] })));
+    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.raiz}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [cab, ['100871-1', '1ª SB (2º GB)']] })));
     const previa = await r.json();
     expect(previa.ignoradas).toEqual([expect.objectContaining({ coluna: 'LOTAÇÃO', motivo: 'Lotação "1ª SB (2º GB)" não é desta importação. A lista está na aba AJUDA do modelo.' })]);
   });
 
   it('sigla repetida na importação da raiz: a mensagem lista os caminhos para escrever', async () => {
     const cab = ['MATRÍCULA', 'LOTAÇÃO'];
-    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.raiz}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [cab, ['990871-1', '1ª SB']] })));
+    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.raiz}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [cab, ['100871-1', '1ª SB']] })));
     const previa = await r.json();
     expect(previa.ignoradas[0].motivo).toMatch(/^Há mais de uma "1ª SB"\. Escreva com a unidade de cima: .*\/ 1ª SB, .*\/ 1ª SB\.$/);
     expect(previa.ignoradas[0].motivo).toContain('6º GB / 1ª SB');

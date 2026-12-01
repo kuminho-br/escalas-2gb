@@ -19,7 +19,7 @@ beforeAll(async () => {
   postos = await lerPostos();
   // um 3º sargento e um cabo na mesma equipe, com a mesma antiguidade: o sargento vem primeiro na Grade pelo posto
   const equipe = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
-  for (const [mat, posto, nome] of [['990601-1', 'CB', 'CABO'], ['990602-2', '3º SGT', 'SARGENTO']] as const) {
+  for (const [mat, posto, nome] of [['100601-1', 'CB', 'CABO'], ['100602-2', '3º SGT', 'SARGENTO']] as const) {
     // a matrícula do cabo vem antes: sem a ordem do posto, o desempate pela matrícula poria o cabo à frente
     const id = await inserir(api.banco, 'militar', { matricula: mat, posto_grad_id: de(posto).id, nome_guerra: nome, antiguidade: 1 });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: equipe, jornada: 'pronto', desde: `${mes}-01` });
@@ -80,7 +80,7 @@ describe('postos e graduações nas Configurações', () => {
 
   it('a importação do Pecúlio reconhece a sigla nova, e a sigla antiga com "BM" não vale mais (a importação é contrato)', async () => {
     const importar = async (posto: string) => {
-      const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [['MATRÍCULA', 'POSTO/GRAD'], ['990602-2', posto]] })));
+      const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/importacao/peculio`, formulario(await planilha({ 'PECÚLIO': [['MATRÍCULA', 'POSTO/GRAD'], ['100602-2', posto]] })));
       return r.json();
     };
     expect((await importar('Terceiro-Sargento')).ignoradas).toEqual([]);

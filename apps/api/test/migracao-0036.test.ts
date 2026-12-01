@@ -38,7 +38,7 @@ beforeAll(async () => {
   turnoB = await inserir(banco, 'turno', { servico_id: servico, letra: 'B', inicio: '19:00', fim: '07:00' });
   const posto = (await banco.query<{ id: string }>("select id from posto_grad where sigla = 'CAP'")).rows[0]!.id;
   const novo = (m: string, n: string) => inserir(banco, 'militar', { matricula: m, posto_grad_id: posto, nome_guerra: n });
-  [capitao, major, tenente] = [await novo('990736-1', 'CAPITAO'), await novo('990736-2', 'MAJOR'), await novo('990736-3', 'TENENTE')];
+  [capitao, major, tenente] = [await novo('100736-1', 'CAPITAO'), await novo('100736-2', 'MAJOR'), await novo('100736-3', 'TENENTE')];
   // um mês encerrado: cotas, três turnos (um com cobertura, um vazio), saldo
   mes = await inserir(banco, 'oficiais_mes', { unidade_id: unidade, mes: '2026-09-01', servico_id: servico, cotas_em: '2026-08-25T12:00:00Z', fechada_em: '2026-08-30T12:00:00Z', encerrada_em: '2026-10-01T12:00:00Z' });
   for (const [i, m] of [capitao, major].entries()) {

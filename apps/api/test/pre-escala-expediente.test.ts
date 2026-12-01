@@ -28,7 +28,7 @@ let seq = 0;
 async function adm(nome: string, extra: { desde?: string; ate?: string | null; jornada?: 'adm' | 'pronto'; quadro?: string | null; unidade?: string; equipe?: string | null } = {}) {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const id = militar[nome] ?? (await inserir(api.banco, 'militar', { matricula: `99${String(7100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, antiguidade: seq }));
+  const id = militar[nome] ?? (await inserir(api.banco, 'militar', { matricula: `10${String(7100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, antiguidade: seq }));
   militar[nome] = id;
   await inserir(api.banco, 'rastreio', {
     militar_id: id, unidade_id: extra.unidade ?? api.ids.secao, jornada: extra.jornada ?? 'adm', equipe_id: extra.equipe ?? null, desde: extra.desde ?? `${atual}-01`, ate: extra.ate ?? null,

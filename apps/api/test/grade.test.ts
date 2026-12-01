@@ -55,7 +55,7 @@ beforeAll(async () => {
   let seq = 0;
   const criar = async (nome: string, posto: string, antiguidade: number | null, lotacao: { unidade?: string; equipe: string | null; jornada: 'pronto' | 'adm'; desde?: string; ate?: string | null }) => {
     seq++;
-    const id = await inserir(api.banco, 'militar', { matricula: `99120${seq}-${seq}`, posto_grad_id: posto, nome_guerra: nome, antiguidade });
+    const id = await inserir(api.banco, 'militar', { matricula: `10120${seq}-${seq}`, posto_grad_id: posto, nome_guerra: nome, antiguidade });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', {
       militar_id: id, unidade_id: lotacao.unidade ?? api.ids.secao, equipe_id: lotacao.equipe, jornada: lotacao.jornada, desde: lotacao.desde ?? '2026-11-01', ate: lotacao.ate ?? null,

@@ -299,7 +299,7 @@ describe('Salvar que mostra o estado', () => {
 
   describe('fichas de militar e de guarnição', () => {
     const linhaM = (l: Partial<LinhaMilitar>): LinhaMilitar => ({
-      id: 'm1', matricula: '990001-1', posto: 'SD', quadro: null, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
+      id: 'm1', matricula: '100001-1', posto: 'SD', quadro: null, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
       voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
     });
     const FICHA_M: FichaMilitar = {
@@ -308,11 +308,11 @@ describe('Salvar que mostra o estado', () => {
     };
     const rotasM = (): Parameters<typeof simularApi>[0] => ({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },
-      'GET /api/unidades/u-1sb/militares': { status: 200, corpo: [linhaM({}), linhaM({ id: 'm2', matricula: '990002-2', nomeGuerra: 'BARRETO' })] },
+      'GET /api/unidades/u-1sb/militares': { status: 200, corpo: [linhaM({}), linhaM({ id: 'm2', matricula: '100002-2', nomeGuerra: 'BARRETO' })] },
       'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] },
       'GET /api/postos': { status: 200, corpo: [{ id: 'p-sd', sigla: 'SD', nome: 'Soldado', ordem: 1 }] },
       'GET /api/militares/m1': { status: 200, corpo: FICHA_M },
-      'GET /api/militares/m2': { status: 200, corpo: { ...FICHA_M, id: 'm2', nomeGuerra: 'BARRETO', matricula: '990002-2' } },
+      'GET /api/militares/m2': { status: 200, corpo: { ...FICHA_M, id: 'm2', nomeGuerra: 'BARRETO', matricula: '100002-2' } },
       'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [] },
     });
 

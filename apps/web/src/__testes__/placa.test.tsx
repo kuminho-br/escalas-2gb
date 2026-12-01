@@ -6,7 +6,7 @@ import { Encaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
 
 // Entrega 6.20, Task 3: a placa, o encaixe e o cartão da guarnição (docs/superpowers/specs/2026-11-23-sistema-de-estilo-design.md, "Placa, encaixe e cartão").
-const ALFA = { patente: 'SD', nome: 'ALFA', matricula: '990001-1' };
+const ALFA = { patente: 'SD', nome: 'ALFA', matricula: '100001-1' };
 
 describe('Placa', () => {
   // 6.99: na placa com permuta (a da Escala do mês), os três pontinhos ficam na primeira linha, ao lado do nome, e a linha da permuta vem depois deles
@@ -49,8 +49,8 @@ describe('Placa', () => {
 
   it('P5 negada: a matrícula continua visível na linha da guarnição; a dica traz patente, nome, matrícula e serviço', () => {
     render(<Placa {...ALFA} servico={{ nome: 'JES', cor: '#6E56A8' }} />);
-    expect(screen.getByText('990001-1')).toHaveClass('text-apoio', 'text-apagado');
-    expect(document.querySelector('[data-placa]')).toHaveAttribute('title', 'SD ALFA, 990001-1, JES');
+    expect(screen.getByText('100001-1')).toHaveClass('text-apoio', 'text-apagado');
+    expect(document.querySelector('[data-placa]')).toHaveAttribute('title', 'SD ALFA, 100001-1, JES');
   });
 
   it('quem corta é o nome: o nome tem reticências e o resto não encolhe', () => {
@@ -189,7 +189,7 @@ describe('Cartão da guarnição', () => {
       <CartaoDaGuarnicao nome="ABT" faltam={0}>
         <FuncaoDoCartao nome="Motorista" cnh="D">
           <Placa {...ALFA} />
-          <Placa patente="CB" nome="BRAVO" matricula="990002-2" />
+          <Placa patente="CB" nome="BRAVO" matricula="100002-2" />
         </FuncaoDoCartao>
       </CartaoDaGuarnicao>,
     );

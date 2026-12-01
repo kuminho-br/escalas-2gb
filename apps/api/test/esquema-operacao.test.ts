@@ -16,7 +16,7 @@ let seq = 0;
 async function militar() {
   seq++;
   return inserir(banco, 'militar', {
-    matricula: `99${String(7000 + seq).padStart(4, '0')}-${seq % 10}`,
+    matricula: `10${String(7000 + seq).padStart(4, '0')}-${seq % 10}`,
     posto_grad_id: posto,
     nome_guerra: `OP${seq}`,
   });
