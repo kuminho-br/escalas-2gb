@@ -4,9 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AdicionarServico } from '@/componentes/grade/AdicionarServico';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.71: o expediente do Adm é só o serviço "Expediente" lançado pela pré-escala. A Grade e o painel do dia o tratam como qualquer serviço: sem bloco cinza nem item
 // "Expediente do ADM" na legenda, e o lançado sai por "Remover". Também fica aqui o defeito do JES que virava Saldo. Dezembro de 2026, o ADM no dia 10 (quinta).
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const MES = '2026-12';
 const DIA = `${MES}-10`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));

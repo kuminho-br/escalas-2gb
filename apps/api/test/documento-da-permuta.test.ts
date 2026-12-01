@@ -3,8 +3,11 @@ import type { Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.87, Task 8: o documento .docx de uma permuta autorizada. Dados fictícios (D7), dezembro de 2026: o 2º GB (gestorGb, que assina) e a 1ª SB abaixo dele; Pronto A 08–20 e B 20–08.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escala: string;
 let abt: string;

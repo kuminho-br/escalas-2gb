@@ -4,8 +4,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { criarMilitar, entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.16, Task 2: acabamento das contas e dos níveis de acesso. Dados fictícios (D7): matrículas 990xxx-x.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let seq = 0;
 const hoje = hojeRecife();

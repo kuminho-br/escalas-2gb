@@ -5,8 +5,11 @@ import type { GradeDoMes } from 'contratos';
 import { describe, expect, it } from 'vitest';
 import { TabelaDaGrade } from '@/componentes/grade/TabelaDaGrade';
 import { COLUNA_PRESA_DIREITA, COLUNA_PRESA_ESQUERDA, CABECALHO_PRESO, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
+import { fixarHoje } from './relogio-fixo';
 
 // A borda da rolagem em toda tabela (6.70, Task 2): 3 px em tinta, e uma sombra leve do lado das partes presas quando há mais para os lados.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const css = readFileSync(join(process.cwd(), 'src', 'estilo.css'), 'utf8');
 const arquivosDoSite = (pasta: string): string[] =>
   readdirSync(pasta).flatMap((n) => {

@@ -3,9 +3,12 @@ import userEvent from '@testing-library/user-event';
 import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, OpcaoDeServico, PainelDoDia } from 'contratos';
 import { describe, expect, it } from 'vitest';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // O celular na Grade (6.70, Task 8): a folha do painel do dia, os alvos de 44 px e a tela cheia estreita. Dados fictícios (D7).
 // O jsdom não desenha: as provas são das classes que o Tailwind transforma em medida (`max-md:` = abaixo de 768 px).
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const MES = '2026-12';
 const DIA = `${MES}-10`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));

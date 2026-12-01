@@ -4,9 +4,12 @@ import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { fraseDaRecusaDaTroca, trocar as trocarNoBanco } from '../src/escala/trocar.ts';
 import { Recusa } from '../src/escala/alocacoes.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Cenário fictício (D7), dezembro de 2026. Escala Ordinário: Pronto (A 08–20, B 20–08), Bioma (diária, A 08–16) e JES (PJES, A 08–20), com a
 // guarnição ABT (Motorista CNH D, 1 vaga; Combatente, 1 a 2 vagas) vinculada às faixas 08–20 e 20–08. Cada cenário usa o seu dia.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let outraSecao: string;
 let escala: string;

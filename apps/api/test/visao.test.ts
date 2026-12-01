@@ -4,8 +4,11 @@ import { hojeRecife, somarDias } from '../src/datas.ts';
 import { blocosDaUnidade, blocosDoMilitar, camadasSobreUnidade } from '../src/visao/visao.ts';
 import { inserir } from './banco-teste.ts';
 import { divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.11, Task 5: a borda das camadas de visão. Dados fictícios (D7): matrículas 990xxx-x.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let da: string;
 let divOp: string;

@@ -4,8 +4,11 @@ import { comUsuario } from '../src/banco/banco.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.52, Task 1: a regra de "Alterar situação" como duas funções (conferir sem gravar; aplicar na transação). Dados fictícios (D7): matrículas 995xxx-x.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let gestorGb: Pessoa;
 let escalanteSb: Pessoa;

@@ -2,9 +2,12 @@ import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade } from 'contratos';
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.83: o choque entre dias vizinhos é um contorno só, ligando as duas células (passa por cima da linha de segunda-feira); quando o outro dia está fora do mês, o contorno fica aberto na borda.
 // Dezembro de 2026 (dia 1 = terça; o 6 é domingo e o 7, segunda). Dados fictícios.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const dia = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };

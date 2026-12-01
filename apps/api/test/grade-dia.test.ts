@@ -4,9 +4,12 @@ import type { Consulta } from '../src/banco/banco.ts';
 import { montarPainelDoDia } from '../src/grade/dia.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Cenário fictício (D7), dezembro de 2026 (dia 10 = quinta). Escala Ordinário: Pronto (A 08–20, B 20–08), JES (PJES, 08–20) e Saldo (08–20),
 // e a diária Bioma (08–16, sem guarnição), com a guarnição ABT (Motorista CNH D, 1 vaga; Combatente, 1 a 2 vagas) vinculada às faixas 08–20 e 20–08.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let outraSecao: string;
 let escala: string;
