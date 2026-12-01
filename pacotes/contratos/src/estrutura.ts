@@ -76,55 +76,52 @@ export type Assunto = (typeof ASSUNTOS)[number];
 /** Como o assunto aparece na tela. */
 export const NOME_DO_ASSUNTO: Record<Assunto, string> = { peculio: 'Pecúlio', escalas: 'Escalas', instrucao: 'Instrução' };
 /**
- * Um assunto de que a pessoa cuida (6.93), numa unidade em que ela tem nível de acesso e que tem a competência em vigor (a própria ou a herdada). `alcanceUnidadeId` é a unidade cuja árvore é o alcance
- * (a própria unidade, na própria árvore, ou a unidade fixa) e `alcanceCaminho`, as siglas dela da raiz até ela. O `/api/eu` traz a lista; o site decide os módulos por ela.
+ * Um alcance da pessoa num assunto (6.93.1): a unidade `unidadeId` (com `alcanceCaminho`, as siglas dela da raiz até ela) e se vale também para as de baixo. Vem de dois poderes que se somam:
+ * a `hierarquia` (o nível de acesso numa unidade vale para ela e as de baixo, em todos os assuntos) e a `competencia` (uma unidade fixa, com a marca "inclui as unidades de baixo").
+ * O `/api/eu` traz a lista; o site decide os módulos e a lista do Pecúlio por ela.
  */
-export type AssuntoDaUnidade = { unidadeId: string; assunto: Assunto; alcanceUnidadeId: string; alcanceCaminho: string[] };
+export type AssuntoDaUnidade = { assunto: Assunto; unidadeId: string; incluiAbaixo: boolean; origem: 'hierarquia' | 'competencia'; alcanceCaminho: string[] };
 
 /** A recusa de quem não cuida do Pecúlio do militar (ou da unidade). */
 export const MSG_SEM_PECULIO = 'Você não cuida do Pecúlio deste militar.';
-export const ALCANCES = ['propria_arvore', 'unidade_fixa'] as const;
-export type Alcance = (typeof ALCANCES)[number];
 
 /**
- * Uma competência: o assunto de que a unidade cuida e sobre quem (o alcance: a própria árvore, relativa a cada unidade que herda, ou uma unidade fixa). `daUnidadeId` é a unidade
- * que a tem (a própria ou uma de cima); `propria` diz se é da unidade consultada; `valeAqui`, se é a que vale para ela (a mais próxima em vigor, sem somar).
+ * Uma competência: o assunto de que a unidade cuida e sobre quem (uma unidade, com ou sem as de baixo). Vale para quem tem nível de acesso nela ou numa de baixo, e soma com a hierarquia e com as
+ * outras competências. `daUnidadeId` é a unidade que a tem (a própria ou uma de cima); `propria` diz se é da unidade consultada.
  */
 export type CompetenciaDaUnidade = {
   id: string;
   assunto: Assunto;
-  alcance: Alcance;
-  alcanceUnidadeId: string | null;
-  alcanceSigla: string | null;
+  alcanceUnidadeId: string;
+  alcanceSigla: string;
+  incluiAbaixo: boolean;
   desde: string;
   ate: string | null;
   daUnidadeId: string;
   daUnidadeSigla: string;
   propria: boolean;
-  valeAqui: boolean;
 };
 
 /** A resposta de GET /api/unidades/:u/competencias: as competências e se quem pede pode mudá-las (o administrador e quem tem nível de gestão acima da unidade). */
 export type ListaDeCompetencias = { podeMudar: boolean; competencias: CompetenciaDaUnidade[] };
 
-/** Sem `alcance`, vale a unidade assessorada (a primeira acima cujo tipo aparece na lotação), como alcance fixo. */
+/** Sem `alcanceUnidadeId`, vale a unidade assessorada (a primeira acima cujo tipo aparece na lotação). `incluiAbaixo` vem ligado. */
 export const NovaCompetencia = z
   .object({
     assunto: z.enum(ASSUNTOS, 'Escolha o assunto.'),
-    alcance: z.enum(ALCANCES, 'Escolha o alcance.').optional(),
     alcanceUnidadeId: Id.optional(),
+    incluiAbaixo: z.boolean('Use sim ou não.').optional(),
     desde: Data,
     ate: Data.nullable().optional(),
   })
-  .refine((d) => d.alcance !== 'propria_arvore' || d.alcanceUnidadeId === undefined, { message: 'A própria árvore não tem unidade fixa.', path: ['alcanceUnidadeId'] })
   .refine((d) => !d.ate || d.ate >= d.desde, { message: 'O fim não pode ser antes do início.', path: ['ate'] });
 export type NovaCompetencia = z.infer<typeof NovaCompetencia>;
 
-/** O que dá para mudar: o alcance e as datas (o assunto e a unidade não mudam; para isso se cria outra). */
+/** O que dá para mudar: a unidade do alcance, a marca das de baixo e as datas (o assunto e a unidade não mudam; para isso se cria outra). */
 export const AlteracaoDeCompetencia = z
   .object({
-    alcance: z.enum(ALCANCES, 'Escolha o alcance.'),
-    alcanceUnidadeId: Id.nullable(),
+    alcanceUnidadeId: Id,
+    incluiAbaixo: z.boolean('Use sim ou não.'),
     desde: Data,
     ate: Data.nullable(),
   })

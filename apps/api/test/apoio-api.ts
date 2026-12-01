@@ -155,5 +155,5 @@ export async function divisoesDoGb(api: ApiDeTeste): Promise<{ da: string; divOp
  */
 export async function secaoSemPeculioProprio(api: ApiDeTeste): Promise<string> {
   const dona = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DIM'")).rows[0]!.id;
-  return inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'peculio', alcance: 'unidade_fixa', alcance_unidade_id: dona, desde: '2026-01-01' });
+  return inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'peculio', alcance_unidade_id: dona, inclui_abaixo: false, desde: '2026-01-01' });
 }
