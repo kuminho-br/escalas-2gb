@@ -201,17 +201,89 @@ describe('mover no turno (6.76)', () => {
     expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
   });
 
-  it('de igual a para é 400; sem movimentos e mais de dois também', async () => {
+  it('de igual a para é 400; sem movimentos e mais de quatro também', async () => {
     const id = await alocar('A', dia(14), asuCombatente());
     expect((await mover([mov(id, asuCombatente(), asuCombatente())])).status).toBe(400);
     expect((await mover([mov(id, null, null)])).status).toBe(400);
     expect((await mover([])).status).toBe(400);
     expect((await mover([mov(id, null, abtCombatente()), mov(id, null, abtCombatente()), mov(id, null, abtCombatente())])).status).toBe(400);
+    const cinco = [1, 2, 3, 4, 5].map(() => crypto.randomUUID());
+    expect((await mover(cinco.map((x) => mov(x, null, abtCombatente())))).status).toBe(400);
   });
 
   it('sem o papel de cadastro: 403, e nada muda', async () => {
     const id = await alocar('A', dia(15));
     expect((await mover([mov(id, null, asuCombatente())], 'semPapel')).status).toBe(403);
     expect(await posicao(id)).toBeNull();
+  });
+});
+
+// 6.97: o trecho que emenda dois turnos (o militar na mesma função em A e em B) volta para "Alocados sem função": um movimento `para: null` por alocação, numa operação só.
+// Os turnos podem ser de faixas diferentes (e até de dias vizinhos), desde que sejam todos do mesmo militar.
+describe('mover o trecho que emenda dois turnos (6.97)', () => {
+  const emendado = async (nome: string, d: number) => ({
+    a: await alocar(nome, dia(d), abtCombatente(), 'a'),
+    b: await alocar(nome, dia(d), abtCombatente(), 'b'),
+  });
+
+  it('tirar a função de duas alocações do mesmo militar em turnos emendados, numa operação só', async () => {
+    const { a, b } = await emendado('A', 16);
+    const r = await mover([mov(a, abtCombatente(), null), mov(b, abtCombatente(), null)]);
+    expect(r.status).toBe(200);
+    expect(await posicao(a)).toBeNull();
+    expect(await posicao(b)).toBeNull();
+    // o militar continua nos dois turnos, só sem função
+    const n = (await api.banco.query<{ n: string }>('select count(*) as n from alocacao where id = any($1::uuid[])', [[a, b]])).rows[0]!.n;
+    expect(Number(n)).toBe(2);
+  });
+
+  it('o turno B de um dia e o A do dia seguinte (a emenda passa da meia-noite) também', async () => {
+    const b = await alocar('B', dia(17), abtCombatente(), 'b');
+    const a = await alocar('B', dia(18), abtCombatente(), 'a');
+    expect((await mover([mov(b, abtCombatente(), null), mov(a, abtCombatente(), null)])).status).toBe(200);
+    expect(await posicao(a)).toBeNull();
+    expect(await posicao(b)).toBeNull();
+  });
+
+  it('o Desfazer devolve os dois à vaga, cada um no seu turno', async () => {
+    const { a, b } = await emendado('C', 19);
+    const ida = [mov(a, abtCombatente(), null), mov(b, abtCombatente(), null)];
+    expect((await mover(ida)).status).toBe(200);
+    const volta = ida.map((m) => ({ alocacaoId: m.alocacaoId, de: m.para, para: m.de }));
+    expect((await mover(volta)).status).toBe(200);
+    expect(await posicao(a)).toEqual(abtCombatente());
+    expect(await posicao(b)).toEqual(abtCombatente());
+  });
+
+  it('com algum `para` e militares diferentes em turnos diferentes, continua exigindo o mesmo turno', async () => {
+    const x = await alocar('D', dia(20), abtCombatente(), 'a');
+    const y = await alocar('E', dia(20), abtCombatente(), 'b');
+    const r = await mover([mov(x, abtCombatente(), null), mov(y, abtCombatente(), asuCombatente())]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Só dá para mover dentro do mesmo turno.');
+    expect(await posicao(x)).toEqual(abtCombatente());
+    // dois militares diferentes, em turnos diferentes, mesmo só tirando a função, também não
+    const r2 = await mover([mov(x, abtCombatente(), null), mov(y, abtCombatente(), null)]);
+    expect(r2.status).toBe(409);
+    expect(await posicao(y)).toEqual(abtCombatente());
+  });
+
+  it('se um dos dois mudou no meio, 409 com a frase de sempre e nada gravado', async () => {
+    const { a, b } = await emendado('F', 21);
+    // alguém moveu o B para o ASU... que só existe das 08h às 20h: muda o A, que é da faixa do ASU
+    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [b]);
+    const r = await mover([mov(a, abtCombatente(), null), mov(b, abtCombatente(), null)]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A escala mudou enquanto você mexia. A tela foi atualizada.');
+    expect(await posicao(a)).toEqual(abtCombatente());
+  });
+
+  it('com acúmulo em uma das alocações, continua parado: "Tire o acúmulo antes de mudar de função."', async () => {
+    const { a, b } = await emendado('G', 22);
+    await api.banco.query('insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id) values ($1, $2, $3)', [a, abt, motorista]);
+    const r = await mover([mov(a, abtCombatente(), null), mov(b, abtCombatente(), null)]);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Tire o acúmulo antes de mudar de função.');
+    expect(await posicao(b)).toEqual(abtCombatente());
   });
 });

@@ -193,9 +193,12 @@ export const VagaDoMovimento = z.object({ guarnicaoId: Id, funcaoId: Id });
 export const Movimento = z
   .object({ alocacaoId: Id, de: VagaDoMovimento.nullable(), para: VagaDoMovimento.nullable() })
   .refine((m) => JSON.stringify(m.de) !== JSON.stringify(m.para), 'Nada para mover.');
-/** Um ou dois movimentos, numa operação só (a troca de dois é uma operação). O Desfazer manda os mesmos movimentos com `de` e `para` trocados. */
+/**
+ * De um a quatro movimentos, numa operação só: a troca de dois é uma operação, e o trecho de quem emenda turnos (6.97) leva um movimento por alocação dele. O Desfazer manda os mesmos
+ * movimentos com `de` e `para` trocados.
+ */
 export const Movimentos = z
-  .object({ movimentos: z.array(Movimento).min(1).max(2), justificativa: Justificativa })
+  .object({ movimentos: z.array(Movimento).min(1).max(4), justificativa: Justificativa })
   .refine((d) => new Set(d.movimentos.map((m) => m.alocacaoId)).size === d.movimentos.length, 'Cada militar entra uma vez só.');
 export type Movimento = z.infer<typeof Movimento>;
 export type Movimentos = z.infer<typeof Movimentos>;

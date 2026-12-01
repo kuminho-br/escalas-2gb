@@ -31,8 +31,6 @@ export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
 /** A dica da placa e o que aparece ao focar ou tocar (6.90): "JES · 20h–08h" (o serviço e depois o horário do turno). */
 const dicaDoTrecho = (t: TrechoNoEfetivo) => `${t.ocupante!.servico.nome} · ${faixa(t)}`;
 
-const DICA_EMENDA = 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.';
-
 function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; janela: Janela; acoes: AcoesDaLinha }) {
   const { pego } = useDarFuncao();
   const estilo = { left: posicao(janela, t.inicio), width: `calc(${posicao(janela, t.fim)} - ${posicao(janela, t.inicio)})` };
@@ -84,13 +82,27 @@ function Trecho({ g, funcao, t, janela, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const o = t.ocupante;
   if (!acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
   const a = o.alocacoes[0]!;
-  const pegavel: Pegavel = { alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, matricula: o.matricula, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar } };
-  // só o trecho de uma alocação, sem acúmulo, se pega: quem emenda turnos ou acumula se muda pela Escala do mês
-  const parada = o.acumulo || a.acumulaCom.length > 0 || a.acumuloId !== null ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > 1 ? DICA_EMENDA : undefined;
+  const emenda = o.alocacoes.length > 1;
+  const ultima = o.alocacoes.at(-1)!;
+  const pegavel: Pegavel = {
+    alocacaoId: a.alocacaoId, nome: `${o.posto} ${o.nomeGuerra}`, matricula: o.matricula, escalaId: a.escalaId, data: acoes.dar.data, inicio: a.inicio, fim: emenda ? ultima.fim : a.fim, motorista: o.motorista, cnh: o.cnh, de: { ...lugar },
+    // quem emenda turnos (6.97) é pego pelas alocações dele todas e só se solta em "Alocados sem função"
+    ...(emenda ? { alocacoes: o.alocacoes.map((x) => ({ alocacaoId: x.alocacaoId, escalaId: x.escalaId, inicio: x.inicio, fim: x.fim })), soSemFuncao: true } : {}),
+  };
+  // quem acumula (em qualquer das alocações) não se pega: se muda pela Escala do mês
+  const parada = o.acumulo || o.alocacoes.some((x) => x.acumulaCom.length > 0 || x.acumuloId !== null) ? MSG_TIRE_O_ACUMULO : undefined;
   if (parada) {
     return (
       <PlacaPegavel pegavel={pegavel} parada={parada} className="absolute inset-y-0" style={estilo}>
         <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro dica={`${dicaDoTrecho(t)}. ${parada}`} />
+      </PlacaPegavel>
+    );
+  }
+  if (emenda) {
+    // sem alvo de vaga em volta: nenhuma vaga o aceita (só "Alocados sem função")
+    return (
+      <PlacaPegavel pegavel={pegavel} className="absolute inset-y-0" style={estilo}>
+        <TrechoOcupado funcao={funcao} t={t} o={o} base={base} acoes={acoes} dentro pegavel />
       </PlacaPegavel>
     );
   }
