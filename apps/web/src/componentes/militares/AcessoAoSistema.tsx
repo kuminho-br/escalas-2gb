@@ -178,10 +178,10 @@ function LinhaDoPapel({ p, aberto, desligado, aoAbrir, aoFechar, aoEncerrar }: {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="font-medium">{nomeDoPapel(p.papel)}</span>
-      <span>{p.unidadeSigla}</span>
+      <span>{p.unidadeRotulo}</span>
       <span className="text-apagado">{p.ate ? `de ${dataBr(p.desde)} a ${dataBr(p.ate)}` : `desde ${dataBr(p.desde)}`}</span>
       {p.podeEncerrar && (!p.ate || p.ate > hoje()) && !aberto && <Button type="button" size="xs" variant="discreto" className="ml-auto" disabled={desligado} onClick={() => { setAte(hoje()); aoAbrir(); }}>Encerrar</Button>}
-      {p.ultimoGestorAte && <span className="basis-full text-pendencia">Último gestor de {p.unidadeSigla}: o nível termina em {dataBr(p.ultimoGestorAte)}.</span>}
+      {p.ultimoGestorAte && <span className="basis-full text-pendencia">Último gestor de {p.unidadeRotulo}: o nível termina em {dataBr(p.ultimoGestorAte)}.</span>}
       {aberto && (
         <span className="flex basis-full flex-wrap items-end gap-2">
           <Campo id={`ate-${p.id}`} rotulo="Encerrar em">

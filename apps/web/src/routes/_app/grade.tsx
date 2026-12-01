@@ -29,7 +29,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { afastadoNoMesTodo } from '@/lib/afastamento-na-grade';
-import { buscaDaGrade } from '@/lib/busca-da-grade';
+import { buscaDaGrade, combinaComAsBuscas } from '@/lib/busca-da-grade';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { somarMeses } from 'contratos';
 import { mesAtual, mesCurto } from '@/lib/meses';
@@ -147,14 +147,14 @@ function GradeGeral() {
   // as equipes que não existem neste mês (não têm ninguém nele) são descartadas; sem nenhuma válida vale "Todas": nunca deixa a grade em branco
   const equipes = grade ? (busca.equipes ?? []).filter((c) => grade.grupos.some((g) => g.chave === c)) : [];
   const [texto, setTexto] = useState(busca.busca ?? '');
-  const procura = normalizarBusca(texto);
-  // só dígitos, ponto, hífen e espaço valem como matrícula: ela é comparada só pelos dígitos ("9900011" e "990001-1" acham o mesmo militar)
-  const digitosDaBusca = /^[\d.\-\s]+$/.test(procura) ? procura.replace(/\D/g, '') : '';
+  // 6.97: a segunda caixa, "Buscar outro militar": quem combina com a primeira OU com a segunda (a vazia não conta)
+  const [texto2, setTexto2] = useState(busca.busca2 ?? '');
+  const procura = normalizarBusca(texto) || normalizarBusca(texto2);
   const porEquipe = grade ? (equipes.length ? grade.grupos.filter((g) => equipes.includes(g.chave)) : grade.grupos) : [];
   // a busca olha o nome de guerra e a matrícula, sem acento e sem maiúscula; o grupo que fica sem ninguém some
   const grupos = procura
     ? porEquipe
-        .map((g) => ({ ...g, linhas: g.linhas.filter((l) => normalizarBusca(l.nomeGuerra).includes(procura) || (digitosDaBusca !== '' && l.matricula.replace(/\D/g, '').includes(digitosDaBusca))) }))
+        .map((g) => ({ ...g, linhas: g.linhas.filter((l) => combinaComAsBuscas(l, [texto, texto2])) }))
         .filter((g) => g.linhas.length > 0)
     : porEquipe;
   // o filtro dos afastados (6.70): tira só quem está afastado em todos os dias do mês mostrado; o grupo que fica sem ninguém some, e a contagem da faixa acompanha
@@ -226,6 +226,10 @@ function GradeGeral() {
     setTexto(valor);
     void navigate({ search: (s) => ({ ...s, busca: valor.trim() ? valor : undefined }), replace: true });
   }
+  function buscarOutro(valor: string) {
+    setTexto2(valor);
+    void navigate({ search: (s) => ({ ...s, busca2: valor.trim() ? valor : undefined }), replace: true });
+  }
   // ao escolher uma célula, a grade rola só o necessário para ela continuar à vista ao lado do painel
   const militarEscolhido = escolhida?.militarId;
   const diaEscolhido = escolhida?.dia;
@@ -264,7 +268,7 @@ function GradeGeral() {
           </span>
           <span className="min-w-0 flex-1 truncate text-apoio font-medium text-apagado">
             {grade && equipes.length ? grade.grupos.filter((g) => equipes.includes(g.chave)).map(nomeDoGrupo).join(', ') : 'Todas as equipes'}
-            {procura ? `, "${texto.trim()}"` : ''}
+            {[texto, texto2].map((t) => t.trim()).filter(Boolean).map((t) => `, "${t}"`).join('')}
           </span>
           <Button type="button" variant="secundario" className="shrink-0 max-md:px-2.5" onClick={alternarCheia}><Minimize2 aria-hidden />Recolher grade</Button>
         </section>
@@ -278,6 +282,12 @@ function GradeGeral() {
           <div className="grid gap-1.5">
             <Label htmlFor="gg-busca">Buscar militar</Label>
             <Input id="gg-busca" type="search" value={texto} onChange={(e) => buscar(e.target.value)} placeholder="Nome ou matrícula" className="w-56" />
+          </div>
+        )}
+        {grade && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="gg-busca2">Buscar outro militar</Label>
+            <Input id="gg-busca2" type="search" value={texto2} onChange={(e) => buscarOutro(e.target.value)} placeholder="Nome ou matrícula" className="w-56" />
           </div>
         )}
         {grade && podePermutar && (

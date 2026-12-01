@@ -256,7 +256,7 @@ describe('papéis na ficha', () => {
     const r = await dar(m.id, { papel: 'escalante', unidadeId: api.ids.secao, desde: inicioDoMes });
     expect(r.status).toBe(201);
     const acesso: AcessoDoMilitar = await r.json();
-    expect(acesso.papeis).toMatchObject([{ papel: 'escalante', unidadeId: api.ids.secao, unidadeSigla: '1ª SB', desde: inicioDoMes, ate: null }]);
+    expect(acesso.papeis).toMatchObject([{ papel: 'escalante', unidadeId: api.ids.secao, unidadeSigla: '1ª SB', unidadeRotulo: expect.stringMatching(/^1ª SB/), desde: inicioDoMes, ate: null }]);
   });
 
   it('o auxiliar não dá papel', async () => {
