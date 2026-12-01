@@ -227,7 +227,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
-    expect(within(charlie).getByText('JES')).toHaveClass('hidden', '@min-[14rem]:inline');
+    expect(within(charlie).getByText('JES').parentElement).toHaveClass('hidden', '@min-[14rem]:flex');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
   });
 

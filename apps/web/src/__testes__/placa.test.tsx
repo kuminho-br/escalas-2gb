@@ -9,6 +9,26 @@ import { Placa } from '@/componentes/Placa';
 const ALFA = { patente: 'SD', nome: 'ALFA', matricula: '990001-1' };
 
 describe('Placa', () => {
+  // 6.99: na placa com permuta (a da Escala do mês), os três pontinhos ficam na primeira linha, ao lado do nome, e a linha da permuta vem depois deles
+  it('na placa com permuta, as ações vêm antes da linha da permuta', () => {
+    render(<Placa {...ALFA} servico={{ nome: 'Pronto', cor: '#2F8F5B' }} permuta={{ deixou: 'CB SOUZA', numero: '12/2026' }} acoes={[{ rotulo: 'Remover da vaga', aoEscolher: () => {} }]} />);
+    const acoes = screen.getByRole('button', { name: 'Ações de ALFA' });
+    const permuta = document.querySelector('[data-permuta-de]') as HTMLElement;
+    expect(permuta).not.toBeNull();
+    expect(acoes.compareDocumentPosition(permuta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // a linha da permuta continua ocupando a largura toda, embaixo
+    expect(permuta).toHaveClass('basis-full');
+  });
+
+  it('o nome do serviço ao lado encolhe e corta com reticências, para a placa não passar da largura do cartão no celular (6.99)', () => {
+    render(<Placa {...ALFA} nome="NASCIMENTOSANTOS" servico={{ nome: 'Diária de reforço', cor: '#C97A00' }} depoisDoServico={<span>2/6</span>} />);
+    const ao_lado = screen.getByText('Diária de reforço');
+    expect(ao_lado).toHaveClass('truncate', 'min-w-0');
+    expect(ao_lado).not.toHaveClass('shrink-0');
+    // o número da cota, ao lado, não encolhe
+    expect(screen.getByText('2/6').parentElement).toHaveClass('shrink-0');
+  });
+
   it('mostra a patente (13 px, apagado, peso 500) e o nome (17 px estreita); o nome do serviço só quando a origem não é Pronto', () => {
     const { rerender } = render(<Placa {...ALFA} servico={{ nome: 'Pronto', cor: '#2F8F5B' }} />);
     expect(screen.getByText('SD')).toHaveClass('text-apoio', 'font-medium', 'text-apagado');
@@ -174,7 +194,7 @@ describe('Cartão da guarnição', () => {
       </CartaoDaGuarnicao>,
     );
     const funcao = document.querySelector('[data-funcao-do-cartao]') as HTMLElement;
-    expect(funcao).toHaveClass('grid-cols-[4.5rem_1fr]', '@max-[21.25rem]:grid-cols-1');
+    expect(funcao).toHaveClass('grid-cols-[4.5rem_minmax(0,1fr)]', '@max-[21.25rem]:grid-cols-[minmax(0,1fr)]');
     expect(document.querySelector('[data-cartao]')).toHaveClass('@container');
     expect(within(funcao).getByText('Motorista')).toHaveClass('text-apoio', 'font-medium');
     expect(within(funcao).getByText('CNH D')).toHaveClass('text-apoio', 'text-apagado');
