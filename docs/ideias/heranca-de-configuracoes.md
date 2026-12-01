@@ -22,8 +22,8 @@ Conferido na `main`:
 - **Já desce**, e a unidade vê o de cima e pode ter o seu: regras do processo (`cadastros/configuracoes.ts`, parâmetro próprio, herdado ou padrão), feriados, equipes, funções da guarnição, textos de ajuda, endereço da unidade e instruções.
 - **Não desce** (filtro por `unidade_id`): serviços e turnos, escalas, guarnições e modelos, e cotas.
 - **Catálogos únicos do administrador:** tipos de afastamento, situações do militar, funções do militar, postos, tipos de unidade e "Quem vê o quê".
-- **Ciclo do Pronto:** fixo em quatro equipes (`CICLO_EQUIPES` em `pacotes/dominio/src/pre-escala.ts`).
-- **Conferência:** a VALIDAÇÃO citou a RN-32 como regra do ciclo fixo. No glossário, a RN-32 é o militar externo. A regra do ciclo não foi encontrada no `cotas-voluntariado-permutas.md`. A PLANEJAMENTO deve apontar a regra certa.
+- **Ciclo do Pronto:** a regra escrita é a RN-22 (`docs/negocio/regras/carga-expediente-choques.md`): a pré-escala segue o rodízio das equipes do ciclo (Alfa, Bravo, Charlie, Delta). O número 4 fica no código, não na regra: `pacotes/dominio/src/pre-escala.ts` (o módulo 4, nas linhas 29 e 91) e `pacotes/dominio/src/equipes.ts` (a posição de 1 a 4). Quando o ciclo virar o da unidade, a RN-22 muda.
+- **Conferência:** a regra do ciclo é a RN-22, não a RN-32 (que, no glossário, é o militar externo). A correção veio da VALIDAÇÃO em 01/12/2026.
 
 ## O modelo
 
