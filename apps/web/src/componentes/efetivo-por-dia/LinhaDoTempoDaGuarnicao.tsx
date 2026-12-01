@@ -168,8 +168,8 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
             ) : (
               <span aria-hidden className="hidden sm:block" />
             )}
-            {/* a placa tem duas linhas (o nome e a matrícula): a linha da régua tem a altura delas em todas as linhas da guarnição, com ou sem ocupante */}
-            <div className="relative h-12 rounded-controle bg-tinta/5">
+            {/* a placa tem três linhas (o nome, a matrícula e a permuta): a linha da régua tem a altura delas em todas as linhas da guarnição, com ou sem ocupante (6.97) */}
+            <div className="relative h-16 rounded-controle bg-tinta/5">
               {linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} janela={janela} acoes={acoes} />)}
             </div>
           </div>

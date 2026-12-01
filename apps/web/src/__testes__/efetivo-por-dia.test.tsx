@@ -198,7 +198,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(within(aco).getAllByText('Motorista', { selector: '[data-funcao]' })).toHaveLength(1);
   });
 
-  it('a tela não tem a régua, e os cards ficam numa grade que se ajusta à largura (4.2)', async () => {
+  it('a tela não tem a régua, e os cards ficam numa coluna e, a partir de lg, em duas (4.2, 6.97)', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByRole('region', { name: 'ACO' });
@@ -206,7 +206,8 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(screen.queryByText('D+1')).toBeNull();
     const grade = document.querySelector('[data-cards-do-efetivo]') as HTMLElement;
     expect(grade).not.toBeNull();
-    expect(grade).toHaveClass('grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))]');
+    expect(grade).toHaveClass('grid-cols-1', 'lg:grid-cols-2');
+    expect(grade.className).not.toMatch(/minmax/);
     expect(grade.querySelectorAll(':scope > section')).toHaveLength(4);
     // os cartões se alinham pelo topo (um card alto não estica o vizinho)
     expect(grade).toHaveClass('items-start');
@@ -338,8 +339,19 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     const matricula = placa.querySelector('[data-matricula]') as HTMLElement;
     expect(matricula).toHaveTextContent('100001-1');
     // o nome e a matrícula ficam em linhas diferentes (uma coluna), e o nome vem antes
-    expect(matricula.parentElement).toHaveClass('flex-col');
-    expect(matricula.previousElementSibling).toContainElement(within(placa).getByText('CLAYTON'));
+    const coluna = matricula.closest('.flex-col') as HTMLElement;
+    expect(coluna).not.toBeNull();
+    expect(coluna.firstElementChild).toContainElement(within(placa).getByText('CLAYTON'));
+    expect(coluna.firstElementChild).not.toContainElement(matricula);
+  });
+
+  // 6.97: nenhum dado fica escondido; a matrícula aparece em qualquer largura do trecho (antes sumia abaixo de 9rem e ficava só na dica)
+  it('a matrícula aparece em qualquer largura do trecho', async () => {
+    comTrechos([[{ ...noite('CLAYTON'), inicio: 1200, fim: 1320 }]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const matricula = (await placaDe('CLAYTON')).querySelector('[data-matricula]') as HTMLElement;
+    expect(matricula).toHaveTextContent('100001-1');
+    expect(matricula.className).not.toMatch(/hidden|@min-/);
   });
 
   it('o nome de guerra não tem truncate no trecho, e quebra no meio da palavra quando não cabe', async () => {
@@ -365,9 +377,9 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     fireEvent.touchStart(placa);
     const horario = within(placa).getByText('JES · 20h–08h');
     expect(horario).toHaveAttribute('data-horario');
-    // o horário ocupa a segunda linha, no lugar da matrícula: a placa não ganha uma terceira linha
-    expect(placa.querySelector('[data-matricula]')).toBeNull();
-    expect(horario.parentElement).toContainElement(within(placa).getByText('CLAYTON'));
+    // a matrícula continua à vista (6.97): o horário vem ao lado dela, na mesma linha
+    expect(placa.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
+    expect(horario.parentElement).toContainElement(placa.querySelector('[data-matricula]') as HTMLElement);
     fireEvent.blur(placa);
     expect(within(placa).queryByText('JES · 20h–08h')).toBeNull();
     expect(placa.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
@@ -409,15 +421,15 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(permuta.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
   });
 
-  it('a linha da régua tem a altura de duas linhas (h-12), com ou sem ocupante', async () => {
+  it('a linha da régua tem h-16 (nome, matrícula e a permuta), com ou sem ocupante', async () => {
     comTrechos([[noite('CLAYTON')], [vaga(480, 1200)]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const placa = await placaDe('CLAYTON');
     const linhaDaPlaca = placa.closest('div[class*="bg-tinta/5"]')!;
-    expect(linhaDaPlaca).toHaveClass('h-12');
+    expect(linhaDaPlaca).toHaveClass('h-16');
     expect(linhaDaPlaca).not.toHaveClass('h-(--altura-controle)');
     const linhaDaVaga = (await screen.findByRole('button', { name: /^Auxiliar: vaga/ })).closest('div[class*="bg-tinta/5"]')!;
-    expect(linhaDaVaga).toHaveClass('h-12');
+    expect(linhaDaVaga).toHaveClass('h-16');
   });
 });
 

@@ -28,11 +28,11 @@ export type PropsDaPlaca = {
   /** O nome do serviço só aparece quando a própria placa é larga (14 rem): na linha do tempo, o trecho estreito não perde o nome do militar para ele. */
   servicoSoSeAmplo?: boolean;
   /**
-   * Empilhada (6.90, só o Efetivo por dia): duas linhas, o nome (patente e nome de guerra, sem reticências) e a matrícula embaixo. A altura é a do conteúdo, e o nome usa um passo menor de fonte.
-   * Sem espaço para a patente e o nome na mesma linha, a patente vai para cima do nome (e a matrícula, que não cabe, fica na dica e no nome acessível); o nome longo quebra no meio da palavra.
+   * Empilhada (6.90, só o Efetivo por dia): o nome (patente e nome de guerra, sem reticências) e, embaixo, a matrícula. A altura é a do conteúdo, e o nome usa um passo menor de fonte.
+   * Sem espaço para a patente e o nome na mesma linha, a patente vai para cima do nome; o nome longo quebra no meio da palavra. Nenhum dado some (6.97): a matrícula aparece em qualquer largura.
    */
   empilhada?: boolean;
-  /** Na empilhada: o horário que aparece ao focar ou tocar. Fica na segunda linha, no lugar da matrícula, para a placa não ganhar uma terceira linha nem espremer o nome. */
+  /** Na empilhada: o horário que aparece ao focar ou tocar. Fica na linha da matrícula, ao lado dela (a matrícula não sai do lugar). */
   horarioEmbaixo?: ReactNode;
   /** Algo à direita do nome (o horário do trecho). */
   extra?: ReactNode;
@@ -75,11 +75,12 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             <span className="shrink-0 text-apoio leading-tight font-medium text-apagado">{patente}</span>
             <span className="min-w-0 font-cond text-corpo leading-tight font-semibold tracking-[0.01em] [overflow-wrap:anywhere]">{nome}</span>
           </span>
-          {/* a segunda linha é o horário (ao focar ou tocar) ou a matrícula; a matrícula só cabe com o trecho largo, e no estreito fica na dica e no nome acessível */}
-          {horarioEmbaixo ? (
-            <span data-horario className="text-apoio leading-tight text-apagado">{horarioEmbaixo}</span>
-          ) : (
-            matricula && <span data-matricula className="hidden text-apoio leading-tight text-apagado @min-[9rem]:block">{matricula}</span>
+          {/* a segunda linha é a matrícula, sempre inteira; ao focar ou tocar, o horário vem ao lado dela (e quebra para baixo quando não cabe) */}
+          {(matricula || horarioEmbaixo) && (
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-apoio leading-tight text-apagado">
+              {matricula && <span data-matricula>{matricula}</span>}
+              {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
+            </span>
           )}
         </span>
       ) : (
