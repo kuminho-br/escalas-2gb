@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.76, Task 1: POST /alocacoes/movimentos (dar função arrastando). Cenário fictício (D7), dezembro de 2026: escala Ordinário com o serviço Pronto (A 08–20, B 20–08);
 // ABT (Motorista CNH D, 1 vaga; Combatente, 1 a 2 vagas) nas duas faixas e ASU (Combatente, 1 vaga) só na faixa 08–20. Cada teste usa o seu dia.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escala: string;
 let abt: string;

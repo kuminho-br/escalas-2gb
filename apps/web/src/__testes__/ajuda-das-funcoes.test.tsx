@@ -4,8 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mesAtual } from '@/lib/meses';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.91, Tarefa 3: a ajuda própria das funções (lote, permutas e pré-escala): o botão só aparece com a função ligada, e cada um abre o texto da própria função. Dados fictícios.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const texto = (chave: ChaveDeAjuda): TextoDeAjuda => ({ chave, rotulo: ROTULO_DA_AJUDA[chave], texto: `Texto próprio de ${ROTULO_DA_AJUDA[chave]}.`, origem: 'inicial', deQuem: null });
 const AJUDA = CHAVES_DE_AJUDA.map(texto);
 const MES = '2026-12';

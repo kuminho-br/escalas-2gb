@@ -4,8 +4,11 @@ import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, PainelDoDia } from 'contra
 import { describe, expect, it } from 'vitest';
 import { guardarEstadoDoMenu } from '@/lib/estado-do-menu';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // A tela cheia da Grade (6.70, Task 7). Dados fictícios (D7).
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const MES = '2026-12';
 const DIA = `${MES}-10`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));

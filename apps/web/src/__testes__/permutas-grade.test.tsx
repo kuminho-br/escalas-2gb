@@ -4,8 +4,11 @@ import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, Permuta } from 'contratos'
 import { describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.85, Task 4: o modo Permutas da Grade, o painel da permuta e "Registrar permuta". Dados fictícios (D7), dezembro de 2026.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const MES = '2026-12';
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };

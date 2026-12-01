@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { formulario, planilha } from './planilha-teste.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
 
 let api: ApiDeTeste;
 // os meses das linhas contam a partir de hoje (a importação recusa mês que já passou): fixos, os testes quebrariam com o calendário

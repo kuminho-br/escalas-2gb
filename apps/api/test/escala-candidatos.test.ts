@@ -5,9 +5,12 @@ import { hojeRecife } from '../src/datas.ts';
 import { avaliarCandidatos, motivoDeFora } from '../src/escala/elegibilidade.ts';
 import { equipePadrao, inserir, situacaoDoMilitar, soAlfaNoCiclo } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Cenário fictício (D7): seção com Pronto A/B (08h–20h, 20h–08h), "Madrugada" (06h–14h), JES (PJES, 09h–17h) e Bioma
 // (diária, 08h–16h) e o serviço Expediente (08h–16h, fora da escala: só a pré-escala o lança, 6.71); militares 990993-x em situações diferentes.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escalaId: string;
 let abt: string;

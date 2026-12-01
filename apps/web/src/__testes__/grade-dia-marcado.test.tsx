@@ -3,8 +3,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.89, Task 5: clicar no dia (no cabeçalho) marca a coluna inteira e o cabeçalho, com o mesmo tom da coluna da célula escolhida; um dia por vez; só marca. Dezembro e janeiro de 2026/27 (dados fictícios).
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const dia = (mes: string, n: number) => `${mes}-${String(n).padStart(2, '0')}`;
 const diasDe = (mes: string) => Array.from({ length: 31 }, (_, i) => ({ data: dia(mes, i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
