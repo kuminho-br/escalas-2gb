@@ -34,9 +34,8 @@ describe('Acesso ao sistema: quem não pode dar nível', () => {
     abrir('/militares/m1');
     await screen.findByRole('heading', { level: 2, name: /ANDRADE/ });
     await waitFor(() => expect(chamadasA(f, 'GET /api/militares/m1/acesso')).toBeGreaterThan(0));
-    // dá tempo de a resposta chegar e a tela se acertar
-    await new Promise((r) => setTimeout(r, 100));
-    expect(screen.queryByRole('heading', { name: 'Acesso ao sistema' })).toBeNull();
+    // o sinal positivo: com a consulta pedida, o bloco só sai da tela (a espera some) quando a resposta 403 chega; sem tempo fixo
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Acesso ao sistema' })).toBeNull());
     expect(screen.queryByText(/Você não tem permissão/)).toBeNull();
   });
 
