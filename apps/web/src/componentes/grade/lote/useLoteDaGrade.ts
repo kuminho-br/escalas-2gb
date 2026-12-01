@@ -128,7 +128,7 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
   /** A célula clicada: no Escalar grava (ou abre o menu de vagas); no Remover tira (ou pergunta qual sai). A célula travada só diz o motivo na faixa (no toque não há dica). */
   function aoClicar(linha: LinhaDaGrade, data: string, elemento: HTMLElement) {
     setAviso(null);
-    const e = estadoDaCelula(linha, data, linha.dias[data] ?? []);
+    const e = estadoDaCelula(linha, data, (linha.dias[data] ?? []).filter((b) => !b.deOutraUnidade));
     // o pedido da célula está em andamento (clique duplo): o segundo clique não faz nada, nem avisa
     if (e.ocupada) return;
     if (e.tipo === 'travada') return setAviso(e.motivo);

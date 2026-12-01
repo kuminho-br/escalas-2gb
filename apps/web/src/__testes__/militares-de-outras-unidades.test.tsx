@@ -1,0 +1,177 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
+
+// 6.96, Tarefa 2: os militares de outras unidades saem das Configurações da escala e viram a aba "De outras unidades" de Militares; trazer e tirar são de quem escala na unidade.
+// Dados fictícios (matrículas 100xxx-x).
+fixarHoje();
+
+const LISTA_DE_MILITARES = [
+  { id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [] },
+];
+const EQUIPE = { id: 'e-alfa', nome: 'Alfa', tipo: 'pronto', posicaoCiclo: 1, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true };
+function api(extra: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = EU_EXEMPLO) {
+  return simularApi({
+    '/api/eu': { status: 200, corpo: eu },
+    'GET /api/unidades/u-1sb/militares': { status: 200, corpo: LISTA_DE_MILITARES },
+    'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [EQUIPE] },
+    ...extra,
+  });
+}
+
+describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96)', () => {
+  const EXTERNOS = '/api/unidades/u-1sb/externos';
+  const BUSCA = '/api/consulta/militares';
+  const alfa = { vinculoId: 'v1', militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100101-1', lotacaoSigla: '2ª SB', desde: '2026-11-20' };
+  const linhaDaBusca = (id: string, nomeGuerra: string, extra: Record<string, unknown> = {}) => ({
+    id, postoGrad: 'CB', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '100102-2', lotacao: '2ª SB', quadro: 'QBMG', daUnidade: false, ...extra,
+  });
+  const abrirAba = async () => {
+    abrir('/militares');
+    await userEvent.click(await screen.findByRole('tab', { name: 'De outras unidades' }));
+    return await screen.findByRole('heading', { name: 'Militares de outras unidades' });
+  };
+  const comEscalas = (extra: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = EU_EXEMPLO) => api(extra, eu);
+
+  it('lista os externos vigentes: patente, nome, matrícula, "lotado em" a unidade de origem e desde quando', async () => {
+    comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] } });
+    await abrirAba();
+    const lista = await screen.findByRole('list', { name: 'Militares de outras unidades na escala' });
+    const item = within(lista).getAllByRole('listitem')[0]!;
+    expect(item).toHaveTextContent('SD');
+    expect(item).toHaveTextContent('ALFA');
+    expect(item).toHaveTextContent('100101-1');
+    expect(item).toHaveTextContent('lotado em 2ª SB');
+    expect(item).toHaveTextContent('desde 20/11/2026');
+  });
+
+  it('sem nenhum, diz que a escala de 1ª SB não tem militar de outra unidade', async () => {
+    comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [] } });
+    await abrirAba();
+    expect(await screen.findByText('Nenhum militar de outra unidade na escala de 1ª SB.')).toBeInTheDocument();
+  });
+
+  it('o escalante tira: a confirmação fixa, o DELETE do vínculo e o aviso; Cancelar não manda nada', async () => {
+    // as rotas são montadas aqui (e não por `api`, que copia o objeto): depois de tirar, a lista volta a ser pedida e já vem vazia
+    const rotas: Parameters<typeof simularApi>[0] = {
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      'GET /api/unidades/u-1sb/militares': { status: 200, corpo: LISTA_DE_MILITARES },
+      'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [EQUIPE] },
+      [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] },
+      [`DELETE ${EXTERNOS}/v1`]: { status: 204 },
+    };
+    const f = simularApi(rotas);
+    await abrirAba();
+    await userEvent.click(await screen.findByRole('button', { name: 'Tirar SD ALFA' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Tirar SD ALFA da escala de 1ª SB?' });
+    expect(dialogo).toHaveTextContent('Os serviços já lançados ficam.');
+    await responderConfirmacao('Cancelar');
+    expect(chamadasA(f, `DELETE ${EXTERNOS}/v1`)).toBe(0);
+    rotas[`GET ${EXTERNOS}`] = { status: 200, corpo: [] };
+    await userEvent.click(screen.getByRole('button', { name: 'Tirar SD ALFA' }));
+    await responderConfirmacao('Tirar');
+    await waitFor(() => expect(chamadasA(f, `DELETE ${EXTERNOS}/v1`)).toBe(1));
+    expect(await screen.findByText('SD ALFA saiu da escala de 1ª SB.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum militar de outra unidade na escala de 1ª SB.')).toBeInTheDocument();
+  });
+
+  it('o escalante busca por nome ou matrícula e traz: "Trazer" em quem é de outra unidade, o POST e o aviso', async () => {
+    const rotas: Parameters<typeof simularApi>[0] = {
+      [`GET ${EXTERNOS}`]: { status: 200, corpo: [] },
+      [`GET ${BUSCA}`]: { status: 200, corpo: { militares: [linhaDaBusca('m-bravo', 'BRAVO')], haMais: false } },
+      [`POST ${EXTERNOS}`]: { status: 201, corpo: { ...alfa, vinculoId: 'v2', militarId: 'm-bravo', posto: 'CB', nomeGuerra: 'BRAVO' } },
+    };
+    const f = comEscalas(rotas);
+    await abrirAba();
+    await userEvent.type(await screen.findByLabelText('Buscar militar de outra unidade por nome ou matrícula'), 'bravo');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    rotas[`GET ${EXTERNOS}`] = { status: 200, corpo: [{ ...alfa, vinculoId: 'v2', militarId: 'm-bravo', posto: 'CB', nomeGuerra: 'BRAVO' }] };
+    await userEvent.click(await screen.findByRole('button', { name: 'Trazer CB BRAVO' }));
+    await waitFor(() => expect(chamadasA(f, `POST ${EXTERNOS}`)).toBe(1));
+    expect(corpoEnviado(f, `POST ${EXTERNOS}`)).toEqual({ militarId: 'm-bravo' });
+    expect(await screen.findByText('CB BRAVO agora está na escala de 1ª SB.')).toBeInTheDocument();
+    // a busca é pedida com a unidade de trabalho, para a API dizer quem já é dela
+    const url = f.mock.calls.map(([e]) => String(e)).find((u) => u.startsWith(BUSCA))!;
+    expect(url).toContain('unidadeDeTrabalho=u-1sb');
+    expect(url).toContain('texto=bravo');
+  });
+
+  it('Review Focus 4: militar da própria unidade (ou de baixo) aparece com "Já é desta unidade." e sem botão; quem já está na escala também não tem "Trazer"', async () => {
+    comEscalas({
+      [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] },
+      [`GET ${BUSCA}`]: {
+        status: 200,
+        corpo: { militares: [linhaDaBusca('m-daqui', 'DAQUI', { lotacao: '1ª SB', daUnidade: true }), linhaDaBusca('m-alfa', 'ALFA'), linhaDaBusca('m-bravo', 'BRAVO')], haMais: false },
+      },
+    });
+    await abrirAba();
+    await userEvent.type(await screen.findByLabelText('Buscar militar de outra unidade por nome ou matrícula'), 'alfa');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    const resultado = await screen.findByRole('list', { name: 'Resultado da busca' });
+    const daqui = within(resultado).getByText('DAQUI').closest('li')!;
+    expect(daqui).toHaveTextContent('Já é desta unidade.');
+    expect(within(daqui).queryByRole('button')).toBeNull();
+    const jaEsta = within(resultado).getByText('ALFA').closest('li')!;
+    expect(jaEsta).toHaveTextContent('Já está na escala.');
+    expect(within(jaEsta).queryByRole('button')).toBeNull();
+    expect(within(resultado).getByRole('button', { name: 'Trazer CB BRAVO' })).toBeInTheDocument();
+  });
+
+  it('busca curta pede 3 letras, sem ir ao servidor; sem resultado, diz que não achou', async () => {
+    const f = comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [] }, [`GET ${BUSCA}`]: { status: 200, corpo: { militares: [], haMais: false } } });
+    await abrirAba();
+    const campo = await screen.findByLabelText('Buscar militar de outra unidade por nome ou matrícula');
+    await userEvent.type(campo, 'ab');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByText('Digite pelo menos 3 letras.')).toBeInTheDocument();
+    expect(chamadasA(f, `GET ${BUSCA}`)).toBe(0);
+    await userEvent.type(campo, 'c');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByText('Nenhum militar encontrado. Confira o nome ou a matrícula.')).toBeInTheDocument();
+  });
+
+  it('a recusa da API (já está na escala) aparece no aviso de erro', async () => {
+    comEscalas({
+      [`GET ${EXTERNOS}`]: { status: 200, corpo: [] },
+      [`GET ${BUSCA}`]: { status: 200, corpo: { militares: [linhaDaBusca('m-bravo', 'BRAVO')], haMais: false } },
+      [`POST ${EXTERNOS}`]: { status: 409, corpo: { erro: 'Já está na escala de 1ª SB.' } },
+    });
+    await abrirAba();
+    await userEvent.type(await screen.findByLabelText('Buscar militar de outra unidade por nome ou matrícula'), 'bravo');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Trazer CB BRAVO' }));
+    expect(await screen.findByText('Já está na escala de 1ª SB.')).toBeInTheDocument();
+  });
+
+  it('o escalante da unidade vê a lista, a busca e o botão de tirar (antes só o gestor)', async () => {
+    comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] } });
+    await abrirAba();
+    const lista = await screen.findByRole('list', { name: 'Militares de outras unidades na escala' });
+    expect(within(lista).getByText('ALFA')).toBeInTheDocument();
+    expect(screen.getByLabelText('Buscar militar de outra unidade por nome ou matrícula')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tirar SD ALFA' })).toBeInTheDocument();
+    expect(screen.queryByText(/Só o gestor/)).toBeNull();
+  });
+
+  it('Militares tem a aba "De outras unidades" ao lado da lista da unidade, e a lista de sempre continua na primeira', async () => {
+    comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] } });
+    abrir('/militares');
+    expect(await screen.findByRole('tab', { name: 'Da unidade' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('ANDRADE')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'De outras unidades' }));
+    expect(await screen.findByRole('list', { name: 'Militares de outras unidades na escala' })).toBeInTheDocument();
+    // voltar à primeira aba mostra a lista de novo
+    await userEvent.click(screen.getByRole('tab', { name: 'Da unidade' }));
+    expect(await screen.findByText('ANDRADE')).toBeVisible();
+  });
+
+  it('quem não escala na unidade (sem nível de acesso) não vê a aba', async () => {
+    // o assunto Escalas é dele, mas só sobre outra unidade (por competência): na unidade de trabalho ele não traz nem tira
+    api({}, { ...EU_EXEMPLO, assuntos: [{ assunto: 'escalas', unidadeId: 'u-outra', incluiAbaixo: false, origem: 'competencia', alcanceCaminho: ['CBMPE', 'DGO', 'OUTRA'] }] });
+    abrir('/militares');
+    await screen.findByText('ANDRADE');
+    expect(screen.queryByRole('tab', { name: 'De outras unidades' })).toBeNull();
+  });
+});

@@ -1,14 +1,14 @@
-// O militar externo (6.33): um militar de outra unidade que o gestor traz para a escala desta unidade, para tirar serviço extra (JES, Diária, PJES).
+// O militar externo (6.33): um militar de outra unidade que quem escala na unidade (6.96) traz para a escala desta unidade, para tirar serviço extra (JES, Diária, PJES).
 // O vínculo (`vinculo_externo`) vale "até alguém tirar": o fim vazio é o vínculo aberto, e tirar grava o fim. A lotação do militar não muda.
 import { NovoExterno, Id, type MilitarExterno } from 'contratos';
 import { Hono } from 'hono';
-import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirPapel, exigirSessao, podeNoAssunto, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 
-const FRASE_DO_GESTOR = 'Trazer e tirar militar externo é do gestor da unidade.';
+const FRASE_DE_QUEM_ESCALA = 'Trazer e tirar militar de outra unidade é de quem escala nesta unidade.';
 const FRASE_DA_UNIDADE = 'Este militar já é desta unidade.';
 const SEM_LOTACAO = 'Este militar ainda não tem lotação.';
 
@@ -35,24 +35,28 @@ export function rotasExternos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   const sessao = exigirSessao(dep.banco, dep.auth);
   for (const caminho of ['/unidades/:u/externos', '/unidades/:u/externos/*']) r.use(caminho, sessao);
 
-  /** null se quem pede é gestor na unidade que recebe ou acima; senão a resposta (404 da unidade, 403 com a frase fixa). */
-  async function soGestor(c: import('hono').Context<AmbienteApi>, unidadeId: string): Promise<Response | null> {
-    // a unidade que não existe é 404 e quem não é de cadastro nenhum é 403 (a resposta de sempre); o auxiliar passa por aqui e cai na frase do gestor
-    const negado = await exigirPapel(c, unidadeId, CADASTRO);
-    if (negado) return negado;
-    return (await temPapel(dep.banco, c.get('usuarioId'), unidadeId, GESTAO, hojeRecife())) ? null : c.json({ erro: FRASE_DO_GESTOR }, 403);
+  /**
+   * null se quem pede escala na unidade (6.96): o nível de acesso de cadastro nela ou acima, ou a competência Escalas sobre ela (a mesma soma de sempre, `podeNoAssunto`); senão a resposta
+   * (404 da unidade, 403 com a frase fixa).
+   */
+  async function soQuemEscala(c: import('hono').Context<AmbienteApi>, unidadeId: string): Promise<Response | null> {
+    const existe = Id.safeParse(unidadeId).success && (await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length > 0;
+    if (!existe) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    return (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'escalas', { unidadeId }, hojeRecife())) ? null : c.json({ erro: FRASE_DE_QUEM_ESCALA }, 403);
   }
 
   r.get('/unidades/:u/externos', async (c) => {
     const u = c.req.param('u');
-    const negado = await exigirPapel(c, u, CADASTRO);
+    // quem escala na unidade lê (o nível de cadastro, ou a competência Escalas); quem não, cai na recusa de sempre dos cadastros
+    const recusa = await soQuemEscala(c, u);
+    const negado = recusa === null ? null : recusa.status === 403 ? await exigirPapel(c, u, CADASTRO) : recusa;
     if (negado) return negado;
     return c.json(await externosVigentes(dep.banco, u, hojeRecife()));
   });
 
   r.post('/unidades/:u/externos', async (c) => {
     const u = c.req.param('u');
-    const negado = await soGestor(c, u);
+    const negado = await soQuemEscala(c, u);
     if (negado) return negado;
     const corpo = await lerCorpo(c, NovoExterno);
     if (!corpo.ok) return corpo.resposta;
@@ -89,7 +93,7 @@ export function rotasExternos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
 
   r.delete('/unidades/:u/externos/:vinculoId', async (c) => {
     const u = c.req.param('u');
-    const negado = await soGestor(c, u);
+    const negado = await soQuemEscala(c, u);
     if (negado) return negado;
     const vinculoId = c.req.param('vinculoId');
     const hoje = hojeRecife();

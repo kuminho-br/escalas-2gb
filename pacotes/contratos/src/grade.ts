@@ -11,6 +11,8 @@ export type BlocoDaGrade = {
   fim: string;
   /** o serviço está numa permuta autorizada (6.85): a Grade põe as duas setas no canto do quadradinho */
   permuta?: { id: string; numero: string } | null;
+  /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote) */
+  deOutraUnidade?: { unidadeSigla: string };
 };
 
 /**
@@ -41,6 +43,8 @@ export type LinhaDaGrade = {
   horasPedidas: number;
   /** só na linha do Adm: a cota de saldo do mês, a barra na frente da matrícula */
   saldos?: SaldosDoMes;
+  /** só na linha de quem foi trazido de outra unidade (6.96): os dias do mês fora do vínculo dele com esta unidade; a tabela os trava */
+  foraDoVinculo?: string[];
 };
 
 /** `chave`: o id da equipe, 'sem-equipe', 'adm' ou 'outras' (escalados na seção, lotados em outra unidade). */
@@ -67,6 +71,8 @@ export type ServicoNoDia = {
   acumulaCom: string[];
   /** o serviço está numa permuta autorizada (6.85); `deixou` é quem tinha o serviço e o deixou (o dono original, 6.85.1) */
   permuta?: { id: string; numero: string; deixou: { posto: string; nomeGuerra: string } } | null;
+  /** o serviço é de outra unidade (6.96): só para ler */
+  deOutraUnidade?: { unidadeSigla: string };
 };
 
 /**
@@ -92,6 +98,8 @@ export type OpcaoDeServico = {
 export type PainelDoDia = {
   militar: { militarId: string; posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[]; voluntarioJes: boolean };
   data: string;
+  /** o rótulo da lotação do militar (6.92) quando ele não é desta unidade (um trazido de outra, 6.96); nulo para quem é daqui */
+  unidadeDeOrigem?: string | null;
   /** O afastamento que cobre o dia: o tipo ("Férias", "LTS"…) e o período inteiro ('aaaa-mm-dd'); null se não há. */
   afastamento: { tipo: string; inicio: string; fim: string } | null;
   /** HH:MM; o que ele marcou no voluntariado neste dia */

@@ -48,6 +48,8 @@ export type AlocacaoDaJanela = {
   id: string; militarId: string; data: string; servico: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; outra: boolean;
   /** para dizer onde o militar está (6.38): o nome do serviço sem a sigla, a escala e a unidade */
   servicoNome: string; escalaId: string | null; escala: string; distribuicao: string; unidadeId: string; unidadeSigla: string;
+  /** a Grade desenha o serviço de outra unidade (6.96): o serviço e a cor dele */
+  servicoId: string; cor: string;
   /** a vaga em que ele está (6.40: quem a pré-escala pôs no turno está sem guarnição) e o turno */
   guarnicaoId: string | null; turnoId: string;
 };
@@ -57,9 +59,9 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
   if (!ids.length) return [];
   const { rows } = await c.query<{
     id: string; militar_id: string; data: string; nome: string; sigla: string; outra: boolean; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean;
-    escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string;
+    escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string;
   }>(
-    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.unidade_id <> $4 as outra, s.tipo, s.tira_do_expediente as tira, t.letra,
+    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.unidade_id <> $4 as outra, s.tipo, s.tira_do_expediente as tira, t.letra,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, s.unidade_id, a.guarnicao_id, a.turno_id
        from alocacao a join servico s on s.id = a.servico_id join unidade un on un.id = s.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
       where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date`,
@@ -67,7 +69,7 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
   );
   return rows.map((r) => ({
     id: r.id, militarId: r.militar_id, data: r.data, servico: r.outra ? `${r.nome} (${r.sigla})` : r.nome, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, tira: r.tira, outra: r.outra,
-    servicoNome: r.nome, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id,
+    servicoNome: r.nome, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor,
   }));
 }
 

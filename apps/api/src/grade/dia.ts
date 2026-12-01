@@ -5,6 +5,7 @@ import { textoFaixa, tipoDoServicoFixo } from 'contratos';
 import { cnhParaEscala, detectarChoques, unirFaixas, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { recusaDaCota } from '../cadastros/cota-do-servico.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
@@ -22,7 +23,7 @@ type Dados = {
   jornada: 'pronto' | 'adm' | null; equipe: string | null; desde: string | null; ate: string | null;
 };
 
-/** O militar da seção no mês da data: lotado nela (a lotação que cobre o dia, ou a do mês) ou escalado nela no mês. Null se não é daqui. */
+/** O militar da seção no mês da data: lotado nela (a lotação que cobre o dia, ou a do mês), trazido para ela de outra unidade (6.96) ou escalado nela no mês. Null se não é daqui. */
 async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<Dados | null> {
   const mes = data.slice(0, 7);
   const { rows } = await c.query<Dados>(
@@ -42,8 +43,12 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   if (d.jornada) return d;
   const escalado = (
     await c.query(
-      `select 1 from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and s.unidade_id = $2 and to_char(a.data, 'YYYY-MM') = $3 limit 1`,
-      [militarId, unidadeId, mes],
+      `select 1 from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and s.unidade_id = $2 and to_char(a.data, 'YYYY-MM') = $3
+       union all
+       select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2
+          and ve.desde <= (date_trunc('month', $4::date) + interval '1 month' - interval '1 day')::date and (ve.ate is null or ve.ate >= date_trunc('month', $4::date)::date)
+       limit 1`,
+      [militarId, unidadeId, mes, data],
     )
   ).rows.length;
   return escalado ? d : null;
@@ -73,13 +78,14 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   const doDia = (
     await c.query<{
       id: string; escala_id: string | null; escala: string; servico_id: string; servico: string; cor: string; tipo: string; letra: string; inicio: string; fim: string;
-      guarnicao: string | null; funcao: string | null;
+      guarnicao: string | null; funcao: string | null; outra: boolean; sigla: string;
     }>(
+      // 6.96: os serviços do dia em qualquer unidade; os de outra unidade vêm com a marca (só para ler)
       `select a.id, a.escala_id, coalesce(e.nome, '') as escala, s.id as servico_id, s.nome as servico, s.cor, s.tipo, t.letra,
-              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao
-         from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
+              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, s.unidade_id <> $3 as outra, un.sigla
+         from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = s.unidade_id join turno t on t.id = a.turno_id
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
-        where a.militar_id = $1 and a.data = $2::date and s.unidade_id = $3
+        where a.militar_id = $1 and a.data = $2::date
         order by t.inicio, s.nome`,
       [militarId, data, unidadeId],
     )
@@ -94,11 +100,13 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
       ).rows
     : [];
   const permutas = await permutasAutorizadas(c, doDia.map((a) => a.id));
+  // o serviço de outra unidade (6.96) vem só com o que a Grade mostra (qual, horário e onde): a escala, a guarnição e a função são de lá, e a escala dela pode ainda ser rascunho
   const servicos: ServicoNoDia[] = doDia.map((a) => ({
-    alocacaoId: a.id, escalaId: a.escala_id, escala: a.escala,
+    alocacaoId: a.id, escalaId: a.outra ? null : a.escala_id, escala: a.outra ? '' : a.escala,
     servico: { id: a.servico_id, nome: a.servico, cor: a.cor, tipo: a.tipo },
-    letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.guarnicao, funcao: a.funcao,
-    acumulaCom: acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
+    letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.outra ? null : a.guarnicao, funcao: a.outra ? null : a.funcao,
+    acumulaCom: a.outra ? [] : acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
+    ...(a.outra ? { deOutraUnidade: { unidadeSigla: a.sigla } } : {}),
     ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));
 
@@ -107,9 +115,21 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   const opcoes = await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento);
 
+  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele, a de hoje ou a mais recente
+  let unidadeDeOrigem: string | null = null;
+  if (!m.jornada) {
+    const origem = (
+      await c.query<{ unidade_id: string }>(
+        'select unidade_id from rastreio where militar_id = $1 order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1',
+        [militarId, data],
+      )
+    ).rows[0];
+    if (origem) unidadeDeOrigem = (await rotuloDaLotacao(c, [origem.unidade_id], data)).get(origem.unidade_id) ?? null;
+  }
+
   return {
     militar: { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.equipe, jornada, cnh: m.motorista ? m.cnh : [], voluntarioJes: m.voluntario_jes },
-    data, afastamento, disponibilidade, servicos, choques, opcoes,
+    data, unidadeDeOrigem, afastamento, disponibilidade, servicos, choques, opcoes,
   };
 }
 
