@@ -82,7 +82,6 @@ describe('as camadas que a pessoa tem sobre uma unidade', () => {
     expect(await camadas(pessoa.chefeOficial, null)).toEqual(['todos', 'oficial']);
   });
 });
-});
 
 describe('os blocos que a pessoa vê de um militar (a borda inicial)', () => {
   it('o militar comum vê só a identificação de um militar de outra seção e de outro grupamento', async () => {
