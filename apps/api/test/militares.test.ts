@@ -3,7 +3,7 @@ import { somarMeses, type FichaMilitar, type LinhaMilitar, type ListaDoPeculio, 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
-import { criarMilitar, entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { criarMilitar, entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 let api: ApiDeTeste;
 let sd: string;
@@ -28,7 +28,6 @@ const ficha = async (id: string): Promise<FichaMilitar> => (await api.pedir('ges
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   const postos: Posto[] = await (await api.pedir('gestorGb', 'GET', '/api/postos')).json();
   sd = postos.find((p) => p.sigla === 'SD')!.id;
   cb = postos.find((p) => p.sigla === 'CB')!.id;
@@ -498,62 +497,42 @@ describe('pendência "Nome completo em falta"', () => {
 
 describe('dono por bloco (Review Focus 1 e 2)', () => {
   const MSG = 'Você não cuida do Pecúlio deste militar.';
-  const papelEmOutraSecao = async <T>(quem: 'escalante', f: () => Promise<T>) => {
-    // o escalante também com papel na 2ª SB: tem as duas pontas da lotação, mas nenhuma unidade acima
-    const id = await inserir(api.banco, 'papel_usuario', { usuario_id: api.usuarios[quem], unidade_id: outraSecao, papel: 'escalante', desde: '2026-01-01' });
-    try {
-      return await f();
-    } finally {
-      await api.banco.query('delete from papel_usuario where id = $1', [id]);
-    }
-  };
-
-  it('escalante da 1ª SB: o campo da escala (habilitações) passa; o do Pecúlio, inclusive o voluntário JES, é 403 (sozinho ou junto com o da escala) e nada é gravado', async () => {
+  it('escalante da 1ª SB: edita o Pecúlio da 1ª SB e os dados da escala (a hierarquia, 6.93.1); quem não tem nível recebe 403 e nada é gravado', async () => {
     const m = await criar('990180-0');
-    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true })).status).toBe(403);
     expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { motorista: true, cnh: ['B'] })).status).toBe(200);
-    const sozinho = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: 'Outro Nome Completo' });
-    expect(sozinho.status).toBe(403);
-    expect((await sozinho.json()).erro).toBe(MSG);
-    const junto = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: 'Outro Nome Completo', motorista: false });
-    expect(junto.status).toBe(403);
-    expect((await junto.json()).erro).toBe(MSG);
+    const doEscalante = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: 'Outro Nome Completo', voluntarioJes: true });
+    expect(doEscalante.status).toBe(200);
     const depois = await ficha(m.id);
-    expect(depois.nomeCompleto).toBe('Fulano de Tal 990180-0');
+    expect(depois.nomeCompleto).toBe('Outro Nome Completo');
     expect(depois.motorista).toBe('B');
-    // cada campo do Pecúlio é recusado
-    for (const campo of [{ voluntarioJes: true }, { postoGradId: cb }, { nomeGuerra: 'OUTRO' }, { antiguidade: 9 }, { sexo: 'F' }, { nascimento: { dia: 1, mes: 1 } }, { telefone: '(81) 9' }, { email: 'a@bombeiros.pe.gov.br' }, { comportamento: 'Bom' }, { comportamentoBoletim: 'BG 1' }]) {
-      expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, campo)).status, JSON.stringify(campo)).toBe(403);
+    for (const campo of [{ voluntarioJes: false }, { postoGradId: cb }, { nomeGuerra: 'OUTRO' }, { antiguidade: 9 }, { sexo: 'F' }, { nascimento: { dia: 1, mes: 1 } }, { telefone: '(81) 9' }, { email: 'a@bombeiros.pe.gov.br' }]) {
+      expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, campo)).status, JSON.stringify(campo)).toBe(403);
     }
+    expect((await ficha(m.id)).nomeCompleto).toBe('Outro Nome Completo');
   });
 
-  it('escalante da 1ª SB: alterar situação mudando equipe ou jornada é 403 (6.32); mudar a lotação é 403; criar militar é 403', async () => {
+  it('escalante da 1ª SB: muda a situação e cria militar na 1ª SB; mudar a lotação para uma seção em que não tem nível é 403 (o destino pesa)', async () => {
     const m = await criar('990181-1');
-    const soEquipe = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: null, jornada: 'adm', desde: `${atual}-01` });
-    expect(soEquipe.status).toBe(403);
-    expect((await ficha(m.id)).rastreio).toHaveLength(1);
-    await papelEmOutraSecao('escalante', async () => {
-      const lotacao = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: outraSecao, equipeId: null, jornada: 'adm', desde: `${proximo}-01` });
-      expect(lotacao.status).toBe(403);
-      expect((await lotacao.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
-      expect((await ficha(m.id)).rastreio).toHaveLength(1);
-    });
+    const soJornada = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: null, jornada: 'adm', desde: `${atual}-01` });
+    expect(soJornada.status).toBeLessThan(300);
+    const lotacao = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: outraSecao, equipeId: null, jornada: 'adm', desde: `${proximo}-01` });
+    expect(lotacao.status).toBe(403);
     const novoM = await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('990182-2'));
-    expect(novoM.status).toBe(403);
-    expect((await novoM.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
+    expect(novoM.status).toBe(201);
+    expect((await api.pedir('semPapel', 'POST', `/api/unidades/${api.ids.secao}/militares`, novo('990182-3'))).status).toBe(403);
   });
 
-  it('escalante da 1ª SB: incluir, editar e remover afastamento é 403', async () => {
+  it('escalante da 1ª SB: inclui, edita e remove afastamento (o Pecúlio da 1ª SB); quem não tem nível recebe 403', async () => {
     const m = await criar('990183-3');
     const af = await api.pedir('gestorGb', 'POST', `/api/militares/${m.id}/afastamentos`, { tipoAfastamentoId: ferias, inicio: `${atual}-05`, fim: `${atual}-06` });
     expect(af.status).toBe(201);
     const afId = (await af.json()).id;
-    const incluir = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/afastamentos`, { tipoAfastamentoId: ferias, inicio: `${atual}-10`, fim: `${atual}-11` });
-    expect(incluir.status).toBe(403);
-    expect((await incluir.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
-    expect((await api.pedir('escalante', 'PATCH', `/api/afastamentos/${afId}`, { fim: `${atual}-07` })).status).toBe(403);
-    expect((await api.pedir('escalante', 'DELETE', `/api/afastamentos/${afId}`)).status).toBe(403);
+    expect((await api.pedir('semPapel', 'POST', `/api/militares/${m.id}/afastamentos`, { tipoAfastamentoId: ferias, inicio: `${atual}-10`, fim: `${atual}-11` })).status).toBe(403);
+    expect((await api.pedir('semPapel', 'PATCH', `/api/afastamentos/${afId}`, { fim: `${atual}-07` })).status).toBe(403);
+    expect((await api.pedir('semPapel', 'DELETE', `/api/afastamentos/${afId}`)).status).toBe(403);
     expect((await ficha(m.id)).afastamentos).toHaveLength(1);
+    expect((await api.pedir('escalante', 'PATCH', `/api/afastamentos/${afId}`, { fim: `${atual}-07` })).status).toBe(200);
+    expect((await api.pedir('escalante', 'DELETE', `/api/afastamentos/${afId}`)).status).toBe(204);
   });
 
   it('o gestor do 2º GB e o administrador alteram tudo, inclusive a lotação no "Alterar situação"', async () => {
@@ -567,10 +546,10 @@ describe('dono por bloco (Review Focus 1 e 2)', () => {
     expect((await api.pedir('admin', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: null, jornada: 'adm', desde: `${somarMeses(proximo, 1)}-01` })).status).toBe(201);
   });
 
-  it('a ficha devolve podeEditar certo para o escalante, o gestor do 2º GB e o administrador', async () => {
+  it('a ficha devolve podeEditar certo para o escalante (hierarquia da seção), o gestor do 2º GB e o administrador', async () => {
     const m = await criar('990185-5');
     const de = async (quem: 'escalante' | 'gestorGb' | 'admin') => ((await (await api.pedir(quem, 'GET', `/api/militares/${m.id}`)).json()) as FichaMilitar).podeEditar;
-    expect(await de('escalante')).toEqual({ peculio: false, escala: true });
+    expect(await de('escalante')).toEqual({ peculio: true, escala: true });
     expect(await de('gestorGb')).toEqual({ peculio: true, escala: true });
     expect(await de('admin')).toEqual({ peculio: true, escala: true });
   });
@@ -752,13 +731,11 @@ describe('CPF, nascimento e endereço são de quem cuida do Pecúlio (6.11)', ()
     doGb = await entrarComo(api, { matricula: '990602-2', nome: 'AUXGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
   });
 
-  it('o auxiliar da 1ª SB abre a ficha de um militar da 1ª SB sem o CPF, o nascimento e o endereço: as chaves nem existem', async () => {
+  it('o auxiliar da 1ª SB abre a ficha de um militar da 1ª SB com o CPF, o nascimento e o endereço (a hierarquia dá o Pecúlio dele, 6.93.1)', async () => {
     const f = await aberta('escalante');
-    expect(f.veDadosRestritos).toBe(false);
-    for (const chave of RESTRITAS) expect(chave in f, chave).toBe(false);
-    // o resto da ficha continua o mesmo
-    expect(f).toMatchObject({ matricula: '990601-1', nomeCompleto: 'Fulano de Tal 990601-1', sexo: null, podeEditar: { peculio: false, escala: true } });
-    expect(JSON.stringify(f)).not.toMatch(/52998224725|Rua Fictícia|50000000/);
+    expect(f.veDadosRestritos).toBe(true);
+    expect(f.cpf).toBe(CPF);
+    expect(f).toMatchObject({ matricula: '990601-1', nomeCompleto: 'Fulano de Tal 990601-1', podeEditar: { peculio: true, escala: true } });
   });
 
   it('o gestor do 2º GB, o auxiliar do 2º GB e o administrador recebem os três', async () => {
@@ -775,18 +752,16 @@ describe('CPF, nascimento e endereço são de quem cuida do Pecúlio (6.11)', ()
     expect(r.status).toBe(200);
     const f = (await r.json()) as FichaMilitar;
     expect(f.motorista).toBe('B');
-    for (const chave of RESTRITAS) expect(chave in f, chave).toBe(false);
-    expect(f.veDadosRestritos).toBe(false);
+    expect(f.veDadosRestritos).toBe(true);
+    for (const chave of RESTRITAS) expect(chave in f, chave).toBe(true);
   });
 
   const peculio = (quem: 'escalante' | 'gestorGb' | 'admin', u: string) => api.pedir(quem, 'GET', `/api/unidades/${u}/peculio?mes=${mesDoAniversario}`);
 
-  it('a lista do Pecúlio segue a mesma regra: sem o nascimento, não há aniversariantes (a chave nem existe)', async () => {
-    const doAuxiliar = await (await peculio('escalante', api.ids.secao)).json();
-    expect(doAuxiliar.militares.some((m: { matricula: string }) => m.matricula === '990601-1')).toBe(true);
-    expect('aniversariantes' in doAuxiliar).toBe(false);
-    expect(JSON.stringify(doAuxiliar)).not.toMatch(/"dia":/);
-    for (const quem of ['gestorGb', 'admin'] as const) {
+  it('a lista do Pecúlio segue a mesma regra: quem cuida do Pecúlio da unidade vê o nascimento e os aniversariantes (a hierarquia da seção também, 6.93.1)', async () => {
+    const doAuxiliar: ListaDoPeculio = await (await peculio('escalante', api.ids.secao)).json();
+    expect(doAuxiliar.militares.some((m) => m.matricula === '990601-1')).toBe(true);
+    for (const quem of ['escalante', 'gestorGb', 'admin'] as const) {
       const lista: ListaDoPeculio = await (await peculio(quem, api.ids.secao)).json();
       expect(lista.aniversariantes!.map((a) => a.nomeGuerra)).toContain('TESTE601');
     }
@@ -823,13 +798,11 @@ describe('a ficha da escala: o que a SB edita (6.32)', () => {
     bravo = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Bravo-632', tipo: 'adm' });
   });
 
-  it('o voluntário JES é só da SP: o escalante da lotação recebe 403 com a frase do campo do Pecúlio, e nada é gravado; o gestor acima da lotação passa', async () => {
+  it('o voluntário JES é do Pecúlio: o escalante da lotação o muda (a hierarquia da seção, 6.93.1), e quem não tem nível, não', async () => {
     const m = await criar('990632-1');
-    const r = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true });
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe(FRASE);
+    expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true })).status).toBe(403);
     expect((await ficha(m.id)).voluntarioJes).toBe(false);
-    expect((await api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true })).status).toBe(200);
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true })).status).toBe(200);
     expect((await ficha(m.id)).voluntarioJes).toBe(true);
   });
 
@@ -840,16 +813,13 @@ describe('a ficha da escala: o que a SB edita (6.32)', () => {
     expect(await r.json()).toMatchObject({ motorista: 'B' });
   });
 
-  it('equipe e jornada são só da SP: o escalante recebe 403 ao mudar só a equipe ou só a jornada, e nada muda; o gestor acima passa', async () => {
+  it('equipe e jornada são do Pecúlio: o escalante da lotação as muda (hierarquia, 6.93.1), e quem não tem nível, não', async () => {
     const m = await criar('990632-3');
-    const soEquipe = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: bravo, jornada: 'pronto', desde: `${atual}-01` });
-    expect(soEquipe.status).toBe(403);
-    expect((await soEquipe.json()).erro).toBe(FRASE);
-    const soJornada = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: alfa, jornada: 'adm', desde: `${atual}-01` });
-    expect(soJornada.status).toBe(403);
+    const semNivel = await api.pedir('semPapel', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: bravo, jornada: 'pronto', desde: `${atual}-01` });
+    expect(semNivel.status).toBe(403);
     expect(await ficha(m.id)).toMatchObject({ equipe: 'Alfa', jornada: 'pronto' });
-    const gestor = await api.pedir('gestorGb', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: bravo, jornada: 'adm', desde: `${atual}-01` });
-    expect([200, 201]).toContain(gestor.status);
+    const escalante = await api.pedir('escalante', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: api.ids.secao, equipeId: bravo, jornada: 'adm', desde: `${atual}-01` });
+    expect([200, 201]).toContain(escalante.status);
     expect(await ficha(m.id)).toMatchObject({ equipe: 'Bravo-632', jornada: 'adm' });
   });
 
@@ -874,16 +844,15 @@ describe('RG funcional nos dados pessoais (6.36)', () => {
     expect((await ficha(m.id)).rgFuncional).toBeNull();
   });
 
-  it('o auxiliar não recebe a chave e recebe 403 ao gravar, sem nada gravado', async () => {
+  it('o auxiliar da seção recebe a chave e grava (a hierarquia dá o Pecúlio da seção, 6.93.1); quem não tem nível recebe 403 e nada é gravado', async () => {
     const m = await criar('990636-2');
     await api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { rgFuncional: '777.888' });
     const aberta = (await (await api.pedir('escalante', 'GET', `/api/militares/${m.id}`)).json()) as FichaMilitar;
-    expect('rgFuncional' in aberta).toBe(false);
-    expect(JSON.stringify(aberta)).not.toContain('777.888');
-    const r = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { rgFuncional: '999' });
+    expect(aberta.rgFuncional).toBe('777.888');
+    const r = await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, { rgFuncional: '999' });
     expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe(FRASE);
     expect((await ficha(m.id)).rgFuncional).toBe('777.888');
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { rgFuncional: '999' })).status).toBe(200);
   });
 
   it('repetido é 409 no campo, com o nome de guerra de quem já tem', async () => {

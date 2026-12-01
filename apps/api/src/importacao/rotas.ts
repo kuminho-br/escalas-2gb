@@ -2,9 +2,9 @@
 // POST /api/unidades/:u/importacao/:cadastro — prévia (sem gravar) ou, com ?confirmar=1, gravação; com ?erros=1, a planilha das linhas com problema (6.57), sem gravar.
 // Sem estado: a confirmação recebe o mesmo arquivo e refaz o plano antes de gravar.
 import { normalizar } from 'dominio';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { ResultadoImportacao } from 'contratos';
-import { CADASTRO, exigirPapel, exigirPeculioDaUnidade, exigirSessao, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, exigirPapel, exigirPeculioDaUnidade, exigirSessao, podeNoAssunto, type AmbienteApi, type Papel } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -18,6 +18,13 @@ function importadorDe(importadores: Record<string, Importador<unknown>>, nome: s
   return Object.hasOwn(importadores, nome) ? importadores[nome] : undefined;
 }
 
+/** O nível na unidade (a linha) ou, na importação do Pecúlio, o assunto Pecúlio sobre ela (a soma, 6.93.1: a dona importa para as unidades da competência dela). */
+async function portaDaUnidade(c: Context<AmbienteApi>, unidadeId: string, imp: { papeis?: Papel[]; exigeDonoDoPeculio?: boolean } | undefined): Promise<Response | null> {
+  const negado = await exigirPapel(c, unidadeId, imp?.papeis ?? CADASTRO);
+  if (negado && imp?.exigeDonoDoPeculio && (await podeNoAssunto(c.get('banco'), c.get('usuarioId'), 'peculio', { unidadeId }, hojeRecife()))) return null;
+  return negado;
+}
+
 export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores: Record<string, Importador<unknown>>): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   r.use('/unidades/:u/importacao/*', exigirSessao(dep.banco, dep.auth));
@@ -25,7 +32,7 @@ export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores:
     const unidadeId = c.req.param('u');
     const cadastro = c.req.param('cadastro');
     const imp = importadorDe(importadores, cadastro);
-    const negado = await exigirPapel(c, unidadeId, imp?.papeis ?? CADASTRO);
+    const negado = await portaDaUnidade(c, unidadeId, imp);
     if (negado) return negado;
     if (!imp) return c.json({ erro: 'Importação desconhecida.' }, 404);
     const naoEDono = imp.exigeDonoDoPeculio ? await exigirPeculioDaUnidade(c, unidadeId) : null;
@@ -42,7 +49,7 @@ export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores:
   r.post('/unidades/:u/importacao/:cadastro', async (c) => {
     const unidadeId = c.req.param('u');
     const imp = importadorDe(importadores, c.req.param('cadastro'));
-    const negado = await exigirPapel(c, unidadeId, imp?.papeis ?? CADASTRO);
+    const negado = await portaDaUnidade(c, unidadeId, imp);
     if (negado) return negado;
     if (!imp) return c.json({ erro: 'Importação desconhecida.' }, 404);
     // o Pecúlio é de quem cuida dele: o 403 vem antes de ler o arquivo, e nada aparece na prévia

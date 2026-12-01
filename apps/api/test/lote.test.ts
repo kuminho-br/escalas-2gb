@@ -2,7 +2,7 @@ import type { PreviaDoLote, ResultadoDoLote } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.52, Task 2: a prévia e o aplicar da atualização em lote. Dados fictícios (D7): matrículas 996xxx-x.
@@ -56,7 +56,6 @@ const motivoDe = (p: PreviaDoLote, chave: string) => p.ficamDeFora.find((x) => x
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   sb1 = api.ids.secao;
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   sb3 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB'")).rows[0]!.id;
@@ -85,12 +84,12 @@ describe('a prévia', () => {
   });
 
   it('cada motivo de ficar de fora, com o texto fixo', async () => {
-    await militar('SEMNIVEL', sb1);
+    await militar('SEMNIVEL', sb3);
     await militar('SEMABERTO', sb1, { ate: somarDias(hoje, -1) });
     await militar('SEMALFA', sb3);
     await militar('DEPOIS', sb1, { desde: amanha });
     await militar('JAESTA', sb1, { jornada: 'pronto' });
-    // o escalante da 1ª SB não é dono do Pecúlio: tudo que é da seção dele fica de fora para ele
+    // o escalante da 1ª SB não tem nível na 3ª SB: o militar de lá fica de fora para ele
     const doEscalante = await verPrevia(escalanteSb, lote(['SEMNIVEL'], { jornada: 'pronto' }, hoje));
     expect(doEscalante.mudam).toEqual([]);
     expect(motivoDe(doEscalante, 'SEMNIVEL')).toBe(MSG_SEM_NIVEL);

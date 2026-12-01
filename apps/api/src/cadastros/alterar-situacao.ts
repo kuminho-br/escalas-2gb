@@ -47,6 +47,8 @@ export async function papelDeCadastroNaUnidade(c: Consulta, usuarioId: string, u
   const unidade = UUID.test(unidadeId) ? (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0] : undefined;
   if (!unidade) return recusa('nao_achou', 'Unidade não encontrada.', 404);
   if (await temPapel(c, usuarioId, unidadeId, CADASTRO, hoje)) return null;
+  // a soma (6.93.1): quem cuida do Pecúlio da unidade, pela hierarquia ou por uma competência, também cadastra nela
+  if (await podeNoAssunto(c, usuarioId, 'peculio', { unidadeId }, hoje)) return null;
   const algum = await papeisVigentes(c, usuarioId, hoje);
   return recusa('sem_permissao', algum.length ? `Você não tem permissão nos cadastros de ${unidade.sigla}.` : 'Esta tela é dos auxiliares administrativos e gestores.', 403);
 }
@@ -64,6 +66,8 @@ export async function papelDeCadastroNoMilitar(c: Consulta, usuarioId: string, m
     negado = await papelDeCadastroNaUnidade(c, usuarioId, u, hoje);
     if (!negado) return null;
   }
+  // a soma (6.93.1): a dona do Pecúlio (uma competência sobre a unidade do militar) também age sobre ele, sem nível na lotação
+  if (negado && (await podeNoAssunto(c, usuarioId, 'peculio', { militarId }, hoje))) return null;
   return negado;
 }
 
