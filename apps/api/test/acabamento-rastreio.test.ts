@@ -26,7 +26,7 @@ afterAll(async () => {
 async function militar(extra: { posto?: string[]; antiguidade?: number | null; nascimento?: { dia: number; mes: number; ano: number | null } } = {}, periodos: { desde: string; ate?: string; quadro?: string | null; jornada?: 'pronto' | 'adm' }[] = []) {
   seq++;
   const id = await inserir(api.banco, 'militar', {
-    matricula: `990${String(700 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: await postoDe(extra.posto ?? ['SD', 'SD BM']), nome_guerra: `RAST${seq}`, antiguidade: extra.antiguidade ?? null,
+    matricula: `100${String(700 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: await postoDe(extra.posto ?? ['SD', 'SD BM']), nome_guerra: `RAST${seq}`, antiguidade: extra.antiguidade ?? null,
     ...(extra.nascimento ? { nascimento_dia: extra.nascimento.dia, nascimento_mes: extra.nascimento.mes, nascimento_ano: extra.nascimento.ano } : {}),
   });
   for (const p of periodos) {

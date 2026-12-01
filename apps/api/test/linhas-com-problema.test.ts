@@ -37,10 +37,10 @@ afterAll(async () => {
 
 describe('o Pecúlio: linha recusada e célula ignorada', () => {
   const linhas: Celula[][] = [
-    ['990871-1', 'SD', 'Certo de Tal', 'CERTO', '15/03', '(81) 99999-0001', '1ª SB'],
-    ['990872-2', 'XYZ', 'Posto Ruim', 'POSTORUIM', '', '', '1ª SB'], // posto inválido em militar novo: recusada
+    ['100871-1', 'SD', 'Certo de Tal', 'CERTO', '15/03', '(81) 99999-0001', '1ª SB'],
+    ['100872-2', 'XYZ', 'Posto Ruim', 'POSTORUIM', '', '', '1ª SB'], // posto inválido em militar novo: recusada
     ['9908', 'SD', 'Sem Matrícula Boa', 'SEMMAT', '', '', '1ª SB'], // matrícula inválida: recusada
-    ['990873-3', 'SD', 'Tel Longo', 'TELLONGO', '31/02', '1'.repeat(25), '1ª SB'], // duas células ignoradas
+    ['100873-3', 'SD', 'Tel Longo', 'TELLONGO', '31/02', '1'.repeat(25), '1ª SB'], // duas células ignoradas
   ];
   const enviar = async () => planilha({ 'PECÚLIO': [CAB_PECULIO, ...linhas] });
 
@@ -48,7 +48,7 @@ describe('o Pecúlio: linha recusada e célula ignorada', () => {
     const { abas } = await abrirArquivo(await erros('gestorGb', api.ids.gb, 'peculio', await enviar()));
     const aba = abas['PECÚLIO']!;
     expect(aba[0]).toEqual([...CAB_PECULIO, 'MOTIVO', 'COMO CORRIGIR']);
-    expect(aba.slice(1).map((l) => l[0])).toEqual(['990872-2', '9908', '990873-3']);
+    expect(aba.slice(1).map((l) => l[0])).toEqual(['100872-2', '9908', '100873-3']);
     // linha recusada: MOTIVO = a mensagem, COMO CORRIGIR = a solução
     expect(aba[2]![7]).toContain('Matrícula inválida');
     expect(aba[2]![8]).toContain('6 dígitos');
@@ -71,13 +71,13 @@ describe('o Pecúlio: linha recusada e célula ignorada', () => {
   it('Review Focus 3: o arquivo baixado, com a linha corrigida, entra na importação (MOTIVO e COMO CORRIGIR não atrapalham)', async () => {
     const { wb } = await abrirArquivo(await erros('gestorGb', api.ids.gb, 'peculio', await enviar()));
     const ws = wb.getWorksheet('PECÚLIO')!;
-    ws.getRow(2).getCell(2).value = 'SD'; // o posto da 990872-2 corrigido
-    ws.getRow(3).getCell(1).value = '990874-4'; // a matrícula corrigida
+    ws.getRow(2).getCell(2).value = 'SD'; // o posto da 100872-2 corrigido
+    ws.getRow(3).getCell(1).value = '100874-4'; // a matrícula corrigida
     const corrigido = await wb.xlsx.writeBuffer();
     const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/importacao/peculio`, formulario(new Uint8Array(corrigido as ArrayBuffer).slice().buffer));
     const previa = await r.json();
     expect(previa.problemas).toEqual([]);
-    expect(previa.novos.map((n: { chave: string }) => n.chave)).toEqual(['990872-2', '990874-4', '990873-3']);
+    expect(previa.novos.map((n: { chave: string }) => n.chave)).toEqual(['100872-2', '100874-4', '100873-3']);
   });
 
   it('o arquivo sem nenhuma linha com problema: 400 com a mensagem fixa', async () => {
@@ -162,7 +162,7 @@ describe('Guarnições: a guarnição é de várias linhas (achado C1 da revisã
 describe('a célula que o Excel transformou em data (achado I1 da revisão)', () => {
   it('volta como data de verdade (a mesma marca que a importação usa para ignorá-la), não como texto que passaria a valer', async () => {
     const nascimento = new Date(Date.UTC(2026, 2, 15));
-    const linhas: Celula[][] = [['990881-1', 'XYZ', 'Posto Ruim', 'DATADOEXCEL', nascimento, '', '1ª SB']];
+    const linhas: Celula[][] = [['100881-1', 'XYZ', 'Posto Ruim', 'DATADOEXCEL', nascimento, '', '1ª SB']];
     const arquivo = await planilha({ 'PECÚLIO': [CAB_PECULIO, ...linhas] });
     const { wb } = await abrirArquivo(await erros('gestorGb', api.ids.gb, 'peculio', arquivo));
     const celula = wb.getWorksheet('PECÚLIO')!.getRow(2).getCell(5);
@@ -177,7 +177,7 @@ describe('a célula que o Excel transformou em data (achado I1 da revisão)', ()
 });
 
 describe('acabamento da planilha (pool 34)', () => {
-  const COM_PROBLEMA = ['990891-1', 'XYZ', 'Posto Ruim', 'POSTORUIM', '', '', '1ª SB'];
+  const COM_PROBLEMA = ['100891-1', 'XYZ', 'Posto Ruim', 'POSTORUIM', '', '', '1ª SB'];
 
   it('(a) o arquivo devolvido, reenviado ainda com problema, volta com um par só de MOTIVO e COMO CORRIGIR, no fim', async () => {
     const primeira = await abrirArquivo(await erros('gestorGb', api.ids.gb, 'peculio', await planilha({ 'PECÚLIO': [CAB_PECULIO, COM_PROBLEMA] })));
@@ -195,7 +195,7 @@ describe('acabamento da planilha (pool 34)', () => {
   });
 
   it('(b) linha recusada que também tem célula ignorada: motivos e soluções alinhados, um por linha da célula; sem solução, a linha fica vazia', async () => {
-    const linha = ['990892-2', 'XYZ', 'Posto Ruim', 'POSTORUIM2', '31/02', '', '1ª SB']; // militar novo com posto que não existe: recusada (sem posto) e a célula POSTO/GRAD ignorada
+    const linha = ['100892-2', 'XYZ', 'Posto Ruim', 'POSTORUIM2', '31/02', '', '1ª SB']; // militar novo com posto que não existe: recusada (sem posto) e a célula POSTO/GRAD ignorada
     const { abas } = await abrirArquivo(await erros('gestorGb', api.ids.gb, 'peculio', await planilha({ 'PECÚLIO': [CAB_PECULIO, linha] })));
     const motivos = abas['PECÚLIO']![1]![7]!.split(String.fromCharCode(10));
     const solucoes = abas['PECÚLIO']![1]![8]!.split(String.fromCharCode(10));
@@ -208,7 +208,7 @@ describe('acabamento da planilha (pool 34)', () => {
   });
 
   it('(c) a matrícula repetida manda apagar a linha repetida e manter a certa', async () => {
-    const certa = ['990893-3', 'SD', 'Certo de Tal', 'CERTO3', '', '', '1ª SB'];
+    const certa = ['100893-3', 'SD', 'Certo de Tal', 'CERTO3', '', '', '1ª SB'];
     const { abas } = await abrirArquivo(await erros('gestorGb', api.ids.gb, 'peculio', await planilha({ 'PECÚLIO': [CAB_PECULIO, certa, [...certa]] })));
     const aba = abas['PECÚLIO']!;
     expect(aba).toHaveLength(2); // só a repetida (a segunda) tem problema

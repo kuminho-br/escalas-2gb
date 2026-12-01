@@ -25,19 +25,19 @@ beforeAll(async () => {
     const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: posto, nome_guerra: nome, antiguidade: 1 });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: unidade, jornada: 'adm', desde: dia1 });
   };
-  await militar('NOGB2', '990801-1', api.ids.secao);
-  await militar('NOGB3', '990802-2', sb3);
-  await militar('NOGB', '990803-3', api.ids.gb);
+  await militar('NOGB2', '100801-1', api.ids.secao);
+  await militar('NOGB3', '100802-2', sb3);
+  await militar('NOGB', '100803-3', api.ids.gb);
   // uma "1ª SB" extinta, no 4º GB (extinto também), com um militar que ainda aparece nela
   gb4 = await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '4º GB', nome: 'Quarto Grupamento', mae_id: mae, desde: '2019-01-01', ate: '2019-12-31' });
   extinta = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '1ª SB', nome: 'Primeira Seção do 4º GB', mae_id: gb4, desde: '2019-01-01', ate: '2019-12-31' });
-  await militar('NAEXTINTA', '990805-5', extinta);
+  await militar('NAEXTINTA', '100805-5', extinta);
   // a "9ª SB" em vigor (única) e uma "9ª SB" extinta com a mesma sigla: o rótulo da em vigor não depende de a extinta estar no resultado
   const sb9 = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: 'Nona Seção', mae_id: gb3, desde: '2020-01-01' });
   const sb9ext = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: 'Nona Seção extinta', mae_id: gb4, desde: '2019-01-01', ate: '2019-12-31' });
-  await militar('NA9ATIVA', '990806-6', sb9);
-  await militar('NA9EXT', '990807-7', sb9ext);
-  const sem = await inserir(api.banco, 'militar', { matricula: '990804-4', posto_grad_id: posto, nome_guerra: 'SEMLOTA', antiguidade: 1 });
+  await militar('NA9ATIVA', '100806-6', sb9);
+  await militar('NA9EXT', '100807-7', sb9ext);
+  const sem = await inserir(api.banco, 'militar', { matricula: '100804-4', posto_grad_id: posto, nome_guerra: 'SEMLOTA', antiguidade: 1 });
   expect(sem).toBeTruthy();
 });
 afterAll(async () => {

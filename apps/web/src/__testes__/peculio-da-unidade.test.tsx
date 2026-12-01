@@ -15,8 +15,8 @@ const GESTOR_GB: EuDaApi = {
 };
 const LISTA: ListaDoPeculio = {
   militares: [
-    { militarId: 'm1', matricula: '990001-1', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [] },
-    { militarId: 'm2', matricula: '990002-2', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: null, lotacao: '2º GB', lotacaoId: 'u-gb', telefone: null, email: null, pendencias: [] },
+    { militarId: 'm1', matricula: '100001-1', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [] },
+    { militarId: 'm2', matricula: '100002-2', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: null, lotacao: '2º GB', lotacaoId: 'u-gb', telefone: null, email: null, pendencias: [] },
   ],
 };
 const SO_DO_GB: ListaDoPeculio = { militares: [LISTA.militares[1]!] };
@@ -137,7 +137,7 @@ describe('a lista com divisória e o lugar dos aniversários (6.50)', () => {
 
   it('a pesquisa usa a mesma peça: divisória entre as linhas', async () => {
     const COMUM = { ...EU_EXEMPLO, papeis: [] };
-    const linha: LinhaDaConsulta = { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'Fulano', matricula: '990001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG' };
+    const linha: LinhaDaConsulta = { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'Fulano', matricula: '100001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG' };
     simularApi({
       '/api/eu': { status: 200, corpo: COMUM },
       'GET /api/consulta/unidades': { status: 200, corpo: [] },

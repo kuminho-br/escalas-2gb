@@ -17,7 +17,7 @@ let seq = 0;
 async function militar(nome: string, periodos: [string, string, string | null][]) {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const id = await inserir(api.banco, 'militar', { matricula: `9906${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome });
+  const id = await inserir(api.banco, 'militar', { matricula: `1006${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome });
   for (const [unidade, desde, ate] of periodos) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: unidade, jornada: 'pronto', desde, ate });
   return id;
 }

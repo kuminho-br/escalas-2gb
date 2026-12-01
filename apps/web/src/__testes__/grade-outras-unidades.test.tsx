@@ -20,7 +20,9 @@ const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade>): LinhaDaGrade =
 });
 const DUPLO = linha('DUPLO', { dias: { [DIA]: [DE_FORA] } });
 const TRAZ = linha('TRAZ', { foraDoVinculo: DIAS.filter((d) => d.data > `${MES}-12`).map((d) => d.data) });
-const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'outras', nome: 'Outras seções', linhas: [DUPLO, TRAZ] }] };
+// MISTO: o vínculo acabou no dia 12; no dia 20 só tem serviço de outra unidade, e no dia 21 tem um serviço desta unidade (e um de fora)
+const MISTO = linha('MISTO', { dias: { [`${MES}-20`]: [DE_FORA], [`${MES}-21`]: [AQUI, DE_FORA] }, foraDoVinculo: DIAS.filter((d) => d.data > `${MES}-12`).map((d) => d.data) });
+const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'outras', nome: 'Outras seções', linhas: [DUPLO, TRAZ, MISTO] }] };
 const painelDe = (extra: Partial<PainelDoDia> = {}): PainelDoDia => ({
   militar: { militarId: 'm-DUPLO', posto: 'SD', nomeGuerra: 'DUPLO', matricula: '100001-1', equipe: null, jornada: 'pronto', cnh: [], voluntarioJes: false },
   data: DIA, unidadeDeOrigem: '6ª SB / 2º GB', afastamento: null, disponibilidade: [],
@@ -50,8 +52,8 @@ describe('grade geral: o serviço de outra unidade', () => {
     abrir(`/grade?mes=${MES}`);
     const legenda = await screen.findByRole('list', { name: 'Legenda' });
     expect(within(legenda).getByText('Escalado em outra unidade')).toBeInTheDocument();
-    // a legenda dos serviços é só dos daqui: o de fora não ganha uma cor própria
-    expect(within(legenda).queryByText('Pronto')).toBeNull();
+    // a legenda dos serviços é só dos daqui: o de fora (mesmo nome, outra unidade) não ganha uma cor própria, e o Pronto daqui entra uma vez só
+    expect(within(legenda).getAllByText('Pronto')).toHaveLength(1);
   });
 
   it('o painel do dia mostra o serviço e a unidade de origem, sem Trocar, Permutar nem Remover', async () => {
@@ -100,5 +102,23 @@ describe('grade geral: o trazido de outra unidade', () => {
     await waitFor(() => expect(travada).toHaveAttribute('aria-disabled', 'true'));
     expect(travada).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.');
     expect(screen.getByRole('button', { name: /^SD TRAZ, dia 5: sem serviço/ })).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+// 6.99: o dia fora do vínculo só trava quando não há nenhum serviço DESTA unidade nele; o serviço de outra unidade sozinho não destrava
+describe('grade geral: o dia fora do vínculo com serviço (6.99)', () => {
+  it('o dia fora do vínculo só com o serviço de outra unidade fica travado', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const celula = await screen.findByRole('button', { name: /^SD MISTO, dia 20: Escalado em outra unidade: Pronto A \(3ª SB\)/ });
+    await waitFor(() => expect(celula).toHaveAttribute('aria-disabled', 'true'));
+    expect(celula).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.');
+  });
+
+  it('o dia fora do vínculo com um serviço desta unidade continua clicável', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const celula = await screen.findByRole('button', { name: /^SD MISTO, dia 21: Pronto A, Escalado em outra unidade/ });
+    expect(celula).not.toHaveAttribute('aria-disabled');
   });
 });

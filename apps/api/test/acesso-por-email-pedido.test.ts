@@ -57,7 +57,7 @@ const pedidosDe = async (email: string) =>
   (await api.banco.query<{ situacao: string; militar_id: string | null }>('select situacao, militar_id from pedido_de_codigo where email_resumo = $1 order by criado_em', [resumir(email, SEGREDO)])).rows;
 /** Um militar fictício com e-mail, no estado de acesso pedido. */
 async function militarCom(estado: 'sem-acesso' | 'provisoria' | 'ativo' | 'desativado', email = novoEmail()) {
-  const id = await criarMilitar(api, { matricula: `99${String(7000 + ++n).padStart(4, '0')}-1`, email, unidadeId: api.ids.secao });
+  const id = await criarMilitar(api, { matricula: `10${String(7000 + ++n).padStart(4, '0')}-1`, email, unidadeId: api.ids.secao });
   if (estado !== 'sem-acesso') {
     expect((await api.pedir('admin', 'POST', `/api/militares/${id}/senha-provisoria`)).status).toBe(201);
     if (estado === 'ativo' || estado === 'desativado') await api.banco.query('update usuario set senha_provisoria_ate = null where militar_id = $1', [id]);
@@ -232,7 +232,7 @@ describe('o envio fora do ar', () => {
   it('sem enviarEmail: 503 para endereço cadastrado e para o que não existe, com a mesma frase', async () => {
     const posto = (await foraDoAr.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const email = novoEmail();
-    await foraDoAr.banco.query("insert into militar (matricula, posto_grad_id, nome_guerra, email) values ('997801-1', $1, 'FORA', $2)", [posto, email]);
+    await foraDoAr.banco.query("insert into militar (matricula, posto_grad_id, nome_guerra, email) values ('107801-1', $1, 'FORA', $2)", [posto, email]);
     const cadastrado = await pedirCodigo(foraDoAr, email, novaOrigem());
     const inexistente = await pedirCodigo(foraDoAr, novoEmail(), novaOrigem());
     expect([cadastrado.status, inexistente.status]).toEqual([503, 503]);

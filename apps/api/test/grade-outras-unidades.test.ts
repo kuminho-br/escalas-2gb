@@ -26,9 +26,9 @@ const painel = async (unidade: string, nome: string, data: string): Promise<Pain
 };
 
 /** Um serviço da unidade, com o turno A, numa escala dela; devolve o necessário para escalar. */
-async function servicoEm(unidade: string, nome: string, inicio: string, fim: string) {
+async function servicoEm(unidade: string, nome: string, inicio: string, fim: string, tipo = 'ordinario') {
   const escala = (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome: `Ordinário de ${nome}` })).json()).id as string;
-  const servico = await inserir(api.banco, 'servico', { unidade_id: unidade, nome, tipo: 'ordinario', cor: '#2F8F5B' });
+  const servico = await inserir(api.banco, 'servico', { unidade_id: unidade, nome, tipo, cor: '#2F8F5B' });
   const turno = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio, fim });
   await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, servico]);
   return { escala, servico, turno };
@@ -50,6 +50,11 @@ beforeAll(async () => {
   };
   const trazer = (nome: string, unidade: string, desde: string, ate: string | null) => inserir(api.banco, 'vinculo_externo', { militar_id: militar[nome], unidade_id: unidade, desde, ate });
   for (const n of ['TRAZ1', 'TRAZ2', 'DUPLO', 'ENCERRADO']) await criar(n);
+  // SAIU: lotado na 1ª SB até o dia 10 e na 2ª SB a partir do dia 11 (saiu da unidade no meio do mês)
+  seq++;
+  militar.SAIU = await inserir(api.banco, 'militar', { matricula: `10096${seq}-${seq}`, posto_grad_id: sd, nome_guerra: 'SAIU', antiguidade: seq });
+  await inserir(api.banco, 'rastreio', { militar_id: militar.SAIU, unidade_id: api.ids.secao, equipe_id: null, jornada: 'pronto', desde: '2026-01-01', ate: dia(10) });
+  await inserir(api.banco, 'rastreio', { militar_id: militar.SAIU, unidade_id: sb2, equipe_id: null, jornada: 'pronto', desde: dia(11), ate: null });
   await trazer('TRAZ1', api.ids.secao, '2026-11-15', null);
   await trazer('TRAZ2', api.ids.secao, '2026-11-15', dia(10));
   await trazer('DUPLO', api.ids.secao, '2026-11-15', null);
@@ -58,6 +63,9 @@ beforeAll(async () => {
 
   const prontoDaSecao = await servicoEm(api.ids.secao, 'Pronto', '08:00', '20:00');
   const prontoDa3 = await servicoEm(sb3, 'Pronto', '08:00', '20:00');
+  // um serviço PJES da 3ª SB: ele não conta na coluna PJES da Grade da 1ª SB
+  const jesDa3 = await servicoEm(sb3, 'JES', '08:00', '20:00', 'pjes');
+  await alocar('DUPLO', jesDa3, dia(8));
   await alocar('DUPLO', prontoDa3, dia(5));
   await alocar('DUPLO', prontoDaSecao, dia(6));
   // o mesmo dia nas duas: o de fora e o daqui dividem a célula, e o choque continua marcado
@@ -92,6 +100,12 @@ describe('os trazidos na Grade', () => {
     expect(p.servicos).toEqual([]);
   });
 
+  it('o painel do dia mostra a unidade de origem num dia depois da saída da unidade, e não num dia antes', async () => {
+    const depois = await painel(api.ids.secao, 'SAIU', dia(20));
+    expect(depois.unidadeDeOrigem).toMatch(/^2ª SB/);
+    expect((await painel(api.ids.secao, 'SAIU', dia(5))).unidadeDeOrigem).toBeNull();
+  });
+
   it('o militar da unidade não leva "unidade de origem"', async () => {
     const lotado = await inserir(api.banco, 'militar', { matricula: '100969-9', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'DAQUI', antiguidade: 9 });
     await inserir(api.banco, 'rastreio', { militar_id: lotado, unidade_id: api.ids.secao, equipe_id: null, jornada: 'pronto', desde: '2026-01-01', ate: null });
@@ -120,8 +134,10 @@ describe('o serviço de outra unidade na Grade', () => {
     expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '1ª SB' });
   });
 
-  it('o serviço de outra unidade não conta nas colunas PJES, Diárias e horas', async () => {
+  it('o serviço PJES de outra unidade não conta na coluna PJES, nas Diárias nem nas horas', async () => {
     const duplo = linhaDe(await grade(api.ids.secao), 'DUPLO')!;
+    // o JES da 3ª SB do dia 8 aparece com a marca, mas não entra na conta
+    expect(duplo.dias[dia(8)]![0]!).toMatchObject({ servico: { nome: 'JES', tipo: 'pjes' }, deOutraUnidade: { unidadeSigla: '3ª SB' } });
     expect(duplo).toMatchObject({ pjes: 0, diarias: 0, horasTiradas: 0 });
   });
 

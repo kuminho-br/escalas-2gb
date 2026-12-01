@@ -33,7 +33,7 @@ beforeAll(async () => {
   divisao = await unidade('divisao', 'DIV-M35', gb);
   secao = await unidade('secao', 'SEC-M35', divisao);
   const posto = (await banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const militar = await inserir(banco, 'militar', { matricula: '990735-1', posto_grad_id: posto, nome_guerra: 'M35' });
+  const militar = await inserir(banco, 'militar', { matricula: '100735-1', posto_grad_id: posto, nome_guerra: 'M35' });
   usuario = await inserir(banco, 'usuario', { nome: 'SD M35', email: 'm35@exemplo.test', militar_id: militar });
   papelAntigo = await darPapel('chefe_divisao', divisao);
   blocosAntes = (await banco.query<{ n: number }>('select count(*)::int as n from visao_bloco')).rows[0]!.n;

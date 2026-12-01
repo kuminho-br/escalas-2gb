@@ -88,11 +88,6 @@ export function temAssunto(eu: ComAssuntos, assunto: Assunto, unidadeId?: string
   return alvo !== undefined && meus.some((a) => cobre(a, alvo));
 }
 
-/** A unidade `u` está no alcance do Pecúlio da pessoa? */
-export function noAlcanceDoPeculio(eu: ComAssuntos, u: { caminho: string[] }): boolean {
-  return assuntosDe(eu).some((a) => a.assunto === 'peculio' && cobre(a, u.caminho));
-}
-
 /** Uma árvore de Pecúlio da pessoa: a unidade, a sigla dela e se vale também para as de baixo (um alcance só, mesmo que a hierarquia e uma competência o deem). */
 export type AlcanceDoPeculio = { unidadeId: string; sigla: string; caminho: string[]; incluiAbaixo: boolean };
 

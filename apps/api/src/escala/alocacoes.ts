@@ -322,7 +322,6 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
     if (!igual(a.guarnicao_id, m.de?.guarnicaoId) || !igual(a.funcao_id, m.de?.funcaoId)) throw new Recusa(MSG_ESCALA_MUDOU);
   }
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_TIRE_O_ACUMULO);
-  const mes = primeira.data.slice(0, 7);
   // as vagas de destino, por turno: a conferência e a contagem de depois de gravar valem no turno da alocação que se move
   const vagas = new Map<string, { vaga: VagaConferida; turno: (typeof lidas)[number]; guarnicaoId: string; funcaoId: string }>();
   for (const m of movimentos) {
@@ -341,7 +340,9 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
   for (const { vaga, turno, guarnicaoId, funcaoId } of vagas.values()) {
     if ((await ocupantesDaFuncao(tx, turno.escala_id!, turno.data, turno, guarnicaoId, funcaoId)) > vaga.maximo) throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
   }
-  return { escalaId, mes };
+  // 6.99: o que volta é a escala e o mês da alocação de data mais cedo (e não da de menor id)
+  const maisCedo = [...lidas].sort((x, y) => x.data.localeCompare(y.data) || x.inicio.localeCompare(y.inicio))[0]!;
+  return { escalaId: maisCedo.escala_id!, mes: maisCedo.data.slice(0, 7) };
 }
 
 /** Tira só a vaga acumulada: o militar continua na vaga original e não há remoção. Devolve a escala e o mês. */

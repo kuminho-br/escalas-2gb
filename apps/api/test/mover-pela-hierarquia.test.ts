@@ -13,11 +13,11 @@ const u = {} as Record<'gb' | 'secaoSemDivisao' | 'sb2' | 'da' | 'divOp' | 'naDA
 const secao = (sigla: string, mae: string) => inserir(api.banco, 'unidade', { tipo: 'secao', sigla, nome: `Seção ${sigla}`, mae_id: mae, desde: '2020-01-01' });
 async function ator(papel: string, unidadeId: string) {
   seq++;
-  return entrarComo(api, { matricula: `990${String(500 + seq).padStart(3, '0')}-${seq % 10}`, nome: `MOVE${seq}`, nivel: { papel, unidadeId } });
+  return entrarComo(api, { matricula: `100${String(500 + seq).padStart(3, '0')}-${seq % 10}`, nome: `MOVE${seq}`, nivel: { papel, unidadeId } });
 }
 async function militar(unidadeId: string, periodos?: { desde: string; ate?: string | null; unidadeId: string }[]) {
   seq++;
-  const id = await criarMilitar(api, { matricula: `990${String(600 + seq).padStart(3, '0')}-${seq % 10}`, email: null, unidadeId });
+  const id = await criarMilitar(api, { matricula: `100${String(600 + seq).padStart(3, '0')}-${seq % 10}`, email: null, unidadeId });
   if (periodos) {
     await api.banco.query('delete from rastreio where militar_id = $1', [id]);
     for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: p.unidadeId, jornada: 'adm', desde: p.desde, ate: p.ate ?? null });
@@ -180,7 +180,7 @@ describe('quem moveu fica registrado (6.23, Task 2)', () => {
 
   it('o cadastro do militar e a importação do Pecúlio também gravam o autor', async () => {
     const cadastro = await api.pedir('gestorGb', 'POST', `/api/unidades/${u.naDA}/militares`, {
-      matricula: '990799-9', postoGradId: (await api.banco.query<{ id: string }>('select id from posto_grad order by ordem limit 1')).rows[0]!.id, nomeCompleto: 'Fulano de Tal da Silva', nomeGuerra: 'AUTORIA', antiguidade: 9001,
+      matricula: '100799-9', postoGradId: (await api.banco.query<{ id: string }>('select id from posto_grad order by ordem limit 1')).rows[0]!.id, nomeCompleto: 'Fulano de Tal da Silva', nomeGuerra: 'AUTORIA', antiguidade: 9001,
       motorista: false, cnh: [], voluntarioJes: false, lotacao: { equipeId: null, jornada: 'adm', desde: hoje },
     });
     expect(cadastro.status, JSON.stringify(await cadastro.clone().json())).toBe(201);

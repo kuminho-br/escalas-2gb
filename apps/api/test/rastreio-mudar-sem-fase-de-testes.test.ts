@@ -16,7 +16,7 @@ let ids: string[];
 beforeAll(async () => {
   api = await montarApi();
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  militarId = await inserir(api.banco, 'militar', { matricula: '997201-1', posto_grad_id: posto, nome_guerra: 'SEMFASE', nome_completo: 'Fulano Sem Fase' });
+  militarId = await inserir(api.banco, 'militar', { matricula: '107201-1', posto_grad_id: posto, nome_guerra: 'SEMFASE', nome_completo: 'Fulano Sem Fase' });
   ids = [];
   for (const [desde, ate] of [[mais(-60), mais(-11)], [mais(-10), mais(9)], [mais(10), null]] as const) {
     ids.push(await inserir(api.banco, 'rastreio', { militar_id: militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde, ate }));

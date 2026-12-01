@@ -40,7 +40,7 @@ beforeAll(async () => {
   let n = 0;
   for (const c of casos) {
     n++;
-    const id = await inserir(banco, 'militar', { matricula: `99091${n}-${n}`, posto_grad_id: await posto(c.posto), nome_guerra: c.nome, quadro_id: c.quadro ? await quadro(c.quadro) : null, ativo: c.ativo });
+    const id = await inserir(banco, 'militar', { matricula: `10091${n}-${n}`, posto_grad_id: await posto(c.posto), nome_guerra: c.nome, quadro_id: c.quadro ? await quadro(c.quadro) : null, ativo: c.ativo });
     for (const p of c.periodos) await inserir(banco, 'rastreio', { militar_id: id, unidade_id: secao, jornada: 'adm', desde: p.desde, ate: p.ate ?? null });
   }
   // a regra de antes: ativo, praça (QBMG) ou sem quadro, com período na seção em algum dia do mês

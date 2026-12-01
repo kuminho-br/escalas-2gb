@@ -44,7 +44,7 @@ let seq = 0;
 async function criarMilitar(nome: string, extra: { cnh?: string[]; jes?: boolean; ativo?: boolean; desde?: string; jornada?: string; posto?: string; foraDoQuadro?: boolean } = {}) {
   seq++;
   const id = await inserir(api.banco, 'militar', {
-    matricula: `99${String(3000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: extra.posto, nome_guerra: nome,
+    matricula: `10${String(3000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: extra.posto, nome_guerra: nome,
     motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
   });
   militar[nome] = id;
@@ -131,7 +131,7 @@ describe('quem pode ocupar a vaga', () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.A));
     // 6.71: sem o expediente lançado, o Adm também é apto (não há mais expediente calculado)
     expect(nomes(r)).toEqual(['ADMIN', 'ADMJES', 'APTO', 'CHOQUE', 'CNHB', 'CNHE', 'DIARIAS', 'JESSEM', 'JESVOL', 'NAOJES', 'VIRADA'].sort());
-    expect(r.aptos.find((a) => a.nomeGuerra === 'APTO')).toMatchObject({ matricula: expect.stringMatching(/^99\d{4}-\d$/), jornada: 'pronto', equipe: 'Alfa', servicos: [{ servicoId: servico.Pronto, turnoId: T('Pronto A'), nome: 'Pronto' }] });
+    expect(r.aptos.find((a) => a.nomeGuerra === 'APTO')).toMatchObject({ matricula: expect.stringMatching(/^10\d{4}-\d$/), jornada: 'pronto', equipe: 'Alfa', servicos: [{ servicoId: servico.Pronto, turnoId: T('Pronto A'), nome: 'Pronto' }] });
     // quem só entra na seção no mês seguinte não pesa na contagem de "ficaram de fora"
     expect(r.fora).toEqual([{ motivo: 'Afastado', quantidade: 1 }, { motivo: 'Desativado', quantidade: 1 }]);
     // 6.38: quem só não pode porque choca aparece à parte, com o que choca; sem expediente lançado, ninguém está em choque aqui
@@ -369,7 +369,7 @@ describe('o militar externo como candidato (6.33)', () => {
   async function criarExterno(nome: string, extra: { jes?: boolean; ate?: string | null } = {}) {
     seqExt++;
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-C'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: `99${String(5000 + seqExt).padStart(4, '0')}-${seqExt % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: extra.jes ?? false });
+    const id = await inserir(api.banco, 'militar', { matricula: `10${String(5000 + seqExt).padStart(4, '0')}-${seqExt % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: extra.jes ?? false });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: outraSecao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
     await api.banco.query('insert into vinculo_externo (militar_id, unidade_id, desde, ate) values ($1, $2, $3::date, $4::date)', [id, api.ids.secao, `${atual}-01`, extra.ate ?? null]);
     externo[nome] = id;

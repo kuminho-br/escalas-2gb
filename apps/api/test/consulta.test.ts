@@ -62,7 +62,7 @@ beforeAll(async () => {
   sb9 = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: '9ª Seção', mae_id: gb9, desde: '2026-11-01' });
 
   // o militar de que mais se consulta: todos os dados preenchidos, na 2ª SB (dentro da DA)
-  await militar('ANDRADE', '990821-1', sb2, {
+  await militar('ANDRADE', '100821-1', sb2, {
     nome_completo: 'João da Silva Andrade', telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', sexo: 'M',
     cpf: '52998224725', nascimento_dia: 15, nascimento_mes: 3, nascimento_ano: 1985,
     cep: '50000000', logradouro: 'Rua Fictícia', numero: '10', bairro: 'Centro', cidade: 'Recife', uf: 'PE',
@@ -70,16 +70,16 @@ beforeAll(async () => {
   });
   const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: alvo.ANDRADE, tipo_afastamento_id: tipo, inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20), motivo: 'Tratamento de saúde', boletim: 'BG 99/2026' });
-  await militar('JOAO', '990822-2', sb1, { nome_completo: 'José Antônio Çavalcante Ñandú' });
-  await militar('SEMLOTACAO', '990823-3', null, { nome_completo: 'Pessoa Sem Lotação Hoje', cpf: '39053344705' });
-  await militar('OUTROGB', '990829-9', sb9, { nome_completo: 'Fulano do Outro Grupamento' });
-  await militar('PERCENTUAL', '990828-8', sb3, { nome_completo: 'Fulano 100% Fictício' });
+  await militar('JOAO', '100822-2', sb1, { nome_completo: 'José Antônio Çavalcante Ñandú' });
+  await militar('SEMLOTACAO', '100823-3', null, { nome_completo: 'Pessoa Sem Lotação Hoje', cpf: '39053344705' });
+  await militar('OUTROGB', '100829-9', sb9, { nome_completo: 'Fulano do Outro Grupamento' });
+  await militar('PERCENTUAL', '100828-8', sb3, { nome_completo: 'Fulano 100% Fictício' });
   // um lote de 51 militares na 3ª SB, para o limite de 50 linhas
-  for (let i = 1; i <= 51; i++) await militar(`LOTE${String(i).padStart(2, '0')}`, `99084${Math.floor(i / 10)}-${i % 10}`, sb3);
+  for (let i = 1; i <= 51; i++) await militar(`LOTE${String(i).padStart(2, '0')}`, `10084${Math.floor(i / 10)}-${i % 10}`, sb3);
 
-  pessoa.oficial = await entrarComo(api, { matricula: '990831-1', nome: 'COFICIAL', posto: 'CAP' });
+  pessoa.oficial = await entrarComo(api, { matricula: '100831-1', nome: 'COFICIAL', posto: 'CAP' });
   await inserir(api.banco, 'rastreio', { militar_id: pessoa.oficial.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, quadro_id: quadro.QOC });
-  pessoa.auxiliarDoGb = await entrarComo(api, { matricula: '990833-3', nome: 'CAUXGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
+  pessoa.auxiliarDoGb = await entrarComo(api, { matricula: '100833-3', nome: 'CAUXGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -97,11 +97,11 @@ describe('a busca', () => {
   it('acha por nome de guerra, nome completo e matrícula, sem diferenciar maiúsculas nem acentos', async () => {
     expect(nomes(await buscar('semPapel', 'texto=andrade'))).toEqual(['ANDRADE']);
     expect(nomes(await buscar('semPapel', 'texto=Silva%20Andrade'))).toEqual(['ANDRADE']);
-    expect(nomes(await buscar('semPapel', 'texto=990821'))).toEqual(['ANDRADE']);
-    expect(nomes(await buscar('semPapel', 'texto=990821-1'))).toEqual(['ANDRADE']);
+    expect(nomes(await buscar('semPapel', 'texto=100821'))).toEqual(['ANDRADE']);
+    expect(nomes(await buscar('semPapel', 'texto=100821-1'))).toEqual(['ANDRADE']);
     // a matrícula digitada sem o hífen (como se costuma digitar, e como a importação aceita) também acha
-    expect(nomes(await buscar('semPapel', 'texto=9908211'))).toEqual(['ANDRADE']);
-    expect(nomes(await buscar('semPapel', 'texto=9908219'))).toEqual([]);
+    expect(nomes(await buscar('semPapel', 'texto=1008211'))).toEqual(['ANDRADE']);
+    expect(nomes(await buscar('semPapel', 'texto=1008219'))).toEqual([]);
     // acentos dos dois lados: o texto sem acento acha o nome com acento e vice-versa
     expect(nomes(await buscar('semPapel', 'texto=jose%20antonio%20cavalcante%20nandu'))).toEqual(['JOAO']);
     expect(nomes(await buscar('semPapel', `texto=${encodeURIComponent('JOSÉ ANTÔNIO')}`))).toEqual(['JOAO']);
@@ -114,7 +114,7 @@ describe('a busca', () => {
   it('a linha traz só a identificação: posto, nomes, matrícula, lotação e quadro', async () => {
     const r = await buscar('semPapel', 'texto=andrade');
     expect(r).toEqual({
-      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '990821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB / 2º GB', quadro: 'QBMG' }],
+      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '100821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB / 2º GB', quadro: 'QBMG' }],
       haMais: false,
     });
   });
@@ -171,7 +171,7 @@ describe('a busca', () => {
 
   it('o militar sem lotação aparece na busca por texto, só com a identificação (Review Focus 3)', async () => {
     const r = await buscar('semPapel', 'texto=sem%20lotacao');
-    expect(r.militares).toEqual([{ id: alvo.SEMLOTACAO, postoGrad: 'SD', nomeGuerra: 'SEMLOTACAO', nomeCompleto: 'Pessoa Sem Lotação Hoje', matricula: '990823-3', lotacao: null, lotacaoCaminho: null, quadro: null }]);
+    expect(r.militares).toEqual([{ id: alvo.SEMLOTACAO, postoGrad: 'SD', nomeGuerra: 'SEMLOTACAO', nomeCompleto: 'Pessoa Sem Lotação Hoje', matricula: '100823-3', lotacao: null, lotacaoCaminho: null, quadro: null }]);
   });
 
   it('a unidade de escolha: a árvore da corporação inteira, na ordem da árvore, para qualquer pessoa com conta', async () => {
@@ -200,7 +200,7 @@ describe('a ficha de consulta', () => {
   it('o militar comum recebe só a identificação: as chaves dos outros blocos ficam ausentes (não vêm null)', async () => {
     const f = await ficha('semPapel', 'ANDRADE');
     expect(Object.keys(f).sort()).toEqual([...SO_IDENTIFICACAO].sort());
-    expect(f).toMatchObject({ nomeGuerra: 'ANDRADE', matricula: '990821-1', lotacao: '2ª SB', quadro: 'QBMG', podeAbrirFichaCompleta: false });
+    expect(f).toMatchObject({ nomeGuerra: 'ANDRADE', matricula: '100821-1', lotacao: '2ª SB', quadro: 'QBMG', podeAbrirFichaCompleta: false });
     for (const bloco of ['contato', 'situacao', 'afastamentos', 'dadosDaEscala', 'comportamento']) expect(bloco in f, bloco).toBe(false);
   });
 

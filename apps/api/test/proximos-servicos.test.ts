@@ -42,8 +42,8 @@ beforeAll(async () => {
     await estado(publicada, mes, 'publicada');
     await estado(previa, mes, 'previa');
   }
-  pedro = await entrarComo(api, { matricula: '990981-1', nome: 'PEDRO' });
-  semServico = await entrarComo(api, { matricula: '990982-2', nome: 'VAZIO' });
+  pedro = await entrarComo(api, { matricula: '100981-1', nome: 'PEDRO' });
+  semServico = await entrarComo(api, { matricula: '100982-2', nome: 'VAZIO' });
 });
 afterAll(async () => {
   await api.fechar();

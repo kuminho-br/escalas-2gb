@@ -227,7 +227,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
-    expect(within(charlie).getByText('JES')).toHaveClass('hidden', '@min-[14rem]:inline');
+    expect(within(charlie).getByText('JES').parentElement).toHaveClass('hidden', '@min-[14rem]:flex');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
   });
 
@@ -793,7 +793,7 @@ describe('efetivo por dia: a navegação', () => {
 describe('efetivo por dia: escalar e remover', () => {
   const ROTA = `GET /api/unidades/u-1sb/efetivo-do-dia/${DIA}`;
   const CANDIDATOS = {
-    aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '990099-9', equipe: null, jornada: 'pronto', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto' }] }],
+    aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', servicos: [{ servicoId: 's-pronto', turnoId: 't-b', nome: 'Pronto' }] }],
     semVoluntariado: [], emChoque: [], fora: [], acumular: [],
   };
   const ESCALA_VAZIA = (escalaId: string) => ({ escalaId, nome: 'Ordinário', mes: '2026-12', dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 } });

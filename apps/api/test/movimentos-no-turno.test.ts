@@ -287,6 +287,16 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
     expect(await posicao(b)).toEqual(abtCombatente());
   });
 
+  // 6.99: o que volta é a escala e o mês da alocação de data mais cedo, e não da de menor id
+  it('moverNoTurno devolve a escala e o mês da alocação mais cedo', async () => {
+    // a de id MENOR é a mais tarde (1º de dezembro); a mais cedo é o turno B de 30 de novembro (o mês de novembro)
+    const tarde = await inserir(api.banco, 'alocacao', { id: '00000000-0000-4000-8000-0000000000a1', militar_id: militar.F, escala_id: escala, servico_id: pronto.id, turno_id: pronto.a, data: '2026-12-01', guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const cedo = await inserir(api.banco, 'alocacao', { id: '00000000-0000-4000-8000-0000000000ff', militar_id: militar.F, escala_id: escala, servico_id: pronto.id, turno_id: pronto.b, data: '2026-11-30', guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const r = await mover([mov(tarde, abtCombatente(), null), mov(cedo, abtCombatente(), null)]);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ escalaId: escala, mes: '2026-11' });
+  });
+
   // achado da revisão: a permissão e a rodada valem para TODAS as alocações do pedido, e não só para a primeira
   it('uma alocação de escala de outra unidade, do mesmo militar, no pedido: 403, e nada é movido', async () => {
     const sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;

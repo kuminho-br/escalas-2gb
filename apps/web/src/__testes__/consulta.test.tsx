@@ -10,7 +10,7 @@ const MENSAGEM_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade em “
 const AVISO_MAIS = 'Há mais militares. Refine a busca.';
 
 const linha = (id: string, nomeGuerra: string, extra: Partial<LinhaDaConsulta> = {}): LinhaDaConsulta => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano de Tal ${nomeGuerra}`, matricula: '990001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG', ...extra,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano de Tal ${nomeGuerra}`, matricula: '100001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG', ...extra,
 });
 const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-cbmpe', sigla: 'CBMPE', nivel: 0, maeId: null }, { id: 'u-gb', sigla: '2º GB', nivel: 3, maeId: 'u-cbmpe' }, { id: 'u-divop', sigla: 'DivOp', nivel: 4, maeId: 'u-gb' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' },
@@ -90,7 +90,7 @@ describe('a consulta de militares', () => {
     expect(itens[0]).toHaveTextContent('SD');
     expect(itens[0]).toHaveTextContent('ANDRADE');
     expect(itens[0]).toHaveTextContent('Fulano de Tal ANDRADE');
-    expect(itens[0]).toHaveTextContent('990001-1');
+    expect(itens[0]).toHaveTextContent('100001-1');
     expect(itens[0]).toHaveTextContent('1ª SB');
     expect(itens[0]).toHaveTextContent('QBMG');
     // quem está sem lotação hoje aparece mesmo assim, e a linha diz isso
@@ -210,7 +210,7 @@ describe('a ficha de consulta', () => {
     expect(blocos()).toEqual(['Identificação']);
     expect(screen.getByText('Fulano de Tal ANDRADE')).toBeInTheDocument();
     // a matrícula aparece no cabeçalho e na Identificação
-    expect(screen.getAllByText('990001-1')).toHaveLength(2);
+    expect(screen.getAllByText('100001-1')).toHaveLength(2);
     // só leitura: nenhum campo e nenhum botão de gravar
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     for (const nome of [/Salvar/, /Editar/, /Alterar/, /Incluir/, /Remover/, /Gerar/, /Desativar/]) expect(screen.queryByRole('button', { name: nome }), String(nome)).toBeNull();

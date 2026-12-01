@@ -15,7 +15,7 @@ describe('migração 0048', () => {
       for (const f of readdirSync(PASTA_MIGRACOES).filter((f) => f.endsWith('.sql') && f < '0048')) copyFileSync(join(PASTA_MIGRACOES, f), join(ate, f));
       await migrarReal(banco, ate);
       const sd = (await banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-      const antigo = await inserir(banco, 'militar', { matricula: '990321-1', posto_grad_id: sd, nome_guerra: 'ANTIGO' });
+      const antigo = await inserir(banco, 'militar', { matricula: '100321-1', posto_grad_id: sd, nome_guerra: 'ANTIGO' });
 
       expect(await migrar(banco)).toContain('0048_militar_de_teste.sql');
       expect((await banco.query<{ de_teste: boolean }>('select de_teste from public.militar where id = $1', [antigo])).rows[0]!.de_teste).toBe(false);
@@ -29,7 +29,7 @@ describe('migração 0048', () => {
         expect(coluna, schema).toEqual({ data_type: 'boolean', is_nullable: 'NO', column_default: 'false' });
       }
       // um militar novo, sem dizer nada da marca, nasce sem ela
-      const novo = await inserir(banco, 'militar', { matricula: '990322-2', posto_grad_id: sd, nome_guerra: 'NOVO' });
+      const novo = await inserir(banco, 'militar', { matricula: '100322-2', posto_grad_id: sd, nome_guerra: 'NOVO' });
       expect((await banco.query<{ de_teste: boolean }>('select de_teste from public.militar where id = $1', [novo])).rows[0]!.de_teste).toBe(false);
     } finally {
       await banco.fechar();

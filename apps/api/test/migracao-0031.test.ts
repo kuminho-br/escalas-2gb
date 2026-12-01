@@ -32,7 +32,7 @@ beforeAll(async () => {
   gb = await inserir(banco, 'unidade', { tipo: 'grupamento', sigla: 'GB-M31', nome: 'Grupamento M31', mae_id: raiz, desde: '2026-11-01' });
   secao = await inserir(banco, 'unidade', { tipo: 'secao', sigla: 'SEC-M31', nome: 'Seção M31', mae_id: gb, desde: '2026-11-01' });
   const posto = (await banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD BM'")).rows[0]!.id;
-  const militar = await inserir(banco, 'militar', { matricula: '990731-1', posto_grad_id: posto, nome_guerra: 'M31' });
+  const militar = await inserir(banco, 'militar', { matricula: '100731-1', posto_grad_id: posto, nome_guerra: 'M31' });
   usuario = await inserir(banco, 'usuario', { nome: 'SD BM M31', email: 'm31@exemplo.test', militar_id: militar });
   await darPapel('gestor', secao);
   await migrarAte(banco, '0032'); // só até a 0031: a 0035 muda o que esta migração criou (tipos com nível, chefe de divisão)

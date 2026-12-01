@@ -22,8 +22,8 @@ const nova = async (nome: string) => ((await (await criar(nome)).json()) as Func
 
 beforeAll(async () => {
   api = await montarApi();
-  alvo = await criarMilitar(api, { matricula: '990871-1', email: null, unidadeId: api.ids.secao });
-  oficial = await entrarComo(api, { matricula: '990872-2', nome: 'FOFICIAL', posto: 'CAP' });
+  alvo = await criarMilitar(api, { matricula: '100871-1', email: null, unidadeId: api.ids.secao });
+  oficial = await entrarComo(api, { matricula: '100872-2', nome: 'FOFICIAL', posto: 'CAP' });
   const qoc = (await api.banco.query<{ id: string }>("select id from quadro where sigla = 'QOC'")).rows[0]!.id;
   await inserir(api.banco, 'rastreio', { militar_id: oficial.militarId, unidade_id: api.ids.secao, jornada: 'adm', desde: `${mes}-01`, quadro_id: qoc });
 });
@@ -123,7 +123,7 @@ describe('a função e o abono na ficha', () => {
 
   it('função desativada: continua na ficha de quem a tem e na lista (com ativo falso), mas não se dá a mais ninguém (Review Focus 2)', async () => {
     const antiga = await nova('Função antiga');
-    const outro = await criarMilitar(api, { matricula: '990873-3', email: null, unidadeId: api.ids.secao });
+    const outro = await criarMilitar(api, { matricula: '100873-3', email: null, unidadeId: api.ids.secao });
     expect((await editar(alvo, { funcaoMilitarId: antiga })).status).toBe(200);
     expect((await mudar(antiga, { ativo: false })).status).toBe(200);
     expect(await ficha(alvo)).toMatchObject({ funcao: 'Função antiga', funcaoMilitarId: antiga });
@@ -137,7 +137,7 @@ describe('a função e o abono na ficha', () => {
   });
 
   it('as telas abrem com militar sem função: a Grade, o Pecúlio e a ficha de consulta (Review Focus 1)', async () => {
-    const semFuncao = await criarMilitar(api, { matricula: '990874-4', email: null, unidadeId: api.ids.secao });
+    const semFuncao = await criarMilitar(api, { matricula: '100874-4', email: null, unidadeId: api.ids.secao });
     expect((await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}`)).status).toBe(200);
     const grade: GradeDoMes = await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}`)).json();
     expect(grade.grupos.flatMap((g) => g.linhas).some((l) => l.militarId === semFuncao)).toBe(true);
@@ -153,11 +153,11 @@ describe('a função e o abono na ficha', () => {
 describe('a função na Minha ficha e na consulta', () => {
   it('a Minha ficha traz a função (pelo nome) e o abono, só para leitura', async () => {
     const id = await nova('Auxiliar do comando');
-    const eu = await entrarComo(api, { matricula: '990875-5', nome: 'FEU' });
+    const eu = await entrarComo(api, { matricula: '100875-5', nome: 'FEU' });
     await api.banco.query('update militar set funcao_militar_id = $2, abono_permanencia = true where id = $1', [eu.militarId, id]);
     const f: MinhaFicha = await (await eu.pedir('GET', '/api/eu/ficha')).json();
     expect(f).toMatchObject({ funcao: 'Auxiliar do comando', abonoPermanencia: true });
-    const sem = await entrarComo(api, { matricula: '990876-6', nome: 'FSEM' });
+    const sem = await entrarComo(api, { matricula: '100876-6', nome: 'FSEM' });
     expect(await (await sem.pedir('GET', '/api/eu/ficha')).json()).toMatchObject({ funcao: null, abonoPermanencia: false });
   });
 
@@ -167,7 +167,7 @@ describe('a função na Minha ficha e na consulta', () => {
     // o oficial vê o bloco situação; o militar comum, não
     const f: FichaDeConsulta = await (await oficial.pedir('GET', `/api/consulta/militares/${alvo}`)).json();
     expect(f.situacao).toMatchObject({ funcao: 'Chefe do almoxarifado' });
-    const comum = await entrarComo(api, { matricula: '990877-7', nome: 'FCOMUM' });
+    const comum = await entrarComo(api, { matricula: '100877-7', nome: 'FCOMUM' });
     const doComum = await (await comum.pedir('GET', `/api/consulta/militares/${alvo}`)).json();
     expect('situacao' in doComum).toBe(false);
     expect(JSON.stringify(doComum)).not.toMatch(/almoxarifado|funcao/);

@@ -6,17 +6,17 @@ import { abrir, abrirCriterios, clicarBuscar, escolherNaArvore, EU_EXEMPLO, simu
 
 // Entrega 6.52, Task 3: o painel "Atualizar em lote" sobre a seleção da pesquisa. Dados fictícios (D7).
 const NIVEL = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-gb', unidadeSigla: '2º GB' }] };
-/** Cada militar com a sua matrícula (m1 → 990001-1, m2 → 990002-2): o teste distingue quem é quem. */
+/** Cada militar com a sua matrícula (m1 → 100001-1, m2 → 100002-2): o teste distingue quem é quem. */
 const linha = (id: string, nomeGuerra: string): LinhaDaBusca => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: `99000${id.slice(1)}-${id.slice(1)}`, lotacao: '1ª SB', quadro: 'QBMG', equipe: null, jornada: 'adm', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '1ª SB', podeAlterar: true,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: `10000${id.slice(1)}-${id.slice(1)}`, lotacao: '1ª SB', quadro: 'QBMG', equipe: null, jornada: 'adm', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '1ª SB', podeAlterar: true,
 });
 const BUSCA: ResultadoDaBusca = { militares: [linha('m1', 'ANDRADE'), linha('m2', 'BARRETO')], haMais: false, naoEncontradas: [] };
 const PREVIA: PreviaDoLote = {
   mudam: [
-    { id: 'm1', posto: 'SD', nomeGuerra: 'ANDRADE', matricula: '990001-1', de: 'Jornada: ADM', para: 'Jornada: Pronto' },
-    { id: 'm2', posto: 'SD', nomeGuerra: 'BARRETO', matricula: '990002-2', de: 'Jornada: ADM', para: 'Jornada: Pronto' },
+    { id: 'm1', posto: 'SD', nomeGuerra: 'ANDRADE', matricula: '100001-1', de: 'Jornada: ADM', para: 'Jornada: Pronto' },
+    { id: 'm2', posto: 'SD', nomeGuerra: 'BARRETO', matricula: '100002-2', de: 'Jornada: ADM', para: 'Jornada: Pronto' },
   ],
-  ficamDeFora: [{ id: 'm3', posto: 'CB', nomeGuerra: 'CABRAL', matricula: '990003-3', motivo: 'Nada muda para este militar.' }],
+  ficamDeFora: [{ id: 'm3', posto: 'CB', nomeGuerra: 'CABRAL', matricula: '100003-3', motivo: 'Nada muda para este militar.' }],
   chegamSemEquipe: 0,
   assinatura: 'abc123',
 };
@@ -203,7 +203,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     expect(depois.getByRole('button', { name: 'Tirar SD BARRETO' })).toBeInTheDocument();
     // o lote trocou pelos ids (e só os campos marcados), e a leitura nova pediu os mesmos militares, pelas matrículas de cada um
     expect(corpos(f, '/lote/aplicar')[0]).toMatchObject({ militarIds: ['m1', 'm2'], campos: { voluntarioJes: true } });
-    expect(pedidos).toEqual([{ matriculas: ['990001-1', '990002-2'] }]);
+    expect(pedidos).toEqual([{ matriculas: ['100001-1', '100002-2'] }]);
     // cada linha ficou com a lotação do seu militar: o m1 mudou, o m2 não
     expect(within(depois.getByRole('region', { name: '2ª SB' })).getByRole('button', { name: 'Tirar SD ANDRADE' })).toBeInTheDocument();
     expect(within(depois.getByRole('region', { name: '1ª SB' })).getByRole('button', { name: 'Tirar SD BARRETO' })).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
   });
 
   it('Review Focus 5: com gente de fora na prévia, o lote segue com quem pode, e o motivo dos outros aparece', async () => {
-    api({ 'POST /api/peculio/lote/previa': { status: 200, corpo: { ...PREVIA, mudam: [PREVIA.mudam[0]!], ficamDeFora: [{ id: 'm2', posto: 'SD', nomeGuerra: 'BARRETO', matricula: '990002-2', motivo: 'Você não tem nível de acesso sobre este militar.' }] } } });
+    api({ 'POST /api/peculio/lote/previa': { status: 200, corpo: { ...PREVIA, mudam: [PREVIA.mudam[0]!], ficamDeFora: [{ id: 'm2', posto: 'SD', nomeGuerra: 'BARRETO', matricula: '100002-2', motivo: 'Você não tem nível de acesso sobre este militar.' }] } } });
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
@@ -314,7 +314,7 @@ describe('depois de aplicar, a ficha lê de novo (6.53, item d)', () => {
     const f = api({ 'GET /api/militares/m1': { status: 403, corpo: { erro: 'sem' } } });
     const base = f.getMockImplementation()!;
     const consultaM1 = (c: unknown) => String(c).endsWith('/api/consulta/militares/m1');
-    const ficha = (lotacao: string) => ({ id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '990001-1', lotacao, quadro: null, podeAbrirFichaCompleta: false });
+    const ficha = (lotacao: string) => ({ id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '100001-1', lotacao, quadro: null, podeAbrirFichaCompleta: false });
     let leituras = 0;
     f.mockImplementation(async (c, i) => {
       if (!consultaM1(c)) return base(c, i);
@@ -348,7 +348,7 @@ describe('depois de aplicar, a ficha lê de novo (6.53, item d)', () => {
 
 describe('a pesquisa e a seleção sobrevivem a abrir uma ficha (6.51, item a)', () => {
   it('a seleção, a busca e o que foi montado voltam quando a pessoa abre um militar e volta', async () => {
-    api({ 'GET /api/militares/m1': { status: 403, corpo: { erro: 'sem' } }, 'GET /api/consulta/militares/m1': { status: 200, corpo: { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '990001-1', lotacao: '1ª SB', quadro: null, podeAbrirFichaCompleta: false } } });
+    api({ 'GET /api/militares/m1': { status: 403, corpo: { erro: 'sem' } }, 'GET /api/consulta/militares/m1': { status: 200, corpo: { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '100001-1', lotacao: '1ª SB', quadro: null, podeAbrirFichaCompleta: false } } });
     const router = abrir('/peculio/pesquisar');
     await selecionarTodos();
     await userEvent.click(screen.getByRole('link', { name: /ANDRADE/ }));

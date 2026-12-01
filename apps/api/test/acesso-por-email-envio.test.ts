@@ -27,7 +27,7 @@ describe('as tabelas do código de acesso (0051)', () => {
   it('um militar tem um só código vivo: o pedido novo substitui, e a situação do pedido só aceita os quatro valores', async () => {
     const banco = await bancoDeTeste();
     const posto = (await banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const militar = (await banco.query<{ id: string }>("insert into militar (matricula, posto_grad_id, nome_guerra) values ('997301-1', $1, 'CODIGO') returning id", [posto])).rows[0]!.id;
+    const militar = (await banco.query<{ id: string }>("insert into militar (matricula, posto_grad_id, nome_guerra) values ('107301-1', $1, 'CODIGO') returning id", [posto])).rows[0]!.id;
     const pedido = async (situacao: string) =>
       (await banco.query<{ id: string }>("insert into pedido_de_codigo (email_resumo, situacao) values ('x', $1) returning id", [situacao])).rows[0]!.id;
     const p = await pedido('enviado');

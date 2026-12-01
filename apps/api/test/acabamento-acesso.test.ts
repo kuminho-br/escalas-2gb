@@ -38,7 +38,7 @@ const acessoDe = async (id: string, quem: Quem = 'gestorGb'): Promise<AcessoDoMi
 /** Um militar da 1ª SB, com e-mail novo. */
 async function novoMilitar() {
   seq++;
-  const matricula = `990${String(600 + seq).padStart(3, '0')}-${seq % 10}`;
+  const matricula = `100${String(600 + seq).padStart(3, '0')}-${seq % 10}`;
   const email = `acesso${seq}@bombeiros.pe.gov.br`;
   return { id: await criarMilitar(api, { matricula, email, unidadeId: api.ids.secao }), email };
 }
@@ -138,11 +138,11 @@ describe('contas e níveis de acesso: o que o servidor recusa ou aceita (6.16, T
 describe('item 7: quem só tem nível de acesso em unidade extinta (6.16, Task 2)', () => {
   it('/api/eu diz que o nível é só de unidade extinta (a tela /sem-lotacao explica); com unidade viva, diz que não', async () => {
     const extinta = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SEÇÃO EXT 2', nome: 'Outra seção extinta', mae_id: api.ids.gb, desde: '2020-01-01', ate: '2025-12-31' });
-    const so = await entrarComo(api, { matricula: '990691-1', nome: 'SOEXTINTA', nivel: { papel: 'escalante', unidadeId: extinta } });
+    const so = await entrarComo(api, { matricula: '100691-1', nome: 'SOEXTINTA', nivel: { papel: 'escalante', unidadeId: extinta } });
     expect(await (await so.pedir('GET', '/api/eu')).json()).toMatchObject({ unidades: [], nivelSoEmUnidadeExtinta: true });
-    const viva = await entrarComo(api, { matricula: '990692-2', nome: 'COMVIVA', nivel: { papel: 'escalante', unidadeId: api.ids.secao } });
+    const viva = await entrarComo(api, { matricula: '100692-2', nome: 'COMVIVA', nivel: { papel: 'escalante', unidadeId: api.ids.secao } });
     expect((await (await viva.pedir('GET', '/api/eu')).json()).nivelSoEmUnidadeExtinta).toBe(false);
-    const comum = await entrarComo(api, { matricula: '990693-3', nome: 'SEMNIVEL' });
+    const comum = await entrarComo(api, { matricula: '100693-3', nome: 'SEMNIVEL' });
     expect((await (await comum.pedir('GET', '/api/eu')).json()).nivelSoEmUnidadeExtinta).toBe(false);
   });
 });

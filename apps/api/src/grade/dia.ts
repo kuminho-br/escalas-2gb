@@ -115,9 +115,11 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   const opcoes = await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento);
 
-  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele, a de hoje ou a mais recente
+  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele, a do dia ou a mais recente. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída
+  // (e antes da chegada): a lotação daqui não cobre o dia
   let unidadeDeOrigem: string | null = null;
-  if (!m.jornada) {
+  const lotadoNoDia = !!m.jornada && !!m.desde && m.desde <= data && (m.ate === null || m.ate >= data);
+  if (!lotadoNoDia) {
     const origem = (
       await c.query<{ unidade_id: string }>(
         'select unidade_id from rastreio where militar_id = $1 order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1',

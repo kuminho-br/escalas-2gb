@@ -35,8 +35,8 @@ beforeAll(async () => {
   api = await montarApi();
   ({ da, divOp } = await divisoesDoGb(api));
   sb1 = api.ids.secao;
-  gestorSecao = await entrarComo(api, { matricula: '990761-1', nome: 'GESTORSEC', nivel: { papel: 'gestor', unidadeId: sb1 } });
-  lateral = await entrarComo(api, { matricula: '990762-2', nome: 'LATERAL', nivel: { papel: 'gestor', unidadeId: divOp } });
+  gestorSecao = await entrarComo(api, { matricula: '100761-1', nome: 'GESTORSEC', nivel: { papel: 'gestor', unidadeId: sb1 } });
+  lateral = await entrarComo(api, { matricula: '100762-2', nome: 'LATERAL', nivel: { papel: 'gestor', unidadeId: divOp } });
   outroGb = await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '9º GB', nome: '9º Grupamento', mae_id: api.ids.raiz, desde: '2026-11-01' });
   secaoDeFora = await nova('9ª SB', outroGb);
 });
@@ -59,10 +59,10 @@ describe('ver a árvore', () => {
   it('a contagem de lotados acumula: cada unidade soma os lotados nela e nas unidades de baixo; "militaresHoje" é só os da própria unidade', async () => {
     const sec = await nova('CONTA-A', da);
     const sec2 = await nova('CONTA-B', da);
-    await criarMilitar(api, { matricula: '990764-4', email: null, unidadeId: sec });
-    await criarMilitar(api, { matricula: '990765-5', email: null, unidadeId: sec });
-    await criarMilitar(api, { matricula: '990766-6', email: null, unidadeId: sec2 });
-    await criarMilitar(api, { matricula: '990767-7', email: null, unidadeId: da });
+    await criarMilitar(api, { matricula: '100764-4', email: null, unidadeId: sec });
+    await criarMilitar(api, { matricula: '100765-5', email: null, unidadeId: sec });
+    await criarMilitar(api, { matricula: '100766-6', email: null, unidadeId: sec2 });
+    await criarMilitar(api, { matricula: '100767-7', email: null, unidadeId: da });
     const gb: NoDaArvore = await (await arvore()).json();
     const daNo = filha(gb, 'DA');
     expect(daNo.ligados).toMatchObject({ militaresHoje: 1, militaresNaArvore: 4 });
@@ -195,7 +195,7 @@ describe('renomear e mover', () => {
 
   it('revisão final: renomear ao mesmo tempo que outra pessoa move não desfaz o "mover"', async () => {
     const id = await nova('CORRIDA', da);
-    const dono = await entrarComo(api, { matricula: '990763-3', nome: 'DONOCORRIDA', nivel: { papel: 'gestor', unidadeId: id } });
+    const dono = await entrarComo(api, { matricula: '100763-3', nome: 'DONOCORRIDA', nivel: { papel: 'gestor', unidadeId: id } });
     const [renomeou, moveu] = await Promise.all([
       dono.pedir('PATCH', `/api/unidades/${id}`, { nome: 'Renomeada na corrida' }),
       api.pedir('gestorGb', 'PATCH', `/api/unidades/${id}`, { maeId: divOp }),
@@ -292,7 +292,7 @@ describe('extinguir', () => {
   it('com unidade ativa abaixo ou militar lotado depois da data, é 409 com as contagens', async () => {
     const id = await nova('EXT-409', da);
     await nova('EXT-409-F', id);
-    await criarMilitar(api, { matricula: '990771-1', email: null, unidadeId: id });
+    await criarMilitar(api, { matricula: '100771-1', email: null, unidadeId: id });
     const r = await extinguir(id, `${mes}-28`);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('Antes de extinguir, mova 1 unidades e 1 militares lotados.');
@@ -330,7 +330,7 @@ describe('excluir', () => {
 
   it('Review Focus 3: o histórico só no passado conta (militar que saiu, escala antiga, nível de acesso encerrado)', async () => {
     const militar = await nova('EXC-M', da);
-    const m = await criarMilitar(api, { matricula: '990772-2', email: null, unidadeId: militar });
+    const m = await criarMilitar(api, { matricula: '100772-2', email: null, unidadeId: militar });
     await api.banco.query("update rastreio set desde = '2025-01-01', ate = '2025-12-31' where militar_id = $1", [m]);
     const r = await excluir(militar);
     expect(r.status).toBe(409);

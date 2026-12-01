@@ -53,7 +53,7 @@ async function pedirEObter(email: string): Promise<string> {
 const outroCodigo = (certo: string) => String((Number(certo) + 1) % 1_000_000).padStart(6, '0');
 async function militar(estado: 'sem-acesso' | 'provisoria' | 'ativo' | 'desativado') {
   const email = `beltrano${++n}@${DOMINIO}`;
-  const id = await criarMilitar(api, { matricula: `99${String(7100 + n).padStart(4, '0')}-1`, email, unidadeId: api.ids.secao });
+  const id = await criarMilitar(api, { matricula: `10${String(7100 + n).padStart(4, '0')}-1`, email, unidadeId: api.ids.secao });
   let provisoria: string | null = null;
   if (estado !== 'sem-acesso') {
     const r = await api.pedir('admin', 'POST', `/api/militares/${id}/senha-provisoria`);

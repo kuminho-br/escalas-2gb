@@ -65,7 +65,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
 }) {
   // o serviço de outra unidade (6.96) é só para ler: o lote e as permutas só enxergam os daqui
   const noLote = lote?.estado(linha, data, blocos.filter((b) => !b.deOutraUnidade)) ?? null;
-  const travadaPeloVinculo = foraDoVinculo && blocos.length === 0;
+  // 6.99: só trava quando nenhum serviço desta unidade está no dia (para remover ou trocar); o serviço de outra unidade sozinho não destrava
+  const travadaPeloVinculo = foraDoVinculo && !blocos.some((b) => !b.deOutraUnidade);
   const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} />;
   return (

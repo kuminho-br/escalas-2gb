@@ -34,7 +34,7 @@ beforeAll(async () => {
   let n = 0;
   const oficial = async (nome: string, q: string, unidade: string, sit = 'Ativa') => {
     n++;
-    id[nome] = await inserir(banco, 'militar', { matricula: `99071${n}-${n}`, posto_grad_id: await posto(q === 'QBMG' ? 'SD BM' : 'CAP BM'), nome_guerra: nome });
+    id[nome] = await inserir(banco, 'militar', { matricula: `10071${n}-${n}`, posto_grad_id: await posto(q === 'QBMG' ? 'SD BM' : 'CAP BM'), nome_guerra: nome });
     await inserir(banco, 'rastreio', { militar_id: id[nome], unidade_id: unidade, jornada: 'adm', desde: '2026-11-01', quadro_id: await quadro(q), situacao_id: await situacao(sit) });
   };
   await oficial('COM_COTA', 'QOC', gb);

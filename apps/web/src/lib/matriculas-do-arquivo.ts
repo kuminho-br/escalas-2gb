@@ -1,6 +1,6 @@
 /**
  * As matrículas de um arquivo de texto (`.txt` ou `.csv`): uma por linha, na primeira coluna (separada por vírgula, ponto e vírgula ou tabulação). Um cabeçalho
- * ("Matrícula") na primeira linha é opcional e sai; linhas vazias e matrículas repetidas (com ou sem pontuação: "990012-3" e "9900123") valem uma vez só, a primeira como veio.
+ * ("Matrícula") na primeira linha é opcional e sai; linhas vazias e matrículas repetidas (com ou sem pontuação: "100012-3" e "1000123") valem uma vez só, a primeira como veio.
  */
 export function lerMatriculas(texto: string): string[] {
   const linhas = texto.replace(/^﻿/, '').split(/\r?\n/);

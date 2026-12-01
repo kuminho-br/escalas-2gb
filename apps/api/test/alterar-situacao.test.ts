@@ -46,11 +46,11 @@ beforeAll(async () => {
   ativa = (await api.banco.query<{ id: string }>("select id from situacao_militar where nome = 'Ativa'")).rows[0]!.id;
   desativada = await inserir(api.banco, 'situacao_militar', { nome: 'Situação encerrada', escalavel: false, ativo: false });
   quadroOficial = (await api.banco.query<{ id: string }>("select id from quadro where sigla = 'QOC'")).rows[0]!.id;
-  gestorGb = await entrarComo(api, { matricula: '995001-1', nome: 'CGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
-  escalanteSb = await entrarComo(api, { matricula: '995002-2', nome: 'CESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
-  escalanteDeOutraSecao = await entrarComo(api, { matricula: '995009-9', nome: 'CESCAL2', nivel: { papel: 'escalante', unidadeId: sb2 } });
-  semPapel = await entrarComo(api, { matricula: '995003-3', nome: 'CSEMPAPEL' });
-  for (const [i, c] of ['PODE', 'MESMODIA', 'DEPOIS', 'ANTES', 'QUADRO', 'OUTRO', 'MUDOU'].entries()) await militar(c, `99510${i}-${i}`);
+  gestorGb = await entrarComo(api, { matricula: '105001-1', nome: 'CGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
+  escalanteSb = await entrarComo(api, { matricula: '105002-2', nome: 'CESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
+  escalanteDeOutraSecao = await entrarComo(api, { matricula: '105009-9', nome: 'CESCAL2', nivel: { papel: 'escalante', unidadeId: sb2 } });
+  semPapel = await entrarComo(api, { matricula: '105003-3', nome: 'CSEMPAPEL' });
+  for (const [i, c] of ['PODE', 'MESMODIA', 'DEPOIS', 'ANTES', 'QUADRO', 'OUTRO', 'MUDOU'].entries()) await militar(c, `10510${i}-${i}`);
   // ANTES tem o período aberto começando amanhã
   await api.banco.query('update rastreio set desde = $2 where militar_id = $1', [m.ANTES, somarDias(hoje, 1)]);
 });

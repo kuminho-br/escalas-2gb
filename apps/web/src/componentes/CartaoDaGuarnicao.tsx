@@ -48,12 +48,12 @@ export function CartaoDaGuarnicao({ nome, viatura, faltam, frases, rotulo, nivel
  */
 export function FuncaoDoCartao({ nome, cnh, children }: { nome: string; cnh?: string | null; children: ReactNode }) {
   return (
-    <div data-funcao-do-cartao className="grid grid-cols-[4.5rem_1fr] items-start gap-x-2 gap-y-1 @max-[21.25rem]:grid-cols-1">
+    <div data-funcao-do-cartao className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 @max-[21.25rem]:grid-cols-[minmax(0,1fr)]">
       <p data-cabecalho-funcao className="min-w-0 break-words">
         <span className="block text-apoio font-medium">{nome}</span>
         {cnh && <span className="block text-apoio text-apagado">CNH {cnh}</span>}
       </p>
-      <div data-lugares className="grid gap-1.5">
+      <div data-lugares className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
         {children}
       </div>
     </div>

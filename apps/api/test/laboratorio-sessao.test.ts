@@ -65,7 +65,7 @@ describe('os perfis de teste e a sessão no Laboratório', () => {
 
   it('conta apagada leva a sessão junto (cascade)', async () => {
     const [primeiro] = await perfis();
-    const pessoa = await entrarComo(api, { matricula: '990931-1', nome: 'EFEMERO' });
+    const pessoa = await entrarComo(api, { matricula: '100931-1', nome: 'EFEMERO' });
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: primeiro!.perfilId })).status).toBe(200);
     expect((await linhas()).some((l) => l.usuario_id === pessoa.usuarioId)).toBe(true);
     await api.banco.query('delete from sessao where usuario_id = $1', [pessoa.usuarioId]);

@@ -16,14 +16,14 @@ describe('item 6: "Falta 1" e "Faltam 2"', () => {
 });
 
 describe('item 17: a busca por matrícula acha com ou sem o hífen', () => {
-  it('"9900011" e "990001-1" acham a matrícula 990001-1; um nome continua sendo achado; outra matrícula não', () => {
-    const item = 'ANDRADE João da Silva 990001-1';
-    expect(correspondeABusca(item, '990001-1')).toBe(true);
-    expect(correspondeABusca(item, '9900011')).toBe(true);
-    expect(correspondeABusca(item, '99000')).toBe(true);
+  it('"1000011" e "100001-1" acham a matrícula 100001-1; um nome continua sendo achado; outra matrícula não', () => {
+    const item = 'ANDRADE João da Silva 100001-1';
+    expect(correspondeABusca(item, '100001-1')).toBe(true);
+    expect(correspondeABusca(item, '1000011')).toBe(true);
+    expect(correspondeABusca(item, '10000')).toBe(true);
     expect(correspondeABusca(item, 'andrade')).toBe(true);
     expect(correspondeABusca(item, 'joao')).toBe(true);
-    expect(correspondeABusca(item, '990002-2')).toBe(false);
+    expect(correspondeABusca(item, '100002-2')).toBe(false);
     expect(correspondeABusca(item, '')).toBe(true);
     // só dígitos e hífen valem como matrícula: "andr-1" não vira busca de número
     expect(correspondeABusca(item, 'x1')).toBe(false);

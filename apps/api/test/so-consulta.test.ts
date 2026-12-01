@@ -76,8 +76,8 @@ beforeAll(async () => {
             telefone = '(81) 99999-0001', email = 'alheio@bombeiros.pe.gov.br' where id = $1`,
     [ids.militares],
   );
-  comum = await entrarComo(api, { matricula: '990854-4', nome: 'SCOMUM' });
-  oficial = await entrarComo(api, { matricula: '990852-2', nome: 'SOFICIAL', posto: 'CAP' });
+  comum = await entrarComo(api, { matricula: '100854-4', nome: 'SCOMUM' });
+  oficial = await entrarComo(api, { matricula: '100852-2', nome: 'SOFICIAL', posto: 'CAP' });
   await inserir(api.banco, 'rastreio', { militar_id: oficial.militarId, unidade_id: sb1, jornada: 'adm', desde: dia1, quadro_id: quadro.QOC });
 });
 afterAll(async () => {

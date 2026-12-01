@@ -1,9 +1,9 @@
-import type { FuncaoNoEfetivo, GuarnicaoNoEfetivo, TrechoNoEfetivo } from 'contratos';
+import { MAX_MOVIMENTOS, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type TrechoNoEfetivo } from 'contratos';
 import { useState } from 'react';
 import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
-import { MSG_TIRE_O_ACUMULO, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { MSG_TIRE_O_ACUMULO, MSG_TURNOS_DEMAIS, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { type Janela } from '@/lib/efetivo';
 import type { CSSProperties, ReactNode } from 'react';
 import { textoMinutos } from '@/lib/turnos';
@@ -82,7 +82,7 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
         // a faixa só traz vagas até o mínimo da função: toda vaga aqui é obrigatória (a extra só existe na Escala do mês)
         data-obrigatoria
         // o mesmo desenho das vagas vazias da Escala do mês; sem estilo de cor: a cor de serviço é de quem já está escalado
-        className={cn(comoAlvo ? semPosicao(base) : base, classeDoEncaixe(true), 'pl-2 text-apoio')}
+        className={cn(base, classeDoEncaixe(true), 'pl-2 text-apoio')}
         style={comoAlvo ? undefined : estilo}
       >
         <span className="truncate">vaga</span>
@@ -107,7 +107,8 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
     ...(emenda ? { alocacoes: o.alocacoes.map((x) => ({ alocacaoId: x.alocacaoId, escalaId: x.escalaId, inicio: x.inicio, fim: x.fim })), soSemFuncao: true } : {}),
   };
   // quem acumula (em qualquer das alocações) não se pega: se muda pela Escala do mês
-  const parada = o.acumulo || o.alocacoes.some((x) => x.acumulaCom.length > 0 || x.acumuloId !== null) ? MSG_TIRE_O_ACUMULO : undefined;
+  // o trecho com mais alocações do que a API aceita num pedido também não se pega (6.99), com a dica
+  const parada = o.acumulo || o.alocacoes.some((x) => x.acumulaCom.length > 0 || x.acumuloId !== null) ? MSG_TIRE_O_ACUMULO : o.alocacoes.length > MAX_MOVIMENTOS ? MSG_TURNOS_DEMAIS : undefined;
   if (parada) {
     return (
       <PlacaPegavel pegavel={pegavel} parada={parada} className="h-full min-w-0" style={estilo}>
@@ -133,9 +134,6 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
   );
 }
 
-/** O trecho dentro de um alvo ou de uma placa que se pega: quem posiciona é o envoltório, e o trecho só o preenche. */
-const semPosicao = (base: string) => base.replace('absolute inset-y-0', 'h-full w-full');
-
 /**
  * O trecho ocupado: o horário não fica no texto visível (informação mais leve). Está no `title` (mouse), aparece ao focar (teclado) e
  * ao tocar (celular, onde não há "passar o mouse"), e sempre no nome acessível.
@@ -148,7 +146,7 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
       onFocus={() => setMostrarHorario(true)}
       onBlur={() => setMostrarHorario(false)}
       onTouchStart={() => setMostrarHorario(true)}
-      className={cn(dentro ? semPosicao(base) : base, 'overflow-visible p-0')}
+      className={cn(base, 'overflow-visible p-0')}
       style={dentro ? undefined : estilo}
     >
       <Placa

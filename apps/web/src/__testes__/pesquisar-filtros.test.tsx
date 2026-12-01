@@ -13,7 +13,7 @@ const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' }, { id: 'u-3gb', sigla: '3º GB', nivel: 3, maeId: 'u-cbmpe' },
 ];
 const linha = (id: string, nomeGuerra: string, extra: Partial<LinhaDaBusca> = {}): LinhaDaBusca => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '990001-1', lotacao: '1ª SB', quadro: 'QBMG', equipe: 'Alfa', jornada: 'pronto', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '1ª SB', podeAlterar: true, ...extra,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '100001-1', lotacao: '1ª SB', quadro: 'QBMG', equipe: 'Alfa', jornada: 'pronto', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '1ª SB', podeAlterar: true, ...extra,
 });
 const RESULTADO: ResultadoDaBusca = { militares: [linha('m1', 'ANDRADE'), linha('m2', 'BARRETO')], haMais: false, naoEncontradas: [] };
 const BUSCAR = 'POST /api/consulta/militares/buscar';
@@ -37,18 +37,18 @@ const campoDoTexto = () => screen.findByLabelText('Matrícula ou nome de guerra'
 
 describe('lerMatriculas: o arquivo de matrículas (Review Focus 3)', () => {
   it('primeira coluna, cabeçalho opcional fora, sem linhas vazias, sem repetidas (com ou sem pontuação)', () => {
-    const arquivo = 'Matrícula;Nome\r\n990012-3;Fulano\r\n\r\n9900123;Repetido\r\n"990013-4",x\r\n  990014-5  \r\n990012-3\r\n';
-    expect(lerMatriculas(arquivo)).toEqual(['990012-3', '990013-4', '990014-5']);
+    const arquivo = 'Matrícula;Nome\r\n100012-3;Fulano\r\n\r\n1000123;Repetido\r\n"100013-4",x\r\n  100014-5  \r\n100012-3\r\n';
+    expect(lerMatriculas(arquivo)).toEqual(['100012-3', '100013-4', '100014-5']);
   });
 
   it('sem cabeçalho, a primeira linha já é matrícula; a marca de ordem de bytes e o texto vazio não atrapalham', () => {
-    expect(lerMatriculas('﻿990012-3\n990013-4')).toEqual(['990012-3', '990013-4']);
+    expect(lerMatriculas('﻿100012-3\n100013-4')).toEqual(['100012-3', '100013-4']);
     expect(lerMatriculas('')).toEqual([]);
     expect(lerMatriculas('Matrícula\n')).toEqual([]);
   });
 
   it('separa por vírgula, ponto e vírgula ou tabulação, e fica com a primeira coluna', () => {
-    expect(lerMatriculas('990012-3,a\n990013-4\tb\n990014-5;c')).toEqual(['990012-3', '990013-4', '990014-5']);
+    expect(lerMatriculas('100012-3,a\n100013-4\tb\n100014-5;c')).toEqual(['100012-3', '100013-4', '100014-5']);
   });
 });
 
@@ -248,16 +248,16 @@ describe('por arquivo de matrículas', () => {
   const arquivo = (conteudo: string) => new File([conteudo], 'matriculas.csv', { type: 'text/csv' });
 
   it('lê o arquivo, diz quantas matrículas leu, manda no corpo e mostra as não encontradas sem travar o resto', async () => {
-    const f = api({ [BUSCAR]: { status: 200, corpo: { ...RESULTADO, naoEncontradas: ['990999-9', '990998-8'] } } });
+    const f = api({ [BUSCAR]: { status: 200, corpo: { ...RESULTADO, naoEncontradas: ['100999-9', '100998-8'] } } });
     abrir('/peculio/pesquisar');
     await abrirCriterios('Arquivo de matrículas');
-    await userEvent.upload(await screen.findByLabelText('Arquivo de matrículas', { selector: 'input' }), arquivo('Matrícula\n990001-1\n9900011\n\n990002-2\n990999-9\n990998-8\n'));
+    await userEvent.upload(await screen.findByLabelText('Arquivo de matrículas', { selector: 'input' }), arquivo('Matrícula\n100001-1\n1000011\n\n100002-2\n100999-9\n100998-8\n'));
     expect(await screen.findByText('4 matrículas lidas')).toBeInTheDocument();
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(corpos(f)).toEqual([{ matriculas: ['990001-1', '990002-2', '990999-9', '990998-8'] }]);
+    expect(corpos(f)).toEqual([{ matriculas: ['100001-1', '100002-2', '100999-9', '100998-8'] }]);
     expect(await screen.findByText('2 matrículas não encontradas')).toBeInTheDocument();
-    expect(screen.getByText('990999-9')).toBeInTheDocument();
+    expect(screen.getByText('100999-9')).toBeInTheDocument();
     // as achadas continuam na lista
     expect(screen.getAllByRole('listitem').some((l) => l.textContent?.includes('ANDRADE'))).toBe(true);
   });
@@ -266,7 +266,7 @@ describe('por arquivo de matrículas', () => {
     api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Arquivo de matrículas');
-    const grande = Array.from({ length: 2001 }, (_, i) => `99${String(i).padStart(4, '0')}-${i % 10}`).join('\n');
+    const grande = Array.from({ length: 2001 }, (_, i) => `10${String(i).padStart(4, '0')}-${i % 10}`).join('\n');
     await userEvent.upload(await screen.findByLabelText('Arquivo de matrículas', { selector: 'input' }), arquivo(grande));
     expect(await screen.findByText('O arquivo tem mais de 2.000 matrículas. Divida em dois.')).toBeInTheDocument();
     expect(screen.queryByText(/matrículas lidas/)).toBeNull();

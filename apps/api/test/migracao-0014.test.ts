@@ -18,7 +18,7 @@ beforeAll(async () => {
   turnoA = await inserir(banco, 'turno', { servico_id: pronto, letra: 'A', inicio: '08:00', fim: '20:00' });
   escala = await inserir(banco, 'escala', { unidade_id: unidade, nome: 'Ordinário', titulo: 'Escala', militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(banco, 'escala_servico', { escala_id: escala, servico_id: pronto, ordem: 1 }, 'escala_id');
-  militar = await inserir(banco, 'militar', { matricula: '990990-1', posto_grad_id: posto, nome_guerra: 'REMOVIDO' });
+  militar = await inserir(banco, 'militar', { matricula: '100990-1', posto_grad_id: posto, nome_guerra: 'REMOVIDO' });
 });
 afterAll(async () => {
   await banco.fechar();

@@ -157,10 +157,10 @@ describe('o retorno', () => {
   it('apagar o militar de quem deixou um retorno funciona: o retorno fica, sem autoria, e a lista do administrador diz "conta apagada"', async () => {
     await entrarNoLab();
     const f = await cadastrar('Retorno de quem sai');
-    const pessoa = await entrarComo(api, { matricula: '990971-9', nome: 'RETORNANTE' });
+    const pessoa = await entrarComo(api, { matricula: '100971-9', nome: 'RETORNANTE' });
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: perfil.militar })).status).toBe(200);
     expect((await pessoa.pedir('POST', '/api/laboratorio/retornos', { ferramentaId: f.id, tela: '/grade', texto: 'Vou sair.', nota: 3 })).status).toBe(201);
-    const apagar = await api.pedir('admin', 'DELETE', `/api/militares/${pessoa.militarId}`, { matricula: '990971-9' });
+    const apagar = await api.pedir('admin', 'DELETE', `/api/militares/${pessoa.militarId}`, { matricula: '100971-9' });
     expect(apagar.status).toBe(204);
     const [linha] = (await api.banco.query<{ usuario_id: string | null; texto: string }>("select usuario_id, texto from retorno_laboratorio where texto = 'Vou sair.'")).rows;
     expect(linha).toEqual({ usuario_id: null, texto: 'Vou sair.' });
@@ -170,7 +170,7 @@ describe('o retorno', () => {
 
   it('a limpeza dos dados de teste (separar-teste) também não quebra com um retorno de conta de teste', async () => {
     const f = await cadastrar('Retorno de teste');
-    const pessoa = await entrarComo(api, { matricula: '990972-9', nome: 'CONTADETESTE' });
+    const pessoa = await entrarComo(api, { matricula: '100972-9', nome: 'CONTADETESTE' });
     expect((await pessoa.pedir('PUT', '/api/laboratorio/perfil', { perfilId: perfil.militar })).status).toBe(200);
     expect((await pessoa.pedir('POST', '/api/laboratorio/retornos', { ferramentaId: f.id, tela: '/grade', texto: 'Conta de teste.', nota: 4 })).status).toBe(201);
     const { contagemParaVarios } = await import('../src/cadastros/apagar-militar.ts');

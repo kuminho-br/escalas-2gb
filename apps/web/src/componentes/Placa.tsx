@@ -106,13 +106,19 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
       {antesDaMatricula}
       {!empilhada && matricula && <span className="shrink-0 text-apoio text-apagado">{matricula}</span>}
       {extra}
-      {aoLado && <span className={cn('ml-auto shrink-0 pl-1 text-apoio text-apagado', servicoSoSeAmplo && 'hidden @min-[14rem]:inline')}>{aoLado}{depoisDoServico && <span className="ml-1.5">{depoisDoServico}</span>}</span>}
-      {!empilhada && linhaDaPermuta}
+      {/* o nome do serviço encolhe e corta com reticências (6.99): a placa não passa da largura do cartão no celular; o número da cota, ao lado, não encolhe */}
+      {aoLado && (
+        <span className={cn('ml-auto flex min-w-0 items-baseline pl-1 text-apoio text-apagado', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+          <span className="min-w-0 truncate text-apoio text-apagado">{aoLado}</span>
+          {depoisDoServico && <span className="ml-1.5 shrink-0">{depoisDoServico}</span>}
+        </span>
+      )}
     </>
   );
   const placa = aoClicar ? (
     <button type="button" data-placa title={dica} aria-label={rotuloAcessivel} onClick={aoClicar} className={cn(classe, 'w-full focus-visible:z-10')} style={style}>
       {corpo}
+      {!empilhada && linhaDaPermuta}
     </button>
   ) : (
     <div data-placa role={role} title={dica} aria-label={rotuloAcessivel} aria-describedby={com ? idDoChoque : undefined} className={classe} style={style}>
@@ -137,6 +143,8 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {/* 6.99: na placa da Escala do mês a linha da permuta vem depois das ações: os três pontinhos ficam na primeira linha, ao lado do nome */}
+      {!empilhada && linhaDaPermuta}
     </div>
   );
   if (!com) return placa;

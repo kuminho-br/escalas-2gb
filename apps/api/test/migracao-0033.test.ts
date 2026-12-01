@@ -17,7 +17,7 @@ afterAll(async () => {
   await banco.fechar();
 });
 
-const militar = (n: number, extra: Record<string, unknown> = {}) => inserir(banco, 'militar', { matricula: `99033${n}-${n}`, posto_grad_id: posto, nome_guerra: `M33${n}`, ...extra });
+const militar = (n: number, extra: Record<string, unknown> = {}) => inserir(banco, 'militar', { matricula: `10033${n}-${n}`, posto_grad_id: posto, nome_guerra: `M33${n}`, ...extra });
 
 describe('migração 0033: abono de permanência e função do militar', () => {
   it('todo militar nasce sem função e sem abono', async () => {

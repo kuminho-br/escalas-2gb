@@ -44,9 +44,9 @@ beforeAll(async () => {
   for (const [letra, inicio, fim] of [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] as const) await api.pedir('escalante', 'POST', `/api/servicos/${pe.id}/turnos`, { letra, inicio, fim });
   const escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pe.id] });
-  marcador = await entrarComo(api, { matricula: '990951-1', nome: 'MARCADOR' });
+  marcador = await entrarComo(api, { matricula: '100951-1', nome: 'MARCADOR' });
   await lotar(marcador.militarId, api.ids.secao);
-  gestorMil = await entrarComo(api, { matricula: '990952-2', nome: 'GESTORMIL', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
+  gestorMil = await entrarComo(api, { matricula: '100952-2', nome: 'GESTORMIL', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
   await lotar(gestorMil.militarId, api.ids.secao);
 });
 afterAll(async () => {
@@ -174,7 +174,7 @@ describe('o militar marca o próprio voluntariado', () => {
   });
 
   it('sem lotação no mês ele não marca (409), nem vê o mês como marcável', async () => {
-    const sem = await entrarComo(api, { matricula: '990953-3', nome: 'SEMLOTACAO' });
+    const sem = await entrarComo(api, { matricula: '100953-3', nome: 'SEMLOTACAO' });
     await abrir();
     const v = await sem.pedir('GET', `/api/eu/voluntariado/${mes}`);
     expect(v.status).toBe(409);
@@ -185,7 +185,7 @@ describe('o militar marca o próprio voluntariado', () => {
   });
 
   it('lotado mas com situação que não permite escala: o texto fala da situação, não de falta de lotação (409)', async () => {
-    const licenciado = await entrarComo(api, { matricula: '990956-6', nome: 'SITUACAO' });
+    const licenciado = await entrarComo(api, { matricula: '100956-6', nome: 'SITUACAO' });
     await inserir(api.banco, 'rastreio', { militar_id: licenciado.militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Desativado') });
     await abrir();
     const texto = `A sua situação em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do seu cadastro.`;
@@ -206,7 +206,7 @@ describe('o militar marca o próprio voluntariado', () => {
   });
 
   it('Review Focus 1: o militar que muda de seção no mês marca na seção em que fica o maior trecho, e é a coleta dela que vale', async () => {
-    const mudou = await entrarComo(api, { matricula: '990954-4', nome: 'MUDOU' });
+    const mudou = await entrarComo(api, { matricula: '100954-4', nome: 'MUDOU' });
     await lotar(mudou.militarId, api.ids.secao, { desde: `${atual}-01`, ate: `${mes}-09` });
     await lotar(mudou.militarId, outra, { desde: `${mes}-10` });
     await abrir(mes, api.ids.secao);
@@ -254,7 +254,7 @@ describe('o aviso da coleta aberta em /api/eu', () => {
   });
 
   it('quem não tem lotação hoje recebe a lista vazia', async () => {
-    const sem = await entrarComo(api, { matricula: '990955-5', nome: 'SEMLOTA' });
+    const sem = await entrarComo(api, { matricula: '100955-5', nome: 'SEMLOTA' });
     await abrir(mes);
     expect(((await (await sem.pedir('GET', '/api/eu')).json()) as { coletasAbertas: string[] }).coletasAbertas).toEqual([]);
     await fechar(mes);
@@ -270,7 +270,7 @@ describe('o registro das correções do escalante', () => {
   const naLista = async (militarId: string) => (await doMes()).militares.find((m) => m.militarId === militarId)!;
 
   beforeAll(async () => {
-    alvo = await entrarComo(api, { matricula: '990961-1', nome: 'ALVO' });
+    alvo = await entrarComo(api, { matricula: '100961-1', nome: 'ALVO' });
     await lotar(alvo.militarId, api.ids.secao);
     await abrir();
     await marcar(alvo, mes, [f(5, '08:00', '16:00'), f(5, '16:00', '24:00'), f(6, '00:00', '08:00')]);
@@ -323,7 +323,7 @@ describe('o registro das correções do escalante', () => {
 
   it('Review Focus 2: o escalante que lança um mês que o militar não preencheu fica como hoje: sem registro e sem "pelo militar"', async () => {
     seq++;
-    const id = await inserir(api.banco, 'militar', { matricula: `99097${seq}-${seq}`, posto_grad_id: posto, nome_guerra: `SEMCONTA${seq}` });
+    const id = await inserir(api.banco, 'militar', { matricula: `10097${seq}-${seq}`, posto_grad_id: posto, nome_guerra: `SEMCONTA${seq}` });
     await lotar(id, api.ids.secao);
     expect((await corrigir(id, [f(3, '08:00', '16:00')])).status).toBe(200);
     expect((await corrigir(id, [f(4, '08:00', '16:00')])).status).toBe(200);

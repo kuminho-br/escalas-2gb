@@ -14,7 +14,7 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
 const af = (tipo: string, inicio: string, fim: string): AfastamentoNaGrade => ({ tipo, inicio, fim, inicioReal: inicio, fimReal: fim });
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '997001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const grupo = (chave: string, nome: string, linhas: LinhaDaGrade[]): GrupoDaGrade => ({ chave, nome, linhas });
 const gradeCom = (grupos: GrupoDaGrade[]): GradeDoMes => ({ mes: MES, dias: DIAS, grupos });
@@ -35,7 +35,7 @@ describe('a célula do nome', () => {
     expect(b).toHaveAccessibleName('Abrir a ficha de SD CABO');
     expect(b).toHaveTextContent('SD');
     expect(b).toHaveTextContent('CABO');
-    expect(b).toHaveTextContent('997001-1');
+    expect(b).toHaveTextContent('107001-1');
     expect(b.className).not.toContain('hover:underline');
     expect(b.className).toContain('hover:bg-vinho/8');
     expect(b.className).toContain('w-full');
@@ -52,7 +52,7 @@ describe('a célula do nome', () => {
   it('o clique em qualquer lugar do botão abre a ficha', async () => {
     const abrirFicha = vi.fn();
     tabela(grade, abrirFicha);
-    await userEvent.click(within(linhaDe('CABO')).getByText('997001-1'));
+    await userEvent.click(within(linhaDe('CABO')).getByText('107001-1'));
     expect(abrirFicha).toHaveBeenCalledWith('m-CABO');
   });
 

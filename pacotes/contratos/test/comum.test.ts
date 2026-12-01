@@ -32,7 +32,7 @@ describe('formatos comuns', () => {
     expect(Hora.safeParse('24:00').success).toBe(false);
   });
   it('matrícula', () => {
-    expect(Matricula.safeParse('990001-1').success).toBe(true);
+    expect(Matricula.safeParse('100001-1').success).toBe(true);
     expect(Matricula.safeParse('1234567').success).toBe(false);
   });
   it('nome sem espaços nas pontas e não vazio', () => {

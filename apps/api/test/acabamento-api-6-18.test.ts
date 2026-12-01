@@ -27,7 +27,7 @@ const como = (cookie: string, metodo: string, caminho: string, corpo?: unknown) 
   });
 async function novoMilitar() {
   seq++;
-  const matricula = `9908${String(10 + seq).padStart(2, '0')}-${seq % 10}`;
+  const matricula = `1008${String(10 + seq).padStart(2, '0')}-${seq % 10}`;
   const email = `api618${seq}@bombeiros.pe.gov.br`;
   return { id: await criarMilitar(api, { matricula, email, unidadeId: api.ids.secao }), email };
 }
@@ -68,9 +68,9 @@ describe('item 16: as listas dizem "Lotação a partir de" para quem só começa
   it('a lista de Militares e a do Pecúlio trazem a data do período que ainda não começou; o militar já lotado traz null', async () => {
     const proximoMes = somarDias(`${hojeRecife().slice(0, 7)}-28`, 10).slice(0, 7);
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const futuro = await inserir(api.banco, 'militar', { matricula: '990890-0', posto_grad_id: posto, nome_guerra: 'FUTURO' });
+    const futuro = await inserir(api.banco, 'militar', { matricula: '100890-0', posto_grad_id: posto, nome_guerra: 'FUTURO' });
     await inserir(api.banco, 'rastreio', { militar_id: futuro, unidade_id: api.ids.secao, jornada: 'adm', desde: `${proximoMes}-15` });
-    const antigo = await criarMilitar(api, { matricula: '990891-1', email: null, unidadeId: api.ids.secao });
+    const antigo = await criarMilitar(api, { matricula: '100891-1', email: null, unidadeId: api.ids.secao });
     const lista: LinhaMilitar[] = await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/militares?mes=${proximoMes}`)).json();
     expect(lista.find((m) => m.id === futuro)!.lotacaoAPartirDe).toBe(`${proximoMes}-15`);
     expect(lista.find((m) => m.id === antigo)!.lotacaoAPartirDe ?? null).toBeNull();
@@ -98,7 +98,7 @@ describe('item 17: nascimento em 29/02 pede o ano', () => {
 describe('item 21: o administrador edita e apaga afastamento de militar sem lotação', () => {
   it('inclui, edita e apaga; quem não é administrador não acha o afastamento (404)', async () => {
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const semLotacao = await inserir(api.banco, 'militar', { matricula: '990892-2', posto_grad_id: posto, nome_guerra: 'SEMLOT' });
+    const semLotacao = await inserir(api.banco, 'militar', { matricula: '100892-2', posto_grad_id: posto, nome_guerra: 'SEMLOT' });
     const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
     const dados = { tipoAfastamentoId: tipo, inicio: '2027-02-01', fim: '2027-02-10' };
     const criado = await api.pedir('admin', 'POST', `/api/militares/${semLotacao}/afastamentos`, dados);

@@ -21,7 +21,7 @@ beforeAll(async () => {
     );
   }
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  militar = await inserir(api.banco, 'militar', { matricula: '990601-1', posto_grad_id: posto, nome_guerra: 'MASSA', antiguidade: 1 });
+  militar = await inserir(api.banco, 'militar', { matricula: '100601-1', posto_grad_id: posto, nome_guerra: 'MASSA', antiguidade: 1 });
   await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: api.ids.secao, jornada: 'adm', desde: `${hoje.slice(0, 7)}-01` });
 });
 afterAll(async () => {
@@ -42,7 +42,7 @@ describe('o rótulo da unidade em massa', () => {
   });
 
   it('a prévia da importação do Pecúlio com mais de mil unidades sai em menos de 1 s', async () => {
-    const arquivo = await planilha({ 'PECÚLIO': [['MATRÍCULA', 'LOTAÇÃO'], ['990601-1', '1ª SB']] });
+    const arquivo = await planilha({ 'PECÚLIO': [['MATRÍCULA', 'LOTAÇÃO'], ['100601-1', '1ª SB']] });
     const t0 = performance.now();
     // importando na raiz, o alcance da importação é a corporação inteira (as mais de mil unidades)
     const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.raiz}/importacao/peculio`, formulario(arquivo));

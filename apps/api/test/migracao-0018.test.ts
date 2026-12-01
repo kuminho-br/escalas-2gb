@@ -15,7 +15,7 @@ async function migrarAte(banco: Banco, limite: string) {
 }
 async function cenario(banco: Banco) {
   const posto = await inserir(banco, 'posto_grad', { sigla: 'SD-M', nome: 'Soldado M', ordem: 906 });
-  const militar = await inserir(banco, 'militar', { matricula: '990993-1', posto_grad_id: posto, nome_guerra: 'CONVERTIDO' });
+  const militar = await inserir(banco, 'militar', { matricula: '100993-1', posto_grad_id: posto, nome_guerra: 'CONVERTIDO' });
   const marca = (data: string, turno_padrao: string, origem = 'manual') => inserir(banco, 'voluntariado', { militar_id: militar, data, turno_padrao, origem });
   await marca('2026-11-05', 'A');
   await marca('2026-11-05', 'B');
@@ -62,7 +62,7 @@ describe('migração 0018: disponibilidade por faixa', () => {
   });
 
   it('a faixa precisa ficar dentro do dia e ter o fim depois do início; o mesmo início não entra duas vezes no dia', async () => {
-    const militar = await novoMilitar('SD-N', 907, '990994-1', 'FAIXAS');
+    const militar = await novoMilitar('SD-N', 907, '100994-1', 'FAIXAS');
     const faixa = (inicio_min: number, fim_min: number) => inserir(banco, 'disponibilidade', { militar_id: militar, data: '2026-12-10', inicio_min, fim_min, origem: 'manual' });
     await expect(faixa(600, 500)).rejects.toMatchObject({ code: '23514' });
     await expect(faixa(600, 1500)).rejects.toMatchObject({ code: '23514' });
@@ -72,7 +72,7 @@ describe('migração 0018: disponibilidade por faixa', () => {
   });
 
   it('a faixa entra na auditoria', async () => {
-    const militar = await novoMilitar('SD-O', 908, '990995-1', 'AUDITADO');
+    const militar = await novoMilitar('SD-O', 908, '100995-1', 'AUDITADO');
     const id = await inserir(banco, 'disponibilidade', { militar_id: militar, data: '2026-12-11', inicio_min: 0, fim_min: 480, origem: 'manual' });
     await banco.query('delete from disponibilidade where id = $1', [id]);
     const acoes = (await banco.query<{ acao: string }>("select acao from auditoria where tabela = 'disponibilidade' and registro_id = $1 order by id", [id])).rows.map((r) => r.acao);
