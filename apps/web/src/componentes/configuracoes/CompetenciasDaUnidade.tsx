@@ -51,11 +51,11 @@ function Campos({ v, mudar, criando, unidades, todas, campos, prefixo, foco = fa
       )}
       <div className="sm:col-span-2">
         <Campo id={`${prefixo}-unidade`} rotulo="Alcance" erro={campos.alcanceUnidadeId}>
-          <EscolherUnidade id={`${prefixo}-unidade`} rotulo="Alcance" unidades={unidades} todas={todas} valor={v.unidade} aoEscolher={(unidade) => mudar({ unidade })} textoVazio="Escolha a unidade" />
+          <EscolherUnidade id={`${prefixo}-unidade`} rotulo="Alcance" unidades={unidades} todas={todas} valor={v.unidade} aoEscolher={(unidade) => mudar({ unidade })} textoVazio="Escolha a unidade" autoFocus={foco} />
         </Campo>
       </div>
       <div className="flex items-center gap-2 sm:col-span-2">
-        <Checkbox id={`${prefixo}-abaixo`} autoFocus={foco} checked={v.incluiAbaixo} onChange={(e) => mudar({ incluiAbaixo: e.target.checked })} />
+        <Checkbox id={`${prefixo}-abaixo`} checked={v.incluiAbaixo} onChange={(e) => mudar({ incluiAbaixo: e.target.checked })} />
         <Label htmlFor={`${prefixo}-abaixo`}>Inclui as unidades de baixo</Label>
       </div>
       <Campo id={`${prefixo}-desde`} rotulo="Desde" erro={campos.desde}>
@@ -184,7 +184,7 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Competências de {no.sigla}</DialogTitle>
-          <DialogDescription>O que esta unidade cuida e sobre quem. Vale também para as unidades de baixo, e todas somam com o nível de acesso de cada um.</DialogDescription>
+          <DialogDescription>O que esta unidade cuida e sobre quem. Vale para quem tem nível de acesso nesta unidade ou nas de baixo dela, além do que o nível já dá.</DialogDescription>
         </DialogHeader>
         {dados.isPending && <Espera />}
         {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}

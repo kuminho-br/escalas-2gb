@@ -22,7 +22,7 @@ import {
 } from 'contratos';
 import { cnhHabilitadas, diasDoMes } from 'dominio';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, ehAdministrador, exigirAdministradorRaiz, exigirAlgumPapel, exigirPapel, exigirSessao, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
+import { alcancesDe, CADASTRO, ehAdministrador, exigirAdministradorRaiz, exigirAlgumPapel, exigirPapel, exigirSessao, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -408,9 +408,19 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       `select u.id, u.sigla, u.nome, u.mae_id as "maeId" from unidade u where (u.ate is null or u.ate >= $1::date) order by u.sigla, u.caminho`,
       [hoje],
     );
-    const permitidas: UnidadeDeLotacao[] = [];
-    for (const u of rows) if (await temPapel(dep.banco, c.get('usuarioId'), u.id, CADASTRO, hoje)) permitidas.push(u);
-    return c.json(permitidas);
+    // a soma (6.93.1): as unidades que a pessoa cuida no Pecúlio, pela hierarquia (as de baixo do nível dela) e pelas competências (a unidade fixa, com ou sem as de baixo)
+    const alcances = await alcancesDe(dep.banco, c.get('usuarioId'), 'peculio', hoje);
+    const cobertas = new Set(
+      alcances.length
+        ? (await dep.banco.query<{ id: string }>(
+            `select u.id from unidade u where exists (
+               select 1 from unnest($1::uuid[], $2::boolean[]) as a(id, abaixo) join unidade al on al.id = a.id
+                where case when a.abaixo then al.caminho @> u.caminho else al.id = u.id end)`,
+            [alcances.map((a) => a.unidadeId), alcances.map((a) => a.incluiAbaixo)],
+          )).rows.map((x) => x.id)
+        : [],
+    );
+    return c.json(rows.filter((u) => cobertas.has(u.id)));
   });
 
   r.get('/unidades/:u/militares', async (c) => {

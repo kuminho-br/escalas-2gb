@@ -1,6 +1,6 @@
-// As competências da unidade (6.93): o assunto de que ela cuida (Pecúlio, Escalas ou Instrução) e o alcance (a própria árvore ou uma unidade fixa). A competência vale para a unidade e as de baixo;
-// a mais próxima em vigor vence, sem somar. Quem tem nível de acesso na unidade recebe o assunto (`podeNoAssunto`, em acesso.ts). Quem muda as competências de uma unidade é o administrador ou
-// quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade fixa que ele mesmo alcança.
+// As competências da unidade (6.93.1): o assunto de que ela cuida (Pecúlio, Escalas ou Instrução) e o alcance, uma unidade, com a marca "inclui as unidades de baixo". Vale para quem tem nível de acesso
+// na unidade da competência ou numa de baixo, e SOMA com a hierarquia (o nível de acesso, em todos os assuntos) e com as outras competências (`podeNoAssunto`, em acesso.ts). Quem muda as competências de
+// uma unidade é o administrador ou quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade que ele mesmo alcança.
 import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Assunto, type CompetenciaDaUnidade, type ListaDeCompetencias } from 'contratos';
 import { Hono } from 'hono';
 import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';

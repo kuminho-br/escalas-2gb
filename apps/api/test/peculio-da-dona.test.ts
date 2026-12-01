@@ -86,6 +86,18 @@ describe('a Seção de Pessoal (a dona) com o Pecúlio sobre o 2º GB', () => {
     expect((await doSp.pedir('GET', `/api/unidades/${api.ids.raiz}/peculio?mes=${mes}`)).status).toBe(403);
   });
 
+  it('as telas da dona: a lista de unidades de lotação e as equipes abrem para as unidades do alcance dela', async () => {
+    const unidades = ((await (await doSp.pedir('GET', '/api/unidades-de-lotacao')).json()) as { id: string }[]).map((x) => x.id);
+    expect(unidades).toEqual(expect.arrayContaining([sb2, api.ids.secao, api.ids.gb, sp]));
+    expect(unidades).not.toContain(api.ids.raiz);
+    expect((await doSp.pedir('GET', `/api/unidades/${sb2}/equipes`)).status).toBe(200);
+    expect((await doSp.pedir('GET', `/api/unidades/${api.ids.raiz}/equipes`)).status).toBe(403);
+    // quem só tem o nível na 1ª SB continua com as dele (a hierarquia)
+    const doAuxiliar = ((await (await api.pedir('escalante', 'GET', '/api/unidades-de-lotacao')).json()) as { id: string }[]).map((x) => x.id);
+    expect(doAuxiliar).toContain(api.ids.secao);
+    expect(doAuxiliar).not.toContain(sb2);
+  });
+
   it('o auxiliar da 1ª SB continua editando a 1ª SB (hierarquia), e não a 2ª SB', async () => {
     expect((await api.pedir('escalante', 'PATCH', `/api/militares/${militarSb1}`, { nomeCompleto: 'Nome Pelo Auxiliar' })).status).toBe(200);
     expect((await api.pedir('escalante', 'PATCH', `/api/militares/${militarSb2}`, { nomeCompleto: 'Nome Alheio' })).status).toBe(403);

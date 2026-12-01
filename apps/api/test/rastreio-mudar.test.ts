@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { MSG_JA_VALE, MSG_UNICO_REGISTRO } from '../src/cadastros/mudanca-do-rastreio.ts';
 import { inserir } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, type Quem } from './apoio-api.ts';
 
 // Cancelar e editar um período do histórico de rastreio (a mudança marcada para depois; na fase de testes, o administrador mexe em qualquer um). Dados fictícios (D7).
 // 1ª SB e 2ª SB são seções do 2º GB: o gestor do 2º GB é o dono do Pecúlio dos militares delas; o escalante da 1ª SB só vê.
@@ -19,6 +19,7 @@ const brasil = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4
 
 type P = { desde: string; ate: string | null; unidade?: string; equipe?: string | null; jornada?: 'pronto' | 'adm' };
 /** Um militar com os períodos dados (a unidade padrão é a 1ª SB); devolve o id e os ids dos períodos, do mais velho ao mais novo. */
+let escalanteDaOutra: Pessoa;
 async function militar(periodos: P[]) {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
@@ -40,6 +41,7 @@ const texto = async (r: Response) => ((await r.json()) as { erro: string }).erro
 
 beforeAll(async () => {
   api = await montarApi();
+  escalanteDaOutra = await entrarComo(api, { matricula: '100751-1', nome: 'ESCOUTRA', nivel: { papel: 'escalante', unidadeId: (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id } });
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   equipeSb1 = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   equipeSb2 = await inserir(api.banco, 'equipe', { unidade_id: sb2, nome: 'Bravo', tipo: 'adm' });
@@ -102,6 +104,8 @@ describe('cancelar uma mudança que ainda não vale', () => {
     const m = await militar([{ desde: mais(-60), ate: mais(9) }, { desde: mais(10), ate: null }]);
     const outro = await militar([{ desde: mais(-60), ate: null }]);
     expect((await cancelar('semPapel', m.id, m.ids[1]!)).status).toBe(403);
+    // o escalante da 2ª SB tem nível, mas não sobre este militar (da 1ª SB): também 403
+    expect((await escalanteDaOutra.pedir('DELETE', `/api/militares/${m.id}/rastreio/${m.ids[1]!}`)).status).toBe(403);
     expect((await cancelar('gestorGb', m.id, outro.ids[0]!)).status).toBe(404);
     expect((await cancelar('gestorGb', m.id, '00000000-0000-4000-8000-000000000000')).status).toBe(404);
     expect((await cancelar('gestorGb', m.id, 'nao-e-um-id')).status).toBe(404);

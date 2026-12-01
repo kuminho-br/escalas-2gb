@@ -129,7 +129,7 @@ describe('as competências na Estrutura (6.93)', () => {
     const janela = await abrirJanela();
     const itens = within(await janela.findByRole('list', { name: 'Competências' })).getAllByRole('listitem');
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Editar' }));
-    expect(within(itens[0]!).getByRole('checkbox', { name: 'Inclui as unidades de baixo' })).toHaveFocus();
+    expect(within(itens[0]!).getByRole('combobox', { name: 'Alcance' })).toHaveFocus();
   });
 
   it('quem não edita a estrutura vê a lista sem os botões', async () => {
