@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { TabelaDaGrade, maximosDaGrade } from '@/componentes/grade/TabelaDaGrade';
 import { guardarUnidadeDeConsulta } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.65, Task 3: a ficha pela Grade (pool 35), o filtro de equipes (17 e 18) e, desde a 6.71, o expediente lançado que sai por "Remover". Dezembro de 2026; matrículas fictícias 990xxx-x.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const MES = '2026-12';
 const DIA = `${MES}-10`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));

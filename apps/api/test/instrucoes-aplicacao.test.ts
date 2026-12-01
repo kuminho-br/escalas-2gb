@@ -3,9 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.88, Task 3: o registro do adjunto e o painel. Dados fictícios (D7), dezembro de 2026: Pronto A (07–19) e B (19–07) na 1ª SB, abaixo do 2º GB (gestorGb).
 // Dia 3: o adjunto FALCAO (vaga "Adjunto de dia"), ALMEIDA e CORREIA no A; VIEIRA no B; DUARTE no B do dia 2 (vira o dia às 07h); LIMA no A, mas afastado; FOLGA não está escalado.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escala: string;
 let servico: { id: string; a: string; b: string };

@@ -6,8 +6,11 @@ import { LegendaDaGrade } from '@/componentes/grade/LegendaDaGrade';
 import { TabelaDaGrade } from '@/componentes/grade/TabelaDaGrade';
 import { afastadoNoMesTodo, afastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-grade';
 import { estiloDaCor } from '@/lib/cores';
+import { fixarHoje } from './relogio-fixo';
 
 // O afastado, o fim de semana e a legenda na Grade (6.70, Task 3). Dados fictícios (D7).
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const af = (tipo: string, inicio: string, fim: string, inicioReal = inicio, fimReal = fim): AfastamentoNaGrade => ({ tipo, inicio, fim, inicioReal, fimReal });
 const d = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
 const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => d(i + 1));

@@ -2,9 +2,12 @@ import type { OpcoesDaPermuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.85.1, Task 2: as opções de troca de um serviço para a Grade (cada serviço do mês, com o motivo de quem não pode). Cenário fictício (D7), dezembro de 2026: escala Ordinário com Pronto (A 08–20, B 20–08),
 // JES (A 08–20), Bioma (diária, A 08–16) e Expediente (A 08–14, sem escala); guarnição ABT com Motorista e Combatente.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escala: string;
 let abt: string;

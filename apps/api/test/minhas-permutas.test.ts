@@ -2,9 +2,12 @@ import type { MinhaPermuta, OpcoesDoPedido } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.86, Task 5: o militar pede a permuta pela Minha escala e o colega aceita ou recusa. Cenário fictício (D7), dezembro de 2026: escala Ordinário com Pronto (A 08–20, B 20–08), JES (pjes, A 08–20)
 // e Bioma (diária, A 08–16); guarnição ABT com Motorista e Combatente. PEIXOTO é quem pede, RAMALHO o colega e LIMA um terceiro; cada teste usa os seus dias.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escala: string;
 let abt: string;

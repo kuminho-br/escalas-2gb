@@ -2,9 +2,12 @@ import type { ConferenciaDaPermuta, EfetivoDoDia, GradeDoMes, Permuta } from 'co
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.85, Task 2: registrar, conferir, autorizar, recusar e desfazer a permuta. Cenário fictício (D7), dezembro de 2026: escala Ordinário com Pronto (A 08–20, B 20–08), JES (pjes, A 08–20)
 // e Bioma (diária, A 08–16); guarnição ABT (Motorista CNH D, 1 vaga; Combatente, 1 a 2 vagas) nas duas faixas. Cada teste usa os seus dias.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 let escala: string;
 let abt: string;

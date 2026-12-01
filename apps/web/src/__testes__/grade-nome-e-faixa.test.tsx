@@ -4,8 +4,11 @@ import type { AfastamentoNaGrade, GradeDoMes, GrupoDaGrade, LinhaDaGrade } from 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TabelaDaGrade } from '@/componentes/grade/TabelaDaGrade';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // A célula do nome, a faixa da equipe, o filtro dos afastados e as equipes (6.70, Task 4). Dados fictícios (D7).
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 const MES = '2026-12';
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));

@@ -3,8 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { formulario, planilha } from './planilha-teste.ts';
+import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.57, Task 2: a planilha das linhas com problema (POST .../importacao/:cadastro?erros=1). Dados fictícios (D7): matrículas 990xxx-x.
+fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+
 let api: ApiDeTeste;
 const hoje = hojeRecife();
 const CAB_PECULIO = ['MATRÍCULA', 'POSTO/GRAD', 'NOME COMPLETO', 'NOME DE GUERRA', 'NASCIMENTO', 'TELEFONE', 'LOTAÇÃO'];
