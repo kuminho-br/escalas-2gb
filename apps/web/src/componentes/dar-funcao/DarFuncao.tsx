@@ -7,7 +7,7 @@ import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { deGravado, inverter, motivoDeNaoCaber, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { cn } from '@/lib/utils';
 import { TrocarOsDois } from './TrocarOsDois';
 
@@ -47,7 +47,7 @@ export function useDarFuncao(): { pego: Pegavel | null } {
 /** "Precisa de CNH D" → "precisa de CNH D": só a primeira letra desce (a sigla da CNH fica). */
 const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const mesmoLugar = (p: Pegavel, a: { guarnicaoId: string; funcaoId: string }) => p.de?.guarnicaoId === a.guarnicaoId && p.de?.funcaoId === a.funcaoId;
-const daFaixa = (p: Pegavel, f: Faixa) => p.escalaId === f.escalaId && p.data === f.data && p.inicio === f.inicio && p.fim === f.fim;
+const daFaixa = daFaixaDoPego;
 
 /**
  * O provedor: guarda quem está pego e cuida do arraste. `aoMudar` relê os dados da tela (a escala mudou enquanto a pessoa mexia).
@@ -112,6 +112,11 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     if (!p) return;
     if (!p.de || !daFaixa(p, f)) {
       if (modoRef.current === 'arrastar') limpar();
+      return;
+    }
+    // o trecho que emenda turnos (6.97): um movimento por alocação, numa operação só; o Desfazer devolve todas
+    if (p.alocacoes) {
+      void executar(p.alocacoes.map((a) => ({ alocacaoId: a.alocacaoId, de: deGravado(p), para: null })), `${p.nome} saiu de ${p.de.lugar} e continua nos turnos, sem função.`);
       return;
     }
     void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: null }], `${p.nome} saiu de ${p.de.lugar} e continua no turno, sem função.`);
@@ -252,7 +257,11 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       {pego && modo === 'tocar' && (
         <div role="status" className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-controle bg-tinta px-4 py-2 text-corpo text-white shadow-por-cima">
           <p className="min-w-0">
-            Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.
+            {pego.soSemFuncao ? (
+              <>Para tirar a função de <b>{pego.nome}</b> dos dois turnos, escolha "Alocados sem função".</>
+            ) : (
+              <>Escolha a vaga para <b>{pego.nome}</b> ({textoFaixa(pego.inicio, pego.fim)}). As vagas onde ele cabe estão acesas.</>
+            )}
           </p>
           {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
@@ -409,7 +418,7 @@ export function AlvoSemFuncao({ escalaId, data, inicio, fim, children, className
       className={cn('rounded-controle data-[estado=cabe]:outline-2 data-[estado=cabe]:-outline-offset-2 data-[estado=cabe]:outline-dashed data-[estado=cabe]:outline-vinho data-[estado=cabe]:bg-vinho/6 data-[sob]:bg-vinho/14', className)}
     >
       {children}
-      {ativo && <p className="px-2 py-1 text-apoio font-medium text-vinho">Solte aqui para tirar a função. Ele continua no turno.</p>}
+      {ativo && <p className="px-2 py-1 text-apoio font-medium text-vinho">{p?.alocacoes ? 'Solte aqui para tirar a função dos dois turnos. Ele continua nos turnos.' : 'Solte aqui para tirar a função. Ele continua no turno.'}</p>}
     </div>
   );
 }

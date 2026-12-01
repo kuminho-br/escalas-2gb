@@ -269,9 +269,10 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(servico()!, 't-jes');
     expect(within(linha).getByText('não marcou')).toHaveClass('text-pendencia');
     expect(within(p).queryByText('Não marcou voluntariado neste horário.')).toBeNull();
-    // outra vaga, em que só o Pronto é possível: a lista do serviço some e a etiqueta também
+    // outra vaga, em que só o Pronto é possível: a lista do serviço some (o nome fica como texto, 6.97) e a etiqueta também
     await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Resgate · Chefe');
     expect(servico()).toBeNull();
+    expect(within(linha).getByText('Pronto')).toBeInTheDocument();
     expect(within(linha).queryByText('não marcou')).toBeNull();
     // de volta à primeira vaga, o serviço volta ao primeiro (Pronto)
     await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'ABT · Combatente');
@@ -279,6 +280,16 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(servico()!, 't-jes');
     await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+  });
+
+  it('com um serviço só, o nome aparece em Adicionar serviço, no lugar do seletor (6.97)', async () => {
+    const cheio: PainelDoDia = { ...PAINEL, opcoes: [opcao({ ...noite, servicos: [pronto('t-b')] })] };
+    const { p } = await abrirAdicionar(cheio);
+    const linha = linhaDe(p, '20h–08h');
+    expect(within(linha).queryByLabelText('Serviço de 20h–08h')).toBeNull();
+    const nome = within(linha).getByText('Pronto');
+    // no mesmo lugar do seletor: na linha de cima, com a faixa e o botão
+    expect(nome.parentElement).toBe(within(linha).getByRole('button', { name: /^Escalar/ }).parentElement);
   });
 
   it('turno com todas as vagas cheias mostra só "Sem guarnição" (Review Focus 3)', async () => {

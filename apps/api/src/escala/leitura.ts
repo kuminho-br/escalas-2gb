@@ -18,6 +18,7 @@ import { diasDasCotas, escaladosDosServicos } from '../cadastros/cota-do-servico
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { ordemDoMes } from './ordem-do-mes.ts';
 import { estadoDoMes } from './estado.ts';
@@ -113,6 +114,12 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
       servico: { id: t.servicoId, nome: t.servico, cor: t.cor }, letra: t.letra, data: a.data, turnoId: a.turno_id, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id,
     }];
   });
+  // 6.97: o serviço numa permuta autorizada leva o número e quem o deixou (como a Grade e o Efetivo do dia)
+  const permutas = await permutasAutorizadas(c, alocacoes.map((a) => a.alocacaoId));
+  for (const a of alocacoes) {
+    const p = permutas.get(a.alocacaoId);
+    if (p) a.permuta = { numero: p.numero, deixou: { posto: p.original.posto, nomeGuerra: p.original.nomeGuerra } };
+  }
   // acúmulos: cada um vira mais um ocupante (na vaga acumulada) do mesmo militar e da mesma alocação
   const acumulos = alocacoes.length
     ? (

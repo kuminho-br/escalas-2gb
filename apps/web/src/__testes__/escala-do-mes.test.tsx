@@ -397,6 +397,27 @@ describe('escala do mês', () => {
     expect(placa).toHaveAttribute('title', 'SD MOTOR, 990001-1, Pronto');
   });
 
+  it('a Escala do mês mostra ⇄, quem saiu riscado e quem entrou, na placa da permuta (6.97)', async () => {
+    const c = card(true, true);
+    c.funcoes[0]!.ocupantes = [{ ...ocupante('MOTOR'), permuta: { numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'SOUZA' } } }];
+    const escala: EscalaDoMes = { ...ESCALA, dias: ESCALA.dias.map((d, i) => (i !== 1 ? d : { ...d, faixas: [faixa(false, c), d.faixas[1]!] })) };
+    api(escala);
+    abrir('/escala-do-mes');
+    const regiao = await screen.findByRole('region', { name: 'Dia 2' });
+    const placa = within(regiao).getAllByText('MOTOR')[0]!.closest('[data-placa]') as HTMLElement;
+    const permuta = placa.querySelector('[data-permuta-de]') as HTMLElement;
+    expect(permuta).not.toBeNull();
+    expect(permuta).toHaveAttribute('title', 'Permuta nº 12/2026');
+    expect(permuta.querySelector('svg')).not.toBeNull();
+    // quem saiu riscado e, ao lado, quem entrou
+    const saiu = within(permuta).getByText('CB SOUZA');
+    expect(saiu.tagName).toBe('S');
+    const entrou = within(permuta).getByText('SD MOTOR');
+    expect(saiu.compareDocumentPosition(entrou) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // a placa sem permuta não tem a linha
+    expect(within(regiao).getAllByText('COMB')[0]!.closest('[data-placa]')!.querySelector('[data-permuta-de]')).toBeNull();
+  });
+
   it('"Ocultar guarnições completas" esconde o dia sem vagas vazias e os cards completos', async () => {
     api();
     abrir('/escala-do-mes');

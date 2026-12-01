@@ -51,10 +51,13 @@ function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando:
       {/* o painel é estreito (380px): em cima a faixa, o serviço e o botão; a vaga, que tem o texto mais longo, ocupa a linha de baixo inteira */}
       <div className="flex items-center gap-2">
         <span className="font-cond text-sm font-semibold">{turno.faixa}</span>
-        {opcao.servicos.length > 1 && (
+        {/* 6.97: o nome do serviço aparece sempre; com mais de um, é o seletor, e com um só, o nome em texto, no mesmo lugar */}
+        {opcao.servicos.length > 1 ? (
           <Selecao aria-label={`Serviço de ${turno.faixa}`} value={turnoId} onChange={(e) => setTurnoEscolhido(e.target.value)} className="w-28 shrink-0">
             {opcao.servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
+        ) : (
+          <span data-nome-do-servico className="min-w-0 truncate text-sm">{servico.nome}</span>
         )}
         {servico.semVoluntariado && <span className="text-xs text-pendencia">não marcou</span>}
         <Button type="button" size="sm" className="ml-auto" aria-label={`Escalar${militar ? ` ${militar}` : ''} às ${turno.faixa}`} disabled={salvando} onClick={() => aoEscolher(opcao, turnoId)}>Escalar</Button>

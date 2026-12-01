@@ -206,20 +206,22 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   });
 
   /**
-   * Dar função arrastando (6.76): um ou dois movimentos no mesmo turno, numa transação só; o Desfazer manda os mesmos movimentos invertidos. 409 com a frase de posição
+   * Dar função arrastando (6.76): de um a quatro movimentos (no mesmo turno; o trecho de quem emenda turnos, 6.97, tem turnos diferentes), numa transação só; o Desfazer manda os mesmos movimentos invertidos. 409 com a frase de posição
    * quando a escala mudou desde que a tela leu; a escala da rodada recusa como o trocar e o remover. Devolve a escala e o mês.
    */
   r.post('/alocacoes/movimentos', async (c) => {
     const corpo = await lerCorpo(c, Movimentos);
     if (!corpo.ok) return corpo.resposta;
     const { movimentos, justificativa } = corpo.dados;
-    const primeira = movimentos[0]!.alocacaoId;
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', primeira);
-    // a que já não existe tem a mesma frase de quando a escala mudou
-    if (!unidadeId) return c.json({ erro: MSG_ESCALA_MUDOU }, 409);
-    const negado = await exigirPapel(c, unidadeId, CADASTRO);
-    if (negado) return negado;
-    if (await daRodadaDaAlocacao(primeira)) return c.json({ erro: MSG_RODADA }, 409);
+    // o pedido pode ter turnos diferentes (o trecho que emenda, 6.97): o nível de cadastro e a rodada valem para CADA alocação, na unidade dela
+    for (const { alocacaoId } of movimentos) {
+      const unidadeId = await unidadeDoRegistro(dep.banco, 'alocacao', alocacaoId);
+      // a que já não existe tem a mesma frase de quando a escala mudou
+      if (!unidadeId) return c.json({ erro: MSG_ESCALA_MUDOU }, 409);
+      const negado = await exigirPapel(c, unidadeId, CADASTRO);
+      if (negado) return negado;
+      if (await daRodadaDaAlocacao(alocacaoId)) return c.json({ erro: MSG_RODADA }, 409);
+    }
     try {
       // cada movimento toca o turno da sua alocação (o mesmo turno, sem repetir)
       const tocar = async (t: Consulta): Promise<Tocado[]> => {
