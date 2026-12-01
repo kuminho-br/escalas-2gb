@@ -15,8 +15,6 @@ import { gerarSenhaProvisoria } from './senha-provisoria.ts';
 
 const MSG_SO_ADMIN = 'Só o administrador dá ou encerra o nível de acesso de administrador.';
 const MSG_SEM_PODER = 'Você só dá e encerra níveis de acesso na sua unidade e nas de baixo.';
-const MSG_SO_ACIMA = 'Só o gestor de uma unidade acima e o administrador dão ou encerram este nível de acesso.';
-const MSG_LATERAL_NA_RAIZ = 'O nível não existe na unidade raiz.';
 const MSG_ADMIN_NA_RAIZ = 'O nível de acesso de administrador só existe na unidade raiz.';
 const MSG_JA_ENCERRADO = 'Este nível de acesso já foi encerrado.';
 const MSG_FIM_ANTES = 'O fim não pode ser antes do início.';
@@ -76,38 +74,28 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
 }
 
 /**
- * O que quem olha pode dar: o administrador, qualquer nível em qualquer unidade; o gestor e o quinto nível, gestor e auxiliar na unidade deles e nas
- * de baixo. O quinto nível (`gestor_lateral`), só o gestor de uma unidade ACIMA da escolhida e o administrador, em qualquer unidade menos a raiz.
+ * O que quem olha pode dar: o administrador, qualquer nível em qualquer unidade; o gestor, gestor e auxiliar administrativo na unidade dele e nas de baixo.
  */
 async function quemPodeDar(c: Consulta, usuarioId: string, hoje: string): Promise<Pick<AcessoDoMilitar, 'papeisQuePodeDar' | 'unidadesParaPapel'>> {
   const vigente = 'pu.desde <= $2 and (pu.ate is null or pu.ate >= $2)';
   const admin = (await c.query<{ ok: boolean }>(`select exists (select 1 from papel_usuario pu where pu.usuario_id = $1 and pu.papel = 'administrador' and ${vigente}) as ok`, [usuarioId, hoje])).rows[0]!.ok;
   const papeisQuePodeDar: Papel[] = [];
   let filtro = '';
-  // a unidade aceita o quinto nível: não é a raiz e, fora o administrador, o gestor dela está numa unidade acima
-  let aceitaLateral = 'u.mae_id is not null';
-  if (admin) papeisQuePodeDar.push('administrador', 'gestor', 'gestor_lateral', 'escalante');
+  if (admin) papeisQuePodeDar.push('administrador', 'gestor', 'escalante');
   else {
-    const gestao = (await c.query<{ ok: boolean; acima: boolean }>(
-      `select exists (select 1 from papel_usuario pu where pu.usuario_id = $1 and pu.papel in ('gestor', 'gestor_lateral') and ${vigente}) as ok,
-              exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id
-                        join unidade d on a.caminho @> d.caminho and a.id <> d.id and (d.ate is null or d.ate >= $2::date)
-                       where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente}) as acima`,
-      [usuarioId, hoje],
-    )).rows[0]!;
-    if (!gestao.ok) return { papeisQuePodeDar: [], unidadesParaPapel: [] };
-    papeisQuePodeDar.push('gestor', ...(gestao.acima ? (['gestor_lateral'] as const) : []), 'escalante');
-    filtro = `and exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id where pu.usuario_id = $1 and pu.papel in ('gestor', 'gestor_lateral') and ${vigente} and a.caminho @> u.caminho)`;
-    aceitaLateral = `exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente} and a.caminho @> u.caminho and a.id <> u.id)`;
+    const gestor = (await c.query<{ ok: boolean }>(`select exists (select 1 from papel_usuario pu where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente}) as ok`, [usuarioId, hoje])).rows[0]!.ok;
+    if (!gestor) return { papeisQuePodeDar: [], unidadesParaPapel: [] };
+    papeisQuePodeDar.push('gestor', 'escalante');
+    filtro = `and exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente} and a.caminho @> u.caminho)`;
   }
-  const { rows } = await c.query<{ id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null; aceita_lateral: boolean }>(
-    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel, ${aceitaLateral} as aceita_lateral
+  const { rows } = await c.query<{ id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null }>(
+    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel
        from unidade u where (u.ate is null or u.ate >= $2::date) and $1::uuid is not null ${filtro} order by u.caminho`,
     [usuarioId, hoje],
   );
   // o rótulo da unidade é o mesmo da lotação do militar (as marcas do tipo)
   const rotulos = await rotuloDaLotacao(c, rows.map((u) => u.id), hoje);
-  return { papeisQuePodeDar, unidadesParaPapel: rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, rotulo: rotulos.get(u.id) ?? u.sigla, aceitaLateral: u.aceita_lateral })) };
+  return { papeisQuePodeDar, unidadesParaPapel: rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, rotulo: rotulos.get(u.id) ?? u.sigla })) };
 }
 
 /** O acesso do militar, com o que quem pede pode dar. */
@@ -127,11 +115,6 @@ async function podeNaUnidade(c: Consulta, usuarioId: string, papel: Papel, unida
   if (papel === 'administrador') {
     const raiz = (await c.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
     return (await temPapel(c, usuarioId, raiz, ['administrador'], hoje)) ? null : MSG_SO_ADMIN;
-  }
-  if (papel === 'gestor_lateral') {
-    // quem dá é o gestor de uma unidade ACIMA da escolhida, ou o administrador; o quinto nível não dá o próprio nível a outra pessoa
-    if (await temPapel(c, usuarioId, unidadeId, ['administrador'], hoje)) return null;
-    return (await temPapelAcima(c, usuarioId, unidadeId, ['gestor'], hoje)) ? null : MSG_SO_ACIMA;
   }
   return (await temPapel(c, usuarioId, unidadeId, GESTAO, hoje)) ? null : MSG_SEM_PODER;
 }
@@ -257,7 +240,6 @@ export function rotasAcesso(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
     if (sem) return c.json({ erro: sem }, 403);
     if (unidade.extinta) return c.json({ erro: MSG_UNIDADE_EXTINTA, campos: { unidadeId: MSG_UNIDADE_EXTINTA } }, 400);
     if (d.papel === 'administrador' && unidade.mae_id !== null) return c.json({ erro: MSG_ADMIN_NA_RAIZ, campos: { unidadeId: MSG_ADMIN_NA_RAIZ } }, 400);
-    if (d.papel === 'gestor_lateral' && unidade.mae_id === null) return c.json({ erro: MSG_LATERAL_NA_RAIZ, campos: { unidadeId: MSG_LATERAL_NA_RAIZ } }, 400);
     let gravou: boolean;
     try {
       gravou = await comUsuario(banco, c.get('usuarioId'), async (tx) => {
@@ -293,11 +275,11 @@ export function rotasAcesso(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
     // um "até" no futuro ainda deixa encerrar antes da data (o fim passa a ser o dia escolhido); um que já passou, ou que ia durar menos, não
     if (p.ate !== null && (p.ate <= hojeRecife() || corpo.dados.ate > p.ate)) return c.json({ erro: MSG_JA_ENCERRADO }, 409);
     if (corpo.dados.ate < p.desde) return c.json({ erro: MSG_ATE_ANTES, campos: { ate: MSG_ATE_ANTES } }, 400);
-    // ninguém encerra o próprio último nível de gestão, de gestor ou do quinto nível (o administrador pode)
-    if (p.usuario_id === quem && (p.papel === 'gestor' || p.papel === 'gestor_lateral')) {
+    // ninguém encerra o próprio último nível de gestor (o administrador pode)
+    if (p.usuario_id === quem && p.papel === 'gestor') {
       const hoje = hojeRecife();
       const outros = (await banco.query<{ gestor: boolean; admin: boolean }>(
-        `select exists (select 1 from papel_usuario where usuario_id = $1 and papel in ('gestor', 'gestor_lateral') and id <> $3 and desde <= $2 and (ate is null or ate >= $2)) as gestor,
+        `select exists (select 1 from papel_usuario where usuario_id = $1 and papel = 'gestor' and id <> $3 and desde <= $2 and (ate is null or ate >= $2)) as gestor,
                 exists (select 1 from papel_usuario where usuario_id = $1 and papel = 'administrador' and desde <= $2 and (ate is null or ate >= $2)) as admin`,
         [quem, hoje, papelId],
       )).rows[0]!;

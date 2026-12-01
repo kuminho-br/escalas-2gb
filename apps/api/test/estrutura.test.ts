@@ -36,7 +36,7 @@ beforeAll(async () => {
   ({ da, divOp } = await divisoesDoGb(api));
   sb1 = api.ids.secao;
   gestorSecao = await entrarComo(api, { matricula: '990761-1', nome: 'GESTORSEC', nivel: { papel: 'gestor', unidadeId: sb1 } });
-  lateral = await entrarComo(api, { matricula: '990762-2', nome: 'LATERAL', nivel: { papel: 'gestor_lateral', unidadeId: divOp } });
+  lateral = await entrarComo(api, { matricula: '990762-2', nome: 'LATERAL', nivel: { papel: 'gestor', unidadeId: divOp } });
   outroGb = await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '9º GB', nome: '9º Grupamento', mae_id: api.ids.raiz, desde: '2026-11-01' });
   secaoDeFora = await nova('9ª SB', outroGb);
 });
@@ -188,7 +188,7 @@ describe('renomear e mover', () => {
     expect(await maeDe(mover)).toBe(divOp);
     expect(await caminhoDe(filhaDela)).toContain(await caminhoDe(mover));
     expect(await ultimaAuditoria(mover)).toEqual({ usuario: api.usuarios.gestorGb, acao: 'update' });
-    // o nível lateral na DivOp passa a editar a unidade que entrou nela
+    // o gestor da DivOp passa a editar a unidade que entrou nela
     expect((await lateral.pedir('GET', `/api/estrutura?raiz=${mover}`)).status).toBe(200);
     expect((await lateral.pedir('PATCH', `/api/unidades/${mover}`, { nome: 'Movida' })).status).toBe(200);
   });
@@ -259,28 +259,18 @@ describe('renomear e mover', () => {
     expect((await alterar(dentro, { maeId: outroGb }, 'admin')).status).toBe(200);
   });
 
-  it('o aviso antes de mover diz quem passa a alcançar, quem deixa, quem passa a ver, o que herda e as irmãs novas', async () => {
+  it('o aviso antes de mover diz quem passa a alcançar, quem deixa, o que herda e as irmãs novas', async () => {
     const mover = await nova('EFEITO', api.ids.gb);
     await inserir(api.banco, 'feriado', { unidade_id: divOp, data: '2026-12-08', descricao: 'Feriado da DivOp' });
     const r = await efeito(mover, divOp);
     expect(r.status).toBe(200);
     const e: EfeitoDeMover = await r.json();
-    expect(e.passamAAlcancar).toEqual([{ nome: 'SD LATERAL', papel: 'gestor_lateral', unidadeSigla: 'DivOp' }]);
+    expect(e.passamAAlcancar).toEqual([{ nome: 'SD LATERAL', papel: 'gestor', unidadeSigla: 'DivOp' }]);
     expect(e.deixamDeAlcancar).toEqual([]);
-    // ele já a alcança por cima: não é "deixa de ver"
-    expect(e.deixamDeVer).toEqual([]);
-    expect(e.passamAVer).toEqual([]);
     expect(e.passaAHerdar).toEqual([{ unidadeSigla: 'DivOp', parametros: 0, feriados: 1, funcoes: 0 }]);
     expect(e.deixaDeHerdar).toEqual([]);
     await nova('EFEITO-F', divOp);
     expect((await (await efeito(mover, divOp)).json()).irmasNovas).toContain('EFEITO-F');
-    // sair do lado do nível lateral: ele a via como irmã, e deixa de ver
-    const emDa = (await (await efeito(mover, da)).json()) as EfeitoDeMover;
-    expect(emDa.deixamDeVer).toEqual([{ nome: 'SD LATERAL', papel: 'gestor_lateral', unidadeSigla: 'DivOp' }]);
-    // e quem estava longe e vira irmã dele passa a ver
-    const naDa = await nova('EFEITO-DA', da);
-    const voltando = (await (await efeito(naDa, api.ids.gb)).json()) as EfeitoDeMover;
-    expect(voltando.passamAVer).toEqual([{ nome: 'SD LATERAL', papel: 'gestor_lateral', unidadeSigla: 'DivOp' }]);
     // a mesma conta vale para o destino fora da árvore de quem pergunta: 403
     expect((await efeito(mover, outroGb)).status).toBe(403);
     expect((await efeito(mover, divOp, 'escalante')).status).toBe(403);

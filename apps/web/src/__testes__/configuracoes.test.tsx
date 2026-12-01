@@ -593,13 +593,12 @@ describe('meta de ativação', () => {
 
 describe('configurações: quem vê o quê (6.11)', () => {
   const ADMIN = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador' as const, unidadeId: 'raiz', unidadeSigla: 'CBMPE' }] };
-  const CHEFE = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor_lateral' as const, unidadeId: 'u-divop', unidadeSigla: 'DivOp' }] };
-  // a borda inicial da spec: [todos, oficial, quinto nível]
-  const MARCAS: [Borda[number]['bloco'], boolean, boolean, boolean][] = [
-    ['identificacao', true, true, true], ['contato', false, true, true], ['situacao', false, true, true], ['afastamentos', false, true, true],
-    ['dados_da_escala', false, true, true], ['comportamento', false, false, true], ['escala_em_montagem', false, false, true],
+  // a borda inicial da spec: [todos, oficial]
+  const MARCAS: [Borda[number]['bloco'], boolean, boolean][] = [
+    ['identificacao', true, true], ['contato', false, true], ['situacao', false, true], ['afastamentos', false, true],
+    ['dados_da_escala', false, true], ['comportamento', false, false], ['escala_em_montagem', false, false],
   ];
-  const BORDA: Borda = MARCAS.map(([bloco, todos, oficial, gestorLateral]) => ({ bloco, todos, oficial, gestorLateral }));
+  const BORDA: Borda = MARCAS.map(([bloco, todos, oficial]) => ({ bloco, todos, oficial }));
   const quadro = (id: string, sigla: string, nome: string, oficial: boolean): Quadro => ({ id, sigla, nome, postoGradIds: [], oficial });
   const QUADROS = [quadro('q-qoc', 'QOC', 'Quadro de Oficiais Combatentes', true), quadro('q-qoa', 'QOA', 'Quadro de Oficiais da Administração', true), quadro('q-qbmg', 'QBMG', 'Qualificação Bombeiro Militar Geral', false)];
   const comBorda = (extra: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = ADMIN) =>
@@ -608,7 +607,7 @@ describe('configurações: quem vê o quê (6.11)', () => {
   const NOMES = ['Identificação', 'Contato', 'Situação', 'Afastamentos', 'Dados da escala', 'Comportamento', 'Escala em montagem'];
 
   it('a aba só aparece para o administrador', async () => {
-    for (const [eu, aparece] of [[EU_EXEMPLO, false], [GESTOR, false], [CHEFE, false], [ADMIN, true]] as const) {
+    for (const [eu, aparece] of [[EU_EXEMPLO, false], [GESTOR, false], [ADMIN, true]] as const) {
       comBorda({}, eu);
       abrir('/configuracoes');
       await screen.findByRole('tab', { name: 'Minhas preferências' });
@@ -617,19 +616,18 @@ describe('configurações: quem vê o quê (6.11)', () => {
     }
   });
 
-  it('mostra os sete blocos e as três camadas, com as marcas da borda', async () => {
+  it('mostra os sete blocos e as duas camadas, com as marcas da borda', async () => {
     comBorda();
     abrir('/configuracoes?aba=quem-ve-o-que');
     const tabela = await screen.findByRole('table');
     expect(within(tabela).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
-      'Bloco', 'Todostodo militar com conta', 'Oficialquem está num quadro de oficiais', 'Coordenadornas unidades irmãs',
+      'Bloco', 'Todostodo militar com conta', 'Oficialquem está num quadro de oficiais',
     ]);
     const linhas = within(tabela).getAllByRole('row').slice(1);
     expect(linhas.map((l) => within(l).getAllByRole('rowheader')[0]!.querySelector('span')?.textContent)).toEqual(NOMES);
-    for (const [i, [, todos, oficial, chefe]] of MARCAS.entries()) {
+    for (const [i, [, todos, oficial]] of MARCAS.entries()) {
       expect(marca(NOMES[i]!, 'Todos').checked, `${NOMES[i]}/Todos`).toBe(todos);
       expect(marca(NOMES[i]!, 'Oficial').checked, `${NOMES[i]}/Oficial`).toBe(oficial);
-      expect(marca(NOMES[i]!, 'Coordenador').checked, `${NOMES[i]}/Chefe`).toBe(chefe);
     }
     // o que cada bloco tem fica escrito sob o nome
     expect(within(tabela).getByText('Telefone e e-mail')).toBeInTheDocument();
@@ -647,15 +645,14 @@ describe('configurações: quem vê o quê (6.11)', () => {
     expect(screen.getByText(/A identificação de “Todos” fica sempre marcada/)).toBeInTheDocument();
   });
 
-  it('marcar "Todos" marca e trava as outras duas; desmarcar solta, e as marcas ficam', async () => {
+  it('marcar "Todos" marca e trava o Oficial; desmarcar solta, e as marcas ficam', async () => {
     comBorda();
     abrir('/configuracoes?aba=quem-ve-o-que');
     await screen.findByRole('table');
     expect(marca('Comportamento', 'Oficial')).not.toBeChecked();
     await userEvent.click(marca('Comportamento', 'Todos'));
-    for (const camada of ['Todos', 'Oficial', 'Coordenador']) expect(marca('Comportamento', camada), camada).toBeChecked();
+    for (const camada of ['Todos', 'Oficial']) expect(marca('Comportamento', camada), camada).toBeChecked();
     expect(marca('Comportamento', 'Oficial')).toBeDisabled();
-    expect(marca('Comportamento', 'Coordenador')).toBeDisabled();
     // as outras linhas não mudam
     expect(marca('Contato', 'Todos')).not.toBeChecked();
     expect(marca('Contato', 'Oficial')).toBeEnabled();
@@ -675,12 +672,12 @@ describe('configurações: quem vê o quê (6.11)', () => {
     await userEvent.click(marca('Afastamentos', 'Oficial'));
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/visao')).toEqual(BORDA.map((l) => (l.bloco === 'contato' ? { ...l, todos: true, oficial: true, gestorLateral: true } : l.bloco === 'afastamentos' ? { ...l, oficial: false } : l))));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/visao')).toEqual(BORDA.map((l) => (l.bloco === 'contato' ? { ...l, todos: true, oficial: true } : l.bloco === 'afastamentos' ? { ...l, oficial: false } : l))));
     expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
   });
 
   it('a confirmação "Alterações salvas." continua na tela depois que a borda nova volta do servidor (a tabela recomeça com ela)', async () => {
-    const nova = BORDA.map((l) => (l.bloco === 'contato' ? { ...l, todos: true, oficial: true, gestorLateral: true } : l));
+    const nova = BORDA.map((l) => (l.bloco === 'contato' ? { ...l, todos: true, oficial: true } : l));
     const doServidor = { status: 200, corpo: BORDA as unknown };
     const f = comBorda({ 'GET /api/visao': doServidor, 'PUT /api/visao': { status: 200, corpo: nova } });
     abrir('/configuracoes?aba=quem-ve-o-que');

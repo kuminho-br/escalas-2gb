@@ -98,7 +98,7 @@ beforeAll(async () => {
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: vinculos })).status).toBe(200);
   for (let n = 1; n <= 20; n++) await criarMilitar(`M${n}`);
   await criarMilitar('MOT', ['D']);
-  coordenador = await entrarComo(api, { matricula: '990971-1', nome: 'COORDENADOR', nivel: { papel: 'gestor_lateral', unidadeId: api.ids.secao } });
+  coordenador = await entrarComo(api, { matricula: '990971-1', nome: 'COORDENADOR', nivel: { papel: 'gestor', unidadeId: api.ids.secao } });
   agora(15, 12);
 });
 afterAll(async () => {

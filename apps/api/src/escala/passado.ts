@@ -1,4 +1,4 @@
-// O passado de uma escala que não é rascunho (fases 7.3 e 7.3.1): um turno que já começou só é alterado por gestor, coordenador ou administrador, com justificativa, e a mudança
+// O passado de uma escala que não é rascunho (fases 7.3 e 7.3.1): um turno que já começou só é alterado por gestor ou administrador, com justificativa, e a mudança
 // fica no registro (`registro_de_alteracao`); numa escala remessada, qualquer turno só o administrador altera. Escala em rascunho (sem linha em `escala_estado`), alocação sem escala
 // (o expediente da pré-escala) e a rodada dos oficiais ficam fora. A mudança numa escala publicada ou retificada também a põe em retificação, na mesma transação.
 import { Justificativa } from 'contratos';
@@ -51,7 +51,7 @@ export type Retificar = { escalaId: string; mes: string };
 
 /**
  * A trava do passado, por escala e mês tocados, conforme o estado: em **rascunho** nada trava nem se registra; em **prévia, publicada e retificada**, o turno que já começou só passa
- * gestor, coordenador ou administrador da unidade (senão `Proibida`, 403), com justificativa de pelo menos 10 letras (senão `SemJustificativa`, 400); em **remessada**, qualquer turno,
+ * gestor ou administrador da unidade (senão `Proibida`, 403), com justificativa de pelo menos 10 letras (senão `SemJustificativa`, 400); em **remessada**, qualquer turno,
  * passado ou futuro, só passa o administrador (`Proibida`), também com justificativa. Devolve a justificativa e TODOS os turnos tocados das escalas travadas (a troca entre um turno que
  * começou e um que não começou vale inteira, e o registro cobre os dois lados) e quais escalas a mudança põe em retificação (as tocadas que estão publicadas ou retificadas).
  */

@@ -9,7 +9,6 @@ import { formulario, planilha } from './planilha-teste.ts';
 // Dados fictícios (D7).
 let api: ApiDeTeste;
 let postoSd: string;
-let lateralNaSecao: Pessoa;
 let sb2: string;
 let sb3: string;
 let sbEmDivisao: string;
@@ -30,7 +29,6 @@ beforeAll(async () => {
   const da = await idDe('DA');
   sbEmDivisao = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SB-DA-1', nome: 'Seção da DA 1', mae_id: da, desde: '2026-11-01' });
   await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SB-DA-2', nome: 'Seção da DA 2', mae_id: da, desde: '2026-11-01' });
-  lateralNaSecao = await entrarComo(api, { matricula: '990795-5', nome: 'LATSEC', nivel: { papel: 'gestor_lateral', unidadeId: sbEmDivisao } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -101,21 +99,5 @@ describe('lotar um militar em qualquer unidade', () => {
     const repetidas = lista.filter((u) => u.sigla === '1ª SB');
     expect(repetidas.length).toBeGreaterThanOrEqual(2);
     expect(new Set(repetidas.map((u) => u.maeId)).size).toBe(repetidas.length);
-  });
-});
-
-describe('o quinto nível numa seção', () => {
-  it('vê as seções irmãs e o que há abaixo delas, edita a sua, e não alcança irmãs de outra unidade de cima', async () => {
-    const [irma] = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'SB-DA-2'")).rows;
-    // a irmã (outra seção da mesma divisão): só para consulta
-    expect((await lateralNaSecao.pedir('GET', `/api/unidades/${irma!.id}/grade/${mes}`)).status).toBe(200);
-    expect((await lateralNaSecao.pedir('GET', `/api/unidades/${irma!.id}/militares?mes=${mes}`)).status).toBe(403);
-    // a seção dele, ele edita como gestor
-    expect((await lateralNaSecao.pedir('GET', `/api/unidades/${sbEmDivisao}/militares?mes=${mes}`)).status).toBe(200);
-    // uma seção direto no grupamento não é irmã (a unidade de cima é outra)
-    expect((await lateralNaSecao.pedir('GET', `/api/unidades/${sb3}/grade/${mes}`)).status).toBe(403);
-    // o quinto nível na raiz não existe
-    const naRaiz = await api.pedir('admin', 'POST', `/api/militares/${lateralNaSecao.militarId}/papeis`, { papel: 'gestor_lateral', unidadeId: api.ids.raiz, desde: `${mes}-01` });
-    expect(naRaiz.status).toBe(400);
   });
 });

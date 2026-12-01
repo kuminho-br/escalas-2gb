@@ -143,9 +143,6 @@ export type EfeitoDeMover = {
   passamAAlcancar: PessoaNoEfeito[];
   /** Quem deixa de alcançá-la. */
   deixamDeAlcancar: PessoaNoEfeito[];
-  /** Quem tem o quinto nível numa irmã nova (passa a ver a unidade, sem editar) e numa irmã antiga (deixa de ver). */
-  passamAVer: PessoaNoEfeito[];
-  deixamDeVer: PessoaNoEfeito[];
   /** O que ela deixa de herdar e o que passa a herdar. */
   deixaDeHerdar: HerancaDaUnidade[];
   passaAHerdar: HerancaDaUnidade[];

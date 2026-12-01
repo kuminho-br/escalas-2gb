@@ -33,8 +33,8 @@ const ARVORE: NoDaArvore = no('u-gb', '2º GB', '2º Grupamento de Bombeiros', '
   ],
 });
 const EFEITO: EfeitoDeMover = {
-  passamAAlcancar: [{ nome: 'SD LATERAL', papel: 'gestor_lateral', unidadeSigla: 'DivOp' }],
-  deixamDeAlcancar: [], passamAVer: [], deixamDeVer: [{ nome: 'CB FULANO', papel: 'gestor_lateral', unidadeSigla: 'DA' }],
+  passamAAlcancar: [{ nome: 'SD LATERAL', papel: 'gestor', unidadeSigla: 'DivOp' }],
+  deixamDeAlcancar: [{ nome: 'CB FULANO', papel: 'gestor', unidadeSigla: 'DA' }],
   deixaDeHerdar: [], passaAHerdar: [{ unidadeSigla: 'DivOp', parametros: 0, feriados: 1, funcoes: 0 }], irmasNovas: ['4ª SB'],
 };
 
@@ -227,9 +227,9 @@ describe('mover para… (6.25)', () => {
     await userEvent.click(within(janela).getByRole('treeitem', { name: /^DivOp/ }));
     const efeito = await within(janela).findByLabelText('O que muda');
     expect(within(efeito).getByText('Passam a alcançar a unidade')).toBeInTheDocument();
-    expect(within(efeito).getByText('SD LATERAL, Coordenador em DivOp')).toBeInTheDocument();
-    expect(within(efeito).getByText('Deixam de ver a unidade')).toBeInTheDocument();
-    expect(within(efeito).getByText('CB FULANO, Coordenador em DA')).toBeInTheDocument();
+    expect(within(efeito).getByText('SD LATERAL, Gestor em DivOp')).toBeInTheDocument();
+    expect(within(efeito).getByText('Deixam de alcançar a unidade')).toBeInTheDocument();
+    expect(within(efeito).getByText('CB FULANO, Gestor em DA')).toBeInTheDocument();
     expect(within(efeito).getByText('DivOp: 1 feriados')).toBeInTheDocument();
     expect(within(efeito).getByText('4ª SB')).toBeInTheDocument();
     // só o "Mover" grava

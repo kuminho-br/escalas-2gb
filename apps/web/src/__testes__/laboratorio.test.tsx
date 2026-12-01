@@ -9,7 +9,6 @@ import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 const PERFIS = [
   { perfilId: 'p-adm', nome: 'Administrador de teste', nivel: 'administrador' },
   { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor' },
-  { perfilId: 'p-quinto', nome: 'Quinto nível de teste', nivel: 'gestor_lateral' },
   { perfilId: 'p-aux', nome: 'Auxiliar administrativo de teste', nivel: 'escalante' },
   { perfilId: 'p-mil', nome: 'Militar de teste', nivel: 'militar' },
 ];

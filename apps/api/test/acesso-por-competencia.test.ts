@@ -11,7 +11,7 @@ const FRASE = 'Você não cuida do Pecúlio deste militar.';
 let sb2: string;
 let da: string;
 let divOp: string;
-const u = {} as Record<'comum' | 'escSb2' | 'lateralSb1' | 'gestorRaiz' | 'escRaiz', Pessoa>;
+const u = {} as Record<'comum' | 'escSb2' | 'gestorRaiz' | 'escRaiz', Pessoa>;
 let militarSb1: string;
 let militarSb2: string;
 let seq = 0;
@@ -34,7 +34,6 @@ beforeAll(async () => {
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   u.comum = await entrarComo(api, { matricula: '100711-1', nome: 'COMUMX' });
   u.escSb2 = await entrarComo(api, { matricula: '100712-2', nome: 'ESCSB2', nivel: { papel: 'escalante', unidadeId: sb2 } });
-  u.lateralSb1 = await entrarComo(api, { matricula: '100713-3', nome: 'LATERALSB1', nivel: { papel: 'gestor_lateral', unidadeId: api.ids.secao } });
   u.gestorRaiz = await entrarComo(api, { matricula: '100714-4', nome: 'GESTORRAIZ', nivel: { papel: 'gestor', unidadeId: api.ids.raiz } });
   u.escRaiz = await entrarComo(api, { matricula: '100715-5', nome: 'ESCRAIZ', nivel: { papel: 'escalante', unidadeId: api.ids.raiz } });
   militarSb1 = await novoMilitar(api.ids.secao);
@@ -48,7 +47,7 @@ describe('o acesso ao Pecúlio pela competência', () => {
   it('ninguém dos perfis perde acesso que tinha: a tabela da regra antiga cabe na nova, e a única diferença é o nível na própria unidade (decisão 5)', async () => {
     const pessoas: [string, string][] = [
       ['administrador', api.usuarios.admin], ['gestor do 2º GB', api.usuarios.gestorGb], ['escalante da 1ª SB', api.usuarios.escalante], ['sem nível', api.usuarios.semPapel],
-      ['sem nível (b)', u.comum.usuarioId], ['escalante da 2ª SB', u.escSb2.usuarioId], ['quinto nível da 1ª SB', u.lateralSb1.usuarioId], ['gestor da raiz', u.gestorRaiz.usuarioId], ['escalante da raiz', u.escRaiz.usuarioId],
+      ['sem nível (b)', u.comum.usuarioId], ['escalante da 2ª SB', u.escSb2.usuarioId], ['gestor da raiz', u.gestorRaiz.usuarioId], ['escalante da raiz', u.escRaiz.usuarioId],
     ];
     const unidades = [api.ids.raiz, api.ids.gb, api.ids.secao, sb2, da, divOp];
     let ganhos = 0;
@@ -67,8 +66,8 @@ describe('o acesso ao Pecúlio pela competência', () => {
         }
       }
     }
-    // ganham a própria unidade: o gestor do 2º GB (o 2º GB), o escalante da 1ª SB e o quinto nível dela (a 1ª SB) e o escalante da 2ª SB (a 2ª SB); na raiz o nível já valia
-    expect(ganhos).toBe(4);
+    // ganham a própria unidade: o gestor do 2º GB (o 2º GB), o escalante da 1ª SB (a 1ª SB) e o escalante da 2ª SB (a 2ª SB); na raiz o nível já valia
+    expect(ganhos).toBe(3);
   });
 
   it('o militar vale pela unidade da lotação dele; sem lotação, só o administrador', async () => {

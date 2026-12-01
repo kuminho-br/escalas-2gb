@@ -48,18 +48,22 @@ export async function prepararPapelDoEspelho(c: Consulta): Promise<void> {
   `);
 }
 
-type Nivel = 'administrador' | 'gestor' | 'gestor_lateral' | 'escalante' | 'militar';
+type Nivel = 'administrador' | 'gestor' | 'escalante' | 'militar';
 
 /** Os usuários de teste, um por nível de acesso. Nomes e matrículas fictícios; ninguém entra com eles, a 6.59 injeta a sessão. Também fazem parte da carga que o `separar-teste` reconhece. */
 export const PERFIS_DE_TESTE: { id: string; nome: string; nivel: Nivel; unidade: string | null; posto: string; matricula: string; guerra: string; email: string }[] = [
   { id: '00000000-0000-4000-8000-0000000000a1', nome: 'Administrador de teste', nivel: 'administrador', unidade: null, posto: 'CAP', matricula: '100101-1', guerra: 'TESTE ADM', email: 'administrador@laboratorio.invalid' },
   { id: '00000000-0000-4000-8000-0000000000a2', nome: 'Gestor de teste', nivel: 'gestor', unidade: '2º GB', posto: 'MAJ', matricula: '100102-2', guerra: 'TESTE GESTOR', email: 'gestor@laboratorio.invalid' },
-  { id: '00000000-0000-4000-8000-0000000000a3', nome: 'Quinto nível de teste', nivel: 'gestor_lateral', unidade: '1ª SB', posto: '1º TEN', matricula: '100103-3', guerra: 'TESTE QUINTO', email: 'quinto-nivel@laboratorio.invalid' },
   { id: '00000000-0000-4000-8000-0000000000a4', nome: 'Auxiliar administrativo de teste', nivel: 'escalante', unidade: '1ª SB', posto: 'ST', matricula: '100104-4', guerra: 'TESTE AUX', email: 'auxiliar@laboratorio.invalid' },
   { id: '00000000-0000-4000-8000-0000000000a5', nome: 'Militar de teste', nivel: 'militar', unidade: null, posto: 'SD', matricula: '100105-5', guerra: 'TESTE MILITAR', email: 'militar@laboratorio.invalid' },
 ];
 
-/** Cria os cinco usuários de teste que ainda faltam, lotados na 1ª SB e com o nível dado. Devolve quantos existem. */
+/**
+ * O perfil que já existiu e saiu (o "Quinto nível de teste", 6.94): um espelho carregado antes ainda tem o militar dele, e a separação de teste o reconhece como carga. Não vira perfil nem é criado de novo.
+ */
+export const PERFIS_APOSENTADOS: { matricula: string; guerra: string }[] = [{ matricula: '100103-3', guerra: 'TESTE QUINTO' }];
+
+/** Cria os quatro usuários de teste que ainda faltam, lotados na 1ª SB e com o nível dado. Devolve quantos existem. */
 async function criarPerfisDeTeste(tx: Consulta, mes: string): Promise<number> {
   const secao = (await tx.query<{ id: string }>("select id from unidade where sigla = '1ª SB'")).rows[0]?.id;
   if (!secao) throw new Error('Unidade 1ª SB não encontrada no espelho.');
@@ -88,11 +92,12 @@ async function criarPerfisDeTeste(tx: Consulta, mes: string): Promise<number> {
       );
     }
   }
-  return (await tx.query<{ n: number }>("select count(*)::int as n from usuario where email like '%@laboratorio.invalid'")).rows[0]!.n;
+  // só os perfis de hoje: um espelho antigo ainda tem o "Quinto nível de teste", que não conta
+  return (await tx.query<{ n: number }>('select count(*)::int as n from usuario where id = any($1::uuid[])', [PERFIS_DE_TESTE.map((p) => p.id)])).rows[0]!.n;
 }
 
 /**
- * A carga do espelho: os militares fictícios (a mesma carga de exemplo de sempre) e os cinco usuários de teste, tudo no `laboratorio` e tudo marcado como teste (`de_teste`).
+ * A carga do espelho: os militares fictícios (a mesma carga de exemplo de sempre) e os quatro usuários de teste, tudo no `laboratorio` e tudo marcado como teste (`de_teste`).
  * Recusa se o espelho não existir: sem ele o `search_path` cairia no `public`, e a carga fictícia nunca vai para o real. Repetível: não duplica.
  */
 export async function cargaDoEspelho(banco: Banco, mes: string): Promise<{ militares: number; perfis: number }> {
@@ -116,7 +121,7 @@ export async function cargaDoEspelhoEm(tx: Consulta, mes: string): Promise<{ mil
 export interface PerfilDeTeste {
   usuarioId: string;
   nome: string;
-  /** o nível de acesso: `administrador`, `gestor`, `gestor_lateral`, `escalante` ou `militar` (militar comum, sem nível) */
+  /** o nível de acesso: `administrador`, `gestor`, `escalante` ou `militar` (militar comum, sem nível) */
   nivel: string;
 }
 
@@ -126,8 +131,8 @@ export async function perfisDeTeste(c: Consulta): Promise<PerfilDeTeste[]> {
     `select u.id as "usuarioId", u.nome, coalesce(p.papel, 'militar') as nivel
        from ${SCHEMA_ESPELHO}.usuario u left join ${SCHEMA_ESPELHO}.papel_usuario p on p.usuario_id = u.id
       where u.id = any($1::uuid[])
-      order by array_position(array['administrador', 'gestor', 'gestor_lateral', 'escalante', 'militar']::text[], coalesce(p.papel, 'militar')), u.nome`,
-    // só os cinco perfis (os ids são fixos): um usuário a mais no espelho não vira perfil
+      order by array_position(array['administrador', 'gestor', 'escalante', 'militar']::text[], coalesce(p.papel, 'militar')), u.nome`,
+    // só os quatro perfis (os ids são fixos): um usuário a mais no espelho não vira perfil
     [PERFIS_DE_TESTE.map((p) => p.id)],
   );
   return rows;

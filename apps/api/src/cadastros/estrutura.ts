@@ -1,5 +1,5 @@
 // A árvore de unidades (entrega 6.25): genérica e editável. Toda unidade se comporta igual, qualquer que seja o tipo (o tipo é só um nome).
-// Quem edita: o administrador, tudo; o gestor (e o quinto nível, que edita como gestor) cria unidades abaixo da sua e das de baixo, renomeia a sua e
+// Quem edita: o administrador, tudo; o gestor cria unidades abaixo da sua e das de baixo, renomeia a sua e
 // as de baixo, e move, extingue e exclui só as de baixo, nunca a própria. Mover muda na hora quem alcança a unidade, porque o acesso é conferido
 // pelo caminho da unidade a cada pedido. Toda mudança passa por `comUsuario`: a auditoria registra quem fez.
 import {
@@ -166,7 +166,7 @@ async function conferirMovimento(c: Context<AmbienteApi>, un: UnidadeBasica, des
 }
 
 type Entrada = { usuario: string; nome: string; papel: Papel; sigla: string; nivel: number };
-const PRECEDENCIA: Papel[] = ['administrador', 'gestor', 'gestor_lateral', 'escalante'];
+const PRECEDENCIA: Papel[] = ['administrador', 'gestor', 'escalante'];
 
 /** Quem tem nível de acesso (vigente hoje) nas unidades da lista, uma entrada por pessoa (o nível mais alto, e o mais perto da raiz). */
 async function pessoasCom(c: Consulta, hoje: string, filtro: string, params: unknown[], papeis: Papel[]): Promise<Map<string, Entrada>> {
@@ -205,13 +205,6 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
   const acimaDepois = 'a.caminho @> (select caminho from unidade where id = $3)';
   const alcancavamAntes = await pessoasCom(c, hoje, acimaDelaHoje, [un.id], CADASTRO);
   const alcancamDepois = await pessoasCom(c, hoje, acimaDepois, [destino.id], CADASTRO);
-  // o quinto nível vê as irmãs (mesma unidade de cima) e o que está abaixo delas, sem editar
-  const irmas = 'a.mae_id = $3::uuid and a.id <> $4::uuid';
-  const lateraisAntes = await pessoasCom(c, hoje, irmas, [un.mae_id, un.id], ['gestor_lateral']);
-  const lateraisDepois = await pessoasCom(c, hoje, irmas, [destino.id, un.id], ['gestor_lateral']);
-  const passamAVer = [...lateraisDepois.values()].filter((e) => !alcancavamAntes.has(e.usuario) && !lateraisAntes.has(e.usuario) && !alcancamDepois.has(e.usuario));
-  const deixamDeVer = [...lateraisAntes.values()].filter((e) => !alcancamDepois.has(e.usuario) && !lateraisDepois.has(e.usuario));
-
   const herdavaAntes = await herancaDe(c, 'a.caminho @> (select caminho from unidade where id = $1) and a.id <> $1::uuid', [un.id]);
   const herdaDepois = await herancaDe(c, 'a.caminho @> (select caminho from unidade where id = $1)', [destino.id]);
   const soEm = (a: Map<string, HerancaDaUnidade & { nivel: number }>, b: Map<string, unknown>) =>
@@ -223,8 +216,6 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
   return {
     passamAAlcancar: aMais(alcancamDepois, alcancavamAntes).sort(porNome).map(paraPessoa),
     deixamDeAlcancar: aMais(alcancavamAntes, alcancamDepois).sort(porNome).map(paraPessoa),
-    passamAVer: passamAVer.sort(porNome).map(paraPessoa),
-    deixamDeVer: deixamDeVer.sort(porNome).map(paraPessoa),
     deixaDeHerdar: soEm(herdavaAntes, herdaDepois),
     passaAHerdar: soEm(herdaDepois, herdavaAntes),
     irmasNovas: novas.rows.map((r) => r.sigla).sort(ORDEM.compare),

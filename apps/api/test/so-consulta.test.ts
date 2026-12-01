@@ -15,7 +15,6 @@ let divOp: string;
 let sb1: string; // dentro da DivOp
 let outra: string; // dentro da DA, com um registro de cada tipo
 let ids: Record<string, string>;
-let chefe: Pessoa;
 let oficial: Pessoa;
 // o militar comum: sem nível de acesso nenhum (o `semPapel` do `montarApi` ganha um nível na seção alheia dos registros de teste)
 let comum: Pessoa;
@@ -77,7 +76,6 @@ beforeAll(async () => {
             telefone = '(81) 99999-0001', email = 'alheio@bombeiros.pe.gov.br' where id = $1`,
     [ids.militares],
   );
-  chefe = await entrarComo(api, { matricula: '990851-1', nome: 'SCHEFE', nivel: { papel: 'gestor_lateral', unidadeId: divOp } });
   comum = await entrarComo(api, { matricula: '990854-4', nome: 'SCOMUM' });
   oficial = await entrarComo(api, { matricula: '990852-2', nome: 'SOFICIAL', posto: 'CAP' });
   await inserir(api.banco, 'rastreio', { militar_id: oficial.militarId, unidade_id: sb1, jornada: 'adm', desde: dia1, quadro_id: quadro.QOC });
@@ -86,77 +84,51 @@ afterAll(async () => {
   await api.fechar();
 });
 
-describe('as leituras das cinco telas, para quem vê a escala em montagem', () => {
-  it('o quinto nível lê as cinco telas de uma seção da unidade irmã (200 em cada GET)', async () => {
-    expect(await statusDasLeituras(chefe)).toEqual(todas(200));
-  });
-
-  it('as leituras de uma unidade que ele não alcança por nenhuma camada continuam 403: a de outro grupamento e a unidade de cima', async () => {
-    const gb9 = await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '9º GB', nome: '9º Grupamento', mae_id: api.ids.raiz, desde: '2026-11-01' });
-    const sb9 = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '9ª SB', nome: '9ª Seção', mae_id: gb9, desde: '2026-11-01' });
-    const sb3 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB'")).rows[0]!.id;
-    for (const unidade of [sb9, gb9, api.ids.gb]) {
-      expect((await chefe.pedir('GET', `/api/unidades/${unidade}/grade/${mes}`)).status, unidade).toBe(403);
-      expect((await chefe.pedir('GET', `/api/unidades/${unidade}/cotas?mes=${proximo}`)).status, unidade).toBe(403);
-    }
-    // a seção direto no grupamento é irmã da DivOp (mesma unidade de cima): o tipo não conta, e ele a lê
-    expect((await chefe.pedir('GET', `/api/unidades/${sb3}/grade/${mes}`)).status).toBe(200);
-  });
-
-  it('quem tem nível de acesso na unidade continua lendo como antes: o auxiliar da seção, o gestor do grupamento e o administrador', async () => {
+describe('as leituras das telas, para quem tem nível de acesso', () => {
+  it('quem tem nível de acesso na unidade lê: o auxiliar da seção, o gestor do grupamento e o administrador; unidade que não existe é 404', async () => {
     for (const [quem, unidade] of [['escalante', sb1], ['gestorGb', outra], ['admin', outra]] as const) {
       expect((await ler(quem, `/api/unidades/${unidade}/grade/${mes}`)).status, quem).toBe(200);
       expect((await ler(quem, `/api/unidades/${unidade}/cotas?mes=${proximo}`)).status, quem).toBe(200);
     }
     // a unidade que não existe, ou um id que nem é uuid, segue 404, e não 403
-    expect((await chefe.pedir('GET', `/api/unidades/00000000-0000-4000-8000-000000000000/grade/${mes}`)).status).toBe(404);
-    expect((await chefe.pedir('GET', `/api/unidades/x/grade/${mes}`)).status).toBe(404);
-    // a própria divisão irmã também se lê (a camada vale na divisão e abaixo dela)
-    expect((await chefe.pedir('GET', `/api/unidades/${da}/cotas?mes=${proximo}`)).status).toBe(200);
+    expect((await ler('gestorGb', `/api/unidades/00000000-0000-4000-8000-000000000000/grade/${mes}`)).status).toBe(404);
+    expect((await ler('gestorGb', `/api/unidades/x/grade/${mes}`)).status).toBe(404);
   });
+});
 
-  it('todo pedido que não é um desses GET, na seção da outra unidade irmã, responde 403 ao quinto nível (a mesma varredura do isolamento)', async () => {
-    const rotas = rotasDaVarredura(hono, ids, outra);
-    // a lista escrita acima existe de verdade nas rotas do sistema (um erro de digitação deixaria uma rota de leitura sem teste)
-    for (const modelo of LEITURAS) expect(rotas.some((r) => r.metodo === 'GET' && r.modelo === modelo), modelo).toBe(true);
-    const fora = rotas.filter((r) => !(r.metodo === 'GET' && LEITURAS.includes(r.modelo)));
-    expect(fora.length).toBeGreaterThan(30);
-    const diferentes: string[] = [];
-    for (const r of fora) {
-      const resp = await chefe.pedir(r.metodo, r.caminho, r.metodo === 'GET' || r.metodo === 'DELETE' ? undefined : {});
-      if (resp.status !== 403) diferentes.push(`${r.metodo} ${r.caminho} → ${resp.status}`);
+describe('a privacidade de quem só consulta (a camada do oficial)', () => {
+  it('os outros GET da unidade (Militares, ficha, Pecúlio, Configurações, Oficiais, importações) continuam 403 para o oficial, mesmo com a escala em montagem ligada', async () => {
+    await marca('escala_em_montagem', 'oficial', true);
+    try {
+      const outros = [`/api/unidades/${outra}/militares?mes=${mes}`, `/api/militares/${ids.militares}`, `/api/unidades/${outra}/peculio?mes=${mes}`, `/api/unidades/${outra}/parametros`, `/api/unidades/${outra}/oficiais/${mes}`, `/api/unidades/${outra}/importacao/peculio/modelo`];
+      for (const e of outros) expect((await ler(oficial, e)).status, e).toBe(403);
+    } finally {
+      await marca('escala_em_montagem', 'oficial', false);
     }
-    expect(diferentes).toEqual([]);
   });
 
-  it('os outros GET da seção (Militares, ficha, Pecúlio, Configurações, Oficiais, importações) continuam 403', async () => {
-    const outros = [
-      `/api/unidades/${outra}/militares?mes=${mes}`, `/api/militares/${ids.militares}`, `/api/militares/${ids.militares}/acesso`, `/api/unidades/${outra}/peculio?mes=${mes}`,
-      `/api/unidades/${outra}/parametros?mes=${mes}`, `/api/unidades/${outra}/oficiais/${mes}`, `/api/unidades/${outra}/servicos`, `/api/unidades/${outra}/guarnicoes?mes=${mes}`,
-      `/api/unidades/${outra}/feriados?ano=${mes.slice(0, 4)}`, `/api/unidades/${outra}/equipes`, `/api/unidades/${outra}/meta-padrao`, `/api/unidades/${outra}/importacao/peculio/modelo`,
-      `/api/escalas/${ids.escalas}`, `/api/escalas/${ids.escalas}/ordem/${mes}`, `/api/escalas/${ids.escalas}/mes/${mes}/pre-escala`, `/api/alocacoes/${ids.alocacoes}/trocas`,
-    ];
-    for (const e of outros) expect((await chefe.pedir('GET', e)).status, e).toBe(403);
-  });
-
-  it('nenhuma dessas respostas traz o motivo ou o boletim de um afastamento, CPF, nascimento, endereço, telefone ou e-mail', async () => {
-    const corpos: unknown[] = [];
-    for (const e of enderecos()) {
-      const r = await chefe.pedir('GET', e);
-      expect(r.status, e).toBe(200);
-      corpos.push(await r.json());
+  it('as telas lidas pelo oficial não trazem o motivo ou o boletim de um afastamento, CPF, nascimento, endereço, telefone ou e-mail', async () => {
+    await marca('escala_em_montagem', 'oficial', true);
+    try {
+      const corpos: unknown[] = [];
+      for (const e of enderecos()) {
+        const r = await ler(oficial, e);
+        expect(r.status, e).toBe(200);
+        corpos.push(await r.json());
+      }
+      const texto = JSON.stringify(corpos);
+      expect(texto).toContain('ALHEIO');
+      expect(texto).not.toMatch(/Tratamento de saúde|BG 99\/2026|52998224725|Rua Fictícia|50000000|99999-0001|alheio@bombeiros/);
+      const chaves = new Set<string>();
+      const colher = (v: unknown) => {
+        if (Array.isArray(v)) v.forEach(colher);
+        else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { chaves.add(k); colher(x); }
+      };
+      colher(corpos);
+      for (const proibida of ['cpf', 'nascimento', 'endereco', 'telefone', 'email', 'nascimentoDia', 'nascimentoMes']) expect(chaves.has(proibida), proibida).toBe(false);
+    } finally {
+      await marca('escala_em_montagem', 'oficial', false);
     }
-    const texto = JSON.stringify(corpos);
-    // a tela mostra o que mostra ao escalante: nome, equipe, jornada, alocações e os afastamentos, sem o motivo
-    expect(texto).toContain('ALHEIO');
-    expect(texto).not.toMatch(/Tratamento de saúde|BG 99\/2026|52998224725|Rua Fictícia|50000000|99999-0001|alheio@bombeiros/);
-    const chaves = new Set<string>();
-    const colher = (v: unknown) => {
-      if (Array.isArray(v)) v.forEach(colher);
-      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { chaves.add(k); colher(x); }
-    };
-    colher(corpos);
-    for (const proibida of ['cpf', 'nascimento', 'endereco', 'telefone', 'email', 'nascimentoDia', 'nascimentoMes']) expect(chaves.has(proibida), proibida).toBe(false);
   });
 });
 
@@ -205,27 +177,6 @@ describe('/api/eu: as unidades só para consulta', () => {
   const eu = async (quem: Parameters<typeof ler>[0]) => (await (await ler(quem, '/api/eu')).json()) as { unidades: { sigla: string; id: string; nivel: number; tipo: string; caminho: string[] }[]; unidadesSoConsulta: { sigla: string; id: string; nivel: number; tipo: string; caminho: string[] }[] };
   const siglas = (l: { sigla: string }[]) => l.map((u) => u.sigla);
 
-  it('o quinto nível na DivOp tem a DivOp e a 1ª SB para trabalhar, e as irmãs (a DA, as seções direto no 2º GB) e o que há abaixo delas só para consulta, na ordem da árvore', async () => {
-    const r = await eu(chefe);
-    expect(siglas(r.unidades)).toEqual(['DivOp', '1ª SB']);
-    // as irmãs da DivOp (todas as filhas do 2º GB, de qualquer tipo: as seções direto nele também) e o que há abaixo delas, na ordem da árvore
-    expect(siglas(r.unidadesSoConsulta)).toEqual(['2ª SB', '3ª SB', '4ª SB', '5ª SB', '6ª SB', '7ª SB', 'DA', '2ª SB']);
-    expect(r.unidadesSoConsulta[6]).toMatchObject({ id: da, tipo: 'divisao', nivel: r.unidades[0]!.nivel });
-    expect(r.unidadesSoConsulta[7]!.caminho.slice(-3)).toEqual(['2º GB', 'DA', '2ª SB']);
-    // nenhuma unidade está nas duas listas
-    expect(r.unidadesSoConsulta.filter((u) => r.unidades.some((x) => x.id === u.id))).toEqual([]);
-  });
-
-  it('chefe de divisão cuja divisão não tem irmã: a lista vem vazia, e ele trabalha normalmente (Review Focus 2)', async () => {
-    const gb7 = await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '7º GB', nome: '7º Grupamento', mae_id: api.ids.raiz, desde: '2026-11-01' });
-    const unica = await inserir(api.banco, 'unidade', { tipo: 'divisao', sigla: 'DivÚnica', nome: 'Divisão única', mae_id: gb7, desde: '2026-11-01' });
-    await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '7ª SB', nome: '7ª Seção', mae_id: unica, desde: '2026-11-01' });
-    const solitario = await entrarComo(api, { matricula: '990853-3', nome: 'SSOLO', nivel: { papel: 'gestor_lateral', unidadeId: unica } });
-    const r = await eu(solitario);
-    expect(siglas(r.unidades)).toEqual(['DivÚnica', '7ª SB']);
-    expect(r.unidadesSoConsulta).toEqual([]);
-  });
-
   it('o gestor do grupamento e o administrador têm a lista vazia (tudo já está nas unidades deles)', async () => {
     expect((await eu('gestorGb')).unidadesSoConsulta).toEqual([]);
     expect((await eu('admin')).unidadesSoConsulta).toEqual([]);
@@ -251,16 +202,6 @@ describe('/api/eu: as unidades só para consulta', () => {
       expect(posicao('DivOp')).toBeLessThan(posicao('1ª SB'));
     } finally {
       await marca('escala_em_montagem', 'oficial', false);
-    }
-  });
-
-  it('com a marca ligada para o chefe de divisão desligada, ele não tem unidade só para consulta', async () => {
-    await marca('escala_em_montagem', 'gestor_lateral', false);
-    try {
-      expect((await eu(chefe)).unidadesSoConsulta).toEqual([]);
-      expect((await ler(chefe, `/api/unidades/${outra}/grade/${mes}`)).status).toBe(403);
-    } finally {
-      await marca('escala_em_montagem', 'gestor_lateral', true);
     }
   });
 });

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Data } from './comum.ts';
 import { Telefone, type Endereco, type Nascimento } from './militares.ts';
 
-export const Papel = z.enum(['administrador', 'gestor', 'gestor_lateral', 'escalante']);
+export const Papel = z.enum(['administrador', 'gestor', 'escalante']);
 export type Papel = z.infer<typeof Papel>;
 
 /** Sem acesso (ainda não há senha), senha provisória no prazo ou vencida, acesso ativo ou desativado. */
@@ -39,9 +39,8 @@ export type AcessoDoMilitar = {
   papeisQuePodeDar: Papel[];
   /**
    * `tipo` é só o nome do tipo da unidade. `maeSigla` é a sigla da unidade de cima (as siglas se repetem entre unidades de cima diferentes) e `rotulo` é a unidade escrita como a lotação do militar (6.92).
-   * `aceitaLateral`: quem olha pode dar o quinto nível (`gestor_lateral`) nesta unidade (não é a raiz e, fora o administrador, ele é gestor de uma unidade acima).
    */
-  unidadesParaPapel: { id: string; sigla: string; nivel: number; tipo: string; maeId: string | null; maeSigla: string | null; rotulo: string; aceitaLateral: boolean }[];
+  unidadesParaPapel: { id: string; sigla: string; nivel: number; tipo: string; maeId: string | null; maeSigla: string | null; rotulo: string }[];
 };
 
 /** A senha provisória, que aparece uma vez, e até quando vale (instante ISO). */

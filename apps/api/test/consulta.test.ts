@@ -16,7 +16,7 @@ const hoje = hojeRecife();
 const dia1 = `${hoje.slice(0, 7)}-01`;
 const alvo: Record<string, string> = {};
 const quadro: Record<string, string> = {};
-const pessoa = {} as Record<'oficial' | 'chefe' | 'auxiliarDoGb', Pessoa>;
+const pessoa = {} as Record<'oficial' | 'auxiliarDoGb', Pessoa>;
 const SO_IDENTIFICACAO = ['id', 'postoGrad', 'nomeGuerra', 'nomeCompleto', 'matricula', 'lotacao', 'lotacaoCaminho', 'quadro', 'podeAbrirFichaCompleta'];
 const PROIBIDAS = ['cpf', 'nascimento', 'endereco'];
 
@@ -79,7 +79,6 @@ beforeAll(async () => {
 
   pessoa.oficial = await entrarComo(api, { matricula: '990831-1', nome: 'COFICIAL', posto: 'CAP' });
   await inserir(api.banco, 'rastreio', { militar_id: pessoa.oficial.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, quadro_id: quadro.QOC });
-  pessoa.chefe = await entrarComo(api, { matricula: '990832-2', nome: 'CCHEFE', nivel: { papel: 'gestor_lateral', unidadeId: divOp } });
   pessoa.auxiliarDoGb = await entrarComo(api, { matricula: '990833-3', nome: 'CAUXGB', nivel: { papel: 'escalante', unidadeId: api.ids.gb } });
 });
 afterAll(async () => {
@@ -217,13 +216,7 @@ describe('a ficha de consulta', () => {
     expect(f.podeAbrirFichaCompleta).toBe(false);
   });
 
-  it('o chefe de divisão recebe também o comportamento e o motivo e o boletim dos afastamentos, nas seções das divisões irmãs', async () => {
-    const f = await ficha(pessoa.chefe, 'ANDRADE');
-    expect(f.comportamento).toEqual({ comportamento: 'Bom', boletim: 'BG 12/2026' });
-    expect(f.afastamentos).toEqual([{ tipo: 'LTS', inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20), motivo: 'Tratamento de saúde', boletim: 'BG 99/2026' }]);
-    // o chefe não tem a camada fora das divisões irmãs: de um militar de outro grupamento, só a identificação
-    expect(Object.keys(await ficha(pessoa.chefe, 'OUTROGB')).sort()).toEqual([...SO_IDENTIFICACAO].sort());
-    // sem a camada do chefe, o motivo e o boletim não saem nem para o oficial
+  it('sem nível de acesso na lotação, nem o oficial recebe o motivo e o boletim dos afastamentos', async () => {
     expect(JSON.stringify(await ficha(pessoa.oficial, 'ANDRADE'))).not.toMatch(/Tratamento|BG 99/);
   });
 
@@ -240,14 +233,11 @@ describe('a ficha de consulta', () => {
     // o auxiliar da 1ª SB: é da 1ª SB, não da 2ª
     expect((await ficha('escalante', 'ANDRADE')).podeAbrirFichaCompleta).toBe(false);
     expect((await ficha('escalante', 'JOAO')).podeAbrirFichaCompleta).toBe(true);
-    // o chefe da DivOp edita na própria divisão, não na irmã (ele só a vê)
-    expect((await ficha(pessoa.chefe, 'JOAO')).podeAbrirFichaCompleta).toBe(true);
-    expect((await ficha(pessoa.chefe, 'ANDRADE')).podeAbrirFichaCompleta).toBe(false);
     expect((await ficha(pessoa.oficial, 'ANDRADE')).podeAbrirFichaCompleta).toBe(false);
   });
 
   it('o militar sem lotação hoje abre a ficha só com a identificação, para qualquer pessoa, até o administrador (Review Focus 3)', async () => {
-    for (const quem of ['semPapel', 'admin', 'gestorGb', pessoa.oficial, pessoa.chefe] as Quem[]) {
+    for (const quem of ['semPapel', 'admin', 'gestorGb', pessoa.oficial] as Quem[]) {
       const f = await ficha(quem, 'SEMLOTACAO');
       expect(Object.keys(f).sort()).toEqual([...SO_IDENTIFICACAO].sort());
       // só a identificação para todos; o administrador ganha o atalho da ficha completa para dar a primeira lotação (6.24)
@@ -262,7 +252,7 @@ describe('a ficha de consulta', () => {
 
   it('nenhuma resposta de /api/consulta traz cpf, nascimento ou endereço, nem para o administrador', async () => {
     const respostas: unknown[] = [];
-    for (const quem of ['semPapel', 'admin', 'gestorGb', 'escalante', pessoa.oficial, pessoa.chefe, pessoa.auxiliarDoGb] as Quem[]) {
+    for (const quem of ['semPapel', 'admin', 'gestorGb', 'escalante', pessoa.oficial, pessoa.auxiliarDoGb] as Quem[]) {
       respostas.push(await buscar(quem, 'texto=andrade'), await ficha(quem, 'ANDRADE'), await ficha(quem, 'SEMLOTACAO'), await (await pedir(quem, '/api/consulta/unidades')).json());
     }
     const texto = JSON.stringify(respostas);

@@ -55,12 +55,12 @@ beforeAll(async () => {
   alvo.sb9 = await lotado('990819-9', sb9);
   alvo.semLotacao = await lotado('990810-0', null);
 
-  // quem olha: o militar comum, o oficial (um capitão do QOC, lotado na 3ª SB), o chefe de divisão da DivOp, e o chefe que também é oficial
+  // quem olha: o militar comum, o oficial (um capitão do QOC, lotado na 3ª SB), o gestor da DivOp (a hierarquia dá tudo dentro dela, e as camadas não mudam), e o gestor que também é oficial
   pessoa.comum = await entrarComo(api, { matricula: '990801-1', nome: 'VCOMUM' });
   pessoa.oficial = await entrarComo(api, { matricula: '990802-2', nome: 'VOFICIAL', posto: 'CAP' });
   await inserir(api.banco, 'rastreio', { militar_id: pessoa.oficial.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, quadro_id: quadro.QOC });
-  pessoa.chefe = await entrarComo(api, { matricula: '990803-3', nome: 'VCHEFE', nivel: { papel: 'gestor_lateral', unidadeId: divOp } });
-  pessoa.chefeOficial = await entrarComo(api, { matricula: '990804-4', nome: 'VCHEFEOF', posto: 'MAJ', nivel: { papel: 'gestor_lateral', unidadeId: divOp } });
+  pessoa.chefe = await entrarComo(api, { matricula: '990803-3', nome: 'VCHEFE', nivel: { papel: 'gestor', unidadeId: divOp } });
+  pessoa.chefeOficial = await entrarComo(api, { matricula: '990804-4', nome: 'VCHEFEOF', posto: 'MAJ', nivel: { papel: 'gestor', unidadeId: divOp } });
   await inserir(api.banco, 'rastreio', { militar_id: pessoa.chefeOficial.militarId, unidade_id: sb3, jornada: 'adm', desde: dia1, quadro_id: quadro.QOA });
 });
 afterAll(async () => {
@@ -70,27 +70,16 @@ afterAll(async () => {
 describe('as camadas que a pessoa tem sobre uma unidade', () => {
   const camadas = (quem: Pessoa, unidadeId: string | null) => camadasSobreUnidade(api.banco, quem.usuarioId, unidadeId, hoje);
 
-  it('todo mundo tem a camada "todos"; o oficial, a do oficial; o quinto nível, a sua nas unidades irmãs e abaixo delas', async () => {
+  it('todo mundo tem a camada "todos"; o oficial, a do oficial; o nível de acesso não cria camada (a hierarquia vale por cima)', async () => {
     expect(await camadas(pessoa.comum, sb1)).toEqual(['todos']);
     expect(await camadas(pessoa.oficial, sb1)).toEqual(['todos', 'oficial']);
-    // a camada do quinto nível: na própria unidade e nas irmãs (as da mesma unidade de cima, de qualquer tipo, como a seção direto no grupamento), e em tudo abaixo delas
-    for (const unidade of [divOp, sb1, da, sb2, sb3]) expect(await camadas(pessoa.chefe, unidade), unidade).toEqual(['todos', 'gestor_lateral']);
-    expect(await camadas(pessoa.chefeOficial, sb2)).toEqual(['todos', 'oficial', 'gestor_lateral']);
-  });
-
-  it('o quinto nível não tem a camada dele fora das irmãs: a unidade de cima e as unidades de outra unidade de cima', async () => {
-    for (const unidade of [api.ids.gb, gb9, sb9]) expect(await camadas(pessoa.chefe, unidade), unidade).toEqual(['todos']);
+    for (const unidade of [divOp, sb1, da, sb2, sb3]) expect(await camadas(pessoa.chefe, unidade), unidade).toEqual(['todos']);
+    expect(await camadas(pessoa.chefeOficial, sb2)).toEqual(['todos', 'oficial']);
   });
 
   it('sem unidade (militar sem lotação), só "todos" e "oficial"', async () => {
     expect(await camadas(pessoa.chefe, null)).toEqual(['todos']);
     expect(await camadas(pessoa.chefeOficial, null)).toEqual(['todos', 'oficial']);
-  });
-
-  it('o quinto nível que já terminou não vale', async () => {
-    const velho = await entrarComo(api, { matricula: '990805-5', nome: 'VVELHO', nivel: { papel: 'gestor_lateral', unidadeId: divOp } });
-    await api.banco.query("update papel_usuario set ate = $2 where usuario_id = $1", [velho.usuarioId, somarDias(hoje, -1)]);
-    expect(await camadas(velho, sb2)).toEqual(['todos']);
   });
 });
 
@@ -105,12 +94,9 @@ describe('os blocos que a pessoa vê de um militar (a borda inicial)', () => {
     expect(await ve(pessoa.oficial, 'sb3')).toEqual(DO_OFICIAL);
   });
 
-  it('o quinto nível na DivOp vê os 7 de uma seção da DA, da própria DivOp e da irmã direto no grupamento; de uma seção de outro grupamento, só o que o quadro dele dá', async () => {
-    expect(await ve(pessoa.chefe, 'sb2')).toEqual(TODOS_OS_BLOCOS);
+  it('o gestor da DivOp vê os 7 dos militares de dentro dela (a hierarquia); dos outros, só a identificação, e o gestor que também é oficial, os blocos do oficial', async () => {
     expect(await ve(pessoa.chefe, 'sb1')).toEqual(TODOS_OS_BLOCOS);
-    expect(await ve(pessoa.chefe, 'sb9')).toEqual(SO_IDENTIFICACAO);
-    expect(await ve(pessoa.chefe, 'sb3')).toEqual(TODOS_OS_BLOCOS);
-    // o chefe que também é oficial: de fora da divisão, os blocos do oficial
+    for (const militar of ['sb2', 'sb3', 'sb9']) expect(await ve(pessoa.chefe, militar), militar).toEqual(SO_IDENTIFICACAO);
     expect(await ve(pessoa.chefeOficial, 'sb9')).toEqual(DO_OFICIAL);
   });
 
@@ -155,8 +141,8 @@ describe('a borda se ajusta, e as camadas se somam', () => {
     await marca('dados_da_escala', 'oficial', false);
     try {
       expect((await ve(pessoa.oficial, 'sb2')).has('dados_da_escala')).toBe(false);
-      // o chefe de divisão continua vendo pela camada dele, e o auxiliar da seção, pela hierarquia
-      expect((await ve(pessoa.chefe, 'sb2')).has('dados_da_escala')).toBe(true);
+      // quem tem nível de acesso continua vendo pela hierarquia (o gestor da DivOp e o auxiliar da seção)
+      expect((await ve(pessoa.chefe, 'sb1')).has('dados_da_escala')).toBe(true);
       expect((await ve({ usuarioId: api.usuarios.escalante } as Pessoa, 'sb1')).has('dados_da_escala')).toBe(true);
     } finally {
       await marca('dados_da_escala', 'oficial', true);
@@ -176,7 +162,7 @@ describe('a borda se ajusta, e as camadas se somam', () => {
     await api.banco.query("update quadro set oficial = false where sigla = 'QOC'");
     try {
       expect(await camadasSobreUnidade(api.banco, pessoa.oficial.usuarioId, sb2, hoje)).toEqual(['todos']);
-      expect(await camadasSobreUnidade(api.banco, pessoa.chefeOficial.usuarioId, sb2, hoje)).toEqual(['todos', 'oficial', 'gestor_lateral']);
+      expect(await camadasSobreUnidade(api.banco, pessoa.chefeOficial.usuarioId, sb2, hoje)).toEqual(['todos', 'oficial']);
     } finally {
       await api.banco.query("update quadro set oficial = true where sigla = 'QOC'");
     }
@@ -195,10 +181,10 @@ describe('a borda e a marca "de oficiais" nas rotas (só o administrador)', () =
     expect(r.status).toBe(200);
     const borda: Borda = await r.json();
     expect(borda.map((l) => l.bloco)).toEqual([...BLOCOS]);
-    expect(linha(borda, 'identificacao')).toEqual({ bloco: 'identificacao', todos: true, oficial: true, gestorLateral: true });
-    expect(linha(borda, 'contato')).toEqual({ bloco: 'contato', todos: false, oficial: true, gestorLateral: true });
-    expect(linha(borda, 'comportamento')).toEqual({ bloco: 'comportamento', todos: false, oficial: false, gestorLateral: true });
-    expect(linha(borda, 'escala_em_montagem')).toEqual({ bloco: 'escala_em_montagem', todos: false, oficial: false, gestorLateral: true });
+    expect(linha(borda, 'identificacao')).toEqual({ bloco: 'identificacao', todos: true, oficial: true });
+    expect(linha(borda, 'contato')).toEqual({ bloco: 'contato', todos: false, oficial: true });
+    expect(linha(borda, 'comportamento')).toEqual({ bloco: 'comportamento', todos: false, oficial: false });
+    expect(linha(borda, 'escala_em_montagem')).toEqual({ bloco: 'escala_em_montagem', todos: false, oficial: false });
   });
 
   it('o gestor, o auxiliar e o militar comum recebem 403 ao ler e ao gravar, e nada é gravado', async () => {
@@ -232,11 +218,11 @@ describe('a borda e a marca "de oficiais" nas rotas (só o administrador)', () =
     expect((await gravar(borda)).status).toBe(200);
   });
 
-  it('marcar "todos" marca as outras duas camadas (as camadas se somam)', async () => {
+  it('marcar "todos" marca a outra camada (as camadas se somam)', async () => {
     const borda = await inicial();
-    const r = await gravar(borda.map((l) => (l.bloco === 'escala_em_montagem' ? { ...l, todos: true, oficial: false, gestorLateral: false } : l)));
+    const r = await gravar(borda.map((l) => (l.bloco === 'escala_em_montagem' ? { ...l, todos: true, oficial: false } : l)));
     expect(r.status).toBe(200);
-    expect(linha(await r.json(), 'escala_em_montagem')).toEqual({ bloco: 'escala_em_montagem', todos: true, oficial: true, gestorLateral: true });
+    expect(linha(await r.json(), 'escala_em_montagem')).toEqual({ bloco: 'escala_em_montagem', todos: true, oficial: true });
     expect((await gravar(borda)).status).toBe(200);
   });
 

@@ -65,7 +65,7 @@ function GradeGeral() {
   // 6.85: o modo Permutas. Quem escala vê o botão; quem autoriza (gestão) vê também os botões do gestor no painel
   const papel = papelNaUnidade(eu);
   const podePermutar = papel !== null && !eu.soConsulta && !comum;
-  const ehGestor = papel === 'gestor' || papel === 'gestor_lateral' || papel === 'administrador';
+  const ehGestor = papel === 'gestor' || papel === 'administrador';
   const [modoPermutas, setModoPermutas] = useState(false);
   const [permutaAberta, setPermutaAberta] = useState<string | null>(null);
   // 6.85.1: registrar a permuta escolhendo na Grade. A faixa pede o serviço que sai e depois o do colega; a janela abre com os dois (ou, no celular, logo depois do 1º, pela procura pelo nome)

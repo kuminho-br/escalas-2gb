@@ -352,7 +352,7 @@ describe('quem pode ser marcado como teste (a matrícula não diz nada)', () => 
     expect(suspeitos).toEqual([]);
   });
 
-  it('os cinco perfis de teste também são da carga', async () => {
+  it('os quatro perfis de teste (e o aposentado) também são da carga', async () => {
     const p = PERFIS_DE_TESTE[0]!;
     await novoMilitar(banco, p.matricula, p.guerra);
     expect((await candidatosDeTeste(banco)).seguros.map((s) => s.matricula)).toEqual([p.matricula]);
@@ -544,13 +544,13 @@ describe('com o espelho no mesmo banco', () => {
       expect(junto.periodosDoRastreio).toBe(1);
 
       const espelhoAntes = (await completo.query<{ n: number }>('select count(*)::int as n from laboratorio.militar')).rows[0]!.n;
-      expect(espelhoAntes).toBe(58);
+      expect(espelhoAntes).toBe(57);
       const removidos = await removerRegistrosDeTeste(completo);
       expect(removidos.find((r) => r.tabela === 'militar')?.removidos).toBe(53);
       expect((await completo.query<{ n: number }>('select count(*)::int as n from public.militar where de_teste')).rows[0]!.n).toBe(0);
       // o espelho segue com a carga dele, inclusive os usuários de teste
-      expect((await completo.query<{ n: number }>('select count(*)::int as n from laboratorio.militar')).rows[0]!.n).toBe(58);
-      expect((await completo.query<{ n: number }>('select count(*)::int as n from laboratorio.usuario')).rows[0]!.n).toBe(5);
+      expect((await completo.query<{ n: number }>('select count(*)::int as n from laboratorio.militar')).rows[0]!.n).toBe(57);
+      expect((await completo.query<{ n: number }>('select count(*)::int as n from laboratorio.usuario')).rows[0]!.n).toBe(4);
     } finally {
       await completo.fechar();
     }
