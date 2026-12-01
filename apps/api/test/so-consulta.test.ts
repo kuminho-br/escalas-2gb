@@ -96,6 +96,42 @@ describe('as leituras das telas, para quem tem nível de acesso', () => {
   });
 });
 
+describe('a privacidade de quem só consulta (a camada do oficial)', () => {
+  it('os outros GET da unidade (Militares, ficha, Pecúlio, Configurações, Oficiais, importações) continuam 403 para o oficial, mesmo com a escala em montagem ligada', async () => {
+    await marca('escala_em_montagem', 'oficial', true);
+    try {
+      const outros = [`/api/unidades/${outra}/militares?mes=${mes}`, `/api/militares/${ids.militares}`, `/api/unidades/${outra}/peculio?mes=${mes}`, `/api/unidades/${outra}/parametros`, `/api/unidades/${outra}/oficiais/${mes}`, `/api/unidades/${outra}/importacao/peculio/modelo`];
+      for (const e of outros) expect((await ler(oficial, e)).status, e).toBe(403);
+    } finally {
+      await marca('escala_em_montagem', 'oficial', false);
+    }
+  });
+
+  it('as telas lidas pelo oficial não trazem o motivo ou o boletim de um afastamento, CPF, nascimento, endereço, telefone ou e-mail', async () => {
+    await marca('escala_em_montagem', 'oficial', true);
+    try {
+      const corpos: unknown[] = [];
+      for (const e of enderecos()) {
+        const r = await ler(oficial, e);
+        expect(r.status, e).toBe(200);
+        corpos.push(await r.json());
+      }
+      const texto = JSON.stringify(corpos);
+      expect(texto).toContain('ALHEIO');
+      expect(texto).not.toMatch(/Tratamento de saúde|BG 99\/2026|52998224725|Rua Fictícia|50000000|99999-0001|alheio@bombeiros/);
+      const chaves = new Set<string>();
+      const colher = (v: unknown) => {
+        if (Array.isArray(v)) v.forEach(colher);
+        else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { chaves.add(k); colher(x); }
+      };
+      colher(corpos);
+      for (const proibida of ['cpf', 'nascimento', 'endereco', 'telefone', 'email', 'nascimentoDia', 'nascimentoMes']) expect(chaves.has(proibida), proibida).toBe(false);
+    } finally {
+      await marca('escala_em_montagem', 'oficial', false);
+    }
+  });
+});
+
 describe('a visão pela borda: o oficial e o militar comum', () => {
   it('com a borda inicial, o oficial e o militar comum recebem 403 nos mesmos GET', async () => {
     expect(await statusDasLeituras(oficial)).toEqual(todas(403));

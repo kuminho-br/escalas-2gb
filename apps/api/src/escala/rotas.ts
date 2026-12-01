@@ -39,7 +39,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   });
 
   /**
-   * As passagens de estado da escala no mês (7.3.1): lançar a prévia (escalante, gestor, coordenador ou administrador da unidade), publicar e republicar (só gestor, coordenador ou
+   * As passagens de estado da escala no mês (7.3.1): lançar a prévia (escalante, gestor ou administrador da unidade), publicar e republicar (só gestor ou
    * administrador). Repetir a mesma passagem não é erro; a que volta ou pula a regra é 409 com a frase fixa. Devolve a escala do mês, já com o estado novo.
    */
   for (const [caminho, para] of [['previa', 'previa'], ['publicar', 'publicada'], ['republicar', 'republicar']] as const) {

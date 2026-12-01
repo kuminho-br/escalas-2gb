@@ -16,7 +16,7 @@ async function migrarAte(banco: Banco, limite: string) {
 
 let banco: Banco;
 let unidade: string;
-const pessoa: Record<'so' | 'duplo' | 'depois', string> = { so: '', duplo: '', depois: '' };
+const pessoa: Record<'so' | 'duplo' | 'depois' | 'parcial', string> = { so: '', duplo: '', depois: '', parcial: '' };
 let linhaSo: string;
 let linhaDupla: string;
 let camadasAntes: number;
@@ -36,7 +36,7 @@ beforeAll(async () => {
     const militar = await inserir(banco, 'militar', { matricula: `10062${n}-${n}`, posto_grad_id: posto, nome_guerra: `M62${n}` });
     pessoa[chave] = await inserir(banco, 'usuario', { nome: `SD M62${n}`, email: `m62${n}@exemplo.test`, militar_id: militar });
   };
-  for (const k of ['so', 'duplo', 'depois'] as const) await nova(k);
+  for (const k of ['so', 'duplo', 'depois', 'parcial'] as const) await nova(k);
   const dar = (usuario: string, papel: string, desde: string, ate: string | null = null) => inserir(banco, 'papel_usuario', { usuario_id: usuario, unidade_id: unidade, papel, desde, ate });
   linhaSo = await dar(pessoa.so, 'gestor_lateral', '2026-11-01');
   // já era gestor na mesma unidade e no mesmo período: fica só com a linha de gestor
@@ -45,6 +45,9 @@ beforeAll(async () => {
   // Coordenador até novembro e gestor a partir de dezembro: não se sobrepõem, as duas linhas ficam (as duas de gestor)
   await dar(pessoa.depois, 'gestor_lateral', '2026-11-01', '2026-11-30');
   await dar(pessoa.depois, 'gestor', '2026-12-01');
+  // foi gestor até 15/11 e é Coordenador desde 01/11, sem fim: o gestor cobre só uma parte, e o resto do período não pode se perder
+  await dar(pessoa.parcial, 'gestor', '2026-10-01', '2026-11-15');
+  await dar(pessoa.parcial, 'gestor_lateral', '2026-11-01');
   camadasAntes = (await banco.query<{ n: number }>("select count(*)::int as n from visao_bloco where camada = 'gestor_lateral'")).rows[0]!.n;
   await migrarAte(banco, '9999');
 });
@@ -60,7 +63,8 @@ describe('a migração 0062 (o Coordenador sai)', () => {
     expect((await banco.query("select 1 from papel_usuario where papel = 'gestor_lateral'")).rows).toHaveLength(0);
   });
 
-  it('quem já era gestor no mesmo período não ganha linha duplicada', async () => {
+  it('quem já era gestor cobrindo o período inteiro não ganha linha duplicada; o gestor que cobre só uma parte não faz o resto se perder', async () => {
+    expect(await papeisDe(pessoa.parcial)).toEqual([{ papel: 'gestor', desde: '2026-10-01', ate: '2026-11-15' }, { papel: 'gestor', desde: '2026-11-01', ate: null }]);
     expect(await papeisDe(pessoa.duplo)).toEqual([{ papel: 'gestor', desde: '2026-10-01', ate: null }]);
     expect((await banco.query('select 1 from papel_usuario where id = $1', [linhaDupla])).rows).toHaveLength(0);
   });

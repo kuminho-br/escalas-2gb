@@ -106,7 +106,7 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     return c.json(await lerRegistro(dep.banco, { militarId: id, mes, tipo: 'voluntariado_corrigido' }));
   });
 
-  /** O gestor (ou o coordenador, ou o administrador) abre e fecha a coleta do mês da unidade; devolve a lista do mês. */
+  /** O gestor (ou o administrador) abre e fecha a coleta do mês da unidade; devolve a lista do mês. */
   r.put('/unidades/:u/voluntariado/:mes/coleta', async (c) => {
     const unidadeId = c.req.param('u');
     const negado = await exigirPapel(c, unidadeId, GESTAO);

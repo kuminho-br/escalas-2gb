@@ -7,7 +7,7 @@ import { hojeRecife, inicioDoMes } from '../src/datas.ts';
 import { PASTA_DADOS_LOCAL } from '../src/banco/local.ts';
 
 // Sem opção, a carga vai para o real (só em banco de desenvolvimento). Com --espelho, vai para o espelho do Laboratório (os militares fictícios e os
-// cinco usuários de teste), o único lugar em que a carga fictícia pode entrar no ambiente de teste.
+// quatro usuários de teste), o único lugar em que a carga fictícia pode entrar no ambiente de teste.
 const noEspelho = process.argv.includes('--espelho');
 const recusa = motivoParaRecusarExemplo(process.env, noEspelho ? SCHEMA_ESPELHO : 'public');
 if (recusa) {

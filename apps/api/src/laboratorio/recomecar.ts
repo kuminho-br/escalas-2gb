@@ -1,6 +1,6 @@
 // "Recomeçar" o Laboratório (6.59): o espelho volta ao estado da carga de teste. O espelho é refeito do zero numa transação só (apaga o schema, aplica de novo as migrações,
 // refaz o papel e a carga): o que as migrações semeiam (unidades, postos, tipos) volta junto, e se qualquer passo falhar o espelho fica como estava. As sessões no
-// Laboratório (no real) continuam valendo, porque os cinco perfis voltam com os mesmos ids. Nada do `public` é tocado.
+// Laboratório (no real) continuam valendo, porque os quatro perfis voltam com os mesmos ids. Nada do `public` é tocado.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Banco } from '../banco/banco.ts';

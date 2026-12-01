@@ -8,7 +8,7 @@ import { Textarea } from '@/componentes/ui/textarea';
 type Aberta = { tentar: (texto: string) => Promise<unknown>; resolver: (v: unknown) => void; rejeitar: (e: unknown) => void };
 
 /**
- * "Alterar o passado" (7.4): o diálogo do motivo, único para o site todo. Mexer num turno que já começou, numa escala que não é rascunho, pede o motivo a quem pode (gestor, coordenador,
+ * "Alterar o passado" (7.4): o diálogo do motivo, único para o site todo. Mexer num turno que já começou, numa escala que não é rascunho, pede o motivo a quem pode (gestor ou
  * administrador); a API responde 400 no campo `justificativa`, `pedir` chama este diálogo e repete a mudança com o texto. Assim nenhuma tela precisa saber de antemão se o turno é passado.
  * Cancelar rejeita com `Cancelado`, e a escala fica como estava; um pedido novo com o diálogo aberto cancela o anterior, mas com o anterior gravando é o novo que é recusado, com aviso; o motivo curto demais volta como erro do campo, com o diálogo aberto e o texto digitado.
  */

@@ -92,7 +92,8 @@ async function criarPerfisDeTeste(tx: Consulta, mes: string): Promise<number> {
       );
     }
   }
-  return (await tx.query<{ n: number }>("select count(*)::int as n from usuario where email like '%@laboratorio.invalid'")).rows[0]!.n;
+  // só os perfis de hoje: um espelho antigo ainda tem o "Quinto nível de teste", que não conta
+  return (await tx.query<{ n: number }>('select count(*)::int as n from usuario where id = any($1::uuid[])', [PERFIS_DE_TESTE.map((p) => p.id)])).rows[0]!.n;
 }
 
 /**

@@ -15,7 +15,6 @@ import { gerarSenhaProvisoria } from './senha-provisoria.ts';
 
 const MSG_SO_ADMIN = 'Só o administrador dá ou encerra o nível de acesso de administrador.';
 const MSG_SEM_PODER = 'Você só dá e encerra níveis de acesso na sua unidade e nas de baixo.';
-const MSG_SO_ACIMA = 'Só o gestor de uma unidade acima e o administrador dão ou encerram este nível de acesso.';
 const MSG_ADMIN_NA_RAIZ = 'O nível de acesso de administrador só existe na unidade raiz.';
 const MSG_JA_ENCERRADO = 'Este nível de acesso já foi encerrado.';
 const MSG_FIM_ANTES = 'O fim não pode ser antes do início.';

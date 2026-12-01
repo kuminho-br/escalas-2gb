@@ -8,7 +8,7 @@ import { MILITARES_DA_CARGA } from '../carga/exemplo.ts';
 import { hojeRecife } from '../datas.ts';
 import { PERFIS_APOSENTADOS, PERFIS_DE_TESTE } from './espelho.ts';
 
-/** Quem pode ser marcado: matrícula e nome de guerra, juntos, de um da carga de exemplo ou dos cinco perfis de teste. A lista vem do código da carga. */
+/** Quem pode ser marcado: matrícula e nome de guerra, juntos, de um da carga de exemplo ou dos perfis de teste (e do que já saiu). A lista vem do código da carga. */
 const DA_CARGA = [...MILITARES_DA_CARGA, ...PERFIS_DE_TESTE.map((p) => ({ matricula: p.matricula, nomeGuerra: p.guerra })), ...PERFIS_APOSENTADOS.map((p) => ({ matricula: p.matricula, nomeGuerra: p.guerra }))];
 
 export interface RegistrosDeTeste {

@@ -123,9 +123,9 @@ export type EscalaDoMes = {
   resumo: { preenchidas: number; obrigatorias: number; obrigatoriasVazias: number };
   /** o estado da escala neste mês (7.3.1): rascunho, prévia, publicada, retificada ou remessada, e se está em retificação */
   estado: EstadoDoMes;
-  /** quem pede é gestor, coordenador ou administrador da unidade: só esses publicam e republicam */
+  /** quem pede é gestor ou administrador da unidade: só esses publicam e republicam */
   podePublicar: boolean;
-  /** quem pede é gestor, coordenador ou administrador da unidade: só esses alteram um turno que já começou, numa escala que não é rascunho */
+  /** quem pede é gestor ou administrador da unidade: só esses alteram um turno que já começou, numa escala que não é rascunho */
   podeAlterarPassado: boolean;
 };
 
