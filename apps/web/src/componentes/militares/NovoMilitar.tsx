@@ -5,7 +5,7 @@ import { camposDe, mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { atualizarMilitares, consultaPostos, consultaQuadros, consultaUnidadesDeLotacao, criarMilitar } from '@/api/militares';
 import type { Eu } from '@/api/eu';
-import { atualizarPeculio, secoesDoCadastro } from '@/api/peculio';
+import { atualizarPeculio } from '@/api/peculio';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Selecao } from '@/componentes/Selecao';
@@ -41,7 +41,8 @@ export function NovoMilitar({ eu, aoFechar }: { eu: Eu; aoFechar: () => void }) 
   const doPosto = (quadros.data ?? []).filter((q) => q.postoGradIds.includes(postoEscolhido));
   const quadroEscolhido = doPosto.some((q) => q.id === quadro) ? quadro : doPosto.length === 1 ? doPosto[0]!.id : '';
   // a unidade é escolhida pela árvore (6.45); com uma só, ela já vale, e com mais de uma nenhuma vem escolhida por acaso
-  const doCadastro = secoesDoCadastro(eu, secoes.data ?? []);
+  // as seções vêm da API como ela as devolve: só as que estão no alcance do Pecúlio da pessoa, pela soma da 6.93.1 (a hierarquia e as competências); a Seção de Pessoal escolhe as do 2º GB
+  const doCadastro = secoes.data ?? [];
   const secaoEscolhida = doCadastro.some((s) => s.id === secao) ? secao : doCadastro.length === 1 ? doCadastro[0]!.id : '';
 
   async function cadastrar(e: FormEvent<HTMLFormElement>) {
