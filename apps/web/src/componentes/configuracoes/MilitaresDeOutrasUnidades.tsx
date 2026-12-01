@@ -18,31 +18,28 @@ const MSG_CURTA = 'Digite pelo menos 3 letras.';
 const MSG_HA_MAIS = 'Há mais militares. Refine a busca.';
 
 /**
- * Os militares de outras unidades na escala (6.36), na aba Voluntariado das Configurações da escala: quem o gestor trouxe pode ser escalado à mão
- * em qualquer serviço da escala, até alguém tirar. A lotação dele não muda. O auxiliar só vê a lista; trazer e tirar é do gestor.
+ * Os militares de outras unidades na escala (6.36), na aba "De outras unidades" de Militares (6.96): quem foi trazido aparece na Grade (em "Outras seções") e pode ser escalado à mão
+ * em qualquer serviço da escala, até alguém tirar. A lotação dele não muda. Trazer e tirar são de quem escala na unidade: a aba só aparece para ele.
  */
-export function MilitaresDeOutrasUnidades({ unidadeId, sigla, podeMudar }: { unidadeId: string; sigla: string; podeMudar: boolean }) {
+export function MilitaresDeOutrasUnidades({ unidadeId, sigla }: { unidadeId: string; sigla: string }) {
   const externos = useQuery(consultaExternos(unidadeId));
   return (
-    <section aria-labelledby="externos-titulo" className="mt-6 rounded-xl border border-linha bg-superficie">
+    <section aria-labelledby="externos-titulo" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <header className="border-b border-linha px-4 py-3">
         <h3 id="externos-titulo" className="font-cond text-lg font-semibold">Militares de outras unidades</h3>
-        <p className="text-sm text-apagado">
-          Quem for trazido para a escala de {sigla} pode ser escalado à mão em qualquer serviço daqui, até alguém tirar. A lotação dele não muda.
-          {podeMudar ? '' : ' Só o gestor ou o administrador traz e tira.'}
-        </p>
+        <p className="text-sm text-apagado">Quem for trazido para a escala de {sigla} aparece na Grade e pode ser escalado à mão em qualquer serviço daqui, até alguém tirar. A lotação dele não muda.</p>
       </header>
       {externos.isPending && <Espera className="py-6" />}
       {externos.error && <p role="alert" className="px-4 py-3 text-alerta">{mensagemDe(externos.error)}</p>}
-      {externos.data && <ListaDosExternos externos={externos.data} unidadeId={unidadeId} sigla={sigla} podeMudar={podeMudar} />}
-      {podeMudar && <BuscaParaTrazer unidadeId={unidadeId} sigla={sigla} jaNaEscala={new Set((externos.data ?? []).map((e) => e.militarId))} />}
+      {externos.data && <ListaDosExternos externos={externos.data} unidadeId={unidadeId} sigla={sigla} />}
+      <BuscaParaTrazer unidadeId={unidadeId} sigla={sigla} jaNaEscala={new Set((externos.data ?? []).map((e) => e.militarId))} />
     </section>
   );
 }
 
 const nomeDe = (posto: string, nomeGuerra: string) => `${posto} ${nomeGuerra}`;
 
-function ListaDosExternos({ externos, unidadeId, sigla, podeMudar }: { externos: MilitarExterno[]; unidadeId: string; sigla: string; podeMudar: boolean }) {
+function ListaDosExternos({ externos, unidadeId, sigla }: { externos: MilitarExterno[]; unidadeId: string; sigla: string }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const confirmar = useConfirmar();
@@ -69,9 +66,7 @@ function ListaDosExternos({ externos, unidadeId, sigla, podeMudar }: { externos:
             </span>
             <span className="text-xs text-apagado">{`${e.matricula} · lotado em ${e.lotacaoSigla} · desde ${dataBr(e.desde)}`}</span>
           </span>
-          {podeMudar && (
-            <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`Tirar ${nomeDe(e.posto, e.nomeGuerra)}`} onClick={() => void tirar(e)}>Tirar</Button>
-          )}
+          <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`Tirar ${nomeDe(e.posto, e.nomeGuerra)}`} onClick={() => void tirar(e)}>Tirar</Button>
         </li>
       ))}
     </ul>

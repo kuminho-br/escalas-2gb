@@ -2,7 +2,7 @@
 // ficha mostra só os blocos que a borda das camadas libera para quem pede (a chave de um bloco que a pessoa não vê fica ausente). CPF,
 // nascimento e endereço nem são lidos do banco aqui: não há como vazarem por esta rota.
 import type { FichaDeConsulta, LinhaDaConsulta, PeriodoDaConsulta, ResultadoDaConsulta, UnidadeDaConsulta } from 'contratos';
-import { CADASTRO, ehAdministrador, GESTAO, temPapel } from '../acesso.ts';
+import { CADASTRO, ehAdministrador, podeNoAssunto, temPapel } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -89,8 +89,8 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
   const ficha: FichaDeConsulta = { ...paraLinha(m, await rotuloDaLotacao(c, [m.unidade_id], hoje)), // sem lotação (o militar recém-criado, o administrador da instalação) só o administrador abre a ficha, para dar a primeira
     podeAbrirFichaCompleta: m.unidade_id ? await temPapel(c, usuarioId, m.unidade_id, CADASTRO, hoje) : await ehAdministrador(c, usuarioId, hoje) };
 
-  // o militar externo: o gestor da unidade de trabalho (ou acima) vê o botão de trazer ou tirar, desde que o militar não seja da unidade nem de uma de baixo
-  if (unidadeDeTrabalho && m.unidade_id && (await temPapel(c, usuarioId, unidadeDeTrabalho, GESTAO, hoje))) {
+  // o militar externo: quem escala na unidade de trabalho (6.96) vê o botão de trazer ou tirar, desde que o militar não seja da unidade nem de uma de baixo
+  if (unidadeDeTrabalho && m.unidade_id && (await podeNoAssunto(c, usuarioId, 'escalas', { unidadeId: unidadeDeTrabalho }, hoje))) {
     const alvo = (await c.query<{ sigla: string; da_unidade: boolean }>('select a.sigla, u.caminho <@ a.caminho as da_unidade from unidade a join unidade u on u.id = $2 where a.id = $1', [unidadeDeTrabalho, m.unidade_id])).rows[0];
     if (alvo && !alvo.da_unidade) {
       const vinculo = (await c.query<{ id: string }>('select id from vinculo_externo where militar_id = $1 and unidade_id = $2 and desde <= $3::date and (ate is null or ate >= $3::date)', [militarId, unidadeDeTrabalho, hoje])).rows[0];

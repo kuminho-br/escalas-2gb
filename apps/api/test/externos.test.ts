@@ -1,14 +1,15 @@
 import type { MilitarExterno } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
-import { criarMilitar, montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { inserir } from './banco-teste.ts';
+import { criarMilitar, entrarComo, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.33, Task 1: o militar externo, de outra unidade, que o gestor traz para a escala da unidade dele. Dados fictícios (D7).
 let api: ApiDeTeste;
 let outraSecao: string;
 let seq = 0;
 const hoje = hojeRecife();
-const FRASE_DO_GESTOR = 'Trazer e tirar militar externo é do gestor da unidade.';
+const FRASE = 'Trazer e tirar militar de outra unidade é de quem escala nesta unidade.';
 
 beforeAll(async () => {
   api = await montarApi();
@@ -54,13 +55,35 @@ describe('trazer o militar externo para a escala da unidade', () => {
     expect((await externos()).every((x) => x.desde <= hoje)).toBe(true);
   });
 
-  it('o auxiliar (escalante) não traz: 403 com a frase fixa; quem não tem papel também recebe 403', async () => {
+  // 6.96: trazer e tirar são de quem escala na unidade (o nível de acesso de cadastro nela ou acima, ou a competência Escalas sobre ela), e não só do gestor
+  it('o escalante da unidade traz o militar de outra unidade: 201, e ele aparece na lista', async () => {
     const id = await militarDe();
     const r = await trazer(id, 'escalante');
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe(FRASE_DO_GESTOR);
-    expect((await trazer(id, 'semPapel')).status).toBe(403);
+    expect(r.status).toBe(201);
+    expect((await externos()).map((e) => e.militarId)).toContain(id);
+  });
+
+  it('o militar comum e o escalante de outra unidade recebem 403 com a frase nova, e nada é gravado', async () => {
+    const id = await militarDe();
+    for (const quem of ['semPapel', 'escalante'] as const) {
+      // o escalante da 1ª SB não escala na 2ª SB: trazer para lá é recusado
+      const r = await trazer(id, quem, quem === 'escalante' ? outraSecao : api.ids.secao);
+      expect(r.status).toBe(403);
+      expect((await r.json()).erro).toBe(FRASE);
+    }
     expect((await externos()).map((e) => e.militarId)).not.toContain(id);
+  });
+
+  it('quem tem a competência Escalas sobre a unidade (e nível em outra) também traz', async () => {
+    const outra = await entrarComo(api, { matricula: '100961-1', nome: 'ESCOUTRA', nivel: { papel: 'escalante', unidadeId: outraSecao } });
+    const id = await militarDe();
+    expect((await outra.pedir('POST', `/api/unidades/${api.ids.secao}/externos`, { militarId: id })).status).toBe(403);
+    const k = await inserir(api.banco, 'competencia', { unidade_id: outraSecao, assunto: 'escalas', alcance_unidade_id: api.ids.secao, inclui_abaixo: false, desde: '2026-01-01' });
+    try {
+      expect((await outra.pedir('POST', `/api/unidades/${api.ids.secao}/externos`, { militarId: id })).status).toBe(201);
+    } finally {
+      await api.banco.query('delete from competencia where id = $1', [k]);
+    }
   });
 
   it('o administrador traz em qualquer unidade (um militar da 1ª SB para a 2ª SB)', async () => {
@@ -123,16 +146,18 @@ describe('tirar o militar externo da escala', () => {
     expect((await trazer(id)).status).toBe(201);
   });
 
-  it('o auxiliar não tira: 403 com a frase fixa; o vínculo continua; tirar de outra unidade ou o que não existe é 404', async () => {
+  it('o escalante tira: 204; o militar comum não tira: 403 com a frase nova e o vínculo continua; tirar de outra unidade ou o que não existe é 404', async () => {
     const id = await militarDe();
     const v: MilitarExterno = await (await trazer(id)).json();
-    const r = await api.pedir('escalante', 'DELETE', `/api/unidades/${api.ids.secao}/externos/${v.vinculoId}`);
+    const r = await api.pedir('semPapel', 'DELETE', `/api/unidades/${api.ids.secao}/externos/${v.vinculoId}`);
     expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe(FRASE_DO_GESTOR);
+    expect((await r.json()).erro).toBe(FRASE);
     expect((await externos()).map((e) => e.militarId)).toContain(id);
     // o vínculo é da 1ª SB: pelo caminho da 2ª SB ele não existe
     expect((await api.pedir('admin', 'DELETE', `/api/unidades/${outraSecao}/externos/${v.vinculoId}`)).status).toBe(404);
     expect((await api.pedir('gestorGb', 'DELETE', `/api/unidades/${api.ids.secao}/externos/00000000-0000-4000-8000-000000000000`)).status).toBe(404);
+    expect((await api.pedir('escalante', 'DELETE', `/api/unidades/${api.ids.secao}/externos/${v.vinculoId}`)).status).toBe(204);
+    expect((await externos()).map((e) => e.militarId)).not.toContain(id);
   });
 
   it('tirar não apaga os lançamentos já feitos (a alocação do externo continua)', async () => {
@@ -159,9 +184,9 @@ describe('o militar externo na Consulta e na lista de Militares (6.33, Task 3)',
     expect(depois.externo).toEqual({ unidadeSigla: '1ª SB', vinculoId: v.vinculoId });
   });
 
-  it('o auxiliar, quem é da própria unidade (ou de baixo) e a ficha pedida sem a unidade de trabalho não recebem `externo`', async () => {
+  it('o escalante da unidade também vê `externo` na ficha da Consulta (6.96); quem é da própria unidade (ou de baixo) e a ficha pedida sem a unidade de trabalho não recebem', async () => {
     const deFora = await militarDe();
-    expect((await fichaDaConsulta(deFora, 'escalante', api.ids.secao)).externo).toBeUndefined();
+    expect((await fichaDaConsulta(deFora, 'escalante', api.ids.secao)).externo).toEqual({ unidadeSigla: '1ª SB', vinculoId: null });
     expect((await fichaDaConsulta(deFora, 'gestorGb')).externo).toBeUndefined();
     const daUnidade = await militarDe(api.ids.secao);
     expect((await fichaDaConsulta(daUnidade, 'gestorGb', api.ids.secao)).externo).toBeUndefined();

@@ -10,7 +10,6 @@ import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ColetaDoVoluntariado } from '@/componentes/configuracoes/ColetaDoVoluntariado';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
 import { TextosDeAjuda } from '@/componentes/configuracoes/TextosDeAjuda';
-import { MilitaresDeOutrasUnidades } from '@/componentes/configuracoes/MilitaresDeOutrasUnidades';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
@@ -63,7 +62,6 @@ function ConfiguracoesDaEscala() {
           {/* a coleta é do gestor NA unidade de trabalho (ou de uma acima dela): gestor só em outra unidade vê o estado e não muda */}
           <ColetaDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
           <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
-          <MilitaresDeOutrasUnidades unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} podeMudar={ehGestorNaUnidade(eu)} />
         </TabsContent>
         <TabsContent value="modelos">
           <div className="mt-4 grid max-w-xl gap-3">
