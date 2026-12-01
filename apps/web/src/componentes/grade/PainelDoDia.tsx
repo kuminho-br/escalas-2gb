@@ -134,8 +134,11 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                           </span>
                         )}
                       </div>
-                      <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
-                      {s.deOutraUnidade && <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>}
+                      {s.deOutraUnidade ? (
+                        <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>
+                      ) : (
+                        <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                      )}
                       {/* a permuta autorizada (6.85.1): quem saiu, riscado; o novo (o militar do painel); e o número */}
                       {s.permuta && (
                         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">

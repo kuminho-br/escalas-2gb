@@ -100,11 +100,12 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
       ).rows
     : [];
   const permutas = await permutasAutorizadas(c, doDia.map((a) => a.id));
+  // o serviço de outra unidade (6.96) vem só com o que a Grade mostra (qual, horário e onde): a escala, a guarnição e a função são de lá, e a escala dela pode ainda ser rascunho
   const servicos: ServicoNoDia[] = doDia.map((a) => ({
-    alocacaoId: a.id, escalaId: a.escala_id, escala: a.escala,
+    alocacaoId: a.id, escalaId: a.outra ? null : a.escala_id, escala: a.outra ? '' : a.escala,
     servico: { id: a.servico_id, nome: a.servico, cor: a.cor, tipo: a.tipo },
-    letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.guarnicao, funcao: a.funcao,
-    acumulaCom: acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
+    letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.outra ? null : a.guarnicao, funcao: a.outra ? null : a.funcao,
+    acumulaCom: a.outra ? [] : acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
     ...(a.outra ? { deOutraUnidade: { unidadeSigla: a.sigla } } : {}),
     ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));

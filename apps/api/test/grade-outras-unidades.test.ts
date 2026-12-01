@@ -129,6 +129,8 @@ describe('o serviço de outra unidade na Grade', () => {
     const p = await painel(api.ids.secao, 'DUPLO', dia(5));
     expect(p.servicos).toHaveLength(1);
     expect(p.servicos[0]).toMatchObject({ servico: { nome: 'Pronto' }, inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '3ª SB' } });
+    // a escala, a guarnição e a função são da outra unidade (a escala dela pode estar em rascunho): o painel daqui não as mostra
+    expect(p.servicos[0]).toMatchObject({ escalaId: null, escala: '', guarnicao: null, funcao: null, acumulaCom: [] });
     expect(p.unidadeDeOrigem).toMatch(/^2ª SB/);
   });
 });
