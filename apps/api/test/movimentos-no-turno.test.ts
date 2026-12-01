@@ -286,4 +286,19 @@ describe('mover o trecho que emenda dois turnos (6.97)', () => {
     expect((await r.json()).erro).toBe('Tire o acúmulo antes de mudar de função.');
     expect(await posicao(b)).toEqual(abtCombatente());
   });
+
+  // achado da revisão: a permissão e a rodada valem para TODAS as alocações do pedido, e não só para a primeira
+  it('uma alocação de escala de outra unidade, do mesmo militar, no pedido: 403, e nada é movido', async () => {
+    const sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
+    const servicoFora = await inserir(api.banco, 'servico', { unidade_id: sb2, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
+    const turnoFora = await inserir(api.banco, 'turno', { servico_id: servicoFora, letra: 'A', inicio: '20:00', fim: '08:00' });
+    const escalaFora = (await (await api.pedir('admin', 'POST', `/api/unidades/${sb2}/escalas`, { nome: 'Ordinário 2ª SB' })).json()).id as string;
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escalaFora, servicoFora]);
+    const daqui = await alocar('B', dia(23), abtCombatente(), 'a');
+    const deFora = await inserir(api.banco, 'alocacao', { militar_id: militar.B, escala_id: escalaFora, servico_id: servicoFora, turno_id: turnoFora, data: dia(23), origem: 'manual' });
+    const r = await mover([mov(daqui, abtCombatente(), null), mov(deFora, null, abtCombatente())]);
+    expect(r.status).toBe(403);
+    expect(await posicao(daqui)).toEqual(abtCombatente());
+    expect((await api.banco.query<{ guarnicao_id: string | null }>('select guarnicao_id from alocacao where id = $1', [deFora])).rows[0]!.guarnicao_id).toBeNull();
+  });
 });

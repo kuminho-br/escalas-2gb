@@ -74,6 +74,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
   const linhaDaPermuta = permuta && (
     <span data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('flex min-w-0 flex-wrap items-baseline gap-x-1 text-apoio leading-tight text-apagado', !empilhada && 'basis-full')}>
       <ArrowLeftRight aria-hidden className="size-3 shrink-0 self-center" strokeWidth={2} />
+      <span className="sr-only">Permuta:</span>
       <s>{permuta.deixou}</s>
       <b className="font-semibold text-tinta">{`${patente} ${nome}`}</b>
     </span>
