@@ -1,5 +1,5 @@
 // Grade geral: o mês de todo o efetivo da seção. Uma linha por militar (agrupada por equipe, o Adm à parte e, no fim, quem é de outra
-// unidade e foi escalado aqui), uma coluna por dia. Leitura: quem escala é o painel do dia.
+// unidade e foi escalado ou trazido para cá), uma coluna por dia. Leitura: quem escala é o painel do dia.
 import type { AfastamentoNaGrade, BlocoDaGrade, GradeDoMes, GrupoDaGrade, LinhaDaGrade } from 'contratos';
 import {
   compararAntiguidade,
@@ -82,9 +82,21 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     )
   ).rows.map((r): Alocacao => ({ id: r.id, militarId: r.militar_id, data: r.data, servicoId: r.servico_id, nome: r.nome, cor: r.cor, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim }));
 
-  // quem foi escalado aqui sem lotação na seção no mês: vai para "Outras seções"
+  // 6.96: os militares trazidos de outra unidade (vínculo externo vigente em algum dia do mês) aparecem em "Outras seções" mesmo sem serviço, prontos para escalar. O quadro vale pelo período
+  // que cobre o primeiro dia do mês (ou o mais recente), como na elegibilidade: o oficial não entra nas telas de praça
   const idsLotados = new Set(lotados.map((l) => l.id));
-  const idsDeFora = [...new Set(alocacoes.filter((a) => doMes(a.data, mes) && !idsLotados.has(a.militarId)).map((a) => a.militarId))];
+  const vinculos = (
+    await c.query<{ militar_id: string; desde: string; ate: string | null }>(
+      `select ve.militar_id, to_char(ve.desde, 'YYYY-MM-DD') as desde, to_char(ve.ate, 'YYYY-MM-DD') as ate
+         from vinculo_externo ve
+         left join lateral (select r.quadro_id from rastreio r where r.militar_id = ve.militar_id
+                             order by (r.desde <= $2::date and (r.ate is null or r.ate >= $2::date)) desc, r.desde desc limit 1) l on true
+        where ve.unidade_id = $1 and ve.desde <= $3::date and (ve.ate is null or ve.ate >= $2::date) and ${SO_QBMG_OU_SEM_QUADRO}`,
+      [unidadeId, primeiro, ultimo],
+    )
+  ).rows.filter((v) => !idsLotados.has(v.militar_id));
+  // quem foi escalado aqui sem lotação na seção no mês, e quem foi trazido: vai para "Outras seções"
+  const idsDeFora = [...new Set([...alocacoes.filter((a) => doMes(a.data, mes) && !idsLotados.has(a.militarId)).map((a) => a.militarId), ...vinculos.map((v) => v.militar_id)])];
   const deFora: Pessoa[] = idsDeFora.length
     ? (
         await c.query<{ id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; ativo: boolean }>(
@@ -118,7 +130,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   const pedidas = new Map([...pedidasPorDia].map(([id, lista]) => [id, lista.reduce((soma, x) => soma + x.minutos, 0)] as const));
   const regras = await horariosDaUnidade(c, unidadeId, mes);
   const { horarios } = regras;
-  // 6.37: o choque olha todas as unidades. Os serviços das outras unidades não aparecem na grade (só os da seção), mas entram na conta dos choques
+  // 6.37: o choque olha todas as unidades. Os serviços das outras unidades entram na conta dos choques e, desde a 6.96, aparecem na grade com a marca (só para ler)
   const deOutras = (await alocacoesDaJanela(c, ids, antes, depois, unidadeId)).filter((a) => a.outra);
   somarOutrasUnidades(regras, deOutras);
   // a cota de saldo à vista (6.38): a linha do Adm mostra quantos Saldos ele tem no mês, de quanto é a cota
@@ -140,6 +152,13 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
         alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim,
         // só o serviço numa permuta autorizada leva a marca; sem permuta, o campo nem vai
         ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } } : {}),
+      });
+    }
+
+    // 6.96: o serviço do militar em outra unidade aparece com a marca (só para ler): na unidade de origem, na que o trouxe e nas outras onde ele aparece
+    for (const a of deOutras.filter((x) => x.militarId === p.id && doMes(x.data, mes) && dentro(x.data))) {
+      (blocos[a.data] ??= []).push({
+        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, deOutraUnidade: { unidadeSigla: a.unidadeSigla },
       });
     }
 
@@ -212,7 +231,13 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     else if (l.equipeId) poe(l.equipeId, l.equipe ?? '', l.ordemCiclo ?? 500_000, linha, l.antiguidade);
     else poe('sem-equipe', 'Sem equipe', 999_999, linha, l.antiguidade);
   }
-  for (const p of deFora) poe('outras', 'Outras seções', 2_000_000, montarLinha(p, 'pronto', null), p.antiguidade);
+  for (const p of deFora) {
+    const linha = montarLinha(p, 'pronto', null);
+    // quem foi trazido tem os dias do mês fora do vínculo travados (o vínculo que acaba no meio do mês, ou que começa nele); quem só foi escalado aqui, sem vínculo, não tem
+    const dele = vinculos.filter((v) => v.militar_id === p.id);
+    const fora = dele.length ? dias.filter((d) => !dele.some((v) => v.desde <= d && (v.ate === null || v.ate >= d))) : [];
+    poe('outras', 'Outras seções', 2_000_000, fora.length ? { ...linha, foraDoVinculo: fora } : linha, p.antiguidade);
+  }
 
   const ordenados: GrupoDaGrade[] = [...grupos.entries()]
     .sort((x, y) => x[1].ordem - y[1].ordem)

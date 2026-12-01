@@ -475,6 +475,19 @@
   background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 30%, transparent) 0 2px, transparent 2px 6px);
   pointer-events: none;
 }
+/* 6.96: o serviço de outra unidade na Grade: o quadradinho na cor do serviço, com um tracejado por dentro e a hachura leve (só para ler). Sem opacidade: os modos (lote, permutas) já a usam. */
+.de-outra-unidade {
+  outline: 1.5px dashed color-mix(in srgb, var(--color-tinta) 60%, transparent);
+  outline-offset: -3px;
+}
+.de-outra-unidade::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 22%, transparent) 0 2px, transparent 2px 6px);
+  pointer-events: none;
+}
 .escolha-sai {
   box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho);
 }

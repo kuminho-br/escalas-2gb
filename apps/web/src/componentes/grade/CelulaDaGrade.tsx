@@ -7,9 +7,13 @@ import { type AfastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-g
 import { estiloDaCor } from '@/lib/cores';
 import { cn } from '@/lib/utils';
 
+/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. */
+export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})`;
+const DICA_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';
+
 /** O nome acessível da célula: "SD ALFA, dia 12: Pronto A, JES A, choque, afastado: Férias". */
 export function nomeDaCelula(l: Pick<LinhaDaGrade, 'posto' | 'nomeGuerra'>, dia: number, blocos: BlocoDaGrade[], choque: boolean, afastado?: string | null): string {
-  const o = blocos.length ? blocos.map((b) => `${b.servico.nome} ${b.letra}`).join(', ') : 'sem serviço';
+  const o = blocos.length ? blocos.map((b) => (b.deOutraUnidade ? textoDeOutraUnidade(b) : `${b.servico.nome} ${b.letra}`)).join(', ') : 'sem serviço';
   return `${l.posto} ${l.nomeGuerra}, dia ${dia}: ${o}${choque ? ', choque' : ''}${afastado ? `, afastado: ${afastado}` : ''}`;
 }
 
@@ -37,7 +41,7 @@ const contornoDoChoque = (l: LigacaoDoChoque) =>
  * serviço Expediente lançado pela pré-escala, 6.71: um quadrado como os outros). O choque é um contorno vermelho. O afastado (6.70) é um tracejado âmbar no meio da célula, por trás dos quadrados, com o tipo escrito no primeiro dia do
  * período e, na dica, o período inteiro. A célula é um botão: clicar abre o painel do dia daquele militar.
  */
-export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha, lote }: {
+export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha, lote, foraDoVinculo = false }: {
   linha: LinhaDaGrade;
   dia: number;
   /** 'aaaa-mm-dd': para devolver o foco a esta célula quando o painel do dia fechar */
@@ -56,31 +60,37 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   escolha?: EscolhaNaTabela;
   /** o lote (6.84): a célula é livre (encaixe tracejado), travada (hachurada, com o motivo na dica), feita neste lote (contorno vinho) ou, no Remover, aceso ou apagado */
   lote?: LoteNaTabela;
+  /** o dia fica fora do vínculo de quem foi trazido de outra unidade (6.96): a célula sem serviço fica travada, hachurada, com a dica fixa */
+  foraDoVinculo?: boolean;
 }) {
-  const noLote = lote?.estado(linha, data, blocos) ?? null;
+  // o serviço de outra unidade (6.96) é só para ler: o lote e as permutas só enxergam os daqui
+  const noLote = lote?.estado(linha, data, blocos.filter((b) => !b.deOutraUnidade)) ?? null;
+  const travadaPeloVinculo = foraDoVinculo && blocos.length === 0;
   const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} />;
   return (
     <button
       type="button"
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
-      title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (travadaPeloVinculo ? ', fora do período nesta unidade' : '') + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      title={travadaPeloVinculo ? DICA_FORA_DO_VINCULO : noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
       data-lote-estado={noLote?.tipo}
-      aria-disabled={travadaNoLote ? true : undefined}
+      data-fora-do-vinculo={foraDoVinculo ? '' : undefined}
+      aria-disabled={travadaNoLote || travadaPeloVinculo ? true : undefined}
       aria-busy={noLote?.ocupada ? true : undefined}
       data-choque={choque ? '' : undefined}
       data-choque-anterior={choque ? (ligacao.anterior ?? undefined) : undefined}
       data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-escolhida={escolhida ? '' : undefined}
       data-afastado={afastado ? '' : undefined}
-      onClick={lote ? (e) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
+      onClick={travadaPeloVinculo ? undefined : lote ? (e) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
       className={cn(
         'group/celula relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
         noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-black/[0.04]',
         noLote?.tipo === 'travada' && 'lote-travada',
         noLote?.tipo === 'apagada' && 'cursor-default opacity-45',
+        travadaPeloVinculo && 'lote-travada',
         noLote?.tipo === 'feita' && 'ring-2 ring-vinho ring-inset',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
         // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel
@@ -104,6 +114,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             data-aceso={noLote?.acesos?.has(b.alocacaoId) ? '' : undefined}
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
+              b.deOutraUnidade && 'de-outra-unidade',
               // no Remover (6.84) acendem, com o contorno tracejado, só os serviços que o clique tira; o resto apaga
               noLote?.acesos && (noLote.acesos.has(b.alocacaoId) ? 'escolha-alvo' : 'opacity-20'),
               // no modo Permutas o resto apaga; a pendente fica tracejada; o par aberto ganha o contorno vinho
@@ -112,7 +123,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
               permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta && 'outline-[2.5px] outline-offset-2 outline-vinho outline-solid',
             )}
             style={estiloDaCor(b.servico.cor)}
-            title={b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
+            title={b.deOutraUnidade ? textoDeOutraUnidade(b) : b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
+            data-de-outra-unidade={b.deOutraUnidade ? '' : undefined}
             data-pendente={permutas?.mapa.get(b.alocacaoId)?.pendente ? '' : undefined}
             data-par={permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta ? '' : undefined}
           >
@@ -147,9 +159,11 @@ function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, 
         const ehSai = escolha.sai === b.alocacaoId;
         // 1º passo (sem motivos): todo serviço é alvo; 2º: só os de motivo nulo. O que a API não listou (Expediente sem escala, outra unidade) é travado
         const noSegundo = escolha.sai !== null && escolha.motivos !== null;
-        const motivo = !noSegundo || ehSai ? null : escolha.motivos!.has(b.alocacaoId) ? escolha.motivos!.get(b.alocacaoId)! : motivoDoQueNaoVeio(b.servico.nome);
+        // o serviço de outra unidade (6.96) nunca é alvo: só quem escala lá o muda
+        const deFora = !!b.deOutraUnidade;
+        const motivo = deFora ? 'Só quem escala na outra unidade o muda.' : !noSegundo || ehSai ? null : escolha.motivos!.has(b.alocacaoId) ? escolha.motivos!.get(b.alocacaoId)! : motivoDoQueNaoVeio(b.servico.nome);
         const alvo = ehSai || motivo === null;
-        const nome = `${b.servico.nome} ${b.letra}, ${linha.posto} ${linha.nomeGuerra}, dia ${dia}`;
+        const nome = `${deFora ? textoDeOutraUnidade(b) : `${b.servico.nome} ${b.letra}`}, ${linha.posto} ${linha.nomeGuerra}, dia ${dia}`;
         return (
           <button
             key={`${b.alocacaoId}|${i}`}
@@ -165,6 +179,7 @@ function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, 
               ehSai ? 'escolha-sai' : alvo ? 'escolha-alvo' : 'escolha-travado',
             )}
             style={estiloDaCor(b.servico.cor)}
+            data-de-outra-unidade={deFora ? '' : undefined}
           >
             {b.letra}
           </button>
