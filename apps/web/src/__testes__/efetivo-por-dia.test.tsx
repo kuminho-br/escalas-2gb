@@ -421,6 +421,18 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(permuta.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
   });
 
+  // 6.97: a permuta aparece em qualquer largura: o ⇄, quem saiu riscado e quem entrou, na terceira linha da placa
+  it('no Efetivo, a permuta aparece também no trecho estreito', async () => {
+    comTrechos([[{ ...noite('MOURA', { permutaDe: { posto: 'CB', nomeGuerra: 'SOUZA' } }), inicio: 1200, fim: 1320 }]]);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const permuta = (await placaDe('MOURA')).querySelector('[data-permuta-de]') as HTMLElement;
+    expect(permuta).not.toBeNull();
+    expect(permuta.className).not.toMatch(/hidden|@min-/);
+    expect(permuta.querySelector('svg')).not.toBeNull();
+    expect(within(permuta).getByText('CB SOUZA').tagName).toBe('S');
+    expect(within(permuta).getByText('SD MOURA')).toBeInTheDocument();
+  });
+
   it('a linha da régua tem h-16 (nome, matrícula e a permuta), com ou sem ocupante', async () => {
     comTrechos([[noite('CLAYTON')], [vaga(480, 1200)]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);

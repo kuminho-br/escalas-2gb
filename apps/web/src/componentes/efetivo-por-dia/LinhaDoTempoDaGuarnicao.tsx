@@ -7,7 +7,6 @@ import { MSG_TIRE_O_ACUMULO, type Alvo, type Pegavel } from '@/lib/dar-funcao';
 import { posicao, type Janela } from '@/lib/efetivo';
 import type { CSSProperties } from 'react';
 import { textoMinutos } from '@/lib/turnos';
-import { ArrowLeftRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type AcoesDaLinha = {
@@ -146,18 +145,9 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         role={acoes.soLeitura ? 'group' : undefined}
         rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
         dica={dica ?? dicaDoTrecho(t)}
-        extra={
-          <>
-            {o.acumulo && <span className="shrink-0 text-apoio text-apagado">acumula</span>}
-            {/* 6.85: a permuta autorizada; o nome original, riscado, só quando o trecho é largo (o nome do militar novo nunca cede lugar) */}
-            {o.permutaDe && (
-              <span data-permuta-de className="hidden shrink-0 items-center gap-1 text-apoio text-apagado @min-[16rem]:inline-flex">
-                <ArrowLeftRight aria-hidden className="size-3" strokeWidth={2} />
-                Permuta <s>{`${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}`}</s>
-              </span>
-            )}
-          </>
-        }
+        extra={o.acumulo ? <span className="shrink-0 text-apoio text-apagado">acumula</span> : undefined}
+        // 6.85 e 6.97: a permuta autorizada, na terceira linha da placa e em qualquer largura: o ⇄, quem saiu riscado e quem entrou
+        permuta={o.permutaDe ? { deixou: `${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}` } : undefined}
         className="h-full w-full"
       />
     </div>

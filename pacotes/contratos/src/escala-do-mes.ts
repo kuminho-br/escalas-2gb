@@ -56,6 +56,8 @@ export type OcupanteDaVaga = {
   posicaoGravada?: { guarnicaoId: string; funcaoId: string };
   /** as outras vagas do mesmo militar na faixa: "Chefe ABT" (função e guarnição) ou só o nome da guarnição quando ela tem uma função só */
   acumulaCom: string[];
+  /** o serviço está numa permuta autorizada (6.97): o número dela e quem o deixou (o ocupante é quem entrou); sem permuta, o campo nem vai */
+  permuta?: { numero: string; deixou: { posto: string; nomeGuerra: string } };
 };
 
 export type FuncaoNoCard = {
