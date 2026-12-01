@@ -9,3 +9,4 @@ Situação: `rascunho` (registrada, com perguntas em aberto), `modelada` (esclar
 | [Laboratório](laboratorio.md) | usuário, 25/11/2026 | no roadmap (6.58 a 6.60) |
 | [Equipes como cadastro](equipes.md) | usuário, via PLANEJAMENTO, 26/11/2026 | modelada (6.64) |
 | [Módulo de instruções](instrucoes.md) | usuário, 25/11/2026 | modelada, com mockups aprovados (Instrução do dia); Acervo e Quiz a definir |
+| [Herança de configurações e travas por assunto](heranca-de-configuracoes.md) | usuário, via VALIDAÇÃO, 01/12/2026 | modelada, com cinco pontos em aberto |
