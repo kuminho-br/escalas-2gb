@@ -9,13 +9,13 @@ import { alcanceDe } from './cadastros/competencia-em-vigor.ts';
 import { hojeRecife } from './datas.ts';
 import { MSG_CRIE_A_SENHA, MSG_SENHA_VENCIDA } from './usuarios/mensagens.ts';
 
-export type Papel = 'administrador' | 'gestor' | 'gestor_lateral' | 'escalante';
+export type Papel = 'administrador' | 'gestor' | 'escalante';
 
 export type AmbienteApi = { Variables: { usuarioId: string; banco: Banco } };
 
-export const CADASTRO: Papel[] = ['escalante', 'gestor', 'gestor_lateral', 'administrador'];
-/** Quem edita como gestor: o quinto nível (`gestor_lateral`) edita como gestor na sua unidade e nas de baixo; as irmãs ele só vê. */
-export const GESTAO: Papel[] = ['gestor', 'gestor_lateral', 'administrador'];
+export const CADASTRO: Papel[] = ['escalante', 'gestor', 'administrador'];
+/** Quem edita como gestor. */
+export const GESTAO: Papel[] = ['gestor', 'administrador'];
 
 const VIGENTE = 'pu.desde <= $2 and (pu.ate is null or pu.ate >= $2)';
 

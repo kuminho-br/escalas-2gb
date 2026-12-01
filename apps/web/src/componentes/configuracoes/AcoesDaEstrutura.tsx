@@ -195,12 +195,10 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
             <p className="text-sm font-medium">O que muda ao mover {no.sigla}</p>
             <Lista titulo="Passam a alcançar a unidade" itens={e.passamAAlcancar.map(quem)} />
             <Lista titulo="Deixam de alcançar a unidade" itens={e.deixamDeAlcancar.map(quem)} />
-            <Lista titulo="Passam a ver a unidade, sem editar" itens={e.passamAVer.map(quem)} />
-            <Lista titulo="Deixam de ver a unidade" itens={e.deixamDeVer.map(quem)} />
             <Lista titulo="Passa a herdar" itens={e.passaAHerdar.map((h) => `${h.unidadeSigla}: ${[h.parametros && `${h.parametros} parâmetros`, h.feriados && `${h.feriados} feriados`, h.funcoes && `${h.funcoes} funções`].filter(Boolean).join(', ')}`)} />
             <Lista titulo="Deixa de herdar" itens={e.deixaDeHerdar.map((h) => `${h.unidadeSigla}: ${[h.parametros && `${h.parametros} parâmetros`, h.feriados && `${h.feriados} feriados`, h.funcoes && `${h.funcoes} funções`].filter(Boolean).join(', ')}`)} />
             <Lista titulo="Passam a ser irmãs dela" itens={e.irmasNovas} />
-            {[e.passamAAlcancar, e.deixamDeAlcancar, e.passamAVer, e.deixamDeVer, e.passaAHerdar, e.deixaDeHerdar, e.irmasNovas].every((l) => l.length === 0) && (
+            {[e.passamAAlcancar, e.deixamDeAlcancar, e.passaAHerdar, e.deixaDeHerdar, e.irmasNovas].every((l) => l.length === 0) && (
               <p className="text-sm text-apagado">Ninguém muda de alcance e nada muda no que a unidade herda.</p>
             )}
           </div>

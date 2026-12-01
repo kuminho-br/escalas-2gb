@@ -4,7 +4,7 @@ import { esquecerUnidadeDaAba } from '@/lib/unidade-de-trabalho';
 import { emLaboratorio, marcarEncerrado, sairDoModo } from '@/laboratorio/modo';
 import { buscar, ErroApi, SEM_CONEXAO } from './cliente';
 
-export type Papel = 'administrador' | 'gestor' | 'gestor_lateral' | 'escalante';
+export type Papel = 'administrador' | 'gestor' | 'escalante';
 
 /** Resposta de GET /api/eu (mesmo formato de apps/api/src/rotas/eu.ts). */
 export interface EuDaApi {
@@ -90,12 +90,12 @@ export function noAlcanceDoPeculio(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'as
 
 export const ehAdministrador = (eu: EuDaApi) => eu.papeis.some((p) => p.papel === 'administrador');
 export const ehMilitarComum = (eu: EuDaApi) => eu.papeis.length === 0;
-/** Os níveis que editam como gestor (espelha GESTAO na API): o quinto nível edita como gestor na sua unidade e abaixo dela. */
-const GESTAO: Papel[] = ['gestor', 'gestor_lateral', 'administrador'];
-/** Quem usa a Escala dos oficiais: gestor, o quinto nível ou administrador (a API confere o nível na unidade de qualquer jeito). */
+/** Os níveis que editam como gestor (espelha GESTAO na API). */
+const GESTAO: Papel[] = ['gestor', 'administrador'];
+/** Quem usa a Escala dos oficiais: gestor ou administrador (a API confere o nível na unidade de qualquer jeito). */
 export const ehGestorOuAdministrador = (eu: EuDaApi) => eu.papeis.some((p) => GESTAO.includes(p.papel));
 /**
- * Gestor, quinto nível ou administrador na unidade escolhida (ou acima dela): o nível que vale para as telas daquela unidade. Um nível
+ * Gestor ou administrador na unidade escolhida (ou acima dela): o nível que vale para as telas daquela unidade. Um nível
  * em outra unidade, que não alcança esta, não conta.
  */
 export const ehGestorNaUnidade = (eu: Eu) =>

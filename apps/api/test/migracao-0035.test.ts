@@ -37,7 +37,7 @@ beforeAll(async () => {
   usuario = await inserir(banco, 'usuario', { nome: 'SD M35', email: 'm35@exemplo.test', militar_id: militar });
   papelAntigo = await darPapel('chefe_divisao', divisao);
   blocosAntes = (await banco.query<{ n: number }>('select count(*)::int as n from visao_bloco')).rows[0]!.n;
-  await migrarAte(banco, '9999');
+  await migrarAte(banco, '0062'); // só até a 0062 (exclusive): a 0062 tira o nível que esta migração criou
 });
 afterAll(async () => {
   await banco.fechar();

@@ -1,14 +1,13 @@
 import type { Eu, Papel } from '@/api/eu';
 
 /**
- * O nome do nível de acesso nas telas, num lugar só. Os valores do banco e do código (`escalante`, `gestor_lateral`) não mudam: só o texto.
- * "Coordenador" é o nome definitivo do quinto nível (escolha do usuário, 23/11/2026); se um dia mudar, é só mudar aqui.
+ * O nome do nível de acesso nas telas, num lugar só. Os valores do banco e do código (`escalante`) não mudam: só o texto.
  */
-const NOMES: Record<Papel, string> = { administrador: 'Administrador', gestor: 'Gestor', gestor_lateral: 'Coordenador', escalante: 'Auxiliar administrativo' };
+const NOMES: Record<Papel, string> = { administrador: 'Administrador', gestor: 'Gestor', escalante: 'Auxiliar administrativo' };
 export const nomeDoPapel = (p: Papel): string => NOMES[p];
 
 /** O nível mais alto primeiro: o que o cabeçalho mostra quando a pessoa tem mais de um que vale na unidade de trabalho. */
-const DO_MAIS_ALTO_AO_MAIS_BAIXO: Papel[] = ['administrador', 'gestor', 'gestor_lateral', 'escalante'];
+const DO_MAIS_ALTO_AO_MAIS_BAIXO: Papel[] = ['administrador', 'gestor', 'escalante'];
 
 /**
  * O nível de acesso da pessoa na unidade de trabalho: o mais alto entre os níveis que cobrem a unidade (a do nível ou uma acima dela). Um nível em outra

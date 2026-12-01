@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { URL_BASE, entrarComo, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
-// 6.59, Task 1: a sessão no Laboratório (a conta real escolhe um dos cinco perfis de teste do espelho). Dados fictícios (D7).
+// 6.59, Task 1: a sessão no Laboratório (a conta real escolhe um dos quatro perfis de teste do espelho). Dados fictícios (D7).
 let api: ApiDeTeste;
-const NIVEIS = ['administrador', 'gestor', 'gestor_lateral', 'escalante', 'militar'];
+const NIVEIS = ['administrador', 'gestor', 'escalante', 'militar'];
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
@@ -17,10 +17,10 @@ const perfis = async () => (await (await api.pedir('semPapel', 'GET', '/api/labo
 const linhas = async () => (await api.banco.query<{ usuario_id: string; perfil_id: string }>('select usuario_id, perfil_id from laboratorio_sessao order by usuario_id')).rows;
 
 describe('os perfis de teste e a sessão no Laboratório', () => {
-  it('lista os cinco perfis, com o nome e o nível de cada um, para quem tem conta (qualquer nível)', async () => {
+  it('lista os quatro perfis, com o nome e o nível de cada um, para quem tem conta (qualquer nível)', async () => {
     const p = await perfis();
     expect(p.map((x) => x.nivel)).toEqual(NIVEIS);
-    expect(p.map((x) => x.nome)).toEqual(['Administrador de teste', 'Gestor de teste', 'Quinto nível de teste', 'Auxiliar administrativo de teste', 'Militar de teste']);
+    expect(p.map((x) => x.nome)).toEqual(['Administrador de teste', 'Gestor de teste', 'Auxiliar administrativo de teste', 'Militar de teste']);
     expect(p.every((x) => /^[0-9a-f-]{36}$/.test(x.perfilId))).toBe(true);
   });
 
@@ -30,7 +30,7 @@ describe('os perfis de teste e a sessão no Laboratório', () => {
     }
   });
 
-  it('entra com cada um dos cinco perfis: a conta ganha uma linha só, e o /eu diz o perfil em uso', async () => {
+  it('entra com cada um dos quatro perfis: a conta ganha uma linha só, e o /eu diz o perfil em uso', async () => {
     for (const perfil of await perfis()) {
       const r = await api.pedir('semPapel', 'PUT', '/api/laboratorio/perfil', { perfilId: perfil.perfilId });
       expect(r.status, perfil.nome).toBe(200);

@@ -3,7 +3,7 @@
 // quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade fixa que ele mesmo alcança.
 import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Alcance, type Assunto, type CompetenciaDaUnidade, type ListaDeCompetencias } from 'contratos';
 import { Hono } from 'hono';
-import { ehAdministrador, exigirPapel, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -90,7 +90,7 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
 
   r.get('/unidades/:u/competencias', async (c) => {
     const unidadeId = c.req.param('u');
-    const negado = await exigirPapel(c, unidadeId, ['escalante', 'gestor', 'gestor_lateral', 'administrador']);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     const banco = c.get('banco');
     const hoje = hojeRecife();
@@ -102,7 +102,7 @@ export function rotasCompetencias(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     const unidadeId = c.req.param('u');
     const banco = c.get('banco');
     const hoje = hojeRecife();
-    const negado = await exigirPapel(c, unidadeId, ['escalante', 'gestor', 'gestor_lateral', 'administrador']);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     if (!(await podeMudar(banco, c.get('usuarioId'), unidadeId, hoje))) return c.json({ erro: MSG_SEM_ACIMA }, 403);
     // competência nova numa unidade extinta não se cria (a Estrutura também recusa); as que ela já tinha continuam valendo pela árvore

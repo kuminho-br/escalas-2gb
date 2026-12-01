@@ -20,16 +20,15 @@ const BLOCOS: Record<Bloco, { nome: string; tem: string }> = {
   comportamento: { nome: 'Comportamento', tem: 'Comportamento e boletim; motivo e boletim dos afastamentos' },
   escala_em_montagem: { nome: 'Escala em montagem', tem: 'Grade geral, escala do mês, efetivo por dia, cotas e voluntariado da unidade, só para leitura' },
 };
-type Camada = 'todos' | 'oficial' | 'gestorLateral';
+type Camada = 'todos' | 'oficial';
 const CAMADAS: { camada: Camada; nome: string; quem: string }[] = [
   { camada: 'todos', nome: 'Todos', quem: 'todo militar com conta' },
   { camada: 'oficial', nome: 'Oficial', quem: 'quem está num quadro de oficiais' },
-  { camada: 'gestorLateral', nome: nomeDoPapel('gestor_lateral'), quem: 'nas unidades irmãs' },
 ];
 
 /**
  * "Quem vê o quê" (entrega 6.11, só o administrador): a borda das camadas de visão, uma marca por bloco e camada, e os quadros "de oficiais". As
- * camadas se somam: marcar "Todos" marca e trava as outras duas, e a Identificação de "Todos" não se desliga. Quem tem nível de acesso na unidade
+ * camadas se somam: marcar "Todos" marca e trava a outra, e a Identificação de "Todos" não se desliga. Quem tem nível de acesso na unidade
  * do militar vê tudo dele, e CPF, nascimento e endereço ficam fora desta tabela.
  */
 export function QuemVeOQue() {
@@ -57,8 +56,8 @@ function TabelaDaBorda({ inicial, aviso, aoAvisar }: { inicial: Borda; aviso: Av
 
   const marcar = (bloco: Bloco, camada: Camada, marcada: boolean) => {
     aoAvisar(null);
-    // "Todos" marca as outras duas: as camadas se somam, então o que todos veem o oficial e o quinto nível também veem
-    setLinhas((ls) => ls.map((l) => (l.bloco !== bloco ? l : (({ ...l, [camada]: marcada }) as Borda[number]))).map((l) => (l.todos ? { ...l, oficial: true, gestorLateral: true } : l)));
+    // "Todos" marca o Oficial: as camadas se somam, então o que todos veem o oficial também vê
+    setLinhas((ls) => ls.map((l) => (l.bloco !== bloco ? l : (({ ...l, [camada]: marcada }) as Borda[number]))).map((l) => (l.todos ? { ...l, oficial: true } : l)));
   };
   const salvar = travar(async () => {
     aoAvisar(null);

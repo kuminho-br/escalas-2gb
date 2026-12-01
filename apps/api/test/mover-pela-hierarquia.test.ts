@@ -71,7 +71,7 @@ describe('mover a lotação pela hierarquia (6.23)', () => {
 
   it('a ficha diz que quem tem nível acima ou na própria seção (no CBMPE, no grupamento, na divisão, na seção) altera a lotação (decisão 5 da 6.93); quem tem nível só em outra seção nem abre a ficha', async () => {
     const id = await militar(u.naDA);
-    for (const [papel, unidade, esperado] of [['gestor', api.ids.raiz, true], ['administrador', api.ids.raiz, true], ['gestor', u.gb, true], ['gestor_lateral', u.da, true], ['escalante', u.da, true], ['escalante', u.naDA, true]] as const) {
+    for (const [papel, unidade, esperado] of [['gestor', api.ids.raiz, true], ['administrador', api.ids.raiz, true], ['gestor', u.gb, true], ['escalante', u.da, true], ['escalante', u.naDA, true]] as const) {
       const quem = await ator(papel, unidade);
       const f = await (await quem.pedir('GET', `/api/militares/${id}`)).json();
       expect(f.podeEditar.peculio, `${papel} em ${unidade}`).toBe(esperado);
@@ -105,8 +105,8 @@ describe('mover a lotação pela hierarquia (6.23)', () => {
     expect((await mover({ pedir: (m, c, b) => api.pedir('admin', m, c, b) } as Pessoa, id, u.sbDoOutroGb)).status).toBeLessThan(300);
   });
 
-  it('chefe de divisão na DA move entre duas seções da DA; para uma seção da DivOp, 403', async () => {
-    const quem = await ator('gestor_lateral', u.da);
+  it('gestor na DA move entre duas seções da DA; para uma seção da DivOp, 403', async () => {
+    const quem = await ator('gestor', u.da);
     const id = await militar(u.naDA);
     expect((await mover(quem, id, u.naDA2)).status).toBeLessThan(300);
     expect((await mover(quem, id, u.naDivOp)).status).toBe(403);

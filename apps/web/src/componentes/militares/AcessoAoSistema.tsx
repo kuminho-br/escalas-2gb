@@ -221,10 +221,9 @@ function DarPapel({ acesso, erros, aberto, desligado, aoAbrir, aoFechar, aoDar }
     aoAbrir();
   };
   if (!aberto) return <div><Button type="button" variant="secundario" size="sm" disabled={desligado} onClick={abrir}>Dar nível de acesso</Button></div>;
-  // o quinto nível vale em qualquer unidade menos a raiz, e só onde quem dá está acima (a API diz em `aceitaLateral`). A escolha é pela árvore (6.45):
-  // a unidade que não aceita o nível escolhido fica de passagem (apagada), dando lugar às de baixo, e a sigla que se repete fica no lugar dela
-  const unidades = papel === 'gestor_lateral' ? acesso.unidadesParaPapel.filter((u) => u.aceitaLateral) : acesso.unidadesParaPapel;
-  // a unidade escolhida só vale se continua na lista (uma unidade não vai junto quando o nível passa a ser o do quinto nível)
+  // a escolha é pela árvore (6.45): a unidade que a pessoa não pode escolher fica de passagem (apagada), dando lugar às de baixo, e a sigla que se repete fica no lugar dela
+  const unidades = acesso.unidadesParaPapel;
+  // a unidade escolhida só vale se continua na lista
   const unidade = unidades.find((u) => u.id === unidadeId)?.id ?? unidades[0]?.id ?? '';
   return (
     <form

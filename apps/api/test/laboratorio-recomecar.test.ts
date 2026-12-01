@@ -34,7 +34,7 @@ afterAll(async () => {
 describe('recomeçar o espelho', () => {
   it('depois de bagunçar o Laboratório, volta exatamente ao estado da carga, com os mesmos ids de perfil e a sessão de quem testava ainda valendo; o real não muda', async () => {
     const ids = await perfis();
-    expect(ids).toHaveLength(5);
+    expect(ids).toHaveLength(4);
     const admin = (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[];
     const perfilAdmin = admin.find((p) => p.nivel === 'administrador')!.perfilId;
     expect((await api.pedir('semPapel', 'PUT', '/api/laboratorio/perfil', { perfilId: perfilAdmin })).status).toBe(200);
@@ -52,14 +52,14 @@ describe('recomeçar o espelho', () => {
 
     const r = await api.pedir('admin', 'POST', '/api/laboratorio/recomecar');
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ militares: 53, perfis: 5 });
+    expect(await r.json()).toEqual({ militares: 53, perfis: 4 });
 
     expect(await perfis()).toEqual(ids);
-    expect(await n('select count(*)::int as n from laboratorio.militar')).toBe(58);
-    expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(58);
+    expect(await n('select count(*)::int as n from laboratorio.militar')).toBe(57);
+    expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(57);
     expect(await n("select count(*)::int as n from laboratorio.militar where matricula = '990941-1'")).toBe(0);
     expect(await n("select count(*)::int as n from laboratorio.unidade where nome = 'MEXIDA'")).toBe(0);
-    expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(4);
+    expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(3);
     // a sessão de quem testava continua valendo, no mesmo perfil
     expect(await (await api.pedir('semPapel', 'GET', '/api/laboratorio/eu')).json()).toMatchObject({ perfilId: perfilAdmin, nivel: 'administrador' });
     expect((await comLab('GET', '/postos')).status).toBe(200);
