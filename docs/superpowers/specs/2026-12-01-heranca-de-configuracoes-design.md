@@ -16,25 +16,26 @@ Hoje cada seção cadastra de novo o que é igual em todo o grupamento: serviço
 
 ## As partes, na ordem
 
-A 6.98 é grande demais para uma entrega só. São cinco, cada uma com o seu PR, e cada parte funciona sozinha.
+A 6.98 é grande demais para uma entrega só. São seis, cada uma com o seu PR, e cada parte funciona sozinha. A parte das tabelas do mês, a de maior risco porque muda chaves de tabelas com dados reais, foi separada em 01/12 da parte em que os cadastros descem.
 
 | Parte | O quê | Decisões da ideia | Banco |
 |---|---|---|---|
 | 6.98.1 | O ciclo do Pronto vira configuração; a unidade cria uma equipe a mais ou desliga uma herdada só para si | 6, 10, 13, 20 | 0064: `equipe_desligada` |
 | 6.98.2 | Os assuntos da configuração e a trava do tema: quem trava, quem tira, a recusa na gravação e o aviso "Travado por" nas telas | 3, 4, 7, 12, 14, 15 (tema), 17, 18 | 0065: `trava` |
-| 6.98.3 | Serviços e turnos, guarnições e escalas passam a descer (só leitura embaixo); a alocação e o estado da escala passam a guardar a unidade | 1, 5, 14 | 0066: `unidade_id` na alocação, no estado da escala e nas tabelas que hoje dependem do dono do serviço |
-| 6.98.4 | A adaptação item por item, com vigência, e a trava do item | 2, 8, 9, 15 (item), 16 | 0067: adaptação por tipo de item |
-| 6.98.5 | A mudança de cima: forçar ou só avisar; o aviso às unidades com adaptação; a adaptação guardada sob mudança forçada | 11, 19 | 0068: mudança e aviso |
+| 6.98.3 | A unidade nas tabelas do mês: a alocação, a remoção, o estado da escala, a prévia e o dia vermelho guardam a unidade, e as leituras usam essa coluna. Sem mudança visível | 1, 5 (alicerce) | 0066: `unidade_id` nas cinco tabelas, preenchido com a dona da escala |
+| 6.98.4 | Serviços e turnos, guarnições e escalas passam a descer (só leitura embaixo). O item próprio ativo de mesmo nome encobre o herdado. As rotas da escala do mês passam a dizer a unidade | 1, 5, 14 | — |
+| 6.98.5 | A adaptação item por item, com vigência, e a trava do item | 2, 8, 9, 15 (item), 16 | 0067: adaptação por tipo de item |
+| 6.98.6 | A mudança de cima: forçar ou só avisar; o aviso às unidades com adaptação; a adaptação guardada sob mudança forçada | 11, 19 | 0068: mudança e aviso |
 
-Os planos da 6.98.1 e da 6.98.2 estão prontos. Os da 6.98.3 a 6.98.5 serão escritos um de cada vez, depois do merge da parte anterior, porque cada um se apoia no código da anterior. As escolhas de base de cada parte já ficam fixadas aqui.
+Os planos da 6.98.1 a 6.98.3 estão prontos. Os da 6.98.4 a 6.98.6 serão escritos um de cada vez, depois do merge da parte anterior, porque cada um se apoia no código da anterior. As escolhas de base de cada parte já ficam fixadas aqui.
 
-**Dependência da 6.95** (escalas pelo alcance, que espera o usuário): a 6.98.1 e a 6.98.2 não dependem dela. A competência que a trava usa já existe desde a 6.93.1. A 6.98.3 deve vir depois da 6.95, porque as duas mexem em quem lê e escreve a escala de outra unidade.
+**Dependência da 6.95** (escalas pelo alcance, que espera o usuário): a 6.98.1 e a 6.98.2 não dependem dela. A competência que a trava usa já existe desde a 6.93.1. A 6.95 não bloqueia a série: o usuário mandou implementá-la em 01/12. A 6.98.3 e a 6.98.4 não mudam quem lê nem quem grava a escala, só de onde vem a configuração e a unidade guardada na linha.
 
 ## Escolhas de base (minhas, da PLANEJAMENTO)
 
 1. **Herança por referência, como já é nos feriados e nas equipes.** O item continua na unidade dona e as de baixo o enxergam pela árvore. Nada é copiado (decisão da ideia: "referência, não cópia"). Só a adaptação (6.98.4) cria uma linha própria.
-2. **A adaptação é do item inteiro, e não campo a campo.** Leio a decisão 2 assim: a 1ª SB adapta o item "Pronto" e continua recebendo de cima os itens que não adaptou. O item adaptado deixa de acompanhar o de cima até a unidade desfazer a adaptação, e por isso a decisão 11 prevê o aviso. **Confirmar com o usuário antes do plano da 6.98.4.**
-3. **A alocação passa a guardar a unidade em que foi escalada (6.98.3).** Com o serviço e a escala descendo, várias seções usam a mesma escala e o mesmo serviço. A unidade da alocação, do estado da escala e da cota não pode mais vir do dono do serviço. A migração preenche a coluna com o dono de hoje, sem mudar nada do que já está lançado.
+2. **A adaptação é do item inteiro, e não campo a campo.** Leio a decisão 2 assim: a 1ª SB adapta o item "Pronto" e continua recebendo de cima os itens que não adaptou. O item adaptado deixa de acompanhar o de cima até a unidade desfazer a adaptação, e por isso a decisão 11 prevê o aviso. **Perguntado ao usuário em 01/12, sem resposta antes de ele dormir; a série segue esta leitura até ele dizer o contrário (6.98.5).**
+3. **A alocação passa a guardar a unidade em que foi escalada (6.98.3).** O item próprio ativo de mesmo nome encobre o herdado (6.98.4), como nos parâmetros, em que a unidade mais próxima vence: é o caminho para a seção trocar o seu Pronto pelo do grupamento. Com o serviço e a escala descendo, várias seções usam a mesma escala e o mesmo serviço. A unidade da alocação, do estado da escala e da cota não pode mais vir do dono do serviço. A migração preenche a coluna com o dono de hoje, sem mudar nada do que já está lançado.
 4. **O ciclo do Pronto é um parâmetro**, com a chave `CICLO_DO_PRONTO_EQUIPES` e vigência por mês, herdado pela árvore como as outras regras. A pré-escala é mensal, e trocar o tamanho no meio do mês quebraria o rodízio. Vai de 2 a 8, com padrão 4.
 5. **A trava é marcada numa unidade e vale para as de baixo dela, nunca para ela mesma.** Quem pode marcar ou tirar a trava na unidade U:
    - o administrador;
@@ -68,4 +69,5 @@ Os planos da 6.98.1 e da 6.98.2 estão prontos. Os da 6.98.3 a 6.98.5 serão esc
 
 - O escalante nunca é bloqueado de fechar a escala. A trava só some com botões de configuração, nunca com os de escalar.
 - O ciclo que muda de tamanho de um mês para o outro: a equipe do dia 1 não se descobre pelo mês anterior, e o sistema pede a escolha (6.98.1).
+- O preenchimento da unidade nas tabelas do mês, no banco real: cada linha recebe a dona da escala, sem mudar mais nada (6.98.3).
 - A alocação já lançada não muda de unidade nem de horário com a herança ou a adaptação (6.98.3 e 6.98.4).
