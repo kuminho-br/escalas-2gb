@@ -25,6 +25,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { mesPassado, versoesDasGuarnicoes } from './guarnicoes.ts';
 import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -191,6 +192,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'escalas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaEscala);
     if (!corpo.ok) return corpo.resposta;
     const nome = corpo.dados.nome;
@@ -223,6 +226,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const id = c.req.param('id');
     const acesso = await daEscala(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'escalas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoEscala);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -249,6 +254,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const id = c.req.param('id');
     const acesso = await daEscala(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'escalas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, SituacaoEscala);
     if (!corpo.ok) return corpo.resposta;
     const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
@@ -265,6 +272,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
     const negado = await exigirPapel(c, unidadeId, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, unidadeId, 'voluntariado');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, MarcaDeBlocos);
     if (!corpo.ok) return corpo.resposta;
     const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
@@ -278,6 +287,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const id = c.req.param('id');
     const acesso = await daEscala(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'escalas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, ServicosDaEscala);
     if (!corpo.ok) return corpo.resposta;
     const ids = corpo.dados.servicoIds;
@@ -298,6 +309,8 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const id = c.req.param('id');
     const acesso = await daEscala(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'escalas');
+    if (travado) return travado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const corpo = await lerCorpo(c, VinculosDaEscala);

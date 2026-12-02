@@ -3,6 +3,7 @@ import { mesPorExtenso, type FichaGuarnicao, type Funcao, type VersaoSalva } fro
 import { useState } from 'react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
 import { atualizarGuarnicoes, consultaFuncoes, salvarVersao } from '@/api/guarnicoes';
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { AcoesDoBloco, podeDescartar, usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
 import { Campo } from '@/componentes/Campo';
 import { Composicao, type LinhaEdicao } from '@/componentes/guarnicoes/Composicao';
@@ -24,7 +25,10 @@ export function Versoes({ ficha, unidadeId, escolhida, aoEscolher }: { ficha: Fi
       {ficha.versoes.length > 1 && (
         <LinhaDoTempo vigencias={ficha.versoes.map((v) => v.vigencia)} escolhida={versao?.vigencia} aoEscolher={(v) => { if (podeDescartar('versao')) aoEscolher(v); }} />
       )}
-      <Editor key={`${ficha.id}-${versao?.vigencia ?? 'nova'}`} ficha={ficha} unidadeId={unidadeId} versao={versao} aoSalvar={aoEscolher} />
+      {/* a linha do tempo só olha: fica fora da área travada (6.98.2) */}
+      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId}>
+        <Editor key={`${ficha.id}-${versao?.vigencia ?? 'nova'}`} ficha={ficha} unidadeId={unidadeId} versao={versao} aoSalvar={aoEscolher} />
+      </AreaTravada>
     </Secao>
   );
 }

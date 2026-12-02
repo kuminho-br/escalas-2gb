@@ -3,7 +3,9 @@ import { UFS, type Endereco, type EnderecoDaUnidade as Gravacao, type EnderecoDa
 import { useState, type FormEvent } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
 import { consultaEnderecoDaUnidade, gravarEnderecoDaUnidade, tirarEnderecoDaUnidade } from '@/api/estrutura';
+import { useTravadoPor } from '@/api/travas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { Campo } from '@/componentes/Campo';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Selecao } from '@/componentes/Selecao';
@@ -24,6 +26,9 @@ const umaLinha = (e: Endereco) => [[e.logradouro, e.numero].filter(Boolean).join
  */
 export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: () => void }) {
   const queryClient = useQueryClient();
+  // travado por uma unidade de cima (6.98.2): o endereço só se lê
+  const travado = useTravadoPor(no.id, 'endereco') !== null;
+  const podeEditar = no.podeEditar && !travado;
   const dados = useQuery(consultaEnderecoDaUnidade(no.id));
   const { salvando, travar } = useTrava();
   const [editando, setEditando] = useState(false);
@@ -80,6 +85,7 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
           <DialogTitle>Endereço da {no.sigla}</DialogTitle>
           <DialogDescription>A cidade do endereço sai no documento da permuta.</DialogDescription>
         </DialogHeader>
+        <AvisoDeTrava assunto="endereco" unidadeId={no.id} />
         {dados.isPending && <Espera />}
         {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
         {d && !mostrandoForm && (
@@ -92,7 +98,7 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
             ) : (
               <p className="font-medium">Nenhum endereço cadastrado. O documento da permuta sai sem a cidade.</p>
             )}
-            {no.podeEditar && <div><Button type="button" variant="secundario" onClick={iniciar}>Cadastrar o próprio</Button></div>}
+            {podeEditar && <div><Button type="button" variant="secundario" onClick={iniciar}>Cadastrar o próprio</Button></div>}
           </div>
         )}
         {d && mostrandoForm && (
@@ -120,7 +126,7 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
               {d.proprio ? <Button type="button" variant="discreto" disabled={salvando} onClick={() => void tirar()}>Voltar a usar o da unidade de cima</Button> : <span />}
               <span className="flex gap-2">
                 <Button type="button" variant="discreto" onClick={aoFechar}>Cancelar</Button>
-                <Button type="submit" disabled={salvando || !no.podeEditar}>Salvar endereço</Button>
+                <Button type="submit" disabled={salvando || !podeEditar}>Salvar endereço</Button>
               </span>
             </DialogFooter>
           </form>

@@ -7,6 +7,8 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas } from '@/api/escalas';
 import { atualizarGuarnicoes } from '@/api/guarnicoes';
 import { atualizarServicos, consultaServicos, criarServico } from '@/api/servicos';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
@@ -30,12 +32,15 @@ function Servicos() {
   const queryClient = useQueryClient();
   const { id } = useParams({ strict: false });
   const [novo, setNovo] = useState(false);
+  const travado = useTravadoPor(eu.unidade.id, 'servicos');
   return (
     <ListaDetalhe
       titulo="Turnos"
       ajuda="turnos"
       temDetalhe={Boolean(id)}
+      aviso={<AvisoDeTrava assunto="servicos" unidadeId={eu.unidade.id} />}
       acoes={
+        travado ? undefined : (
         <>
           <ImportarPlanilha
             cadastro="servicos-escalas"
@@ -52,6 +57,7 @@ function Servicos() {
           </Button>
           {novo && <NovoServicoDialogo unidadeId={eu.unidade.id} aoFechar={() => setNovo(false)} />}
         </>
+        )
       }
       lista={<ListaDeServicos unidadeId={eu.unidade.id} escolhido={id} />}
       detalhe={<Outlet />}

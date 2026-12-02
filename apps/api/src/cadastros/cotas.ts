@@ -9,6 +9,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { diasDasCotas, escaladosDosServicos } from './cota-do-servico.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_SERVICO = 'Use um serviço cadastrado nesta seção.';
@@ -92,6 +93,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaCota);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -122,6 +125,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoCota);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -163,6 +168,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, DiasDaCota);
     if (!corpo.ok) return corpo.resposta;
     const { dias } = corpo.dados;
@@ -187,6 +194,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'cotas');
+    if (travado) return travado;
     await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from cota where id = $1', [id]));
     return c.body(null, 204);
   });
@@ -195,6 +204,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, CopiaDeCotas);
     if (!corpo.ok) return corpo.resposta;
     const { de, para } = corpo.dados;

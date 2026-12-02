@@ -1,3 +1,6 @@
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, textoFaixa, type FichaGuarnicao } from 'contratos';
@@ -28,6 +31,7 @@ function Pagina() {
     <ListaDetalhe
       titulo="Modelos de guarnição"
       temDetalhe
+      aviso={<AvisoDeTrava assunto="guarnicoes" unidadeId={eu.unidade.id} />}
       acoes={
         <>
           <Link to="/configuracoes-da-escala" search={{ aba: 'modelos' }} className="self-center text-sm font-medium text-vinho hover:underline">
@@ -60,16 +64,19 @@ function Ficha() {
 /** A versão escolhida fica aqui, acima das `key` dos blocos: gravar num mês novo recomeça os blocos e a escolha continua. */
 function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string }) {
   const [escolhida, setEscolhida] = useState<string | undefined>();
+  const travado = useTravadoPor(unidadeId, 'guarnicoes');
   return (
     <FichaPainel
       titulo={ficha.nome}
       voltarPara="/configuracoes"
       voltarBusca={{ aba: 'modelos' }}
       resumo={resumoDaGuarnicao(versaoVigente(ficha.versoes, mesAtual()))}
-      acoes={<Situacao key={`s-${ficha.id}`} ficha={ficha} />}
+      acoes={travado ? undefined : <Situacao key={`s-${ficha.id}`} ficha={ficha} />}
     >
       {/* key: ao trocar de guarnição, os formulários começam do zero */}
+      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId}>
       <Identificacao key={`i-${ficha.id}`} ficha={ficha} />
+      </AreaTravada>
       {/* as versões entram na key: desativar, reativar ou salvar recarrega o editor com o que foi gravado */}
       <Versoes key={`v-${ficha.id}-${ficha.versoes.map((v) => `${v.vigencia}:${v.ativa}`).join(',')}`} ficha={ficha} unidadeId={unidadeId} escolhida={escolhida} aoEscolher={setEscolhida} />
       <UsadaEm ficha={ficha} />

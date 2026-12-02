@@ -5,6 +5,8 @@ import { ErroApi, mensagemDe } from '@/api/cliente';
 import { consultaParametros, salvarParametro } from '@/api/configuracoes';
 import { desligarEquipe, excluirEquipe, incluirEquipe, reativarEquipe, religarEquipe, renomearEquipe } from '@/api/equipes';
 import { consultaEquipes } from '@/api/militares';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
@@ -29,8 +31,11 @@ const GRUPOS: { tipo: Equipe['tipo']; titulo: string }[] = [
  * 6.98.1: o grupo do Pronto traz o tamanho do ciclo (regra da unidade) e o gestor desliga, só para a unidade, uma equipe do Pronto herdada.
  * `podeGerir`: gestor ou acima; `admin`: o administrador, que também renomeia as padrão.
  */
-export function EquipesDaUnidade({ unidadeId, podeGerir, admin }: { unidadeId: string; podeGerir: boolean; admin: boolean }) {
+export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin }: { unidadeId: string; podeGerir: boolean; admin: boolean }) {
   const queryClient = useQueryClient();
+  // travadas por uma unidade de cima (6.98.2), as equipes só se leem aqui (o administrador nunca é travado)
+  const travado = useTravadoPor(unidadeId, 'equipes') !== null;
+  const podeGerir = podeGerirBruto && !travado;
   const equipes = useQuery(consultaEquipes(unidadeId));
   const ciclo = useQuery(consultaParametros(unidadeId, mesAtual()));
   const [nome, setNome] = useState('');
@@ -80,6 +85,7 @@ export function EquipesDaUnidade({ unidadeId, podeGerir, admin }: { unidadeId: s
   const posicaoLivre = Array.from({ length: POSICOES_DO_CICLO }, (_, i) => i + 1).find((p) => !ocupadas.has(p)) ?? null;
   return (
     <div className="grid max-w-2xl gap-4">
+      <AvisoDeTrava assunto="equipes" unidadeId={unidadeId} />
       <p className="text-corpo text-apagado">
         As equipes padrão são da corporação, e toda unidade as usa. {podeGerir ? 'Você pode criar equipes do ADM ou do Pronto na sua unidade.' : 'Quem cuida do cadastro cria as equipes de cada unidade.'}
       </p>

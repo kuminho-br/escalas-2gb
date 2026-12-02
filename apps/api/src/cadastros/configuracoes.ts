@@ -7,6 +7,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 /**
  * Chaves editáveis. Saíram: SECAO_PADRAO (o seletor de unidade substitui), LINHAS_POR_MILITAR
@@ -130,6 +131,9 @@ export function rotasConfiguracoes(dep: { banco: Banco; auth: Auth }): Hono<Ambi
     const corpo = await lerCorpo(c, NovoParametro);
     if (!corpo.ok) return corpo.resposta;
     const { chave, valor, vigencia, normaReferencia } = corpo.dados;
+    // o ciclo do Pronto é do assunto Equipes; as demais regras são de Regras do processo (6.98.2)
+    const travado = await exigirSemTrava(c, u, chave === 'CICLO_DO_PRONTO_EQUIPES' ? 'equipes' : 'regras');
+    if (travado) return travado;
     const def = CHAVES_SISTEMA.includes(chave) ? defDoSistema(chave) : null;
     if (!def) return c.json({ erro: 'Esta configuração não existe.', campos: { chave: 'Esta configuração não existe.' } }, 400);
     const conv = paramConverter(def, valor);

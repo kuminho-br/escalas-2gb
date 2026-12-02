@@ -23,6 +23,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -163,6 +164,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'funcoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaFuncao);
     if (!corpo.ok) return corpo.resposta;
     const igual = (await funcoesVisiveis(dep.banco, u)).find((f) => f.chave === normalizar(corpo.dados.nome));
@@ -186,6 +189,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!unidadeId) return c.json({ erro: 'Função não encontrada.' }, 404);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, unidadeId, 'funcoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoFuncao);
     if (!corpo.ok) return corpo.resposta;
     const visiveis = await funcoesVisiveis(dep.banco, unidadeId);
@@ -236,6 +241,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'guarnicoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -268,6 +275,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const id = c.req.param('id');
     const acesso = await daGuarnicao(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -288,6 +297,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const id = c.req.param('id');
     const acesso = await daGuarnicao(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, SituacaoGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const { ativa, aPartirDe } = corpo.dados;
@@ -316,6 +327,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const id = c.req.param('id');
     const acesso = await daGuarnicao(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
+    if (travado) return travado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const corpo = await lerCorpo(c, VersaoGuarnicao);

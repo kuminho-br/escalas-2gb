@@ -7,6 +7,7 @@ import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteAp
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
@@ -92,6 +93,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovoServico);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -126,6 +129,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'servico', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoServico);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -160,6 +165,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'servico', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, SituacaoServico);
     if (!corpo.ok) return corpo.resposta;
     const atual = await carregarServico(dep.banco, id);
@@ -175,6 +182,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'servico', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, DadosTurno);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -193,6 +202,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'turno', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, DadosTurno);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -229,6 +240,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'turno', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const t = (
       await dep.banco.query<{ servico_id: string; letra: string; servico: string }>(
         'select t.servico_id, t.letra, s.nome as servico from turno t join servico s on s.id = t.servico_id where t.id = $1',

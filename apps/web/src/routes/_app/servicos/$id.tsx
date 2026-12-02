@@ -4,7 +4,9 @@ import { TipoServico, type Servico } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
+import { useTravadoPor } from '@/api/travas';
 import { atualizarServicos, consultaServico, editarServico, mudarSituacaoServico } from '@/api/servicos';
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { AcoesDoBloco, ProvedorDePendencias, usePendencia, useTrava, useSincronizar } from '@/componentes/AlteracoesPendentes';
 import { FichaPainel } from '@/componentes/ListaDetalhe';
 import { Secao } from '@/componentes/militares/Secao';
@@ -27,15 +29,18 @@ function Ficha() {
   const { id } = Route.useParams();
   const { eu } = Route.useRouteContext();
   const { data: s, error, isPending } = useQuery(consultaServico(id));
+  const travado = useTravadoPor(eu.unidade.id, 'servicos');
   if (isPending) return <Espera className="p-4" />;
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
   return (
     <ProvedorDePendencias>
-      <FichaPainel titulo={s.nome} voltarPara="/servicos" etiqueta={s.ativo ? undefined : 'desativado'} resumo={resumoDoServico(s)} acoes={s.fixo ? undefined : <Situacao key={`s-${s.id}`} s={s} />}>
+      <FichaPainel titulo={s.nome} voltarPara="/servicos" etiqueta={s.ativo ? undefined : 'desativado'} resumo={resumoDoServico(s)} acoes={s.fixo || travado ? undefined : <Situacao key={`s-${s.id}`} s={s} />}>
         {/* só o id entra na key: outra gravação (ex.: importação) recarrega os campos sem perder a edição pendente */}
+        <AreaTravada assunto="servicos" unidadeId={eu.unidade.id}>
         <Identificacao key={`i-${s.id}`} s={s} />
         {/* só o serviço entra na key: cada linha de turno recomeça sozinha quando os dados dela mudam, e a edição pendente de outra linha continua */}
         <Turnos key={`t-${s.id}`} servico={s} />
+        </AreaTravada>
         <UsadoEm s={s} unidadeId={eu.unidade.id} />
       </FichaPainel>
     </ProvedorDePendencias>

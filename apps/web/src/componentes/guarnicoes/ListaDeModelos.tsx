@@ -5,6 +5,7 @@ import { mesPorExtenso } from 'contratos';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
+import { useTravadoPor } from '@/api/travas';
 import { atualizarGuarnicoes, consultaGuarnicoes, criarGuarnicao } from '@/api/guarnicoes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { classeItemEscolhido } from '@/componentes/ListaDetalhe';
@@ -23,6 +24,9 @@ import { Espera } from '@/componentes/resposta/Espera';
 export function AcoesDosModelos({ unidadeId }: { unidadeId: string }) {
   const queryClient = useQueryClient();
   const [novo, setNovo] = useState(false);
+  // travados por uma unidade de cima (6.98.2), os modelos não se importam nem se criam
+  const travado = useTravadoPor(unidadeId, 'guarnicoes');
+  if (travado) return null;
   return (
     <>
       <ImportarPlanilha cadastro="guarnicoes" rotulo="os modelos de guarnição" aoConcluir={() => atualizarGuarnicoes(queryClient)} />

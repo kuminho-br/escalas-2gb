@@ -16,7 +16,10 @@ export function ListaDetalhe({
   lista,
   detalhe,
   temDetalhe,
+  aviso,
 }: {
+  /** uma faixa de aviso abaixo do título (o "Travado por", 6.98.2) */
+  aviso?: ReactNode;
   titulo: string;
   /** a chave da ajuda da tela (6.91): repassada à Moldura */
   ajuda?: ChaveDeAjuda;
@@ -26,7 +29,7 @@ export function ListaDetalhe({
   temDetalhe: boolean;
 }) {
   return (
-    <Moldura titulo={titulo} ajuda={ajuda} acaoPrincipal={acoes}>
+    <Moldura titulo={titulo} ajuda={ajuda} acaoPrincipal={acoes} aviso={aviso}>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         {/* a lista fica parada e só os itens dela rolam (a lista marca a área com data-lista-rolavel); o detalhe rola com a página. 10rem = o que está acima da coluna ao abrir a página, para o rodapé da lista caber à vista */}
         <div

@@ -83,7 +83,8 @@ const VIGENTE_K = 'k.desde <= $3::date and (k.ate is null or k.ate >= $3::date)'
  * O alvo é uma unidade ou um militar (vale a unidade da lotação dele hoje; sem lotação, só o administrador). Nenhum poder reduz o outro, e as competências também se somam entre si.
  * O que é da linha de comando (dar nível de acesso, mexer na estrutura e nas competências) segue com o papel (`temPapel`, `temPapelAcima`).
  */
-export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string): Promise<boolean> {
+/** `papeis`: os níveis de acesso que valem na pergunta (os de cadastro, por padrão; a trava do tema pergunta só pela gestão). */
+export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string, papeis: Papel[] = CADASTRO): Promise<boolean> {
   if (await ehAdministrador(c, usuarioId, hoje)) return true;
   const unidadeAlvo = 'militarId' in alvo ? (UUID.test(alvo.militarId) ? await unidadeAtualDoMilitar(c, alvo.militarId, hoje) : null) : alvo.unidadeId;
   if (!unidadeAlvo || !UUID.test(unidadeAlvo)) return false;
@@ -101,7 +102,7 @@ export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Ass
             )
           )
      ) as ok`,
-    [usuarioId, hoje, hoje, CADASTRO, unidadeAlvo, assunto],
+    [usuarioId, hoje, hoje, papeis, unidadeAlvo, assunto],
   );
   return rows[0]!.ok;
 }

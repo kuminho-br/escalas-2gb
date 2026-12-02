@@ -9,6 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 export const MSG_NOME_REPETIDO = 'Já existe uma equipe com esse nome.';
@@ -124,6 +125,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'equipes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaEquipe);
     if (!corpo.ok) return corpo.resposta;
     if (await nomeJaExiste(dep.banco, u, corpo.dados.nome)) return c.json({ erro: MSG_NOME_REPETIDO, campos: { nome: MSG_NOME_REPETIDO } }, 409);
@@ -149,6 +152,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = c.req.param('u')!;
     const negado = await exigirPapel(c, u, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'equipes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, MudancaDeLigamentoDaEquipe);
     if (!corpo.ok) return corpo.resposta;
     const atual = hojeRecife().slice(0, 7);
@@ -187,6 +192,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const id = c.req.param('id');
     const acesso = await daEquipe(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'equipes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoDeEquipe);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -207,6 +214,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const id = c.req.param('id');
     const acesso = await daEquipe(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'equipes');
+    if (travado) return travado;
     // as padrão da corporação não se excluem: o Pronto e a Externa nunca, e a ADM enquanto for a única da corporação
     if (await ehPadrao(acesso.unidadeId, id)) return c.json({ erro: MSG_PADRAO }, 409);
     const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<ResultadoDaExclusaoDeEquipe> => {

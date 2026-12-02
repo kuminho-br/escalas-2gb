@@ -1,3 +1,5 @@
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, type Cota } from 'contratos';
@@ -31,7 +33,9 @@ export const Route = createFileRoute('/_app/cotas')({
 function Cotas() {
   const { eu } = Route.useRouteContext();
   // numa unidade só de consulta as cotas se veem e não se alteram: sem importar, copiar, adicionar, editar nem remover
-  const soConsulta = eu.soConsulta;
+  // travada por uma unidade de cima (6.98.2), a tela também vira só de consulta
+  const travado = useTravadoPor(eu.unidade.id, 'cotas');
+  const soConsulta = eu.soConsulta || travado !== null;
   const queryClient = useQueryClient();
   const [mes, setMes] = useState(mesAtual());
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
@@ -74,6 +78,7 @@ function Cotas() {
     <Moldura
       titulo="Cotas"
       ajuda="cotas"
+      aviso={<AvisoDeTrava assunto="cotas" unidadeId={eu.unidade.id} />}
       acaoPrincipal={
         <>
           {!soConsulta && (
