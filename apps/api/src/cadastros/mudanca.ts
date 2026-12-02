@@ -90,7 +90,7 @@ export async function mudancaNaFicha(banco: Consulta, usuarioId: string, tipo: H
   const copias = (
     await banco.query<{ sigla: string; guardadaDesde: string | null }>(
       `select u.sigla, (select to_char(g.desde, 'YYYY-MM') from adaptacao_guardada g where g.adaptacao_id = x.id and g.ate is null) as "guardadaDesde"
-         from ${tipo} x join unidade u on u.id = x.unidade_id where x.adapta_id = $1 and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) order by u.caminho`,
+         from ${tipo} x join unidade u on u.id = x.unidade_id where x.adapta_id = $1 and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) order by u.sigla, u.id`,
       [id, mesParaData(hoje.slice(0, 7))],
     )
   ).rows;
