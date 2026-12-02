@@ -31,7 +31,7 @@ A 6.98 é grande demais para uma entrega só. São sete partes, cada uma com o s
 | 6.98.6 | A adaptação item por item, com vigência, e a trava do item | 2, 8, 9, 15 (item), 16 | 0067: adaptação por tipo de item |
 | 6.98.7 | A mudança de cima: forçar ou só avisar; o aviso às unidades com adaptação; a adaptação guardada sob mudança forçada | 11, 19 | 0068: mudança e aviso |
 
-Os planos da 6.98.1 a 6.98.4 estão prontos. Os da 6.98.5 a 6.98.7 serão escritos um de cada vez, depois do merge da parte anterior, porque cada um se apoia no código da anterior. As escolhas de base de cada parte já ficam fixadas aqui.
+Os planos da 6.98.1 a 6.98.5 estão prontos. Os da 6.98.6 e da 6.98.7 serão escritos um de cada vez, depois do merge da parte anterior, porque cada um se apoia no código da anterior. As escolhas de base de cada parte já ficam fixadas aqui.
 
 **Dependência da 6.95** (escalas pelo alcance, que espera o usuário): a 6.98.1 e a 6.98.2 não dependem dela. A competência que a trava usa já existe desde a 6.93.1. A 6.95 não bloqueia a série: o usuário mandou implementá-la em 01/12. A 6.98.3, a 6.98.4 e a 6.98.5 não mudam quem lê nem quem grava a escala, só de onde vem a configuração e a unidade guardada na linha.
 
