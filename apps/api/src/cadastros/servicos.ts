@@ -30,6 +30,7 @@ export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; f
 export async function carregarServicos(c: Consulta, filtro: { unidadeId: string } | { ids: string[] }, vista?: string): Promise<Servico[]> {
   const vistos = 'unidadeId' in filtro ? encobrir(await candidatos(c, 'servico', filtro.unidadeId)) : [];
   const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+  const valem = new Map(vistos.map((v) => [v.id, v.apto]));
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
@@ -57,7 +58,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       ativo: s.ativo,
       fixo: s.fixo,
       herdadoDe: s.herdado_de,
-      ...marcasDaAdaptacao(s, guardados.get(s.id)),
+      ...marcasDaAdaptacao(s, guardados.get(s.id), { vale: valem.get(s.id) }),
       turnos: turnos
         .filter((t) => t.servico_id === s.id)
         .sort((a, b) => ORDEM_LETRAS.indexOf(a.letra) - ORDEM_LETRAS.indexOf(b.letra))

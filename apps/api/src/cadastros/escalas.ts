@@ -189,6 +189,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const vistos = encobrir(await candidatos(dep.banco, 'escala', u, mes));
     const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+    const valem = new Map(vistos.map((v) => [v.id, v.apto]));
     const escalas = (
       await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
         // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
@@ -205,7 +206,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       )
     ).rows;
     const linhas: LinhaEscala[] = escalas
-      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), mes) }))
+      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
       .sort(porNome);
     return c.json(linhas);
   });

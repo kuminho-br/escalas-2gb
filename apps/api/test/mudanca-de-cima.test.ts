@@ -299,3 +299,39 @@ describe('6.98.7: forçar, voltar a usar e ficar ciente', () => {
     expect((await daLista('')).guardadoPor).toBe('2º GB');
   });
 });
+
+describe('6.98.7: depois de forçar', () => {
+  it('a lista não marca guardado no mês lançado com a adaptação', async () => {
+    const x = await forcado();
+    // a guarda e a cópia valendo já neste mês
+    await api.banco.query('update servico set adaptacao_desde = $2::date where id = $1', [x.copia, `${atual}-01`]);
+    await api.banco.query('update adaptacao_guardada set desde = $2::date where adaptacao_id = $1', [x.copia, `${atual}-01`]);
+    const naLista = async () => ((await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/servicos`)).json()) as Record<string, unknown>[]).find((s) => s.id === x.copia)!.guardadoPor ?? null;
+    expect(await naLista()).toBe('2º GB');
+    const turno = (await linha<{ id: string }>('select id from turno where servico_id = $1', [x.copia]))[0]!.id;
+    const escala = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: `Do mês ${x.nome}`, titulo: 'X', militares_doc: 'todos', dias_doc: 'todos' });
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, x.copia]);
+    await api.banco.query('delete from adaptacao_guardada where adaptacao_id = $1', [x.copia]);
+    await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, unidade_id: api.ids.secao, servico_id: x.copia, turno_id: turno, data: `${atual}-12`, origem: 'manual' });
+    await inserir(api.banco, 'adaptacao_guardada', { assunto: 'servicos', adaptacao_id: x.copia, unidade_id: api.ids.secao, mudanca_id: x.mudanca, desde: `${atual}-01` });
+    expect(await naLista()).toBeNull();
+  });
+
+  it('forçar uma mudança já lida volta a avisar a unidade', async () => {
+    const x = await servicoAdaptado();
+    await mudarDados(x, '#454545');
+    await api.banco.query('update aviso_de_mudanca set lido_em = now(), lido_por = $2 where adaptacao_id = $1', [x.copia, api.usuarios.admin]);
+    expect((await forcar(await ultima(x.origem))).status).toBe(200);
+    expect((await ficha(x.copia, 'escalante')).mudancaDeCima).toMatchObject({ forcada: true });
+  });
+
+  it('o auxiliar da dona edita uma escala adaptada embaixo: avisa, não força, e a ficha não oferece', async () => {
+    const e = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Do auxiliar 987' });
+    await adaptar('escalas', e);
+    expect((await auxiliarGb.pedir('PATCH', `/api/escalas/${e}`, { nome: 'Do auxiliar 987', titulo: 'OUTRO', militaresDoc: 'todos', diasDoc: 'todos' })).status).toBe(200);
+    const f = await auxiliarGb.pedir('POST', `/api/mudancas/${await ultima(e)}/forcar`);
+    expect([f.status, await erro(f)]).toEqual([403, 'Só o gestor força a mudança. Ela foi avisada às unidades de baixo.']);
+    const dona = (await (await auxiliarGb.pedir('GET', `/api/escalas/${e}`)).json()) as { abaixo: { ultimaMudanca: { podeForcar: boolean; oQue: string[] } } };
+    expect(dona.abaixo.ultimaMudanca).toMatchObject({ oQue: ['os dados'], podeForcar: false });
+  });
+});

@@ -79,6 +79,8 @@ async function forcar(tx: Consulta, m: Mudanca, usuarioId: string): Promise<void
      on conflict (adaptacao_id) where ate is null do nothing`,
     [m.assunto, m.id, desde],
   );
+  // quem já tinha ficado ciente é avisado de novo: agora a mudança é forçada
+  await tx.query('update aviso_de_mudanca set lido_em = null, lido_por = null where mudanca_id = $1', [m.id]);
 }
 
 /** O que a ficha diz sobre a mudança de cima: na dona, quem adaptou e a última mudança; na cópia lida pela própria unidade, o aviso por ler e a guarda. Só vai o que tem o que dizer. */

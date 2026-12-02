@@ -222,6 +222,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
     const vistos = encobrir(await candidatos(dep.banco, 'guarnicao', u, mes));
     const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+    const valem = new Map(vistos.map((v) => [v.id, v.apto]));
     const { rows } = await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; herdado_de: string | null }>(
       `select x.id, x.nome, case when x.unidade_id = $2 then null else un.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('guarnicao').colunas} from guarnicao x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[])`,
       [vistos.map((v) => v.id), u],
@@ -241,7 +242,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
         herdadoDe: g.herdado_de,
-        ...marcasDaAdaptacao(g, guardados.get(g.id), mes),
+        ...marcasDaAdaptacao(g, guardados.get(g.id), { mes, vale: valem.get(g.id) }),
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));

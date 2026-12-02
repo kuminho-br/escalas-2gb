@@ -157,10 +157,10 @@ export type LinhaDaAdaptacao = { origemId: string | null; origemNome: string | n
 
 /**
  * Os campos `adaptacao`, `guardadoPor` e `mudouEmCima` das linhas e das fichas: só presentes quando há o que dizer. A adaptação guardada por uma mudança forçada (6.98.7) já em vigor no mês da lista
- * (`mes`; o padrão é o de hoje) sai também com `guardadoPor`.
+ * (`mes`; o padrão é o de hoje) sai também com `guardadoPor`, quando a cópia não vale nele (`vale`, o `apto` da lista): o mês já lançado com ela continua com ela.
  */
-export function marcasDaAdaptacao(l: LinhaDaAdaptacao, guardadoPor?: string | null, mes: string = hojeRecife().slice(0, 7)): { adaptacao?: Adaptacao; guardadoPor?: string; mudouEmCima?: true } {
-  const guardada = guardadoPor ?? (l.guardadaDesde && l.guardadaDesde <= mes ? l.origemDe : null);
+export function marcasDaAdaptacao(l: LinhaDaAdaptacao, guardadoPor?: string | null, doMes?: { mes?: string; vale?: boolean }): { adaptacao?: Adaptacao; guardadoPor?: string; mudouEmCima?: true } {
+  const guardada = guardadoPor ?? (l.guardadaDesde && l.guardadaDesde <= (doMes?.mes ?? hojeRecife().slice(0, 7)) && doMes?.vale === false ? l.origemDe : null);
   return {
     ...(l.origemId ? { adaptacao: { origemId: l.origemId, origemNome: l.origemNome!, de: l.origemDe!, desde: l.adaptacaoDesde!, ate: l.adaptacaoAte } } : {}),
     ...(guardada ? { guardadoPor: guardada } : {}),

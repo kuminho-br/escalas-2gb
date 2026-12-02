@@ -30,8 +30,8 @@ export function AvisosDaAdaptacao({ tipo, id, ficha, herdadoDe }: { tipo: TipoAd
   return (
     <>
       {ficha.adaptacao && <AvisoDeAdaptacao tipo={tipo} id={id} adaptacao={ficha.adaptacao} podeDesfazer={!herdadoDe && ficha.adaptacao.ate === null} />}
-      {ficha.abaixo && <AdaptadoAbaixo abaixo={ficha.abaixo} />}
-      {ficha.mudancaDeCima && ficha.adaptacao && <MudancaDeCima mudanca={ficha.mudancaDeCima} nome={ficha.adaptacao.origemNome} />}
+      {ficha.abaixo && <AdaptadoAbaixo abaixo={ficha.abaixo} travado={Boolean(ficha.trava?.travaPropria || ficha.trava?.temaTravado)} />}
+      {ficha.mudancaDeCima && ficha.adaptacao && <MudancaDeCima mudanca={ficha.mudancaDeCima} nome={ficha.adaptacao.origemNome} parada={Boolean(ficha.guardadaPorMudanca || ficha.guardada)} />}
       {ficha.guardadaPorMudanca && ficha.adaptacao && <VoltarAUsar tipo={tipo} id={id} guarda={ficha.guardadaPorMudanca} nome={ficha.adaptacao.origemNome} de={ficha.adaptacao.de} />}
       {/* a guarda pela mudança forçada toma o lugar do aviso da trava */}
       {ficha.guardada && !ficha.guardadaPorMudanca && (
@@ -243,8 +243,8 @@ function useGravarEAtualizar() {
   return { salvando, gravar };
 }
 
-/** Na ficha da dona: quem adaptou o item e a última mudança dele; o gestor a força daqui. */
-export function AdaptadoAbaixo({ abaixo }: { abaixo: AdaptadoAbaixoNaFicha }) {
+/** Na ficha da dona: quem adaptou o item e a última mudança dele; o gestor a força daqui. `travado`: o item ou o tema está travado, e as adaptações não valem. */
+export function AdaptadoAbaixo({ abaixo, travado }: { abaixo: AdaptadoAbaixoNaFicha; travado?: boolean }) {
   const confirmar = useConfirmar();
   const { salvando, gravar } = useGravarEAtualizar();
   const m = abaixo.ultimaMudanca;
@@ -254,7 +254,7 @@ export function AdaptadoAbaixo({ abaixo }: { abaixo: AdaptadoAbaixoNaFicha }) {
     frases.push(
       m.forcada
         ? `A mudança de ${dataBr(m.feitaEm)} foi forçada.${guardadas[0] ? ` As adaptações estão guardadas a partir de ${mesPorExtenso(guardadas[0])}.` : ''}`
-        : `A mudança de ${dataBr(m.feitaEm)} (${listaComE(m.oQue)}) foi avisada a elas. As adaptações continuam valendo.`,
+        : `A mudança de ${dataBr(m.feitaEm)} (${listaComE(m.oQue)}) foi avisada a elas.${travado || guardadas.length ? '' : ' As adaptações continuam valendo.'}`,
     );
   }
   async function forcar() {
@@ -276,12 +276,12 @@ export function AdaptadoAbaixo({ abaixo }: { abaixo: AdaptadoAbaixoNaFicha }) {
   );
 }
 
-/** Na ficha da cópia: o que a unidade de cima mudou, até a unidade ficar ciente. `nome` é o do cadastro de origem. */
-export function MudancaDeCima({ mudanca, nome }: { mudanca: MudancaDeCimaNaFicha; nome: string }) {
+/** Na ficha da cópia: o que a unidade de cima mudou, até a unidade ficar ciente. `nome` é o do cadastro de origem; `parada`: a adaptação está guardada ou suspensa pela trava. */
+export function MudancaDeCima({ mudanca, nome, parada }: { mudanca: MudancaDeCimaNaFicha; nome: string; parada?: boolean }) {
   const { salvando, gravar } = useGravarEAtualizar();
   const quando = `em ${dataBr(mudanca.feitaEm)} (${listaComE(mudanca.oQue)}).`;
   return (
-    <Painel tom="pendencia" icone={RefreshCw} frases={[mudanca.forcada ? `${mudanca.de} forçou a mudança no ${nome} ${quando}` : `${mudanca.de} mudou o ${nome} ${quando} A sua adaptação continua valendo.`]}>
+    <Painel tom="pendencia" icone={RefreshCw} frases={[mudanca.forcada ? `${mudanca.de} forçou a mudança no ${nome} ${quando}` : `${mudanca.de} mudou o ${nome} ${quando}${parada ? '' : ' A sua adaptação continua valendo.'}`]}>
       <Button type="button" variant="secundario" size="sm" disabled={salvando} onClick={() => void gravar(() => ficarCiente(mudanca.avisoId))}>
         Ciente
       </Button>
