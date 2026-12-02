@@ -29,7 +29,7 @@ async function linhas(tabela: string, registro: string): Promise<Linha[]> {
 function militar() {
   seq++;
   return inserir(banco, 'militar', {
-    matricula: `99${String(6000 + seq).padStart(4, '0')}-${seq % 10}`,
+    matricula: `10${String(6000 + seq).padStart(4, '0')}-${seq % 10}`,
     posto_grad_id: posto,
     nome_guerra: `AUD${seq}`,
   });
@@ -63,7 +63,7 @@ describe('auditoria', () => {
 
   it('usuario da transacao', async () => {
     const m = await comUsuario(banco, usuarioId, (tx) =>
-      inserir(tx, 'militar', { matricula: '996999-9', posto_grad_id: posto, nome_guerra: 'COMUSR' }),
+      inserir(tx, 'militar', { matricula: '106999-9', posto_grad_id: posto, nome_guerra: 'COMUSR' }),
     );
     expect((await linhas('militar', m))[0]!.usuario_id).toBe(usuarioId);
   });

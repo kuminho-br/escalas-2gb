@@ -32,7 +32,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   const postos: Posto[] = await (await api.pedir('admin', 'GET', '/api/postos')).json();
   const equipe = await inserir(api.banco, 'equipe', { unidade_id: outra, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   const militar = await pelaRaiz(api, 'POST', `${u}/militares`, {
-    matricula: '990980-1', postoGradId: postos[0]!.id, nomeCompleto: 'Fulano de Tal Alheio', nomeGuerra: 'ALHEIO', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+    matricula: '100980-1', postoGradId: postos[0]!.id, nomeCompleto: 'Fulano de Tal Alheio', nomeGuerra: 'ALHEIO', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
     lotacao: { equipeId: equipe, jornada: 'pronto', desde: `${atual}-01` },
   });
   ids.militares = militar.id;
@@ -54,7 +54,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.acumulos = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.alocacoes, guarnicao_id: ids.guarnicoes, funcao_id: ids.funcoes });
   // uma permuta da unidade alheia (6.85): autorizar, recusar e desfazer são da gestão dela
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const outroMilitar = await inserir(api.banco, 'militar', { matricula: '990981-2', posto_grad_id: sd, nome_guerra: 'ALHEIO2' });
+  const outroMilitar = await inserir(api.banco, 'militar', { matricula: '100981-2', posto_grad_id: sd, nome_guerra: 'ALHEIO2' });
   const outraAlocacao = await inserir(api.banco, 'alocacao', { ...chave, militar_id: outroMilitar, data: `${atual}-07`, origem: 'manual' });
   await api.banco.transacao(async (tx) => {
     const permuta = await inserir(tx, 'permuta', { unidade_id: outra, mes: `${atual}-01`, numero: 1, ano: Number(atual.slice(0, 4)), motivo: 'alheia', situacao: 'aguardando_aprovacao', registrada_como: 'gestor' });
@@ -69,7 +69,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.arquivos = await inserir(api.banco, 'arquivo', { unidade_id: outra, nome: 'alheio.pdf', tipo: 'application/pdf', tamanho: 3, conteudo: Buffer.from([1, 2, 3]) });
   ids.materiais = await inserir(api.banco, 'instrucao_material', { instrucao_id: ids.instrucoes, titulo: 'Alheio', arquivo_id: ids.arquivos });
   // uma competência da unidade alheia (6.93): mudar ou excluir é do administrador e de quem tem nível de gestão acima dela
-  ids.competencias = await inserir(api.banco, 'competencia', { unidade_id: outra, assunto: 'escalas', alcance: 'propria_arvore', desde: '2026-01-01' });
+  ids.competencias = await inserir(api.banco, 'competencia', { unidade_id: outra, assunto: 'escalas', alcance_unidade_id: outra, desde: '2026-01-01' });
   return ids;
 }
 

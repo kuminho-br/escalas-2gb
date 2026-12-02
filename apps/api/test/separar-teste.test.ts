@@ -328,7 +328,7 @@ describe('quem pode ser marcado como teste (a matrícula não diz nada)', () => 
   /** Um banco como o real: dois que nasceram com o nome da carga, um militar real com matrícula 990 e nome real, um real sobrescrito pela carga e um sem inclusão na auditoria. */
   async function cenario() {
     const seguros = [await novoMilitar(banco, daCarga(0).matricula, daCarga(0).nomeGuerra), await novoMilitar(banco, daCarga(1).matricula, daCarga(1).nomeGuerra)];
-    const real990 = await novoMilitar(banco, '990777-7', 'FULANO REAL');
+    const real990 = await novoMilitar(banco, '100777-7', 'FULANO REAL');
     const sobrescrito = await novoMilitar(banco, '880555-5', 'SICRANO REAL');
     await banco.query('update militar set matricula = $1, nome_guerra = $2 where id = $3', [daCarga(3).matricula, daCarga(3).nomeGuerra, sobrescrito]);
     await banco.exec('alter table militar disable trigger auditoria_registro');
@@ -346,7 +346,7 @@ describe('quem pode ser marcado como teste (a matrícula não diz nada)', () => 
   it('é candidato só quem tem matrícula e nome da carga juntos; matrícula 990 com nome real, ou nome da carga com outra matrícula, não é', async () => {
     await novoMilitar(banco, daCarga(0).matricula, daCarga(0).nomeGuerra);
     await novoMilitar(banco, daCarga(1).matricula, 'FULANO REAL'); // matrícula da carga, nome real
-    await novoMilitar(banco, '990777-7', daCarga(2).nomeGuerra); // nome da carga, outra matrícula
+    await novoMilitar(banco, '100777-7', daCarga(2).nomeGuerra); // nome da carga, outra matrícula
     const { seguros, suspeitos } = await candidatosDeTeste(banco);
     expect(seguros.map((s) => s.matricula)).toEqual([daCarga(0).matricula]);
     expect(suspeitos).toEqual([]);
@@ -446,7 +446,7 @@ describe('os achados da revisão do Opus (a limpeza só toca quem a carga criou)
 
   it('aplicar recusa o militar marcado que não é da carga (marcado por fora do script) e não apaga ninguém', async () => {
     const seguro = await novoMilitar(banco, daCarga(0).matricula, daCarga(0).nomeGuerra);
-    const real = await novoMilitar(banco, '990777-7', 'FULANO REAL');
+    const real = await novoMilitar(banco, '100777-7', 'FULANO REAL');
     await comRastreio(seguro);
     await comRastreio(real);
     await marcarSeguros(banco, 1);
@@ -457,7 +457,7 @@ describe('os achados da revisão do Opus (a limpeza só toca quem a carga criou)
     expect(await fotografia(banco)).toEqual(antes);
     // a lista mostra quem são os marcados, para o operador conferir (matrículas, nunca nomes)
     const texto = linhas.join('\n');
-    expect(texto).toContain('990777-7');
+    expect(texto).toContain('100777-7');
     expect(texto).toContain(daCarga(0).matricula);
     expect(texto).not.toContain('FULANO REAL');
     // direto na função que apaga, a recusa vale do mesmo jeito

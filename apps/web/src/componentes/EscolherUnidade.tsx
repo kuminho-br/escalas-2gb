@@ -249,7 +249,7 @@ export function focarNaArvore(e: Event) {
  * árvore inteira, que dá lugar às permitidas (as de cima entram como passagem). Com `permiteLimpar`, serve de filtro: sem unidade, mostra `textoVazio`.
  */
 export function EscolherUnidade({
-  id, rotulo, unidades, todas, valor, aoEscolher, permiteLimpar = false, textoVazio = 'Escolha a unidade', textoDoValor, disabled, className, ...resto
+  id, rotulo, unidades, todas, valor, aoEscolher, permiteLimpar = false, textoVazio = 'Escolha a unidade', textoDoValor, disabled, className, autoFocus, ...resto
 }: {
   id?: string;
   /** O nome da árvore para o leitor de tela (o mesmo do rótulo à vista); sem `id`, também o nome do campo. */
@@ -265,6 +265,7 @@ export function EscolherUnidade({
   textoDoValor?: string;
   disabled?: boolean;
   className?: string;
+  autoFocus?: boolean;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }) {
@@ -281,6 +282,7 @@ export function EscolherUnidade({
       <Popover.Trigger asChild>
         <button
           {...resto}
+          autoFocus={autoFocus}
           id={id}
           type="button"
           disabled={disabled}

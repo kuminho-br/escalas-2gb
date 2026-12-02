@@ -11,7 +11,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from '.
 // Cenário fictício: 5 militares, 2 já lançados; o mês de lançamento é o mês seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
-  militarId: id, posto: 'SD', nomeGuerra, matricula: `99002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
+  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
   mes: MES, coletaAberta: false,

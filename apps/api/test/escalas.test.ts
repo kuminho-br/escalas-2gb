@@ -127,7 +127,7 @@ describe('escalas', () => {
     const e = await criar('Com Gente');
     await servicosDa(e.id, [pronto.id, expediente.id]);
     const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-E', nome: 'Soldado E', ordem: 951 });
-    const militar = await inserir(api.banco, 'militar', { matricula: '990998-2', posto_grad_id: posto, nome_guerra: 'ESCALADO' });
+    const militar = await inserir(api.banco, 'militar', { matricula: '100998-2', posto_grad_id: posto, nome_guerra: 'ESCALADO' });
     await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: e.id, servico_id: expediente.id, turno_id: expediente.turnos[0]!.id, data: '2026-12-01', origem: 'manual' });
     const r = await servicosDa(e.id, [pronto.id]);
     expect(r.status).toBe(409);

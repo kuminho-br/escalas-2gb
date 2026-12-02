@@ -174,13 +174,13 @@ describe('a confirmação', () => {
 
   it('perigosa: o verbo é o botão perigoso cheio, e "digitar" o deixa apagado até a pessoa digitar o que se pede', async () => {
     const aoResponder = vi.fn();
-    montarPergunta(aoResponder, { titulo: 'Apagar o militar?', verbo: 'Apagar', perigoso: true, digitar: '990001-1' });
+    montarPergunta(aoResponder, { titulo: 'Apagar o militar?', verbo: 'Apagar', perigoso: true, digitar: '100001-1' });
     await userEvent.click(screen.getByRole('button', { name: 'remover' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Apagar o militar?' });
     const verbo = within(dialogo).getByRole('button', { name: 'Apagar' });
     expect(verbo).toHaveAttribute('data-variant', 'perigoso-cheio');
     expect(verbo).toBeDisabled();
-    await userEvent.type(within(dialogo).getByLabelText(/Digite 990001-1/), '990001-1');
+    await userEvent.type(within(dialogo).getByLabelText(/Digite 100001-1/), '100001-1');
     expect(verbo).toBeEnabled();
     await userEvent.click(verbo);
     expect(aoResponder).toHaveBeenCalledWith(true);

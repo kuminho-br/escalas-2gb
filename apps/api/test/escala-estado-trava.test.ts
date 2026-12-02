@@ -18,7 +18,7 @@ beforeAll(async () => {
     const registrando: Banco = { ...banco, transacao: (fn) => banco.transacao((tx) => fn({ ...tx, query: ((sql: string, params?: unknown[]) => { consultas.push({ sql, params: params ?? [] }); return tx.query(sql, params); }) as typeof tx.query })) };
     return criarApp({ banco: registrando, auth, limiteDeBuscas: Infinity });
   });
-  gestor = await entrarComo(api, { matricula: '997101-1', nome: 'TRAVAG', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
+  gestor = await entrarComo(api, { matricula: '107101-1', nome: 'TRAVAG', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -34,7 +34,7 @@ describe('a trava do estado', () => {
 
     // uma alteração numa escala publicada (turno futuro): sem a trava, o estado seria lido solto
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const militar = await inserir(api.banco, 'militar', { matricula: '997102-2', posto_grad_id: posto, nome_guerra: 'TRAVA', nome_completo: 'Fulano Trava', antiguidade: 800 });
+    const militar = await inserir(api.banco, 'militar', { matricula: '107102-2', posto_grad_id: posto, nome_guerra: 'TRAVA', nome_completo: 'Fulano Trava', antiguidade: 800 });
     await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: api.ids.secao, jornada: 'pronto', desde: `${mes}-01` });
     const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Plantão trava', tipo: 'ordinario', cor: '#3C5F9C' });
     const turno = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio: '08:00', fim: '20:00' });

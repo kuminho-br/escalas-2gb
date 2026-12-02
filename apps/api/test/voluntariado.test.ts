@@ -26,7 +26,7 @@ let seq = 0;
 async function criarMilitar(nome: string, o: { jornada?: 'pronto' | 'adm'; equipe?: string; desde?: string; ate?: string | null; ativo?: boolean } = {}) {
   seq++;
   const id = await inserir(api.banco, 'militar', {
-    matricula: `99${String(6000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome,
+    matricula: `10${String(6000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome,
   });
   militar[nome] = id;
   await inserir(api.banco, 'rastreio', {

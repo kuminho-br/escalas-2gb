@@ -69,12 +69,12 @@ export async function montarApi(
 
   const novo = (matricula: string, nome: string, email: string) =>
     criarAdmin(banco, { matricula, postoSigla: 'SD', nomeGuerra: nome, email, senha: SENHA, hoje });
-  const admin = (await novo('990901-1', 'ADMIN', 'admin@exemplo.test')).usuarioId;
-  const escalante = (await novo('990902-2', 'ESCALANTE', 'escalante@exemplo.test')).usuarioId;
+  const admin = (await novo('100901-1', 'ADMIN', 'admin@exemplo.test')).usuarioId;
+  const escalante = (await novo('100902-2', 'ESCALANTE', 'escalante@exemplo.test')).usuarioId;
   await banco.query("update papel_usuario set papel = 'escalante', unidade_id = $2 where usuario_id = $1", [escalante, ids.secao]);
   const gestorGb = (await novo('100908-8', 'GESTORGB', 'gestorgb@exemplo.test')).usuarioId;
   await banco.query("update papel_usuario set papel = 'gestor', unidade_id = $2 where usuario_id = $1", [gestorGb, ids.gb]);
-  const semPapel = (await novo('990903-3', 'COMUM', 'comum@exemplo.test')).usuarioId;
+  const semPapel = (await novo('100903-3', 'COMUM', 'comum@exemplo.test')).usuarioId;
   await banco.query('delete from papel_usuario where usuario_id = $1', [semPapel]);
 
   const cookies: Partial<Record<Quem, string>> = {};
@@ -147,13 +147,4 @@ export async function entrarComo(api: ApiDeTeste, d: { matricula: string; nome: 
 export async function divisoesDoGb(api: ApiDeTeste): Promise<{ da: string; divOp: string }> {
   const de = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1 and mae_id = $2', [sigla, api.ids.gb])).rows[0]!.id;
   return { da: await de('DA'), divOp: await de('DivOp') };
-}
-
-/**
- * A 1ª SB como era antes da 6.93, para os testes que olham quem NÃO cuida do Pecúlio: o Pecúlio dela fica com outra unidade (o alcance é a DIM), então o escalante da seção só o vê.
- * Com a carga da 0061 (a própria árvore, na raiz) o escalante da seção passa a editar o Pecúlio dela (decisão 5), e `acesso-por-competencia.test.ts` prova isso. Devolve o id da competência.
- */
-export async function secaoSemPeculioProprio(api: ApiDeTeste): Promise<string> {
-  const dona = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DIM'")).rows[0]!.id;
-  return inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'peculio', alcance: 'unidade_fixa', alcance_unidade_id: dona, desde: '2026-01-01' });
 }

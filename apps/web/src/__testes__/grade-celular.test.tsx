@@ -14,14 +14,14 @@ const DIA = `${MES}-10`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
-const CABO: LinhaDaGrade = { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '997001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 2, diarias: 1, horasTiradas: 0, horasPedidas: 0 };
+const CABO: LinhaDaGrade = { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 2, diarias: 1, horasTiradas: 0, horasPedidas: 0 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const opcao: OpcaoDeServico = {
   escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true,
 };
 const PAINEL: PainelDoDia = {
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '997001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
   data: DIA, afastamento: null, disponibilidade: [], servicos: [{ alocacaoId: 'a-1', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: null, funcao: null, acumulaCom: [] }], choques: [], opcoes: [opcao],
 };
 const entrar = async (caminho: string) => {
@@ -85,8 +85,8 @@ describe('a tela cheia no celular', () => {
     const th = botao.closest('th')!;
     expect(classes(th)).toContain('max-md:w-28');
     expect(classes(th)).toContain('max-md:min-w-28');
-    expect(botao.textContent).toContain('997001-1');
-    expect(classes(within(botao).getByText('997001-1'))).toContain('max-md:hidden');
+    expect(botao.textContent).toContain('107001-1');
+    expect(classes(within(botao).getByText('107001-1'))).toContain('max-md:hidden');
     expect(classes(within(botao).getByText('SD').parentElement!)).toContain('max-md:flex-col');
     // o posto e o nome ocupam a altura toda da célula (sem a matrícula e sem a barra do saldo, que não cabem em 112 px): nada fica cortado
     expect(classes(within(botao).getByText('SD').parentElement!)).toContain('max-md:row-span-2');
@@ -99,6 +99,6 @@ describe('a tela cheia no celular', () => {
     await entrar(`/grade?mes=${MES}`);
     const botao = screen.getByRole('button', { name: 'Abrir a ficha de SD CABO' });
     expect(classes(botao.closest('th')!)).not.toContain('max-md:w-28');
-    expect(classes(within(botao).getByText('997001-1'))).not.toContain('max-md:hidden');
+    expect(classes(within(botao).getByText('107001-1'))).not.toContain('max-md:hidden');
   });
 });

@@ -77,6 +77,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                 <p className="mt-1 text-sm text-apagado">
                   Matrícula {p.militar.matricula}, {p.militar.equipe ? `equipe ${p.militar.equipe}, ` : ''}jornada {NOME_JORNADA[p.militar.jornada]}
                 </p>
+                {p.unidadeDeOrigem && <p className="text-sm text-apagado">Unidade de origem: {p.unidadeDeOrigem}</p>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {p.militar.cnh.length > 0 && <span className="rounded border border-linha px-1.5 text-xs">CNH {[...p.militar.cnh].sort().at(-1)}</span>}
                   <span className="rounded border border-linha px-1.5 text-xs">{p.militar.voluntarioJes ? 'Voluntário JES' : 'Não é voluntário JES'}</span>
@@ -117,7 +118,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                           {s.servico.nome} {s.letra}
                         </span>
                         <span aria-hidden className="text-sm">{textoFaixa(s.inicio, s.fim)}</span>
-                        {!soConsulta && (
+                        {!soConsulta && !s.deOutraUnidade && (
                           <span className="ml-auto flex gap-1.5 max-md:basis-full max-md:justify-end">
                             {aoPermutar && s.escalaId !== null && !s.permuta && s.acumulaCom.length === 0 && (
                               <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => aoPermutar(s)}>
@@ -133,7 +134,11 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                           </span>
                         )}
                       </div>
-                      <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                      {s.deOutraUnidade ? (
+                        <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>
+                      ) : (
+                        <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                      )}
                       {/* a permuta autorizada (6.85.1): quem saiu, riscado; o novo (o militar do painel); e o número */}
                       {s.permuta && (
                         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">

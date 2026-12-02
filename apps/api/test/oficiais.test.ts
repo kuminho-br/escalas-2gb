@@ -19,7 +19,7 @@ let seq = 0;
 async function oficial(nome: string, antiguidade: number | null, opcoes: { posto?: string; quadro?: string | null; unidade?: string; desde?: string } = {}) {
   seq++;
   const id = await inserir(api.banco, 'militar', {
-    matricula: `9904${String(seq).padStart(2, '0')}-${seq % 10}`,
+    matricula: `1004${String(seq).padStart(2, '0')}-${seq % 10}`,
     posto_grad_id: posto[opcoes.posto ?? 'CAP'],
     nome_guerra: nome.toUpperCase(),
     antiguidade,

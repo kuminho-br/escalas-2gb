@@ -214,11 +214,11 @@ describe('cotas', () => {
     const turno = await inserir(api.banco, 'turno', { servico_id: peSeguro, letra: 'A', inicio: '08:00', fim: '16:00' });
     const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-C', nome: 'Soldado C', ordem: 960 });
     for (const [i, dia] of ['01', '02', '03', '04'].entries()) {
-      const militar = await inserir(api.banco, 'militar', { matricula: `99120${i}-${i}`, posto_grad_id: posto, nome_guerra: `COTA${i}` });
+      const militar = await inserir(api.banco, 'militar', { matricula: `10120${i}-${i}`, posto_grad_id: posto, nome_guerra: `COTA${i}` });
       await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, servico_id: peSeguro, turno_id: turno, data: `${mes}-${dia}`, origem: 'manual' });
     }
     // uma alocação em outro mês não conta
-    const fora = await inserir(api.banco, 'militar', { matricula: '991299-9', posto_grad_id: posto, nome_guerra: 'FORA' });
+    const fora = await inserir(api.banco, 'militar', { matricula: '101299-9', posto_grad_id: posto, nome_guerra: 'FORA' });
     await inserir(api.banco, 'alocacao', { militar_id: fora, escala_id: escala, servico_id: peSeguro, turno_id: turno, data: `${somarMeses(mes, 1)}-01`, origem: 'manual' });
     const l = await lista(mes);
     expect(l.find((c) => c.id === cota.id)!.distribuidas).toBe(4);

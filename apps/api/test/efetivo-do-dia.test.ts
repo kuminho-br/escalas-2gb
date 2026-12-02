@@ -97,7 +97,7 @@ beforeAll(async () => {
   expect((await api.pedir('escalante', 'POST', `/api/guarnicoes/${antigo}/situacao`, { ativa: false, aPartirDe: atual })).status).toBe(200);
   const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-E', nome: 'Soldado E', ordem: 920 });
   for (const [i, nome] of ['MOT-A', 'MOT-B', 'AUX-DIA', 'AUX-SALDO', 'AUX-NOITE', 'MOT-ABT', 'COTA-1', 'COTA-2'].entries()) {
-    militares[nome] = await inserir(api.banco, 'militar', { matricula: `99081${i}-${i}`, posto_grad_id: posto, nome_guerra: nome });
+    militares[nome] = await inserir(api.banco, 'militar', { matricula: `10081${i}-${i}`, posto_grad_id: posto, nome_guerra: nome });
   }
 });
 afterAll(async () => {

@@ -18,16 +18,16 @@ const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', in
 const linha = (nomeGuerra: string, matricula: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
   militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
-const CABO = linha('CABO', '990001-1', { dias: { [DIA]: [BLOCO] }, choques: [DIA] });
+const CABO = linha('CABO', '100001-1', { dias: { [DIA]: [BLOCO] }, choques: [DIA] });
 const GRADE: GradeDoMes = {
   mes: MES,
   dias: DIAS,
   grupos: [
-    { chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO, linha('SOLDADO', '990002-2')] },
-    { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', '990003-3')] },
-    { chave: 'eq-charlie', nome: 'Charlie', linhas: [linha('CHARLIE', '990004-4')] },
-    { chave: 'eq-delta', nome: 'Delta', linhas: [linha('DELTA', '990005-5')] },
-    { chave: 'adm', nome: 'Adm', linhas: [linha('ADMIR', '990006-6', { jornada: 'adm' })] },
+    { chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO, linha('SOLDADO', '100002-2')] },
+    { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', '100003-3')] },
+    { chave: 'eq-charlie', nome: 'Charlie', linhas: [linha('CHARLIE', '100004-4')] },
+    { chave: 'eq-delta', nome: 'Delta', linhas: [linha('DELTA', '100005-5')] },
+    { chave: 'adm', nome: 'Adm', linhas: [linha('ADMIR', '100006-6', { jornada: 'adm' })] },
   ],
 };
 const FICHA = (id: string, nomeGuerra: string, matricula: string): FichaMilitar => ({
@@ -39,7 +39,7 @@ const FICHA = (id: string, nomeGuerra: string, matricula: string): FichaMilitar 
   rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }], afastamentos: [],
 });
 const PAINEL: PainelDoDia = {
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '990001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
   data: DIA, afastamento: null, disponibilidade: [], choques: ['Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)'], opcoes: [],
   servicos: [{ alocacaoId: 'a-1', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],
 };
@@ -47,8 +47,8 @@ const ROTAS = {
   '/api/eu': { status: 200, corpo: EU_EXEMPLO },
   [`GET /api/unidades/u-1sb/grade/${MES}`]: { status: 200, corpo: GRADE },
   [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}`]: { status: 200, corpo: PAINEL },
-  'GET /api/militares/m-CABO': { status: 200, corpo: FICHA('m-CABO', 'CABO', '990001-1') },
-  'GET /api/militares/m-SOLDADO': { status: 200, corpo: FICHA('m-SOLDADO', 'SOLDADO', '990002-2') },
+  'GET /api/militares/m-CABO': { status: 200, corpo: FICHA('m-CABO', 'CABO', '100001-1') },
+  'GET /api/militares/m-SOLDADO': { status: 200, corpo: FICHA('m-SOLDADO', 'SOLDADO', '100002-2') },
   'GET /api/postos': { status: 200, corpo: [] },
   'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [] },
   'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [] },
@@ -62,7 +62,7 @@ describe('a ficha pela Grade (pool 35)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir a ficha de SD SOLDADO' }));
     const janela = await screen.findByRole('dialog', { name: 'Ficha do militar' });
     expect(await within(janela).findByRole('heading', { name: /SOLDADO/ })).toBeInTheDocument();
-    expect(within(janela).getByText('990002-2')).toBeInTheDocument();
+    expect(within(janela).getByText('100002-2')).toBeInTheDocument();
     // a ficha da escala (a enxuta): sem Dados pessoais nem Comportamento
     expect(within(janela).queryByRole('heading', { name: 'Comportamento' })).toBeNull();
     expect(router.state.location.search).toMatchObject({ ficha: 'm-SOLDADO' });
@@ -124,7 +124,7 @@ describe('a ficha pela Grade: o que a revisão achou (6.65)', () => {
       abrir(`/grade?mes=${MES}`);
       await screen.findByRole('rowheader', { name: /SOLDADO/ });
       expect(screen.queryByRole('button', { name: /Abrir a ficha de/ })).toBeNull();
-      expect(screen.getByRole('rowheader', { name: /SOLDADO/ })).toHaveTextContent('990002-2');
+      expect(screen.getByRole('rowheader', { name: /SOLDADO/ })).toHaveTextContent('100002-2');
     } finally {
       guardarUnidadeDeConsulta(null);
     }

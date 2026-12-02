@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { quadroParaOPosto } from '../src/cadastros/quadros.ts';
 import { inserir } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -22,13 +22,12 @@ const criar = (matricula: string, postoSigla: string, extra: Record<string, unkn
 const ficha = async (id: string): Promise<FichaMilitar> => (await api.pedir('gestorGb', 'GET', `/api/militares/${id}`)).json();
 const alterar = (id: string, corpo: Record<string, unknown>) => api.pedir('gestorGb', 'PATCH', `/api/militares/${id}`, corpo);
 // o quadro vale por período: muda-se pelo "Alterar situação" (a partir de hoje)
-const situacao = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' = 'gestorGb') =>
+const situacao = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' | 'semPapel' = 'gestorGb') =>
   api.pedir(quem, 'POST', `/api/militares/${id}/situacao`, { unidadeId: api.ids.secao, equipeId: alfa, jornada: 'pronto', desde: hojeRecife(), ...corpo });
 const siglaDoQuadro = async (id: string | null) => (id === null ? null : (await api.banco.query<{ sigla: string }>('select sigla from quadro where id = $1', [id])).rows[0]!.sigla);
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   for (const p of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from posto_grad')).rows) posto[p.sigla] = p.id;
   for (const q of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from quadro')).rows) quadro[q.sigla] = q.id;
   alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -80,35 +79,35 @@ describe('GET /api/quadros', () => {
 
 describe('o quadro na ficha', () => {
   it('militar novo de posto único recebe o quadro; de posto ambíguo fica sem, com a pendência', async () => {
-    const sd = await (await criar('990601-1', 'SD')).json();
+    const sd = await (await criar('100601-1', 'SD')).json();
     expect(sd.quadro).toMatchObject({ sigla: 'QBMG' });
     expect(sd.pendencias).not.toContain('Sem quadro');
-    const maj = await (await criar('990602-2', 'MAJ')).json();
+    const maj = await (await criar('100602-2', 'MAJ')).json();
     expect(maj.quadro).toBeNull();
     expect(maj.pendencias).toContain('Sem quadro');
   });
 
   it('criar já com o quadro pedido', async () => {
-    const f = await (await criar('990603-3', 'MAJ', { quadroId: quadro.QOA })).json();
+    const f = await (await criar('100603-3', 'MAJ', { quadroId: quadro.QOA })).json();
     expect(f.quadro).toMatchObject({ id: quadro.QOA, sigla: 'QOA' });
     expect(f.pendencias).not.toContain('Sem quadro');
   });
 
   it('trocar o posto de MAJ do QOA para CEL passa a QOC sozinho', async () => {
-    const f = await (await criar('990604-4', 'MAJ', { quadroId: quadro.QOA })).json();
+    const f = await (await criar('100604-4', 'MAJ', { quadroId: quadro.QOA })).json();
     const r = await alterar(f.id, { postoGradId: posto['CEL'] });
     expect(r.status).toBe(200);
     expect((await r.json()).quadro).toMatchObject({ sigla: 'QOC' });
   });
 
   it('trocar o posto de 2º TEN do QOC para CAP mantém o QOC', async () => {
-    const f = await (await criar('990605-5', '2º TEN', { quadroId: quadro.QOC })).json();
+    const f = await (await criar('100605-5', '2º TEN', { quadroId: quadro.QOC })).json();
     const r = await alterar(f.id, { postoGradId: posto['CAP'] });
     expect((await r.json()).quadro).toMatchObject({ sigla: 'QOC' });
   });
 
   it('escolher QBMG para um CAP: 400 no campo', async () => {
-    const f = await (await criar('990606-6', 'CAP', { quadroId: quadro.QOA })).json();
+    const f = await (await criar('100606-6', 'CAP', { quadroId: quadro.QOA })).json();
     const r = await situacao(f.id, { quadroId: quadro.QBMG });
     expect(r.status).toBe(400);
     expect((await r.json()).campos.quadroId).toBe(MSG_FORA);
@@ -116,19 +115,19 @@ describe('o quadro na ficha', () => {
   });
 
   it('criar com quadro que não contém o posto: 400 no campo', async () => {
-    const r = await criar('990607-7', 'CAP', { quadroId: quadro.QBMG });
+    const r = await criar('100607-7', 'CAP', { quadroId: quadro.QBMG });
     expect(r.status).toBe(400);
     expect((await r.json()).campos.quadroId).toBe(MSG_FORA);
   });
 
   it('o PATCH não aceita mais quadroId nem ativo (o quadro e a situação vão pelo "Alterar situação")', async () => {
-    const f = await (await criar('990608-8', 'CAP', { quadroId: quadro.QOA })).json();
+    const f = await (await criar('100608-8', 'CAP', { quadroId: quadro.QOA })).json();
     expect((await alterar(f.id, { quadroId: quadro.QBMG })).status).toBe(400);
     expect((await ficha(f.id)).quadro).toMatchObject({ sigla: 'QOA' });
   });
 
   it('pedido null limpa o quadro e a pendência aparece', async () => {
-    const f = await (await criar('990609-9', 'CAP', { quadroId: quadro.QOA })).json();
+    const f = await (await criar('100609-9', 'CAP', { quadroId: quadro.QOA })).json();
     const r = await situacao(f.id, { quadroId: null });
     expect(r.status).toBeLessThan(300);
     const depois = await r.json();
@@ -136,24 +135,23 @@ describe('o quadro na ficha', () => {
     expect(depois.pendencias).toContain('Sem quadro');
   });
 
-  it('o quadro é do Pecúlio: quem só tem nível de acesso na seção não altera', async () => {
-    const f = await (await criar('990610-1', 'CAP')).json();
-    const r = await situacao(f.id, { quadroId: quadro.QOA }, 'escalante');
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
+  it('o quadro é do Pecúlio: quem não tem nível não altera; o auxiliar da seção altera (a hierarquia dá o Pecúlio dela, 6.93.1)', async () => {
+    const f = await (await criar('100610-1', 'CAP')).json();
+    expect((await situacao(f.id, { quadroId: quadro.QOA }, 'semPapel')).status).toBe(403);
+    expect((await situacao(f.id, { quadroId: quadro.QOA }, 'escalante')).status).toBeLessThan(300);
   });
 
   it('a linha da lista traz o quadro', async () => {
     const lista: { matricula: string; quadro: { sigla: string } | null }[] = await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/militares`)).json();
-    expect(lista.find((m) => m.matricula === '990601-1')!.quadro).toMatchObject({ sigla: 'QBMG' });
-    expect(lista.find((m) => m.matricula === '990602-2')!.quadro).toBeNull();
+    expect(lista.find((m) => m.matricula === '100601-1')!.quadro).toMatchObject({ sigla: 'QBMG' });
+    expect(lista.find((m) => m.matricula === '100602-2')!.quadro).toBeNull();
   });
 });
 
 describe('correções da revisão final', () => {
 
   it('um campo da escala (a CNH) não preenche o quadro, que é do Pecúlio', async () => {
-    const f = await (await criar('990620-1', 'CEL')).json();
+    const f = await (await criar('100620-1', 'CEL')).json();
     await api.banco.query('update rastreio set quadro_id = null where militar_id = $1', [f.id]);
     const r = await api.pedir('escalante', 'PATCH', `/api/militares/${f.id}`, { cnh: ['B'] });
     expect(r.status).toBe(200);

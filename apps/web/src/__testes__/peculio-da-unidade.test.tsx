@@ -15,8 +15,8 @@ const GESTOR_GB: EuDaApi = {
 };
 const LISTA: ListaDoPeculio = {
   militares: [
-    { militarId: 'm1', matricula: '990001-1', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [] },
-    { militarId: 'm2', matricula: '990002-2', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: null, lotacao: '2º GB', lotacaoId: 'u-gb', telefone: null, email: null, pendencias: [] },
+    { militarId: 'm1', matricula: '100001-1', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [] },
+    { militarId: 'm2', matricula: '100002-2', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: null, lotacao: '2º GB', lotacaoId: 'u-gb', telefone: null, email: null, pendencias: [] },
   ],
 };
 const SO_DO_GB: ListaDoPeculio = { militares: [LISTA.militares[1]!] };
@@ -137,7 +137,7 @@ describe('a lista com divisória e o lugar dos aniversários (6.50)', () => {
 
   it('a pesquisa usa a mesma peça: divisória entre as linhas', async () => {
     const COMUM = { ...EU_EXEMPLO, papeis: [] };
-    const linha: LinhaDaConsulta = { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'Fulano', matricula: '990001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG' };
+    const linha: LinhaDaConsulta = { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'Fulano', matricula: '100001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG' };
     simularApi({
       '/api/eu': { status: 200, corpo: COMUM },
       'GET /api/consulta/unidades': { status: 200, corpo: [] },
@@ -329,5 +329,43 @@ describe('as plaquinhas que copiam e a caixa "Só com pendência de cadastro" (6
     await userEvent.click(caixa);
     expect(window.localStorage.getItem('peculio:so-com-pendencia')).toBeNull();
     expect(Object.keys(window.localStorage).some((k) => k.includes('pendencia'))).toBe(false);
+  });
+});
+
+describe('"Pecúlio de": a soma dos alcances (6.93.1)', () => {
+  const SP = { id: 'u-sp', sigla: 'SP', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', 'DA', 'SP'], nivel: 5, tipo: 'secao_administrativa', maeId: null };
+  const GB = ['CBMPE', 'DGO', 'DInter/1', '2º GB'];
+  /** A Seção de Pessoal: nível na própria unidade (a hierarquia) e o Pecúlio sobre o 2º GB, com as de baixo (uma competência). */
+  const DA_SP: EuDaApi = {
+    ...EU_EXEMPLO,
+    papeis: [{ papel: 'escalante', unidadeId: 'u-sp', unidadeSigla: 'SP' }],
+    unidades: [SP],
+    unidade: SP,
+    assuntos: [
+      { assunto: 'peculio', unidadeId: 'u-sp', incluiAbaixo: true, origem: 'hierarquia', alcanceCaminho: SP.caminho },
+      { assunto: 'peculio', unidadeId: 'u-gb', incluiAbaixo: true, origem: 'competencia', alcanceCaminho: GB },
+    ],
+  } as EuDaApi;
+  const lista = (m: string, sigla: string, id: string): ListaDoPeculio => ({ militares: [{ militarId: m, matricula: '100801-1', posto: 'SD', nomeGuerra: `DE-${sigla}`, nomeCompleto: null, lotacao: sigla, lotacaoId: id, telefone: null, email: null, pendencias: [] }] });
+
+  it('o seletor "Pecúlio de" aparece com mais de um alcance, vem no maior que contém a unidade de trabalho e troca a lista', async () => {
+    const f = simularApi({ '/api/eu': { status: 200, corpo: DA_SP }, 'GET /api/unidades/u-gb/peculio': { status: 200, corpo: lista('m1', '2ª SB', 'u-2sb') }, 'GET /api/unidades/u-sp/peculio': { status: 200, corpo: lista('m2', 'SP', 'u-sp') } });
+    abrir('/peculio');
+    const seletor = await screen.findByLabelText('Pecúlio de');
+    // o 2º GB contém a SP: é o maior alcance, e vem marcado
+    expect(within(seletor).getAllByRole('option').map((o) => o.textContent)).toEqual(['2º GB', 'SP']);
+    expect(seletor).toHaveValue('u-gb');
+    expect(await screen.findByText('DE-2ª SB')).toBeInTheDocument();
+    expect(f.mock.calls.some(([e]) => String(e).includes('/api/unidades/u-gb/peculio'))).toBe(true);
+    await userEvent.selectOptions(seletor, 'u-sp');
+    expect(await screen.findByText('DE-SP')).toBeInTheDocument();
+    expect(screen.queryByText('DE-2ª SB')).toBeNull();
+  });
+
+  it('com um alcance só, não há seletor', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: GESTOR_GB }, [`GET ${ROTA}`]: { status: 200, corpo: LISTA } });
+    abrir('/peculio');
+    await screen.findByRole('list', { name: 'Militares do Pecúlio' });
+    expect(screen.queryByLabelText('Pecúlio de')).toBeNull();
   });
 });

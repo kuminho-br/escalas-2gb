@@ -9,7 +9,7 @@ let militar: string;
 beforeAll(async () => {
   banco = await bancoDeTeste();
   const posto = await inserir(banco, 'posto_grad', { sigla: 'SD-V', nome: 'Soldado V', ordem: 905 });
-  militar = await inserir(banco, 'militar', { matricula: '990992-1', posto_grad_id: posto, nome_guerra: 'LANCADO' });
+  militar = await inserir(banco, 'militar', { matricula: '100992-1', posto_grad_id: posto, nome_guerra: 'LANCADO' });
 });
 afterAll(async () => {
   await banco.fechar();

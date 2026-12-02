@@ -2,7 +2,7 @@ import type { ItemDoPeculio, LinhaMilitar, ListaDoPeculio } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, montarApi, URL_BASE, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
+import { criarMilitar, montarApi, URL_BASE, type ApiDeTeste } from './apoio-api.ts';
 
 // Entrega 6.18, Task 7: acabamento da API. Dados fictícios (D7): matrículas 9908xx-x.
 let api: ApiDeTeste;
@@ -11,7 +11,6 @@ const SENHA = 'senha-de-teste-123';
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
 });
 afterAll(async () => {
   await api.fechar();
@@ -28,7 +27,7 @@ const como = (cookie: string, metodo: string, caminho: string, corpo?: unknown) 
   });
 async function novoMilitar() {
   seq++;
-  const matricula = `9908${String(10 + seq).padStart(2, '0')}-${seq % 10}`;
+  const matricula = `1008${String(10 + seq).padStart(2, '0')}-${seq % 10}`;
   const email = `api618${seq}@bombeiros.pe.gov.br`;
   return { id: await criarMilitar(api, { matricula, email, unidadeId: api.ids.secao }), email };
 }
@@ -69,9 +68,9 @@ describe('item 16: as listas dizem "Lotação a partir de" para quem só começa
   it('a lista de Militares e a do Pecúlio trazem a data do período que ainda não começou; o militar já lotado traz null', async () => {
     const proximoMes = somarDias(`${hojeRecife().slice(0, 7)}-28`, 10).slice(0, 7);
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const futuro = await inserir(api.banco, 'militar', { matricula: '990890-0', posto_grad_id: posto, nome_guerra: 'FUTURO' });
+    const futuro = await inserir(api.banco, 'militar', { matricula: '100890-0', posto_grad_id: posto, nome_guerra: 'FUTURO' });
     await inserir(api.banco, 'rastreio', { militar_id: futuro, unidade_id: api.ids.secao, jornada: 'adm', desde: `${proximoMes}-15` });
-    const antigo = await criarMilitar(api, { matricula: '990891-1', email: null, unidadeId: api.ids.secao });
+    const antigo = await criarMilitar(api, { matricula: '100891-1', email: null, unidadeId: api.ids.secao });
     const lista: LinhaMilitar[] = await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/militares?mes=${proximoMes}`)).json();
     expect(lista.find((m) => m.id === futuro)!.lotacaoAPartirDe).toBe(`${proximoMes}-15`);
     expect(lista.find((m) => m.id === antigo)!.lotacaoAPartirDe ?? null).toBeNull();
@@ -99,7 +98,7 @@ describe('item 17: nascimento em 29/02 pede o ano', () => {
 describe('item 21: o administrador edita e apaga afastamento de militar sem lotação', () => {
   it('inclui, edita e apaga; quem não é administrador não acha o afastamento (404)', async () => {
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-    const semLotacao = await inserir(api.banco, 'militar', { matricula: '990892-2', posto_grad_id: posto, nome_guerra: 'SEMLOT' });
+    const semLotacao = await inserir(api.banco, 'militar', { matricula: '100892-2', posto_grad_id: posto, nome_guerra: 'SEMLOT' });
     const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
     const dados = { tipoAfastamentoId: tipo, inicio: '2027-02-01', fim: '2027-02-10' };
     const criado = await api.pedir('admin', 'POST', `/api/militares/${semLotacao}/afastamentos`, dados);
@@ -128,14 +127,15 @@ describe('item 23: e-mail pessoal', () => {
     expect((await ficha(m.id)).emailPessoal ?? null).toBeNull();
   });
 
-  it('um e-mail malformado é 400 no campo; o escalante (que não é dono do Contato) não grava', async () => {
+  it('um e-mail malformado é 400 no campo; o escalante da seção grava (hierarquia, 6.93.1) e quem não tem nível, não', async () => {
     const m = await novoMilitar();
     for (const emailPessoal of ['sem-arroba', 'a b@c.com', 'a	b@c.com', '@c.com']) {
       const r = await api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { emailPessoal });
       expect(r.status, emailPessoal).toBe(400);
       expect(await r.json()).toMatchObject({ campos: { emailPessoal: 'Use um e-mail válido.' } });
     }
-    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { emailPessoal: 'x@y.com' })).status).toBe(403);
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { emailPessoal: 'x@y.com' })).status).toBe(200);
+    expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, { emailPessoal: 'z@y.com' })).status).toBe(403);
   });
 
   it('não pode ser igual ao e-mail institucional de ninguém (nem o do próprio militar), sem diferenciar a caixa', async () => {

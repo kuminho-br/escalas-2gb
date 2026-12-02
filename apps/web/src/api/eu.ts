@@ -62,30 +62,56 @@ export async function buscarEu(): Promise<EuDaApi | null> {
 
 export const consultaEu = queryOptions({ queryKey: ['eu'], queryFn: buscarEu, staleTime: 60_000 });
 
-/** Os assuntos da pessoa; sem eles (resposta antiga), os três em cada unidade em que ela tem nível de acesso, com a própria árvore como alcance. */
-export function assuntosDe(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>): AssuntoDaUnidade[] {
+type ComAssuntos = Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>;
+
+/** Os alcances da pessoa; sem eles (resposta antiga), a hierarquia: cada unidade em que ela tem nível de acesso, com as de baixo, nos três assuntos. */
+export function assuntosDe(eu: ComAssuntos): AssuntoDaUnidade[] {
   if (eu.assuntos) return eu.assuntos;
   return eu.papeis.flatMap((p) => {
     const caminho = eu.unidades.find((u) => u.id === p.unidadeId)?.caminho ?? [p.unidadeSigla];
-    return ASSUNTOS.map((assunto) => ({ unidadeId: p.unidadeId, assunto, alcanceUnidadeId: p.unidadeId, alcanceCaminho: caminho }));
+    return ASSUNTOS.map((assunto) => ({ assunto, unidadeId: p.unidadeId, incluiAbaixo: true, origem: 'hierarquia' as const, alcanceCaminho: caminho }));
   });
 }
 
+/** A unidade de caminho `caminho` está neste alcance? A própria unidade do alcance e, com "inclui as de baixo", as que estão abaixo dela. */
+const cobre = (a: Pick<AssuntoDaUnidade, 'incluiAbaixo' | 'alcanceCaminho'>, caminho: string[]): boolean =>
+  a.alcanceCaminho.length <= caminho.length && a.alcanceCaminho.every((sigla, i) => caminho[i] === sigla) && (a.incluiAbaixo || a.alcanceCaminho.length === caminho.length);
+
 /**
- * A pessoa cuida do assunto? Sem `unidadeId`, em alguma unidade em que tem nível de acesso (decide se o módulo aparece). Com ele, numa unidade que está no alcance de algum assunto dela (a
- * árvore da unidade do alcance, como na API). Quem decide é a competência (6.93), e não o nível de acesso: o nível diz em que unidade, a competência diz sobre o quê e sobre quem.
+ * A pessoa cuida do assunto? Sem `unidadeId`, em algum alcance (decide se o módulo aparece). Com ele, numa unidade que algum alcance cobre. O alcance é a soma da hierarquia (o nível de acesso
+ * vale para a unidade e as de baixo, em todos os assuntos) e das competências (6.93.1).
  */
-export function temAssunto(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>, assunto: Assunto, unidadeId?: string): boolean {
+export function temAssunto(eu: ComAssuntos, assunto: Assunto, unidadeId?: string): boolean {
   const meus = assuntosDe(eu).filter((a) => a.assunto === assunto);
   if (unidadeId === undefined) return meus.length > 0;
   const alvo = eu.unidades.find((u) => u.id === unidadeId)?.caminho;
-  if (!alvo) return false;
-  return meus.some((a) => a.alcanceCaminho.length <= alvo.length && a.alcanceCaminho.every((sigla, i) => alvo[i] === sigla));
+  return alvo !== undefined && meus.some((a) => cobre(a, alvo));
 }
 
-/** A unidade `u` está no alcance do Pecúlio da pessoa (a árvore da unidade do alcance de algum assunto Pecúlio dela)? */
-export function noAlcanceDoPeculio(eu: Pick<EuDaApi, 'papeis' | 'unidades' | 'assuntos'>, u: { caminho: string[] }): boolean {
-  return assuntosDe(eu).some((a) => a.assunto === 'peculio' && a.alcanceCaminho.length <= u.caminho.length && a.alcanceCaminho.every((sigla, i) => u.caminho[i] === sigla));
+/** Uma árvore de Pecúlio da pessoa: a unidade, a sigla dela e se vale também para as de baixo (um alcance só, mesmo que a hierarquia e uma competência o deem). */
+export type AlcanceDoPeculio = { unidadeId: string; sigla: string; caminho: string[]; incluiAbaixo: boolean };
+
+/**
+ * Os alcances do Pecúlio sem repetir a unidade, do maior (o mais perto da raiz) ao menor. O poder da hierarquia vale para toda a árvore do nível, mas a lista segue a unidade de trabalho
+ * escolhida no Topo: com `unidadeDeTrabalho`, a hierarquia entra como ela (se algum nível a cobre); as competências entram com a unidade fixa delas.
+ */
+export function alcancesDoPeculio(eu: ComAssuntos, unidadeDeTrabalho?: { id: string; caminho: string[] }): AlcanceDoPeculio[] {
+  const porUnidade = new Map<string, AlcanceDoPeculio>();
+  const doPeculio = assuntosDe(eu).filter((x) => x.assunto === 'peculio');
+  const hierarquia = doPeculio.filter((a) => a.origem === 'hierarquia');
+  if (unidadeDeTrabalho && hierarquia.some((a) => cobre(a, unidadeDeTrabalho.caminho))) {
+    porUnidade.set(unidadeDeTrabalho.id, { unidadeId: unidadeDeTrabalho.id, sigla: unidadeDeTrabalho.caminho.at(-1) ?? '', caminho: unidadeDeTrabalho.caminho, incluiAbaixo: true });
+  }
+  for (const a of unidadeDeTrabalho ? doPeculio.filter((x) => x.origem === 'competencia' || !hierarquia.some((h) => cobre(h, unidadeDeTrabalho.caminho))) : doPeculio) {
+    const antes = porUnidade.get(a.unidadeId);
+    porUnidade.set(a.unidadeId, { unidadeId: a.unidadeId, sigla: a.alcanceCaminho.at(-1) ?? '', caminho: a.alcanceCaminho, incluiAbaixo: a.incluiAbaixo || (antes?.incluiAbaixo ?? false) });
+  }
+  return [...porUnidade.values()].sort((x, y) => x.caminho.length - y.caminho.length);
+}
+
+/** O alcance que vem marcado: o maior que contém a unidade de trabalho; se nenhum a contém, o primeiro. */
+export function alcancePadraoDoPeculio(alcances: AlcanceDoPeculio[], unidadeDeTrabalho: { caminho: string[] }): AlcanceDoPeculio | undefined {
+  return alcances.find((a) => cobre({ incluiAbaixo: a.incluiAbaixo, alcanceCaminho: a.caminho }, unidadeDeTrabalho.caminho)) ?? alcances[0];
 }
 
 export const ehAdministrador = (eu: EuDaApi) => eu.papeis.some((p) => p.papel === 'administrador');

@@ -29,7 +29,7 @@ async function admin(extra: { posto?: string; lotacao?: string } = {}) {
   seq++;
   const nome = `ADMTESTE${seq}`;
   const email = `admteste${seq}@exemplo.test`;
-  const r = await criarAdmin(api.banco, { matricula: `990${String(300 + seq).padStart(3, '0')}-${seq % 10}`, postoSigla: extra.posto ?? 'CEL', nomeGuerra: nome, email, senha: SENHA, hoje, ...(extra.lotacao ? { lotacao: extra.lotacao } : {}) });
+  const r = await criarAdmin(api.banco, { matricula: `100${String(300 + seq).padStart(3, '0')}-${seq % 10}`, postoSigla: extra.posto ?? 'CEL', nomeGuerra: nome, email, senha: SENHA, hoje, ...(extra.lotacao ? { lotacao: extra.lotacao } : {}) });
   return { ...r, nome, email, pedir: await entrar(email) };
 }
 const periodos = async (militarId: string) =>
@@ -77,7 +77,7 @@ describe('a lotação do administrador na instalação (6.24)', () => {
 
   it('unidade que não existe é erro, e nada é criado', async () => {
     seq++;
-    await expect(criarAdmin(api.banco, { matricula: `990${String(300 + seq).padStart(3, '0')}-${seq % 10}`, postoSigla: 'CEL', nomeGuerra: 'SEMSECAO', email: `semsecao${seq}@exemplo.test`, senha: SENHA, hoje, lotacao: 'SEÇÃO QUE NÃO EXISTE' })).rejects.toThrow(/Unidade não encontrada/);
+    await expect(criarAdmin(api.banco, { matricula: `100${String(300 + seq).padStart(3, '0')}-${seq % 10}`, postoSigla: 'CEL', nomeGuerra: 'SEMSECAO', email: `semsecao${seq}@exemplo.test`, senha: SENHA, hoje, lotacao: 'SEÇÃO QUE NÃO EXISTE' })).rejects.toThrow(/Unidade não encontrada/);
     expect((await api.banco.query('select 1 from militar where nome_guerra = $1', ['SEMSECAO'])).rows).toHaveLength(0);
   });
 
@@ -85,7 +85,7 @@ describe('a lotação do administrador na instalação (6.24)', () => {
     const sem = await admin();
     const com = await admin({ lotacao: '1ª SB' });
     const outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
-    const alvo = await criarMilitar(api, { matricula: '990399-9', email: null, unidadeId: outraSecao });
+    const alvo = await criarMilitar(api, { matricula: '100399-9', email: null, unidadeId: outraSecao });
     for (const a of [sem, com]) {
       expect((await a.pedir('GET', `/api/militares/${alvo}`)).status, a.nome).toBe(200);
       expect((await a.pedir('PATCH', `/api/militares/${alvo}`, { telefone: '(81) 90000-0624' })).status, a.nome).toBe(200);
@@ -97,7 +97,7 @@ describe('a lotação do administrador na instalação (6.24)', () => {
 describe('a primeira lotação pela ficha, pelo administrador (6.24)', () => {
   it('um militar sem lotação: o administrador abre a ficha e dá a primeira lotação (inclusive com quadro e situação), sem o 409', async () => {
     const adm = await admin({ lotacao: '1ª SB' });
-    const semLotacao = await inserir(api.banco, 'militar', { matricula: '990398-8', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'SEMLOTACAO' });
+    const semLotacao = await inserir(api.banco, 'militar', { matricula: '100398-8', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'SEMLOTACAO' });
     const ficha = await adm.pedir('GET', `/api/militares/${semLotacao}`);
     expect(ficha.status).toBe(200);
     const f = await ficha.json();
@@ -119,8 +119,8 @@ describe('a primeira lotação pela ficha, pelo administrador (6.24)', () => {
   });
 
   it('quem não é administrador não vê nem dá lotação a militar sem lotação: 404 como antes', async () => {
-    const semLotacao = await inserir(api.banco, 'militar', { matricula: '990397-7', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'SEMLOTACAO2' });
-    const gestor = await entrarComo(api, { matricula: '990396-6', nome: 'GESTORAQUI', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
+    const semLotacao = await inserir(api.banco, 'militar', { matricula: '100397-7', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'SEMLOTACAO2' });
+    const gestor = await entrarComo(api, { matricula: '100396-6', nome: 'GESTORAQUI', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
     expect((await gestor.pedir('GET', `/api/militares/${semLotacao}`)).status).toBe(404);
     expect((await gestor.pedir('POST', `/api/militares/${semLotacao}/situacao`, { unidadeId: api.ids.secao, equipeId: null, jornada: 'adm', desde: hoje })).status).toBe(404);
   });
@@ -134,9 +134,9 @@ describe('achados da revisão final da 6.24', () => {
     expect(sem.lotado).toBe(false);
     // a mesma matrícula de um militar que já tem lotação (na 2ª SB): a lotação pedida é ignorada, e o resultado diz isso
     const outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
-    const existente = await criarMilitar(api, { matricula: '990398-1', email: null, unidadeId: outraSecao });
+    const existente = await criarMilitar(api, { matricula: '100398-1', email: null, unidadeId: outraSecao });
     seq++;
-    const r = await criarAdmin(api.banco, { matricula: '990398-1', postoSigla: 'CEL', nomeGuerra: 'JATINHA', email: `jatinha${seq}@exemplo.test`, senha: SENHA, hoje, lotacao: '1ª SB' });
+    const r = await criarAdmin(api.banco, { matricula: '100398-1', postoSigla: 'CEL', nomeGuerra: 'JATINHA', email: `jatinha${seq}@exemplo.test`, senha: SENHA, hoje, lotacao: '1ª SB' });
     expect(r.militarId).toBe(existente);
     expect(r.lotado).toBe(false);
     expect((await periodos(existente)).map((p) => p.sigla)).toEqual(['2ª SB']);
@@ -148,10 +148,10 @@ describe('achados da revisão final da 6.24', () => {
     await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '1ª SB', nome: '1ª Seção do 5º GB', mae_id: outroGb, desde: '2020-01-01' });
     seq++;
     const base = { postoSigla: 'CEL', senha: SENHA, hoje };
-    await expect(criarAdmin(api.banco, { ...base, matricula: `990${String(300 + seq).padStart(3, '0')}-${seq % 10}`, nomeGuerra: 'AMBIGUO', email: `ambiguo${seq}@exemplo.test`, lotacao: '1ª SB' }))
+    await expect(criarAdmin(api.banco, { ...base, matricula: `100${String(300 + seq).padStart(3, '0')}-${seq % 10}`, nomeGuerra: 'AMBIGUO', email: `ambiguo${seq}@exemplo.test`, lotacao: '1ª SB' }))
       .rejects.toThrow('use a sigla com a unidade de cima, por exemplo "1ª SB (2º GB)"');
     seq++;
-    const r = await criarAdmin(api.banco, { ...base, matricula: `990${String(300 + seq).padStart(3, '0')}-${seq % 10}`, nomeGuerra: 'COMGRUPAMENTO', email: `comgrupamento${seq}@exemplo.test`, lotacao: '1ª SB (2º GB)' });
+    const r = await criarAdmin(api.banco, { ...base, matricula: `100${String(300 + seq).padStart(3, '0')}-${seq % 10}`, nomeGuerra: 'COMGRUPAMENTO', email: `comgrupamento${seq}@exemplo.test`, lotacao: '1ª SB (2º GB)' });
     expect(r.lotado).toBe(true);
     expect((await periodos(r.militarId)).map((p) => p.sigla)).toEqual(['1ª SB']);
     expect((await api.banco.query<{ mae_id: string }>('select un.mae_id from rastreio ra join unidade un on un.id = ra.unidade_id where ra.militar_id = $1', [r.militarId])).rows[0]!.mae_id).toBe(api.ids.gb);

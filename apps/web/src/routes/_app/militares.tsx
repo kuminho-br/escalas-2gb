@@ -6,9 +6,12 @@ import { EtiquetaDeDado } from '@/componentes/EtiquetaDeDado';
 import { useMemo, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEquipes, consultaMilitares } from '@/api/militares';
+import { temAssunto } from '@/api/eu';
+import { MilitaresDeOutrasUnidades } from '@/componentes/configuracoes/MilitaresDeOutrasUnidades';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { Selecao } from '@/componentes/Selecao';
 import { Input } from '@/componentes/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { Label } from '@/componentes/ui/label';
 import { dataBr, mesAtual } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
@@ -23,12 +26,30 @@ export const Route = createFileRoute('/_app/militares')({
 function Militares() {
   const { eu } = Route.useRouteContext();
   const { id } = useParams({ strict: false });
+  // 6.96: quem escala na unidade (o nível de acesso de cadastro nela ou acima, ou a competência Escalas) também gerencia os militares de outras unidades, numa segunda aba
+  const gerenciaOutras = temAssunto(eu, 'escalas', eu.unidade.id);
+  const [aba, setAba] = useState('da-unidade');
+  const daUnidade = <ListaDeMilitares unidadeId={eu.unidade.id} escolhido={id} />;
   return (
     <ListaDetalhe
       titulo="Militares"
       ajuda="militares"
       temDetalhe={Boolean(id)}
-      lista={<ListaDeMilitares unidadeId={eu.unidade.id} escolhido={id} />}
+      lista={
+        gerenciaOutras ? (
+          <Tabs value={aba} onValueChange={setAba} className="min-h-0 flex-1 gap-0">
+            <TabsList aria-label="Quais militares" className="shrink-0 px-2">
+              <TabsTrigger value="da-unidade">Da unidade</TabsTrigger>
+              <TabsTrigger value="de-outras">De outras unidades</TabsTrigger>
+            </TabsList>
+            {/* as duas ficam montadas: trocar de aba não zera a busca nem os filtros da lista */}
+            <TabsContent value="da-unidade" forceMount className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">{daUnidade}</TabsContent>
+            <TabsContent value="de-outras" className="flex min-h-0 flex-1 flex-col"><MilitaresDeOutrasUnidades unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} /></TabsContent>
+          </Tabs>
+        ) : (
+          daUnidade
+        )
+      }
       detalhe={<Outlet />}
     />
   );

@@ -88,7 +88,7 @@ describe('serviços', () => {
     const escala = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Esc Gente', titulo: 'ESCALA', militares_doc: 'todos', dias_doc: 'todos' });
     await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escala, s.id]);
     const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-S', nome: 'Soldado S', ordem: 950 });
-    const militar = await inserir(api.banco, 'militar', { matricula: '990999-1', posto_grad_id: posto, nome_guerra: 'TESTE' });
+    const militar = await inserir(api.banco, 'militar', { matricula: '100999-1', posto_grad_id: posto, nome_guerra: 'TESTE' });
     await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, servico_id: s.id, turno_id: t.id, data: '2026-12-01', origem: 'manual' });
     const r = await api.pedir('escalante', 'DELETE', `/api/turnos/${t.id}`);
     expect(r.status).toBe(409);
@@ -169,7 +169,7 @@ describe('turno com militares escalados', () => {
     const escala = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Escala X', titulo: 'ESCALA', militares_doc: 'todos', dias_doc: 'todos' });
     await inserir(api.banco, 'escala_servico', { escala_id: escala, servico_id: s.id, ordem: 1 }, 'escala_id');
     const posto = await inserir(api.banco, 'posto_grad', { sigla: 'SD-T', nome: 'Soldado T', ordem: 940 });
-    const m = await inserir(api.banco, 'militar', { matricula: '990994-1', posto_grad_id: posto, nome_guerra: 'ESCALADO' });
+    const m = await inserir(api.banco, 'militar', { matricula: '100994-1', posto_grad_id: posto, nome_guerra: 'ESCALADO' });
     const edicao = (extra: Record<string, string>) => api.pedir('escalante', 'PATCH', `/api/turnos/${turnoId}`, { letra: 'A', inicio: '08:00', fim: '20:00', ...extra });
     expect((await edicao({ fim: '19:00' })).status).toBe(200);
     await inserir(api.banco, 'alocacao', { militar_id: m, escala_id: escala, servico_id: s.id, turno_id: turnoId, data: '2026-12-05', origem: 'manual' });

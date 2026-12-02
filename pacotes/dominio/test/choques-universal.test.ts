@@ -12,7 +12,7 @@ const { porChave } = montarHorarios([
   { servico: 'Saldo', turno: 'A', inicio: '08:00', fim: '20:00' },
   { servico: 'Diária', turno: 'A', inicio: '08:00', fim: '12:00' },
 ]);
-const MAT = '990001-1';
+const MAT = '100001-1';
 const UTIL = '2026-11-24'; // terça-feira
 const SABADO = '2026-11-28';
 const expediente = (dia = UTIL) => ({ mat: MAT, dia, servico: 'Expediente', turno: 'A', implicito: true });
@@ -61,7 +61,7 @@ describe('o choque universal com o expediente do Adm (6.37)', () => {
   });
 
   it('o expediente de um dia só choca com o que cai no mesmo dia (o outro militar também não entra)', () => {
-    const outro = { mat: '990002-2', dia: UTIL, servico: 'JES', turno: 'A' };
+    const outro = { mat: '100002-2', dia: UTIL, servico: 'JES', turno: 'A' };
     expect(detectarChoques([expediente(), outro], porChave, UNIVERSAL).choques).toEqual([]);
   });
 

@@ -25,7 +25,7 @@ let seq = 0;
 function militar(extra: Record<string, unknown> = {}) {
   seq++;
   return inserir(banco, 'militar', {
-    matricula: `99${String(8000 + seq).padStart(4, '0')}-${seq % 10}`,
+    matricula: `10${String(8000 + seq).padStart(4, '0')}-${seq % 10}`,
     posto_grad_id: posto,
     nome_guerra: `TESTE${seq}`,
     ...extra,

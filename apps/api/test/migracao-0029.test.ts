@@ -32,7 +32,7 @@ beforeAll(async () => {
   secao = await inserir(banco, 'unidade', { tipo: 'secao', sigla: 'SEC-M29', nome: 'Seção M29', mae_id: raiz, desde: '2026-11-01' });
   const mil = async (n: number, posto: string, quadro: string | null, ativoDoMilitar: boolean) => {
     const id = await inserir(banco, 'militar', {
-      matricula: `99070${n}-${n}`, posto_grad_id: await postoId(posto), nome_guerra: `TESTE${n}`, quadro_id: quadro ? await quadroId(quadro) : null, ativo: ativoDoMilitar,
+      matricula: `10070${n}-${n}`, posto_grad_id: await postoId(posto), nome_guerra: `TESTE${n}`, quadro_id: quadro ? await quadroId(quadro) : null, ativo: ativoDoMilitar,
     });
     return id;
   };
@@ -99,7 +99,7 @@ describe('migração 0029: quadro e situação no rastreio', () => {
   it('a situação padrão é marcada, e não achada pelo nome: renomear "Ativa" não quebra o período novo', async () => {
     expect((await banco.query<{ nome: string }>('select nome from situacao_militar where padrao')).rows).toEqual([{ nome: 'Ativa' }]);
     await banco.query("update situacao_militar set nome = 'Na ativa' where padrao");
-    const m = await inserir(banco, 'militar', { matricula: '990777-7', posto_grad_id: (await banco.query<{ id: string }>('select id from posto_grad limit 1')).rows[0]!.id, nome_guerra: 'RENOMEADA' });
+    const m = await inserir(banco, 'militar', { matricula: '100777-7', posto_grad_id: (await banco.query<{ id: string }>('select id from posto_grad limit 1')).rows[0]!.id, nome_guerra: 'RENOMEADA' });
     await inserir(banco, 'rastreio', { militar_id: m, unidade_id: secao, jornada: 'pronto', desde: '2026-12-01' });
     expect(await periodos(m)).toEqual([{ quadro: null, situacao: 'Na ativa' }]);
     // rodar de novo depois de renomear não cria outra "Ativa" nem outra padrão
@@ -112,7 +112,7 @@ describe('migração 0029: quadro e situação no rastreio', () => {
 
 describe('migração 0029: dados pessoais', () => {
   const militar = (n: number, extra: Record<string, unknown>) =>
-    inserir(banco, 'militar', { matricula: `99${7100 + n}-${n % 10}`, posto_grad_id: undefined, nome_guerra: `DADOS${n}`, ...extra });
+    inserir(banco, 'militar', { matricula: `10${7100 + n}-${n % 10}`, posto_grad_id: undefined, nome_guerra: `DADOS${n}`, ...extra });
   const comPosto = async (n: number, extra: Record<string, unknown>) => militar(n, { posto_grad_id: await postoId('SD'), ...extra });
   const CPF = '52998224725';
 

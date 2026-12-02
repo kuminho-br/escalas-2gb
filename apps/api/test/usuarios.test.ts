@@ -39,7 +39,7 @@ const como = (cookie: string, metodo: string, caminho: string, corpo?: unknown) 
 /** Um militar fictício da 1ª SB, com e-mail novo a cada chamada (D7: matrícula 990xxx-x). */
 async function novoMilitar(extra: { email?: string | null; unidadeId?: string } = {}) {
   seq++;
-  const matricula = `990${String(800 + seq).padStart(3, '0')}-${seq % 10}`;
+  const matricula = `100${String(800 + seq).padStart(3, '0')}-${seq % 10}`;
   const email = extra.email === undefined ? `militar${seq}@bombeiros.pe.gov.br` : extra.email;
   const id = await criarMilitar(api, { matricula, email, unidadeId: extra.unidadeId ?? api.ids.secao });
   return { id, email: email as string };
@@ -256,7 +256,7 @@ describe('papéis na ficha', () => {
     const r = await dar(m.id, { papel: 'escalante', unidadeId: api.ids.secao, desde: inicioDoMes });
     expect(r.status).toBe(201);
     const acesso: AcessoDoMilitar = await r.json();
-    expect(acesso.papeis).toMatchObject([{ papel: 'escalante', unidadeId: api.ids.secao, unidadeSigla: '1ª SB', desde: inicioDoMes, ate: null }]);
+    expect(acesso.papeis).toMatchObject([{ papel: 'escalante', unidadeId: api.ids.secao, unidadeSigla: '1ª SB', unidadeRotulo: expect.stringMatching(/^1ª SB/), desde: inicioDoMes, ate: null }]);
   });
 
   it('o auxiliar não dá papel', async () => {

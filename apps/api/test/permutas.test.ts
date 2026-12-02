@@ -1,4 +1,4 @@
-import type { ConferenciaDaPermuta, EfetivoDoDia, GradeDoMes, Permuta } from 'contratos';
+import type { ConferenciaDaPermuta, EfetivoDoDia, EscalaDoMes, GradeDoMes, Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
@@ -378,6 +378,18 @@ describe('a marca na Grade e no Efetivo do dia', () => {
     const painel = (await (await api.pedir('escalante', 'GET', `${secao()}/grade/2026-12/militares/${militar.D}/dias/2026-12-18`)).json()) as { servicos: { alocacaoId: string; permuta: { numero: string } | null }[] };
     // o serviço a1 era do C e passou ao D: o painel do D diz que o C o deixou
     expect(painel.servicos.find((x) => x.alocacaoId === a1)!.permuta).toEqual({ id: p.id, numero: p.numero, deixou: { posto: 'SD', nomeGuerra: 'C' } });
+  });
+
+  it('a escala do mês traz a permuta autorizada no ocupante (6.97): o número e quem deixou o serviço; sem permuta, o campo nem vai', async () => {
+    const a1 = await alocar('G', 'Pronto', 'a', '2026-12-17');
+    const a2 = await alocar('H', 'Pronto', 'a', '2026-12-19');
+    const outra = await alocar('C', 'Pronto', 'a', '2026-12-21');
+    const p = (await (await registrar(a1, a2, { comoGestor: 'autorizar' })).json()) as Permuta;
+    const e = (await (await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/2026-12`)).json()) as EscalaDoMes;
+    const ocupantes = e.dias.flatMap((d) => d.faixas.flatMap((f) => [...f.guarnicoes.flatMap((c) => c.funcoes.flatMap((fn) => fn.ocupantes)), ...f.semPosto]));
+    // o serviço a1 era do G e passou ao H
+    expect(ocupantes.find((o) => o.alocacaoId === a1)).toMatchObject({ nomeGuerra: 'H', permuta: { numero: p.numero, deixou: { posto: 'SD', nomeGuerra: 'G' } } });
+    expect(ocupantes.find((o) => o.alocacaoId === outra)!.permuta).toBeUndefined();
   });
 
   it('o efetivo traz o militar original do serviço que está numa permuta', async () => {

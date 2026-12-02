@@ -22,7 +22,7 @@ async function criar(nome: string, postoSigla: string, quadroSigla: string | nul
   seq++;
   const posto = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [postoSigla])).rows[0]!.id;
   const quadro = quadroSigla ? (await api.banco.query<{ id: string }>('select id from quadro where sigla = $1', [quadroSigla])).rows[0]!.id : null;
-  const id = await inserir(api.banco, 'militar', { matricula: `9905${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome });
+  const id = await inserir(api.banco, 'militar', { matricula: `1005${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome });
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: equipe, jornada: 'pronto', desde: `${mes}-01`, quadro_id: quadro });
   militar[nome] = id;
   return id;

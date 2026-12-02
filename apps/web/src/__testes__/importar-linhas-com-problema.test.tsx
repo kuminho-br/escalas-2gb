@@ -9,10 +9,10 @@ import { EU_EXEMPLO, simularApi } from './apoio';
 
 // Entrega 6.57, Task 2: o botão "Baixar as linhas com problema" na prévia e no resultado de toda importação que tenha linha com problema ou célula ignorada. Dados fictícios (D7).
 const CAMINHO = '/api/unidades/u-1sb/importacao/militares';
-const SEM_PROBLEMA = { novos: [{ chave: '990001-1', descricao: 'SD ANDRADE' }], alterados: [], iguais: 0, ignoradas: [], problemas: [], avisos: [] };
+const SEM_PROBLEMA = { novos: [{ chave: '100001-1', descricao: 'SD ANDRADE' }], alterados: [], iguais: 0, ignoradas: [], problemas: [], avisos: [] };
 const COM_PROBLEMA = { ...SEM_PROBLEMA, problemas: [{ aba: 'MILITARES', linha: 7, mensagem: 'Matrícula inválida: "12-3".', solucao: 'Use 6 dígitos, hífen e 1 dígito.' }] };
 const SO_DA_PLANILHA = { ...SEM_PROBLEMA, problemas: [{ aba: 'MILITARES', linha: 1, mensagem: 'Falta a coluna MATRÍCULA.', solucao: 'Use o modelo desta tela.' }] };
-const SO_IGNORADA = { ...SEM_PROBLEMA, ignoradas: [{ linha: 3, chave: '990001-1', coluna: 'TELEFONE', motivo: 'Use no máximo 20 caracteres.' }] };
+const SO_IGNORADA = { ...SEM_PROBLEMA, ignoradas: [{ linha: 3, chave: '100001-1', coluna: 'TELEFONE', motivo: 'Use no máximo 20 caracteres.' }] };
 
 function montar() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -211,7 +211,7 @@ function EfetivoPorDia() {
           {e.guarnicoes.length === 0 ? (
             <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
           ) : (
-            <div data-cards-do-efetivo className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] items-start gap-3">
+            <div data-cards-do-efetivo className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
               {e.guarnicoes.map((g) => (
                 <CardDoEfetivo
                   key={g.guarnicaoId}

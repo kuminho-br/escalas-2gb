@@ -2,6 +2,7 @@ import type { AlocacaoNoTrecho, EfetivoDoDia, GuarnicaoNoEfetivo, SemFuncaoNoEfe
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { MAX_MOVIMENTOS } from 'contratos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.76, Task 5: o dar função no Efetivo por dia (a faixa "Alocados sem função", as vagas e os trechos como alvos). Dia fictício 3/12/2026.
@@ -106,14 +107,69 @@ describe('a faixa "Alocados sem função"', () => {
 });
 
 describe('os trechos', () => {
-  it('o trecho que emenda dois turnos não se pega: a dica manda para a Escala do mês', async () => {
+  // 6.97: o trecho de quem emenda dois turnos pode voltar para "Alocados sem função" (só tira a função dos dois turnos); em vaga, continua apagado com a dica de sempre
+  it('o trecho que emenda se pega e só acende "Alocados sem função"', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await faixaDosSemFuncao();
+    await userEvent.click(placa('DUPLO'));
+    // as vagas ficam apagadas, com a dica de hoje
+    const motorista = within(await cartao()).getByRole('button', { name: /^Motorista: vaga 20h–08h/ });
+    expect(motorista.closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
+    expect(motorista.closest('[data-alvo]')).toHaveAttribute('title', 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.');
+    expect(within(await cartao()).getByRole('button', { name: /^Chefe: vaga/ }).closest('[data-alvo]')).toHaveAttribute('data-estado', 'nao');
+    // os dois grupos da faixa dos turnos dele acendem
+    const grupos = within(await faixaDosSemFuncao()).getAllByText('Solte aqui para tirar a função dos dois turnos. Ele continua nos turnos.');
+    expect(grupos).toHaveLength(2);
+  });
+
+  it('solto, ele fica sem função nos dois turnos numa operação só; o Desfazer devolve os dois à vaga', async () => {
+    const f = api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await faixaDosSemFuncao();
+    await userEvent.click(placa('DUPLO'));
+    const de = { guarnicaoId: 'g-abt', funcaoId: 'f-aux' };
+    await userEvent.click(within(await faixaDosSemFuncao()).getAllByText('Solte aqui para tirar a função dos dois turnos. Ele continua nos turnos.')[0]!);
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-D1', de, para: null }, { alocacaoId: 'a-D2', de, para: null }] });
+    expect(await screen.findByText('SD DUPLO saiu de Auxiliar da ABT e continua nos turnos, sem função.')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(2));
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-D1', de: null, para: de }, { alocacaoId: 'a-D2', de: null, para: de }] });
+  });
+
+  it('o trecho que emenda com acúmulo continua parado, com a dica do acúmulo', async () => {
+    const comAcumulo: GuarnicaoNoEfetivo = {
+      ...ABT,
+      funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('DUPLO', 480, 1920, [aloc('a-D1', '08:00', '20:00'), aloc('a-D2', '20:00', '08:00', { acumulaCom: ['Chefe ABT'] })])]] }],
+    };
+    api({ ...EFETIVO(), guarnicoes: [comAcumulo] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
     const parado = within(await cartao()).getByText('DUPLO').closest('[data-parada]')!;
-    expect(parado).toHaveAttribute('title', 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.');
+    expect(parado).toHaveAttribute('title', 'Tire o acúmulo antes de mudar de função.');
+  });
+
+  // 6.99: a frase diz o número de turnos; o trecho com mais alocações do que a API aceita num pedido não se pega, e a dica diz por quê
+  const comAlocacoes = (n: number): GuarnicaoNoEfetivo => ({
+    ...ABT,
+    funcoes: [{ funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('DUPLO', 480, 1920, Array.from({ length: n }, (_, i) => aloc(`a-D${i + 1}`, `${String(8 + i * 4).padStart(2, '0')}:00`, `${String(12 + i * 4).padStart(2, '0')}:00`)))]] }],
+  });
+
+  it('o trecho de três turnos diz "dos 3 turnos"', async () => {
+    api({ ...EFETIVO([]), guarnicoes: [comAlocacoes(3)] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(within(await cartao()).getByText('DUPLO'));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(await screen.findByRole('status')).toHaveTextContent('Para tirar a função de SD DUPLO dos 3 turnos, escolha "Alocados sem função".');
+    expect((await screen.findAllByText('Solte aqui para tirar a função dos 3 turnos. Ele continua nos turnos.')).length).toBeGreaterThan(0);
+  });
+
+  it('o trecho com cinco alocações não se pega e mostra a dica', async () => {
+    api({ ...EFETIVO([]), guarnicoes: [comAlocacoes(5)] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const parado = within(await cartao()).getByText('DUPLO').closest('[data-parada]')!;
+    expect(parado).toHaveAttribute('title', 'Este trecho tem turnos demais para mover de uma vez. Mova um turno por vez.');
+    // quatro ainda se pega
+    expect(MAX_MOVIMENTOS).toBe(4);
   });
 
   it('o trecho com acúmulo não se pega: a dica é a da 6.74', async () => {

@@ -1,6 +1,6 @@
 /**
  * O texto de um item bate com o que a pessoa digitou? Sem acento e sem caixa; e uma busca só de dígitos e hífen vale também como matrícula, com ou sem o
- * hífen ("9900011" acha "990001-1").
+ * hífen ("1000011" acha "100001-1").
  */
 export function correspondeABusca(item: string, busca: string): boolean {
   const b = normalizarBusca(busca);

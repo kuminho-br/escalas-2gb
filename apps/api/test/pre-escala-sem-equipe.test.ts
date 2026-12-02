@@ -19,7 +19,7 @@ let seq = 0;
 
 async function militar(nome: string, p: { unidadeId?: string; equipeId?: string | null; jornada?: 'pronto' | 'adm'; desde?: string; ate?: string | null; situacaoId?: string }) {
   seq++;
-  const id = await inserir(api.banco, 'militar', { matricula: `99${String(6000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, antiguidade: 100 + seq });
+  const id = await inserir(api.banco, 'militar', { matricula: `10${String(6000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, antiguidade: 100 + seq });
   await inserir(api.banco, 'rastreio', {
     militar_id: id, unidade_id: p.unidadeId ?? api.ids.secao, equipe_id: p.equipeId ?? null, jornada: p.jornada ?? 'pronto', desde: p.desde ?? `${atual}-01`, ate: p.ate ?? null,
     ...(p.situacaoId ? { situacao_id: p.situacaoId } : {}),

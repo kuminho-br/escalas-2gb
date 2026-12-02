@@ -21,7 +21,7 @@ beforeAll(async () => {
   guarnicao = await inserir(banco, 'guarnicao', { unidade_id: unidade, nome: 'ABT' });
   chefe = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Chefe' });
   motorista = await inserir(banco, 'funcao', { unidade_id: unidade, nome: 'Motorista' });
-  const militar = await inserir(banco, 'militar', { matricula: '990991-1', posto_grad_id: posto, nome_guerra: 'ACUMULA' });
+  const militar = await inserir(banco, 'militar', { matricula: '100991-1', posto_grad_id: posto, nome_guerra: 'ACUMULA' });
   alocacao = await inserir(banco, 'alocacao', {
     militar_id: militar, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: '2026-12-05', guarnicao_id: guarnicao, funcao_id: chefe, origem: 'manual',
   });

@@ -28,7 +28,7 @@ const textoDe = (s: Servico) => `${diaCurto(s.data)}, ${s.bloco.servico.nome} ${
 /** Os serviços do mês de um militar (os dele numa permuta já feita ficam de fora: a marca está na Grade). */
 function servicosDe(l: LinhaDaGrade): Servico[] {
   return Object.entries(l.dias)
-    .flatMap(([data, blocos]) => blocos.filter((b) => !b.permuta).map((bloco) => ({ alocacaoId: bloco.alocacaoId, data, bloco, linha: l })))
+    .flatMap(([data, blocos]) => blocos.filter((b) => !b.permuta && !b.deOutraUnidade).map((bloco) => ({ alocacaoId: bloco.alocacaoId, data, bloco, linha: l })))
     .sort((x, y) => x.data.localeCompare(y.data) || x.bloco.inicio.localeCompare(y.bloco.inicio));
 }
 

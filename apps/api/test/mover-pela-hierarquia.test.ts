@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
-import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // Entrega 6.23: quem tem nível de acesso numa unidade acima move o militar para qualquer seção abaixo dela, em qualquer profundidade. Dados fictícios (D7).
 let api: ApiDeTeste;
@@ -13,11 +13,11 @@ const u = {} as Record<'gb' | 'secaoSemDivisao' | 'sb2' | 'da' | 'divOp' | 'naDA
 const secao = (sigla: string, mae: string) => inserir(api.banco, 'unidade', { tipo: 'secao', sigla, nome: `Seção ${sigla}`, mae_id: mae, desde: '2020-01-01' });
 async function ator(papel: string, unidadeId: string) {
   seq++;
-  return entrarComo(api, { matricula: `990${String(500 + seq).padStart(3, '0')}-${seq % 10}`, nome: `MOVE${seq}`, nivel: { papel, unidadeId } });
+  return entrarComo(api, { matricula: `100${String(500 + seq).padStart(3, '0')}-${seq % 10}`, nome: `MOVE${seq}`, nivel: { papel, unidadeId } });
 }
 async function militar(unidadeId: string, periodos?: { desde: string; ate?: string | null; unidadeId: string }[]) {
   seq++;
-  const id = await criarMilitar(api, { matricula: `990${String(600 + seq).padStart(3, '0')}-${seq % 10}`, email: null, unidadeId });
+  const id = await criarMilitar(api, { matricula: `100${String(600 + seq).padStart(3, '0')}-${seq % 10}`, email: null, unidadeId });
   if (periodos) {
     await api.banco.query('delete from rastreio where militar_id = $1', [id]);
     for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: p.unidadeId, jornada: 'adm', desde: p.desde, ate: p.ate ?? null });
@@ -31,7 +31,6 @@ const lotacaoAtual = async (id: string) =>
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   const { da, divOp } = await divisoesDoGb(api);
   u.gb = api.ids.gb;
   u.secaoSemDivisao = api.ids.secao; // 1ª SB
@@ -113,18 +112,16 @@ describe('mover a lotação pela hierarquia (6.23)', () => {
     expect(await lotacaoAtual(id)).toBe('SB-DA-2');
   });
 
-  it('nível só na seção: mudar a lotação é 403 com a frase de sempre; mudar a jornada também (equipe e jornada são da SP desde a 6.32)', async () => {
+  it('nível só na seção: com nível nas duas seções (origem e destino) a hierarquia dá o Pecúlio das duas e o auxiliar move; com nível só na origem, o destino é 403 (6.93.1)', async () => {
     const quem = await ator('escalante', u.secaoSemDivisao);
-    await api.banco.query("insert into papel_usuario (usuario_id, unidade_id, papel, desde) values ($1, $2, 'escalante', $3)", [quem.usuarioId, u.sb2, `${hoje.slice(0, 7)}-01`]);
     const id = await militar(u.secaoSemDivisao);
-    const r = await mover(quem, id, u.sb2);
-    expect(r.status).toBe(403);
-    expect((await r.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
-    // a jornada do militar é 'adm' no cenário: mudar para 'pronto' é mudar a jornada, que a SB só vê
-    const jornada = await mover(quem, id, u.secaoSemDivisao, { jornada: 'pronto' });
-    expect(jornada.status).toBe(403);
-    expect((await jornada.json()).erro).toBe('Você não cuida do Pecúlio deste militar.');
+    // só na origem: sem nível no destino, a mudança é recusada (o destino pesa)
+    const recusada = await mover(quem, id, u.sb2);
+    expect(recusada.status).toBe(403);
     expect(await lotacaoAtual(id)).toBe('1ª SB');
+    await api.banco.query("insert into papel_usuario (usuario_id, unidade_id, papel, desde) values ($1, $2, 'escalante', $3)", [quem.usuarioId, u.sb2, `${hoje.slice(0, 7)}-01`]);
+    expect((await mover(quem, id, u.sb2)).status).toBeLessThan(300);
+    expect(await lotacaoAtual(id)).toBe('2ª SB');
   });
 
   it('período aberto já marcado para outra seção: substituir pede nível acima das duas (Review Focus 3)', async () => {
@@ -183,7 +180,7 @@ describe('quem moveu fica registrado (6.23, Task 2)', () => {
 
   it('o cadastro do militar e a importação do Pecúlio também gravam o autor', async () => {
     const cadastro = await api.pedir('gestorGb', 'POST', `/api/unidades/${u.naDA}/militares`, {
-      matricula: '990799-9', postoGradId: (await api.banco.query<{ id: string }>('select id from posto_grad order by ordem limit 1')).rows[0]!.id, nomeCompleto: 'Fulano de Tal da Silva', nomeGuerra: 'AUTORIA', antiguidade: 9001,
+      matricula: '100799-9', postoGradId: (await api.banco.query<{ id: string }>('select id from posto_grad order by ordem limit 1')).rows[0]!.id, nomeCompleto: 'Fulano de Tal da Silva', nomeGuerra: 'AUTORIA', antiguidade: 9001,
       motorista: false, cnh: [], voluntarioJes: false, lotacao: { equipeId: null, jornada: 'adm', desde: hoje },
     });
     expect(cadastro.status, JSON.stringify(await cadastro.clone().json())).toBe(201);

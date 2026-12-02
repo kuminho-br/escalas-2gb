@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Eu, EuDaApi } from '@/api/eu';
-import { podeCadastrarMilitar, secoesDoCadastro, unidadeDoPeculio } from '@/api/peculio';
+import { podeCadastrarMilitar, unidadeDoPeculio } from '@/api/peculio';
 import { hoje, mesAtual } from '@/lib/meses';
 import { esquecerUnidadeDaAba, guardarUnidade } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvore, simularApi, SO_ESCALAS } from './apoio';
@@ -17,9 +17,9 @@ const GESTOR_GB: EuDaApi = {
 };
 const LISTA: ListaDoPeculio = {
   militares: [
-    { militarId: 'm1', matricula: '990001-1', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', pendencias: [] },
-    { militarId: 'm2', matricula: '990002-2', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: null, lotacao: '2ª SB', lotacaoId: 'u-2sb', telefone: null, email: null, pendencias: ['Nome completo em falta'] },
-    { militarId: 'm3', matricula: '990003-3', posto: 'SD', nomeGuerra: 'CÁBRAL', nomeCompleto: 'Carlos Cabral Neto', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [] },
+    { militarId: 'm1', matricula: '100001-1', posto: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', pendencias: [] },
+    { militarId: 'm2', matricula: '100002-2', posto: 'CB', nomeGuerra: 'BARRETO', nomeCompleto: null, lotacao: '2ª SB', lotacaoId: 'u-2sb', telefone: null, email: null, pendencias: ['Nome completo em falta'] },
+    { militarId: 'm3', matricula: '100003-3', posto: 'SD', nomeGuerra: 'CÁBRAL', nomeCompleto: 'Carlos Cabral Neto', lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [] },
   ],
   aniversariantes: [
     { militarId: 'm2', posto: 'CB', nomeGuerra: 'BARRETO', dia: 5, lotacao: '2ª SB' },
@@ -141,7 +141,7 @@ describe('módulo Pecúlio', () => {
     expect(lista.queryByText('ANDRADE')).toBeNull();
     expect(lista.getByText('CÁBRAL')).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText('Buscar por nome ou matrícula'));
-    await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), '990002');
+    await userEvent.type(screen.getByLabelText('Buscar por nome ou matrícula'), '100002');
     expect(lista.getByText('BARRETO')).toBeInTheDocument();
     expect(lista.queryByText('CÁBRAL')).toBeNull();
     await userEvent.clear(screen.getByLabelText('Buscar por nome ou matrícula'));
@@ -191,7 +191,7 @@ describe('módulo Pecúlio', () => {
   });
 
   it('6.45: a lotação que não está na árvore da pessoa (uma unidade encerrada, por exemplo) fica debaixo da unidade do Pecúlio: filtrar por ela não esconde ninguém', async () => {
-    const comAntiga: ListaDoPeculio = { ...LISTA, militares: [...LISTA.militares, { ...LISTA.militares[0]!, militarId: 'm4', matricula: '990004-4', nomeGuerra: 'DUARTE', lotacao: 'SB-ANTIGA', lotacaoId: 'u-antiga' }] };
+    const comAntiga: ListaDoPeculio = { ...LISTA, militares: [...LISTA.militares, { ...LISTA.militares[0]!, militarId: 'm4', matricula: '100004-4', nomeGuerra: 'DUARTE', lotacao: 'SB-ANTIGA', lotacaoId: 'u-antiga' }] };
     api(GESTOR_GB, comAntiga);
     abrir('/peculio');
     await militares();
@@ -236,11 +236,11 @@ describe('módulo Pecúlio', () => {
 
   describe('a prévia da importação do Pecúlio (6.13)', () => {
     const PREVIA = {
-      novos: [], alterados: [{ chave: '990001-1', descricao: 'SD ANDRADE', mudancas: ['telefone: vazio → (81) 99999-0000'] }], iguais: 0, avisos: [],
+      novos: [], alterados: [{ chave: '100001-1', descricao: 'SD ANDRADE', mudancas: ['telefone: vazio → (81) 99999-0000'] }], iguais: 0, avisos: [],
       problemas: [{ aba: 'PECÚLIO', linha: 4, mensagem: 'Militar novo sem lotação: não foi criado.', solucao: 'Preencha a coluna LOTAÇÃO.' }],
       ignoradas: [
-        { linha: 2, chave: '990001-1', coluna: 'E-MAIL', motivo: 'Use o e-mail institucional (@bombeiros.pe.gov.br).' },
-        { linha: 3, chave: '990002-2', coluna: 'NASCIMENTO', motivo: 'Use dd/mm/aaaa ou dd/mm, em formato de texto.' },
+        { linha: 2, chave: '100001-1', coluna: 'E-MAIL', motivo: 'Use o e-mail institucional (@bombeiros.pe.gov.br).' },
+        { linha: 3, chave: '100002-2', coluna: 'NASCIMENTO', motivo: 'Use dd/mm/aaaa ou dd/mm, em formato de texto.' },
       ],
     };
     const verPrevia = async (previa: object) => {
@@ -258,8 +258,8 @@ describe('módulo Pecúlio', () => {
       const bloco = within(await dialogo.findByRole('region', { name: 'Dados ignorados (2)' }));
       const linhas = bloco.getAllByRole('listitem').map((l) => l.textContent);
       expect(linhas).toEqual([
-        'Linha 2, 990001-1, E-MAIL: Use o e-mail institucional (@bombeiros.pe.gov.br).',
-        'Linha 3, 990002-2, NASCIMENTO: Use dd/mm/aaaa ou dd/mm, em formato de texto.',
+        'Linha 2, 100001-1, E-MAIL: Use o e-mail institucional (@bombeiros.pe.gov.br).',
+        'Linha 3, 100002-2, NASCIMENTO: Use dd/mm/aaaa ou dd/mm, em formato de texto.',
       ]);
     });
 
@@ -379,15 +379,7 @@ describe('quem cadastra militar: quem cuida do assunto Pecúlio (6.93)', () => {
     const RAIZ = { id: 'u-raiz', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao', maeId: null };
     const adminDaRaiz: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-raiz', unidadeSigla: 'CBMPE' }], unidades: [RAIZ] };
     expect(podeCadastrarMilitar(adminDaRaiz)).toBe(true);
-    expect(secoesDoCadastro(adminDaRaiz, [{ id: 'u-raiz', sigla: 'CBMPE', nome: '' }]).map((x) => x.sigla)).toEqual(['CBMPE']);
-    expect(secoesDoCadastro(GESTOR_GB, [{ id: 'u-gb', sigla: '2º GB', nome: '' }]).map((x) => x.sigla)).toEqual(['2º GB']);
-  });
-
-  it('as seções do diálogo são só as que estão no alcance do Pecúlio da pessoa', () => {
-    const eu: EuDaApi = { ...GESTOR_GB, papeis: [{ papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB' }, { papel: 'escalante', unidadeId: 'u-outra', unidadeSigla: '9ª SB' }],
-      unidades: [GESTOR_GB.unidades[0]!, { id: 'u-1sb', sigla: '1ª SB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB'], nivel: 4, tipo: 'secao', maeId: null }, { id: 'u-outra', sigla: '9ª SB', caminho: ['CBMPE', 'DGO', 'DInter/9', '9º GB', '9ª SB'], nivel: 4, tipo: 'secao', maeId: null }] };
-    const secoes = [{ id: 'u-1sb', sigla: '1ª SB', nome: '' }, { id: 'u-outra', sigla: '9ª SB', nome: '' }, { id: 'u-x', sigla: 'X', nome: '' }];
-    expect(secoesDoCadastro(eu, secoes).map((x) => x.sigla)).toEqual(['1ª SB', '9ª SB']);
+    expect(podeCadastrarMilitar(GESTOR_GB)).toBe(true);
   });
 });
 
@@ -424,6 +416,35 @@ describe('o Novo militar, no Pecúlio', () => {
     expect(screen.queryByRole('button', { name: 'Novo militar' })).toBeNull();
   });
 
+  // 6.93.2: a lista de seções do diálogo é a que a API devolve (já filtrada pelo alcance do Pecúlio, pela soma da 6.93.1): a Seção de Pessoal, que só tem nível na própria seção,
+  // escolhe as seções do 2º GB mesmo sem nível nelas
+  it('a Seção de Pessoal escolhe no Novo militar as seções do 2º GB que a API devolve, mesmo sem nível nelas', async () => {
+    const SP = { id: 'u-sp', sigla: 'SPD', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', 'DA', 'SPD'], nivel: 5, tipo: 'secao', maeId: null };
+    const daSp: EuDaApi = {
+      ...EU_EXEMPLO,
+      papeis: [{ papel: 'escalante', unidadeId: 'u-sp', unidadeSigla: 'SPD' }],
+      unidades: [SP],
+      assuntos: [{ assunto: 'peculio', unidadeId: 'u-gb', incluiAbaixo: true, origem: 'competencia', alcanceCaminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'] }],
+    };
+    const secoes = [{ id: 'u-1sb', sigla: '1ª SB', nome: '1ª Seção de Bombeiros' }, { id: 'u-6sb', sigla: '6ª SB', nome: '6ª Seção de Bombeiros' }];
+    const f = api(daSp, LISTA, {
+      'GET /api/postos': { status: 200, corpo: POSTOS }, 'GET /api/quadros': { status: 200, corpo: QUADROS }, 'GET /api/unidades-de-lotacao': { status: 200, corpo: secoes },
+      'POST /api/unidades/u-6sb/militares': { status: 201, corpo: FICHA_CRIADA },
+    });
+    abrir('/peculio');
+    const dialogo = await abrirODialogo();
+    await userEvent.type(dialogo.getByLabelText('Matrícula'), '100911-1');
+    await userEvent.type(dialogo.getByLabelText('Nome completo'), 'Novo da Silva');
+    await userEvent.type(dialogo.getByLabelText('Nome de guerra'), 'novo');
+    await userEvent.click(dialogo.getByLabelText('Unidade'));
+    await screen.findAllByRole('tree');
+    expect(await screen.findByRole('treeitem', { name: '1ª SB' })).toBeInTheDocument();
+    expect(screen.getByRole('treeitem', { name: '6ª SB' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('treeitem', { name: '6ª SB' }));
+    await userEvent.click(dialogo.getByRole('button', { name: 'Criar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-6sb/militares')).toMatchObject({ matricula: '100911-1', nomeGuerra: 'NOVO' }));
+  });
+
   it('item 8 (6.17): se a lista de unidades não carregou, "Criar" fica apagado e o campo diz "Não deu para carregar a lista. Recarregue a página."', async () => {
     rotas({ 'GET /api/unidades-de-lotacao': { status: 500, corpo: { erro: 'Falhou.' } } });
     abrir('/peculio');
@@ -446,7 +467,7 @@ describe('o Novo militar, no Pecúlio', () => {
     const f = rotas({ 'POST /api/unidades/u-2sb/militares': { status: 201, corpo: FICHA_CRIADA } });
     const router = abrir('/peculio');
     const dialogo = await abrirODialogo();
-    await userEvent.type(dialogo.getByLabelText('Matrícula'), '990010-0');
+    await userEvent.type(dialogo.getByLabelText('Matrícula'), '100010-0');
     await userEvent.selectOptions(dialogo.getByLabelText('Posto-graduação'), 'CB');
     await userEvent.type(dialogo.getByLabelText('Nome completo'), 'Novo da Silva');
     await userEvent.type(dialogo.getByLabelText('Nome de guerra'), 'novo');
@@ -458,7 +479,7 @@ describe('o Novo militar, no Pecúlio', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Criar' }));
     await waitFor(() =>
       expect(corpoEnviado(f, 'POST /api/unidades/u-2sb/militares')).toEqual({
-        matricula: '990010-0', postoGradId: 'p-cb', quadroId: 'q-qbmg', nomeCompleto: 'Novo da Silva', nomeGuerra: 'NOVO', antiguidade: null, motorista: false, cnh: [], voluntarioJes: false,
+        matricula: '100010-0', postoGradId: 'p-cb', quadroId: 'q-qbmg', nomeCompleto: 'Novo da Silva', nomeGuerra: 'NOVO', antiguidade: null, motorista: false, cnh: [], voluntarioJes: false,
         lotacao: { equipeId: null, jornada: 'pronto', desde: '2026-12-15' },
       }),
     );
@@ -482,7 +503,7 @@ describe('o Novo militar, no Pecúlio', () => {
     abrir('/peculio');
     const dialogo = await abrirODialogo();
     expect(dialogo.getByLabelText('Nome completo')).toBeRequired();
-    await userEvent.type(dialogo.getByLabelText('Matrícula'), '990010-0');
+    await userEvent.type(dialogo.getByLabelText('Matrícula'), '100010-0');
     await userEvent.type(dialogo.getByLabelText('Nome de guerra'), 'NOVO');
     await userEvent.click(dialogo.getByRole('button', { name: 'Criar' }));
     expect(chamadasA(f, 'POST /api/unidades/u-1sb/militares')).toBe(0);
@@ -492,7 +513,7 @@ describe('o Novo militar, no Pecúlio', () => {
     rotas({ 'POST /api/unidades/u-1sb/militares': { status: 400, corpo: { erro: 'Confira os campos destacados.', campos: { 'lotacao.desde': 'Use uma data que exista no calendário.', postoGradId: 'Escolha o posto.' } } } });
     abrir('/peculio');
     const dialogo = await abrirODialogo();
-    await userEvent.type(dialogo.getByLabelText('Matrícula'), '990010-0');
+    await userEvent.type(dialogo.getByLabelText('Matrícula'), '100010-0');
     await userEvent.type(dialogo.getByLabelText('Nome completo'), 'Novo da Silva');
     await userEvent.type(dialogo.getByLabelText('Nome de guerra'), 'NOVO');
     await escolherNaArvore(dialogo.getByLabelText('Unidade'), '1ª SB');
@@ -514,7 +535,7 @@ describe('o Novo militar, no Pecúlio', () => {
 describe('a lista com mais de 100 militares (6.17, item 23)', () => {
   const muitos: ListaDoPeculio = {
     militares: Array.from({ length: 250 }, (_, i) => ({
-      militarId: `m${i}`, matricula: `99${String(1000 + i).padStart(4, '0')}-${i % 10}`, posto: 'SD', nomeGuerra: `NOME${String(i).padStart(3, '0')}`, nomeCompleto: `Fulano ${i}`, lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [],
+      militarId: `m${i}`, matricula: `10${String(1000 + i).padStart(4, '0')}-${i % 10}`, posto: 'SD', nomeGuerra: `NOME${String(i).padStart(3, '0')}`, nomeCompleto: `Fulano ${i}`, lotacao: '1ª SB', lotacaoId: 'u-1sb', telefone: null, email: null, pendencias: [],
     })),
   };
   const linhas = async () => (await militares()).getAllByRole('listitem');

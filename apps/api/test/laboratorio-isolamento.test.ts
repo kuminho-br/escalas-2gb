@@ -58,34 +58,34 @@ describe('o que se grava no Laboratório não chega ao real, e o contrário tamb
     const antes = await instantaneo('public');
     const antesLab = await instantaneo('laboratorio');
 
-    const m = await lab('semPapel', 'POST', `/unidades/${labSecao}/militares`, novoMilitar('990961-1', labSd));
+    const m = await lab('semPapel', 'POST', `/unidades/${labSecao}/militares`, novoMilitar('100961-1', labSd));
     expect(m.status).toBe(201);
     const e = await lab('semPapel', 'POST', `/unidades/${labSecao}/escalas`, { nome: 'Escala do laboratório' });
     expect(e.status).toBe(201);
     const cab = ['MATRÍCULA', 'POSTO/GRAD', 'NOME COMPLETO', 'NOME DE GUERRA', 'LOTAÇÃO'];
-    const arquivo = formulario(await planilha({ 'PECÚLIO': [cab, ['990962-2', 'SD', 'Sicrano de Tal', 'LAB962', '1ª SB']] }));
+    const arquivo = formulario(await planilha({ 'PECÚLIO': [cab, ['100962-2', 'SD', 'Sicrano de Tal', 'LAB962', '1ª SB']] }));
     const i = await lab('semPapel', 'POST', `/unidades/${labGb}/importacao/peculio?confirmar=1`, arquivo);
     expect(i.status).toBe(200);
 
     expect(await instantaneo('public')).toEqual(antes);
     expect(await instantaneo('laboratorio')).not.toEqual(antesLab);
-    expect((await api.banco.query('select 1 from laboratorio.militar where matricula in ($1, $2)', ['990961-1', '990962-2'])).rows).toHaveLength(2);
+    expect((await api.banco.query('select 1 from laboratorio.militar where matricula in ($1, $2)', ['100961-1', '100962-2'])).rows).toHaveLength(2);
     expect((await api.banco.query('select 1 from laboratorio.escala where nome = $1', ['Escala do laboratório'])).rows).toHaveLength(1);
-    expect((await api.banco.query('select 1 from public.militar where matricula in ($1, $2)', ['990961-1', '990962-2'])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from public.militar where matricula in ($1, $2)', ['100961-1', '100962-2'])).rows).toHaveLength(0);
   }, 120000);
 
   it('a auditoria da gravação do Laboratório fica na do espelho, com o perfil de teste como autor', async () => {
-    const { rows } = await api.banco.query<{ usuario_id: string }>("select usuario_id from laboratorio.auditoria where tabela = 'militar' and depois ->> 'matricula' = '990961-1'");
+    const { rows } = await api.banco.query<{ usuario_id: string }>("select usuario_id from laboratorio.auditoria where tabela = 'militar' and depois ->> 'matricula' = '100961-1'");
     expect(rows).toEqual([{ usuario_id: perfil.gestor }]);
-    expect((await api.banco.query("select 1 from public.auditoria where depois ->> 'matricula' = '990961-1'")).rows).toHaveLength(0);
+    expect((await api.banco.query("select 1 from public.auditoria where depois ->> 'matricula' = '100961-1'")).rows).toHaveLength(0);
   });
 
   it('a mesma conta grava no real (sem o cabeçalho, pelo /api): o espelho não muda uma linha', async () => {
     const antesLab = await instantaneo('laboratorio');
-    const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, novoMilitar('990971-1', realSd));
+    const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, novoMilitar('100971-1', realSd));
     expect(r.status).toBe(201);
     expect(await instantaneo('laboratorio')).toEqual(antesLab);
-    expect((await api.banco.query('select 1 from public.militar where matricula = $1', ['990971-1'])).rows).toHaveLength(1);
+    expect((await api.banco.query('select 1 from public.militar where matricula = $1', ['100971-1'])).rows).toHaveLength(1);
   });
 });
 
@@ -111,10 +111,10 @@ describe('as recusas dos dois lados', () => {
 
   it('o perfil de administrador do Laboratório não dá nada no real: a conta de militar comum continua 403 lá', async () => {
     await entrar('semPapel', 'administrador');
-    expect((await lab('semPapel', 'POST', `/unidades/${labSecao}/militares`, novoMilitar('990981-1', labSd))).status).toBe(201);
-    const noReal = await api.pedir('semPapel', 'POST', `/api/unidades/${api.ids.secao}/militares`, novoMilitar('990982-2', realSd));
+    expect((await lab('semPapel', 'POST', `/unidades/${labSecao}/militares`, novoMilitar('100981-1', labSd))).status).toBe(201);
+    const noReal = await api.pedir('semPapel', 'POST', `/api/unidades/${api.ids.secao}/militares`, novoMilitar('100982-2', realSd));
     expect(noReal.status).toBe(403);
-    expect((await api.banco.query('select 1 from public.militar where matricula = $1', ['990982-2'])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from public.militar where matricula = $1', ['100982-2'])).rows).toHaveLength(0);
   });
 
   /** Uma conta fictícia com sessão aberta e perfil escolhido, e o pedido ao Laboratório feito com o cookie dela. */
@@ -129,14 +129,14 @@ describe('as recusas dos dois lados', () => {
   }
 
   it('a conta desativada perde o Laboratório na hora: o pedido seguinte ao /api/lab é 401', async () => {
-    const { pessoa, pedido } = await contaNoLaboratorio('990991-1', 'SAIDA');
+    const { pessoa, pedido } = await contaNoLaboratorio('100991-1', 'SAIDA');
     expect((await pedido()).status).toBe(200);
     await api.banco.query('update usuario set ativo = false where id = $1', [pessoa.usuarioId]);
     expect((await pedido()).status).toBe(401);
   });
 
   it('a conta apagada leva a sessão no Laboratório junto, e o pedido seguinte é 401', async () => {
-    const { pessoa, pedido } = await contaNoLaboratorio('990992-2', 'APAGADA');
+    const { pessoa, pedido } = await contaNoLaboratorio('100992-2', 'APAGADA');
     expect((await pedido()).status).toBe(200);
     await api.banco.query('delete from sessao where usuario_id = $1', [pessoa.usuarioId]);
     await api.banco.query('delete from conta where usuario_id = $1', [pessoa.usuarioId]);
@@ -146,7 +146,7 @@ describe('as recusas dos dois lados', () => {
   });
 
   it('com a senha provisória pendente a conta não abre o Laboratório (403, como no real)', async () => {
-    const { pessoa, pedido } = await contaNoLaboratorio('990993-3', 'PROVISORIA');
+    const { pessoa, pedido } = await contaNoLaboratorio('100993-3', 'PROVISORIA');
     expect((await pedido()).status).toBe(200);
     await api.banco.query("update usuario set senha_provisoria_ate = now() + interval '1 day' where id = $1", [pessoa.usuarioId]);
     expect((await pedido()).status).toBe(403);
@@ -187,16 +187,16 @@ describe('as recusas dos dois lados', () => {
 describe('as leituras do catálogo valem para o espelho (apagar militar, estrutura)', () => {
   it('o administrador de teste apaga um militar do espelho e lê a estrutura dele; o real não muda uma linha, nem a estrutura do real', async () => {
     await entrar('semPapel', 'administrador');
-    const criado = await (await lab('semPapel', 'POST', `/unidades/${labSecao}/militares`, novoMilitar('990951-1', labSd))).json();
+    const criado = await (await lab('semPapel', 'POST', `/unidades/${labSecao}/militares`, novoMilitar('100951-1', labSd))).json();
     const estruturaDoReal = await (await api.pedir('admin', 'GET', '/api/estrutura')).json();
     const antes = await instantaneo('public');
 
     // a estrutura do espelho tem a lotação nova na conta da seção; a do real, a dela
     const estruturaDoLab = JSON.stringify(await (await lab('semPapel', 'GET', '/estrutura')).json());
     expect(estruturaDoLab).toContain('1ª SB');
-    const excluir = await lab('semPapel', 'DELETE', `/militares/${criado.id}`, { matricula: '990951-1' });
+    const excluir = await lab('semPapel', 'DELETE', `/militares/${criado.id}`, { matricula: '100951-1' });
     expect(excluir.status).toBe(204);
-    expect((await api.banco.query('select 1 from laboratorio.militar where matricula = $1', ['990951-1'])).rows).toHaveLength(0);
+    expect((await api.banco.query('select 1 from laboratorio.militar where matricula = $1', ['100951-1'])).rows).toHaveLength(0);
 
     expect(await instantaneo('public')).toEqual(antes);
     expect(await (await api.pedir('admin', 'GET', '/api/estrutura')).json()).toEqual(estruturaDoReal);

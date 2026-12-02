@@ -40,7 +40,7 @@ let seq = 0;
 async function criarMilitar(nome: string, unidadeId = api.ids.secao, cnh: string[] = []) {
   seq++;
   militar[nome] = await inserir(api.banco, 'militar', {
-    matricula: `99${String(9000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_jes: false,
+    matricula: `10${String(9000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_jes: false,
   });
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: unidadeId, equipe_id: null, jornada: 'pronto', desde: `${atual}-01` });
 }
@@ -78,7 +78,7 @@ beforeAll(async () => {
   daOutra = await inserir(api.banco, 'escala', { unidade_id: outra, nome: 'Da outra', titulo: 'Da outra', militares_doc: 'todos', dias_doc: 'todos' });
   await inserir(api.banco, 'escala_servico', { escala_id: daOutra, servico_id: so, ordem: 1 }, 'escala_id');
   for (const nome of ['MOTORISTA', 'COLEGA', 'SEMGUARNICAO']) await criarMilitar(nome, api.ids.secao, nome === 'MOTORISTA' ? ['D'] : []);
-  pedro = await entrarComo(api, { matricula: '990981-1', nome: 'PEDRO' });
+  pedro = await entrarComo(api, { matricula: '100981-1', nome: 'PEDRO' });
   await inserir(api.banco, 'rastreio', { militar_id: pedro.militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: `${atual}-01` });
   militar.PEDRO = pedro.militarId;
   // a ABT do dia 6: o PEDRO (Combatente), o COLEGA (Combatente) e o MOTORISTA; o PEDRO também no dia 9 sem guarnição; e na escala Rascunho (dia 7)
@@ -152,7 +152,7 @@ describe('o registro das alterações no passado', () => {
   let usuario: string;
   beforeAll(async () => {
     usuario = api.usuarios.gestorGb;
-    const vaga = (militares: string[]) => ({ data: dia(6), inicio: '08:00', servico: 'Pronto', turno: 'A', guarnicao: 'ABT', funcao: 'Combatente', militares: militares.map((n) => ({ patente: 'SD-PV', nomeGuerra: n, matricula: '990000-0' })) });
+    const vaga = (militares: string[]) => ({ data: dia(6), inicio: '08:00', servico: 'Pronto', turno: 'A', guarnicao: 'ABT', funcao: 'Combatente', militares: militares.map((n) => ({ patente: 'SD-PV', nomeGuerra: n, matricula: '100000-0' })) });
     await registrar(api.banco, { usuarioId: usuario, unidadeId: api.ids.secao, tipo: 'escala_no_passado', escalaId: ordinario, mes, data: dia(6), antes: vaga(['COLEGA']), depois: vaga([]), justificativa: 'Afastado por motivo de saúde' });
     await registrar(api.banco, { usuarioId: usuario, unidadeId: api.ids.secao, tipo: 'escala_no_passado', escalaId: ordinario, mes, data: dia(6), antes: vaga([]), depois: vaga(['PEDRO']), justificativa: 'Cobertura de afastamento' });
   });
@@ -166,7 +166,7 @@ describe('o registro das alterações no passado', () => {
   });
 
   it('o escalante de outra seção também não lê o registro (isolamento entre unidades): 403', async () => {
-    const outroEscalante = await entrarComo(api, { matricula: '990984-4', nome: 'DEOUTRA', nivel: { papel: 'escalante', unidadeId: outra } });
+    const outroEscalante = await entrarComo(api, { matricula: '100984-4', nome: 'DEOUTRA', nivel: { papel: 'escalante', unidadeId: outra } });
     expect((await outroEscalante.pedir('GET', `/api/escalas/${ordinario}/mes/${mes}/registro`)).status).toBe(403);
     expect((await outroEscalante.pedir('GET', `/api/escalas/${daOutra}/mes/${mes}/registro`)).status).toBe(200);
   });
@@ -218,13 +218,13 @@ describe('a minha escala', () => {
   });
 
   it('quem não tem serviço no mês recebe a lista vazia; o mês fora do formato é 400', async () => {
-    const sem = await entrarComo(api, { matricula: '990982-2', nome: 'SEMSERVICO' });
+    const sem = await entrarComo(api, { matricula: '100982-2', nome: 'SEMSERVICO' });
     expect(await minha(sem)).toEqual({ mes, servicos: [] });
     expect((await pedro.pedir('GET', '/api/eu/escala/2026-13')).status).toBe(400);
   });
 
   it('cada conta lê só a própria escala', async () => {
-    const outro = await entrarComo(api, { matricula: '990983-3', nome: 'OUTRO' });
+    const outro = await entrarComo(api, { matricula: '100983-3', nome: 'OUTRO' });
     expect((await minha(outro)).servicos).toEqual([]);
   });
 });
@@ -237,13 +237,13 @@ describe('quem vê cada estado (Review Focus 3)', () => {
   beforeAll(async () => {
     const lotar = async (p: Pessoa, unidadeId: string, quadro: string | null = null) =>
       inserir(api.banco, 'rastreio', { militar_id: p.militarId, unidade_id: unidadeId, jornada: 'adm', desde: `${atual}-01`, ...(quadro ? { quadro_id: quadro } : {}) });
-    acima = await entrarComo(api, { matricula: '990991-1', nome: 'ACIMA' });
+    acima = await entrarComo(api, { matricula: '100991-1', nome: 'ACIMA' });
     await lotar(acima, api.ids.gb);
-    irma = await entrarComo(api, { matricula: '990992-2', nome: 'IRMA' });
+    irma = await entrarComo(api, { matricula: '100992-2', nome: 'IRMA' });
     await lotar(irma, outra);
-    naSecao = await entrarComo(api, { matricula: '990993-3', nome: 'NASECAO' });
+    naSecao = await entrarComo(api, { matricula: '100993-3', nome: 'NASECAO' });
     await lotar(naSecao, api.ids.secao);
-    oficialDaSecao = await entrarComo(api, { matricula: '990994-4', nome: 'OFICIAL', posto: 'CAP' });
+    oficialDaSecao = await entrarComo(api, { matricula: '100994-4', nome: 'OFICIAL', posto: 'CAP' });
     const qoc = (await api.banco.query<{ id: string }>("select id from quadro where sigla = 'QOC'")).rows[0]!.id;
     await lotar(oficialDaSecao, api.ids.secao, qoc);
   });

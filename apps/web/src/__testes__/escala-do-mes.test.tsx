@@ -11,7 +11,7 @@ const MES = mesAtual();
 const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }, { id: 'e9', nome: 'Velha', ativa: false, servicos: [], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
 
 const ocupante = (nome: string): OcupanteDaVaga => ({
-  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '990001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
+  alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '100001-1', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A',
 });
 const card = (motorista: boolean, combatente: boolean): CardDaGuarnicao => {
   const faltam = [...(motorista ? [] : ['Falta 1 Motorista (CNH D)']), ...(combatente ? [] : ['Falta 1 Combatente'])];
@@ -392,9 +392,30 @@ describe('escala do mês', () => {
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
     const placa = within(d1).getAllByText('MOTOR')[0]!.closest('[data-placa]') as HTMLElement;
     expect(within(placa).getByText('SD')).toBeInTheDocument();
-    expect(within(placa).getByText('990001-1')).toBeInTheDocument();
+    expect(within(placa).getByText('100001-1')).toBeInTheDocument();
     expect(within(placa).queryByText('Pronto')).toBeNull();
-    expect(placa).toHaveAttribute('title', 'SD MOTOR, 990001-1, Pronto');
+    expect(placa).toHaveAttribute('title', 'SD MOTOR, 100001-1, Pronto');
+  });
+
+  it('a Escala do mês mostra ⇄, quem saiu riscado e quem entrou, na placa da permuta (6.97)', async () => {
+    const c = card(true, true);
+    c.funcoes[0]!.ocupantes = [{ ...ocupante('MOTOR'), permuta: { numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'SOUZA' } } }];
+    const escala: EscalaDoMes = { ...ESCALA, dias: ESCALA.dias.map((d, i) => (i !== 1 ? d : { ...d, faixas: [faixa(false, c), d.faixas[1]!] })) };
+    api(escala);
+    abrir('/escala-do-mes');
+    const regiao = await screen.findByRole('region', { name: 'Dia 2' });
+    const placa = within(regiao).getAllByText('MOTOR')[0]!.closest('[data-placa]') as HTMLElement;
+    const permuta = placa.querySelector('[data-permuta-de]') as HTMLElement;
+    expect(permuta).not.toBeNull();
+    expect(permuta).toHaveAttribute('title', 'Permuta nº 12/2026');
+    expect(permuta.querySelector('svg')).not.toBeNull();
+    // quem saiu riscado e, ao lado, quem entrou
+    const saiu = within(permuta).getByText('CB SOUZA');
+    expect(saiu.tagName).toBe('S');
+    const entrou = within(permuta).getByText('SD MOTOR');
+    expect(saiu.compareDocumentPosition(entrou) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // a placa sem permuta não tem a linha
+    expect(within(regiao).getAllByText('COMB')[0]!.closest('[data-placa]')!.querySelector('[data-permuta-de]')).toBeNull();
   });
 
   it('"Ocultar guarnições completas" esconde o dia sem vagas vazias e os cards completos', async () => {
@@ -433,8 +454,8 @@ describe('escala do mês', () => {
 describe('escolher militar e remover', () => {
   const CANDIDATOS = {
     aptos: [
-      { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '990002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] },
-      { militarId: 'm-yuri', posto: 'CB', nomeGuerra: 'YURI', matricula: '990003-3', equipe: null, jornada: 'adm', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }, { servicoId: 's2', turnoId: 't-jes', nome: 'JES' }] },
+      { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] },
+      { militarId: 'm-yuri', posto: 'CB', nomeGuerra: 'YURI', matricula: '100003-3', equipe: null, jornada: 'adm', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }, { servicoId: 's2', turnoId: 't-jes', nome: 'JES' }] },
     ],
     semVoluntariado: [],
     emChoque: [],
@@ -516,7 +537,7 @@ describe('escolher militar e remover', () => {
     const NO_TURNO = {
       ...CANDIDATOS,
       aptos: [
-        { militarId: 'm-turno', posto: 'SD', nomeGuerra: 'NOTURNO', matricula: '990008-8', equipe: 'Alfa', jornada: 'pronto', noTurno: { alocacaoId: 'a-turno' }, servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] },
+        { militarId: 'm-turno', posto: 'SD', nomeGuerra: 'NOTURNO', matricula: '100008-8', equipe: 'Alfa', jornada: 'pronto', noTurno: { alocacaoId: 'a-turno' }, servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] },
         ...CANDIDATOS.aptos,
       ],
     };
@@ -571,7 +592,7 @@ describe('escolher militar e remover', () => {
       const dialogo = await abrirVaga();
       const yuri = (await within(dialogo).findByRole('button', { name: /YURI/ })).closest('li')!;
       const barra = within(yuri).getByRole('img', { name: '2 de 6 saldos no mês' });
-      expect(within(yuri).getByText('990003-3').firstElementChild).toBe(barra);
+      expect(within(yuri).getByText('100003-3').firstElementChild).toBe(barra);
       expect(within((await within(dialogo).findByRole('button', { name: /ZULU/ })).closest('li')!).queryByRole('img')).toBeNull();
     });
 
@@ -599,16 +620,16 @@ describe('escolher militar e remover', () => {
       ...CANDIDATOS,
       fora: [],
       emChoque: [
-        { militarId: 'm-xavier', posto: 'SD', nomeGuerra: 'XAVIER', matricula: '990004-4', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: alocacao() }] },
-        { militarId: 'm-walter', posto: 'SD', nomeGuerra: 'WALTER', matricula: '990005-5', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: alocacao({ alocacaoId: 'a-gb', escala: 'Ordinário', unidadeSigla: '2º GB', podeResolver: false }) }] },
+        { militarId: 'm-xavier', posto: 'SD', nomeGuerra: 'XAVIER', matricula: '100004-4', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: alocacao() }] },
+        { militarId: 'm-walter', posto: 'SD', nomeGuerra: 'WALTER', matricula: '100005-5', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: alocacao({ alocacaoId: 'a-gb', escala: 'Ordinário', unidadeSigla: '2º GB', podeResolver: false }) }] },
         {
-          militarId: 'm-admir', posto: 'CB', nomeGuerra: 'ADMIR', matricula: '990006-6', equipe: null, jornada: 'adm', saldos: { feitos: 3, total: 6 },
+          militarId: 'm-admir', posto: 'CB', nomeGuerra: 'ADMIR', matricula: '100006-6', equipe: null, jornada: 'adm', saldos: { feitos: 3, total: 6 },
           servicos: [
             { servicoId: 's3', turnoId: 't-saldo', nome: 'Saldo', choque: { tipo: 'expediente', data: doDia, podeResolver: true } },
             { servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: { tipo: 'expediente', data: doDia, podeResolver: false } },
           ],
         },
-        { militarId: 'm-jesadm', posto: 'SD', nomeGuerra: 'JESADM', matricula: '990007-7', equipe: null, jornada: 'adm', servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES', choque: { tipo: 'expediente', data: doDia, podeResolver: false } }] },
+        { militarId: 'm-jesadm', posto: 'SD', nomeGuerra: 'JESADM', matricula: '100007-7', equipe: null, jornada: 'adm', servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES', choque: { tipo: 'expediente', data: doDia, podeResolver: false } }] },
       ],
     };
     const linhaDe = (dialogo: HTMLElement, nome: string) => within(dialogo).getByText(nome).closest('li')!;
@@ -748,7 +769,7 @@ describe('escolher militar e remover', () => {
 
   describe('quem só não marcou o voluntariado (o escalante pode combinar direto)', () => {
     const SEM_VOL = 'Não marcou voluntariado neste horário';
-    const dantas = { militarId: 'm-dantas', posto: 'SD', nomeGuerra: 'DANTAS', matricula: '990004-4', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES' }] };
+    const dantas = { militarId: 'm-dantas', posto: 'SD', nomeGuerra: 'DANTAS', matricula: '100004-4', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES' }] };
     const COM_GRUPO = { ...CANDIDATOS, semVoluntariado: [dantas], fora: [{ motivo: SEM_VOL, quantidade: 1 }] };
 
     it('sem ninguém nesse grupo, a aba "Sem voluntariado" tem contagem zero e diz "Ninguém nesta aba."', async () => {
@@ -811,7 +832,7 @@ describe('escolher militar e remover', () => {
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), '990003');
+    await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), '100003');
     expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
     expect(within(dialogo).getByRole('button', { name: /YURI/ })).toBeInTheDocument();
   });
@@ -975,9 +996,9 @@ describe('escolher militar e remover', () => {
 
 
 describe('acumular funções', () => {
-  const sgt = { alocacaoId: 'a-CHEFE', militarId: 'm-chefe', posto: 'SGT', nomeGuerra: 'CHEFE', matricula: '990010-1', vaga: 'Chefe ABT' };
+  const sgt = { alocacaoId: 'a-CHEFE', militarId: 'm-chefe', posto: 'SGT', nomeGuerra: 'CHEFE', matricula: '100010-1', vaga: 'Chefe ABT' };
   const CANDIDATOS = {
-    aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '990002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] }],
+    aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] }],
     semVoluntariado: [],
     fora: [],
     acumular: [sgt],

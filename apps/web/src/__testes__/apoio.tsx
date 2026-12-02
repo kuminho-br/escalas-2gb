@@ -8,7 +8,7 @@ import { criarRoteador } from '@/roteador';
 
 export const EU_EXEMPLO: EuDaApi = {
   usuario: { id: 'u1', nome: 'SD ANDRADE', email: 'andrade@exemplo.test' },
-  militar: { matricula: '990001-1', postoGrad: 'SD', nomeGuerra: 'ANDRADE' },
+  militar: { matricula: '100001-1', postoGrad: 'SD', nomeGuerra: 'ANDRADE' },
   papeis: [{ papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }],
   unidades: [{ id: 'u-1sb', sigla: '1ª SB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB'], nivel: 4, tipo: 'secao', maeId: null }],
   unidadesSoConsulta: [],
@@ -18,7 +18,7 @@ export const EU_EXEMPLO: EuDaApi = {
 };
 
 /** Quem tem nível de acesso (o escalante da 1ª SB) e só o assunto Escalas: não cuida do Pecúlio (a competência Pecúlio da seção é de outra unidade, 6.93). */
-export const SO_ESCALAS: EuDaApi = { ...EU_EXEMPLO, assuntos: [{ unidadeId: 'u-1sb', assunto: 'escalas', alcanceUnidadeId: 'u-1sb', alcanceCaminho: EU_EXEMPLO.unidades[0]!.caminho }] };
+export const SO_ESCALAS: EuDaApi = { ...EU_EXEMPLO, assuntos: [{ assunto: 'escalas', unidadeId: 'u-1sb', incluiAbaixo: true, origem: 'hierarquia', alcanceCaminho: EU_EXEMPLO.unidades[0]!.caminho }] };
 
 /** `espera`: a resposta só sai quando a promessa se resolve (para testar o que acontece enquanto grava). */
 type Resposta = { status: number; corpo?: unknown; espera?: Promise<unknown> } | 'rede';

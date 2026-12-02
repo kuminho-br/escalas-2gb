@@ -25,7 +25,7 @@ let cap: string;
 beforeAll(async () => {
   banco = await bancoPglite();
   await migrarAte(banco, '0026');
-  const mil = async (n: number, posto: string) => inserir(banco, 'militar', { matricula: `99060${n}-${n}`, posto_grad_id: await postoId(posto), nome_guerra: `TESTE${n}` });
+  const mil = async (n: number, posto: string) => inserir(banco, 'militar', { matricula: `10060${n}-${n}`, posto_grad_id: await postoId(posto), nome_guerra: `TESTE${n}` });
   sd = await mil(1, 'SD BM');
   cel = await mil(2, 'CEL BM');
   maj = await mil(3, 'MAJ BM');

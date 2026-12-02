@@ -82,6 +82,7 @@ ${FIM}`,
 - A seção edita só as Habilitações (o quadro de motoristas e a CNH). O resto da ficha vem do Pecúlio, e aqui só se vê.
 - Os afastamentos aparecem na ficha: quem está afastado no dia não é escalado.
 - O atributo "voluntário JES" também vem do cadastro. Sem ele, o militar não é escalado em JES nem em PJES.
+- Na aba "De outras unidades", quem escala traz militares de outras unidades para a escala e tira. Eles aparecem na Grade, em "Outras seções".
 
 Quem sai da unidade ou muda de equipe deixa de aparecer nas escalas a partir do dia da mudança.
 
@@ -122,7 +123,7 @@ ${FIM}`,
   'configuracoes-da-escala': `As Configurações da escala valem para a unidade de trabalho e para as de baixo.
 
 - Regras do processo: os valores em vigor, com vigência por mês. Uma mudança vale a partir do mês escolhido, e os meses anteriores ficam como estavam. A unidade mais próxima vence.
-- Voluntariado: o gestor abre e fecha a coleta do mês, escolhe quais escalas entram nos blocos do dia e traz militares de outras unidades.
+- Voluntariado: o gestor abre e fecha a coleta do mês e escolhe quais escalas entram nos blocos do dia.
 - Modelos de guarnição: o que cada guarnição leva (funções, mínimo e máximo, CNH).
 - Meta de ativação: as guarnições que o dia precisa ter, na ordem.
 - Ajuda: os textos do botão "?" das telas.

@@ -5,7 +5,6 @@ import { MSG_SEM_PECULIO, type Assunto } from 'contratos';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Auth } from './auth.ts';
 import type { Banco, Consulta } from './banco/banco.ts';
-import { alcanceDe } from './cadastros/competencia-em-vigor.ts';
 import { hojeRecife } from './datas.ts';
 import { MSG_CRIE_A_SENHA, MSG_SENHA_VENCIDA } from './usuarios/mensagens.ts';
 
@@ -74,24 +73,59 @@ export async function unidadeAtualDoMilitar(c: Consulta, militarId: string, hoje
   return rows[0]?.unidade_id ?? null;
 }
 
+const VIGENTE_K = 'k.desde <= $3::date and (k.ate is null or k.ate >= $3::date)';
+
 /**
- * A função de acesso por assunto (6.93): a linha (o nível de acesso numa unidade) somada à competência (o assunto e o alcance). Diz sim ao administrador e a quem tem nível de acesso
- * (`CADASTRO`) numa unidade U em que o assunto está em vigor (a competência de U ou a da mais próxima acima) e o alvo está na árvore do alcance dela. O alvo é uma unidade ou um militar
- * (vale a unidade da lotação dele hoje; sem lotação, só o administrador). Substitui o "nível de acesso acima da lotação" do Pecúlio: a posição na árvore não decide mais, a competência decide.
- * O que é da linha (gerir as escalas, as guarnições e a meta da unidade, dar nível de acesso) continua com o papel (`temPapel`, `temPapelAcima`).
+ * A função de acesso por assunto (6.93.1): a SOMA de dois poderes. Diz sim ao administrador e a quem:
+ *  - tem nível de acesso (`CADASTRO`) vigente na unidade do alvo ou numa acima dela (a hierarquia: vale em todos os assuntos, sem competência); ou
+ *  - tem nível numa unidade N e existe uma competência vigente do assunto cuja unidade é N ou está acima de N e cujo alcance cobre o alvo: a própria unidade do alcance e, se a competência inclui
+ *    as de baixo, as que estão abaixo dela.
+ * O alvo é uma unidade ou um militar (vale a unidade da lotação dele hoje; sem lotação, só o administrador). Nenhum poder reduz o outro, e as competências também se somam entre si.
+ * O que é da linha de comando (dar nível de acesso, mexer na estrutura e nas competências) segue com o papel (`temPapel`, `temPapelAcima`).
  */
 export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string): Promise<boolean> {
   if (await ehAdministrador(c, usuarioId, hoje)) return true;
   const unidadeAlvo = 'militarId' in alvo ? (UUID.test(alvo.militarId) ? await unidadeAtualDoMilitar(c, alvo.militarId, hoje) : null) : alvo.unidadeId;
-  if (!unidadeAlvo) return false;
-  const doNivel = new Set((await papeisVigentes(c, usuarioId, hoje)).filter((p) => CADASTRO.includes(p.papel)).map((p) => p.unidade_id));
-  for (const unidadeId of doNivel) {
-    const alcance = await alcanceDe(c, unidadeId, assunto, hoje);
-    if (!alcance) continue;
-    const { rows } = await c.query<{ ok: boolean }>('select a.caminho @> t.caminho as ok from unidade a, unidade t where a.id = $1 and t.id = $2', [alcance, unidadeAlvo]);
-    if (rows[0]?.ok) return true;
-  }
-  return false;
+  if (!unidadeAlvo || !UUID.test(unidadeAlvo)) return false;
+  const { rows } = await c.query<{ ok: boolean }>(
+    `select exists (
+       select 1
+         from papel_usuario pu join unidade n on n.id = pu.unidade_id, unidade t
+        where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($4) and t.id = $5
+          and (
+            n.caminho @> t.caminho
+            or exists (
+              select 1 from competencia k join unidade uk on uk.id = k.unidade_id join unidade al on al.id = k.alcance_unidade_id
+               where k.assunto = $6 and ${VIGENTE_K} and uk.caminho @> n.caminho
+                 and (case when k.inclui_abaixo then al.caminho @> t.caminho else al.id = t.id end)
+            )
+          )
+     ) as ok`,
+    [usuarioId, hoje, hoje, CADASTRO, unidadeAlvo, assunto],
+  );
+  return rows[0]!.ok;
+}
+
+/** Um alcance da pessoa num assunto: a unidade, se vale também para as de baixo e de que poder vem. */
+export type AlcanceDaPessoa = { unidadeId: string; incluiAbaixo: boolean; origem: 'hierarquia' | 'competencia' };
+
+/**
+ * Todos os alcances da pessoa num assunto (6.93.1): cada unidade em que ela tem nível (a hierarquia, com as de baixo) e cada competência vigente do assunto que ela recebe (a unidade fixa e a marca
+ * das de baixo). Sem repetir. O `/api/eu` e as telas usam esta lista; `podeNoAssunto` é a pergunta sobre um alvo.
+ */
+export async function alcancesDe(c: Consulta, usuarioId: string, assunto: Assunto, hoje: string): Promise<AlcanceDaPessoa[]> {
+  const { rows } = await c.query<{ unidade_id: string; inclui_abaixo: boolean; origem: 'hierarquia' | 'competencia' }>(
+    `select distinct n.id as unidade_id, true as inclui_abaixo, 'hierarquia' as origem
+       from papel_usuario pu join unidade n on n.id = pu.unidade_id
+      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($4)
+     union
+     select distinct k.alcance_unidade_id, k.inclui_abaixo, 'competencia'
+       from papel_usuario pu join unidade n on n.id = pu.unidade_id
+       join competencia k on k.assunto = $5 and ${VIGENTE_K} join unidade uk on uk.id = k.unidade_id and uk.caminho @> n.caminho
+      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($4)`,
+    [usuarioId, hoje, hoje, CADASTRO, assunto],
+  );
+  return rows.map((r) => ({ unidadeId: r.unidade_id, incluiAbaixo: r.inclui_abaixo, origem: r.origem }));
 }
 
 /** 403 com a frase fixa para quem não cuida do Pecúlio da unidade (a importação do Pecúlio). null se pode. */

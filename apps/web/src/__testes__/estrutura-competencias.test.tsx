@@ -23,15 +23,15 @@ const no = (id: string, sigla: string, nome: string, codigo: string, extra: Part
 const ARVORE = no('u-gb', '2º GB', '2º Grupamento de Bombeiros', 'grupamento', { podeReorganizar: false, filhas: [no('u-da', 'DA', 'Divisão Administrativa', 'divisao', { filhas: [no('u-3sb', '3ª SB', '3ª Seção de Bombeiros', 'secao')] })] });
 
 const comp = (id: string, assunto: CompetenciaDaUnidade['assunto'], extra: Partial<CompetenciaDaUnidade> = {}): CompetenciaDaUnidade => ({
-  id, assunto, alcance: 'propria_arvore', alcanceUnidadeId: null, alcanceSigla: null, desde: '2026-01-01', ate: null,
-  daUnidadeId: 'u-3sb', daUnidadeSigla: '3ª SB', propria: true, valeAqui: true, ...extra,
+  id, assunto, alcanceUnidadeId: 'u-gb', alcanceSigla: '2º GB', incluiAbaixo: true, desde: '2026-01-01', ate: null,
+  daUnidadeId: 'u-3sb', daUnidadeSigla: '3ª SB', propria: true, ...extra,
 });
 const LISTA: ListaDeCompetencias = {
   podeMudar: true,
   competencias: [
-    comp('k1', 'instrucao', { alcance: 'unidade_fixa', alcanceUnidadeId: 'u-gb', alcanceSigla: '2º GB' }),
+    comp('k1', 'instrucao', { incluiAbaixo: false }),
     comp('k2', 'peculio', { daUnidadeId: 'raiz', daUnidadeSigla: 'CBMPE', propria: false }),
-    comp('k3', 'instrucao', { daUnidadeId: 'raiz', daUnidadeSigla: 'CBMPE', propria: false, valeAqui: false }),
+    comp('k3', 'instrucao', { daUnidadeId: 'raiz', daUnidadeSigla: 'CBMPE', propria: false, alcanceUnidadeId: 'u-3sb', alcanceSigla: '3ª SB' }),
   ],
 };
 const ROTA = 'GET /api/unidades/u-3sb/competencias';
@@ -46,47 +46,50 @@ const abrirJanela = async () => {
 };
 
 describe('as competências na Estrutura (6.93)', () => {
-  it('a seção Competências mostra as próprias e as herdadas, com o alcance, as datas e a origem', async () => {
+  it('a seção Competências mostra as próprias e as herdadas, com o alcance ("{sigla} e as de baixo" ou "só {sigla}"), as datas e a origem; todas somam, sem "não vale aqui"', async () => {
     api();
     const janela = await abrirJanela();
     const itens = within(await janela.findByRole('list', { name: 'Competências' })).getAllByRole('listitem');
     expect(itens).toHaveLength(3);
-    // a própria: Instrução, com alcance numa unidade fixa
     expect(within(itens[0]!).getByText('Instrução')).toBeInTheDocument();
-    expect(within(itens[0]!).getByText('2º GB')).toBeInTheDocument();
+    expect(within(itens[0]!).getByText('só 2º GB')).toBeInTheDocument();
     expect(within(itens[0]!).getByText('desta unidade')).toBeInTheDocument();
     expect(within(itens[0]!).getByText(/Desde 01\/01\/2026/)).toBeInTheDocument();
-    // a herdada de cima, que vale aqui
     expect(within(itens[1]!).getByText('Pecúlio')).toBeInTheDocument();
-    expect(within(itens[1]!).getByText('A própria árvore')).toBeInTheDocument();
+    expect(within(itens[1]!).getByText('2º GB e as de baixo')).toBeInTheDocument();
     expect(within(itens[1]!).getByText('vem do CBMPE')).toBeInTheDocument();
-    // a herdada que não vale porque há uma mais próxima
     expect(within(itens[2]!).getByText('vem do CBMPE')).toBeInTheDocument();
-    expect(within(itens[2]!).getByText(/não vale aqui/)).toBeInTheDocument();
+    expect(janela.queryByText(/não vale aqui/)).toBeNull();
   });
 
-  it('Nova competência vem com a unidade assessorada no alcance (a primeira acima que aparece na lotação, pulando a divisão)', async () => {
-    const f = api(LISTA, { 'POST /api/unidades/u-3sb/competencias': { status: 201, corpo: comp('k9', 'escalas', { alcance: 'unidade_fixa', alcanceUnidadeId: 'u-gb', alcanceSigla: '2º GB' }) } });
+  it('o alcance é uma unidade, com "Inclui as unidades de baixo" marcada, e vem com a unidade assessorada (a primeira acima que aparece na lotação, pulando a divisão)', async () => {
+    const f = api(LISTA, { 'POST /api/unidades/u-3sb/competencias': { status: 201, corpo: comp('k9', 'escalas') } });
     const janela = await abrirJanela();
     await userEvent.click(await janela.findByRole('button', { name: 'Nova competência' }));
-    expect(janela.getByLabelText('Alcance')).toHaveValue('unidade_fixa');
-    // a unidade fixa já vem preenchida com o 2º GB (a DA é divisão e não aparece na lotação)
-    expect(janela.getByRole('combobox', { name: 'Unidade do alcance' })).toHaveTextContent('2º GB');
+    expect(janela.getByRole('combobox', { name: 'Alcance' })).toHaveTextContent('2º GB');
+    expect(janela.getByRole('checkbox', { name: 'Inclui as unidades de baixo' })).toBeChecked();
     expect(janela.getByLabelText('Desde')).toHaveValue(hoje());
     await userEvent.selectOptions(janela.getByLabelText('Assunto'), 'escalas');
     await userEvent.click(janela.getByRole('button', { name: 'Criar competência' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-3sb/competencias')).toEqual({ assunto: 'escalas', alcance: 'unidade_fixa', alcanceUnidadeId: 'u-gb', desde: hoje() }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-3sb/competencias')).toEqual({ assunto: 'escalas', alcanceUnidadeId: 'u-gb', incluiAbaixo: true, desde: hoje() }));
   });
 
-  it('com o alcance da própria árvore, a unidade fixa some e não vai no corpo', async () => {
-    const f = api(LISTA, { 'POST /api/unidades/u-3sb/competencias': { status: 201, corpo: comp('k9', 'peculio') } });
+  it('desmarcada a caixa, o corpo manda incluiAbaixo falso', async () => {
+    const f = api(LISTA, { 'POST /api/unidades/u-3sb/competencias': { status: 201, corpo: comp('k9', 'peculio', { incluiAbaixo: false }) } });
     const janela = await abrirJanela();
     await userEvent.click(await janela.findByRole('button', { name: 'Nova competência' }));
-    await userEvent.selectOptions(janela.getByLabelText('Alcance'), 'propria_arvore');
-    expect(janela.queryByRole('combobox', { name: 'Unidade do alcance' })).toBeNull();
-    await userEvent.selectOptions(janela.getByLabelText('Assunto'), 'peculio');
+    await userEvent.click(janela.getByRole('checkbox', { name: 'Inclui as unidades de baixo' }));
     await userEvent.click(janela.getByRole('button', { name: 'Criar competência' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-3sb/competencias')).toEqual({ assunto: 'peculio', alcance: 'propria_arvore', desde: hoje() }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-3sb/competencias')).toEqual({ assunto: 'peculio', alcanceUnidadeId: 'u-gb', incluiAbaixo: false, desde: hoje() }));
+  });
+
+  it('não há mais a opção "A própria árvore": o alcance é só a unidade, na árvore', async () => {
+    api();
+    const janela = await abrirJanela();
+    await userEvent.click(await janela.findByRole('button', { name: 'Nova competência' }));
+    expect(janela.queryByText('A própria árvore')).toBeNull();
+    expect(janela.queryByRole('option', { name: 'Uma unidade fixa' })).toBeNull();
+    expect(janela.queryByLabelText('Unidade do alcance')).toBeNull();
   });
 
   it('a recusa do servidor (períodos que se sobrepõem) aparece na janela', async () => {
@@ -106,9 +109,9 @@ describe('as competências na Estrutura (6.93)', () => {
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Encerrar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/competencias/k1')).toEqual({ ate: hoje() }));
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Editar' }));
-    await userEvent.selectOptions(within(itens[0]!).getByLabelText('Alcance'), 'propria_arvore');
+    await userEvent.click(within(itens[0]!).getByRole('checkbox', { name: 'Inclui as unidades de baixo' }));
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/competencias/k1')).toMatchObject({ alcance: 'propria_arvore', alcanceUnidadeId: null }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/competencias/k1')).toMatchObject({ alcanceUnidadeId: 'u-gb', incluiAbaixo: true }));
   });
 
   it('a competência que ainda não começou não se encerra: só se exclui', async () => {
@@ -126,7 +129,7 @@ describe('as competências na Estrutura (6.93)', () => {
     const janela = await abrirJanela();
     const itens = within(await janela.findByRole('list', { name: 'Competências' })).getAllByRole('listitem');
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Editar' }));
-    expect(within(itens[0]!).getByLabelText('Alcance')).toHaveFocus();
+    expect(within(itens[0]!).getByRole('combobox', { name: 'Alcance' })).toHaveFocus();
   });
 
   it('quem não edita a estrutura vê a lista sem os botões', async () => {

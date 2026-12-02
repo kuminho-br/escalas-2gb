@@ -15,7 +15,7 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const CABO: LinhaDaGrade = {
-  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '990001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
@@ -23,7 +23,7 @@ const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true, ...o,
 });
 const PAINEL: PainelDoDia = {
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '990001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
   data: DIA,
   afastamento: null,
   disponibilidade: [{ inicio: '08:00', fim: '20:00' }],
@@ -73,7 +73,7 @@ describe('grade geral: o painel do dia', () => {
     abrir(ABERTA);
     const p = await painel();
     expect(within(p).getByRole('heading', { name: 'SD CABO' })).toBeInTheDocument();
-    expect(within(p).getByText(/990001-1/)).toBeInTheDocument();
+    expect(within(p).getByText(/100001-1/)).toBeInTheDocument();
     expect(within(p).getByText(/Alfa/)).toBeInTheDocument();
     expect(within(p).getByText('CNH D')).toBeInTheDocument();
     expect(within(p).getByText('Voluntário JES')).toBeInTheDocument();
@@ -269,9 +269,10 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(servico()!, 't-jes');
     expect(within(linha).getByText('não marcou')).toHaveClass('text-pendencia');
     expect(within(p).queryByText('Não marcou voluntariado neste horário.')).toBeNull();
-    // outra vaga, em que só o Pronto é possível: a lista do serviço some e a etiqueta também
+    // outra vaga, em que só o Pronto é possível: a lista do serviço some (o nome fica como texto, 6.97) e a etiqueta também
     await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Resgate · Chefe');
     expect(servico()).toBeNull();
+    expect(within(linha).getByText('Pronto')).toBeInTheDocument();
     expect(within(linha).queryByText('não marcou')).toBeNull();
     // de volta à primeira vaga, o serviço volta ao primeiro (Pronto)
     await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'ABT · Combatente');
@@ -279,6 +280,16 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await userEvent.selectOptions(servico()!, 't-jes');
     await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+  });
+
+  it('com um serviço só, o nome aparece em Adicionar serviço, no lugar do seletor (6.97)', async () => {
+    const cheio: PainelDoDia = { ...PAINEL, opcoes: [opcao({ ...noite, servicos: [pronto('t-b')] })] };
+    const { p } = await abrirAdicionar(cheio);
+    const linha = linhaDe(p, '20h–08h');
+    expect(within(linha).queryByLabelText('Serviço de 20h–08h')).toBeNull();
+    const nome = within(linha).getByText('Pronto');
+    // no mesmo lugar do seletor: na linha de cima, com a faixa e o botão
+    expect(nome.parentElement).toBe(within(linha).getByRole('button', { name: /^Escalar/ }).parentElement);
   });
 
   it('turno com todas as vagas cheias mostra só "Sem guarnição" (Review Focus 3)', async () => {

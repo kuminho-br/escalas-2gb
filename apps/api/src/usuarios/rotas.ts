@@ -56,7 +56,7 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
     [militarId],
   )).rows[0]!;
   const situacao: SituacaoDoAcesso = !m.usuario_id || !m.tem_senha ? 'sem-acesso' : !m.ativo ? 'desativado' : m.vencida ? 'provisoria-vencida' : m.provisoria ? 'provisoria' : 'ativo';
-  const papeis = m.usuario_id
+  const linhas = m.usuario_id
     ? (await c.query<{ id: string; papel: PapelDoMilitar['papel']; unidade_id: string; sigla: string; desde: string; ate: string | null; ultimo_gestor: boolean }>(
         `select pu.id, pu.papel, pu.unidade_id, un.sigla, to_char(pu.desde, 'YYYY-MM-DD') as desde, to_char(pu.ate, 'YYYY-MM-DD') as ate,
                 -- gestor vigente com "até" marcado, sem outro gestor na unidade (ou numa acima dela) que dure mais: o último dela. O outro conta mesmo que só comece
@@ -68,8 +68,11 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
            from papel_usuario pu join unidade un on un.id = pu.unidade_id
           where pu.usuario_id = $1 order by pu.desde desc, un.sigla, pu.papel`,
         [m.usuario_id, hojeRecife()],
-      )).rows.map((p): PapelDoMilitar => ({ id: p.id, papel: p.papel, unidadeId: p.unidade_id, unidadeSigla: p.sigla, desde: p.desde, ate: p.ate, podeEncerrar: false, ultimoGestorAte: p.ultimo_gestor ? p.ate : null }))
+      )).rows
     : [];
+  // o rótulo da unidade é o mesmo da lotação do militar (6.92, as marcas do tipo)
+  const rotulos = await rotuloDaLotacao(c, linhas.map((p) => p.unidade_id), hojeRecife());
+  const papeis = linhas.map((p): PapelDoMilitar => ({ id: p.id, papel: p.papel, unidadeId: p.unidade_id, unidadeSigla: p.sigla, unidadeRotulo: rotulos.get(p.unidade_id) ?? p.sigla, desde: p.desde, ate: p.ate, podeEncerrar: false, ultimoGestorAte: p.ultimo_gestor ? p.ate : null }));
   return { situacao, email: m.email, senhaProvisoriaAte: m.prazo ? new Date(m.prazo).toISOString() : null, papeis, podeGerarSenha: m.email !== null, podeDesativar: false, papeisQuePodeDar: [], unidadesParaPapel: [] };
 }
 

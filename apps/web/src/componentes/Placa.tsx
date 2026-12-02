@@ -1,4 +1,4 @@
-import { CircleAlert, Ellipsis } from 'lucide-react';
+import { ArrowLeftRight, CircleAlert, Ellipsis } from 'lucide-react';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -28,14 +28,19 @@ export type PropsDaPlaca = {
   /** O nome do serviço só aparece quando a própria placa é larga (14 rem): na linha do tempo, o trecho estreito não perde o nome do militar para ele. */
   servicoSoSeAmplo?: boolean;
   /**
-   * Empilhada (6.90, só o Efetivo por dia): duas linhas, o nome (patente e nome de guerra, sem reticências) e a matrícula embaixo. A altura é a do conteúdo, e o nome usa um passo menor de fonte.
-   * Sem espaço para a patente e o nome na mesma linha, a patente vai para cima do nome (e a matrícula, que não cabe, fica na dica e no nome acessível); o nome longo quebra no meio da palavra.
+   * Empilhada (6.90, só o Efetivo por dia): o nome (patente e nome de guerra, sem reticências) e, embaixo, a matrícula. A altura é a do conteúdo, e o nome usa um passo menor de fonte.
+   * Sem espaço para a patente e o nome na mesma linha, a patente vai para cima do nome; o nome longo quebra no meio da palavra. Nenhum dado some (6.97): a matrícula aparece em qualquer largura.
    */
   empilhada?: boolean;
-  /** Na empilhada: o horário que aparece ao focar ou tocar. Fica na segunda linha, no lugar da matrícula, para a placa não ganhar uma terceira linha nem espremer o nome. */
+  /** Na empilhada: o horário que aparece ao focar ou tocar. Fica na linha da matrícula, ao lado dela (a matrícula não sai do lugar). */
   horarioEmbaixo?: ReactNode;
   /** Algo à direita do nome (o horário do trecho). */
   extra?: ReactNode;
+  /**
+   * O serviço está numa permuta autorizada (6.85, 6.97): a linha de baixo da placa, em qualquer largura: o ⇄, o nome de quem saiu riscado e, ao lado, o de quem entrou (o da placa).
+   * `numero` vai na dica ("Permuta nº 12/2026").
+   */
+  permuta?: { deixou: string; numero?: string };
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
   antesDaMatricula?: ReactNode;
   /** Ao lado do nome do serviço, na ponta direita (o "2/6" da cota de saldo, 6.38). */
@@ -52,7 +57,7 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
  * A placa do sistema de estilo: um militar num lugar. Altura de controle, borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
  * Patente em 13 px, nome em 17 px estreita pela linha de base; quem corta, com reticências, é o nome. Os três pontos das ações ficam sempre à mostra.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, empilhada = false, horarioEmbaixo, extra, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, empilhada = false, horarioEmbaixo, extra, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const dica = dicaDeFora ?? [`${patente} ${nome}`, matricula, servico?.nome].filter(Boolean).join(', ');
   const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !ehServicoPronto(servico.nome) ? servico.nome : null;
@@ -60,11 +65,19 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
   const classe = cn(
     servicoSoSeAmplo && '@container',
     'relative flex min-w-0 items-center gap-1.5 overflow-hidden rounded-controle border bg-superficie pr-1 pl-[15px] text-left shadow-apoiada',
-    empilhada ? 'min-h-(--altura-controle) py-0.5' : 'h-(--altura-controle)',
+    empilhada ? 'min-h-(--altura-controle) py-0.5' : permuta ? 'min-h-(--altura-controle) flex-wrap py-0.5' : 'h-(--altura-controle)',
     estado === 'normal' && 'border-linha hover:border-encaixe hover:bg-passa has-[[data-state=open]]:border-tinta has-[[data-state=open]]:ring-1 has-[[data-state=open]]:ring-tinta',
     estado === 'escolhida' && 'border-tinta ring-1 ring-tinta',
     estado === 'choque' && 'border-alerta ring-1 ring-alerta',
     className,
+  );
+  const linhaDaPermuta = permuta && (
+    <span data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('flex min-w-0 flex-wrap items-baseline gap-x-1 text-apoio leading-tight text-apagado', !empilhada && 'basis-full')}>
+      <ArrowLeftRight aria-hidden className="size-3 shrink-0 self-center" strokeWidth={2} />
+      <span className="sr-only">Permuta:</span>
+      <s>{permuta.deixou}</s>
+      <b className="font-semibold text-tinta">{`${patente} ${nome}`}</b>
+    </span>
   );
   const corpo = (
     <>
@@ -75,12 +88,14 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             <span className="shrink-0 text-apoio leading-tight font-medium text-apagado">{patente}</span>
             <span className="min-w-0 font-cond text-corpo leading-tight font-semibold tracking-[0.01em] [overflow-wrap:anywhere]">{nome}</span>
           </span>
-          {/* a segunda linha é o horário (ao focar ou tocar) ou a matrícula; a matrícula só cabe com o trecho largo, e no estreito fica na dica e no nome acessível */}
-          {horarioEmbaixo ? (
-            <span data-horario className="text-apoio leading-tight text-apagado">{horarioEmbaixo}</span>
-          ) : (
-            matricula && <span data-matricula className="hidden text-apoio leading-tight text-apagado @min-[9rem]:block">{matricula}</span>
+          {/* a segunda linha é a matrícula, sempre inteira; ao focar ou tocar, o horário vem ao lado dela (e quebra para baixo quando não cabe) */}
+          {(matricula || horarioEmbaixo) && (
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-apoio leading-tight text-apagado">
+              {matricula && <span data-matricula>{matricula}</span>}
+              {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
+            </span>
           )}
+          {linhaDaPermuta}
         </span>
       ) : (
         <span className="flex min-w-0 items-baseline gap-1.5">
@@ -91,12 +106,19 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
       {antesDaMatricula}
       {!empilhada && matricula && <span className="shrink-0 text-apoio text-apagado">{matricula}</span>}
       {extra}
-      {aoLado && <span className={cn('ml-auto shrink-0 pl-1 text-apoio text-apagado', servicoSoSeAmplo && 'hidden @min-[14rem]:inline')}>{aoLado}{depoisDoServico && <span className="ml-1.5">{depoisDoServico}</span>}</span>}
+      {/* o nome do serviço encolhe e corta com reticências (6.99): a placa não passa da largura do cartão no celular; o número da cota, ao lado, não encolhe */}
+      {aoLado && (
+        <span className={cn('ml-auto flex min-w-0 items-baseline pl-1 text-apoio text-apagado', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+          <span className="min-w-0 truncate text-apoio text-apagado">{aoLado}</span>
+          {depoisDoServico && <span className="ml-1.5 shrink-0">{depoisDoServico}</span>}
+        </span>
+      )}
     </>
   );
   const placa = aoClicar ? (
     <button type="button" data-placa title={dica} aria-label={rotuloAcessivel} onClick={aoClicar} className={cn(classe, 'w-full focus-visible:z-10')} style={style}>
       {corpo}
+      {!empilhada && linhaDaPermuta}
     </button>
   ) : (
     <div data-placa role={role} title={dica} aria-label={rotuloAcessivel} aria-describedby={com ? idDoChoque : undefined} className={classe} style={style}>
@@ -121,6 +143,8 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {/* 6.99: na placa da Escala do mês a linha da permuta vem depois das ações: os três pontinhos ficam na primeira linha, ao lado do nome */}
+      {!empilhada && linhaDaPermuta}
     </div>
   );
   if (!com) return placa;

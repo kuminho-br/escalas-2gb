@@ -257,6 +257,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           escolha={escolha}
                           lote={lote}
                           afastado={afastamentoDoDia(l.afastamentos, d.data)}
+                          foraDoVinculo={l.foraDoVinculo?.includes(d.data) ?? false}
                         />
                       </td>
                     );

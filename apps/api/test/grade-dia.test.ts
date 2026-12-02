@@ -77,7 +77,7 @@ beforeAll(async () => {
   const criar = async (nome: string, extra: { cnh?: string[]; jes?: boolean; jornada?: 'pronto' | 'adm'; unidade?: string; foraDoQuadro?: boolean } = {}) => {
     seq++;
     const id = await inserir(api.banco, 'militar', {
-      matricula: `99130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
+      matricula: `10130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
     });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', {
@@ -284,8 +284,8 @@ describe('quanto custa abrir o painel', () => {
       await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: jornada === 'adm' ? null : alfa, jornada, desde: '2026-11-01' });
     };
     // dois serviços no dia, um na véspera e um no dia seguinte, em dia de feriado: o pronto (com guarnição) e o do Adm (que também lê feriados e afastamentos)
-    await criarCheio('CHEIO', '991390-0', 'pronto');
-    await criarCheio('CHEIOADM', '991391-1', 'adm');
+    await criarCheio('CHEIO', '101390-0', 'pronto');
+    await criarCheio('CHEIOADM', '101391-1', 'adm');
     for (const nome of ['CHEIO', 'CHEIOADM']) {
       await alocar(nome, 'Pronto', 'b', natal, nome === 'CHEIO' ? { guarnicao: abt, funcao: combatente } : undefined);
       await alocar(nome, 'JES', 'a', natal);

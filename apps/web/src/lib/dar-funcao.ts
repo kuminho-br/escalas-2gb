@@ -7,13 +7,30 @@ export type LugarNoTurno = { guarnicaoId: string; funcaoId: string; lugar: strin
 /** A vaga que o servidor tem gravada, quando a tela a mostra como "sem função" (a guarnição saiu do mês): o `de` do movimento. */
 export const deGravado = (p: Pegavel) => (p.de ? { guarnicaoId: p.de.guarnicaoId, funcaoId: p.de.funcaoId } : (p.posicaoGravada ?? null));
 
-/** Quem se pega: uma alocação num turno de um dia de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). */
-export type Pegavel = { alocacaoId: string; nome: string; /** só o Efetivo por dia (6.90) a traz: entra no nome acessível da placa */ matricula?: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null; /** o `de` do movimento quando `de` é nulo mas o servidor tem uma vaga gravada (só em quem a leitura põe em "sem posto") */ posicaoGravada?: { guarnicaoId: string; funcaoId: string } };
+/** As alocações de um trecho que emenda turnos (6.97): cada uma no seu turno. */
+export type AlocacaoDoTrecho = { alocacaoId: string; escalaId: string; inicio: string; fim: string };
+
+/** Quem se pega: uma alocação num turno de um dia de uma escala. `de` é a vaga onde ele está, ou nulo quando está no turno sem função. `nome` é posto + nome de guerra ("SD MACEDO"). Quem emenda dois turnos na mesma função (6.97) é pego pelas duas alocações (`alocacoes`) e só se solta em "Alocados sem função" (`soSemFuncao`): nenhuma vaga o aceita. */
+export type Pegavel = { alocacaoId: string; /** o trecho que emenda turnos (6.97): todas as alocações dele, na ordem; `alocacaoId` é a primeira */ alocacoes?: AlocacaoDoTrecho[]; soSemFuncao?: boolean; nome: string; /** só o Efetivo por dia (6.90) a traz: entra no nome acessível da placa */ matricula?: string; escalaId: string; /** o dia (AAAA-MM-DD): a tela do mês mostra todos os dias, e só se move dentro do mesmo dia */ data: string; inicio: string; fim: string; motorista: boolean; cnh: string[]; de: LugarNoTurno | null; /** o `de` do movimento quando `de` é nulo mas o servidor tem uma vaga gravada (só em quem a leitura põe em "sem posto") */ posicaoGravada?: { guarnicaoId: string; funcaoId: string } };
 /** Uma vaga onde se solta: o lugar, a escala e a faixa dele, e quem está lá (para a troca). */
 export type Alvo = LugarNoTurno & { escalaId: string; data: string; inicio: string; fim: string; ocupante: Pegavel | null };
 
 /** Quem tem acúmulo não se pega: a dica é a frase da 6.74. */
 export const MSG_TIRE_O_ACUMULO = 'Tire o acúmulo antes de mudar de função.';
+/** O trecho com mais alocações do que a API aceita num pedido (6.99) não se pega: a dica manda mover um turno por vez. */
+export const MSG_TURNOS_DEMAIS = 'Este trecho tem turnos demais para mover de uma vez. Mova um turno por vez.';
+/** "dois" com 2 turnos, o número com mais (6.99): "dos dois turnos", "dos 3 turnos". */
+export const nTurnos = (n: number) => (n === 2 ? 'dois' : String(n));
+
+/** Quem emenda turnos não vai para uma vaga (só para "Alocados sem função"): a dica das vagas apagadas. */
+export const MSG_EMENDA = 'Mude pela Escala do mês: ele emenda mais de um turno nesta função.';
+
+/** O turno `f` (escala, dia e faixa) é de quem está pego? No trecho que emenda (6.97), é de qualquer um dos turnos dele. */
+export function daFaixaDoPego(p: Pegavel, f: { escalaId: string; data: string; inicio: string; fim: string }): boolean {
+  if (p.data !== f.data) return false;
+  if (p.alocacoes) return p.alocacoes.some((a) => a.escalaId === f.escalaId && a.inicio === f.inicio && a.fim === f.fim);
+  return p.escalaId === f.escalaId && p.inicio === f.inicio && p.fim === f.fim;
+}
 
 const vaga = (l: LugarNoTurno | null) => (l ? { guarnicaoId: l.guarnicaoId, funcaoId: l.funcaoId } : null);
 
@@ -22,6 +39,7 @@ const vaga = (l: LugarNoTurno | null) => (l ? { guarnicaoId: l.guarnicaoId, func
  * "Sem a CNH exigida" vira "Precisa de CNH {X}"; "Fora do quadro de motoristas" fica como está.
  */
 export function motivoDeNaoCaber(p: Pegavel, lugar: { escalaId: string; data: string; inicio: string; fim: string; cnhExigida: string | null }): string | null {
+  if (p.soSemFuncao) return MSG_EMENDA;
   if (p.escalaId !== lugar.escalaId) return 'Outra escala';
   if (p.data !== lugar.data) return 'Outro dia';
   if (p.inicio !== lugar.inicio || p.fim !== lugar.fim) return 'Outro turno';

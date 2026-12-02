@@ -16,6 +16,8 @@ export type PapelDoMilitar = {
   papel: Papel;
   unidadeId: string;
   unidadeSigla: string;
+  /** o rótulo da unidade como a lotação o escreve (6.92: "1ª SB / 2º GB"); o mesmo da escolha da unidade ao dar o nível */
+  unidadeRotulo: string;
   desde: string;
   ate: string | null;
   /** Quem olha pode encerrar este nível (a regra da rota de encerrar); sem poder, o botão não aparece. */

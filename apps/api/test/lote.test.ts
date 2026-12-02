@@ -2,7 +2,7 @@ import type { PreviaDoLote, ResultadoDoLote } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa, secaoSemPeculioProprio } from './apoio-api.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
 // Entrega 6.52, Task 2: a prévia e o aplicar da atualização em lote. Dados fictícios (D7): matrículas 996xxx-x.
@@ -27,7 +27,7 @@ const MSG_SEM_NIVEL = 'Você não tem nível de acesso sobre este militar.';
 
 async function militar(chave: string, unidadeId: string | null, e: { desde?: string; equipe?: string | null; ate?: string | null; jornada?: string; mil?: Record<string, unknown> } = {}) {
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const matricula = `9960${String(n).padStart(2, '0')}-${n % 10}`;
+  const matricula = `1060${String(n).padStart(2, '0')}-${n % 10}`;
   n++;
   const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: posto, nome_guerra: chave, nome_completo: `Fulano ${chave}`, antiguidade: 100 + n, ...e.mil });
   if (unidadeId) {
@@ -56,7 +56,6 @@ const motivoDe = (p: PreviaDoLote, chave: string) => p.ficamDeFora.find((x) => x
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   sb1 = api.ids.secao;
   sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
   sb3 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB'")).rows[0]!.id;
@@ -64,8 +63,8 @@ beforeAll(async () => {
   // 6.64: a Alfa é a padrão da corporação, que toda seção herda
   alfa1 = await equipePadrao(api.banco, 'Alfa');
   alfa2 = alfa1;
-  gestorGb = await entrarComo(api, { matricula: '996901-1', nome: 'LGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
-  escalanteSb = await entrarComo(api, { matricula: '996902-2', nome: 'LESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
+  gestorGb = await entrarComo(api, { matricula: '106901-1', nome: 'LGESTOR', nivel: { papel: 'gestor', unidadeId: api.ids.gb } });
+  escalanteSb = await entrarComo(api, { matricula: '106902-2', nome: 'LESCAL', nivel: { papel: 'escalante', unidadeId: sb1 } });
 });
 afterAll(async () => {
   await api.fechar();
@@ -85,12 +84,12 @@ describe('a prévia', () => {
   });
 
   it('cada motivo de ficar de fora, com o texto fixo', async () => {
-    await militar('SEMNIVEL', sb1);
+    await militar('SEMNIVEL', sb3);
     await militar('SEMABERTO', sb1, { ate: somarDias(hoje, -1) });
     await militar('SEMALFA', sb3);
     await militar('DEPOIS', sb1, { desde: amanha });
     await militar('JAESTA', sb1, { jornada: 'pronto' });
-    // o escalante da 1ª SB não é dono do Pecúlio: tudo que é da seção dele fica de fora para ele
+    // o escalante da 1ª SB não tem nível na 3ª SB: o militar de lá fica de fora para ele
     const doEscalante = await verPrevia(escalanteSb, lote(['SEMNIVEL'], { jornada: 'pronto' }, hoje));
     expect(doEscalante.mudam).toEqual([]);
     expect(motivoDe(doEscalante, 'SEMNIVEL')).toBe(MSG_SEM_NIVEL);

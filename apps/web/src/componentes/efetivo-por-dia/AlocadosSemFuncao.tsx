@@ -19,8 +19,10 @@ const pegavelDe = (m: Militar, g: Pick<SemFuncaoNoEfetivo, 'escalaId' | 'inicio'
 export function AlocadosSemFuncao({ grupos, data }: { grupos: SemFuncaoNoEfetivo[]; /** o dia do efetivo */ data: string }) {
   const titulo = useId();
   const { pego } = useDarFuncao();
-  const doPego = pego?.de ? { escalaId: pego.escalaId, escala: '', inicio: pego.inicio, fim: pego.fim, militares: [] } : null;
-  const todos: SemFuncaoNoEfetivo[] = doPego && !grupos.some((g) => g.escalaId === doPego.escalaId && g.inicio === doPego.inicio && g.fim === doPego.fim) ? [...grupos, doPego] : grupos;
+  // os turnos de quem está pego (o trecho que emenda tem mais de um, 6.97): o que não tem ninguém sem função ganha o grupo só com a área de soltar
+  const doPego: SemFuncaoNoEfetivo[] = pego?.de ? (pego.alocacoes ?? [{ escalaId: pego.escalaId, inicio: pego.inicio, fim: pego.fim }]).map((a) => ({ escalaId: a.escalaId, escala: '', inicio: a.inicio, fim: a.fim, militares: [] })) : [];
+  const faltam = doPego.filter((d) => !grupos.some((g) => g.escalaId === d.escalaId && g.inicio === d.inicio && g.fim === d.fim));
+  const todos: SemFuncaoNoEfetivo[] = faltam.length ? [...grupos, ...faltam] : grupos;
   if (todos.length === 0) return null;
   const total = grupos.reduce((n, g) => n + g.militares.length, 0);
   const variasEscalas = new Set(todos.map((g) => g.escalaId)).size > 1;

@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { ListaDoPeculio } from 'contratos';
 import { pedir } from './cliente';
-import { noAlcanceDoPeculio, type Eu } from './eu';
+import { alcancesDoPeculio, type Eu } from './eu';
 
 /**
  * O Pecúlio da unidade: os militares lotados na unidade e nas de baixo no mês (`incluirAsDeBaixo`, o padrão) ou só os lotados direto nela
@@ -34,15 +34,7 @@ export function unidadeDoPeculio(eu: Eu): { id: string; sigla: string } {
  */
 export function podeCadastrarMilitar(eu: Pick<Eu, 'papeis' | 'unidades' | 'assuntos'>): boolean {
   // há alguma unidade de trabalho dela no alcance do Pecúlio (o botão não aparece com a lista de seções vazia)
-  return eu.unidades.some((u) => noAlcanceDoPeculio(eu, u));
-}
-
-/** As seções em que a pessoa pode cadastrar: as que estão no alcance do Pecúlio dela. */
-export function secoesDoCadastro<S extends { id: string }>(eu: Pick<Eu, 'papeis' | 'unidades' | 'assuntos'>, secoes: S[]): S[] {
-  return secoes.filter((s) => {
-    const u = eu.unidades.find((x) => x.id === s.id);
-    return !!u && noAlcanceDoPeculio(eu, u);
-  });
+  return alcancesDoPeculio(eu).length > 0;
 }
 
 /** Depois de gravar (importação do Pecúlio, ficha): a lista volta a buscar. */

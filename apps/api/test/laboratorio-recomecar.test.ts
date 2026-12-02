@@ -43,7 +43,7 @@ describe('recomeçar o espelho', () => {
     const sd = (await api.banco.query<{ id: string }>("select id from laboratorio.posto_grad where sigla = 'SD'")).rows[0]!.id;
     const comLab = (m: string, c: string, corpo?: unknown) => api.pedir('semPapel', m, `/api/lab${c}`, corpo, LAB);
     expect((await comLab('POST', `/unidades/${secao}/militares`, {
-      matricula: '990941-1', postoGradId: sd, nomeCompleto: 'Fulano de Tal', nomeGuerra: 'BAGUNCA', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+      matricula: '100941-1', postoGradId: sd, nomeCompleto: 'Fulano de Tal', nomeGuerra: 'BAGUNCA', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
       lotacao: { equipeId: null, jornada: 'adm', desde: MES },
     })).status).toBe(201);
     await api.banco.query("delete from laboratorio.afastamento");
@@ -57,7 +57,7 @@ describe('recomeçar o espelho', () => {
     expect(await perfis()).toEqual(ids);
     expect(await n('select count(*)::int as n from laboratorio.militar')).toBe(57);
     expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(57);
-    expect(await n("select count(*)::int as n from laboratorio.militar where matricula = '990941-1'")).toBe(0);
+    expect(await n("select count(*)::int as n from laboratorio.militar where matricula = '100941-1'")).toBe(0);
     expect(await n("select count(*)::int as n from laboratorio.unidade where nome = 'MEXIDA'")).toBe(0);
     expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(3);
     // a sessão de quem testava continua valendo, no mesmo perfil
@@ -68,7 +68,7 @@ describe('recomeçar o espelho', () => {
     const secao2 = (await api.banco.query<{ id: string }>("select id from laboratorio.unidade where sigla = '1ª SB'")).rows[0]!.id;
     const sd2 = (await api.banco.query<{ id: string }>("select id from laboratorio.posto_grad where sigla = 'SD'")).rows[0]!.id;
     expect((await comLab('POST', `/unidades/${secao2}/militares`, {
-      matricula: '990942-2', postoGradId: sd2, nomeCompleto: 'Fulano de Tal', nomeGuerra: 'DEPOIS', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+      matricula: '100942-2', postoGradId: sd2, nomeCompleto: 'Fulano de Tal', nomeGuerra: 'DEPOIS', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
       lotacao: { equipeId: null, jornada: 'adm', desde: MES },
     })).status).toBe(201);
   }, 180000);

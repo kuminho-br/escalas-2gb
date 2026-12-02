@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { elegiveisDoMes } from '../src/oficiais/participantes.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
-import { montarApi, type ApiDeTeste, secaoSemPeculioProprio } from './apoio-api.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // Cenário fictício (D7), dezembro de 2026. O quadro e a situação valem por período: MUDOU é QBMG até o dia 14 e QOA a partir do 15;
 // RESERVA fica Ativa até o dia 9 e em Reserva a partir do 10.
@@ -19,7 +19,7 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 
 async function criar(nome: string, postoSigla: string, periodos: { desde: string; ate?: string; quadro: string | null; situacao?: string }[]) {
-  const id = await inserir(api.banco, 'militar', { matricula: `99${1400 + Object.keys(militar).length + 1}-${(Object.keys(militar).length + 1) % 10}`, posto_grad_id: posto[postoSigla], nome_guerra: nome, antiguidade: Object.keys(militar).length + 1 });
+  const id = await inserir(api.banco, 'militar', { matricula: `10${1400 + Object.keys(militar).length + 1}-${(Object.keys(militar).length + 1) % 10}`, posto_grad_id: posto[postoSigla], nome_guerra: nome, antiguidade: Object.keys(militar).length + 1 });
   militar[nome] = id;
   for (const p of periodos) {
     await inserir(api.banco, 'rastreio', {
@@ -32,7 +32,6 @@ async function criar(nome: string, postoSigla: string, periodos: { desde: string
 
 beforeAll(async () => {
   api = await montarApi();
-  await secaoSemPeculioProprio(api); // a 1ª SB como antes da 6.93: o escalante dela só vê o Pecúlio
   for (const p of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from posto_grad')).rows) posto[p.sigla] = p.id;
   for (const q of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from quadro')).rows) quadro[q.sigla] = q.id;
   alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
@@ -102,7 +101,7 @@ describe('a Grade com duas situações no mês (revisão final)', () => {
   });
 
   it('o Adm em Reserva a partir do dia 10 continua na Grade, só com o que foi lançado (6.71: não há expediente calculado)', async () => {
-    const id = await inserir(api.banco, 'militar', { matricula: '991499-9', posto_grad_id: posto['SD'], nome_guerra: 'ADMRES', antiguidade: 99 });
+    const id = await inserir(api.banco, 'militar', { matricula: '101499-9', posto_grad_id: posto['SD'], nome_guerra: 'ADMRES', antiguidade: 99 });
     const base = { militar_id: id, unidade_id: api.ids.secao, jornada: 'adm', quadro_id: quadro.QBMG };
     await inserir(api.banco, 'rastreio', { ...base, desde: '2026-11-01', ate: dia(9), situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
     await inserir(api.banco, 'rastreio', { ...base, desde: dia(10), situacao_id: await situacaoDoMilitar(api.banco, 'Reserva') });
@@ -136,7 +135,7 @@ describe('o posto e o quadro do período', () => {
 });
 
 describe('"Alterar situação" com situação', () => {
-  const alterar = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' = 'gestorGb') =>
+  const alterar = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' | 'semPapel' = 'gestorGb') =>
     api.pedir(quem, 'POST', `/api/militares/${id}/situacao`, { unidadeId: api.ids.secao, equipeId: alfa, jornada: 'pronto', desde: hojeRecife(), ...corpo });
 
   it('muda a situação a partir do dia: o período novo leva a situação, e a anterior fica até a véspera', async () => {
@@ -148,12 +147,10 @@ describe('"Alterar situação" com situação', () => {
     expect(f.rastreio.map((p) => [p.situacao, p.desde, p.ate])).toEqual([['Reserva', '2026-11-20', null], ['Ativa', '2026-11-01', '2026-11-19']]);
   });
 
-  it('quem só tem nível de acesso na seção não muda a situação (403, com o texto do Pecúlio)', async () => {
+  it('o nível de acesso na seção muda a situação (a hierarquia dá o Pecúlio da seção, 6.93.1); quem não tem nível, não', async () => {
     const id = await criar('TRAVADO', 'SD', [{ desde: '2026-11-01', quadro: 'QBMG' }]);
-    const r = await alterar(id, { situacaoId: await situacaoDoMilitar(api.banco, 'Reserva') }, 'escalante');
-    expect(r.status).toBe(403);
-    // mudar só equipe e jornada continua valendo para ele
-    expect((await alterar(id, {}, 'escalante')).status).toBeLessThan(300);
+    expect((await alterar(id, { situacaoId: await situacaoDoMilitar(api.banco, 'Reserva') }, 'semPapel')).status).toBe(403);
+    expect((await alterar(id, { situacaoId: await situacaoDoMilitar(api.banco, 'Reserva') }, 'escalante')).status).toBeLessThan(300);
   });
 
   it('situação desativada no catálogo é recusada, com o texto fixo', async () => {
@@ -175,7 +172,7 @@ describe('"Alterar situação" com situação', () => {
 
 describe('os dados pessoais na ficha', () => {
   const CPF = '529.982.247-25';
-  const patch = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' = 'gestorGb') => api.pedir(quem, 'PATCH', `/api/militares/${id}`, corpo);
+  const patch = (id: string, corpo: Record<string, unknown>, quem: 'gestorGb' | 'escalante' | 'semPapel' = 'gestorGb') => api.pedir(quem, 'PATCH', `/api/militares/${id}`, corpo);
 
   it('grava o CPF (só dígitos), o ano de nascimento e o endereço; a ficha devolve tudo', async () => {
     const r = await patch(militar.PRACA!, { cpf: CPF, nascimento: { dia: 29, mes: 2, ano: 1992 }, endereco: { cep: '50030-000', logradouro: 'Rua Fictícia', numero: '10', complemento: null, bairro: 'Centro', cidade: 'Recife', uf: 'pe' } });
@@ -201,8 +198,9 @@ describe('os dados pessoais na ficha', () => {
     expect(corpo.campos.cpf).toBe('Este CPF já é de PRACA.');
   });
 
-  it('o CPF e o endereço são do Pecúlio: quem só tem nível de acesso na seção não altera', async () => {
-    expect((await patch(militar.PRACA!, { cpf: null }, 'escalante')).status).toBe(403);
-    expect((await patch(militar.PRACA!, { endereco: { cidade: 'Olinda' } }, 'escalante')).status).toBe(403);
+  it('o CPF e o endereço são do Pecúlio: quem cuida dele altera (a hierarquia da seção); quem não tem nível, não', async () => {
+    expect((await patch(militar.PRACA!, { cpf: null }, 'semPapel')).status).toBe(403);
+    expect((await patch(militar.PRACA!, { endereco: { cidade: 'Olinda' } }, 'semPapel')).status).toBe(403);
+    expect((await patch(militar.PRACA!, { endereco: { cidade: 'Olinda' } }, 'escalante')).status).toBe(200);
   });
 });

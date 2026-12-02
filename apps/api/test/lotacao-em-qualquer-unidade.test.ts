@@ -41,9 +41,9 @@ describe('lotar um militar em qualquer unidade', () => {
   });
 
   it('o cadastro de um militar aceita o grupamento, e ele aparece em Militares, no Pecúlio e na Grade do grupamento', async () => {
-    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/militares`, novo('990781-1', 'NOGRUPAMENTO'));
+    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/militares`, novo('100781-1', 'NOGRUPAMENTO'));
     expect(r.status).toBe(201);
-    expect((await lotacoes('990781-1')).map((l) => l.sigla)).toEqual(['2º GB']);
+    expect((await lotacoes('100781-1')).map((l) => l.sigla)).toEqual(['2º GB']);
     const militares = await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.gb}/militares?mes=${mes}`)).json();
     expect(militares.map((m: { nomeGuerra: string }) => m.nomeGuerra)).toContain('NOGRUPAMENTO');
     const peculio = await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.gb}/peculio?mes=${mes}`)).json();
@@ -54,18 +54,18 @@ describe('lotar um militar em qualquer unidade', () => {
   });
 
   it('"Alterar situação" aceita o grupamento, uma divisão e uma seção', async () => {
-    const criado = await (await api.pedir('admin', 'POST', `/api/unidades/${sb2}/militares`, novo('990782-2', 'MUDA'))).json();
+    const criado = await (await api.pedir('admin', 'POST', `/api/unidades/${sb2}/militares`, novo('100782-2', 'MUDA'))).json();
     for (const destino of [api.ids.gb, await idDe('DA'), sb3]) {
       const r = await api.pedir('admin', 'POST', `/api/militares/${criado.id}/situacao`, { unidadeId: destino, equipeId: null, jornada: 'pronto', desde: hoje });
       expect(r.status, destino).toBeLessThan(300);
-      expect((await lotacoes('990782-2')).at(-1)!.unidade_id).toBe(destino);
+      expect((await lotacoes('100782-2')).at(-1)!.unidade_id).toBe(destino);
     }
   });
 
   it('o criar-admin aceita a sigla do grupamento na lotação', async () => {
-    const r = await criarAdmin(api.banco, { matricula: '990783-3', postoSigla: 'CEL', nomeGuerra: 'ADMGB', email: 'admgb@exemplo.test', senha: 'senha-de-teste-123', hoje, lotacao: '2º GB' });
+    const r = await criarAdmin(api.banco, { matricula: '100783-3', postoSigla: 'CEL', nomeGuerra: 'ADMGB', email: 'admgb@exemplo.test', senha: 'senha-de-teste-123', hoje, lotacao: '2º GB' });
     expect(r.lotado).toBe(true);
-    expect((await lotacoes('990783-3')).map((l) => l.sigla)).toEqual(['2º GB']);
+    expect((await lotacoes('100783-3')).map((l) => l.sigla)).toEqual(['2º GB']);
   });
 
   it('a importação do Pecúlio resolve a LOTAÇÃO em qualquer unidade abaixo da importada; a sigla repetida pede o caminho com a unidade de cima (6.57)', async () => {
@@ -73,24 +73,24 @@ describe('lotar um militar em qualquer unidade', () => {
     await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '1ª SB', nome: '1ª Seção do 9º GB', mae_id: gb9, desde: '2026-11-01' });
     const cab = ['MATRÍCULA', 'POSTO/GRAD', 'NOME COMPLETO', 'NOME DE GUERRA', 'LOTAÇÃO'];
     const linhas = [
-      ['990784-4', 'SD', 'Um de Tal', 'UMGB', '2º GB'],
-      ['990785-5', 'SD', 'Dois de Tal', 'DOISDA', 'DA'],
-      ['990786-6', 'SD', 'Tres de Tal', 'TRESAMB', '1ª SB'],
-      ['990787-7', 'SD', 'Quatro de Tal', 'QUATRO', '9º GB / 1ª SB'],
+      ['100784-4', 'SD', 'Um de Tal', 'UMGB', '2º GB'],
+      ['100785-5', 'SD', 'Dois de Tal', 'DOISDA', 'DA'],
+      ['100786-6', 'SD', 'Tres de Tal', 'TRESAMB', '1ª SB'],
+      ['100787-7', 'SD', 'Quatro de Tal', 'QUATRO', '9º GB / 1ª SB'],
     ];
     const enviar = async (confirmar: boolean) =>
       api.pedir('admin', 'POST', `/api/unidades/${api.ids.raiz}/importacao/peculio${confirmar ? '?confirmar=1' : ''}`, formulario(await planilha({ 'PECÚLIO': [cab, ...linhas] })));
     const previa = await (await enviar(false)).json();
     // a ambígua não cria o militar: a prévia diz para usar a sigla com a unidade de cima
-    expect(previa.ignoradas.find((i: { chave: string }) => i.chave === '990786-6').motivo).toContain('Há mais de uma "1ª SB"');
-    expect(previa.ignoradas.find((i: { chave: string }) => i.chave === '990786-6').motivo).toContain('2º GB / 1ª SB');
+    expect(previa.ignoradas.find((i: { chave: string }) => i.chave === '100786-6').motivo).toContain('Há mais de uma "1ª SB"');
+    expect(previa.ignoradas.find((i: { chave: string }) => i.chave === '100786-6').motivo).toContain('2º GB / 1ª SB');
     expect(previa.problemas.map((p: { mensagem: string }) => p.mensagem).join(' ')).toContain('sem lotação');
     expect((await (await enviar(true)).json()).gravados).toBe(3);
-    expect((await lotacoes('990784-4')).map((l) => l.sigla)).toEqual(['2º GB']);
-    expect((await lotacoes('990785-5')).map((l) => l.sigla)).toEqual(['DA']);
-    expect((await lotacoes('990787-7')).map((l) => l.sigla)).toEqual(['1ª SB']);
-    expect((await lotacoes('990787-7'))[0]!.unidade_id).not.toBe(api.ids.secao);
-    expect((await lotacoes('990786-6'))).toEqual([]);
+    expect((await lotacoes('100784-4')).map((l) => l.sigla)).toEqual(['2º GB']);
+    expect((await lotacoes('100785-5')).map((l) => l.sigla)).toEqual(['DA']);
+    expect((await lotacoes('100787-7')).map((l) => l.sigla)).toEqual(['1ª SB']);
+    expect((await lotacoes('100787-7'))[0]!.unidade_id).not.toBe(api.ids.secao);
+    expect((await lotacoes('100786-6'))).toEqual([]);
   });
 
   it('a lista de unidades para a lotação traz a sigla como é, e a que se repete se distingue pela unidade de cima (maeId), que monta a árvore (6.45)', async () => {
