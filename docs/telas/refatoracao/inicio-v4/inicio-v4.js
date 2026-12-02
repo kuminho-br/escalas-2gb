@@ -170,6 +170,14 @@
       anexo: { ic: 'doc', nome: 'Resultado do TAF 2026-2.pdf', tam: 'PDF, 340 KB' }, end: 'taf-2026-2',
       corpo: ['O resultado do Teste de Aptidão Física do 2º semestre está no documento anexo.', 'Quem não pôde comparecer faz o teste na nova data, quarta, 9 de dezembro, às 7h, no quartel.'] } ];
 
+  // as unidades do mapa: no sistema, cada ponto vem do endereço do cadastro da unidade; aqui, endereços e posições de exemplo
+  var UNIDADES = [
+    { id: 'sb1', n: '1ª SB', s: 'Sede do 2º GB', end: 'Av. Exemplo, 1000, Bairro Exemplo', x: 45, y: 57, gb: 2, sua: true },
+    { id: 'sb2', n: '2ª SB', s: '2º GB', end: 'Rua Modelo, 250, Bairro Modelo', x: 60, y: 35, gb: 2 },
+    { id: 'sb3', n: '3ª SB Destacada do Litoral Norte', s: '2º GB', end: 'Av. Beira-Mar Exemplo, 40, Praia Exemplo', x: 71, y: 13, gb: 2 },
+    { id: 'gb4a', n: '4º GB / 1ª SB', s: '4º GB', end: 'Rua Exemplo, 77, Centro Exemplo', x: 25, y: 78, gb: 4 },
+    { id: 'gb4b', n: '4º GB / 2ª SB', s: '4º GB', end: 'Av. Modelo, 500, Vila Modelo', x: 13, y: 40, gb: 4 } ];
+
   function iconeLink(l) { return l.img ? '<img class="img" src="' + l.img + '" alt="">' : l.ini ? '<span class="ini" style="--c:' + l.cor + '">' + l.ini + '</span>' : ic(l.ic); }
   function tamanhos(perfil, uso) {   // ordena pelos acessos: o primeiro fica grande (2×2), os dois seguintes, largos (2×1)
     var esc = perfil === 'escalante', base = MODULOS.todos.concat(esc ? MODULOS.funcao : []);
@@ -213,7 +221,7 @@
             '<p class="e-cumpridas"><span class="selo" aria-hidden="true"></span>Cumprida nesta semana: ' + cumprida + '</p></section>' +
           '<section class="d-hud e-pubs" aria-labelledby="ep"><h2 id="ep" class="e-hud-t">Publicações' + (esc ? '<a class="acao" href="#tela">Publicar</a>' : '') + '</h2>' + pubs + '<a class="e-ver-todas" href="#tela">Ver todas as publicações</a></section></aside></div>' +
       '<footer class="e-rodape"><div class="ti-refl fino" aria-hidden="true"></div><div class="e-rod-grade">' +
-          '<div class="e-ident"><img src="../img/brasao-cbmpe.png" alt=""><div><b>Sistema de Gestão - 2º GB</b><small>1ª SB, 2º GB, Corpo de Bombeiros Militar de Pernambuco</small><address>Av. Exemplo, 1000, Bairro Exemplo<br>Recife, PE, 50000-000</address><a class="mapa" href="#tela">' + ic('mapa') + 'Ver no mapa</a></div></div>' +
+          '<div class="e-ident"><img src="../img/brasao-cbmpe.png" alt=""><div><b>Sistema de Gestão - 2º GB</b><small>1ª SB, 2º GB, Corpo de Bombeiros Militar de Pernambuco</small><address>Av. Exemplo, 1000, Bairro Exemplo<br>Recife, PE, 50000-000</address><button type="button" class="mapa" data-mapa>' + ic('mapa') + 'Ver no mapa</button></div></div>' +
           '<section class="e-emerg" aria-labelledby="ee"><h2 id="ee">Telefones de emergência</h2><ul><li><b>193</b>Bombeiros</li><li><b>192</b>SAMU</li><li><b>190</b>Polícia Militar</li><li><b>199</b>Defesa Civil</li></ul></section>' +
           '<section class="e-sis" aria-labelledby="ez"><h2 id="ez">O sistema</h2><p><span class="b-led"></span>Tudo funcionando</p><p>Versão 6.98, de 1/12/2026</p><nav aria-label="Sobre o sistema"><a href="#tela">O que há de novo</a><a href="#tela">Ajuda</a><a href="#tela">Laboratório</a></nav></section></div>' +
         '<p class="e-rod-fim"><span>Você entrou como CB ALMEIDA, ' + (esc ? 'escalante da 1ª SB' : 'da 1ª SB') + '.</span><a href="#tela">Sair</a></p></footer>';
@@ -235,21 +243,56 @@
       if (el.dataset.mod === idSubiu) { var s = document.createElement('span'); s.className = 'e-mais1'; s.textContent = '+1'; s.setAttribute('aria-hidden', 'true'); el.appendChild(s); }
     });
   }
+  function sobrepor(raiz, ov) {   // põe o painel na parte visível da tela, sem passar do fim dela
+    var b = raiz.getBoundingClientRect(), vis = Math.max(0, -b.top), alto = Math.min(window.innerHeight, raiz.clientHeight);
+    raiz.appendChild(ov); ov.style.height = raiz.scrollHeight + 'px';
+    var pn = ov.querySelector('.e-folha');
+    pn.style.maxHeight = (alto - 32) + 'px';
+    var topo = raiz.scrollTop + (raiz.clientHeight > window.innerHeight ? vis : 0) + 16;
+    pn.style.top = Math.max(16, Math.min(topo, raiz.scrollHeight - pn.offsetHeight - 16)) + 'px';
+    pn.focus({ preventScroll: true });
+    if (pn.scrollIntoView) pn.scrollIntoView({ block: 'nearest' });
+  }
   function abrirPub(raiz, id) {   // a publicação abre grande, por cima da tela inicial, e tem endereço próprio para mandar a alguém
     var p = PUBS.filter(function (x) { return x.id === id; })[0]; if (!p) return;
-    var b = raiz.getBoundingClientRect(), vis = Math.max(0, -b.top), alto = Math.min(window.innerHeight, raiz.clientHeight);
     var ov = document.createElement('div'); ov.className = 'e-leitor';
-    ov.innerHTML = '<article class="painel' + (p.foto ? '' : ' sem-capa') + '" role="dialog" aria-modal="true" aria-labelledby="lt-' + p.id + '" tabindex="-1">' +
+    ov.innerHTML = '<article class="e-folha' + (p.foto ? '' : ' sem-capa') + '" role="dialog" aria-modal="true" aria-labelledby="lt-' + p.id + '" tabindex="-1">' +
       '<header class="capa"' + (p.foto ? ' style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"' : '') + '><button type="button" class="fechar" data-fecha-leitor aria-label="Fechar">×</button></header>' +
       '<div class="txt"><p class="meta">Publicação de ' + p.q + ', em ' + p.d + ', para ' + p.para + '</p><h2 id="lt-' + p.id + '">' + p.t + '</h2>' +
         '<div class="e-texto">' + p.corpo.map(function (x) { return '<p>' + x + '</p>'; }).join('') + '</div>' +
         '<a class="e-anexo-g" href="#tela">' + ic(p.anexo.ic) + '<span><b>' + p.anexo.nome + '</b><small>' + p.anexo.tam + '</small></span><span class="abrir">Abrir</span></a>' +
         '<div class="pe"><span class="endereco">sistema-2gb/publicacoes/' + p.end + '</span><button type="button" class="sec" data-copia-end>Copiar o endereço</button><span class="copiou" role="status"></span><button type="button" data-fecha-leitor>Voltar à tela inicial</button></div></div></article>';
-    raiz.appendChild(ov);
-    var pn = ov.querySelector('.painel');
-    pn.style.top = (raiz.scrollTop + (raiz.clientHeight > window.innerHeight ? vis : 0) + 16) + 'px';
-    pn.style.maxHeight = (alto - 32) + 'px';
-    pn.focus();
+    sobrepor(raiz, ov);
+  }
+  function abrirMapa(raiz) {   // "Ver no mapa" abre a unidade da pessoa e as demais; escolher um ponto ou uma linha mostra o endereço
+    var carta = '<svg viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="mar" d="M800 0C778 120 842 205 812 300C790 384 852 470 822 640H1000V0Z"/>' +
+      '<path class="rio" d="M0 430C150 405 250 475 390 446C520 420 610 478 814 404"/>' +
+      '<path class="via g" d="M430 640C442 486 522 360 562 240C592 150 662 82 702 0"/><path class="via g" d="M0 246C200 268 382 300 582 330L806 348"/>' +
+      '<path class="via" d="M120 0C150 150 110 300 180 430S260 560 240 640"/><path class="via" d="M0 560C180 520 330 560 470 520S700 540 820 500"/><path class="via" d="M300 0C330 120 420 170 560 240"/><path class="via" d="M562 240C640 250 720 220 808 232"/><path class="via" d="M180 430C280 380 380 400 470 370"/><path class="via" d="M640 0C650 60 690 110 800 120"/>' +
+      '</svg>';
+    var pinos = UNIDADES.map(function (u, i) { return '<button type="button" class="e-pino' + (u.sua ? ' sua' : '') + '" data-uni="' + u.id + '" data-gb="' + u.gb + '" style="left:' + u.x + '%;top:' + u.y + '%;--i:' + i + '" aria-pressed="' + !!u.sua + '" aria-label="' + u.n + (u.sua ? ', a sua unidade' : '') + '"' + (u.gb === 2 ? '' : ' hidden') + '><i></i><span>' + u.n + '</span></button>'; }).join('');
+    var lista = UNIDADES.map(function (u) { return '<li data-gb="' + u.gb + '"' + (u.gb === 2 ? '' : ' hidden') + '><button type="button" data-uni="' + u.id + '" aria-pressed="' + !!u.sua + '"><i aria-hidden="true"></i><b>' + u.n + '</b>' + (u.sua ? '<span class="tag">A sua unidade</span>' : '') + '<small>' + u.s + '</small><small class="end">' + u.end + '</small></button>' +
+      '<p class="acoes"><a href="#tela">Abrir a rota</a><a href="#tela">Ver na Árvore hierárquica</a></p></li>'; }).join('');
+    var ov = document.createElement('div'); ov.className = 'e-leitor mapa';
+    ov.innerHTML = '<article class="e-folha" role="dialog" aria-modal="true" aria-labelledby="mp-t" tabindex="-1">' +
+      '<header class="cab"><h2 id="mp-t">As unidades no mapa</h2><div class="e-escopo" role="group" aria-label="Quais unidades aparecem"><button type="button" data-escopo="2" aria-pressed="true">2º GB</button><button type="button" data-escopo="todas" aria-pressed="false">Todas</button></div>' +
+        '<button type="button" class="fechar" data-fecha-leitor aria-label="Fechar">×</button></header>' +
+      '<div class="e-mapa-corpo"><div class="e-carta">' + carta + '<span class="norte" aria-hidden="true">N</span>' + pinos + '</div><ul class="e-unis">' + lista + '</ul></div>' +
+      '<div class="pe"><span class="conta" role="status"></span><button type="button" data-fecha-leitor>Voltar à tela inicial</button></div></article>';
+    sobrepor(raiz, ov); contarUnidades(ov);
+  }
+  function contarUnidades(ov) { var n = ov.querySelectorAll('.e-unis li:not([hidden])').length; ov.querySelector('.conta').textContent = n + ' unidades no mapa'; }
+  function escolherUnidade(raiz, id) {
+    raiz.querySelectorAll('.e-leitor.mapa [data-uni]').forEach(function (el) { el.setAttribute('aria-pressed', String(el.dataset.uni === id)); });
+    var li = raiz.querySelector('.e-unis [data-uni="' + id + '"]'); if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+  }
+  function escopoMapa(raiz, qual) {
+    var ov = raiz.querySelector('.e-leitor.mapa'), todas = qual === 'todas';
+    ov.querySelectorAll('[data-escopo]').forEach(function (bt) { bt.setAttribute('aria-pressed', String(bt.dataset.escopo === qual)); });
+    ov.querySelectorAll('[data-gb]').forEach(function (el) { el.hidden = !todas && el.dataset.gb !== '2'; });
+    var sel = ov.querySelector('.e-pino[aria-pressed="true"]'); if (!sel || sel.hidden) escolherUnidade(raiz, 'sb1');
+    contarUnidades(ov);
   }
   function novoLinkE(raiz, est) {   // o novo link: nome, endereço e o ícone (um da galeria ou as iniciais, com a cor)
     var ja = raiz.querySelector('.e-novo'); if (ja) { ja.remove(); return; }
@@ -307,7 +350,7 @@
     e.className = 'd-entrar' + (tile.classList.contains('sem-foto') || tile.classList.contains('lab') ? ' sem-foto' : '');
     e.style.cssText = tile.getAttribute('style') || '';
     e.style.left = (r.left - b.left) + 'px'; e.style.top = (r.top - b.top + raiz.scrollTop) + 'px'; e.style.width = r.width + 'px'; e.style.height = r.height + 'px';
-    e.innerHTML = '<div class="miolo"><small>Entrando em</small><b>' + nome + '</b><span class="d-carga"><i></i></span><button type="button" class="voltar-fase" data-voltar-fase>Voltar à tela inicial</button></div>';
+    e.innerHTML = (raiz._prop === 'e' && e.classList.contains('sem-foto') ? '<svg class="e-marca" aria-hidden="true"><use href="#t-' + tile.dataset.mod + '"/></svg>' : '') + '<div class="miolo"><small>Entrando em</small><b>' + nome + '</b><span class="d-carga"><i></i></span><button type="button" class="voltar-fase" data-voltar-fase>Voltar à tela inicial</button></div>';
     raiz.appendChild(e); void e.offsetWidth;
     e.style.left = '0px'; e.style.top = raiz.scrollTop + 'px'; e.style.width = raiz.clientWidth + 'px'; e.style.height = raiz.clientHeight + 'px';
     e.classList.add('cheio');
@@ -348,6 +391,9 @@
       if (t.closest('[data-novo]')) { if (E) novoLinkE(raiz, est); else novoLink(raiz, est, raiz._redesenhar); return; }
       var seta = t.closest('[data-seta]'); if (seta) { raiz.querySelector('.e-trilho').scrollBy({ left: 260 * seta.dataset.seta, behavior: 'smooth' }); return; }
       var pub = t.closest('[data-pub]'); if (pub) { abrirPub(raiz, pub.dataset.pub); return; }
+      if (t.closest('[data-mapa]')) { abrirMapa(raiz); return; }
+      var uni = t.closest('[data-uni]'); if (uni) { escolherUnidade(raiz, uni.dataset.uni); return; }
+      var escp = t.closest('[data-escopo]'); if (escp) { escopoMapa(raiz, escp.dataset.escopo); return; }
       if (t.closest('[data-fecha-leitor]') || t.classList.contains('e-leitor')) { var l = raiz.querySelector('.e-leitor'); if (l) l.remove(); return; }
       var cp = t.closest('[data-copia-end]');
       if (cp) {
