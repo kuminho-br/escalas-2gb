@@ -1,4 +1,4 @@
-// A tela inicial, versão 4: três propostas no tema escuro. window.InicioV4.montar(raiz, prop, perfil): prop 'a', 'b' ou 'c'; perfil 'escalante' ou 'militar'.
+// A tela inicial, versão 4: cinco propostas no tema escuro. window.InicioV4.montar(raiz, prop, perfil): prop 'a' a 'e'; perfil 'escalante' ou 'militar'.
 // Nomes, números e avisos são de exemplo; o dia é terça, 1/12/2026, às 21h14.
 (function () {
   'use strict';
@@ -147,9 +147,153 @@
           '<section class="d-hud" aria-labelledby="dv"><h2 id="dv">Avisos</h2>' + AVISOS.map(function (a) { return '<div class="d-aviso"><b>' + a.t + '</b><small>' + a.q + '</small></div>'; }).join('') + '</section></aside></div>' +
       '<nav class="d-doca' + (est.editando ? ' editando' : '') + '" aria-label="Links úteis"><span>Links úteis</span>' + slots + '<button type="button" class="editar" data-editar aria-pressed="' + !!est.editando + '">' + (est.editando ? 'Concluir' : 'Editar') + '</button></nav>';
   }
+  /* ---- E: a D revisada (02/12): avisos no alto, publicações, links logo abaixo dos serviços, módulos que crescem com o uso e o rodapé ---- */
+  var NOME_E = { busca: ['Pecúlio Digital', 'Contatos e dados dos militares'], estrutura: ['Árvore hierárquica', 'Do CBMPE até a sua seção'] };
+  var ARTE_E = { ver: ['boas', '35% 60%'], instr: ['quartel', '50% 15%'], grade: ['combate', '60% 40%'], peculio: ['quartel', '20% 85%'] };
+  // acessos de cada um nos últimos 30 dias (exemplo). O módulo mais usado fica grande; os dois seguintes, largos.
+  var USO_E = { escalante: { grade: 31, ver: 20, busca: 18, peculio: 17, instr: 9, config: 6, ficha: 4, estrutura: 3 }, militar: { ver: 25, busca: 12, instr: 11, ficha: 3 } };
+  var GALERIA = ['doc', 'mail', 'portal', 'link', 'dinheiro', 'jornal', 'tel', 'cal', 'mapa', 'pasta', 'escudo', 'cruz', 'chama', 'chat'];
+  var CORES_INI = ['#8E1B1B', '#2F6FB0', '#2F8F5B', '#6E56A8', '#C08A1E', '#4A5765'];
+  var LINKS_E = [{ nome: 'SEI', ic: 'doc' }, { nome: 'E-mail', ic: 'mail' }, { nome: 'Portal do servidor', ic: 'portal' }, { nome: 'Intranet', ic: 'link' },
+    { nome: 'Contracheque', ic: 'dinheiro' }, { nome: 'Diário Oficial', ini: 'DO', cor: '#2F6FB0' }];
+  var PUBS = [
+    { id: 'p1', t: 'Operação Verão 2027: o reforço nas praias', r: 'De 19/12 a 2/3, a 1ª SB cede duas guarnições por fim de semana aos postos de praia. Veja quem entra no rodízio e como pedir troca.', q: '2º TEN MARQUES', d: '1/12/2026', nova: true, foto: 'boas', pos: '50% 45%',
+      anexo: { ic: 'doc', nome: 'Plano da Operação Verão 2027.pdf', tam: 'PDF, 1,2 MB' }, end: 'operacao-verao-2027',
+      corpo: ['A Operação Verão começa no sábado, 19 de dezembro, e vai até a terça de Carnaval, 2 de março. Nos fins de semana e feriados, a 1ª SB cede duas guarnições para os postos de praia, das 8h às 17h.',
+        'O rodízio segue a escala do Pronto: quem está de serviço no dia vai para o posto indicado no plano. Quem precisa trocar pede a permuta pelo sistema, como sempre, com pelo menos três dias de antecedência.',
+        'O plano completo, com os postos, os horários e o material de cada guarnição, está no documento anexo. Dúvidas, com o adjunto de dia.'] },
+    { id: 'p2', t: 'Como pedir uma permuta pelo sistema', r: 'A permuta agora é pedida no sistema, e o escalante aprova na mesma tela. O passo a passo, com as telas.', q: 'CB ALMEIDA', d: '27/11/2026',
+      anexo: { ic: 'link', nome: 'Abrir o passo a passo', tam: 'Página do sistema' }, end: 'como-pedir-permuta',
+      corpo: ['Desde dezembro, a permuta é pedida pelo sistema. Você escolhe o seu serviço, o colega que vai cobrir e envia; o colega confirma, e o escalante aprova.',
+        'Enquanto a permuta espera a aprovação, ela aparece como "Aguardando aprovação" na sua escala. Depois de aprovada, a escala já mostra o colega no seu lugar.'] },
+    { id: 'p3', t: 'Resultado do TAF do 2º semestre', r: 'A lista de quem fez o teste e a nova data para quem não pôde comparecer.', q: '1º SGT FALCÃO', d: '24/11/2026',
+      anexo: { ic: 'doc', nome: 'Resultado do TAF 2026-2.pdf', tam: 'PDF, 340 KB' }, end: 'taf-2026-2',
+      corpo: ['O resultado do Teste de Aptidão Física do 2º semestre está no documento anexo.', 'Quem não pôde comparecer faz o teste na nova data, quarta, 9 de dezembro, às 7h, no quartel.'] } ];
+
+  function iconeLink(l) { return l.ini ? '<span class="ini" style="--c:' + l.cor + '">' + l.ini + '</span>' : ic(l.ic); }
+  function tamanhos(perfil, uso) {   // ordena pelos acessos: o primeiro fica grande (2×2), os dois seguintes, largos (2×1)
+    var esc = perfil === 'escalante', base = MODULOS.todos.concat(esc ? MODULOS.funcao : []);
+    var lista = base.map(function (m, i) { return { m: m, i: i, u: uso[m.id] || 0, tag: MODULOS.funcao.indexOf(m) >= 0 ? 'Sua função' : '' }; });
+    lista.sort(function (a, b) { return b.u - a.u || a.i - b.i; });
+    lista.forEach(function (x, k) { x.cls = k === 0 ? 'g2 a2' : k < 3 ? 'g2' : ''; });
+    return lista.concat(MODULOS.lab.map(function (m, i) { return { m: m, u: 0, cls: 'lab' + (i === 0 ? ' g2' : ''), lab: true }; }));
+  }
+  function propostaE(perfil, est) {
+    var esc = perfil === 'escalante', uso = est.uso[perfil];
+    var mosaico = tamanhos(perfil, uso).map(function (x) {
+      var m = x.m, nome = NOME_E[m.id] ? NOME_E[m.id][0] : m.nome, sit = NOME_E[m.id] ? NOME_E[m.id][1] : m.sit, a = ARTE_E[m.id], est2 = a ? ' style="--foto:' + FOTOD[a[0]] + ';--pos:' + a[1] + '"' : '';
+      return '<a class="d-tile ' + x.cls + (a || x.lab ? '' : ' sem-foto') + '" href="#tela" data-mod="' + m.id + '"' + est2 + (x.lab ? '' : ' title="' + x.u + ' acessos seus nos últimos 30 dias"') + '><span class="arte">' + ic(m.id) +
+        (a || x.lab ? '' : '<svg class="marca-dagua" aria-hidden="true"><use href="#t-' + m.id + '"/></svg>') + (x.tag ? '<span class="tag">' + x.tag + '</span>' : '') + '<b>' + nome + '</b><small>' + sit + '</small></span>' + (m.n ? '<span class="n">' + m.n + '</span>' : '') + '</a>'; }).join('');
+    var missoes = esc
+      ? [{ t: 'Preencher as vagas vazias de dezembro', b: 93, p: '41/44' }, { t: 'Aprovar a permuta nº 13', p: '0/1' }, { t: 'Ler a instrução de salvamento aquático', p: '0/1' }]
+      : [{ t: 'Ler a instrução de salvamento aquático', p: '0/1' }, { t: 'Atualizar o telefone na ficha', p: '0/1' }];
+    var cumprida = esc ? 'Publicar a escala de dezembro' : 'Conferir a sua escala de dezembro';
+    var nums = esc ? [['3', 'vagas vazias em dezembro', true], ['24', 'de serviço hoje'], ['1', 'permuta aguardando', true], ['18/24', 'leram a instrução']] : [['6', 'serviços seus em dezembro'], ['72 h', 'escaladas para você'], ['1', 'instrução para ler', true], ['0', 'permutas pendentes']];
+    var slots = est.links.map(function (l, i) { return '<button type="button" class="d-slot" data-link="' + i + '">' + iconeLink(l) + '<span class="nome">' + l.nome + '</span>' + (est.editando ? '<span class="tira" data-tira="' + i + '" aria-label="Tirar ' + l.nome + '">×</span>' : '') + '</button>'; }).join('') +
+      '<button type="button" class="d-slot vazio" data-novo>' + ic('mais') + '<span class="nome">Adicionar</span></button>';
+    var pubs = PUBS.map(function (p, i) {
+      return '<button type="button" class="e-pub' + (i === 0 ? ' destaque' : '') + '" data-pub="' + p.id + '">' + (i === 0 ? '<span class="img" style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"></span>' : '') +
+        (p.nova ? '<span class="nova">Nova</span>' : '') + '<b>' + p.t + '</b><small class="r">' + p.r + '</small><small class="q">' + p.q + ', ' + p.d.slice(0, -5) + '<span class="e-anexo">' + ic(p.anexo.ic === 'doc' ? 'anexo' : 'link') + (p.anexo.ic === 'doc' ? 'Documento' : 'Link') + '</span></small></button>'; }).join('');
+    return topo() +
+      '<section class="e-hero" aria-label="Boas-vindas"><div class="e-saud"><h1>Boa noite, CB ALMEIDA</h1><p class="data">Terça-feira, 1 de dezembro de 2026 · 1ª SB</p></div>' +
+        '<div class="e-procura"><div class="d-busca" role="search">' + ic('busca') + '<span>Buscar militar, escala, documento ou sistema</span><kbd>Ctrl K</kbd></div>' +
+          '<div class="e-recentes"><span>' + ic('relogio') + 'Últimas pesquisas</span><a href="#tela">Telefone do 1º SGT FALCÃO</a><a href="#tela">Escala de dezembro</a><a href="#tela">SEI</a><a href="#tela">ABT-014</a></div></div>' +
+        '<aside class="a-avisos" aria-label="Avisos"><header><h2>Avisos</h2><span class="n">' + AVISOS.length + '</span>' + (esc ? '<a href="#tela">Novo aviso</a>' : '') + '</header>' +
+          AVISOS.map(function (a) { return '<div class="a-aviso' + (a.fixo ? ' fixo' : '') + '"><b>' + a.t + '</b><p>' + a.p + '</p><small>' + a.q + '</small></div>'; }).join('') + '</aside></section>' +
+      '<section class="e-faixa" aria-labelledby="es"><header class="e-cab"><h2 id="es">Seus próximos serviços</h2><span class="fio"></span><a class="acao" href="#tela">Ver a minha escala</a></header>' +
+        '<ol class="e-servicos">' + PROXIMOS.map(servico).join('') + '</ol></section>' +
+      '<nav class="e-links' + (est.editando ? ' editando' : '') + '" aria-labelledby="el"><header class="e-cab"><h2 id="el">Links úteis</h2><small>Seus atalhos para outros sistemas</small><span class="fio"></span>' +
+          '<button type="button" class="e-seta" data-seta="-1" aria-label="Links anteriores">' + ic('seta-e') + '</button><button type="button" class="e-seta" data-seta="1" aria-label="Mais links">' + ic('seta-d') + '</button>' +
+          '<button type="button" class="editar" data-editar aria-pressed="' + !!est.editando + '">' + (est.editando ? 'Concluir' : 'Editar') + '</button></header>' +
+        '<div class="e-trilho">' + slots + '</div></nav>' +
+      '<div class="d-corpo e-corpo"><section class="d-secao" aria-labelledby="em"><header><h2 id="em">Módulos</h2><small>O tamanho acompanha o quanto você usa cada um</small></header><div class="d-mosaico e-mosaico">' + mosaico + '</div>' +
+          '<section class="d-hud e-vista" aria-labelledby="eg"><h2 id="eg">' + (esc ? 'Gestão à vista' : 'Você, em dezembro') + '</h2><div class="d-nums">' + nums.map(function (n) { return '<div class="' + (n[2] ? 'atencao' : '') + '"><b>' + n[0] + '</b><small>' + n[1] + '</small></div>'; }).join('') + '</div></section></section>' +
+        '<aside class="d-lado"><section class="d-hud" aria-labelledby="emi"><h2 id="emi" class="e-hud-t">Missões pendentes<span class="n">' + missoes.length + '</span></h2>' +
+            missoes.map(function (x) { return '<div class="d-missao"><span class="selo" aria-hidden="true"></span><b>' + x.t + '</b><span class="pt">' + x.p + '</span>' + (x.b ? '<span class="barra"><i style="width:' + x.b + '%"></i></span>' : '') + '</div>'; }).join('') +
+            '<p class="e-cumpridas"><span class="selo" aria-hidden="true"></span>Cumprida nesta semana: ' + cumprida + '</p></section>' +
+          '<section class="d-hud e-pubs" aria-labelledby="ep"><h2 id="ep" class="e-hud-t">Publicações' + (esc ? '<a class="acao" href="#tela">Publicar</a>' : '') + '</h2>' + pubs + '<a class="e-ver-todas" href="#tela">Ver todas as publicações</a></section></aside></div>' +
+      '<footer class="e-rodape"><div class="ti-refl fino" aria-hidden="true"></div><div class="e-rod-grade">' +
+          '<div class="e-ident"><img src="../img/brasao-cbmpe.png" alt=""><div><b>Sistema de Gestão - 2º GB</b><small>1ª SB, 2º GB, Corpo de Bombeiros Militar de Pernambuco</small></div></div>' +
+          '<section class="e-emerg" aria-labelledby="ee"><h2 id="ee">Telefones de emergência</h2><ul><li><b>193</b>Bombeiros</li><li><b>192</b>SAMU</li><li><b>190</b>Polícia Militar</li><li><b>199</b>Defesa Civil</li></ul></section>' +
+          '<section class="e-sis" aria-labelledby="ez"><h2 id="ez">O sistema</h2><p><span class="b-led"></span>Tudo funcionando</p><p>Versão 6.98, de 1/12/2026</p><nav aria-label="Sobre o sistema"><a href="#tela">O que há de novo</a><a href="#tela">Ajuda</a><a href="#tela">Laboratório</a></nav></section></div>' +
+        '<p class="e-rod-fim"><span>Você entrou como CB ALMEIDA, ' + (esc ? 'escalante da 1ª SB' : 'da 1ª SB') + '.</span><a href="#tela">Sair</a></p></footer>';
+  }
+  function setas(raiz) {   // as setas do carrossel só aparecem quando há links fora da vista
+    var tr = raiz.querySelector('.e-trilho'); if (!tr) return;
+    var sobra = tr.scrollWidth > tr.clientWidth + 2;
+    raiz.querySelectorAll('[data-seta]').forEach(function (b) { b.hidden = !sobra; });
+  }
+  function crescer(raiz, idSubiu) {   // redesenha e anima cada quadro do lugar antigo para o novo; o que foi usado ganha um "+1"
+    var antes = {};
+    raiz.querySelectorAll('.e-mosaico [data-mod]').forEach(function (el) { antes[el.dataset.mod] = el.getBoundingClientRect(); });
+    raiz._redesenhar();
+    var calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    raiz.querySelectorAll('.e-mosaico [data-mod]').forEach(function (el) {
+      var a = antes[el.dataset.mod], d = el.getBoundingClientRect();
+      if (a && !calmo && el.animate && (a.left !== d.left || a.top !== d.top || a.width !== d.width || a.height !== d.height))
+        el.animate([{ transformOrigin: '0 0', transform: 'translate(' + (a.left - d.left) + 'px,' + (a.top - d.top) + 'px) scale(' + (a.width / d.width) + ',' + (a.height / d.height) + ')' }, { transformOrigin: '0 0', transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (el.dataset.mod === idSubiu) { var s = document.createElement('span'); s.className = 'e-mais1'; s.textContent = '+1'; s.setAttribute('aria-hidden', 'true'); el.appendChild(s); }
+    });
+  }
+  function abrirPub(raiz, id) {   // a publicação abre grande, por cima da tela inicial, e tem endereço próprio para mandar a alguém
+    var p = PUBS.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+    var b = raiz.getBoundingClientRect(), vis = Math.max(0, -b.top), alto = Math.min(window.innerHeight, raiz.clientHeight);
+    var ov = document.createElement('div'); ov.className = 'e-leitor';
+    ov.innerHTML = '<article class="painel' + (p.foto ? '' : ' sem-capa') + '" role="dialog" aria-modal="true" aria-labelledby="lt-' + p.id + '" tabindex="-1">' +
+      '<header class="capa"' + (p.foto ? ' style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"' : '') + '><button type="button" class="fechar" data-fecha-leitor aria-label="Fechar">×</button></header>' +
+      '<div class="txt"><p class="meta">Publicação de ' + p.q + ', em ' + p.d + '</p><h2 id="lt-' + p.id + '">' + p.t + '</h2>' +
+        '<div class="e-texto">' + p.corpo.map(function (x) { return '<p>' + x + '</p>'; }).join('') + '</div>' +
+        '<a class="e-anexo-g" href="#tela">' + ic(p.anexo.ic) + '<span><b>' + p.anexo.nome + '</b><small>' + p.anexo.tam + '</small></span><span class="abrir">Abrir</span></a>' +
+        '<div class="pe"><span class="endereco">sistema-2gb/publicacoes/' + p.end + '</span><button type="button" class="sec" data-copia-end>Copiar o endereço</button><span class="copiou" role="status"></span><button type="button" data-fecha-leitor>Voltar à tela inicial</button></div></div></article>';
+    raiz.appendChild(ov);
+    var pn = ov.querySelector('.painel');
+    pn.style.top = (raiz.scrollTop + (raiz.clientHeight > window.innerHeight ? vis : 0) + 16) + 'px';
+    pn.style.maxHeight = (alto - 32) + 'px';
+    pn.focus();
+  }
+  function novoLinkE(raiz, est) {   // o novo link: nome, endereço e o ícone (um da galeria ou as iniciais, com a cor)
+    var ja = raiz.querySelector('.e-novo'); if (ja) { ja.remove(); return; }
+    var sec = raiz.querySelector('.e-links'), r = sec.getBoundingClientRect(), b = raiz.getBoundingClientRect();
+    var esc = { modo: 'galeria', ic: 'jornal', cor: CORES_INI[0] };
+    var f = document.createElement('form'); f.className = 'e-novo'; f.setAttribute('aria-label', 'Novo link');
+    f.innerHTML = '<div class="topo-f"><b>Novo link</b><span class="previa" aria-hidden="true"></span></div>' +
+      '<label>Nome<input name="nome" placeholder="Ex.: Diário Oficial" required></label>' +
+      '<label>Endereço<input name="url" placeholder="https://…"></label>' +
+      '<div class="rotulo">Ícone</div><div class="modo" role="group" aria-label="Tipo de ícone"><button type="button" data-modo="galeria" aria-pressed="true">Da galeria</button><button type="button" data-modo="iniciais" aria-pressed="false">Iniciais</button></div>' +
+      '<div class="e-galeria" role="group" aria-label="Galeria de ícones">' + GALERIA.map(function (g) { return '<button type="button" data-g="' + g + '" aria-pressed="' + (g === esc.ic) + '" aria-label="' + g + '">' + ic(g) + '</button>'; }).join('') + '</div>' +
+      '<div class="e-cores" role="group" aria-label="Cor das iniciais" hidden>' + CORES_INI.map(function (c, i) { return '<button type="button" data-cor="' + c + '" style="--c:' + c + '" aria-pressed="' + (i === 0) + '" aria-label="Cor ' + (i + 1) + '"></button>'; }).join('') + '</div>' +
+      '<div class="pe"><button type="button" class="sec" data-cancela>Cancelar</button><button type="submit">Pôr nos links</button></div>';
+    var w = Math.min(340, raiz.clientWidth - 16);
+    f.style.width = w + 'px';
+    f.style.left = Math.max(8, Math.min(r.right - b.left - w - 12, raiz.clientWidth - w - 8)) + 'px';
+    f.style.top = (r.bottom - b.top + raiz.scrollTop + 8) + 'px';
+    raiz.appendChild(f);
+    function iniciais() { var n = f.nome.value.trim().split(/\s+/).filter(function (x) { return x.length > 2 || /^[A-ZÀ-Ú]/.test(x); }); return ((n[0] || '?')[0] + (n[1] ? n[1][0] : (n[0] || '')[1] || '')).toUpperCase(); }
+    function previa() {
+      f.querySelector('.previa').innerHTML = esc.modo === 'iniciais' ? '<span class="ini" style="--c:' + esc.cor + '">' + iniciais() + '</span>' : ic(esc.ic);
+      f.querySelector('.e-galeria').hidden = esc.modo !== 'galeria'; f.querySelector('.e-cores').hidden = esc.modo !== 'iniciais';
+    }
+    f.addEventListener('click', function (ev) {
+      var m = ev.target.closest('[data-modo]'), g = ev.target.closest('[data-g]'), c = ev.target.closest('[data-cor]');
+      if (m) { esc.modo = m.dataset.modo; f.querySelectorAll('[data-modo]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === m)); }); }
+      if (g) { esc.ic = g.dataset.g; f.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === g)); }); }
+      if (c) { esc.cor = c.dataset.cor; f.querySelectorAll('[data-cor]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); }); }
+      if (ev.target.closest('[data-cancela]')) { f.remove(); return; }
+      previa();
+    });
+    f.nome.addEventListener('input', previa);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault(); var n = f.nome.value.trim(); if (!n) return;
+      est.links.push(esc.modo === 'iniciais' ? { nome: n, ini: iniciais(), cor: esc.cor } : { nome: n, ic: esc.ic });
+      f.remove(); raiz._redesenhar();
+      var tr = raiz.querySelector('.e-trilho'); if (tr) tr.scrollLeft = tr.scrollWidth;
+    });
+    previa(); f.nome.focus();
+  }
+
   function entrar(raiz, tile) {   // o quadro cresce até a tela inteira e mostra o "carregando", como ao entrar numa fase
     var r = tile.getBoundingClientRect(), b = raiz.getBoundingClientRect(), nome = tile.querySelector('b').textContent;
-    var e = document.createElement('div');
+    var e = document.createElement('div'); e.dataset.mod = tile.dataset.mod;
     e.className = 'd-entrar' + (tile.classList.contains('sem-foto') || tile.classList.contains('lab') ? ' sem-foto' : '');
     e.style.cssText = tile.getAttribute('style') || '';
     e.style.left = (r.left - b.left) + 'px'; e.style.top = (r.top - b.top + raiz.scrollTop) + 'px'; e.style.width = r.width + 'px'; e.style.height = r.height + 'px';
@@ -172,22 +316,39 @@
 
   function montar(raiz, prop, perfil) {
     raiz.className = 'ti';
-    var est = raiz._estD || (raiz._estD = { links: LINKS_INICIAIS.slice(), editando: false });
-    function desenhar() { raiz.innerHTML = prop === 'b' ? propostaB(perfil) : prop === 'c' ? propostaC(perfil) : prop === 'd' ? propostaD(perfil, est) : propostaA(perfil); }
-    raiz._redesenhar = desenhar; raiz._prop = prop;
+    var estD = raiz._estD || (raiz._estD = { links: LINKS_INICIAIS.slice(), editando: false });
+    var estE = raiz._estE || (raiz._estE = { links: LINKS_E.slice(), editando: false, uso: { escalante: Object.assign({}, USO_E.escalante), militar: Object.assign({}, USO_E.militar) } });
+    function desenhar() {
+      raiz.innerHTML = prop === 'b' ? propostaB(perfil) : prop === 'c' ? propostaC(perfil) : prop === 'd' ? propostaD(perfil, estD) : prop === 'e' ? propostaE(perfil, estE) : propostaA(perfil);
+      setas(raiz);
+    }
+    raiz._redesenhar = desenhar; raiz._prop = prop; raiz._perfil = perfil;
     desenhar();
     if (raiz.dataset.ouvindo) return;
     raiz.dataset.ouvindo = '1';
+    window.addEventListener('resize', function () { setas(raiz); });
     raiz.addEventListener('click', function (e) {
-      var t = e.target;
-      if (t.closest('[data-voltar-fase]')) { t.closest('.d-entrar').remove(); return; }
+      var t = e.target, E = raiz._prop === 'e', est = E ? raiz._estE : raiz._estD;
+      if (t.closest('.e-novo')) return;
+      var volta = t.closest('[data-voltar-fase]');
+      if (volta) { var ov = volta.closest('.d-entrar'), id = ov.dataset.mod; ov.remove(); if (E && est.uso[raiz._perfil][id] != null) { est.uso[raiz._perfil][id]++; crescer(raiz, id); } return; }
       var tile = t.closest('.d-tile'); if (tile) { e.preventDefault(); entrar(raiz, tile); return; }
       if (t.closest('[data-editar]')) { est.editando = !est.editando; raiz._redesenhar(); return; }
       var tira = t.closest('[data-tira]'); if (tira) { est.links.splice(+tira.dataset.tira, 1); raiz._redesenhar(); return; }
-      if (t.closest('[data-novo]')) { novoLink(raiz, est, raiz._redesenhar); return; }
+      if (t.closest('[data-novo]')) { if (E) novoLinkE(raiz, est); else novoLink(raiz, est, raiz._redesenhar); return; }
+      var seta = t.closest('[data-seta]'); if (seta) { raiz.querySelector('.e-trilho').scrollBy({ left: 260 * seta.dataset.seta, behavior: 'smooth' }); return; }
+      var pub = t.closest('[data-pub]'); if (pub) { abrirPub(raiz, pub.dataset.pub); return; }
+      if (t.closest('[data-fecha-leitor]') || t.classList.contains('e-leitor')) { var l = raiz.querySelector('.e-leitor'); if (l) l.remove(); return; }
+      var cp = t.closest('[data-copia-end]');
+      if (cp) {
+        var end = 'https://' + raiz.querySelector('.e-leitor .endereco').textContent, aviso = raiz.querySelector('.e-leitor .copiou');
+        var ok = function () { aviso.textContent = 'Endereço copiado'; }, nao = function () { var s = getSelection(), rg = document.createRange(); rg.selectNodeContents(raiz.querySelector('.e-leitor .endereco')); s.removeAllRanges(); s.addRange(rg); aviso.textContent = 'Selecionado: copie com Ctrl C'; };
+        try { navigator.clipboard.writeText(end).then(ok, nao); } catch (x) { nao(); }
+        return;
+      }
       if (t.closest('a[href="#tela"]')) e.preventDefault();
     });
-    raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var x = raiz.querySelector('.d-entrar, .d-novo'); if (x) x.remove(); } });
+    raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var x = raiz.querySelector('.d-entrar, .d-novo, .e-novo, .e-leitor'); if (x) x.remove(); } });
   }
   window.InicioV4 = { montar: montar };
 })();
