@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tela inicial, versão 4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="inicio-v4.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="t-base"></g>
+<symbol id="t-busca" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="t-sino" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></symbol>
+<symbol id="t-ver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7 13.5h3M11 13.5h3M15 13.5h2M7 17h3M11 17h3"/></symbol>
+<symbol id="t-ficha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.6"/><path d="M5.5 17a3.6 3.6 0 0 1 7 0M14.5 9.5h4M14.5 13h4"/></symbol>
+<symbol id="t-instr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 0 4 21.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></symbol>
+<symbol id="t-grade" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+<symbol id="t-peculio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8"/></symbol>
+<symbol id="t-estrutura" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4M5.5 16.5v-2.5h13v2.5"/></symbol>
+<symbol id="t-config" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="t-lab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3M7.5 14.5h9"/></symbol>
+<symbol id="t-retornos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM7.5 8.5h9M7.5 12h6"/></symbol>
+<symbol id="t-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+<symbol id="t-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
+<symbol id="t-portal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="t-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</defs></svg>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Tela inicial, versão 4</h1>
+  <p>Três propostas ousadas para a tela inicial, todas no tema escuro: a tela continua a animação do login, que já pousa numa cena escura, e ganha coisas de bombeiro. As três juntam as informações e os acessos que hoje estão espalhados, mostram a gestão à vista e dividem os módulos em três partes: os de todos, os da sua função e o Laboratório.</p>
+  <p class="menor">Pedido de 01/12/2026. São direções para você escolher (ou misturar); a escolhida eu detalho. Nomes, números e avisos são de exemplo. As cores dos serviços continuam as do cadastro.</p>
+  <div class="ti-controles">
+    <div class="ti-props" role="group" aria-label="Proposta">
+      <button type="button" data-prop="a" aria-pressed="true"><b>A · Sala de operações</b><small>A cena do combate, a faixa refletiva da farda e os módulos como compartimentos de viatura</small></button>
+      <button type="button" data-prop="b" aria-pressed="false"><b>B · Quadro de prontidão</b><small>A gestão à vista primeiro: quem está de serviço agora; os módulos numa doca</small></button>
+      <button type="button" data-prop="c" aria-pressed="false"><b>C · Portal do quartel</b><small>A linha do login: fotos em vinho, uma busca que junta tudo e um mosaico</small></button>
+    </div>
+    <div role="radiogroup" aria-label="Quem usa"><span class="rot">Quem usa</span>
+      <label class="marcar"><input type="radio" name="perfil" value="escalante" checked><span>Escalante da 1ª SB</span></label>
+      <label class="marcar"><input type="radio" name="perfil" value="militar"><span>Militar sem nível de acesso</span></label></div>
+  </div>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2 data-titulo-prop>Proposta A · Sala de operações</h2>
+    <p data-texto-prop></p>
+  </div>
+  <div class="ti-quadros">
+    <figure><div class="ti" data-ti></div><figcaption>Computador.</figcaption></figure>
+    <figure class="celular"><div class="ti" data-ti></div><figcaption>Celular, 390 px.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco" id="ideias">
+  <div class="regra">
+    <h2>O que cada proposta traz</h2>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Peça</th><th scope="col" class="quebra">A · Sala de operações</th><th scope="col" class="quebra">B · Quadro de prontidão</th><th scope="col" class="quebra">C · Portal do quartel</th></tr></thead>
+        <tbody>
+          <tr><td>Abertura</td><td class="quebra">A cena do combate em tela cheia, continuando a animação; saudação grande e os próximos serviços em fichas de vidro.</td><td class="quebra">Um relógio grande e o turno em serviço; a saudação e os alertas do dia numa faixa.</td><td class="quebra">A foto do quartel em vinho, como no login, com uma busca grande.</td></tr>
+          <tr><td>Gestão à vista</td><td class="quebra">Cinco mostradores com o número grande (vagas vazias, efetivo do dia, permutas, afastados, instrução).</td><td class="quebra">O centro da tela: quem está de serviço agora, por guarnição, com a linha do dia e o ponteiro do agora.</td><td class="quebra">Quatro números numa coluna ao lado.</td></tr>
+          <tr><td>Módulos</td><td class="quebra">Compartimentos de viatura: a porta de enrolar com o ícone e um dado vivo embaixo. Da sua função: fio vermelho em cima. Laboratório: faixa zebrada.</td><td class="quebra">Uma doca embaixo, como num painel de comando, com as três partes separadas; no celular vira a barra de baixo.</td><td class="quebra">Um mosaico de fotos em vinho, de tamanhos diferentes pelo uso; o Laboratório em faixa zebrada.</td></tr>
+          <tr><td>Outros sistemas</td><td class="quebra">Uma prateleira de atalhos (SEI, e-mail, portal do servidor, intranet).</td><td class="quebra">Na doca, junto dos módulos.</td><td class="quebra">Pela busca: um lugar só para achar militar, escala, documento ou sistema.</td></tr>
+          <tr><td>A marca</td><td class="quebra">A faixa refletiva da farda (limão e prata) separando as partes.</td><td class="quebra">Os números grandes de quadro de situação e as luzes de estado (verde, âmbar).</td><td class="quebra">O vinho do login sobre as fotos.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que preciso que você decida</h2>
+  <ul>
+    <li><b>A direção:</b> A, B ou C, ou a mistura (por exemplo, a abertura da A com a prontidão da B).</li>
+    <li><b>Outros sistemas:</b> quais acessos de fora entram (SEI, e-mail, portal do servidor, intranet, outros)? Pus quatro de exemplo.</li>
+    <li><b>A gestão à vista:</b> os cinco números que escolhi são os certos para o escalante? E para o militar sem nível de acesso, os números dele mesmo bastam?</li>
+    <li><b>O tema escuro</b> vale só para a tela inicial ou para o sistema inteiro?</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="../pecas.js"></script>
+<script src="inicio-v4.js"></script>
+<script>
+(function () {
+  'use strict';
+  var TEXTO = {
+    a: ['Proposta A · Sala de operações', 'A tela continua a animação: a cena do combate em tela cheia, a saudação grande, os próximos serviços em fichas de vidro e os avisos num painel ao lado. A faixa refletiva da farda separa a cena do trabalho. Embaixo, a gestão à vista em mostradores e os módulos como compartimentos de viatura, em três prateleiras.'],
+    b: ['Proposta B · Quadro de prontidão', 'A tela vira um quadro de situação: o relógio, o turno em serviço e os alertas no alto; no centro, quem está de serviço agora em cada guarnição, com a linha do dia; ao lado, o seu próximo serviço em contagem regressiva. Os módulos ficam numa doca embaixo, como um painel de comando.'],
+    c: ['Proposta C · Portal do quartel', 'A linha do login que você gostou: a foto do quartel em vinho, a saudação e uma busca grande que junta militar, escala, documento e os outros sistemas. Os módulos viram um mosaico de fotos em vinho, de tamanhos diferentes; ao lado, os próximos serviços, a gestão à vista e os avisos.']
+  };
+  var prop = 'a', perfil = 'escalante';
+  function montar() {
+    document.querySelectorAll('[data-ti]').forEach(function (r) { window.InicioV4.montar(r, prop, perfil); });
+    document.querySelector('[data-titulo-prop]').textContent = TEXTO[prop][0];
+    document.querySelector('[data-texto-prop]').textContent = TEXTO[prop][1];
+  }
+  document.querySelector('.ti-props').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-prop]'); if (!b) return; prop = b.dataset.prop;
+    document.querySelectorAll('.ti-props button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); montar();
+  });
+  document.querySelector('.ti-controles').addEventListener('change', function (e) { if (e.target.name === 'perfil') { perfil = e.target.value; montar(); } });
+  montar();
+})();
+</script>
+</body>
+</html>
