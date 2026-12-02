@@ -117,10 +117,77 @@
           '<section class="c-caixa" aria-labelledby="ca"><h2 id="ca">Avisos</h2>' + AVISOS.map(function (a) { return '<div class="b-aviso"><b>' + a.t + '</b><small>' + a.q + '</small></div>'; }).join('') + '</section></aside></div>';
   }
 
+  /* ---- D: a junção (C com as placas da A e a doca da B), com pitadas de game design ---- */
+  var FOTOD = { boas: "url('../img/boas-vindas.jpg')", quartel: "url('../img/quartel.jpg')", combate: "url('../img/combate.jpg')" };
+  var ARTE = { ver: ['boas', '35% 60%'], instr: ['quartel', '50% 15%'], grade: ['combate', '60% 40%'], peculio: ['quartel', '20% 85%'] };
+  var LINKS_INICIAIS = [{ id: 'doc', nome: 'SEI' }, { id: 'mail', nome: 'E-mail' }, { id: 'portal', nome: 'Portal do servidor' }, { id: 'link', nome: 'Intranet' }];
+  function propostaD(perfil, est) {
+    var esc = perfil === 'escalante', tiles = [];
+    MODULOS.todos.forEach(function (m, i) { tiles.push({ m: m, cls: i === 0 ? 'g2 a2' : i === 3 ? 'g2' : '' }); });
+    if (esc) MODULOS.funcao.forEach(function (m, i) { tiles.push({ m: m, cls: i === 0 ? 'g2' : '', tag: 'Sua função' }); });
+    MODULOS.lab.forEach(function (m, i) { tiles.push({ m: m, cls: 'lab' + (i === 0 ? ' g2' : '') }); });
+    var mosaico = tiles.map(function (x) {
+      var m = x.m, a = ARTE[m.id], lab = x.cls.indexOf('lab') >= 0, est2 = a ? ' style="--foto:' + FOTOD[a[0]] + ';--pos:' + a[1] + '"' : '';
+      return '<a class="d-tile ' + x.cls + (a || lab ? '' : ' sem-foto') + '" href="#tela" data-mod="' + m.id + '"' + est2 + '><span class="arte">' + ic(m.id) + (a || lab ? '' : '<svg class="marca-dagua" aria-hidden="true"><use href="#t-' + m.id + '"/></svg>') +
+        (x.tag ? '<span class="tag">' + x.tag + '</span>' : '') + '<b>' + m.nome + '</b><small>' + m.sit + '</small></span>' + (m.n ? '<span class="n">' + m.n + '</span>' : '') + '</a>'; }).join('');
+    var missoes = esc
+      ? [{ t: 'Preencher as vagas vazias de dezembro', f: false, b: 93, p: '41/44' }, { t: 'Aprovar a permuta nº 13', f: false, p: '0/1' }, { t: 'Ler a instrução de salvamento aquático', f: false, p: '0/1' }, { t: 'Publicar a escala de dezembro', f: true, p: 'feito' }]
+      : [{ t: 'Ler a instrução de salvamento aquático', f: false, p: '0/1' }, { t: 'Conferir a sua escala de dezembro', f: true, p: 'feito' }, { t: 'Atualizar o telefone na ficha', f: false, p: '0/1' }];
+    var nums = esc ? [['3', 'vagas vazias em dezembro', true], ['24', 'de serviço hoje'], ['1', 'permuta aguardando', true], ['18/24', 'leram a instrução']] : [['6', 'serviços seus em dezembro'], ['72 h', 'escaladas para você'], ['1', 'instrução para ler', true], ['0', 'permutas pendentes']];
+    var slots = est.links.map(function (l, i) { return '<button type="button" class="d-slot" data-link="' + i + '">' + ic(l.id) + l.nome + (est.editando ? '<span class="tira" data-tira="' + i + '" aria-label="Tirar ' + l.nome + '">×</span>' : '') + '</button>'; }).join('');
+    for (var v = est.links.length; v < 7; v++) slots += '<button type="button" class="d-slot vazio" data-novo>' + ic('mais') + (v === est.links.length ? 'Adicionar' : '&nbsp;') + '</button>';
+    return topo() +
+      '<section class="d-hero" aria-label="Boas-vindas"><div class="d-topo-hero"><div><h1>Boa noite, CB ALMEIDA</h1><p class="data">Terça-feira, 1 de dezembro de 2026 · 1ª SB</p></div></div>' +
+        '<div class="d-busca" role="search">' + ic('busca') + '<span>Buscar militar, escala, documento ou sistema</span><kbd>Ctrl K</kbd></div>' +
+        '<div class="d-sugere"><a href="#tela">Minha escala de dezembro</a><a href="#tela">Telefone do 1º SGT FALCÃO</a><a href="#tela">SEI</a><a href="#tela">Material da instrução</a></div>' +
+        '<ol class="d-servicos" aria-label="Seus próximos serviços"><li class="rot">Seus próximos serviços</li>' + PROXIMOS.map(servico).join('') + '</ol></section>' +
+      '<div class="d-corpo"><section class="d-secao" aria-labelledby="dm"><header><h2 id="dm">Módulos</h2><small>' + (esc ? 'para todos, da sua função e o Laboratório' : 'para todos e o Laboratório') + '</small></header><div class="d-mosaico">' + mosaico + '</div></section>' +
+        '<aside class="d-lado"><section class="d-hud" aria-labelledby="dmi"><h2 id="dmi">Missões da semana</h2>' + missoes.map(function (x) { return '<div class="d-missao' + (x.f ? ' feita' : '') + '"><span class="selo" aria-hidden="true"></span><b>' + x.t + '</b><span class="pt">' + x.p + '</span>' + (x.b ? '<span class="barra"><i style="width:' + x.b + '%"></i></span>' : '') + '</div>'; }).join('') + '</section>' +
+          '<section class="d-hud" aria-labelledby="dg"><h2 id="dg">' + (esc ? 'Gestão à vista' : 'Você, em dezembro') + '</h2><div class="d-nums">' + nums.map(function (n) { return '<div class="' + (n[2] ? 'atencao' : '') + '"><b>' + n[0] + '</b><small>' + n[1] + '</small></div>'; }).join('') + '</div></section>' +
+          '<section class="d-hud" aria-labelledby="dv"><h2 id="dv">Avisos</h2>' + AVISOS.map(function (a) { return '<div class="d-aviso"><b>' + a.t + '</b><small>' + a.q + '</small></div>'; }).join('') + '</section></aside></div>' +
+      '<nav class="d-doca' + (est.editando ? ' editando' : '') + '" aria-label="Links úteis"><span>Links úteis</span>' + slots + '<button type="button" class="editar" data-editar aria-pressed="' + !!est.editando + '">' + (est.editando ? 'Concluir' : 'Editar') + '</button></nav>';
+  }
+  function entrar(raiz, tile) {   // o quadro cresce até a tela inteira e mostra o "carregando", como ao entrar numa fase
+    var r = tile.getBoundingClientRect(), b = raiz.getBoundingClientRect(), nome = tile.querySelector('b').textContent;
+    var e = document.createElement('div');
+    e.className = 'd-entrar' + (tile.classList.contains('sem-foto') || tile.classList.contains('lab') ? ' sem-foto' : '');
+    e.style.cssText = tile.getAttribute('style') || '';
+    e.style.left = (r.left - b.left) + 'px'; e.style.top = (r.top - b.top + raiz.scrollTop) + 'px'; e.style.width = r.width + 'px'; e.style.height = r.height + 'px';
+    e.innerHTML = '<div class="miolo"><small>Entrando em</small><b>' + nome + '</b><span class="d-carga"><i></i></span><button type="button" class="voltar-fase" data-voltar-fase>Voltar à tela inicial</button></div>';
+    raiz.appendChild(e); void e.offsetWidth;
+    e.style.left = '0px'; e.style.top = raiz.scrollTop + 'px'; e.style.width = raiz.clientWidth + 'px'; e.style.height = raiz.clientHeight + 'px';
+    e.classList.add('cheio');
+    var b2 = e.querySelector('[data-voltar-fase]'); setTimeout(function () { b2.focus(); }, 1800);
+  }
+  function novoLink(raiz, est, redesenhar) {
+    var ja = raiz.querySelector('.d-novo'); if (ja) ja.remove();
+    var doca = raiz.querySelector('.d-doca'), r = doca.getBoundingClientRect(), b = raiz.getBoundingClientRect();
+    var f = document.createElement('form'); f.className = 'd-novo';
+    f.innerHTML = '<b>Novo link</b><input name="nome" placeholder="Nome (ex.: Diário Oficial)" aria-label="Nome do link" required><input name="url" placeholder="Endereço (https://…)" aria-label="Endereço do link"><div class="pe"><button type="button" class="disc" data-cancela>Cancelar</button><button type="submit">Pôr na doca</button></div>';
+    f.style.left = Math.min(r.left - b.left + 40, raiz.clientWidth - 280) + 'px'; f.style.top = (r.top - b.top + raiz.scrollTop - 170) + 'px';
+    raiz.appendChild(f); f.querySelector('input').focus();
+    f.addEventListener('submit', function (ev) { ev.preventDefault(); var n = f.nome.value.trim(); if (!n) return; est.links.push({ id: 'link', nome: n }); f.remove(); redesenhar(); });
+    f.querySelector('[data-cancela]').addEventListener('click', function () { f.remove(); });
+  }
+
   function montar(raiz, prop, perfil) {
     raiz.className = 'ti';
-    raiz.innerHTML = prop === 'b' ? propostaB(perfil) : prop === 'c' ? propostaC(perfil) : propostaA(perfil);
-    if (!raiz.dataset.ouvindo) { raiz.dataset.ouvindo = '1'; raiz.addEventListener('click', function (e) { if (e.target.closest('a[href="#tela"]')) e.preventDefault(); }); }
+    var est = raiz._estD || (raiz._estD = { links: LINKS_INICIAIS.slice(), editando: false });
+    function desenhar() { raiz.innerHTML = prop === 'b' ? propostaB(perfil) : prop === 'c' ? propostaC(perfil) : prop === 'd' ? propostaD(perfil, est) : propostaA(perfil); }
+    raiz._redesenhar = desenhar; raiz._prop = prop;
+    desenhar();
+    if (raiz.dataset.ouvindo) return;
+    raiz.dataset.ouvindo = '1';
+    raiz.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.closest('[data-voltar-fase]')) { t.closest('.d-entrar').remove(); return; }
+      var tile = t.closest('.d-tile'); if (tile) { e.preventDefault(); entrar(raiz, tile); return; }
+      if (t.closest('[data-editar]')) { est.editando = !est.editando; raiz._redesenhar(); return; }
+      var tira = t.closest('[data-tira]'); if (tira) { est.links.splice(+tira.dataset.tira, 1); raiz._redesenhar(); return; }
+      if (t.closest('[data-novo]')) { novoLink(raiz, est, raiz._redesenhar); return; }
+      if (t.closest('a[href="#tela"]')) e.preventDefault();
+    });
+    raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var x = raiz.querySelector('.d-entrar, .d-novo'); if (x) x.remove(); } });
   }
   window.InicioV4 = { montar: montar };
 })();
