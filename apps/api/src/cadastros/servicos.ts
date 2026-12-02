@@ -1,6 +1,6 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
-import { idsVisiveis } from './heranca.ts';
+import { idsVisiveis, unidadeQueLe } from './heranca.ts';
 import { DadosTurno, EdicaoServico, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
@@ -128,9 +128,14 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
 
   r.get('/servicos/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await doRegistro(c, 'servico', id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarServico(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'servico', id);
+    if (!donaId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarServico(dep.banco, id)), herdadoDe: leitor.herdadoDe });
   });
 
   r.patch('/servicos/:id', async (c) => {

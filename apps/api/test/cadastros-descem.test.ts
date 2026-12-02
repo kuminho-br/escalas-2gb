@@ -76,3 +76,81 @@ describe('6.98.5: os cadastros descem nas listas', () => {
     expect((await lista<LinhaEscala>(gb3, 'escalas')).some((x) => x.id === e)).toBe(false);
   });
 });
+
+describe('6.98.5: a ficha herdada só lê, e a escala, a cota e a meta aceitam o que vem de cima', () => {
+  let servicoGb: string;
+  let servico3: string;
+  let guarnicaoGb: string;
+  let guarnicao3: string;
+  let escalaGb: string;
+  let escalaSb: string;
+  const doSb1 = (metodo: string, caminho: string, corpo?: unknown) => p.gestorSb1.pedir(metodo, caminho, corpo);
+  const mes = somarMeses(atual, 1);
+  const versao = (funcaoId: string) => ({ viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId, minimo: 0, maximo: 2, cnhExigida: null }] });
+  const guarnicaoDe = async (unidade: string, nome: string) => {
+    const funcao = (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/funcoes`, { nome: `Função ${nome}` })).json()).id as string;
+    return (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/guarnicoes`, { nome, vigencia: atual, versao: versao(funcao) })).json()).id as string;
+  };
+
+  beforeAll(async () => {
+    servicoGb = await criarServico(api.ids.gb, 'Bioma T5');
+    servico3 = await criarServico(gb3, 'Bioma de fora');
+    expect((await api.pedir('admin', 'POST', `/api/servicos/${servicoGb}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).status).toBeLessThan(300);
+    guarnicaoGb = await guarnicaoDe(api.ids.gb, 'AR do GB');
+    guarnicao3 = await guarnicaoDe(gb3, 'AR de fora');
+    escalaGb = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/escalas`, { nome: 'Operação do GB' })).json()).id as string;
+    escalaSb = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome: 'Operação da SB' })).json()).id as string;
+  });
+
+  it('o gestor da 1ª SB lê a ficha do 2º GB pela unidade dele, com a marca; sem a unidade, 403', async () => {
+    for (const caminho of [`/api/servicos/${servicoGb}`, `/api/guarnicoes/${guarnicaoGb}`, `/api/escalas/${escalaGb}`]) {
+      const r = await doSb1('GET', `${caminho}?unidade=${api.ids.secao}`);
+      expect(r.status, caminho).toBe(200);
+      expect((await r.json()).herdadoDe, caminho).toBe('2º GB');
+      expect((await doSb1('GET', caminho)).status, caminho).toBe(403);
+    }
+    const propria = await doSb1('GET', `/api/escalas/${escalaSb}?unidade=${api.ids.secao}`);
+    expect((await propria.json()).herdadoDe ?? null).toBeNull();
+  });
+
+  it('a unidade de fora da árvore da dona é recusada na ficha', async () => {
+    const r = await api.pedir('admin', 'GET', `/api/servicos/${servicoGb}?unidade=${gb3}`);
+    expect(r.status).toBe(400);
+    expect((await r.json()).erro).toBe('Este cadastro não é desta unidade nem de uma acima dela.');
+    expect((await api.pedir('admin', 'GET', `/api/servicos/${servicoGb}?unidade=x`)).status).toBe(400);
+  });
+
+  it('o gestor da 1ª SB não grava o item de cima: 403, como hoje', async () => {
+    expect((await doSb1('PATCH', `/api/servicos/${servicoGb}`, { nome: 'Outro' })).status).toBe(403);
+    expect((await doSb1('POST', `/api/guarnicoes/${guarnicaoGb}/situacao`, { ativa: false, aPartirDe: mes })).status).toBe(403);
+    expect((await doSb1('PATCH', `/api/escalas/${escalaGb}`, { nome: 'Outra' })).status).toBe(403);
+  });
+
+  it('a escala da 1ª SB aceita serviço do 2º GB e recusa o do 3º GB; regravar os mesmos ids vale mesmo depois de um próprio de mesmo nome', async () => {
+    expect((await doSb1('PUT', `/api/escalas/${escalaSb}/servicos`, { servicoIds: [servicoGb] })).status).toBe(200);
+    const fora = await doSb1('PUT', `/api/escalas/${escalaSb}/servicos`, { servicoIds: [servico3] });
+    expect(fora.status).toBe(400);
+    expect((await fora.json()).campos.servicoIds).toBe('Use só serviços desta seção ou das unidades acima dela.');
+    await criarServico(api.ids.secao, 'bioma t5');
+    const regravar = await doSb1('PUT', `/api/escalas/${escalaSb}/servicos`, { servicoIds: [servicoGb] });
+    expect(regravar.status).toBe(200);
+    expect(((await regravar.json()) as { servicos: { id: string }[] }).servicos.map((x) => x.id)).toEqual([servicoGb]);
+  });
+
+  it('os vínculos aceitam a guarnição do 2º GB e recusam a do 3º GB', async () => {
+    const ok = await doSb1('PUT', `/api/escalas/${escalaSb}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicaoGb, inicio: '08:00', fim: '20:00' }] });
+    expect(ok.status).toBe(200);
+    const fora = await doSb1('PUT', `/api/escalas/${escalaSb}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicao3, inicio: '08:00', fim: '20:00' }] });
+    expect(fora.status).toBe(400);
+    expect((await fora.json()).campos['itens.0.guarnicaoId']).toBe('Use só guarnições desta seção ou das unidades acima dela.');
+  });
+
+  it('a 1ª SB lança a cota num serviço do 2º GB, e a meta do dia aceita o modelo do 2º GB e recusa o do 3º GB', async () => {
+    expect((await doSb1('POST', `/api/unidades/${api.ids.secao}/cotas`, { mes, servicoId: servicoGb, quantidade: 3, prioridade: 1 })).status).toBe(201);
+    const dia = `${mes}-10`;
+    expect((await doSb1('PUT', `/api/unidades/${api.ids.secao}/meta-do-dia/${dia}`, { guarnicoes: [guarnicaoGb] })).status).toBeLessThan(300);
+    const fora = await doSb1('PUT', `/api/unidades/${api.ids.secao}/meta-do-dia/${dia}`, { guarnicoes: [guarnicao3] });
+    expect(fora.status).toBe(400);
+    expect(JSON.stringify(await fora.json())).toContain('Use modelos de guarnição desta seção ou das unidades acima dela.');
+  });
+});

@@ -15,7 +15,7 @@ import {
   type LinhaEscala,
   type VinculoSalvo,
 } from 'contratos';
-import { idsVisiveis } from './heranca.ts';
+import { idsVisiveis, naArvore, unidadeQueLe } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, GESTAO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -220,9 +220,14 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
 
   r.get('/escalas/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await daEscala(c, id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarEscala(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'escala', id);
+    if (!donaId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarEscala(dep.banco, id)), herdadoDe: leitor.herdadoDe });
   });
 
   r.patch('/escalas/:id', async (c) => {
@@ -295,9 +300,9 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const corpo = await lerCorpo(c, ServicosDaEscala);
     if (!corpo.ok) return corpo.resposta;
     const ids = corpo.dados.servicoIds;
-    const daUnidade = (await dep.banco.query<{ id: string }>('select id from servico where unidade_id = $1 and id = any($2)', [acesso.unidadeId, ids])).rows;
-    if (daUnidade.length !== ids.length) {
-      return c.json({ erro: 'Confira os campos destacados.', campos: { servicoIds: 'Use só serviços cadastrados nesta seção.' } }, 400);
+    // 6.98.5: a escala aceita os serviços da unidade e os de cima (na árvore, sem o encobrimento: o id já gravado continua valendo)
+    if ((await naArvore(dep.banco, 'servico', acesso.unidadeId, ids)).size !== new Set(ids).size) {
+      return c.json({ erro: 'Confira os campos destacados.', campos: { servicoIds: 'Use só serviços desta seção ou das unidades acima dela.' } }, 400);
     }
     const sai = await servicoComAlocacaoQueSai(dep.banco, id, ids);
     if (sai) return c.json({ erro: mensagemServicoComAlocacao(sai) }, 409);
@@ -323,12 +328,10 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const itens = corpo.dados.itens;
     const { faixas } = await faixasDaEscala(dep.banco, (await servicosDaEscala(dep.banco, id)).map((s) => s.id));
     const existentes = new Set(faixas.map((f) => `${f.inicio}|${f.fim}`));
-    const daUnidade = new Set(
-      (await dep.banco.query<{ id: string }>('select id from guarnicao where unidade_id = $1 and id = any($2)', [acesso.unidadeId, itens.map((i) => i.guarnicaoId)])).rows.map((g) => g.id),
-    );
+    const daArvore = await naArvore(dep.banco, 'guarnicao', acesso.unidadeId, itens.map((i) => i.guarnicaoId));
     const campos: Record<string, string> = {};
     itens.forEach((it, i) => {
-      if (!daUnidade.has(it.guarnicaoId)) campos[`itens.${i}.guarnicaoId`] = 'Use só guarnições cadastradas nesta seção.';
+      if (!daArvore.has(it.guarnicaoId)) campos[`itens.${i}.guarnicaoId`] = 'Use só guarnições desta seção ou das unidades acima dela.';
       else if (!existentes.has(`${it.inicio}|${it.fim}`)) campos[`itens.${i}.inicio`] = `A faixa ${textoFaixa(it.inicio, it.fim)} não existe nos serviços desta escala.`;
     });
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);

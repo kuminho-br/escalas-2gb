@@ -1,6 +1,7 @@
 // Meta de ativação no banco: a meta padrão (versões por data) e os dias diferentes (lista própria por dia).
 import type { DesfazerDesativacao, ItemDaMeta, MetaDoDia, VersaoDaMetaPadrao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
+import { naArvore } from '../cadastros/heranca.ts';
 import { acumular, escalar, JA_ESCALADO_NO_TURNO, Recusa, RecusaDaCota, remover, vagaTemLugar } from '../escala/alocacoes.ts';
 import { fraseDoDesfazerSemCota } from '../cadastros/cota-do-servico.ts';
 
@@ -10,8 +11,8 @@ export class DadosInvalidos extends Error {}
 /** Os ids que não são modelos desta seção (a mensagem do campo, ou null se está tudo certo). */
 export async function modelosForaDaSecao(c: Consulta, unidadeId: string, ids: string[]): Promise<string | null> {
   if (!ids.length) return null;
-  const { rows } = await c.query<{ n: number }>('select count(*)::int as n from guarnicao where unidade_id = $1 and id = any($2::uuid[])', [unidadeId, ids]);
-  return rows[0]!.n === new Set(ids).size ? null : 'Use modelos de guarnição desta seção.';
+  // 6.98.5: os modelos da seção e os de cima
+  return (await naArvore(c, 'guarnicao', unidadeId, ids)).size === new Set(ids).size ? null : 'Use modelos de guarnição desta seção ou das unidades acima dela.';
 }
 
 async function itensDaVersao(c: Consulta, tabela: 'meta_padrao_item' | 'meta_dia_item', coluna: 'versao_id' | 'meta_dia_id', pai: string): Promise<ItemDaMeta[]> {
@@ -145,7 +146,6 @@ const ESCALA_MUDOU = 'A escala mudou desde então. Não dá mais para desfazer.'
  */
 export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data: string, d: DesfazerDesativacao): Promise<void> {
   // tudo precisa ser desta seção e deste dia (antes de gravar qualquer coisa)
-  const contar = async (sql: string, ids: string[]) => (await tx.query<{ n: number }>(sql, [ids, unidadeId])).rows[0]!.n === ids.length;
   const unicos = (ids: string[]) => [...new Set(ids)];
   const escalas = unicos(d.alocacoes.map((a) => a.escalaId));
   const servicos = unicos(d.alocacoes.map((a) => a.servicoId));
@@ -174,8 +174,9 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
     d.alocacoes.every((a) => a.data === data && Boolean(a.guarnicaoId) === Boolean(a.funcaoId)) &&
     // a promovida só volta à vaga da guarnição desativada: o corpo não escolhe outra
     d.promovidas.every((x) => x.guarnicaoId === d.guarnicaoId) &&
-    (!escalas.length || (await contar('select count(*)::int as n from escala where id = any($1::uuid[]) and unidade_id = $2', escalas))) &&
-    (!servicos.length || (await contar('select count(*)::int as n from servico where id = any($1::uuid[]) and unidade_id = $2', servicos))) &&
+    // 6.98.5: a escala e o serviço lançados na seção podem ser os de cima (herdados)
+    (await naArvore(tx, 'escala', unidadeId, escalas)).size === new Set(escalas).size &&
+    (await naArvore(tx, 'servico', unidadeId, servicos)).size === new Set(servicos).size &&
     (await modelosForaDaSecao(tx, unidadeId, guarnicoes)) === null &&
     (await Promise.all(turnosDoServico.map(async (t) => (await tx.query('select 1 from turno where id = $1 and servico_id = $2', [t.split('|')[1], t.split('|')[0]])).rows.length === 1))).every(Boolean) &&
     !deForaDaSecaoOuDoDia;

@@ -15,7 +15,7 @@ import {
   type LinhaGuarnicao,
   type VersaoSalva,
 } from 'contratos';
-import { idsVisiveis } from './heranca.ts';
+import { idsVisiveis, unidadeQueLe } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -270,9 +270,14 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
 
   r.get('/guarnicoes/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await daGuarnicao(c, id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarFicha(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    if (!donaId) return c.json({ erro: 'Guarnição não encontrada.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarFicha(dep.banco, id))!, herdadoDe: leitor.herdadoDe });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {
