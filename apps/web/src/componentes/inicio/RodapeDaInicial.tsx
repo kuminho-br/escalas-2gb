@@ -1,0 +1,88 @@
+import { useQuery } from '@tanstack/react-query';
+import type { Endereco } from 'contratos';
+import { useId } from 'react';
+import { consultaRodape, consultaSaude } from '@/api/inicio';
+import type { Eu } from '@/api/eu';
+import { useSair } from '@/componentes/useSair';
+import { mascararCep } from '@/lib/militares';
+import { nomeDoPapel, papelNaUnidade } from '@/lib/papeis';
+import { cn } from '@/lib/utils';
+import { textoDaVersao } from '@/lib/versao';
+
+const EMERGENCIAS = [['193', 'Bombeiros'], ['192', 'SAMU'], ['190', 'Polícia Militar'], ['199', 'Defesa Civil']] as const;
+
+/** O endereço em até duas linhas, sem os campos vazios. */
+function linhasDoEndereco(e: Endereco): string[] {
+  const rua = [e.logradouro, e.numero, e.complemento, e.bairro].filter(Boolean).join(', ');
+  const cidade = [[e.cidade, e.uf].filter(Boolean).join('/'), e.cep ? `CEP ${mascararCep(e.cep)}` : ''].filter(Boolean).join(', ');
+  return [rua, cidade].filter(Boolean);
+}
+
+/**
+ * O rodapé da tela inicial (6.102.1): a faixa refletiva, a unidade de trabalho com o endereço que vale para ela, os telefones de emergência, a situação do
+ * sistema com a versão no ar, e quem entrou, com o Sair.
+ */
+export function RodapeDaInicial({ eu }: { eu: Eu }) {
+  const emergencia = useId();
+  const sistema = useId();
+  const rodape = useQuery(consultaRodape(eu.unidade.id)).data;
+  const saude = useQuery(consultaSaude);
+  const { sair, erroSair } = useSair();
+  const linhas = rodape?.endereco ? linhasDoEndereco(rodape.endereco) : [];
+  const situacao = saude.isPending ? { texto: 'Verificando o sistema', luz: 'bg-encaixe' } : saude.isError || !saude.data?.ok ? { texto: 'Instabilidade', luz: 'bg-falta' } : { texto: 'Tudo funcionando', luz: 'bg-ok' };
+  const nivel = papelNaUnidade(eu);
+  const quem = [nivel ? nomeDoPapel(nivel) : null, eu.unidade.caminho.at(-1)].filter(Boolean).join(', ');
+  const titulo = 'font-cond text-corpo font-semibold text-apagado';
+  return (
+    <footer data-rodape-da-inicial className="grid gap-5 pb-4">
+      <div aria-hidden className="faixa-refletiva h-1.5 rounded-full" />
+      <div className="grid gap-x-8 gap-y-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <img src="/brasao-cbmpe.png" alt="" className="w-11 flex-none" />
+          <div className="grid min-w-0 gap-1">
+            <b className="font-cond text-nome font-semibold">Sistema de Gestão - 2º GB</b>
+            {rodape && <p className="text-apoio text-apagado">{rodape.nome}</p>}
+            {linhas.length > 0 && (
+              <address className="text-apoio break-words text-apagado not-italic">
+                {linhas.map((l, i) => (
+                  <span key={l} className="block">
+                    {l}
+                    {i === linhas.length - 1 && rodape?.daUnidade ? ` (de ${rodape.daUnidade})` : ''}
+                  </span>
+                ))}
+              </address>
+            )}
+          </div>
+        </div>
+        <section aria-labelledby={emergencia} className="grid min-w-0 content-start gap-2">
+          <h2 id={emergencia} className={titulo}>Telefones de emergência</h2>
+          <ul className="grid grid-cols-4 gap-2">
+            {EMERGENCIAS.map(([numero, nome]) => (
+              <li key={numero} className="min-w-0">
+                <a href={`tel:${numero}`} className="grid min-h-11 content-start gap-0.5 rounded-controle hover:bg-passa">
+                  <b className={cn('font-numero text-placa font-bold tabular-nums', numero === '193' ? 'text-alerta' : 'text-tinta')}>{numero}</b>
+                  <span className="text-apoio text-apagado">{nome}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby={sistema} className="grid min-w-0 content-start gap-2">
+          <h2 id={sistema} className={titulo}>O sistema</h2>
+          <p className="flex items-center gap-2 text-apoio">
+            <span aria-hidden data-luz className={cn('size-2 flex-none rounded-full', situacao.luz)} />
+            {situacao.texto}
+          </p>
+          <p className="text-apoio text-apagado">{textoDaVersao(__VERSAO__)}</p>
+        </section>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-linha pt-2">
+        <p className="text-apoio text-apagado">{`Você entrou como ${eu.militar.postoGrad} ${eu.militar.nomeGuerra} (${quem}).`}</p>
+        <button type="button" onClick={() => void sair()} className="inline-flex min-h-[var(--altura-controle)] items-center rounded-xs text-apoio font-medium text-apagado underline underline-offset-4 hover:text-tinta">
+          Sair
+        </button>
+        {erroSair && <p role="alert" className="w-full text-apoio text-alerta">{erroSair}</p>}
+      </div>
+    </footer>
+  );
+}

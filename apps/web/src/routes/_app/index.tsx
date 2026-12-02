@@ -6,6 +6,7 @@ import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
+import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
 import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
 import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
@@ -96,6 +97,7 @@ function Inicio() {
       {/* dentro do Laboratório: as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
       {emLaboratorio && <div className="md:pt-6"><FerramentasEmTeste /></div>}
       </div>
+      <RodapeDaInicial eu={eu} />
       {/* a janela de publicar, editar e retirar um aviso (6.56): uma só, fora do painel */}
       {janelaDoAviso && (
         <JanelaDoAviso

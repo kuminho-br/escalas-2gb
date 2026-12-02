@@ -421,6 +421,11 @@
 .lampada {
   box-shadow: 0 0 8px 2px rgb(255 138 61 / 0.6);
 }
+/* A faixa refletiva que fecha a tela inicial (6.102.1): limão, prata e limão, parada. */
+.faixa-refletiva {
+  background: linear-gradient(180deg, var(--color-limao) 0 33%, var(--color-prata) 33% 67%, var(--color-limao) 67%);
+}
+
 /* A caixa de busca sobre a foto (6.102.1): clara nos dois temas, com o chanfro de 12 px; o anel do foco fica por fora, no quadro dela. */
 .caixa-de-busca {
   background: rgb(255 255 255 / 0.96);
