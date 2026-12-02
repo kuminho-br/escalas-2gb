@@ -1,57 +1,76 @@
 # Herança de configurações e travas por assunto
 
-01/12/2026 · em modelagem (estrutura) · CONCEPÇÃO · origem: usuário, via VALIDAÇÃO (itens 27 e 29 do pool da validação, 01/12/2026)
+01/12/2026 · modelada e pontos fechados; pronta para a PLANEJAMENTO elaborar o plano · CONCEPÇÃO · origem: usuário, via VALIDAÇÃO (itens 27 e 29 do pool da validação, 01/12/2026)
 
 ## A ideia
 
-Toda a configuração desce pela hierarquia de unidades: da corporação (CBMPE) até a seção. Serviços e turnos, escalas e guarnições passam a ser cadastrados no CBMPE, e as unidades de baixo os recebem. Cada unidade pode adaptar o que recebe. Por padrão, todo nível de baixo pode editar. A trava é a exceção, marcada por quem é dono do assunto.
+A configuração desce pela hierarquia de unidades: do CBMPE até a seção. Cada unidade pode adaptar o que recebe. Por padrão, quem está embaixo pode editar. A trava é a exceção, e é marcada por quem é dono do assunto, item a item ou no tema inteiro.
 
 ## Decisões do usuário (01/12/2026)
 
-1. Toda a configuração desce pela hierarquia, inclusive serviços e turnos, escalas e guarnições.
-2. A unidade de baixo pode adaptar o que recebe.
-3. Por padrão, todo nível de baixo pode editar. A trava é a exceção, marcada por quem é dono do assunto.
-4. A trava vale por **assunto** (Serviços e turnos, Escalas, Guarnições, Feriados, Equipes, Funções, Regras do processo…), em qualquer tela onde o assunto aparece, não só em Configurações. Travado embaixo: sem botões, com o aviso "Travado por <unidade>".
-5. **O que é do mês nunca desce nem trava:** Grade, Escala do mês, Efetivo, cotas, coleta do voluntariado, meta de ativação, permutas e pré-escala.
-6. **O tamanho do ciclo do Pronto é uma configuração do usuário,** e não mais um número fixo no código. Isso substitui a decisão de 26/11/2026 (ciclo fixo em 1×3, `equipes.md`) e a primeira versão desta (o ciclo acompanha o número de equipes).
-7. **Quem é dono e quem trava:** a trava é, por natureza, do nó hierárquico. O órgão assessor (abaixo na hierarquia, mas com a competência do assunto, ver `docs/superpowers/specs/2026-11-30-estrutura-e-competencias-design.md`) também é dono da configuração da sua área e pode marcar as travas da sua competência, em paralelo com o nó.
+1. A configuração desce pela hierarquia, inclusive serviços e turnos, escalas e guarnições, salvo o que é só de entrada periódica (ver 14).
+2. A unidade de baixo pode adaptar o que recebe. A adaptação é feita **item por item**: a 1ª SB muda só o horário do Pronto e continua recebendo de cima o que não mexeu.
+3. Por padrão, quem está embaixo pode editar. A trava é a exceção.
+4. A trava vale por **assunto**, em qualquer tela onde o assunto aparece, não só em Configurações. Travado embaixo: sem botões de edição e com o aviso "Travado por <unidade>".
+5. **O que é do mês nunca desce nem trava:** grade, escala do mês, efetivo, coleta do voluntariado, meta de ativação, permutas e pré-escala.
+6. **O tamanho do ciclo do Pronto é uma configuração do usuário,** e não mais um número fixo no código. Substitui a decisão de 26/11/2026 (ciclo fixo em 1×3) e a primeira versão desta ideia.
+7. **Quem é dono:** o nó hierárquico. O órgão assessor com a competência do assunto (ver `docs/superpowers/specs/2026-11-30-estrutura-e-competencias-design.md`) também é dono da configuração da sua área, e marca as travas dela em nome da unidade assessorada.
 8. **A adaptação cria a versão da unidade,** valendo dali em diante; nunca muda o item de cima nem as escalas já lançadas.
 9. **Trava depois de adaptação:** a adaptação fica guardada e não vale enquanto a trava estiver.
-10. **Equipes do Pronto:** a unidade cria a equipe a mais; para ficar com menos, desliga a equipe herdada só para si; a mudança conta da data de vigência, sem mexer no que já foi escalado.
-11. **Mudança no item de cima:** a unidade de cima decide, a cada mudança, se força a mudança nas de baixo ou se só as avisa.
-12. **O administrador fica acima da hierarquia:** é o superusuário, o "administrador de TI" materializado no sistema. Pode tudo, não é travado por ninguém e cuida dos catálogos únicos (tipos de afastamento, situações do militar, funções do militar, postos, tipos de unidade, Quem vê o quê), que não descem nem travam.
-13. **O motor da pré-escala muda:** deixa de ter quatro posições fixas e passa a usar o tamanho do ciclo configurado.
+10. **Equipes do Pronto:** a unidade cria uma equipe a mais; para ter menos, desliga a equipe herdada só para si. A mudança vale a partir da data de vigência, sem mexer no que já foi escalado.
+11. **Mudança no item de cima:** a unidade de cima decide, a cada mudança, se força nas de baixo ou só avisa.
+12. **O administrador fica acima da hierarquia:** é o superusuário, o "administrador de TI" materializado no sistema. Pode tudo, não é travado por ninguém e cuida dos catálogos únicos. Esses catálogos não descem nem travam.
+13. **O motor da pré-escala muda:** deixa de ter quatro posições fixas e usa o tamanho do ciclo configurado.
+14. **Os grupos (01/12, após a conferência com o usuário):**
+    - **Grupo A, configuração de verdade** (desce, gestor edita): serviços e turnos, guarnições, funções da guarnição, equipes, regras do processo, ajuda, endereço da unidade.
+    - **Grupo C que desce** (desce, auxiliar administrativo edita): escalas, feriados.
+    - **Grupo C que não desce** (cada unidade lança o seu, auxiliar administrativo edita): cotas, voluntariado, cronograma de instruções.
+15. **Duas travas por assunto:** uma no tema inteiro e outra em cada item. Tema travado: item novo já nasce travado. Item travado com tema livre: item novo nasce livre.
+16. **Com o tema travado, não há exceção solta por item.** Quem quer travar alguns e liberar outros trava item por item.
+17. **Quem tira uma trava:** quem a marcou ou alguém acima. A unidade de baixo nunca tira.
+18. **O auxiliar administrativo não trava** os dados do grupo C. Ele edita; travar é decisão de gestão, do gestor.
+19. **Mudança forçada sobre uma adaptação:** a adaptação fica guardada, sem valer. Se a trava sair, a unidade pode reativá-la.
+20. **Ciclo do Pronto diferente do número de equipes:** o sistema só avisa. O escalante nunca é bloqueado.
+21. **O gestor pode dar poderes de gestor a um auxiliar administrativo,** com data de início e fim opcional, como os níveis de acesso. Vale fora da herança. O desenho final é do DOMÍNIO.
+22. **Permuta ganha o campo "número SEI do documento",** opcional. Muita permuta é lançada antes de o documento existir. Vale fora da herança.
+
+## Como o assessor age (decisão 7, com a consequência que eu tirei)
+
+Quando a unidade assessora com a competência trava, destrava ou configura algo, ela age **em nome da unidade assessorada**. A trava pertence à unidade dona, e o registro guarda quem a marcou de fato (o assessor). Por isso a trava é uma só por tema ou item, e não duas. Minha consequência: quem tira é a unidade dona ou alguém acima, como na decisão 17.
 
 ## Como está hoje
 
 Conferido na `main`:
 
-- **Já desce**, e a unidade vê o de cima e pode ter o seu: regras do processo (`cadastros/configuracoes.ts`, parâmetro próprio, herdado ou padrão), feriados, equipes, funções da guarnição, textos de ajuda, endereço da unidade e instruções.
-- **Não desce** (filtro por `unidade_id`): serviços e turnos, escalas, guarnições e modelos, e cotas.
+- **Já desce**, com parâmetro próprio, herdado ou padrão: regras do processo (`cadastros/configuracoes.ts`), feriados, equipes, funções da guarnição, textos de ajuda, endereço da unidade e instruções.
+- **Não desce** (filtro por `unidade_id`): serviços e turnos, escalas, guarnições e modelos, e cotas. Pelas decisões 1 e 14, serviços, turnos, escalas, guarnições e feriados passam a descer.
 - **Catálogos únicos do administrador:** tipos de afastamento, situações do militar, funções do militar, postos, tipos de unidade e "Quem vê o quê".
-- **Ciclo do Pronto:** a regra escrita é a RN-22 (`docs/negocio/regras/carga-expediente-choques.md`): a pré-escala segue o rodízio das equipes do ciclo (Alfa, Bravo, Charlie, Delta). O número 4 fica no código, não na regra: `pacotes/dominio/src/pre-escala.ts` (o módulo 4, nas linhas 29 e 91) e `pacotes/dominio/src/equipes.ts` (a posição de 1 a 4). Com a decisão 6, a RN-22 muda.
+- **Ciclo do Pronto:** a regra escrita é a RN-22 (`docs/negocio/regras/carga-expediente-choques.md`), com rodízio das equipes do ciclo. O número 4 fica no código: `pacotes/dominio/src/pre-escala.ts` (linhas 29 e 91) e `pacotes/dominio/src/equipes.ts`. Com a decisão 6, a RN-22 muda.
 
 ## O modelo
 
 Só entidades, colunas e relações. Nomes provisórios.
 
-- **Assunto** (catálogo fixo do sistema): código, nome. Cada configuração pertence a um assunto; a trava se marca por assunto.
-- **Item de configuração:** unidade dona, assunto, o conteúdo (serviço, turno, escala, guarnição etc.), ativo. A unidade dona é quem cadastrou.
+- **Assunto** (catálogo fixo do sistema): código, nome, grupo (A, C que desce ou C que não desce). Lista atual: Serviços e turnos, Guarnições, Funções da guarnição, Equipes, Regras do processo, Ajuda, Endereço da unidade (grupo A); Escalas e Feriados (C que desce); Cotas, Voluntariado e Cronograma de instruções (C que não desce).
+- **Tema de configuração:** o assunto dentro da unidade dona, e a trava do tema, quando houver.
+- **Item de configuração:** unidade dona, assunto, conteúdo (serviço, turno, escala, guarnição etc.), ativo, trava própria (sim ou não). O item nasce travado se o tema estiver travado.
 - **Herança:** o item de cima aparece embaixo como referência, não como cópia. Só a adaptação cria uma linha própria.
 - **Adaptação** (a versão da unidade): unidade, item de origem, conteúdo próprio, vigência a partir de uma data, guardada (sim quando uma trava ou uma mudança forçada a suspende).
 - **Mudança de cima:** item, nova versão, modo (forçar ou avisar), quem mudou e quando. **Aviso de mudança:** a unidade de baixo que tem adaptação, a mudança, lido ou não.
-- **Trava:** assunto, unidade que travou (o nó ou o órgão assessor com a competência), alcance (o que está abaixo do nó, ou o alcance da competência), quem marcou e quando, ativa.
-- **Ciclo do Pronto:** unidade, tamanho do ciclo, vigência a partir de uma data. Assunto: Equipes. Herda e trava como os outros.
-- **Administrador:** não entra na herança nem nas travas; os catálogos únicos continuam dele.
+- **Trava:** assunto, tema ou item (um dos dois), unidade dona, quem marcou de fato (o assessor, se for o caso), quando, ativa.
+- **Ciclo do Pronto:** unidade, tamanho do ciclo, vigência a partir de uma data. Assunto: Equipes.
+- **Gestor delegado:** pessoa, unidade, quem concedeu, data de início, data de fim (opcional). Fora da herança.
+- **Administrador:** não entra na herança nem nas travas.
 
-## Pontos em aberto
+## Pontos fechados
 
-1. **A lista fechada de assuntos.** A decisão 4 termina em "…": falta dizer quais são todos os assuntos, um por um. Proposta abaixo, a confirmar.
-2. **Adaptação por item ou por assunto:** a modelar com o usuário.
-3. **Ciclo e número de equipes:** se o ciclo é 5 e a unidade tem 4 equipes do Pronto, o sistema só avisa, ou exige que os dois batam?
-4. **Duas travas no mesmo assunto** (a do nó e a do assessor): quem pode tirar cada uma.
-5. **Mudança forçada sobre uma adaptação:** a adaptação fica guardada (como na trava) ou é apagada?
+Todos os pontos que estavam em aberto foram decididos em 01/12/2026: a lista de assuntos (decisão 14), a adaptação por item (decisão 2), o ciclo versus o número de equipes (decisão 20), quem tira a trava (decisão 17) e a adaptação sob mudança forçada (decisão 19).
+
+## Para o DOMÍNIO
+
+- Os níveis de acesso precisam aceitar o gestor delegado (decisão 21).
+- O conceito de unidade assessora em nome da unidade dona precisa constar da ontologia da estrutura organizacional.
 
 ## Para o Laboratório
 
-Não se aplica como ferramenta nova. Mas a adaptação e a trava se testam no espelho, com usuários de cada nível, o que dá um bom caso para a validação.
+Não se aplica como ferramenta nova. A adaptação e a trava se testam no espelho, com usuários de cada nível, o que dá um bom caso para a validação.
