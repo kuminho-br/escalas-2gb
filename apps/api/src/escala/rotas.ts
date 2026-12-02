@@ -275,6 +275,13 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!unidadeId) return c.json({ erro: NAO_DA_PARA_DESFAZER }, 409);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
+    // 6.98.4: a remoção que volta pode ser de outra unidade (a resolução tirou de uma unidade abaixo): quem desfaz precisa do nível de acesso nela também
+    if (corpo.dados.remocaoId) {
+      const daRemocao = await unidadeDoRegistro(dep.banco, 'remocao', corpo.dados.remocaoId);
+      if (!daRemocao) return c.json({ erro: NAO_DA_PARA_DESFAZER }, 409);
+      const semNivel = await exigirPapel(c, daRemocao, CADASTRO);
+      if (semNivel) return semNivel;
+    }
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), async (t) => [...(await tocadoDaAlocacao(t, corpo.dados.alocacaoId)), ...(corpo.dados.remocaoId ? await tocadoDaRemocao(t, corpo.dados.remocaoId) : [])], corpo.dados.justificativa, () => desfazerResolucao(tx, corpo.dados)));
       return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));

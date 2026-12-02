@@ -199,3 +199,53 @@ describe('a visualização pela unidade do mês (6.98.4)', () => {
     expect((await api.pedir('semPapel', 'GET', `/api/visualizacao/escalas/${escala}/mes/${mes}?unidade=${gb3}`)).status).toBe(400);
   });
 });
+
+describe('achados da revisão (6.98.4): a seção não mexe na linha da dona', () => {
+  let guarnicao: string;
+  let funcao: string;
+  const secao = () => `unidade=${api.ids.secao}`;
+  const daDona = (nome: string, d: string, extra: Record<string, unknown> = {}) =>
+    inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, unidade_id: api.ids.gb, servico_id: servico, turno_id: turno, data: d, origem: 'pre_escala', ...extra });
+
+  beforeAll(async () => {
+    funcao = (await (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Combatente E68' })).json()).id as string;
+    const g = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'ABT E68', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 3, cnhExigida: null }] } });
+    guarnicao = (await g.json()).id as string;
+    expect((await api.pedir('gestorGb', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicao, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  });
+
+  it('quem a dona pôs no turno sem guarnição não é movido pela seção: "já escalado", e a linha da dona fica como estava', async () => {
+    const dela = await daDona('SECAO1', dia(25));
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar.SECAO1, data: dia(25), turnoId: turno, guarnicaoId: guarnicao, funcaoId: funcao });
+    expect(r.status).toBe(409);
+    const { rows } = await api.banco.query<{ guarnicao_id: string | null; unidade_id: string }>('select guarnicao_id, unidade_id from alocacao where id = $1', [dela]);
+    expect(rows).toEqual([{ guarnicao_id: null, unidade_id: api.ids.gb }]);
+    const cand = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?${secao()}&data=${dia(25)}&inicio=08:00&fim=20:00&guarnicaoId=${guarnicao}&funcaoId=${funcao}`);
+    expect(((await cand.json()) as { aptos: { nomeGuerra: string }[] }).aptos.map((a) => a.nomeGuerra)).not.toContain('SECAO1');
+  });
+
+  it('quem está numa vaga da dona não aparece em "acumular" na seção', async () => {
+    await daDona('SECAO2', dia(26), { guarnicao_id: guarnicao, funcao_id: funcao });
+    const outra = (await (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Chefe E68' })).json()).id as string;
+    expect((await api.pedir('gestorGb', 'PUT', `/api/guarnicoes/${guarnicao}/versoes/${mes}`, { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 3, cnhExigida: null }, { funcaoId: outra, minimo: 0, maximo: 2, cnhExigida: null }] })).status).toBe(200);
+    const cand = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?${secao()}&data=${dia(26)}&inicio=08:00&fim=20:00&guarnicaoId=${guarnicao}&funcaoId=${outra}`);
+    expect(cand.status).toBe(200);
+    expect(((await cand.json()) as { acumular: { nomeGuerra: string }[] }).acumular.map((a) => a.nomeGuerra)).not.toContain('SECAO2');
+  });
+
+  it('a "Minha escala" não mistura na guarnição quem é de outra unidade', async () => {
+    await daDona('DOGB', dia(27), { guarnicao_id: guarnicao, funcao_id: funcao });
+    await inserir(api.banco, 'alocacao', { militar_id: p.gestorSecao.militarId, escala_id: escala, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data: dia(27), guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    const minha = (await (await p.gestorSecao.pedir('GET', `/api/eu/escala/${mes}`)).json()) as { servicos: { data: string; composicao: { nomeGuerra: string }[] }[] };
+    expect(minha.servicos.find((x) => x.data === dia(27))!.composicao.map((c) => c.nomeGuerra)).toEqual(['GESTORSECAO68']);
+  });
+
+  it('o "Desfazer" da resolução não devolve a remoção de outra unidade', async () => {
+    const remocao = await inserir(api.banco, 'remocao', { militar_id: militar.DOGB, escala_id: escala, unidade_id: api.ids.gb, servico_id: servico, turno_id: turno, data: dia(28), devolvivel: true });
+    const minha = await inserir(api.banco, 'alocacao', { militar_id: militar.SECAO2, escala_id: escala, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data: dia(28), origem: 'manual' });
+    const r = await api.pedir('escalante', 'POST', '/api/resolucoes/desfazer', { alocacaoId: minha, remocaoId: remocao });
+    expect(r.status).toBe(403);
+    expect((await api.banco.query('select 1 from remocao where id = $1', [remocao])).rows).toHaveLength(1);
+    expect((await api.banco.query('select 1 from alocacao where id = $1', [minha])).rows).toHaveLength(1);
+  });
+});

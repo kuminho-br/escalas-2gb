@@ -97,10 +97,11 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
     if (n >= funcaoDaVaga.maximo) throw new Recusa(`A função ${funcaoDaVaga.funcao} já está completa nesta guarnição.`);
   }
   const igual = (
-    await tx.query<{ id: string; escala_id: string | null; guarnicao_id: string | null }>('select id, escala_id, guarnicao_id from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [d.militarId, d.data, turno.servico_id, d.turnoId])
+    await tx.query<{ id: string; escala_id: string | null; unidade_id: string; guarnicao_id: string | null }>('select id, escala_id, unidade_id, guarnicao_id from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [d.militarId, d.data, turno.servico_id, d.turnoId])
   ).rows[0];
   // quem a pré-escala pôs neste turno desta escala sem guarnição (6.40) é movido para a vaga; qualquer outro caso é "já escalado"
-  const mover = igual && igual.escala_id === escalaId && igual.guarnicao_id === null && d.guarnicaoId !== null ? igual : null;
+  // 6.98.4: só se move a linha desta unidade: a que a dona (ou outra unidade) pôs no turno não é desta, e escolhê-lo aqui é "já escalado"
+  const mover = igual && igual.escala_id === escalaId && igual.unidade_id === unidadeId && igual.guarnicao_id === null && d.guarnicaoId !== null ? igual : null;
   if (igual && !mover) throw new Recusa(JA_ESCALADO_NO_TURNO);
   const motivo = await motivoDeFora(tx, { escalaId, unidadeId, data: d.data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: d.guarnicaoId, funcaoId: d.funcaoId, militarId: d.militarId, turnoId: d.turnoId, tirarDoExpediente: opcoes.tirarDoExpediente, ignorarAfastamento: d.mesmoAfastado });
   // só o voluntariado pode ser contornado: o escalante combina direto com o militar; as demais regras continuam recusando

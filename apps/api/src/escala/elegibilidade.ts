@@ -158,7 +158,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     // quem já está neste horário: "Já escalado". Exceção (6.40): numa vaga de guarnição, quem a pré-escala pôs neste turno desta escala sem guarnição não é "já escalado": é candidato,
     // e escolhê-lo MOVE a alocação dele para a vaga (ela não conta como choque consigo mesma)
     const mesmoHorario = dele.filter((a) => a.data === v.data && a.inicio === v.inicio && a.fim === v.fim);
-    const movivel = v.guarnicaoId !== null && mesmoHorario.length > 0 && mesmoHorario.every((a) => a.escalaId === v.escalaId && a.guarnicaoId === null);
+    const movivel = v.guarnicaoId !== null && mesmoHorario.length > 0 && mesmoHorario.every((a) => a.escalaId === v.escalaId && a.unidadeId === v.unidadeId && a.guarnicaoId === null);
     if (mesmoHorario.length && !movivel) return pronto(JA_ESCALADO);
     noTurno = movivel ? mesmoHorario[0] : undefined;
     const existentes: AlocChoque[] = dele.filter((a) => !movivel || !mesmoHorario.includes(a)).map((a) => ({ mat: m.id, dia: a.data, turno: a.letra, servico: a.servico }));
@@ -237,8 +237,8 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   const doFaixa = (
     await c.query<{ id: string; militar_id: string; guarnicao_id: string; funcao_id: string }>(
       `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
-        where a.escala_id = $1 and a.data = $2::date and t.inicio = $3::time and t.fim = $4::time and a.guarnicao_id is not null and a.funcao_id is not null`,
-      [v.escalaId, v.data, v.inicio, v.fim],
+        where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and t.inicio = $3::time and t.fim = $4::time and a.guarnicao_id is not null and a.funcao_id is not null`,
+      [v.escalaId, v.data, v.inicio, v.fim, v.unidadeId],
     )
   ).rows;
   if (!doFaixa.length) return [];

@@ -78,13 +78,13 @@ async function comComposicao(banco: Banco, militarId: string, rows: LinhaDoServi
             `select * from (
                select p.sigla as patente, m.nome_guerra, f.nome as funcao, m.id as militar_id
                  from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join funcao f on f.id = a.funcao_id
-                where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and a.guarnicao_id = $4
+                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and a.guarnicao_id = $4
                union all
                select p.sigla, m.nome_guerra, f.nome, m.id
                  from alocacao_acumulo y join alocacao a on a.id = y.alocacao_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join funcao f on f.id = y.funcao_id
-                where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and y.guarnicao_id = $4
+                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and y.guarnicao_id = $4
              ) todos order by nome_guerra, funcao`,
-            [x.escala_id, x.data, x.turno_id, x.guarnicao_id],
+            [x.escala_id, x.data, x.turno_id, x.guarnicao_id, x.unidade_id],
           )
         ).rows.map((o) => ({ patente: o.patente, nomeGuerra: o.nome_guerra, funcao: o.funcao, eu: o.militar_id === militarId }))
       : [];
