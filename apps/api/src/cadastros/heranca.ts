@@ -41,13 +41,16 @@ const ATIVO: Record<Herdavel, string> = {
   guarnicao: 'coalesce((select v.ativa from guarnicao_versao v where v.guarnicao_id = x.id and v.vigencia_desde <= $2::date order by v.vigencia_desde desc limit 1), false)',
 };
 
-/** Os itens da unidade e das unidades acima dela. `mes` ('aaaa-mm') só vale na guarnição; o padrão é o mês de hoje. */
-export async function candidatos(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string): Promise<Candidato[]> {
+/**
+ * Os itens da unidade e das unidades acima dela. `mes` ('aaaa-mm') só vale na guarnição; o padrão é o mês de hoje. `junto` traz outras colunas na mesma consulta (o item é `x`); com uma junção que
+ * repete o item (uma linha por turno), use `left join`, para o item sem linhas continuar entrando no encobrimento.
+ */
+export async function candidatos<E = unknown>(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string, junto?: { colunas: string; juncao?: string; ordem?: string }): Promise<(Candidato & E)[]> {
   const params: unknown[] = [unidadeId];
   if (tipo === 'guarnicao') params.push(mesParaData(mes ?? hojeRecife().slice(0, 7)));
-  const { rows } = await c.query<Candidato>(
-    `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe"
-       from ${tipo} x join unidade un on un.id = x.unidade_id join unidade alvo on alvo.id = $1 where un.caminho @> alvo.caminho`,
+  const { rows } = await c.query<Candidato & E>(
+    `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe"${junto ? `, ${junto.colunas}` : ''}
+       from ${tipo} x join unidade un on un.id = x.unidade_id join unidade alvo on alvo.id = $1 ${junto?.juncao ?? ''} where un.caminho @> alvo.caminho${junto?.ordem ? ` order by ${junto.ordem}` : ''}`,
     params,
   );
   return rows;
@@ -60,12 +63,23 @@ export async function idsVisiveis(c: Consulta, tipo: Herdavel, unidadeId: string
 
 /**
  * Para as leituras do mês que escolhem um item pelo nome (horários, Expediente, blocos, escalas oferecidas): o que a unidade enxerga, menos o próprio inativo quando há um de mesmo nome ativo
- * (o próprio inativo não encobre: vale o de cima).
+ * (o próprio inativo não encobre: vale o de cima). As linhas podem repetir o item (uma por turno): ficam todas as dos itens lidos.
  */
-export async function idsParaLeitura(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string): Promise<string[]> {
-  const vistos = encobrir(await candidatos(c, tipo, unidadeId, mes));
+export function paraLeitura<T extends Candidato>(linhas: T[]): T[] {
+  const vistos = encobrir([...new Map(linhas.map((l) => [l.id, l])).values()]);
   const comAtivo = new Set(vistos.filter((x) => x.ativo).map((x) => normalizar(x.nome)));
-  return vistos.filter((x) => x.ativo || !comAtivo.has(normalizar(x.nome))).map((x) => x.id);
+  const lidos = new Set(vistos.filter((x) => x.ativo || !comAtivo.has(normalizar(x.nome))).map((x) => x.id));
+  return linhas.filter((l) => lidos.has(l.id));
+}
+
+export async function idsParaLeitura(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string): Promise<string[]> {
+  return paraLeitura(await candidatos(c, tipo, unidadeId, mes)).map((x) => x.id);
+}
+
+/** As escalas de pré-escala ativas que a unidade lê (as dela e as que descem), por nome, numa consulta só (o painel do dia tem um teto de consultas). */
+export async function escalasParaLeitura(c: Consulta, unidadeId: string): Promise<{ id: string; nome: string }[]> {
+  const todas = await candidatos<{ distribuicao: string }>(c, 'escala', unidadeId, undefined, { colunas: 'x.distribuicao', ordem: 'x.nome' });
+  return paraLeitura(todas).filter((e) => e.ativo && e.distribuicao === 'pre_escala').map(({ id, nome }) => ({ id, nome }));
 }
 
 /** Os ids cuja dona é a unidade ou uma de cima, SEM o encobrimento: um id já gravado numa composição continua valendo. */

@@ -1,7 +1,7 @@
 // O painel do dia da Grade geral: como o militar está num dia (afastamento, horários marcados, serviços, choques) e onde ele pode
 // entrar ("Adicionar serviço neste dia"), em todas as escalas ativas da seção.
 import type { OpcaoDeServico, PainelDoDia, ServicoNoDia } from 'contratos';
-import { idsParaLeitura } from '../cadastros/heranca.ts';
+import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { textoFaixa, tipoDoServicoFixo } from 'contratos';
 import { cnhParaEscala, detectarChoques, unirFaixas, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -165,7 +165,7 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
 
 /** "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"). */
 async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
-  const escalas = (await c.query<{ id: string; nome: string }>("select id, nome from escala where id = any($1::uuid[]) and ativa and distribuicao = 'pre_escala' order by nome", [await idsParaLeitura(c, 'escala', unidadeId)])).rows;
+  const escalas = await escalasParaLeitura(c, unidadeId);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
   for (const e of escalas) {

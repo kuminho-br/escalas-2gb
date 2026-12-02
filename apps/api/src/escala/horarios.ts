@@ -1,6 +1,6 @@
 // Os horários dos turnos da seção, na forma que o motor de choques recebe (chave "serviço|letra"), e o tipo de cada serviço.
 // Usado pela lista "Escolher militar" (elegibilidade) e pela Grade geral.
-import { idsParaLeitura } from '../cadastros/heranca.ts';
+import { candidatos, paraLeitura } from '../cadastros/heranca.ts';
 import { montarHorarios, type Horarios } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
@@ -25,14 +25,12 @@ const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente
  * do serviço. O parâmetro da emenda vale pelo valor em vigor da unidade no mês `mes` ('aaaa-mm', o do serviço): o da própria unidade ou o herdado de cima.
  */
 export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
-  const doUnidade = (
-    await c.query<{ nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira_do_expediente: boolean }>(
-      `select s.nome, s.tipo, s.tira_do_expediente, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from turno t join servico s on s.id = t.servico_id where s.id = any($1::uuid[])`,
-      // 6.98.5: os serviços da unidade e os que descem
-      [await idsParaLeitura(c, 'servico', unidadeId)],
-    )
-  ).rows;
+  // 6.98.5: os serviços da unidade e os que descem, numa consulta só (o `left join` deixa o serviço sem turnos encobrir o de cima de mesmo nome)
+  const linhas = await candidatos<{ tipo: Tipo; letra: 'A' | 'B' | 'C' | null; inicio: string; fim: string; tira_do_expediente: boolean }>(c, 'servico', unidadeId, undefined, {
+    colunas: "x.tipo, x.tira_do_expediente, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim",
+    juncao: 'left join turno t on t.servico_id = x.id',
+  });
+  const doUnidade = paraLeitura(linhas).filter((t): t is typeof t & { letra: 'A' | 'B' | 'C' } => t.letra !== null);
   const horarios = montarHorarios(doUnidade.map((t) => ({ servico: t.nome, turno: t.letra, inicio: t.inicio, fim: t.fim }))).porChave;
   const tipos = Object.fromEntries(doUnidade.map((t) => [t.nome, NOME_DO_TIPO[t.tipo]]));
   const tiramDoExpediente = [...new Set(doUnidade.filter((t) => t.tira_do_expediente).map((t) => t.nome))];

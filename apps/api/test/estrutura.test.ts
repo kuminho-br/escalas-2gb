@@ -267,7 +267,7 @@ describe('renomear e mover', () => {
     const e: EfeitoDeMover = await r.json();
     expect(e.passamAAlcancar).toEqual([{ nome: 'SD LATERAL', papel: 'gestor', unidadeSigla: 'DivOp' }]);
     expect(e.deixamDeAlcancar).toEqual([]);
-    expect(e.passaAHerdar).toEqual([{ unidadeSigla: 'DivOp', parametros: 0, feriados: 1, funcoes: 0 }]);
+    expect(e.passaAHerdar).toEqual([{ unidadeSigla: 'DivOp', parametros: 0, feriados: 1, funcoes: 0, servicos: 0, guarnicoes: 0, escalas: 0 }]);
     expect(e.deixaDeHerdar).toEqual([]);
     await nova('EFEITO-F', divOp);
     expect((await (await efeito(mover, divOp)).json()).irmasNovas).toContain('EFEITO-F');
