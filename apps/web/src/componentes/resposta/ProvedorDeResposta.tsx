@@ -33,13 +33,14 @@ function AvisoNaTela({ aviso, aoFechar, aoDesfazer }: { aviso: AvisoNoAr; aoFech
       onBlur={() => setParado(false)}
       className={cn(
         'fixed bottom-4 left-1/2 z-60 flex min-h-11 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-controle py-1.5 pr-2 pl-4 text-corpo shadow-por-cima',
-        aviso.erro ? 'border border-alerta bg-superficie text-tinta' : 'bg-tinta text-white',
+        // a cor do texto é a do fundo dos quadros: o contrário da tinta nos dois temas (na tela inicial, escura, a tinta é clara)
+        aviso.erro ? 'border border-alerta bg-superficie text-tinta' : 'bg-tinta text-superficie',
       )}
     >
       {aviso.erro && <CircleAlert aria-hidden className="size-5 shrink-0 text-alerta" strokeWidth={1.75} />}
       <span className="min-w-0">{aviso.texto}</span>
       {!aviso.erro && aviso.desfazer && (
-        <button type="button" onClick={aoDesfazer} className="min-h-9 shrink-0 rounded-controle px-3 font-medium underline underline-offset-2 hover:bg-white/10 focus-visible:outline-white">
+        <button type="button" onClick={aoDesfazer} className="min-h-9 shrink-0 rounded-controle px-3 font-medium underline underline-offset-2 hover:bg-superficie/10 focus-visible:outline-superficie">
           Desfazer
         </button>
       )}

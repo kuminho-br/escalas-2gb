@@ -118,6 +118,15 @@ describe('as placas', () => {
     expect(acesa!.querySelector('[data-lampada]')!.className).toMatch(/motion-safe:animate-lampada/);
   });
 
+  it('a placa de uma escala em prévia diz que é prévia; a publicada, não', async () => {
+    const secao = await desenhar([servico('2026-11-26', { estado: 'previa' }), servico('2026-11-27')]);
+    const [previa, publicada] = within(secao).getAllByRole('listitem');
+    expect(within(previa!).getByText('Em prévia')).toBeInTheDocument();
+    expect(within(previa!).getByText('quinta, 26, Pronto, das 7h às 19h, em prévia, pode mudar')).toBeInTheDocument();
+    expect(within(publicada!).queryByText('Em prévia')).toBeNull();
+    expect(within(publicada!).getByText('sexta, 27, Pronto, das 7h às 19h')).toBeInTheDocument();
+  });
+
   it('a faixa leva para a minha escala', async () => {
     const secao = await desenhar([servico('2026-11-26')]);
     expect(within(secao).getByRole('link', { name: 'Ver a minha escala' })).toHaveAttribute('href', '/minha-escala');

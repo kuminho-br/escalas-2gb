@@ -33,7 +33,7 @@ export function FerramentasEmTeste() {
             <li key={f.id} data-situacao={f.situacao} className={`grid gap-2 rounded-controle border border-linha bg-superficie p-3 md:p-4 ${ativa ? '' : 'text-apagado'}`}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <b className="font-cond text-nome leading-6 font-semibold">{f.nome}</b>
-                <span className={`rounded-controle border px-1.5 text-apoio ${ativa ? 'border-laboratorio text-laboratorio' : 'border-linha'}`}>{SITUACAO[f.situacao]}</span>
+                <span className={`rounded-controle border px-1.5 text-apoio ${ativa ? 'border-laboratorio-texto text-laboratorio-texto' : 'border-linha'}`}>{SITUACAO[f.situacao]}</span>
               </div>
               <p className="text-corpo"><span className="font-medium">O que testar: </span>{f.oQueTestar}</p>
               {ativa && (
