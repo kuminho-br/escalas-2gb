@@ -86,7 +86,7 @@ export async function editarPeriodo(tx: Consulta, usuarioId: string, militarId: 
   if (noDestino) throw new RecusaDaAlteracao(noDestino);
   // a equipe: da unidade da lotação ou de cima, ativa e combinando com a jornada (6.64); só se confere quando a equipe, a jornada ou a unidade do período mudam
   if (d.equipeId && (d.equipeId !== p.equipe_id || d.jornada !== p.jornada || d.unidadeId !== p.unidade_id)) {
-    const recusaDaEquipe = await recusaDaEquipeNoRastreio(tx, d.equipeId, d.unidadeId, d.jornada);
+    const recusaDaEquipe = await recusaDaEquipeNoRastreio(tx, d.equipeId, d.unidadeId, d.jornada, d.desde);
     if (recusaDaEquipe) throw recusa('equipe', recusaDaEquipe, 400, 'equipeId');
   }
   const situacaoId = d.situacaoId ?? p.situacao_id;

@@ -12,7 +12,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
  * Chaves editáveis. Saíram: SECAO_PADRAO (o seletor de unidade substitui), LINHAS_POR_MILITAR
  * (espaço da grade na planilha; não se aplica ao sistema novo) e ADM_CUMPRE_CARGA (6.37: o choque de horário vale para todos, sem configuração).
  */
-export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMITIR_PJES_ANTES_DO_PRONTO', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'PERMUTA_PRECISA_ACEITE'];
+export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMITIR_PJES_ANTES_DO_PRONTO', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'PERMUTA_PRECISA_ACEITE', 'CICLO_DO_PRONTO_EQUIPES'];
 const DEFINICOES: DefParametro[] = [...PARAM_CATALOGO, ...PARAM_SISTEMA_NOVO].filter((d) => CHAVES_SISTEMA.includes(d.chave));
 
 const ordenarPorNome = <T extends { nome: string }>(l: T[]) => l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

@@ -1,10 +1,11 @@
-import type { Equipe } from 'contratos';
+import { mesPorExtenso, somarMeses, type Equipe, type Parametro } from 'contratos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
+import { mesAtual } from '@/lib/meses';
 import { esquecerUnidadeDaAba, guardarUnidade } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -53,7 +54,9 @@ describe('a aba Equipes das Configurações (6.64)', () => {
   it('o gestor não tem botão de mudar nas herdadas, só nas da própria unidade', async () => {
     api(GESTOR, [...PADRAO, DO_GB]);
     await abrirAba();
-    expect(within(linha('Pronto', 'Alfa')).queryByRole('button')).toBeNull();
+    // renomear e excluir só nas dela; nas herdadas do Pronto o gestor só liga e desliga (6.98.1)
+    expect(within(linha('Pronto', 'Alfa')).queryByRole('button', { name: /Renomear|Excluir|Reativar/ })).toBeNull();
+    expect(within(linha('Pronto', 'Alfa')).getByRole('button', { name: 'Desligar Alfa nesta unidade' })).toBeInTheDocument();
     expect(within(linha('ADM', 'ADM')).queryByRole('button')).toBeNull();
     expect(within(linha('ADM', 'Plantão do GB')).getByRole('button', { name: 'Renomear Plantão do GB' })).toBeInTheDocument();
     expect(within(linha('ADM', 'Plantão do GB')).getByRole('button', { name: 'Excluir Plantão do GB' })).toBeInTheDocument();
@@ -71,26 +74,26 @@ describe('a aba Equipes das Configurações (6.64)', () => {
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/equipes/e1')).toEqual({ nome: 'Equipe 1' }));
   });
 
-  it('o gestor cria uma equipe do ADM (campo de nome, sem escolha de tipo); o POST leva tipo adm', async () => {
+  it('o gestor cria uma equipe do ADM (o tipo vem ADM); o POST leva tipo adm', async () => {
     const f = api(GESTOR, [...PADRAO], { 'POST /api/unidades/u-gb/equipes': { status: 201, corpo: DO_GB } });
     await abrirAba();
-    expect(screen.queryByRole('combobox', { name: /tipo/i })).toBeNull();
-    await userEvent.type(screen.getByLabelText('Nova equipe do ADM'), 'Plantão do GB');
+    expect(screen.getByRole('combobox', { name: 'Tipo da nova equipe' })).toHaveValue('adm');
+    await userEvent.type(screen.getByLabelText('Nome da nova equipe'), 'Plantão do GB');
     await userEvent.click(screen.getByRole('button', { name: 'Incluir' }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-gb/equipes')).toEqual({ nome: 'Plantão do GB', tipo: 'adm' }));
     await waitFor(() => expect(chamadasA(f, ROTA)).toBe(2));
-    expect(screen.getByLabelText('Nova equipe do ADM')).toHaveValue('');
+    expect(screen.getByLabelText('Nome da nova equipe')).toHaveValue('');
   });
 
   it('o nome repetido aparece junto do campo, com a frase fixa e o que foi digitado', async () => {
     api(GESTOR, [...PADRAO], { 'POST /api/unidades/u-gb/equipes': { status: 409, corpo: { erro: 'Já existe uma equipe com esse nome.', campos: { nome: 'Já existe uma equipe com esse nome.' } } } });
     await abrirAba();
-    await userEvent.type(screen.getByLabelText('Nova equipe do ADM'), 'alfa');
+    await userEvent.type(screen.getByLabelText('Nome da nova equipe'), 'alfa');
     await userEvent.click(screen.getByRole('button', { name: 'Incluir' }));
     const erro = await screen.findByRole('alert');
     expect(erro).toHaveTextContent('Já existe uma equipe com esse nome.');
-    expect(screen.getByLabelText('Nova equipe do ADM')).toHaveAccessibleDescription('Já existe uma equipe com esse nome.');
-    expect(screen.getByLabelText('Nova equipe do ADM')).toHaveValue('alfa');
+    expect(screen.getByLabelText('Nome da nova equipe')).toHaveAccessibleDescription('Já existe uma equipe com esse nome.');
+    expect(screen.getByLabelText('Nome da nova equipe')).toHaveValue('alfa');
   });
 
   it('excluir uma sem uso a tira; uma já usada fica desativada, e a tela diz "A equipe já foi usada; ela foi desativada em vez de apagada."', async () => {
@@ -143,8 +146,174 @@ describe('a aba Equipes das Configurações (6.64)', () => {
   it('o auxiliar vê a lista e não tem como criar nem mudar', async () => {
     api(AUXILIAR, [...PADRAO, DO_GB]);
     await abrirAba();
-    expect(screen.queryByLabelText('Nova equipe do ADM')).toBeNull();
+    expect(screen.queryByLabelText('Nome da nova equipe')).toBeNull();
     expect(within(linha('ADM', 'Plantão do GB')).queryByRole('button')).toBeNull();
+  });
+});
+
+// 6.98.1: o ciclo do Pronto é regra da unidade; a unidade cria uma equipe do Pronto a mais e desliga, só para si, uma herdada
+const CICLO = (valor: number, p: Partial<Parametro> = {}): Parametro => ({
+  chave: 'CICLO_DO_PRONTO_EQUIPES', rotulo: 'Equipes no ciclo do Pronto', descricao: '', tipo: 'inteiro', valor, vigencia: '', normaReferencia: null, origem: 'padrao', unidadeSigla: null, historico: [], ...p,
+});
+const ROTA_PARAMETROS = 'GET /api/unidades/u-gb/parametros';
+const comCiclo = (eu: EuDaApi, equipes: Equipe[], parametro: Parametro, extra: Parameters<typeof simularApi>[0] = {}) => api(eu, equipes, { [ROTA_PARAMETROS]: { status: 200, corpo: [parametro] }, ...extra });
+const proximoMes = somarMeses(mesAtual(), 1);
+
+describe('o ciclo do Pronto na aba Equipes (6.98.1)', () => {
+  it('mostra o ciclo em vigor e a origem: o padrão do sistema, o da unidade e o de cima', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(4));
+    await abrirAba();
+    const campo = await screen.findByRole('group', { name: 'Equipes no ciclo do Pronto' });
+    expect(within(campo).getByText('4 equipes')).toBeInTheDocument();
+    expect(within(campo).getByText('padrão do sistema')).toBeInTheDocument();
+  });
+
+  it('a origem própria diz "desta unidade" e desde quando; a herdada diz de qual unidade', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(5, { origem: 'propria', vigencia: '2026-12', unidadeSigla: '2º GB' }));
+    await abrirAba();
+    const campo = await screen.findByRole('group', { name: 'Equipes no ciclo do Pronto' });
+    expect(within(campo).getByText('5 equipes')).toBeInTheDocument();
+    expect(within(campo).getByText(`desta unidade, desde ${mesPorExtenso('2026-12')}`)).toBeInTheDocument();
+  });
+
+  it('a regra herdada mostra a sigla da unidade de onde vem', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(6, { origem: 'herdada', vigencia: '2026-11', unidadeSigla: 'CBMPE' }));
+    await abrirAba();
+    expect(await screen.findByText(`de CBMPE, desde ${mesPorExtenso('2026-11')}`)).toBeInTheDocument();
+  });
+
+  it('avisa quando o ciclo não bate com as equipes do Pronto ativas, sem bloquear', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(5));
+    await abrirAba();
+    expect(await screen.findByText('O ciclo tem 5 equipes, mas a unidade tem 4. A pré-escala só escala as posições de 1 a 5.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Incluir' })).toBeInTheDocument();
+  });
+
+  it('a equipe desligada na unidade não conta, e o ciclo que bate não leva aviso', async () => {
+    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: mesAtual() } : e)), CICLO(4));
+    await abrirAba();
+    expect(await screen.findByText('O ciclo tem 4 equipes, mas a unidade tem 3. A pré-escala só escala as posições de 1 a 4.')).toBeInTheDocument();
+  });
+
+  it('a equipe com o desligamento marcado para um mês que vem ainda conta nas equipes da unidade', async () => {
+    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: proximoMes } : e)), CICLO(4));
+    await abrirAba();
+    await screen.findByRole('group', { name: 'Equipes no ciclo do Pronto' });
+    expect(screen.queryByText(/O ciclo tem/)).toBeNull();
+  });
+
+  it('o desligamento feito por uma unidade de cima aparece com a sigla, sem botão de desligar nem de religar, e já não conta', async () => {
+    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDeCima: { unidadeSigla: 'DInter/1', desde: mesAtual() } } : e)), CICLO(4));
+    await abrirAba();
+    expect(await screen.findByText('O ciclo tem 4 equipes, mas a unidade tem 3. A pré-escala só escala as posições de 1 a 4.')).toBeInTheDocument();
+    const delta = linha('Pronto', 'Delta');
+    expect(within(delta).getByText(`Desligada em DInter/1 desde ${mesPorExtenso(mesAtual())}`)).toBeInTheDocument();
+    expect(within(delta).queryByRole('button', { name: /Desligar|Religar/ })).toBeNull();
+  });
+
+  it('a regra marcada para um mês que vem aparece ("Passa a 5 equipes em …")', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(4, { historico: [{ vigencia: proximoMes, valor: 5, normaReferencia: null, unidadeSigla: '2º GB' }] }));
+    await abrirAba();
+    expect(await screen.findByText(`Passa a 5 equipes em ${mesPorExtenso(proximoMes)}.`)).toBeInTheDocument();
+  });
+
+  it('depois de salvar, a tela confirma com o mês', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(4), { 'POST /api/unidades/u-gb/parametros': { status: 200, corpo: {} } });
+    await abrirAba();
+    const campo = await screen.findByLabelText('Novo número de equipes no ciclo');
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '5');
+    await userEvent.click(screen.getByRole('button', { name: /^Salvar a partir de/ }));
+    expect(await screen.findByText(`Salvo: o ciclo passa a ter 5 equipes a partir de ${mesPorExtenso(proximoMes)}.`)).toBeInTheDocument();
+  });
+
+  it('o ciclo igual às equipes não leva aviso', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(4));
+    await abrirAba();
+    await screen.findByRole('group', { name: 'Equipes no ciclo do Pronto' });
+    expect(screen.queryByText(/O ciclo tem/)).toBeNull();
+  });
+
+  it('o gestor muda o ciclo a partir de um mês: o POST leva a chave, o valor e a vigência', async () => {
+    const f = comCiclo(GESTOR, PADRAO, CICLO(4), { 'POST /api/unidades/u-gb/parametros': { status: 200, corpo: {} } });
+    await abrirAba();
+    const campo = await screen.findByLabelText('Novo número de equipes no ciclo');
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '5');
+    expect(screen.getByLabelText('A partir de')).toHaveValue(proximoMes);
+    await userEvent.click(screen.getByRole('button', { name: `Salvar a partir de ${mesPorExtenso(proximoMes)}` }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-gb/parametros')).toEqual({ chave: 'CICLO_DO_PRONTO_EQUIPES', valor: '5', vigencia: proximoMes }));
+  });
+
+  it('o auxiliar vê o ciclo sem poder mudar', async () => {
+    comCiclo(AUXILIAR, [...PADRAO, DO_GB], CICLO(4));
+    await abrirAba();
+    const campo = await screen.findByRole('group', { name: 'Equipes no ciclo do Pronto' });
+    expect(within(campo).getByText('4 equipes')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Novo número de equipes no ciclo')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Desligar/ })).toBeNull();
+  });
+
+  it('sem a regra na resposta, a aba segue funcionando sem o campo do ciclo', async () => {
+    api(GESTOR, PADRAO);
+    await abrirAba();
+    expect(screen.queryByRole('group', { name: 'Equipes no ciclo do Pronto' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Incluir' })).toBeInTheDocument();
+  });
+});
+
+describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
+  it('o gestor cria uma equipe do Pronto: escolhe o tipo, vê a posição que ela recebe e o POST leva tipo pronto', async () => {
+    const f = api(GESTOR, PADRAO, { 'POST /api/unidades/u-gb/equipes': { status: 201, corpo: { ...DO_GB, tipo: 'pronto', posicaoCiclo: 5 } } });
+    await abrirAba();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo da nova equipe' }), 'pronto');
+    expect(screen.getByText('Vai para a posição 5 do ciclo.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Nome da nova equipe'), 'Foxtrot do GB');
+    await userEvent.click(screen.getByRole('button', { name: 'Incluir' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-gb/equipes')).toEqual({ nome: 'Foxtrot do GB', tipo: 'pronto' }));
+  });
+
+  it('a posição que a nova recebe é a menor livre: com a Charlie desligada nesta unidade, a 3', async () => {
+    api(GESTOR, PADRAO.map((e) => (e.id === 'e3' ? { ...e, desligadaDesde: mesAtual() } : e)));
+    await abrirAba();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo da nova equipe' }), 'pronto');
+    expect(screen.getByText('Vai para a posição 3 do ciclo.')).toBeInTheDocument();
+  });
+
+  it('a frase "Já há 8 equipes no ciclo do Pronto." da API aparece como erro', async () => {
+    api(GESTOR, PADRAO, { 'POST /api/unidades/u-gb/equipes': { status: 409, corpo: { erro: 'Já há 8 equipes no ciclo do Pronto.' } } });
+    await abrirAba();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo da nova equipe' }), 'pronto');
+    await userEvent.type(screen.getByLabelText('Nome da nova equipe'), 'Nona');
+    await userEvent.click(screen.getByRole('button', { name: 'Incluir' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Já há 8 equipes no ciclo do Pronto.');
+  });
+
+  it('o gestor desliga uma equipe herdada a partir de um mês: o POST leva o mês, e o botão pede a confirmação', async () => {
+    const f = api(GESTOR, PADRAO, { 'POST /api/unidades/u-gb/equipes/e4/desligar': { status: 200, corpo: { ...PADRAO[3], desligadaDesde: proximoMes } } });
+    await abrirAba();
+    await userEvent.click(within(linha('Pronto', 'Delta')).getByRole('button', { name: 'Desligar Delta nesta unidade' }));
+    expect(chamadasA(f, 'POST /api/unidades/u-gb/equipes/e4/desligar')).toBe(0);
+    expect(screen.getByLabelText('Desligar a partir de')).toHaveValue(proximoMes);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar o desligamento de Delta' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-gb/equipes/e4/desligar')).toEqual({ aPartirDe: proximoMes }));
+  });
+
+  it('a equipe desligada aparece marcada, com o mês, e o gestor a religa', async () => {
+    const f = api(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: mesAtual() } : e)), { 'POST /api/unidades/u-gb/equipes/e4/religar': { status: 200, corpo: PADRAO[3] } });
+    await abrirAba();
+    expect(within(linha('Pronto', 'Delta')).getByText(`Desligada nesta unidade desde ${mesPorExtenso(mesAtual())}`)).toBeInTheDocument();
+    expect(within(linha('Pronto', 'Delta')).queryByRole('button', { name: /Desligar/ })).toBeNull();
+    await userEvent.click(within(linha('Pronto', 'Delta')).getByRole('button', { name: 'Religar Delta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar o religamento de Delta' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-gb/equipes/e4/religar')).toEqual({ aPartirDe: proximoMes }));
+  });
+
+  it('a equipe do Pronto da própria unidade não tem Desligar (desativa-se); a ADM herdada também não', async () => {
+    api(GESTOR, [...PADRAO, { ...DO_GB, id: 'e9', nome: 'Pronto do GB', tipo: 'pronto', posicaoCiclo: 5 }]);
+    await abrirAba();
+    expect(within(linha('Pronto', 'Pronto do GB')).queryByRole('button', { name: /Desligar/ })).toBeNull();
+    expect(within(linha('ADM', 'ADM')).queryByRole('button', { name: /Desligar/ })).toBeNull();
   });
 });
 

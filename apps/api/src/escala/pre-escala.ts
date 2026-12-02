@@ -1,11 +1,15 @@
 // Pré-escala (entrega 3.1; 6.40): a equipe do dia 1, a prévia do que entra e as alocações que a gravação criaria. Só os turnos do Pronto (sem guarnição) e o expediente do Adm.
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
 import { mesParaData, type PreviaDaPreEscala } from 'contratos';
-import { CICLO_EQUIPES, rotuloDoCiclo, detectarEquipeInicial, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
+import { rotuloDoCiclo, detectarEquipeInicial, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { avaliarFaixa, porAntiguidade, type Avaliado } from './elegibilidade.ts';
+import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
+
+export { tamanhoDoCiclo };
+export const MSG_CICLO_MUDOU = 'O ciclo do Pronto mudou de tamanho neste mês: escolha a equipe do dia 1.';
 
 /** `escalaId` nulo: o expediente do Adm, que não entra em nenhuma escala (6.40). */
 export type AlocacaoPlanejada = { militarId: string; data: string; servicoId: string; turnoId: string; guarnicaoId: string | null; funcaoId: string | null; escalaId?: null };
@@ -16,24 +20,39 @@ export const SEM_EXPEDIENTE = 'Sem o serviço Expediente na unidade: o expedient
 export class PreEscalaInvalida extends Error {}
 
 type EquipeDoCiclo = { id: string; nome: string; ordem: number };
+type CicloDoMes = { tamanho: number; equipes: EquipeDoCiclo[]; foraDoCiclo: EquipeDoCiclo[]; /** quantas equipes do Pronto a unidade tem ativas (no ciclo ou fora dele), sem as desligadas */ ativas: number };
 
 /**
- * As equipes do ciclo que a seção vê (6.64): as do tipo Pronto, de qualquer nível visível a ela (as padrão são da corporação), na posição de 1 a 4. O motor usa a posição, nunca o
- * nome cadastrado: renomear a equipe 1 não muda o cálculo.
+ * As equipes do ciclo que a seção vê (6.64) no mês: as do tipo Pronto, de qualquer nível visível a ela (as padrão são da corporação), nas posições de 1 até o tamanho do ciclo do mês
+ * (6.98.1: a regra "Equipes no ciclo do Pronto"). O motor usa a posição, nunca o nome cadastrado: renomear a equipe 1 não muda o cálculo. As que a unidade ou uma acima desligou no mês
+ * ficam de fora, e as de posição maior que o ciclo vêm à parte (`foraDoCiclo`): a pré-escala não as escala.
  */
-async function equipesDoCiclo(c: Consulta, unidadeId: string): Promise<EquipeDoCiclo[]> {
-  const { rows } = await c.query<{ id: string; nome: string; posicao_ciclo: number }>(
-    `select e.id, e.nome, e.posicao_ciclo from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1
-      where un.caminho @> alvo.caminho and e.tipo = 'pronto' and e.posicao_ciclo between 1 and $2 order by e.posicao_ciclo`,
-    [unidadeId, CICLO_EQUIPES.length],
+async function equipesDoCiclo(c: Consulta, unidadeId: string, mes: string): Promise<CicloDoMes> {
+  const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
+  const { rows } = await c.query<{ id: string; nome: string; posicao_ciclo: number; ativa: boolean }>(
+    `select e.id, e.nome, e.posicao_ciclo, e.ativa from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1
+      where un.caminho @> alvo.caminho and e.tipo = 'pronto'
+        and not exists (select 1 from equipe_desligada d join unidade du on du.id = d.unidade_id
+                         where d.equipe_id = e.id and du.caminho @> alvo.caminho and d.desde <= $2::date and (d.ate is null or d.ate > $2::date))
+      order by e.posicao_ciclo`,
+    [unidadeId, mesParaData(mes)],
   );
-  return rows.map((e) => ({ id: e.id, nome: e.nome, ordem: e.posicao_ciclo }));
+  const dela = (e: (typeof rows)[number]): EquipeDoCiclo => ({ id: e.id, nome: e.nome, ordem: e.posicao_ciclo });
+  return {
+    tamanho,
+    equipes: rows.filter((e) => e.posicao_ciclo <= tamanho).map(dela),
+    foraDoCiclo: rows.filter((e) => e.posicao_ciclo > tamanho && e.ativa).map(dela),
+    ativas: rows.filter((e) => e.ativa).length,
+  };
 }
 const cicloDaEquipe = (e: EquipeDoCiclo) => rotuloDoCiclo(e.ordem);
 
 /** A equipe que trabalha no dia 1 do mês, descoberta pelo Pronto turno A dos últimos dias do mês anterior; sem saber, `equipeId` nulo e o motivo. */
 export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string): Promise<{ equipeId: string | null; motivo: string }> {
-  const equipes = await equipesDoCiclo(c, unidadeId);
+  const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
+  // o rodízio de outro tamanho não se descobre pelo mês anterior: a equipe do dia 1 é escolha do escalante
+  if (tamanho !== (await tamanhoDoCiclo(c, unidadeId, mesAnterior(mes)))) return { equipeId: null, motivo: MSG_CICLO_MUDOU };
+  const { equipes } = await equipesDoCiclo(c, unidadeId, mes);
   const cicloPorId = new Map(equipes.map((e) => [e.id, cicloDaEquipe(e)]));
   const lotados = (
     await c.query<{ id: string; equipe_id: string }>(
@@ -51,16 +70,16 @@ export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string):
       [unidadeId, mesParaData(mesAnterior(mes)), mesParaData(mes)],
     )
   ).rows.map((r) => ({ mat: r.militar_id, dia: r.dia, servico: normalizar(r.nome) === normalizar(PRE_ESCALA.SERVICO) ? PRE_ESCALA.SERVICO : r.nome, turno: r.letra }));
-  const detectada = detectarEquipeInicial(alocacoes, militares, { mes });
+  const detectada = detectarEquipeInicial(alocacoes, militares, { mes, tamanho });
   const equipe = detectada.equipe ? equipes.find((e) => cicloDaEquipe(e) === detectada.equipe) : undefined;
-  return { equipeId: equipe?.id ?? null, motivo: equipe ? '' : detectada.motivo };
+  return { equipeId: equipe?.id ?? null, motivo: equipe ? '' : detectada.motivo || 'A equipe do dia 1 não está no ciclo deste mês: escolha a equipe do dia 1.' };
 }
 
 /**
  * A equipe do dia 1 que o Pronto já gravado neste mês implica: cada Pronto A de um militar de uma equipe do ciclo num dia vota na
  * equipe que estaria no dia 1; empate não decide. Vale antes da detecção pelo mês anterior (gerar de novo não pode mudar de equipe).
  */
-async function equipeJaNoMes(c: Consulta, unidadeId: string, mes: string, equipes: EquipeDoCiclo[]): Promise<EquipeDoCiclo | null> {
+async function equipeJaNoMes(c: Consulta, unidadeId: string, mes: string, equipes: EquipeDoCiclo[], tamanho: number): Promise<EquipeDoCiclo | null> {
   const { rows } = await c.query<{ dia: number; equipe_id: string; nome: string }>(
     `select extract(day from a.data)::int as dia, l.equipe_id, s.nome
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
@@ -73,7 +92,7 @@ async function equipeJaNoMes(c: Consulta, unidadeId: string, mes: string, equipe
     if (normalizar(r.nome) !== normalizar(PRE_ESCALA.SERVICO)) continue;
     const e = equipes.find((x) => x.id === r.equipe_id);
     if (!e) continue;
-    const n = CICLO_EQUIPES.length;
+    const n = tamanho;
     const doDia1 = rotuloDoCiclo((((e.ordem - 1 - (r.dia - 1)) % n) + n) % n + 1);
     votos.set(doDia1, (votos.get(doDia1) ?? 0) + 1);
   }
@@ -113,10 +132,10 @@ export async function planejarPreEscala(
   equipeDia1Id: string | null,
 ): Promise<{ previa: PreviaDaPreEscala; novas: AlocacaoPlanejada[]; conflito: string | null }> {
   const unidadeId = (await c.query<{ unidade_id: string }>('select unidade_id from escala where id = $1', [escalaId])).rows[0]!.unidade_id;
-  const equipes = await equipesDoCiclo(c, unidadeId);
+  const { equipes, foraDoCiclo, ativas, tamanho } = await equipesDoCiclo(c, unidadeId, mes);
   if (equipeDia1Id && !equipes.some((e) => e.id === equipeDia1Id)) throw new PreEscalaInvalida('Esta equipe não é do ciclo desta seção.');
   const detectada = await equipeDoDia1(c, unidadeId, mes);
-  const noMes = await equipeJaNoMes(c, unidadeId, mes, equipes);
+  const noMes = await equipeJaNoMes(c, unidadeId, mes, equipes, tamanho);
   const usada = equipes.find((e) => e.id === (equipeDia1Id ?? noMes?.id ?? detectada.equipeId));
   const previa: PreviaDaPreEscala = {
     mes,
@@ -129,6 +148,13 @@ export async function planejarPreEscala(
     removidosQueNaoVoltam: 0,
     avisos: [],
   };
+  // o ciclo e as equipes desencontrados só avisam: o escalante não é bloqueado
+  if (ativas !== tamanho) previa.avisos.push(`O ciclo do Pronto tem ${tamanho} equipes, mas a unidade tem ${ativas} equipes do Pronto ativas.`);
+  // o ciclo e as equipes têm o mesmo número, mas uma posição ficou sem equipe (a desligada): os dias dela ficam sem Pronto
+  if (ativas === tamanho) {
+    for (let p = 1; p <= tamanho; p++) if (!equipes.some((e) => e.ordem === p)) previa.avisos.push(`Ninguém na posição ${p} do ciclo: os dias dela ficam sem Pronto.`);
+  }
+  for (const e of foraDoCiclo) previa.avisos.push(`A equipe ${e.nome} está na posição ${e.ordem}, fora do ciclo de ${tamanho}: a pré-escala não a escala.`);
   if (!usada) {
     previa.avisos.push('Escolha a equipe do dia 1.');
     return { previa, novas: [], conflito: null };
@@ -181,7 +207,7 @@ export async function planejarPreEscala(
   const novas: AlocacaoPlanejada[] = [];
   const cicloDoDia1 = cicloDaEquipe(usada);
   for (const [i, data] of diasDoMes(mes).entries()) {
-    const daEquipe = equipes.find((e) => cicloDaEquipe(e) === equipeDoDia(cicloDoDia1, i));
+    const daEquipe = equipes.find((e) => cicloDaEquipe(e) === equipeDoDia(cicloDoDia1, i, tamanho));
     if (!daEquipe) continue;
     for (const t of turnosDoPronto) {
       const { avaliados } = await avaliarFaixa(c, { escalaId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null });

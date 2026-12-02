@@ -1,7 +1,8 @@
 // O cadastro das equipes (6.64): as padrão são da corporação e as unidades as herdam, como os feriados (a unidade vê as da corporação, as das unidades acima e as suas).
-// O gestor cria (só do tipo ADM), renomeia e exclui as da própria unidade; as herdadas, só quem as criou. As quatro do Pronto e a Externa são as padrão, criadas pela migração.
-import { EdicaoDeEquipe, NovaEquipe, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
-import { conferirEquipeEJornada, normalizar } from 'dominio';
+// O gestor cria (do tipo ADM ou Pronto), renomeia e exclui as da própria unidade; as herdadas, só quem as criou. As quatro primeiras do Pronto e a Externa são as padrão, criadas pela migração.
+// A equipe do Pronto herdada a unidade desliga só para si (6.98.1): `equipe_desligada` vale para ela e para as de baixo, a partir de um mês.
+import { EdicaoDeEquipe, MudancaDeLigamentoDaEquipe, mesParaData, mesPorExtenso, NovaEquipe, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
+import { CICLO_MAX, conferirEquipeEJornada, normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -13,10 +14,14 @@ type Ctx = Context<AmbienteApi>;
 export const MSG_NOME_REPETIDO = 'Já existe uma equipe com esse nome.';
 export const MSG_USADA_E_DESATIVADA = 'A equipe já foi usada; ela foi desativada em vez de apagada.';
 const MSG_PADRAO = 'As equipes padrão da corporação não se excluem: só se renomeiam.';
+export const MSG_SEM_POSICAO = 'Já há 8 equipes no ciclo do Pronto.';
 const MSG_PADRAO_ATIVA = 'As equipes padrão da corporação não se desativam: só se renomeiam.';
 
 const SELECT = `select e.id, e.nome, e.tipo, e.posicao_ciclo as "posicaoCiclo", e.ativa, e.unidade_id as "unidadeId", un.sigla as "unidadeSigla", un.mae_id is null as "daCorporacao", e.unidade_id <> alvo.id as herdada,
-                       un.mae_id is null and (e.tipo <> 'adm' or not exists (select 1 from equipe o where o.unidade_id = e.unidade_id and o.tipo = 'adm' and o.ativa and o.id <> e.id)) as padrao
+                       un.mae_id is null and (e.tipo <> 'adm' or not exists (select 1 from equipe o where o.unidade_id = e.unidade_id and o.tipo = 'adm' and o.ativa and o.id <> e.id)) as padrao,
+                       (select to_char(d.desde, 'YYYY-MM') from equipe_desligada d where d.equipe_id = e.id and d.unidade_id = alvo.id and d.ate is null) as "desligadaDesde",
+                       (select jsonb_build_object('unidadeSigla', du.sigla, 'desde', to_char(d.desde, 'YYYY-MM')) from equipe_desligada d join unidade du on du.id = d.unidade_id
+                         where d.equipe_id = e.id and d.ate is null and du.id <> alvo.id and du.caminho @> alvo.caminho order by nlevel(du.caminho) limit 1) as "desligadaDeCima"
                   from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1`;
 /** Pronto pela posição, depois ADM por nome, depois a Externa. */
 const ORDEM = `order by case e.tipo when 'pronto' then 0 when 'adm' then 1 else 2 end, e.posicao_ciclo, lower(e.nome)`;
@@ -30,7 +35,7 @@ export async function equipesVisiveis(c: Consulta, unidadeId: string): Promise<E
  * A recusa de pôr esta equipe no rastreio (a ficha, a edição do período, o lote): a equipe precisa ser da unidade da lotação ou de uma acima, estar ativa e combinar com a jornada
  * (`conferirEquipeEJornada`). `null` quando pode.
  */
-export async function recusaDaEquipeNoRastreio(c: Consulta, equipeId: string, unidadeId: string, jornada: 'pronto' | 'adm'): Promise<string | null> {
+export async function recusaDaEquipeNoRastreio(c: Consulta, equipeId: string, unidadeId: string, jornada: 'pronto' | 'adm', desde: string): Promise<string | null> {
   const e = (
     await c.query<{ tipo: 'pronto' | 'adm' | 'externa'; ativa: boolean }>(
       'select e.tipo, e.ativa from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $2 where e.id = $1 and un.caminho @> alvo.caminho',
@@ -39,11 +44,40 @@ export async function recusaDaEquipeNoRastreio(c: Consulta, equipeId: string, un
   ).rows[0];
   if (!e) return 'Escolha uma equipe da unidade da lotação.';
   if (!e.ativa) return 'Esta equipe está desativada.';
+  // desligada pela unidade da lotação (ou por uma acima) no dia em que o período começa: a equipe herdada sai do ciclo dela (6.98.1)
+  const desligada = (
+    await c.query(
+      `select 1 from equipe_desligada d join unidade du on du.id = d.unidade_id join unidade alvo on alvo.id = $2
+        where d.equipe_id = $1 and du.caminho @> alvo.caminho and d.desde <= $3::date and (d.ate is null or d.ate > $3::date)`,
+      [equipeId, unidadeId, desde],
+    )
+  ).rows.length > 0;
+  if (desligada) return 'Esta equipe está desligada nesta unidade.';
   return conferirEquipeEJornada(e.tipo, jornada);
 }
 
 async function equipeVista(c: Consulta, unidadeId: string, id: string): Promise<Equipe> {
   return (await c.query<Equipe>(`${SELECT} where e.id = $2`, [unidadeId, id])).rows[0]!;
+}
+
+/**
+ * A menor posição do ciclo (de 1 a 8) que nenhuma equipe do Pronto ocupa na linha da unidade (as de cima, as dela e as de baixo), sem contar as que a unidade (ou uma acima) já desligou
+ * neste mês: o desligamento marcado para depois ainda deixa a equipe na posição. `null` sem posição livre. `exceto`: uma equipe que não conta (a que vai ser religada).
+ */
+async function posicoesOcupadas(c: Consulta, unidadeId: string, exceto?: string): Promise<Set<number>> {
+  const { rows } = await c.query<{ posicao: number }>(
+    `select e.posicao_ciclo as posicao from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1
+      where e.tipo = 'pronto' and (un.caminho @> alvo.caminho or un.caminho <@ alvo.caminho) and e.id is distinct from $3::uuid
+        and not exists (select 1 from equipe_desligada d join unidade du on du.id = d.unidade_id
+                         where d.equipe_id = e.id and d.ate is null and du.caminho @> alvo.caminho and d.desde <= $2::date)`,
+    [unidadeId, mesParaData(hojeRecife().slice(0, 7)), exceto ?? null],
+  );
+  return new Set(rows.map((r) => r.posicao));
+}
+async function proximaPosicaoLivre(c: Consulta, unidadeId: string): Promise<number | null> {
+  const ocupadas = await posicoesOcupadas(c, unidadeId);
+  for (let p = 1; p <= CICLO_MAX; p++) if (!ocupadas.has(p)) return p;
+  return null;
 }
 
 /** O nome (sem diferenciar maiúsculas nem acentos) já existe entre as equipes que a unidade vê ou nas de baixo dela (para não criar um nome que já exista lá embaixo)? */
@@ -59,7 +93,7 @@ async function nomeJaExiste(c: Consulta, unidadeId: string, nome: string, exceto
 export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/unidades/:u/equipes', '/equipes/*']) r.use(caminho, sessao);
+  for (const caminho of ['/unidades/:u/equipes', '/unidades/:u/equipes/*', '/equipes/*']) r.use(caminho, sessao);
 
   /** A equipe e a unidade que a criou, para conferir quem pode mexer: 404 se não existe, 403 com a frase fixa se a equipe é de outra unidade. */
   async function daEquipe(c: Ctx, id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
@@ -94,15 +128,55 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (!corpo.ok) return corpo.resposta;
     if (await nomeJaExiste(dep.banco, u, corpo.dados.nome)) return c.json({ erro: MSG_NOME_REPETIDO, campos: { nome: MSG_NOME_REPETIDO } }, 409);
     try {
-      const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        const id = (await tx.query<{ id: string }>("insert into equipe (unidade_id, nome, tipo) values ($1, $2, 'adm') returning id", [u, corpo.dados.nome])).rows[0]!.id;
+      const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        // a do Pronto vai para a próxima posição livre do ciclo; sem posição livre, nada se grava
+        const posicao = corpo.dados.tipo === 'pronto' ? await proximaPosicaoLivre(tx, u) : null;
+        if (corpo.dados.tipo === 'pronto' && posicao === null) return null;
+        const id = (await tx.query<{ id: string }>('insert into equipe (unidade_id, nome, tipo, posicao_ciclo) values ($1, $2, $3, $4) returning id', [u, corpo.dados.nome, corpo.dados.tipo, posicao])).rows[0]!.id;
         return equipeVista(tx, u, id);
       });
-      return c.json(e, 201);
+      return resposta ? c.json(resposta, 201) : c.json({ erro: MSG_SEM_POSICAO }, 409);
     } catch (e) {
       return respostaDoErroDoBanco(c, e, { '23505': MSG_NOME_REPETIDO });
     }
   });
+
+  /**
+   * Desligar e religar a equipe do Pronto herdada, só para a unidade (6.98.1): o gestor da unidade, a partir de um mês que não passou (como os parâmetros). `aPartirDe` é o mês; o
+   * desligamento vale desde o dia 1 dele. Religar fecha o desligamento aberto no dia 1 de `aPartirDe` (se esse mês não é depois do começo dele, o desligamento é desfeito).
+   */
+  async function mudarLigamento(c: Ctx, ligar: boolean) {
+    const u = c.req.param('u')!;
+    const negado = await exigirPapel(c, u, GESTAO);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, MudancaDeLigamentoDaEquipe);
+    if (!corpo.ok) return corpo.resposta;
+    const atual = hojeRecife().slice(0, 7);
+    const id = c.req.param('equipeId')!;
+    const e = (await equipesVisiveis(dep.banco, u)).find((x) => x.id === id);
+    if (!e) return c.json({ erro: 'Equipe não encontrada.' }, 404);
+    if (e.tipo !== 'pronto') return c.json({ erro: 'Só a equipe do Pronto se desliga.' }, 400);
+    if (!e.herdada) return c.json({ erro: 'Esta equipe é desta unidade: desative-a em vez de desligar.' }, 400);
+    if (corpo.dados.aPartirDe < atual) return c.json({ erro: `Só dá para mudar a partir de ${mesPorExtenso(atual)}.` }, 409);
+    const dia1 = mesParaData(corpo.dados.aPartirDe);
+    const resposta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      const aberta = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from equipe_desligada where equipe_id = $1 and unidade_id = $2 and ate is null", [id, u])).rows[0];
+      if (ligar) {
+        if (!aberta) return 'Esta equipe não está desligada nesta unidade.';
+        // outra equipe ligada pode ter ficado com a posição dela: religar poria duas na mesma posição do ciclo
+        if (e.posicaoCiclo !== null && (await posicoesOcupadas(tx, u, id)).has(e.posicaoCiclo)) return `Outra equipe já ocupa a posição ${e.posicaoCiclo} do ciclo.`;
+        if (dia1 <= aberta.desde) await tx.query('delete from equipe_desligada where id = $1', [aberta.id]);
+        else await tx.query('update equipe_desligada set ate = $2 where id = $1', [aberta.id, dia1]);
+      } else {
+        if (aberta) return 'Esta equipe já está desligada nesta unidade.';
+        await tx.query('insert into equipe_desligada (equipe_id, unidade_id, desde) values ($1, $2, $3)', [id, u, dia1]);
+      }
+      return equipeVista(tx, u, id);
+    });
+    return typeof resposta === 'string' ? c.json({ erro: resposta }, 409) : c.json(resposta);
+  }
+  r.post('/unidades/:u/equipes/:equipeId/desligar', (c) => mudarLigamento(c, false));
+  r.post('/unidades/:u/equipes/:equipeId/religar', (c) => mudarLigamento(c, true));
 
   /** A equipe é uma das padrão da corporação? A regra é uma só, a coluna `padrao` do SELECT: o Pronto e a Externa sempre; a ADM enquanto for a única ativa da corporação. */
   async function ehPadrao(unidadeId: string, id: string): Promise<boolean> {
