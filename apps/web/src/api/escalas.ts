@@ -4,7 +4,9 @@ import { pedir } from './cliente';
 
 export const consultaEscalas = (unidadeId: string) =>
   queryOptions({ queryKey: ['escalas', unidadeId], queryFn: () => pedir<LinhaEscala[]>('GET', `/api/unidades/${unidadeId}/escalas`) });
-export const consultaEscala = (id: string) => queryOptions({ queryKey: ['escala', id], queryFn: () => pedir<Escala>('GET', `/api/escalas/${id}`) });
+/** 6.98.5: a ficha se lê pela unidade de trabalho (a de uma unidade de cima abre só para leitura). */
+export const consultaEscala = (id: string, unidadeId: string) =>
+  queryOptions({ queryKey: ['escala', id, unidadeId], queryFn: () => pedir<Escala>('GET', `/api/escalas/${id}?unidade=${unidadeId}`) });
 
 export const criarEscala = (unidadeId: string, nome: string) => pedir<Escala>('POST', `/api/unidades/${unidadeId}/escalas`, { nome });
 export const editarEscala = (id: string, d: EdicaoEscala) => pedir<Escala>('PATCH', `/api/escalas/${id}`, d);

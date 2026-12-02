@@ -27,7 +27,7 @@ export function Turnos({ servico }: { servico: Servico }) {
         {novo && <LinhaTurno servico={servico} padrao={{ letra: livre, inicio: '08:00', fim: '20:00' }} aoCancelar={() => setNovo(false)} />}
       </ul>
       {servico.turnos.length === 0 && !novo && <p className="text-sm text-apagado">Nenhum turno ainda.</p>}
-      {!novo && (
+      {!novo && !servico.herdadoDe && (
         <Button type="button" variant="secundario" size="sm" className="mt-3" onClick={() => setNovo(true)}>
           Incluir turno
         </Button>
@@ -118,24 +118,27 @@ function LinhaTurno({
         <span className="text-apagado">às</span>
         <Input aria-label={`Fim do ${nome}`} type="time" value={fim} onChange={(e) => setFim(e.target.value)} className="w-28" />
         <BlocoDeDuracao cor={servico.cor} duracao={duracao} />
-        <span className="ml-auto flex items-center gap-2">
-          <EtiquetaPendente sujo={sujo} />
-          {/* a linha gravada só mostra Salvar quando muda; a linha nova sempre */}
-          {(sujo || !turno) && (
-            <Button type="button" size="sm" variant="principal" disabled={salvando} onClick={() => void salvar()} aria-label={`Salvar ${nome}`}>
-              Salvar
-            </Button>
-          )}
-          {turno ? (
-            <Button type="button" size="sm" variant="discreto" onClick={() => void remover()} aria-label={`Remover ${nome}`}>
-              Remover
-            </Button>
-          ) : (
-            <Button type="button" size="sm" variant="discreto" onClick={aoCancelar}>
-              Cancelar
-            </Button>
-          )}
-        </span>
+        {/* o turno de um serviço herdado (6.98.5) só se lê */}
+        {!servico.herdadoDe && (
+          <span className="ml-auto flex items-center gap-2">
+            <EtiquetaPendente sujo={sujo} />
+            {/* a linha gravada só mostra Salvar quando muda; a linha nova sempre */}
+            {(sujo || !turno) && (
+              <Button type="button" size="sm" variant="principal" disabled={salvando} onClick={() => void salvar()} aria-label={`Salvar ${nome}`}>
+                Salvar
+              </Button>
+            )}
+            {turno ? (
+              <Button type="button" size="sm" variant="discreto" onClick={() => void remover()} aria-label={`Remover ${nome}`}>
+                Remover
+              </Button>
+            ) : (
+              <Button type="button" size="sm" variant="discreto" onClick={aoCancelar}>
+                Cancelar
+              </Button>
+            )}
+          </span>
+        )}
       </div>
       {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
     </li>

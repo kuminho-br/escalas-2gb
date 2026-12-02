@@ -7,6 +7,7 @@ import { consultaOrdemDeEscalacao } from '@/api/ordem-de-escalacao';
 import { ProvedorDePendencias } from '@/componentes/AlteracoesPendentes';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { OrdemDeEscalacao } from '@/componentes/escalas/OrdemDeEscalacao';
+import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Label } from '@/componentes/ui/label';
 import { mesAtual } from '@/lib/meses';
 import { Moldura } from '@/componentes/Moldura';
@@ -24,7 +25,7 @@ function Ordem() {
   const navigate = Route.useNavigate();
   // a ordem vale a partir do mês escolhido; abre no mês atual
   const mes = busca.mes ?? mesAtual();
-  const escala = useQuery(consultaEscala(id));
+  const escala = useQuery(consultaEscala(id, eu.unidade.id));
   const ordem = useQuery(consultaOrdemDeEscalacao(id, eu.unidade.id, mes));
 
   return (
@@ -34,6 +35,7 @@ function Ordem() {
         ajuda="escalas"
         antes={<Link to="/escalas/$id" params={{ id }} className="text-sm font-medium text-vinho underline underline-offset-2">Voltar para a escala</Link>}
       >
+        <AvisoDeHerdado sigla={escala.data?.herdadoDe} />
         <div className="grid gap-1.5">
           <Label htmlFor="oe-mes">Vale a partir de</Label>
           <CampoDeMes id="oe-mes" valor={mes} aoMudar={(m) => void navigate({ search: { mes: m } })} />
@@ -41,7 +43,8 @@ function Ordem() {
         {(escala.isPending || ordem.isPending) && <Espera />}
         {escala.error && <p role="alert" className="text-alerta">{mensagemDe(escala.error)}</p>}
         {ordem.error && <p role="alert" className="text-alerta">{mensagemDe(ordem.error)}</p>}
-        {ordem.data && <OrdemDeEscalacao key={`${id}|${mes}`} escalaId={id} unidadeId={eu.unidade.id} mes={mes} dados={ordem.data} />}
+        {/* espera a ficha: é ela que diz se a escala é de uma unidade de cima (só leitura) */}
+        {ordem.data && escala.data && <OrdemDeEscalacao key={`${id}|${mes}`} escalaId={id} unidadeId={eu.unidade.id} mes={mes} dados={ordem.data} soLeitura={Boolean(escala.data.herdadoDe)} />}
       </Moldura>
     </ProvedorDePendencias>
   );

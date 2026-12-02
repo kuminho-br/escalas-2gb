@@ -1,3 +1,4 @@
+import { MarcaDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, type Parametro } from 'contratos';
@@ -133,13 +134,14 @@ function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; pod
           <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="min-w-0">
               <span className="font-medium">{e.nome}</span>
+              {e.herdadoDe && <span className="ml-2"><MarcaDeHerdado sigla={e.herdadoDe} /></span>}
               <span className="block text-sm text-apagado">{e.servicos.join(', ') || 'sem serviços'}</span>
             </span>
             <label className="flex shrink-0 items-center gap-2 text-sm">
               <Checkbox
                 aria-label={`${e.nome}: entra nos blocos do voluntariado`}
                 checked={e.montaBlocosVoluntariado}
-                disabled={!podeMudar || salvando}
+                disabled={!podeMudar || salvando || Boolean(e.herdadoDe)}
                 onChange={(ev) => void mudar(e.id, ev.target.checked)}
               />
               Entra nos blocos
