@@ -8,7 +8,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from '.
 // Dados fictícios (D7): a escala do mês vazia e a prévia da pré-escala do Pronto.
 const MES = mesAtual();
 const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
-const ESCALA: EscalaDoMes = { escalaId: 'e1', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
+const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
 const EQUIPES = [{ id: 'q1', nome: 'Alfa' }, { id: 'q2', nome: 'Bravo' }, { id: 'q3', nome: 'Charlie' }, { id: 'q4', nome: 'Delta' }];
 const previa = (extra: Partial<PreviaDaPreEscala> = {}): PreviaDaPreEscala => ({
   mes: MES, equipes: EQUIPES, equipeDetectada: { equipeId: 'q2', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q2', nome: 'Bravo' }, entramNoTurno: 24, entramNoExpediente: 10,
@@ -60,7 +60,7 @@ describe('gerar pré-escala', () => {
     await within(d).findByText('Entram 24 militares no turno do Pronto e 10 no expediente.');
     await userEvent.selectOptions(within(d).getByLabelText('Equipe do dia 1'), 'q3');
     await waitFor(() =>
-      expect(f.mock.calls.some(([e]) => String(typeof e === 'string' ? e : e instanceof URL ? e.href : e.url).includes(`${ROTA}?equipe=q3`))).toBe(true),
+      expect(f.mock.calls.some(([e]) => String(typeof e === 'string' ? e : e instanceof URL ? e.href : e.url).includes(`${ROTA}?unidade=u-1sb&equipe=q3`))).toBe(true),
     );
   });
 

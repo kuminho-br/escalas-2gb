@@ -14,7 +14,7 @@ import { diaEMesBr, mesAtual } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/_app/escalas-da-corporacao_/$id')({
-  validateSearch: (s: Record<string, unknown>): { mes?: string } => ({ mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined }),
+  validateSearch: (s: Record<string, unknown>): { mes?: string; unidade?: string } => ({ mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined, unidade: typeof s.unidade === 'string' ? s.unidade : undefined }),
   component: EscalaAberta,
 });
 
@@ -36,7 +36,7 @@ function EscalaAberta() {
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
   const mes = busca.mes ?? mesAtual();
-  const dados = useQuery(consultaEscalaEmLeitura(id, mes));
+  const dados = useQuery(consultaEscalaEmLeitura(id, busca.unidade, mes));
   const naoAberta = dados.error instanceof ErroApi && dados.error.status === 404;
   const e = dados.data;
   const emGrade = Boolean(e && e.dias.length > 0 && e.dias.every((d) => d.faixas.length <= 1));

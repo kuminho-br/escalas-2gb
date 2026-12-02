@@ -12,5 +12,6 @@ export const consultaProximosServicos = () => queryOptions({ queryKey: ['proximo
 export const consultaEscalasVisiveis = (mes: string) => queryOptions({ queryKey: ['escalas-visiveis', mes], queryFn: () => pedir<EscalaVisivel[]>('GET', `/api/visualizacao/escalas/${mes}`) });
 
 /** A escala do mês só para leitura; 404 se ela deixou de estar aberta para a conta. */
-export const consultaEscalaEmLeitura = (escalaId: string, mes: string) =>
-  queryOptions({ queryKey: ['escala-em-leitura', escalaId, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/visualizacao/escalas/${escalaId}/mes/${mes}`), retry: false });
+/** 6.98.4: `unidadeId` vem da lista (`EscalaVisivel.unidadeId`); sem ela, o mês é o da dona da escala. */
+export const consultaEscalaEmLeitura = (escalaId: string, unidadeId: string | undefined, mes: string) =>
+  queryOptions({ queryKey: ['escala-em-leitura', escalaId, unidadeId ?? null, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/visualizacao/escalas/${escalaId}/mes/${mes}${unidadeId ? `?unidade=${unidadeId}` : ''}`), retry: false });

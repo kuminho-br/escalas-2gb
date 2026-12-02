@@ -107,11 +107,11 @@ export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: str
   return { cota: cota === null ? null : Number(cota), usados };
 }
 
-/** Os dias vermelhos da escala no mês, em ordem (6.98.3: os da unidade; sem `unidadeId`, os da dona da escala). */
-export async function diasVermelhosDoMes(c: Consulta, escalaId: string, mes: string, unidadeId?: string): Promise<string[]> {
+/** Os dias vermelhos da escala no mês, em ordem (6.98.3: os da unidade). */
+export async function diasVermelhosDoMes(c: Consulta, escalaId: string, mes: string, unidadeId: string): Promise<string[]> {
   const { inicio, fim } = limitesDoMes(mes);
   const { rows } = await c.query<{ dia: string }>(
-    "select to_char(dia, 'YYYY-MM-DD') as dia from dia_vermelho where escala_id = $1 and unidade_id = coalesce($4::uuid, (select e.unidade_id from escala e where e.id = $1)) and dia between $2::date and $3::date order by dia", [escalaId, inicio, fim, unidadeId ?? null]);
+    "select to_char(dia, 'YYYY-MM-DD') as dia from dia_vermelho where escala_id = $1 and unidade_id = $4 and dia between $2::date and $3::date order by dia", [escalaId, inicio, fim, unidadeId]);
   return rows.map((r) => r.dia);
 }
 
@@ -179,7 +179,8 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
   const comLancamento = new Set(lancados.map((l) => l.militarId));
   cotas = cotas.filter((x) => porId.has(x.militarId) || comLancamento.has(x.militarId));
   const ehJes = (l: Lancamento) => l.servicoId === servicos.jes?.id;
-  const diasVermelhos = escala ? await diasVermelhosDoMes(c, escala.id, mes) : [];
+  // 6.98.4: Oficiais não muda: a rodada de cotas é só da dona, e os dias vermelhos dela são os da unidade que a monta
+  const diasVermelhos = escala ? await diasVermelhosDoMes(c, escala.id, mes, unidadeId) : [];
   const ehVermelho = new Set(diasVermelhos);
 
   // quem está na cota mas já não é participante (saiu da unidade depois do cálculo) mantém os dados do cadastro

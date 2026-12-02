@@ -9,6 +9,7 @@ import type { Banco } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
 import { montarEscalaDoMes } from './leitura.ts';
+import { unidadeDoMes } from './unidade-do-mes.ts';
 import { podeVerEscala, visibilidadeDoMes } from './visibilidade.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
@@ -77,13 +78,13 @@ async function comComposicao(banco: Banco, militarId: string, rows: LinhaDoServi
             `select * from (
                select p.sigla as patente, m.nome_guerra, f.nome as funcao, m.id as militar_id
                  from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join funcao f on f.id = a.funcao_id
-                where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and a.guarnicao_id = $4
+                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and a.guarnicao_id = $4
                union all
                select p.sigla, m.nome_guerra, f.nome, m.id
                  from alocacao_acumulo y join alocacao a on a.id = y.alocacao_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join funcao f on f.id = y.funcao_id
-                where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and y.guarnicao_id = $4
+                where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and a.turno_id = $3 and y.guarnicao_id = $4
              ) todos order by nome_guerra, funcao`,
-            [x.escala_id, x.data, x.turno_id, x.guarnicao_id],
+            [x.escala_id, x.data, x.turno_id, x.guarnicao_id, x.unidade_id],
           )
         ).rows.map((o) => ({ patente: o.patente, nomeGuerra: o.nome_guerra, funcao: o.funcao, eu: o.militar_id === militarId }))
       : [];
@@ -124,21 +125,24 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const id = c.req.param('id');
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    if (!(await unidadeDoRegistro(dep.banco, 'escala', id))) return c.json({ erro: 'Escala não encontrada.' }, 404);
-    if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes))) return c.json({ erro: NAO_ABERTA }, 404);
-    return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes)));
+    // 6.98.4: o mês da unidade pedida em `?unidade=` (sem ela, o da dona)
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes, doMes.unidadeId))) return c.json({ erro: NAO_ABERTA }, 404);
+    return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)));
   });
 
   /** As alterações no passado da escala no mês, da mais nova para a mais velha: de quem lê a escala da unidade (nível de acesso nela ou acima, ou a camada de visão da escala em montagem); o militar comum não lê. */
   r.get('/escalas/:id/mes/:mes/registro', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirLeituraDaEscala(c, unidadeId);
     if (negado) return negado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    return c.json(await lerRegistro(dep.banco, { escalaId: id, mes, tipo: 'escala_no_passado' }));
+    return c.json(await lerRegistro(dep.banco, { escalaId: id, mes, tipo: 'escala_no_passado', unidadeId }));
   });
 
   /** Os serviços do militar da conta nas escalas do mês que não são rascunho, em ordem de dia e hora, com quem compõe a guarnição de cada um. */

@@ -9,11 +9,10 @@ import { avaliarFaixa } from './elegibilidade.ts';
 export const JA_NO_TURNO = 'Já está neste turno.';
 
 /** O mapa do lote no mês, ou null se o turno não é de um serviço desta escala. As células são as dos militares que a seção tem no mês (os mesmos que a Grade mostra) em cada dia. */
-export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string): Promise<MapaDoLote | null> {
+export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string, unidadeId: string): Promise<MapaDoLote | null> {
   const turno = (
-    await c.query<{ servico_id: string; servico: string; tipo: string; inicio: string; fim: string; unidade_id: string }>(
-      // 6.98.3: a unidade da escala (e.unidade_id) é a dona de propósito: o lote é montado com os militares da unidade dona da escala
-      `select s.id as servico_id, s.nome as servico, s.tipo, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.unidade_id
+    await c.query<{ servico_id: string; servico: string; tipo: string; inicio: string; fim: string }>(
+      `select s.id as servico_id, s.nome as servico, s.tipo, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from escala e join escala_servico es on es.escala_id = e.id join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
         where e.id = $1 and t.id = $2`,
       [escalaId, turnoId],
@@ -25,17 +24,17 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const jaNoTurno = new Set(
     (
       await c.query<{ militar_id: string; data: string }>(
-        `select militar_id, to_char(data, 'YYYY-MM-DD') as data from alocacao where turno_id = $1 and data >= $2::date and data < ($2::date + interval '1 month')`,
-        [turnoId, mesParaData(mes)],
+        `select militar_id, to_char(data, 'YYYY-MM-DD') as data from alocacao where turno_id = $1 and unidade_id = $3 and data >= $2::date and data < ($2::date + interval '1 month')`,
+        [turnoId, mesParaData(mes), unidadeId],
       )
     ).rows.map((r) => `${r.militar_id}|${r.data}`),
   );
   // a cota (PJES e diária) é lida uma vez só para o mês inteiro; cada dia só confere
-  const daCota = turno.tipo === 'ordinario' ? null : await cotaDoServico(c, turno.unidade_id, turno.servico_id, mes);
-  const escalados = turno.tipo === 'ordinario' ? { total: 0, porDia: {} } : ((await escaladosDosServicos(c, turno.unidade_id, [turno.servico_id], mes)).get(turno.servico_id) ?? { total: 0, porDia: {} });
+  const daCota = turno.tipo === 'ordinario' ? null : await cotaDoServico(c, unidadeId, turno.servico_id, mes);
+  const escalados = turno.tipo === 'ordinario' ? { total: 0, porDia: {} } : ((await escaladosDosServicos(c, unidadeId, [turno.servico_id], mes)).get(turno.servico_id) ?? { total: 0, porDia: {} });
   // um dia de cada vez custa uma leitura inteira da elegibilidade: os dias vão em blocos de seis ao mesmo tempo (só leituras), e as células voltam na ordem dos dias
   const doDia = async (data: string): Promise<MapaDoLote['celulas']> => {
-    const { avaliados } = await avaliarFaixa(c, { escalaId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: null, funcaoId: null });
+    const { avaliados } = await avaliarFaixa(c, { escalaId, unidadeId, data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: null, funcaoId: null });
     // a cota (PJES e diária): sem cota no mês, esgotada, no máximo do dia ou com o que resta reservado, toda célula livre do dia trava com a frase da cota
     const recusaDaCotaNoDia = turno.tipo === 'ordinario' ? null : frasePelaCota(daCota, escalados, { nomeDoServico: turno.servico, data });
     return avaliados.map((a) => {

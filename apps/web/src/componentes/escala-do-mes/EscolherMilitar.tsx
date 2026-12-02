@@ -18,12 +18,12 @@ import type { VagaDaTela } from './CardDaGuarnicao';
 import { Espera } from '@/componentes/resposta/Espera';
 
 /** "Escolher militar": só quem pode ocupar a vaga (CNH, choque, afastamento, voluntariado, lotação) e, no rodapé, quantos ficaram de fora e por quê. */
-export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { escalaId: string; vaga: VagaDaTela; /** O motivo que o "Trocar militar" já pediu ao tirar quem estava na vaga (turno passado): vai junto ao escalar, para a pessoa não digitar de novo. */ justificativa?: string; /** `escolheu`: fechou porque escalou (ou acumulou) alguém; sem ele, a pessoa desistiu. */ aoFechar: (escolheu?: boolean) => void }) {
+export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFechar }: { escalaId: string; /** a unidade de trabalho (6.98.4): os candidatos e a alocação são dela */ unidadeId: string; vaga: VagaDaTela; /** O motivo que o "Trocar militar" já pediu ao tirar quem estava na vaga (turno passado): vai junto ao escalar, para a pessoa não digitar de novo. */ justificativa?: string; /** `escolheu`: fechou porque escalou (ou acumulou) alguém; sem ele, a pessoa desistiu. */ aoFechar: (escolheu?: boolean) => void }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const confirmar = useConfirmar();
   const mes = vaga.data.slice(0, 7);
-  const candidatos = useQuery(consultaCandidatos(escalaId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }));
+  const candidatos = useQuery(consultaCandidatos(escalaId, unidadeId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }));
   const [busca, setBusca] = useState('');
   const [aba, setAba] = useState<string>('aptos');
   const [turnoDe, setTurnoDe] = useState<Record<string, string>>({});
@@ -34,7 +34,7 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
   const escolher = travar(async (militarId: string, turnoId: string, noTurno?: { alocacaoId: string }, quem?: string) => {
     setErro(null);
     try {
-      await escalar(queryClient, escalaId, { militarId, data: vaga.data, turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
+      await escalar(queryClient, escalaId, unidadeId, { militarId, data: vaga.data, turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
       // quem estava no turno sem função (6.40) foi movido para a vaga: o aviso diz e o "Desfazer" o devolve ao turno
       if (noTurno) {
         avisar({
@@ -59,7 +59,7 @@ export function EscolherMilitar({ escalaId, vaga, justificativa, aoFechar }: { e
       : `${quem} está de expediente em ${dd(ch.data)}. Tirar do expediente e escalar em ${s.nome}?`;
     if (!(await confirmar({ titulo: pergunta, verbo: 'Tirar e escalar' }))) return;
     try {
-      const { desfazer } = await escalarResolvendoChoque(queryClient, escalaId, {
+      const { desfazer } = await escalarResolvendoChoque(queryClient, escalaId, unidadeId, {
         militarId: c.militarId, data: vaga.data, turnoId: s.turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId,
         resolverChoque: ch.tipo === 'alocacao' ? { alocacaoId: ch.alocacaoId } : { expediente: true },
         ...(justificativa ? { justificativa } : {}),

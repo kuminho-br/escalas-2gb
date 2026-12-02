@@ -31,7 +31,7 @@ const COMB = ocupante('COMB', { cnh: [], motorista: false });
 const SOLTO = ocupante('SOLTO');
 const SEM_CNH = ocupante('FRACO', { cnh: ['B'] });
 const ESCALA: EscalaDoMes = {
-  escalaId: 'e1', nome: 'Ordinário', mes: MES,
+  escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES,
   dias: [
     dia(1, [faixa(false, card([MOTOR], [COMB]), [SOLTO, SEM_CNH]), faixa(true, card([], []))]),
     dia(2, [faixa(false, card([MOTOR], []))]),

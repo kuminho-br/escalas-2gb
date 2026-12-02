@@ -20,7 +20,7 @@ const nomeDaVaga = (v: VagaNaTela) => `${v.funcao} ${v.guarnicao}, vaga ${v.vaga
  * A ordem em que as vagas são preenchidas: um quadrado por vaga, agrupados por guarnição. Clicar numera (o próximo número) ou tira da ordem
  * (os seguintes sobem um). Ao lado, a mesma ordem em lista, com Subir e Descer.
  */
-export function OrdemDeEscalacao({ escalaId, mes, dados }: { escalaId: string; mes: string; dados: Ordem }) {
+export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados }: { escalaId: string; unidadeId: string; mes: string; dados: Ordem }) {
   const queryClient = useQueryClient();
   const doServidor = ordemDaTela(dados.vagas);
   const [ordem, setOrdem] = useState<string[]>(doServidor);
@@ -54,7 +54,7 @@ export function OrdemDeEscalacao({ escalaId, mes, dados }: { escalaId: string; m
       return { guarnicaoId: v.guarnicaoId, funcaoId: v.funcaoId, vaga: v.vaga };
     });
     try {
-      await gravarOrdemDeEscalacao(queryClient, escalaId, mes, itens);
+      await gravarOrdemDeEscalacao(queryClient, escalaId, unidadeId, mes, itens);
       setOrdem(ativa);
       setSalvo(ativa.join(','));
       setAviso({ erro: false, texto: 'Ordem salva.' });

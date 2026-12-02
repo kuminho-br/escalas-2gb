@@ -41,7 +41,7 @@ type Linha = {
 };
 
 /** O registro de um militar (ou de uma escala) num mês, do mais novo para o mais velho. */
-export async function lerRegistro(c: Consulta, filtro: { militarId?: string; escalaId?: string; mes: string; tipo?: TipoDeRegistro }): Promise<RegistroDeAlteracao[]> {
+export async function lerRegistro(c: Consulta, filtro: { militarId?: string; escalaId?: string; /** 6.98.4: só o registro desta unidade */ unidadeId?: string; mes: string; tipo?: TipoDeRegistro }): Promise<RegistroDeAlteracao[]> {
   const { rows } = await c.query<Linha>(
     `select r.id, to_char(r.em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as em, p.sigla as patente, m.nome_guerra, r.tipo,
             to_char(r.data, 'YYYY-MM-DD') as data, r.antes, r.depois, r.justificativa
@@ -49,9 +49,9 @@ export async function lerRegistro(c: Consulta, filtro: { militarId?: string; esc
        left join usuario u on u.id = r.usuario_id
        left join militar m on m.id = u.militar_id
        left join posto_grad p on p.id = m.posto_grad_id
-      where r.mes = $1::date and ($2::uuid is null or r.militar_id = $2) and ($3::uuid is null or r.escala_id = $3) and ($4::text is null or r.tipo = $4)
+      where r.mes = $1::date and ($2::uuid is null or r.militar_id = $2) and ($3::uuid is null or r.escala_id = $3) and ($4::text is null or r.tipo = $4) and ($5::uuid is null or r.unidade_id = $5)
       order by r.em desc, r.id desc`,
-    [mesParaData(filtro.mes), filtro.militarId ?? null, filtro.escalaId ?? null, filtro.tipo ?? null],
+    [mesParaData(filtro.mes), filtro.militarId ?? null, filtro.escalaId ?? null, filtro.tipo ?? null, filtro.unidadeId ?? null],
   );
   return rows.map(
     (r): RegistroDeAlteracao => ({

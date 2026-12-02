@@ -85,7 +85,7 @@ afterAll(async () => {
 describe('a equipe do dia 1', () => {
   it('sem Pronto no mês anterior não dá para saber: sem equipe e com o motivo; a prévia pede a escolha (Review Focus 2)', async () => {
     expect(await equipeDoDia1(api.banco, api.ids.secao, mes)).toEqual({ equipeId: null, motivo: 'sem Pronto turno A no mês anterior' });
-    const { previa, novas } = await planejarPreEscala(api.banco, escala, mes, null);
+    const { previa, novas } = await planejarPreEscala(api.banco, escala, mes, null, api.ids.secao);
     expect(previa.equipeUsada).toBeNull();
     expect(previa.entramNoTurno).toBe(0);
     expect(previa.entramNoExpediente).toBe(0);
@@ -101,19 +101,19 @@ describe('a equipe do dia 1', () => {
       await inserir(api.banco, 'alocacao', { militar_id: militar.B1, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, origem: 'manual' });
     }
     expect(await equipeDoDia1(api.banco, api.ids.secao, mes)).toEqual({ equipeId: equipe.Charlie, motivo: '' });
-    const { previa } = await planejarPreEscala(api.banco, escala, mes, null);
+    const { previa } = await planejarPreEscala(api.banco, escala, mes, null, api.ids.secao);
     expect(previa.equipeDetectada).toEqual({ equipeId: equipe.Charlie, motivo: '' });
     expect(previa.equipeUsada).toEqual({ id: equipe.Charlie, nome: 'Charlie' });
   });
 
   it('uma equipe que não é do ciclo desta seção é recusada', async () => {
-    await expect(planejarPreEscala(api.banco, escala, mes, '00000000-0000-0000-0000-000000000000')).rejects.toThrow(/equipe/i);
+    await expect(planejarPreEscala(api.banco, escala, mes, '00000000-0000-0000-0000-000000000000', api.ids.secao)).rejects.toThrow(/equipe/i);
   });
 });
 
 describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA; 2, 6… BRAVO; 3, 7… CHARLIE; 4, 8… DELTA)', () => {
   it('6.40: a equipe do dia entra no turno do Pronto sem guarnição e sem função, nos dois turnos; a prévia conta os que entram no turno', async () => {
-    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     for (const t of [turnoA, turnoB]) {
       const dia1 = noTurno(novas, 1, t);
       expect(Object.keys(dia1).sort()).toEqual(['A1', 'A2', 'A3']);
@@ -128,13 +128,13 @@ describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA
   });
 
   it('a antiguidade decide a ordem em que entram; quem não tem a CNH da vaga entra igual (a vaga é do escalante)', async () => {
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const ordem = novas.filter((x) => x.data === dia(1) && x.turnoId === turnoA).map((x) => nomeDe(x.militarId));
     expect(ordem).toEqual(['A1', 'A2', 'A3']);
   });
 
   it('o dia de uma equipe sem ninguém não gera nada, e a prévia avisa', async () => {
-    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     expect(novas.filter((x) => x.data === dia(3) && x.servicoId === pronto)).toEqual([]);
     expect(previa.avisos).toContain('A equipe Charlie não tem militares do Pronto na seção; nenhum serviço foi gerado para os dias dela.');
   });
@@ -142,7 +142,7 @@ describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA
   it('o afastado fica de fora só nos dias do afastamento; nos outros dias a equipe dele entra (Review Focus 3)', async () => {
     const tipo = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
     expect((await api.pedir('gestorGb', 'POST', `/api/militares/${militar.D2}/afastamentos`, { tipoAfastamentoId: tipo, inicio: dia(8), fim: dia(12) })).status).toBe(201);
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     expect(noTurno(novas, 4, turnoA)).toHaveProperty('D2');
     expect(noTurno(novas, 8, turnoA)).not.toHaveProperty('D2');
     expect(noTurno(novas, 8, turnoA)).toHaveProperty('D1');
@@ -151,7 +151,7 @@ describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA
   });
 
   it('uma escala sem o serviço Pronto não tem o que gerar, e a prévia avisa', async () => {
-    const { novas, previa } = await planejarPreEscala(api.banco, escalaSemPronto, mes, equipe.Alfa!);
+    const { novas, previa } = await planejarPreEscala(api.banco, escalaSemPronto, mes, equipe.Alfa!, api.ids.secao);
     expect(novas).toEqual([]);
     expect(previa.entramNoTurno).toBe(0);
     expect(previa.avisos).toContain('Esta escala não tem o serviço Pronto: não há o que gerar.');
@@ -161,7 +161,7 @@ describe('quem entra em cada turno (equipe do dia 1 = ALFA: dias 1, 5, 9… ALFA
 describe('gerar de novo (Review Focus 1)', () => {
   it('quem já está escalado à mão (com guarnição, no turno) não é mexido nem duplicado', async () => {
     await inserir(api.banco, 'alocacao', { militar_id: militar.A3, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(1), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const a = noTurno(novas, 1, turnoA);
     expect(a).not.toHaveProperty('A3');
     expect(Object.keys(a).sort()).toEqual(['A1', 'A2']);
@@ -171,14 +171,14 @@ describe('gerar de novo (Review Focus 1)', () => {
 
   it('quem já está no turno sem guarnição (de uma pré-escala anterior) também não é duplicado', async () => {
     await inserir(api.banco, 'alocacao', { militar_id: militar.B2, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(2), origem: 'manual' });
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     expect(noTurno(novas, 2, turnoA)).not.toHaveProperty('B2');
     expect(noTurno(novas, 2, turnoA)).toHaveProperty('B1');
   });
 
   it('o removido não volta ao dia e turno de onde saiu', async () => {
     await inserir(api.banco, 'remocao', { militar_id: militar.A1, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(5) });
-    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const a = noTurno(novas, 5, turnoA);
     expect(a).not.toHaveProperty('A1');
     expect(a).toHaveProperty('A2');
@@ -190,7 +190,7 @@ describe('gerar de novo (Review Focus 1)', () => {
 describe('remoção em outra escala com o mesmo Pronto (achado da revisão final)', () => {
   it('quem foi removido do Pronto numa escala também não volta pela outra que usa o mesmo Pronto: a remoção vale para militar, dia, serviço e turno', async () => {
     await inserir(api.banco, 'remocao', { militar_id: militar.A3, escala_id: escalaSoNoA, servico_id: pronto, turno_id: turnoA, data: dia(9) });
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     expect(noTurno(novas, 9, turnoA)).not.toHaveProperty('A3');
     expect(noTurno(novas, 9, turnoB)).toHaveProperty('A3');
   });
@@ -202,7 +202,7 @@ describe('as rotas da prévia e da gravação', () => {
     (await api.banco.query<{ n: number }>(`select count(*)::int as n from alocacao where origem = 'pre_escala' and data >= $1::date and data < ($1::date + interval '1 month')`, [`${m}-01`])).rows[0]!.n;
 
   it('a prévia pela rota é a mesma do planejamento, e sem equipe escolhida usa a detectada', async () => {
-    const { previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const r = await api.pedir('escalante', 'GET', `${url(escala)}?equipe=${equipe.Alfa}`);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual(previa);
@@ -220,7 +220,7 @@ describe('as rotas da prévia e da gravação', () => {
   });
 
   it('gravar cria as alocações do Pronto (origem pré-escala), todas no turno sem guarnição, e a escala do mês as mostra em "sem posto"', async () => {
-    const { previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const r = await api.pedir('escalante', 'POST', url(escala), { equipeDia1Id: equipe.Alfa });
     expect(r.status).toBe(201);
     const corpo = await r.json();
@@ -256,7 +256,7 @@ describe('as rotas da prévia e da gravação', () => {
 
   it('duas gravações ao mesmo tempo somam as alocações de uma só, sem erro (outro mês, mesmas regras)', async () => {
     const mes2 = somarMeses(mes, 1);
-    const { previa } = await planejarPreEscala(api.banco, escala, mes2, equipe.Alfa!);
+    const { previa } = await planejarPreEscala(api.banco, escala, mes2, equipe.Alfa!, api.ids.secao);
     expect(previa.entramNoTurno + previa.entramNoExpediente).toBeGreaterThan(0);
     const [x, y] = await Promise.all([1, 2].map(() => api.pedir('escalante', 'POST', url(escala, mes2), { equipeDia1Id: equipe.Alfa })));
     expect([x!.status, y!.status]).toEqual([201, 201]);
@@ -282,11 +282,11 @@ describe('as rotas da prévia e da gravação', () => {
 
 describe('renomear a equipe 1 não muda a pré-escala (6.64, Review Focus 2)', () => {
   it('com a posição 1 chamada "Equipe 1", a prévia e as alocações planejadas são as mesmas: o motor lê a posição, nunca o nome', async () => {
-    const antes = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const antes = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const nomesDeAntes = (await api.banco.query<{ id: string; nome: string }>('select id, nome from equipe where id = any($1)', [Object.values(equipe)])).rows;
     await api.banco.query("update equipe set nome = 'Equipe 1' where id = $1", [equipe.Alfa]);
     try {
-      const depois = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+      const depois = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
       expect(depois.novas).toEqual(antes.novas);
       expect(depois.conflito).toEqual(antes.conflito);
       // a prévia só difere no nome da equipe, que aparece escrito nos avisos e no nome da equipe do dia 1

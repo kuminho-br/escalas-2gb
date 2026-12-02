@@ -42,7 +42,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
   const adicionar = travar(async (o: OpcaoDeServico, turnoId: string) => {
     setErro(null);
     try {
-      await escalar(queryClient, o.escalaId, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...(p?.afastamento ? { mesmoAfastado: true } : {}) });
+      await escalar(queryClient, o.escalaId, unidadeId, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...(p?.afastamento ? { mesmoAfastado: true } : {}) });
       setAdicionando(false);
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));

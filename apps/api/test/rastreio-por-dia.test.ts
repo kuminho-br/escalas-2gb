@@ -108,7 +108,7 @@ describe('o rastreio por dia', () => {
   });
 
   it('a pré-escala do Pronto segue a equipe de cada dia', async () => {
-    const { novas } = await planejarPreEscala(api.banco, escala, MES, alfa);
+    const { novas } = await planejarPreEscala(api.banco, escala, MES, alfa, api.ids.secao);
     const dias = (nome: string) => [...new Set(novas.filter((n) => n.militarId === militar[nome]).map((n) => Number(n.data.slice(8))))].sort((x, y) => x - y);
     // ciclo de quatro equipes com a Alfa no dia 1: a Alfa trabalha nos dias 1, 5, 9, 13, 17…; a Bravo, nos dias 2, 6, 10, 14, 18…
     expect(dias('MUDA')).toEqual([1, 5, 9, 13, 18, 22, 26, 30]);

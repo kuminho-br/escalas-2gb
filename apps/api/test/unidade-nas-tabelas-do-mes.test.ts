@@ -55,7 +55,7 @@ describe('a unidade nas tabelas do mês (6.98.3)', () => {
 
   it('o estado da escala é por unidade: publicar na dona não publica na filha', async () => {
     expect((await api.pedir('gestorGb', 'POST', `/api/escalas/${escala}/mes/${mes}/publicar`)).status).toBeLessThan(300);
-    expect((await estadoDoMes(api.banco, escala, mes)).estado).toBe('publicada');
+    expect((await estadoDoMes(api.banco, escala, mes, api.ids.secao)).estado).toBe('publicada');
     expect((await estadoDoMes(api.banco, escala, mes, api.ids.secao)).estado).toBe('publicada');
     expect((await estadoDoMes(api.banco, escala, mes, filha)).estado).toBe('rascunho');
     const { rows } = await api.banco.query<{ unidade_id: string }>("select unidade_id from escala_estado where escala_id = $1 and mes = $2::date", [escala, `${mes}-01`]);

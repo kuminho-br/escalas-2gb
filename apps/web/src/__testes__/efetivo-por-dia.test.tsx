@@ -758,7 +758,7 @@ describe('efetivo por dia: a navegação', () => {
     });
     const MES = mesAtual();
     const dia = (n: number): DiaDaEscala => ({ data: `${MES}-0${n}`, diaDaSemana: n % 7, feriado: null, faixas: [], obrigatoriasVazias: 0, metasAbaixo: [] });
-    const ESCALA: EscalaDoMes = { escalaId: 'e1', nome: 'Ordinário', mes: MES, dias: [dia(1), dia(2), dia(3)], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
+    const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [dia(1), dia(2), dia(3)], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false };
     const LISTA: LinhaEscala[] = [{ id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' }];
 
     it('rola até o dia pedido, e sem "dia" na busca não rola', async () => {
@@ -817,7 +817,7 @@ describe('efetivo por dia: escalar e remover', () => {
     await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
     expect(chamadaDosCandidatos(f)).toEqual([
       '/api/escalas/e-ord/mes/2026-12/candidatos',
-      { data: DIA, inicio: '20:00', fim: '08:00', guarnicaoId: 'g2', funcaoId: 'f-Motorista' },
+      { unidade: 'u-1sb', data: DIA, inicio: '20:00', fim: '08:00', guarnicaoId: 'g2', funcaoId: 'f-Motorista' },
     ]);
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toEqual({ militarId: 'm-zulu', data: DIA, turnoId: 't-b', guarnicaoId: 'g2', funcaoId: 'f-Motorista' }));
     await waitFor(() => expect(chamadasA(f, ROTA)).toBe(2));
@@ -836,7 +836,7 @@ describe('efetivo por dia: escalar e remover', () => {
     await screen.findByRole('dialog', { name: 'Escolher militar' });
     await waitFor(() => expect(chamadaDosCandidatos(f)).toEqual([
       '/api/escalas/e-pe/mes/2026-12/candidatos',
-      { data: DIA, inicio: '08:00', fim: '16:00', guarnicaoId: 'g7', funcaoId: 'f-aux' },
+      { unidade: 'u-1sb', data: DIA, inicio: '08:00', fim: '16:00', guarnicaoId: 'g7', funcaoId: 'f-aux' },
     ]));
   });
 
