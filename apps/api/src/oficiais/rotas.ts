@@ -323,8 +323,8 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       await garantirMes(tx, rod);
       const linha = (await linhaDoMes(tx, rod.escalaId, rod.mes, true))!;
       if (linha.encerrada_em) throw new Recusa(409, MSG_ENCERRADO);
-      if (vermelho) await tx.query('insert into dia_vermelho (escala_id, dia) values ($1, $2::date) on conflict do nothing', [rod.escalaId, dia]);
-      else await tx.query('delete from dia_vermelho where escala_id = $1 and dia = $2::date', [rod.escalaId, dia]);
+      if (vermelho) await tx.query('insert into dia_vermelho (escala_id, unidade_id, dia) values ($1, $3, $2::date) on conflict do nothing', [rod.escalaId, dia, rod.unidadeId]);
+      else await tx.query('delete from dia_vermelho where escala_id = $1 and unidade_id = $3 and dia = $2::date', [rod.escalaId, dia, rod.unidadeId]);
     });
   });
 
@@ -420,8 +420,8 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const linha = (await linhaDoMes(tx, rod.escalaId, rod.mes, true))!;
       if (linha.encerrada_em) throw new Recusa(409, MSG_ENCERRADO);
       const { inicio, fim } = limitesDoMes(rod.mes);
-      await tx.query('delete from dia_vermelho where escala_id = $1 and dia between $2::date and $3::date and not (dia = any($4::date[]))', [rod.escalaId, inicio, fim, dias]);
-      await tx.query('insert into dia_vermelho (escala_id, dia) select $1, unnest($2::date[]) on conflict do nothing', [rod.escalaId, dias]);
+      await tx.query('delete from dia_vermelho where escala_id = $1 and unidade_id = $5 and dia between $2::date and $3::date and not (dia = any($4::date[]))', [rod.escalaId, inicio, fim, dias, rod.unidadeId]);
+      await tx.query('insert into dia_vermelho (escala_id, unidade_id, dia) select $1, $3, unnest($2::date[]) on conflict do nothing', [rod.escalaId, dias, rod.unidadeId]);
     });
   });
 
@@ -482,8 +482,8 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
           if (recusa) throw new Recusa(409, recusa);
         }
         await tx.query(
-          'insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, origem) values ($1, $2, $3, $4, $5::date, $6)',
-          [militarId, rod.escalaId, alvo.id, turno.id, dia, servico === 'jes' ? 'manual' : 'distribuicao'],
+          'insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, $2, $7, $3, $4, $5::date, $6)',
+          [militarId, rod.escalaId, alvo.id, turno.id, dia, servico === 'jes' ? 'manual' : 'distribuicao', rod.unidadeId],
         );
       } else if ((atual.servicoId === servicos.jes?.id ? 'jes' : 'saldo') !== servico) {
         // todo serviço da escala que não é o JES é Saldo (inclusive o de meses migrados, de outro serviço)

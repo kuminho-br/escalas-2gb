@@ -25,6 +25,7 @@ const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente
  */
 export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
   const doUnidade = (
+    // 6.98.3: cadastro (os turnos dos serviços da unidade), não alocação: fica pelo dono do serviço
     await c.query<{ nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira_do_expediente: boolean }>(
       `select s.nome, s.tipo, s.tira_do_expediente, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from turno t join servico s on s.id = t.servico_id where s.unidade_id = $1`,
@@ -61,9 +62,9 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
     id: string; militar_id: string; data: string; nome: string; sigla: string; outra: boolean; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean;
     escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string;
   }>(
-    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, s.unidade_id <> $4 as outra, s.tipo, s.tira_do_expediente as tira, t.letra,
-            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, s.unidade_id, a.guarnicao_id, a.turno_id
-       from alocacao a join servico s on s.id = a.servico_id join unidade un on un.id = s.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
+    `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, a.unidade_id <> $4 as outra, s.tipo, s.tira_do_expediente as tira, t.letra,
+            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, a.guarnicao_id, a.turno_id
+       from alocacao a join servico s on s.id = a.servico_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
       where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date`,
     [ids, de, ate, unidadeId],
   );

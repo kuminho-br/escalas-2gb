@@ -86,7 +86,7 @@ export async function desativar(tx: Consulta, unidadeId: string, data: string, g
   const alocacoes = (
     await tx.query<{ id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; guarnicao_id: string | null; funcao_id: string | null; origem: DesfazerDesativacao['alocacoes'][number]['origem'] }>(
       `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.guarnicao_id, a.funcao_id, a.origem
-         from alocacao a join escala e on e.id = a.escala_id where e.unidade_id = $1 and a.data = $2::date and a.guarnicao_id = $3`,
+         from alocacao a join escala e on e.id = a.escala_id where a.unidade_id = $1 and a.data = $2::date and a.guarnicao_id = $3`,
       [unidadeId, data, guarnicaoId],
     )
   ).rows;
@@ -95,7 +95,7 @@ export async function desativar(tx: Consulta, unidadeId: string, data: string, g
     await tx.query<{ id: string; alocacao_id: string; guarnicao_id: string; funcao_id: string }>(
       `select x.id, x.alocacao_id, x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join escala e on e.id = a.escala_id
          join funcao f on f.id = x.funcao_id
-        where e.unidade_id = $1 and a.data = $2::date and (x.guarnicao_id = $3 or a.id = any($4::uuid[]))
+        where a.unidade_id = $1 and a.data = $2::date and (x.guarnicao_id = $3 or a.id = any($4::uuid[]))
         order by f.nome, x.id`,
       [unidadeId, data, guarnicaoId, alocacoes.map((a) => a.id)],
     )
@@ -163,7 +163,7 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
   const achadas = aConferir.length
     ? (
         await tx.query<{ id: string; unidade_id: string; data: string }>(
-          `select a.id, e.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data from alocacao a join escala e on e.id = a.escala_id where a.id = any($1::uuid[])`,
+          `select a.id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data from alocacao a join escala e on e.id = a.escala_id where a.id = any($1::uuid[])`,
           [aConferir],
         )
       ).rows

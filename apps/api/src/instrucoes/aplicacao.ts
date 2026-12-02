@@ -24,7 +24,7 @@ export async function deServicoNoHorario(c: Consulta, unidadeId: string, data: s
   const { rows } = await c.query<{ militar_id: string; nome: string; servico: string; letra: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
     `select distinct on (m.id) m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, s.nome as servico, t.letra, po.ordem, m.antiguidade, m.nome_guerra
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where s.unidade_id = $1 and ${COBRE} and ${SEM_AFASTADO}
+      where a.unidade_id = $1 and ${COBRE} and ${SEM_AFASTADO}
       order by m.id`,
     [unidadeId, data, horario],
   );
@@ -38,7 +38,7 @@ export async function deServicoNoDia(c: Consulta, unidadeId: string, data: strin
   const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
     `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where s.unidade_id = $1 and (a.data = $2::date or (a.data = $2::date - 1 and t.inicio >= t.fim)) and ${SEM_AFASTADO}`,
+      where a.unidade_id = $1 and (a.data = $2::date or (a.data = $2::date - 1 and t.inicio >= t.fim)) and ${SEM_AFASTADO}`,
     [unidadeId, data],
   );
   return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade).map(({ militarId, nome }) => ({ militarId, nome }));
@@ -51,7 +51,7 @@ export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: stri
   const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
     `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra
        from alocacao a join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where s.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}`,
+      where a.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}`,
     [unidadeId, data, funcaoId],
   );
   const primeiro = rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade)[0];

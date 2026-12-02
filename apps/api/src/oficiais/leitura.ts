@@ -107,11 +107,11 @@ export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: str
   return { cota: cota === null ? null : Number(cota), usados };
 }
 
-/** Os dias vermelhos da escala no mês, em ordem. */
-export async function diasVermelhosDoMes(c: Consulta, escalaId: string, mes: string): Promise<string[]> {
+/** Os dias vermelhos da escala no mês, em ordem (6.98.3: os da unidade; sem `unidadeId`, os da dona da escala). */
+export async function diasVermelhosDoMes(c: Consulta, escalaId: string, mes: string, unidadeId?: string): Promise<string[]> {
   const { inicio, fim } = limitesDoMes(mes);
   const { rows } = await c.query<{ dia: string }>(
-    "select to_char(dia, 'YYYY-MM-DD') as dia from dia_vermelho where escala_id = $1 and dia between $2::date and $3::date order by dia", [escalaId, inicio, fim]);
+    "select to_char(dia, 'YYYY-MM-DD') as dia from dia_vermelho where escala_id = $1 and unidade_id = coalesce($4::uuid, (select e.unidade_id from escala e where e.id = $1)) and dia between $2::date and $3::date order by dia", [escalaId, inicio, fim, unidadeId ?? null]);
   return rows.map((r) => r.dia);
 }
 
@@ -329,7 +329,7 @@ export async function lerSaldo(c: Consulta, unidadeId: string, hoje = hojeRecife
       `select a.militar_id, count(*)::int as n
          from alocacao a
          join servico sv on sv.id = a.servico_id and sv.tipo = 'ordinario'
-         join dia_vermelho d on d.escala_id = a.escala_id and d.dia = a.data
+         join dia_vermelho d on d.escala_id = a.escala_id and d.unidade_id = a.unidade_id and d.dia = a.data
          join oficiais_mes m on m.escala_id = a.escala_id and m.mes = date_trunc('month', a.data)::date and m.encerrada_em is not null
         where a.escala_id = $1 group by a.militar_id`,
       [escala.id],

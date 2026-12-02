@@ -32,7 +32,7 @@ export async function escaladosDosServicos(c: Consulta, unidadeId: string, servi
   const { rows } = await c.query<{ servico_id: string; data: string; n: number }>(
     `select a.servico_id, to_char(a.data, 'YYYY-MM-DD') as data, count(*)::int as n
        from alocacao a join escala e on e.id = a.escala_id
-      where e.unidade_id = $1 and a.servico_id = any($2::uuid[]) and a.data >= $3::date and a.data < ($3::date + interval '1 month')
+      where a.unidade_id = $1 and a.servico_id = any($2::uuid[]) and a.data >= $3::date and a.data < ($3::date + interval '1 month')
       group by a.servico_id, a.data`,
     [unidadeId, servicoIds, mesParaData(mes)],
   );
