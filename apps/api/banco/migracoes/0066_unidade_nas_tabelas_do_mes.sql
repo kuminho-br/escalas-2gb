@@ -9,10 +9,36 @@ alter table remocao add column if not exists unidade_id uuid references unidade 
 alter table escala_estado add column if not exists unidade_id uuid references unidade (id);
 alter table dia_vermelho add column if not exists unidade_id uuid references unidade (id);
 
+-- o preenchimento não pode deixar rastro nem refazer a conferência de cada linha antiga: a auditoria e o gatilho de coerência da alocação ficam desligados só durante ele
+alter table alocacao disable trigger auditoria_registro;
+alter table alocacao disable trigger alocacao_coerencia;
+alter table remocao disable trigger auditoria_registro;
+alter table escala_estado disable trigger auditoria_registro;
+alter table dia_vermelho disable trigger auditoria_registro;
+
 update alocacao x set unidade_id = coalesce((select e.unidade_id from escala e where e.id = x.escala_id), (select s.unidade_id from servico s where s.id = x.servico_id)) where x.unidade_id is null;
 update remocao x set unidade_id = coalesce((select e.unidade_id from escala e where e.id = x.escala_id), (select s.unidade_id from servico s where s.id = x.servico_id)) where x.unidade_id is null;
 update escala_estado x set unidade_id = e.unidade_id from escala e where e.id = x.escala_id and x.unidade_id is null;
 update dia_vermelho x set unidade_id = e.unidade_id from escala e where e.id = x.escala_id and x.unidade_id is null;
+
+alter table alocacao enable trigger auditoria_registro;
+alter table alocacao enable trigger alocacao_coerencia;
+alter table remocao enable trigger auditoria_registro;
+alter table escala_estado enable trigger auditoria_registro;
+alter table dia_vermelho enable trigger auditoria_registro;
+
+-- aviso (não falha): linha cujo serviço é de uma unidade diferente da dona da escala; a coluna fica com a dona da escala (a 6.98.3 não muda nenhum resultado quando não há nenhuma)
+do $$
+declare
+  n_aloc int;
+  n_rem int;
+begin
+  select count(*) into n_aloc from alocacao a join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id where e.unidade_id <> s.unidade_id;
+  select count(*) into n_rem from remocao r join escala e on e.id = r.escala_id join servico s on s.id = r.servico_id where e.unidade_id <> s.unidade_id;
+  if n_aloc + n_rem > 0 then
+    raise notice 'Linhas com o serviço de outra unidade que a dona da escala: % alocação(ões) e % remoção(ões).', n_aloc, n_rem;
+  end if;
+end $$;
 
 -- 2. nenhuma linha pode ficar sem unidade: se ficar, a migração inteira falha
 do $$

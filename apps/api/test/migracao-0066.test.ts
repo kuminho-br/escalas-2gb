@@ -30,6 +30,8 @@ let turno1: string;
 let militar: string;
 let usuario: string;
 let antes: Record<string, { sb1: number; sb2: number }>;
+let auditoriaAntes: number;
+const auditoriaDasTabelas = async () => (await banco.query<{ n: number }>("select count(*)::int as n from auditoria where tabela = any($1)", [[...TABELAS]])).rows[0]!.n;
 const contar = async (tabela: string, unidade: string) => (await banco.query<{ n: number }>(`select count(*)::int as n from ${tabela} x join escala e on e.id = x.escala_id where e.unidade_id = $1`, [unidade])).rows[0]!.n;
 
 beforeAll(async () => {
@@ -67,6 +69,7 @@ beforeAll(async () => {
   antes = {};
   for (const t of TABELAS.filter((t) => t !== 'alocacao')) antes[t] = { sb1: await contar(t, sb1), sb2: await contar(t, sb2) };
   antes.alocacao = { sb1: await contar('alocacao', sb1), sb2: await contar('alocacao', sb2) };
+  auditoriaAntes = await auditoriaDasTabelas();
   await migrarAte(banco, '9999');
 });
 afterAll(async () => {
@@ -85,6 +88,10 @@ describe('a migração 0066 (unidade nas tabelas do mês)', () => {
     // 4 + 2 + 2 + 3 = 11 linhas preenchidas no total (alocação: 2 + 1 + 1 do expediente; remoção: 1 + 1; estado: 1 + 1; dia vermelho: 1 + 2)
     const total = await Promise.all(TABELAS.map(async (t) => (await banco.query<{ n: number }>(`select count(*)::int as n from ${t}`)).rows[0]!.n));
     expect(total).toEqual([4, 2, 2, 3]);
+  });
+
+  it('preencher a coluna não acende a auditoria nem refaz a conferência das alocações: o histórico fica como estava', async () => {
+    expect(await auditoriaDasTabelas()).toBe(auditoriaAntes);
   });
 
   it('o expediente sem escala recebe a unidade do serviço dele', async () => {
