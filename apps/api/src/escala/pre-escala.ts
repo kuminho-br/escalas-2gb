@@ -171,9 +171,9 @@ export async function planejarPreEscala(
   const turnosDoPronto = (
     await c.query<{ servico_id: string; nome: string; turno_id: string; letra: string; inicio: string; fim: string }>(
       `select s.id as servico_id, s.nome, t.id as turno_id, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from escala_servico es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
-        where es.escala_id = $1 and s.tipo = 'ordinario' and t.letra = any($2) order by t.letra`,
-      [escalaId, PRE_ESCALA.TURNOS],
+         from servicos_da_escala($1, $3, $4::date) es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
+        where s.tipo = 'ordinario' and t.letra = any($2) order by t.letra`,
+      [escalaId, PRE_ESCALA.TURNOS, unidadeId, mesParaData(mes)],
     )
   ).rows.filter((t) => normalizar(t.nome) === normalizar(PRE_ESCALA.SERVICO));
   if (!turnosDoPronto.length) {
@@ -246,7 +246,7 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
       `select s.id as servico_id, t.id as turno_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servico s join turno t on t.servico_id = s.id where s.id = any($1::uuid[]) and lower(btrim(s.nome)) = 'expediente' and t.letra = 'A'`,
       // 6.98.5: o Expediente é procurado pelo nome entre os serviços que a unidade enxerga (o próprio encobre o de cima)
-      [await idsParaLeitura(c, 'servico', unidadeId)],
+      [await idsParaLeitura(c, 'servico', unidadeId, mes)],
     )
   ).rows[0];
   if (!exp) {

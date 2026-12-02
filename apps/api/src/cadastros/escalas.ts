@@ -15,7 +15,7 @@ import {
   type LinhaEscala,
   type VinculoSalvo,
 } from 'contratos';
-import { idsVisiveis, naArvore, unidadeQueLe } from './heranca.ts';
+import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, naArvore, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, GESTAO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -26,7 +26,8 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { mesPassado, versoesDasGuarnicoes } from './guarnicoes.ts';
 import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
-import { exigirSemTrava } from '../travas/travas.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -54,8 +55,11 @@ export async function faixasDaEscala(c: Consulta, servicoIds: string[]) {
   return faixasDosTurnos(rows);
 }
 
-/** Versões de vínculos, a mais recente primeiro, com a situação da guarnição em cada vigência. */
-export async function vinculosDaEscala(c: Consulta, escalaId: string): Promise<Escala['vinculos']> {
+/**
+ * Versões de vínculos, a mais recente primeiro, com a situação da guarnição em cada vigência. Com `vista` (6.98.6), como a unidade as lê no mês: cada guarnição é a que vale para ela, e a faixa acompanha
+ * o serviço adaptado (o vínculo das 07h do GB passa às 08h quando o turno da mesma letra, na adaptação da unidade, começa às 08h). Sem `vista`, o que a dona gravou. Uma consulta só para os itens.
+ */
+export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }): Promise<Escala['vinculos']> {
   const vs = (
     await c.query<{ id: string; vigencia: string }>(
       `select id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = $1 order by vigencia_desde desc`,
@@ -65,10 +69,18 @@ export async function vinculosDaEscala(c: Consulta, escalaId: string): Promise<E
   if (!vs.length) return [];
   const itens = (
     await c.query<{ versao_id: string; guarnicao_id: string; guarnicao: string; inicio: string; fim: string }>(
-      `select eg.versao_id, eg.guarnicao_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
-         from escala_guarnicao eg join guarnicao g on g.id = eg.guarnicao_id
-        where eg.versao_id = any($1) order by g.nome, eg.inicio, eg.fim`,
-      [vs.map((v) => v.id)],
+      vista
+        ? `select distinct eg.versao_id, g.id as guarnicao_id, g.nome as guarnicao, to_char(coalesce(f.inicio, eg.inicio), 'HH24:MI') as inicio, to_char(coalesce(f.fim, eg.fim), 'HH24:MI') as fim
+             from escala_guarnicao eg join guarnicao g on g.id = guarnicao_em_vigor(eg.guarnicao_id, $2, $3::date)
+             left join lateral (
+               select n.inicio, n.fim from escala_servico es join turno t on t.servico_id = es.servico_id
+                      join turno n on n.servico_id = servico_em_vigor(es.servico_id, $2, $3::date) and n.letra = t.letra
+                where es.escala_id = $4 and t.inicio = eg.inicio and t.fim = eg.fim) f on true
+            where eg.versao_id = any($1) order by g.nome, inicio, fim`
+        : `select eg.versao_id, eg.guarnicao_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
+             from escala_guarnicao eg join guarnicao g on g.id = eg.guarnicao_id
+            where eg.versao_id = any($1) order by g.nome, eg.inicio, eg.fim`,
+      vista ? [vs.map((v) => v.id), vista.unidadeId, mesParaData(vista.mes), escalaId] : [vs.map((v) => v.id)],
     )
   ).rows;
   const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))]);
@@ -170,12 +182,17 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = c.req.param('u');
     const negado = await exigirLeituraDaEscala(c, u);
     if (negado) return negado;
+    // 6.98.6: a lista pode ser pedida por mês (a Escala do mês pede o da tela): é ele que diz que adaptação vale
+    const mes = c.req.query('mes');
+    if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const vistos = encobrir(await candidatos(dep.banco, 'escala', u, mes));
+    const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
     const escalas = (
-      await dep.banco.query<{ id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
+      await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
         // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
-        `select e.id, e.nome, e.ativa, e.monta_blocos_voluntariado as "montaBlocosVoluntariado", e.distribuicao, case when e.unidade_id = $2 then null else un.sigla end as "herdadoDe"
-           from escala e join unidade un on un.id = e.unidade_id where e.id = any($1::uuid[]) and (e.unidade_id = $2 or e.distribuicao = 'pre_escala')`,
-        [await idsVisiveis(dep.banco, 'escala', u), u],
+        `select x.id, x.nome, x.ativa, x.monta_blocos_voluntariado as "montaBlocosVoluntariado", x.distribuicao, case when x.unidade_id = $2 then null else un.sigla end as "herdadoDe", ${COLUNAS_DA_ADAPTACAO('escala').colunas}
+           from escala x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[]) and (x.unidade_id = $2 or x.distribuicao = 'pre_escala')`,
+        [vistos.map((v) => v.id), u],
       )
     ).rows;
     const servicos = (
@@ -186,7 +203,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       )
     ).rows;
     const linhas: LinhaEscala[] = escalas
-      .map((e) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome) }))
+      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte }, guardados.get(e.id)) }))
       .sort(porNome);
     return c.json(linhas);
   });
@@ -210,6 +227,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
             [u, nome, tituloPadraoEscala(nome)],
           )
         ).rows[0]!.id;
+        await travarSeOTemaEstiver(tx, 'escalas', u, id);
         return carregarEscala(tx, id);
       });
       return c.json(e, 201);
@@ -227,7 +245,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarEscala(dep.banco, id)), herdadoDe: leitor.herdadoDe });
+    return c.json({ ...(await carregarEscala(dep.banco, id)), herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'escala', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/escalas/:id', async (c) => {

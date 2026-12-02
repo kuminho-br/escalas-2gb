@@ -1,39 +1,78 @@
 // A herança dos cadastros (6.98.5): serviços, guarnições e escalas descem pela árvore, por referência (como os feriados, as equipes e as funções). A unidade de baixo vê o item de cima só para leitura,
-// o item próprio ativo de mesmo nome encobre o de cima e entre duas unidades de cima vence a mais próxima. Quem grava continua sendo só a dona. Nada é copiado, e o encobrimento vale para as listas e
-// para as leituras que escolhem um item pelo nome: nunca troca um id já gravado (`naArvore`).
+// o item próprio ativo de mesmo nome encobre o de cima e entre duas unidades de cima vence a mais próxima. Quem grava continua sendo só a dona. A única cópia é a adaptação (6.98.6), que encobre a
+// origem pelo elo enquanto vale; a trava de cima a deixa guardada. O encobrimento vale para as listas e para as leituras que escolhem um item pelo nome: nunca troca um id já gravado (`naArvore`).
 import { normalizar } from 'dominio';
 import type { Context } from 'hono';
 import type { AmbienteApi } from '../acesso.ts';
 import type { Banco, Consulta } from '../banco/banco.ts';
-import { mesParaData } from 'contratos';
+import { mesParaData, type Adaptacao } from 'contratos';
 import { hojeRecife } from '../datas.ts';
 
 export const MSG_ITEM_FORA = 'Este cadastro não é desta unidade nem de uma acima dela.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Herdavel = 'servico' | 'guarnicao' | 'escala';
-/** `nivel`: o nível da dona na árvore (maior = mais próxima da unidade consultada). `herdadoDe`: a sigla da dona quando ela não é a unidade consultada; `null` no item próprio. */
-export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null };
-
+/** O assunto da configuração (o das travas) de cada cadastro que desce. */
+export const ASSUNTO_DO_HERDAVEL: Record<Herdavel, 'servicos' | 'guarnicoes' | 'escalas'> = { servico: 'servicos', guarnicao: 'guarnicoes', escala: 'escalas' };
 /**
- * A regra do encobrimento: os itens são agrupados pelo nome normalizado; em cada grupo, do mais próximo ao mais distante, o vencedor é o primeiro ativo. O resultado traz todos os itens da própria
- * unidade (ativos e inativos, como sempre) e mais o vencedor, se ele vier de cima. A ordem de entrada é mantida.
+ * `nivel`: o nível da dona na árvore (maior = mais próxima da unidade consultada). `herdadoDe`: a sigla da dona quando ela não é a unidade consultada; `null` no item próprio. 6.98.6: `adaptaId`, a
+ * origem de quem é adaptação; `apto`, ativo e em vigor no mês consultado; `travadoPor`, a sigla da unidade cuja trava alcança o item de cima para quem consulta (no próprio, sempre `null`).
  */
-export function encobrir<T extends Candidato>(itens: T[]): T[] {
-  const porNome = new Map<string, T[]>();
+export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null; adaptaId: string | null; apto: boolean; travadoPor: string | null; /** o nível da unidade que travou o tema, quando a trava que alcança o item não é dele (nulo ou ausente: trava do item, ou nenhuma) */ nivelDaTravaDoTema?: number | null };
+
+/** Os grupos que se encobrem: os itens de mesmo nome normalizado e os ligados pelo elo (a adaptação e a sua origem, mesmo com outro nome). */
+function agrupar<T extends Candidato>(itens: T[]): T[][] {
+  const pai = new Map<string, string>();
+  const raiz = (k: string): string => {
+    const p = pai.get(k);
+    if (p === undefined || p === k) return k;
+    const r = raiz(p);
+    pai.set(k, r);
+    return r;
+  };
+  const unir = (a: string, b: string) => {
+    pai.set(raiz(a), raiz(b));
+  };
   for (const i of itens) {
-    const k = normalizar(i.nome);
-    porNome.set(k, [...(porNome.get(k) ?? []), i]);
+    unir(`i:${i.id}`, `n:${normalizar(i.nome)}`);
+    if (i.adaptaId) unir(`i:${i.id}`, `i:${i.adaptaId}`);
   }
-  const ficam = new Set<T>(itens.filter((i) => i.herdadoDe === null));
-  for (const grupo of porNome.values()) {
-    const vencedor = [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.ativo);
-    if (vencedor) ficam.add(vencedor);
+  const grupos = new Map<string, T[]>();
+  for (const i of itens) {
+    const k = raiz(`i:${i.id}`);
+    grupos.set(k, [...(grupos.get(k) ?? []), i]);
   }
-  return itens.filter((i) => ficam.has(i));
+  return [...grupos.values()];
 }
 
-/** A coluna que diz se o item está ativo, em cada cadastro. */
+/**
+ * O travado que vence no grupo. Com trava do próprio item, o travado mais alto. Só com trava de tema, o que a unidade que travou enxerga: o apto mais próximo dela, ela ou acima (a trava do 2º GB
+ * não troca o item do 2º GB pelo de mais acima).
+ */
+function travadoQueVence<T extends Candidato>(grupo: T[]): T | undefined {
+  const travados = grupo.filter((i) => i.herdadoDe !== null && i.travadoPor !== null).sort((a, b) => a.nivel - b.nivel);
+  const doItem = travados.find((i) => (i.nivelDaTravaDoTema ?? null) === null);
+  if (doItem || !travados.length) return doItem;
+  const quemTravou = Math.min(...travados.map((i) => i.nivelDaTravaDoTema!));
+  return [...travados].reverse().find((i) => i.nivel <= quemTravou && i.apto) ?? travados[0];
+}
+
+/**
+ * A regra do encobrimento, em cada grupo: com algum item de cima travado, vence o travado (`travadoQueVence`), e os próprios saem guardados (`guardadoPor`); sem trava, vence o primeiro `apto`, do mais
+ * próximo ao mais distante. O resultado traz todos os itens da própria unidade (como sempre) e mais o vencedor, se ele vier de cima. A ordem de entrada é mantida.
+ */
+export function encobrir<T extends Candidato>(itens: T[]): (T & { guardadoPor: string | null })[] {
+  const ficam = new Map<T, string | null>();
+  for (const grupo of agrupar(itens)) {
+    const travado = travadoQueVence(grupo);
+    const vencedor = travado ?? [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.apto);
+    for (const i of grupo) if (i.herdadoDe === null) ficam.set(i, travado?.travadoPor ?? null);
+    if (vencedor && vencedor.herdadoDe !== null) ficam.set(vencedor, null);
+  }
+  return itens.filter((i) => ficam.has(i)).map((i) => ({ ...i, guardadoPor: ficam.get(i)! }));
+}
+
+/** A coluna que diz se o item está ativo, em cada cadastro ($2 é o mês consultado). */
 const ATIVO: Record<Herdavel, string> = {
   servico: 'x.ativo',
   escala: 'x.ativa',
@@ -42,33 +81,35 @@ const ATIVO: Record<Herdavel, string> = {
 };
 
 /**
- * Os itens da unidade e das unidades acima dela. `mes` ('aaaa-mm') só vale na guarnição; o padrão é o mês de hoje. `junto` traz outras colunas na mesma consulta (o item é `x`); com uma junção que
- * repete o item (uma linha por turno), use `left join`, para o item sem linhas continuar entrando no encobrimento.
+ * Os itens da unidade e das unidades acima dela, no mês ('aaaa-mm'; o padrão é o de hoje), que diz o que está em vigor e o que a trava alcança. `junto` traz outras colunas na mesma consulta (o item
+ * é `x`); com uma junção que repete o item (uma linha por turno), use `left join`, para o item sem linhas continuar entrando no encobrimento.
  */
 export async function candidatos<E = unknown>(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string, junto?: { colunas: string; juncao?: string; ordem?: string }): Promise<(Candidato & E)[]> {
-  const params: unknown[] = [unidadeId];
-  if (tipo === 'guarnicao') params.push(mesParaData(mes ?? hojeRecife().slice(0, 7)));
   const { rows } = await c.query<Candidato & E>(
-    `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe"${junto ? `, ${junto.colunas}` : ''}
+    `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe", x.adapta_id as "adaptaId",
+            (${ATIVO[tipo]} and (x.adapta_id is null or (x.adaptacao_desde <= $2::date and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) and not adaptacao_cede('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, x.adapta_id, x.unidade_id, $2::date)))) as apto,
+            case when un.id = alvo.id then null else trava_que_suspende('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "travadoPor",
+            case when un.id = alvo.id then null else nivel_da_trava_so_do_tema('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "nivelDaTravaDoTema"${junto ? `, ${junto.colunas}` : ''}
        from ${tipo} x join unidade un on un.id = x.unidade_id join unidade alvo on alvo.id = $1 ${junto?.juncao ?? ''} where un.caminho @> alvo.caminho${junto?.ordem ? ` order by ${junto.ordem}` : ''}`,
-    params,
+    [unidadeId, mesParaData(mes ?? hojeRecife().slice(0, 7))],
   );
   return rows;
 }
 
-/** O que a unidade enxerga (os próprios, e de cima o vencedor de cada nome), pelos ids. */
-export async function idsVisiveis(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string): Promise<string[]> {
-  return encobrir(await candidatos(c, tipo, unidadeId, mes)).map((x) => x.id);
-}
-
 /**
- * Para as leituras do mês que escolhem um item pelo nome (horários, Expediente, blocos, escalas oferecidas): o que a unidade enxerga, menos o próprio inativo quando há um de mesmo nome ativo
- * (o próprio inativo não encobre: vale o de cima). As linhas podem repetir o item (uma por turno): ficam todas as dos itens lidos.
+ * Para as leituras do mês que escolhem um item pelo nome (horários, Expediente, blocos, escalas oferecidas): em cada grupo, os itens visíveis que estão aptos e não guardados; sem nenhum assim,
+ * todos os visíveis do grupo (o único próprio inativo continua sendo lido). As linhas podem repetir o item (uma por turno): ficam todas as dos itens lidos.
  */
 export function paraLeitura<T extends Candidato>(linhas: T[]): T[] {
-  const vistos = encobrir([...new Map(linhas.map((l) => [l.id, l])).values()]);
-  const comAtivo = new Set(vistos.filter((x) => x.ativo).map((x) => normalizar(x.nome)));
-  const lidos = new Set(vistos.filter((x) => x.ativo || !comAtivo.has(normalizar(x.nome))).map((x) => x.id));
+  const unicos = [...new Map(linhas.map((l) => [l.id, l])).values()];
+  const visiveis = new Map(encobrir(unicos).map((i) => [i.id, i]));
+  const lidos = new Set<string>();
+  // os grupos saem de todos os candidatos: o próprio guardado pode se ligar ao travado de cima por um item que não está à vista
+  for (const grupo of agrupar(unicos)) {
+    const aVista = grupo.flatMap((i) => visiveis.get(i.id) ?? []);
+    const bons = aVista.filter((i) => i.apto && i.guardadoPor === null);
+    for (const i of bons.length ? bons : aVista) lidos.add(i.id);
+  }
   return linhas.filter((l) => lidos.has(l.id));
 }
 
@@ -77,8 +118,8 @@ export async function idsParaLeitura(c: Consulta, tipo: Herdavel, unidadeId: str
 }
 
 /** As escalas de pré-escala ativas que a unidade lê (as dela e as que descem), por nome, numa consulta só (o painel do dia tem um teto de consultas). */
-export async function escalasParaLeitura(c: Consulta, unidadeId: string): Promise<{ id: string; nome: string }[]> {
-  const todas = await candidatos<{ distribuicao: string }>(c, 'escala', unidadeId, undefined, { colunas: 'x.distribuicao', ordem: 'x.nome' });
+export async function escalasParaLeitura(c: Consulta, unidadeId: string, mes?: string): Promise<{ id: string; nome: string }[]> {
+  const todas = await candidatos<{ distribuicao: string }>(c, 'escala', unidadeId, mes, { colunas: 'x.distribuicao', ordem: 'x.nome' });
   return paraLeitura(todas).filter((e) => e.ativo && e.distribuicao === 'pre_escala').map(({ id, nome }) => ({ id, nome }));
 }
 
@@ -105,4 +146,19 @@ export async function unidadeQueLe(c: Context<AmbienteApi>, banco: Banco, donaId
   ).rows[0];
   if (!ramo) return c.json({ erro: MSG_ITEM_FORA }, 400);
   return ramo.acima ? { unidadeId: donaId, herdadoDe: null } : { unidadeId: pedida, herdadoDe: ramo.sigla };
+}
+
+/** As colunas da origem, para as listas e as fichas dizerem de quem é a adaptação, na mesma consulta (`x` é o item). */
+export const COLUNAS_DA_ADAPTACAO = (tabela: Herdavel) => ({
+  colunas: `x.adapta_id as "origemId", (select o.nome from ${tabela} o where o.id = x.adapta_id) as "origemNome", (select uo.sigla from ${tabela} o join unidade uo on uo.id = o.unidade_id where o.id = x.adapta_id) as "origemDe", to_char(x.adaptacao_desde, 'YYYY-MM') as "adaptacaoDesde", to_char(x.adaptacao_ate, 'YYYY-MM') as "adaptacaoAte"`,
+});
+
+export type LinhaDaAdaptacao = { origemId: string | null; origemNome: string | null; origemDe: string | null; adaptacaoDesde: string | null; adaptacaoAte: string | null };
+
+/** Os campos `adaptacao` e `guardadoPor` das linhas e das fichas: só presentes quando há o que dizer. */
+export function marcasDaAdaptacao(l: LinhaDaAdaptacao, guardadoPor?: string | null): { adaptacao?: Adaptacao; guardadoPor?: string } {
+  return {
+    ...(l.origemId ? { adaptacao: { origemId: l.origemId, origemNome: l.origemNome!, de: l.origemDe!, desde: l.adaptacaoDesde!, ate: l.adaptacaoAte } } : {}),
+    ...(guardadoPor ? { guardadoPor } : {}),
+  };
 }

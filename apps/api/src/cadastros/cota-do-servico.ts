@@ -20,7 +20,13 @@ export async function diasDasCotas(c: Consulta, cotaIds: string[]): Promise<Map<
 
 /** A cota do serviço no mês (uma só por unidade, mês e serviço), com os dias; null se não há. */
 export async function cotaDoServico(c: Consulta, unidadeId: string, servicoId: string, mes: string): Promise<CotaDoServico | null> {
-  const cota = (await c.query<{ id: string; quantidade: number }>('select id, quantidade from cota where unidade_id = $1 and servico_id = $2 and mes = $3::date', [unidadeId, servicoId, mesParaData(mes)])).rows[0];
+  // 6.98.6: a cota casa pelo serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado, e o contrário); a do próprio serviço pedido vem antes
+  const cota = (
+    await c.query<{ id: string; quantidade: number }>(
+      'select id, quantidade from cota where unidade_id = $1 and mes = $3::date and servico_em_vigor(servico_id, $1, $3::date) = servico_em_vigor($2, $1, $3::date) order by (servico_id = $2) desc limit 1',
+      [unidadeId, servicoId, mesParaData(mes)],
+    )
+  ).rows[0];
   if (!cota) return null;
   return { ...cota, dias: (await diasDasCotas(c, [cota.id])).get(cota.id) ?? [] };
 }

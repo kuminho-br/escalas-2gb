@@ -33,19 +33,19 @@ function horaDoRelogio(minutos: number): string {
  * militar" recusaria essa faixa.
  */
 async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string): Promise<Map<string, VinculoNoDia[]>> {
-  const escalas = (await escalasParaLeitura(c, unidadeId)).sort((a, b) => ALFABETICA(a.nome, b.nome));
+  const escalas = (await escalasParaLeitura(c, unidadeId, mes)).sort((a, b) => ALFABETICA(a.nome, b.nome));
   const porGuarnicao = new Map<string, VinculoNoDia[]>();
   for (const e of escalas) {
     const faixas = new Set(
       (
         await c.query<{ faixa: string }>(
           `select distinct to_char(t.inicio, 'HH24:MI') || '|' || to_char(t.fim, 'HH24:MI') as faixa
-             from escala_servico es join turno t on t.servico_id = es.servico_id where es.escala_id = $1`,
-          [e.id],
+             from servicos_da_escala($1, $2, $3::date) es join turno t on t.servico_id = es.servico_id`,
+          [e.id, unidadeId, `${mes}-01`],
         )
       ).rows.map((r) => r.faixa),
     );
-    const vigente = (await vinculosDaEscala(c, e.id)).find((v) => v.vigencia <= mes);
+    const vigente = (await vinculosDaEscala(c, e.id, { unidadeId, mes })).find((v) => v.vigencia <= mes);
     for (const it of vigente?.itens ?? []) {
       const inicio = it.inicio.slice(0, 5);
       const fim = it.fim.slice(0, 5);

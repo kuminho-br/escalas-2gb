@@ -1,5 +1,6 @@
 // Serviços (de onde vem a hora) e os turnos de cada um.
 import { z } from 'zod';
+import type { NaFicha } from './adaptacao.ts';
 import { Hora, Nome } from './comum.ts';
 
 export const TipoServico = z.enum(['ordinario', 'pjes', 'diaria']);
@@ -52,9 +53,11 @@ export type DadosTurno = z.infer<typeof DadosTurno>;
 
 export type TurnoSalvo = { id: string; letra: LetraTurno; inicio: string; fim: string; duracaoMinutos: number; turnosPadrao: TurnoPadrao[] };
 
-export type Servico = {
+export type Servico = NaFicha & {
   /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
   herdadoDe?: string | null;
+  /** 6.98.6: a sigla da unidade cuja trava deixa este cadastro próprio guardado, sem valer */
+  guardadoPor?: string | null;
   id: string;
   nome: string;
   tipo: TipoServico;

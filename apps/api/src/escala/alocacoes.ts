@@ -33,8 +33,8 @@ export class Proibida extends Error {}
 type VagaConferida = { funcao: string; maximo: number; cnhExigida: string | null };
 
 /** A vaga existe nesta faixa neste mês: guarnição vinculada à faixa (vínculo vigente), ativa, e função da composição dela. */
-async function conferirVaga(tx: Consulta, escalaId: string, mes: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string): Promise<VagaConferida> {
-  const vinculo = (await vinculosDaEscala(tx, escalaId)).find((v) => v.vigencia <= mes);
+async function conferirVaga(tx: Consulta, escalaId: string, mes: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, unidadeId: string): Promise<VagaConferida> {
+  const vinculo = (await vinculosDaEscala(tx, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
   const naFaixa = vinculo?.itens.some((i) => i.guarnicaoId === guarnicaoId && i.inicio === faixa.inicio && i.fim === faixa.fim);
   const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [guarnicaoId])).get(guarnicaoId) ?? [], mes);
   if (!naFaixa || !versao?.ativa) throw new Recusa('Esta guarnição não está nesta faixa neste mês.');
@@ -62,7 +62,7 @@ export async function ocupantesDaFuncao(tx: Consulta, escalaId: string, data: st
  * `Recusa` se a vaga já não existe ou se falta a CNH; false se a função está completa.
  */
 export async function vagaTemLugar(tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, militar: { motorista: boolean; cnh: string[] }, unidadeId: string): Promise<boolean> {
-  const vaga = await conferirVaga(tx, escalaId, data.slice(0, 7), faixa, guarnicaoId, funcaoId);
+  const vaga = await conferirVaga(tx, escalaId, data.slice(0, 7), faixa, guarnicaoId, funcaoId, unidadeId);
   if (vaga.cnhExigida) {
     const motivo = motivoDaCnh(militar, vaga.cnhExigida);
     if (motivo) throw new Recusa(motivo);
@@ -80,16 +80,16 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   const turno = (
     await tx.query<{ servico_id: string; inicio: string; fim: string; servico: string; tipo: string }>(
       `select t.servico_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.tipo
-         from turno t join escala_servico es on es.servico_id = t.servico_id and es.escala_id = $1
+         from turno t join servicos_da_escala($1, $3, $4::date) es on es.servico_id = t.servico_id
          join servico s on s.id = t.servico_id where t.id = $2`,
-      [escalaId, d.turnoId],
+      [escalaId, d.turnoId, unidadeId, d.data],
     )
   ).rows[0];
   if (!turno) throw new Recusa('Este turno não faz parte desta escala.');
   const mes = d.data.slice(0, 7);
 
   // a vaga: guarnição vinculada a esta faixa no mês (vínculo vigente), ativa, e função da composição dela
-  const funcaoDaVaga = d.guarnicaoId && d.funcaoId ? await conferirVaga(tx, escalaId, mes, turno, d.guarnicaoId, d.funcaoId) : null;
+  const funcaoDaVaga = d.guarnicaoId && d.funcaoId ? await conferirVaga(tx, escalaId, mes, turno, d.guarnicaoId, d.funcaoId, unidadeId) : null;
 
   await travaDaFaixa(tx, escalaId, d.data, turno);
   if (funcaoDaVaga && d.guarnicaoId && d.funcaoId) {
@@ -233,10 +233,10 @@ export async function acumular(tx: Consulta, alocacaoId: string, d: NovoAcumulo)
   const mes = a.data.slice(0, 7);
   if (!a.guarnicao_id || !a.funcao_id) throw new Recusa('Escolha uma vaga de guarnição para este militar antes de acumular.');
   // a vaga que ele já ocupa precisa ser de um card (vinculada à faixa neste mês, guarnição ativa, função na composição); senão ele está em "Sem guarnição"
-  await conferirVaga(tx, a.escala_id, mes, a, a.guarnicao_id, a.funcao_id).catch((e) => {
+  await conferirVaga(tx, a.escala_id, mes, a, a.guarnicao_id, a.funcao_id, a.unidade_id).catch((e) => {
     throw e instanceof Recusa ? new Recusa('Escolha uma vaga de guarnição para este militar antes de acumular.') : e;
   });
-  const vaga = await conferirVaga(tx, a.escala_id, mes, a, d.guarnicaoId, d.funcaoId);
+  const vaga = await conferirVaga(tx, a.escala_id, mes, a, d.guarnicaoId, d.funcaoId, a.unidade_id);
 
   await travaDaFaixa(tx, a.escala_id, a.data, a);
   const jaOcupaMsg = `Este militar já ocupa uma vaga de ${vaga.funcao} nesta guarnição.`;
@@ -277,7 +277,7 @@ export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { guar
   if (!a || !a.escala_id) throw new Recusa(NAO_DA_PARA_DESFAZER);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [alocacaoId])).rows.length > 0) throw new Recusa(MSG_TIRE_O_ACUMULO);
   const mes = a.data.slice(0, 7);
-  const alvo = await conferirVaga(tx, a.escala_id, mes, a, vaga.guarnicaoId, vaga.funcaoId);
+  const alvo = await conferirVaga(tx, a.escala_id, mes, a, vaga.guarnicaoId, vaga.funcaoId, a.unidade_id);
   if (a.guarnicao_id === vaga.guarnicaoId && a.funcao_id === vaga.funcaoId) throw new Recusa(`Este militar já ocupa uma vaga de ${alvo.funcao} nesta guarnição.`);
   if (alvo.cnhExigida) {
     const motivo = motivoDaCnh(a, alvo.cnhExigida);
@@ -329,7 +329,7 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
   for (const m of movimentos) {
     if (!m.para) continue;
     const a = alocacao.get(m.alocacaoId)!;
-    const vaga = await conferirVaga(tx, a.escala_id!, a.data.slice(0, 7), a, m.para.guarnicaoId, m.para.funcaoId);
+    const vaga = await conferirVaga(tx, a.escala_id!, a.data.slice(0, 7), a, m.para.guarnicaoId, m.para.funcaoId, a.unidade_id);
     if (vaga.cnhExigida) {
       const motivo = motivoDaCnh(a, vaga.cnhExigida);
       if (motivo) throw new Recusa(motivo);

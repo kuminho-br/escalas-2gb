@@ -86,7 +86,8 @@ export function FichaPainel({
   return (
     <article data-ficha className="divide-y divide-linha rounded-xl border border-linha bg-superficie">
       <header className="flex flex-wrap items-start gap-x-4 gap-y-2 p-4">
-        <div className="min-w-0 flex-1">
+        {/* abaixo de 16rem a coluna do título (com os avisos) fica com a linha toda e os botões descem */}
+        <div className="min-w-0 flex-[1_1_16rem]">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {!semVoltar && (
               <Link to={voltarPara} search={voltarBusca} className={voltarSempre ? undefined : 'lg:hidden'} aria-label={voltarSempre ? 'Voltar' : 'Voltar para a lista'}>

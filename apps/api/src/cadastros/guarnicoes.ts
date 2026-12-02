@@ -15,7 +15,7 @@ import {
   type LinhaGuarnicao,
   type VersaoSalva,
 } from 'contratos';
-import { idsVisiveis, unidadeQueLe } from './heranca.ts';
+import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -24,7 +24,8 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
-import { exigirSemTrava } from '../travas/travas.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -218,10 +219,11 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
-    const visiveis = await idsVisiveis(dep.banco, 'guarnicao', u, mes);
-    const { rows } = await dep.banco.query<{ id: string; nome: string; herdado_de: string | null }>(
-      'select g.id, g.nome, case when g.unidade_id = $2 then null else un.sigla end as herdado_de from guarnicao g join unidade un on un.id = g.unidade_id where g.id = any($1::uuid[])',
-      [visiveis, u],
+    const vistos = encobrir(await candidatos(dep.banco, 'guarnicao', u, mes));
+    const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+    const { rows } = await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; herdado_de: string | null }>(
+      `select x.id, x.nome, case when x.unidade_id = $2 then null else un.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('guarnicao').colunas} from guarnicao x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[])`,
+      [vistos.map((v) => v.id), u],
     );
     const versoes = await versoesDasGuarnicoes(dep.banco, rows.map((g) => g.id));
     const linhas: LinhaGuarnicao[] = rows.map((g) => {
@@ -238,6 +240,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
         herdadoDe: g.herdado_de,
+        ...marcasDaAdaptacao(g, guardados.get(g.id)),
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));
@@ -263,6 +266,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
           await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome) values ($1, $2) returning id', [u, d.nome])
         ).rows[0]!.id;
         await gravarVersao(tx, id, d.vigencia, d.versao);
+        await travarSeOTemaEstiver(tx, 'guarnicoes', u, id);
         return carregarFicha(tx, id);
       });
       return c.json(ficha, 201);
@@ -280,7 +284,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe });
+    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'guarnicao', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {

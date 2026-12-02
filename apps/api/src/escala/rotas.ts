@@ -159,9 +159,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (data.slice(0, 7) !== mes) return c.json({ erro: 'A data precisa ser do mês da escala.', campos: { data: 'Use um dia de ' + mes + '.' } }, 400);
     const existe = (
       await dep.banco.query(
-        `select 1 from escala_servico es join turno t on t.servico_id = es.servico_id
-          where es.escala_id = $1 and t.inicio = $2::time and t.fim = $3::time limit 1`,
-        [id, inicio, fim],
+        `select 1 from servicos_da_escala($1, $4, $5::date) es join turno t on t.servico_id = es.servico_id
+          where t.inicio = $2::time and t.fim = $3::time limit 1`,
+        [id, inicio, fim, unidadeId, data],
       )
     ).rows.length;
     if (!existe) return c.json({ erro: 'Esta faixa não existe nesta escala.' }, 400);
@@ -497,7 +497,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (negado) return negado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    return c.json(await ordemDoMes(dep.banco, id, mes));
+    return c.json(await ordemDoMes(dep.banco, id, mes, unidadeId));
   });
 
   /** Grava a ordem a partir do mês (substitui a do mesmo mês); a vez de cada vaga é a posição na lista. */
@@ -514,7 +514,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!corpo.ok) return corpo.resposta;
     const passado = mesPassado(c, mes);
     if (passado) return passado;
-    const existentes = new Set((await ordemDoMes(dep.banco, id, mes)).vagas.map((v) => `${v.guarnicaoId}|${v.funcaoId}|${v.vaga}`));
+    const existentes = new Set((await ordemDoMes(dep.banco, id, mes, unidadeId)).vagas.map((v) => `${v.guarnicaoId}|${v.funcaoId}|${v.vaga}`));
     const campos: Record<string, string> = {};
     corpo.dados.itens.forEach((it, i) => {
       if (!existentes.has(`${it.guarnicaoId}|${it.funcaoId}|${it.vaga}`)) campos[`itens.${i}`] = `Esta vaga não existe nesta escala em ${mesPorExtenso(mes)}.`;
@@ -525,7 +525,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }
-    return c.json(await ordemDoMes(dep.banco, id, mes));
+    return c.json(await ordemDoMes(dep.banco, id, mes, unidadeId));
   });
 
   return r;

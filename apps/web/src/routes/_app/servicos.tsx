@@ -10,7 +10,7 @@ import { atualizarServicos, consultaServicos, criarServico } from '@/api/servico
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
-import { MarcaDeHerdado } from '@/componentes/MarcaDeHerdado';
+import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Selecao } from '@/componentes/Selecao';
@@ -115,7 +115,7 @@ function ItemServico({ s, escolhido }: { s: Servico; escolhido: boolean }) {
         <span className="font-cond text-base font-semibold">{s.nome}</span>
         <span className="text-xs text-apagado">{s.turnos.map((t) => t.letra).join(' ')}</span>
         {s.fixo && <span className="rounded border border-linha px-1.5 text-xs text-apagado">fixo</span>}
-        {s.herdadoDe && <MarcaDeHerdado sigla={s.herdadoDe} />}
+        <MarcasDoCadastro item={s} />
         {!s.ativo && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativado</span>}
       </Link>
     </li>

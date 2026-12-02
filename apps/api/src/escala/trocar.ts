@@ -72,7 +72,7 @@ function paraFora(emChoque: Candidatos['emChoque']): Candidatos['fora'] {
 async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
   const mes = a.data.slice(0, 7);
   const [vinculo, militar, acumulos] = await Promise.all([
-    vinculosDaEscala(c, a.escala_id).then((vs) => vs.find((v) => v.vigencia <= mes)),
+    vinculosDaEscala(c, a.escala_id, { unidadeId: a.unidade_id, mes }).then((vs) => vs.find((v) => v.vigencia <= mes)),
     c.query<{ motorista: boolean; cnh: string[] }>('select motorista, cnh from militar where id = $1', [a.militar_id]).then((r) => r.rows[0]!),
     c.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [a.id]).then((r) => r.rows.length),
   ]);

@@ -13,9 +13,9 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   const turno = (
     await c.query<{ servico_id: string; servico: string; tipo: string; inicio: string; fim: string }>(
       `select s.id as servico_id, s.nome as servico, s.tipo, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from escala e join escala_servico es on es.escala_id = e.id join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
-        where e.id = $1 and t.id = $2`,
-      [escalaId, turnoId],
+         from servicos_da_escala($1, $3, $4::date) es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
+        where t.id = $2`,
+      [escalaId, turnoId, unidadeId, mesParaData(mes)],
     )
   ).rows[0];
   if (!turno) return null;

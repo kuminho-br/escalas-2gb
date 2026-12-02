@@ -1,4 +1,5 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
+import { hojeRecife } from '../datas.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
@@ -19,17 +20,17 @@ export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).p
  * Os blocos do dia da seção: cortados nos horários dos turnos dos serviços ativos que pedem voluntariado (PJES e diária) e estão em
  * alguma escala ativa que o gestor marcou para montar os blocos; sem nenhum, o dia é um bloco só.
  */
-export async function blocosDaSecao(c: Consulta, unidadeId: string): Promise<Faixa[]> {
+export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string = hojeRecife().slice(0, 7)): Promise<Faixa[]> {
   const { rows } = await c.query<{ inicio: string; fim: string }>(
     `select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from turno t join servico s on s.id = t.servico_id
       where s.id = any($1::uuid[]) and s.ativo and s.tipo in ('pjes', 'diaria')
         and exists (
-          select 1 from escala_servico es join escala e on e.id = es.escala_id
+          select 1 from escala e cross join lateral servicos_da_escala(e.id, $3, $4::date) es
            where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and e.monta_blocos_voluntariado
         )`,
     // 6.98.5: os serviços e as escalas que a unidade enxerga (os dela e os que descem)
-    [await idsParaLeitura(c, 'servico', unidadeId), await idsParaLeitura(c, 'escala', unidadeId)],
+    [await idsParaLeitura(c, 'servico', unidadeId, mes), await idsParaLeitura(c, 'escala', unidadeId, mes), unidadeId, mesParaData(mes)],
   );
   return blocosDoDia(cortesDoDia(rows));
 }
@@ -154,7 +155,7 @@ export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, mili
     mes,
     faixas: await faixasDoMes(c, militarId, mes),
     doMesAnterior: await faixasDoMes(c, militarId, mesAnterior(mes)),
-    blocos: (await blocosDaSecao(c, unidadeId)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })),
+    blocos: (await blocosDaSecao(c, unidadeId, mes)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })),
     folgas: doMilitar ? await folgasDoMilitar(c, unidadeId, mes, doMilitar) : null,
   };
 }
