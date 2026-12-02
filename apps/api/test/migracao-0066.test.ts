@@ -82,7 +82,7 @@ describe('a migração 0066 (unidade nas tabelas do mês)', () => {
       expect(await daUnidade(t, sb2), t).toBe(antes[t]!.sb2);
       expect((await banco.query(`select 1 from ${t} where unidade_id is null`)).rows, t).toHaveLength(0);
     }
-    // 4 + 4 + 2 + 3 = 13 linhas preenchidas no total (alocação: 2 + 1 + 1 do expediente; remoção: 1 + 1; estado: 1 + 1; dia vermelho: 1 + 2)
+    // 4 + 2 + 2 + 3 = 11 linhas preenchidas no total (alocação: 2 + 1 + 1 do expediente; remoção: 1 + 1; estado: 1 + 1; dia vermelho: 1 + 2)
     const total = await Promise.all(TABELAS.map(async (t) => (await banco.query<{ n: number }>(`select count(*)::int as n from ${t}`)).rows[0]!.n));
     expect(total).toEqual([4, 2, 2, 3]);
   });
