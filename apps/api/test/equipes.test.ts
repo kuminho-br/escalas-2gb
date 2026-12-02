@@ -1,6 +1,8 @@
-import { type Equipe } from 'contratos';
+import { mesPorExtenso, somarMeses, type Equipe } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recusaDaEquipeNoRastreio } from '../src/cadastros/equipes.ts';
 import { garantirEquipesPadrao } from '../src/cadastros/equipes-padrao.ts';
+import { hojeRecife } from '../src/datas.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -54,8 +56,7 @@ describe('criar', () => {
     expect(await r.json()).toMatchObject({ nome: 'Plantão extra', tipo: 'adm', posicaoCiclo: null, ativa: true, herdada: false, unidadeSigla: '2º GB' });
   });
 
-  it('só se cria ADM por rota: "pronto" e "externa" são 400, e quem não é gestor é 403', async () => {
-    expect((await criar('gestorGb', api.ids.gb, { nome: 'Quinta', tipo: 'pronto' })).status).toBe(400);
+  it('só se cria ADM ou Pronto por rota: "externa" e o tipo que falta são 400, e quem não é gestor é 403', async () => {
     expect((await criar('gestorGb', api.ids.gb, { nome: 'Outra Externa', tipo: 'externa' })).status).toBe(400);
     expect((await criar('gestorGb', api.ids.gb, { nome: 'Sem tipo' })).status).toBe(400);
     expect((await criar('escalante', api.ids.secao, { nome: 'Do escalante', tipo: 'adm' })).status).toBe(403);
@@ -188,5 +189,95 @@ describe('as equipes padrão da corporação (6.64.1)', () => {
     const r = await excluir('admin', padrao.get('ADM')!);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe(MSG_PADRAO);
+  });
+});
+
+// 6.98.1: a unidade cria uma equipe do Pronto a mais (a posição livre seguinte) e desliga, só para si, uma equipe do Pronto herdada.
+describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
+  const atual = hojeRecife().slice(0, 7);
+  const proximo = somarMeses(atual, 1);
+  const desligar = (quem: 'admin' | 'gestorGb' | 'escalante', unidade: string, id: string, aPartirDe: string) => api.pedir(quem, 'POST', `/api/unidades/${unidade}/equipes/${id}/desligar`, { aPartirDe });
+  const religar = (quem: 'admin' | 'gestorGb' | 'escalante', unidade: string, id: string, aPartirDe: string) => api.pedir(quem, 'POST', `/api/unidades/${unidade}/equipes/${id}/religar`, { aPartirDe });
+  const daLista = async (unidade: string, nome: string) => (await ler(unidade)).find((e) => e.nome === nome)!;
+
+  it('a seção cria uma equipe do Pronto e ela recebe a posição 5; a seguinte, a 6', async () => {
+    const r = await criar('gestorGb', api.ids.secao, { nome: 'Echo da seção', tipo: 'pronto' });
+    expect(r.status).toBe(201);
+    expect(await r.json()).toMatchObject({ nome: 'Echo da seção', tipo: 'pronto', posicaoCiclo: 5, ativa: true, herdada: false, padrao: false, desligadaDesde: null });
+    const segunda = await criar('gestorGb', api.ids.secao, { nome: 'Foxtrot da seção', tipo: 'pronto' });
+    expect(((await segunda.json()) as Equipe).posicaoCiclo).toBe(6);
+    // ela aparece entre as do Pronto, pela posição
+    expect(nomes(await ler(api.ids.secao)).slice(0, 6)).toEqual(['Alfa', 'Bravo', 'Charlie', 'Delta', 'Echo da seção', 'Foxtrot da seção']);
+  });
+
+  it('a posição livre é a menor de 1 a 8 que ninguém ocupa na linha da unidade; sem posição livre, 409', async () => {
+    // a 2ª SB (outra linha) começa pela 5: as equipes da 1ª SB não contam para ela
+    const posicoes: number[] = [];
+    for (const n of ['E', 'F', 'G', 'H']) posicoes.push(((await (await criar('gestorGb', outraSecao, { nome: `${n} da irmã`, tipo: 'pronto' })).json()) as Equipe).posicaoCiclo!);
+    expect(posicoes).toEqual([5, 6, 7, 8]);
+    const cheia = await criar('gestorGb', outraSecao, { nome: 'Nona da irmã', tipo: 'pronto' });
+    expect(cheia.status).toBe(409);
+    expect((await cheia.json()).erro).toBe('Já há 8 equipes no ciclo do Pronto.');
+  });
+
+  it('quem não é gestor não cria equipe do Pronto', async () => {
+    expect((await criar('escalante', api.ids.secao, { nome: 'Do escalante', tipo: 'pronto' })).status).toBe(403);
+  });
+
+  it('o gestor desliga uma equipe herdada a partir de um mês e ela aparece desligada só nessa unidade', async () => {
+    const r = await desligar('gestorGb', api.ids.secao, padrao.get('Bravo')!, proximo);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ nome: 'Bravo', desligadaDesde: proximo });
+    expect((await daLista(api.ids.secao, 'Bravo')).desligadaDesde).toBe(proximo);
+    expect((await daLista(outraSecao, 'Bravo')).desligadaDesde).toBeNull();
+    expect((await daLista(api.ids.secao, 'Alfa')).desligadaDesde).toBeNull();
+    // desligar de novo, enquanto está desligada, é 409
+    const repetida = await desligar('gestorGb', api.ids.secao, padrao.get('Bravo')!, proximo);
+    expect(repetida.status).toBe(409);
+    expect((await repetida.json()).erro).toBe('Esta equipe já está desligada nesta unidade.');
+  });
+
+  it('religar fecha o desligamento; religar o que não está desligado é 409', async () => {
+    const r = await religar('gestorGb', api.ids.secao, padrao.get('Bravo')!, somarMeses(proximo, 2));
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as Equipe).desligadaDesde).toBeNull();
+    const ate = (await api.banco.query<{ ate: string }>("select to_char(ate, 'YYYY-MM-DD') as ate from equipe_desligada where equipe_id = $1 and unidade_id = $2", [padrao.get('Bravo')!, api.ids.secao])).rows[0]!.ate;
+    expect(ate).toBe(`${somarMeses(proximo, 2)}-01`);
+    const sem = await religar('gestorGb', api.ids.secao, padrao.get('Bravo')!, somarMeses(proximo, 3));
+    expect(sem.status).toBe(409);
+    expect((await sem.json()).erro).toBe('Esta equipe não está desligada nesta unidade.');
+  });
+
+  it('desligar uma equipe da própria unidade é recusado: desativa-se em vez de desligar', async () => {
+    const propria = await daLista(api.ids.secao, 'Echo da seção');
+    const r = await desligar('gestorGb', api.ids.secao, propria.id, proximo);
+    expect(r.status).toBe(400);
+    expect((await r.json()).erro).toBe('Esta equipe é desta unidade: desative-a em vez de desligar.');
+  });
+
+  it('só a equipe do Pronto se desliga', async () => {
+    const r = await desligar('gestorGb', api.ids.secao, padrao.get('ADM')!, proximo);
+    expect(r.status).toBe(400);
+    expect((await r.json()).erro).toBe('Só a equipe do Pronto se desliga.');
+  });
+
+  it('desligar a partir de um mês passado é recusado', async () => {
+    const r = await desligar('gestorGb', api.ids.secao, padrao.get('Charlie')!, somarMeses(atual, -1));
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(`Só dá para mudar a partir de ${mesPorExtenso(atual)}.`);
+  });
+
+  it('o auxiliar não desliga equipe, e a equipe que não existe é 404', async () => {
+    expect((await desligar('escalante', api.ids.secao, padrao.get('Charlie')!, proximo)).status).toBe(403);
+    expect((await desligar('gestorGb', api.ids.secao, '00000000-0000-0000-0000-000000000000', proximo)).status).toBe(404);
+  });
+
+  it('o rastreio recusa a equipe desligada na unidade, de seu mês em diante; antes dele, e em outra unidade, não', async () => {
+    const delta = padrao.get('Delta')!;
+    expect((await desligar('gestorGb', api.ids.secao, delta, proximo)).status).toBe(200);
+    expect(await recusaDaEquipeNoRastreio(api.banco, delta, api.ids.secao, 'pronto', `${proximo}-01`)).toBe('Esta equipe está desligada nesta unidade.');
+    expect(await recusaDaEquipeNoRastreio(api.banco, delta, api.ids.secao, 'pronto', `${somarMeses(proximo, 4)}-10`)).toBe('Esta equipe está desligada nesta unidade.');
+    expect(await recusaDaEquipeNoRastreio(api.banco, delta, api.ids.secao, 'pronto', `${atual}-28`)).toBeNull();
+    expect(await recusaDaEquipeNoRastreio(api.banco, delta, outraSecao, 'pronto', `${proximo}-01`)).toBeNull();
   });
 });

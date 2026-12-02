@@ -120,7 +120,7 @@ export async function conferirAlteracaoDeSituacao(c: Consulta, usuarioId: string
   }
   // a equipe: da unidade da lotação ou de cima, ativa e combinando com a jornada (6.64). Só se confere quando a equipe, a jornada ou a unidade mudam: o que já está gravado não trava outra edição
   if (d.equipeId && (mudaEquipe || mudaJornada || d.unidadeId !== aberta0?.unidade_id)) {
-    const recusaDaEquipe = await recusaDaEquipeNoRastreio(c, d.equipeId, d.unidadeId, d.jornada);
+    const recusaDaEquipe = await recusaDaEquipeNoRastreio(c, d.equipeId, d.unidadeId, d.jornada, d.desde);
     if (recusaDaEquipe) return recusa('equipe', recusaDaEquipe, 400, 'equipeId');
   }
   if (mudaSituacao) {

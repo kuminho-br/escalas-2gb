@@ -1,9 +1,10 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
 import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
-import { blocosDoDia, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
+import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { coletaAberta, mensagemColetaFechada, mensagemSoAPartirDe } from './coleta.ts';
+import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
 type Lotado = Omit<MilitarDoVoluntariado, 'lancado' | 'horas' | 'dias' | 'peloMilitar' | 'correcoes'>;
@@ -128,6 +129,9 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   const grupo = doMilitar.jornada === 'pronto' ? doMilitar.rotuloDoCiclo : null;
   if (!grupo) return null;
   const anterior = mesAnterior(mes);
+  // o ciclo de outro tamanho que o do mês anterior não se descobre pela votação (6.98.1); a equipe fora do ciclo do mês também não tem folga conhecida
+  const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
+  if (tamanho !== (await tamanhoDoCiclo(c, unidadeId, anterior)) || !cicloDe(tamanho).includes(grupo)) return null;
   // a equipe de cada militar no mês anterior e o Pronto turno A que ele cumpriu (o motor vota pelos últimos dias)
   const militares = (await lotadosNoMes(c, unidadeId, anterior)).map((m): Militar => ({ mat: m.militarId, jornada: m.jornada, equipe: m.rotuloDoCiclo ?? '' }));
   const { rows } = await c.query<{ mat: string; dia: string; servico: string; turno: string }>(
@@ -136,9 +140,9 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
       where s.unidade_id = $1 and s.nome = $2 and t.letra = 'A' and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
     [unidadeId, PRE_ESCALA.SERVICO, mesParaData(anterior)],
   );
-  const { equipe } = detectarEquipeInicial(rows, militares, { mes });
+  const { equipe } = detectarEquipeInicial(rows, militares, { mes, tamanho });
   if (!equipe) return null;
-  return diasDoMes(mes).filter((_, i) => equipeDoDia(equipe, i) !== grupo);
+  return diasDoMes(mes).filter((_, i) => equipeDoDia(equipe, i, tamanho) !== grupo);
 }
 
 export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, militarId: string, mes: string): Promise<VoluntariadoDoMilitar> {
