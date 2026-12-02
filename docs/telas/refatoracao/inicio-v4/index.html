@@ -64,6 +64,9 @@
     <div role="radiogroup" aria-label="Carga ao entrar no módulo" data-so-f><span class="rot">Carga ao entrar</span>
       <label class="marcar"><input type="radio" name="carga" value="mangueira" checked><span>Mangueira</span></label>
       <label class="marcar"><input type="radio" name="carga" value="faixa"><span>Faixa refletiva</span></label></div>
+    <div role="radiogroup" aria-label="A busca" data-so-f><span class="rot">A busca (teste)</span>
+      <label class="marcar"><input type="radio" name="busca" value="mangueira" checked><span>Mangueira</span></label>
+      <label class="marcar"><input type="radio" name="busca" value="caixa"><span>Caixa</span></label></div>
   </div>
 </header>
 
@@ -91,7 +94,8 @@
           <tr><td>Missão cumprida</td><td class="quebra">A missão leva um carimbo vermelho, sem palavra nenhuma; o contador desce um número e a linha vai para as cumpridas. Quando a lista zera, aparece "Tudo em dia" e a faixa refletiva passa uma vez.</td><td class="quebra">Clique numa missão pendente. No sistema, as missões que ele junta sozinho se cumprem sozinhas; as cadastradas, a pessoa marca.</td></tr>
           <tr><td>Botão com peso</td><td class="quebra">Ao apertar, o botão afunda um pouco e escurece; ao soltar, volta com uma pequena mola.</td><td class="quebra">Aperte e segure qualquer botão, link útil ou módulo.</td></tr>
           <tr><td>A volta do módulo</td><td class="quebra">Ao sair, a tela encolhe de volta para o quadro do módulo, o inverso da entrada. Depois o quadro ganha o "+1".</td><td class="quebra">Entre num módulo e clique em "Voltar à tela inicial".</td></tr>
-          <tr><td>A carga ao entrar</td><td class="quebra">Duas versões para você escolher: a mangueira que enche, com o jato no fim, e a faixa refletiva que acende.</td><td class="quebra">Troque em "Carga ao entrar", no alto da página, e entre num módulo. As duas estão lado a lado logo abaixo.</td></tr>
+          <tr><td>A carga ao entrar</td><td class="quebra">Duas versões para você escolher: a mangueira e a faixa refletiva que acende. A mangueira é a mesma da busca: começa chata, enche da junta ao esguicho, a alavanca abre e sai o jato.</td><td class="quebra">Troque em "Carga ao entrar", no alto da página, e entre num módulo. As duas estão lado a lado logo abaixo.</td></tr>
+          <tr><td>A busca como mangueira (teste)</td><td class="quebra">A caixa de pesquisa é um lance de mangueira: a junta de engate rápido à esquerda, a lona tecida onde se digita, com a marcação impressa (CBMPE, 38 mm), e o esguicho regulável à direita, que é o botão de buscar. Ao buscar, a água corre pela lona, a alavanca do esguicho abre e sai o jato. Com o cursor na busca, a lona ganha o contorno limão.</td><td class="quebra">O alto da tela. Em "A busca (teste)", no alto da página, troque para "Caixa" para comparar.</td></tr>
           <tr><td>A placa acesa</td><td class="quebra">A placa do serviço em andamento fica acesa, em brasa, com "Em serviço agora". Sem contagem regressiva.</td><td class="quebra">A primeira placa de "Seus próximos serviços".</td></tr>
           <tr><td>Som e vibração</td><td class="quebra">Sons curtos (o clique, o carimbo, o encaixe, a recusa) e a vibração no celular. Desligados de início. A vibração só funciona no Android.</td><td class="quebra">A chave "Som e vibração", no rodapé da tela. No sistema, ela fica nas preferências da pessoa.</td></tr>
           <tr><td>Encaixe ao arrastar</td><td class="quebra">É da Confecção de escalas: a placa do militar solta na vaga encaixa com um pequeno quique; na vaga em que o militar não cabe, a vaga treme, a placa volta e a tela diz por quê.</td><td class="quebra">No quadro "O encaixe ao arrastar", mais abaixo.</td></tr>
@@ -171,7 +175,8 @@
     <li><b>Links úteis:</b> a lista que vem pronta não precisa ser decidida agora, porque cada pessoa cadastra os seus. Os do mockup são exemplos.</li>
     <li><b>Game feel, aprovado (está na F):</b> o carimbo vermelho na missão cumprida, sem a palavra "Cumprida"; o botão com peso; a volta do módulo; a placa do serviço em andamento acesa, sem a contagem regressiva; o encaixe ao arrastar, na Confecção de escalas; o som e a vibração, desligados de início.</li>
     <li><b>Game feel, negado:</b> os números que rolam e a tela de "Escala publicada". As sequências e insígnias ficam negadas por enquanto.</li>
-    <li><b>Falta:</b> escolher a carga, entre a mangueira e a faixa refletiva. As duas estão em "As duas cargas".</li>
+    <li><b>Em teste (02/12):</b> a busca como mangueira, para virar o fim da animação do login: as juntas engatam, a câmera acompanha a mangueira enchendo, o esguicho regulável se encaixa na ponta e a mangueira se acomoda como a caixa de pesquisa. Se a busca como mangueira for aprovada, a mangueira vira o tema único (login, busca e carga) e o pouso no quadro de 3:1 sai.</li>
+    <li><b>Falta:</b> dizer se a busca como mangueira parece um campo de pesquisa, e escolher a carga (a mangueira, agora com a lona tecida, a junta e o esguicho, ou a faixa refletiva).</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
@@ -182,7 +187,7 @@
 (function () {
   'use strict';
   var TEXTO = {
-    f: ['Proposta F · A junção, com game feel', 'A E com o game feel que você aprovou em 02/12. Clique numa missão pendente: ela leva o carimbo vermelho e desce para as cumpridas (zere a lista para ver o "Tudo em dia"). Aperte e segure qualquer botão: ele afunda e solta. Entre num módulo e volte: a tela encolhe de volta para o quadro. A carga da entrada tem duas versões, a mangueira e a faixa refletiva: troque em "Carga ao entrar", acima. A primeira placa dos serviços é a do serviço em andamento, acesa. No rodapé, a chave "Som e vibração" liga os sons curtos.'],
+    f: ['Proposta F · A junção, com game feel', 'A E com o game feel que você aprovou em 02/12. Clique numa missão pendente: ela leva o carimbo vermelho e desce para as cumpridas (zere a lista para ver o "Tudo em dia"). Aperte e segure qualquer botão: ele afunda e solta. Entre num módulo e volte: a tela encolhe de volta para o quadro. A carga da entrada tem duas versões, a mangueira e a faixa refletiva: troque em "Carga ao entrar", acima. A primeira placa dos serviços é a do serviço em andamento, acesa. No rodapé, a chave "Som e vibração" liga os sons curtos. Em teste: a busca é a própria mangueira (troque em "A busca", acima, para comparar com a caixa); digite algo e aperte o esguicho ou Enter.'],
     e: ['Proposta E · A junção, revisada', 'A D com as mudanças que você pediu em 02/12. Na foto do quartel, a saudação; à direita, os avisos no painel de vidro da A (lembretes curtos); na base da foto, a busca com as últimas pesquisas. Abaixo da foto, os seus próximos serviços e, logo depois, o carrossel de links úteis. Os módulos crescem com o uso: experimente entrar três vezes no Pecúlio Geral e voltar, e veja ele subir de tamanho. Na coluna da direita, as missões pendentes, as publicações (clique numa: ela abre grande, como um post) e, embaixo dos módulos, a gestão à vista. No fim, o rodapé: "Ver no mapa" abre o mapa com a sua unidade e as demais.'],
     d: ['Proposta D · A junção', 'No alto, o portal do quartel em vinho, com a saudação, a busca que junta tudo e as placas dos seus próximos serviços. No meio, o mosaico de módulos como cartas de fase: cantos chanfrados, a arte de cada um (foto ou um ícone grande) e um brilho que passa ao apontar. Clique num módulo: o quadro cresce até a tela inteira e mostra o "carregando", como ao entrar numa fase; é o lugar das animações de cada módulo. Ao lado, as missões da semana (as suas pendências, com o andamento), a gestão à vista com cantoneiras de painel e os avisos. Embaixo, a doca de links úteis: "Editar" deixa tirar, e um encaixe vazio deixa pôr um link novo.'],
     a: ['Proposta A · Sala de operações', 'A tela continua a animação: a cena do combate em tela cheia, a saudação grande, os próximos serviços em fichas de vidro e os avisos num painel ao lado. A faixa refletiva da farda separa a cena do trabalho. Embaixo, a gestão à vista em mostradores e os módulos como compartimentos de viatura, em três prateleiras.'],
@@ -191,7 +196,7 @@
   };
   var prop = 'f', perfil = 'escalante';
   function montar() {
-    document.querySelector('[data-so-f]').hidden = prop !== 'f';
+    document.querySelectorAll('[data-so-f]').forEach(function (x) { x.hidden = prop !== 'f'; });
     document.querySelectorAll('[data-ti]').forEach(function (r) { window.InicioV4.montar(r, prop, perfil); });
     document.querySelector('[data-titulo-prop]').textContent = TEXTO[prop][0];
     document.querySelector('[data-texto-prop]').textContent = TEXTO[prop][1];
@@ -203,6 +208,7 @@
   document.querySelector('.ti-controles').addEventListener('change', function (e) {
     if (e.target.name === 'perfil') { perfil = e.target.value; montar(); }
     if (e.target.name === 'carga') window.InicioV4.carga(e.target.value);
+    if (e.target.name === 'busca') { window.InicioV4.busca(e.target.value); montar(); }
   });
   window.InicioV4.amostras(document.querySelector('[data-amostras]'));
   window.InicioV4.encaixe(document.querySelector('[data-encaixe]'));
