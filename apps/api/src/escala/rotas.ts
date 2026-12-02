@@ -13,6 +13,7 @@ import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolve
 import { avaliarCandidatos } from './elegibilidade.ts';
 import { mapaDoLote } from './lote.ts';
 import { montarEscalaDoMes } from './leitura.ts';
+import { unidadeDoMes } from './unidade-do-mes.ts';
 import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPermissao, respostaDoPassado, semOsQueJaComecaram, tocadoDaAlocacao, tocadoDaRemocao, tocadoDoAcumulo, type RemocaoParaORegistro, type Tocado } from './passado.ts';
 import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
@@ -29,13 +30,14 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
 
   r.get('/escalas/:id/mes/:mes', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirLeituraDaEscala(c, unidadeId);
     if (negado) return negado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId')));
+    return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId));
   });
 
   /**
@@ -45,8 +47,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   for (const [caminho, para] of [['previa', 'previa'], ['publicar', 'publicada'], ['republicar', 'republicar']] as const) {
     r.post(`/escalas/:id/mes/:mes/${caminho}`, async (c) => {
       const id = c.req.param('id');
-      const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-      if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+      const doMes = await unidadeDoMes(c, dep.banco, id);
+      if (doMes instanceof Response) return doMes;
+      const unidadeId = doMes.unidadeId;
       const negado = await exigirPapel(c, unidadeId, CADASTRO);
       if (negado) return negado;
       // publicar e republicar são do gestor: o escalante (que tem o cadastro) recebe a frase de quem publica
@@ -54,20 +57,21 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       const mes = c.req.param('mes');
       if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
       try {
-        await comUsuario(dep.banco, c.get('usuarioId'), (tx) => mudarEstado(tx, id, mes, para, c.get('usuarioId')));
+        await comUsuario(dep.banco, c.get('usuarioId'), (tx) => mudarEstado(tx, id, mes, para, c.get('usuarioId'), unidadeId));
       } catch (e) {
         if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
         return respostaDoErroDoBanco(c, e);
       }
-      return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId')));
+      return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId));
     });
   }
 
   /** A prévia da pré-escala do Pronto: o que a gravação criaria, o que ficaria de fora e a equipe do dia 1 (a escolhida em `?equipe=` ou a detectada). */
   r.get('/escalas/:id/mes/:mes/pre-escala', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     const mes = c.req.param('mes');
@@ -75,9 +79,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const equipe = c.req.query('equipe');
     if (equipe !== undefined && !Id.safeParse(equipe).success) return c.json({ erro: 'Equipe inválida.', campos: { equipe: 'Equipe inválida.' } }, 400);
     try {
-      const plano = await planejarPreEscala(dep.banco, id, mes, equipe ?? null);
+      const plano = await planejarPreEscala(dep.banco, id, mes, equipe ?? null, unidadeId);
       // fora do rascunho, o que já começou não é preenchido (o POST não os grava): a prévia conta só o que será gravado
-      const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas);
+      const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas, unidadeId);
       plano.previa.entramNoTurno = novas.filter((n) => n.escalaId !== null).length;
       plano.previa.entramNoExpediente = novas.filter((n) => n.escalaId === null).length;
       return c.json(plano.previa);
@@ -95,8 +99,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
    */
   r.post('/escalas/:id/mes/:mes/pre-escala', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     const mes = c.req.param('mes');
@@ -109,23 +114,23 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     try {
       const gravadas = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`pre-escala|${id}|${mes}`]);
-        const planejada = await planejarPreEscala(tx, id, mes, corpo.dados.equipeDia1Id);
+        const planejada = await planejarPreEscala(tx, id, mes, corpo.dados.equipeDia1Id, unidadeId);
         if (planejada.conflito) throw new Recusa(planejada.conflito);
         // fora do rascunho, o que já começou não é preenchido (e não deixa registro); a escala publicada que recebe o preenchimento entra em retificação
-        const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas);
+        const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas, unidadeId);
         if (!novas.length) return 0;
         const { rows } = await tx.query<{ id: string }>(
           `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
-           select x.m, x.e, (select e.unidade_id from escala e where e.id = $8::uuid), x.s, x.t, x.d, x.g, x.f, 'pre_escala'
+           select x.m, x.e, $8::uuid, x.s, x.t, x.d, x.g, x.f, 'pre_escala'
              from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::date[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, s, t, d, g, f, e)
            on conflict do nothing returning id`,
           // o expediente do Adm (6.40) não tem escala: `escalaId` nulo
-          [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.guarnicaoId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), id],
+          [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.guarnicaoId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), unidadeId],
         );
         if (rows.length) await marcarRetificacao(tx, retificar);
         return rows.length;
       });
-      return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId')), gravadas }, 201);
+      return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), gravadas }, 201);
     } catch (e) {
       if (e instanceof PreEscalaInvalida) return c.json({ erro: e.message, campos: { equipeDia1Id: e.message } }, 400);
       if (e instanceof Proibida) return c.json({ erro: e.message }, 403);
@@ -137,8 +142,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   /** Quem pode ocupar a vaga (dia, faixa, guarnição e função) e quantos ficaram de fora e por quê. */
   r.get('/escalas/:id/mes/:mes/candidatos', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     const mes = c.req.param('mes');
@@ -159,7 +165,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       )
     ).rows.length;
     if (!existe) return c.json({ erro: 'Esta faixa não existe nesta escala.' }, 400);
-    return c.json(await avaliarCandidatos(dep.banco, { escalaId: id, data, inicio, fim, guarnicaoId: guarnicaoId ?? null, funcaoId: funcaoId ?? null }, { usuarioId: c.get('usuarioId'), hoje: hojeRecife() }));
+    return c.json(await avaliarCandidatos(dep.banco, { escalaId: id, unidadeId, data, inicio, fim, guarnicaoId: guarnicaoId ?? null, funcaoId: funcaoId ?? null }, { usuarioId: c.get('usuarioId'), hoje: hojeRecife() }));
   });
 
   /** A escala de rodada de cotas (a dos oficiais) só se lança em Oficiais: a pré-escala, o escalar, o remover e o trocar das praças não mexem nela. */
@@ -170,8 +176,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   /** Escalar um militar numa vaga; devolve a escala do mês para a tela trocar o que tem. */
   r.post('/escalas/:id/alocacoes', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     if (await daRodada(id)) return c.json({ erro: MSG_RODADA }, 409);
@@ -186,16 +193,16 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     try {
       const { resolverChoque, justificativa, ...vaga } = d;
       // os turnos que a mudança toca: o da vaga e, se tira o militar de outro serviço, o de lá
-      const tocar = async (tx: Consulta): Promise<Tocado[]> => [{ escalaId: id, data: vaga.data, turnoId: vaga.turnoId }, ...(resolverChoque && 'alocacaoId' in resolverChoque ? await tocadoDaAlocacao(tx, resolverChoque.alocacaoId) : [])];
+      const tocar = async (tx: Consulta): Promise<Tocado[]> => [{ escalaId: id, unidadeId, data: vaga.data, turnoId: vaga.turnoId }, ...(resolverChoque && 'alocacaoId' in resolverChoque ? await tocadoDaAlocacao(tx, resolverChoque.alocacaoId) : [])];
       if (resolverChoque) {
         // tirar de lá e escalar aqui (6.38): as duas coisas na mesma transação; uma recusa desfaz as duas
-        const feito = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalarResolvendo(tx, id, vaga, resolverChoque, c.get('usuarioId'), hojeRecife())));
-        return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'))), desfazer: feito.desfazer }, 201);
+        const feito = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalarResolvendo(tx, id, vaga, resolverChoque, c.get('usuarioId'), hojeRecife(), unidadeId)));
+        return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'), unidadeId)), desfazer: feito.desfazer }, 201);
       }
-      const mes = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga)));
+      const mes = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga, unidadeId)));
       // o id da alocação criada (6.84): o histórico do lote desfaz por ele
       const criada = (await dep.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [vaga.militarId, vaga.data, vaga.turnoId])).rows[0];
-      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'))), ...(criada ? { alocacaoId: criada.id } : {}) }, 201);
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}) }, 201);
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -250,7 +257,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!corpo.ok) return corpo.resposta;
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, id), corpo.dados.justificativa, () => voltarAoTurno(tx, id, corpo.dados)));
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId')));
+      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -270,7 +277,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (negado) return negado;
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), async (t) => [...(await tocadoDaAlocacao(t, corpo.dados.alocacaoId)), ...(corpo.dados.remocaoId ? await tocadoDaRemocao(t, corpo.dados.remocaoId) : [])], corpo.dados.justificativa, () => desfazerResolucao(tx, corpo.dados)));
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId')));
+      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -293,7 +300,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       // a escala do mês e o id da remoção: o aviso da tela usa o id para o "Desfazer"
       // o expediente lançado pela pré-escala não é de nenhuma escala (6.40): só o id da remoção
       if (escalaId === null) return c.json({ escalaId: null, remocaoId });
-      return c.json({ ...(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'))), remocaoId });
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId)), remocaoId });
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -304,8 +311,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   /** O mapa do lote da Grade (6.84): o estado de cada célula (militar e dia) para o turno escolhido. Quem escala lê. */
   r.get('/escalas/:id/mes/:mes/lote', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     if (await daRodada(id)) return c.json({ erro: MSG_RODADA }, 409);
@@ -313,7 +321,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const q = z.object({ turnoId: Id }).safeParse(c.req.query());
     if (!q.success) return c.json({ erro: 'Escolha o turno.', campos: { turnoId: 'Escolha o turno.' } }, 400);
-    const mapa = await mapaDoLote(dep.banco, id, mes, q.data.turnoId);
+    const mapa = await mapaDoLote(dep.banco, id, mes, q.data.turnoId, unidadeId);
     if (!mapa) return c.json({ erro: 'Este turno não faz parte desta escala.' }, 404);
     return c.json(mapa);
   });
@@ -350,7 +358,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaRemocao(t, id), justificativa, () => devolverRemocao(tx, id)));
       if (escalaId === null) return c.json({ escalaId: null });
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId')));
+      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -381,7 +389,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         ),
       );
       if (escalaId === null) return c.json({ escalaId: null });
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId')));
+      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -445,7 +453,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!corpo.ok) return corpo.resposta;
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, id), corpo.dados.justificativa, () => acumular(tx, id, corpo.dados)));
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId')), 201);
+      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId), 201);
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -464,7 +472,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const justificativa = await justificativaDoCorpo(c);
     try {
       const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDoAcumulo(t, id), justificativa, () => tirarAcumulo(tx, id)));
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId')));
+      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
@@ -475,8 +483,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   /** A ordem de escalação em vigor no mês, com as vagas da escala e a vez de cada uma. */
   r.get('/escalas/:id/ordem/:mes', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     const mes = c.req.param('mes');
@@ -487,6 +496,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
   /** Grava a ordem a partir do mês (substitui a do mesmo mês); a vez de cada vaga é a posição na lista. */
   r.put('/escalas/:id/ordem/:mes', async (c) => {
     const id = c.req.param('id');
+    // 6.98.4: a ordem é configuração da escala (por vigência), e não dado do mês: só a dona grava; a unidade de baixo lê a da dona
     const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
     if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);

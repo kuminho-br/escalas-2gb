@@ -131,7 +131,7 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
   for (const [k, aloc] of [a, b].entries()) {
     const novo = dono[k]!;
     const motivo = await motivoDeFora(tx, {
-      escalaId: aloc.escala_id, data: aloc.data, inicio: aloc.inicio, fim: aloc.fim, guarnicaoId: vagas[k]!.g, funcaoId: vagas[k]!.f, militarId: novo.militar_id, turnoId: aloc.turno_id, ignorarAlocacoes: ids as string[],
+      escalaId: aloc.escala_id, unidadeId: aloc.unidade_id, data: aloc.data, inicio: aloc.inicio, fim: aloc.fim, guarnicaoId: vagas[k]!.g, funcaoId: vagas[k]!.f, militarId: novo.militar_id, turnoId: aloc.turno_id, ignorarAlocacoes: ids as string[],
     });
     if (motivo === SEM_VOLUNTARIADO) avisos.push(`${novo.nome} não marcou o voluntariado deste horário.`);
     else if (motivo) throw new Recusa(fraseDaRecusa(verbo, novo.nome, aloc.servico, motivo));

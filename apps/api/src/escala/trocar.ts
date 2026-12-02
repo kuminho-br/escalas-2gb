@@ -90,7 +90,7 @@ async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
     for (const f of versao.composicao) {
       if (guarnicaoId === a.guarnicao_id && f.funcaoId === a.funcao_id) continue;
       if (f.cnhExigida && motivoDaCnh(militar, f.cnhExigida)) continue;
-      if ((await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId)) >= f.maximo) continue;
+      if ((await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId, a.unidade_id)) >= f.maximo) continue;
       vagas.push({ guarnicaoId, guarnicao: nomes.get(guarnicaoId) ?? '', funcaoId: f.funcaoId, funcao: f.funcao });
     }
   }
@@ -103,7 +103,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<Op
   if (!a) return null;
   // o expediente lançado pela pré-escala não tem escala (nem vaga): não há por quem trocar nem para onde ir
   if (!a.escala_id) return { livres: { aptos: [], emChoque: [], semVoluntariado: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
-  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id });
+  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id });
   // o próprio militar está "já escalado neste horário": sai das listas e da contagem dos que ficaram de fora
   const livres: Candidatos = {
     aptos: todos.aptos.filter((x) => x.militarId !== a.militar_id),
@@ -168,7 +168,7 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
     if (!turno || turno.inicio !== a.inicio || turno.fim !== a.fim) throw new Recusa('Este turno não é da faixa desta vaga.');
     await remover(tx, a.id, usuarioId);
     try {
-      await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, { cotaJaContada: turno.servico_id === a.servico_id });
+      await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, a.unidade_id, { cotaJaContada: turno.servico_id === a.servico_id });
     } catch (e) {
       if (!(e instanceof Recusa)) throw e;
       // o novo não pode ocupar a vaga: a recusa diz quem é (a linha dele fica marcada) e, se é por horário, o serviço que ele já tem
@@ -200,7 +200,7 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
   /** O militar de `quem` entra na vaga de `daVaga` pelas regras de "escalar"; a recusa diz quem não pode ir para a vaga de quem. */
   const entrarNaVaga = async (quem: Aloc, daVaga: Aloc) => {
     try {
-      await escalar(tx, daVaga.escala_id, { militarId: quem.militar_id, data: daVaga.data, turnoId: daVaga.turno_id, guarnicaoId: daVaga.guarnicao_id, funcaoId: daVaga.funcao_id }, { cotaJaContada: true });
+      await escalar(tx, daVaga.escala_id, { militarId: quem.militar_id, data: daVaga.data, turnoId: daVaga.turno_id, guarnicaoId: daVaga.guarnicao_id, funcaoId: daVaga.funcao_id }, daVaga.unidade_id, { cotaJaContada: true });
     } catch (e) {
       if (!(e instanceof Recusa)) throw e;
       // por horário (o militar já tem outro serviço que cobre o da vaga): o texto nomeia o serviço, o da permuta quando as duas alocações são ordinárias; nas outras recusas, o de antes
@@ -220,6 +220,6 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
   // a ordem não muda: primeiro o militar da alocação clicada (a) vai para a vaga de b, e então o de b para a vaga de a
   await entrarNaVaga(a, b);
   await entrarNaVaga(b, a);
-  const escalas = new Map([a, b].map((x) => [x.escala_id, { escalaId: x.escala_id, mes }]));
+  const escalas = new Map([a, b].map((x) => [`${x.escala_id}|${x.unidade_id}`, { escalaId: x.escala_id, mes }]));
   return [...escalas.values()];
 }

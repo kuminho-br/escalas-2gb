@@ -130,8 +130,9 @@ export async function planejarPreEscala(
   escalaId: string,
   mes: string,
   equipeDia1Id: string | null,
+  /** 6.98.4: a unidade do mês: as equipes, o ciclo, os militares e os candidatos são os dela */
+  unidadeId: string,
 ): Promise<{ previa: PreviaDaPreEscala; novas: AlocacaoPlanejada[]; conflito: string | null }> {
-  const unidadeId = (await c.query<{ unidade_id: string }>('select unidade_id from escala where id = $1', [escalaId])).rows[0]!.unidade_id;
   const { equipes, foraDoCiclo, ativas, tamanho } = await equipesDoCiclo(c, unidadeId, mes);
   if (equipeDia1Id && !equipes.some((e) => e.id === equipeDia1Id)) throw new PreEscalaInvalida('Esta equipe não é do ciclo desta seção.');
   const detectada = await equipeDoDia1(c, unidadeId, mes);
@@ -210,7 +211,7 @@ export async function planejarPreEscala(
     const daEquipe = equipes.find((e) => cicloDaEquipe(e) === equipeDoDia(cicloDoDia1, i, tamanho));
     if (!daEquipe) continue;
     for (const t of turnosDoPronto) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null });
+      const { avaliados } = await avaliarFaixa(c, { escalaId, unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null });
       const candidatos: Avaliado[] = [];
       for (const a of avaliados) {
         // o externo (de outra unidade, trazido pelo gestor) é lançado só à mão: a pré-escala do Pronto nunca o põe

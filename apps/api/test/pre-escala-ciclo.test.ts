@@ -61,7 +61,7 @@ describe('o tamanho do ciclo', () => {
 
 describe('o ciclo de 5 equipes', () => {
   it('a prévia escala a equipe da posição 5 a cada 5 dias, e a da posição 1 nos outros dias dela', async () => {
-    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!);
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao);
     const dias = diasDoMes(mes);
     expect(previa.equipes.map((e) => e.nome)).toEqual(['Alfa', 'Bravo', 'Charlie', 'Delta', 'Echo']);
     expect(dosDias(novas, 'Echo')).toEqual(dias.filter((_, i) => i % 5 === 4));
@@ -77,7 +77,7 @@ describe('o ciclo de 5 equipes', () => {
       await inserir(api.banco, 'alocacao', { militar_id: militar[doDia], escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, origem: 'manual' });
     }
     expect(await equipeDoDia1(api.banco, api.ids.secao, mes)).toEqual({ equipeId: null, motivo: 'O ciclo do Pronto mudou de tamanho neste mês: escolha a equipe do dia 1.' });
-    const { previa, novas } = await planejarPreEscala(api.banco, escala, mes, null);
+    const { previa, novas } = await planejarPreEscala(api.banco, escala, mes, null, api.ids.secao);
     expect(previa.equipeUsada).toBeNull();
     expect(previa.equipeDetectada).toEqual({ equipeId: null, motivo: 'O ciclo do Pronto mudou de tamanho neste mês: escolha a equipe do dia 1.' });
     expect(novas).toEqual([]);
@@ -89,7 +89,7 @@ describe('o ciclo de 5 equipes', () => {
   it('gerar de novo no mesmo mês vale a equipe do dia 1 que o Pronto já gravado implica, na conta do tamanho do mês (Review Focus 4)', async () => {
     // a Echo (posição 5) trabalha no dia 5 do mês: com 5 equipes, a ALFA é a do dia 1; na conta de 4 daria a DELTA
     await inserir(api.banco, 'alocacao', { militar_id: militar.Echo, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(mes, 5), origem: 'manual' });
-    const { previa } = await planejarPreEscala(api.banco, escala, mes, null);
+    const { previa } = await planejarPreEscala(api.banco, escala, mes, null, api.ids.secao);
     expect(previa.equipeNoMes).toEqual({ id: equipe.Alfa, nome: 'Alfa' });
     expect(previa.equipeUsada).toEqual({ id: equipe.Alfa, nome: 'Alfa' });
   });
@@ -100,8 +100,8 @@ describe('o ciclo e as equipes que não batem', () => {
     const mesSeguinte = somarMeses(mes, 1);
     await inserir(api.banco, 'equipe_desligada', { equipe_id: equipe.Delta, unidade_id: api.ids.secao, desde: `${mesSeguinte}-01` });
     // antes do mês do desligamento, a Delta segue no ciclo
-    expect((await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!)).previa.equipes.map((e) => e.nome)).toContain('Delta');
-    const { previa, novas } = await planejarPreEscala(api.banco, escala, mesSeguinte, equipe.Alfa!);
+    expect((await planejarPreEscala(api.banco, escala, mes, equipe.Alfa!, api.ids.secao)).previa.equipes.map((e) => e.nome)).toContain('Delta');
+    const { previa, novas } = await planejarPreEscala(api.banco, escala, mesSeguinte, equipe.Alfa!, api.ids.secao);
     expect(previa.equipes.map((e) => e.nome)).toEqual(['Alfa', 'Bravo', 'Charlie', 'Echo']);
     expect(novas.filter((n) => n.militarId === militar.Delta)).toEqual([]);
     expect(previa.avisos).toContain('O ciclo do Pronto tem 5 equipes, mas a unidade tem 4 equipes do Pronto ativas.');
@@ -109,7 +109,7 @@ describe('o ciclo e as equipes que não batem', () => {
   });
 
   it('a equipe da posição 5 com o ciclo de 4 fica fora da pré-escala e a prévia avisa (Review Focus 2)', async () => {
-    const { previa, novas } = await planejarPreEscala(api.banco, escala, mesDe4, equipe.Alfa!);
+    const { previa, novas } = await planejarPreEscala(api.banco, escala, mesDe4, equipe.Alfa!, api.ids.secao);
     expect(previa.equipes.map((e) => e.nome)).toEqual(['Alfa', 'Bravo', 'Charlie']);
     expect(novas.filter((n) => n.militarId === militar.Echo)).toEqual([]);
     expect(previa.avisos).toContain('A equipe Echo está na posição 5, fora do ciclo de 4: a pré-escala não a escala.');
@@ -119,7 +119,7 @@ describe('o ciclo e as equipes que não batem', () => {
 
   it('com o ciclo e as equipes iguais mas uma posição vazia, a prévia avisa que os dias dela ficam sem Pronto (revisão final)', async () => {
     // mesDe4: o ciclo é 4, a Delta está desligada (mês anterior) e a Echo é a 5ª: 4 ativas = 4 do ciclo, mas a posição 4 está vazia
-    const { previa } = await planejarPreEscala(api.banco, escala, mesDe4, equipe.Alfa!);
+    const { previa } = await planejarPreEscala(api.banco, escala, mesDe4, equipe.Alfa!, api.ids.secao);
     expect(previa.avisos).toContain('Ninguém na posição 4 do ciclo: os dias dela ficam sem Pronto.');
   });
 });

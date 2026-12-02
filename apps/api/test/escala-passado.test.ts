@@ -522,7 +522,7 @@ describe('achado da revisão da 7.3.1: a gestão só é exigida onde algum turno
     await poNoEstado('previa');
     await api.banco.query("insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, 'previa')", [escalaY, `${mes}-01`]);
     agora(15, 12);
-    const tocados = [{ escalaId: escala, data: dia(10), turnoId: turnoA }, { escalaId: escalaY, data: dia(25), turnoId: turnoY }];
+    const tocados = [{ escalaId: escala, unidadeId: api.ids.secao, data: dia(10), turnoId: turnoA }, { escalaId: escalaY, unidadeId: outra, data: dia(25), turnoId: turnoY }];
     // o coordenador é gestor da 1ª SB (onde o turno já começou) e não tem nada na SEC-Y (onde o turno é futuro): passa, com a justificativa
     const r = await conferirPassado(api.banco, coordenador.usuarioId, tocados, MOTIVO, relogio.agora);
     expect(r.registro?.alvos.map((a) => a.escalaId).sort()).toEqual([escala, escalaY].sort());

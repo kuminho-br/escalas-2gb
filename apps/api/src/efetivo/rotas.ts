@@ -99,7 +99,7 @@ export function rotasEfetivo(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
                 and (a.guarnicao_id = $3 or exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id and x.guarnicao_id = $3))`,
             [u, data, corpo.dados.guarnicaoId],
           )
-        ).rows.map((x) => ({ escalaId: x.escala_id, data: x.data, turnoId: x.turno_id }));
+        ).rows.map((x) => ({ escalaId: x.escala_id, unidadeId: u, data: x.data, turnoId: x.turno_id }));
       const desfazer = await comUsuario(dep.banco, usuarioId, (tx) => comPassado(tx, usuarioId, tocar, corpo.dados.justificativa, () => desativar(tx, u, data, corpo.dados.guarnicaoId, usuarioId)));
       return c.json({ efetivo: await montarEfetivoDoDia(dep.banco, u, data), desfazer });
     } catch (e) {
@@ -123,7 +123,7 @@ export function rotasEfetivo(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       const d = corpo.dados;
       // os turnos que o "Desfazer" toca: os das alocações que voltam e os das alocações que perderam um acúmulo ou foram promovidas
       const tocar = async (tx: Consulta): Promise<Tocado[]> => [
-        ...d.alocacoes.map((a) => ({ escalaId: a.escalaId, data: a.data, turnoId: a.turnoId })),
+        ...d.alocacoes.map((a) => ({ escalaId: a.escalaId, unidadeId: u, data: a.data, turnoId: a.turnoId })),
         ...(await Promise.all([...new Set([...d.acumulos.map((x) => x.alocacaoId), ...d.promovidas.map((x) => x.alocacaoId)])].map((id) => tocadoDaAlocacao(tx, id)))).flat(),
       ];
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, d.justificativa, () => desfazerDesativacao(tx, u, data, d)));

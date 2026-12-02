@@ -212,12 +212,12 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
       ).rows[0];
       // ela precisa continuar na vaga que era o acúmulo: se mudou de lugar, a escala mudou desde então
       if (!p || p.guarnicao_id !== x.acumuloGuarnicaoId || p.funcao_id !== x.acumuloFuncaoId) throw new Recusa(ESCALA_MUDOU);
-      if (!(await vagaTemLugar(tx, p.escala_id, data, p, x.guarnicaoId, x.funcaoId, p))) throw new Recusa(NAO_DEU_PARA_DESFAZER);
+      if (!(await vagaTemLugar(tx, p.escala_id, data, p, x.guarnicaoId, x.funcaoId, p, unidadeId))) throw new Recusa(NAO_DEU_PARA_DESFAZER);
       await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [x.alocacaoId, x.guarnicaoId, x.funcaoId]);
       await acumular(tx, x.alocacaoId, { guarnicaoId: x.acumuloGuarnicaoId, funcaoId: x.acumuloFuncaoId });
     }
     for (const a of d.alocacoes) {
-      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId });
+      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId }, unidadeId);
       // a alocação volta com a origem que tinha (o `escalar` grava "manual")
       const { rows } = await tx.query<{ id: string }>(
         'update alocacao set origem = $5 where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4 returning id',

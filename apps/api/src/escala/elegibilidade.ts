@@ -33,7 +33,7 @@ import { nomeDaVaga } from './vagas.ts';
  * `ignorarAlocacoes` (6.85): as alocações que a busca de choques deixa de fora. A permuta troca o dono de duas alocações e confere o novo dono: o serviço que ele assume (e o que deixou, já do colega)
  * não pode contar como choque.
  */
-export type VagaConsultada = { escalaId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
+export type VagaConsultada = { escalaId: string; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
 export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
@@ -62,7 +62,7 @@ import { ehOficial, MOTIVO_OFICIAL } from './quadros-da-escala.ts';
 
 /** Avalia, para uma faixa e um dia, cada militar lotado na seção: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno. */
 export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
-  const unidadeId = (await c.query<{ unidade_id: string }>('select unidade_id from escala where id = $1', [v.escalaId])).rows[0]!.unidade_id;
+  const unidadeId = v.unidadeId;
   const turnos = (
     await c.query<{ id: string; servico_id: string; nome: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
       `select t.id, s.id as servico_id, s.nome, s.tipo, s.tira_do_expediente as tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
@@ -309,8 +309,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   // a cota de saldo do Adm à vista (6.38): só quem é do Adm, numa consulta só
   const doAdm = [...aptos, ...emChoque, ...semVoluntariado].filter((x) => x.jornada === 'adm');
   if (doAdm.length) {
-    const unidadeId = (await c.query<{ unidade_id: string }>('select unidade_id from escala where id = $1', [v.escalaId])).rows[0]!.unidade_id;
-    const cotas = await cotasDeSaldo(c, unidadeId, doAdm.map((x) => x.militarId), v.data.slice(0, 7));
+    const cotas = await cotasDeSaldo(c, v.unidadeId, doAdm.map((x) => x.militarId), v.data.slice(0, 7));
     for (const x of doAdm) x.saldos = cotas.get(x.militarId)!;
   }
   return { aptos, emChoque, semVoluntariado, fora, acumular };
@@ -318,7 +317,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
 
 /** O militar em choque, com o choque de cada turno em que ele acontece e se quem pede pode resolvê-lo. */
 async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { usuarioId: string; hoje: string }): Promise<CandidatoEmChoque> {
-  const unidadeDaEscala = (await c.query<{ unidade_id: string }>('select unidade_id from escala where id = $1', [v.escalaId])).rows[0]!.unidade_id;
+  const unidadeDaEscala = v.unidadeId;
   const servicos: CandidatoEmChoque['servicos'] = [];
   for (const t of a.porTurno.filter((x) => x.conflito)) {
     const { alocacoes, expediente } = t.conflito!;

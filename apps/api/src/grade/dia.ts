@@ -177,7 +177,7 @@ async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, da
     ).rows;
     const vinculo = (await vinculosDaEscala(c, e.id)).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
+      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
       const a = avaliados[0];
       if (!a || a.militarMotivo) continue;
       // 6.72: serviço PJES ou diária só aparece se o mês tem cota dele que aceita este dia; Pronto, Saldo e Expediente (ordinários) não dependem da cota
@@ -204,7 +204,7 @@ async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, da
           if (!versao?.ativa) continue;
           for (const fn of versao.composicao) {
             if (fn.cnhExigida && !habilitadas.includes(fn.cnhExigida as never)) continue;
-            if ((await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId)) >= fn.maximo) continue;
+            if ((await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId, unidadeId)) >= fn.maximo) continue;
             vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
           }
         }

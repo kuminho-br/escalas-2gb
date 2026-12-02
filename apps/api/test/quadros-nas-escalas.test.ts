@@ -83,7 +83,7 @@ describe('só o QBMG (e quem está sem quadro) nas telas de escala de praças', 
   });
 
   it('a elegibilidade de um oficial numa vaga dá o motivo, sem erro', async () => {
-    const m = await motivoDeFora(api.banco, { escalaId, data: `${mes}-12`, ...FAIXA, guarnicaoId: null, funcaoId: null, militarId: militar.CAPOFICIAL!, turnoId: turnoA });
+    const m = await motivoDeFora(api.banco, { escalaId, unidadeId: api.ids.secao, data: `${mes}-12`, ...FAIXA, guarnicaoId: null, funcaoId: null, militarId: militar.CAPOFICIAL!, turnoId: turnoA });
     expect(m).toBe('Oficial: fica na escala dos oficiais.');
   });
 

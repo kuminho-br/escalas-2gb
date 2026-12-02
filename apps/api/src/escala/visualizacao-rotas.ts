@@ -9,6 +9,7 @@ import type { Banco } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
 import { montarEscalaDoMes } from './leitura.ts';
+import { unidadeDoMes } from './unidade-do-mes.ts';
 import { podeVerEscala, visibilidadeDoMes } from './visibilidade.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
@@ -124,21 +125,24 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const id = c.req.param('id');
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    if (!(await unidadeDoRegistro(dep.banco, 'escala', id))) return c.json({ erro: 'Escala não encontrada.' }, 404);
-    if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes))) return c.json({ erro: NAO_ABERTA }, 404);
-    return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes)));
+    // 6.98.4: o mês da unidade pedida em `?unidade=` (sem ela, o da dona)
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes, doMes.unidadeId))) return c.json({ erro: NAO_ABERTA }, 404);
+    return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)));
   });
 
   /** As alterações no passado da escala no mês, da mais nova para a mais velha: de quem lê a escala da unidade (nível de acesso nela ou acima, ou a camada de visão da escala em montagem); o militar comum não lê. */
   r.get('/escalas/:id/mes/:mes/registro', async (c) => {
     const id = c.req.param('id');
-    const unidadeId = await unidadeDoRegistro(dep.banco, 'escala', id);
-    if (!unidadeId) return c.json({ erro: 'Escala não encontrada.' }, 404);
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const unidadeId = doMes.unidadeId;
     const negado = await exigirLeituraDaEscala(c, unidadeId);
     if (negado) return negado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    return c.json(await lerRegistro(dep.banco, { escalaId: id, mes, tipo: 'escala_no_passado' }));
+    return c.json(await lerRegistro(dep.banco, { escalaId: id, mes, tipo: 'escala_no_passado', unidadeId }));
   });
 
   /** Os serviços do militar da conta nas escalas do mês que não são rascunho, em ordem de dia e hora, com quem compõe a guarnição de cada um. */
