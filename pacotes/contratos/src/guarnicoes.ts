@@ -83,6 +83,8 @@ export type LinhaGuarnicao = {
   adaptacao?: Adaptacao | null;
   /** 6.98.6: a sigla da unidade cuja trava deixa este cadastro próprio guardado, sem valer */
   guardadoPor?: string | null;
+  /** 6.98.7: há mudança de cima por ler nesta adaptação */
+  mudouEmCima?: boolean;
   id: string;
   nome: string;
   viatura: string | null;

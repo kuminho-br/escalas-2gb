@@ -205,7 +205,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       )
     ).rows;
     const linhas: LinhaEscala[] = escalas
-      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte }, guardados.get(e.id)) }))
+      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), mes) }))
       .sort(porNome);
     return c.json(linhas);
   });

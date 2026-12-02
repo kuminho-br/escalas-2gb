@@ -10,37 +10,20 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { exigirItemSemTrava, exigirSemTrava, podeTravar, travaDoItem, travarSeOTemaEstiver, travasSobreOItem } from '../travas/travas.ts';
 import { ASSUNTO_DO_HERDAVEL, COLUNAS_DA_ADAPTACAO, marcasDaAdaptacao, type Herdavel, type LinhaDaAdaptacao } from './heranca.ts';
+import { CAMINHO, MSG_NAO_E_ADAPTACAO, NAO_ENCONTRADO, ultimoMesLancado } from './itens-adaptaveis.ts';
+import { mudancaNaFicha } from './mudanca.ts';
 
 type Ctx = Context<AmbienteApi>;
-
-const CAMINHO: Record<Herdavel, string> = { servico: 'servicos', guarnicao: 'guarnicoes', escala: 'escalas' };
-const NAO_ENCONTRADO: Record<Herdavel, string> = { servico: 'Serviço não encontrado.', guarnicao: 'Guarnição não encontrada.', escala: 'Escala não encontrada.' };
 
 const MSG_SO_ABAIXO = 'Só uma unidade abaixo da dona adapta o cadastro.';
 const MSG_OFICIAIS = 'A escala dos oficiais não desce e não se adapta.';
 const MSG_MES_DE_INICIO = 'A adaptação vale a partir deste mês ou de um mês seguinte.';
 const MSG_JA_ADAPTOU = 'Esta unidade já adaptou este cadastro.';
 const MSG_NOME_REPETIDO = 'Já existe um cadastro com esse nome.';
-const MSG_NAO_E_ADAPTACAO = 'Este cadastro não é uma adaptação.';
 const MSG_JA_DESFEITA = 'Esta adaptação já foi desfeita.';
 const MSG_MES_DO_FIM = 'A adaptação deixa de valer a partir deste mês ou de um mês seguinte.';
 
 const mesDe = (data: string) => data.slice(0, 7);
-
-/** O último mês (aaaa-mm), a partir de `desde`, com o item lançado na unidade ou numa abaixo dela; `null` sem lançamento. A escala conta também o estado gravado do mês. */
-async function ultimoMesLancado(c: Consulta, tipo: Herdavel, itemId: string, unidadeId: string, desde: string): Promise<string | null> {
-  const consultas: Record<Herdavel, string> = {
-    servico: 'select a.data, a.unidade_id from alocacao a where a.servico_id = $1',
-    guarnicao: 'select a.data, a.unidade_id from alocacao a where a.guarnicao_id = $1 or exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id and x.guarnicao_id = $1)',
-    escala: 'select a.data, a.unidade_id from alocacao a where a.escala_id = $1 union all select e.mes as data, e.unidade_id from escala_estado e where e.escala_id = $1',
-  };
-  const { rows } = await c.query<{ mes: string | null }>(
-    `select to_char(max(l.data), 'YYYY-MM') as mes from (${consultas[tipo]}) l join unidade u on u.id = l.unidade_id join unidade alvo on alvo.id = $2
-      where alvo.caminho @> u.caminho and l.data >= $3::date`,
-    [itemId, unidadeId, mesParaData(desde)],
-  );
-  return rows[0]!.mes;
-}
 
 /** Grava a cópia do item na unidade, ligada à origem, a partir do mês, e devolve o id dela. */
 async function copiar(tx: Consulta, tipo: Herdavel, origemId: string, unidadeId: string, desde: string, nome: string): Promise<string> {
@@ -106,6 +89,9 @@ async function apagar(tx: Consulta, tipo: Herdavel, id: string, usuarioId: strin
   };
   for (const sql of filhos[tipo]) await tx.query(sql, [id]);
   await tx.query(`delete from ${tipo} where id = $1`, [id]);
+  // 6.98.7: os avisos e as guardas da cópia que deixa de existir
+  await tx.query('delete from aviso_de_mudanca where adaptacao_id = $1', [id]);
+  await tx.query('delete from adaptacao_guardada where adaptacao_id = $1', [id]);
   await tx.query('update trava set retirada_por = $2, retirada_em = now() where item_id = $1 and retirada_em is null', [id, usuarioId]);
 }
 
@@ -128,7 +114,8 @@ export async function adaptacaoNaFicha(c: Ctx, banco: Banco, tipo: Herdavel, id:
   const hoje = hojeRecife();
   const usuarioId = c.get('usuarioId');
   const item = (await banco.query<LinhaDaAdaptacao>(`select ${COLUNAS_DA_ADAPTACAO(tipo).colunas} from ${tipo} x where x.id = $1`, [id])).rows[0]!;
-  const resposta: NaFicha = marcasDaAdaptacao(item);
+  const { adaptacao } = marcasDaAdaptacao(item);
+  const resposta: NaFicha = { ...(adaptacao ? { adaptacao } : {}), ...(await mudancaNaFicha(banco, usuarioId, tipo, id, donaId, leitorId, item.origemId)) };
   const assunto = ASSUNTO_DO_HERDAVEL[tipo];
   if (item.origemId) {
     // a trava de cima sobre a origem (a do item ou a do tema) é a que deixa a cópia guardada

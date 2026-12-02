@@ -241,7 +241,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
         herdadoDe: g.herdado_de,
-        ...marcasDaAdaptacao(g, guardados.get(g.id)),
+        ...marcasDaAdaptacao(g, guardados.get(g.id), mes),
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));
