@@ -36,7 +36,7 @@ function Ficha() {
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
   return (
     <ProvedorDePendencias>
-      <FichaPainel titulo={s.nome} voltarPara="/servicos" etiqueta={s.ativo ? undefined : 'desativado'} resumo={resumoDoServico(s)} aviso={<><AvisoDeHerdado sigla={s.herdadoDe} /><AvisosDaAdaptacao tipo="servicos" id={s.id} ficha={s} herdadoDe={s.herdadoDe} /></>} acoes={<>{s.fixo || travado || s.herdadoDe ? null : <Situacao key={`s-${s.id}`} s={s} />}<AcoesDoItem tipo="servicos" id={s.id} nome={s.nome} ficha={s} herdadoDe={s.herdadoDe} /></>}>
+      <FichaPainel titulo={s.nome} voltarPara="/servicos" etiqueta={s.ativo ? undefined : 'desativado'} resumo={resumoDoServico(s)} aviso={<><AvisoDeHerdado sigla={s.herdadoDe} /><AvisosDaAdaptacao tipo="servicos" id={s.id} ficha={s} herdadoDe={s.herdadoDe} /></>} acoes={<>{s.fixo || travado || s.herdadoDe ? null : <Situacao key={`s-${s.id}`} s={s} />}<AcoesDoItem tipo="servicos" id={s.id} nome={s.nome} nomeFixo={s.fixo} ficha={s} herdadoDe={s.herdadoDe} /></>}>
         {/* só o id entra na key: outra gravação (ex.: importação) recarrega os campos sem perder a edição pendente */}
         <AreaTravada assunto="servicos" unidadeId={eu.unidade.id} herdadoDe={s.herdadoDe}>
         <Identificacao key={`i-${s.id}`} s={s} />

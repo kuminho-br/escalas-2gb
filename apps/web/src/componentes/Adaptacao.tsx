@@ -110,27 +110,27 @@ function DesfazerDialogo({ tipo, id, adaptacao, aoFechar }: { tipo: TipoAdaptave
 }
 
 /** Os botões do alto da ficha: adaptar (na herdada) e a trava deste item (na da dona). Sem nada a oferecer, não mostra nada. */
-export function AcoesDoItem({ tipo, id, nome, ficha, herdadoDe }: { tipo: TipoAdaptavel; id: string; nome: string; ficha: NaFicha; herdadoDe: string | null | undefined }) {
+export function AcoesDoItem({ tipo, id, nome, nomeFixo, ficha, herdadoDe }: { tipo: TipoAdaptavel; id: string; nome: string; /** serviço fixo do sistema: a cópia leva o mesmo nome */ nomeFixo?: boolean; ficha: NaFicha; herdadoDe: string | null | undefined }) {
   return (
     <>
-      {ficha.podeAdaptar && <AdaptarCadastro tipo={tipo} id={id} nome={nome} de={herdadoDe ?? ''} />}
+      {ficha.podeAdaptar && <AdaptarCadastro tipo={tipo} id={id} nome={nome} nomeFixo={nomeFixo} de={herdadoDe ?? ''} />}
       {ficha.trava && (ficha.trava.podeTravar || ficha.trava.temaTravado) && !herdadoDe && <TravaDoItem tipo={tipo} id={id} trava={ficha.trava} />}
     </>
   );
 }
 
-export function AdaptarCadastro({ tipo, id, nome, de }: { tipo: TipoAdaptavel; id: string; nome: string; de: string }) {
+export function AdaptarCadastro({ tipo, id, nome, nomeFixo, de }: { tipo: TipoAdaptavel; id: string; nome: string; nomeFixo?: boolean; de: string }) {
   const unidade = useRouteContext({ from: '/_app', select: (c) => c.eu.unidade });
   const [aberto, setAberto] = useState(false);
   return (
     <>
       <Button type="button" onClick={() => setAberto(true)}>{`Adaptar para ${unidade.sigla}`}</Button>
-      {aberto && <AdaptarDialogo tipo={tipo} id={id} nome={nome} de={de} unidade={unidade} aoFechar={() => setAberto(false)} />}
+      {aberto && <AdaptarDialogo tipo={tipo} id={id} nome={nome} nomeFixo={nomeFixo} de={de} unidade={unidade} aoFechar={() => setAberto(false)} />}
     </>
   );
 }
 
-function AdaptarDialogo({ tipo, id, nome, de, unidade, aoFechar }: { tipo: TipoAdaptavel; id: string; nome: string; de: string; unidade: { id: string; sigla: string }; aoFechar: () => void }) {
+function AdaptarDialogo({ tipo, id, nome, nomeFixo, de, unidade, aoFechar }: { tipo: TipoAdaptavel; id: string; nome: string; nomeFixo?: boolean; de: string; unidade: { id: string; sigla: string }; aoFechar: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const descarte = useDescartarDigitado(aoFechar);
@@ -165,7 +165,8 @@ function AdaptarDialogo({ tipo, id, nome, de, unidade, aoFechar }: { tipo: TipoA
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="ad-nome">Nome</Label>
-            <Input id="ad-nome" value={novoNome} onChange={(e) => setNovoNome(e.target.value)} required />
+            <Input id="ad-nome" value={novoNome} onChange={(e) => setNovoNome(e.target.value)} required disabled={nomeFixo} />
+            {nomeFixo && <p className="text-apoio text-apagado">Serviço fixo do sistema: a cópia leva o mesmo nome.</p>}
           </div>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>

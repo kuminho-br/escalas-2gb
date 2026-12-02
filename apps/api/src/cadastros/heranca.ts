@@ -18,7 +18,7 @@ export const ASSUNTO_DO_HERDAVEL: Record<Herdavel, 'servicos' | 'guarnicoes' | '
  * `nivel`: o nível da dona na árvore (maior = mais próxima da unidade consultada). `herdadoDe`: a sigla da dona quando ela não é a unidade consultada; `null` no item próprio. 6.98.6: `adaptaId`, a
  * origem de quem é adaptação; `apto`, ativo e em vigor no mês consultado; `travadoPor`, a sigla da unidade cuja trava alcança o item de cima para quem consulta (no próprio, sempre `null`).
  */
-export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null; adaptaId: string | null; apto: boolean; travadoPor: string | null };
+export type Candidato = { id: string; nome: string; ativo: boolean; nivel: number; herdadoDe: string | null; adaptaId: string | null; apto: boolean; travadoPor: string | null; /** o nível da unidade que travou o tema, quando a trava que alcança o item não é dele (nulo ou ausente: trava do item, ou nenhuma) */ nivelDaTravaDoTema?: number | null };
 
 /** Os grupos que se encobrem: os itens de mesmo nome normalizado e os ligados pelo elo (a adaptação e a sua origem, mesmo com outro nome). */
 function agrupar<T extends Candidato>(itens: T[]): T[][] {
@@ -46,13 +46,25 @@ function agrupar<T extends Candidato>(itens: T[]): T[][] {
 }
 
 /**
- * A regra do encobrimento, em cada grupo: com algum item de cima travado, vence o travado mais alto, e os próprios saem guardados (`guardadoPor`); sem trava, vence o primeiro `apto`, do mais próximo
- * ao mais distante. O resultado traz todos os itens da própria unidade (como sempre) e mais o vencedor, se ele vier de cima. A ordem de entrada é mantida.
+ * O travado que vence no grupo. Com trava do próprio item, o travado mais alto. Só com trava de tema, o que a unidade que travou enxerga: o apto mais próximo dela, ela ou acima (a trava do 2º GB
+ * não troca o item do 2º GB pelo de mais acima).
+ */
+function travadoQueVence<T extends Candidato>(grupo: T[]): T | undefined {
+  const travados = grupo.filter((i) => i.herdadoDe !== null && i.travadoPor !== null).sort((a, b) => a.nivel - b.nivel);
+  const doItem = travados.find((i) => (i.nivelDaTravaDoTema ?? null) === null);
+  if (doItem || !travados.length) return doItem;
+  const quemTravou = Math.min(...travados.map((i) => i.nivelDaTravaDoTema!));
+  return [...travados].reverse().find((i) => i.nivel <= quemTravou && i.apto) ?? travados[0];
+}
+
+/**
+ * A regra do encobrimento, em cada grupo: com algum item de cima travado, vence o travado (`travadoQueVence`), e os próprios saem guardados (`guardadoPor`); sem trava, vence o primeiro `apto`, do mais
+ * próximo ao mais distante. O resultado traz todos os itens da própria unidade (como sempre) e mais o vencedor, se ele vier de cima. A ordem de entrada é mantida.
  */
 export function encobrir<T extends Candidato>(itens: T[]): (T & { guardadoPor: string | null })[] {
   const ficam = new Map<T, string | null>();
   for (const grupo of agrupar(itens)) {
-    const travado = grupo.filter((i) => i.herdadoDe !== null && i.travadoPor !== null).sort((a, b) => a.nivel - b.nivel)[0];
+    const travado = travadoQueVence(grupo);
     const vencedor = travado ?? [...grupo].sort((a, b) => b.nivel - a.nivel).find((i) => i.apto);
     for (const i of grupo) if (i.herdadoDe === null) ficam.set(i, travado?.travadoPor ?? null);
     if (vencedor && vencedor.herdadoDe !== null) ficam.set(vencedor, null);
@@ -75,8 +87,9 @@ const ATIVO: Record<Herdavel, string> = {
 export async function candidatos<E = unknown>(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string, junto?: { colunas: string; juncao?: string; ordem?: string }): Promise<(Candidato & E)[]> {
   const { rows } = await c.query<Candidato & E>(
     `select x.id, x.nome, ${ATIVO[tipo]} as ativo, nlevel(un.caminho) as nivel, case when un.id = alvo.id then null else un.sigla end as "herdadoDe", x.adapta_id as "adaptaId",
-            (${ATIVO[tipo]} and (x.adapta_id is null or (x.adaptacao_desde <= $2::date and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date)))) as apto,
-            case when un.id = alvo.id then null else trava_que_suspende('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "travadoPor"${junto ? `, ${junto.colunas}` : ''}
+            (${ATIVO[tipo]} and (x.adapta_id is null or (x.adaptacao_desde <= $2::date and (x.adaptacao_ate is null or x.adaptacao_ate >= $2::date) and not adaptacao_cede('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, x.adapta_id, x.unidade_id, $2::date)))) as apto,
+            case when un.id = alvo.id then null else trava_que_suspende('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "travadoPor",
+            case when un.id = alvo.id then null else nivel_da_trava_so_do_tema('${ASSUNTO_DO_HERDAVEL[tipo]}', x.id, alvo.id, $2::date) end as "nivelDaTravaDoTema"${junto ? `, ${junto.colunas}` : ''}
        from ${tipo} x join unidade un on un.id = x.unidade_id join unidade alvo on alvo.id = $1 ${junto?.juncao ?? ''} where un.caminho @> alvo.caminho${junto?.ordem ? ` order by ${junto.ordem}` : ''}`,
     [unidadeId, mesParaData(mes ?? hojeRecife().slice(0, 7))],
   );

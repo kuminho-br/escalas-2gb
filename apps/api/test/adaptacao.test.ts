@@ -243,3 +243,21 @@ describe('6.98.6: a ficha diz o que se pode fazer', () => {
     }
   });
 });
+
+describe('6.98.6: a lista de escalas do mês e o serviço fixo', () => {
+  it('a lista pedida por mês mostra a adaptação no lugar da origem a partir do início', async () => {
+    const e = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Por mês AD' });
+    const copia = await adaptado('escalas', e);
+    const daLista = async (consulta: string) => ((await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/escalas${consulta}`)).json()) as { id: string }[]).map((x) => x.id).filter((id) => id === e || id === copia).sort();
+    expect(await daLista('')).toEqual([e, copia].sort());
+    expect(await daLista(`?mes=${prox}`)).toEqual([copia]);
+    expect((await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/escalas?mes=x`)).status).toBe(400);
+  });
+
+  it('o serviço fixo se adapta com o mesmo nome; outro nome é recusado', async () => {
+    const saldo = await servico(api.ids.gb, 'Saldo', 'ordinario');
+    const outro = await adaptar('servicos', saldo, { nome: 'Saldo da SB' });
+    expect([outro.status, await erro(outro)]).toEqual([400, 'O serviço Saldo é fixo: a adaptação leva o mesmo nome.']);
+    expect((await adaptar('servicos', saldo, { nome: 'saldo' })).status).toBe(201);
+  });
+});

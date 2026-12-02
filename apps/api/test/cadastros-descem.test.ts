@@ -407,3 +407,13 @@ describe('6.98.6: as listas conhecem a adaptação e a trava', () => {
     expect(escalas.some((x) => x.id === e)).toBe(false);
   });
 });
+
+describe('6.98.6: a trava do tema do 2º GB não troca o item do GB pelo do CBMPE', () => {
+  it('a 1ª SB continua lendo o do 2º GB', async () => {
+    await criarServico(api.ids.raiz, 'Meio 986');
+    const doGb = await criarServico(api.ids.gb, 'meio 986');
+    const trava = await inserir(api.banco, 'trava', { assunto: 'servicos', unidade_id: api.ids.gb, marcada_por: api.usuarios.admin, marcada_em: `${somarMeses(atual, -1)}-10T12:00:00-03:00` });
+    expect((await lista<Servico>(api.ids.secao, 'servicos')).filter((s) => normalizar(s.nome) === normalizar('Meio 986')).map((s) => s.id)).toEqual([doGb]);
+    await api.banco.query('delete from trava where id = $1', [trava]);
+  });
+});

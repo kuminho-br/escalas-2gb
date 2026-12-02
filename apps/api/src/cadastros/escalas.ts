@@ -182,7 +182,10 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = c.req.param('u');
     const negado = await exigirLeituraDaEscala(c, u);
     if (negado) return negado;
-    const vistos = encobrir(await candidatos(dep.banco, 'escala', u));
+    // 6.98.6: a lista pode ser pedida por mês (a Escala do mês pede o da tela): é ele que diz que adaptação vale
+    const mes = c.req.query('mes');
+    if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const vistos = encobrir(await candidatos(dep.banco, 'escala', u, mes));
     const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
     const escalas = (
       await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(

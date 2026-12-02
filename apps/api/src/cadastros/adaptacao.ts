@@ -1,6 +1,6 @@
 // A adaptação (6.98.6): a unidade de baixo grava a sua CÓPIA de um serviço, de uma guarnição ou de uma escala de cima, ligada à origem e válida a partir de um mês. Nenhum id já gravado muda: a
 // troca é só na leitura (o encobrimento, em `heranca.ts`, e as funções do banco da 0067). Desfazer segue a mesma regra: a cópia deixa de valer de um mês em diante; se ainda não começou, é apagada.
-import { DesfazerAdaptacao, Id, mesParaData, mesPorExtenso, NovaAdaptacao, somarMeses, type NaFicha } from 'contratos';
+import { DesfazerAdaptacao, Id, mesParaData, mesPorExtenso, NovaAdaptacao, somarMeses, tipoDoServicoFixo, type NaFicha } from 'contratos';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -188,7 +188,10 @@ export function rotasAdaptacao(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
         const emVigor = (await dep.banco.query('select 1 from guarnicao_versao where guarnicao_id = $1 and vigencia_desde <= $2::date limit 1', [id, mesParaData(desde)])).rows.length > 0;
         if (!emVigor) return c.json({ erro: `Esta guarnição não tem versão em vigor em ${mesPorExtenso(desde)}.` }, 400);
       }
-      const nome = corpo.dados.nome ?? (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where id = $1`, [id])).rows[0]!.nome;
+      const daOrigem = (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where id = $1`, [id])).rows[0]!.nome;
+      const nome = corpo.dados.nome ?? daOrigem;
+      // o sistema reconhece o serviço fixo pelo nome: a cópia dele não muda de nome
+      if (tipo === 'servico' && tipoDoServicoFixo(daOrigem) && normalizar(nome) !== normalizar(daOrigem)) return c.json({ erro: `O serviço ${daOrigem} é fixo: a adaptação leva o mesmo nome.` }, 400);
       const daUnidade = (await dep.banco.query<{ nome: string }>(`select nome from ${tipo} where unidade_id = $1`, [unidadeId])).rows;
       if (daUnidade.some((x) => normalizar(x.nome) === normalizar(nome))) return c.json({ erro: MSG_NOME_REPETIDO }, 409);
       try {

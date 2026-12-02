@@ -140,3 +140,29 @@ describe('6.98.6: a escala do mês lê o que está em vigor', () => {
     expect(inicios(await doMes(meses, api.ids.secao))).toContain('08:00');
   });
 });
+
+describe('6.98.6: a trava nunca esconde o que já foi lançado', () => {
+  const doDia = async (mes: string, d: number) => JSON.stringify((await doMes(mes, api.ids.secao)).dias[d - 1]);
+
+  it('o mês montado com a adaptação continua com ela depois da trava; o mês vazio volta ao de cima', async () => {
+    const montado = somarMeses(atual, 4);
+    const vazio = somarMeses(atual, 5);
+    expect((await escalar(montado, 5, await turnoDe(prontoSb, 'A'))).status).toBeLessThan(300);
+    const trava = await criar(`/api/unidades/${api.ids.gb}/travas`, { assunto: 'servicos', itemId: pronto });
+    expect(inicios(await doMes(montado, api.ids.secao))).toContain('08:00');
+    expect(await doDia(montado, 5)).toContain('NOMES');
+    expect((await escalar(montado, 9, await turnoDe(prontoSb, 'A'))).status).toBeLessThan(300);
+    expect(inicios(await doMes(vazio, api.ids.secao))).toContain('07:00');
+    await api.banco.query('delete from trava where id = $1', [trava]);
+  });
+
+  it('o mês montado com o de cima durante a trava continua com ele depois que ela sai', async () => {
+    const montado = somarMeses(atual, 6);
+    const trava = await inserir(api.banco, 'trava', { assunto: 'servicos', unidade_id: api.ids.gb, item_id: pronto, marcada_por: api.usuarios.gestorGb, marcada_em: `${somarMeses(atual, -1)}-10T12:00:00-03:00` });
+    expect((await escalar(montado, 5, await turnoDe(pronto, 'A'))).status).toBeLessThan(300);
+    await api.banco.query('update trava set retirada_por = $2, retirada_em = now() where id = $1', [trava, api.usuarios.gestorGb]);
+    expect(inicios(await doMes(montado, api.ids.secao))).toContain('07:00');
+    expect(await doDia(montado, 5)).toContain('NOMES');
+    expect(inicios(await doMes(somarMeses(atual, 7), api.ids.secao))).toContain('08:00');
+  });
+});

@@ -59,3 +59,11 @@ describe('o encobrimento com a adaptação e a trava (6.98.6)', () => {
     expect(paraLeitura(l).map((x) => x.id)).toEqual(['gb']);
   });
 });
+
+describe('a trava do tema numa unidade do meio (6.98.6)', () => {
+  it('vence o que a unidade que travou enxerga, e não o de mais acima', () => {
+    const doTema = { travadoPor: '2º GB', nivelDaTravaDoTema: 3 };
+    const l = [item('cb', 'Apoio', true, 1, 'CBMPE', doTema), item('gb', 'Apoio', true, 3, '2º GB', doTema), item('sb', 'apoio', true, 4, null)];
+    expect(encobrir(l).map((x) => [x.id, x.guardadoPor]).sort()).toEqual([['gb', null], ['sb', '2º GB']]);
+  });
+});

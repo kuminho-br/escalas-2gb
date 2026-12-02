@@ -69,6 +69,46 @@ describe('adaptar um cadastro herdado (6.98.6)', () => {
   });
 });
 
+describe('o serviço fixo (6.98.6)', () => {
+  it('o diálogo não deixa mudar o nome', async () => {
+    api({ 'GET /api/servicos/s9': { status: 200, corpo: { ...HERDADO, fixo: true } } });
+    abrir('/servicos/s9');
+    await userEvent.click(await adaptarBotao());
+    const janela = await screen.findByRole('dialog', { name: 'Adaptar para 1ª SB' });
+    expect(within(janela).getByLabelText('Nome')).toBeDisabled();
+    expect(within(janela).getByText('Serviço fixo do sistema: a cópia leva o mesmo nome.')).toBeInTheDocument();
+  });
+});
+
+describe('a escala do mês com a adaptação (6.98.6)', () => {
+  const doMes = (id: string, mes: string) => ({ escalaId: id, unidadeId: 'u-1sb', nome: id, mes, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false });
+  const linhas: LinhaEscala[] = [
+    { id: 'e-sb', nome: 'Ordinário da SB', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala', adaptacao: { origemId: 'e-gb', origemNome: 'Ordinário', de: '2º GB', desde: PROX, ate: null } },
+    { id: 'e-gb', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala', herdadoDe: '2º GB' },
+  ];
+  const rotas = (mes: string) => api({
+    'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: linhas },
+    [`GET /api/escalas/e-gb/mes/${mes}`]: { status: 200, corpo: doMes('e-gb', mes) },
+    [`GET /api/escalas/e-sb/mes/${mes}`]: { status: 200, corpo: doMes('e-sb', mes) },
+  });
+  const urls = (f: ReturnType<typeof simularApi>) => f.mock.calls.map((c) => String(c[0]));
+
+  it('antes do início abre a de cima e não oferece a cópia; a lista é pedida pelo mês', async () => {
+    const f = rotas(MES);
+    abrir(`/escala-do-mes?mes=${MES}`);
+    await waitFor(() => expect(urls(f).some((u) => u.includes(`/api/escalas/e-gb/mes/${MES}`))).toBe(true));
+    expect(urls(f).some((u) => u.includes('/api/escalas/e-sb/mes/'))).toBe(false);
+    expect(urls(f).some((u) => u.includes(`/api/unidades/u-1sb/escalas?mes=${MES}`))).toBe(true);
+    expect(within(await screen.findByLabelText('Escala')).queryByRole('option', { name: 'Ordinário da SB' })).toBeNull();
+  });
+
+  it('no mês em que a cópia vale, ela é a que abre', async () => {
+    const f = rotas(PROX);
+    abrir(`/escala-do-mes?mes=${PROX}`);
+    await waitFor(() => expect(urls(f).some((u) => u.includes(`/api/escalas/e-sb/mes/${PROX}`))).toBe(true));
+  });
+});
+
 describe('a ficha da adaptação (6.98.6)', () => {
   it('diz de quem é e desde quando, e oferece desfazer', async () => {
     api({ 'GET /api/servicos/c1': { status: 200, corpo: COPIA } });
