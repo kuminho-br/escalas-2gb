@@ -223,7 +223,7 @@
 
   // a carga das telas: a faixa refletiva que acende (decisão de 02/12)
   var CARGA_F = '<span class="f-faixa" aria-hidden="true"><i></i></span>';
-  // F: a foto do combate é a do fim da animação do login; os módulos trocam de foto para ela não se repetir
+  // F: no alto fica a foto do fim da animação do login (boas-vindas.jpg); os módulos e a publicação em destaque trocam de foto para ela não se repetir
   var ARTE_F = { instr: ['quartel', '50% 15%'], grade: ['quartel', '78% 62%'] };
 
   function iconeLink(l) { return l.img ? '<img class="img" src="' + l.img + '" alt="">' : l.ini ? '<span class="ini" style="--c:' + l.cor + '">' + l.ini + '</span>' : ic(l.ic); }
@@ -252,7 +252,8 @@
     var slots = est.links.map(function (l, i) { return '<button type="button" class="d-slot" data-link="' + i + '">' + iconeLink(l) + '<span class="nome">' + l.nome + '</span>' + (est.editando ? '<span class="tira" data-tira="' + i + '" aria-label="Tirar ' + l.nome + '">×</span>' : '') + '</button>'; }).join('') +
       '<button type="button" class="d-slot vazio" data-novo>' + ic('mais') + '<span class="nome">Adicionar</span></button>';
     var pubs = PUBS.map(function (p, i) {
-      return '<button type="button" class="e-pub' + (i === 0 ? ' destaque' : '') + '" data-pub="' + p.id + '">' + (i === 0 ? '<span class="img" style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"></span>' : '') +
+      var foto = F && p.foto === 'boas' ? 'combate' : p.foto;
+      return '<button type="button" class="e-pub' + (i === 0 ? ' destaque' : '') + '" data-pub="' + p.id + '">' + (i === 0 ? '<span class="img" style="--foto:' + FOTOD[foto] + ';--pos:' + p.pos + '"></span>' : '') +
         (p.nova ? '<span class="nova">Nova</span>' : '') + '<b>' + p.t + '</b><small class="r">' + p.r + '</small><small class="q">' + p.q + ', ' + p.d.slice(0, -5) + '<span class="e-anexo">' + ic(p.anexo.ic === 'doc' ? 'anexo' : 'link') + (p.anexo.ic === 'doc' ? 'Documento' : 'Link') + '</span></small></button>'; }).join('');
     return topo(true) +
       '<section class="e-hero' + (F ? ' f-hero' : '') + '" aria-label="Boas-vindas">' + (F ? '<div class="f-foto">' : '') + '<div class="e-saud"><h1>Boa noite, CB ALMEIDA</h1><p class="data">Terça-feira, 1 de dezembro de 2026 · 1ª SB</p></div>' +
