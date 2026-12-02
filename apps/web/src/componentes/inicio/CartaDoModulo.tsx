@@ -44,13 +44,15 @@ export function CartaDoModulo({ nome, situacao, Icone, foto, corte, arte, tamanh
         <span className="brilho-da-carta absolute inset-y-0 -left-3/5 w-2/5 group-hover:left-[120%] group-focus-visible:left-[120%] motion-safe:transition-[left] motion-safe:duration-500" />
       </span>
       {/* o nome vem antes na leitura (é por ele que a carta se chama); na tela, o ícone e as marcas ficam em cima (flex-col-reverse) */}
-      <span className={cn('relative flex h-full min-w-0 flex-col-reverse justify-between gap-1 p-3', tamanho === 'grande' && 'md:p-4')}>
+      {/* abaixo de md a carta tem 104 px: o recuo e o ícone encolhem para o nome em duas linhas caber */}
+      <span className={cn('relative flex h-full min-w-0 flex-col-reverse justify-between gap-0.5 p-2.5 md:gap-1 md:p-3', tamanho === 'grande' && 'md:p-4')}>
         <span className="grid min-w-0 gap-0.5">
-          <b className={cn('line-clamp-2 font-cond leading-5 font-semibold', tamanho === 'grande' ? 'text-bloco' : 'text-nome')}>{nome}</b>
+          {/* o leading depois do tamanho: ao juntar as classes, o tamanho posto depois leva a entrelinha dele */}
+          <b className={cn('line-clamp-2 font-cond font-semibold', tamanho === 'grande' ? 'text-bloco' : 'text-nome', 'leading-5')}>{nome}</b>
           <small className={cn('line-clamp-1 text-apoio md:line-clamp-2', foto ? 'text-white/85' : 'text-apagado')}>{situacao}</small>
         </span>
         <span className="flex items-start gap-2">
-          <Icone aria-hidden className="size-6 flex-none" />
+          <Icone aria-hidden className="size-5 flex-none md:size-6" />
           {suaFuncao && <small className="rounded-xs bg-black/45 px-1.5 text-apoio font-medium whitespace-nowrap text-white">Sua função</small>}
           {marca && <span className="ml-auto flex-none">{marca}</span>}
         </span>

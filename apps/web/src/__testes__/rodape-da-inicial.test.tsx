@@ -85,6 +85,8 @@ describe('o rodapé da tela inicial (6.102.1)', () => {
     const lista = within(rodape).getByRole('region', { name: 'Telefones de emergência' });
     expect(within(lista).getAllByRole('link').map((a) => [a.getAttribute('href'), a.textContent])).toEqual([['tel:193', '193Bombeiros'], ['tel:192', '192SAMU'], ['tel:190', '190Polícia Militar'], ['tel:199', '199Defesa Civil']]);
     expect(within(lista).getByText('193').className).toMatch(/text-alerta/);
+    // o número é grande: o tamanho próprio não é engolido pela cor ao juntar as classes
+    for (const n of ['193', '192']) expect(within(lista).getByText(n).className.split(' ')).toContain('text-placa');
     expect(within(lista).getByText('192').className).not.toMatch(/text-alerta/);
   });
 

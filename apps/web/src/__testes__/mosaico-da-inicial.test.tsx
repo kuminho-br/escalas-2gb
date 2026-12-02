@@ -89,6 +89,11 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(carta.querySelector('img')).toBeNull();
   });
 
+  it('o nome em duas linhas cabe na carta pequena do celular: a entrelinha apertada vale', async () => {
+    const { nav } = await cartas();
+    expect(within(nav).getByText('Visualização de escalas').className.split(' ')).toEqual(expect.arrayContaining(['text-nome', 'leading-5']));
+  });
+
   it('Pecúlio Digital leva a /peculio/pesquisar', async () => {
     const { nav } = await cartas();
     const carta = within(nav).getByRole('link', { name: /Pecúlio Digital/ });
