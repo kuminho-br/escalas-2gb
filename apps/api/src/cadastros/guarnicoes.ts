@@ -15,6 +15,7 @@ import {
   type LinhaGuarnicao,
   type VersaoSalva,
 } from 'contratos';
+import { idsVisiveis } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -213,9 +214,11 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (negado) return negado;
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const { rows } = await dep.banco.query<{ id: string; nome: string }>(
-      'select id, nome from guarnicao where unidade_id = $1',
-      [u],
+    // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
+    const visiveis = await idsVisiveis(dep.banco, 'guarnicao', u, mes);
+    const { rows } = await dep.banco.query<{ id: string; nome: string; herdado_de: string | null }>(
+      'select g.id, g.nome, case when g.unidade_id = $2 then null else un.sigla end as herdado_de from guarnicao g join unidade un on un.id = g.unidade_id where g.id = any($1::uuid[])',
+      [visiveis, u],
     );
     const versoes = await versoesDasGuarnicoes(dep.banco, rows.map((g) => g.id));
     const linhas: LinhaGuarnicao[] = rows.map((g) => {
@@ -231,6 +234,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         minimo: v ? v.composicao.reduce((s, x) => s + x.minimo, 0) : 0,
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
+        herdadoDe: g.herdado_de,
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));

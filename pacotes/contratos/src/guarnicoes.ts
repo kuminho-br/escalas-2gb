@@ -76,6 +76,8 @@ export type VersaoSalva = {
 };
 
 export type LinhaGuarnicao = {
+  /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
+  herdadoDe?: string | null;
   id: string;
   nome: string;
   viatura: string | null;
@@ -89,6 +91,8 @@ export type LinhaGuarnicao = {
 };
 
 export type FichaGuarnicao = {
+  /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
+  herdadoDe?: string | null;
   id: string;
   nome: string;
   /** mais recente primeiro */

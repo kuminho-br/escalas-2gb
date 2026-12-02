@@ -15,6 +15,7 @@ import {
   type LinhaEscala,
   type VinculoSalvo,
 } from 'contratos';
+import { idsVisiveis } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, GESTAO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -170,9 +171,11 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const negado = await exigirLeituraDaEscala(c, u);
     if (negado) return negado;
     const escalas = (
-      await dep.banco.query<{ id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao'] }>(
-        'select id, nome, ativa, monta_blocos_voluntariado as "montaBlocosVoluntariado", distribuicao from escala where unidade_id = $1',
-        [u],
+      await dep.banco.query<{ id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
+        // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
+        `select e.id, e.nome, e.ativa, e.monta_blocos_voluntariado as "montaBlocosVoluntariado", e.distribuicao, case when e.unidade_id = $2 then null else un.sigla end as "herdadoDe"
+           from escala e join unidade un on un.id = e.unidade_id where e.id = any($1::uuid[]) and (e.unidade_id = $2 or e.distribuicao = 'pre_escala')`,
+        [await idsVisiveis(dep.banco, 'escala', u), u],
       )
     ).rows;
     const servicos = (
