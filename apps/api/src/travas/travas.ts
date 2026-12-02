@@ -24,6 +24,14 @@ export const ASSUNTOS_DA_IMPORTACAO: Record<string, AssuntoDaConfiguracao[]> = {
 export const MSG_SO_O_GESTOR_TRAVA = 'Só o gestor trava a configuração.';
 const MSG_JA_TRAVADO = 'Este assunto já está travado nesta unidade.';
 const MSG_NAO_TRAVADO = 'Este assunto não está travado nesta unidade.';
+const MSG_SO_ITENS = 'Só serviços, guarnições e escalas se travam item a item.';
+const MSG_ITEM_DE_OUTRA = 'Este cadastro não é desta unidade.';
+const MSG_ITEM_JA_TRAVADO = 'Este item já está travado.';
+const MSG_ITEM_NAO_TRAVADO = 'Este item não está travado.';
+const MSG_TEMA_TRAVADO = 'O tema inteiro já está travado nesta unidade.';
+const MSG_NENHUM_FORA = 'Com o tema travado, nenhum item fica de fora. Tire a trava do tema primeiro.';
+/** A tabela dos assuntos que se travam item a item (6.98.6). */
+const TABELA_DO_ITEM: Partial<Record<AssuntoDaConfiguracao, 'servico' | 'guarnicao' | 'escala'>> = { servicos: 'servico', guarnicoes: 'guarnicao', escalas: 'escala' };
 
 /** Quem pode marcar ou tirar a trava do assunto na unidade: o administrador, a gestão da unidade ou de uma acima, e a gestão de uma unidade com a competência do assunto sobre ela. */
 export async function podeTravar(c: Consulta, usuarioId: string, unidadeId: string, assunto: AssuntoDaConfiguracao, hoje: string): Promise<boolean> {
@@ -51,6 +59,59 @@ export async function travaDoTema(c: Consulta, unidadeId: string, assunto: Assun
   ).rows[0];
   if (!dona) return null;
   return { unidadeId: dona.id, rotulo: (await rotuloDaLotacao(c, [dona.id], hoje)).get(dona.id) ?? dona.sigla };
+}
+
+/** A trava ativa DO ITEM numa unidade estritamente acima de `unidadeId` (6.98.6); havendo mais de uma, a mais alta. A do tema é `travaDoTema`: aqui as duas contam. */
+export async function travaDoItem(c: Consulta, unidadeId: string, itemId: string, assunto: AssuntoDaConfiguracao, hoje: string): Promise<{ unidadeId: string; rotulo: string } | null> {
+  const dona = (
+    await c.query<{ id: string; sigla: string }>(
+      `select a.id, a.sigla from trava t join unidade a on a.id = t.unidade_id join unidade u on u.id = $1
+        where (t.item_id = $2 or (t.item_id is null and t.assunto = $3)) and t.retirada_em is null and a.caminho @> u.caminho and a.id <> u.id
+        order by nlevel(a.caminho) limit 1`,
+      [unidadeId, itemId, assunto],
+    )
+  ).rows[0];
+  if (!dona) return null;
+  return { unidadeId: dona.id, rotulo: (await rotuloDaLotacao(c, [dona.id], hoje)).get(dona.id) ?? dona.sigla };
+}
+
+/** A trava ativa (do item ou do tema) acima de `unidadeId` que começou primeiro: a sigla de quem a marcou e o mês (aaaa-mm, hora de Recife) da marcação. */
+export async function travasSobreOItem(c: Consulta, unidadeId: string, itemId: string, assunto: AssuntoDaConfiguracao): Promise<{ sigla: string; marcadaNoMes: string } | null> {
+  const { rows } = await c.query<{ sigla: string; mes: string }>(
+    `select a.sigla, to_char(t.marcada_em at time zone 'America/Recife', 'YYYY-MM') as mes from trava t join unidade a on a.id = t.unidade_id join unidade u on u.id = $1
+      where (t.item_id = $2 or (t.item_id is null and t.assunto = $3)) and t.retirada_em is null and a.caminho @> u.caminho and a.id <> u.id
+      order by mes, nlevel(a.caminho) limit 1`,
+    [unidadeId, itemId, assunto],
+  );
+  return rows[0] ? { sigla: rows[0].sigla, marcadaNoMes: rows[0].mes } : null;
+}
+
+/** Como `exigirSemTrava`, para uma rota que mexe com um item: recusa também a trava do item. */
+export async function exigirItemSemTrava(c: Context<AmbienteApi>, unidadeId: string, itemId: string, assunto: AssuntoDaConfiguracao): Promise<Response | null> {
+  const banco = c.get('banco');
+  const hoje = hojeRecife();
+  if (await ehAdministrador(banco, c.get('usuarioId'), hoje)) return null;
+  const trava = await travaDoItem(banco, unidadeId, itemId, assunto, hoje);
+  return trava ? c.json({ erro: MSG_TRAVADO(trava.rotulo) }, 409) : null;
+}
+
+/** O item criado numa unidade que travou o tema inteiro nasce com a trava própria, marcada por quem travou o tema (decisão 15 da ideia). */
+export async function travarSeOTemaEstiver(tx: Consulta, assunto: AssuntoDaConfiguracao, unidadeId: string, itemId: string): Promise<void> {
+  await tx.query(
+    `insert into trava (assunto, unidade_id, item_id, marcada_por)
+     select assunto, unidade_id, $3, marcada_por from trava where unidade_id = $1 and assunto = $2 and item_id is null and retirada_em is null`,
+    [unidadeId, assunto, itemId],
+  );
+}
+
+/** As conferências comuns a marcar e a tirar a trava de um item: o assunto, o dono e o tema. */
+async function recusaDoItem(c: Context<AmbienteApi>, banco: Banco, unidadeId: string, assunto: AssuntoDaConfiguracao, itemId: string, msgDoTema: string): Promise<Response | null> {
+  const tabela = TABELA_DO_ITEM[assunto];
+  if (!tabela) return c.json({ erro: MSG_SO_ITENS }, 400);
+  const daUnidade = (await banco.query(`select 1 from ${tabela} where id::text = $1 and unidade_id = $2`, [itemId, unidadeId])).rows.length > 0;
+  if (!daUnidade) return c.json({ erro: MSG_ITEM_DE_OUTRA }, 400);
+  const tema = (await banco.query('select 1 from trava where unidade_id = $1 and assunto = $2 and item_id is null and retirada_em is null', [unidadeId, assunto])).rows.length > 0;
+  return tema ? c.json({ erro: msgDoTema }, 409) : null;
 }
 
 /** Para as rotas que gravam um assunto: `null` se pode (o administrador, ou sem trava de cima); senão a resposta 409 "Travado por {unidade}.". */
@@ -92,8 +153,17 @@ export function rotasTravas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
       const algum = await podeTravarAlgum(dep.banco, c.get('usuarioId'), u);
       return algum ? corpo.resposta : c.json({ erro: MSG_SO_O_GESTOR_TRAVA }, 403);
     }
-    const { assunto } = corpo.dados;
+    const { assunto, itemId } = corpo.dados;
     if (!(await podeTravar(dep.banco, c.get('usuarioId'), u, assunto, hojeRecife()))) return c.json({ erro: MSG_SO_O_GESTOR_TRAVA }, 403);
+    if (itemId) {
+      const recusa = await recusaDoItem(c, dep.banco, u, assunto, itemId, MSG_TEMA_TRAVADO);
+      if (recusa) return recusa;
+      if ((await dep.banco.query('select 1 from trava where item_id = $1 and retirada_em is null', [itemId])).rows.length) return c.json({ erro: MSG_ITEM_JA_TRAVADO }, 409);
+      const doItem = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) =>
+        (await tx.query<{ id: string }>('insert into trava (assunto, unidade_id, item_id, marcada_por) values ($1, $2, $3, $4) returning id', [assunto, u, itemId, c.get('usuarioId')])).rows[0]!.id,
+      );
+      return c.json({ id: doItem, assunto, itemId }, 201);
+    }
     const ja = (await dep.banco.query('select 1 from trava where unidade_id = $1 and assunto = $2 and item_id is null and retirada_em is null', [u, assunto])).rows.length > 0;
     if (ja) return c.json({ erro: MSG_JA_TRAVADO }, 409);
     const id = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) =>
@@ -111,6 +181,15 @@ export function rotasTravas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
       return algum ? c.json({ erro: 'Escolha um assunto da lista.' }, 400) : c.json({ erro: MSG_SO_O_GESTOR_TRAVA }, 403);
     }
     if (!(await podeTravar(dep.banco, c.get('usuarioId'), u, assunto as AssuntoDaConfiguracao, hojeRecife()))) return c.json({ erro: MSG_SO_O_GESTOR_TRAVA }, 403);
+    const itemId = c.req.query('item');
+    if (itemId !== undefined) {
+      const recusa = await recusaDoItem(c, dep.banco, u, assunto as AssuntoDaConfiguracao, itemId, MSG_NENHUM_FORA);
+      if (recusa) return recusa;
+      const saiu = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) =>
+        (await tx.query('update trava set retirada_por = $3, retirada_em = now() where unidade_id = $1 and item_id = $2 and retirada_em is null returning id', [u, itemId, c.get('usuarioId')])).rows.length,
+      );
+      return saiu ? c.json({ assunto, itemId }) : c.json({ erro: MSG_ITEM_NAO_TRAVADO }, 404);
+    }
     const tirou = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) =>
       (await tx.query('update trava set retirada_por = $3, retirada_em = now() where unidade_id = $1 and assunto = $2 and item_id is null and retirada_em is null returning id', [u, assunto, c.get('usuarioId')])).rows.length,
     );

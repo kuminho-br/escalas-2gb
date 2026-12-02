@@ -1,5 +1,5 @@
 // Escalas: serviços reunidos na ordem de preenchimento, publicação e guarnições por turno (versões).
-import type { Adaptacao } from './adaptacao.ts';
+import type { Adaptacao, NaFicha } from './adaptacao.ts';
 import { z } from 'zod';
 import { Hora, Id, LIMITE_NOME, Nome } from './comum.ts';
 import { LetraTurno } from './servicos.ts';
@@ -51,7 +51,7 @@ export type LinhaEscala = { id: string; nome: string; ativa: boolean; servicos: 
 
 export type VinculoSalvo = { guarnicaoId: string; guarnicao: string; ativaNoMes: boolean; inicio: string; fim: string };
 
-export type Escala = {
+export type Escala = NaFicha & {
   /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
   herdadoDe?: string | null;
   id: string;

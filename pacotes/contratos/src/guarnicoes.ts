@@ -1,5 +1,5 @@
 // Funções e guarnições: composição por versão (vigência), com viatura só informativa.
-import type { Adaptacao } from './adaptacao.ts';
+import type { Adaptacao, NaFicha } from './adaptacao.ts';
 import { z } from 'zod';
 import { Id, Mes, Nome } from './comum.ts';
 import { CategoriaCnh } from './militares.ts';
@@ -95,7 +95,7 @@ export type LinhaGuarnicao = {
   aPartirDe: string | null;
 };
 
-export type FichaGuarnicao = {
+export type FichaGuarnicao = NaFicha & {
   /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
   herdadoDe?: string | null;
   id: string;

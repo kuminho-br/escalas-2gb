@@ -24,7 +24,8 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
-import { exigirSemTrava } from '../travas/travas.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -265,6 +266,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
           await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome) values ($1, $2) returning id', [u, d.nome])
         ).rows[0]!.id;
         await gravarVersao(tx, id, d.vigencia, d.versao);
+        await travarSeOTemaEstiver(tx, 'guarnicoes', u, id);
         return carregarFicha(tx, id);
       });
       return c.json(ficha, 201);
@@ -282,7 +284,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe });
+    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'guarnicao', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {

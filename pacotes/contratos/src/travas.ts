@@ -1,5 +1,6 @@
 // A trava do tema (6.98.2): a unidade de cima trava um assunto da configuração para as unidades de baixo. Os doze assuntos são fixos (cada um é um conjunto de rotas que gravam).
 import { z } from 'zod';
+import { Id } from './comum.ts';
 import type { Assunto } from './estrutura.ts';
 
 export const ASSUNTOS_DA_CONFIGURACAO = ['servicos', 'guarnicoes', 'funcoes', 'equipes', 'regras', 'ajuda', 'endereco', 'escalas', 'feriados', 'cotas', 'voluntariado', 'cronograma'] as const;
@@ -41,7 +42,7 @@ export const COMPETENCIA_DO_ASSUNTO: Record<AssuntoDaConfiguracao, Assunto | nul
 export type TravaDoAssunto = { assunto: AssuntoDaConfiguracao; travadoPor: { unidadeId: string; rotulo: string } | null; travaPropria: boolean; podeTravar: boolean };
 
 /** Travar um assunto na unidade da rota. */
-export const NovaTrava = z.object({ assunto: z.enum(ASSUNTOS_DA_CONFIGURACAO, { message: 'Escolha um assunto da lista.' }) });
+export const NovaTrava = z.object({ assunto: z.enum(ASSUNTOS_DA_CONFIGURACAO, { message: 'Escolha um assunto da lista.' }), /** 6.98.6: trava de um item só (serviço, guarnição ou escala da unidade da rota); sem ele, o tema inteiro */ itemId: Id.optional() });
 export type NovaTrava = z.infer<typeof NovaTrava>;
 
 export const MSG_TRAVADO = (rotulo: string) => `Travado por ${rotulo}.`;

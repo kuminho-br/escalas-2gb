@@ -26,7 +26,8 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { mesPassado, versoesDasGuarnicoes } from './guarnicoes.ts';
 import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
-import { exigirSemTrava } from '../travas/travas.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -212,6 +213,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
             [u, nome, tituloPadraoEscala(nome)],
           )
         ).rows[0]!.id;
+        await travarSeOTemaEstiver(tx, 'escalas', u, id);
         return carregarEscala(tx, id);
       });
       return c.json(e, 201);
@@ -229,7 +231,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarEscala(dep.banco, id)), herdadoDe: leitor.herdadoDe });
+    return c.json({ ...(await carregarEscala(dep.banco, id)), herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'escala', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/escalas/:id', async (c) => {

@@ -8,7 +8,8 @@ import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteAp
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { exigirSemTrava } from '../travas/travas.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
@@ -121,6 +122,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
             [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null],
           )
         ).rows[0]!.id;
+        await travarSeOTemaEstiver(tx, 'servicos', u, id);
         return carregarServico(tx, id);
       });
       return c.json(s, 201);
@@ -138,7 +140,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarServico(dep.banco, id)), herdadoDe: leitor.herdadoDe });
+    return c.json({ ...(await carregarServico(dep.banco, id)), herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'servico', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/servicos/:id', async (c) => {
