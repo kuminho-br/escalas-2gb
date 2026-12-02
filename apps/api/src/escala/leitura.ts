@@ -46,8 +46,8 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   const escala = (await c.query<{ id: string; nome: string }>('select id, nome from escala where id = $1', [escalaId])).rows[0]!;
   const servicos = (
     await c.query<{ id: string; nome: string; cor: string }>(
-      'select s.id, s.nome, s.cor from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem',
-      [escalaId],
+      'select s.id, s.nome, s.cor from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem',
+      [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows;
   const turnos: TurnoDaEscala[] = servicos.length
@@ -75,7 +75,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   const faixaDoTurno = new Map(turnos.map((t) => [t.id, chaveDaFaixa(t.inicio, t.fim)]));
 
   // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês
-  const vinculo = (await vinculosDaEscala(c, escalaId)).find((v) => v.vigencia <= mes);
+  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
   const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))]);
   const modeloPorFaixa = new Map<string, { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number; cnhExigida: string | null }[] }[]>();
   for (const it of vinculo?.itens ?? []) {
@@ -86,7 +86,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   }
   // os cards seguem a ordem de escalação: a guarnição vale pela primeira vez das vagas dela (sem ordem cadastrada: prioridade e nome, como sempre)
   const vezDaGuarnicao = new Map<string, number>();
-  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes)).vagas).forEach((v, i) => {
+  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId)).vagas).forEach((v, i) => {
     if (!vezDaGuarnicao.has(v.guarnicaoId)) vezDaGuarnicao.set(v.guarnicaoId, i);
   });
   const ultima = Number.MAX_SAFE_INTEGER;
@@ -182,7 +182,8 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   if (servicos.length) {
     const cotas = (
       await c.query<{ id: string; servico_id: string; servico: string }>(
-        'select c.id, c.servico_id, s.nome as servico from cota c join servico s on s.id = c.servico_id where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[]) order by s.nome',
+        // 6.98.6: a cota casa com o serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado)
+        'select c.id, s.id as servico_id, s.nome as servico from cota c join servico s on s.id = servico_em_vigor(c.servico_id, c.unidade_id, c.mes) where c.unidade_id = $1 and c.mes = $2::date and s.id = any($3::uuid[]) order by s.nome',
         [unidadeId, inicioDoMes, servicos.map((s) => s.id)],
       )
     ).rows;

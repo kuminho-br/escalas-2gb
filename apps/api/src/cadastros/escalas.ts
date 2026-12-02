@@ -55,8 +55,11 @@ export async function faixasDaEscala(c: Consulta, servicoIds: string[]) {
   return faixasDosTurnos(rows);
 }
 
-/** Versões de vínculos, a mais recente primeiro, com a situação da guarnição em cada vigência. */
-export async function vinculosDaEscala(c: Consulta, escalaId: string): Promise<Escala['vinculos']> {
+/**
+ * Versões de vínculos, a mais recente primeiro, com a situação da guarnição em cada vigência. Com `vista` (6.98.6), como a unidade as lê no mês: cada guarnição é a que vale para ela, e a faixa acompanha
+ * o serviço adaptado (o vínculo das 07h do GB passa às 08h quando o turno da mesma letra, na adaptação da unidade, começa às 08h). Sem `vista`, o que a dona gravou. Uma consulta só para os itens.
+ */
+export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { unidadeId: string; mes: string }): Promise<Escala['vinculos']> {
   const vs = (
     await c.query<{ id: string; vigencia: string }>(
       `select id, to_char(vigencia_desde, 'YYYY-MM') as vigencia from escala_vinculo_versao where escala_id = $1 order by vigencia_desde desc`,
@@ -66,10 +69,18 @@ export async function vinculosDaEscala(c: Consulta, escalaId: string): Promise<E
   if (!vs.length) return [];
   const itens = (
     await c.query<{ versao_id: string; guarnicao_id: string; guarnicao: string; inicio: string; fim: string }>(
-      `select eg.versao_id, eg.guarnicao_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
-         from escala_guarnicao eg join guarnicao g on g.id = eg.guarnicao_id
-        where eg.versao_id = any($1) order by g.nome, eg.inicio, eg.fim`,
-      [vs.map((v) => v.id)],
+      vista
+        ? `select distinct eg.versao_id, g.id as guarnicao_id, g.nome as guarnicao, to_char(coalesce(f.inicio, eg.inicio), 'HH24:MI') as inicio, to_char(coalesce(f.fim, eg.fim), 'HH24:MI') as fim
+             from escala_guarnicao eg join guarnicao g on g.id = guarnicao_em_vigor(eg.guarnicao_id, $2, $3::date)
+             left join lateral (
+               select n.inicio, n.fim from escala_servico es join turno t on t.servico_id = es.servico_id
+                      join turno n on n.servico_id = servico_em_vigor(es.servico_id, $2, $3::date) and n.letra = t.letra
+                where es.escala_id = $4 and t.inicio = eg.inicio and t.fim = eg.fim) f on true
+            where eg.versao_id = any($1) order by g.nome, inicio, fim`
+        : `select eg.versao_id, eg.guarnicao_id, g.nome as guarnicao, to_char(eg.inicio, 'HH24:MI') as inicio, to_char(eg.fim, 'HH24:MI') as fim
+             from escala_guarnicao eg join guarnicao g on g.id = eg.guarnicao_id
+            where eg.versao_id = any($1) order by g.nome, eg.inicio, eg.fim`,
+      vista ? [vs.map((v) => v.id), vista.unidadeId, mesParaData(vista.mes), escalaId] : [vs.map((v) => v.id)],
     )
   ).rows;
   const versoesG = await versoesDasGuarnicoes(c, [...new Set(itens.map((i) => i.guarnicao_id))]);
@@ -189,7 +200,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       )
     ).rows;
     const linhas: LinhaEscala[] = escalas
-      .map(({ origemId, origemDe, adaptacaoDesde, adaptacaoAte, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemDe, adaptacaoDesde, adaptacaoAte }, guardados.get(e.id)) }))
+      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte }, guardados.get(e.id)) }))
       .sort(porNome);
     return c.json(linhas);
   });

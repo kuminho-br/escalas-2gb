@@ -377,7 +377,7 @@ describe('6.98.6: as listas conhecem a adaptação e a trava', () => {
   it('antes do início, a lista mostra a origem e a adaptação, com de quem é e desde quando', async () => {
     const l = await daSb();
     expect(l.map((x) => x.id).sort()).toEqual([origem, copia].sort());
-    expect(l.find((x) => x.id === copia)!.adaptacao).toEqual({ origemId: origem, de: '2º GB', desde: somarMeses(atual, 1), ate: null });
+    expect(l.find((x) => x.id === copia)!.adaptacao).toEqual({ origemId: origem, origemNome: 'Reserva 986', de: '2º GB', desde: somarMeses(atual, 1), ate: null });
     expect(l.find((x) => x.id === origem)!.adaptacao ?? null).toBeNull();
   });
 

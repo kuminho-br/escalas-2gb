@@ -165,18 +165,18 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
 
 /** "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"). */
 async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
-  const escalas = await escalasParaLeitura(c, unidadeId);
+  const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
   for (const e of escalas) {
     const faixas = (
       await c.query<{ inicio: string; fim: string }>(
         `select distinct to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-           from escala_servico es join turno t on t.servico_id = es.servico_id where es.escala_id = $1 order by 1, 2`,
-        [e.id],
+           from servicos_da_escala($1, $2, $3::date) es join turno t on t.servico_id = es.servico_id order by 1, 2`,
+        [e.id, unidadeId, data],
       )
     ).rows;
-    const vinculo = (await vinculosDaEscala(c, e.id)).find((v) => v.vigencia <= mes);
+    const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes })).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
       const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
       const a = avaliados[0];

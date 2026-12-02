@@ -105,8 +105,8 @@ export async function idsParaLeitura(c: Consulta, tipo: Herdavel, unidadeId: str
 }
 
 /** As escalas de pré-escala ativas que a unidade lê (as dela e as que descem), por nome, numa consulta só (o painel do dia tem um teto de consultas). */
-export async function escalasParaLeitura(c: Consulta, unidadeId: string): Promise<{ id: string; nome: string }[]> {
-  const todas = await candidatos<{ distribuicao: string }>(c, 'escala', unidadeId, undefined, { colunas: 'x.distribuicao', ordem: 'x.nome' });
+export async function escalasParaLeitura(c: Consulta, unidadeId: string, mes?: string): Promise<{ id: string; nome: string }[]> {
+  const todas = await candidatos<{ distribuicao: string }>(c, 'escala', unidadeId, mes, { colunas: 'x.distribuicao', ordem: 'x.nome' });
   return paraLeitura(todas).filter((e) => e.ativo && e.distribuicao === 'pre_escala').map(({ id, nome }) => ({ id, nome }));
 }
 
@@ -137,15 +137,15 @@ export async function unidadeQueLe(c: Context<AmbienteApi>, banco: Banco, donaId
 
 /** As colunas da origem, para as listas e as fichas dizerem de quem é a adaptação, na mesma consulta (`x` é o item). */
 export const COLUNAS_DA_ADAPTACAO = (tabela: Herdavel) => ({
-  colunas: `x.adapta_id as "origemId", (select uo.sigla from ${tabela} o join unidade uo on uo.id = o.unidade_id where o.id = x.adapta_id) as "origemDe", to_char(x.adaptacao_desde, 'YYYY-MM') as "adaptacaoDesde", to_char(x.adaptacao_ate, 'YYYY-MM') as "adaptacaoAte"`,
+  colunas: `x.adapta_id as "origemId", (select o.nome from ${tabela} o where o.id = x.adapta_id) as "origemNome", (select uo.sigla from ${tabela} o join unidade uo on uo.id = o.unidade_id where o.id = x.adapta_id) as "origemDe", to_char(x.adaptacao_desde, 'YYYY-MM') as "adaptacaoDesde", to_char(x.adaptacao_ate, 'YYYY-MM') as "adaptacaoAte"`,
 });
 
-export type LinhaDaAdaptacao = { origemId: string | null; origemDe: string | null; adaptacaoDesde: string | null; adaptacaoAte: string | null };
+export type LinhaDaAdaptacao = { origemId: string | null; origemNome: string | null; origemDe: string | null; adaptacaoDesde: string | null; adaptacaoAte: string | null };
 
 /** Os campos `adaptacao` e `guardadoPor` das linhas e das fichas: só presentes quando há o que dizer. */
 export function marcasDaAdaptacao(l: LinhaDaAdaptacao, guardadoPor?: string | null): { adaptacao?: Adaptacao; guardadoPor?: string } {
   return {
-    ...(l.origemId ? { adaptacao: { origemId: l.origemId, de: l.origemDe!, desde: l.adaptacaoDesde!, ate: l.adaptacaoAte } } : {}),
+    ...(l.origemId ? { adaptacao: { origemId: l.origemId, origemNome: l.origemNome!, de: l.origemDe!, desde: l.adaptacaoDesde!, ate: l.adaptacaoAte } } : {}),
     ...(guardadoPor ? { guardadoPor } : {}),
   };
 }

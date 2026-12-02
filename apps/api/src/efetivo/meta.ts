@@ -15,10 +15,11 @@ export async function modelosForaDaSecao(c: Consulta, unidadeId: string, ids: st
   return (await naArvore(c, 'guarnicao', unidadeId, ids)).size === new Set(ids).size ? null : 'Use modelos de guarnição desta seção ou das unidades acima dela.';
 }
 
-async function itensDaVersao(c: Consulta, tabela: 'meta_padrao_item' | 'meta_dia_item', coluna: 'versao_id' | 'meta_dia_id', pai: string): Promise<ItemDaMeta[]> {
+/** Os modelos de uma meta, na ordem. Com `vista` (a meta de um dia, 6.98.6), cada um é o que vale para a unidade no mês do dia; sem ela (o cadastro da meta padrão), os gravados. */
+async function itensDaVersao(c: Consulta, tabela: 'meta_padrao_item' | 'meta_dia_item', coluna: 'versao_id' | 'meta_dia_id', pai: string, vista?: { unidadeId: string; data: string }): Promise<ItemDaMeta[]> {
   const { rows } = await c.query<ItemDaMeta>(
-    `select i.guarnicao_id as "guarnicaoId", g.nome from ${tabela} i join guarnicao g on g.id = i.guarnicao_id where i.${coluna} = $1 order by i.ordem`,
-    [pai],
+    `select g.id as "guarnicaoId", g.nome from ${tabela} i join guarnicao g on g.id = ${vista ? 'guarnicao_em_vigor(i.guarnicao_id, $2, $3::date)' : 'i.guarnicao_id'} where i.${coluna} = $1 order by i.ordem`,
+    vista ? [pai, vista.unidadeId, vista.data] : [pai],
   );
   return rows;
 }
@@ -39,13 +40,13 @@ export async function metaPadraoDoDia(c: Consulta, unidadeId: string, data: stri
   const versao = (
     await c.query<{ id: string }>('select id from meta_padrao_versao where unidade_id = $1 and desde <= $2::date order by desde desc limit 1', [unidadeId, data])
   ).rows[0];
-  return { data, origem: 'padrao', guarnicoes: versao ? await itensDaVersao(c, 'meta_padrao_item', 'versao_id', versao.id) : [] };
+  return { data, origem: 'padrao', guarnicoes: versao ? await itensDaVersao(c, 'meta_padrao_item', 'versao_id', versao.id, { unidadeId, data }) : [] };
 }
 
 /** A meta que vale no dia: a lista própria do dia, se houver; senão a da meta padrão. */
 export async function metaDoDia(c: Consulta, unidadeId: string, data: string): Promise<MetaDoDia> {
   const dia = (await c.query<{ id: string }>('select id from meta_dia where unidade_id = $1 and data = $2::date', [unidadeId, data])).rows[0];
-  if (dia) return { data, origem: 'dia', guarnicoes: await itensDaVersao(c, 'meta_dia_item', 'meta_dia_id', dia.id) };
+  if (dia) return { data, origem: 'dia', guarnicoes: await itensDaVersao(c, 'meta_dia_item', 'meta_dia_id', dia.id, { unidadeId, data }) };
   return metaPadraoDoDia(c, unidadeId, data);
 }
 

@@ -66,9 +66,9 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   const turnos = (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
       `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from escala_servico es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
-        where es.escala_id = $1 and t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
-      [v.escalaId, v.inicio, v.fim],
+         from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
+        where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
+      [v.escalaId, v.inicio, v.fim, unidadeId, v.data],
     )
   ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira }));
 
@@ -252,7 +252,7 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
   const mes = v.data.slice(0, 7);
   // só conta como vaga de card a que ainda está vinculada a esta faixa neste mês (a original de quem ficou sem guarnição aparece em "Sem guarnição")
-  const vinculo = (await vinculosDaEscala(c, v.escalaId)).find((x) => x.vigencia <= mes);
+  const vinculo = (await vinculosDaEscala(c, v.escalaId, { unidadeId: v.unidadeId, mes })).find((x) => x.vigencia <= mes);
   const lista: { a: Avaliado; alocacaoId: string; vaga: string }[] = [];
   const jaVistos = new Set<string>();
   for (const al of doFaixa) {

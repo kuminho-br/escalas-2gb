@@ -19,18 +19,19 @@ type LinhaCota = Omit<Cota, 'distribuidas' | 'dias'>;
 
 /** Cotas do mês da unidade, por prioridade, com os dias e as alocações já feitas no serviço (as do mês, em escalas da unidade). */
 export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Cota[]> {
-  const { rows } = await c.query<LinhaCota>(
+  // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
+  const { rows } = await c.query<LinhaCota & { valeId: string }>(
     `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade,
-            s.nome as servico, s.cor
+            s.nome as servico, s.cor, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
        from cota c join servico s on s.id = c.servico_id
       where c.unidade_id = $1 and c.mes = $2::date
       order by c.prioridade, s.nome`,
     [unidadeId, mesParaData(mes)],
   );
   if (!rows.length) return [];
-  const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.servicoId))], mes);
+  const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.valeId))], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
-  return rows.map((r) => ({ ...r, distribuidas: escalados.get(r.servicoId)?.total ?? 0, dias: dias.get(r.id) ?? [] }));
+  return rows.map(({ valeId, ...r }) => ({ ...r, distribuidas: escalados.get(valeId)?.total ?? 0, dias: dias.get(r.id) ?? [] }));
 }
 
 async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Cota> {

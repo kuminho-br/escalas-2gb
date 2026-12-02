@@ -99,3 +99,21 @@ create or replace function servicos_da_escala(p_escala uuid, p_unidade uuid, p_m
 language sql stable as $$
   select servico_em_vigor(es.servico_id, p_unidade, p_mes), es.ordem from escala_servico es where es.escala_id = p_escala
 $$;
+
+-- 4. a alocação aceita, na escala de cima, também o serviço que vale para a unidade no mês (a adaptação). A composição gravada continua aceita: nenhum id gravado muda.
+create or replace function alocacao_coerente() returns trigger language plpgsql as $$
+begin
+  if new.escala_id is null then
+    if not exists (select 1 from servico where id = new.servico_id and lower(btrim(nome)) = 'expediente') then
+      raise exception 'Só o serviço Expediente pode ficar sem escala';
+    end if;
+  elsif not exists (select 1 from escala_servico where escala_id = new.escala_id and servico_id = new.servico_id)
+    -- a unidade ainda pode vir vazia aqui (o gatilho que a preenche roda depois): vale a dona da escala
+    and not exists (select 1 from servicos_da_escala(new.escala_id, coalesce(new.unidade_id, (select unidade_id from escala where id = new.escala_id)), new.data) x where x.servico_id = new.servico_id) then
+    raise exception 'O serviço não faz parte desta escala';
+  end if;
+  if not exists (select 1 from turno where id = new.turno_id and servico_id = new.servico_id) then
+    raise exception 'O turno não é deste serviço';
+  end if;
+  return new;
+end $$;

@@ -1,6 +1,6 @@
 // A adaptação (6.98.6): a unidade de baixo grava a sua CÓPIA de um serviço, de uma guarnição ou de uma escala de cima, ligada à origem e válida a partir de um mês. Nenhum id já gravado muda: a
 // troca é só na leitura (o encobrimento, em `heranca.ts`, e as funções do banco da 0067). Desfazer segue a mesma regra: a cópia deixa de valer de um mês em diante; se ainda não começou, é apagada.
-import { DesfazerAdaptacao, mesParaData, mesPorExtenso, NovaAdaptacao, somarMeses, type NaFicha } from 'contratos';
+import { DesfazerAdaptacao, Id, mesParaData, mesPorExtenso, NovaAdaptacao, somarMeses, type NaFicha } from 'contratos';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -138,7 +138,7 @@ export async function adaptacaoNaFicha(c: Ctx, banco: Banco, tipo: Herdavel, id:
   const abaixo = leitorId !== donaId;
   const travadoPor = (await ehAdministrador(banco, usuarioId, hoje)) ? null : await travaDoItem(banco, leitorId, id, assunto, hoje);
   const propria = abaixo ? { travaPropria: false, temaTravado: false, podeTravar: false } : await situacaoNaDona(banco, usuarioId, donaId, id, assunto, hoje);
-  if (travadoPor || propria.travaPropria || propria.temaTravado || propria.podeTravar) resposta.trava = { travadoPor, ...propria };
+  if (travadoPor || propria.travaPropria || propria.temaTravado || propria.podeTravar) resposta.trava = { unidadeId: donaId, travadoPor, ...propria };
   if (abaixo) {
     const aberta = await adaptacaoAberta(banco, tipo, id, leitorId);
     if (aberta) resposta.adaptacaoDaUnidade = { id: aberta };
@@ -168,7 +168,11 @@ export function rotasAdaptacao(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const donaId = await unidadeDoRegistro(dep.banco, tipo, id);
       if (!donaId) return c.json({ erro: NAO_ENCONTRADO[tipo] }, 404);
       const corpo = await lerCorpo(c, NovaAdaptacao);
-      if (!corpo.ok) return corpo.resposta;
+      if (!corpo.ok) {
+        // quem não cuida da unidade pedida (sem ela, da dona) recebe o 403 antes de qualquer conversa sobre o corpo do pedido
+        const pedida = ((await c.req.json().catch(() => null)) as { unidadeId?: unknown } | null)?.unidadeId;
+        return (await exigirPapel(c, Id.safeParse(pedida).success ? (pedida as string) : donaId, CADASTRO)) ?? corpo.resposta;
+      }
       const { unidadeId, desde } = corpo.dados;
       if (!(await estaAbaixo(dep.banco, unidadeId, donaId))) return c.json({ erro: MSG_SO_ABAIXO }, 400);
       if (await ehRodadaDeCotas(dep.banco, tipo, id)) return c.json({ erro: MSG_OFICIAIS }, 400);
