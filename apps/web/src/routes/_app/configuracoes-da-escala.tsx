@@ -168,7 +168,8 @@ function RegrasDoProcesso({ unidadeId, sigla, podeMudar }: { unidadeId: string; 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((p) => (
+          {/* o tamanho do ciclo do Pronto fica na aba Equipes das Configurações (6.98.1) */}
+          {data.filter((p) => p.chave !== 'CICLO_DO_PRONTO_EQUIPES').map((p) => (
             <TableRow key={p.chave}>
               <TableCell className="whitespace-normal">
                 <span className="font-medium">{p.rotulo}</span>

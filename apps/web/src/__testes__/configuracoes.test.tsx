@@ -116,6 +116,13 @@ describe('configurações', () => {
     expect(await screen.findByText('Só dá para mudar a partir de novembro de 2026.')).toBeInTheDocument();
   });
 
+  it('o tamanho do ciclo do Pronto não está em "Regras do processo": fica na aba Equipes (6.98.1)', async () => {
+    api({ [`GET ${PARAMS}`]: { status: 200, corpo: [...LISTA, parametro({ chave: 'CICLO_DO_PRONTO_EQUIPES', rotulo: 'Equipes no ciclo do Pronto', valor: 4 })] } });
+    abrir('/configuracoes-da-escala');
+    await screen.findByText('Carga mensal (horas)');
+    expect(screen.queryByText('Equipes no ciclo do Pronto')).toBeNull();
+  });
+
   it('Configurações da escala não tem a aba Atividades, só as da escala (cinco, com a Ajuda)', async () => {
     api();
     abrir('/configuracoes-da-escala');
