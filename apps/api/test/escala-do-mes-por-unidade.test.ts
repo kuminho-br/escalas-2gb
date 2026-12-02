@@ -249,3 +249,29 @@ describe('achados da revisão (6.98.4): a seção não mexe na linha da dona', (
     expect((await api.banco.query('select 1 from alocacao where id = $1', [minha])).rows).toHaveLength(1);
   });
 });
+
+describe('os casos que faltaram na seção (6.98.5)', () => {
+  const secao = () => `unidade=${api.ids.secao}`;
+  const escalarNaSecao = async (nome: string, d: string) => ((await (await api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes?${secao()}`, { militarId: militar[nome], data: d, turnoId: turno, guarnicaoId: null, funcaoId: null })).json()) as { alocacaoId: string }).alocacaoId;
+  const unidadeDe = async (id: string) => (await api.banco.query<{ unidade_id: string }>('select unidade_id from alocacao where id = $1', [id])).rows[0]?.unidade_id;
+
+  it('mudar de vaga no turno pela unidade da seção mantém a unidade da linha', async () => {
+    const funcao = (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Combatente E68'")).rows[0]!.id;
+    const guarnicao = (await api.banco.query<{ id: string }>("select id from guarnicao where nome = 'ABT E68'")).rows[0]!.id;
+    const id = await escalarNaSecao('SECAO1', dia(18));
+    const r = await api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId: id, de: null, para: { guarnicaoId: guarnicao, funcaoId: funcao } }] });
+    expect(r.status).toBe(200);
+    expect(await unidadeDe(id)).toBe(api.ids.secao);
+  });
+
+  it('desfazer a escalada e o acúmulo pela seção conferem o acesso na seção', async () => {
+    const id = await escalarNaSecao('SECAO2', dia(19));
+    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/desfazer-escalada`, { guarnicaoId: null, funcaoId: null })).status).toBe(200);
+    // o acúmulo da dona não se mexe pela seção: 403
+    const funcao = (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Combatente E68'")).rows[0]!.id;
+    const guarnicao = (await api.banco.query<{ id: string }>("select id from guarnicao where nome = 'ABT E68'")).rows[0]!.id;
+    const doGb = await inserir(api.banco, 'alocacao', { militar_id: militar.DOGB, escala_id: escala, unidade_id: api.ids.gb, servico_id: servico, turno_id: turno, data: dia(19), guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
+    const acumulo = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doGb, guarnicao_id: guarnicao, funcao_id: (await api.banco.query<{ id: string }>("select id from funcao where nome = 'Chefe E68'")).rows[0]!.id });
+    expect((await api.pedir('escalante', 'DELETE', `/api/acumulos/${acumulo}`)).status).toBe(403);
+  });
+});

@@ -1,5 +1,6 @@
 // Os horários dos turnos da seção, na forma que o motor de choques recebe (chave "serviço|letra"), e o tipo de cada serviço.
 // Usado pela lista "Escolher militar" (elegibilidade) e pela Grade geral.
+import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { montarHorarios, type Horarios } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
@@ -25,11 +26,11 @@ const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente
  */
 export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
   const doUnidade = (
-    // 6.98.3: cadastro (os turnos dos serviços da unidade), não alocação: fica pelo dono do serviço
     await c.query<{ nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira_do_expediente: boolean }>(
       `select s.nome, s.tipo, s.tira_do_expediente, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from turno t join servico s on s.id = t.servico_id where s.unidade_id = $1`,
-      [unidadeId],
+         from turno t join servico s on s.id = t.servico_id where s.id = any($1::uuid[])`,
+      // 6.98.5: os serviços da unidade e os que descem
+      [await idsParaLeitura(c, 'servico', unidadeId)],
     )
   ).rows;
   const horarios = montarHorarios(doUnidade.map((t) => ({ servico: t.nome, turno: t.letra, inicio: t.inicio, fim: t.fim }))).porChave;

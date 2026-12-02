@@ -3,7 +3,10 @@ import { somarMeses } from 'contratos';
 import { normalizar } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
-import { inserir } from './banco-teste.ts';
+import { horariosDaUnidade } from '../src/escala/horarios.ts';
+import { planejarPreEscala } from '../src/escala/pre-escala.ts';
+import { blocosDaSecao } from '../src/voluntariado/leitura.ts';
+import { equipePadrao, inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.98.5: os cadastros descem. Cenário fictício (D7): CBMPE > 2º GB > 1ª SB, e o 3º GB irmão do 2º GB. O gestor da 1ª SB lê o que vem de cima, só para ler.
@@ -152,5 +155,96 @@ describe('6.98.5: a ficha herdada só lê, e a escala, a cota e a meta aceitam o
     const fora = await doSb1('PUT', `/api/unidades/${api.ids.secao}/meta-do-dia/${dia}`, { guarnicoes: [guarnicao3] });
     expect(fora.status).toBe(400);
     expect(JSON.stringify(await fora.json())).toContain('Use modelos de guarnição desta seção ou das unidades acima dela.');
+  });
+});
+
+describe('6.98.5: as leituras do mês enxergam o que desce', () => {
+  const mes = somarMeses(atual, 2);
+  const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+  let escalaGb: string;
+  let prontoGb: string;
+  let militarAdm: string;
+  let militarPronto: string;
+  const turnoDe = async (servico: string, letra: string, inicio: string, fim: string) => {
+    const r = await api.pedir('admin', 'POST', `/api/servicos/${servico}/turnos`, { letra, inicio, fim });
+    expect(r.status).toBeLessThan(300);
+  };
+  const escalaCom = async (unidade: string, nome: string, servicoIds: string[]) => {
+    const e = (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome })).json()).id as string;
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/servicos`, { servicoIds })).status).toBe(200);
+    return e;
+  };
+  const ordinario = async (unidade: string, nome: string) => ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/servicos`, { ...servicoNovo(nome), tipo: 'ordinario' })).json()) as Servico).id;
+
+  beforeAll(async () => {
+    prontoGb = await ordinario(api.ids.gb, 'Pronto');
+    await turnoDe(prontoGb, 'A', '08:00', '20:00');
+    escalaGb = await escalaCom(api.ids.gb, 'Ordinário T3', [prontoGb]);
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const alfa = await equipePadrao(api.banco, 'Alfa');
+    militarAdm = await inserir(api.banco, 'militar', { matricula: '100720-1', posto_grad_id: posto, nome_guerra: 'DOADM', antiguidade: 700 });
+    await inserir(api.banco, 'rastreio', { militar_id: militarAdm, unidade_id: api.ids.secao, equipe_id: null, jornada: 'adm', desde: `${atual}-01` });
+    militarPronto = await inserir(api.banco, 'militar', { matricula: '100721-2', posto_grad_id: posto, nome_guerra: 'DOPRONTO', antiguidade: 701 });
+    await inserir(api.banco, 'rastreio', { militar_id: militarPronto, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: `${atual}-01` });
+  });
+
+  it('os horários de choque da 1ª SB têm o serviço do 2º GB; com um próprio ativo de mesmo nome, valem os do próprio', async () => {
+    const plantao = await ordinario(api.ids.gb, 'Plantão H');
+    await turnoDe(plantao, 'A', '07:00', '19:00');
+    expect(JSON.stringify(await horariosDaUnidade(api.banco, api.ids.secao, mes))).toContain('"ini":420'); // 07:00
+    const meu = await ordinario(api.ids.secao, 'plantao h');
+    await turnoDe(meu, 'A', '09:00', '17:00');
+    const depois = JSON.stringify(await horariosDaUnidade(api.banco, api.ids.secao, mes));
+    expect(depois).toContain('"ini":540'); // 09:00
+    expect(depois).not.toContain('"ini":420');
+  });
+
+  it('a pré-escala da 1ª SB usa o Expediente do 2º GB quando ela não tem um; com o próprio, o próprio', async () => {
+    const expGb = await ordinario(api.ids.gb, 'Expediente');
+    await turnoDe(expGb, 'A', '08:00', '16:00');
+    const alfa = await equipePadrao(api.banco, 'Alfa');
+    const deles = await planejarPreEscala(api.banco, escalaGb, mes, alfa, api.ids.secao);
+    expect(deles.previa.semExpediente).toBeUndefined();
+    expect(deles.novas.filter((n) => n.escalaId === null).length).toBeGreaterThan(0);
+    expect(deles.novas.filter((n) => n.escalaId === null).every((n) => n.servicoId === expGb)).toBe(true);
+    const expSb = await ordinario(api.ids.secao, 'Expediente');
+    await turnoDe(expSb, 'A', '07:00', '13:00');
+    const proprios = await planejarPreEscala(api.banco, escalaGb, mes, alfa, api.ids.secao);
+    expect(proprios.novas.filter((n) => n.escalaId === null).every((n) => n.servicoId === expSb)).toBe(true);
+  });
+
+  it('os blocos do voluntariado da 1ª SB cortam nos turnos da Diária do 2º GB que está numa escala ativa que monta os blocos', async () => {
+    const diaria = await criarServico(api.ids.gb, 'Diária Blocos');
+    await turnoDe(diaria, 'A', '10:00', '14:00');
+    await escalaCom(api.ids.gb, 'Blocos do GB', [diaria]);
+    const blocos = await blocosDaSecao(api.banco, api.ids.secao);
+    expect(blocos.some((b) => b.inicio === 600 || b.fim === 600)).toBe(true); // 10:00
+  });
+
+  it('o painel do dia da Grade da 1ª SB oferece a escala do 2º GB; a encoberta por uma própria de mesmo nome, não', async () => {
+    const painel = async () => (await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}/militares/${militarPronto}/dias/${dia(9)}`)).json()) as { opcoes: { escalaId: string }[] };
+    expect((await painel()).opcoes.map((o) => o.escalaId)).toContain(escalaGb);
+    await escalaCom(api.ids.secao, 'ordinario t3', [prontoGb]);
+    expect((await painel()).opcoes.map((o) => o.escalaId)).not.toContain(escalaGb);
+  });
+
+  it('o efeito de mover diz o que deixa de herdar do 2º GB: serviços, guarnições e escalas', async () => {
+    const r = await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/efeito-de-mover?maeId=${gb3}`);
+    expect(r.status).toBe(200);
+    const doGb = ((await r.json()) as { deixaDeHerdar: { unidadeSigla: string; servicos: number; guarnicoes: number; escalas: number }[] }).deixaDeHerdar.find((h) => h.unidadeSigla === '2º GB')!;
+    expect(doGb.servicos).toBeGreaterThan(0);
+    expect(doGb.guarnicoes).toBeGreaterThan(0);
+    expect(doGb.escalas).toBeGreaterThan(0);
+  });
+
+  it('a visibilidade: quem está escalado no mês da 1ª SB vê a prévia dela, e não a da dona na mesma escala (minor da 6.98.4)', async () => {
+    const m = somarMeses(atual, 3);
+    const quem = await entrarComo(api, { matricula: '100722-3', nome: 'DOGB3' });
+    await inserir(api.banco, 'rastreio', { militar_id: quem.militarId, unidade_id: gb3, equipe_id: null, jornada: 'pronto', desde: `${atual}-01` });
+    const turnoPronto = (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1', [prontoGb])).rows[0]!.id;
+    await inserir(api.banco, 'alocacao', { militar_id: quem.militarId, escala_id: escalaGb, unidade_id: api.ids.secao, servico_id: prontoGb, turno_id: turnoPronto, data: `${m}-05`, origem: 'manual' });
+    for (const unidade_id of [api.ids.gb, api.ids.secao]) await inserir(api.banco, 'escala_estado', { escala_id: escalaGb, unidade_id, mes: `${m}-01`, estado: 'previa' });
+    const lista = ((await (await quem.pedir('GET', `/api/visualizacao/escalas/${m}`)).json()) as { escalaId: string; unidadeId: string }[]).filter((x) => x.escalaId === escalaGb);
+    expect(lista.map((x) => x.unidadeId)).toEqual([api.ids.secao]);
   });
 });

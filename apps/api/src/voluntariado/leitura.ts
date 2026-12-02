@@ -1,4 +1,5 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
+import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
@@ -19,16 +20,16 @@ export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).p
  * alguma escala ativa que o gestor marcou para montar os blocos; sem nenhum, o dia é um bloco só.
  */
 export async function blocosDaSecao(c: Consulta, unidadeId: string): Promise<Faixa[]> {
-  // 6.98.3: cadastro (os serviços de PJES e diária da unidade), não alocação: fica pelo dono do serviço
   const { rows } = await c.query<{ inicio: string; fim: string }>(
     `select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from turno t join servico s on s.id = t.servico_id
-      where s.unidade_id = $1 and s.ativo and s.tipo in ('pjes', 'diaria')
+      where s.id = any($1::uuid[]) and s.ativo and s.tipo in ('pjes', 'diaria')
         and exists (
           select 1 from escala_servico es join escala e on e.id = es.escala_id
-           where es.servico_id = s.id and e.ativa and e.monta_blocos_voluntariado
+           where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and e.monta_blocos_voluntariado
         )`,
-    [unidadeId],
+    // 6.98.5: os serviços e as escalas que a unidade enxerga (os dela e os que descem)
+    [await idsParaLeitura(c, 'servico', unidadeId), await idsParaLeitura(c, 'escala', unidadeId)],
   );
   return blocosDoDia(cortesDoDia(rows));
 }

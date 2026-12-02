@@ -2,6 +2,7 @@
 // de cada função (quem ocupa e as vagas, com as escalas por onde escalar), se ela fechou em todo o horário em que está vinculada e o
 // que falta. Mais as cotas restantes do mês.
 import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga, SemFuncaoNoEfetivo } from 'contratos';
+import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { avaliarAtivacao, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
@@ -32,7 +33,7 @@ function horaDoRelogio(minutos: number): string {
  * militar" recusaria essa faixa.
  */
 async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string): Promise<Map<string, VinculoNoDia[]>> {
-  const escalas = (await c.query<{ id: string; nome: string }>("select id, nome from escala where unidade_id = $1 and ativa and distribuicao = 'pre_escala'", [unidadeId])).rows.sort((a, b) => ALFABETICA(a.nome, b.nome));
+  const escalas = (await c.query<{ id: string; nome: string }>("select id, nome from escala where id = any($1::uuid[]) and ativa and distribuicao = 'pre_escala'", [await idsParaLeitura(c, 'escala', unidadeId)])).rows.sort((a, b) => ALFABETICA(a.nome, b.nome));
   const porGuarnicao = new Map<string, VinculoNoDia[]>();
   for (const e of escalas) {
     const faixas = new Set(

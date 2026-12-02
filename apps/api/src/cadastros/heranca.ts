@@ -58,6 +58,16 @@ export async function idsVisiveis(c: Consulta, tipo: Herdavel, unidadeId: string
   return encobrir(await candidatos(c, tipo, unidadeId, mes)).map((x) => x.id);
 }
 
+/**
+ * Para as leituras do mês que escolhem um item pelo nome (horários, Expediente, blocos, escalas oferecidas): o que a unidade enxerga, menos o próprio inativo quando há um de mesmo nome ativo
+ * (o próprio inativo não encobre: vale o de cima).
+ */
+export async function idsParaLeitura(c: Consulta, tipo: Herdavel, unidadeId: string, mes?: string): Promise<string[]> {
+  const vistos = encobrir(await candidatos(c, tipo, unidadeId, mes));
+  const comAtivo = new Set(vistos.filter((x) => x.ativo).map((x) => normalizar(x.nome)));
+  return vistos.filter((x) => x.ativo || !comAtivo.has(normalizar(x.nome))).map((x) => x.id);
+}
+
 /** Os ids cuja dona é a unidade ou uma de cima, SEM o encobrimento: um id já gravado numa composição continua valendo. */
 export async function naArvore(c: Consulta, tipo: Herdavel, unidadeId: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
