@@ -3,6 +3,7 @@ import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow-semi-condensed/500.css';
 import '@fontsource/barlow-semi-condensed/600.css';
+import '@fontsource/big-shoulders-display/700.css';
 import './estilo.css';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

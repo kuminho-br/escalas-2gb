@@ -1,0 +1,57 @@
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import type { QuadroDeAvisos as Quadro } from 'contratos';
+import type { Eu } from '@/api/eu';
+import { QuadroDeAvisos, type PainelDosAvisos } from '@/componentes/inicio/QuadroDeAvisos';
+import { dataPorExtenso, saudacao } from '@/lib/saudacao';
+import { POSICAO_HORIZONTAL_ESTREITA, POSICAO_VERTICAL } from '@/lib/transicao-login/recorte';
+import { cn } from '@/lib/utils';
+
+const porCento = (f: number) => `${f * 100}%`;
+// o mesmo recorte da animação do login (recorte.ts): quem muda um muda o outro
+const CORTE = { '--corte-largo': `center ${porCento(POSICAO_VERTICAL)}`, '--corte-estreito': `${porCento(POSICAO_HORIZONTAL_ESTREITA)} ${porCento(POSICAO_VERTICAL)}` } as CSSProperties;
+
+type Chegada = 'entrando' | 'escondida' | undefined;
+
+/**
+ * O alto da tela inicial (6.102.1): a foto com a saudação em cima e a busca embaixo, e o painel de avisos ao lado (a partir de 1024 px, na mesma altura;
+ * abaixo disso, logo embaixo da foto). Sem aviso e sem poder publicar, a foto ocupa a linha. As marcas `data-faixa-boas-vindas` e
+ * `data-saudacao-da-faixa` são por onde a animação do login pousa.
+ */
+export function AltoDaInicial({ eu, agora, avisos, painelDosAvisos, chegadaDaSaudacao, chegadaDosCartoes, busca }: {
+  eu: Eu;
+  agora: Date;
+  avisos?: Quadro;
+  painelDosAvisos: PainelDosAvisos;
+  chegadaDaSaudacao: Chegada;
+  chegadaDosCartoes: Chegada;
+  busca: ReactNode;
+}) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  // no pouso da animação do login a saudação entra e recebe o foco
+  useEffect(() => {
+    if (chegadaDaSaudacao === 'entrando') titulo.current?.focus({ preventScroll: true });
+  }, [chegadaDaSaudacao]);
+  const comPainel = !!avisos && (avisos.avisos.length > 0 || avisos.podePublicar);
+  return (
+    <div data-alto-da-inicial className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', comPainel && 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4')}>
+      <div data-faixa-boas-vindas className="relative isolate flex min-h-[330px] min-w-0 flex-col overflow-hidden rounded-superficie bg-casco2 p-4 text-white lg:min-h-[400px] lg:p-7">
+        <img src="/boas-vindas.jpg" alt="" className="foto-da-inicial absolute inset-0 -z-10 size-full object-cover" style={CORTE} />
+        <div aria-hidden className="veu-da-foto pointer-events-none absolute inset-0 -z-10" />
+        <div data-chegada={chegadaDaSaudacao} className="saudacao-da-chegada flex flex-1 flex-col justify-between gap-4">
+          {/* o nome e a data num elemento só: a animação do login mede este retângulo e deixa as brasas mais fracas sobre ele */}
+          <div data-saudacao-da-faixa className="grid w-fit max-w-full gap-1.5">
+            <h1 ref={titulo} tabIndex={-1} className="saudacao-sobre-a-foto origin-[0_60%] font-cond text-saudacao font-semibold text-balance outline-none">{`${saudacao(agora)}, ${eu.militar.postoGrad} ${eu.militar.nomeGuerra}`}</h1>
+            <p className="data text-corpo text-white/90 lg:text-nome">{dataPorExtenso(agora)}</p>
+          </div>
+          {busca && <div className="w-full max-w-[620px]">{busca}</div>}
+        </div>
+      </div>
+      {comPainel && (
+        <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada relative flex min-w-0 flex-col lg:min-h-0">
+          {/* ao lado da foto, o painel ocupa a altura dela e rola por dentro, sem esticar a linha */}
+          <QuadroDeAvisos quadro={avisos} {...painelDosAvisos} className="max-h-[420px] lg:absolute lg:inset-0 lg:max-h-none" />
+        </div>
+      )}
+    </div>
+  );
+}

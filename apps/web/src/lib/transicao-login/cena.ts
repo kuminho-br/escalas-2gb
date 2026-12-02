@@ -2,7 +2,7 @@
 // Cada quadro depende só do tempo desde o clique, da resposta do servidor e do tamanho atual da tela: redimensionar não faz as peças saltarem.
 // A mangueira e a junta são recortadas da própria imagem final; só a boca do anel é desenhada. Trocar a imagem exige refazer as medidas abaixo.
 import { inicioDaAgua, inicioDoRecuo, TEMPOS, type Resposta } from './linha-do-tempo';
-import { IH, IW, RAIO_DO_QUADRO, recorteDaFaixa } from './recorte';
+import { IH, IW, posicaoHorizontal, RAIO_DO_QUADRO, recorteDaFaixa } from './recorte';
 
 type Ponto = [number, number];
 type PontoComLargura = [number, number, number];
@@ -423,8 +423,8 @@ type Palco = {
 };
 type Retangulo = { left: number; top: number; width: number; height: number };
 /** Onde a imagem pousa: a escala dela dentro da faixa e o ponto da tela em que fica o canto (0,0) da imagem. A conta é a do quadro (recorte.ts). */
-export function pousoNaFaixa(faixa: Retangulo): { s1: number; t1: Ponto } {
-  const r = recorteDaFaixa(faixa.width, faixa.height);
+export function pousoNaFaixa(faixa: Retangulo, horizontal = 0.5): { s1: number; t1: Ponto } {
+  const r = recorteDaFaixa(faixa.width, faixa.height, horizontal);
   return { s1: r.escala, t1: [faixa.left - r.x0 * r.escala, faixa.top - r.y0 * r.escala] };
 }
 /** No celular (tela estreita) a câmera começa um pouco mais longe e a junta fica mais embaixo, como no mockup. */
@@ -435,7 +435,7 @@ function medir(W: number, H: number, faixa: DOMRect | null, saudacao: DOMRect | 
   const t0: Ponto = [W / 2 - FOCO.x * s0, fy * H - FOCO.y * s0];
   let pouso: Palco['pouso'] = null;
   if (faixa && faixa.width > 0 && faixa.height > 0) {
-    const { s1, t1 } = pousoNaFaixa(faixa);
+    const { s1, t1 } = pousoNaFaixa(faixa, posicaoHorizontal(W));
     const d = s0 - s1 || 1e-6;
     const q: Ponto = [(t1[0] - t0[0]) / d, (t1[1] - t0[1]) / d];
     pouso = { bx: faixa.left, by: faixa.top, bw: faixa.width, bh: faixa.height, s1, q, P: [s0 * q[0] + t0[0], s0 * q[1] + t0[1]] };
