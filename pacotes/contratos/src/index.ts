@@ -28,3 +28,4 @@ export * from './avisos.ts';
 export * from './laboratorio.ts';
 export * from './instrucoes.ts';
 export * from './travas.ts';
+export * from './adaptacao.ts';

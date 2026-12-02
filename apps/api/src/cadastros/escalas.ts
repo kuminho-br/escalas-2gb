@@ -15,7 +15,7 @@ import {
   type LinhaEscala,
   type VinculoSalvo,
 } from 'contratos';
-import { idsVisiveis, naArvore, unidadeQueLe } from './heranca.ts';
+import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, naArvore, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, GESTAO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -170,12 +170,14 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const u = c.req.param('u');
     const negado = await exigirLeituraDaEscala(c, u);
     if (negado) return negado;
+    const vistos = encobrir(await candidatos(dep.banco, 'escala', u));
+    const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
     const escalas = (
-      await dep.banco.query<{ id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
+      await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
         // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
-        `select e.id, e.nome, e.ativa, e.monta_blocos_voluntariado as "montaBlocosVoluntariado", e.distribuicao, case when e.unidade_id = $2 then null else un.sigla end as "herdadoDe"
-           from escala e join unidade un on un.id = e.unidade_id where e.id = any($1::uuid[]) and (e.unidade_id = $2 or e.distribuicao = 'pre_escala')`,
-        [await idsVisiveis(dep.banco, 'escala', u), u],
+        `select x.id, x.nome, x.ativa, x.monta_blocos_voluntariado as "montaBlocosVoluntariado", x.distribuicao, case when x.unidade_id = $2 then null else un.sigla end as "herdadoDe", ${COLUNAS_DA_ADAPTACAO('escala').colunas}
+           from escala x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[]) and (x.unidade_id = $2 or x.distribuicao = 'pre_escala')`,
+        [vistos.map((v) => v.id), u],
       )
     ).rows;
     const servicos = (
@@ -186,7 +188,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       )
     ).rows;
     const linhas: LinhaEscala[] = escalas
-      .map((e) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome) }))
+      .map(({ origemId, origemDe, adaptacaoDesde, adaptacaoAte, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemDe, adaptacaoDesde, adaptacaoAte }, guardados.get(e.id)) }))
       .sort(porNome);
     return c.json(linhas);
   });

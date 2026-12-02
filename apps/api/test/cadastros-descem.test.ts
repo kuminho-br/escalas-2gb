@@ -362,3 +362,48 @@ describe('6.98.5: a ficha lida de uma unidade acima da dona, e o "Onde é usada"
     expect(await usos('')).toEqual([daSb, daIrma].sort());
   });
 });
+
+describe('6.98.6: as listas conhecem a adaptação e a trava', () => {
+  let origem: string;
+  let copia: string;
+  const daSb = async () => (await lista<Servico>(api.ids.secao, 'servicos')).filter((x) => x.id === origem || x.id === copia);
+  const comDesde = (desde: string) => api.banco.query('update servico set adaptacao_desde = $2::date where id = $1', [copia, `${desde}-01`]);
+
+  beforeAll(async () => {
+    origem = await criarServico(api.ids.gb, 'Reserva 986');
+    copia = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Reserva da SB', tipo: 'diaria', cor: '#2F8F5B', adapta_id: origem, adaptacao_desde: `${somarMeses(atual, 1)}-01` });
+  });
+
+  it('antes do início, a lista mostra a origem e a adaptação, com de quem é e desde quando', async () => {
+    const l = await daSb();
+    expect(l.map((x) => x.id).sort()).toEqual([origem, copia].sort());
+    expect(l.find((x) => x.id === copia)!.adaptacao).toEqual({ origemId: origem, de: '2º GB', desde: somarMeses(atual, 1), ate: null });
+    expect(l.find((x) => x.id === origem)!.adaptacao ?? null).toBeNull();
+  });
+
+  it('a partir do início, a lista mostra só a adaptação', async () => {
+    await comDesde(atual);
+    expect((await daSb()).map((x) => x.id)).toEqual([copia]);
+  });
+
+  it('com a origem travada desde o mês passado, aparecem as duas e a adaptação sai guardada', async () => {
+    const admin = (await api.banco.query<{ id: string }>('select id from usuario where id = $1', [api.usuarios.admin])).rows[0]!.id;
+    const trava = await inserir(api.banco, 'trava', { assunto: 'servicos', unidade_id: api.ids.gb, item_id: origem, marcada_por: admin, marcada_em: `${somarMeses(atual, -1)}-10T12:00:00-03:00` });
+    const l = await daSb();
+    expect(l.map((x) => x.id).sort()).toEqual([origem, copia].sort());
+    expect(l.find((x) => x.id === copia)!.guardadoPor).toBe('2º GB');
+    await api.banco.query('delete from trava where id = $1', [trava]);
+  });
+
+  it('as listas de guarnições e de escalas também trazem a adaptação', async () => {
+    const g = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.gb, nome: 'Viatura 986' });
+    const gc = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'Viatura 986', adapta_id: g, adaptacao_desde: `${atual}-01` });
+    await inserir(api.banco, 'guarnicao_versao', { guarnicao_id: gc, vigencia_desde: `${atual}-01`, ativa: true });
+    expect((await lista<LinhaGuarnicao>(api.ids.secao, 'guarnicoes')).find((x) => x.id === gc)!.adaptacao).toMatchObject({ origemId: g, de: '2º GB' });
+    const e = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome: 'Rotina 986', titulo: 'X', militares_doc: 'todos', dias_doc: 'todos' });
+    const ec = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Rotina 986', titulo: 'X', militares_doc: 'todos', dias_doc: 'todos', adapta_id: e, adaptacao_desde: `${atual}-01` });
+    const escalas = await lista<LinhaEscala>(api.ids.secao, 'escalas');
+    expect(escalas.find((x) => x.id === ec)!.adaptacao).toMatchObject({ origemId: e, de: '2º GB', desde: atual });
+    expect(escalas.some((x) => x.id === e)).toBe(false);
+  });
+});
