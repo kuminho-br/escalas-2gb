@@ -116,4 +116,10 @@ describe('o ciclo e as equipes que não batem', () => {
     // Alfa, Bravo, Charlie e a Echo são as do Pronto ativas (a Delta está desligada): 4 e 4, sem desencontro
     expect(previa.avisos.some((a) => a.startsWith('O ciclo do Pronto tem'))).toBe(false);
   });
+
+  it('com o ciclo e as equipes iguais mas uma posição vazia, a prévia avisa que os dias dela ficam sem Pronto (revisão final)', async () => {
+    // mesDe4: o ciclo é 4, a Delta está desligada (mês anterior) e a Echo é a 5ª: 4 ativas = 4 do ciclo, mas a posição 4 está vazia
+    const { previa } = await planejarPreEscala(api.banco, escala, mesDe4, equipe.Alfa!);
+    expect(previa.avisos).toContain('Ninguém na posição 4 do ciclo: os dias dela ficam sem Pronto.');
+  });
 });

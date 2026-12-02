@@ -19,7 +19,9 @@ const MSG_PADRAO_ATIVA = 'As equipes padrão da corporação não se desativam: 
 
 const SELECT = `select e.id, e.nome, e.tipo, e.posicao_ciclo as "posicaoCiclo", e.ativa, e.unidade_id as "unidadeId", un.sigla as "unidadeSigla", un.mae_id is null as "daCorporacao", e.unidade_id <> alvo.id as herdada,
                        un.mae_id is null and (e.tipo <> 'adm' or not exists (select 1 from equipe o where o.unidade_id = e.unidade_id and o.tipo = 'adm' and o.ativa and o.id <> e.id)) as padrao,
-                       (select to_char(d.desde, 'YYYY-MM') from equipe_desligada d where d.equipe_id = e.id and d.unidade_id = alvo.id and d.ate is null) as "desligadaDesde"
+                       (select to_char(d.desde, 'YYYY-MM') from equipe_desligada d where d.equipe_id = e.id and d.unidade_id = alvo.id and d.ate is null) as "desligadaDesde",
+                       (select jsonb_build_object('unidadeSigla', du.sigla, 'desde', to_char(d.desde, 'YYYY-MM')) from equipe_desligada d join unidade du on du.id = d.unidade_id
+                         where d.equipe_id = e.id and d.ate is null and du.id <> alvo.id and du.caminho @> alvo.caminho order by nlevel(du.caminho) limit 1) as "desligadaDeCima"
                   from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1`;
 /** Pronto pela posição, depois ADM por nome, depois a Externa. */
 const ORDEM = `order by case e.tipo when 'pronto' then 0 when 'adm' then 1 else 2 end, e.posicao_ciclo, lower(e.nome)`;
@@ -58,15 +60,22 @@ async function equipeVista(c: Consulta, unidadeId: string, id: string): Promise<
   return (await c.query<Equipe>(`${SELECT} where e.id = $2`, [unidadeId, id])).rows[0]!;
 }
 
-/** A menor posição do ciclo (de 1 a 8) que nenhuma equipe do Pronto ocupa na linha da unidade (as de cima, as dela e as de baixo), sem contar as que ela desligou; `null` sem posição livre. */
-async function proximaPosicaoLivre(c: Consulta, unidadeId: string): Promise<number | null> {
+/**
+ * A menor posição do ciclo (de 1 a 8) que nenhuma equipe do Pronto ocupa na linha da unidade (as de cima, as dela e as de baixo), sem contar as que a unidade (ou uma acima) já desligou
+ * neste mês: o desligamento marcado para depois ainda deixa a equipe na posição. `null` sem posição livre. `exceto`: uma equipe que não conta (a que vai ser religada).
+ */
+async function posicoesOcupadas(c: Consulta, unidadeId: string, exceto?: string): Promise<Set<number>> {
   const { rows } = await c.query<{ posicao: number }>(
     `select e.posicao_ciclo as posicao from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1
-      where e.tipo = 'pronto' and (un.caminho @> alvo.caminho or un.caminho <@ alvo.caminho)
-        and not exists (select 1 from equipe_desligada d where d.equipe_id = e.id and d.unidade_id = alvo.id and d.ate is null)`,
-    [unidadeId],
+      where e.tipo = 'pronto' and (un.caminho @> alvo.caminho or un.caminho <@ alvo.caminho) and e.id is distinct from $3::uuid
+        and not exists (select 1 from equipe_desligada d join unidade du on du.id = d.unidade_id
+                         where d.equipe_id = e.id and d.ate is null and du.caminho @> alvo.caminho and d.desde <= $2::date)`,
+    [unidadeId, mesParaData(hojeRecife().slice(0, 7)), exceto ?? null],
   );
-  const ocupadas = new Set(rows.map((r) => r.posicao));
+  return new Set(rows.map((r) => r.posicao));
+}
+async function proximaPosicaoLivre(c: Consulta, unidadeId: string): Promise<number | null> {
+  const ocupadas = await posicoesOcupadas(c, unidadeId);
   for (let p = 1; p <= CICLO_MAX; p++) if (!ocupadas.has(p)) return p;
   return null;
 }
@@ -154,6 +163,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       const aberta = (await tx.query<{ id: string; desde: string }>("select id, to_char(desde, 'YYYY-MM-DD') as desde from equipe_desligada where equipe_id = $1 and unidade_id = $2 and ate is null", [id, u])).rows[0];
       if (ligar) {
         if (!aberta) return 'Esta equipe não está desligada nesta unidade.';
+        // outra equipe ligada pode ter ficado com a posição dela: religar poria duas na mesma posição do ciclo
+        if (e.posicaoCiclo !== null && (await posicoesOcupadas(tx, u, id)).has(e.posicaoCiclo)) return `Outra equipe já ocupa a posição ${e.posicaoCiclo} do ciclo.`;
         if (dia1 <= aberta.desde) await tx.query('delete from equipe_desligada where id = $1', [aberta.id]);
         else await tx.query('update equipe_desligada set ate = $2 where id = $1', [aberta.id, dia1]);
       } else {

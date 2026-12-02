@@ -190,9 +190,41 @@ describe('o ciclo do Pronto na aba Equipes (6.98.1)', () => {
   });
 
   it('a equipe desligada na unidade não conta, e o ciclo que bate não leva aviso', async () => {
-    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: '2026-12' } : e)), CICLO(4));
+    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: mesAtual() } : e)), CICLO(4));
     await abrirAba();
     expect(await screen.findByText('O ciclo tem 4 equipes, mas a unidade tem 3. A pré-escala só escala as posições de 1 a 4.')).toBeInTheDocument();
+  });
+
+  it('a equipe com o desligamento marcado para um mês que vem ainda conta nas equipes da unidade', async () => {
+    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: proximoMes } : e)), CICLO(4));
+    await abrirAba();
+    await screen.findByRole('group', { name: 'Equipes no ciclo do Pronto' });
+    expect(screen.queryByText(/O ciclo tem/)).toBeNull();
+  });
+
+  it('o desligamento feito por uma unidade de cima aparece com a sigla, sem botão de desligar nem de religar, e já não conta', async () => {
+    comCiclo(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDeCima: { unidadeSigla: 'DInter/1', desde: mesAtual() } } : e)), CICLO(4));
+    await abrirAba();
+    expect(await screen.findByText('O ciclo tem 4 equipes, mas a unidade tem 3. A pré-escala só escala as posições de 1 a 4.')).toBeInTheDocument();
+    const delta = linha('Pronto', 'Delta');
+    expect(within(delta).getByText(`Desligada em DInter/1 desde ${mesPorExtenso(mesAtual())}`)).toBeInTheDocument();
+    expect(within(delta).queryByRole('button', { name: /Desligar|Religar/ })).toBeNull();
+  });
+
+  it('a regra marcada para um mês que vem aparece ("Passa a 5 equipes em …")', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(4, { historico: [{ vigencia: proximoMes, valor: 5, normaReferencia: null, unidadeSigla: '2º GB' }] }));
+    await abrirAba();
+    expect(await screen.findByText(`Passa a 5 equipes em ${mesPorExtenso(proximoMes)}.`)).toBeInTheDocument();
+  });
+
+  it('depois de salvar, a tela confirma com o mês', async () => {
+    comCiclo(GESTOR, PADRAO, CICLO(4), { 'POST /api/unidades/u-gb/parametros': { status: 200, corpo: {} } });
+    await abrirAba();
+    const campo = await screen.findByLabelText('Novo número de equipes no ciclo');
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '5');
+    await userEvent.click(screen.getByRole('button', { name: /^Salvar a partir de/ }));
+    expect(await screen.findByText(`Salvo: o ciclo passa a ter 5 equipes a partir de ${mesPorExtenso(proximoMes)}.`)).toBeInTheDocument();
   });
 
   it('o ciclo igual às equipes não leva aviso', async () => {
@@ -242,7 +274,7 @@ describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
   });
 
   it('a posição que a nova recebe é a menor livre: com a Charlie desligada nesta unidade, a 3', async () => {
-    api(GESTOR, PADRAO.map((e) => (e.id === 'e3' ? { ...e, desligadaDesde: '2026-12' } : e)));
+    api(GESTOR, PADRAO.map((e) => (e.id === 'e3' ? { ...e, desligadaDesde: mesAtual() } : e)));
     await abrirAba();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo da nova equipe' }), 'pronto');
     expect(screen.getByText('Vai para a posição 3 do ciclo.')).toBeInTheDocument();
@@ -268,9 +300,9 @@ describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
   });
 
   it('a equipe desligada aparece marcada, com o mês, e o gestor a religa', async () => {
-    const f = api(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: '2026-12' } : e)), { 'POST /api/unidades/u-gb/equipes/e4/religar': { status: 200, corpo: PADRAO[3] } });
+    const f = api(GESTOR, PADRAO.map((e) => (e.id === 'e4' ? { ...e, desligadaDesde: mesAtual() } : e)), { 'POST /api/unidades/u-gb/equipes/e4/religar': { status: 200, corpo: PADRAO[3] } });
     await abrirAba();
-    expect(within(linha('Pronto', 'Delta')).getByText(`Desligada nesta unidade desde ${mesPorExtenso('2026-12')}`)).toBeInTheDocument();
+    expect(within(linha('Pronto', 'Delta')).getByText(`Desligada nesta unidade desde ${mesPorExtenso(mesAtual())}`)).toBeInTheDocument();
     expect(within(linha('Pronto', 'Delta')).queryByRole('button', { name: /Desligar/ })).toBeNull();
     await userEvent.click(within(linha('Pronto', 'Delta')).getByRole('button', { name: 'Religar Delta' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar o religamento de Delta' }));

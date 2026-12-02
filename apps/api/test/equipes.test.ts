@@ -280,4 +280,29 @@ describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
     expect(await recusaDaEquipeNoRastreio(api.banco, delta, api.ids.secao, 'pronto', `${atual}-28`)).toBeNull();
     expect(await recusaDaEquipeNoRastreio(api.banco, delta, outraSecao, 'pronto', `${proximo}-01`)).toBeNull();
   });
+
+  it('a posição de uma equipe desligada só fica livre quando o desligamento já vale: a nova não colide com ela, e religar a que perdeu a posição é 409 (revisão final)', async () => {
+    const sb3 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    // desligada só a partir do mês que vem: a Charlie ainda ocupa a posição 3, e a nova vai para a 5
+    expect((await desligar('gestorGb', sb3, padrao.get('Charlie')!, proximo)).status).toBe(200);
+    expect(((await (await criar('gestorGb', sb3, { nome: 'Nova da 3ª', tipo: 'pronto' })).json()) as Equipe).posicaoCiclo).toBe(5);
+    // desligada desde o mês atual: a posição 3 é livre e a nova a recebe
+    expect((await religar('gestorGb', sb3, padrao.get('Charlie')!, atual)).status).toBe(200);
+    expect((await desligar('gestorGb', sb3, padrao.get('Charlie')!, atual)).status).toBe(200);
+    expect(((await (await criar('gestorGb', sb3, { nome: 'Terceira da 3ª', tipo: 'pronto' })).json()) as Equipe).posicaoCiclo).toBe(3);
+    // religar a Charlie agora poria duas na posição 3
+    const r = await religar('gestorGb', sb3, padrao.get('Charlie')!, proximo);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Outra equipe já ocupa a posição 3 do ciclo.');
+  });
+
+  it('o desligamento feito por uma unidade de cima aparece, com a sigla, para a de baixo, e ela não o desfaz', async () => {
+    const sb4 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '4ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    expect((await desligar('gestorGb', api.ids.gb, padrao.get('Delta')!, proximo)).status).toBe(200);
+    const vista = await daLista(sb4, 'Delta');
+    expect(vista.desligadaDesde ?? null).toBeNull();
+    expect(vista.desligadaDeCima).toEqual({ unidadeSigla: '2º GB', desde: proximo });
+    expect((await religar('gestorGb', sb4, padrao.get('Delta')!, proximo)).status).toBe(409);
+    expect((await religar('gestorGb', api.ids.gb, padrao.get('Delta')!, proximo)).status).toBe(200);
+  });
 });

@@ -150,6 +150,10 @@ export async function planejarPreEscala(
   };
   // o ciclo e as equipes desencontrados só avisam: o escalante não é bloqueado
   if (ativas !== tamanho) previa.avisos.push(`O ciclo do Pronto tem ${tamanho} equipes, mas a unidade tem ${ativas} equipes do Pronto ativas.`);
+  // o ciclo e as equipes têm o mesmo número, mas uma posição ficou sem equipe (a desligada): os dias dela ficam sem Pronto
+  if (ativas === tamanho) {
+    for (let p = 1; p <= tamanho; p++) if (!equipes.some((e) => e.ordem === p)) previa.avisos.push(`Ninguém na posição ${p} do ciclo: os dias dela ficam sem Pronto.`);
+  }
   for (const e of foraDoCiclo) previa.avisos.push(`A equipe ${e.nome} está na posição ${e.ordem}, fora do ciclo de ${tamanho}: a pré-escala não a escala.`);
   if (!usada) {
     previa.avisos.push('Escolha a equipe do dia 1.');

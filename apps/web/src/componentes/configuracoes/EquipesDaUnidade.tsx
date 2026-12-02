@@ -14,6 +14,8 @@ import { mesAtual } from '@/lib/meses';
 
 const CHAVE_DO_CICLO = 'CICLO_DO_PRONTO_EQUIPES';
 const POSICOES_DO_CICLO = 8;
+/** A equipe já está desligada neste mês (pela unidade ou por uma de cima)? O desligamento marcado para depois ainda deixa a equipe no ciclo. */
+const desligadaAgora = (e: Equipe) => [e.desligadaDesde, e.desligadaDeCima?.desde].some((d) => d != null && d <= mesAtual());
 
 const GRUPOS: { tipo: Equipe['tipo']; titulo: string }[] = [
   { tipo: 'pronto', titulo: 'Pronto' },
@@ -73,13 +75,13 @@ export function EquipesDaUnidade({ unidadeId, podeGerir, admin }: { unidadeId: s
   // o campo do ciclo só aparece com a regra na resposta (sem ela, a aba segue como era)
   const regraDoCiclo = ciclo.data?.find((p) => p.chave === CHAVE_DO_CICLO);
   // as posições do ciclo que as equipes do Pronto (ligadas nesta unidade) ocupam: a nova vai para a menor livre
-  const doProntoLigadas = lista.filter((e) => e.tipo === 'pronto' && !e.desligadaDesde);
+  const doProntoLigadas = lista.filter((e) => e.tipo === 'pronto' && !desligadaAgora(e));
   const ocupadas = new Set(doProntoLigadas.map((e) => e.posicaoCiclo));
   const posicaoLivre = Array.from({ length: POSICOES_DO_CICLO }, (_, i) => i + 1).find((p) => !ocupadas.has(p)) ?? null;
   return (
     <div className="grid max-w-2xl gap-4">
       <p className="text-corpo text-apagado">
-        As equipes do Pronto e a Externa são da corporação, e toda unidade as usa. {podeGerir ? 'Você pode criar equipes do ADM ou do Pronto na sua unidade.' : 'Quem cuida do cadastro cria as equipes de cada unidade.'}
+        As equipes padrão são da corporação, e toda unidade as usa. {podeGerir ? 'Você pode criar equipes do ADM ou do Pronto na sua unidade.' : 'Quem cuida do cadastro cria as equipes de cada unidade.'}
       </p>
       {soHerdadas && <p className="text-corpo text-apagado">Esta unidade só usa as equipes da corporação.</p>}
       {GRUPOS.map(({ tipo, titulo }) => {
@@ -91,7 +93,7 @@ export function EquipesDaUnidade({ unidadeId, podeGerir, admin }: { unidadeId: s
             {tipo === 'pronto' && regraDoCiclo && <CicloDoPronto unidadeId={unidadeId} regra={regraDoCiclo} podeMudar={podeGerir} ligadas={doProntoLigadas.filter((e) => e.ativa).length} />}
             <ul className="divide-y divide-linha">
               {doTipo.map((e) => (
-                <Item key={e.id} equipe={e} podeMudar={podeMudar(e)} podeLigar={podeGerir && e.tipo === 'pronto' && e.herdada}
+                <Item key={e.id} equipe={e} podeMudar={podeMudar(e)} podeLigar={podeGerir && e.tipo === 'pronto' && e.herdada && !e.desligadaDeCima}
                   aoRenomear={(novo) => executar(() => renomearEquipe(e.id, novo))} aoReativar={() => void executar(() => reativarEquipe(e.id))}
                   aoDesligar={(mes) => executar(() => desligarEquipe(unidadeId, e.id, mes))} aoReligar={(mes) => executar(() => religarEquipe(unidadeId, e.id, mes))}
                   aoExcluir={async () => { const r = await executar(() => excluirEquipe(e.id)); if (r?.aviso) setAviso(r.aviso); }} />
@@ -135,15 +137,20 @@ function CicloDoPronto({ unidadeId, regra, podeMudar, ligadas }: { unidadeId: st
   const [vigencia, setVigencia] = useState(somarMeses(mesAtual(), 1));
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [salvo, setSalvo] = useState<string | null>(null);
   const tamanho = Number(regra.valor);
+  // a mudança já marcada para um mês que vem (a regra em vigor é a do mês atual)
+  const agendada = regra.historico.find((h) => h.vigencia > mesAtual());
   const origem = regra.origem === 'padrao' ? 'padrão do sistema' : `${regra.origem === 'propria' ? 'desta unidade' : `de ${regra.unidadeSigla}`}, desde ${mesPorExtenso(regra.vigencia)}`;
   async function salvar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
+    setSalvo(null);
     setSalvando(true);
     try {
       await salvarParametro(unidadeId, { chave: CHAVE_DO_CICLO, valor, vigencia });
       await queryClient.invalidateQueries({ queryKey: ['parametros'] });
+      setSalvo(`Salvo: o ciclo passa a ter ${valor} equipes a partir de ${mesPorExtenso(vigencia)}.`);
     } catch (err) {
       setErro(mensagemDe(err));
     } finally {
@@ -157,6 +164,7 @@ function CicloDoPronto({ unidadeId, regra, podeMudar, ligadas }: { unidadeId: st
         <span className="font-cond text-lg font-semibold">{`${tamanho} equipes`}</span>
         <span className="text-apoio text-apagado">{origem}</span>
       </div>
+      {agendada && <p className="text-apoio text-apagado">{`Passa a ${agendada.valor} equipes em ${mesPorExtenso(agendada.vigencia)}.`}</p>}
       {tamanho !== ligadas && (
         <p role="status" className="rounded-md bg-pendencia-fundo px-3 py-2 text-corpo text-pendencia">
           {`O ciclo tem ${tamanho} equipes, mas a unidade tem ${ligadas}. A pré-escala só escala as posições de 1 a ${tamanho}.`}
@@ -175,6 +183,7 @@ function CicloDoPronto({ unidadeId, regra, podeMudar, ligadas }: { unidadeId: st
           <Button type="submit" size="sm" disabled={salvando || !vigencia || !valor}>{`Salvar a partir de ${vigencia ? mesPorExtenso(vigencia) : '…'}`}</Button>
         </form>
       )}
+      {salvo && <p role="status" className="text-corpo">{salvo}</p>}
       {erro && <p role="alert" className="text-corpo text-alerta">{erro}</p>}
     </div>
   );
@@ -220,6 +229,7 @@ function Item({ equipe, podeMudar, podeLigar, aoRenomear, aoReativar, aoDesligar
       {equipe.tipo === 'pronto' && equipe.posicaoCiclo !== null && <span className="text-apoio text-apagado">{`${equipe.posicaoCiclo}ª no ciclo`}</span>}
       {equipe.herdada && <span className="rounded bg-passa px-1.5 text-apoio text-apagado">{equipe.daCorporacao ? 'da corporação' : `de ${equipe.unidadeSigla}`}</span>}
       {!equipe.ativa && <span className="rounded bg-passa px-1.5 text-apoio text-apagado">desativada</span>}
+      {equipe.desligadaDeCima && <span className="rounded bg-pendencia-fundo px-1.5 text-apoio text-pendencia">{`Desligada em ${equipe.desligadaDeCima.unidadeSigla} desde ${mesPorExtenso(equipe.desligadaDeCima.desde)}`}</span>}
       {equipe.desligadaDesde && <span className="rounded bg-pendencia-fundo px-1.5 text-apoio text-pendencia">{`Desligada nesta unidade desde ${mesPorExtenso(equipe.desligadaDesde)}`}</span>}
       {/* as ações da linha ficam juntas, à direita */}
       <span className="ml-auto flex flex-wrap items-end justify-end gap-1">
