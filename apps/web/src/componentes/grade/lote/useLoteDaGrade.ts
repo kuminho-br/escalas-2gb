@@ -62,7 +62,7 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
   // o que vale agora: o escolhido, ou o primeiro serviço e o primeiro turno dele (o padrão ao ligar)
   const atual = opcoes.find((o) => o.chave === config.servico) ?? opcoes[0] ?? null;
   const turno = atual?.turnos.find((t) => t.id === config.turno) ?? atual?.turnos[0] ?? null;
-  const mapa = useQuery({ ...consultaMapaDoLote(atual?.escalaId ?? '', mes, turno?.id ?? ''), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno });
+  const mapa = useQuery({ ...consultaMapaDoLote(atual?.escalaId ?? '', unidadeId, mes, turno?.id ?? ''), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno });
   const porChave = useMemo(() => new Map((mapa.data?.celulas ?? []).map((c) => [chaveDa(c.militarId, c.data), c.motivo] as const)), [mapa.data]);
   // as células "feitas": no Escalar, só as do turno de agora (em outro turno do mesmo dia quem diz é o mapa); no Remover, as do que foi removido
   const feitasDoEscalar = useMemo(() => new Set(historico.filter((i) => i.estado === 'feito' && i.tipo === 'escalou' && i.turnoId === turno?.id).map((i) => chaveDa(i.militarId, i.data))), [historico, turno?.id]);
@@ -161,7 +161,7 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
     if (pendentes.current.has(chave)) return;
     marcar(chave, true);
     try {
-      const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
+      const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
       guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null });
     } catch (err) {
       // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase

@@ -67,7 +67,7 @@ function EscalasDaCorporacao() {
             <ul className="divide-y divide-linha rounded-xl border border-linha bg-superficie">
               {lista.map((e) => (
                 <li key={e.escalaId}>
-                  <Link to="/escalas-da-corporacao/$id" params={{ id: e.escalaId }} search={{ mes }} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-accent">
+                  <Link to="/escalas-da-corporacao/$id" params={{ id: e.escalaId }} search={{ mes, unidade: e.unidadeId }} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-accent">
                     <span className="font-cond text-base font-semibold">{e.nome}</span>
                     <EtiquetaDoEstado estado={e.estado} emRetificacao={e.emRetificacao} />
                     {e.dosOficiais && <Etiqueta tipo="neutra">Oficiais</Etiqueta>}

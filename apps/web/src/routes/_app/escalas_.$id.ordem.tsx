@@ -19,12 +19,13 @@ export const Route = createFileRoute('/_app/escalas_/$id/ordem')({
 
 function Ordem() {
   const { id } = Route.useParams();
+  const { eu } = Route.useRouteContext();
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
   // a ordem vale a partir do mês escolhido; abre no mês atual
   const mes = busca.mes ?? mesAtual();
   const escala = useQuery(consultaEscala(id));
-  const ordem = useQuery(consultaOrdemDeEscalacao(id, mes));
+  const ordem = useQuery(consultaOrdemDeEscalacao(id, eu.unidade.id, mes));
 
   return (
     <ProvedorDePendencias>
@@ -40,7 +41,7 @@ function Ordem() {
         {(escala.isPending || ordem.isPending) && <Espera />}
         {escala.error && <p role="alert" className="text-alerta">{mensagemDe(escala.error)}</p>}
         {ordem.error && <p role="alert" className="text-alerta">{mensagemDe(ordem.error)}</p>}
-        {ordem.data && <OrdemDeEscalacao key={`${id}|${mes}`} escalaId={id} mes={mes} dados={ordem.data} />}
+        {ordem.data && <OrdemDeEscalacao key={`${id}|${mes}`} escalaId={id} unidadeId={eu.unidade.id} mes={mes} dados={ordem.data} />}
       </Moldura>
     </ProvedorDePendencias>
   );

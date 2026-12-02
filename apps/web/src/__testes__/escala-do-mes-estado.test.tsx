@@ -25,7 +25,7 @@ const faixa = (c: CardDaGuarnicao): FaixaDoDia => ({
 const dia = (n: number, c: CardDaGuarnicao): DiaDaEscala => ({ data: `${MES}-0${n}`, diaDaSemana: n % 7, feriado: null, faixas: [faixa(c)], obrigatoriasVazias: c.faltam.length, metasAbaixo: [] });
 const estado = (e: Partial<EstadoDoMes>): EstadoDoMes => ({ estado: 'rascunho', emRetificacao: false, em: null, por: null, ...e });
 const ESCALA = (e: Partial<EstadoDoMes> = {}, extra: Partial<EscalaDoMes> = {}): EscalaDoMes => ({
-  escalaId: 'e1', nome: 'Ordinário', mes: MES, dias: [dia(1, card(true)), dia(2, card(false))], resumo: { preenchidas: 1, obrigatorias: 2, obrigatoriasVazias: 1 },
+  escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES, dias: [dia(1, card(true)), dia(2, card(false))], resumo: { preenchidas: 1, obrigatorias: 2, obrigatoriasVazias: 1 },
   estado: estado(e), podePublicar: false, podeAlterarPassado: false, ...extra,
 });
 const EM = '2026-11-20T15:00:00.000Z';
@@ -371,7 +371,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
     const padrao = f.getMockImplementation()!;
     f.mockImplementation(async (entrada, init) => {
       const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-      if (url.endsWith('/api/escalas/e1/alocacoes') && init?.method === 'POST') {
+      if (url.includes('/api/escalas/e1/alocacoes') && init?.method === 'POST') {
         const corpo = JSON.parse(String(init.body)) as { justificativa?: string };
         const r = corpo.justificativa ? { status: 201, corpo: ESCALA({ estado: 'previa', em: EM }, GESTOR) } : pedido;
         return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { 'Content-Type': 'application/json' } });
@@ -392,7 +392,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
     const escolha = within(await screen.findByRole('dialog', { name: 'Escolher militar' }));
     await userEvent.click(await escolha.findByRole('button', { name: /ZULU/ }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e1/alocacoes')).toBe(1));
-    const envio = f.mock.calls.find(([e, i]) => String(e).endsWith('/api/escalas/e1/alocacoes') && i?.method === 'POST')!;
+    const envio = f.mock.calls.find(([e, i]) => String(e).includes('/api/escalas/e1/alocacoes') && i?.method === 'POST')!;
     expect(JSON.parse(String(envio[1]!.body))).toMatchObject({ militarId: 'm-zulu', justificativa: MOTIVO });
     // o motivo foi pedido uma vez só: nenhum diálogo do passado ficou ou voltou
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

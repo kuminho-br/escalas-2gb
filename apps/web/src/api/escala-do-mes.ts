@@ -2,19 +2,20 @@ import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/reac
 import type { AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca } from 'contratos';
 import { pedir } from './cliente';
 
-export const consultaEscalaDoMes = (escalaId: string, mes: string) =>
-  queryOptions({ queryKey: ['escala-do-mes', escalaId, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}`) });
+/** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
+export const consultaEscalaDoMes = (escalaId: string, unidadeId: string, mes: string) =>
+  queryOptions({ queryKey: ['escala-do-mes', escalaId, unidadeId, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}?unidade=${unidadeId}`) });
 
 /** Depois de escalar, remover ou desfazer: a API devolve a escala do mês inteira, e ela entra no lugar da que estava. */
-export function atualizarEscalaDoMes(queryClient: QueryClient, escalaId: string, mes: string, dados: EscalaDoMes) {
-  queryClient.setQueryData(['escala-do-mes', escalaId, mes], dados);
+export function atualizarEscalaDoMes(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, dados: EscalaDoMes) {
+  queryClient.setQueryData(['escala-do-mes', escalaId, unidadeId, mes], dados);
 }
 
 /** Quem pode ocupar a vaga (dia, faixa, guarnição e função). Sempre busca de novo: o que vale hoje pode não valer daqui a pouco. */
-export const consultaCandidatos = (escalaId: string, mes: string, v: { data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) =>
+export const consultaCandidatos = (escalaId: string, unidadeId: string, mes: string, v: { data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) =>
   queryOptions({
-    queryKey: ['candidatos', escalaId, v],
-    queryFn: () => pedir<Candidatos>('GET', `/api/escalas/${escalaId}/mes/${mes}/candidatos?${new URLSearchParams(v)}`),
+    queryKey: ['candidatos', escalaId, unidadeId, v],
+    queryFn: () => pedir<Candidatos>('GET', `/api/escalas/${escalaId}/mes/${mes}/candidatos?${new URLSearchParams({ ...v, unidade: unidadeId })}`),
     gcTime: 0,
     staleTime: 0,
   });
@@ -37,7 +38,7 @@ export const gravacoesDaTela = () => gravacoes;
 function guardar(queryClient: QueryClient, e: EscalaDoMes): EscalaDoMes {
   gravacoes++;
   // o expediente do Adm lançado pela pré-escala não é de nenhuma escala (6.40): a API devolve só o id da remoção, sem escala do mês para guardar
-  if (e.escalaId) atualizarEscalaDoMes(queryClient, e.escalaId, e.mes, e);
+  if (e.escalaId) atualizarEscalaDoMes(queryClient, e.escalaId, e.unidadeId, e.mes, e);
   void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
   atualizarQuemDependeDaEscala(queryClient);
   return e;
@@ -72,14 +73,14 @@ export async function mover(queryClient: QueryClient, d: Movimentos): Promise<vo
     reler();
   }
 }
-export const escalar = (queryClient: QueryClient, escalaId: string, d: NovaAlocacao) =>
-  gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/alocacoes`, d));
+export const escalar = (queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao) =>
+  gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d));
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
-export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer'] }> {
+export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer'] }> {
   let desfazer: AlocacaoResolvida['desfazer'] = { alocacaoId: '', remocaoId: null };
   const escala = await gravando(
     queryClient,
-    pedir<AlocacaoResolvida>('POST', `/api/escalas/${escalaId}/alocacoes`, d).then(({ desfazer: x, ...e }) => {
+    pedir<AlocacaoResolvida>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ desfazer: x, ...e }) => {
       desfazer = x;
       return e;
     }),
@@ -145,10 +146,10 @@ export const acumular = (queryClient: QueryClient, alocacaoId: string, d: NovoAc
 export const tirarAcumulo = (queryClient: QueryClient, acumuloId: string) => gravando(queryClient, pedir<EscalaDoMes>('DELETE', `/api/acumulos/${acumuloId}`));
 
 /** A prévia da pré-escala do Pronto; `equipe` é a equipe do dia 1 escolhida (sem ela, a API usa a detectada). Sempre busca de novo. */
-export const consultaPreEscala = (escalaId: string, mes: string, equipe: string | null) =>
+export const consultaPreEscala = (escalaId: string, unidadeId: string, mes: string, equipe: string | null) =>
   queryOptions({
-    queryKey: ['pre-escala', escalaId, mes, equipe],
-    queryFn: () => pedir<PreviaDaPreEscala>('GET', `/api/escalas/${escalaId}/mes/${mes}/pre-escala${equipe ? `?equipe=${equipe}` : ''}`),
+    queryKey: ['pre-escala', escalaId, unidadeId, mes, equipe],
+    queryFn: () => pedir<PreviaDaPreEscala>('GET', `/api/escalas/${escalaId}/mes/${mes}/pre-escala?unidade=${unidadeId}${equipe ? `&equipe=${equipe}` : ''}`),
     // ao trocar a equipe, a prévia anterior fica na tela (com "Atualizando…") até a nova chegar: a seleção não some nem perde o foco
     placeholderData: keepPreviousData,
     gcTime: 0,
@@ -156,9 +157,9 @@ export const consultaPreEscala = (escalaId: string, mes: string, equipe: string 
   });
 
 /** Grava a pré-escala: a escala do mês inteira entra no lugar da que estava e a lista de candidatos é refeita. */
-export async function gravarPreEscala(queryClient: QueryClient, escalaId: string, mes: string, equipeDia1Id: string): Promise<number> {
+export async function gravarPreEscala(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, equipeDia1Id: string): Promise<number> {
   try {
-    const r = await pedir<{ escala: EscalaDoMes; gravadas: number }>('POST', `/api/escalas/${escalaId}/mes/${mes}/pre-escala`, { equipeDia1Id });
+    const r = await pedir<{ escala: EscalaDoMes; gravadas: number }>('POST', `/api/escalas/${escalaId}/mes/${mes}/pre-escala?unidade=${unidadeId}`, { equipeDia1Id });
     guardar(queryClient, r.escala);
     return r.gravadas;
   } catch (e) {
@@ -168,22 +169,22 @@ export async function gravarPreEscala(queryClient: QueryClient, escalaId: string
 }
 
 /** As passagens de estado da escala no mês (7.3.1): a API devolve a escala do mês já com o estado novo. */
-export const lancarPrevia = (queryClient: QueryClient, escalaId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/previa`));
-export const publicarEscala = (queryClient: QueryClient, escalaId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/publicar`));
-export const republicarEscala = (queryClient: QueryClient, escalaId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/republicar`));
+export const lancarPrevia = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/previa?unidade=${unidadeId}`));
+export const publicarEscala = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/publicar?unidade=${unidadeId}`));
+export const republicarEscala = (queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/mes/${mes}/republicar?unidade=${unidadeId}`));
 
 /** As alterações no passado da escala no mês, da mais nova para a mais velha (quem lê a escala da unidade as lê; o militar comum recebe 403). */
-export const consultaRegistroDoPasado = (escalaId: string, mes: string) =>
-  queryOptions({ queryKey: ['registro-do-passado', escalaId, mes], queryFn: () => pedir<RegistroDeAlteracao[]>('GET', `/api/escalas/${escalaId}/mes/${mes}/registro`), retry: false });
+export const consultaRegistroDoPasado = (escalaId: string, unidadeId: string, mes: string) =>
+  queryOptions({ queryKey: ['registro-do-passado', escalaId, unidadeId, mes], queryFn: () => pedir<RegistroDeAlteracao[]>('GET', `/api/escalas/${escalaId}/mes/${mes}/registro?unidade=${unidadeId}`), retry: false });
 
 /**
  * O lote da Grade (6.84): escalar devolve também o id da alocação criada (o histórico do lote desfaz por ele). A recusa (409) quase sempre é a cota, o choque ou outra pessoa que mexeu antes.
  */
-export async function escalarNoLote(queryClient: QueryClient, escalaId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null }> {
+export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null }> {
   let alocacaoId: string | null = null;
   await gravando(
     queryClient,
-    pedir<EscalaDoMes & { alocacaoId?: string }>('POST', `/api/escalas/${escalaId}/alocacoes`, d).then(({ alocacaoId: id, ...e }) => {
+    pedir<EscalaDoMes & { alocacaoId?: string }>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, ...e }) => {
       alocacaoId = id ?? null;
       return e;
     }),

@@ -17,11 +17,11 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * expediente) e a gravação. Não aloca guarnições: o escalante move cada um do turno para uma vaga, à mão. Gerar de novo só completa lacunas: ninguém é tirado e quem foi
  * removido não volta.
  */
-export function GerarPreEscala({ escalaId, mes, aoFechar, aoGravar }: { escalaId: string; mes: string; aoFechar: () => void; aoGravar: (gravadas: number) => void }) {
+export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar }: { escalaId: string; unidadeId: string; mes: string; aoFechar: () => void; aoGravar: (gravadas: number) => void }) {
   const queryClient = useQueryClient();
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const previa = useQuery(consultaPreEscala(escalaId, mes, escolhida));
+  const previa = useQuery(consultaPreEscala(escalaId, unidadeId, mes, escolhida));
   const { salvando, travar } = useTrava();
   const p = previa.data;
   const equipeDoDia1 = escolhida ?? p?.equipeUsada?.id ?? '';
@@ -30,7 +30,7 @@ export function GerarPreEscala({ escalaId, mes, aoFechar, aoGravar }: { escalaId
   const gravar = travar(async () => {
     setErro(null);
     try {
-      aoGravar(await gravarPreEscala(queryClient, escalaId, mes, equipeDoDia1));
+      aoGravar(await gravarPreEscala(queryClient, escalaId, unidadeId, mes, equipeDoDia1));
       aoFechar();
     } catch (e) {
       setErro(mensagemDe(e));

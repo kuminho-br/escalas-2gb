@@ -243,6 +243,7 @@ function EfetivoPorDia() {
           {vaga && opcao && (
             <EscolherMilitar
               escalaId={opcao.escalaId}
+              unidadeId={eu.unidade.id}
               vaga={{
                 data, inicio: opcao.inicio, fim: opcao.fim, guarnicaoId: vaga.g.guarnicaoId, guarnicao: vaga.g.nome,
                 funcaoId: vaga.funcao.funcaoId, funcao: vaga.funcao.funcao, cnhExigida: vaga.funcao.cnhExigida as VagaDaTela['cnhExigida'],

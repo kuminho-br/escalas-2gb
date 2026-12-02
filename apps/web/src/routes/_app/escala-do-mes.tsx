@@ -66,7 +66,7 @@ function EscalaDoMes() {
   // o mês lembrado é lido uma vez, ao abrir a tela (outra aba que grave outro mês não muda o mês desta no meio do trabalho)
   const [lembradoAoAbrir] = useState(mesLembrado);
   const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
-  const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', mes), enabled: Boolean(escalaId) });
+  const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const cotas = useQuery({ ...consultaCotas(eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const opcoes = daPreEscala.filter((e) => e.ativa || e.id === escalaId);
   // rola uma vez ao carregar a escala (não a cada gravação, que troca os dados mas não a escala nem o mês)
@@ -178,11 +178,12 @@ function EscalaDoMes() {
           {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id) => void desfazer(id)} />)}
         </div>
       )}
-      {gerando && <GerarPreEscala escalaId={escalaId} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}
+      {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}
       {vaga && (
         <EscolherMilitar
           key={`${vaga.data}|${vaga.inicio}|${vaga.guarnicaoId}|${vaga.funcaoId}`}
           escalaId={escalaId}
+          unidadeId={eu.unidade.id}
           vaga={vaga}
           justificativa={motivoDaTroca}
           aoFechar={(escolheu) => {
