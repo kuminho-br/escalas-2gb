@@ -7,6 +7,7 @@ import { consultaAvisos } from '@/api/avisos';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
 import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
+import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
@@ -60,7 +61,7 @@ function Inicio() {
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
   return (
     <div className="-mt-3">
-      <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={null} />
+      <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
       {aviso === 'laboratorio-encerrado' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">O Laboratório foi encerrado.</p>
       )}

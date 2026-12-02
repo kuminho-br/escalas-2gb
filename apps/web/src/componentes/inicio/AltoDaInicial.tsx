@@ -34,9 +34,12 @@ export function AltoDaInicial({ eu, agora, avisos, painelDosAvisos, chegadaDaSau
   const comPainel = !!avisos && (avisos.avisos.length > 0 || avisos.podePublicar);
   return (
     <div data-alto-da-inicial className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', comPainel && 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4')}>
-      <div data-faixa-boas-vindas className="relative isolate flex min-h-[330px] min-w-0 flex-col overflow-hidden rounded-superficie bg-casco2 p-4 text-white lg:min-h-[400px] lg:p-7">
-        <img src="/boas-vindas.jpg" alt="" className="foto-da-inicial absolute inset-0 -z-10 size-full object-cover" style={CORTE} />
-        <div aria-hidden className="veu-da-foto pointer-events-none absolute inset-0 -z-10" />
+      <div data-faixa-boas-vindas className="relative isolate z-10 flex min-h-[330px] min-w-0 flex-col rounded-superficie p-4 text-white lg:min-h-[400px] lg:p-7">
+        {/* quem corta nos cantos é a foto e o véu, e não o quadro: a lista da busca passa dele */}
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-superficie bg-casco2">
+          <img src="/boas-vindas.jpg" alt="" className="foto-da-inicial size-full object-cover" style={CORTE} />
+          <div className="veu-da-foto pointer-events-none absolute inset-0" />
+        </div>
         <div data-chegada={chegadaDaSaudacao} className="saudacao-da-chegada flex flex-1 flex-col justify-between gap-4">
           {/* o nome e a data num elemento só: a animação do login mede este retângulo e deixa as brasas mais fracas sobre ele */}
           <div data-saudacao-da-faixa className="grid w-fit max-w-full gap-1.5">

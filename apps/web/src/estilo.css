@@ -421,6 +421,17 @@
 .lampada {
   box-shadow: 0 0 8px 2px rgb(255 138 61 / 0.6);
 }
+/* A caixa de busca sobre a foto (6.102.1): clara nos dois temas, com o chanfro de 12 px; o anel do foco fica por fora, no quadro dela. */
+.caixa-de-busca {
+  background: rgb(255 255 255 / 0.96);
+  color: #1C2430;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.caixa-de-busca input::placeholder {
+  color: #5B6675;
+}
+
 /* As cartas do mosaico (6.102.1, componentes/inicio/CartaDoModulo.tsx): os cantos chanfrados de 14 px e o anel por dentro deles (o clip-path corta o contorno).
    O anel é o mesmo recorte com um furo 2 px para dentro. */
 .chanfrado {
