@@ -1,5 +1,6 @@
 // Cotas das operações: por mês e por serviço (PJES ou diária), com prioridade e, opcionalmente, os dias (meta e máximo; 6.72).
 // A chave é (mês, unidade, serviço): o índice único do banco a impõe, e a API confere antes para dar a frase.
+import { naArvore } from './heranca.ts';
 import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, type Cota, type ResultadoDaCopiaDeCotas } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -39,8 +40,8 @@ async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Co
 
 /** 400 por campo se o serviço não é desta unidade; null se está certo. */
 async function servicoForaDaUnidade(c: Consulta, unidadeId: string, servicoId: string): Promise<Record<string, string> | null> {
-  const { rows } = await c.query('select 1 from servico where id = $1 and unidade_id = $2', [servicoId, unidadeId]);
-  return rows.length ? null : { servicoId: MSG_SERVICO };
+  // 6.98.5: a cota não desce, mas a unidade pode lançá-la num serviço herdado (o da unidade ou de uma acima)
+  return (await naArvore(c, 'servico', unidadeId, [servicoId])).size ? null : { servicoId: MSG_SERVICO };
 }
 
 /** O nome do serviço se ele está desativado (não se aceita cota nova nele); null se está ativo. */

@@ -5,7 +5,7 @@ import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
 import { choqueDoTurno, DE_EXPEDIENTE, JA_ESCALADO } from './elegibilidade.ts';
-import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades } from './horarios.ts';
+import { alocacoesDaJanela, horariosDaUnidade, type ServicoNoChoque, somarOutrasUnidades } from './horarios.ts';
 
 export type ChoqueDoLancamento = {
   motivo: string;
@@ -25,9 +25,9 @@ export async function choqueDoLancamento(
   d: { unidadeId: string; militarId: string; data: string; turnoId: string; tirarDoExpediente?: boolean; usuarioId: string; hoje: string },
 ): Promise<ChoqueDoLancamento | null> {
   const turno = (
-    await c.query<{ nome: string; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean }>(
-      `select s.nome, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.tira_do_expediente as tira
-         from turno t join servico s on s.id = t.servico_id where t.id = $1`,
+    await c.query<ServicoNoChoque>(
+      `select s.id as "servicoId", s.nome, d.sigla as "donaSigla", s.tipo, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.tira_do_expediente as tira
+         from turno t join servico s on s.id = t.servico_id join unidade d on d.id = s.unidade_id where t.id = $1`,
       [d.turnoId],
     )
   ).rows[0]!;

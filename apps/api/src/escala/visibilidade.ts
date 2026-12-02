@@ -35,10 +35,11 @@ export function visibilidadeDoMes(c: Consulta, usuarioId: string, mes: string): 
     (dados.escaladas ??= (async () => {
       const { militarId } = await militar();
       if (!militarId) return new Set<string>();
-      const { rows } = await c.query<{ escala_id: string }>(
-        "select distinct escala_id from alocacao where militar_id = $1 and escala_id is not null and data >= $2::date and data < ($2::date + interval '1 month')", [militarId, mesParaData(mes)],
+      // 6.98.5: o par escala e unidade: quem está escalado no mês de uma unidade vê a prévia dela, e não a de outra na mesma escala
+      const { rows } = await c.query<{ escala_id: string; unidade_id: string }>(
+        "select distinct escala_id, unidade_id from alocacao where militar_id = $1 and escala_id is not null and data >= $2::date and data < ($2::date + interval '1 month')", [militarId, mesParaData(mes)],
       );
-      return new Set(rows.map((r) => r.escala_id));
+      return new Set(rows.map((r) => `${r.escala_id}|${r.unidade_id}`));
     })());
   const lePorNivel = (unidadeId: string) => {
     if (!dados.porNivel.has(unidadeId)) {
@@ -63,7 +64,7 @@ export function visibilidadeDoMes(c: Consulta, usuarioId: string, mes: string): 
     if (await lePorNivel(e.unidadeId)) return true;
     if (e.estado === 'rascunho') return false;
     if (e.dosOficiais && !(await oficial())) return false;
-    return (await lotadoAbaixo(e.unidadeId)) || (await escaladas()).has(e.id);
+    return (await lotadoAbaixo(e.unidadeId)) || (await escaladas()).has(`${e.id}|${e.unidadeId}`);
   };
 }
 

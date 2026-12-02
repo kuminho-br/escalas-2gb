@@ -26,7 +26,7 @@ export function Versoes({ ficha, unidadeId, escolhida, aoEscolher }: { ficha: Fi
         <LinhaDoTempo vigencias={ficha.versoes.map((v) => v.vigencia)} escolhida={versao?.vigencia} aoEscolher={(v) => { if (podeDescartar('versao')) aoEscolher(v); }} />
       )}
       {/* a linha do tempo só olha: fica fora da área travada (6.98.2) */}
-      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId}>
+      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId} herdadoDe={ficha.herdadoDe}>
         <Editor key={`${ficha.id}-${versao?.vigencia ?? 'nova'}`} ficha={ficha} unidadeId={unidadeId} versao={versao} aoSalvar={aoEscolher} />
       </AreaTravada>
     </Secao>
@@ -133,6 +133,7 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
         <Composicao linhas={linhas} aoMudar={setLinhas} funcoes={opcoes} unidadeId={unidadeId} aoMudarFuncao={(f) => setLocais((x) => [...x.filter((y) => y.id !== f.id), f])} />
       </div>
 
+      {!ficha.herdadoDe && (
       <div className="grid gap-3 border-t border-linha pt-3 sm:max-w-md">
         <div className="grid gap-1.5">
           <Label htmlFor="gv-desde">A partir de</Label>
@@ -140,6 +141,7 @@ function Editor({ ficha, unidadeId, versao, aoSalvar }: { ficha: FichaGuarnicao;
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} forcar={mudaOQueVale} aviso={aviso} tipo="button" desabilitado={!desde} rotulo={`Salvar a partir de ${desde ? mesPorExtenso(desde) : '…'}`} aoSalvar={() => void salvar()} />
       </div>
+      )}
     </div>
   );
 }

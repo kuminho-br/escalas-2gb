@@ -1,5 +1,6 @@
 // Pré-escala (entrega 3.1; 6.40): a equipe do dia 1, a prévia do que entra e as alocações que a gravação criaria. Só os turnos do Pronto (sem guarnição) e o expediente do Adm.
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
+import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { mesParaData, type PreviaDaPreEscala } from 'contratos';
 import { rotuloDoCiclo, detectarEquipeInicial, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -241,11 +242,11 @@ export async function planejarPreEscala(
  */
 async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, previa: PreviaDaPreEscala): Promise<AlocacaoPlanejada[]> {
   const exp = (
-    // 6.98.3: cadastro (o serviço Expediente da unidade), não alocação: fica pelo dono do serviço
     await c.query<{ servico_id: string; turno_id: string; inicio: string; fim: string }>(
       `select s.id as servico_id, t.id as turno_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from servico s join turno t on t.servico_id = s.id where s.unidade_id = $1 and lower(btrim(s.nome)) = 'expediente' and t.letra = 'A'`,
-      [unidadeId],
+         from servico s join turno t on t.servico_id = s.id where s.id = any($1::uuid[]) and lower(btrim(s.nome)) = 'expediente' and t.letra = 'A'`,
+      // 6.98.5: o Expediente é procurado pelo nome entre os serviços que a unidade enxerga (o próprio encobre o de cima)
+      [await idsParaLeitura(c, 'servico', unidadeId)],
     )
   ).rows[0];
   if (!exp) {

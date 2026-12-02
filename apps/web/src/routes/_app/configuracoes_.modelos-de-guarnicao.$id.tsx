@@ -11,6 +11,7 @@ import { AcoesDoBloco, podeDescartar, ProvedorDePendencias, usePendencia, useTra
 import { Versoes } from '@/componentes/guarnicoes/Versoes';
 import { AcoesDosModelos, ListaDeModelos } from '@/componentes/guarnicoes/ListaDeModelos';
 import { FichaPainel, ListaDetalhe } from '@/componentes/ListaDetalhe';
+import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Secao } from '@/componentes/militares/Secao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
@@ -49,7 +50,7 @@ function Pagina() {
 function Ficha() {
   const { id } = Route.useParams();
   const { eu } = Route.useRouteContext();
-  const { data: ficha, error, isPending } = useQuery(consultaGuarnicao(id));
+  const { data: ficha, error, isPending } = useQuery(consultaGuarnicao(id, eu.unidade.id));
 
   if (isPending) return <Espera className="p-4" />;
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
@@ -71,10 +72,11 @@ function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string 
       voltarPara="/configuracoes"
       voltarBusca={{ aba: 'modelos' }}
       resumo={resumoDaGuarnicao(versaoVigente(ficha.versoes, mesAtual()))}
-      acoes={travado ? undefined : <Situacao key={`s-${ficha.id}`} ficha={ficha} />}
+      aviso={<AvisoDeHerdado sigla={ficha.herdadoDe} />}
+      acoes={travado || ficha.herdadoDe ? undefined : <Situacao key={`s-${ficha.id}`} ficha={ficha} />}
     >
       {/* key: ao trocar de guarnição, os formulários começam do zero */}
-      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId}>
+      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId} herdadoDe={ficha.herdadoDe}>
       <Identificacao key={`i-${ficha.id}`} ficha={ficha} />
       </AreaTravada>
       {/* as versões entram na key: desativar, reativar ou salvar recarrega o editor com o que foi gravado */}

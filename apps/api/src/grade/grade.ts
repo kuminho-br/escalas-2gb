@@ -131,8 +131,11 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   const regras = await horariosDaUnidade(c, unidadeId, mes);
   const { horarios } = regras;
   // 6.37: o choque olha todas as unidades. Os serviços das outras unidades entram na conta dos choques e, desde a 6.96, aparecem na grade com a marca (só para ler)
-  const deOutras = (await alocacoesDaJanela(c, ids, antes, depois, unidadeId)).filter((a) => a.outra);
-  somarOutrasUnidades(regras, deOutras);
+  const janela = await alocacoesDaJanela(c, ids, antes, depois, unidadeId);
+  somarOutrasUnidades(regras, janela);
+  const deOutras = janela.filter((a) => a.outra);
+  // o nome de cada alocação no motor: o serviço gravado que a unidade não lê pelo nome entra com a sigla da dona (6.98.5)
+  const nomeNoChoque = new Map(janela.map((a) => [a.id, a.servico]));
   // a cota de saldo à vista (6.38): a linha do Adm mostra quantos Saldos ele tem no mês, de quanto é a cota
   const cotas = await cotasDeSaldo(c, unidadeId, ids, mes);
 
@@ -167,7 +170,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
 
     // choques: do motor, entre os serviços de qualquer unidade; as células dos dois lados dentro do mês são marcadas
     const existentes: AlocChoque[] = [
-      ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.nome })),
+      ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: nomeNoChoque.get(a.id) ?? a.nome })),
       ...deOutras.filter((a) => a.militarId === p.id && dentro(a.data)).map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
     const marcados = new Set<string>();

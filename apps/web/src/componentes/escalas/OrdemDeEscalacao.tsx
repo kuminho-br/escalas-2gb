@@ -20,7 +20,7 @@ const nomeDaVaga = (v: VagaNaTela) => `${v.funcao} ${v.guarnicao}, vaga ${v.vaga
  * A ordem em que as vagas são preenchidas: um quadrado por vaga, agrupados por guarnição. Clicar numera (o próximo número) ou tira da ordem
  * (os seguintes sobem um). Ao lado, a mesma ordem em lista, com Subir e Descer.
  */
-export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados }: { escalaId: string; unidadeId: string; mes: string; dados: Ordem }) {
+export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados, soLeitura = false }: { escalaId: string; unidadeId: string; mes: string; dados: Ordem; soLeitura?: boolean }) {
   const queryClient = useQueryClient();
   const doServidor = ordemDaTela(dados.vagas);
   const [ordem, setOrdem] = useState<string[]>(doServidor);
@@ -99,7 +99,7 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados }: { escalaId
       {dados.vigencia === null && <p className="rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Ainda sem ordem cadastrada: a sugestão abaixo segue a prioridade antiga das guarnições.</p>}
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="grid gap-3" onKeyDown={aoTeclar}>
-          <p className="text-sm text-apagado">Clique nas vagas na ordem em que devem ser preenchidas. Clique numa vaga numerada para tirá-la da ordem (as seguintes sobem um).</p>
+          {!soLeitura && <p className="text-sm text-apagado">Clique nas vagas na ordem em que devem ser preenchidas. Clique numa vaga numerada para tirá-la da ordem (as seguintes sobem um).</p>}
           {guarnicoes.map((g) => (
             <section key={g.id} aria-label={g.nome} className="grid gap-1.5 rounded-lg border border-linha bg-superficie p-3">
               <h2 className="font-cond text-base font-semibold">{g.nome}</h2>
@@ -111,13 +111,14 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados }: { escalaId
                       key={chave(v)}
                       type="button"
                       data-quadrado
+                      disabled={soLeitura}
                       data-extra={v.obrigatoria ? undefined : ''}
                       data-posicao={pos ?? undefined}
                       aria-label={pos ? `${nomeDaVaga(v)}, posição ${pos}` : nomeDaVaga(v)}
                       onClick={() => alternar(v)}
                       className={cn(
                         'flex min-w-24 items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm font-medium',
-                        pos ? 'border-vinho bg-vinho text-white' : v.obrigatoria ? 'border-tinta bg-superficie hover:bg-accent' : 'border-dashed border-apagado bg-superficie text-apagado hover:bg-accent',
+                        pos ? 'border-vinho bg-vinho text-white' : v.obrigatoria ? 'border-tinta bg-superficie enabled:hover:bg-accent' : 'border-dashed border-apagado bg-superficie text-apagado enabled:hover:bg-accent',
                       )}
                     >
                       <span aria-hidden className="w-5 text-center font-cond text-lg font-semibold">{pos ?? ''}</span>
@@ -141,8 +142,12 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados }: { escalaId
                   <li key={k} className="flex items-center gap-1.5 text-sm">
                     <span className="w-6 text-right font-cond font-semibold">{i + 1}</span>
                     <span className="min-w-0 flex-1">{nomeDaVaga(v)}</span>
-                    <Button type="button" variant="discreto" size="icon" aria-label={`Subir ${nomeDaVaga(v)}`} disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUp aria-hidden /></Button>
-                    <Button type="button" variant="discreto" size="icon" aria-label={`Descer ${nomeDaVaga(v)}`} disabled={i === ativa.length - 1} onClick={() => mover(i, 1)}><ArrowDown aria-hidden /></Button>
+                    {!soLeitura && (
+                      <>
+                        <Button type="button" variant="discreto" size="icon" aria-label={`Subir ${nomeDaVaga(v)}`} disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUp aria-hidden /></Button>
+                        <Button type="button" variant="discreto" size="icon" aria-label={`Descer ${nomeDaVaga(v)}`} disabled={i === ativa.length - 1} onClick={() => mover(i, 1)}><ArrowDown aria-hidden /></Button>
+                      </>
+                    )}
                   </li>
                 );
               })}
@@ -151,10 +156,12 @@ export function OrdemDeEscalacao({ escalaId, unidadeId, mes, dados }: { escalaId
         </aside>
       </div>
       <p data-testid="rodape-da-ordem" className="text-sm text-apagado">{rodape}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="secundario" onClick={() => setOrdem([])} disabled={salvando}>Limpar</Button>
-        <AcoesDoBloco sujo={sujo} forcar={dados.vigencia === null} salvando={salvando} aviso={aviso} tipo="button" aoSalvar={() => void salvar()} />
-      </div>
+      {!soLeitura && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secundario" onClick={() => setOrdem([])} disabled={salvando}>Limpar</Button>
+          <AcoesDoBloco sujo={sujo} forcar={dados.vigencia === null} salvando={salvando} aviso={aviso} tipo="button" aoSalvar={() => void salvar()} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
+import { idsVisiveis, unidadeQueLe } from './heranca.ts';
 import { DadosTurno, EdicaoServico, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
@@ -20,11 +21,17 @@ export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; f
   return { ...t, duracaoMinutos: duracaoMinutos(t.inicio, t.fim), turnosPadrao: turnosPadraoExigidos(t.inicio, t.fim) };
 }
 
-/** Serviços pedidos (da unidade, ou pelos ids), com os turnos na ordem A, B, C. */
-export async function carregarServicos(c: Consulta, filtro: { unidadeId: string } | { ids: string[] }): Promise<Servico[]> {
-  const { rows } = await c.query<LinhaServico>(
-    `select id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente, ativo, fixo from servico where ${'unidadeId' in filtro ? 'unidade_id = $1' : 'id = any($1)'}`,
-    ['unidadeId' in filtro ? filtro.unidadeId : filtro.ids],
+/**
+ * Serviços pedidos (os que a unidade enxerga, ou pelos ids), com os turnos na ordem A, B, C. 6.98.5: a lista da unidade traz os dela e o que desce (`idsVisiveis`); `vista` é a unidade de quem lê e
+ * diz em `herdadoDe` a sigla da dona de cada serviço que não é dela (sem `vista`, nulo).
+ */
+export async function carregarServicos(c: Consulta, filtro: { unidadeId: string } | { ids: string[] }, vista?: string): Promise<Servico[]> {
+  const ids = 'unidadeId' in filtro ? await idsVisiveis(c, 'servico', filtro.unidadeId) : filtro.ids;
+  const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
+  const { rows } = await c.query<LinhaServico & { herdado_de: string | null }>(
+    `select s.id, s.nome, s.tipo, s.operacao, s.rotulo_impressao, s.cor, s.tira_do_expediente, s.ativo, s.fixo, case when $2::uuid is null or s.unidade_id = $2 then null else u.sigla end as herdado_de
+       from servico s join unidade u on u.id = s.unidade_id where s.id = any($1::uuid[])`,
+    [ids, leitora],
   );
   const turnos = rows.length
     ? (
@@ -45,6 +52,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       tiraDoExpediente: s.tira_do_expediente,
       ativo: s.ativo,
       fixo: s.fixo,
+      herdadoDe: s.herdado_de,
       turnos: turnos
         .filter((t) => t.servico_id === s.id)
         .sort((a, b) => ORDEM_LETRAS.indexOf(a.letra) - ORDEM_LETRAS.indexOf(b.letra))
@@ -120,9 +128,14 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
 
   r.get('/servicos/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await doRegistro(c, 'servico', id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarServico(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'servico', id);
+    if (!donaId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarServico(dep.banco, id)), herdadoDe: leitor.herdadoDe });
   });
 
   r.patch('/servicos/:id', async (c) => {

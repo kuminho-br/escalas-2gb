@@ -15,6 +15,7 @@ import {
   type LinhaGuarnicao,
   type VersaoSalva,
 } from 'contratos';
+import { idsVisiveis, unidadeQueLe } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -91,7 +92,8 @@ export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: 
   }
 }
 
-async function carregarFicha(c: Consulta, id: string): Promise<FichaGuarnicao | null> {
+/** `leitorId` (6.98.5): quem lê vê em "Onde é usada" só as escalas da própria unidade, das de cima e das de baixo (não as de uma seção irmã). Sem ele, todas. */
+async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promise<FichaGuarnicao | null> {
   const g = (
     await c.query<{ id: string; nome: string }>(
       'select id, nome from guarnicao where id = $1',
@@ -105,10 +107,12 @@ async function carregarFicha(c: Consulta, id: string): Promise<FichaGuarnicao | 
        from escala_guarnicao eg
        join escala_vinculo_versao v on v.id = eg.versao_id
        join escala e on e.id = v.escala_id
+       join unidade dona on dona.id = e.unidade_id
       where eg.guarnicao_id = $1
+        and ($3::uuid is null or exists (select 1 from unidade l where l.id = $3 and (dona.caminho @> l.caminho or l.caminho @> dona.caminho)))
         and v.vigencia_desde = (select max(v2.vigencia_desde) from escala_vinculo_versao v2 where v2.escala_id = v.escala_id and v2.vigencia_desde <= $2)
       order by e.nome, eg.inicio, eg.fim`,
-    [id, mesParaData(hojeRecife().slice(0, 7))],
+    [id, mesParaData(hojeRecife().slice(0, 7)), leitorId ?? null],
   );
   const usadaEm: FichaGuarnicao['usadaEm'] = [];
   for (const r of rows) {
@@ -213,9 +217,11 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (negado) return negado;
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const { rows } = await dep.banco.query<{ id: string; nome: string }>(
-      'select id, nome from guarnicao where unidade_id = $1',
-      [u],
+    // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
+    const visiveis = await idsVisiveis(dep.banco, 'guarnicao', u, mes);
+    const { rows } = await dep.banco.query<{ id: string; nome: string; herdado_de: string | null }>(
+      'select g.id, g.nome, case when g.unidade_id = $2 then null else un.sigla end as herdado_de from guarnicao g join unidade un on un.id = g.unidade_id where g.id = any($1::uuid[])',
+      [visiveis, u],
     );
     const versoes = await versoesDasGuarnicoes(dep.banco, rows.map((g) => g.id));
     const linhas: LinhaGuarnicao[] = rows.map((g) => {
@@ -231,6 +237,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         minimo: v ? v.composicao.reduce((s, x) => s + x.minimo, 0) : 0,
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
+        herdadoDe: g.herdado_de,
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));
@@ -266,9 +273,14 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
 
   r.get('/guarnicoes/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await daGuarnicao(c, id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarFicha(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    if (!donaId) return c.json({ erro: 'Guarnição não encontrada.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {

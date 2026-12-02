@@ -60,9 +60,11 @@ function EscalaDoMes() {
   // a escala de rodada de cotas (a dos oficiais) é montada na Escala dos oficiais: não aparece aqui
   const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala') ?? [];
   const ativas = daPreEscala.filter((e) => e.ativa);
-  // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos); sem ela, a primeira ativa. `?escala=` vence sempre
-  const doOrdinario = ativas.find((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
-  const escalaId = busca.escala ?? doOrdinario?.id ?? ativas[0]?.id;
+  // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos), a da própria unidade antes da de cima; sem ela, a primeira ativa.
+  // `?escala=` vence quando está na lista desta unidade (6.98.5); um endereço de outra unidade abre a escala padrão
+  const comPronto = ativas.filter((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
+  const doOrdinario = comPronto.find((e) => !e.herdadoDe) ?? comPronto[0];
+  const escalaId = daPreEscala.find((e) => e.id === busca.escala)?.id ?? doOrdinario?.id ?? ativas[0]?.id;
   // o mês lembrado é lido uma vez, ao abrir a tela (outra aba que grave outro mês não muda o mês desta no meio do trabalho)
   const [lembradoAoAbrir] = useState(mesLembrado);
   const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();

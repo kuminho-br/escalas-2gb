@@ -63,6 +63,7 @@ export function ServicosDaEscala({ escala, unidadeId }: { escala: Escala; unidad
           <li key={s.id} className="flex items-center gap-2 rounded-lg border border-linha px-3 py-1.5 text-sm">
             <QuadradoDaCor cor={s.cor} />
             <Link to="/servicos/$id" params={{ id: s.id }} className="font-medium text-vinho hover:underline">{s.nome}</Link>
+            {!escala.herdadoDe && (
             <span className="ml-auto flex gap-1">
               <Button type="button" size="icon" variant="discreto" aria-label={`Subir ${s.nome}`} disabled={i === 0} onClick={() => mover(i, -1)}>
                 <ArrowUp aria-hidden />
@@ -74,10 +75,12 @@ export function ServicosDaEscala({ escala, unidadeId }: { escala: Escala; unidad
                 Remover
               </Button>
             </span>
+            )}
           </li>
         ))}
       </ol>
       {itens.length === 0 && <p className="text-sm text-apagado">Nenhum serviço ainda.</p>}
+      {!escala.herdadoDe && (
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {fora.length > 0 && (
           <span className="inline-flex items-center gap-2">
@@ -101,6 +104,7 @@ export function ServicosDaEscala({ escala, unidadeId }: { escala: Escala; unidad
         )}
         <AcoesDoBloco salvando={salvando} sujo={sujo} aviso={aviso} tipo="button" rotulo="Salvar serviços" aoSalvar={() => void salvar()} />
       </div>
+      )}
     </Secao>
   );
 }

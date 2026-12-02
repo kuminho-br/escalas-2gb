@@ -53,6 +53,8 @@ export type DadosTurno = z.infer<typeof DadosTurno>;
 export type TurnoSalvo = { id: string; letra: LetraTurno; inicio: string; fim: string; duracaoMinutos: number; turnosPadrao: TurnoPadrao[] };
 
 export type Servico = {
+  /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
+  herdadoDe?: string | null;
   id: string;
   nome: string;
   tipo: TipoServico;

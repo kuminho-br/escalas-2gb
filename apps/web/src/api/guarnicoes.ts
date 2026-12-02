@@ -5,7 +5,9 @@ import { pedir } from './cliente';
 export const consultaGuarnicoes = (unidadeId: string, mes: string) =>
   queryOptions({ queryKey: ['guarnicoes', unidadeId, mes], queryFn: () => pedir<LinhaGuarnicao[]>('GET', `/api/unidades/${unidadeId}/guarnicoes?mes=${mes}`) });
 
-export const consultaGuarnicao = (id: string) => queryOptions({ queryKey: ['guarnicao', id], queryFn: () => pedir<FichaGuarnicao>('GET', `/api/guarnicoes/${id}`) });
+/** 6.98.5: a ficha se lê pela unidade de trabalho (a de uma unidade de cima abre só para leitura). */
+export const consultaGuarnicao = (id: string, unidadeId: string) =>
+  queryOptions({ queryKey: ['guarnicao', id, unidadeId], queryFn: () => pedir<FichaGuarnicao>('GET', `/api/guarnicoes/${id}?unidade=${unidadeId}`) });
 
 export const consultaFuncoes = (unidadeId: string) =>
   queryOptions({ queryKey: ['funcoes', unidadeId], queryFn: () => pedir<Funcao[]>('GET', `/api/unidades/${unidadeId}/funcoes`), staleTime: 300_000 });

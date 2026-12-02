@@ -4,7 +4,9 @@ import { pedir } from './cliente';
 
 export const consultaServicos = (unidadeId: string) =>
   queryOptions({ queryKey: ['servicos', unidadeId], queryFn: () => pedir<Servico[]>('GET', `/api/unidades/${unidadeId}/servicos`) });
-export const consultaServico = (id: string) => queryOptions({ queryKey: ['servico', id], queryFn: () => pedir<Servico>('GET', `/api/servicos/${id}`) });
+/** 6.98.5: a ficha se lê pela unidade de trabalho (a de uma unidade de cima abre só para leitura). */
+export const consultaServico = (id: string, unidadeId: string) =>
+  queryOptions({ queryKey: ['servico', id, unidadeId], queryFn: () => pedir<Servico>('GET', `/api/servicos/${id}?unidade=${unidadeId}`) });
 
 export const criarServico = (unidadeId: string, d: NovoServico) => pedir<Servico>('POST', `/api/unidades/${unidadeId}/servicos`, d);
 export const editarServico = (id: string, d: EdicaoServico) => pedir<Servico>('PATCH', `/api/servicos/${id}`, d);

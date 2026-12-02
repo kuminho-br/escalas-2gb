@@ -1,0 +1,22 @@
+import { CornerDownRight } from 'lucide-react';
+
+/** A marca do cadastro que vem de uma unidade de cima (6.98.5), com o mesmo desenho da marca das equipes. */
+export function MarcaDeHerdado({ sigla }: { sigla: string }) {
+  return (
+    <span className="rounded bg-passa px-1.5 text-apoio text-apagado">
+      <span aria-hidden>{`de ${sigla}`}</span>
+      <span className="sr-only">{`cadastrado em ${sigla}; só a unidade dona muda`}</span>
+    </span>
+  );
+}
+
+/** O aviso no alto da ficha herdada (6.98.5): diz de quem é o cadastro. Na ficha própria (sem sigla), não mostra nada. */
+export function AvisoDeHerdado({ sigla }: { sigla: string | null | undefined }) {
+  if (!sigla) return null;
+  return (
+    <p role="status" className="mt-2 flex items-center gap-2 rounded-md bg-passa px-3 py-2 text-corpo text-tinta">
+      <CornerDownRight aria-hidden className="size-4 shrink-0 text-apagado" />
+      {`Cadastrado em ${sigla}. Só quem cuida de ${sigla} muda.`}
+    </p>
+  );
+}
