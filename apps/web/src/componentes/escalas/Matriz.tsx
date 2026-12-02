@@ -1,3 +1,4 @@
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { mesPorExtenso, textoFaixa, type Escala, type VinculosDaEscala } from 'contratos';
@@ -26,7 +27,10 @@ export function Matriz({ escala, unidadeId }: { escala: Escala; unidadeId: strin
   return (
     <Secao titulo="Guarnições por turno">
       {escala.vinculos.length > 1 && <LinhaDoTempo vigencias={escala.vinculos.map((v) => v.vigencia)} escolhida={versao?.vigencia} aoEscolher={(v) => { if (podeDescartar('matriz')) setEscolhida(v); }} />}
-      <Editor key={versao?.vigencia ?? 'nova'} escala={escala} unidadeId={unidadeId} versao={versao} aoSalvar={setEscolhida} />
+      {/* a linha do tempo só olha: fica fora da área travada (6.98.2) */}
+      <AreaTravada assunto="escalas" unidadeId={unidadeId}>
+        <Editor key={versao?.vigencia ?? 'nova'} escala={escala} unidadeId={unidadeId} versao={versao} aoSalvar={setEscolhida} />
+      </AreaTravada>
     </Secao>
   );
 }

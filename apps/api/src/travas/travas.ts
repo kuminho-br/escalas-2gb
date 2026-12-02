@@ -9,6 +9,18 @@ import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 
+/**
+ * Os assuntos que cada importação por planilha grava (a rota `/importacao/:cadastro`): a trava de qualquer um deles a recusa. O Pecúlio não é configuração e não está aqui. A importação das
+ * configurações pode trazer o ciclo do Pronto, por isso vale também a trava de Equipes.
+ */
+export const ASSUNTOS_DA_IMPORTACAO: Record<string, AssuntoDaConfiguracao[]> = {
+  'servicos-escalas': ['servicos', 'escalas'],
+  guarnicoes: ['guarnicoes', 'funcoes'],
+  configuracoes: ['regras', 'equipes'],
+  feriados: ['feriados'],
+  cotas: ['cotas'],
+};
+
 export const MSG_SO_O_GESTOR_TRAVA = 'Só o gestor trava a configuração.';
 const MSG_JA_TRAVADO = 'Este assunto já está travado nesta unidade.';
 const MSG_NAO_TRAVADO = 'Este assunto não está travado nesta unidade.';

@@ -41,9 +41,9 @@ function Ficha() {
         <AreaTravada assunto="escalas" unidadeId={eu.unidade.id}>
         <Identificacao key={`i-${e.id}`} e={e} />
         <ServicosDaEscala key={`s-${e.id}`} escala={e} unidadeId={eu.unidade.id} />
+        </AreaTravada>
         {/* a matriz mantém as marcações pendentes quando os serviços mudam: só a ficha entra na key */}
         <Matriz key={`m-${e.id}`} escala={e} unidadeId={eu.unidade.id} />
-        </AreaTravada>
       </FichaPainel>
     </ProvedorDePendencias>
   );

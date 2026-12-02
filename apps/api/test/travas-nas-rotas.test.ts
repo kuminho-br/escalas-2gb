@@ -153,4 +153,30 @@ describe('as rotas que gravam um assunto recusam a trava de cima', () => {
       for (const a of ASSUNTOS) await tirar(a);
     }
   });
+
+  // a importação por planilha grava os mesmos cadastros: a trava do assunto a recusa também (revisão final)
+  it.each([
+    ['servicos-escalas', 'servicos'], ['servicos-escalas', 'escalas'], ['guarnicoes', 'guarnicoes'], ['guarnicoes', 'funcoes'],
+    ['configuracoes', 'regras'], ['feriados', 'feriados'], ['cotas', 'cotas'],
+  ])('a importação %s é recusada com %s travado, e segue livre com outro assunto travado', async (cadastro, assunto) => {
+    const importar = () => api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/importacao/${cadastro}`, {});
+    await travar(assunto);
+    try {
+      const r = await importar();
+      expect([r.status, await travado(r)]).toEqual([409, 'Travado por 2º GB.']);
+    } finally {
+      await tirar(assunto);
+    }
+    const livre = await importar();
+    expect(await travado(livre)).not.toMatch(/Travado por/);
+  });
+
+  it('a importação do Pecúlio não tem trava de configuração', async () => {
+    for (const a of ASSUNTOS) await travar(a);
+    try {
+      expect(await travado(await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/importacao/peculio`, {}))).not.toMatch(/Travado por/);
+    } finally {
+      for (const a of ASSUNTOS) await tirar(a);
+    }
+  });
 });

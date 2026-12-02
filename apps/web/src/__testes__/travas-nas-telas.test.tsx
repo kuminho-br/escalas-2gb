@@ -1,5 +1,5 @@
 import { ASSUNTOS_DA_CONFIGURACAO, type AssuntoDaConfiguracao, type Parametro, type TravaDoAssunto } from 'contratos';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
@@ -56,5 +56,20 @@ describe('as telas dos assuntos da configuração com a trava de cima (6.98.2)',
     abrirCom(CASOS[1]!, 'servicos');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Nova escala' })).toBeInTheDocument());
     expect(screen.queryByText(/Travado por/)).toBeNull();
+  });
+
+  it('na ficha de guarnição travada, a linha do tempo das versões segue clicável (só olha) e os campos da versão ficam desabilitados', async () => {
+    const versao = (vigencia: string) => ({ vigencia, viatura: 'ABT-01', tipoViatura: 'Auto Bomba', prioridade: 1, ativa: true, composicao: [{ funcaoId: 'f-comb', funcao: 'Combatente', minimo: 1, maximo: 3, cnhExigida: null }] });
+    simularApi({
+      '/api/eu': { status: 200, corpo: GESTOR },
+      'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas('guarnicoes') },
+      'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [] },
+      'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [{ id: 'f-comb', nome: 'Combatente', unidadeSigla: '1ª SB', herdada: false }] },
+      'GET /api/guarnicoes/g1': { status: 200, corpo: { id: 'g1', nome: 'Auto Bomba 1', desativadaAPartirDe: null, versoes: [versao('2099-01'), versao('2026-01')], usadaEm: [] } },
+    });
+    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    const linhaDoTempo = await screen.findByRole('list', { name: 'Versões por vigência' });
+    for (const b of within(linhaDoTempo).getAllByRole('button')) expect(b).toBeEnabled();
+    expect(await screen.findByLabelText('Função 1')).toBeDisabled();
   });
 });

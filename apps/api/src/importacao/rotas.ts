@@ -8,6 +8,7 @@ import { CADASTRO, exigirPapel, exigirPeculioDaUnidade, exigirSessao, podeNoAssu
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
+import { ASSUNTOS_DA_IMPORTACAO, exigirSemTrava } from '../travas/travas.ts';
 import { planilhaDasLinhasComProblema } from './linhas-com-problema.ts';
 import { gerarModelo } from './modelo.ts';
 import { lerPlanilha, type Aba } from './planilha.ts';
@@ -52,6 +53,12 @@ export function rotasImportacao(dep: { banco: Banco; auth: Auth }, importadores:
     const negado = await portaDaUnidade(c, unidadeId, imp);
     if (negado) return negado;
     if (!imp) return c.json({ erro: 'Importação desconhecida.' }, 404);
+    // o assunto travado por uma unidade de cima (6.98.2) não se importa: o 409 vem antes de ler o arquivo
+    const cadastro = c.req.param('cadastro');
+    for (const assunto of Object.hasOwn(ASSUNTOS_DA_IMPORTACAO, cadastro) ? ASSUNTOS_DA_IMPORTACAO[cadastro]! : []) {
+      const travado = await exigirSemTrava(c, unidadeId, assunto);
+      if (travado) return travado;
+    }
     // o Pecúlio é de quem cuida dele: o 403 vem antes de ler o arquivo, e nada aparece na prévia
     const naoEDono = imp.exigeDonoDoPeculio ? await exigirPeculioDaUnidade(c, unidadeId) : null;
     if (naoEDono) return naoEDono;

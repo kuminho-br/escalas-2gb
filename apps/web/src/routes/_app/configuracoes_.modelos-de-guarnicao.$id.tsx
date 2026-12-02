@@ -76,9 +76,9 @@ function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string 
       {/* key: ao trocar de guarnição, os formulários começam do zero */}
       <AreaTravada assunto="guarnicoes" unidadeId={unidadeId}>
       <Identificacao key={`i-${ficha.id}`} ficha={ficha} />
+      </AreaTravada>
       {/* as versões entram na key: desativar, reativar ou salvar recarrega o editor com o que foi gravado */}
       <Versoes key={`v-${ficha.id}-${ficha.versoes.map((v) => `${v.vigencia}:${v.ativa}`).join(',')}`} ficha={ficha} unidadeId={unidadeId} escolhida={escolhida} aoEscolher={setEscolhida} />
-      </AreaTravada>
       <UsadaEm ficha={ficha} />
     </FichaPainel>
   );
