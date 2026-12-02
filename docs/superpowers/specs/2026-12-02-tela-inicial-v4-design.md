@@ -67,6 +67,8 @@ Para a PLANEJAMENTO registrar em `docs/decisoes.md`.
 18. **O quadro que encolhe ao rolar (6.42):** sai.
 19. **O detalhe do primeiro serviço (`SeuProximoServico`, 6.55):** sai.
 20. **Publicações e missões cadastradas:** passam pela CONCEPÇÃO antes do plano.
+21. **A busca da primeira entrega:** acha militares (o Pecúlio Digital) e módulos; escalas, documentos e as últimas pesquisas vêm com a busca unificada.
+22. **"Tudo funcionando":** um teste simples de que o sistema responde, com "Instabilidade" em âmbar quando falhar.
 
 ## Abordagens consideradas
 
@@ -142,7 +144,7 @@ Não tem lupa. O sino com o número de novidades aparece no mockup, mas não foi
 
 **A busca**
 
-O que ela encontra na primeira entrega é uma pergunta em aberto (ver Perguntas em aberto, 2). Para quem não tem nível de acesso, ela busca só o que a pessoa já pode ver.
+Na primeira entrega ela acha militares e módulos (decisão 21). Para quem não tem nível de acesso, ela busca só o que a pessoa já pode ver.
 
 **A animação do login**
 
@@ -318,7 +320,7 @@ Fica na coluna da direita, abaixo das missões. O título é "Publicações". Pa
   - "Ver no mapa".
 - **"Telefones de emergência":** 193 Bombeiros (em vermelho), 192 SAMU, 190 Polícia Militar e 199 Defesa Civil. São números nacionais, fixos no código **(proposta da DESIGN)**.
 - **"O sistema":**
-  - a luz e "Tudo funcionando" (a fonte é uma pergunta em aberto, a 3);
+  - a luz e "Tudo funcionando" (decisão 22);
   - "Versão 6.98, de 1/12/2026", que vem do deploy;
   - a chave "Som e vibração" (item 13);
   - os links "O que há de novo", "Ajuda" e "Laboratório".
@@ -386,8 +388,8 @@ Esta é a estrutura que as telas pedem. Publicações e missões são entidades 
 ## Dependências
 
 - **A Entrada (login):** o pouso passa do quadro de 3:1 para o quadro da foto da versão 4, de cerca de 2:1, e a ordem do que entra depois muda. Ver o item 3.
-- **O mapa:** precisa de um fornecedor de mapa. Ver Perguntas em aberto, 4.
-- **A busca unificada:** ver Perguntas em aberto, 2.
+- **O mapa:** precisa de um fornecedor de mapa. Ver Perguntas em aberto, 2.
+- **A busca unificada:** a primeira entrega acha militares e módulos (decisão 21).
 - **As fotos dos módulos:** pendência do usuário. Sem foto, vale o símbolo.
 
 ## Sugestão de fatiamento
@@ -418,9 +420,7 @@ Para a PLANEJAMENTO decidir:
 Para o usuário, antes ou durante o plano:
 
 1. **O sino de novidades no cabeçalho:** está no mockup desde as primeiras propostas, mas nunca foi decidido. A DESIGN propõe deixar para depois.
-2. **A busca na primeira entrega:** o que ela encontra? A DESIGN propõe começar por militares (o Pecúlio Digital), módulos e links úteis, e deixar escalas e documentos para depois.
-3. **"Tudo funcionando":** de onde vem? A DESIGN propõe um teste simples de saúde da API, com "Instabilidade" em âmbar quando falhar.
-4. **O fornecedor do mapa:** a DESIGN sugere o OpenStreetMap, sem chave. A escolha é do plano.
+2. **O fornecedor do mapa:** a DESIGN sugere o OpenStreetMap, sem chave. A escolha é do plano.
 
 ## Critérios de aceite
 
