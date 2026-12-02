@@ -1,5 +1,5 @@
 // A tela inicial, versão 4: seis propostas no tema escuro. window.InicioV4.montar(raiz, prop, perfil): prop 'a' a 'f'; perfil 'escalante' ou 'militar'.
-// A F é a E com o game feel: o carimbo da missão, o peso do botão, a volta do módulo, a carga (mangueira ou faixa), a placa acesa e o som.
+// A F é a E com o game feel: o carimbo da missão, o peso do botão, a volta do módulo, a carga (a faixa refletiva), a placa acesa e o som.
 // Nomes, números e avisos são de exemplo; o dia é terça, 1/12/2026, às 21h14.
 (function () {
   'use strict';
@@ -221,67 +221,10 @@
   function chaveSom() { return '<button type="button" class="f-chave" role="switch" aria-checked="' + SOM.ligado + '" data-som><span class="trilho" aria-hidden="true"><i></i></span>Som e vibração</button>'; }
   function alternarSom() { SOM.ligado = !SOM.ligado; document.querySelectorAll('[data-som]').forEach(function (b) { b.setAttribute('aria-checked', String(SOM.ligado)); }); tocar('encaixe'); }
 
-  // as peças da mangueira, desenhadas uma vez só: a junta de engate rápido, o esguicho regulável e a alavanca dele
-  function pecasDaMangueira() {
-    if (document.getElementById('f-pecas')) return;
-    var alu = function (id, a) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + a.map(function (p) { return '<stop offset="' + p[0] + '" stop-color="' + p[1] + '"/>'; }).join('') + '</linearGradient>'; };
-    var d = document.createElement('div');
-    d.innerHTML = '<svg id="f-pecas" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
-      alu('f-alu', [[0, '#545c65'], [.1, '#aab2ba'], [.24, '#f3f5f7'], [.4, '#c3c9cf'], [.62, '#8c959e'], [.84, '#565e67'], [1, '#2b3035']]) +
-      alu('f-alu2', [[0, '#3f464e'], [.3, '#b9c0c7'], [.6, '#7d8690'], [1, '#30363c']]) +
-      alu('f-verm', [[0, '#5a0e0a'], [.22, '#e2493b'], [.5, '#b3261e'], [1, '#5e100c']]) +
-      alu('f-borr', [[0, '#08090a'], [.22, '#41464d'], [.5, '#1c1f22'], [1, '#060708']]) +
-      '<linearGradient id="f-jato" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4fbff" stop-opacity=".95"/><stop offset=".5" stop-color="#cfe9fb" stop-opacity=".45"/><stop offset="1" stop-color="#cfe9fb" stop-opacity="0"/></linearGradient>' +
-      // a junta de engate rápido (de lado): as garras, a borracha de vedação, o anel e a espiga com a abraçadeira
-      '<symbol id="f-junta" viewBox="0 0 60 64">' +
-        '<rect x="36" y="7" width="24" height="50" rx="2" fill="url(#f-alu)"/>' +
-        '<path d="M42 7v50M48 7v50M54 7v50" stroke="#4a5159" stroke-width="1.6"/><path d="M43.4 7v50M49.4 7v50M55.4 7v50" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>' +
-        '<rect x="7" y="2" width="31" height="60" rx="3.5" fill="url(#f-alu)"/>' +
-        '<path d="M22 2v60" stroke="#3d444b" stroke-width="2"/><path d="M23.5 2v60" stroke="#fff" stroke-opacity=".4"/>' +
-        '<rect x="3" y="14" width="6" height="36" fill="#141618"/>' +
-        '<path d="M0 4.5Q0 1 3.5 1H12v13H5.5L0 9z" fill="url(#f-alu2)"/><path d="M0 59.5Q0 63 3.5 63H12V50H5.5L0 55z" fill="url(#f-alu2)"/>' +
-      '</symbol>' +
-      // o esguicho regulável: o giratório, o corpo com a lupa gravada, o anel vermelho, o protetor de borracha e a ponta
-      '<symbol id="f-esguicho" viewBox="0 0 140 64">' +
-        '<rect x="0" y="6" width="17" height="52" rx="2" fill="url(#f-alu)"/>' +
-        '<path d="M3 6v52M6 6v52M9 6v52M12 6v52M15 6v52" stroke="#2b3035" stroke-opacity=".45" stroke-width=".9"/>' +
-        '<path d="M17 10L74 14V50L17 54Z" fill="url(#f-alu)"/>' +
-        '<circle cx="42" cy="30.5" r="6.2" fill="none" stroke="#3a4148" stroke-width="2.2"/><path d="M46.6 35.2l5 5" stroke="#3a4148" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<rect x="60" y="13" width="15" height="38" fill="url(#f-verm)"/>' +
-        '<rect x="74" y="4" width="54" height="56" rx="9" fill="url(#f-borr)"/>' +
-        '<path d="M80 7v50M86 6v52M92 6v52M98 6v52M104 6v52M110 6v52M116 6v52M122 7v50" stroke="#fff" stroke-opacity=".11" stroke-width="2.4"/>' +
-        '<rect x="127" y="16" width="9" height="32" rx="3" fill="url(#f-alu)"/><ellipse cx="136" cy="32" rx="2" ry="9" fill="#202428"/>' +
-      '</symbol>' +
-      '<symbol id="f-alavanca" viewBox="0 0 140 64" overflow="visible"><path d="M30.5 15.5L38.6 2.6Q40.2 0 43.4 0H90Q94 0 94 4V8.5H87.5V6.2H45L36.6 19Z" fill="url(#f-verm)"/><circle cx="34" cy="14" r="5" fill="url(#f-alu2)" stroke="#2b3035" stroke-width=".8"/></symbol>' +
-      '</defs></svg>';
-    document.body.appendChild(d.firstChild);
-  }
-  function pecaSVG(id, cls) { return '<svg class="' + cls + '" aria-hidden="true" focusable="false"><use href="#' + id + '"/></svg>'; }
-  function esguichoSVG() { return '<svg class="esg" viewBox="0 0 140 64" aria-hidden="true" focusable="false"><use href="#f-esguicho"/><use class="alav" href="#f-alavanca"/></svg>'; }
-  var JATO = '<svg class="jato" viewBox="0 0 160 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26L160 0V64L0 38Z" fill="url(#f-jato)"/><g fill="#e8f6ff"><circle cx="58" cy="17" r="1.6"/><circle cx="92" cy="49" r="2"/><circle cx="120" cy="12" r="1.4"/><circle cx="134" cy="44" r="2.2"/><circle cx="76" cy="40" r="1.2"/></g></svg>';
-
-  // a busca da F é a própria mangueira: a junta à esquerda, a lona onde se digita, e o esguicho, que é o botão de buscar
-  var BUSCA = 'mangueira';
-  function buscaMangueira() {
-    return '<form class="f-busca" role="search" data-busca-m><span class="lona"><svg class="ic" aria-hidden="true"><use href="#t-busca"/></svg>' +
-      '<input type="search" name="q" placeholder="Buscar militar, escala, documento ou sistema" aria-label="Buscar militar, escala, documento ou sistema" autocomplete="off">' +
-      '<span class="impresso" aria-hidden="true">CBMPE&#8195;38 mm</span></span>' +
-      '<button type="submit" class="bocal" aria-label="Buscar" title="Buscar (Enter)">' + esguichoSVG() + JATO + '</button>' + pecaSVG('f-junta', 'jt') + '</form>' +
-      '<p class="f-busca-msg" role="status"></p>';
-  }
-  function dispararBusca(raiz, f) {   // a água corre pela lona, a alavanca abre e o esguicho solta o jato
-    var q = f.q.value.trim(), msg = f.parentNode.querySelector('.f-busca-msg');
-    f.classList.remove('jorra'); void f.offsetWidth; f.classList.add('jorra'); tocar('encaixe');
-    clearTimeout(f._t); f._t = setTimeout(function () { f.classList.remove('jorra'); }, 1300);
-    if (msg) msg.textContent = q ? 'No sistema, aqui abririam os resultados de "' + q + '".' : 'Digite o que procura: um militar, uma escala, um documento ou um sistema.';
-  }
-
-  // a carga ao entrar no módulo: duas versões para escolher
-  var CARGA = 'mangueira';
-  function cargaHTML(tipo) {
-    return tipo === 'faixa' ? '<span class="f-faixa" aria-hidden="true"><i></i></span>'
-      : '<span class="f-mang" aria-hidden="true">' + pecaSVG('f-junta', 'jt') + '<span class="chata"><i class="cheia"></i></span>' + esguichoSVG() + JATO + '</span>';
-  }
+  // a carga das telas: a faixa refletiva que acende (decisão de 02/12)
+  var CARGA_F = '<span class="f-faixa" aria-hidden="true"><i></i></span>';
+  // F: a foto do combate é a do fim da animação do login; os módulos trocam de foto para ela não se repetir
+  var ARTE_F = { instr: ['quartel', '50% 15%'], grade: ['quartel', '78% 62%'] };
 
   function iconeLink(l) { return l.img ? '<img class="img" src="' + l.img + '" alt="">' : l.ini ? '<span class="ini" style="--c:' + l.cor + '">' + l.ini + '</span>' : ic(l.ic); }
   function tamanhos(perfil, uso) {   // ordena pelos acessos: o primeiro fica grande (2×2), os dois seguintes, largos (2×1)
@@ -294,7 +237,7 @@
   function propostaE(perfil, est, F) {
     var esc = perfil === 'escalante', uso = est.uso[perfil];
     var mosaico = tamanhos(perfil, uso).map(function (x) {
-      var m = x.m, nome = NOME_E[m.id] ? NOME_E[m.id][0] : m.nome, sit = NOME_E[m.id] ? NOME_E[m.id][1] : m.sit, a = ARTE_E[m.id], est2 = a ? ' style="--foto:' + FOTOD[a[0]] + ';--pos:' + a[1] + '"' : '';
+      var m = x.m, nome = NOME_E[m.id] ? NOME_E[m.id][0] : m.nome, sit = NOME_E[m.id] ? NOME_E[m.id][1] : m.sit, a = (F ? ARTE_F : ARTE_E)[m.id], est2 = a ? ' style="--foto:' + FOTOD[a[0]] + ';--pos:' + a[1] + '"' : '';
       return '<a class="d-tile ' + x.cls + (a || x.lab ? '' : ' sem-foto') + '" href="#tela" data-mod="' + m.id + '"' + est2 + (x.lab ? '' : ' title="' + x.u + ' acessos seus nos últimos 30 dias"') + '><span class="arte">' + ic(m.id) +
         (a || x.lab ? '' : '<svg class="marca-dagua" aria-hidden="true"><use href="#t-' + m.id + '"/></svg>') + (x.tag ? '<span class="tag">' + x.tag + '</span>' : '') + '<b>' + nome + '</b><small>' + sit + '</small></span>' + (m.n ? '<span class="n">' + m.n + '</span>' : '') + '</a>'; }).join('');
     var todas = F ? est.missoes[perfil] : MISSOES_E[perfil], missoes = todas.filter(function (x) { return !x.feita; }), cumprida = CUMPRIDA_E[perfil];
@@ -312,9 +255,9 @@
       return '<button type="button" class="e-pub' + (i === 0 ? ' destaque' : '') + '" data-pub="' + p.id + '">' + (i === 0 ? '<span class="img" style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"></span>' : '') +
         (p.nova ? '<span class="nova">Nova</span>' : '') + '<b>' + p.t + '</b><small class="r">' + p.r + '</small><small class="q">' + p.q + ', ' + p.d.slice(0, -5) + '<span class="e-anexo">' + ic(p.anexo.ic === 'doc' ? 'anexo' : 'link') + (p.anexo.ic === 'doc' ? 'Documento' : 'Link') + '</span></small></button>'; }).join('');
     return topo(true) +
-      '<section class="e-hero" aria-label="Boas-vindas"><div class="e-saud"><h1>Boa noite, CB ALMEIDA</h1><p class="data">Terça-feira, 1 de dezembro de 2026 · 1ª SB</p></div>' +
-        '<div class="e-procura">' + (F && BUSCA === 'mangueira' ? buscaMangueira() : '<div class="d-busca" role="search">' + ic('busca') + '<span>Buscar militar, escala, documento ou sistema</span><kbd>Ctrl K</kbd></div>') +
-          '<div class="e-recentes"><span>' + ic('relogio') + 'Últimas pesquisas</span><a href="#tela">Telefone do 1º SGT FALCÃO</a><a href="#tela">Escala de dezembro</a><a href="#tela">SEI</a><a href="#tela">ABT-014</a></div></div>' +
+      '<section class="e-hero' + (F ? ' f-hero' : '') + '" aria-label="Boas-vindas">' + (F ? '<div class="f-foto">' : '') + '<div class="e-saud"><h1>Boa noite, CB ALMEIDA</h1><p class="data">Terça-feira, 1 de dezembro de 2026 · 1ª SB</p></div>' +
+        '<div class="e-procura"><div class="d-busca" role="search">' + ic('busca') + '<span>Buscar militar, escala, documento ou sistema</span><kbd>Ctrl K</kbd></div>' +
+          '<div class="e-recentes"><span>' + ic('relogio') + 'Últimas pesquisas</span><a href="#tela">Telefone do 1º SGT FALCÃO</a><a href="#tela">Escala de dezembro</a><a href="#tela">SEI</a><a href="#tela">ABT-014</a></div></div>' + (F ? '</div>' : '') +
         '<aside class="a-avisos" aria-label="Avisos"><header><h2>Avisos</h2><span class="n">' + AVISOS.length + '</span>' + (esc ? '<a href="#tela">Novo aviso</a>' : '') + '</header>' +
           AVISOS.map(function (a) { return '<div class="a-aviso' + (a.fixo ? ' fixo' : '') + '"><b>' + a.t + '</b><p>' + a.p + '</p><small>' + a.q + '</small></div>'; }).join('') + '</aside></section>' +
       '<section class="e-faixa" aria-labelledby="es"><header class="e-cab"><h2 id="es">Seus próximos serviços</h2><span class="fio"></span><a class="acao" href="#tela">Ver a minha escala</a></header>' +
@@ -465,7 +408,7 @@
     e.style.cssText = tile.getAttribute('style') || '';
     e.style.left = (r.left - b.left) + 'px'; e.style.top = (r.top - b.top + raiz.scrollTop) + 'px'; e.style.width = r.width + 'px'; e.style.height = r.height + 'px';
     e.innerHTML = (ehE(raiz) && e.classList.contains('sem-foto') ? '<svg class="e-marca" aria-hidden="true"><use href="#t-' + tile.dataset.mod + '"/></svg>' : '') + '<div class="miolo"><small>Entrando em</small><b>' + nome + '</b>' +
-      (F ? cargaHTML(CARGA) : '<span class="d-carga"><i></i></span>') + '<button type="button" class="voltar-fase" data-voltar-fase>Voltar à tela inicial</button></div>';
+      (F ? CARGA_F : '<span class="d-carga"><i></i></span>') + '<button type="button" class="voltar-fase" data-voltar-fase>Voltar à tela inicial</button></div>';
     raiz.appendChild(e); void e.offsetWidth;
     e.style.left = '0px'; e.style.top = a.top + 'px'; e.style.width = raiz.clientWidth + 'px'; e.style.height = a.alto + 'px';
     e.classList.add('cheio'); if (F) tocar('entrar');
@@ -507,7 +450,6 @@
   }
 
   function montar(raiz, prop, perfil) {
-    pecasDaMangueira();
     raiz.className = 'ti' + (prop === 'f' ? ' f' : '');
     var novoE = function () { return { links: LINKS_E.slice(), editando: false, uso: { escalante: Object.assign({}, USO_E.escalante), militar: Object.assign({}, USO_E.militar) } }; };
     var estF = raiz._estF; if (!estF) { estF = raiz._estF = novoE(); estF.ultima = null; estF.missoes = { escalante: MISSOES_E.escalante.map(function (x) { return Object.assign({}, x); }), militar: MISSOES_E.militar.map(function (x) { return Object.assign({}, x); }) }; }
@@ -558,19 +500,8 @@
       var k = e.target.closest(PESO); if (!k || !raiz.contains(k) || k.disabled) return;
       apertar(k); raiz._apertado = k; tocar('clique');
     });
-    raiz.addEventListener('submit', function (e) { var f = e.target.closest('[data-busca-m]'); if (!f) return; e.preventDefault(); dispararBusca(raiz, f); });
     ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { soltar(raiz._apertado); raiz._apertado = null; }); });
   }
-  function amostras(raiz) {   // as duas cargas lado a lado, para escolher
-    pecasDaMangueira();
-    raiz.className = 'ti f';
-    raiz.innerHTML = '<div class="f-amostras"><div><b>Mangueira</b><small>A mangueira chata enche da junta ao esguicho, e o jato sai quando termina.</small>' + cargaHTML('mangueira') + '</div>' +
-      '<div><b>Faixa refletiva</b><small>A faixa da farda acende da esquerda para a direita, com um brilho na ponta.</small>' + cargaHTML('faixa') + '</div><button type="button" data-de-novo>Carregar de novo</button></div>';
-    var ir = function () { raiz.classList.remove('cheio'); void raiz.offsetWidth; raiz.classList.add('cheio'); };
-    raiz.querySelector('[data-de-novo]').addEventListener('click', ir);
-    if (window.IntersectionObserver) { var io = new IntersectionObserver(function (v) { if (v[0].isIntersecting) { ir(); io.disconnect(); } }, { threshold: .6 }); io.observe(raiz); } else ir();
-  }
-
   function encaixe(raiz) {   // o encaixe ao arrastar, da Confecção de escalas: a placa encaixa na vaga com um pequeno quique; na vaga errada, a vaga treme e diz por quê
     var MIL = [{ id: 'nunes', n: '3º SGT NUNES', cnh: 'D' }, { id: 'lima', n: 'CB LIMA', cnh: 'B' }, { id: 'rocha', n: 'SD ROCHA', cnh: 'B' }];
     var VAGAS = [{ id: 'cmt', n: 'Comandante' }, { id: 'mot', n: 'Motorista', pede: 'D' }, { id: 'aux', n: 'Auxiliar' }];
@@ -648,5 +579,5 @@
     });
     desenhar();
   }
-  window.InicioV4 = { montar: montar, amostras: amostras, encaixe: encaixe, carga: function (t) { CARGA = t === 'faixa' ? 'faixa' : 'mangueira'; }, busca: function (t) { BUSCA = t === 'caixa' ? 'caixa' : 'mangueira'; } };
+  window.InicioV4 = { montar: montar, encaixe: encaixe };
 })();
