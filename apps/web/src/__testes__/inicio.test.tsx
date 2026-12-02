@@ -70,9 +70,9 @@ describe('tela inicial', () => {
     expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).not.toHaveTextContent('1ª SB');
     expect(within(nav).getByRole('link', { name: /Pecúlio Geral/ })).toHaveAttribute('href', '/peculio');
     expect(within(nav).getByRole('link', { name: /Pecúlio Geral/ })).toHaveTextContent('Contatos e cadastros');
-    expect(within(nav).getByRole('link', { name: /Estrutura/ })).toHaveAttribute('href', '/estrutura');
-    // a pesquisa não é um atalho: é uma tela do Pecúlio Geral
-    expect(within(nav).queryByRole('link', { name: /^Pesquisar militares/ })).toBeNull();
+    expect(within(nav).getByRole('link', { name: /Árvore hierárquica/ })).toHaveAttribute('href', '/estrutura');
+    // a pesquisa ganhou a carta própria (6.102.1)
+    expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
     expect(within(nav).getByRole('link', { name: /Minha ficha/ })).toHaveAttribute('href', '/minha-ficha');
     const visualizacao = screen.getByText('Visualização de escalas').closest('li')!;
     expect(within(visualizacao).getByRole('link')).toHaveAttribute('href', '/minha-escala');
@@ -82,15 +82,13 @@ describe('tela inicial', () => {
     expect(within(nav).queryByText('Abrir')).toBeNull();
   });
 
-  it('o militar comum vê quatro atalhos de módulo, mais o cartão do Laboratório: Pecúlio Geral (que leva direto à pesquisa), Visualização, Minha ficha e Configurações (Review Focus 5)', async () => {
+  it('o militar comum vê quatro cartas de módulo, mais a do Laboratório: Visualização, Minha ficha, Pecúlio Digital e Configurações (Review Focus 5)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: comum } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
-    expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Pecúlio Geral', 'Visualização de escalas', 'Minha ficha', 'Configurações', 'Laboratório']);
-    const peculio = within(nav).getByRole('link', { name: /Pecúlio Geral/ });
-    expect(peculio).toHaveAttribute('href', '/peculio/pesquisar');
-    expect(peculio).toHaveTextContent('Pesquisar militares');
+    expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Visualização de escalas', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
+    expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
     expect(screen.queryByText('Confecção de escalas')).toBeNull();
   });
 
@@ -168,7 +166,7 @@ describe('tela inicial no Laboratório (6.90)', () => {
     expect(lista).not.toHaveClass('md:grid-cols-3');
   });
 
-  it('fora do Laboratório a tela não tem coluna de ferramentas, e os módulos seguem em três colunas', async () => {
+  it('fora do Laboratório a tela não tem coluna de ferramentas, e os módulos seguem em três colunas (quatro a partir de lg)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/');
     const modulos = await screen.findByRole('navigation', { name: 'Módulos' });

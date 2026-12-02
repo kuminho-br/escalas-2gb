@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
-import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
@@ -11,12 +11,13 @@ import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
-import { ehAdministrador } from '@/api/eu';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
-import { MODULOS, type Modulo } from '@/lib/modulos';
+import { cartasDaInicial, type Carta, type TamanhoDaCarta } from '@/lib/cartas-da-inicial';
+import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import { buscaDaGrade, temBuscaDaGrade, type BuscaDaGrade } from '@/lib/busca-da-grade';
 import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
 import { useTransicao } from '@/lib/transicao-login/armazem';
+import { cn } from '@/lib/utils';
 
 type Busca = BuscaDaGrade & { aviso?: 'outro-papel' | 'laboratorio-encerrado' };
 
@@ -74,32 +75,22 @@ function Inicio() {
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda e as ferramentas em teste à direita, numa coluna mais larga; no celular, uma coluna só, com as
           ferramentas embaixo. Fora do Laboratório, o contêiner não tem grade e a tela é a de sempre */}
       <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : 'contents'}>
-      {/* os módulos, um atalho por módulo que a pessoa pode usar: o nome e uma linha do que está acontecendo nele */}
-      <nav aria-label="Módulos" className="pt-5 pb-8 md:pt-6 md:pb-10">
-        <ul className={emLaboratorio ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 md:grid-cols-3'}>
-          {MODULOS.filter((m) => m.ve(eu)).map((m, i) => (
-            <li key={m.id} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className="cartao-da-chegada flex min-w-0">
-              <Atalho modulo={m} eu={eu} agora={agora} />
-            </li>
-          ))}
-          {/* o Laboratório (6.59): para todo militar com conta; dentro dele o cartão não aparece (já está lá) */}
-          {!emLaboratorio && (
-            <li data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${MODULOS.filter((m) => m.ve(eu)).length * 135}ms` } : undefined} className="cartao-da-chegada flex min-w-0">
-              <CartaoLaboratorio className={`${classeDoAtalho} border-linha bg-superficie text-tinta transition-colors hover:border-encaixe hover:bg-passa motion-reduce:transition-none`} />
-            </li>
-          )}
-          {/* o administrador lê o que as pessoas acharam das ferramentas em teste (6.60): é do real, fora do Laboratório */}
-          {!emLaboratorio && ehAdministrador(eu) && (
-            <li className="flex min-w-0">
-              <Link to="/laboratorio/retornos" className={`${classeDoAtalho} border-linha bg-superficie text-tinta transition-colors hover:border-encaixe hover:bg-passa motion-reduce:transition-none [&>svg]:text-laboratorio`}>
-                <MessageSquareText aria-hidden className="row-span-2 size-[22px] justify-self-center" />
-                <b className="font-cond text-nome leading-5 font-semibold">Retornos do Laboratório</b>
-                <small className="text-apoio leading-[18px] text-apagado md:truncate">O que acharam das ferramentas em teste.</small>
-              </Link>
-            </li>
-          )}
-        </ul>
-      </nav>
+      {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
+      <div className="grid min-w-0 content-start gap-2.5 pt-6 pb-8 md:pb-10">
+        <header className="flex items-center gap-3">
+          <h2 id="titulo-dos-modulos" className="font-cond text-nome font-semibold">Módulos</h2>
+          <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
+        </header>
+        <nav aria-labelledby="titulo-dos-modulos">
+          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && 'md:grid-cols-3 lg:grid-cols-4')}>
+            {cartasDaInicial(eu, emLaboratorio).map((c, i) => (
+              <li key={typeof c.modulo === 'string' ? c.modulo : c.modulo.id} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
+                <CartaDaInicial carta={c} eu={eu} agora={agora} />
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
       {/* dentro do Laboratório: as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
       {emLaboratorio && <div className="md:pt-6"><FerramentasEmTeste /></div>}
       </div>
@@ -120,25 +111,17 @@ function Inicio() {
   );
 }
 
-const classeDoAtalho = 'grid w-full grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2 rounded-controle border px-2.5 py-2 md:min-h-16 md:grid-cols-[36px_minmax(0,1fr)] md:gap-x-3 md:px-3.5 md:py-2.5';
+const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 row-span-2', largo: 'col-span-2', normal: '' };
+/** As cartas com a foto do quartel, e o ponto dela que cada uma mostra. */
+const CORTE_DA_FOTO: Partial<Record<string, string>> = { escalas: '78% 62%', peculio: '22% 45%' };
 
-/** Um atalho: o ícone, o nome do módulo e a linha de situação. O módulo que ainda não existe não é link: fica tracejado, e a situação diz quando chega. */
-function Atalho({ modulo, eu, agora }: { modulo: Modulo; eu: Eu; agora: Date }) {
-  // o cartão das Instruções (6.88) lê do servidor o que há de novo para a pessoa: tem a marca âmbar e, para o adjunto, o contorno vinho
-  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes className={`${classeDoAtalho} border-linha bg-superficie text-tinta transition-colors hover:border-encaixe hover:bg-passa motion-reduce:transition-none`} />;
-  const rota = modulo.rotaDe?.(eu) ?? modulo.rota;
-  const Icone = modulo.icone;
-  const corpo = (
-    <>
-      <Icone aria-hidden className="row-span-2 size-[22px] justify-self-center" />
-      <b className="font-cond text-nome leading-5 font-semibold">{modulo.nome}</b>
-      <small className="text-apoio leading-[18px] text-apagado md:truncate">{modulo.situacao(eu, agora)}</small>
-    </>
-  );
-  if (!rota) return <div className={`${classeDoAtalho} border-dashed border-encaixe text-apagado`}>{corpo}</div>;
-  return (
-    <Link to={rota} className={`${classeDoAtalho} border-linha bg-superficie text-tinta transition-colors hover:border-encaixe hover:bg-passa motion-reduce:transition-none [&>svg]:text-vinho`}>
-      {corpo}
-    </Link>
-  );
+function CartaDaInicial({ carta: { modulo, tamanho }, eu, agora }: { carta: Carta; eu: Eu; agora: Date }) {
+  // o Laboratório (6.59): para todo militar com conta
+  if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} />;
+  // o administrador lê o que as pessoas acharam das ferramentas em teste (6.60)
+  if (modulo === 'retornos') return <CartaDoModulo nome="Retornos do Laboratório" situacao="O que acharam das ferramentas em teste." Icone={MessageSquareText} foto={null} tamanho={tamanho} para="/laboratorio/retornos" />;
+  // a carta das Instruções (6.88) lê do servidor o que há de novo para a pessoa
+  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} />;
+  const corte = CORTE_DA_FOTO[modulo.id];
+  return <CartaDoModulo nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} suaFuncao={modulo.daFuncao} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

@@ -157,7 +157,7 @@ describe('casca', () => {
     abrir('/peculio/militar/m1');
     await screen.findByText('SD ANDRADE');
     const menu = screen.getByRole('navigation', { name: 'Navegação principal' });
-    expect(within(menu).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pesquisar militares', 'Aniversários']);
+    expect(within(menu).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Digital', 'Aniversários']);
     expect(within(menu).queryByText('Militares')).toBeNull();
   });
 

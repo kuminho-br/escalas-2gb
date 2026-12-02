@@ -20,7 +20,7 @@ describe('o Pecúlio e a Consulta de militares (6.26)', () => {
     simularApi({ '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/consulta': { status: 200, corpo: [] } });
     const router = abrir('/consulta');
     const menu = await trilho();
-    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pesquisar militares']);
+    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio Digital']);
     await waitFor(() => expect(router.state.location.pathname).toBe('/peculio/pesquisar'));
   });
 
@@ -45,7 +45,7 @@ describe('o Pecúlio e a Consulta de militares (6.26)', () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/consulta': { status: 200, corpo: [] } });
     abrir('/consulta');
     const menu = await trilho();
-    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pesquisar militares', 'Aniversários']);
-    await waitFor(() => expect(menu.getByRole('link', { name: 'Pesquisar militares' })).toHaveAttribute('aria-current', 'page'));
+    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Digital', 'Aniversários']);
+    await waitFor(() => expect(menu.getByRole('link', { name: 'Pecúlio Digital' })).toHaveAttribute('aria-current', 'page'));
   });
 });

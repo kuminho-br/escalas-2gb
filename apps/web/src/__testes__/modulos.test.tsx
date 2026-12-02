@@ -9,15 +9,15 @@ const quemVe = (eu: EuDaApi) => MODULOS.filter((m) => m.ve({ ...eu, unidade: eu.
 
 describe('os módulos e quem os vê', () => {
   it('o militar comum vê o Pecúlio Geral (só a pesquisa), a Visualização, a Minha ficha e as Configurações', () => {
-    expect(quemVe(COMUM)).toEqual(['peculio', 'visualizacao', 'minha-ficha', 'configuracoes']);
+    expect(quemVe(COMUM)).toEqual(['peculio', 'peculio-digital', 'visualizacao', 'minha-ficha', 'configuracoes']);
   });
 
-  it('o auxiliar, o gestor e o administrador veem os seis', () => {
-    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'estrutura', 'visualizacao', 'minha-ficha', 'configuracoes']);
+  it('o auxiliar, o gestor e o administrador veem os sete', () => {
+    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'peculio-digital', 'estrutura', 'visualizacao', 'minha-ficha', 'configuracoes']);
   });
 
   it('cada módulo tem a sua rota (a Visualização abre em Minha escala, 7.5)', () => {
-    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['instrucoes', '/instrucoes'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
+    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['peculio-digital', '/peculio/pesquisar'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['instrucoes', '/instrucoes'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
   });
 });
 
@@ -72,6 +72,6 @@ describe('o módulo de cada endereço', () => {
   it('o trilho da Confecção tem os blocos de hoje e o do Pecúlio Geral, as três telas (6.50)', () => {
     const nomes = (m: string) => MODULOS.find((x) => x.id === m)!.itens.flat().map((i) => i.nome);
     expect(nomes('escalas')).toEqual(['Grade geral', 'Escala do mês', 'Efetivo por dia', 'Escala dos oficiais', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
-    expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pesquisar militares', 'Aniversários']);
+    expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pecúlio Digital', 'Aniversários']);
   });
 });

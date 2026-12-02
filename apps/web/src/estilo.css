@@ -421,6 +421,25 @@
 .lampada {
   box-shadow: 0 0 8px 2px rgb(255 138 61 / 0.6);
 }
+/* As cartas do mosaico (6.102.1, componentes/inicio/CartaDoModulo.tsx): os cantos chanfrados de 14 px e o anel por dentro deles (o clip-path corta o contorno).
+   O anel é o mesmo recorte com um furo 2 px para dentro. */
+.chanfrado {
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+.anel-chanfrado {
+  clip-path: polygon(evenodd, 14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px, 14px 0, 14.8px 2px, 2px 14.8px, 2px calc(100% - 2px), calc(100% - 14.8px) calc(100% - 2px), calc(100% - 2px) calc(100% - 14.8px), calc(100% - 2px) 2px, 14.8px 2px, 14px 0);
+}
+.veu-vinho {
+  background: linear-gradient(180deg, rgb(142 27 27 / 0.45), rgb(50 6 6 / 0.92));
+  mix-blend-mode: multiply;
+}
+.fundo-sem-foto {
+  background: linear-gradient(160deg, var(--color-casco3), var(--color-superficie));
+}
+.brilho-da-carta {
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.2), transparent);
+  transform: skewX(-18deg);
+}
 .saudacao-sobre-a-foto {
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
 }
