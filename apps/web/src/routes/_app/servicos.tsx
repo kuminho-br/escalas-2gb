@@ -7,7 +7,10 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas } from '@/api/escalas';
 import { atualizarGuarnicoes } from '@/api/guarnicoes';
 import { atualizarServicos, consultaServicos, criarServico } from '@/api/servicos';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
+import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Selecao } from '@/componentes/Selecao';
@@ -30,12 +33,15 @@ function Servicos() {
   const queryClient = useQueryClient();
   const { id } = useParams({ strict: false });
   const [novo, setNovo] = useState(false);
+  const travado = useTravadoPor(eu.unidade.id, 'servicos');
   return (
     <ListaDetalhe
       titulo="Turnos"
       ajuda="turnos"
       temDetalhe={Boolean(id)}
+      aviso={<AvisoDeTrava assunto="servicos" unidadeId={eu.unidade.id} />}
       acoes={
+        travado ? undefined : (
         <>
           <ImportarPlanilha
             cadastro="servicos-escalas"
@@ -52,6 +58,7 @@ function Servicos() {
           </Button>
           {novo && <NovoServicoDialogo unidadeId={eu.unidade.id} aoFechar={() => setNovo(false)} />}
         </>
+        )
       }
       lista={<ListaDeServicos unidadeId={eu.unidade.id} escolhido={id} />}
       detalhe={<Outlet />}
@@ -108,6 +115,7 @@ function ItemServico({ s, escolhido }: { s: Servico; escolhido: boolean }) {
         <span className="font-cond text-base font-semibold">{s.nome}</span>
         <span className="text-xs text-apagado">{s.turnos.map((t) => t.letra).join(' ')}</span>
         {s.fixo && <span className="rounded border border-linha px-1.5 text-xs text-apagado">fixo</span>}
+        <MarcasDoCadastro item={s} />
         {!s.ativo && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativado</span>}
       </Link>
     </li>

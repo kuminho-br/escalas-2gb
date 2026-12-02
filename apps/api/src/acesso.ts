@@ -83,7 +83,8 @@ const VIGENTE_K = 'k.desde <= $3::date and (k.ate is null or k.ate >= $3::date)'
  * O alvo é uma unidade ou um militar (vale a unidade da lotação dele hoje; sem lotação, só o administrador). Nenhum poder reduz o outro, e as competências também se somam entre si.
  * O que é da linha de comando (dar nível de acesso, mexer na estrutura e nas competências) segue com o papel (`temPapel`, `temPapelAcima`).
  */
-export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string): Promise<boolean> {
+/** `papeis`: os níveis de acesso que valem na pergunta (os de cadastro, por padrão; a trava do tema pergunta só pela gestão). */
+export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string, papeis: Papel[] = CADASTRO): Promise<boolean> {
   if (await ehAdministrador(c, usuarioId, hoje)) return true;
   const unidadeAlvo = 'militarId' in alvo ? (UUID.test(alvo.militarId) ? await unidadeAtualDoMilitar(c, alvo.militarId, hoje) : null) : alvo.unidadeId;
   if (!unidadeAlvo || !UUID.test(unidadeAlvo)) return false;
@@ -101,7 +102,7 @@ export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Ass
             )
           )
      ) as ok`,
-    [usuarioId, hoje, hoje, CADASTRO, unidadeAlvo, assunto],
+    [usuarioId, hoje, hoje, papeis, unidadeAlvo, assunto],
   );
   return rows[0]!.ok;
 }
@@ -209,17 +210,18 @@ const SQL_UNIDADE: Record<TabelaComUnidade, string> = {
   funcao: 'select unidade_id from funcao where id = $1',
   guarnicao: 'select unidade_id from guarnicao where id = $1',
   servico: 'select unidade_id from servico where id = $1',
+  // o turno é cadastro: a unidade é a dona do serviço
   turno: 'select s.unidade_id from turno t join servico s on s.id = t.servico_id where t.id = $1',
   escala: 'select unidade_id from escala where id = $1',
   feriado: 'select unidade_id from feriado where id = $1',
   cota: 'select unidade_id from cota where id = $1',
   equipe: 'select unidade_id from equipe where id = $1',
-  // o serviço é da unidade (e a alocação do expediente do Adm não tem escala, 6.40): a unidade vem do serviço
+  // 6.98.3: a alocação e a remoção guardam a unidade em que foram lançadas (a do expediente do Adm, sem escala, é a do serviço)
   permuta: 'select unidade_id from permuta where id = $1',
-  alocacao: 'select s.unidade_id from alocacao a join servico s on s.id = a.servico_id where a.id = $1',
-  remocao: 'select s.unidade_id from remocao r join servico s on s.id = r.servico_id where r.id = $1',
+  alocacao: 'select unidade_id from alocacao where id = $1',
+  remocao: 'select unidade_id from remocao where id = $1',
   acumulo:
-    'select s.unidade_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join servico s on s.id = a.servico_id where x.id = $1',
+    'select a.unidade_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where x.id = $1',
 };
 
 /** Unidade dona de um registro (para conferir o papel); null se não existe. */

@@ -22,7 +22,7 @@ const MSG_ESCALA_MUDOU_DESDE_O_PEDIDO = 'A escala mudou desde o pedido. Recuse e
 
 /** Quantas das alocações estão numa escala que já saiu do rascunho no mês (tem linha em `escala_estado`). */
 async function escalasAbertas(c: Consulta, ids: string[]): Promise<number> {
-  return (await c.query<{ n: number }>("select count(*)::int as n from alocacao a join escala_estado k on k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date where a.id = any($1::uuid[])", [ids])).rows[0]!.n;
+  return (await c.query<{ n: number }>("select count(*)::int as n from alocacao a join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date where a.id = any($1::uuid[])", [ids])).rows[0]!.n;
 }
 
 type Aloc = {
@@ -33,7 +33,7 @@ type Aloc = {
 /** As alocações pelo id (com o serviço, o turno, o militar e a unidade da escala); `travar` as trava na ordem do id. As que não têm escala (o expediente do Adm) ficam de fora. */
 async function carregar(c: Consulta, ids: string[], travar: boolean): Promise<Map<string, Aloc>> {
   const { rows } = await c.query<Aloc>(
-    `select a.id, a.militar_id, a.escala_id, e.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.servico_id, s.nome as servico, a.turno_id, t.letra,
+    `select a.id, a.militar_id, a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.servico_id, s.nome as servico, a.turno_id, t.letra,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, a.guarnicao_id, a.funcao_id, m.motorista, m.cnh, p.sigla || ' ' || m.nome_guerra as nome
        from alocacao a join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
        join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
@@ -131,7 +131,7 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
   for (const [k, aloc] of [a, b].entries()) {
     const novo = dono[k]!;
     const motivo = await motivoDeFora(tx, {
-      escalaId: aloc.escala_id, data: aloc.data, inicio: aloc.inicio, fim: aloc.fim, guarnicaoId: vagas[k]!.g, funcaoId: vagas[k]!.f, militarId: novo.militar_id, turnoId: aloc.turno_id, ignorarAlocacoes: ids as string[],
+      escalaId: aloc.escala_id, unidadeId: aloc.unidade_id, data: aloc.data, inicio: aloc.inicio, fim: aloc.fim, guarnicaoId: vagas[k]!.g, funcaoId: vagas[k]!.f, militarId: novo.militar_id, turnoId: aloc.turno_id, ignorarAlocacoes: ids as string[],
     });
     if (motivo === SEM_VOLUNTARIADO) avisos.push(`${novo.nome} não marcou o voluntariado deste horário.`);
     else if (motivo) throw new Recusa(fraseDaRecusa(verbo, novo.nome, aloc.servico, motivo));
@@ -414,10 +414,10 @@ async function alocacoesDoMes(c: Consulta, unidadeId: string, mes: string): Prom
       `select a.id, a.militar_id, p.sigla || ' ' || m.nome_guerra as nome, a.servico_id, a.funcao_id, to_char(a.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
               s.nome as servico, case when f.nome is not null and g.nome is not null then f.nome || ' da ' || g.nome end as vaga,
               exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) as numa_permuta, exists (select 1 from alocacao_acumulo y where y.alocacao_id = a.id) as acumulo,
-              exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date) as aberta
+              exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date) as aberta
          from alocacao a join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
          join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
-        where e.unidade_id = $1 and a.data >= ($2 || '-01')::date and a.data < (($2 || '-01')::date + interval '1 month')
+        where a.unidade_id = $1 and a.data >= ($2 || '-01')::date and a.data < (($2 || '-01')::date + interval '1 month')
         order by a.data, t.inicio, s.nome`,
       [unidadeId, mes],
     )

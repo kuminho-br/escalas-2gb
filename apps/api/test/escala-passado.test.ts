@@ -330,7 +330,7 @@ describe('a pré-escala numa escala com prévia lançada só preenche o que aind
 
 const estadoAgora = async () => ((await (await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${mes}`)).json()) as { estado: { estado: string; emRetificacao: boolean } }).estado;
 const poNoEstado = (estado: string, emRetificacao = false) =>
-  api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, $4) on conflict (escala_id, mes) do update set estado = $3, em_retificacao = $4', [escala, `${mes}-01`, estado, emRetificacao]);
+  api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, $4) on conflict (escala_id, unidade_id, mes) do update set estado = $3, em_retificacao = $4', [escala, `${mes}-01`, estado, emRetificacao]);
 const rascunhar = () => api.banco.query('delete from escala_estado where escala_id = $1 and mes = $2::date', [escala, `${mes}-01`]);
 const SEM_POSTO = { guarnicao: null, funcao: null } as const;
 const MSG_REMESSADA = 'Esta escala já foi remessada. Só o administrador altera.';
@@ -522,7 +522,7 @@ describe('achado da revisão da 7.3.1: a gestão só é exigida onde algum turno
     await poNoEstado('previa');
     await api.banco.query("insert into escala_estado (escala_id, mes, estado) values ($1, $2::date, 'previa')", [escalaY, `${mes}-01`]);
     agora(15, 12);
-    const tocados = [{ escalaId: escala, data: dia(10), turnoId: turnoA }, { escalaId: escalaY, data: dia(25), turnoId: turnoY }];
+    const tocados = [{ escalaId: escala, unidadeId: api.ids.secao, data: dia(10), turnoId: turnoA }, { escalaId: escalaY, unidadeId: outra, data: dia(25), turnoId: turnoY }];
     // o coordenador é gestor da 1ª SB (onde o turno já começou) e não tem nada na SEC-Y (onde o turno é futuro): passa, com a justificativa
     const r = await conferirPassado(api.banco, coordenador.usuarioId, tocados, MOTIVO, relogio.agora);
     expect(r.registro?.alvos.map((a) => a.escalaId).sort()).toEqual([escala, escalaY].sort());

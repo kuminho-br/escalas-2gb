@@ -1,9 +1,12 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
+import { hojeRecife } from '../datas.ts';
+import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
-import { blocosDoDia, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
+import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { coletaAberta, mensagemColetaFechada, mensagemSoAPartirDe } from './coleta.ts';
+import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
 type Lotado = Omit<MilitarDoVoluntariado, 'lancado' | 'horas' | 'dias' | 'peloMilitar' | 'correcoes'>;
@@ -17,16 +20,17 @@ export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).p
  * Os blocos do dia da seção: cortados nos horários dos turnos dos serviços ativos que pedem voluntariado (PJES e diária) e estão em
  * alguma escala ativa que o gestor marcou para montar os blocos; sem nenhum, o dia é um bloco só.
  */
-export async function blocosDaSecao(c: Consulta, unidadeId: string): Promise<Faixa[]> {
+export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string = hojeRecife().slice(0, 7)): Promise<Faixa[]> {
   const { rows } = await c.query<{ inicio: string; fim: string }>(
     `select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from turno t join servico s on s.id = t.servico_id
-      where s.unidade_id = $1 and s.ativo and s.tipo in ('pjes', 'diaria')
+      where s.id = any($1::uuid[]) and s.ativo and s.tipo in ('pjes', 'diaria')
         and exists (
-          select 1 from escala_servico es join escala e on e.id = es.escala_id
-           where es.servico_id = s.id and e.ativa and e.monta_blocos_voluntariado
+          select 1 from escala e cross join lateral servicos_da_escala(e.id, $3, $4::date) es
+           where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and e.monta_blocos_voluntariado
         )`,
-    [unidadeId],
+    // 6.98.5: os serviços e as escalas que a unidade enxerga (os dela e os que descem)
+    [await idsParaLeitura(c, 'servico', unidadeId, mes), await idsParaLeitura(c, 'escala', unidadeId, mes), unidadeId, mesParaData(mes)],
   );
   return blocosDoDia(cortesDoDia(rows));
 }
@@ -128,17 +132,20 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   const grupo = doMilitar.jornada === 'pronto' ? doMilitar.rotuloDoCiclo : null;
   if (!grupo) return null;
   const anterior = mesAnterior(mes);
+  // o ciclo de outro tamanho que o do mês anterior não se descobre pela votação (6.98.1); a equipe fora do ciclo do mês também não tem folga conhecida
+  const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
+  if (tamanho !== (await tamanhoDoCiclo(c, unidadeId, anterior)) || !cicloDe(tamanho).includes(grupo)) return null;
   // a equipe de cada militar no mês anterior e o Pronto turno A que ele cumpriu (o motor vota pelos últimos dias)
   const militares = (await lotadosNoMes(c, unidadeId, anterior)).map((m): Militar => ({ mat: m.militarId, jornada: m.jornada, equipe: m.rotuloDoCiclo ?? '' }));
   const { rows } = await c.query<{ mat: string; dia: string; servico: string; turno: string }>(
     `select a.militar_id as mat, to_char(a.data, 'YYYY-MM-DD') as dia, s.nome as servico, t.letra as turno
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
-      where s.unidade_id = $1 and s.nome = $2 and t.letra = 'A' and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
+      where a.unidade_id = $1 and s.nome = $2 and t.letra = 'A' and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
     [unidadeId, PRE_ESCALA.SERVICO, mesParaData(anterior)],
   );
-  const { equipe } = detectarEquipeInicial(rows, militares, { mes });
+  const { equipe } = detectarEquipeInicial(rows, militares, { mes, tamanho });
   if (!equipe) return null;
-  return diasDoMes(mes).filter((_, i) => equipeDoDia(equipe, i) !== grupo);
+  return diasDoMes(mes).filter((_, i) => equipeDoDia(equipe, i, tamanho) !== grupo);
 }
 
 export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, militarId: string, mes: string): Promise<VoluntariadoDoMilitar> {
@@ -148,7 +155,7 @@ export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, mili
     mes,
     faixas: await faixasDoMes(c, militarId, mes),
     doMesAnterior: await faixasDoMes(c, militarId, mesAnterior(mes)),
-    blocos: (await blocosDaSecao(c, unidadeId)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })),
+    blocos: (await blocosDaSecao(c, unidadeId, mes)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })),
     folgas: doMilitar ? await folgasDoMilitar(c, unidadeId, mes, doMilitar) : null,
   };
 }

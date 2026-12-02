@@ -26,7 +26,7 @@ async function militar(nome: string, p: { unidadeId?: string; equipeId?: string 
   });
   return id;
 }
-const avisoDe = async () => (await planejarPreEscala(api.banco, escala, mes, alfa)).previa.avisos.filter((a) => /sem equipe/.test(a));
+const avisoDe = async () => (await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao)).previa.avisos.filter((a) => /sem equipe/.test(a));
 
 beforeAll(async () => {
   api = await montarApi();
@@ -79,7 +79,7 @@ describe('o aviso de quem está sem equipe', () => {
   });
 
   it('a prévia ainda gera para quem tem equipe, e o aviso não impede de gravar', async () => {
-    const { previa, novas } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { previa, novas } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     expect(previa.entramNoTurno).toBeGreaterThan(0);
     expect(novas.length).toBeGreaterThan(0);
   });

@@ -22,11 +22,18 @@ describe('equipes como cadastro (6.64)', () => {
   it('o rótulo do ciclo vem da posição (1 a 4), nunca do nome cadastrado', () => {
     expect(rotuloDoCiclo(1)).toBe(CICLO_EQUIPES[0]);
     expect(rotuloDoCiclo(4)).toBe(CICLO_EQUIPES[3]);
-    expect([1, 2, 3, 4].map(rotuloDoCiclo)).toEqual(CICLO_EQUIPES);
+    expect([1, 2, 3, 4].map((p) => rotuloDoCiclo(p))).toEqual(CICLO_EQUIPES);
   });
 
-  it('posição fora de 1 a 4 não tem rótulo: lança', () => {
-    expect(() => rotuloDoCiclo(5)).toThrow();
+  it('posição fora de 1 a 8 não tem rótulo: lança', () => {
+    expect(() => rotuloDoCiclo(9)).toThrow();
     expect(() => rotuloDoCiclo(0)).toThrow();
+  });
+
+  it('rotuloDoCiclo(5) é ECHO (6.98.1) e a posição acima do tamanho informado lança', () => {
+    expect(rotuloDoCiclo(5)).toBe('ECHO');
+    expect(rotuloDoCiclo(8)).toBe('HOTEL');
+    expect(() => rotuloDoCiclo(5, 4)).toThrow();
+    expect(rotuloDoCiclo(4, 4)).toBe('DELTA');
   });
 });

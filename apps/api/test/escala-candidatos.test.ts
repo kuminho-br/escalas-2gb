@@ -28,7 +28,7 @@ const ontem = (d: string) => new Date(new Date(`${d}T00:00:00Z`).getTime() - 864
 const FAIXA = { BIOMA_C: { inicio: '16:00', fim: '00:00' }, A: { inicio: '08:00', fim: '20:00' }, B: { inicio: '20:00', fim: '08:00' }, MADRUGADA: { inicio: '06:00', fim: '14:00' }, JES: { inicio: '09:00', fim: '17:00' }, BIOMA: { inicio: '08:00', fim: '16:00' } };
 const secao = () => `/api/unidades/${api.ids.secao}`;
 const vaga = (data: string, faixa: { inicio: string; fim: string }, comMotorista = false) => ({
-  escalaId, data, ...faixa, guarnicaoId: abt, funcaoId: comMotorista ? motorista : combatente,
+  escalaId, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: abt, funcaoId: comMotorista ? motorista : combatente,
 });
 const nomes = (c: Candidatos) => c.aptos.map((a) => a.nomeGuerra).sort();
 const motivo = (nome: string, data: string, faixa: { inicio: string; fim: string }, turnoId: string, comMotorista = false) =>
@@ -471,7 +471,7 @@ describe('o militar externo como candidato (6.33)', () => {
     const itens = [{ guarnicaoId: abt, ...FAIXA.A }, { guarnicaoId: abt, ...FAIXA.B }];
     expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${atual}`, { itens })).status).toBe(200);
     const { planejarPreEscala } = await import('../src/escala/pre-escala.ts');
-    const plano = await planejarPreEscala(api.banco, escalaId, atual, equipe);
+    const plano = await planejarPreEscala(api.banco, escalaId, atual, equipe, api.ids.secao);
     expect(plano.novas.length).toBeGreaterThan(0);
     expect(plano.novas.filter((n) => idsDosExternos().includes(n.militarId))).toEqual([]);
   });

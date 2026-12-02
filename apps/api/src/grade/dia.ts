@@ -1,6 +1,7 @@
 // O painel do dia da Grade geral: como o militar está num dia (afastamento, horários marcados, serviços, choques) e onde ele pode
 // entrar ("Adicionar serviço neste dia"), em todas as escalas ativas da seção.
 import type { OpcaoDeServico, PainelDoDia, ServicoNoDia } from 'contratos';
+import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { textoFaixa, tipoDoServicoFixo } from 'contratos';
 import { cnhParaEscala, detectarChoques, unirFaixas, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -43,7 +44,7 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   if (d.jornada) return d;
   const escalado = (
     await c.query(
-      `select 1 from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and s.unidade_id = $2 and to_char(a.data, 'YYYY-MM') = $3
+      `select 1 from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and a.unidade_id = $2 and to_char(a.data, 'YYYY-MM') = $3
        union all
        select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2
           and ve.desde <= (date_trunc('month', $4::date) + interval '1 month' - interval '1 day')::date and (ve.ate is null or ve.ate >= date_trunc('month', $4::date)::date)
@@ -82,8 +83,8 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     }>(
       // 6.96: os serviços do dia em qualquer unidade; os de outra unidade vêm com a marca (só para ler)
       `select a.id, a.escala_id, coalesce(e.nome, '') as escala, s.id as servico_id, s.nome as servico, s.cor, s.tipo, t.letra,
-              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, s.unidade_id <> $3 as outra, un.sigla
-         from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = s.unidade_id join turno t on t.id = a.turno_id
+              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, a.unidade_id <> $3 as outra, un.sigla
+         from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
         where a.militar_id = $1 and a.data = $2::date
         order by t.inicio, s.nome`,
@@ -164,20 +165,20 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
 
 /** "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"). */
 async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
-  const escalas = (await c.query<{ id: string; nome: string }>("select id, nome from escala where unidade_id = $1 and ativa and distribuicao = 'pre_escala' order by nome", [unidadeId])).rows;
+  const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
   for (const e of escalas) {
     const faixas = (
       await c.query<{ inicio: string; fim: string }>(
         `select distinct to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-           from escala_servico es join turno t on t.servico_id = es.servico_id where es.escala_id = $1 order by 1, 2`,
-        [e.id],
+           from servicos_da_escala($1, $2, $3::date) es join turno t on t.servico_id = es.servico_id order by 1, 2`,
+        [e.id, unidadeId, data],
       )
     ).rows;
-    const vinculo = (await vinculosDaEscala(c, e.id)).find((v) => v.vigencia <= mes);
+    const vinculo = (await vinculosDaEscala(c, e.id, { unidadeId, mes })).find((v) => v.vigencia <= mes);
     for (const f of faixas) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
+      const { avaliados } = await avaliarFaixa(c, { escalaId: e.id, unidadeId, data, inicio: f.inicio, fim: f.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
       const a = avaliados[0];
       if (!a || a.militarMotivo) continue;
       // 6.72: serviço PJES ou diária só aparece se o mês tem cota dele que aceita este dia; Pronto, Saldo e Expediente (ordinários) não dependem da cota
@@ -204,7 +205,7 @@ async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, da
           if (!versao?.ativa) continue;
           for (const fn of versao.composicao) {
             if (fn.cnhExigida && !habilitadas.includes(fn.cnhExigida as never)) continue;
-            if ((await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId)) >= fn.maximo) continue;
+            if ((await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId, unidadeId)) >= fn.maximo) continue;
             vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
           }
         }

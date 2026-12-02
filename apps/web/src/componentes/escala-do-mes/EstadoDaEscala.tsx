@@ -40,7 +40,7 @@ export function EstadoDaEscala({ escala, soConsulta }: { escala: EscalaDoMes; so
   const [aviso, setAviso] = useState(false);
   const trava = useRef(false);
   // as alterações no passado: sem nenhuma (ou sem permissão para ler o registro), nada aparece
-  const registro = useQuery(consultaRegistroDoPasado(escala.escalaId, escala.mes));
+  const registro = useQuery(consultaRegistroDoPasado(escala.escalaId, escala.unidadeId, escala.mes));
   const alteracoes = registro.data ?? [];
   const antes = useRef<{ chave: string; emRetificacao: boolean } | null>(null);
   const gravacoesVistas = useRef(gravacoesDaTela());
@@ -83,7 +83,7 @@ export function EstadoDaEscala({ escala, soConsulta }: { escala: EscalaDoMes; so
     setErro(null);
     const qual = confirmando;
     try {
-      await (qual === 'previa' ? lancarPrevia : qual === 'publicar' ? publicarEscala : republicarEscala)(queryClient, escala.escalaId, escala.mes);
+      await (qual === 'previa' ? lancarPrevia : qual === 'publicar' ? publicarEscala : republicarEscala)(queryClient, escala.escalaId, escala.unidadeId, escala.mes);
       setConfirmando(null);
     } catch (e) {
       setConfirmando(null);

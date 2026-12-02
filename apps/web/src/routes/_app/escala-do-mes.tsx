@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Data, Mes, type OcupanteDaVaga } from 'contratos';
 import { useEffect, useState } from 'react';
@@ -44,7 +44,11 @@ function EscalaDoMes() {
   const { eu } = Route.useRouteContext();
   const busca = Route.useSearch();
   const navigate = Route.useNavigate();
-  const escalas = useQuery(consultaEscalas(eu.unidade.id));
+  // o mês lembrado é lido uma vez, ao abrir a tela (outra aba que grave outro mês não muda o mês desta no meio do trabalho)
+  const [lembradoAoAbrir] = useState(mesLembrado);
+  const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
+  // a lista é a do mês da tela (6.98.6); ao trocar de mês, a anterior fica à vista enquanto a nova chega
+  const escalas = useQuery({ ...consultaEscalas(eu.unidade.id, mes), placeholderData: keepPreviousData });
   // numa unidade só de consulta a escala se vê e não se altera: sem gerar a pré-escala, escolher militar, remover nem permitir de novo
   const soConsulta = eu.soConsulta;
   const queryClient = useQueryClient();
@@ -58,15 +62,16 @@ function EscalaDoMes() {
   const [gerando, setGerando] = useState(false);
   const [gravadas, setGravadas] = useState<number | null>(null);
   // a escala de rodada de cotas (a dos oficiais) é montada na Escala dos oficiais: não aparece aqui
-  const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala') ?? [];
+  // a adaptação fora dos meses em que vale não se oferece (6.98.6)
+  const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala' && (!e.adaptacao || (e.adaptacao.desde <= mes && (!e.adaptacao.ate || mes <= e.adaptacao.ate)))) ?? [];
   const ativas = daPreEscala.filter((e) => e.ativa);
-  // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos); sem ela, a primeira ativa. `?escala=` vence sempre
-  const doOrdinario = ativas.find((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
-  const escalaId = busca.escala ?? doOrdinario?.id ?? ativas[0]?.id;
-  // o mês lembrado é lido uma vez, ao abrir a tela (outra aba que grave outro mês não muda o mês desta no meio do trabalho)
-  const [lembradoAoAbrir] = useState(mesLembrado);
-  const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
-  const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', mes), enabled: Boolean(escalaId) });
+  // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos), a da própria unidade antes da de cima; sem ela, a primeira ativa.
+  // `?escala=` vence quando está na lista desta unidade (6.98.5); um endereço de outra unidade abre a escala padrão
+  const comPronto = ativas.filter((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
+  // a guardada pela trava de cima (6.98.6) não é a que abre
+  const doOrdinario = comPronto.find((e) => !e.herdadoDe && !e.guardadoPor) ?? comPronto.find((e) => !e.guardadoPor) ?? comPronto[0];
+  const escalaId = daPreEscala.find((e) => e.id === busca.escala)?.id ?? doOrdinario?.id ?? ativas[0]?.id;
+  const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const cotas = useQuery({ ...consultaCotas(eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const opcoes = daPreEscala.filter((e) => e.ativa || e.id === escalaId);
   // rola uma vez ao carregar a escala (não a cada gravação, que troca os dados mas não a escala nem o mês)
@@ -178,11 +183,12 @@ function EscalaDoMes() {
           {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id) => void desfazer(id)} />)}
         </div>
       )}
-      {gerando && <GerarPreEscala escalaId={escalaId} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}
+      {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}
       {vaga && (
         <EscolherMilitar
           key={`${vaga.data}|${vaga.inicio}|${vaga.guarnicaoId}|${vaga.funcaoId}`}
           escalaId={escalaId}
+          unidadeId={eu.unidade.id}
           vaga={vaga}
           justificativa={motivoDaTroca}
           aoFechar={(escolheu) => {

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { NoDaArvore, PessoaNoEfeito, TipoDeUnidadeComUso } from 'contratos';
+import type { HerancaDaUnidade, NoDaArvore, PessoaNoEfeito, TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { alterarUnidade, consultaEfeitoDeMover, criarUnidade, excluirUnidade, extinguirUnidade } from '@/api/estrutura';
 import { camposDe, mensagemDe } from '@/api/cliente';
@@ -153,6 +153,12 @@ function achatar(no: NoDaArvore, maeId: string | null = null): { no: NoDaArvore;
 }
 const dentroDe = (no: NoDaArvore): Set<string> => new Set(achatar(no).map((x) => x.no.id));
 
+/** O que uma unidade passa a herdar (ou deixa de herdar), em uma linha: "DivOp: 1 feriados, 2 serviços". */
+function fraseDaHeranca(h: HerancaDaUnidade): string {
+  const partes = [[h.parametros, 'parâmetros'], [h.feriados, 'feriados'], [h.funcoes, 'funções'], [h.servicos, 'serviços'], [h.guarnicoes, 'guarnições'], [h.escalas, 'escalas']] as const;
+  return `${h.unidadeSigla}: ${partes.filter(([n]) => n).map(([n, nome]) => `${n} ${nome}`).join(', ')}`;
+}
+
 /**
  * "Mover para…": a árvore de destino (só as unidades que a pessoa edita, sem a própria unidade nem as de baixo) e, antes de salvar, o aviso do
  * efeito: quem passa a alcançar e quem deixa de alcançar, quem passa a ver, o que a unidade herda e quem passa a ser irmã dela.
@@ -195,8 +201,8 @@ export function MoverUnidade({ no, arvore, aoFechar }: Comum & { arvore: NoDaArv
             <p className="text-sm font-medium">O que muda ao mover {no.sigla}</p>
             <Lista titulo="Passam a alcançar a unidade" itens={e.passamAAlcancar.map(quem)} />
             <Lista titulo="Deixam de alcançar a unidade" itens={e.deixamDeAlcancar.map(quem)} />
-            <Lista titulo="Passa a herdar" itens={e.passaAHerdar.map((h) => `${h.unidadeSigla}: ${[h.parametros && `${h.parametros} parâmetros`, h.feriados && `${h.feriados} feriados`, h.funcoes && `${h.funcoes} funções`].filter(Boolean).join(', ')}`)} />
-            <Lista titulo="Deixa de herdar" itens={e.deixaDeHerdar.map((h) => `${h.unidadeSigla}: ${[h.parametros && `${h.parametros} parâmetros`, h.feriados && `${h.feriados} feriados`, h.funcoes && `${h.funcoes} funções`].filter(Boolean).join(', ')}`)} />
+            <Lista titulo="Passa a herdar" itens={e.passaAHerdar.map(fraseDaHeranca)} />
+            <Lista titulo="Deixa de herdar" itens={e.deixaDeHerdar.map(fraseDaHeranca)} />
             <Lista titulo="Passam a ser irmãs dela" itens={e.irmasNovas} />
             {[e.passamAAlcancar, e.deixamDeAlcancar, e.passaAHerdar, e.deixaDeHerdar, e.irmasNovas].every((l) => l.length === 0) && (
               <p className="text-sm text-apagado">Ninguém muda de alcance e nada muda no que a unidade herda.</p>

@@ -1,4 +1,5 @@
 // Escalas: serviços reunidos na ordem de preenchimento, publicação e guarnições por turno (versões).
+import type { Adaptacao, NaFicha } from './adaptacao.ts';
 import { z } from 'zod';
 import { Hora, Id, LIMITE_NOME, Nome } from './comum.ts';
 import { LetraTurno } from './servicos.ts';
@@ -46,11 +47,13 @@ export type VinculosDaEscala = z.infer<typeof VinculosDaEscala>;
 /** Uma coluna da matriz: um horário distinto entre os turnos dos serviços da escala. */
 export type FaixaDaEscala = { inicio: string; fim: string; letras: LetraTurno[]; servicos: string[] };
 
-export type LinhaEscala = { id: string; nome: string; ativa: boolean; servicos: string[]; montaBlocosVoluntariado: boolean; distribuicao: Distribuicao };
+export type LinhaEscala = { id: string; nome: string; ativa: boolean; servicos: string[]; montaBlocosVoluntariado: boolean; distribuicao: Distribuicao; /** 6.98.5: a sigla da dona quando a escala desce para quem a lê; nulo ou ausente na própria */ herdadoDe?: string | null; /** 6.98.6: presente quando o cadastro é a adaptação de um de cima */ adaptacao?: Adaptacao | null; /** 6.98.6: a sigla da unidade cuja trava deixa este cadastro próprio guardado, sem valer */ guardadoPor?: string | null };
 
 export type VinculoSalvo = { guarnicaoId: string; guarnicao: string; ativaNoMes: boolean; inicio: string; fim: string };
 
-export type Escala = {
+export type Escala = NaFicha & {
+  /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
+  herdadoDe?: string | null;
   id: string;
   nome: string;
   titulo: string;

@@ -70,7 +70,7 @@ afterAll(async () => {
 
 describe('o expediente do Adm na pré-escala (6.40)', () => {
   it('todo dia útil, para o Adm: sem alocação com escala, do serviço Expediente, e nada no fim de semana', async () => {
-    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     expect(doDia(novas, uteis[0]!)).toEqual(['ADM1', 'ADM2', 'ADM3']);
     for (const d of fimDeSemana) expect(doDia(novas, d)).toEqual([]);
     expect(expedientes(novas).every((n) => (n as { escalaId?: null }).escalaId === null)).toBe(true);
@@ -78,19 +78,19 @@ describe('o expediente do Adm na pré-escala (6.40)', () => {
   });
 
   it('feriado da unidade e feriado de uma unidade de cima (Review Focus 2) tiram o expediente do dia', async () => {
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     expect(doDia(novas, diaDoFeriado)).toEqual([]);
     expect(doDia(novas, diaDoFeriadoDeCima)).toEqual([]);
   });
 
   it('o afastado fica sem expediente só no dia do afastamento, e quem já tem Saldo no horário do expediente fica sem o dia', async () => {
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     expect(doDia(novas, diaDoAfastamento)).toEqual(['ADM1', 'ADM3']);
     expect(doDia(novas, diaDoSaldo)).toEqual(['ADM2', 'ADM3']);
   });
 
   it('Review Focus 3: a jornada que muda no meio do mês: expediente só até o dia 15; depois ele é do Pronto e não recebe expediente', async () => {
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     const adm3 = expedientes(novas).filter((n) => n.militarId === militar.ADM3).map((n) => n.data);
     expect(adm3.length).toBeGreaterThan(0);
     expect(adm3.every((d) => d <= `${mes}-15`)).toBe(true);
@@ -103,7 +103,7 @@ describe('o expediente do Adm na pré-escala (6.40)', () => {
     const outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
     const externo = await adm('EXTERNO', { unidade: outra });
     await api.banco.query('insert into vinculo_externo (militar_id, unidade_id, desde) values ($1, $2, $3::date)', [externo, api.ids.secao, `${atual}-01`]);
-    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { novas } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     expect(doDia(novas, uteis[0]!)).toEqual(['ADM1', 'ADM2', 'ADM3']);
   });
 
@@ -121,7 +121,7 @@ describe('o expediente do Adm na pré-escala (6.40)', () => {
     // o escalante tira o expediente do ADM1 num dia (a remoção fica registrada): gerar de novo não o devolve
     await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date and servico_id = $3', [militar.ADM1, diaDaRemocao, expediente.id]);
     await inserir(api.banco, 'remocao', { militar_id: militar.ADM1, escala_id: null, servico_id: expediente.id, turno_id: expediente.turno, data: diaDaRemocao });
-    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, alfa);
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
     expect(doDia(novas, diaDaRemocao)).not.toContain('ADM1');
     expect(previa.removidosQueNaoVoltam).toBeGreaterThanOrEqual(1);
   });
@@ -142,7 +142,7 @@ describe('o expediente do Adm na pré-escala (6.40)', () => {
     await api.banco.query("delete from servico where unidade_id = $1 and lower(btrim(nome)) = 'expediente'", [outra]);
     const e8 = ((await (await api.pedir('admin', 'POST', `/api/unidades/${outra}/escalas`, { nome: 'Ordinário 8' })).json()) as { id: string }).id;
     expect((await api.pedir('admin', 'PUT', `/api/escalas/${e8}/servicos`, { servicoIds: [p] })).status).toBe(200);
-    const { previa, novas } = await planejarPreEscala(api.banco, e8, mes, equipe8);
+    const { previa, novas } = await planejarPreEscala(api.banco, e8, mes, equipe8, outra);
     expect(previa.semExpediente).toBe('Sem o serviço Expediente na unidade: o expediente não foi gerado.');
     expect(previa.avisos).toContain('Sem o serviço Expediente na unidade: o expediente não foi gerado.');
     expect(previa.entramNoExpediente).toBe(0);

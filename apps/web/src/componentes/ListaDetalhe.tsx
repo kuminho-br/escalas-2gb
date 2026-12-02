@@ -16,7 +16,10 @@ export function ListaDetalhe({
   lista,
   detalhe,
   temDetalhe,
+  aviso,
 }: {
+  /** uma faixa de aviso abaixo do título (o "Travado por", 6.98.2) */
+  aviso?: ReactNode;
   titulo: string;
   /** a chave da ajuda da tela (6.91): repassada à Moldura */
   ajuda?: ChaveDeAjuda;
@@ -26,7 +29,7 @@ export function ListaDetalhe({
   temDetalhe: boolean;
 }) {
   return (
-    <Moldura titulo={titulo} ajuda={ajuda} acaoPrincipal={acoes}>
+    <Moldura titulo={titulo} ajuda={ajuda} acaoPrincipal={acoes} aviso={aviso}>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         {/* a lista fica parada e só os itens dela rolam (a lista marca a área com data-lista-rolavel); o detalhe rola com a página. 10rem = o que está acima da coluna ao abrir a página, para o rodapé da lista caber à vista */}
         <div
@@ -83,7 +86,8 @@ export function FichaPainel({
   return (
     <article data-ficha className="divide-y divide-linha rounded-xl border border-linha bg-superficie">
       <header className="flex flex-wrap items-start gap-x-4 gap-y-2 p-4">
-        <div className="min-w-0 flex-1">
+        {/* abaixo de 16rem a coluna do título (com os avisos) fica com a linha toda e os botões descem */}
+        <div className="min-w-0 flex-[1_1_16rem]">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {!semVoltar && (
               <Link to={voltarPara} search={voltarBusca} className={voltarSempre ? undefined : 'lg:hidden'} aria-label={voltarSempre ? 'Voltar' : 'Voltar para a lista'}>

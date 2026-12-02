@@ -327,7 +327,7 @@ describe('depois de registrada', () => {
   it('autorizar não põe a escala publicada em retificação (a permuta não retifica)', async () => {
     const a1 = await alocar('G', 'Pronto', 'a', dia(2));
     const a2 = await alocar('H', 'Pronto', 'a', dia(4));
-    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, '2026-12-01', 'publicada', false) on conflict (escala_id, mes) do update set estado = 'publicada', em_retificacao = false", [escala]);
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, '2026-12-01', 'publicada', false) on conflict (escala_id, unidade_id, mes) do update set estado = 'publicada', em_retificacao = false", [escala]);
     expect((await registrar(a1, a2, { comoGestor: 'autorizar' })).status).toBe(201);
     const estado = (await api.banco.query<{ estado: string; em_retificacao: boolean }>("select estado, em_retificacao from escala_estado where escala_id = $1 and mes = '2026-12-01'", [escala])).rows[0]!;
     expect(estado).toEqual({ estado: 'publicada', em_retificacao: false });
@@ -337,7 +337,7 @@ describe('depois de registrada', () => {
   it('turno no passado pede a justificativa', async () => {
     const a1 = await alocar('G', 'Pronto', 'a', '2026-11-03');
     const a2 = await alocar('H', 'Pronto', 'a', '2026-11-04');
-    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, '2026-11-01', 'previa', false) on conflict (escala_id, mes) do nothing", [escala]);
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, '2026-11-01', 'previa', false) on conflict (escala_id, unidade_id, mes) do nothing", [escala]);
     const sem = await registrar(a1, a2, { comoGestor: 'autorizar' });
     expect(sem.status).toBe(400);
     expect(((await sem.json()) as { campos: { justificativa: string } }).campos.justificativa).toMatch(/motivo/i);

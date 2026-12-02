@@ -10,6 +10,9 @@ import { Campo } from '@/componentes/Campo';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Selecao } from '@/componentes/Selecao';
+import { useTravadoPor } from '@/api/travas';
+import { AreaTravada } from '@/componentes/AreaTravada';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { Button } from '@/componentes/ui/button';
 import { EnvioDeArquivo } from '@/componentes/ui/envio-de-arquivo';
 import { Input } from '@/componentes/ui/input';
@@ -28,6 +31,8 @@ const extensaoDe = (nome: string) => nome.toLowerCase().split('.').at(-1) ?? '';
  * e o aviso, sem impedir de salvar, quando o período cruza com outra instrução da unidade. No alto, a "Função do adjunto de dia" da unidade (herdada da de cima).
  */
 export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; sigla: string }) {
+  // travado por uma unidade de cima (6.98.2): o cronograma só se lê
+  const travado = useTravadoPor(unidadeId, 'cronograma') !== null;
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
@@ -80,12 +85,13 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
 
   return (
     <div className="grid gap-4">
-      <FuncaoDoAdjunto unidadeId={unidadeId} />
+      <AvisoDeTrava assunto="cronograma" unidadeId={unidadeId} />
+      <AreaTravada assunto="cronograma" unidadeId={unidadeId}><FuncaoDoAdjunto unidadeId={unidadeId} /></AreaTravada>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-labelledby="cron-lista" className={cn('grid gap-3', selecionada !== null && 'max-lg:hidden')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="cron-lista" className="font-cond text-bloco font-semibold">Cronograma da {sigla}</h2>
-            <Button type="button" onClick={() => setSelecionada('nova')}><Plus aria-hidden />Nova instrução</Button>
+            {!travado && <Button type="button" onClick={() => setSelecionada('nova')}><Plus aria-hidden />Nova instrução</Button>}
           </div>
           {lista.isPending && <Espera />}
           {lista.error && <p role="alert" className="text-alerta">{mensagemDe(lista.error)}</p>}
@@ -107,6 +113,7 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
           </ul>
         </section>
 
+        <AreaTravada assunto="cronograma" unidadeId={unidadeId}>
         {selecionada !== null && (
           <div className="grid gap-3 rounded-xl border border-linha bg-superficie p-4">
           <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void salvar(); }} aria-label={atual ? 'Editar instrução' : 'Nova instrução'} className="grid gap-3">
@@ -134,6 +141,7 @@ export function CronogramaDaUnidade({ unidadeId, sigla }: { unidadeId: string; s
             {atual ? <MaterialDaInstrucaoNoForm key={atual.id} instrucao={atual} /> : <p className="text-apoio text-apagado">Salve a instrução para juntar o material (arquivo ou link).</p>}
           </div>
         )}
+        </AreaTravada>
       </div>
     </div>
   );

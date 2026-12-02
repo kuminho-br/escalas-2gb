@@ -1,3 +1,5 @@
+import { useTravadoPor } from '@/api/travas';
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DiasDoc, Distribuicao, MilitaresDoc, type Escala } from 'contratos';
@@ -8,6 +10,8 @@ import { AcoesDoBloco, ProvedorDePendencias, usePendencia, useTrava, useSincroni
 import { Matriz } from '@/componentes/escalas/Matriz';
 import { FichaPainel } from '@/componentes/ListaDetalhe';
 import { ServicosDaEscala } from '@/componentes/escalas/ServicosDaEscala';
+import { AcoesDoItem, AvisosDaAdaptacao } from '@/componentes/Adaptacao';
+import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Secao } from '@/componentes/militares/Secao';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
@@ -23,20 +27,24 @@ export const Route = createFileRoute('/_app/escalas/$id')({
 function Ficha() {
   const { id } = Route.useParams();
   const { eu } = Route.useRouteContext();
-  const { data: e, error, isPending } = useQuery(consultaEscala(id));
+  const { data: e, error, isPending } = useQuery(consultaEscala(id, eu.unidade.id));
+  const travado = useTravadoPor(eu.unidade.id, 'escalas') !== null;
   if (isPending) return <Espera className="p-4" />;
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
   return (
     <ProvedorDePendencias>
-      <FichaPainel titulo={e.nome} voltarPara="/escalas" etiqueta={e.ativa ? undefined : 'desativada'} resumo={`Título no documento: ${e.titulo}.`} acoes={
+      <FichaPainel titulo={e.nome} voltarPara="/escalas" etiqueta={e.ativa ? undefined : 'desativada'} resumo={`Título no documento: ${e.titulo}.`} aviso={<><AvisoDeHerdado sigla={e.herdadoDe} /><AvisosDaAdaptacao tipo="escalas" id={e.id} ficha={e} herdadoDe={e.herdadoDe} /></>} acoes={
           <div className="grid justify-items-end gap-2">
             <Link to="/escalas/$id/ordem" params={{ id: e.id }} className="text-sm font-medium text-vinho underline underline-offset-2">Ordem de escalação</Link>
-            <Situacao key={`s-${e.id}`} e={e} />
+            {!travado && !e.herdadoDe && <Situacao key={`s-${e.id}`} e={e} />}
+            <div className="flex flex-wrap items-center justify-end gap-2"><AcoesDoItem tipo="escalas" id={e.id} nome={e.nome} ficha={e} herdadoDe={e.herdadoDe} /></div>
           </div>
         }>
         {/* os dados entram na key: outra gravação (ex.: importação) recarrega o formulário */}
+        <AreaTravada assunto="escalas" unidadeId={eu.unidade.id} herdadoDe={e.herdadoDe}>
         <Identificacao key={`i-${e.id}`} e={e} />
         <ServicosDaEscala key={`s-${e.id}`} escala={e} unidadeId={eu.unidade.id} />
+        </AreaTravada>
         {/* a matriz mantém as marcações pendentes quando os serviços mudam: só a ficha entra na key */}
         <Matriz key={`m-${e.id}`} escala={e} unidadeId={eu.unidade.id} />
       </FichaPainel>

@@ -1,5 +1,5 @@
 // As equipes como cadastro (6.64): o tipo de cada uma e a conferência com a jornada do militar. Funções puras.
-import { CICLO_EQUIPES } from './pre-escala.ts';
+import { CICLO_MAX, ROTULOS_DO_CICLO } from './pre-escala.ts';
 
 /** Os tipos são fixos no código porque cada um tem comportamento no motor; o que se cadastra são as equipes. */
 export const TIPOS_DE_EQUIPE = ['pronto', 'adm', 'externa'] as const;
@@ -16,9 +16,9 @@ export function conferirEquipeEJornada(tipo: TipoDeEquipe, jornada: 'pronto' | '
   return null;
 }
 
-/** O rótulo interno do motor para a posição da equipe no ciclo (1 a 4): o cálculo usa a posição, nunca o nome que se cadastrou. */
-export function rotuloDoCiclo(posicao: number): string {
-  const rotulo = CICLO_EQUIPES[posicao - 1];
+/** O rótulo interno do motor para a posição da equipe no ciclo (1 até o tamanho do ciclo, no máximo 8): o cálculo usa a posição, nunca o nome que se cadastrou. */
+export function rotuloDoCiclo(posicao: number, tamanho = CICLO_MAX): string {
+  const rotulo = posicao <= tamanho ? ROTULOS_DO_CICLO[posicao - 1] : undefined;
   if (!Number.isInteger(posicao) || rotulo === undefined) throw new Error(`Posição do ciclo inválida: ${posicao}.`);
   return rotulo;
 }

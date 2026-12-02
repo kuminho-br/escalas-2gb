@@ -3,8 +3,11 @@ import { pedir } from './cliente';
 
 // O cadastro das equipes (6.64): a unidade vê as da corporação, as de cima e as dela (`consultaEquipes`, em `militares.ts`); aqui o que o gestor muda.
 
-/** Por rota só se cria equipe do tipo ADM (as do Pronto e a Externa são as padrão da corporação). */
-export const incluirEquipe = (unidadeId: string, nome: string) => pedir<Equipe>('POST', `/api/unidades/${unidadeId}/equipes`, { nome, tipo: 'adm' });
+/** Por rota se cria equipe do tipo ADM ou Pronto (a do Pronto vai para a próxima posição livre do ciclo, 6.98.1); as quatro primeiras do Pronto e a Externa são as padrão da corporação. */
+export const incluirEquipe = (unidadeId: string, nome: string, tipo: 'adm' | 'pronto' = 'adm') => pedir<Equipe>('POST', `/api/unidades/${unidadeId}/equipes`, { nome, tipo });
+/** Desliga, só para a unidade, uma equipe do Pronto herdada a partir de um mês (aaaa-mm); religar fecha o desligamento (6.98.1). */
+export const desligarEquipe = (unidadeId: string, id: string, aPartirDe: string) => pedir<Equipe>('POST', `/api/unidades/${unidadeId}/equipes/${id}/desligar`, { aPartirDe });
+export const religarEquipe = (unidadeId: string, id: string, aPartirDe: string) => pedir<Equipe>('POST', `/api/unidades/${unidadeId}/equipes/${id}/religar`, { aPartirDe });
 export const renomearEquipe = (id: string, nome: string) => pedir<Equipe>('PATCH', `/api/equipes/${id}`, { nome });
 export const reativarEquipe = (id: string) => pedir<Equipe>('PATCH', `/api/equipes/${id}`, { ativa: true });
 /** A equipe usada em algum mês não se apaga: a API a desativa e diz isso em `aviso`. */

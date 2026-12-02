@@ -77,7 +77,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
       `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.id as servico_id, s.nome, s.cor, s.tipo, t.letra,
               to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
-        where s.unidade_id = $1 and a.data between $2::date and $3::date and (e.id is null or e.distribuicao = 'pre_escala')`,
+        where a.unidade_id = $1 and a.data between $2::date and $3::date and (e.id is null or e.distribuicao = 'pre_escala')`,
       [unidadeId, antes, depois],
     )
   ).rows.map((r): Alocacao => ({ id: r.id, militarId: r.militar_id, data: r.data, servicoId: r.servico_id, nome: r.nome, cor: r.cor, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim }));
@@ -131,8 +131,11 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   const regras = await horariosDaUnidade(c, unidadeId, mes);
   const { horarios } = regras;
   // 6.37: o choque olha todas as unidades. Os serviços das outras unidades entram na conta dos choques e, desde a 6.96, aparecem na grade com a marca (só para ler)
-  const deOutras = (await alocacoesDaJanela(c, ids, antes, depois, unidadeId)).filter((a) => a.outra);
-  somarOutrasUnidades(regras, deOutras);
+  const janela = await alocacoesDaJanela(c, ids, antes, depois, unidadeId);
+  somarOutrasUnidades(regras, janela);
+  const deOutras = janela.filter((a) => a.outra);
+  // o nome de cada alocação no motor: o serviço gravado que a unidade não lê pelo nome entra com a sigla da dona (6.98.5)
+  const nomeNoChoque = new Map(janela.map((a) => [a.id, a.servico]));
   // a cota de saldo à vista (6.38): a linha do Adm mostra quantos Saldos ele tem no mês, de quanto é a cota
   const cotas = await cotasDeSaldo(c, unidadeId, ids, mes);
 
@@ -167,7 +170,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
 
     // choques: do motor, entre os serviços de qualquer unidade; as células dos dois lados dentro do mês são marcadas
     const existentes: AlocChoque[] = [
-      ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.nome })),
+      ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: nomeNoChoque.get(a.id) ?? a.nome })),
       ...deOutras.filter((a) => a.militarId === p.id && dentro(a.data)).map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
     const marcados = new Set<string>();

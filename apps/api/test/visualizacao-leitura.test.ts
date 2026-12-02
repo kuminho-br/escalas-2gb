@@ -31,7 +31,7 @@ const publicar = (id: string, m = mes) => api.pedir('gestorGb', 'POST', `/api/es
 /** Volta a escala do mês a rascunho (apaga a linha do estado): a API não tem essa passagem, só o teste precisa dela para reusar o cenário. */
 const rascunhar = (id: string, m = mes) => api.banco.query('delete from escala_estado where escala_id = $1 and mes = $2::date', [id, `${m}-01`]);
 const poNoEstado = (id: string, estado: string, emRetificacao = false) =>
-  api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, $4) on conflict (escala_id, mes) do update set estado = $3, em_retificacao = $4', [id, `${mes}-01`, estado, emRetificacao]);
+  api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, $4) on conflict (escala_id, unidade_id, mes) do update set estado = $3, em_retificacao = $4', [id, `${mes}-01`, estado, emRetificacao]);
 const lista = async (quem: Pessoa = pedro, m = mes): Promise<EscalaVisivel[]> => (await quem.pedir('GET', `/api/visualizacao/escalas/${m}`)).json();
 const daPrevia = (quem: Pessoa, id: string, m = mes) => quem.pedir('GET', `/api/visualizacao/escalas/${id}/mes/${m}`);
 const minha = async (quem: Pessoa = pedro, m = mes): Promise<MinhaEscala> => (await quem.pedir('GET', `/api/eu/escala/${m}`)).json();

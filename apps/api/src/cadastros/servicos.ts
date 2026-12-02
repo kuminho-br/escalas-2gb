@@ -1,5 +1,6 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
+import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { DadosTurno, EdicaoServico, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
@@ -7,6 +8,8 @@ import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteAp
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
@@ -19,11 +22,19 @@ export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; f
   return { ...t, duracaoMinutos: duracaoMinutos(t.inicio, t.fim), turnosPadrao: turnosPadraoExigidos(t.inicio, t.fim) };
 }
 
-/** Serviços pedidos (da unidade, ou pelos ids), com os turnos na ordem A, B, C. */
-export async function carregarServicos(c: Consulta, filtro: { unidadeId: string } | { ids: string[] }): Promise<Servico[]> {
-  const { rows } = await c.query<LinhaServico>(
-    `select id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente, ativo, fixo from servico where ${'unidadeId' in filtro ? 'unidade_id = $1' : 'id = any($1)'}`,
-    ['unidadeId' in filtro ? filtro.unidadeId : filtro.ids],
+/**
+ * Serviços pedidos (os que a unidade enxerga, ou pelos ids), com os turnos na ordem A, B, C. 6.98.5: a lista da unidade traz os dela e o que desce (`encobrir`); `vista` é a unidade de quem lê e
+ * diz em `herdadoDe` a sigla da dona de cada serviço que não é dela (sem `vista`, nulo).
+ */
+export async function carregarServicos(c: Consulta, filtro: { unidadeId: string } | { ids: string[] }, vista?: string): Promise<Servico[]> {
+  const vistos = 'unidadeId' in filtro ? encobrir(await candidatos(c, 'servico', filtro.unidadeId)) : [];
+  const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+  const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
+  const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
+  const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.ativo, x.fixo, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+       from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
+    [ids, leitora],
   );
   const turnos = rows.length
     ? (
@@ -44,6 +55,8 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       tiraDoExpediente: s.tira_do_expediente,
       ativo: s.ativo,
       fixo: s.fixo,
+      herdadoDe: s.herdado_de,
+      ...marcasDaAdaptacao(s, guardados.get(s.id)),
       turnos: turnos
         .filter((t) => t.servico_id === s.id)
         .sort((a, b) => ORDEM_LETRAS.indexOf(a.letra) - ORDEM_LETRAS.indexOf(b.letra))
@@ -92,6 +105,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovoServico);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -107,6 +122,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
             [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null],
           )
         ).rows[0]!.id;
+        await travarSeOTemaEstiver(tx, 'servicos', u, id);
         return carregarServico(tx, id);
       });
       return c.json(s, 201);
@@ -117,15 +133,22 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
 
   r.get('/servicos/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await doRegistro(c, 'servico', id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarServico(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'servico', id);
+    if (!donaId) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarServico(dep.banco, id)), herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'servico', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/servicos/:id', async (c) => {
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'servico', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoServico);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -160,6 +183,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'servico', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, SituacaoServico);
     if (!corpo.ok) return corpo.resposta;
     const atual = await carregarServico(dep.banco, id);
@@ -175,6 +200,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'servico', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, DadosTurno);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -193,6 +220,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'turno', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, DadosTurno);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -229,6 +258,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doRegistro(c, 'turno', id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'servicos');
+    if (travado) return travado;
     const t = (
       await dep.banco.query<{ servico_id: string; letra: string; servico: string }>(
         'select t.servico_id, t.letra, s.nome as servico from turno t join servico s on s.id = t.servico_id where t.id = $1',

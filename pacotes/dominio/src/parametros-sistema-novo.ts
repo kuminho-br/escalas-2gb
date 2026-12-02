@@ -25,6 +25,10 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
     chave: 'PERMUTA_PRECISA_ACEITE', grupo: 'Permutas', rotulo: 'Pedidos de permuta precisam do aceite de ambas as partes', tipo: 'simnao', padrao: true,
     descricao: 'Ligado, o pedido feito pelo militar espera o aceite do colega antes de ir para o gestor. Vale para os pedidos feitos pelo próprio militar.',
   },
+  {
+    chave: 'CICLO_DO_PRONTO_EQUIPES', grupo: 'Equipes', rotulo: 'Equipes no ciclo do Pronto', tipo: 'inteiro', padrao: 4, min: 2, max: 8,
+    descricao: 'Quantas equipes revezam no Pronto: cada uma trabalha um dia e folga os seguintes, até a vez dela voltar.',
+  },
 ];
 
 /** A definição de uma chave: primeiro o catálogo do protótipo, depois os parâmetros do sistema novo. */

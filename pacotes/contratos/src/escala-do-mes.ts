@@ -119,6 +119,8 @@ export type DesfazerResolucao = z.infer<typeof DesfazerResolucao>;
 
 export type EscalaDoMes = {
   escalaId: string;
+  /** 6.98.4: a unidade do mês (a dona da escala, ou uma abaixo dela que a lança com os próprios militares) */
+  unidadeId: string;
   nome: string;
   mes: string;
   dias: DiaDaEscala[];

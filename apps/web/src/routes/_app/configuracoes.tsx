@@ -11,6 +11,7 @@ import { FuncoesDoMilitar } from '@/componentes/configuracoes/FuncoesDoMilitar';
 import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
 import { SituacoesDoMilitar } from '@/componentes/configuracoes/SituacoesDoMilitar';
+import { TravasDaUnidade } from '@/componentes/configuracoes/TravasDaUnidade';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
@@ -21,7 +22,7 @@ import { ABAS_DA_ESCALA, type AbaDaEscala } from '@/lib/configuracoes';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 
-const ABAS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'tipos', 'equipes', 'quem-ve-o-que'] as const;
+const ABAS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'tipos', 'equipes', 'travas', 'quem-ve-o-que'] as const;
 /** As seções que saíram daqui para o módulo Estrutura: o endereço antigo leva a elas. */
 const DA_ESTRUTURA = { estrutura: 'arvore', 'tipos-de-unidade': 'tipos-de-unidade' } as const;
 type Aba = (typeof ABAS)[number];
@@ -54,6 +55,7 @@ function Configuracoes() {
     ...(comNivel ? [
       { valor: 'postos' as const, nome: 'Postos e graduações' }, { valor: 'funcoes' as const, nome: 'Funções do militar' },
       { valor: 'situacoes' as const, nome: 'Situações do militar' }, { valor: 'tipos' as const, nome: 'Tipos de afastamento' }, { valor: 'equipes' as const, nome: 'Equipes' },
+      { valor: 'travas' as const, nome: 'Travas' },
     ] : []),
     ...(admin ? [{ valor: 'quem-ve-o-que' as const, nome: 'Quem vê o quê' }] : []),
   ];
@@ -90,6 +92,11 @@ function Configuracoes() {
         {comNivel && (
           <TabsContent value="equipes">
             <EquipesDaUnidade unidadeId={eu.unidade.id} podeGerir={ehGestorOuAdministrador(eu)} admin={admin} />
+          </TabsContent>
+        )}
+        {comNivel && (
+          <TabsContent value="travas">
+            <TravasDaUnidade unidadeId={eu.unidade.id} />
           </TabsContent>
         )}
         {admin && (

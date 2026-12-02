@@ -1,5 +1,6 @@
 // Cotas das operações: por mês e por serviço (PJES ou diária), com prioridade e, opcionalmente, os dias (meta e máximo; 6.72).
 // A chave é (mês, unidade, serviço): o índice único do banco a impõe, e a API confere antes para dar a frase.
+import { naArvore } from './heranca.ts';
 import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, type Cota, type ResultadoDaCopiaDeCotas } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -9,6 +10,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { diasDasCotas, escaladosDosServicos } from './cota-do-servico.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_SERVICO = 'Use um serviço cadastrado nesta seção.';
@@ -17,18 +19,19 @@ type LinhaCota = Omit<Cota, 'distribuidas' | 'dias'>;
 
 /** Cotas do mês da unidade, por prioridade, com os dias e as alocações já feitas no serviço (as do mês, em escalas da unidade). */
 export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Cota[]> {
-  const { rows } = await c.query<LinhaCota>(
+  // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
+  const { rows } = await c.query<LinhaCota & { valeId: string }>(
     `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade,
-            s.nome as servico, s.cor
+            s.nome as servico, s.cor, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
        from cota c join servico s on s.id = c.servico_id
       where c.unidade_id = $1 and c.mes = $2::date
       order by c.prioridade, s.nome`,
     [unidadeId, mesParaData(mes)],
   );
   if (!rows.length) return [];
-  const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.servicoId))], mes);
+  const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.valeId))], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
-  return rows.map((r) => ({ ...r, distribuidas: escalados.get(r.servicoId)?.total ?? 0, dias: dias.get(r.id) ?? [] }));
+  return rows.map(({ valeId, ...r }) => ({ ...r, distribuidas: escalados.get(valeId)?.total ?? 0, dias: dias.get(r.id) ?? [] }));
 }
 
 async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Cota> {
@@ -38,8 +41,8 @@ async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Co
 
 /** 400 por campo se o serviço não é desta unidade; null se está certo. */
 async function servicoForaDaUnidade(c: Consulta, unidadeId: string, servicoId: string): Promise<Record<string, string> | null> {
-  const { rows } = await c.query('select 1 from servico where id = $1 and unidade_id = $2', [servicoId, unidadeId]);
-  return rows.length ? null : { servicoId: MSG_SERVICO };
+  // 6.98.5: a cota não desce, mas a unidade pode lançá-la num serviço herdado (o da unidade ou de uma acima)
+  return (await naArvore(c, 'servico', unidadeId, [servicoId])).size ? null : { servicoId: MSG_SERVICO };
 }
 
 /** O nome do serviço se ele está desativado (não se aceita cota nova nele); null se está ativo. */
@@ -92,6 +95,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaCota);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -122,6 +127,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoCota);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -163,6 +170,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, DiasDaCota);
     if (!corpo.ok) return corpo.resposta;
     const { dias } = corpo.dados;
@@ -187,6 +196,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const id = c.req.param('id');
     const acesso = await daCota(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'cotas');
+    if (travado) return travado;
     await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from cota where id = $1', [id]));
     return c.body(null, 204);
   });
@@ -195,6 +206,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'cotas');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, CopiaDeCotas);
     if (!corpo.ok) return corpo.resposta;
     const { de, para } = corpo.dados;

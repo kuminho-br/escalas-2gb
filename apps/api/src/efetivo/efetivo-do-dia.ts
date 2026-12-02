@@ -2,6 +2,7 @@
 // de cada função (quem ocupa e as vagas, com as escalas por onde escalar), se ela fechou em todo o horário em que está vinculada e o
 // que falta. Mais as cotas restantes do mês.
 import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga, SemFuncaoNoEfetivo } from 'contratos';
+import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { avaliarAtivacao, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
@@ -32,19 +33,19 @@ function horaDoRelogio(minutos: number): string {
  * militar" recusaria essa faixa.
  */
 async function vinculosDoDia(c: Consulta, unidadeId: string, mes: string): Promise<Map<string, VinculoNoDia[]>> {
-  const escalas = (await c.query<{ id: string; nome: string }>("select id, nome from escala where unidade_id = $1 and ativa and distribuicao = 'pre_escala'", [unidadeId])).rows.sort((a, b) => ALFABETICA(a.nome, b.nome));
+  const escalas = (await escalasParaLeitura(c, unidadeId, mes)).sort((a, b) => ALFABETICA(a.nome, b.nome));
   const porGuarnicao = new Map<string, VinculoNoDia[]>();
   for (const e of escalas) {
     const faixas = new Set(
       (
         await c.query<{ faixa: string }>(
           `select distinct to_char(t.inicio, 'HH24:MI') || '|' || to_char(t.fim, 'HH24:MI') as faixa
-             from escala_servico es join turno t on t.servico_id = es.servico_id where es.escala_id = $1`,
-          [e.id],
+             from servicos_da_escala($1, $2, $3::date) es join turno t on t.servico_id = es.servico_id`,
+          [e.id, unidadeId, `${mes}-01`],
         )
       ).rows.map((r) => r.faixa),
     );
-    const vigente = (await vinculosDaEscala(c, e.id)).find((v) => v.vigencia <= mes);
+    const vigente = (await vinculosDaEscala(c, e.id, { unidadeId, mes })).find((v) => v.vigencia <= mes);
     for (const it of vigente?.itens ?? []) {
       const inicio = it.inicio.slice(0, 5);
       const fim = it.fim.slice(0, 5);
@@ -71,7 +72,7 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
          join servico s on s.id = a.servico_id
          join militar m on m.id = a.militar_id
          join posto_grad p on p.id = m.posto_grad_id
-        where e.unidade_id = $1 and a.data = $2::date and a.guarnicao_id is not null and a.funcao_id is not null`,
+        where a.unidade_id = $1 and a.data = $2::date and a.guarnicao_id is not null and a.funcao_id is not null`,
       [unidadeId, data],
     )
   ).rows;
@@ -110,7 +111,7 @@ async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Pro
        join servico s on s.id = a.servico_id
        join militar m on m.id = a.militar_id
        join posto_grad p on p.id = m.posto_grad_id
-      where e.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
+      where a.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
       order by t.inicio, e.nome, m.nome_guerra`,
     [unidadeId, data],
   );

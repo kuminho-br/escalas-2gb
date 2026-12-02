@@ -41,13 +41,13 @@ function frasesDoQueFalta(funcoes: FuncaoNoCard[]): string[] {
   });
 }
 
-/** `usuarioId`: quem pede (para `podeAlterarPassado`); sem ele, falso. */
-export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: string, usuarioId?: string): Promise<EscalaDoMes> {
-  const escala = (await c.query<{ id: string; nome: string; unidade_id: string }>('select id, nome, unidade_id from escala where id = $1', [escalaId])).rows[0]!;
+/** `usuarioId`: quem pede (para `podeAlterarPassado`); sem ele, falso. `unidadeId`: a unidade do mês (6.98.4: a dona da escala ou uma abaixo dela); só as alocações, remoções, cotas, feriados e o estado dela entram. */
+export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: string, usuarioId: string | undefined, unidadeId: string): Promise<EscalaDoMes> {
+  const escala = (await c.query<{ id: string; nome: string }>('select id, nome from escala where id = $1', [escalaId])).rows[0]!;
   const servicos = (
     await c.query<{ id: string; nome: string; cor: string }>(
-      'select s.id, s.nome, s.cor from escala_servico es join servico s on s.id = es.servico_id where es.escala_id = $1 order by es.ordem',
-      [escalaId],
+      'select s.id, s.nome, s.cor from servicos_da_escala($1, $2, $3::date) es join servico s on s.id = es.servico_id order by es.ordem',
+      [escalaId, unidadeId, mesParaData(mes)],
     )
   ).rows;
   const turnos: TurnoDaEscala[] = servicos.length
@@ -75,7 +75,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   const faixaDoTurno = new Map(turnos.map((t) => [t.id, chaveDaFaixa(t.inicio, t.fim)]));
 
   // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês
-  const vinculo = (await vinculosDaEscala(c, escalaId)).find((v) => v.vigencia <= mes);
+  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
   const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))]);
   const modeloPorFaixa = new Map<string, { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number; cnhExigida: string | null }[] }[]>();
   for (const it of vinculo?.itens ?? []) {
@@ -86,7 +86,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   }
   // os cards seguem a ordem de escalação: a guarnição vale pela primeira vez das vagas dela (sem ordem cadastrada: prioridade e nome, como sempre)
   const vezDaGuarnicao = new Map<string, number>();
-  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes)).vagas).forEach((v, i) => {
+  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId)).vagas).forEach((v, i) => {
     if (!vezDaGuarnicao.has(v.guarnicaoId)) vezDaGuarnicao.set(v.guarnicaoId, i);
   });
   const ultima = Number.MAX_SAFE_INTEGER;
@@ -103,8 +103,8 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
       `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.guarnicao_id, a.funcao_id,
               m.nome_guerra, m.matricula, p.sigla as posto, m.motorista, m.cnh
          from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-        where a.escala_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month')`,
-      [escalaId, inicioDoMes],
+        where a.escala_id = $1 and a.unidade_id = $3 and a.data >= $2::date and a.data < ($2::date + interval '1 month')`,
+      [escalaId, inicioDoMes, unidadeId],
     )
   ).rows.flatMap((a): AlocacaoDoMes[] => {
     const t = turnos.find((x) => x.id === a.turno_id);
@@ -163,31 +163,32 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   // a cota de saldo à vista (6.38): o ocupante de Saldo do Adm traz o "2/6" para a placa
   const doSaldo = ocupantes.filter((o) => o.servico.nome.trim().toLowerCase() === 'saldo');
   if (doSaldo.length) {
-    const cotas = await cotasDeSaldo(c, escala.unidade_id, doSaldo.map((o) => o.militarId), mes);
+    const cotas = await cotasDeSaldo(c, unidadeId, doSaldo.map((o) => o.militarId), mes);
     for (const o of doSaldo) o.saldos = cotas.get(o.militarId)!;
   }
   const remocoes: RemocaoDoMes[] = (
     await c.query<{ id: string; militar_id: string; nome_guerra: string; servico: string; data: string; turno_id: string }>(
       `select r.id, r.militar_id, m.nome_guerra, s.nome as servico, to_char(r.data, 'YYYY-MM-DD') as data, r.turno_id
          from remocao r join militar m on m.id = r.militar_id join servico s on s.id = r.servico_id
-        where r.escala_id = $1 and r.data >= $2::date and r.data < ($2::date + interval '1 month') order by m.nome_guerra`,
-      [escalaId, inicioDoMes],
+        where r.escala_id = $1 and r.unidade_id = $3 and r.data >= $2::date and r.data < ($2::date + interval '1 month') order by m.nome_guerra`,
+      [escalaId, inicioDoMes, unidadeId],
     )
   ).rows.map((r) => ({ remocaoId: r.id, militarId: r.militar_id, nomeGuerra: r.nome_guerra, servico: r.servico, data: r.data, turnoId: r.turno_id }));
   const feriados = new Map<string, string>();
-  for (const f of await feriadosDoAno(c, escala.unidade_id, Number(mes.slice(0, 4)))) if (!feriados.has(f.data)) feriados.set(f.data, f.descricao);
+  for (const f of await feriadosDoAno(c, unidadeId, Number(mes.slice(0, 4)))) if (!feriados.has(f.data)) feriados.set(f.data, f.descricao);
 
   // 6.72: as metas dos dias da cota (dos serviços desta escala) que ainda não foram cumpridas: a contagem é a do serviço no mês, em todas as escalas da unidade
   const metasAbaixoPorDia = new Map<string, MetaAbaixo[]>();
   if (servicos.length) {
     const cotas = (
       await c.query<{ id: string; servico_id: string; servico: string }>(
-        'select c.id, c.servico_id, s.nome as servico from cota c join servico s on s.id = c.servico_id where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[]) order by s.nome',
-        [escala.unidade_id, inicioDoMes, servicos.map((s) => s.id)],
+        // 6.98.6: a cota casa com o serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado)
+        'select c.id, s.id as servico_id, s.nome as servico from cota c join servico s on s.id = servico_em_vigor(c.servico_id, c.unidade_id, c.mes) where c.unidade_id = $1 and c.mes = $2::date and s.id = any($3::uuid[]) order by s.nome',
+        [unidadeId, inicioDoMes, servicos.map((s) => s.id)],
       )
     ).rows;
     const diasDasCotasDoMes = await diasDasCotas(c, cotas.map((x) => x.id));
-    const escalados = await escaladosDosServicos(c, escala.unidade_id, cotas.map((x) => x.servico_id), mes);
+    const escalados = await escaladosDosServicos(c, unidadeId, cotas.map((x) => x.servico_id), mes);
     for (const cota of cotas) {
       for (const d of diasDasCotasDoMes.get(cota.id) ?? []) {
         const feitos = escalados.get(cota.servico_id)?.porDia[d.data] ?? 0;
@@ -232,11 +233,11 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     obrigatoriasVazias += vaziasDoDia;
     return { data, diaDaSemana: diaDaSemana(data), feriado: feriados.get(data) ?? null, faixas: faixasDoDia, obrigatoriasVazias: vaziasDoDia, metasAbaixo: metasAbaixoPorDia.get(data) ?? [] };
   });
-  const estado = await estadoDoMes(c, escalaId, mes);
+  const estado = await estadoDoMes(c, escalaId, mes, unidadeId);
   // quem pede é do nível de gestão da unidade: publica, republica e altera o passado
-  const ehGestor = usuarioId ? await temPapel(c, usuarioId, escala.unidade_id, GESTAO, hojeRecife()) : false;
+  const ehGestor = usuarioId ? await temPapel(c, usuarioId, unidadeId, GESTAO, hojeRecife()) : false;
   return {
-    escalaId, nome: escala.nome, mes, dias, resumo: { preenchidas, obrigatorias, obrigatoriasVazias },
+    escalaId, unidadeId, nome: escala.nome, mes, dias, resumo: { preenchidas, obrigatorias, obrigatoriasVazias },
     estado,
     podePublicar: ehGestor,
     podeAlterarPassado: ehGestor,

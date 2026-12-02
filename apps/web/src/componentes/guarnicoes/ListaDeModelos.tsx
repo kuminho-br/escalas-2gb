@@ -5,8 +5,10 @@ import { mesPorExtenso } from 'contratos';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
+import { useTravadoPor } from '@/api/travas';
 import { atualizarGuarnicoes, consultaGuarnicoes, criarGuarnicao } from '@/api/guarnicoes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
+import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { classeItemEscolhido } from '@/componentes/ListaDetalhe';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
 import { Button } from '@/componentes/ui/button';
@@ -23,6 +25,9 @@ import { Espera } from '@/componentes/resposta/Espera';
 export function AcoesDosModelos({ unidadeId }: { unidadeId: string }) {
   const queryClient = useQueryClient();
   const [novo, setNovo] = useState(false);
+  // travados por uma unidade de cima (6.98.2), os modelos não se importam nem se criam
+  const travado = useTravadoPor(unidadeId, 'guarnicoes');
+  if (travado) return null;
   return (
     <>
       <ImportarPlanilha cadastro="guarnicoes" rotulo="os modelos de guarnição" aoConcluir={() => atualizarGuarnicoes(queryClient)} />
@@ -72,6 +77,7 @@ function ItemGuarnicao({ g, escolhida }: { g: LinhaGuarnicao; escolhida: boolean
       >
         <span className="flex items-center gap-2">
           <span className="font-cond text-base font-semibold">{g.nome}</span>
+          <MarcasDoCadastro item={g} />
           {!g.ativa && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativado</span>}
         </span>
         <span className="flex flex-wrap gap-x-3 text-xs text-apagado">

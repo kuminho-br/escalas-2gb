@@ -34,7 +34,7 @@ const faixaMarcada = (nome: string, data: string, inicio: number, fim: number) =
   inserir(api.banco, 'disponibilidade', { militar_id: militar[nome], data, inicio_min: inicio, fim_min: fim, origem: 'manual' });
 const flexibilidade = (unidadeId: string, vigencia: string, horas: number) =>
   inserir(api.banco, 'parametro', { chave: FLEX, unidade_id: unidadeId, vigencia_desde: `${vigencia}-01`, valor: JSON.stringify(horas) });
-const vaga = (data: string, faixa: { inicio: string; fim: string }) => ({ escalaId, data, ...faixa, guarnicaoId: null, funcaoId: null });
+const vaga = (data: string, faixa: { inicio: string; fim: string }) => ({ escalaId, unidadeId: api.ids.secao, data, ...faixa, guarnicaoId: null, funcaoId: null });
 const motivo = (nome: string, data: string, faixa: { inicio: string; fim: string }, turnoId: string) =>
   motivoDeFora(api.banco, { ...vaga(data, faixa), militarId: militar[nome]!, turnoId });
 

@@ -2,6 +2,7 @@
 // Quem edita: o administrador, tudo; o gestor cria unidades abaixo da sua e das de baixo, renomeia a sua e
 // as de baixo, e move, extingue e exclui só as de baixo, nunca a própria. Mover muda na hora quem alcança a unidade, porque o acesso é conferido
 // pelo caminho da unidade a cada pedido. Toda mudança passa por `comUsuario`: a auditoria registra quem fez.
+import { exigirSemTrava } from '../travas/travas.ts';
 import {
   AlteracaoDeUnidade, EnderecoDaUnidade, ExtinguirUnidade, NovaUnidade,
   type EfeitoDeMover, type EnderecoDaUnidadeNaTela, type HerancaDaUnidade, type LigadosAUnidade, type NoDaArvore, type PessoaNoEfeito,
@@ -187,15 +188,18 @@ const aMais = (a: Map<string, Entrada>, b: Map<string, Entrada>) => [...a].filte
 const porNome = (a: Entrada, b: Entrada) => ORDEM.compare(a.nome, b.nome);
 
 async function herancaDe(c: Consulta, filtro: string, params: unknown[]): Promise<Map<string, HerancaDaUnidade & { nivel: number }>> {
-  const { rows } = await c.query<{ id: string; sigla: string; nivel: number; parametros: number; feriados: number; funcoes: number }>(
+  const { rows } = await c.query<{ id: string; sigla: string; nivel: number; parametros: number; feriados: number; funcoes: number; servicos: number; guarnicoes: number; escalas: number }>(
     `select a.id, a.sigla, nlevel(a.caminho) as nivel,
             (select count(*)::int from parametro x where x.unidade_id = a.id) as parametros,
             (select count(*)::int from feriado x where x.unidade_id = a.id) as feriados,
-            (select count(*)::int from funcao x where x.unidade_id = a.id) as funcoes
+            (select count(*)::int from funcao x where x.unidade_id = a.id) as funcoes,
+            (select count(*)::int from servico x where x.unidade_id = a.id) as servicos,
+            (select count(*)::int from guarnicao x where x.unidade_id = a.id) as guarnicoes,
+            (select count(*)::int from escala x where x.unidade_id = a.id) as escalas
        from unidade a where ${filtro}`,
     params,
   );
-  return new Map(rows.map((r) => [r.id, { unidadeSigla: r.sigla, parametros: r.parametros, feriados: r.feriados, funcoes: r.funcoes, nivel: Number(r.nivel) }]));
+  return new Map(rows.map((r) => [r.id, { unidadeSigla: r.sigla, parametros: r.parametros, feriados: r.feriados, funcoes: r.funcoes, servicos: r.servicos, guarnicoes: r.guarnicoes, escalas: r.escalas, nivel: Number(r.nivel) }]));
 }
 
 /** O que muda quando a unidade troca de unidade de cima (o aviso da tela, antes de salvar). */
@@ -208,8 +212,8 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
   const herdavaAntes = await herancaDe(c, 'a.caminho @> (select caminho from unidade where id = $1) and a.id <> $1::uuid', [un.id]);
   const herdaDepois = await herancaDe(c, 'a.caminho @> (select caminho from unidade where id = $1)', [destino.id]);
   const soEm = (a: Map<string, HerancaDaUnidade & { nivel: number }>, b: Map<string, unknown>) =>
-    [...a].filter(([id, h]) => !b.has(id) && h.parametros + h.feriados + h.funcoes > 0).map(([, h]) => h).sort((x, y) => x.nivel - y.nivel)
-      .map(({ unidadeSigla, parametros, feriados, funcoes }): HerancaDaUnidade => ({ unidadeSigla, parametros, feriados, funcoes }));
+    [...a].filter(([id, h]) => !b.has(id) && h.parametros + h.feriados + h.funcoes + (h.servicos ?? 0) + (h.guarnicoes ?? 0) + (h.escalas ?? 0) > 0).map(([, h]) => h).sort((x, y) => x.nivel - y.nivel)
+      .map(({ unidadeSigla, parametros, feriados, funcoes, servicos, guarnicoes, escalas }): HerancaDaUnidade => ({ unidadeSigla, parametros, feriados, funcoes, servicos, guarnicoes, escalas }));
 
   const novas = await c.query<{ sigla: string }>(
     'select sigla from unidade where mae_id = $1 and id <> $2 and (ate is null or ate >= $3::date)', [destino.id, un.id, hoje]);
@@ -329,6 +333,8 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
     const negado = await exigirPapel(c, un.id, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, un.id, 'endereco');
+    if (travado) return travado;
     if (un.extinta) return c.json({ erro: 'Esta unidade foi extinta.' }, 409);
     await comUsuario(banco, c.get('usuarioId'), (tx) =>
       tx.query('update unidade set cep = $2, logradouro = $3, numero = $4, complemento = $5, bairro = $6, cidade = $7, uf = $8 where id = $1', [
@@ -344,6 +350,8 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
     const negado = await exigirPapel(c, un.id, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, un.id, 'endereco');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EnderecoDaUnidade);
     if (!corpo.ok) return corpo.resposta;
     return gravarEndereco(c, corpo.dados);

@@ -118,7 +118,8 @@ describe('migração 0054', () => {
       expect(await fks()).toEqual([{ tabela: 'rastreio', coluna: 'equipe_id' }]);
       await semear(banco);
       await migrar(banco);
-      expect(await fks()).toEqual([{ tabela: 'rastreio', coluna: 'equipe_id' }]);
+      // a 0064 (6.98.1) acrescenta o desligamento da equipe herdada, que some junto com a equipe
+      expect(await fks()).toEqual([{ tabela: 'equipe_desligada', coluna: 'equipe_id' }, { tabela: 'rastreio', coluna: 'equipe_id' }]);
       // e todas as colunas "equipe" de qualquer tabela continuam apontando para uma linha que existe
       const solta = await banco.query('select 1 from public.rastreio r where r.equipe_id is not null and not exists (select 1 from public.equipe e where e.id = r.equipe_id)');
       expect(solta.rows).toHaveLength(0);
@@ -219,11 +220,11 @@ describe('o rastreio e a herança da equipe (0054)', () => {
     }
   });
 
-  it('as regras da tabela: Pronto precisa de posição de 1 a 4; ADM e Externa não têm posição; a Externa é uma só', async () => {
+  it('as regras da tabela: Pronto precisa de posição de 1 a 8 (a 0064 alargou de 4); ADM e Externa não têm posição; a Externa é uma só', async () => {
     const { banco, sb1 } = await cenario();
     try {
       await expect(inserir(banco, 'equipe', { unidade_id: sb1, nome: 'Sem posição', tipo: 'pronto' })).rejects.toThrow();
-      await expect(inserir(banco, 'equipe', { unidade_id: sb1, nome: 'Quinta', tipo: 'pronto', posicao_ciclo: 5 })).rejects.toThrow();
+      await expect(inserir(banco, 'equipe', { unidade_id: sb1, nome: 'Nona', tipo: 'pronto', posicao_ciclo: 9 })).rejects.toThrow();
       await expect(inserir(banco, 'equipe', { unidade_id: sb1, nome: 'ADM com posição', tipo: 'adm', posicao_ciclo: 1 })).rejects.toThrow();
       await expect(inserir(banco, 'equipe', { unidade_id: sb1, nome: 'Outra', tipo: 'externa' })).rejects.toThrow();
       await expect(inserir(banco, 'equipe', { unidade_id: sb1, nome: 'Tipo ruim', tipo: 'qualquer' })).rejects.toThrow();

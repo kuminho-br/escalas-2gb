@@ -1,6 +1,7 @@
 // Meta de ativação no banco: a meta padrão (versões por data) e os dias diferentes (lista própria por dia).
 import type { DesfazerDesativacao, ItemDaMeta, MetaDoDia, VersaoDaMetaPadrao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
+import { naArvore } from '../cadastros/heranca.ts';
 import { acumular, escalar, JA_ESCALADO_NO_TURNO, Recusa, RecusaDaCota, remover, vagaTemLugar } from '../escala/alocacoes.ts';
 import { fraseDoDesfazerSemCota } from '../cadastros/cota-do-servico.ts';
 
@@ -10,14 +11,15 @@ export class DadosInvalidos extends Error {}
 /** Os ids que não são modelos desta seção (a mensagem do campo, ou null se está tudo certo). */
 export async function modelosForaDaSecao(c: Consulta, unidadeId: string, ids: string[]): Promise<string | null> {
   if (!ids.length) return null;
-  const { rows } = await c.query<{ n: number }>('select count(*)::int as n from guarnicao where unidade_id = $1 and id = any($2::uuid[])', [unidadeId, ids]);
-  return rows[0]!.n === new Set(ids).size ? null : 'Use modelos de guarnição desta seção.';
+  // 6.98.5: os modelos da seção e os de cima
+  return (await naArvore(c, 'guarnicao', unidadeId, ids)).size === new Set(ids).size ? null : 'Use modelos de guarnição desta seção ou das unidades acima dela.';
 }
 
-async function itensDaVersao(c: Consulta, tabela: 'meta_padrao_item' | 'meta_dia_item', coluna: 'versao_id' | 'meta_dia_id', pai: string): Promise<ItemDaMeta[]> {
+/** Os modelos de uma meta, na ordem. Com `vista` (a meta de um dia, 6.98.6), cada um é o que vale para a unidade no mês do dia; sem ela (o cadastro da meta padrão), os gravados. */
+async function itensDaVersao(c: Consulta, tabela: 'meta_padrao_item' | 'meta_dia_item', coluna: 'versao_id' | 'meta_dia_id', pai: string, vista?: { unidadeId: string; data: string }): Promise<ItemDaMeta[]> {
   const { rows } = await c.query<ItemDaMeta>(
-    `select i.guarnicao_id as "guarnicaoId", g.nome from ${tabela} i join guarnicao g on g.id = i.guarnicao_id where i.${coluna} = $1 order by i.ordem`,
-    [pai],
+    `select g.id as "guarnicaoId", g.nome from ${tabela} i join guarnicao g on g.id = ${vista ? 'guarnicao_em_vigor(i.guarnicao_id, $2, $3::date)' : 'i.guarnicao_id'} where i.${coluna} = $1 order by i.ordem`,
+    vista ? [pai, vista.unidadeId, vista.data] : [pai],
   );
   return rows;
 }
@@ -38,13 +40,13 @@ export async function metaPadraoDoDia(c: Consulta, unidadeId: string, data: stri
   const versao = (
     await c.query<{ id: string }>('select id from meta_padrao_versao where unidade_id = $1 and desde <= $2::date order by desde desc limit 1', [unidadeId, data])
   ).rows[0];
-  return { data, origem: 'padrao', guarnicoes: versao ? await itensDaVersao(c, 'meta_padrao_item', 'versao_id', versao.id) : [] };
+  return { data, origem: 'padrao', guarnicoes: versao ? await itensDaVersao(c, 'meta_padrao_item', 'versao_id', versao.id, { unidadeId, data }) : [] };
 }
 
 /** A meta que vale no dia: a lista própria do dia, se houver; senão a da meta padrão. */
 export async function metaDoDia(c: Consulta, unidadeId: string, data: string): Promise<MetaDoDia> {
   const dia = (await c.query<{ id: string }>('select id from meta_dia where unidade_id = $1 and data = $2::date', [unidadeId, data])).rows[0];
-  if (dia) return { data, origem: 'dia', guarnicoes: await itensDaVersao(c, 'meta_dia_item', 'meta_dia_id', dia.id) };
+  if (dia) return { data, origem: 'dia', guarnicoes: await itensDaVersao(c, 'meta_dia_item', 'meta_dia_id', dia.id, { unidadeId, data }) };
   return metaPadraoDoDia(c, unidadeId, data);
 }
 
@@ -86,7 +88,7 @@ export async function desativar(tx: Consulta, unidadeId: string, data: string, g
   const alocacoes = (
     await tx.query<{ id: string; militar_id: string; escala_id: string; servico_id: string; turno_id: string; guarnicao_id: string | null; funcao_id: string | null; origem: DesfazerDesativacao['alocacoes'][number]['origem'] }>(
       `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.guarnicao_id, a.funcao_id, a.origem
-         from alocacao a join escala e on e.id = a.escala_id where e.unidade_id = $1 and a.data = $2::date and a.guarnicao_id = $3`,
+         from alocacao a join escala e on e.id = a.escala_id where a.unidade_id = $1 and a.data = $2::date and a.guarnicao_id = $3`,
       [unidadeId, data, guarnicaoId],
     )
   ).rows;
@@ -95,7 +97,7 @@ export async function desativar(tx: Consulta, unidadeId: string, data: string, g
     await tx.query<{ id: string; alocacao_id: string; guarnicao_id: string; funcao_id: string }>(
       `select x.id, x.alocacao_id, x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join escala e on e.id = a.escala_id
          join funcao f on f.id = x.funcao_id
-        where e.unidade_id = $1 and a.data = $2::date and (x.guarnicao_id = $3 or a.id = any($4::uuid[]))
+        where a.unidade_id = $1 and a.data = $2::date and (x.guarnicao_id = $3 or a.id = any($4::uuid[]))
         order by f.nome, x.id`,
       [unidadeId, data, guarnicaoId, alocacoes.map((a) => a.id)],
     )
@@ -145,7 +147,6 @@ const ESCALA_MUDOU = 'A escala mudou desde então. Não dá mais para desfazer.'
  */
 export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data: string, d: DesfazerDesativacao): Promise<void> {
   // tudo precisa ser desta seção e deste dia (antes de gravar qualquer coisa)
-  const contar = async (sql: string, ids: string[]) => (await tx.query<{ n: number }>(sql, [ids, unidadeId])).rows[0]!.n === ids.length;
   const unicos = (ids: string[]) => [...new Set(ids)];
   const escalas = unicos(d.alocacoes.map((a) => a.escalaId));
   const servicos = unicos(d.alocacoes.map((a) => a.servicoId));
@@ -163,7 +164,7 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
   const achadas = aConferir.length
     ? (
         await tx.query<{ id: string; unidade_id: string; data: string }>(
-          `select a.id, e.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data from alocacao a join escala e on e.id = a.escala_id where a.id = any($1::uuid[])`,
+          `select a.id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data from alocacao a join escala e on e.id = a.escala_id where a.id = any($1::uuid[])`,
           [aConferir],
         )
       ).rows
@@ -174,8 +175,9 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
     d.alocacoes.every((a) => a.data === data && Boolean(a.guarnicaoId) === Boolean(a.funcaoId)) &&
     // a promovida só volta à vaga da guarnição desativada: o corpo não escolhe outra
     d.promovidas.every((x) => x.guarnicaoId === d.guarnicaoId) &&
-    (!escalas.length || (await contar('select count(*)::int as n from escala where id = any($1::uuid[]) and unidade_id = $2', escalas))) &&
-    (!servicos.length || (await contar('select count(*)::int as n from servico where id = any($1::uuid[]) and unidade_id = $2', servicos))) &&
+    // 6.98.5: a escala e o serviço lançados na seção podem ser os de cima (herdados)
+    (await naArvore(tx, 'escala', unidadeId, escalas)).size === new Set(escalas).size &&
+    (await naArvore(tx, 'servico', unidadeId, servicos)).size === new Set(servicos).size &&
     (await modelosForaDaSecao(tx, unidadeId, guarnicoes)) === null &&
     (await Promise.all(turnosDoServico.map(async (t) => (await tx.query('select 1 from turno where id = $1 and servico_id = $2', [t.split('|')[1], t.split('|')[0]])).rows.length === 1))).every(Boolean) &&
     !deForaDaSecaoOuDoDia;
@@ -212,12 +214,12 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
       ).rows[0];
       // ela precisa continuar na vaga que era o acúmulo: se mudou de lugar, a escala mudou desde então
       if (!p || p.guarnicao_id !== x.acumuloGuarnicaoId || p.funcao_id !== x.acumuloFuncaoId) throw new Recusa(ESCALA_MUDOU);
-      if (!(await vagaTemLugar(tx, p.escala_id, data, p, x.guarnicaoId, x.funcaoId, p))) throw new Recusa(NAO_DEU_PARA_DESFAZER);
+      if (!(await vagaTemLugar(tx, p.escala_id, data, p, x.guarnicaoId, x.funcaoId, p, unidadeId))) throw new Recusa(NAO_DEU_PARA_DESFAZER);
       await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [x.alocacaoId, x.guarnicaoId, x.funcaoId]);
       await acumular(tx, x.alocacaoId, { guarnicaoId: x.acumuloGuarnicaoId, funcaoId: x.acumuloFuncaoId });
     }
     for (const a of d.alocacoes) {
-      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId });
+      await escalar(tx, a.escalaId, { militarId: a.militarId, data: a.data, turnoId: a.turnoId, guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId }, unidadeId);
       // a alocação volta com a origem que tinha (o `escalar` grava "manual")
       const { rows } = await tx.query<{ id: string }>(
         'update alocacao set origem = $5 where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4 returning id',

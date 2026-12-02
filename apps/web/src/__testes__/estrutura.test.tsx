@@ -213,6 +213,24 @@ async function destinos(janela: HTMLElement) {
 }
 
 describe('mover para… (6.25)', () => {
+  it('6.98.5: o efeito diz também os serviços, as guarnições e as escalas que passam a valer e que deixam de valer', async () => {
+    const efeitoComCadastros: EfeitoDeMover = {
+      ...EFEITO,
+      passaAHerdar: [{ unidadeSigla: 'DivOp', parametros: 0, feriados: 1, funcoes: 0, servicos: 2, guarnicoes: 3, escalas: 4 }],
+      deixaDeHerdar: [{ unidadeSigla: 'DA', parametros: 0, feriados: 0, funcoes: 0, escalas: 1 }],
+    };
+    comEstrutura({ 'GET /api/unidades/u-da/efeito-de-mover': { status: 200, corpo: efeitoComCadastros } });
+    abrir('/estrutura');
+    await abrirMenu('DA');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mover para…' }));
+    const janela = await screen.findByRole('dialog', { name: 'Mover DA para…' });
+    await destinos(janela);
+    await userEvent.click(within(janela).getByRole('treeitem', { name: /^DivOp/ }));
+    const efeito = await within(janela).findByLabelText('O que muda');
+    expect(within(efeito).getByText('DivOp: 1 feriados, 2 serviços, 3 guarnições, 4 escalas')).toBeInTheDocument();
+    expect(within(efeito).getByText('DA: 1 escalas')).toBeInTheDocument();
+  });
+
   it('abre a árvore de destino só com as unidades permitidas (sem a própria unidade e as de baixo) e mostra o efeito antes de salvar', async () => {
     const f = comEstrutura({ 'GET /api/unidades/u-da/efeito-de-mover': { status: 200, corpo: EFEITO }, 'PATCH /api/unidades/u-da': { status: 200, corpo: ARVORE } });
     abrir('/estrutura');

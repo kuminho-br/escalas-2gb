@@ -7,7 +7,10 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscalas, criarEscala } from '@/api/escalas';
 import { atualizarGuarnicoes } from '@/api/guarnicoes';
 import { atualizarServicos } from '@/api/servicos';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
+import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
 import { Button } from '@/componentes/ui/button';
@@ -27,12 +30,15 @@ function Escalas() {
   const queryClient = useQueryClient();
   const { id } = useParams({ strict: false });
   const [nova, setNova] = useState(false);
+  const travado = useTravadoPor(eu.unidade.id, 'escalas');
   return (
     <ListaDetalhe
       titulo="Escalas"
       ajuda="escalas"
       temDetalhe={Boolean(id)}
+      aviso={<AvisoDeTrava assunto="escalas" unidadeId={eu.unidade.id} />}
       acoes={
+        travado ? undefined : (
         <>
           <ImportarPlanilha
             cadastro="servicos-escalas"
@@ -49,6 +55,7 @@ function Escalas() {
           </Button>
           {nova && <NovaEscalaDialogo unidadeId={eu.unidade.id} aoFechar={() => setNova(false)} />}
         </>
+        )
       }
       lista={<ListaDeEscalas unidadeId={eu.unidade.id} escolhida={id} />}
       detalhe={<Outlet />}
@@ -93,6 +100,7 @@ function ItemEscala({ e, escolhida }: { e: LinhaEscala; escolhida: boolean }) {
       >
         <span className="flex items-center gap-2">
           <span className="font-cond text-base font-semibold">{e.nome}</span>
+          <MarcasDoCadastro item={e} />
           {!e.ativa && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativada</span>}
         </span>
         <span className="text-xs text-apagado">{e.servicos.length ? e.servicos.join(', ') : 'sem serviços'}</span>

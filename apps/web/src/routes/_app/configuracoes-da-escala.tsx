@@ -1,3 +1,4 @@
+import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, type Parametro } from 'contratos';
@@ -6,6 +7,8 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscalas, marcarBlocosDoVoluntariado } from '@/api/escalas';
 import { consultaParametros, salvarParametro } from '@/api/configuracoes';
 import { ehGestorNaUnidade, podeMudarParametro } from '@/api/eu';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ColetaDoVoluntariado } from '@/componentes/configuracoes/ColetaDoVoluntariado';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
@@ -36,6 +39,10 @@ function ConfiguracoesDaEscala() {
   const { eu } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const podeMudar = podeMudarParametro(eu);
+  // o que a unidade de cima travou (6.98.2) fica só para leitura nesta unidade
+  const travadoRegras = useTravadoPor(eu.unidade.id, 'regras') !== null;
+  const travadoVoluntariado = useTravadoPor(eu.unidade.id, 'voluntariado') !== null;
+  const travadoAjuda = useTravadoPor(eu.unidade.id, 'ajuda') !== null;
   const aba = Route.useSearch().aba ?? 'regras';
   const navigate = Route.useNavigate();
 
@@ -56,15 +63,18 @@ function ConfiguracoesDaEscala() {
         aoEscolher={(v) => void navigate({ search: { aba: ABAS_DA_ESCALA.find((a) => a === v) }, replace: true })}
       >
         <TabsContent value="regras">
-          <RegrasDoProcesso unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} podeMudar={podeMudar} />
+          <div className="mb-3"><AvisoDeTrava assunto="regras" unidadeId={eu.unidade.id} /></div>
+          <RegrasDoProcesso unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} podeMudar={podeMudar && !travadoRegras} />
         </TabsContent>
         <TabsContent value="voluntariado">
           {/* a coleta é do gestor NA unidade de trabalho (ou de uma acima dela): gestor só em outra unidade vê o estado e não muda */}
           <ColetaDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
-          <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
+          <div className="my-3"><AvisoDeTrava assunto="voluntariado" unidadeId={eu.unidade.id} /></div>
+          <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu) && !travadoVoluntariado} />
         </TabsContent>
         <TabsContent value="modelos">
           <div className="mt-4 grid max-w-xl gap-3">
+            <AvisoDeTrava assunto="guarnicoes" unidadeId={eu.unidade.id} />
             <div className="flex flex-wrap justify-end gap-2">
               <AcoesDosModelos unidadeId={eu.unidade.id} />
             </div>
@@ -80,8 +90,9 @@ function ConfiguracoesDaEscala() {
         </TabsContent>
         <TabsContent value="ajuda">
           {/* os textos do botão "?" das telas (6.91): o gestor na unidade de trabalho (ou acima dela) muda */}
-          <div className="mt-4">
-            <TextosDeAjuda unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
+          <div className="mt-4 grid gap-3">
+            <AvisoDeTrava assunto="ajuda" unidadeId={eu.unidade.id} />
+            <TextosDeAjuda unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu) && !travadoAjuda} />
           </div>
         </TabsContent>
       </PainelComMenu>
@@ -123,13 +134,14 @@ function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; pod
           <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="min-w-0">
               <span className="font-medium">{e.nome}</span>
+              <span className="ml-2 inline-flex gap-1"><MarcasDoCadastro item={e} /></span>
               <span className="block text-sm text-apagado">{e.servicos.join(', ') || 'sem serviços'}</span>
             </span>
             <label className="flex shrink-0 items-center gap-2 text-sm">
               <Checkbox
                 aria-label={`${e.nome}: entra nos blocos do voluntariado`}
                 checked={e.montaBlocosVoluntariado}
-                disabled={!podeMudar || salvando}
+                disabled={!podeMudar || salvando || Boolean(e.herdadoDe)}
                 onChange={(ev) => void mudar(e.id, ev.target.checked)}
               />
               Entra nos blocos
@@ -168,7 +180,8 @@ function RegrasDoProcesso({ unidadeId, sigla, podeMudar }: { unidadeId: string; 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((p) => (
+          {/* o tamanho do ciclo do Pronto fica na aba Equipes das Configurações (6.98.1) */}
+          {data.filter((p) => p.chave !== 'CICLO_DO_PRONTO_EQUIPES').map((p) => (
             <TableRow key={p.chave}>
               <TableCell className="whitespace-normal">
                 <span className="font-medium">{p.rotulo}</span>

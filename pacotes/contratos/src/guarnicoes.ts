@@ -1,4 +1,5 @@
 // Funções e guarnições: composição por versão (vigência), com viatura só informativa.
+import type { Adaptacao, NaFicha } from './adaptacao.ts';
 import { z } from 'zod';
 import { Id, Mes, Nome } from './comum.ts';
 import { CategoriaCnh } from './militares.ts';
@@ -76,6 +77,12 @@ export type VersaoSalva = {
 };
 
 export type LinhaGuarnicao = {
+  /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
+  herdadoDe?: string | null;
+  /** 6.98.6: presente quando o cadastro é a adaptação de um de cima */
+  adaptacao?: Adaptacao | null;
+  /** 6.98.6: a sigla da unidade cuja trava deixa este cadastro próprio guardado, sem valer */
+  guardadoPor?: string | null;
   id: string;
   nome: string;
   viatura: string | null;
@@ -88,7 +95,9 @@ export type LinhaGuarnicao = {
   aPartirDe: string | null;
 };
 
-export type FichaGuarnicao = {
+export type FichaGuarnicao = NaFicha & {
+  /** 6.98.5: a sigla da unidade dona quando o cadastro desce para quem o lê (só leitura); nulo ou ausente no da própria unidade */
+  herdadoDe?: string | null;
   id: string;
   nome: string;
   /** mais recente primeiro */

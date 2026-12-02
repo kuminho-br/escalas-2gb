@@ -21,9 +21,9 @@ O tema escuro vale só para a tela inicial, por enquanto.
 | Peça | Hoje (main) | Na versão 4 |
 |---|---|---|
 | Cabeçalho | Fio vinho, brasão do 2º GB, nome do sistema e unidade em degraus (6.61) | Igual, no tema escuro. Sem a lupa: a busca grande já está na foto |
-| Cena | `boas-vindas.jpg` num quadro de 3:1, até 400 px, que encolhe ao rolar até virar uma barra de 64 px (6.42) | A mesma foto num quadro com a saudação e a busca, perto de 2:1 no computador. **Mudança de comportamento: o quadro não encolhe ao rolar** (ver Perguntas em aberto, 1) |
+| Cena | `boas-vindas.jpg` num quadro de 3:1, até 400 px, que encolhe ao rolar até virar uma barra de 64 px (6.42) | A mesma foto num quadro com a saudação e a busca, perto de 2:1 no computador. **Mudança de comportamento: o quadro não encolhe ao rolar** (decisão 18) |
 | Avisos | Painel de vidro sobre a cena, à direita, a partir de 1024 px; abaixo disso, desce (6.56) | Painel ao lado da foto, fora dela, da mesma altura, para os bombeiros não ficarem atrás dele. Abaixo de 900 px, logo abaixo da foto. As regras do aviso não mudam |
-| Próximos serviços | Cartões dentro da cena e o detalhe do primeiro embaixo (6.55) | Uma faixa de placas logo abaixo da foto. A do serviço em andamento fica acesa. O detalhe do primeiro (`SeuProximoServico`) sai (ver Perguntas em aberto, 2) |
+| Próximos serviços | Cartões dentro da cena e o detalhe do primeiro embaixo (6.55) | Uma faixa de placas logo abaixo da foto. A do serviço em andamento fica acesa. O detalhe do primeiro (`SeuProximoServico`) sai (decisão 19) |
 | Módulos | Um atalho por módulo, em grade de 2 ou 3 colunas, todos do mesmo tamanho | Mosaico de cartas com foto ou símbolo, com tamanho pelo uso. Ao clicar, a carta cresce até a tela e mostra a carga |
 | Outros sistemas | Não há | Carrossel de links úteis, cadastrados pela pessoa |
 | Gestão à vista, missões, publicações | Não há | Novos |
@@ -64,6 +64,9 @@ Para a PLANEJAMENTO registrar em `docs/decisoes.md`.
 15. **Som e vibração:** vêm desligados.
 16. **O alto da tela:** fica a foto do fim da animação do login, sem a mangueira como caixa de pesquisa (opção 2). O painel de avisos fica à direita da foto, com a saudação e a busca dentro da foto. Isso também melhora o enquadramento dos bombeiros.
 17. **Carga das telas:** a faixa refletiva. Foram testadas e ficaram de fora a mangueira como carga e a busca em forma de mangueira.
+18. **O quadro que encolhe ao rolar (6.42):** sai.
+19. **O detalhe do primeiro serviço (`SeuProximoServico`, 6.55):** sai.
+20. **Publicações e missões cadastradas:** passam pela CONCEPÇÃO antes do plano.
 
 ## Abordagens consideradas
 
@@ -109,7 +112,7 @@ O de hoje (6.61), no tema escuro:
 - a unidade em degraus;
 - à direita, a pessoa, com o nome de guerra e o nível de acesso.
 
-Não tem lupa. O sino com o número de novidades aparece no mockup, mas não foi decidido e fica fora desta entrega (ver Perguntas em aberto, 3).
+Não tem lupa. O sino com o número de novidades aparece no mockup, mas não foi decidido e fica fora desta entrega (ver Perguntas em aberto, 1).
 
 ### 3. O alto: foto, saudação, busca e avisos
 
@@ -139,7 +142,7 @@ Não tem lupa. O sino com o número de novidades aparece no mockup, mas não foi
 
 **A busca**
 
-O que ela encontra na primeira entrega é uma pergunta em aberto (ver Perguntas em aberto, 4). Para quem não tem nível de acesso, ela busca só o que a pessoa já pode ver.
+O que ela encontra na primeira entrega é uma pergunta em aberto (ver Perguntas em aberto, 2). Para quem não tem nível de acesso, ela busca só o que a pessoa já pode ver.
 
 **A animação do login**
 
@@ -315,7 +318,7 @@ Fica na coluna da direita, abaixo das missões. O título é "Publicações". Pa
   - "Ver no mapa".
 - **"Telefones de emergência":** 193 Bombeiros (em vermelho), 192 SAMU, 190 Polícia Militar e 199 Defesa Civil. São números nacionais, fixos no código **(proposta da DESIGN)**.
 - **"O sistema":**
-  - a luz e "Tudo funcionando" (a fonte é uma pergunta em aberto, a 5);
+  - a luz e "Tudo funcionando" (a fonte é uma pergunta em aberto, a 3);
   - "Versão 6.98, de 1/12/2026", que vem do deploy;
   - a chave "Som e vibração" (item 13);
   - os links "O que há de novo", "Ajuda" e "Laboratório".
@@ -367,7 +370,7 @@ Fica na coluna da direita, abaixo das missões. O título é "Publicações". Pa
 
 ## Dados novos
 
-Esta é a estrutura que as telas pedem. Publicações e missões são entidades novas. A modelagem final, com colunas, regras e relações, passa pela CONCEPÇÃO ou pelo DOMÍNIO antes do plano, como foi com o aviso na 6.56.
+Esta é a estrutura que as telas pedem. Publicações e missões são entidades novas. A modelagem final, com colunas, regras e relações, passa pela CONCEPÇÃO antes do plano (decisão 20), como foi com o aviso na 6.56.
 
 1. **Publicação:**
    - unidade, autor, título, resumo, texto, capa (opcional), anexo (arquivo ou link, pelo depósito das Instruções) e endereço curto, único;
@@ -383,8 +386,8 @@ Esta é a estrutura que as telas pedem. Publicações e missões são entidades 
 ## Dependências
 
 - **A Entrada (login):** o pouso passa do quadro de 3:1 para o quadro da foto da versão 4, de cerca de 2:1, e a ordem do que entra depois muda. Ver o item 3.
-- **O mapa:** precisa de um fornecedor de mapa. Ver Perguntas em aberto, 6.
-- **A busca unificada:** ver Perguntas em aberto, 4.
+- **O mapa:** precisa de um fornecedor de mapa. Ver Perguntas em aberto, 4.
+- **A busca unificada:** ver Perguntas em aberto, 2.
 - **As fotos dos módulos:** pendência do usuário. Sem foto, vale o símbolo.
 
 ## Sugestão de fatiamento
@@ -414,12 +417,10 @@ Para a PLANEJAMENTO decidir:
 
 Para o usuário, antes ou durante o plano:
 
-1. **O quadro que encolhe ao rolar (6.42):** sai na versão 4? A DESIGN propõe que saia. Com os avisos ao lado da foto e o rodapé, a tela é uma página que rola inteira, e uma barra grudada de 64 px tiraria espaço sem ganho.
-2. **O detalhe do primeiro serviço (`SeuProximoServico`, 6.55):** sai? A placa acesa e "Ver a minha escala" parecem cobrir o que ele mostra.
-3. **O sino de novidades no cabeçalho:** está no mockup desde as primeiras propostas, mas nunca foi decidido. A DESIGN propõe deixar para depois.
-4. **A busca na primeira entrega:** o que ela encontra? A DESIGN propõe começar por militares (o Pecúlio Digital), módulos e links úteis, e deixar escalas e documentos para depois.
-5. **"Tudo funcionando":** de onde vem? A DESIGN propõe um teste simples de saúde da API, com "Instabilidade" em âmbar quando falhar.
-6. **O fornecedor do mapa:** a DESIGN sugere o OpenStreetMap, sem chave. A escolha é do plano.
+1. **O sino de novidades no cabeçalho:** está no mockup desde as primeiras propostas, mas nunca foi decidido. A DESIGN propõe deixar para depois.
+2. **A busca na primeira entrega:** o que ela encontra? A DESIGN propõe começar por militares (o Pecúlio Digital), módulos e links úteis, e deixar escalas e documentos para depois.
+3. **"Tudo funcionando":** de onde vem? A DESIGN propõe um teste simples de saúde da API, com "Instabilidade" em âmbar quando falhar.
+4. **O fornecedor do mapa:** a DESIGN sugere o OpenStreetMap, sem chave. A escolha é do plano.
 
 ## Critérios de aceite
 

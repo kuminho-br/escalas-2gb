@@ -1,3 +1,6 @@
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { mesPorExtenso, somarMeses, textoFaixa, type FichaGuarnicao } from 'contratos';
@@ -8,6 +11,8 @@ import { AcoesDoBloco, podeDescartar, ProvedorDePendencias, usePendencia, useTra
 import { Versoes } from '@/componentes/guarnicoes/Versoes';
 import { AcoesDosModelos, ListaDeModelos } from '@/componentes/guarnicoes/ListaDeModelos';
 import { FichaPainel, ListaDetalhe } from '@/componentes/ListaDetalhe';
+import { AcoesDoItem, AvisosDaAdaptacao } from '@/componentes/Adaptacao';
+import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Secao } from '@/componentes/militares/Secao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
@@ -28,6 +33,7 @@ function Pagina() {
     <ListaDetalhe
       titulo="Modelos de guarnição"
       temDetalhe
+      aviso={<AvisoDeTrava assunto="guarnicoes" unidadeId={eu.unidade.id} />}
       acoes={
         <>
           <Link to="/configuracoes-da-escala" search={{ aba: 'modelos' }} className="self-center text-sm font-medium text-vinho hover:underline">
@@ -45,7 +51,7 @@ function Pagina() {
 function Ficha() {
   const { id } = Route.useParams();
   const { eu } = Route.useRouteContext();
-  const { data: ficha, error, isPending } = useQuery(consultaGuarnicao(id));
+  const { data: ficha, error, isPending } = useQuery(consultaGuarnicao(id, eu.unidade.id));
 
   if (isPending) return <Espera className="p-4" />;
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
@@ -60,16 +66,20 @@ function Ficha() {
 /** A versão escolhida fica aqui, acima das `key` dos blocos: gravar num mês novo recomeça os blocos e a escolha continua. */
 function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string }) {
   const [escolhida, setEscolhida] = useState<string | undefined>();
+  const travado = useTravadoPor(unidadeId, 'guarnicoes');
   return (
     <FichaPainel
       titulo={ficha.nome}
       voltarPara="/configuracoes"
       voltarBusca={{ aba: 'modelos' }}
       resumo={resumoDaGuarnicao(versaoVigente(ficha.versoes, mesAtual()))}
-      acoes={<Situacao key={`s-${ficha.id}`} ficha={ficha} />}
+      aviso={<><AvisoDeHerdado sigla={ficha.herdadoDe} /><AvisosDaAdaptacao tipo="guarnicoes" id={ficha.id} ficha={ficha} herdadoDe={ficha.herdadoDe} /></>}
+      acoes={<>{travado || ficha.herdadoDe ? null : <Situacao key={`s-${ficha.id}`} ficha={ficha} />}<AcoesDoItem tipo="guarnicoes" id={ficha.id} nome={ficha.nome} ficha={ficha} herdadoDe={ficha.herdadoDe} /></>}
     >
       {/* key: ao trocar de guarnição, os formulários começam do zero */}
+      <AreaTravada assunto="guarnicoes" unidadeId={unidadeId} herdadoDe={ficha.herdadoDe}>
       <Identificacao key={`i-${ficha.id}`} ficha={ficha} />
+      </AreaTravada>
       {/* as versões entram na key: desativar, reativar ou salvar recarrega o editor com o que foi gravado */}
       <Versoes key={`v-${ficha.id}-${ficha.versoes.map((v) => `${v.vigencia}:${v.ativa}`).join(',')}`} ficha={ficha} unidadeId={unidadeId} escolhida={escolhida} aoEscolher={setEscolhida} />
       <UsadaEm ficha={ficha} />

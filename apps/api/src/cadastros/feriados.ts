@@ -7,6 +7,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_DATA = { '23505': 'Já existe um feriado nesta data.' };
@@ -81,6 +82,8 @@ export function rotasFeriados(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'feriados');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovoFeriado);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -103,6 +106,8 @@ export function rotasFeriados(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doFeriado(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'feriados');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoFeriado);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -129,6 +134,8 @@ export function rotasFeriados(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const id = c.req.param('id');
     const acesso = await doFeriado(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'feriados');
+    if (travado) return travado;
     await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from feriado where id = $1', [id]));
     return c.body(null, 204);
   });
@@ -137,6 +144,8 @@ export function rotasFeriados(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'feriados');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, CopiaDeFeriados);
     if (!corpo.ok) return corpo.resposta;
     const { de, para } = corpo.dados;

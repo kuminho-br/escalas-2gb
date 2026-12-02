@@ -47,7 +47,7 @@ async function servicoQueImpede(c: Consulta, militarId: string, vaga: Aloc): Pro
 
 async function carregar(c: Consulta, id: string): Promise<Aloc | null> {
   const { rows } = await c.query<Aloc>(
-    `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, to_char(a.data, 'YYYY-MM-DD') as data, a.guarnicao_id, a.funcao_id, s.tipo, s.unidade_id, s.nome as servico,
+    `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, to_char(a.data, 'YYYY-MM-DD') as data, a.guarnicao_id, a.funcao_id, s.tipo, a.unidade_id, s.nome as servico,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id where a.id = $1`,
     [id],
@@ -72,7 +72,7 @@ function paraFora(emChoque: Candidatos['emChoque']): Candidatos['fora'] {
 async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
   const mes = a.data.slice(0, 7);
   const [vinculo, militar, acumulos] = await Promise.all([
-    vinculosDaEscala(c, a.escala_id).then((vs) => vs.find((v) => v.vigencia <= mes)),
+    vinculosDaEscala(c, a.escala_id, { unidadeId: a.unidade_id, mes }).then((vs) => vs.find((v) => v.vigencia <= mes)),
     c.query<{ motorista: boolean; cnh: string[] }>('select motorista, cnh from militar where id = $1', [a.militar_id]).then((r) => r.rows[0]!),
     c.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [a.id]).then((r) => r.rows.length),
   ]);
@@ -90,7 +90,7 @@ async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
     for (const f of versao.composicao) {
       if (guarnicaoId === a.guarnicao_id && f.funcaoId === a.funcao_id) continue;
       if (f.cnhExigida && motivoDaCnh(militar, f.cnhExigida)) continue;
-      if ((await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId)) >= f.maximo) continue;
+      if ((await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId, a.unidade_id)) >= f.maximo) continue;
       vagas.push({ guarnicaoId, guarnicao: nomes.get(guarnicaoId) ?? '', funcaoId: f.funcaoId, funcao: f.funcao });
     }
   }
@@ -103,7 +103,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<Op
   if (!a) return null;
   // o expediente lançado pela pré-escala não tem escala (nem vaga): não há por quem trocar nem para onde ir
   if (!a.escala_id) return { livres: { aptos: [], emChoque: [], semVoluntariado: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
-  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id });
+  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id });
   // o próprio militar está "já escalado neste horário": sai das listas e da contagem dos que ficaram de fora
   const livres: Candidatos = {
     aptos: todos.aptos.filter((x) => x.militarId !== a.militar_id),
@@ -123,7 +123,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<Op
          from alocacao a2 join escala e on e.id = a2.escala_id join servico s on s.id = a2.servico_id join turno t on t.id = a2.turno_id
          join militar m on m.id = a2.militar_id join posto_grad p on p.id = m.posto_grad_id
          left join guarnicao g on g.id = a2.guarnicao_id left join funcao f on f.id = a2.funcao_id
-        where s.unidade_id = $1 and a2.data = $2::date and a2.militar_id <> $3 and e.distribuicao = 'pre_escala'
+        where a2.unidade_id = $1 and a2.data = $2::date and a2.militar_id <> $3 and e.distribuicao = 'pre_escala'
         order by t.inicio, s.nome`,
       [a.unidade_id, a.data, a.militar_id],
     )
@@ -168,7 +168,7 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
     if (!turno || turno.inicio !== a.inicio || turno.fim !== a.fim) throw new Recusa('Este turno não é da faixa desta vaga.');
     await remover(tx, a.id, usuarioId);
     try {
-      await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, { cotaJaContada: turno.servico_id === a.servico_id });
+      await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, a.unidade_id, { cotaJaContada: turno.servico_id === a.servico_id });
     } catch (e) {
       if (!(e instanceof Recusa)) throw e;
       // o novo não pode ocupar a vaga: a recusa diz quem é (a linha dele fica marcada) e, se é por horário, o serviço que ele já tem
@@ -200,7 +200,7 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
   /** O militar de `quem` entra na vaga de `daVaga` pelas regras de "escalar"; a recusa diz quem não pode ir para a vaga de quem. */
   const entrarNaVaga = async (quem: Aloc, daVaga: Aloc) => {
     try {
-      await escalar(tx, daVaga.escala_id, { militarId: quem.militar_id, data: daVaga.data, turnoId: daVaga.turno_id, guarnicaoId: daVaga.guarnicao_id, funcaoId: daVaga.funcao_id }, { cotaJaContada: true });
+      await escalar(tx, daVaga.escala_id, { militarId: quem.militar_id, data: daVaga.data, turnoId: daVaga.turno_id, guarnicaoId: daVaga.guarnicao_id, funcaoId: daVaga.funcao_id }, daVaga.unidade_id, { cotaJaContada: true });
     } catch (e) {
       if (!(e instanceof Recusa)) throw e;
       // por horário (o militar já tem outro serviço que cobre o da vaga): o texto nomeia o serviço, o da permuta quando as duas alocações são ordinárias; nas outras recusas, o de antes
@@ -220,6 +220,6 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
   // a ordem não muda: primeiro o militar da alocação clicada (a) vai para a vaga de b, e então o de b para a vaga de a
   await entrarNaVaga(a, b);
   await entrarNaVaga(b, a);
-  const escalas = new Map([a, b].map((x) => [x.escala_id, { escalaId: x.escala_id, mes }]));
+  const escalas = new Map([a, b].map((x) => [`${x.escala_id}|${x.unidade_id}`, { escalaId: x.escala_id, mes }]));
   return [...escalas.values()];
 }

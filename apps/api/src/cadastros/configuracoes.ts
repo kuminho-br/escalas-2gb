@@ -7,12 +7,13 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 /**
  * Chaves editáveis. Saíram: SECAO_PADRAO (o seletor de unidade substitui), LINHAS_POR_MILITAR
  * (espaço da grade na planilha; não se aplica ao sistema novo) e ADM_CUMPRE_CARGA (6.37: o choque de horário vale para todos, sem configuração).
  */
-export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMITIR_PJES_ANTES_DO_PRONTO', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'PERMUTA_PRECISA_ACEITE'];
+export const CHAVES_SISTEMA = ['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMITIR_PJES_ANTES_DO_PRONTO', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'PERMUTA_PRECISA_ACEITE', 'CICLO_DO_PRONTO_EQUIPES'];
 const DEFINICOES: DefParametro[] = [...PARAM_CATALOGO, ...PARAM_SISTEMA_NOVO].filter((d) => CHAVES_SISTEMA.includes(d.chave));
 
 const ordenarPorNome = <T extends { nome: string }>(l: T[]) => l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -130,6 +131,9 @@ export function rotasConfiguracoes(dep: { banco: Banco; auth: Auth }): Hono<Ambi
     const corpo = await lerCorpo(c, NovoParametro);
     if (!corpo.ok) return corpo.resposta;
     const { chave, valor, vigencia, normaReferencia } = corpo.dados;
+    // o ciclo do Pronto é do assunto Equipes; as demais regras são de Regras do processo (6.98.2)
+    const travado = await exigirSemTrava(c, u, chave === 'CICLO_DO_PRONTO_EQUIPES' ? 'equipes' : 'regras');
+    if (travado) return travado;
     const def = CHAVES_SISTEMA.includes(chave) ? defDoSistema(chave) : null;
     if (!def) return c.json({ erro: 'Esta configuração não existe.', campos: { chave: 'Esta configuração não existe.' } }, 400);
     const conv = paramConverter(def, valor);

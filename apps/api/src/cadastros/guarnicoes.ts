@@ -15,6 +15,7 @@ import {
   type LinhaGuarnicao,
   type VersaoSalva,
 } from 'contratos';
+import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -23,6 +24,8 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
+import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
+import { adaptacaoNaFicha } from './adaptacao.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -90,7 +93,8 @@ export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: 
   }
 }
 
-async function carregarFicha(c: Consulta, id: string): Promise<FichaGuarnicao | null> {
+/** `leitorId` (6.98.5): quem lê vê em "Onde é usada" só as escalas da própria unidade, das de cima e das de baixo (não as de uma seção irmã). Sem ele, todas. */
+async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promise<FichaGuarnicao | null> {
   const g = (
     await c.query<{ id: string; nome: string }>(
       'select id, nome from guarnicao where id = $1',
@@ -104,10 +108,12 @@ async function carregarFicha(c: Consulta, id: string): Promise<FichaGuarnicao | 
        from escala_guarnicao eg
        join escala_vinculo_versao v on v.id = eg.versao_id
        join escala e on e.id = v.escala_id
+       join unidade dona on dona.id = e.unidade_id
       where eg.guarnicao_id = $1
+        and ($3::uuid is null or exists (select 1 from unidade l where l.id = $3 and (dona.caminho @> l.caminho or l.caminho @> dona.caminho)))
         and v.vigencia_desde = (select max(v2.vigencia_desde) from escala_vinculo_versao v2 where v2.escala_id = v.escala_id and v2.vigencia_desde <= $2)
       order by e.nome, eg.inicio, eg.fim`,
-    [id, mesParaData(hojeRecife().slice(0, 7))],
+    [id, mesParaData(hojeRecife().slice(0, 7)), leitorId ?? null],
   );
   const usadaEm: FichaGuarnicao['usadaEm'] = [];
   for (const r of rows) {
@@ -163,6 +169,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'funcoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaFuncao);
     if (!corpo.ok) return corpo.resposta;
     const igual = (await funcoesVisiveis(dep.banco, u)).find((f) => f.chave === normalizar(corpo.dados.nome));
@@ -186,6 +194,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!unidadeId) return c.json({ erro: 'Função não encontrada.' }, 404);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, unidadeId, 'funcoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoFuncao);
     if (!corpo.ok) return corpo.resposta;
     const visiveis = await funcoesVisiveis(dep.banco, unidadeId);
@@ -208,9 +218,12 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (negado) return negado;
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const { rows } = await dep.banco.query<{ id: string; nome: string }>(
-      'select id, nome from guarnicao where unidade_id = $1',
-      [u],
+    // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
+    const vistos = encobrir(await candidatos(dep.banco, 'guarnicao', u, mes));
+    const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+    const { rows } = await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; herdado_de: string | null }>(
+      `select x.id, x.nome, case when x.unidade_id = $2 then null else un.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('guarnicao').colunas} from guarnicao x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[])`,
+      [vistos.map((v) => v.id), u],
     );
     const versoes = await versoesDasGuarnicoes(dep.banco, rows.map((g) => g.id));
     const linhas: LinhaGuarnicao[] = rows.map((g) => {
@@ -226,6 +239,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         minimo: v ? v.composicao.reduce((s, x) => s + x.minimo, 0) : 0,
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
+        herdadoDe: g.herdado_de,
+        ...marcasDaAdaptacao(g, guardados.get(g.id)),
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));
@@ -236,6 +251,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, CADASTRO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'guarnicoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -249,6 +266,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
           await tx.query<{ id: string }>('insert into guarnicao (unidade_id, nome) values ($1, $2) returning id', [u, d.nome])
         ).rows[0]!.id;
         await gravarVersao(tx, id, d.vigencia, d.versao);
+        await travarSeOTemaEstiver(tx, 'guarnicoes', u, id);
         return carregarFicha(tx, id);
       });
       return c.json(ficha, 201);
@@ -259,15 +277,22 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
 
   r.get('/guarnicoes/:id', async (c) => {
     const id = c.req.param('id');
-    const acesso = await daGuarnicao(c, id);
-    if ('resposta' in acesso) return acesso.resposta;
-    return c.json(await carregarFicha(dep.banco, id));
+    const donaId = await unidadeDoRegistro(dep.banco, 'guarnicao', id);
+    if (!donaId) return c.json({ erro: 'Guarnição não encontrada.' }, 404);
+    // 6.98.5: a ficha herdada abre só para leitura: o acesso é conferido na unidade de quem lê (`?unidade=`, a dona ou uma abaixo dela)
+    const leitor = await unidadeQueLe(c, dep.banco, donaId);
+    if (leitor instanceof Response) return leitor;
+    const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
+    if (negado) return negado;
+    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe, ...(await adaptacaoNaFicha(c, dep.banco, 'guarnicao', id, donaId, leitor.unidadeId)) });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {
     const id = c.req.param('id');
     const acesso = await daGuarnicao(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EdicaoGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -288,6 +313,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const id = c.req.param('id');
     const acesso = await daGuarnicao(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, SituacaoGuarnicao);
     if (!corpo.ok) return corpo.resposta;
     const { ativa, aPartirDe } = corpo.dados;
@@ -316,6 +343,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const id = c.req.param('id');
     const acesso = await daGuarnicao(c, id);
     if ('resposta' in acesso) return acesso.resposta;
+    const travado = await exigirSemTrava(c, acesso.unidadeId, 'guarnicoes');
+    if (travado) return travado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const corpo = await lerCorpo(c, VersaoGuarnicao);

@@ -1,3 +1,4 @@
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { mesPorExtenso, textoFaixa, type Escala, type VinculosDaEscala } from 'contratos';
@@ -26,7 +27,10 @@ export function Matriz({ escala, unidadeId }: { escala: Escala; unidadeId: strin
   return (
     <Secao titulo="Guarnições por turno">
       {escala.vinculos.length > 1 && <LinhaDoTempo vigencias={escala.vinculos.map((v) => v.vigencia)} escolhida={versao?.vigencia} aoEscolher={(v) => { if (podeDescartar('matriz')) setEscolhida(v); }} />}
-      <Editor key={versao?.vigencia ?? 'nova'} escala={escala} unidadeId={unidadeId} versao={versao} aoSalvar={setEscolhida} />
+      {/* a linha do tempo só olha: fica fora da área travada (6.98.2) */}
+      <AreaTravada assunto="escalas" unidadeId={unidadeId} herdadoDe={escala.herdadoDe}>
+        <Editor key={versao?.vigencia ?? 'nova'} escala={escala} unidadeId={unidadeId} versao={versao} aoSalvar={setEscolhida} />
+      </AreaTravada>
     </Secao>
   );
 }
@@ -83,7 +87,8 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
     ...itens.filter((i) => !i.ativaNoMes && !lista.some((g) => g.id === i.guarnicaoId)).map((i) => i.guarnicaoId),
   ]);
   const linhas = [
-    ...lista.filter((g) => g.ativa || itens.some((i) => i.guarnicaoId === g.id)).map((g) => ({ id: g.id, nome: g.nome })),
+    // a escala herdada mostra só o que a dona ligou: as outras guarnições desta unidade não são linhas dela
+    ...lista.filter((g) => (g.ativa && !escala.herdadoDe) || itens.some((i) => i.guarnicaoId === g.id)).map((g) => ({ id: g.id, nome: g.nome })),
     ...itens.filter((i) => !lista.some((g) => g.id === i.guarnicaoId)).map((i) => ({ id: i.guarnicaoId, nome: i.guarnicao })),
   ].filter((l, i, todas) => todas.findIndex((x) => x.id === l.id) === i);
 
@@ -130,12 +135,12 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
 
   return (
     <div className="grid gap-4">
-      {[...orfas.values()].map((o) => (
+      {!escala.herdadoDe && [...orfas.values()].map((o) => (
         <p key={chave(o.inicio, o.fim)} role="status" className="rounded-md border border-alerta/40 bg-alerta/5 px-3 py-2 text-sm">
           A faixa {textoFaixa(o.inicio, o.fim)} não existe mais nos serviços desta escala: {o.nomes.join(', ')}. Salve a matriz para tirá-la.
         </p>
       ))}
-      {escala.faixas.length === 0 && <p className="text-sm text-apagado">Reúna os serviços primeiro: as colunas são os horários dos turnos deles.</p>}
+      {escala.faixas.length === 0 && <p className="text-sm text-apagado">{escala.herdadoDe ? 'Nenhum horário: a escala ainda não reúne serviços.' : 'Reúna os serviços primeiro: as colunas são os horários dos turnos deles.'}</p>}
       {guarnicoes.isPending && <Espera />}
       {guarnicoes.error && <p role="alert" className="text-alerta">{mensagemDe(guarnicoes.error)}</p>}
       {guarnicoes.data && escala.faixas.length > 0 && (
@@ -177,7 +182,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
               })}
               {linhas.length === 0 && (
                 <tr>
-                  <td colSpan={escala.faixas.length + 1} className="py-3 text-apagado">Nenhuma guarnição ativa. Cadastre em Configurações › Modelos de guarnição.</td>
+                  <td colSpan={escala.faixas.length + 1} className="py-3 text-apagado">{escala.herdadoDe ? 'Nenhuma guarnição ligada.' : 'Nenhuma guarnição ativa. Cadastre em Configurações › Modelos de guarnição.'}</td>
                 </tr>
               )}
             </tbody>
@@ -192,6 +197,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
           </table>
         </div>
       )}
+      {!escala.herdadoDe && (
       <div className="grid gap-3 border-t border-linha pt-3 sm:max-w-md">
         <div className="grid gap-1.5">
           <Label htmlFor="em-desde">Vale a partir de</Label>
@@ -199,6 +205,7 @@ function Editor({ escala, unidadeId, versao, aoSalvar }: { escala: Escala; unida
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} forcar={orfas.size > 0 || mudaOQueVale} aviso={aviso} tipo="button" desabilitado={!desde} rotulo={`Salvar a partir de ${desde ? mesPorExtenso(desde) : '…'}`} aoSalvar={() => void salvar()} />
       </div>
+      )}
     </div>
   );
 }

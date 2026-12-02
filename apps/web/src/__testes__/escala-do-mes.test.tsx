@@ -31,7 +31,7 @@ const dia = (n: number, feriado: string | null, faixas: FaixaDoDia[]): DiaDaEsca
   data: `${MES}-0${n}`, diaDaSemana: n % 7, feriado, faixas, obrigatoriasVazias: faixas.reduce((s, f) => s + f.guarnicoes.reduce((t, g) => t + g.faltam.length, 0), 0), metasAbaixo: [],
 });
 const ESCALA: EscalaDoMes = {
-  escalaId: 'e1', nome: 'Ordinário', mes: MES,
+  escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordinário', mes: MES,
   dias: [
     dia(1, 'Dia do Teste', [faixa(false, card(true, true)), faixa(true, card(false, false))]),
     dia(2, null, [faixa(false, card(true, false)), faixa(true, card(true, true))]),
@@ -482,7 +482,7 @@ describe('escolher militar e remover', () => {
     expect(within(dialogo).getByRole('button', { name: /YURI/ })).toBeInTheDocument();
     expect(within(dialogo).getByText('Ficaram de fora 6: 3 afastados, 2 sem a CNH exigida, 1 com choque de horário')).toBeInTheDocument();
     const chamada = f.mock.calls.map(([e]) => new URL(String(e), 'http://x')).find((u) => u.pathname.endsWith('/candidatos'))!;
-    expect(Object.fromEntries(chamada.searchParams)).toEqual({ data: `${MES}-02`, inicio: '08:00', fim: '20:00', guarnicaoId: 'g-abt', funcaoId: 'f-comb' });
+    expect(Object.fromEntries(chamada.searchParams)).toEqual({ unidade: 'u-1sb', data: `${MES}-02`, inicio: '08:00', fim: '20:00', guarnicaoId: 'g-abt', funcaoId: 'f-comb' });
   });
 
   it('a janela tem quatro abas com a contagem; a inicial é "Podem ocupar" (6.76)', async () => {

@@ -90,7 +90,7 @@ describe('meta padrão', () => {
   it('modelo de outra seção é 400 no campo guarnicoes', async () => {
     const r = await gravarPadrao(dia(5), [abt, alheia]);
     expect(r.status).toBe(400);
-    expect((await r.json()).campos.guarnicoes).toBe('Use modelos de guarnição desta seção.');
+    expect((await r.json()).campos.guarnicoes).toBe('Use modelos de guarnição desta seção ou das unidades acima dela.');
     expect(nomes(await metaDe(dia(5)))).toEqual(['Resgate', 'ABT']);
   });
 

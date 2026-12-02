@@ -725,7 +725,7 @@ describe('grade geral: as gravações invalidam a grade', () => {
     });
     const queryClient = new QueryClient();
     queryClient.setQueryData(['grade', 'u-1sb', MES], GRADE);
-    await escalar(queryClient, 'e1', { militarId: 'm1', data: dia(2), turnoId: 't1', guarnicaoId: null, funcaoId: null });
+    await escalar(queryClient, 'e1', 'u-1sb', { militarId: 'm1', data: dia(2), turnoId: 't1', guarnicaoId: null, funcaoId: null });
     expect(queryClient.getQueryState(['grade', 'u-1sb', MES])!.isInvalidated).toBe(true);
     queryClient.setQueryData(['grade', 'u-1sb', MES], GRADE);
     await desativar(queryClient, 'u-1sb', dia(2), 'g1');

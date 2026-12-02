@@ -23,31 +23,29 @@ export class SemJustificativa extends Error {
 }
 
 /** Um turno de um dia que a mudança toca (o turno diz o serviço e o horário). */
-export type Tocado = { escalaId: string | null; data: string; turnoId: string };
+export type Tocado = { escalaId: string | null; /** 6.98.4: a unidade da linha (a da escala do mês, ou a da alocação/remoção tocada) */ unidadeId: string; data: string; turnoId: string };
 
 const minutosDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
-type Alvo = Tocado & { escalaId: string; unidadeId: string; mes: string; inicio: string };
+type Alvo = Tocado & { escalaId: string; mes: string; inicio: string };
 
 /** Os turnos tocados que pertencem a uma escala (a alocação sem escala não entra), sem repetir, com a unidade e o começo do turno. */
 async function alvosDe(c: Consulta, tocados: Tocado[]): Promise<Alvo[]> {
   const unicos = new Map<string, Tocado & { escalaId: string }>();
-  for (const t of tocados) if (t.escalaId) unicos.set(`${t.escalaId}|${t.data}|${t.turnoId}`, { ...t, escalaId: t.escalaId });
+  for (const t of tocados) if (t.escalaId) unicos.set(`${t.escalaId}|${t.unidadeId}|${t.data}|${t.turnoId}`, { ...t, escalaId: t.escalaId });
   if (!unicos.size) return [];
   const turnos = (await c.query<{ id: string; inicio: string }>("select id, to_char(inicio, 'HH24:MI') as inicio from turno where id = any($1::uuid[])", [[...new Set([...unicos.values()].map((t) => t.turnoId))]])).rows;
-  const escalas = (await c.query<{ id: string; unidade_id: string }>('select id, unidade_id from escala where id = any($1::uuid[])', [[...new Set([...unicos.values()].map((t) => t.escalaId))]])).rows;
   return [...unicos.values()].flatMap((t) => {
     const turno = turnos.find((x) => x.id === t.turnoId);
-    const escala = escalas.find((x) => x.id === t.escalaId);
-    return turno && escala ? [{ ...t, unidadeId: escala.unidade_id, mes: t.data.slice(0, 7), inicio: turno.inicio }] : [];
+    return turno ? [{ ...t, mes: t.data.slice(0, 7), inicio: turno.inicio }] : [];
   });
 }
 
 /** O turno de `data` com início `inicio` já começou em `agora`? (A hora em que ele começa já conta: o que começou há um minuto é passado.) */
 export const jaComecou = (data: string, inicio: string, agora: { dia: string; minutos: number }): boolean => data < agora.dia || (data === agora.dia && minutosDe(inicio) <= agora.minutos);
 
-/** Uma escala e mês que a mudança deixa em retificação (a escala está publicada ou retificada). */
-export type Retificar = { escalaId: string; mes: string };
+/** Uma escala, unidade e mês que a mudança deixa em retificação (a escala está publicada ou retificada). */
+export type Retificar = { escalaId: string; unidadeId: string; mes: string };
 
 /**
  * A trava do passado, por escala e mês tocados, conforme o estado: em **rascunho** nada trava nem se registra; em **prévia, publicada e retificada**, o turno que já começou só passa
@@ -61,13 +59,13 @@ export async function conferirPassado(
   const alvos = await alvosDe(c, tocados);
   const estados = new Map<string, Awaited<ReturnType<typeof estadoParaAlterar>>['estado']>();
   for (const a of alvos) {
-    const k = `${a.escalaId}|${a.mes}`;
-    if (!estados.has(k)) estados.set(k, (await estadoParaAlterar(c, a.escalaId, a.mes)).estado);
+    const k = `${a.escalaId}|${a.unidadeId}|${a.mes}`;
+    if (!estados.has(k)) estados.set(k, (await estadoParaAlterar(c, a.escalaId, a.mes, a.unidadeId)).estado);
   }
   const travadas = new Set<string>();
   let remessada = false;
   for (const a of alvos) {
-    const k = `${a.escalaId}|${a.mes}`;
+    const k = `${a.escalaId}|${a.unidadeId}|${a.mes}`;
     const estado = estados.get(k)!;
     if (estado === 'rascunho') continue;
     if (estado === 'remessada') {
@@ -75,14 +73,14 @@ export async function conferirPassado(
       remessada = true;
     } else if (jaComecou(a.data, a.inicio, agora)) travadas.add(k);
   }
-  const retificar: Retificar[] = [...estados].flatMap(([k, estado]) => (estado === 'publicada' || estado === 'retificada' ? [{ escalaId: k.split('|')[0]!, mes: k.split('|')[1]! }] : []));
+  const retificar: Retificar[] = [...estados].flatMap(([k, estado]) => (estado === 'publicada' || estado === 'retificada' ? [{ escalaId: k.split('|')[0]!, unidadeId: k.split('|')[1]!, mes: k.split('|')[2]! }] : []));
   if (!travadas.size) return { registro: null, retificar };
   // a troca entre escalas diferentes é um ato só: com um lado travado, o registro cobre também o lado das outras escalas que não são rascunho (a justificativa vale para o ato inteiro)
-  const doPassado = alvos.filter((a) => estados.get(`${a.escalaId}|${a.mes}`) !== 'rascunho');
+  const doPassado = alvos.filter((a) => estados.get(`${a.escalaId}|${a.unidadeId}|${a.mes}`) !== 'rascunho');
   const hoje = hojeRecife();
   if (remessada && !(await ehAdministrador(c, usuarioId, hoje))) throw new Proibida(MSG_SO_ADMINISTRADOR);
   // a gestão é exigida onde algum turno já começou (ou na escala remessada): numa escala em que todos os turnos tocados são futuros, o gestor de outra unidade não precisa ser gestor dela
-  for (const unidadeId of new Set(doPassado.filter((a) => travadas.has(`${a.escalaId}|${a.mes}`)).map((a) => a.unidadeId))) {
+  for (const unidadeId of new Set(doPassado.filter((a) => travadas.has(`${a.escalaId}|${a.unidadeId}|${a.mes}`)).map((a) => a.unidadeId))) {
     if (!(await temPapel(c, usuarioId, unidadeId, GESTAO, hoje))) throw new Proibida(MSG_SO_GESTOR);
   }
   const motivo = (justificativa ?? '').trim();
@@ -105,15 +103,15 @@ async function retratar(c: Consulta, alvos: Alvo[]): Promise<Retrato> {
          select a.militar_id, a.guarnicao_id, a.funcao_id, g.nome as guarnicao, f.nome as funcao, s.nome as servico, t.letra, p.sigla as patente, m.nome_guerra, m.matricula
            from alocacao a join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
            left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
-          where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3
+          where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and a.unidade_id = $4
          union all
          select a.militar_id, x.guarnicao_id, x.funcao_id, g.nome, f.nome, s.nome, t.letra, p.sigla, m.nome_guerra, m.matricula
            from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id
            join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
            left join guarnicao g on g.id = x.guarnicao_id left join funcao f on f.id = x.funcao_id
-          where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3
+          where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3 and a.unidade_id = $4
        ) todos order by patente, nome_guerra`,
-      [a.escalaId, a.data, a.turnoId],
+      [a.escalaId, a.data, a.turnoId, a.unidadeId],
     );
     const vagas = new Map<string, Vaga>();
     for (const r of rows) {
@@ -122,7 +120,7 @@ async function retratar(c: Consulta, alvos: Alvo[]): Promise<Retrato> {
       v.militares.push({ militarId: r.militar_id, patente: r.patente, nomeGuerra: r.nome_guerra, matricula: r.matricula });
       vagas.set(k, v);
     }
-    retrato.set(`${a.escalaId}|${a.data}|${a.turnoId}`, { alvo: a, vagas });
+    retrato.set(`${a.escalaId}|${a.unidadeId}|${a.data}|${a.turnoId}`, { alvo: a, vagas });
   }
   return retrato;
 }
@@ -176,14 +174,14 @@ export async function comPassado<T>(
 
 /** O turno da alocação (escala, dia e turno), ou nada se ela já não existe. */
 export async function tocadoDaAlocacao(c: Consulta, alocacaoId: string): Promise<Tocado[]> {
-  const { rows } = await c.query<{ escala_id: string | null; data: string; turno_id: string }>("select escala_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from alocacao where id = $1", [alocacaoId]);
-  return rows.map((r) => ({ escalaId: r.escala_id, data: r.data, turnoId: r.turno_id }));
+  const { rows } = await c.query<{ escala_id: string | null; unidade_id: string; data: string; turno_id: string }>("select escala_id, unidade_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from alocacao where id = $1", [alocacaoId]);
+  return rows.map((r) => ({ escalaId: r.escala_id, unidadeId: r.unidade_id, data: r.data, turnoId: r.turno_id }));
 }
 
 /** O turno de uma remoção (escala, dia e turno), ou nada se ela já não existe. */
 export async function tocadoDaRemocao(c: Consulta, remocaoId: string): Promise<Tocado[]> {
-  const { rows } = await c.query<{ escala_id: string | null; data: string; turno_id: string }>("select escala_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from remocao where id = $1", [remocaoId]);
-  return rows.map((r) => ({ escalaId: r.escala_id, data: r.data, turnoId: r.turno_id }));
+  const { rows } = await c.query<{ escala_id: string | null; unidade_id: string; data: string; turno_id: string }>("select escala_id, unidade_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from remocao where id = $1", [remocaoId]);
+  return rows.map((r) => ({ escalaId: r.escala_id, unidadeId: r.unidade_id, data: r.data, turnoId: r.turno_id }));
 }
 
 /** O que o registro diz de uma remoção que vai ser desfeita ("Permitir de novo"): lido antes de ela sumir. */
@@ -192,7 +190,7 @@ export type RemocaoParaORegistro = { escalaId: string; unidadeId: string; data: 
 export async function lerRemocaoParaORegistro(c: Consulta, remocaoId: string): Promise<RemocaoParaORegistro | null> {
   const r = (
     await c.query<{ escala_id: string | null; unidade_id: string; data: string; inicio: string; servico: string; letra: string; guarnicao: string | null; funcao: string | null; patente: string; nome_guerra: string; matricula: string }>(
-      `select r.escala_id, e.unidade_id, to_char(r.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra, g.nome as guarnicao, f.nome as funcao, p.sigla as patente, m.nome_guerra, m.matricula
+      `select r.escala_id, r.unidade_id, to_char(r.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra, g.nome as guarnicao, f.nome as funcao, p.sigla as patente, m.nome_guerra, m.matricula
          from remocao r join escala e on e.id = r.escala_id join turno t on t.id = r.turno_id join servico s on s.id = r.servico_id join militar m on m.id = r.militar_id join posto_grad p on p.id = m.posto_grad_id
          left join guarnicao g on g.id = r.guarnicao_id left join funcao f on f.id = r.funcao_id
         where r.id = $1`,
@@ -213,10 +211,10 @@ export async function registrarPermissao(tx: Consulta, usuarioId: string, justif
 
 /** O turno do acúmulo (o da alocação dele). */
 export async function tocadoDoAcumulo(c: Consulta, acumuloId: string): Promise<Tocado[]> {
-  const { rows } = await c.query<{ escala_id: string | null; data: string; turno_id: string }>(
-    "select a.escala_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where x.id = $1", [acumuloId],
+  const { rows } = await c.query<{ escala_id: string | null; unidade_id: string; data: string; turno_id: string }>(
+    "select a.escala_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where x.id = $1", [acumuloId],
   );
-  return rows.map((r) => ({ escalaId: r.escala_id, data: r.data, turnoId: r.turno_id }));
+  return rows.map((r) => ({ escalaId: r.escala_id, unidadeId: r.unidade_id, data: r.data, turnoId: r.turno_id }));
 }
 
 /**
@@ -224,9 +222,9 @@ export async function tocadoDoAcumulo(c: Consulta, acumuloId: string): Promise<T
  * (`Proibida` para quem não é administrador; para o administrador, `Recusa`: ele altera pelas alocações, com justificativa). `retificar`: as escalas que o preenchimento põe em retificação.
  */
 export async function semOsQueJaComecaram<T extends { escalaId?: string | null; data: string; turnoId: string }>(
-  c: Consulta, usuarioId: string, escalaId: string, mes: string, novas: T[], agora = agoraRecife(),
+  c: Consulta, usuarioId: string, escalaId: string, mes: string, novas: T[], unidadeId: string, agora = agoraRecife(),
 ): Promise<{ novas: T[]; retificar: Retificar[] }> {
-  const estado = (await estadoParaAlterar(c, escalaId, mes)).estado;
+  const estado = (await estadoParaAlterar(c, escalaId, mes, unidadeId)).estado;
   if (estado === 'rascunho') return { novas, retificar: [] };
   if (estado === 'remessada') {
     if (!(await ehAdministrador(c, usuarioId, hojeRecife()))) throw new Proibida(MSG_SO_ADMINISTRADOR);
@@ -235,7 +233,7 @@ export async function semOsQueJaComecaram<T extends { escalaId?: string | null; 
   const turnos = new Map((await c.query<{ id: string; inicio: string }>("select id, to_char(inicio, 'HH24:MI') as inicio from turno where id = any($1::uuid[])", [[...new Set(novas.map((n) => n.turnoId))]])).rows.map((t) => [t.id, t.inicio]));
   const futuras = novas.filter((n) => n.escalaId === null || !jaComecou(n.data, turnos.get(n.turnoId) ?? '00:00', agora));
   const poeEmRetificacao = (estado === 'publicada' || estado === 'retificada') && futuras.some((n) => n.escalaId !== null);
-  return { novas: futuras, retificar: poeEmRetificacao ? [{ escalaId, mes }] : [] };
+  return { novas: futuras, retificar: poeEmRetificacao ? [{ escalaId, unidadeId, mes }] : [] };
 }
 
 /** A resposta para a trava do passado (403 se não é gestor; 400 no campo da justificativa); null se o erro é outro. */

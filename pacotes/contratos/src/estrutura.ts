@@ -133,7 +133,7 @@ export type AlteracaoDeCompetencia = z.infer<typeof AlteracaoDeCompetencia>;
 /** Quem tem um nível de acesso que muda com o "mover". */
 export type PessoaNoEfeito = { nome: string; papel: Papel; unidadeSigla: string };
 /** O que uma unidade de cima cadastrou e a filha herda. */
-export type HerancaDaUnidade = { unidadeSigla: string; parametros: number; feriados: number; funcoes: number };
+export type HerancaDaUnidade = { unidadeSigla: string; parametros: number; feriados: number; funcoes: number; /** 6.98.5: serviços, guarnições e escalas também descem (ausente = nenhum) */ servicos?: number; guarnicoes?: number; escalas?: number };
 /** O aviso antes de mover: o que muda quando a unidade troca de unidade de cima. */
 export type EfeitoDeMover = {
   /** Quem passa a alcançar a unidade (nível de acesso na nova unidade de cima ou acima dela). */
