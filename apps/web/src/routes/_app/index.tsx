@@ -77,10 +77,11 @@ function Inicio() {
       <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : 'contents'}>
       {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
       <div className="grid min-w-0 content-start gap-2.5 pt-6 pb-8 md:pb-10">
-        <header className="flex items-center gap-3">
+        {/* um div, e não um header: fora de uma seção, o header seria lido como o cabeçalho da página */}
+        <div className="flex items-center gap-3">
           <h2 id="titulo-dos-modulos" className="font-cond text-nome font-semibold">Módulos</h2>
           <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
-        </header>
+        </div>
         <nav aria-labelledby="titulo-dos-modulos">
           <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && 'md:grid-cols-3 lg:grid-cols-4')}>
             {cartasDaInicial(eu, emLaboratorio).map((c, i) => (
