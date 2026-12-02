@@ -1,0 +1,101 @@
+-- Entrega 6.98.6: a adaptação e a trava do item. A unidade de baixo adapta o serviço, a guarnição ou a escala que recebe: grava uma CÓPIA própria, ligada à origem (`adapta_id`) e válida do mês
+-- `adaptacao_desde` até `adaptacao_ate` (nulo: segue valendo). Nenhum id já gravado muda: a troca é só na leitura, pelas funções abaixo. A trava do item (`trava.item_id`, criada na 0065) passa
+-- a valer para os três cadastros; a trava (do item ou do tema) suspende a adaptação a partir do mês seguinte ao da marcação, até o mês da retirada. Roda numa transação só, é idempotente e não usa
+-- o prefixo do esquema (vale para o real e para o espelho).
+
+-- 1. o elo e a vigência nos três cadastros
+alter table servico add column if not exists adapta_id uuid references servico (id);
+alter table servico add column if not exists adaptacao_desde date;
+alter table servico add column if not exists adaptacao_ate date;
+alter table guarnicao add column if not exists adapta_id uuid references guarnicao (id);
+alter table guarnicao add column if not exists adaptacao_desde date;
+alter table guarnicao add column if not exists adaptacao_ate date;
+alter table escala add column if not exists adapta_id uuid references escala (id);
+alter table escala add column if not exists adaptacao_desde date;
+alter table escala add column if not exists adaptacao_ate date;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['servico', 'guarnicao', 'escala'] loop
+    execute format('alter table %I drop constraint if exists %I', t, t || '_adaptacao_elo');
+    execute format('alter table %I add constraint %I check ((adapta_id is null) = (adaptacao_desde is null) and (adapta_id is not null or adaptacao_ate is null))', t, t || '_adaptacao_elo');
+    execute format('alter table %I drop constraint if exists %I', t, t || '_adaptacao_meses');
+    execute format('alter table %I add constraint %I check ((adaptacao_desde is null or extract(day from adaptacao_desde) = 1) and (adaptacao_ate is null or extract(day from adaptacao_ate) = 1))', t, t || '_adaptacao_meses');
+    execute format('alter table %I drop constraint if exists %I', t, t || '_adaptacao_ordem');
+    execute format('alter table %I add constraint %I check (adaptacao_ate is null or adaptacao_ate >= adaptacao_desde)', t, t || '_adaptacao_ordem');
+    -- uma adaptação aberta por unidade e origem
+    execute format('create unique index if not exists %I on %I (unidade_id, adapta_id) where adapta_id is not null and adaptacao_ate is null', t || '_adaptacao_aberta', t);
+    execute format('create index if not exists %I on %I (adapta_id) where adapta_id is not null', t || '_adapta', t);
+  end loop;
+end $$;
+
+-- 2. a trava do item: só nos três cadastros que se adaptam, uma ativa por item
+alter table trava drop constraint if exists trava_item_do_assunto;
+alter table trava add constraint trava_item_do_assunto check (item_id is null or assunto in ('servicos', 'guarnicoes', 'escalas'));
+create unique index if not exists trava_ativa_do_item on trava (item_id) where item_id is not null and retirada_em is null;
+
+-- 3. o que vale no mês
+-- A sigla da unidade da trava mais alta que suspende o item (ou o tema dele) para a unidade `p_para` no mês: marcada acima dela, do mês seguinte ao da marcação até o mês da retirada (hora de Recife).
+create or replace function trava_que_suspende(p_assunto text, p_item uuid, p_para uuid, p_mes date) returns text
+language sql stable as $$
+  select a.sigla
+    from trava t join unidade a on a.id = t.unidade_id join unidade u on u.id = p_para
+   where a.caminho @> u.caminho and a.id <> u.id
+     and (t.item_id = p_item or (t.item_id is null and t.assunto = p_assunto))
+     and p_mes >= (date_trunc('month', t.marcada_em at time zone 'America/Recife') + interval '1 month')::date
+     and (t.retirada_em is null or p_mes <= date_trunc('month', t.retirada_em at time zone 'America/Recife')::date)
+   order by nlevel(a.caminho)
+   limit 1
+$$;
+
+-- O serviço que vale para a unidade no mês: o próprio item, ou a adaptação dele feita pela unidade ou por uma acima (a mais próxima), seguindo a cadeia (uma adaptação de adaptação).
+create or replace function servico_em_vigor(p_item uuid, p_unidade uuid, p_mes date) returns uuid
+language plpgsql stable as $$
+declare
+  atual uuid := p_item;
+  proximo uuid;
+  mes date := date_trunc('month', p_mes)::date;
+begin
+  for i in 1..10 loop
+    select x.id into proximo
+      from servico x join unidade d on d.id = x.unidade_id join unidade u on u.id = p_unidade
+     where x.adapta_id = atual and d.caminho @> u.caminho
+       and x.ativo and x.adaptacao_desde <= mes and (x.adaptacao_ate is null or x.adaptacao_ate >= mes)
+       and trava_que_suspende('servicos', atual, x.unidade_id, mes) is null
+     order by nlevel(d.caminho) desc
+     limit 1;
+    exit when proximo is null;
+    atual := proximo;
+  end loop;
+  return atual;
+end $$;
+
+-- O mesmo para a guarnição. Não olha o ativo: a versão da guarnição já diz se ela está ativa no mês.
+create or replace function guarnicao_em_vigor(p_item uuid, p_unidade uuid, p_mes date) returns uuid
+language plpgsql stable as $$
+declare
+  atual uuid := p_item;
+  proximo uuid;
+  mes date := date_trunc('month', p_mes)::date;
+begin
+  for i in 1..10 loop
+    select x.id into proximo
+      from guarnicao x join unidade d on d.id = x.unidade_id join unidade u on u.id = p_unidade
+     where x.adapta_id = atual and d.caminho @> u.caminho
+       and x.adaptacao_desde <= mes and (x.adaptacao_ate is null or x.adaptacao_ate >= mes)
+       and trava_que_suspende('guarnicoes', atual, x.unidade_id, mes) is null
+     order by nlevel(d.caminho) desc
+     limit 1;
+    exit when proximo is null;
+    atual := proximo;
+  end loop;
+  return atual;
+end $$;
+
+-- A composição da escala como a unidade a lê no mês: cada serviço pelo que vale para ela, na mesma ordem.
+create or replace function servicos_da_escala(p_escala uuid, p_unidade uuid, p_mes date) returns table (servico_id uuid, ordem int)
+language sql stable as $$
+  select servico_em_vigor(es.servico_id, p_unidade, p_mes), es.ordem from escala_servico es where es.escala_id = p_escala
+$$;
