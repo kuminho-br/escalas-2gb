@@ -2,6 +2,7 @@
 // Quem edita: o administrador, tudo; o gestor cria unidades abaixo da sua e das de baixo, renomeia a sua e
 // as de baixo, e move, extingue e exclui só as de baixo, nunca a própria. Mover muda na hora quem alcança a unidade, porque o acesso é conferido
 // pelo caminho da unidade a cada pedido. Toda mudança passa por `comUsuario`: a auditoria registra quem fez.
+import { exigirSemTrava } from '../travas/travas.ts';
 import {
   AlteracaoDeUnidade, EnderecoDaUnidade, ExtinguirUnidade, NovaUnidade,
   type EfeitoDeMover, type EnderecoDaUnidadeNaTela, type HerancaDaUnidade, type LigadosAUnidade, type NoDaArvore, type PessoaNoEfeito,
@@ -329,6 +330,8 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
     const negado = await exigirPapel(c, un.id, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, un.id, 'endereco');
+    if (travado) return travado;
     if (un.extinta) return c.json({ erro: 'Esta unidade foi extinta.' }, 409);
     await comUsuario(banco, c.get('usuarioId'), (tx) =>
       tx.query('update unidade set cep = $2, logradouro = $3, numero = $4, complemento = $5, bairro = $6, cidade = $7, uf = $8 where id = $1', [
@@ -344,6 +347,8 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
     const negado = await exigirPapel(c, un.id, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, un.id, 'endereco');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, EnderecoDaUnidade);
     if (!corpo.ok) return corpo.resposta;
     return gravarEndereco(c, corpo.dados);

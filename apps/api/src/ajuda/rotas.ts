@@ -7,6 +7,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { TEXTOS_INICIAIS } from './textos-iniciais.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHAVE_INVALIDA = { erro: 'Esta ajuda não existe.', campos: { chave: 'Esta ajuda não existe.' } };
@@ -42,6 +43,8 @@ export function rotasAjuda(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'ajuda');
+    if (travado) return travado;
     const chave = ChaveDeAjudaEsquema.safeParse(c.req.param('chave'));
     if (!chave.success) return c.json(CHAVE_INVALIDA, 400);
     const corpo = await lerCorpo(c, NovoTextoDeAjuda);
@@ -64,6 +67,8 @@ export function rotasAjuda(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const u = c.req.param('u');
     const negado = await exigirPapel(c, u, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'ajuda');
+    if (travado) return travado;
     const chave = ChaveDeAjudaEsquema.safeParse(c.req.param('chave'));
     if (!chave.success) return c.json(CHAVE_INVALIDA, 400);
     await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('delete from ajuda_texto where unidade_id = $1 and chave = $2', [u, chave.data]));

@@ -11,6 +11,7 @@ import { adjuntoEscalado, gravarAplicacao, lerAplicacao, podeRegistrar } from '.
 import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
+import { exigirSemTrava } from '../travas/travas.ts';
 
 const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 const MSG_INSTRUCAO_NAO_ENCONTRADA = 'Instrução não encontrada.';
@@ -46,6 +47,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const unidadeId = c.req.param('u');
     const negado = await exigirPapel(c, unidadeId, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, unidadeId, 'cronograma');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, NovaInstrucao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -61,6 +64,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (i instanceof Response) return i;
     const negado = await exigirPapel(c, i.unidadeId, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, i.unidadeId, 'cronograma');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, AlteracaoDaInstrucao);
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
@@ -77,6 +82,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (i instanceof Response) return i;
     const negado = await exigirPapel(c, i.unidadeId, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, i.unidadeId, 'cronograma');
+    if (travado) return travado;
     // uma instrução com leitura ou registro do adjunto fica: apagar levaria o histórico junto
     const registros = (await dep.banco.query('select 1 from instrucao_leitura where instrucao_id = $1 union all select 1 from instrucao_aplicacao where instrucao_id = $1 limit 1', [i.id])).rows.length;
     if (registros) return c.json({ erro: MSG_COM_REGISTROS }, 409);
@@ -94,6 +101,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (i instanceof Response) return i;
     const negado = await exigirPapel(c, i.unidadeId, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, i.unidadeId, 'cronograma');
+    if (travado) return travado;
     const usuarioId = c.get('usuarioId');
     const proximaOrdem = async (tx: Banco | Parameters<Parameters<typeof comUsuario>[2]>[0]) => (await tx.query<{ n: number }>('select coalesce(max(ordem), 0)::int + 1 as n from instrucao_material where instrucao_id = $1', [i.id])).rows[0]!.n;
     try {
@@ -135,6 +144,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (!m) return c.json({ erro: 'Material não encontrado.' }, 404);
     const negado = await exigirPapel(c, m.unidade_id, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, m.unidade_id, 'cronograma');
+    if (travado) return travado;
     await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await tx.query('delete from instrucao_material where id = $1', [id]);
       // o arquivo sai junto, a menos que outro material o use
@@ -266,6 +277,8 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     const unidadeId = c.req.param('u');
     const negado = await exigirPapel(c, unidadeId, GESTAO);
     if (negado) return negado;
+    const travado = await exigirSemTrava(c, unidadeId, 'cronograma');
+    if (travado) return travado;
     const corpo = await lerCorpo(c, ConfigDoAdjuntoNova);
     if (!corpo.ok) return corpo.resposta;
     const funcaoId = corpo.dados.funcaoAdjuntoId;
