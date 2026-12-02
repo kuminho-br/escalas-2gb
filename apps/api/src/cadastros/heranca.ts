@@ -92,12 +92,17 @@ export async function naArvore(c: Consulta, tipo: Herdavel, unidadeId: string, i
   return new Set(rows.map((r) => r.id));
 }
 
-/** Para as fichas: a unidade de quem lê (`?unidade=`; sem ela, a dona), que precisa ser a dona ou uma abaixo dela, e a marca `herdadoDe` (a sigla da dona, se quem lê não é ela). */
+/**
+ * Para as fichas: a unidade de quem lê (`?unidade=`; sem ela, a dona) e a marca `herdadoDe` (a sigla da dona, se quem lê está abaixo dela). Lida de uma unidade acima da dona, a ficha é a da própria
+ * dona, sem marca (quem tem nível de acesso acima continua podendo cuidar dela). Unidade de outro ramo é recusada.
+ */
 export async function unidadeQueLe(c: Context<AmbienteApi>, banco: Banco, donaId: string): Promise<{ unidadeId: string; herdadoDe: string | null } | Response> {
   const pedida = c.req.query('unidade');
   if (pedida === undefined || pedida === donaId) return { unidadeId: donaId, herdadoDe: null };
   if (!UUID.test(pedida)) return c.json({ erro: 'Unidade inválida.' }, 400);
-  const dona = (await banco.query<{ sigla: string }>('select d.sigla from unidade d join unidade u on u.id = $2 where d.id = $1 and d.caminho @> u.caminho', [donaId, pedida])).rows[0];
-  if (!dona) return c.json({ erro: MSG_ITEM_FORA }, 400);
-  return { unidadeId: pedida, herdadoDe: dona.sigla };
+  const ramo = (
+    await banco.query<{ sigla: string; acima: boolean }>('select d.sigla, u.caminho @> d.caminho as acima from unidade d join unidade u on u.id = $2 where d.id = $1 and (d.caminho @> u.caminho or u.caminho @> d.caminho)', [donaId, pedida])
+  ).rows[0];
+  if (!ramo) return c.json({ erro: MSG_ITEM_FORA }, 400);
+  return ramo.acima ? { unidadeId: donaId, herdadoDe: null } : { unidadeId: pedida, herdadoDe: ramo.sigla };
 }

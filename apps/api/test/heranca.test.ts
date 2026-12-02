@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encobrir, type Candidato } from '../src/cadastros/heranca.ts';
+import { encobrir, paraLeitura, type Candidato } from '../src/cadastros/heranca.ts';
 
 // 6.98.5: a regra do encobrimento, pura. `nivel` é o nível da dona na árvore (maior = mais próxima); `herdadoDe` nulo é o item da própria unidade.
 const item = (id: string, nome: string, ativo: boolean, nivel: number, herdadoDe: string | null): Candidato => ({ id, nome, ativo, nivel, herdadoDe });
@@ -19,5 +19,15 @@ describe('o encobrimento pelo nome (6.98.5)', () => {
   it('entre duas unidades de cima vence a mais próxima; sem a próxima ativa, a mais alta', () => {
     expect(ids([item('cb', 'Apoio', true, 1, 'CBMPE'), item('gb', 'Apoio', true, 3, '2º GB')])).toEqual(['gb']);
     expect(ids([item('cb', 'Apoio', true, 1, 'CBMPE'), item('gb', 'Apoio', false, 3, '2º GB')])).toEqual(['cb']);
+  });
+});
+
+describe('as leituras que escolhem pelo nome (6.98.5)', () => {
+  it('o próprio inativo sai quando há um de cima ativo com o mesmo nome; sozinho, fica', () => {
+    const l = [item('gb', 'Praia', true, 3, '2º GB'), item('sb', 'praia', false, 4, null), item('so', 'Velho', false, 4, null)];
+    expect(paraLeitura(l).map((x) => x.id).sort()).toEqual(['gb', 'so']);
+  });
+  it('as linhas repetidas do mesmo item (uma por turno) ficam todas', () => {
+    expect(paraLeitura([item('gb', 'Praia', true, 3, '2º GB'), item('gb', 'Praia', true, 3, '2º GB')])).toHaveLength(2);
   });
 });

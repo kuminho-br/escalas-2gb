@@ -92,7 +92,8 @@ export async function gravarVersao(tx: Consulta, guarnicaoId: string, vigencia: 
   }
 }
 
-async function carregarFicha(c: Consulta, id: string): Promise<FichaGuarnicao | null> {
+/** `leitorId` (6.98.5): quem lê vê em "Onde é usada" só as escalas da própria unidade, das de cima e das de baixo (não as de uma seção irmã). Sem ele, todas. */
+async function carregarFicha(c: Consulta, id: string, leitorId?: string): Promise<FichaGuarnicao | null> {
   const g = (
     await c.query<{ id: string; nome: string }>(
       'select id, nome from guarnicao where id = $1',
@@ -106,10 +107,12 @@ async function carregarFicha(c: Consulta, id: string): Promise<FichaGuarnicao | 
        from escala_guarnicao eg
        join escala_vinculo_versao v on v.id = eg.versao_id
        join escala e on e.id = v.escala_id
+       join unidade dona on dona.id = e.unidade_id
       where eg.guarnicao_id = $1
+        and ($3::uuid is null or exists (select 1 from unidade l where l.id = $3 and (dona.caminho @> l.caminho or l.caminho @> dona.caminho)))
         and v.vigencia_desde = (select max(v2.vigencia_desde) from escala_vinculo_versao v2 where v2.escala_id = v.escala_id and v2.vigencia_desde <= $2)
       order by e.nome, eg.inicio, eg.fim`,
-    [id, mesParaData(hojeRecife().slice(0, 7))],
+    [id, mesParaData(hojeRecife().slice(0, 7)), leitorId ?? null],
   );
   const usadaEm: FichaGuarnicao['usadaEm'] = [];
   for (const r of rows) {
@@ -277,7 +280,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (leitor instanceof Response) return leitor;
     const negado = await exigirPapel(c, leitor.unidadeId, CADASTRO);
     if (negado) return negado;
-    return c.json({ ...(await carregarFicha(dep.banco, id))!, herdadoDe: leitor.herdadoDe });
+    return c.json({ ...(await carregarFicha(dep.banco, id, leitor.unidadeId))!, herdadoDe: leitor.herdadoDe });
   });
 
   r.patch('/guarnicoes/:id', async (c) => {

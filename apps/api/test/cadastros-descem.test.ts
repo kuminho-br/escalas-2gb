@@ -248,3 +248,117 @@ describe('6.98.5: as leituras do mês enxergam o que desce', () => {
     expect(lista.map((x) => x.unidadeId)).toEqual([api.ids.secao]);
   });
 });
+
+describe('6.98.5: o choque conta o serviço gravado, mesmo encoberto por um de mesmo nome', () => {
+  const mes = somarMeses(atual, 4);
+  const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+  const quem = {} as Record<'comMar' | 'comGuarda' | 'comOsDois', string>;
+  let mar: string;
+  let guarda: string;
+  let marGb: string;
+  let guardaSb: string;
+  let turnoMar: string;
+  let turnoGuarda: string;
+  const servico = async (unidade: string, nome: string, inicio: string, fim: string) => {
+    const id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/servicos`, { ...servicoNovo(nome), tipo: 'ordinario' })).json()) as Servico).id;
+    expect((await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim })).status).toBeLessThan(300);
+    return id;
+  };
+  const escalaDe = async (nome: string, servicoId: string) => {
+    const e = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/escalas`, { nome })).json()).id as string;
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/servicos`, { servicoIds: [servicoId] })).status).toBe(200);
+    return e;
+  };
+  const turnoDo = async (servicoId: string) => (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1', [servicoId])).rows[0]!.id;
+  const gravar = (militar: string, escala: string, servicoId: string, turnoId: string, d: number) =>
+    inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, unidade_id: api.ids.secao, servico_id: servicoId, turno_id: turnoId, data: dia(d), origem: 'manual' });
+  const emChoque = async (escala: string, d: number, inicio: string, fim: string) => {
+    const r = await api.pedir('admin', 'GET', `/api/escalas/${escala}/mes/${mes}/candidatos?unidade=${api.ids.secao}&data=${dia(d)}&inicio=${inicio}&fim=${fim}`);
+    expect(r.status).toBe(200);
+    return ((await r.json()) as { emChoque: { militarId: string }[] }).emChoque.map((x) => x.militarId);
+  };
+
+  beforeAll(async () => {
+    // o GB tem o "Resgate Mar" (14–20); a 1ª SB já o usa numa escala e depois cria o "resgate mar" dela (08–12), que encobre o nome
+    marGb = await servico(api.ids.gb, 'Resgate Mar', '14:00', '20:00');
+    mar = await escalaDe('Mar da SB', marGb);
+    await servico(api.ids.secao, 'resgate mar', '08:00', '12:00');
+    guardaSb = await servico(api.ids.secao, 'Guarda Mar', '13:00', '19:00');
+    guarda = await escalaDe('Guarda da SB', guardaSb);
+    turnoMar = await turnoDo(marGb);
+    turnoGuarda = await turnoDo(guardaSb);
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const alfa = await equipePadrao(api.banco, 'Alfa');
+    for (const [i, nome] of (['comMar', 'comGuarda', 'comOsDois'] as const).entries()) {
+      quem[nome] = await inserir(api.banco, 'militar', { matricula: `100730-${i}`, posto_grad_id: posto, nome_guerra: nome.toUpperCase(), antiguidade: 800 + i });
+      await inserir(api.banco, 'rastreio', { militar_id: quem[nome], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: `${atual}-01` });
+    }
+    await gravar(quem.comMar, mar, marGb, turnoMar, 5);
+    await gravar(quem.comGuarda, guarda, guardaSb, turnoGuarda, 6);
+    await gravar(quem.comOsDois, mar, marGb, turnoMar, 7);
+    await gravar(quem.comOsDois, guarda, guardaSb, turnoGuarda, 7);
+  });
+
+  it('quem já está no serviço encoberto aparece em choque na vaga de horário que cruza o dele', async () => {
+    expect(await emChoque(guarda, 5, '13:00', '19:00')).toContain(quem.comMar);
+  });
+
+  it('a vaga do serviço encoberto confere o horário dele: quem já tem serviço que cruza aparece em choque', async () => {
+    expect(await emChoque(mar, 6, '14:00', '20:00')).toContain(quem.comGuarda);
+  });
+
+  it('a Grade marca o choque, e o painel do dia diz de quem é o serviço sem mudar o nome na lista', async () => {
+    const grade = (await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}`)).json()) as { grupos: { linhas: { militarId: string; choques: string[] }[] }[] };
+    expect(grade.grupos.flatMap((g) => g.linhas).find((l) => l.militarId === quem.comOsDois)!.choques).toContain(dia(7));
+    const painel = (await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${mes}/militares/${quem.comOsDois}/dias/${dia(7)}`)).json()) as { choques: string[]; servicos: { servico: { nome: string } }[] };
+    expect(painel.choques.join(' ')).toContain('Resgate Mar (2º GB) A (14h–20h)');
+    expect(painel.servicos.map((x) => x.servico.nome).sort()).toEqual(['Guarda Mar', 'Resgate Mar']);
+  });
+
+  it('o próprio inativo não encobre: os horários de choque usam o de cima', async () => {
+    await servico(api.ids.gb, 'Apoio H', '07:00', '19:00');
+    const meu = await servico(api.ids.secao, 'apoio h', '09:00', '17:00');
+    await situacao(meu, false);
+    const h = (await horariosDaUnidade(api.banco, api.ids.secao, mes)).horarios;
+    expect(h['Apoio H|A']).toBeDefined();
+    expect(h['apoio h|A']).toBeUndefined();
+  });
+});
+
+describe('6.98.5: a ficha lida de uma unidade acima da dona, e o "Onde é usada"', () => {
+  let guarnicao: string;
+  let daSb: string;
+  let daIrma: string;
+  // o "Onde é usada" mostra os vínculos em vigor hoje
+  const mes = atual;
+
+  beforeAll(async () => {
+    const irma = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const funcao = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Função de uso' })).json()).id as string;
+    guarnicao = (await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'AR de uso', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 2, cnhExigida: null }] } })).json()).id as string;
+    const plantao = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/servicos`, servicoNovo('Uso do GB'))).json()) as Servico).id;
+    expect((await api.pedir('admin', 'POST', `/api/servicos/${plantao}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).status).toBeLessThan(300);
+    const escala = async (unidade: string, nome: string) => {
+      const e = (await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome })).json()).id as string;
+      expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/servicos`, { servicoIds: [plantao] })).status).toBe(200);
+      expect((await api.pedir('admin', 'PUT', `/api/escalas/${e}/vinculos/${mes}`, { itens: [{ guarnicaoId: guarnicao, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+      return e;
+    };
+    daSb = await escala(api.ids.secao, 'Uso na 1ª SB');
+    daIrma = await escala(irma, 'Uso na 2ª SB');
+  });
+
+  it('a unidade acima da dona abre a ficha como dona dela: 200, sem a marca', async () => {
+    for (const unidade of [api.ids.gb, api.ids.raiz]) {
+      const r = await api.pedir('admin', 'GET', `/api/escalas/${daSb}?unidade=${unidade}`);
+      expect(r.status).toBe(200);
+      expect((await r.json()).herdadoDe ?? null).toBeNull();
+    }
+  });
+
+  it('o "Onde é usada" lido de baixo não traz a escala da seção irmã; lido pela dona, traz as duas', async () => {
+    const usos = async (consulta: string) => ((await (await api.pedir('admin', 'GET', `/api/guarnicoes/${guarnicao}${consulta}`)).json()) as { usadaEm: { escalaId: string }[] }).usadaEm.map((u) => u.escalaId).sort();
+    expect(await usos(`?unidade=${api.ids.secao}`)).toEqual([daSb]);
+    expect(await usos('')).toEqual([daSb, daIrma].sort());
+  });
+});

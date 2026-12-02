@@ -23,7 +23,7 @@ import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
-import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
+import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
 
@@ -35,7 +35,7 @@ import { nomeDaVaga } from './vagas.ts';
  */
 export type VagaConsultada = { escalaId: string; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
-export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
+export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
 
 /** `externo`: veio de outra unidade pelo vínculo (6.33); só é candidato nos serviços extras (PJES e Diária) lançados à mão (6.36, 6.64), e a pré-escala e as distribuições automáticas nunca o põem. */
@@ -64,13 +64,13 @@ import { ehOficial, MOTIVO_OFICIAL } from './quadros-da-escala.ts';
 export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = (
-    await c.query<{ id: string; servico_id: string; nome: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
-      `select t.id, s.id as servico_id, s.nome, s.tipo, s.tira_do_expediente as tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
-         from escala_servico es join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
+    await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
+      `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+         from escala_servico es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where es.escala_id = $1 and t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
       [v.escalaId, v.inicio, v.fim],
     )
-  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira }));
+  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira }));
 
   // quem tem lotação na seção em algum momento do mês da vaga (ou só o militar pedido)
   // (uma consulta só, com os externos em `union all`: o painel do dia conta as consultas)
@@ -180,7 +180,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
             conflito = choque.conflito;
           }
           // RN-36: uma diária por dia para o mesmo militar
-          else if (violacoesDiariaUnica([...existentes, { mat: m.id, dia: v.data, turno: turno.letra, servico: turno.nome }], { tipos }).some((x) => x.chave === chaveAloc({ mat: m.id, dia: v.data, turno: turno.letra, servico: turno.nome }))) motivo = 'Já tem uma diária neste dia';
+          else if (violacoesDiariaUnica([...existentes, { mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }], { tipos }).some((x) => x.chave === chaveAloc({ mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }))) motivo = 'Já tem uma diária neste dia';
           // por último: só o voluntariado pode ser contornado pelo escalante (com a flexibilidade do gestor já aplicada)
           // (o externo não marca voluntariado: quem o gestor trouxe já veio para isso)
           else if (turno.tipo !== 'ordinario' && !m.externo && !turnoCoberto((dia) => unirFaixas(disponibilidade.get(`${m.id}|${dia}`) ?? []), v.data, turno.inicio, turno.fim, flexibilidadeMin)) motivo = SEM_VOLUNTARIADO;
@@ -198,12 +198,14 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
  * 6.38, e o serviço pode), a candidata entra com o nome de verdade e tira o expediente. Quem confere o choque (a escala do mês, a dos oficiais) usa esta função.
  */
 export function choqueDoTurno(d: {
-  militarId: string; data: string; turno: { nome: string; letra: 'A' | 'B' | 'C' }; existentes: AlocChoque[];
+  militarId: string; data: string; turno: ServicoNoChoque; existentes: AlocChoque[];
   regras: HorariosDeChoque; porChave: Map<string, AlocacaoDaJanela>; poePorCima: boolean;
 }): { motivo: string; conflito: Conflito } | null {
   const { turno, regras } = d;
-  const candidata: AlocChoque = { mat: d.militarId, dia: d.data, turno: turno.letra, servico: d.poePorCima ? turno.nome : `${turno.nome}${NOVA}` };
-  regras.horarios[`${candidata.servico}|${turno.letra}`] = regras.horarios[`${turno.nome}|${turno.letra}`]!;
+  // antes de copiar a emenda: o serviço encoberto (6.98.5) entra nas regras com a sigla
+  const nome = nomeNoMotor(regras, turno);
+  const candidata: AlocChoque = { mat: d.militarId, dia: d.data, turno: turno.letra, servico: d.poePorCima ? nome : `${nome}${NOVA}` };
+  regras.horarios[`${candidata.servico}|${turno.letra}`] = regras.horarios[`${nome}|${turno.letra}`]!;
   const chave = chaveAloc(candidata);
   // a candidata leva o sufixo NOVA no nome (a menos que ponha por cima): a emenda a reconhece com ele
   const emenda = regras.emenda ? { de: [...regras.emenda.de, ...regras.emenda.de.map((n) => n + NOVA)], para: [...regras.emenda.para, ...regras.emenda.para.map((n) => n + NOVA)] } : null;
