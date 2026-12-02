@@ -72,5 +72,6 @@ export async function podeVerEscala(c: Consulta, usuarioId: string, escalaId: st
   const e = (await c.query<{ unidade_id: string; oficiais: boolean }>("select unidade_id, (distribuicao <> 'pre_escala') as oficiais from escala where id = $1", [escalaId])).rows[0];
   if (!e) return false;
   const { estado } = await estadoDoMes(c, escalaId, mes);
+  // 6.98.3: a unidade da escala é a dona de propósito: quem vê a escala é decidido pela dona dela (o estado lido também é o da dona)
   return visibilidadeDoMes(c, usuarioId, mes)({ id: escalaId, unidadeId: e.unidade_id, dosOficiais: e.oficiais, estado });
 }

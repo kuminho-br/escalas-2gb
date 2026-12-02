@@ -192,7 +192,7 @@ export type RemocaoParaORegistro = { escalaId: string; unidadeId: string; data: 
 export async function lerRemocaoParaORegistro(c: Consulta, remocaoId: string): Promise<RemocaoParaORegistro | null> {
   const r = (
     await c.query<{ escala_id: string | null; unidade_id: string; data: string; inicio: string; servico: string; letra: string; guarnicao: string | null; funcao: string | null; patente: string; nome_guerra: string; matricula: string }>(
-      `select r.escala_id, e.unidade_id, to_char(r.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra, g.nome as guarnicao, f.nome as funcao, p.sigla as patente, m.nome_guerra, m.matricula
+      `select r.escala_id, r.unidade_id, to_char(r.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra, g.nome as guarnicao, f.nome as funcao, p.sigla as patente, m.nome_guerra, m.matricula
          from remocao r join escala e on e.id = r.escala_id join turno t on t.id = r.turno_id join servico s on s.id = r.servico_id join militar m on m.id = r.militar_id join posto_grad p on p.id = m.posto_grad_id
          left join guarnicao g on g.id = r.guarnicao_id left join funcao f on f.id = r.funcao_id
         where r.id = $1`,

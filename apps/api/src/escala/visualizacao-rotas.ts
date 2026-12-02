@@ -49,8 +49,8 @@ type LinhaDoServico = {
 const SERVICOS_DO_MILITAR = `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor, t.letra as turno, e.nome as escala, u.sigla, u.id as unidade_id,
               a.escala_id, a.turno_id, a.guarnicao_id, g.nome as guarnicao, f.nome as funcao, k.estado, k.em_retificacao
          from alocacao a join escala e on e.id = a.escala_id
-         join escala_estado k on k.escala_id = a.escala_id and k.mes = date_trunc('month', a.data)::date
-         join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join unidade u on u.id = e.unidade_id
+         join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
+         join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join unidade u on u.id = a.unidade_id
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id`;
 
 const minutosDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
@@ -103,8 +103,8 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
     const { rows } = await dep.banco.query<{ id: string; nome: string; unidade_id: string; sigla: string; estado: EscalaVisivel['estado']; em_retificacao: boolean; em: string; oficiais: boolean }>(
-      `select e.id, e.nome, e.unidade_id, u.sigla, k.estado, k.em_retificacao, to_char(k.mudou_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, (e.distribuicao <> 'pre_escala') as oficiais
-         from escala_estado k join escala e on e.id = k.escala_id join unidade u on u.id = e.unidade_id
+      `select e.id, e.nome, k.unidade_id, u.sigla, k.estado, k.em_retificacao, to_char(k.mudou_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as em, (e.distribuicao <> 'pre_escala') as oficiais
+         from escala_estado k join escala e on e.id = k.escala_id join unidade u on u.id = k.unidade_id
         where k.mes = $1::date and (u.ate is null or u.ate >= $2::date)
         order by u.sigla, e.nome`,
       [mesParaData(mes), hojeRecife()],

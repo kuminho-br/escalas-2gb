@@ -66,7 +66,7 @@ export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string):
     await c.query<{ militar_id: string; dia: string; nome: string; letra: string }>(
       `select a.militar_id, to_char(a.data, 'YYYY-MM-DD') as dia, s.nome, t.letra
          from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
-        where s.unidade_id = $1 and t.letra = 'A' and a.data >= $2::date and a.data < $3::date`,
+        where a.unidade_id = $1 and t.letra = 'A' and a.data >= $2::date and a.data < $3::date`,
       [unidadeId, mesParaData(mesAnterior(mes)), mesParaData(mes)],
     )
   ).rows.map((r) => ({ mat: r.militar_id, dia: r.dia, servico: normalizar(r.nome) === normalizar(PRE_ESCALA.SERVICO) ? PRE_ESCALA.SERVICO : r.nome, turno: r.letra }));
@@ -84,7 +84,7 @@ async function equipeJaNoMes(c: Consulta, unidadeId: string, mes: string, equipe
     `select extract(day from a.data)::int as dia, l.equipe_id, s.nome
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
        join rastreio l on l.militar_id = a.militar_id and l.unidade_id = $1 and l.jornada = 'pronto' and l.desde <= a.data and (l.ate is null or l.ate >= a.data)
-      where s.unidade_id = $1 and t.letra = 'A' and a.data >= $2::date and a.data < $3::date`,
+      where a.unidade_id = $1 and t.letra = 'A' and a.data >= $2::date and a.data < $3::date`,
     [unidadeId, mesParaData(mes), mesParaData(mesVizinho(mes, 1))],
   );
   const votos = new Map<string, number>();
@@ -240,6 +240,7 @@ export async function planejarPreEscala(
  */
 async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, previa: PreviaDaPreEscala): Promise<AlocacaoPlanejada[]> {
   const exp = (
+    // 6.98.3: cadastro (o serviço Expediente da unidade), não alocação: fica pelo dono do serviço
     await c.query<{ servico_id: string; turno_id: string; inicio: string; fim: string }>(
       `select s.id as servico_id, t.id as turno_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servico s join turno t on t.servico_id = s.id where s.unidade_id = $1 and lower(btrim(s.nome)) = 'expediente' and t.letra = 'A'`,

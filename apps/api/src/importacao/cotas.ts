@@ -62,6 +62,7 @@ export const importadorCotas: Importador<Plano> = {
     const servicos = (await tx.query<{ id: string; nome: string; tipo: string; operacao: string | null; ativo: boolean }>('select id, nome, tipo, operacao, ativo from servico where unidade_id = $1', [unidadeId])).rows;
     // as escalas e os serviços delas: a operação do protótipo era o nome da escala
     const escalas = (
+      // 6.98.3: cadastro (as escalas da unidade), não alocação: fica pela dona da escala
       await tx.query<{ nome: string; servicos: string[] }>(
         `select e.nome, array_agg(s.nome order by es.ordem) as servicos
            from escala e join escala_servico es on es.escala_id = e.id join servico s on s.id = es.servico_id

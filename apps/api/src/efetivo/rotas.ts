@@ -95,7 +95,7 @@ export function rotasEfetivo(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
           await tx.query<{ escala_id: string; data: string; turno_id: string }>(
             `select distinct a.escala_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id
                from alocacao a join escala e on e.id = a.escala_id
-              where e.unidade_id = $1 and a.data = $2::date
+              where a.unidade_id = $1 and a.data = $2::date
                 and (a.guarnicao_id = $3 or exists (select 1 from alocacao_acumulo x where x.alocacao_id = a.id and x.guarnicao_id = $3))`,
             [u, data, corpo.dados.guarnicaoId],
           )

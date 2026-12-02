@@ -47,7 +47,7 @@ async function servicoQueImpede(c: Consulta, militarId: string, vaga: Aloc): Pro
 
 async function carregar(c: Consulta, id: string): Promise<Aloc | null> {
   const { rows } = await c.query<Aloc>(
-    `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, to_char(a.data, 'YYYY-MM-DD') as data, a.guarnicao_id, a.funcao_id, s.tipo, s.unidade_id, s.nome as servico,
+    `select a.id, a.militar_id, a.escala_id, a.servico_id, a.turno_id, to_char(a.data, 'YYYY-MM-DD') as data, a.guarnicao_id, a.funcao_id, s.tipo, a.unidade_id, s.nome as servico,
             to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id where a.id = $1`,
     [id],
@@ -123,7 +123,7 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<Op
          from alocacao a2 join escala e on e.id = a2.escala_id join servico s on s.id = a2.servico_id join turno t on t.id = a2.turno_id
          join militar m on m.id = a2.militar_id join posto_grad p on p.id = m.posto_grad_id
          left join guarnicao g on g.id = a2.guarnicao_id left join funcao f on f.id = a2.funcao_id
-        where s.unidade_id = $1 and a2.data = $2::date and a2.militar_id <> $3 and e.distribuicao = 'pre_escala'
+        where a2.unidade_id = $1 and a2.data = $2::date and a2.militar_id <> $3 and e.distribuicao = 'pre_escala'
         order by t.inicio, s.nome`,
       [a.unidade_id, a.data, a.militar_id],
     )

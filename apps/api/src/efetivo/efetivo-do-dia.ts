@@ -71,7 +71,7 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
          join servico s on s.id = a.servico_id
          join militar m on m.id = a.militar_id
          join posto_grad p on p.id = m.posto_grad_id
-        where e.unidade_id = $1 and a.data = $2::date and a.guarnicao_id is not null and a.funcao_id is not null`,
+        where a.unidade_id = $1 and a.data = $2::date and a.guarnicao_id is not null and a.funcao_id is not null`,
       [unidadeId, data],
     )
   ).rows;
@@ -110,7 +110,7 @@ async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Pro
        join servico s on s.id = a.servico_id
        join militar m on m.id = a.militar_id
        join posto_grad p on p.id = m.posto_grad_id
-      where e.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
+      where a.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
       order by t.inicio, e.nome, m.nome_guerra`,
     [unidadeId, data],
   );

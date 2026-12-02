@@ -79,6 +79,7 @@ const travaDaFaixa = (tx: Consulta, escalaId: string, data: string, faixa: { ini
 export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, opcoes: { tirarDoExpediente?: boolean; /** a troca tira e põe de volta: o total do serviço não muda, então a cota não é conferida (6.72); o "Desfazer" confere (6.81) */ cotaJaContada?: boolean } = {}): Promise<string> {
   const turno = (
     await tx.query<{ servico_id: string; inicio: string; fim: string; servico: string; tipo: string; unidade_id: string }>(
+      // 6.98.3: a unidade da escala (e.unidade_id) é a dona de propósito: com a escala só da dona, é a unidade em que a alocação nova é lançada
       `select t.servico_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.tipo, e.unidade_id
          from turno t join escala_servico es on es.servico_id = t.servico_id and es.escala_id = $1
          join servico s on s.id = t.servico_id join escala e on e.id = es.escala_id where t.id = $2`,
@@ -119,8 +120,9 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   }
   try {
     await tx.query(
-      `insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem) values ($1, $2, $3, $4, $5::date, $6, $7, 'manual')`,
-      [d.militarId, escalaId, turno.servico_id, d.turnoId, d.data, d.guarnicaoId, d.funcaoId],
+      `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem) values ($1, $2, $8, $3, $4, $5::date, $6, $7, 'manual')`,
+      // 6.98.3: a unidade da alocação é a da escala (hoje a única que a usa)
+      [d.militarId, escalaId, turno.servico_id, d.turnoId, d.data, d.guarnicaoId, d.funcaoId, turno.unidade_id],
     );
   } catch (e) {
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(JA_ESCALADO_NO_TURNO);
@@ -136,17 +138,17 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
 export async function remover(tx: Consulta, alocacaoId: string, usuarioId: string): Promise<{ escalaId: string | null; mes: string; remocaoId: string }> {
   const acumulos = (await tx.query<{ guarnicaoId: string; funcaoId: string }>('select guarnicao_id as "guarnicaoId", funcao_id as "funcaoId" from alocacao_acumulo where alocacao_id = $1', [alocacaoId])).rows;
   const a = (
-    await tx.query<{ escala_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null }>(
-      `delete from alocacao where id = $1 returning escala_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, guarnicao_id, funcao_id`,
+    await tx.query<{ escala_id: string; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null }>(
+      `delete from alocacao where id = $1 returning escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, guarnicao_id, funcao_id`,
       [alocacaoId],
     )
   ).rows[0]!;
   const remocaoId = (
     await tx.query<{ id: string }>(
-      `insert into remocao (militar_id, escala_id, servico_id, turno_id, data, removida_por, guarnicao_id, funcao_id, acumulos, devolvivel) values ($1, $2, $3, $4, $5::date, $6, $7, $8, $9::jsonb, true)
+      `insert into remocao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, removida_por, guarnicao_id, funcao_id, acumulos, devolvivel) values ($1, $2, $10, $3, $4, $5::date, $6, $7, $8, $9::jsonb, true)
          on conflict (militar_id, data, servico_id, turno_id) do update set removida_por = excluded.removida_por, guarnicao_id = excluded.guarnicao_id, funcao_id = excluded.funcao_id, acumulos = excluded.acumulos, devolvivel = true
          returning id`,
-      [a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.data, usuarioId, a.guarnicao_id, a.funcao_id, JSON.stringify(acumulos)],
+      [a.militar_id, a.escala_id, a.servico_id, a.turno_id, a.data, usuarioId, a.guarnicao_id, a.funcao_id, JSON.stringify(acumulos), a.unidade_id],
     )
   ).rows[0]!.id;
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7), remocaoId };
@@ -185,8 +187,8 @@ export const NAO_DA_PARA_DESFAZER = 'A escala mudou desde então. Não dá mais 
  */
 export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<{ escalaId: string | null; mes: string }> {
   const r = (
-    await tx.query<{ escala_id: string | null; militar_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null; acumulos: { guarnicaoId: string; funcaoId: string }[]; devolvivel: boolean }>(
-      `select escala_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, guarnicao_id, funcao_id, acumulos, devolvivel from remocao where id = $1 for update`,
+    await tx.query<{ escala_id: string | null; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null; acumulos: { guarnicaoId: string; funcaoId: string }[]; devolvivel: boolean }>(
+      `select escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, guarnicao_id, funcao_id, acumulos, devolvivel from remocao where id = $1 for update`,
       [remocaoId],
     )
   ).rows[0];
@@ -195,7 +197,7 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
   if (r.escala_id === null) {
     const ocupado = (await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [r.militar_id, r.data, r.servico_id, r.turno_id])).rows.length;
     if (ocupado) throw new Recusa(NAO_DA_PARA_DESFAZER);
-    await tx.query("insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, origem) values ($1, null, $2, $3, $4::date, 'pre_escala')", [r.militar_id, r.servico_id, r.turno_id, r.data]);
+    await tx.query("insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, null, $5, $2, $3, $4::date, 'pre_escala')", [r.militar_id, r.servico_id, r.turno_id, r.data, r.unidade_id]);
     return { escalaId: null, mes: r.data.slice(0, 7) };
   }
   try {

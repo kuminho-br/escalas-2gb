@@ -43,7 +43,7 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   if (d.jornada) return d;
   const escalado = (
     await c.query(
-      `select 1 from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and s.unidade_id = $2 and to_char(a.data, 'YYYY-MM') = $3
+      `select 1 from alocacao a join servico s on s.id = a.servico_id where a.militar_id = $1 and a.unidade_id = $2 and to_char(a.data, 'YYYY-MM') = $3
        union all
        select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2
           and ve.desde <= (date_trunc('month', $4::date) + interval '1 month' - interval '1 day')::date and (ve.ate is null or ve.ate >= date_trunc('month', $4::date)::date)
@@ -82,8 +82,8 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     }>(
       // 6.96: os serviços do dia em qualquer unidade; os de outra unidade vêm com a marca (só para ler)
       `select a.id, a.escala_id, coalesce(e.nome, '') as escala, s.id as servico_id, s.nome as servico, s.cor, s.tipo, t.letra,
-              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, s.unidade_id <> $3 as outra, un.sigla
-         from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = s.unidade_id join turno t on t.id = a.turno_id
+              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, a.unidade_id <> $3 as outra, un.sigla
+         from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
         where a.militar_id = $1 and a.data = $2::date
         order by t.inicio, s.nome`,

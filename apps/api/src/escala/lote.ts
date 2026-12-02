@@ -12,6 +12,7 @@ export const JA_NO_TURNO = 'Já está neste turno.';
 export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, turnoId: string): Promise<MapaDoLote | null> {
   const turno = (
     await c.query<{ servico_id: string; servico: string; tipo: string; inicio: string; fim: string; unidade_id: string }>(
+      // 6.98.3: a unidade da escala (e.unidade_id) é a dona de propósito: o lote é montado com os militares da unidade dona da escala
       `select s.id as servico_id, s.nome as servico, s.tipo, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.unidade_id
          from escala e join escala_servico es on es.escala_id = e.id join servico s on s.id = es.servico_id join turno t on t.servico_id = s.id
         where e.id = $1 and t.id = $2`,

@@ -19,6 +19,7 @@ export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).p
  * alguma escala ativa que o gestor marcou para montar os blocos; sem nenhum, o dia é um bloco só.
  */
 export async function blocosDaSecao(c: Consulta, unidadeId: string): Promise<Faixa[]> {
+  // 6.98.3: cadastro (os serviços de PJES e diária da unidade), não alocação: fica pelo dono do serviço
   const { rows } = await c.query<{ inicio: string; fim: string }>(
     `select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from turno t join servico s on s.id = t.servico_id
@@ -137,7 +138,7 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   const { rows } = await c.query<{ mat: string; dia: string; servico: string; turno: string }>(
     `select a.militar_id as mat, to_char(a.data, 'YYYY-MM-DD') as dia, s.nome as servico, t.letra as turno
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
-      where s.unidade_id = $1 and s.nome = $2 and t.letra = 'A' and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
+      where a.unidade_id = $1 and s.nome = $2 and t.letra = 'A' and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
     [unidadeId, PRE_ESCALA.SERVICO, mesParaData(anterior)],
   );
   const { equipe } = detectarEquipeInicial(rows, militares, { mes, tamanho });
