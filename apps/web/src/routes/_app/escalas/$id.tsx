@@ -10,6 +10,7 @@ import { AcoesDoBloco, ProvedorDePendencias, usePendencia, useTrava, useSincroni
 import { Matriz } from '@/componentes/escalas/Matriz';
 import { FichaPainel } from '@/componentes/ListaDetalhe';
 import { ServicosDaEscala } from '@/componentes/escalas/ServicosDaEscala';
+import { AcoesDoItem, AvisosDaAdaptacao } from '@/componentes/Adaptacao';
 import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Secao } from '@/componentes/militares/Secao';
 import { Selecao } from '@/componentes/Selecao';
@@ -32,10 +33,11 @@ function Ficha() {
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
   return (
     <ProvedorDePendencias>
-      <FichaPainel titulo={e.nome} voltarPara="/escalas" etiqueta={e.ativa ? undefined : 'desativada'} resumo={`Título no documento: ${e.titulo}.`} aviso={<AvisoDeHerdado sigla={e.herdadoDe} />} acoes={
+      <FichaPainel titulo={e.nome} voltarPara="/escalas" etiqueta={e.ativa ? undefined : 'desativada'} resumo={`Título no documento: ${e.titulo}.`} aviso={<><AvisoDeHerdado sigla={e.herdadoDe} /><AvisosDaAdaptacao tipo="escalas" id={e.id} ficha={e} herdadoDe={e.herdadoDe} /></>} acoes={
           <div className="grid justify-items-end gap-2">
             <Link to="/escalas/$id/ordem" params={{ id: e.id }} className="text-sm font-medium text-vinho underline underline-offset-2">Ordem de escalação</Link>
             {!travado && !e.herdadoDe && <Situacao key={`s-${e.id}`} e={e} />}
+            <div className="flex flex-wrap items-center justify-end gap-2"><AcoesDoItem tipo="escalas" id={e.id} nome={e.nome} ficha={e} herdadoDe={e.herdadoDe} /></div>
           </div>
         }>
         {/* os dados entram na key: outra gravação (ex.: importação) recarrega o formulário */}

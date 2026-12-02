@@ -10,7 +10,7 @@ import { atualizarServicos } from '@/api/servicos';
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
-import { MarcaDeHerdado } from '@/componentes/MarcaDeHerdado';
+import { MarcasDoCadastro } from '@/componentes/MarcaDeHerdado';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
 import { Button } from '@/componentes/ui/button';
@@ -100,7 +100,7 @@ function ItemEscala({ e, escolhida }: { e: LinhaEscala; escolhida: boolean }) {
       >
         <span className="flex items-center gap-2">
           <span className="font-cond text-base font-semibold">{e.nome}</span>
-          {e.herdadoDe && <MarcaDeHerdado sigla={e.herdadoDe} />}
+          <MarcasDoCadastro item={e} />
           {!e.ativa && <span className="ml-auto rounded border border-linha px-1.5 text-xs">desativada</span>}
         </span>
         <span className="text-xs text-apagado">{e.servicos.length ? e.servicos.join(', ') : 'sem serviços'}</span>

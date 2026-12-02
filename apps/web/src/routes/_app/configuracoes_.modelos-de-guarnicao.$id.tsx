@@ -11,6 +11,7 @@ import { AcoesDoBloco, podeDescartar, ProvedorDePendencias, usePendencia, useTra
 import { Versoes } from '@/componentes/guarnicoes/Versoes';
 import { AcoesDosModelos, ListaDeModelos } from '@/componentes/guarnicoes/ListaDeModelos';
 import { FichaPainel, ListaDetalhe } from '@/componentes/ListaDetalhe';
+import { AcoesDoItem, AvisosDaAdaptacao } from '@/componentes/Adaptacao';
 import { AvisoDeHerdado } from '@/componentes/MarcaDeHerdado';
 import { Secao } from '@/componentes/militares/Secao';
 import { Button } from '@/componentes/ui/button';
@@ -72,8 +73,8 @@ function Corpo({ ficha, unidadeId }: { ficha: FichaGuarnicao; unidadeId: string 
       voltarPara="/configuracoes"
       voltarBusca={{ aba: 'modelos' }}
       resumo={resumoDaGuarnicao(versaoVigente(ficha.versoes, mesAtual()))}
-      aviso={<AvisoDeHerdado sigla={ficha.herdadoDe} />}
-      acoes={travado || ficha.herdadoDe ? undefined : <Situacao key={`s-${ficha.id}`} ficha={ficha} />}
+      aviso={<><AvisoDeHerdado sigla={ficha.herdadoDe} /><AvisosDaAdaptacao tipo="guarnicoes" id={ficha.id} ficha={ficha} herdadoDe={ficha.herdadoDe} /></>}
+      acoes={<>{travado || ficha.herdadoDe ? null : <Situacao key={`s-${ficha.id}`} ficha={ficha} />}<AcoesDoItem tipo="guarnicoes" id={ficha.id} nome={ficha.nome} ficha={ficha} herdadoDe={ficha.herdadoDe} /></>}
     >
       {/* key: ao trocar de guarnição, os formulários começam do zero */}
       <AreaTravada assunto="guarnicoes" unidadeId={unidadeId} herdadoDe={ficha.herdadoDe}>
