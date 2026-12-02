@@ -1,0 +1,60 @@
+import { ASSUNTOS_DA_CONFIGURACAO, type AssuntoDaConfiguracao, type Parametro, type TravaDoAssunto } from 'contratos';
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { EuDaApi } from '@/api/eu';
+import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
+import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+
+// 6.98.2, Tarefa 4: com a trava de uma unidade de cima, cada tela do assunto mostra "Travado por …" e perde o botão principal de criar ou mudar. Dados fictícios.
+const GESTOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
+const travas = (assunto: AssuntoDaConfiguracao | null): TravaDoAssunto[] =>
+  ASSUNTOS_DA_CONFIGURACAO.map((a) => ({ assunto: a, travadoPor: a === assunto ? { unidadeId: 'u-gb', rotulo: '2º GB' } : null, travaPropria: false, podeTravar: false }));
+const PARAMETRO: Parametro = { chave: 'CARGA_MENSAL_HORAS', rotulo: 'Carga mensal (horas)', descricao: '', tipo: 'inteiro', valor: 160, vigencia: '', normaReferencia: null, origem: 'padrao', unidadeSigla: null, historico: [] };
+const EQUIPES = [{ id: 'e1', nome: 'Alfa', tipo: 'pronto', posicaoCiclo: 1, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true, padrao: true }];
+
+/** `lab`: a tela só existe no modo Laboratório (a Instrução do dia), onde o site pede tudo em /api/lab. */
+type Caso = { lab?: true; tela: string; rota: string; assunto: AssuntoDaConfiguracao; botao: string | RegExp; extra?: Parameters<typeof simularApi>[0] };
+const CASOS: Caso[] = [
+  { tela: 'Serviços e turnos', rota: '/servicos', assunto: 'servicos', botao: 'Novo serviço' },
+  { tela: 'Escalas', rota: '/escalas', assunto: 'escalas', botao: 'Nova escala' },
+  { tela: 'Feriados', rota: '/feriados', assunto: 'feriados', botao: 'Novo feriado' },
+  { tela: 'Cotas', rota: '/cotas', assunto: 'cotas', botao: 'Adicionar cota' },
+  { tela: 'Modelos de guarnição', rota: '/configuracoes-da-escala?aba=modelos', assunto: 'guarnicoes', botao: 'Novo modelo' },
+  { tela: 'Regras do processo', rota: '/configuracoes-da-escala?aba=regras', assunto: 'regras', botao: 'Mudar a partir de…', extra: { 'GET /api/unidades/u-1sb/parametros': { status: 200, corpo: [PARAMETRO] } } },
+  { tela: 'Textos de ajuda', rota: '/configuracoes-da-escala?aba=ajuda', assunto: 'ajuda', botao: /^Mudar: /, extra: { 'GET /api/unidades/u-1sb/ajuda': { status: 200, corpo: [{ chave: 'grade', rotulo: 'Grade', texto: 'Texto.', origem: 'inicial', deQuem: null }] } } },
+  { tela: 'Cronograma de instruções', rota: '/instrucoes/cronograma', assunto: 'cronograma', botao: 'Nova instrução', lab: true, extra: { 'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [] } } },
+  { tela: 'Equipes', rota: '/configuracoes?aba=equipes', assunto: 'equipes', botao: 'Incluir', extra: { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: EQUIPES } } },
+];
+
+const noLab = (rota: string, lab?: true) => (lab ? rota.replace(/(^| )\/api\//, '$1/api/lab/') : rota);
+function abrirCom(c: Caso, trava: AssuntoDaConfiguracao | null) {
+  if (c.lab) entrarNoModo();
+  const rotas = { '/api/eu': { status: 200, corpo: GESTOR }, '/api/lab/eu': { status: 200, corpo: GESTOR }, 'GET /api/unidades/u-1sb/travas': { status: 200, corpo: travas(trava) }, ...c.extra };
+  simularApi(Object.fromEntries(Object.entries(rotas).map(([k, v]) => [noLab(k, c.lab), v])));
+  abrir(c.rota);
+}
+beforeEach(() => sessionStorage.clear());
+afterEach(() => {
+  sairDoModo();
+  sessionStorage.clear();
+});
+
+describe('as telas dos assuntos da configuração com a trava de cima (6.98.2)', () => {
+  it.each(CASOS)('$tela: mostra "Travado por 2º GB" e não tem o botão principal', async (c) => {
+    abrirCom(c, c.assunto);
+    expect(await screen.findByText('Travado por 2º GB. Só 2º GB muda este assunto.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: c.botao })).toBeNull();
+  });
+
+  it.each(CASOS)('$tela: sem a trava, o aviso não aparece e o botão principal está lá', async (c) => {
+    abrirCom(c, null);
+    await waitFor(() => expect(screen.getByRole('button', { name: c.botao })).toBeInTheDocument());
+    expect(screen.queryByText(/Travado por/)).toBeNull();
+  });
+
+  it('a trava de um assunto não alcança a tela de outro: com Serviços travado, as Escalas seguem com o botão', async () => {
+    abrirCom(CASOS[1]!, 'servicos');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Nova escala' })).toBeInTheDocument());
+    expect(screen.queryByText(/Travado por/)).toBeNull();
+  });
+});

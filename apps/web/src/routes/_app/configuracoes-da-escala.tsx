@@ -6,6 +6,8 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscalas, marcarBlocosDoVoluntariado } from '@/api/escalas';
 import { consultaParametros, salvarParametro } from '@/api/configuracoes';
 import { ehGestorNaUnidade, podeMudarParametro } from '@/api/eu';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ColetaDoVoluntariado } from '@/componentes/configuracoes/ColetaDoVoluntariado';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
@@ -36,6 +38,10 @@ function ConfiguracoesDaEscala() {
   const { eu } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const podeMudar = podeMudarParametro(eu);
+  // o que a unidade de cima travou (6.98.2) fica só para leitura nesta unidade
+  const travadoRegras = useTravadoPor(eu.unidade.id, 'regras') !== null;
+  const travadoVoluntariado = useTravadoPor(eu.unidade.id, 'voluntariado') !== null;
+  const travadoAjuda = useTravadoPor(eu.unidade.id, 'ajuda') !== null;
   const aba = Route.useSearch().aba ?? 'regras';
   const navigate = Route.useNavigate();
 
@@ -56,15 +62,18 @@ function ConfiguracoesDaEscala() {
         aoEscolher={(v) => void navigate({ search: { aba: ABAS_DA_ESCALA.find((a) => a === v) }, replace: true })}
       >
         <TabsContent value="regras">
-          <RegrasDoProcesso unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} podeMudar={podeMudar} />
+          <div className="mb-3"><AvisoDeTrava assunto="regras" unidadeId={eu.unidade.id} /></div>
+          <RegrasDoProcesso unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} podeMudar={podeMudar && !travadoRegras} />
         </TabsContent>
         <TabsContent value="voluntariado">
           {/* a coleta é do gestor NA unidade de trabalho (ou de uma acima dela): gestor só em outra unidade vê o estado e não muda */}
           <ColetaDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
-          <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
+          <div className="my-3"><AvisoDeTrava assunto="voluntariado" unidadeId={eu.unidade.id} /></div>
+          <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu) && !travadoVoluntariado} />
         </TabsContent>
         <TabsContent value="modelos">
           <div className="mt-4 grid max-w-xl gap-3">
+            <AvisoDeTrava assunto="guarnicoes" unidadeId={eu.unidade.id} />
             <div className="flex flex-wrap justify-end gap-2">
               <AcoesDosModelos unidadeId={eu.unidade.id} />
             </div>
@@ -80,8 +89,9 @@ function ConfiguracoesDaEscala() {
         </TabsContent>
         <TabsContent value="ajuda">
           {/* os textos do botão "?" das telas (6.91): o gestor na unidade de trabalho (ou acima dela) muda */}
-          <div className="mt-4">
-            <TextosDeAjuda unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
+          <div className="mt-4 grid gap-3">
+            <AvisoDeTrava assunto="ajuda" unidadeId={eu.unidade.id} />
+            <TextosDeAjuda unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu) && !travadoAjuda} />
           </div>
         </TabsContent>
       </PainelComMenu>

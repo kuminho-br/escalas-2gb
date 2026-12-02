@@ -7,6 +7,8 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscalas, criarEscala } from '@/api/escalas';
 import { atualizarGuarnicoes } from '@/api/guarnicoes';
 import { atualizarServicos } from '@/api/servicos';
+import { useTravadoPor } from '@/api/travas';
+import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { classeItemEscolhido, ListaDetalhe } from '@/componentes/ListaDetalhe';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
@@ -27,12 +29,15 @@ function Escalas() {
   const queryClient = useQueryClient();
   const { id } = useParams({ strict: false });
   const [nova, setNova] = useState(false);
+  const travado = useTravadoPor(eu.unidade.id, 'escalas');
   return (
     <ListaDetalhe
       titulo="Escalas"
       ajuda="escalas"
       temDetalhe={Boolean(id)}
+      aviso={<AvisoDeTrava assunto="escalas" unidadeId={eu.unidade.id} />}
       acoes={
+        travado ? undefined : (
         <>
           <ImportarPlanilha
             cadastro="servicos-escalas"
@@ -49,6 +54,7 @@ function Escalas() {
           </Button>
           {nova && <NovaEscalaDialogo unidadeId={eu.unidade.id} aoFechar={() => setNova(false)} />}
         </>
+        )
       }
       lista={<ListaDeEscalas unidadeId={eu.unidade.id} escolhida={id} />}
       detalhe={<Outlet />}

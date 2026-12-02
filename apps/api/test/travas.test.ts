@@ -111,4 +111,10 @@ describe('quem trava e quem tira', () => {
     expect((await api.pedir('semPapel', 'GET', `/api/unidades/${api.ids.secao}/travas`)).status).toBe(403);
     expect(await lista('escalante', api.ids.secao)).toHaveLength(12);
   });
+
+  it('o administrador nunca é travado: a lista dele não traz "travado por", mesmo com a trava de cima', async () => {
+    expect((await travar('gestorGb', api.ids.gb, 'feriados')).status).toBe(201);
+    expect(doAssunto(await lista('escalante', api.ids.secao), 'feriados').travadoPor).not.toBeNull();
+    expect(doAssunto(await lista('admin', api.ids.secao), 'feriados')).toMatchObject({ travadoPor: null, podeTravar: true });
+  });
 });

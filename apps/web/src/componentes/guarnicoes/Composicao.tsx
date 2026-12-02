@@ -1,3 +1,4 @@
+import { useTravadoPor } from '@/api/travas';
 import { useQueryClient } from '@tanstack/react-query';
 import { CategoriaCnh, QuantidadeDeMilitares, type Funcao } from 'contratos';
 import { Pencil } from 'lucide-react';
@@ -28,6 +29,8 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
   aoMudarFuncao: (f: Funcao) => void;
 }) {
   const queryClient = useQueryClient();
+  // a unidade de cima travou as funções da guarnição (6.98.2): nem criar nem renomear
+  const funcoesTravadas = useTravadoPor(unidadeId, 'funcoes') !== null;
   const [criando, setCriando] = useState<number | null>(null);
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<{ chave: number; nome: string } | null>(null);
@@ -104,9 +107,9 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                   >
                     <option value="">Escolha a função</option>
                     {funcoes.map((f) => <option key={f.id} value={f.id}>{f.nome}{f.herdada ? ` (${f.unidadeSigla})` : ''}</option>)}
-                    <option value={NOVA}>Nova função…</option>
+                    {!funcoesTravadas && <option value={NOVA}>Nova função…</option>}
                   </Selecao>
-                  {funcao && !funcao.herdada && (
+                  {funcao && !funcao.herdada && !funcoesTravadas && (
                     <Button type="button" variant="discreto" size="icon-sm" aria-label={`Renomear ${funcao.nome}`} onClick={() => setRenomeando({ chave: l.chave, nome: funcao.nome })}>
                       <Pencil aria-hidden />
                     </Button>

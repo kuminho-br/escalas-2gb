@@ -1,3 +1,5 @@
+import { useTravadoPor } from '@/api/travas';
+import { AreaTravada } from '@/componentes/AreaTravada';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { DiasDoc, Distribuicao, MilitaresDoc, type Escala } from 'contratos';
@@ -24,6 +26,7 @@ function Ficha() {
   const { id } = Route.useParams();
   const { eu } = Route.useRouteContext();
   const { data: e, error, isPending } = useQuery(consultaEscala(id));
+  const travado = useTravadoPor(eu.unidade.id, 'escalas') !== null;
   if (isPending) return <Espera className="p-4" />;
   if (error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(error)}</p>;
   return (
@@ -31,14 +34,16 @@ function Ficha() {
       <FichaPainel titulo={e.nome} voltarPara="/escalas" etiqueta={e.ativa ? undefined : 'desativada'} resumo={`Título no documento: ${e.titulo}.`} acoes={
           <div className="grid justify-items-end gap-2">
             <Link to="/escalas/$id/ordem" params={{ id: e.id }} className="text-sm font-medium text-vinho underline underline-offset-2">Ordem de escalação</Link>
-            <Situacao key={`s-${e.id}`} e={e} />
+            {!travado && <Situacao key={`s-${e.id}`} e={e} />}
           </div>
         }>
         {/* os dados entram na key: outra gravação (ex.: importação) recarrega o formulário */}
+        <AreaTravada assunto="escalas" unidadeId={eu.unidade.id}>
         <Identificacao key={`i-${e.id}`} e={e} />
         <ServicosDaEscala key={`s-${e.id}`} escala={e} unidadeId={eu.unidade.id} />
         {/* a matriz mantém as marcações pendentes quando os serviços mudam: só a ficha entra na key */}
         <Matriz key={`m-${e.id}`} escala={e} unidadeId={eu.unidade.id} />
+        </AreaTravada>
       </FichaPainel>
     </ProvedorDePendencias>
   );

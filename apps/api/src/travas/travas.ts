@@ -63,8 +63,10 @@ export function rotasTravas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
     const hoje = hojeRecife();
     const proprias = new Set((await dep.banco.query<{ assunto: string }>('select assunto from trava where unidade_id = $1 and item_id is null and retirada_em is null', [u])).rows.map((x) => x.assunto));
     const lista: TravaDoAssunto[] = [];
+    // o administrador nunca é travado: para ele nenhum assunto aparece travado por cima
+    const admin = await ehAdministrador(dep.banco, c.get('usuarioId'), hoje);
     for (const assunto of ASSUNTOS_DA_CONFIGURACAO) {
-      lista.push({ assunto, travadoPor: await travaDoTema(dep.banco, u, assunto, hoje), travaPropria: proprias.has(assunto), podeTravar: await podeTravar(dep.banco, c.get('usuarioId'), u, assunto, hoje) });
+      lista.push({ assunto, travadoPor: admin ? null : await travaDoTema(dep.banco, u, assunto, hoje), travaPropria: proprias.has(assunto), podeTravar: await podeTravar(dep.banco, c.get('usuarioId'), u, assunto, hoje) });
     }
     return c.json(lista);
   });
