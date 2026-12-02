@@ -150,15 +150,20 @@ export async function unidadeQueLe(c: Context<AmbienteApi>, banco: Banco, donaId
 
 /** As colunas da origem, para as listas e as fichas dizerem de quem é a adaptação, na mesma consulta (`x` é o item). */
 export const COLUNAS_DA_ADAPTACAO = (tabela: Herdavel) => ({
-  colunas: `x.adapta_id as "origemId", (select o.nome from ${tabela} o where o.id = x.adapta_id) as "origemNome", (select uo.sigla from ${tabela} o join unidade uo on uo.id = o.unidade_id where o.id = x.adapta_id) as "origemDe", to_char(x.adaptacao_desde, 'YYYY-MM') as "adaptacaoDesde", to_char(x.adaptacao_ate, 'YYYY-MM') as "adaptacaoAte"`,
+  colunas: `x.adapta_id as "origemId", (select o.nome from ${tabela} o where o.id = x.adapta_id) as "origemNome", (select uo.sigla from ${tabela} o join unidade uo on uo.id = o.unidade_id where o.id = x.adapta_id) as "origemDe", to_char(x.adaptacao_desde, 'YYYY-MM') as "adaptacaoDesde", to_char(x.adaptacao_ate, 'YYYY-MM') as "adaptacaoAte", exists (select 1 from aviso_de_mudanca av where av.adaptacao_id = x.id and av.lido_em is null) as "mudouEmCima", (select to_char(g.desde, 'YYYY-MM') from adaptacao_guardada g where g.adaptacao_id = x.id and g.ate is null) as "guardadaDesde"`,
 });
 
-export type LinhaDaAdaptacao = { origemId: string | null; origemNome: string | null; origemDe: string | null; adaptacaoDesde: string | null; adaptacaoAte: string | null };
+export type LinhaDaAdaptacao = { origemId: string | null; origemNome: string | null; origemDe: string | null; adaptacaoDesde: string | null; adaptacaoAte: string | null; mudouEmCima: boolean; guardadaDesde: string | null };
 
-/** Os campos `adaptacao` e `guardadoPor` das linhas e das fichas: só presentes quando há o que dizer. */
-export function marcasDaAdaptacao(l: LinhaDaAdaptacao, guardadoPor?: string | null): { adaptacao?: Adaptacao; guardadoPor?: string } {
+/**
+ * Os campos `adaptacao`, `guardadoPor` e `mudouEmCima` das linhas e das fichas: só presentes quando há o que dizer. A adaptação guardada por uma mudança forçada (6.98.7) já em vigor no mês da lista
+ * (`mes`; o padrão é o de hoje) sai também com `guardadoPor`, quando a cópia não vale nele (`vale`, o `apto` da lista): o mês já lançado com ela continua com ela.
+ */
+export function marcasDaAdaptacao(l: LinhaDaAdaptacao, guardadoPor?: string | null, doMes?: { mes?: string; vale?: boolean }): { adaptacao?: Adaptacao; guardadoPor?: string; mudouEmCima?: true } {
+  const guardada = guardadoPor ?? (l.guardadaDesde && l.guardadaDesde <= (doMes?.mes ?? hojeRecife().slice(0, 7)) && doMes?.vale === false ? l.origemDe : null);
   return {
     ...(l.origemId ? { adaptacao: { origemId: l.origemId, origemNome: l.origemNome!, de: l.origemDe!, desde: l.adaptacaoDesde!, ate: l.adaptacaoAte } } : {}),
-    ...(guardadoPor ? { guardadoPor } : {}),
+    ...(guardada ? { guardadoPor: guardada } : {}),
+    ...(l.mudouEmCima ? { mudouEmCima: true as const } : {}),
   };
 }

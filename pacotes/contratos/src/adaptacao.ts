@@ -12,6 +12,17 @@ export type NovaAdaptacao = z.infer<typeof NovaAdaptacao>;
 export const DesfazerAdaptacao = z.object({ desde: Mes });
 export type DesfazerAdaptacao = z.infer<typeof DesfazerAdaptacao>;
 
+/** Voltar a usar a adaptação guardada por uma mudança forçada: o primeiro mês em que ela volta a valer. */
+export const VoltarAUsarAdaptacao = z.object({ desde: Mes });
+export type VoltarAUsarAdaptacao = z.infer<typeof VoltarAUsarAdaptacao>;
+
+/** Na ficha da dona (6.98.7): as unidades de baixo que adaptaram o item e a última mudança dele; `feitaEm` em aaaa-mm-dd, `guardadaDesde` em aaaa-mm. */
+export type AdaptadoAbaixoNaFicha = { unidades: { sigla: string; guardadaDesde: string | null }[]; ultimaMudanca: { id: string; oQue: string[]; feitaEm: string; forcada: boolean; podeForcar: boolean } | null };
+/** Na ficha da cópia: o aviso por ler mais recente da mudança de cima; `de` é a sigla da dona da origem. */
+export type MudancaDeCimaNaFicha = { avisoId: string; de: string; oQue: string[]; feitaEm: string; forcada: boolean };
+/** Na ficha da cópia: a guarda aberta por uma mudança forçada. */
+export type GuardaDaMudancaNaFicha = { desde: string; travadaPor: string | null; podeVoltar: boolean };
+
 /**
  * A trava na ficha de um item: `travadoPor` é a trava de cima que alcança quem lê; `travaPropria` e `temaTravado`, a trava deste item e a do tema marcadas na dona; `podeTravar`, se quem lê pode
  * marcar ou tirar a trava do item.
@@ -27,4 +38,7 @@ export type NaFicha = {
   guardada?: { por: string; aPartirDe: string } | null;
   trava?: TravaDoItemNaFicha;
   podeAdaptar?: boolean;
+  abaixo?: AdaptadoAbaixoNaFicha;
+  mudancaDeCima?: MudancaDeCimaNaFicha;
+  guardadaPorMudanca?: GuardaDaMudancaNaFicha;
 };

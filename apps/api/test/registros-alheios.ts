@@ -70,6 +70,9 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.materiais = await inserir(api.banco, 'instrucao_material', { instrucao_id: ids.instrucoes, titulo: 'Alheio', arquivo_id: ids.arquivos });
   // uma competência da unidade alheia (6.93): mudar ou excluir é do administrador e de quem tem nível de gestão acima dela
   ids.competencias = await inserir(api.banco, 'competencia', { unidade_id: outra, assunto: 'escalas', alcance_unidade_id: outra, desde: '2026-01-01' });
+  // uma mudança de cima e o aviso dela na unidade alheia (6.98.7): forçar e ficar ciente são dela
+  ids.mudancas = await inserir(api.banco, 'mudanca_de_cima', { assunto: 'servicos', item_id: ids.servicos, unidade_id: outra, o_que: '{os dados}', feita_por: api.usuarios.admin });
+  ids['avisos-de-mudanca'] = await inserir(api.banco, 'aviso_de_mudanca', { mudanca_id: ids.mudancas, adaptacao_id: ids.servicos, unidade_id: outra });
   return ids;
 }
 

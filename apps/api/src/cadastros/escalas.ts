@@ -14,6 +14,7 @@ import {
   type Escala,
   type LinhaEscala,
   type VinculoSalvo,
+  mesPorExtenso,
 } from 'contratos';
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, naArvore, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
 import { normalizar } from 'dominio';
@@ -28,6 +29,7 @@ import { faixasDosTurnos } from './escalas-regras.ts';
 import { versaoNoMes } from './guarnicoes-regras.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
+import { registrarMudanca } from './mudanca.ts';
 
 type Ctx = Context<AmbienteApi>;
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -187,6 +189,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const vistos = encobrir(await candidatos(dep.banco, 'escala', u, mes));
     const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+    const valem = new Map(vistos.map((v) => [v.id, v.apto]));
     const escalas = (
       await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
         // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
@@ -203,7 +206,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
       )
     ).rows;
     const linhas: LinhaEscala[] = escalas
-      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte }, guardados.get(e.id)) }))
+      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
       .sort(porNome);
     return c.json(linhas);
   });
@@ -268,6 +271,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     try {
       const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('update escala set nome = $2, titulo = $3, militares_doc = $4, dias_doc = $5, distribuicao = coalesce($6, distribuicao) where id = $1', [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null]);
+        await registrarMudanca(tx, 'escala', id, 'os dados', c.get('usuarioId'));
         return carregarEscala(tx, id);
       });
       return c.json(e);
@@ -286,6 +290,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (!corpo.ok) return corpo.resposta;
     const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await tx.query('update escala set ativa = $2 where id = $1', [id, corpo.dados.ativa]);
+      await registrarMudanca(tx, 'escala', id, 'a situação', c.get('usuarioId'));
       return carregarEscala(tx, id);
     });
     return c.json(e);
@@ -326,6 +331,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (sai) return c.json({ erro: mensagemServicoComAlocacao(sai) }, 409);
     const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await gravarServicosDaEscala(tx, id, ids);
+      await registrarMudanca(tx, 'escala', id, 'os serviços', c.get('usuarioId'));
       return carregarEscala(tx, id);
     });
     return c.json(e);
@@ -355,6 +361,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await gravarVinculos(tx, id, mes, itens);
+      await registrarMudanca(tx, 'escala', id, `os vínculos de ${mesPorExtenso(mes)}`, c.get('usuarioId'));
       return carregarEscala(tx, id);
     });
     return c.json(e);

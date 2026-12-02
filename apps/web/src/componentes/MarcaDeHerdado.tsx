@@ -24,11 +24,12 @@ export function AvisoDeHerdado({ sigla }: { sigla: string | null | undefined }) 
 const CHIP = 'rounded bg-passa px-1.5 text-apoio text-apagado';
 
 /** As marcas de um cadastro nas listas: de quem vem, de quem é a adaptação (6.98.6) e se a trava de cima o deixa guardado. */
-export function MarcasDoCadastro({ item }: { item: { herdadoDe?: string | null; adaptacao?: { de: string } | null; guardadoPor?: string | null } }) {
+export function MarcasDoCadastro({ item }: { item: { herdadoDe?: string | null; adaptacao?: { de: string } | null; guardadoPor?: string | null; mudouEmCima?: boolean } }) {
   return (
     <>
       {item.herdadoDe && <MarcaDeHerdado sigla={item.herdadoDe} />}
       {item.adaptacao && <span className={CHIP}>{`adaptado de ${item.adaptacao.de}`}</span>}
+      {item.mudouEmCima && <span className="rounded bg-pendencia-fundo px-1.5 text-apoio text-pendencia">mudou em cima</span>}
       {item.guardadoPor && (
         <span className="rounded bg-pendencia-fundo px-1.5 text-apoio text-pendencia">
           <span aria-hidden>guardado</span>

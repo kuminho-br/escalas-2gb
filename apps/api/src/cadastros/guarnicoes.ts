@@ -26,6 +26,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
+import { registrarMudanca } from './mudanca.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -221,6 +222,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     // 6.98.5: os modelos da unidade e os que descem (o vigente no mês é o que vale para o encobrimento)
     const vistos = encobrir(await candidatos(dep.banco, 'guarnicao', u, mes));
     const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+    const valem = new Map(vistos.map((v) => [v.id, v.apto]));
     const { rows } = await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; herdado_de: string | null }>(
       `select x.id, x.nome, case when x.unidade_id = $2 then null else un.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('guarnicao').colunas} from guarnicao x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[])`,
       [vistos.map((v) => v.id), u],
@@ -240,7 +242,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
         herdadoDe: g.herdado_de,
-        ...marcasDaAdaptacao(g, guardados.get(g.id)),
+        ...marcasDaAdaptacao(g, guardados.get(g.id), { mes, vale: valem.get(g.id) }),
       };
     });
     linhas.sort((a, b) => (a.prioridade ?? Infinity) - (b.prioridade ?? Infinity) || porNome(a, b));
@@ -301,6 +303,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('update guarnicao set nome = $2 where id = $1', [id, d.nome ?? atual.nome]);
+        await registrarMudanca(tx, 'guarnicao', id, 'os dados', c.get('usuarioId'));
         return carregarFicha(tx, id);
       });
       return c.json(ficha);
@@ -334,6 +337,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         });
       }
       await tx.query('update guarnicao_versao set ativa = $2 where guarnicao_id = $1 and vigencia_desde >= $3', [id, ativa, mesParaData(aPartirDe)]);
+      await registrarMudanca(tx, 'guarnicao', id, 'a situação', c.get('usuarioId'));
       return carregarFicha(tx, id);
     });
     return c.json(ficha);
@@ -354,6 +358,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await gravarVersao(tx, id, mes, corpo.dados);
+      await registrarMudanca(tx, 'guarnicao', id, `a versão de ${mesPorExtenso(mes)}`, c.get('usuarioId'));
       return carregarFicha(tx, id);
     });
     return c.json(ficha);
