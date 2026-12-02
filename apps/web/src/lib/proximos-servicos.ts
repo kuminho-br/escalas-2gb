@@ -1,6 +1,5 @@
-// O texto dos cartões dos próximos serviços na tela inicial (6.55): puro, sem React. Datas 'aaaa-mm-dd', horas 'hh:mm'.
+// O texto e a hora das placas dos próximos serviços na tela inicial (6.55, 6.102.1): puro, sem React. Datas 'aaaa-mm-dd', horas 'hh:mm'.
 import type { MeuServico } from 'contratos';
-import { razaoDeContraste, TEXTO_CLARO, TINTA } from './cores';
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -12,15 +11,6 @@ export const diaDaSemanaCurto = (data: string): string => SEMANA_CURTA[diaDaSema
 
 /** '2026-11-26' -> 'quinta' (sem "-feira": é o que o cartão e a barra dizem) */
 export const diaDaSemanaLongo = (data: string): string => SEMANA_LONGA[diaDaSemana(data)]!;
-
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-/** O dia por extenso do detalhe: '2026-11-26' -> 'quinta-feira, 26 de novembro'; '2026-12-01' -> 'terça-feira, 1º de dezembro'. Segunda a sexta levam "-feira"; sábado e domingo não. */
-export function diaPorExtenso(data: string): string {
-  const n = diaDaSemana(data);
-  const semana = n === 0 || n === 6 ? SEMANA_LONGA[n]! : `${SEMANA_LONGA[n]}-feira`;
-  return `${semana}, ${diaDoMes(data)} de ${MESES[Number(data.slice(5, 7)) - 1]}`;
-}
 
 /** '2026-12-01' -> '1º'; os outros dias, só o número: '2026-12-02' -> '2' */
 export function diaDoMes(data: string): string {
@@ -46,21 +36,13 @@ export function rotuloDoCartao(s: Pick<MeuServico, 'data' | 'servico' | 'inicio'
   return `${diaDaSemanaLongo(s.data)}, ${diaDoMes(s.data)}, ${s.servico}, das ${horarioCurto(s.inicio, s.fim)}`;
 }
 
-/** A parte da cor do serviço no fundo do cartão: 84% (16% de tinta), e menos se a cor for clara demais para o texto branco chegar a 4,5:1. */
-const PARTE_DA_COR = 84;
-const PASSO = 4;
+const UM_DIA = 24 * 60 * 60 * 1000;
+const instante = (data: string, hora: string) => Date.parse(`${data}T${hora}:00-03:00`);
 
-const canais = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** A cor com `parte`% dela e o resto de tinta, em #RRGGBB (a mesma mistura em sRGB do `color-mix` que vai para o CSS). */
-const misturaComTinta = (cor: string, parte: number): string => {
-  const tinta = canais(TINTA);
-  const c = canais(cor).map((v, i) => Math.round((v * parte) / 100 + (tinta[i]! * (100 - parte)) / 100));
-  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-};
-
-/** O fundo do cartão: a cor do serviço misturada com a tinta (84% da cor); a cor clara ganha mais tinta, até o texto branco ler com 4,5:1. */
-export function fundoDoCartao(cor: string): string {
-  let parte = PARTE_DA_COR;
-  while (parte > 0 && razaoDeContraste(TEXTO_CLARO, misturaComTinta(cor, parte)) < 4.5) parte -= PASSO;
-  return `color-mix(in srgb, ${cor} ${Math.max(parte, 0)}%, var(--color-tinta))`;
+/** O serviço está acontecendo agora? No horário de Recife; quando o fim não é depois do início, ele é no dia seguinte (a regra de `jaAcabou`, na API). */
+export function emServicoAgora(s: Pick<MeuServico, 'data' | 'inicio' | 'fim'>, agora: Date): boolean {
+  const inicio = instante(s.data, s.inicio);
+  let fim = instante(s.data, s.fim);
+  if (fim <= inicio) fim += UM_DIA;
+  return inicio <= agora.getTime() && agora.getTime() < fim;
 }

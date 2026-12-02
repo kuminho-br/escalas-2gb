@@ -65,6 +65,15 @@
   --color-falta: #E7A33E;
   --color-casco2: #1E252D;
   --color-casco3: #262F39;
+  /* o dia do mês nas placas dos próximos serviços */
+  --text-placa: 2.125rem;
+  --text-placa--line-height: 1;
+  /* a lâmpada da placa acesa pulsa devagar (usada com motion-safe:) */
+  --animate-lampada: lampada 2.6s ease-in-out infinite;
+  @keyframes lampada {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
 
   /* variáveis usadas pelos componentes shadcn/ui */
   /* superfície dos componentes (campos, diálogos, botões): branca; o fundo da página é --color-fundo, no body */
@@ -403,6 +412,14 @@
    O véu escurece o lado da saudação e a base, onde mora a busca; abaixo de 1024 px, só de cima para baixo. */
 .foto-da-inicial {
   object-position: var(--corte-largo);
+}
+/* a placa do serviço em andamento: o fundo e o brilho em brasa (casco por baixo) */
+.placa-acesa {
+  background-image: linear-gradient(160deg, #3E2010, var(--color-superficie) 78%);
+  box-shadow: 0 0 0 1px rgb(255 138 61 / 0.35), 0 0 22px rgb(255 138 61 / 0.28), inset 0 0 22px rgb(255 138 61 / 0.1);
+}
+.lampada {
+  box-shadow: 0 0 8px 2px rgb(255 138 61 / 0.6);
 }
 .saudacao-sobre-a-foto {
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);

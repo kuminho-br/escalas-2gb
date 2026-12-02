@@ -120,3 +120,19 @@ describe('o alto da tela inicial (6.102.1)', () => {
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
 });
+
+describe('as placas na tela inicial (6.102.1)', () => {
+  it('o serviço que começou ontem e ainda não acabou vem aceso', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T05:00:00Z') });
+    const noite = (data: string, extra: Partial<MeuServico> = {}): MeuServico => ({
+      alocacaoId: `a-${data}`, data, inicio: '19:00', fim: '07:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'A', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb',
+      estado: 'publicada', emRetificacao: false, guarnicao: null, funcao: null, composicao: [], ...extra,
+    });
+    await abrirInicial({ servicos: [noite('2026-12-01'), noite('2026-12-04')] });
+    const area = await screen.findByRole('region', { name: 'Seus próximos serviços' });
+    const [acesa, apagada] = within(area).getAllByRole('listitem');
+    expect(within(acesa!).getByText('Em serviço agora')).toBeInTheDocument();
+    expect(within(apagada!).queryByText('Em serviço agora')).toBeNull();
+    expect(within(area).getByRole('link', { name: 'Ver a minha escala' })).toHaveAttribute('href', '/minha-escala');
+  });
+});

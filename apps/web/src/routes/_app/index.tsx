@@ -68,7 +68,7 @@ function Inicio() {
       )}
       {proximos && (
         <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada pt-5">
-          <ProximosServicos servicos={proximos} />
+          <ProximosServicos servicos={proximos} agora={agora} />
         </div>
       )}
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda e as ferramentas em teste à direita, numa coluna mais larga; no celular, uma coluna só, com as
