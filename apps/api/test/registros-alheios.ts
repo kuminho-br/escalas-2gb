@@ -92,6 +92,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (!(r.path.includes(':u') || r.path.includes(':id'))) continue;
     // a leitura da ajuda (6.91) é de qualquer conta com sessão (não é dado sensível, e quem só consulta a unidade também vê a Grade): só a escrita é da gestão da unidade
     if (r.method === 'GET' && r.path === '/api/unidades/:u/ajuda') continue;
+    // o rodapé da tela inicial (6.102.1) também é de qualquer conta com sessão: a sigla, o nome e o endereço do quartel
+    if (r.method === 'GET' && r.path === '/api/unidades/:id/rodape') continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     const recurso = /^\/api\/([a-z-]+)\/:id/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
