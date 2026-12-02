@@ -16,6 +16,7 @@ import { montarEscalaDoMes } from './leitura.ts';
 import { unidadeDoMes } from './unidade-do-mes.ts';
 import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPermissao, respostaDoPassado, semOsQueJaComecaram, tocadoDaAlocacao, tocadoDaRemocao, tocadoDoAcumulo, type RemocaoParaORegistro, type Tocado } from './passado.ts';
 import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
+import { registrarMudanca } from '../cadastros/mudanca.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
 import { planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
 import { NaoEncontrada, opcoesDeTroca, trocar } from './trocar.ts';
@@ -521,7 +522,11 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     });
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarOrdem(tx, id, mes, corpo.dados.itens));
+      await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await gravarOrdem(tx, id, mes, corpo.dados.itens);
+        // 6.98.7: quem adaptou esta escala é avisado
+        await registrarMudanca(tx, 'escala', id, `a ordem de ${mesPorExtenso(mes)}`, c.get('usuarioId'));
+      });
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }

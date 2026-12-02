@@ -26,6 +26,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { desativadaAPartirDe, versaoNoMes } from './guarnicoes-regras.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
+import { registrarMudanca } from './mudanca.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_NOME = { '23505': 'Já existe uma guarnição com esse nome.' };
@@ -301,6 +302,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('update guarnicao set nome = $2 where id = $1', [id, d.nome ?? atual.nome]);
+        await registrarMudanca(tx, 'guarnicao', id, 'os dados', c.get('usuarioId'));
         return carregarFicha(tx, id);
       });
       return c.json(ficha);
@@ -334,6 +336,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         });
       }
       await tx.query('update guarnicao_versao set ativa = $2 where guarnicao_id = $1 and vigencia_desde >= $3', [id, ativa, mesParaData(aPartirDe)]);
+      await registrarMudanca(tx, 'guarnicao', id, 'a situação', c.get('usuarioId'));
       return carregarFicha(tx, id);
     });
     return c.json(ficha);
@@ -354,6 +357,7 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
     const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await gravarVersao(tx, id, mes, corpo.dados);
+      await registrarMudanca(tx, 'guarnicao', id, `a versão de ${mesPorExtenso(mes)}`, c.get('usuarioId'));
       return carregarFicha(tx, id);
     });
     return c.json(ficha);

@@ -10,6 +10,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { exigirSemTrava, travarSeOTemaEstiver } from '../travas/travas.ts';
 import { adaptacaoNaFicha } from './adaptacao.ts';
+import { registrarMudanca } from './mudanca.ts';
 
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
@@ -171,6 +172,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
         await tx.query('update servico set nome = $2, tipo = $3, operacao = $4, rotulo_impressao = $5, cor = $6, tira_do_expediente = coalesce($7, tira_do_expediente) where id = $1', [
           id, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null,
         ]);
+        await registrarMudanca(tx, 'servico', id, 'os dados', c.get('usuarioId'));
         return carregarServico(tx, id);
       });
       return c.json(s);
@@ -191,6 +193,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (atual.fixo && !corpo.dados.ativo) return c.json({ erro: `O serviço "${atual.nome}" é fixo e não pode ser desativado.` }, 409);
     const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       await tx.query('update servico set ativo = $2 where id = $1', [id, corpo.dados.ativo]);
+      await registrarMudanca(tx, 'servico', id, 'a situação', c.get('usuarioId'));
       return carregarServico(tx, id);
     });
     return c.json(s);
@@ -208,6 +211,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     try {
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('insert into turno (servico_id, letra, inicio, fim) values ($1, $2, $3, $4)', [id, d.letra, d.inicio, d.fim]);
+        await registrarMudanca(tx, 'servico', id, 'os turnos', c.get('usuarioId'));
         return carregarServico(tx, id);
       });
       return c.json(s, 201);
@@ -246,6 +250,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
         const servicoId = (
           await tx.query<{ servico_id: string }>('update turno set letra = $2, inicio = $3, fim = $4 where id = $1 returning servico_id', [id, d.letra, d.inicio, d.fim])
         ).rows[0]!.servico_id;
+        await registrarMudanca(tx, 'servico', servicoId, 'os turnos', c.get('usuarioId'));
         return carregarServico(tx, servicoId);
       });
       return c.json(s);
@@ -269,6 +274,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     try {
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('delete from turno where id = $1', [id]);
+        await registrarMudanca(tx, 'servico', t.servico_id, 'os turnos', c.get('usuarioId'));
         return carregarServico(tx, t.servico_id);
       });
       return c.json(s);
