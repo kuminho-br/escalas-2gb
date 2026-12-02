@@ -104,8 +104,8 @@
       <table class="tabela">
         <thead><tr><th scope="col">Pergunta</th><th scope="col" class="quebra">Caminhos</th><th scope="col" class="quebra">O que eu recomendo</th></tr></thead>
         <tbody>
-          <tr><td>Como cadastrar o ícone do link?</td><td class="quebra">1. Escolher numa galeria de ícones do sistema. 2. As iniciais do nome, com uma cor. 3. O sistema buscar sozinho o ícone do próprio site. 4. Enviar uma imagem.</td><td class="quebra">1 e 2 juntos, como no mockup: "Da galeria" ou "Iniciais", com a prévia ao lado. O 3 falha justamente nos sites internos (a intranet e o SEI não se abrem de fora da rede), e o 4 traz imagens de tamanhos e qualidades diferentes, que quebram a doca.</td></tr>
-          <tr><td>O módulo pode crescer com o uso?</td><td class="quebra">1. Pelo uso da pessoa: conta os acessos dos últimos 30 dias. 2. Pelo uso de todos da unidade. 3. A pessoa escolhe o tamanho.</td><td class="quebra">O 1: o mais usado fica grande, os dois seguintes ficam largos, e o resto fica normal. O Laboratório fica sempre no fim. Para a tela não mudar enquanto a pessoa trabalha, a ordem é recalculada só ao abrir a tela inicial. Quem nunca usou vê a ordem padrão. No mockup, muda na hora, para você ver.</td></tr>
+          <tr><td>Como cadastrar o ícone do link?</td><td class="quebra">1. Escolher numa galeria de ícones do sistema. 2. As iniciais do nome, com uma cor. 3. O sistema buscar sozinho o ícone do próprio site. 4. Enviar uma imagem.</td><td class="quebra">Você escolheu 1, 2 e 4: "Da galeria", "Iniciais" ou "Enviar imagem", com a prévia ao lado. A imagem é um PNG quadrado, de 32 a 256 px e até 100 KB, e o sistema ajusta ao tamanho do ícone; fora disso, o formulário diz o que corrigir. O 3 fica de fora: falha justamente nos sites internos (a intranet e o SEI não se abrem de fora da rede).</td></tr>
+          <tr><td>O módulo pode crescer com o uso?</td><td class="quebra">1. Pelo uso da pessoa: conta os acessos dos últimos 30 dias. 2. Pelo uso de todos da unidade. 3. A pessoa escolhe o tamanho.</td><td class="quebra">Você escolheu o 1: o mais usado fica grande, os dois seguintes ficam largos, e o resto fica normal. O Laboratório fica sempre no fim. Para a tela não mudar enquanto a pessoa trabalha, a ordem é recalculada só ao abrir a tela inicial. Quem nunca usou vê a ordem padrão. No mockup, muda na hora, para você ver.</td></tr>
         </tbody>
       </table>
     </div>
@@ -115,12 +115,14 @@
 <section class="fecho" id="decidir">
   <h2>O que você decidiu (02/12/2026) e o que falta</h2>
   <ul>
-    <li><b>Decidido:</b> o cabeçalho novo; a C como base, com a busca; as placas dos próximos serviços da A; a doca da B como links úteis que a pessoa põe e tira; o tema escuro só na tela inicial, por enquanto; pitadas de game design.</li>
-    <li><b>Decidido na E:</b> "Pesquisar militares" passa a "Pecúlio Digital" e "Estrutura" passa a "Árvore hierárquica"; a busca e as últimas pesquisas na base da foto; os avisos no painel de vidro da A, à direita; os próximos serviços abaixo da foto e os links úteis logo depois; avisos (lembretes curtos) separados de publicações (texto com documento ou link, que abrem grandes); "Missões pendentes", com as publicações logo abaixo; um rodapé.</li>
-    <li><b>Falta:</b> o ícone do link (galeria e iniciais?) e o tamanho do módulo pelo uso da pessoa, como recomendo acima.</li>
-    <li><b>Falta:</b> quem publica avisos e publicações? No mockup, o escalante vê "Novo aviso" e "Publicar".</li>
-    <li><b>Falta:</b> quais missões entram para o escalante e para o militar.</li>
-    <li><b>Falta:</b> a entrada no módulo vale para todos, ou cada módulo terá a sua animação?</li>
+    <li><b>Decidido:</b> o cabeçalho novo, sem a lupa (a busca grande já está na foto); a C como base, com a busca; as placas dos próximos serviços da A; a doca da B como links úteis que a pessoa põe e tira; o tema escuro só na tela inicial, por enquanto; pitadas de game design.</li>
+    <li><b>Decidido na E:</b> "Pesquisar militares" passa a "Pecúlio Digital" e "Estrutura" passa a "Árvore hierárquica"; a busca e as últimas pesquisas na base da foto; os avisos no painel de vidro da A, à direita; os próximos serviços abaixo da foto e os links úteis logo depois; avisos (lembretes curtos) separados de publicações (texto com documento ou link, que abrem grandes); "Missões pendentes", com as publicações logo abaixo; um rodapé com o endereço da unidade.</li>
+    <li><b>Ícone do link:</b> da galeria, as iniciais com uma cor, ou um PNG enviado pela pessoa.</li>
+    <li><b>Tamanho do módulo:</b> pelo uso da própria pessoa nos últimos 30 dias.</li>
+    <li><b>Quem publica:</b> o gestor e os auxiliares, conforme a hierarquia e a competência de cada um. A publicação diz para quem é (por exemplo, "para todo o 2º GB" ou "para a 1ª SB"). No mockup, o escalante faz esse papel e vê "Novo aviso", "Publicar" e "Nova missão".</li>
+    <li><b>Missões:</b> são as pendências gerais da pessoa, que o sistema junta sozinho (vagas vazias, permutas para aprovar, instrução para ler, ficha desatualizada), mais as que o gestor ou um auxiliar cadastram. As cadastradas dizem quem cadastrou e o prazo.</li>
+    <li><b>O endereço no rodapé</b> vem do cadastro da unidade na Árvore hierárquica (no mockup, um endereço de exemplo), com "Ver no mapa".</li>
+    <li><b>Falta:</b> a animação de entrar no módulo. Hoje, ao clicar num módulo, o quadro cresce até a tela inteira, aparece "Entrando em …" e uma barra de carga. A pergunta: essa mesma entrada serve para todos os módulos, ou cada módulo ganha a sua (por exemplo, a Confecção de escalas com as mangueiras da animação do login e as Instruções com páginas virando)?</li>
     <li><b>Falta:</b> os links que vêm prontos para todos (pus SEI, e-mail, portal do servidor, intranet, contracheque e Diário Oficial).</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>

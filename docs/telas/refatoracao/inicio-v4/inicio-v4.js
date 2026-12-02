@@ -30,10 +30,10 @@
       { id: 'retornos', nome: 'Retornos do Laboratório', sit: 'O que acharam das ferramentas' } ] };
   var OUTROS = [{ id: 'doc', nome: 'SEI' }, { id: 'mail', nome: 'E-mail institucional' }, { id: 'portal', nome: 'Portal do servidor' }, { id: 'link', nome: 'Intranet do CBMPE' }];
 
-  function topo() {
+  function topo(semLupa) {   // na E, a lupa sai do cabeçalho: a busca grande já está na foto
     return '<header class="ti-topo"><span class="ti-marca"><img src="../img/brasao-2gb.png" alt=""><span>Sistema de Gestão - 2º GB</span></span>' +
       '<nav class="ti-degraus" aria-label="Unidade"><span>CBMPE</span><i>›</i><span>DGO</span><i>›</i><span>DInter/1</span><i>›</i><span>2º GB</span><i>›</i><span>1ª SB</span></nav>' +
-      '<span class="ti-direita"><button type="button" class="ti-btn" aria-label="Buscar">' + ic('busca') + '</button><button type="button" class="ti-btn" aria-label="3 novidades">' + ic('sino') + '<span class="n">3</span></button>' +
+      '<span class="ti-direita">' + (semLupa ? '' : '<button type="button" class="ti-btn" aria-label="Buscar">' + ic('busca') + '</button>') + '<button type="button" class="ti-btn" aria-label="3 novidades">' + ic('sino') + '<span class="n">3</span></button>' +
       '<span class="ti-quem"><span class="ini" aria-hidden="true">A</span><div><b>CB ALMEIDA</b><small>Escalante</small></div></span></span></header>';
   }
   function servico(s, i) {
@@ -157,20 +157,20 @@
   var LINKS_E = [{ nome: 'SEI', ic: 'doc' }, { nome: 'E-mail', ic: 'mail' }, { nome: 'Portal do servidor', ic: 'portal' }, { nome: 'Intranet', ic: 'link' },
     { nome: 'Contracheque', ic: 'dinheiro' }, { nome: 'Diário Oficial', ini: 'DO', cor: '#2F6FB0' }];
   var PUBS = [
-    { id: 'p1', t: 'Operação Verão 2027: o reforço nas praias', r: 'De 19/12 a 2/3, a 1ª SB cede duas guarnições por fim de semana aos postos de praia. Veja quem entra no rodízio e como pedir troca.', q: '2º TEN MARQUES', d: '1/12/2026', nova: true, foto: 'boas', pos: '50% 45%',
+    { id: 'p1', t: 'Operação Verão 2027: o reforço nas praias', r: 'De 19/12 a 2/3, a 1ª SB cede duas guarnições por fim de semana aos postos de praia. Veja quem entra no rodízio e como pedir troca.', q: '2º TEN MARQUES', d: '1/12/2026', para: 'todo o 2º GB', nova: true, foto: 'boas', pos: '50% 45%',
       anexo: { ic: 'doc', nome: 'Plano da Operação Verão 2027.pdf', tam: 'PDF, 1,2 MB' }, end: 'operacao-verao-2027',
       corpo: ['A Operação Verão começa no sábado, 19 de dezembro, e vai até a terça de Carnaval, 2 de março. Nos fins de semana e feriados, a 1ª SB cede duas guarnições para os postos de praia, das 8h às 17h.',
         'O rodízio segue a escala do Pronto: quem está de serviço no dia vai para o posto indicado no plano. Quem precisa trocar pede a permuta pelo sistema, como sempre, com pelo menos três dias de antecedência.',
         'O plano completo, com os postos, os horários e o material de cada guarnição, está no documento anexo. Dúvidas, com o adjunto de dia.'] },
-    { id: 'p2', t: 'Como pedir uma permuta pelo sistema', r: 'A permuta agora é pedida no sistema, e o escalante aprova na mesma tela. O passo a passo, com as telas.', q: 'CB ALMEIDA', d: '27/11/2026',
+    { id: 'p2', t: 'Como pedir uma permuta pelo sistema', r: 'A permuta agora é pedida no sistema, e o escalante aprova na mesma tela. O passo a passo, com as telas.', q: 'CB ALMEIDA', d: '27/11/2026', para: 'a 1ª SB',
       anexo: { ic: 'link', nome: 'Abrir o passo a passo', tam: 'Página do sistema' }, end: 'como-pedir-permuta',
       corpo: ['Desde dezembro, a permuta é pedida pelo sistema. Você escolhe o seu serviço, o colega que vai cobrir e envia; o colega confirma, e o escalante aprova.',
         'Enquanto a permuta espera a aprovação, ela aparece como "Aguardando aprovação" na sua escala. Depois de aprovada, a escala já mostra o colega no seu lugar.'] },
-    { id: 'p3', t: 'Resultado do TAF do 2º semestre', r: 'A lista de quem fez o teste e a nova data para quem não pôde comparecer.', q: '1º SGT FALCÃO', d: '24/11/2026',
+    { id: 'p3', t: 'Resultado do TAF do 2º semestre', r: 'A lista de quem fez o teste e a nova data para quem não pôde comparecer.', q: '1º SGT FALCÃO', d: '24/11/2026', para: 'todo o 2º GB',
       anexo: { ic: 'doc', nome: 'Resultado do TAF 2026-2.pdf', tam: 'PDF, 340 KB' }, end: 'taf-2026-2',
       corpo: ['O resultado do Teste de Aptidão Física do 2º semestre está no documento anexo.', 'Quem não pôde comparecer faz o teste na nova data, quarta, 9 de dezembro, às 7h, no quartel.'] } ];
 
-  function iconeLink(l) { return l.ini ? '<span class="ini" style="--c:' + l.cor + '">' + l.ini + '</span>' : ic(l.ic); }
+  function iconeLink(l) { return l.img ? '<img class="img" src="' + l.img + '" alt="">' : l.ini ? '<span class="ini" style="--c:' + l.cor + '">' + l.ini + '</span>' : ic(l.ic); }
   function tamanhos(perfil, uso) {   // ordena pelos acessos: o primeiro fica grande (2×2), os dois seguintes, largos (2×1)
     var esc = perfil === 'escalante', base = MODULOS.todos.concat(esc ? MODULOS.funcao : []);
     var lista = base.map(function (m, i) { return { m: m, i: i, u: uso[m.id] || 0, tag: MODULOS.funcao.indexOf(m) >= 0 ? 'Sua função' : '' }; });
@@ -185,8 +185,8 @@
       return '<a class="d-tile ' + x.cls + (a || x.lab ? '' : ' sem-foto') + '" href="#tela" data-mod="' + m.id + '"' + est2 + (x.lab ? '' : ' title="' + x.u + ' acessos seus nos últimos 30 dias"') + '><span class="arte">' + ic(m.id) +
         (a || x.lab ? '' : '<svg class="marca-dagua" aria-hidden="true"><use href="#t-' + m.id + '"/></svg>') + (x.tag ? '<span class="tag">' + x.tag + '</span>' : '') + '<b>' + nome + '</b><small>' + sit + '</small></span>' + (m.n ? '<span class="n">' + m.n + '</span>' : '') + '</a>'; }).join('');
     var missoes = esc
-      ? [{ t: 'Preencher as vagas vazias de dezembro', b: 93, p: '41/44' }, { t: 'Aprovar a permuta nº 13', p: '0/1' }, { t: 'Ler a instrução de salvamento aquático', p: '0/1' }]
-      : [{ t: 'Ler a instrução de salvamento aquático', p: '0/1' }, { t: 'Atualizar o telefone na ficha', p: '0/1' }];
+      ? [{ t: 'Preencher as vagas vazias de dezembro', b: 93, p: '41/44' }, { t: 'Aprovar a permuta nº 13', p: '0/1' }, { t: 'Conferir o EPI da guarnição de ABT', p: '0/1', de: 'Cadastrada pelo 1º SGT FALCÃO, até sexta, 4' }, { t: 'Ler a instrução de salvamento aquático', p: '0/1' }]
+      : [{ t: 'Ler a instrução de salvamento aquático', p: '0/1' }, { t: 'Levar o EPI para a inspeção de sexta', p: '0/1', de: 'Cadastrada pelo 1º SGT FALCÃO, até sexta, 4' }, { t: 'Atualizar o telefone na ficha', p: '0/1' }];
     var cumprida = esc ? 'Publicar a escala de dezembro' : 'Conferir a sua escala de dezembro';
     var nums = esc ? [['3', 'vagas vazias em dezembro', true], ['24', 'de serviço hoje'], ['1', 'permuta aguardando', true], ['18/24', 'leram a instrução']] : [['6', 'serviços seus em dezembro'], ['72 h', 'escaladas para você'], ['1', 'instrução para ler', true], ['0', 'permutas pendentes']];
     var slots = est.links.map(function (l, i) { return '<button type="button" class="d-slot" data-link="' + i + '">' + iconeLink(l) + '<span class="nome">' + l.nome + '</span>' + (est.editando ? '<span class="tira" data-tira="' + i + '" aria-label="Tirar ' + l.nome + '">×</span>' : '') + '</button>'; }).join('') +
@@ -194,7 +194,7 @@
     var pubs = PUBS.map(function (p, i) {
       return '<button type="button" class="e-pub' + (i === 0 ? ' destaque' : '') + '" data-pub="' + p.id + '">' + (i === 0 ? '<span class="img" style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"></span>' : '') +
         (p.nova ? '<span class="nova">Nova</span>' : '') + '<b>' + p.t + '</b><small class="r">' + p.r + '</small><small class="q">' + p.q + ', ' + p.d.slice(0, -5) + '<span class="e-anexo">' + ic(p.anexo.ic === 'doc' ? 'anexo' : 'link') + (p.anexo.ic === 'doc' ? 'Documento' : 'Link') + '</span></small></button>'; }).join('');
-    return topo() +
+    return topo(true) +
       '<section class="e-hero" aria-label="Boas-vindas"><div class="e-saud"><h1>Boa noite, CB ALMEIDA</h1><p class="data">Terça-feira, 1 de dezembro de 2026 · 1ª SB</p></div>' +
         '<div class="e-procura"><div class="d-busca" role="search">' + ic('busca') + '<span>Buscar militar, escala, documento ou sistema</span><kbd>Ctrl K</kbd></div>' +
           '<div class="e-recentes"><span>' + ic('relogio') + 'Últimas pesquisas</span><a href="#tela">Telefone do 1º SGT FALCÃO</a><a href="#tela">Escala de dezembro</a><a href="#tela">SEI</a><a href="#tela">ABT-014</a></div></div>' +
@@ -208,12 +208,12 @@
         '<div class="e-trilho">' + slots + '</div></nav>' +
       '<div class="d-corpo e-corpo"><section class="d-secao" aria-labelledby="em"><header><h2 id="em">Módulos</h2><small>O tamanho acompanha o quanto você usa cada um</small></header><div class="d-mosaico e-mosaico">' + mosaico + '</div>' +
           '<section class="d-hud e-vista" aria-labelledby="eg"><h2 id="eg">' + (esc ? 'Gestão à vista' : 'Você, em dezembro') + '</h2><div class="d-nums">' + nums.map(function (n) { return '<div class="' + (n[2] ? 'atencao' : '') + '"><b>' + n[0] + '</b><small>' + n[1] + '</small></div>'; }).join('') + '</div></section></section>' +
-        '<aside class="d-lado"><section class="d-hud" aria-labelledby="emi"><h2 id="emi" class="e-hud-t">Missões pendentes<span class="n">' + missoes.length + '</span></h2>' +
-            missoes.map(function (x) { return '<div class="d-missao"><span class="selo" aria-hidden="true"></span><b>' + x.t + '</b><span class="pt">' + x.p + '</span>' + (x.b ? '<span class="barra"><i style="width:' + x.b + '%"></i></span>' : '') + '</div>'; }).join('') +
+        '<aside class="d-lado"><section class="d-hud" aria-labelledby="emi"><h2 id="emi" class="e-hud-t">Missões pendentes<span class="n">' + missoes.length + '</span>' + (esc ? '<a class="acao" href="#tela">Nova missão</a>' : '') + '</h2>' +
+            missoes.map(function (x) { return '<div class="d-missao"><span class="selo" aria-hidden="true"></span><b>' + x.t + '</b><span class="pt">' + x.p + '</span>' + (x.b ? '<span class="barra"><i style="width:' + x.b + '%"></i></span>' : '') + (x.de ? '<small class="de">' + x.de + '</small>' : '') + '</div>'; }).join('') +
             '<p class="e-cumpridas"><span class="selo" aria-hidden="true"></span>Cumprida nesta semana: ' + cumprida + '</p></section>' +
           '<section class="d-hud e-pubs" aria-labelledby="ep"><h2 id="ep" class="e-hud-t">Publicações' + (esc ? '<a class="acao" href="#tela">Publicar</a>' : '') + '</h2>' + pubs + '<a class="e-ver-todas" href="#tela">Ver todas as publicações</a></section></aside></div>' +
       '<footer class="e-rodape"><div class="ti-refl fino" aria-hidden="true"></div><div class="e-rod-grade">' +
-          '<div class="e-ident"><img src="../img/brasao-cbmpe.png" alt=""><div><b>Sistema de Gestão - 2º GB</b><small>1ª SB, 2º GB, Corpo de Bombeiros Militar de Pernambuco</small></div></div>' +
+          '<div class="e-ident"><img src="../img/brasao-cbmpe.png" alt=""><div><b>Sistema de Gestão - 2º GB</b><small>1ª SB, 2º GB, Corpo de Bombeiros Militar de Pernambuco</small><address>Av. Exemplo, 1000, Bairro Exemplo<br>Recife, PE, 50000-000</address><a class="mapa" href="#tela">' + ic('mapa') + 'Ver no mapa</a></div></div>' +
           '<section class="e-emerg" aria-labelledby="ee"><h2 id="ee">Telefones de emergência</h2><ul><li><b>193</b>Bombeiros</li><li><b>192</b>SAMU</li><li><b>190</b>Polícia Militar</li><li><b>199</b>Defesa Civil</li></ul></section>' +
           '<section class="e-sis" aria-labelledby="ez"><h2 id="ez">O sistema</h2><p><span class="b-led"></span>Tudo funcionando</p><p>Versão 6.98, de 1/12/2026</p><nav aria-label="Sobre o sistema"><a href="#tela">O que há de novo</a><a href="#tela">Ajuda</a><a href="#tela">Laboratório</a></nav></section></div>' +
         '<p class="e-rod-fim"><span>Você entrou como CB ALMEIDA, ' + (esc ? 'escalante da 1ª SB' : 'da 1ª SB') + '.</span><a href="#tela">Sair</a></p></footer>';
@@ -241,7 +241,7 @@
     var ov = document.createElement('div'); ov.className = 'e-leitor';
     ov.innerHTML = '<article class="painel' + (p.foto ? '' : ' sem-capa') + '" role="dialog" aria-modal="true" aria-labelledby="lt-' + p.id + '" tabindex="-1">' +
       '<header class="capa"' + (p.foto ? ' style="--foto:' + FOTOD[p.foto] + ';--pos:' + p.pos + '"' : '') + '><button type="button" class="fechar" data-fecha-leitor aria-label="Fechar">×</button></header>' +
-      '<div class="txt"><p class="meta">Publicação de ' + p.q + ', em ' + p.d + '</p><h2 id="lt-' + p.id + '">' + p.t + '</h2>' +
+      '<div class="txt"><p class="meta">Publicação de ' + p.q + ', em ' + p.d + ', para ' + p.para + '</p><h2 id="lt-' + p.id + '">' + p.t + '</h2>' +
         '<div class="e-texto">' + p.corpo.map(function (x) { return '<p>' + x + '</p>'; }).join('') + '</div>' +
         '<a class="e-anexo-g" href="#tela">' + ic(p.anexo.ic) + '<span><b>' + p.anexo.nome + '</b><small>' + p.anexo.tam + '</small></span><span class="abrir">Abrir</span></a>' +
         '<div class="pe"><span class="endereco">sistema-2gb/publicacoes/' + p.end + '</span><button type="button" class="sec" data-copia-end>Copiar o endereço</button><span class="copiou" role="status"></span><button type="button" data-fecha-leitor>Voltar à tela inicial</button></div></div></article>';
@@ -259,9 +259,10 @@
     f.innerHTML = '<div class="topo-f"><b>Novo link</b><span class="previa" aria-hidden="true"></span></div>' +
       '<label>Nome<input name="nome" placeholder="Ex.: Diário Oficial" required></label>' +
       '<label>Endereço<input name="url" placeholder="https://…"></label>' +
-      '<div class="rotulo">Ícone</div><div class="modo" role="group" aria-label="Tipo de ícone"><button type="button" data-modo="galeria" aria-pressed="true">Da galeria</button><button type="button" data-modo="iniciais" aria-pressed="false">Iniciais</button></div>' +
+      '<div class="rotulo">Ícone</div><div class="modo" role="group" aria-label="Tipo de ícone"><button type="button" data-modo="galeria" aria-pressed="true">Da galeria</button><button type="button" data-modo="iniciais" aria-pressed="false">Iniciais</button><button type="button" data-modo="imagem" aria-pressed="false">Enviar imagem</button></div>' +
       '<div class="e-galeria" role="group" aria-label="Galeria de ícones">' + GALERIA.map(function (g) { return '<button type="button" data-g="' + g + '" aria-pressed="' + (g === esc.ic) + '" aria-label="' + g + '">' + ic(g) + '</button>'; }).join('') + '</div>' +
       '<div class="e-cores" role="group" aria-label="Cor das iniciais" hidden>' + CORES_INI.map(function (c, i) { return '<button type="button" data-cor="' + c + '" style="--c:' + c + '" aria-pressed="' + (i === 0) + '" aria-label="Cor ' + (i + 1) + '"></button>'; }).join('') + '</div>' +
+      '<div class="e-upa" hidden><label class="e-arquivo"><input type="file" accept="image/png" data-arquivo>' + ic('mais') + '<span>Escolher um PNG</span></label><small>Quadrado, de 32 a 256 px, até 100 KB. O sistema ajusta ao tamanho do ícone.</small><small class="erro" role="alert"></small></div>' +
       '<div class="pe"><button type="button" class="sec" data-cancela>Cancelar</button><button type="submit">Pôr nos links</button></div>';
     var w = Math.min(340, raiz.clientWidth - 16);
     f.style.width = w + 'px';
@@ -270,8 +271,8 @@
     raiz.appendChild(f);
     function iniciais() { var n = f.nome.value.trim().split(/\s+/).filter(function (x) { return x.length > 2 || /^[A-ZÀ-Ú]/.test(x); }); return ((n[0] || '?')[0] + (n[1] ? n[1][0] : (n[0] || '')[1] || '')).toUpperCase(); }
     function previa() {
-      f.querySelector('.previa').innerHTML = esc.modo === 'iniciais' ? '<span class="ini" style="--c:' + esc.cor + '">' + iniciais() + '</span>' : ic(esc.ic);
-      f.querySelector('.e-galeria').hidden = esc.modo !== 'galeria'; f.querySelector('.e-cores').hidden = esc.modo !== 'iniciais';
+      f.querySelector('.previa').innerHTML = esc.modo === 'iniciais' ? '<span class="ini" style="--c:' + esc.cor + '">' + iniciais() + '</span>' : esc.modo === 'imagem' ? (esc.img ? '<img src="' + esc.img + '" alt="">' : ic('mais')) : ic(esc.ic);
+      f.querySelector('.e-galeria').hidden = esc.modo !== 'galeria'; f.querySelector('.e-cores').hidden = esc.modo !== 'iniciais'; f.querySelector('.e-upa').hidden = esc.modo !== 'imagem';
     }
     f.addEventListener('click', function (ev) {
       var m = ev.target.closest('[data-modo]'), g = ev.target.closest('[data-g]'), c = ev.target.closest('[data-cor]');
@@ -282,9 +283,18 @@
       previa();
     });
     f.nome.addEventListener('input', previa);
+    f.querySelector('[data-arquivo]').addEventListener('change', function (ev) {   // confere o PNG antes de aceitar
+      var arq = ev.target.files[0], erro = f.querySelector('.e-upa .erro'); erro.textContent = ''; if (!arq) return;
+      if (arq.type !== 'image/png') { erro.textContent = 'O arquivo precisa ser PNG.'; return; }
+      if (arq.size > 100 * 1024) { erro.textContent = 'A imagem tem ' + Math.round(arq.size / 1024) + ' KB; o limite é 100 KB.'; return; }
+      var rd = new FileReader(); rd.onload = function () { var im = new Image(); im.onload = function () {
+        if (im.width < 32 || im.width > 256 || Math.abs(im.width - im.height) > 2) { erro.textContent = 'A imagem tem ' + im.width + '×' + im.height + ' px; ela precisa ser quadrada, de 32 a 256 px.'; return; }
+        esc.img = rd.result; f.querySelector('.e-arquivo span').textContent = arq.name; previa(); }; im.src = rd.result; }; rd.readAsDataURL(arq);
+    });
     f.addEventListener('submit', function (ev) {
       ev.preventDefault(); var n = f.nome.value.trim(); if (!n) return;
-      est.links.push(esc.modo === 'iniciais' ? { nome: n, ini: iniciais(), cor: esc.cor } : { nome: n, ic: esc.ic });
+      if (esc.modo === 'imagem' && !esc.img) { f.querySelector('.e-upa .erro').textContent = 'Escolha um PNG, ou use a galeria ou as iniciais.'; return; }
+      est.links.push(esc.modo === 'iniciais' ? { nome: n, ini: iniciais(), cor: esc.cor } : esc.modo === 'imagem' ? { nome: n, img: esc.img } : { nome: n, ic: esc.ic });
       f.remove(); raiz._redesenhar();
       var tr = raiz.querySelector('.e-trilho'); if (tr) tr.scrollLeft = tr.scrollWidth;
     });
