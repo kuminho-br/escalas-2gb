@@ -1,106 +1,73 @@
-import { ChevronLeft, ChevronRight, Pin } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { QuadroDeAvisos as Quadro } from 'contratos';
-import { Button } from '@/componentes/ui/button';
 import { diaEMesBr } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 import type { ModoDaJanela } from './JanelaDoAviso';
 
-/** Acima disto os pontos não cabem no painel: ficam só a contagem e as setas. */
-const MAXIMO_DE_PONTOS = 12;
+export type PainelDosAvisos = {
+  aoAbrirJanela: (modo: ModoDaJanela) => void;
+  /** o aviso recém-publicado: quem publica passa a vê-lo, mesmo que ele fique fora da parte à vista da lista */
+  mostrar?: string | null;
+};
+
+const acao = 'inline-flex min-h-[var(--altura-controle)] items-center rounded-xs text-apoio font-medium text-apagado underline underline-offset-4 hover:text-tinta';
 
 /**
- * O painel de avisos (6.56), dentro da cena da tela inicial: um painel escuro translúcido com a borda de cima em vinho. Um aviso por vez, com setas (que dão a volta) e pontos; não passa sozinho.
- * O aviso mostra o título, o texto (que rola dentro dele se for longo, sem crescer a cena), "{posto} {nome de guerra}, {dd/mm}, {unidade}" e a marca "Fixado". Quem pode alterar o aviso vê
- * "Editar" e "Retirar"; quem pode publicar em alguma unidade vê "Publicar aviso". Sem aviso, o painel só existe para quem pode publicar.
- * O aviso à vista é guardado pelo id, fora do painel (`idAtual` e `aoMudarId`), e a janela também (`aoAbrirJanela`): o painel pode sair do lugar e voltar (a tela cruzou 1024 px) sem perder
- * qual aviso está à vista nem fechar a janela. Se o aviso à vista sai da lista (retirado), fica o que ocupa o mesmo lugar (o vizinho).
+ * O painel de avisos (6.56, em lista desde a 6.102.1), ao lado da foto: todos os avisos empilhados, o fixado primeiro com a marca em brasa; o painel
+ * rola por dentro quando não cabem. Cada aviso mostra o título, o texto e "{posto} {nome de guerra}, {dd/mm}, {unidade}"; quem pode alterar vê
+ * "Editar" e "Retirar" nele. Quem pode publicar em alguma unidade vê "Novo aviso". Sem aviso, o painel só existe para quem pode publicar. A janela
+ * mora fora do painel (`aoAbrirJanela`).
  */
-export function QuadroDeAvisos({ quadro, idAtual, aoMudarId, aoAbrirJanela, className }: {
-  quadro: Quadro;
-  idAtual: string | null;
-  aoMudarId: (id: string) => void;
-  aoAbrirJanela: (modo: ModoDaJanela) => void;
-  className?: string;
-}) {
+export function QuadroDeAvisos({ quadro, aoAbrirJanela, mostrar, className }: { quadro: Quadro; className?: string } & PainelDosAvisos) {
   const titulo = useId();
+  const lista = useRef<HTMLUListElement>(null);
   const total = quadro.avisos.length;
-  // a posição do aviso à vista: a do id; sem ele na lista (retirado), a mesma posição de antes, até o último
-  const ultimaPosicao = useRef(0);
-  const achado = idAtual ? quadro.avisos.findIndex((a) => a.id === idAtual) : -1;
-  const indice = total === 0 ? 0 : achado >= 0 ? achado : Math.min(ultimaPosicao.current, total - 1);
-  ultimaPosicao.current = indice;
+  const chegou = !!mostrar && quadro.avisos.some((a) => a.id === mostrar);
+  useEffect(() => {
+    if (chegou) lista.current?.querySelector(`[data-aviso="${mostrar}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [chegou, mostrar]);
   if (total === 0 && !quadro.podePublicar) return null;
-  const atual = quadro.avisos[indice];
-  const passar = (n: number) => aoMudarId(quadro.avisos[(indice + n + total) % total]!.id);
 
   return (
-    <>
-      {/* o painel recebe o foco quando o aviso à vista é retirado (o botão "Retirar" saiu da tela) */}
-      <section aria-labelledby={titulo} data-painel-de-avisos tabIndex={-1} className={cn('grid max-h-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-2 rounded-superficie border border-t-3 border-white/20 border-t-vinho bg-tinta/70 px-4 pt-3.5 pb-3 text-white outline-none backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-white', className)}>
-        {/* a troca de aviso é dita ao leitor de tela, sem repetir o texto todo */}
-        <p aria-live="polite" className="sr-only">{atual ? `Aviso ${indice + 1} de ${total}: ${atual.titulo}` : ''}</p>
-        <header className="flex items-center gap-2">
-          <h2 id={titulo} className="font-cond text-nome leading-none font-semibold">Avisos</h2>
-          {total > 0 && <span className="text-apoio text-white/80">{`${indice + 1} de ${total}`}</span>}
-          {total > 1 && (
-            <div className="ml-auto flex gap-0.5">
-              <button type="button" aria-label="Aviso anterior" onClick={() => passar(-1)} className="grid size-7 place-items-center rounded-controle hover:bg-white/15 focus-visible:outline-white">
-                <ChevronLeft aria-hidden className="size-4" />
-              </button>
-              <button type="button" aria-label="Próximo aviso" onClick={() => passar(1)} className="grid size-7 place-items-center rounded-controle hover:bg-white/15 focus-visible:outline-white">
-                <ChevronRight aria-hidden className="size-4" />
-              </button>
-            </div>
-          )}
-        </header>
-        {atual ? (
-          <article className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-1">
-            <b className="line-clamp-2 font-cond text-nome font-semibold break-words">{atual.titulo}</b>
-            <p className="max-h-24 min-h-0 overflow-y-auto [scrollbar-color:var(--color-encaixe)_transparent] [scrollbar-width:thin] text-corpo break-words whitespace-pre-line text-white/90">{atual.texto}</p>
-            <small className="flex flex-wrap items-center gap-x-2 text-apoio text-white/75">
-              <span>{`${atual.autor.patente} ${atual.autor.nomeGuerra}, ${diaEMesBr(atual.publicadoEm)}, ${atual.unidadeSigla}`}</span>
-              {atual.fixado && (
-                <span className="inline-flex items-center gap-1 font-medium text-white">
-                  <Pin aria-hidden className="size-3" />
-                  Fixado
-                </span>
-              )}
-            </small>
-            {atual.podeAlterar && (
-              <div className="flex gap-3">
-                <button type="button" onClick={() => aoAbrirJanela({ tipo: 'editar', aviso: atual })} className="rounded-xs text-apoio font-medium underline underline-offset-3 focus-visible:outline-white">Editar</button>
-                <button type="button" onClick={() => aoAbrirJanela({ tipo: 'retirar', aviso: atual })} className="rounded-xs text-apoio font-medium underline underline-offset-3 focus-visible:outline-white">Retirar</button>
-              </div>
-            )}
-          </article>
-        ) : (
-          <p className="text-corpo text-white/90">Nenhum aviso.</p>
+    // o painel recebe o foco quando um aviso é retirado (o botão "Retirar" saiu da tela)
+    <section aria-labelledby={titulo} data-painel-de-avisos tabIndex={-1} className={cn('flex min-h-0 min-w-0 flex-col gap-2 rounded-superficie border border-linha bg-superficie px-4 pt-2 pb-4 text-tinta', className)}>
+      <header className="flex items-center gap-2">
+        <h2 id={titulo} className="font-cond text-nome leading-none font-semibold">Avisos</h2>
+        {total > 0 && <span data-quantos-avisos className="rounded-full bg-alerta px-1.5 text-apoio font-semibold text-white">{total}</span>}
+        {quadro.podePublicar && (
+          <button type="button" onClick={() => aoAbrirJanela({ tipo: 'publicar' })} className={cn(acao, 'ml-auto')}>
+            Novo aviso
+          </button>
         )}
-        <footer className="flex items-center gap-2">
-          {total > 1 && total <= MAXIMO_DE_PONTOS && (
-            <div className="flex min-w-0 flex-wrap gap-[5px] overflow-hidden">
-              {quadro.avisos.map((a, i) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  aria-label={`Ir ao aviso ${i + 1}`}
-                  aria-current={i === indice ? 'true' : undefined}
-                  onClick={() => aoMudarId(a.id)}
-                  // as setas bastam para o teclado: seis pontos de 6 px não são seis paradas de Tab
-                  tabIndex={-1}
-                  className={cn('size-1.5 rounded-full p-0 outline-offset-4', i === indice ? 'bg-white' : 'bg-white/35')}
-                />
-              ))}
-            </div>
-          )}
-          {quadro.podePublicar && (
-            <Button type="button" variant="link" size="xs" onClick={() => aoAbrirJanela({ tipo: 'publicar' })} className="ml-auto px-0 text-white focus-visible:outline-white">
-              Publicar aviso
-            </Button>
-          )}
-        </footer>
-      </section>
-    </>
+        {!quadro.podePublicar && <span aria-hidden className="min-h-[var(--altura-controle)]" />}
+      </header>
+      {total === 0 ? (
+        <p className="text-corpo text-apagado">Nenhum aviso.</p>
+      ) : (
+        <ul ref={lista} className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--color-encaixe)_transparent] [scrollbar-width:thin]">
+          {quadro.avisos.map((a) => (
+            <li key={a.id} data-aviso={a.id} className="grid gap-1 border-t border-linha py-3 first:border-t-0 first:pt-0 last:pb-0">
+              <b id={`${titulo}-${a.id}`} className="font-cond text-nome leading-5 font-semibold break-words">
+                {a.fixado && (
+                  <>
+                    <span aria-hidden data-marca-do-fixado className="mr-1.5 inline-block size-2 rounded-xs bg-brasa align-[1px]" />
+                    <span className="sr-only">Fixado: </span>
+                  </>
+                )}
+                {a.titulo}
+              </b>
+              <p className="text-apoio break-words whitespace-pre-line text-apagado">{a.texto}</p>
+              <small className="text-apoio text-apagado">{`${a.autor.patente} ${a.autor.nomeGuerra}, ${diaEMesBr(a.publicadoEm)}, ${a.unidadeSigla}`}</small>
+              {a.podeAlterar && (
+                <div className="flex gap-4">
+                  <button type="button" aria-describedby={`${titulo}-${a.id}`} onClick={() => aoAbrirJanela({ tipo: 'editar', aviso: a })} className={acao}>Editar</button>
+                  <button type="button" aria-describedby={`${titulo}-${a.id}`} onClick={() => aoAbrirJanela({ tipo: 'retirar', aviso: a })} className={acao}>Retirar</button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

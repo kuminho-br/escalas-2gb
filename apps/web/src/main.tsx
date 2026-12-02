@@ -3,6 +3,8 @@ import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow-semi-condensed/500.css';
 import '@fontsource/barlow-semi-condensed/600.css';
+// este pacote só mapeia o nome sem a extensão
+import '@fontsource/big-shoulders-display/700';
 import './estilo.css';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

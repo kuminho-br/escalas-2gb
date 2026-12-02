@@ -27,7 +27,7 @@ function EstruturaDoSistema() {
   const aba: Aba = secoes.find((x) => x.valor === pedida)?.valor ?? 'arvore';
   const navigate = Route.useNavigate();
   return (
-    <Moldura titulo="Estrutura">
+    <Moldura titulo="Árvore hierárquica">
       <PainelComMenu secoes={secoes} valor={aba} rotulo="Seção da estrutura" aoEscolher={(v) => void navigate({ search: { aba: ABAS.find((a) => a === v) }, replace: true })}>
         <TabsContent value="arvore">
           <Estrutura raizes={raizes} />

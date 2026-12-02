@@ -21,9 +21,9 @@ describe('o título da aba', () => {
     expect(tituloDaAba('/minha-ficha')).toBe(`Minha ficha · ${SISTEMA}`);
     expect(tituloDaAba('/configuracoes')).toBe(`Configurações · ${SISTEMA}`);
     // a pesquisa e a ficha dentro do Pecúlio: o nome da tela, e nunca o do militar (os endereços antigos da consulta valem o mesmo)
-    expect(tituloDaAba('/peculio/pesquisar')).toBe(`Pesquisar militares · ${SISTEMA}`);
-    expect(tituloDaAba('/consulta')).toBe(`Pesquisar militares · ${SISTEMA}`);
-    expect(tituloDaAba('/consulta/abc')).toBe(`Pesquisar militares · ${SISTEMA}`);
+    expect(tituloDaAba('/peculio/pesquisar')).toBe(`Pecúlio Digital · ${SISTEMA}`);
+    expect(tituloDaAba('/consulta')).toBe(`Pecúlio Digital · ${SISTEMA}`);
+    expect(tituloDaAba('/consulta/abc')).toBe(`Pecúlio Digital · ${SISTEMA}`);
     expect(tituloDaAba('/')).toBe(SISTEMA);
   });
 

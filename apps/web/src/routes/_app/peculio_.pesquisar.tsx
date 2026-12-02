@@ -109,7 +109,7 @@ function Consulta() {
   const unidadeDoPecu = unidadeDoPeculio(eu);
   return (
     <Moldura
-      titulo="Pesquisar militares"
+      titulo="Pecúlio Digital"
       acaoPrincipal={
         // Importar e Exportar ficam sempre no mesmo lugar, ao lado do título (6.63). O Importar é o do Pecúlio, na unidade do Pecúlio, de quem cuida do pessoal
         <div className="flex flex-wrap gap-2">

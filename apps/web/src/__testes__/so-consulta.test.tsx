@@ -316,8 +316,8 @@ describe('quem só tem unidades de consulta: o oficial, com a marca ligada', () 
     abrir('/');
     const cartao = await screen.findByRole('link', { name: /Confecção de escalas/ });
     expect(cartao).toHaveAttribute('href', '/grade');
-    // o Pecúlio Geral é de todos; sem nível de acesso, o cartão leva direto à pesquisa de militares
-    expect(screen.getByRole('link', { name: /Pecúlio Geral/ })).toHaveAttribute('href', '/peculio/pesquisar');
+    // a pesquisa de militares é de todos: a carta do Pecúlio Digital (6.102.1)
+    expect(screen.getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
   });
 
   it('sem nenhuma unidade de consulta, o cartão não aparece (o militar comum de sempre)', async () => {

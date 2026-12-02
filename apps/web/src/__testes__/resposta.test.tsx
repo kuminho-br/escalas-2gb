@@ -31,12 +31,12 @@ const montar = (aviso: Param, aviso2?: Param) =>
 describe('o aviso de resultado', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('aparece embaixo, no meio, com role="status", fundo tinta e texto branco', async () => {
+  it('aparece embaixo, no meio, com role="status", fundo tinta e texto na cor dos quadros (branco no claro, escuro na tela escura)', async () => {
     montar({ texto: 'Cota removida.' });
     await userEvent.click(screen.getByRole('button', { name: 'avisar' }));
     const aviso = screen.getByRole('status');
     expect(aviso).toHaveTextContent('Cota removida.');
-    expect(aviso).toHaveClass('fixed', 'bottom-4', 'left-1/2', '-translate-x-1/2', 'bg-tinta', 'text-white', 'rounded-controle', 'shadow-por-cima', 'min-h-11');
+    expect(aviso).toHaveClass('fixed', 'bottom-4', 'left-1/2', '-translate-x-1/2', 'bg-tinta', 'text-superficie', 'rounded-controle', 'shadow-por-cima', 'min-h-11');
   });
 
   it('some em 4 s sem "Desfazer" e em 8 s com "Desfazer"', () => {

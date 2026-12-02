@@ -14,10 +14,10 @@ const FORA_DO_MENU: Record<string, string> = {
   'efetivo-do-dia': 'Efetivo do dia',
   guarnicoes: 'Guarnições',
   // os endereços antigos da consulta redirecionam para a pesquisa do Pecúlio Geral
-  consulta: 'Pesquisar militares',
+  consulta: 'Pecúlio Digital',
 };
 
-/** O endereço de cada item do menu, sem a barra do começo, e o nome dele: 'grade' → 'Grade geral', 'peculio/pesquisar' → 'Pesquisar militares'. */
+/** O endereço de cada item do menu, sem a barra do começo, e o nome dele: 'grade' → 'Grade geral', 'peculio/pesquisar' → 'Pecúlio Digital'. */
 const DO_MENU = new Map<string, string>(
   MODULOS.flatMap((m) => [...m.itens.flat(), ...(m.pe ?? []), ...(m.rota && m.itens.length === 0 ? [{ nome: m.nome, para: m.rota }] : [])])
     .filter((i): i is typeof i & { para: string } => typeof i.para === 'string')

@@ -182,7 +182,7 @@ describe('tabela', () => {
 });
 
 describe('o diálogo', () => {
-  it('tem raio de superfície, sombra por cima, título de 20 px e o véu é tinta a 45%', () => {
+  it('tem raio de superfície, sombra por cima, título de 20 px e o véu a 45% (a tinta no claro, preto na tela escura)', () => {
     render(
       <Dialog open>
         <DialogContent>
@@ -192,7 +192,7 @@ describe('o diálogo', () => {
     );
     expect(screen.getByRole('dialog')).toHaveClass('rounded-superficie', 'shadow-por-cima');
     expect(screen.getByText('Título')).toHaveClass('text-bloco', 'font-cond');
-    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass('bg-tinta/45');
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass('bg-veu/45');
   });
 });
 

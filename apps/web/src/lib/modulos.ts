@@ -29,7 +29,7 @@ import { mesPorExtenso } from '@/lib/saudacao';
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
 export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). */ ve?: (eu: Eu | EuDaApi) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
-export type IdModulo = 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'minha-ficha' | 'configuracoes' | 'estrutura';
+export type IdModulo = 'instrucoes' | 'escalas' | 'peculio' | 'peculio-digital' | 'visualizacao' | 'minha-ficha' | 'configuracoes' | 'estrutura';
 
 /**
  * Um módulo do sistema: o atalho da tela inicial e o trilho de dentro dele. `itens` são os blocos do trilho (vazio = sem trilho) e `pe` os itens
@@ -45,6 +45,10 @@ export interface Modulo {
   rotaDe?(eu: Eu | EuDaApi): LinkProps['to'];
   icone: LucideIcon;
   ve(eu: Eu | EuDaApi): boolean;
+  /** A carta do módulo leva a marca "Sua função" na tela inicial (6.102.1). */
+  daFuncao?: true;
+  /** A carta aparece na tela inicial, quando não é para todos os que veem o módulo (6.102.1); sem isto, vale `ve`. */
+  naInicial?(eu: Eu): boolean;
   itens: Item[][];
   pe?: Item[];
 }
@@ -67,6 +71,7 @@ export const MODULOS: Modulo[] = [
     icone: LayoutGrid,
     // gerir as escalas da unidade é da linha (o nível de acesso); o assunto Escalas (o efetivo do alcance) entra na 6.95. Quem não tem nível de acesso mas vê a escala em montagem de alguma unidade (as camadas de visão) também a abre, só para consulta
     ve: (eu) => temPapel(eu) || eu.unidadesSoConsulta.length > 0,
+    daFuncao: true,
     itens: [
       [
         { nome: 'Grade geral', icone: LayoutGrid, para: '/grade' },
@@ -94,19 +99,24 @@ export const MODULOS: Modulo[] = [
   {
     id: 'peculio',
     nome: 'Pecúlio Geral',
-    situacao: (eu) => (temAssunto(eu, 'peculio') ? 'Contatos e cadastros' : 'Pesquisar militares'),
+    situacao: () => 'Contatos e cadastros',
     rota: '/peculio',
     rotaDe: (eu) => (temAssunto(eu, 'peculio') ? '/peculio' : '/peculio/pesquisar'),
     icone: Contact,
     ve: () => true,
+    // na tela inicial a carta do Pecúlio Geral é de quem cuida do assunto; os outros entram pelo Pecúlio Digital
+    naInicial: (eu) => temAssunto(eu, 'peculio'),
+    daFuncao: true,
     itens: [[
       { nome: 'Pecúlio da unidade', icone: Contact, para: '/peculio', ve: (eu) => temAssunto(eu, 'peculio'), exato: true },
-      { nome: 'Pesquisar militares', icone: Search, para: '/peculio/pesquisar' },
+      { nome: 'Pecúlio Digital', icone: Search, para: '/peculio/pesquisar' },
       { nome: 'Aniversários', icone: Cake, para: '/peculio/aniversarios', ve: (eu) => temAssunto(eu, 'peculio') },
     ]],
   },
+  // a pesquisa de militares como carta própria da tela inicial (6.102.1). O endereço /peculio/pesquisar continua do módulo `peculio` (`moduloDoEndereco` nunca devolve este): a barreira e o trilho não mudam
+  { id: 'peculio-digital', nome: 'Pecúlio Digital', situacao: () => 'Contatos e dados dos militares', rota: '/peculio/pesquisar', icone: Search, ve: () => true, itens: [] },
   // a árvore de unidades (entrega 6.26): quem tem nível de acesso a vê; só quem tem poder sobre ela a edita (cada unidade diz o que a pessoa pode fazer)
-  { id: 'estrutura', nome: 'Estrutura', situacao: () => 'A árvore de unidades', rota: '/estrutura', icone: Network, ve: temPapel, itens: [] },
+  { id: 'estrutura', nome: 'Árvore hierárquica', situacao: () => 'Do CBMPE até a sua seção', rota: '/estrutura', icone: Network, ve: temPapel, daFuncao: true, itens: [] },
   // a Visualização é de todos (a fase 7): o militar vê o que é dele e as escalas abertas à corporação, sem entrar no módulo de escalas
   {
     id: 'visualizacao',

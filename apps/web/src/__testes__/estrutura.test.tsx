@@ -319,7 +319,7 @@ describe('quem vê o módulo Estrutura (6.26)', () => {
       comEstrutura({}, eu as typeof EU_EXEMPLO);
       abrir('/');
       await screen.findByRole('heading', { level: 1 });
-      const cartao = screen.queryByRole('link', { name: /^Estrutura/ });
+      const cartao = screen.queryByRole('link', { name: /^Árvore hierárquica/ });
       expect(cartao !== null, JSON.stringify(eu.papeis)).toBe(aparece);
       if (cartao) expect(cartao).toHaveAttribute('href', '/estrutura');
       cleanup();

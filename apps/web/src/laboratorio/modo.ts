@@ -32,7 +32,8 @@ export function aoMudarModo(f: () => void): () => void {
 }
 
 /** As rotas do Laboratório no REAL (escolher o perfil, ver o perfil em uso, sair, recomeçar) e o login nunca ganham o prefixo, nem em modo Laboratório. */
-const DO_REAL = ['/api/laboratorio', '/api/auth', '/api/acesso'];
+// a situação do sistema (o rodapé, 6.102.1) é a do real: o espelho não tem essa rota
+const DO_REAL = ['/api/laboratorio', '/api/auth', '/api/acesso', '/api/saude'];
 
 /** O endereço do pedido: em modo Laboratório, `/api/x` vira `/api/lab/x`; fora do modo (e nas rotas do real), igual. */
 export function caminhoDoModo(caminho: string): string {

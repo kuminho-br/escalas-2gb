@@ -5,7 +5,7 @@
 import { exigirSemTrava } from '../travas/travas.ts';
 import {
   AlteracaoDeUnidade, EnderecoDaUnidade, ExtinguirUnidade, NovaUnidade,
-  type EfeitoDeMover, type EnderecoDaUnidadeNaTela, type HerancaDaUnidade, type LigadosAUnidade, type NoDaArvore, type PessoaNoEfeito,
+  type EfeitoDeMover, type EnderecoDaUnidadeNaTela, type HerancaDaUnidade, type LigadosAUnidade, type NoDaArvore, type PessoaNoEfeito, type RodapeDaUnidade,
 } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, temPapel, temPapelAcima, type AmbienteApi, type Papel } from '../acesso.ts';
@@ -229,7 +229,7 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
 export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/estrutura', '/unidades', '/unidades/:id', '/unidades/:id/extinguir', '/unidades/:id/efeito-de-mover', '/unidades/:id/endereco']) r.use(caminho, sessao);
+  for (const caminho of ['/estrutura', '/unidades', '/unidades/:id', '/unidades/:id/extinguir', '/unidades/:id/efeito-de-mover', '/unidades/:id/endereco', '/unidades/:id/rodape']) r.use(caminho, sessao);
 
   // a árvore a partir de `raiz`; sem ela, a unidade mais alta em que a pessoa tem nível de acesso (a raiz, para o administrador)
   r.get('/estrutura', async (c) => {
@@ -324,6 +324,17 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (negado) return negado;
     const { endereco, daUnidade } = await enderecoEmVigor(banco, un.id);
     const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor: endereco, daUnidade };
+    return c.json(resposta);
+  });
+
+  // o rodapé da tela inicial (6.102.1): qualquer conta com sessão lê, mesmo sem nível de acesso. É o endereço do quartel, que já sai impresso nos documentos
+  r.get('/unidades/:id/rodape', async (c) => {
+    const banco = c.get('banco');
+    const un = await unidadePorId(banco, c.req.param('id'), hojeRecife());
+    if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
+    const { nome } = (await banco.query<{ nome: string }>('select nome from unidade where id = $1', [un.id])).rows[0]!;
+    const { endereco, daUnidade } = await enderecoEmVigor(banco, un.id);
+    const resposta: RodapeDaUnidade = { sigla: un.sigla, nome, endereco, daUnidade: daUnidade && daUnidade.id !== un.id ? daUnidade.sigla : null };
     return c.json(resposta);
   });
 

@@ -163,3 +163,6 @@ export type EnderecoDaUnidade = z.infer<typeof EnderecoDaUnidade>;
 
 /** O que a tela da Estrutura mostra: o endereço próprio (se tem), o que vale (o próprio ou o da unidade de cima mais próxima que tenha cidade) e de que unidade ele vem; sem nenhum, tudo nulo. */
 export type EnderecoDaUnidadeNaTela = { proprio: Endereco | null; emVigor: Endereco | null; daUnidade: { id: string; sigla: string } | null };
+
+/** O que o rodapé da tela inicial mostra (6.102.1), para qualquer conta com sessão: a unidade, o endereço que vale para ela e, quando ele vem de cima, a sigla de quem o tem. */
+export type RodapeDaUnidade = { sigla: string; nome: string; endereco: Endereco | null; daUnidade: string | null };
