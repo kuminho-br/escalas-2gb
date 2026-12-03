@@ -102,7 +102,8 @@ function Conteudo({ eu, publicacao: p, aoFechar, voltar }: { eu: Eu; publicacao:
   return (
     <>
       {p.temCapa && (
-        <span className="relative block overflow-hidden rounded-controle bg-passa">
+        // a margem de cima deixa o "Fechar" do diálogo fora da imagem
+        <span data-capa-da-aberta className="relative mt-4 block overflow-hidden rounded-controle bg-passa">
           <CapaDaPublicacao id={p.id} className="max-h-72 w-full object-cover" />
         </span>
       )}

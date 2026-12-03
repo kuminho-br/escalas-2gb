@@ -138,7 +138,7 @@ export function JanelaDaPublicacao({ eu, ondePublicar, publicacao, aoFechar, aoP
             <Textarea id={`${ids}-texto`} value={texto} onChange={(e) => setTexto(e.target.value)} rows={9} maxLength={LIMITE_DO_TEXTO_DA_PUBLICACAO} />
           </Campo>
           <div className="grid gap-1.5">
-            <EnvioDeArquivo id={`${ids}-capa`} rotulo="Capa (opcional)" accept="image/png,image/jpeg" arquivo={capa} aoEscolher={setCapa} />
+            <EnvioDeArquivo botao="default" id={`${ids}-capa`} rotulo="Capa (opcional)" accept="image/png,image/jpeg" arquivo={capa} aoEscolher={setCapa} />
             {campos.capa && <p role="alert" className="text-apoio font-medium text-alerta">{campos.capa}</p>}
             {publicacao?.temCapa && !capa && (
               <div className="flex min-h-[var(--altura-controle)] items-center gap-2">
@@ -159,7 +159,7 @@ export function JanelaDaPublicacao({ eu, ondePublicar, publicacao, aoFechar, aoP
             </div>
             {tipo === 'arquivo' && (
               <div className="grid gap-1.5">
-                <EnvioDeArquivo id={`${ids}-arquivo`} rotulo="Arquivo do anexo" accept={ACEITOS_NO_ANEXO} arquivo={arquivo} aoEscolher={setArquivo} />
+                <EnvioDeArquivo botao="default" id={`${ids}-arquivo`} rotulo="Arquivo do anexo" accept={ACEITOS_NO_ANEXO} arquivo={arquivo} aoEscolher={setArquivo} />
                 {antes?.tipo === 'arquivo' && !arquivo && <p className="text-apoio text-apagado">{`Arquivo atual: ${antes.nome}. Escolha outro para trocar.`}</p>}
                 {campos.arquivo && <p role="alert" className="text-apoio font-medium text-alerta">{campos.arquivo}</p>}
               </div>

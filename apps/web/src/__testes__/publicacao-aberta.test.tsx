@@ -135,6 +135,12 @@ describe('a publicação aberta (6.102.5)', () => {
     expect(within(d).queryByRole('button', { name: 'Abrir' })).toBeNull();
   });
 
+  it('a capa fica abaixo do "Fechar", sem encostar nele', async () => {
+    montar(URL_DA_PUBLICACAO, { 'GET /api/publicacoes/operacao-verao': { status: 200, corpo: publicacao({ temCapa: true }) } });
+    const d = await janela();
+    expect(d.querySelector('[data-capa-da-aberta]')?.className).toContain('mt-4');
+  });
+
   it('a retirada mostra só a frase', async () => {
     const { fetchFalso } = montar(URL_DA_PUBLICACAO, { 'GET /api/publicacoes/operacao-verao': { status: 200, corpo: { retirada: true } } });
     const d = await janela('Esta publicação foi retirada.');
@@ -211,6 +217,16 @@ describe('a janela de publicar (6.102.5)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(URL_DA_PUBLICACAO));
     expect(corpoEnviado(fetchFalso, 'POST /api/publicacoes')).toEqual({ unidadeId: SB, titulo: 'Operação Verão 2027', resumo: 'Reforço nas praias.', texto: 'Linha um.', anexoLink: { nome: 'Portal', link: 'https://exemplo.test' } });
     expect(await janela()).toBeInTheDocument();
+  });
+
+  it('os botões de arquivo têm a altura de toque, e não a pequena', async () => {
+    const { d } = await abrirJanela();
+    await userEvent.click(within(d).getByRole('radio', { name: 'Arquivo' }));
+    const escolher = within(d).getAllByRole('button', { name: 'Escolher arquivo' });
+    expect(escolher).toHaveLength(2);
+    for (const b of escolher) expect(b).toHaveAttribute('data-size', 'default');
+    await userEvent.upload(within(d).getByLabelText('Capa (opcional)'), new File([new Uint8Array(10)], 'capa.png', { type: 'image/png' }));
+    expect(within(d).getByRole('button', { name: 'Trocar' })).toHaveAttribute('data-size', 'default');
   });
 
   it('o que falta é dito antes de enviar', async () => {
