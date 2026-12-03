@@ -94,6 +94,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.method === 'GET' && r.path === '/api/unidades/:u/ajuda') continue;
     // o rodapé da tela inicial (6.102.1) também é de qualquer conta com sessão: a sigla, o nome e o endereço do quartel
     if (r.method === 'GET' && r.path === '/api/unidades/:id/rodape') continue;
+    // os links úteis (6.102.3) são da conta, e não de uma unidade: cada pessoa vê e tira só os seus (testes em links-uteis.test.ts)
+    if (r.path.startsWith('/api/eu/links')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     const recurso = /^\/api\/([a-z-]+)\/:id/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
