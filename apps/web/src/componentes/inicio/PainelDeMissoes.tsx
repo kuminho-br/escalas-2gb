@@ -113,7 +113,8 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
   };
 
   return (
-    <section ref={secao} tabIndex={-1} aria-labelledby={titulo} className="quinas-vermelhas chanfrado grid min-w-0 content-start gap-1 bg-casco px-4 py-3.5 outline-offset-[-4px]">
+    // o carimbo bate ampliado: o painel corta o que passa dele (sem isso a página ganharia rolagem para o lado por um instante)
+    <section ref={secao} tabIndex={-1} aria-labelledby={titulo} className="quinas-vermelhas chanfrado grid min-w-0 content-start gap-1 overflow-clip bg-casco px-4 py-3.5 outline-offset-[-4px]">
       <header className="flex min-h-[var(--altura-controle)] items-center gap-2">
         <h2 id={titulo} className="font-cond text-nome font-semibold">Missões pendentes</h2>
         {total > 0 && <Losango key={total} n={total} className={chegou && !calmo ? 'losango-pop' : undefined} />}
@@ -178,8 +179,8 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
             {dados.cumpridas.map((m) => {
               const por = quemCumpriu(m);
               return (
-                <li key={m.id} className={cn('flex min-h-8 items-start gap-2 py-1', chegou === m.id && !calmo && 'linha-chega')}>
-                  <Carimbo tamanho="pequeno" className="mt-0.5" />
+                <li key={m.id} className={cn('flex min-h-8 items-center gap-2 py-0.5', chegou === m.id && !calmo && 'linha-chega')}>
+                  <Carimbo tamanho="pequeno" />
                   <span className="grid min-w-0 flex-1 text-apoio text-apagado">
                     <span className="[overflow-wrap:anywhere]">{m.texto}</span>
                     {por && <small className="text-apoio">{por}</small>}
