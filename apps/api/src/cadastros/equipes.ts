@@ -219,7 +219,8 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     // as padrão da corporação não se excluem: o Pronto e a Externa nunca, e a ADM enquanto for a única da corporação
     if (await ehPadrao(acesso.unidadeId, id)) return c.json({ erro: MSG_PADRAO }, 409);
     const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<ResultadoDaExclusaoDeEquipe> => {
-      const usada = (await tx.query('select 1 from rastreio where equipe_id = $1 limit 1', [id])).rows.length > 0;
+      // usada: no rastreio de alguém, ou como destino de uma missão (6.102.4), que guarda a quem ela foi
+      const usada = (await tx.query('select 1 from rastreio where equipe_id = $1 union all select 1 from missao where destino_equipe_id = $1 limit 1', [id])).rows.length > 0;
       if (usada) {
         await tx.query('update equipe set ativa = false where id = $1', [id]);
         return { desativada: true, aviso: MSG_USADA_E_DESATIVADA };

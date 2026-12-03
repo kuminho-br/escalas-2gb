@@ -261,6 +261,27 @@ describe('marcar e desmarcar (6.102.4)', () => {
   });
 });
 
+describe('as missões e os cadastros a que apontam (6.102.4)', () => {
+  it('excluir a equipe usada só numa missão desativa, em vez de quebrar', async () => {
+    const equipe = await inserir(api.banco, 'equipe', { unidade_id: ids.SB, nome: 'TURMA DA MISSAO', tipo: 'adm' });
+    await inserir(api.banco, 'missao', { unidade_id: ids.SB, autor_id: gente.CHEFE!.usuarioId, texto: 'Para a turma', modo: 'cada_um', destino: 'equipe', destino_unidade_id: ids.SB, destino_equipe_id: equipe });
+    const r = await api.pedir('admin', 'DELETE', `/api/equipes/${equipe}`);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(await r.json()).toMatchObject({ desativada: true });
+    expect((await api.banco.query('select ativa from equipe where id = $1', [equipe])).rows).toEqual([{ ativa: false }]);
+  });
+
+  it('a unidade com missão tem histórico, dito em palavras', async () => {
+    const unidade = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'COMMISSAO', nome: 'Seção com missão', mae_id: ids.SB, desde: '2020-01-01' });
+    await inserir(api.banco, 'missao', { unidade_id: unidade, autor_id: gente.CHEFE!.usuarioId, texto: 'Da seção', modo: 'cada_um', destino: 'lista' });
+    const r = await api.pedir('admin', 'DELETE', `/api/unidades/${unidade}`);
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { erro: string }).erro).toBe('Esta unidade tem histórico (1 missão). Extinga em vez de excluir.');
+    await api.banco.query('delete from missao');
+    await api.banco.query('delete from unidade where id = $1', [unidade]);
+  });
+});
+
 describe('o alcance de quem cadastra, para a janela (6.102.4)', () => {
   const alcance = async (quem: string) => (await (await gente[quem]!.pedir('GET', '/api/missoes/alcance')).json()) as AlcanceDaMissao;
   const buscar = async (quem: string, texto: string) => (await (await gente[quem]!.pedir('GET', `/api/missoes/alcance/militares?busca=${encodeURIComponent(texto)}`)).json()) as PessoaDoAlcance[];
