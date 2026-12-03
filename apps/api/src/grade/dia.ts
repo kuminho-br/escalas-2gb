@@ -27,6 +27,8 @@ type Dados = {
   jornada_real: 'pronto' | 'adm' | null; equipe_real: string | null;
   /** no dia, está lotado nesta unidade, no alcance dela ou trazido para ela (6.95) */
   pode_lancar: boolean;
+  /** sem ligação com a unidade no mês (só a busca o acharia): o painel mostra as alocações, e não o afastamento nem o voluntariado */
+  so_alocacoes: boolean;
 };
 
 /**
@@ -55,22 +57,19 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   );
   const d = rows[0];
   if (!d) return null;
-  if (d.jornada) return d;
+  if (d.jornada) return { ...d, so_alocacoes: false };
   const dias = diasDoMes(mes);
-  const daqui = (
-    await c.query(
-      `select 1 from alocacao a where a.militar_id = $1 and a.unidade_id = $2::uuid and to_char(a.data, 'YYYY-MM') = $3
-       union all
-       select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid
-       union all
-       select 1 from rastreio r where r.militar_id = $1
-          and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)}
-               or (r.desde <= $6::date and (r.ate is null or r.ate >= $5::date) and ${noAlcanceNoPeriodo('r.unidade_id', 2, 5, 6)}))
-       limit 1`,
+  const ligacao = (
+    await c.query<{ no_mes: boolean; achavel: boolean }>(
+      `select (exists (select 1 from alocacao a where a.militar_id = $1 and a.unidade_id = $2::uuid and to_char(a.data, 'YYYY-MM') = $3)
+               or exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid and ve.desde <= $6::date and (ve.ate is null or ve.ate >= $5::date))
+               or exists (select 1 from rastreio r where r.militar_id = $1 and r.desde <= $6::date and (r.ate is null or r.ate >= $5::date) and ${noAlcanceNoPeriodo('r.unidade_id', 2, 5, 6)})) as no_mes,
+              (exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid)
+               or exists (select 1 from rastreio r where r.militar_id = $1 and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)}))) as achavel`,
       [militarId, unidadeId, mes, hojeRecife(), dias[0]!, dias.at(-1)!],
     )
-  ).rows.length;
-  return daqui ? d : null;
+  ).rows[0]!;
+  return ligacao.no_mes || ligacao.achavel ? { ...d, so_alocacoes: !ligacao.no_mes } : null;
 }
 
 export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<PainelDoDia | null> {
@@ -79,18 +78,19 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   if (!m) return null;
   const jornada = m.jornada ?? m.jornada_real ?? 'pronto';
 
-  // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026")
-  const afastamento =
+  // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Sem ligação no mês (6.95), nem ele nem o voluntariado
+  const afastamento = m.so_alocacoes ? null : (
     (
       await c.query<{ tipo: string; inicio: string; fim: string }>(
         "select ta.nome as tipo, to_char(a.inicio, 'YYYY-MM-DD') as inicio, to_char(a.fim, 'YYYY-MM-DD') as fim from afastamento a join tipo_afastamento ta on ta.id = a.tipo_afastamento_id where a.militar_id = $1 and a.inicio <= $2::date and a.fim >= $2::date limit 1",
         [militarId, data],
       )
-    ).rows[0] ?? null;
+    ).rows[0] ?? null
+  );
 
-  const marcadas = (
-    await c.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date', [militarId, data])
-  ).rows;
+  const marcadas = m.so_alocacoes
+    ? []
+    : (await c.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date', [militarId, data])).rows;
   const disponibilidade = unirFaixas(marcadas.map((r) => ({ inicio: r.inicio_min, fim: r.fim_min }))).map((f) => ({ inicio: hhmm(f.inicio), fim: hhmm(f.fim) }));
 
   // os serviços do dia

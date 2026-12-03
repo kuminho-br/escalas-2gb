@@ -28,15 +28,18 @@ export async function alcancesDeEscalas(c: Consulta, unidadeId: string, de: stri
   return [...porUnidade.values()];
 }
 
-const cobre = (colunaUnidade: string, pIds: number, pAbaixo: number) =>
-  `from unnest($${pIds}::uuid[], $${pAbaixo}::boolean[]) with ordinality as na_a(unidade, abaixo, n) join unidade na_n on na_n.id = na_a.unidade join unidade na_t on na_t.id = ${colunaUnidade}
-            where case when na_a.abaixo then na_n.caminho @> na_t.caminho else na_n.id = na_t.id end`;
+const alcances = (pIds: number, pAbaixo: number) => `unnest($${pIds}::uuid[], $${pAbaixo}::boolean[]) with ordinality as na_a(unidade, abaixo, n) join unidade na_n on na_n.id = na_a.unidade`;
+const dentro = (abaixo: string) => `case when ${abaixo} then na_n.caminho @> na_t.caminho else na_n.id = na_t.id end`;
 
-/** O trecho SQL que diz se a unidade de `colunaUnidade` está em algum alcance. Os parâmetros: `$pIds` são as unidades alcançadas (uuid[]) e `$pAbaixo` as marcas "inclui as de baixo" (boolean[]). */
-export const noAlcance = (colunaUnidade: string, pIds: number, pAbaixo: number) => `exists (select 1 ${cobre(colunaUnidade, pIds, pAbaixo)})`;
+/**
+ * O trecho SQL que diz se a unidade de `colunaUnidade` está em algum alcance. Os parâmetros: `$pIds` são as unidades alcançadas (uuid[]) e `$pAbaixo` as marcas "inclui as de baixo" (boolean[]).
+ * O conjunto de unidades é calculado uma vez para a consulta, e não a cada linha (o rastreio da corporação tem milhares).
+ */
+export const noAlcance = (colunaUnidade: string, pIds: number, pAbaixo: number) => `${colunaUnidade} in (select na_t.id from ${alcances(pIds, pAbaixo)} join unidade na_t on ${dentro('na_a.abaixo')})`;
 
 /** O trecho SQL com os índices (a partir de 0, na ordem dos parâmetros) dos alcances que cobrem a unidade de `colunaUnidade`. */
-export const alcancesQueCobrem = (colunaUnidade: string, pIds: number, pAbaixo: number) => `array(select na_a.n::int - 1 ${cobre(colunaUnidade, pIds, pAbaixo)} order by na_a.n)`;
+export const alcancesQueCobrem = (colunaUnidade: string, pIds: number, pAbaixo: number) =>
+  `array(select na_a.n::int - 1 from ${alcances(pIds, pAbaixo)} join unidade na_t on na_t.id = ${colunaUnidade} where ${dentro('na_a.abaixo')} order by na_a.n)`;
 
 /**
  * O trecho SQL que diz se a unidade de `colunaUnidade` está no alcance de uma competência Escalas que vale para a unidade `$pUnidade` no dia `$pDia`. Sem consulta à parte: o painel do dia conta as
@@ -46,10 +49,9 @@ export const noAlcanceNoDia = (colunaUnidade: string, pUnidade: number, pDia: nu
 
 /** O mesmo, para uma competência que se sobrepõe a `[$pDe, $pAte]`. */
 export const noAlcanceNoPeriodo = (colunaUnidade: string, pUnidade: number, pDe: number, pAte: number) =>
-  `exists (select 1 from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
-             join unidade na_n on na_n.id = na_k.alcance_unidade_id join unidade na_t on na_t.id = ${colunaUnidade}
-            where na_k.assunto = 'escalas' and na_uk.caminho @> na_u.caminho and na_k.desde <= $${pAte}::date and (na_k.ate is null or na_k.ate >= $${pDe}::date)
-              and case when na_k.inclui_abaixo then na_n.caminho @> na_t.caminho else na_n.id = na_t.id end)`;
+  `${colunaUnidade} in (select na_t.id from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
+             join unidade na_n on na_n.id = na_k.alcance_unidade_id join unidade na_t on ${dentro('na_k.inclui_abaixo')}
+            where na_k.assunto = 'escalas' and na_uk.caminho @> na_u.caminho and na_k.desde <= $${pAte}::date and (na_k.ate is null or na_k.ate >= $${pDe}::date))`;
 
 /** O nome do grupo da Grade: "Efetivo do 2º GB", "Efetivo da DA". */
 export const nomeDoGrupoDoAlcance = (sigla: string) => `Efetivo ${/^\d+º/.test(sigla) ? 'do' : 'da'} ${sigla}`;

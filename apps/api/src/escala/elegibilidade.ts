@@ -390,8 +390,9 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
  * e ela já podia tirá-lo pelo painel).
  */
 export async function podeTirarDoExpediente(c: Consulta, quem: { usuarioId: string; hoje: string }, lotacaoUnidadeId: string, lancadoEm: string | undefined): Promise<boolean> {
-  if (await temPapel(c, quem.usuarioId, lotacaoUnidadeId, CADASTRO, quem.hoje)) return true;
-  return !!lancadoEm && (await temPapel(c, quem.usuarioId, lancadoEm, CADASTRO, quem.hoje));
+  // a que lançou primeiro: é quase sempre a mesma para todos (a de quem escala aqui), e a pergunta fica uma só mesmo com o alcance em muitas unidades
+  if (lancadoEm && (await temPapel(c, quem.usuarioId, lancadoEm, CADASTRO, quem.hoje))) return true;
+  return temPapel(c, quem.usuarioId, lotacaoUnidadeId, CADASTRO, quem.hoje);
 }
 
 /**

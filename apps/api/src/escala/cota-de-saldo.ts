@@ -2,7 +2,7 @@
 import type { SaldosDoMes } from 'contratos';
 import { diasDoMes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { parametroEmVigor } from '../cadastros/configuracoes.ts';
+import { parametroEmVigorDasUnidades } from '../cadastros/configuracoes.ts';
 
 /**
  * Os saldos do mês de cada militar (os que não têm nenhum entram com 0) e o total do parâmetro. Passar do total é permitido: `feitos` pode ser maior.
@@ -22,8 +22,7 @@ export async function cotasDeSaldo(c: Consulta, unidadePadrao: string, militarId
     )
   ).rows;
   const unidadeDe = new Map(lotacoes.map((l) => [l.militar_id, l.unidade_id]));
-  const totais = new Map<string, number>();
-  for (const unidade of new Set(ids.map((id) => unidadeDe.get(id) ?? unidadePadrao))) totais.set(unidade, Number(await parametroEmVigor(c, unidade, 'SALDOS_ADM_POR_MILITAR', mes)));
+  const totais = await parametroEmVigorDasUnidades(c, [...new Set(ids.map((id) => unidadeDe.get(id) ?? unidadePadrao))], 'SALDOS_ADM_POR_MILITAR', mes);
   const { rows } = await c.query<{ militar_id: string; n: number }>(
     `select a.militar_id, count(*)::int as n
        from alocacao a join servico s on s.id = a.servico_id
@@ -32,6 +31,6 @@ export async function cotasDeSaldo(c: Consulta, unidadePadrao: string, militarId
     [ids, dias[0]!, dias[dias.length - 1]!],
   );
   const feitos = new Map(rows.map((r) => [r.militar_id, r.n]));
-  for (const id of ids) cotas.set(id, { feitos: feitos.get(id) ?? 0, total: totais.get(unidadeDe.get(id) ?? unidadePadrao)! });
+  for (const id of ids) cotas.set(id, { feitos: feitos.get(id) ?? 0, total: Number(totais.get(unidadeDe.get(id) ?? unidadePadrao)) });
   return cotas;
 }

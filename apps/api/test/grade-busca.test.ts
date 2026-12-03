@@ -44,6 +44,14 @@ beforeAll(async () => {
   await criar('ZULMIRA', api.ids.secao);
   await criar('ANTIGO', api.ids.secao, { desde: '2025-01-01', ate: '2025-06-30' });
   await criar('ZULEIDE', sb2, {});
+  // o afastamento (LTS é saúde) e o voluntariado do ZÚLU em dezembro: não são da Grade de quem não tem ligação com ele no mês
+  const lts = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
+  await inserir(api.banco, 'afastamento', { militar_id: militar.ZÚLU, tipo_afastamento_id: lts, inicio: `${MES}-07`, fim: `${MES}-09` });
+  await inserir(api.banco, 'disponibilidade', { militar_id: militar.ZÚLU, data: `${MES}-07`, inicio_min: 480, fim_min: 1200, origem: 'manual' });
+  // ZEZÉ: trazido para a unidade até o dia 15 de dezembro (tem ligação no mês) e afastado no dia 20
+  await criar('ZEZÉ', sb2);
+  await inserir(api.banco, 'vinculo_externo', { militar_id: militar.ZEZÉ, unidade_id: api.ids.secao, desde: `${MES}-01`, ate: `${MES}-15` });
+  await inserir(api.banco, 'afastamento', { militar_id: militar.ZEZÉ, tipo_afastamento_id: lts, inicio: `${MES}-20`, fim: `${MES}-21` });
   await criar('ZULOFICIAL', api.ids.secao, { desde: '2025-01-01', ate: '2025-06-30', quadro: oficial });
 });
 afterAll(async () => {
@@ -96,6 +104,22 @@ describe('a busca da Grade', () => {
     const p = (await r.json()) as PainelDoDia;
     expect(p.opcoes).toEqual([]);
     expect(p.semLancar).not.toBeNull();
+  });
+
+  // decisão 123: o que é público é a alocação; afastamento e voluntariado de quem não tem ligação com a unidade no mês ficam de fora
+  it('a linha achada e o painel dela não trazem afastamento nem voluntariado', async () => {
+    const [zulu] = await linhas('zulu');
+    expect(zulu).toMatchObject({ afastamentos: [], horasPedidas: 0 });
+    const r = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/${militar.ZÚLU}/dias/${MES}-07`);
+    const p = (await r.json()) as PainelDoDia;
+    expect(p.afastamento).toBeNull();
+    expect(p.disponibilidade).toEqual([]);
+    expect(p.servicos).toHaveLength(1);
+  });
+
+  it('quem tem ligação no mês continua com o afastamento no painel', async () => {
+    const r = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/${militar.ZEZÉ}/dias/${MES}-20`);
+    expect(((await r.json()) as PainelDoDia).afastamento).toMatchObject({ tipo: 'LTS' });
   });
 
   it('quem não lê a Grade não busca', async () => {

@@ -100,9 +100,12 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                   Afastado: {p.afastamento.tipo}, de {periodoDoAfastamento(p.afastamento.inicio, p.afastamento.fim)}
                 </p>
               )}
-              <p className="text-apagado">
-                {p.disponibilidade.length ? `Marcou ${listaComE(p.disponibilidade.map((d) => textoFaixa(d.inicio, d.fim)))} no voluntariado.` : 'Não marcou voluntariado neste dia.'}
-              </p>
+              {/* fora do vínculo sem horários, o voluntariado nem vem (6.95): o painel não diz que ele "não marcou" */}
+              {(p.disponibilidade.length > 0 || !p.semLancar) && (
+                <p className="text-apagado">
+                  {p.disponibilidade.length ? `Marcou ${listaComE(p.disponibilidade.map((d) => textoFaixa(d.inicio, d.fim)))} no voluntariado.` : 'Não marcou voluntariado neste dia.'}
+                </p>
+              )}
               {p.choques.map((c) => <p key={c} className="text-alerta">{c}</p>)}
             </section>
 

@@ -55,6 +55,15 @@ function api(painel: PainelDoDia = PAINEL, extra: Parameters<typeof simularApi>[
 const painel = () => screen.findByRole('complementary', { name: 'Dia de SD CABO' });
 
 describe('grade geral: o painel do dia', () => {
+  // fora do vínculo sem horários marcados, o painel não diz que ele "não marcou": o voluntariado de quem não é daqui no mês nem vem
+  it('com semLancar e sem horários, o painel não fala do voluntariado', async () => {
+    api({ ...PAINEL, opcoes: [], disponibilidade: [], semLancar: 'Fora do período em que este militar está nesta unidade.' });
+    abrir(ABERTA);
+    const p = await painel();
+    await within(p).findByText('Fora do período em que este militar está nesta unidade.');
+    expect(within(p).queryByText(/no voluntariado|Não marcou voluntariado/)).toBeNull();
+  });
+
   it('com semLancar, mostra o motivo e não o botão de adicionar', async () => {
     api({ ...PAINEL, opcoes: [], semLancar: 'Fora do período em que este militar está nesta unidade.' });
     abrir(ABERTA);

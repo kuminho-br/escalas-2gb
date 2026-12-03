@@ -312,9 +312,9 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     const fora = vinculos.some((v) => v.militar_id === p.id) ? dias.filter((d) => !vinculoNoDia(p.id, d)) : [];
     poe('outras', 'Externos', 2_000_000, { ...comFora(linha, fora), ...(p.origem ? { origem: p.origem } : {}) }, p.antiguidade);
   }
-  // 6.95 (item 123.2): quem a busca achou fora do mês, só para ler
+  // 6.95 (item 123.2): quem a busca achou fora do mês, só para ler. A decisão 123 torna pública a alocação: afastamento e voluntariado de quem não está no mês daqui ficam de fora
   for (const p of aParte.filter((x) => idsExtras.includes(x.id))) {
-    poe('busca', 'Achados pela busca', 3_000_000, comFora(montarLinha(p, p.jornada, null), dias), p.antiguidade);
+    poe('busca', 'Achados pela busca', 3_000_000, comFora({ ...montarLinha(p, p.jornada, null), afastamentos: [], horasPedidas: 0 }, dias), p.antiguidade);
   }
 
   const ordenados: GrupoDaGrade[] = [...grupos.entries()]

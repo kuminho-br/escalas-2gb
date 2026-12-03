@@ -174,6 +174,13 @@ describe('escalar o efetivo do alcance', () => {
     const com4 = await medir();
     expect(com4.emChoque.filter((x) => x.nomeGuerra.startsWith('CHOQUE'))).toHaveLength(4);
     expect(com4.n).toBe(com1.n);
+    // nem a cada unidade: quem lançou o expediente é quem escala aqui, e a pergunta é uma só
+    const secaoDaDa = await inserir(api.banco, 'unidade', { mae_id: da, sigla: 'SPT', nome: 'Seção de Teste', tipo: 'secao', desde: '2026-01-01' });
+    await criar('CHOQUE5', 75, { unidade: secaoDaDa, jornada: 'adm' });
+    await lancar('CHOQUE5');
+    const comOutraUnidade = await medir();
+    expect(comOutraUnidade.emChoque.find((x) => x.nomeGuerra === 'CHOQUE5')!.servicos.find((x) => x.nome === 'Saldo')!.choque.podeResolver).toBe(true);
+    expect(comOutraUnidade.n).toBe(com1.n);
   });
 
   it('quem saiu do alcance e foi trazido é do alcance antes e externo depois (só em operações)', async () => {
