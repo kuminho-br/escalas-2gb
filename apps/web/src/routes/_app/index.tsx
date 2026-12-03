@@ -97,7 +97,7 @@ function Inicio() {
                   <span className="chanfrado block size-full bg-casco2/50" />
                 </li>
               ) : (
-                <li key={typeof c.modulo === 'string' ? c.modulo : c.modulo.id} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
+                <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
                   <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} />
                 </li>
               ),
@@ -145,6 +145,8 @@ function usarUsoCongelado() {
   return uso;
 }
 
+const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo : modulo.id);
+
 const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 row-span-2', largo: 'col-span-2', normal: '' };
 /** As cartas com a foto do quartel, e o ponto dela que cada uma mostra. */
 const CORTE_DA_FOTO: Partial<Record<string, string>> = { escalas: '78% 62%', peculio: '22% 45%' };
@@ -153,10 +155,10 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDic
   // o Laboratório (6.59): para todo militar com conta
   if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} />;
   // o administrador lê o que as pessoas acharam das ferramentas em teste (6.60)
-  if (modulo === 'retornos') return <CartaDoModulo nome="Retornos do Laboratório" situacao="O que acharam das ferramentas em teste." Icone={MessageSquareText} foto={null} tamanho={tamanho} para="/laboratorio/retornos" />;
+  if (modulo === 'retornos') return <CartaDoModulo chave="retornos" nome="Retornos do Laboratório" situacao="O que acharam das ferramentas em teste." Icone={MessageSquareText} foto={null} tamanho={tamanho} para="/laboratorio/retornos" />;
   // a carta das Instruções (6.88) lê do servidor o que há de novo para a pessoa
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} />;
   const corte = CORTE_DA_FOTO[modulo.id];
-  return <CartaDoModulo nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

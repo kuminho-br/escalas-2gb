@@ -21,6 +21,7 @@ export function AtalhoDeInstrucoes({ tamanho, acessos }: { tamanho: TamanhoDaCar
   const marca = dados?.naoLidas ?? 0;
   return (
     <CartaDoModulo
+      chave="instrucoes"
       nome="Instruções"
       situacao={situacao}
       Icone={GraduationCap}

@@ -200,8 +200,9 @@ describe('a espera', () => {
     const espera = screen.getByRole('status');
     expect(espera).toHaveTextContent('Carregando…');
     expect(within(espera).getByText('Carregando…')).toHaveClass('sr-only');
-    expect(espera.querySelectorAll('[data-bloco]')).toHaveLength(2);
-    expect(espera.querySelector('[data-bloco]')).toHaveClass('rounded-controle');
+    // 6.102.2: a faixa refletiva no lugar dos blocos que brilhavam
+    expect(espera.querySelectorAll('[data-faixa-refletiva]')).toHaveLength(1);
+    expect(espera.querySelector('[data-faixa-refletiva]')).toHaveAttribute('data-modo', 'enchendo');
   });
 
   it('ocupa o lugar e a altura do conteúdo desde o começo, para a tela não pular', () => {

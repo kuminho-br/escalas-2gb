@@ -3,6 +3,7 @@ import type { Endereco } from 'contratos';
 import { useId } from 'react';
 import { consultaRodape, consultaSaude } from '@/api/inicio';
 import type { Eu } from '@/api/eu';
+import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { useSair } from '@/componentes/useSair';
 import { mascararCep } from '@/lib/militares';
 import { nomeDoPapel, papelNaUnidade } from '@/lib/papeis';
@@ -35,7 +36,7 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
   const titulo = 'font-cond text-corpo font-semibold text-apagado';
   return (
     <footer data-rodape-da-inicial className="grid gap-5 pb-4">
-      <div aria-hidden className="faixa-refletiva h-1.5 rounded-full" />
+      <FaixaRefletiva modo="cheia" tamanho="fina" />
       <div className="grid gap-x-8 gap-y-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 items-start gap-3.5">
           <img src="/brasao-cbmpe.png" alt="" className="w-11 flex-none" />

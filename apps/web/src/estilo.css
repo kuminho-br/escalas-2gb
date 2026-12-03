@@ -42,6 +42,9 @@
   /* a saudação sobre a foto da tela inicial (6.102.1): cresce com a largura */
   --text-saudacao: clamp(1.875rem, 3.6vw, 3.25rem);
   --text-saudacao--line-height: 1.05;
+  /* o nome do módulo na entrada (6.102.2) */
+  --text-entrada: clamp(2.25rem, 6vw, 4.5rem);
+  --text-entrada--line-height: 1.02;
 
   /* forma: 6 px nos controles (botões, campos, placas, etiquetas, avisos) e 12 px nas superfícies (quadros, painéis, diálogos) */
   --radius-controle: 6px;
@@ -63,10 +66,13 @@
   --color-prata: #C9CED4;
   --color-ok: #3FB37F;
   --color-falta: #E7A33E;
+  --color-casco: #161C22;
   --color-casco2: #1E252D;
   --color-casco3: #262F39;
   /* o véu atrás das janelas e o texto no roxo do Laboratório: no claro são a tinta e o roxo; o tema escuro os troca */
   --color-veu: var(--color-tinta);
+  /* a fita escura da faixa refletiva (6.102.2) */
+  --color-fita: var(--color-tinta);
   --color-laboratorio-texto: var(--color-laboratorio);
   /* o dia do mês nas placas dos próximos serviços */
   --text-placa: 2.125rem;
@@ -129,6 +135,7 @@
   --color-pendencia-fundo: #2C2312;
   --color-ring: var(--color-limao);
   --color-veu: #000000;
+  --color-fita: var(--color-casco);
   --color-laboratorio-texto: #B9AEF2;
   /* a caixa marcada enche de tinta, que aqui é clara: o visto fica escuro */
   --marca-de-visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E1216' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
@@ -428,9 +435,56 @@
 .lampada {
   box-shadow: 0 0 8px 2px rgb(255 138 61 / 0.6);
 }
-/* A faixa refletiva que fecha a tela inicial (6.102.1): limão, prata e limão, parada. */
+/* A faixa refletiva (6.102.2, componentes/FaixaRefletiva.tsx): a fita escura, com as listras apagadas e, por cima, as acesas (limão, prata e limão). A moldura de 1 px da fita dá o
+   contraste do limão nas telas claras. Enchendo, as acesas correm da esquerda para a direita em 1,2 s, com o brilho na ponta que some no fim, e recomeçam. Sem animação
+   (prefers-reduced-motion), ficam cheias. */
 .faixa-refletiva {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-limao) 22%, transparent) 0 33%, color-mix(in srgb, var(--color-prata) 22%, transparent) 33% 67%, color-mix(in srgb, var(--color-limao) 22%, transparent) 67%) content-box,
+    var(--color-fita);
+  padding: 1px;
+}
+.faixa-acesa {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: 1px;
+  width: calc(100% - 2px);
+  overflow: hidden;
+  border-radius: 999px;
   background: linear-gradient(180deg, var(--color-limao) 0 33%, var(--color-prata) 33% 67%, var(--color-limao) 67%);
+}
+[data-modo='enchendo'] > .faixa-acesa {
+  animation: faixa-enche 1.6s linear infinite;
+}
+.faixa-ponta {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 48px;
+  max-width: 50%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.95));
+  animation: faixa-ponta 1.6s linear infinite;
+}
+@keyframes faixa-enche {
+  0% { width: 0; }
+  75%, 100% { width: calc(100% - 2px); }
+}
+@keyframes faixa-ponta {
+  0%, 70% { opacity: 1; }
+  90%, 100% { opacity: 0; }
+}
+
+/* As camadas de entrar e voltar de um módulo (6.102.2): o fundo escuro fixo das cartas sem foto, e o texto que aparece enquanto a carta cresce. */
+.fundo-da-camada {
+  background: linear-gradient(160deg, var(--color-casco3), var(--color-casco));
+}
+.miolo-da-camada {
+  animation: miolo-aparece 0.3s 0.2s ease-out both;
+}
+@keyframes miolo-aparece {
+  from { opacity: 0; transform: translateY(12px); }
 }
 
 /* A caixa de busca sobre a foto (6.102.1): clara nos dois temas, com o chanfro de 12 px; o anel do foco fica por fora, no quadro dela. */
@@ -478,17 +532,6 @@
   .veu-da-foto {
     background: linear-gradient(180deg, rgb(18 6 4 / 0.72), rgb(18 6 4 / 0.2) 45%, rgb(18 6 4 / 0.85));
   }
-}
-
-/* a espera (componentes/resposta/Espera.tsx): um brilho que corre de `linha` a `passa` em 1,3 s; parado com prefers-reduced-motion */
-.espera-brilho {
-  background-image: linear-gradient(90deg, var(--color-linha) 0%, var(--color-passa) 50%, var(--color-linha) 100%);
-  background-size: 200% 100%;
-  animation: espera-corre 1.3s ease-in-out infinite;
-}
-@keyframes espera-corre {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
 }
 
 /* O Laboratório (6.59): a faixa fixa no alto de toda tela de teste. Cor e desenho só dela: listras em dois roxos, que nenhum aviso, estado ou serviço usa. */

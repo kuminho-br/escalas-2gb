@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { Loader2 } from "lucide-react"
+import { FaixaRefletiva } from "@/componentes/FaixaRefletiva"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
@@ -48,7 +48,7 @@ function Button({
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
-    /** O verbo da ação em andamento ("Salvando…"): o botão fica apagado, com o ícone girando e o verbo no lugar do texto. */
+    /** O verbo da ação em andamento ("Salvando…"): o botão fica apagado, com a faixa refletiva pequena e o verbo no lugar do texto. */
     ocupado?: string
   }) {
   const Comp = asChild ? Slot.Root : "button"
@@ -64,7 +64,7 @@ function Button({
     >
       {ocupado && !asChild ? (
         <>
-          <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />
+          <FaixaRefletiva modo="enchendo" tamanho="mini" />
           {ocupado}
         </>
       ) : (
