@@ -116,15 +116,15 @@ afterAll(async () => {
 });
 
 describe('grupos e ordem', () => {
-  it('agrupa por equipe na ordem do ciclo, depois o Adm, depois Outras seções, e por antiguidade dentro do grupo', async () => {
+  it('agrupa por equipe na ordem do ciclo, depois o Adm, depois Externos, e por antiguidade dentro do grupo', async () => {
     const g = await ler();
-    expect(g.grupos.map((x) => x.nome)).toEqual(['Alfa', 'Bravo', 'ADM', 'Outras seções']);
+    expect(g.grupos.map((x) => x.nome)).toEqual(['Alfa', 'Bravo', 'ADM', 'Externos']);
     expect(g.grupos.slice(2).map((x) => x.chave)).toEqual(['adm', 'outras']);
     expect(grupoDe(g, g.grupos[0]!.chave).linhas.map((l) => l.nomeGuerra)).toEqual(['CABO', 'SD1', 'SD2', 'TRANSF']);
     expect(g.grupos[1]!.linhas.map((l) => l.nomeGuerra)).toEqual(['BRAVO']);
   });
 
-  it('o transferido no meio do mês aparece uma vez, na equipe da lotação do dia 1, e o de outra seção escalado aqui vai para Outras seções', async () => {
+  it('o transferido no meio do mês aparece uma vez, na equipe da lotação do dia 1, e o de outra seção escalado aqui vai para Externos', async () => {
     const g = await ler();
     expect(g.grupos.flatMap((x) => x.linhas).filter((l) => l.nomeGuerra === 'TRANSF')).toHaveLength(1);
     expect(grupoDe(g, 'outras').linhas.map((l) => l.nomeGuerra)).toEqual(['FORA']);

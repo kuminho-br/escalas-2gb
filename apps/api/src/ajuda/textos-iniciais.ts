@@ -82,7 +82,7 @@ ${FIM}`,
 - A seção edita só as Habilitações (o quadro de motoristas e a CNH). O resto da ficha vem do Pecúlio, e aqui só se vê.
 - Os afastamentos aparecem na ficha: quem está afastado no dia não é escalado.
 - O atributo "voluntário JES" também vem do cadastro. Sem ele, o militar não é escalado em JES nem em PJES.
-- Na aba "De outras unidades", quem escala traz militares de outras unidades para a escala e tira. Eles aparecem na Grade, em "Outras seções".
+- Na aba "De outras unidades", quem escala traz militares de outras unidades para a escala e tira. Eles aparecem na Grade, em "Externos".
 
 Quem sai da unidade ou muda de equipe deixa de aparecer nas escalas a partir do dia da mudança.
 

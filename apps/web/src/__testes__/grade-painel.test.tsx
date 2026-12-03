@@ -23,6 +23,7 @@ const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true, ...o,
 });
 const PAINEL: PainelDoDia = {
+  semLancar: null,
   militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
   data: DIA,
   afastamento: null,
@@ -54,6 +55,25 @@ function api(painel: PainelDoDia = PAINEL, extra: Parameters<typeof simularApi>[
 const painel = () => screen.findByRole('complementary', { name: 'Dia de SD CABO' });
 
 describe('grade geral: o painel do dia', () => {
+  // fora do vínculo sem horários marcados, o painel não diz que ele "não marcou": o voluntariado de quem não é daqui no mês nem vem
+  it('com semLancar e sem horários, o painel não fala do voluntariado', async () => {
+    api({ ...PAINEL, opcoes: [], disponibilidade: [], semLancar: 'Fora do período em que este militar está nesta unidade.' });
+    abrir(ABERTA);
+    const p = await painel();
+    await within(p).findByText('Fora do período em que este militar está nesta unidade.');
+    expect(within(p).queryByText(/no voluntariado|Não marcou voluntariado/)).toBeNull();
+  });
+
+  it('com semLancar, mostra o motivo e não o botão de adicionar', async () => {
+    api({ ...PAINEL, opcoes: [], semLancar: 'Fora do período em que este militar está nesta unidade.' });
+    abrir(ABERTA);
+    const p = await painel();
+    expect(await within(p).findByText('Fora do período em que este militar está nesta unidade.')).toBeInTheDocument();
+    expect(within(p).queryByRole('button', { name: 'Adicionar serviço neste dia' })).toBeNull();
+    // o que já está no dia continua com as ações dele
+    expect(within(p).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
+  });
+
   it('o cartão risca quem saiu e mostra o novo e o número da permuta', async () => {
     const servico = { ...PAINEL.servicos[0]!, permuta: { id: 'p-12', numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'FARIAS' } } };
     api({ ...PAINEL, servicos: [servico] });

@@ -1,0 +1,77 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Banco } from '../src/banco/banco.ts';
+import { alcancesDeEscalas, noAlcance, nomeDoGrupoDoAlcance } from '../src/escala/alcance-de-escalas.ts';
+import { bancoDeTeste, inserir } from './banco-teste.ts';
+
+// 6.95, Task 1: quais unidades a competência Escalas da unidade alcança. Árvore: a Divisão (DivOp) com a 1ª SB embaixo; a DA ao lado, com uma seção dentro.
+let banco: Banco;
+let divisao: string;
+let sb1: string;
+let da: string;
+let secaoDaDa: string;
+let outra: string;
+
+const idDe = async (sigla: string) => (await banco.query<{ id: string }>('select id from unidade where sigla = $1', [sigla])).rows[0]!.id;
+
+beforeAll(async () => {
+  banco = await bancoDeTeste();
+  [divisao, sb1, da, outra] = [await idDe('DivOp'), await idDe('1ª SB'), await idDe('DA'), await idDe('2ª SB')];
+  await banco.query('update unidade set mae_id = $2 where id = $1', [sb1, divisao]);
+  secaoDaDa = await inserir(banco, 'unidade', { mae_id: da, sigla: 'SPT', nome: 'Seção de Teste', tipo: 'secao', desde: '2026-01-01' });
+});
+afterAll(async () => {
+  await banco.fechar();
+});
+
+const competencia = (d: { unidade: string; alcance: string; assunto?: string; abaixo?: boolean; desde?: string; ate?: string | null }) =>
+  inserir(banco, 'competencia', { unidade_id: d.unidade, assunto: d.assunto ?? 'escalas', alcance_unidade_id: d.alcance, inclui_abaixo: d.abaixo ?? true, desde: d.desde ?? '2026-01-01', ate: d.ate ?? null });
+const apagar = () => banco.query('delete from competencia');
+const dezembro = () => alcancesDeEscalas(banco, sb1, '2026-12-01', '2026-12-31');
+
+describe('o alcance de Escalas', () => {
+  it('a competência da unidade de cima vale para a de baixo', async () => {
+    await apagar();
+    await competencia({ unidade: divisao, alcance: da });
+    expect(await dezembro()).toEqual([{ unidadeId: da, sigla: 'DA', incluiAbaixo: true, desde: '2026-01-01', ate: null }]);
+    // a competência de uma unidade de baixo ou ao lado não sobe nem passa para o lado
+    expect(await alcancesDeEscalas(banco, outra, '2026-12-01', '2026-12-31')).toEqual([]);
+  });
+
+  it('competência de Pecúlio não conta', async () => {
+    await apagar();
+    await competencia({ unidade: divisao, alcance: da, assunto: 'peculio' });
+    expect(await dezembro()).toEqual([]);
+  });
+
+  it('competência fora do período não conta', async () => {
+    await apagar();
+    await competencia({ unidade: divisao, alcance: da, ate: '2026-11-30' });
+    await competencia({ unidade: sb1, alcance: outra, desde: '2027-01-01' });
+    expect(await dezembro()).toEqual([]);
+  });
+
+  it('duas competências com o mesmo alcance viram um item, com as de baixo somadas e o período que cobre as duas; a ordem é pela sigla', async () => {
+    await apagar();
+    await competencia({ unidade: sb1, alcance: da, abaixo: false, desde: '2026-02-01', ate: '2026-12-10' });
+    await competencia({ unidade: divisao, alcance: da, abaixo: true, desde: '2026-01-01', ate: '2026-12-31' });
+    await competencia({ unidade: sb1, alcance: outra, abaixo: false });
+    expect(await dezembro()).toEqual([
+      { unidadeId: outra, sigla: '2ª SB', incluiAbaixo: false, desde: '2026-01-01', ate: null },
+      { unidadeId: da, sigla: 'DA', incluiAbaixo: true, desde: '2026-01-01', ate: '2026-12-31' },
+    ]);
+  });
+
+  it('noAlcance diz se a unidade está num alcance: a própria sempre, as de baixo só quando inclui', async () => {
+    const dentro = async (unidade: string, abaixo: boolean) =>
+      (await banco.query<{ ok: boolean }>(`select ${noAlcance('$1::uuid', 2, 3)} as ok`, [unidade, [da], [abaixo]])).rows[0]!.ok;
+    expect(await dentro(da, false)).toBe(true);
+    expect(await dentro(secaoDaDa, false)).toBe(false);
+    expect(await dentro(secaoDaDa, true)).toBe(true);
+    expect(await dentro(sb1, true)).toBe(false);
+  });
+
+  it('nome do grupo', () => {
+    expect(nomeDoGrupoDoAlcance('DA')).toBe('Efetivo da DA');
+    expect(nomeDoGrupoDoAlcance('2º GB')).toBe('Efetivo do 2º GB');
+  });
+});

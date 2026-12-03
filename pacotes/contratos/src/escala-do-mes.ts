@@ -146,6 +146,8 @@ export type Candidato = {
   matricula: string;
   equipe: string | null;
   jornada: 'pronto' | 'adm';
+  /** só em quem é do alcance da competência Escalas (6.95): a sigla da lotação dele */
+  unidade?: string;
   /** só no militar do Adm: a cota de saldo do mês, a barra na frente da matrícula */
   saldos?: SaldosDoMes;
   /** a pré-escala o pôs no turno sem guarnição (6.40): escolhê-lo para a vaga MOVE a alocação dele (`alocacaoId`) para ela, em vez de criar outra */

@@ -109,6 +109,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
         >
           <span className="text-xs text-apagado">{c.posto}</span>
           <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
+          {c.unidade && <span className="text-xs font-semibold text-apagado">{c.unidade}</span>}
           <span className="flex items-center gap-1.5 text-xs text-apagado">
             {c.saldos && <CotaDeSaldo feitos={c.saldos.feitos} total={c.saldos.total} />}
             {c.matricula}
@@ -215,6 +216,7 @@ function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver }: { c: CandidatoEmC
       <Placa
         patente={c.posto} nome={c.nomeGuerra} matricula={c.matricula} estado="choque" choque={frase}
         antesDaMatricula={c.saldos ? <CotaDeSaldo feitos={c.saldos.feitos} total={c.saldos.total} /> : undefined}
+        extra={c.unidade ? <span className="text-xs font-semibold text-apagado">{c.unidade}</span> : undefined}
       />
       {ch.podeResolver && (
         <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`${botao}: ${c.posto} ${c.nomeGuerra}`} onClick={() => aoResolver(s)} className="justify-self-start">

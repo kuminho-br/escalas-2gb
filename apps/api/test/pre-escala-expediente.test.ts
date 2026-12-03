@@ -149,3 +149,62 @@ describe('o expediente do Adm na pré-escala (6.40)', () => {
     expect(novas.every((n) => n.servicoId === p)).toBe(true);
   });
 });
+
+// 6.95 (decisão do usuário de 3/12): o expediente do Adm do alcance fica com quem tem a competência Escalas, quando a unidade da lotação dele não tem pré-escala própria
+describe('o expediente do Adm do alcance (6.95)', () => {
+  let competencias: string[] = [];
+  let sb2: string;
+  const noMes = async () => (await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao)).novas;
+  const diasDe = (novas: Awaited<ReturnType<typeof noMes>>, nome: string) => expedientes(novas).filter((n) => n.militarId === militar[nome]).map((n) => n.data);
+  beforeAll(async () => {
+    const idDe = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1 and mae_id = $2', [sigla, api.ids.gb])).rows[0]!.id;
+    const da = await idDe('DA');
+    sb2 = await idDe('2ª SB');
+    for (const alcance of [da, sb2]) competencias.push(await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: alcance, desde: '2026-01-01' }));
+    await adm('ADMDA', { unidade: da });
+    // o da unidade, novo: o ADM1 já ficou com o expediente do mês gravado acima
+    await adm('ADMNOVO', {});
+    await adm('ADM2SB', { unidade: sb2 });
+    await api.pedir('admin', 'POST', `/api/unidades/${sb2}/escalas`, { nome: 'Ordinário 2ª SB (6.95)' });
+  });
+  afterAll(async () => {
+    await api.banco.query('delete from competencia where id = any($1::uuid[])', [competencias]);
+    competencias = [];
+  });
+
+  it('o expediente do Adm do alcance sai na pré-escala de quem tem a competência', async () => {
+    const { novas, previa } = await planejarPreEscala(api.banco, escala, mes, alfa, api.ids.secao);
+    const dele = diasDe(novas, 'ADMDA');
+    expect(dele).toContain(uteis[0]);
+    expect(dele).not.toContain(fimDeSemana[0]);
+    expect(dele).not.toContain(diaDoFeriado);
+    expect(previa.entramNoExpediente).toBe(expedientes(novas).length);
+  });
+
+  it('quem tem pré-escala própria não ganha expediente de fora; o da unidade recebe como antes', async () => {
+    const novas = await noMes();
+    expect(diasDe(novas, 'ADM2SB')).toEqual([]);
+    expect(diasDe(novas, 'ADMNOVO')).toContain(uteis[0]);
+  });
+
+  it('o expediente já lançado não repete', async () => {
+    // o expediente de outra unidade é o serviço Expediente dela (o banco não aceita o desta unidade lá)
+    const deLa = await inserir(api.banco, 'servico', { unidade_id: sb2, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' });
+    const turnoDeLa = await inserir(api.banco, 'turno', { servico_id: deLa, letra: 'A', inicio: '08:00', fim: '16:00' });
+    await inserir(api.banco, 'alocacao', { militar_id: militar.ADMDA, escala_id: null, unidade_id: sb2, servico_id: deLa, turno_id: turnoDeLa, data: uteis[0], origem: 'pre_escala' });
+    const dele = diasDe(await noMes(), 'ADMDA');
+    expect(dele).not.toContain(uteis[0]);
+    expect(dele).toContain(uteis[1]);
+  });
+
+  it('o dia que a competência não cobre fica sem expediente', async () => {
+    await api.banco.query('update competencia set ate = $2::date where id = $1', [competencias[0], `${mes}-15`]);
+    try {
+      const dele = diasDe(await noMes(), 'ADMDA');
+      expect(dele.length).toBeGreaterThan(0);
+      expect(dele.every((d) => d <= `${mes}-15`)).toBe(true);
+    } finally {
+      await api.banco.query('update competencia set ate = null where id = $1', [competencias[0]]);
+    }
+  });
+});

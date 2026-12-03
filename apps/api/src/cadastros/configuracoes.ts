@@ -76,6 +76,21 @@ const SELECT_PARAMETROS = `select p.chave, to_char(p.vigencia_desde, 'YYYY-MM') 
 const linhaEmVigor = (daChave: LinhaParam[], mes: string) =>
   daChave.filter((l) => l.vigencia <= mes).sort((a, b) => b.nivel - a.nivel || (a.vigencia < b.vigencia ? 1 : -1))[0];
 
+/** `parametroEmVigor` de várias unidades numa leitura só (o alcance traz militares de muitas, 6.95). */
+export async function parametroEmVigorDasUnidades(c: Consulta, unidadeIds: string[], chave: string, mes: string): Promise<Map<string, ValorParametro>> {
+  const def = defDoSistema(chave);
+  const { rows } = await c.query<LinhaParam & { unidade: string }>(
+    `select u.id as unidade, p.chave, to_char(p.vigencia_desde, 'YYYY-MM') as vigencia, p.valor, p.norma_referencia, a.sigla, nlevel(a.caminho) as nivel, a.id = u.id as propria
+       from unidade u join unidade a on a.caminho @> u.caminho join parametro p on p.unidade_id = a.id
+      where u.id = any($1::uuid[]) and p.chave = $2`,
+    [unidadeIds, chave],
+  );
+  return new Map(unidadeIds.map((u) => {
+    const v = linhaEmVigor(rows.filter((r) => r.unidade === u), mes);
+    return [u, (v ? v.valor : def?.padrao) as ValorParametro] as const;
+  }));
+}
+
 /** O valor de um parâmetro numa unidade e mês: o próprio ou o herdado do nível de cima, ou o padrão do sistema. */
 export async function parametroEmVigor(c: Consulta, unidadeId: string, chave: string, mes: string): Promise<ValorParametro> {
   const def = defDoSistema(chave);

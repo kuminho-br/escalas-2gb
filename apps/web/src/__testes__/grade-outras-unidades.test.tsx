@@ -1,6 +1,7 @@
 import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, PainelDoDia } from 'contratos';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { CelulaDaGrade } from '@/componentes/grade/CelulaDaGrade';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
@@ -22,8 +23,9 @@ const DUPLO = linha('DUPLO', { dias: { [DIA]: [DE_FORA] } });
 const TRAZ = linha('TRAZ', { foraDoVinculo: DIAS.filter((d) => d.data > `${MES}-12`).map((d) => d.data) });
 // MISTO: o vínculo acabou no dia 12; no dia 20 só tem serviço de outra unidade, e no dia 21 tem um serviço desta unidade (e um de fora)
 const MISTO = linha('MISTO', { dias: { [`${MES}-20`]: [DE_FORA], [`${MES}-21`]: [AQUI, DE_FORA] }, foraDoVinculo: DIAS.filter((d) => d.data > `${MES}-12`).map((d) => d.data) });
-const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'outras', nome: 'Outras seções', linhas: [DUPLO, TRAZ, MISTO] }] };
+const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'outras', nome: 'Externos', linhas: [DUPLO, TRAZ, MISTO] }] };
 const painelDe = (extra: Partial<PainelDoDia> = {}): PainelDoDia => ({
+  semLancar: null,
   militar: { militarId: 'm-DUPLO', posto: 'SD', nomeGuerra: 'DUPLO', matricula: '100001-1', equipe: null, jornada: 'pronto', cnh: [], voluntarioJes: false },
   data: DIA, unidadeDeOrigem: '6ª SB / 2º GB', afastamento: null, disponibilidade: [],
   servicos: [{ alocacaoId: 'a-fora', escalaId: 'e-3', escala: 'Ordinário', servico: DA_3, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: null, funcao: null, acumulaCom: [], deOutraUnidade: { unidadeSigla: '3ª SB' } }],
@@ -94,31 +96,27 @@ describe('grade geral: o serviço de outra unidade', () => {
   });
 });
 
+// 6.95 (item 123.1): o dia fora do vínculo abre como os outros; quem diz que não lança é o painel
 describe('grade geral: o trazido de outra unidade', () => {
-  it('os dias fora do vínculo ficam travados; os de dentro, não', async () => {
+  it('dia fora do vínculo abre o painel: sem hachura, sem dica e clicável', async () => {
     api();
     abrir(`/grade?mes=${MES}`);
-    const travada = await screen.findByRole('button', { name: /^SD TRAZ, dia 20: sem serviço/ });
-    await waitFor(() => expect(travada).toHaveAttribute('aria-disabled', 'true'));
-    expect(travada).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.');
-    expect(screen.getByRole('button', { name: /^SD TRAZ, dia 5: sem serviço/ })).not.toHaveAttribute('aria-disabled');
-  });
-});
-
-// 6.99: o dia fora do vínculo só trava quando não há nenhum serviço DESTA unidade nele; o serviço de outra unidade sozinho não destrava
-describe('grade geral: o dia fora do vínculo com serviço (6.99)', () => {
-  it('o dia fora do vínculo só com o serviço de outra unidade fica travado', async () => {
-    api();
-    abrir(`/grade?mes=${MES}`);
-    const celula = await screen.findByRole('button', { name: /^SD MISTO, dia 20: Escalado em outra unidade: Pronto A \(3ª SB\)/ });
-    await waitFor(() => expect(celula).toHaveAttribute('aria-disabled', 'true'));
-    expect(celula).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.');
-  });
-
-  it('o dia fora do vínculo com um serviço desta unidade continua clicável', async () => {
-    api();
-    abrir(`/grade?mes=${MES}`);
-    const celula = await screen.findByRole('button', { name: /^SD MISTO, dia 21: Pronto A, Escalado em outra unidade/ });
+    const celula = await screen.findByRole('button', { name: 'SD TRAZ, dia 20: sem serviço' });
+    expect(celula).toHaveAttribute('data-fora-do-vinculo');
     expect(celula).not.toHaveAttribute('aria-disabled');
+    expect(celula).not.toHaveAttribute('title');
+    expect(celula).not.toHaveClass('lote-travada');
+    const aoEscolher = vi.fn();
+    render(<CelulaDaGrade linha={TRAZ} dia={25} data={`${MES}-25`} blocos={[]} choque={false} escolhida={false} aoEscolher={aoEscolher} foraDoVinculo />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'SD TRAZ, dia 25: sem serviço' }).at(-1)!);
+    expect(aoEscolher).toHaveBeenCalledOnce();
+  });
+
+  it('o dia fora do vínculo só com o serviço de outra unidade também abre', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const celula = await screen.findByRole('button', { name: 'SD MISTO, dia 20: Escalado em outra unidade: Pronto A (3ª SB)' });
+    expect(celula).not.toHaveAttribute('aria-disabled');
+    expect(celula).not.toHaveAttribute('title');
   });
 });

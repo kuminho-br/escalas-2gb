@@ -5,6 +5,8 @@ import { CADASTRO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
+import { hojeRecife } from '../datas.ts';
+import { buscarNaGrade } from './busca.ts';
 import { montarPainelDoDia } from './dia.ts';
 import { montarGradeDoMes } from './grade.ts';
 
@@ -19,6 +21,16 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     return c.json(await montarGradeDoMes(dep.banco, u, mes));
+  });
+
+  /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.95): só para ler. */
+  r.get('/unidades/:u/grade/:mes/busca', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDaEscala(c, u);
+    if (negado) return negado;
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    return c.json(await buscarNaGrade(dep.banco, u, mes, c.req.query('texto') ?? '', hojeRecife()));
   });
 
   /** O dia de um militar na grade: serviços, choques e onde ele pode entrar ("Adicionar serviço neste dia"). */

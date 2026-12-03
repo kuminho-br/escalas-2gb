@@ -24,6 +24,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
 import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
+import { noAlcanceNoDia } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
 
@@ -38,12 +39,17 @@ export type VagaConsultada = { escalaId: string; /** 6.98.4: a unidade do mês (
 export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
 
-/** `externo`: veio de outra unidade pelo vínculo (6.33); só é candidato nos serviços extras (PJES e Diária) lançados à mão (6.36, 6.64), e a pré-escala e as distribuições automáticas nunca o põem. */
+/**
+ * De onde o militar vem: lotado na unidade; no alcance da competência Escalas dela (6.95), que entra em qualquer serviço; ou trazido pelo vínculo (6.33), só nos serviços extras (PJES e Diária)
+ * lançados à mão (6.36, 6.64), e a pré-escala e as distribuições automáticas nunca o põem.
+ */
+export type OrigemDoCandidato = 'unidade' | 'alcance' | 'externo';
+/** `externo`: o mesmo que `origem === 'externo'`. */
 /** O que choca com o militar num turno: as alocações dele que se sobrepõem e se o expediente também (6.38). */
 /** `expedienteLancado`: o expediente que a pré-escala lançou (sem escala) está entre o que choca; só um serviço que tira do expediente o tira (6.40). */
 export type Conflito = { alocacoes: AlocacaoDaJanela[]; expediente: boolean; expedienteLancado?: AlocacaoDaJanela };
 export type Avaliado = {
-  externo: boolean; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
+  externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
   antig: number | null; postoOrdem: number; cnh: string[]; lotacaoUnidadeId: string;
   /** a alocação que a pré-escala pôs neste turno sem guarnição (6.40) e o turno dela */
   noTurno?: { alocacaoId: string; turnoId: string };
@@ -60,8 +66,13 @@ export const SEM_VOLUNTARIADO = 'Não marcou voluntariado neste horário';
 
 import { ehOficial, MOTIVO_OFICIAL } from './quadros-da-escala.ts';
 
-/** Avalia, para uma faixa e um dia, cada militar lotado na seção: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno. */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+const PESO_DA_ORIGEM: Record<OrigemDoCandidato, number> = { unidade: 0, alcance: 1, externo: 2 };
+
+/**
+ * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
+ * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade).
+ */
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
@@ -72,17 +83,17 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     )
   ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira }));
 
-  // quem tem lotação na seção em algum momento do mês da vaga (ou só o militar pedido)
-  // (uma consulta só, com os externos em `union all`: o painel do dia conta as consultas)
+  // quem tem lotação na seção ou no alcance dela (6.95, o que vale no dia da vaga) em algum momento do mês da vaga (ou só o militar pedido)
+  // (uma consulta só, com o alcance e os externos em `union all`: o painel do dia conta as consultas)
   // os externos: militares de outra unidade que o gestor trouxe (vinculo_externo) e cujo vínculo vale em algum dia do mês da vaga. Os dados dele (jornada, situação,
   // quadro) são do período de rastreio que vale no dia, na lotação dele; a equipe é a Externa do cadastro (a única, da corporação, 6.64); `lotado_no_dia` é o vínculo cobrir o dia
   const pool = (
     await c.query<{
       id: string; matricula: string; nome_guerra: string; ativo: boolean; situacao: string; motorista: boolean; cnh: string[]; voluntario_jes: boolean; posto: string; posto_ordem: number; antiguidade: number | null;
-      jornada: 'pronto' | 'adm'; equipe: string | null; lotado_no_dia: boolean; quadro: string | null; externo: boolean; lotacao_unidade: string;
+      jornada: 'pronto' | 'adm'; equipe: string | null; lotado_no_dia: boolean; quadro: string | null; origem: OrigemDoCandidato; lotacao_unidade: string; lotacao_sigla: string | null;
     }>(
       `select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
-              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, false as externo, l.unidade_id as lotacao_unidade
+              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'unidade' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id = $1
          left join equipe e on e.id = l.equipe_id
@@ -92,8 +103,21 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           and l.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
        union all
+       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
+              (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'alcance' as origem, l.unidade_id as lotacao_unidade, un.sigla as lotacao_sigla
+         from militar m join posto_grad p on p.id = m.posto_grad_id
+         join rastreio l on l.militar_id = m.id and l.unidade_id <> $1
+         join unidade un on un.id = l.unidade_id
+         left join equipe e on e.id = l.equipe_id
+         join situacao_militar sm on sm.id = l.situacao_id
+         left join quadro q on q.id = l.quadro_id
+        where not $4::boolean and ($3::uuid is null or m.id = $3)
+          and l.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
+          and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
+          and ${noAlcanceNoDia('l.unidade_id', 1, 2)}
+       union all
        select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,
-              l.jornada, (select ex.nome from equipe ex where ex.tipo = 'externa' limit 1) as equipe, q.sigla as quadro, (ve.desde <= $2::date and (ve.ate is null or ve.ate >= $2::date)) as lotado_no_dia, true as externo, l.unidade_id as lotacao_unidade
+              l.jornada, (select ex.nome from equipe ex where ex.tipo = 'externa' limit 1) as equipe, q.sigla as quadro, (ve.desde <= $2::date and (ve.ate is null or ve.ate >= $2::date)) as lotado_no_dia, 'externo' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
          from vinculo_externo ve
          join militar m on m.id = ve.militar_id join posto_grad p on p.id = m.posto_grad_id
          join lateral (select r.* from rastreio r where r.militar_id = m.id
@@ -103,12 +127,16 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         where ve.unidade_id = $1 and ($3::uuid is null or m.id = $3)
           and ve.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
           and (ve.ate is null or ve.ate >= date_trunc('month', $2::date)::date)`,
-      [unidadeId, v.data, somenteMilitar ?? null],
+      [unidadeId, v.data, somenteMilitar ?? null, !!opcoes.soDaUnidade],
     )
   ).rows;
-  // um militar com duas lotações no mês vale pela que cobre o dia
+  // um militar com duas linhas (duas lotações no mês, ou lotado e trazido) vale pela que cobre o dia e, entre elas, a unidade antes do alcance e o alcance antes do vínculo (quem está no alcance não é externo)
+  const peso = (m: (typeof pool)[number]) => (m.lotado_no_dia ? 0 : 3) + PESO_DA_ORIGEM[m.origem];
   const porMilitar = new Map<string, (typeof pool)[number]>();
-  for (const m of pool) if (!porMilitar.has(m.id) || m.lotado_no_dia) porMilitar.set(m.id, m);
+  for (const m of pool) {
+    const ja = porMilitar.get(m.id);
+    if (!ja || peso(m) < peso(ja)) porMilitar.set(m.id, m);
+  }
   // as telas de praças só pegam o QBMG e quem está sem quadro, pelo quadro do período que vale no dia; o militar pedido pelo id passa (e recebe o motivo)
   const militares = [...porMilitar.values()].filter((m) => somenteMilitar !== undefined || !ehOficial(m.quadro));
   const ids = militares.map((m) => m.id);
@@ -145,9 +173,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   }
 
   const avaliados = militares.map((m): Avaliado => {
-    const base = { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.equipe, jornada: m.jornada };
+    const base = { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.equipe, jornada: m.jornada, ...(m.origem === 'alcance' ? { unidade: m.lotacao_sigla! } : {}) };
+    const externo = m.origem === 'externo';
     let noTurno: AlocacaoDaJanela | undefined;
-    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ externo: m.externo, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), lotacaoUnidadeId: m.lotacao_unidade, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
+    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), lotacaoUnidadeId: m.lotacao_unidade, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
     if (!m.lotado_no_dia) return pronto(NAO_LOTADO);
     if (ehOficial(m.quadro)) return pronto(MOTIVO_OFICIAL);
     if (!m.ativo) return pronto(m.situacao);
@@ -169,7 +198,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         let motivo: string | null = null;
         let conflito: Conflito | undefined;
         // o externo (6.36) é candidato nos serviços extras (PJES e Diária) lançados à mão, com as regras de todos; no ordinário (Pronto, Saldo, Expediente) nunca (6.64, o filtro é por `servico.tipo`)
-        if (m.externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
+        if (externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
         // RN-03: o Saldo é do Adm (a regra e a frase são do motor; aqui sem o código da regra)
         else if (violacoesSaldo([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = 'Saldo só para militar do ADM';
         else if ((turno.tipo === 'pjes' || exigeVoluntarioJes(turno.nome)) && !m.voluntario_jes) motivo = 'Não é voluntário JES';
@@ -183,7 +212,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           else if (violacoesDiariaUnica([...existentes, { mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }], { tipos }).some((x) => x.chave === chaveAloc({ mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }))) motivo = 'Já tem uma diária neste dia';
           // por último: só o voluntariado pode ser contornado pelo escalante (com a flexibilidade do gestor já aplicada)
           // (o externo não marca voluntariado: quem o gestor trouxe já veio para isso)
-          else if (turno.tipo !== 'ordinario' && !m.externo && !turnoCoberto((dia) => unirFaixas(disponibilidade.get(`${m.id}|${dia}`) ?? []), v.data, turno.inicio, turno.fim, flexibilidadeMin)) motivo = SEM_VOLUNTARIADO;
+          else if (turno.tipo !== 'ordinario' && !externo && !turnoCoberto((dia) => unirFaixas(disponibilidade.get(`${m.id}|${dia}`) ?? []), v.data, turno.inicio, turno.fim, flexibilidadeMin)) motivo = SEM_VOLUNTARIADO;
         }
         return { turno, motivo, ...(conflito ? { conflito } : {}) };
       }),
@@ -270,13 +299,14 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   return lista.sort((x, y) => porAntiguidade(x.a, y.a));
 }
 
-/** Os que podem ocupar a vaga (Pronto antes do Adm, depois por posto e antiguidade), os que podem acumulá-la e quantos ficaram de fora, por motivo. */
+/** Os que podem ocupar a vaga (a própria unidade antes do alcance, o Pronto antes do Adm, depois por posto e antiguidade), os que podem acumulá-la e quantos ficaram de fora, por motivo. */
 export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }): Promise<Candidatos> {
   const { avaliados } = await avaliarFaixa(c, v);
   const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados) : [];
   const idsAcumulando = new Set(acumulando.map((x) => x.a.candidato.militarId));
-  // quem já está no turno sem guarnição vem primeiro (6.40); depois o Pronto antes do Adm, por posto e antiguidade
-  const ordem = (x: Avaliado, y: Avaliado) => Number(!!y.noTurno) - Number(!!x.noTurno) || Number(x.candidato.jornada === 'adm') - Number(y.candidato.jornada === 'adm') || porAntiguidade(x, y);
+  // quem já está no turno sem guarnição vem primeiro (6.40); depois a própria unidade (e os trazidos) antes do alcance (6.95), o Pronto antes do Adm, por posto e antiguidade
+  const ordem = (x: Avaliado, y: Avaliado) =>
+    Number(!!y.noTurno) - Number(!!x.noTurno) || Number(x.origem === 'alcance') - Number(y.origem === 'alcance') || Number(x.candidato.jornada === 'adm') - Number(y.candidato.jornada === 'adm') || porAntiguidade(x, y);
   const comServicos = (a: Avaliado, motivo: string | null): Candidato => ({
     ...a.candidato,
     ...(a.noTurno ? { noTurno: { alocacaoId: a.noTurno.alocacaoId } } : {}),
@@ -297,7 +327,8 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
     (a) => a.militarMotivo === null && motivoFinal(a) !== null && !semVoluntariadoIds.has(a.candidato.militarId) && !idsAcumulando.has(a.candidato.militarId) && a.porTurno.some((t) => t.conflito),
   );
   const idsEmChoque = new Set(emChoqueAvaliados.map((a) => a.candidato.militarId));
-  const emChoque = await Promise.all(emChoqueAvaliados.sort(ordem).map((a) => comChoque(c, v, a, quem)));
+  const lembrada = comMemoria(c);
+  const emChoque = await Promise.all(emChoqueAvaliados.sort(ordem).map((a) => comChoque(lembrada, v, a, quem)));
   const contagem = new Map<string, number>();
   for (const a of avaliados) {
     if (idsAcumulando.has(a.candidato.militarId) || idsEmChoque.has(a.candidato.militarId)) continue; // quem pode acumular ou está em choque aparece nas outras listas, não como "de fora"
@@ -317,6 +348,23 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   return { aptos, emChoque, semVoluntariado, fora, acumular };
 }
 
+/**
+ * A consulta que lembra o que já perguntou, só para leituras: na lista em choque, a pergunta "pode tirar de lá?" se repete por militar da mesma unidade (o alcance traz dezenas, 6.95) e vai ao banco
+ * uma vez só.
+ */
+function comMemoria(c: Consulta): Consulta {
+  const feitas = new Map<string, Promise<{ rows: unknown[] }>>();
+  return {
+    exec: (sql) => c.exec(sql),
+    query: <T>(sql: string, params?: unknown[]) => {
+      const chave = JSON.stringify([sql, params ?? []]);
+      const ja = feitas.get(chave) ?? c.query(sql, params);
+      feitas.set(chave, ja);
+      return ja as Promise<{ rows: T[] }>;
+    },
+  };
+}
+
 /** O militar em choque, com o choque de cada turno em que ele acontece e se quem pede pode resolvê-lo. */
 async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { usuarioId: string; hoje: string }): Promise<CandidatoEmChoque> {
   const unidadeDaEscala = v.unidadeId;
@@ -330,11 +378,21 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
       const unico = alocacoes.length === 1 && !expediente;
       choque = { tipo: 'alocacao', alocacaoId: l.id, servico: l.servicoNome, data: l.data, inicio: l.inicio, fim: l.fim, escala: l.escala, unidadeSigla: l.unidadeSigla, podeResolver: unico && !!quem && (await podeTirarDe(c, quem, l, unidadeDaEscala)) };
     } else {
-      choque = { tipo: 'expediente', data: v.data, podeResolver: t.turno.tira && !!quem && (await temPapel(c, quem.usuarioId, a.lotacaoUnidadeId, CADASTRO, quem.hoje)) };
+      choque = { tipo: 'expediente', data: v.data, podeResolver: t.turno.tira && !!quem && (await podeTirarDoExpediente(c, quem, a.lotacaoUnidadeId, t.conflito!.expedienteLancado?.unidadeId)) };
     }
     servicos.push({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, choque });
   }
   return { ...a.candidato, servicos };
+}
+
+/**
+ * Quem pode tirar o militar do expediente (6.38): quem tem nível de acesso na lotação dele ou na unidade que lançou o expediente (6.95: o do Adm do alcance é lançado por quem tem a competência,
+ * e ela já podia tirá-lo pelo painel).
+ */
+export async function podeTirarDoExpediente(c: Consulta, quem: { usuarioId: string; hoje: string }, lotacaoUnidadeId: string, lancadoEm: string | undefined): Promise<boolean> {
+  // a que lançou primeiro: é quase sempre a mesma para todos (a de quem escala aqui), e a pergunta fica uma só mesmo com o alcance em muitas unidades
+  if (lancadoEm && (await temPapel(c, quem.usuarioId, lancadoEm, CADASTRO, quem.hoje))) return true;
+  return temPapel(c, quem.usuarioId, lotacaoUnidadeId, CADASTRO, quem.hoje);
 }
 
 /**

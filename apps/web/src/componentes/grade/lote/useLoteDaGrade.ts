@@ -10,7 +10,7 @@ import { consultaServicos } from '@/api/servicos';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import type { CamposDoLote } from './FaixaDoLote';
 import type { Plaquinha } from './MenuDeVagas';
-import type { EstadoDaCelulaDoLote, ItemDoHistorico, LoteNaTabela } from './lote';
+import { MOTIVO_FORA_DO_VINCULO, type EstadoDaCelulaDoLote, type ItemDoHistorico, type LoteNaTabela } from './lote';
 
 type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
 const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem função' };
@@ -243,15 +243,19 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
   const estadoDaCelula = (linha: LinhaDaGrade, data: string, blocos: BlocoDaGrade[]): EstadoDaCelulaDoLote => {
     const chave = chaveDa(linha.militarId, data);
     const ocupada = pendentes.current.has(chave) || pendentes.current.has(`${chave}|remover`);
+    // o dia fora do vínculo sem serviço desta unidade (6.95, 6.99): no lote, travado com o motivo
+    const foraDoVinculo = !!linha.foraDoVinculo?.includes(data) && blocos.length === 0;
     if (config.modo === 'remover') {
       // acendem só os serviços daquele serviço e turno (o resto apaga); com "Qualquer serviço", todos
       const acesos = new Set(blocos.filter((b) => !removidas.has(b.alocacaoId) && (config.qualquer || (b.servico.id === atual?.servicoId && b.letra === turno?.letra))).map((b) => b.alocacaoId));
       if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos };
       if (feitasDoRemover.has(chave) && acesos.size === 0) return { tipo: 'feita', motivo: null, ocupada, acesos };
+      if (foraDoVinculo) return { tipo: 'travada', motivo: MOTIVO_FORA_DO_VINCULO, ocupada, acesos };
       return acesos.size > 0 ? { tipo: 'alvo', motivo: null, ocupada, acesos } : { tipo: 'apagada', motivo: null, ocupada, acesos };
     }
     if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos: null };
     if (feitasDoEscalar.has(chave)) return { tipo: 'feita', motivo: null, ocupada, acesos: null };
+    if (foraDoVinculo) return { tipo: 'travada', motivo: MOTIVO_FORA_DO_VINCULO, ocupada, acesos: null };
     if (!mapa.data) return { tipo: 'travada', motivo: 'Buscando o mapa do lote…', ocupada, acesos: null };
     const motivo = travadas.get(`${chave}|${turno?.id}`) ?? (porChave.has(chave) ? porChave.get(chave)! : 'Este militar não está no lote.');
     return motivo === null ? { tipo: 'livre', motivo: null, ocupada, acesos: null } : { tipo: 'travada', motivo, ocupada, acesos: null };

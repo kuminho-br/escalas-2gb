@@ -108,6 +108,22 @@ describe('o lote na Grade (6.84)', () => {
     expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
   });
 
+  // 6.95: o dia fora do vínculo só trava no lote (a célula abre normal fora dele), com o motivo, mesmo que o mapa o dê como livre
+  it('no lote, dia fora do vínculo fica travado com o motivo; com serviço desta unidade, não', async () => {
+    const g = gradeCom();
+    g.grupos[0]!.linhas[0] = { ...g.grupos[0]!.linhas[0]!, dias: { [dia(6)]: [bloco('a-aqui', PRONTO)] }, foraDoVinculo: [dia(5), dia(6)] };
+    const f = api({}, g);
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    await livre('ANDRADE', 6);
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'travada'));
+    expect(c).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.');
+    await userEvent.click(c);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fora do período em que este militar está nesta unidade.');
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
+  });
+
   it('na terceira escalada a cota acaba e as livres travam, sem recarregar', async () => {
     const FRASE = 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.';
     const f = api();

@@ -1,4 +1,7 @@
-import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+import { MSG_FORA_DO_VINCULO, type BlocoDaGrade, type LinhaDaGrade } from 'contratos';
+
+/** No lote, o dia fora do vínculo (6.95) sem serviço desta unidade trava com este motivo; fora do lote, a célula abre como as outras. */
+export const MOTIVO_FORA_DO_VINCULO = MSG_FORA_DO_VINCULO;
 
 /** O que a tabela da Grade precisa do lote (6.84) para desenhar e tratar cada célula. */
 export type EstadoDaCelulaDoLote = {

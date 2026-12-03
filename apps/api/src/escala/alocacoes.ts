@@ -8,7 +8,7 @@ import { fraseDoDesfazerSemCota, recusaDaCota } from '../cadastros/cota-do-servi
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
-import { avaliarFaixa, motivoDeFora, podeTirarDe, SEM_VOLUNTARIADO } from './elegibilidade.ts';
+import { avaliarFaixa, motivoDeFora, podeTirarDe, podeTirarDoExpediente, SEM_VOLUNTARIADO } from './elegibilidade.ts';
 
 /** A frase de quando o militar já está escalado naquele serviço e turno (o "Desfazer" da desativação a reconhece). */
 export const JA_ESCALADO_NO_TURNO = 'Este militar já está escalado neste turno.';
@@ -381,11 +381,11 @@ export async function escalarResolvendo(
 
   if ('expediente' in resolver) {
     const lotacao = (await tx.query<{ unidade_id: string }>('select unidade_id from rastreio where militar_id = $1 and desde <= $2::date and (ate is null or ate >= $2::date) limit 1', [d.militarId, d.data])).rows[0];
-    // o pedido só muda o que acontece quando o serviço pode tirar do expediente; o motivo "De expediente" de quem não pode continua valendo
-    if (turnoDaVaga.tira && lotacao && !(await temPapel(tx, usuarioId, lotacao.unidade_id, CADASTRO, hoje))) throw new Proibida(MSG_SEM_PODER_NA_LOTACAO);
     // o expediente que a pré-escala lançou (6.40) sai antes, pela remoção devolvível (6.71: ele é o único expediente que existe)
-    let remocaoId: string | null = null;
     const lancado = turnoDaVaga.tira ? (await doTurno())?.conflito?.expedienteLancado : undefined;
+    // o pedido só muda o que acontece quando o serviço pode tirar do expediente; o motivo "De expediente" de quem não pode continua valendo
+    if (turnoDaVaga.tira && lotacao && !(await podeTirarDoExpediente(tx, { usuarioId, hoje }, lotacao.unidade_id, lancado?.unidadeId))) throw new Proibida(MSG_SEM_PODER_NA_LOTACAO);
+    let remocaoId: string | null = null;
     if (lancado) remocaoId = (await remover(tx, lancado.id, usuarioId)).remocaoId;
     const mes = await escalar(tx, escalaId, d, unidadeId, { tirarDoExpediente: true });
     return { mes, desfazer: { alocacaoId: await novaAlocacao(), remocaoId } };

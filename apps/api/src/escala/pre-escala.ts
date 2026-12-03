@@ -5,6 +5,7 @@ import { mesParaData, type PreviaDaPreEscala } from 'contratos';
 import { rotuloDoCiclo, detectarEquipeInicial, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
+import { alcancesQueCobrem, competenciasDeEscalas, noAlcance } from './alcance-de-escalas.ts';
 import { avaliarFaixa, porAntiguidade, type Avaliado } from './elegibilidade.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
@@ -212,7 +213,8 @@ export async function planejarPreEscala(
     const daEquipe = equipes.find((e) => cicloDaEquipe(e) === equipeDoDia(cicloDoDia1, i, tamanho));
     if (!daEquipe) continue;
     for (const t of turnosDoPronto) {
-      const { avaliados } = await avaliarFaixa(c, { escalaId, unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null });
+      // só a própria unidade: o Pronto segue as equipes dela, e o efetivo do alcance entra pela mão do escalante (6.95)
+      const { avaliados } = await avaliarFaixa(c, { escalaId, unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null }, undefined, { soDaUnidade: true });
       const candidatos: Avaliado[] = [];
       for (const a of avaliados) {
         // o externo (de outra unidade, trazido pelo gestor) é lançado só à mão: a pré-escala do Pronto nunca o põe
@@ -239,6 +241,7 @@ export async function planejarPreEscala(
  * O expediente do Adm (6.40): uma alocação do serviço Expediente, sem escala, em cada dia útil, para cada militar lotado na unidade com jornada Adm no período que vale no dia
  * (mesmo filtro de situação e de quadro do Pronto). Não vai no fim de semana, no feriado da unidade (nem no de uma unidade de cima), no dia de afastamento, no dia em que ele já
  * tem expediente nem no dia em que já tem, no horário do expediente, um serviço que tira do expediente (o Saldo). O expediente que o escalante removeu não volta.
+ * 6.95 (decisão do usuário de 3/12): além dos daqui, os Adm do alcance da competência Escalas cuja unidade de lotação não tem pré-escala própria, nos dias em que a competência vale.
  */
 async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, previa: PreviaDaPreEscala): Promise<AlocacaoPlanejada[]> {
   const exp = (
@@ -257,7 +260,7 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
   const horario = intervaloDoTurno(exp.inicio, exp.fim);
   const inicioDoMes = mesParaData(mes);
   const inicioDoSeguinte = mesParaData(mesVizinho(mes, 1));
-  const periodos = (
+  const daqui = (
     await c.query<{ militar_id: string; desde: string; ate: string | null }>(
       `select l.militar_id, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate
          from rastreio l join militar m on m.id = l.militar_id
@@ -265,7 +268,24 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
       [unidadeId, inicioDoMes, inicioDoSeguinte],
     )
   ).rows;
+  const dias = diasDoMes(mes);
+  const competencias = await competenciasDeEscalas(c, unidadeId, dias[0]!, dias.at(-1)!);
+  const doAlcance = competencias.length
+    ? (
+        await c.query<{ militar_id: string; desde: string; ate: string | null; cobertas: number[] }>(
+          `select l.militar_id, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, ${alcancesQueCobrem('l.unidade_id', 4, 5)} as cobertas
+             from rastreio l join militar m on m.id = l.militar_id
+            where l.unidade_id <> $1 and ${noAlcance('l.unidade_id', 4, 5)} and l.jornada = 'adm' and ${PODE_SER_ESCALADO} and ${SO_QBMG_OU_SEM_QUADRO}
+              and l.desde < $3::date and (l.ate is null or l.ate >= $2::date)
+              and not exists (select 1 from escala e where e.unidade_id = l.unidade_id and e.ativa and e.distribuicao = 'pre_escala')`,
+          [unidadeId, inicioDoMes, inicioDoSeguinte, competencias.map((k) => k.unidadeId), competencias.map((k) => k.incluiAbaixo)],
+        )
+      ).rows
+    : [];
+  const periodos: { militar_id: string; desde: string; ate: string | null; cobertas?: number[] }[] = [...daqui, ...doAlcance];
   if (!periodos.length) return [];
+  const cobreODia = (p: { desde: string; ate: string | null }, data: string) => p.desde <= data && (p.ate === null || p.ate >= data);
+  const vale = (p: (typeof periodos)[number], data: string) => cobreODia(p, data) && (!p.cobertas || p.cobertas.some((i) => cobreODia(competencias[i]!, data)));
   const ids = [...new Set(periodos.map((p) => p.militar_id))];
   const afastamentos = (
     await c.query<{ militar_id: string; inicio: string; fim: string }>(
@@ -295,10 +315,10 @@ async function planejarExpediente(c: Consulta, unidadeId: string, mes: string, p
   const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000);
 
   const novas: AlocacaoPlanejada[] = [];
-  for (const data of diasDoMes(mes)) {
+  for (const data of dias) {
     if (diaDaSemana(data) < 1 || diaDaSemana(data) > 5 || feriados.has(data)) continue;
     for (const id of ids) {
-      if (!periodos.some((p) => p.militar_id === id && p.desde <= data && (p.ate === null || p.ate >= data))) continue;
+      if (!periodos.some((p) => p.militar_id === id && vale(p, data))) continue;
       if (afastamentos.some((a) => a.militar_id === id && a.inicio <= data && a.fim >= data)) continue;
       const dele = lancados.filter((l) => l.militar_id === id);
       if (dele.some((l) => l.expediente && l.data === data)) continue;

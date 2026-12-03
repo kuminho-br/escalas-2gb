@@ -18,7 +18,7 @@ const MSG_CURTA = 'Digite pelo menos 3 letras.';
 const MSG_HA_MAIS = 'Há mais militares. Refine a busca.';
 
 /**
- * Os militares de outras unidades na escala (6.36), na aba "De outras unidades" de Militares (6.96): quem foi trazido aparece na Grade (em "Outras seções") e pode ser escalado à mão
+ * Os militares de outras unidades na escala (6.36), na aba "De outras unidades" de Militares (6.96): quem foi trazido aparece na Grade (em "Externos") e pode ser escalado à mão
  * em qualquer serviço da escala, até alguém tirar. A lotação dele não muda. Trazer e tirar são de quem escala na unidade: a aba só aparece para ele.
  */
 export function MilitaresDeOutrasUnidades({ unidadeId, sigla }: { unidadeId: string; sigla: string }) {

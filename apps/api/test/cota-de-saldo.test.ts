@@ -2,6 +2,8 @@ import type { Candidatos, EscalaDoMes, GradeDoMes } from 'contratos';
 import { diaDaSemana, diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
+import type { Consulta } from '../src/banco/banco.ts';
+import { cotasDeSaldo } from '../src/escala/cota-de-saldo.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -123,5 +125,56 @@ describe('a cota de saldo na escala do mês e na Grade geral', () => {
     expect(linha('ADMDOIS').saldos).toEqual({ feitos: 2, total: 6 });
     expect(linha('ADMSETE').saldos).toEqual({ feitos: 7, total: 6 });
     expect('saldos' in linha('PRONTO')).toBe(false);
+  });
+});
+
+// 6.95 (item 129): o total da cota é o da unidade da lotação do militar, e não o da unidade onde ele aparece
+describe('a cota de saldo pela lotação', () => {
+  let da: string;
+  const parametros: string[] = [];
+  const militarEm = async (nome: string, periodos: { unidade: string; desde: string; ate?: string }[]) => {
+    seq++;
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const id = await inserir(api.banco, 'militar', { matricula: `10${String(7000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome });
+    for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: p.unidade, jornada: 'adm', desde: p.desde, ate: p.ate ?? null, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+    return id;
+  };
+  beforeAll(async () => {
+    da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    for (const [unidade, valor] of [[da, 6], [api.ids.secao, 4]] as const) {
+      parametros.push(await inserir(api.banco, 'parametro', { chave: 'SALDOS_ADM_POR_MILITAR', unidade_id: unidade, vigencia_desde: '2026-12-01', valor: JSON.stringify(valor) }));
+    }
+  });
+  afterAll(async () => {
+    await api.banco.query('delete from parametro where id = any($1::uuid[])', [parametros]);
+  });
+
+  it('o total vem da unidade da lotação', async () => {
+    const daDa = await militarEm('ADMDADA', [{ unidade: da, desde: '2026-01-01' }]);
+    const daSb = await militarEm('ADMDASB', [{ unidade: api.ids.secao, desde: '2026-01-01' }]);
+    const cotas = await cotasDeSaldo(api.banco, api.ids.secao, [daDa, daSb], '2026-12');
+    expect(cotas.get(daDa)).toEqual({ feitos: 0, total: 6 });
+    expect(cotas.get(daSb)).toEqual({ feitos: 0, total: 4 });
+  });
+
+  // o alcance traz Adm de muitas unidades: o parâmetro de todas vem numa leitura só (contra o banco na rede, uma consulta por unidade pesaria)
+  it('o custo não cresce com o número de unidades', async () => {
+    const outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '3ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const ids = [await militarEm('ADMUM', [{ unidade: da, desde: '2026-01-01' }]), await militarEm('ADMDOIS6', [{ unidade: api.ids.secao, desde: '2026-01-01' }]), await militarEm('ADMTRES', [{ unidade: outra, desde: '2026-01-01' }])];
+    let n = 0;
+    const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
+    const cotas = await cotasDeSaldo(contador, api.ids.secao, ids, '2026-12');
+    expect(ids.map((i) => cotas.get(i)!.total)).toEqual([6, 4, 6]);
+    expect(n).toBe(3);
+  });
+
+  it('quem mudou de lotação no mês vale pela do dia 1; quem começou no meio vale pela nova; sem lotação, vale a unidade pedida', async () => {
+    const mudou = await militarEm('ADMMUDOU', [{ unidade: api.ids.secao, desde: '2026-01-01', ate: '2026-12-15' }, { unidade: da, desde: '2026-12-16' }]);
+    const novo = await militarEm('ADMNOVO', [{ unidade: da, desde: '2026-12-16' }]);
+    const semLotacao = await militarEm('ADMSOLTO', []);
+    const cotas = await cotasDeSaldo(api.banco, api.ids.secao, [mudou, novo, semLotacao], '2026-12');
+    expect(cotas.get(mudou)!.total).toBe(4);
+    expect(cotas.get(novo)!.total).toBe(6);
+    expect(cotas.get(semLotacao)!.total).toBe(4);
   });
 });
