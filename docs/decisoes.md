@@ -195,3 +195,4 @@ Siglas dos documentos:
 | 02/12/2026 | Tela inicial v4: o quadro da foto não encolhe mais ao rolar (muda a 6.42) e o detalhe do primeiro serviço, abaixo das placas, sai (muda a 6.55). Publicações e missões cadastradas passam pela CONCEPÇÃO antes do plano das partes que as usam. |
 | 02/12/2026 | Tela inicial v4, parte 1: a busca já acha militares (o Pecúlio Digital) e módulos; escalas, documentos e as últimas pesquisas vêm com a busca unificada. O rodapé mostra "Tudo funcionando" por um teste simples de que o sistema responde, com "Instabilidade" em âmbar quando falhar. |
 | 02/12/2026 | Herança de configurações: os pontos abertos da 6.98.6 e da 6.98.7 (o fixo desfeito que não se refaz, a seção com o próprio fixo, a guarnição nas duas faixas e a adaptação criada depois de uma mudança forçada) ficam para depois dos testes da VALIDAÇÃO. |
+| 02/12/2026 | Tela inicial v4: a placa de um serviço de escala em prévia mostra "Em prévia". |
