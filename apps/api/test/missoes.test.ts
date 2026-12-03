@@ -114,6 +114,22 @@ describe('cadastrar (6.102.4)', () => {
     expect(await contarMissoes()).toBe(0);
   });
 
+  it('no destino por nível de acesso, a recusa diz quem está fora do alcance e como mandar às outras', async () => {
+    // um gestor da 1ª SB lotado na 2ª SB: recebe pelo nível, mas está fora do alcance de quem cadastra pela 1ª SB
+    await pessoa('LONGE', 'SB2', { nivel: { papel: 'gestor', unidade: 'SB' } });
+    try {
+      await erro(
+        await cadastrar('CHEFE', { tipo: 'nivel', unidadeId: ids.SB, papel: 'gestor', soAUnidade: false }),
+        403,
+        'Você não pode mandar missão para parte dessas pessoas. Fora do seu alcance: SD LONGE. Para mandar às outras, use "Escolher pessoas".',
+      );
+      expect(await contarMissoes()).toBe(0);
+    } finally {
+      await api.banco.query('delete from papel_usuario where usuario_id = $1', [gente.LONGE!.usuarioId]);
+      await api.banco.query('delete from rastreio where militar_id = $1', [m('LONGE')]);
+    }
+  });
+
   it('sem nível de acesso na unidade em nome de quem, 403; unidade que não existe, 404; sem sessão, 401', async () => {
     await erro(await cadastrar('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { unidadeId: ids.SB2 }), 403, 'Você não tem nível de acesso nesta unidade.');
     await erro(await cadastrar('ANA', { tipo: 'pessoa', militarId: m('BETO') }), 403, 'Você não tem nível de acesso nesta unidade.');

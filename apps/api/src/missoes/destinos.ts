@@ -32,6 +32,22 @@ export async function militaresDoDestino(c: Consulta, destino: Destino, hoje: st
   return rows.map((r) => r.id);
 }
 
+/** Quantos nomes a recusa diz antes do "e mais N". */
+const NOMES_NA_RECUSA = 5;
+
+/**
+ * Quem está fora do alcance, por nome ("SD FULANO, CB BELTRANO e mais 2"): no destino por nível de acesso, quem recebe é quem tem o nível, esteja onde estiver lotado, e sem o nome quem cadastra não teria
+ * como resolver a recusa.
+ */
+export async function nomesFora(c: Consulta, militarIds: string[]): Promise<string> {
+  const nomes = (await c.query<{ nome: string }>(
+    "select p.sigla || ' ' || m.nome_guerra as nome from militar m join posto_grad p on p.id = m.posto_grad_id where m.id = any($1::uuid[]) order by p.ordem desc, m.nome_guerra",
+    [militarIds],
+  )).rows.map((r) => r.nome);
+  if (nomes.length > NOMES_NA_RECUSA) return `${nomes.slice(0, NOMES_NA_RECUSA).join(', ')} e mais ${nomes.length - NOMES_NA_RECUSA}`;
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : (nomes[0] ?? '');
+}
+
 /** O "para quem" da missão, como o autor lê: a pessoa, a unidade ("e abaixo"), a equipe, o nível de acesso ou quantas pessoas. */
 export async function paraQuemEm(c: Consulta, missaoId: string): Promise<string> {
   const x = (await c.query<{ destino: Destino['tipo']; so: boolean; sigla: string | null; equipe: string | null; papel: 'gestor' | 'escalante' | null; n: number; pessoa: string | null }>(

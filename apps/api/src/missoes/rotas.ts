@@ -10,7 +10,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { missoesAutomaticas } from './automaticas.ts';
-import { militaresDoDestino } from './destinos.ts';
+import { militaresDoDestino, nomesFora } from './destinos.ts';
 import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes, missoesEnviadas } from './missoes.ts';
 
 const MSG_PESSOA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha de novo.';
@@ -51,8 +51,12 @@ export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date
     const militares = await militaresDoDestino(dep.banco, destino, dia);
     if (!militares.length) return c.json({ erro: MSG_NINGUEM_NO_DESTINO }, 400);
     if (destino.tipo === 'lista' && militares.length < destino.militarIds.length) return c.json({ erro: MSG_PESSOA_SUMIU }, 400);
-    // alguém fora do alcance recusa o cadastro inteiro: a lista não é cortada em silêncio
-    if ((await militaresForaDoAlcance(dep.banco, usuarioId, militares, dia)).length) return c.json({ erro: MSG_FORA_DO_ALCANCE }, 403);
+    // alguém fora do alcance recusa o cadastro inteiro: a lista não é cortada em silêncio. No nível de acesso, a recusa diz quem é (os outros destinos só oferecem quem está no alcance)
+    const fora = await militaresForaDoAlcance(dep.banco, usuarioId, militares, dia);
+    if (fora.length) {
+      const erro = destino.tipo === 'nivel' ? `${MSG_FORA_DO_ALCANCE} Fora do seu alcance: ${await nomesFora(dep.banco, fora)}. Para mandar às outras, use "Escolher pessoas".` : MSG_FORA_DO_ALCANCE;
+      return c.json({ erro }, 403);
+    }
     const daUnidade = destino.tipo === 'unidade' || destino.tipo === 'equipe' || destino.tipo === 'nivel';
     const quando = agora();
     const id = await comUsuario(dep.banco, usuarioId, async (tx) => {
