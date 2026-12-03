@@ -65,6 +65,16 @@ describe('o modo Laboratório e o prefixo dos pedidos', () => {
     }
   });
 
+  it('os acessos da pessoa (6.102.2) são do real, mesmo no Laboratório; o resto de /api/eu continua no espelho', async () => {
+    const f = simularApi({ '/api/eu/acessos': { status: 200, corpo: { acessos: {} } }, '/api/lab/eu/ficha': { status: 200, corpo: {} } });
+    entrarNoModo();
+    await pedir('GET', '/api/eu/acessos');
+    await pedir('POST', '/api/eu/acessos', { carta: 'escalas' });
+    await pedir('GET', '/api/eu/ficha');
+    expect(chamadas(f).map((c) => c.caminho)).toEqual(['/api/eu/acessos', '/api/eu/acessos', '/api/lab/eu/ficha']);
+    expect(chamadas(f)[1]!.cabecalhos['x-laboratorio']).toBeUndefined();
+  });
+
   it('o modo vive na aba (sessionStorage), não no navegador: uma aba nova abre no real', () => {
     entrarNoModo();
     expect(emLaboratorio()).toBe(true);

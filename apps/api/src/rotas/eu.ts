@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto';
-import { ASSUNTOS, NovaSenha, NovoTelefone, type AssuntoDaUnidade, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, NovaSenha, NovoAcesso, NovoTelefone, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
 import { alcancesDe, papeisVigentes, type Papel } from '../acesso.ts';
@@ -170,6 +170,32 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
     if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
     const ficha = await minhaFicha(banco, sessao.user.id, hojeRecife());
     return ficha ? c.json(ficha) : c.json({ erro: 'Não autenticado' }, 401);
+  });
+
+  // os acessos da própria conta a cada carta da tela inicial (6.102.2): um registro por pessoa, carta e dia (de Recife), com o contador. É uso, não cadastro: sem auditoria
+  r.post('/acessos', async (c) => {
+    const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
+    const corpo = await lerCorpo(c, NovoAcesso);
+    if (!corpo.ok) return corpo.resposta;
+    const { rows } = await banco.query(
+      `insert into acesso_a_modulo (usuario_id, carta, dia) select id, $2, $3::date from usuario where id = $1 and ativo
+       on conflict (usuario_id, carta, dia) do update set vezes = acesso_a_modulo.vezes + 1 returning 1 as ok`,
+      [sessao.user.id, corpo.dados.carta, hojeRecife()],
+    );
+    return rows.length ? c.body(null, 204) : c.json({ erro: 'Não autenticado' }, 401);
+  });
+
+  // a soma dos últimos 30 dias (hoje incluído), só das cartas com acesso
+  r.get('/acessos', async (c) => {
+    const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
+    if (!(await banco.query('select 1 from usuario where id = $1 and ativo', [sessao.user.id])).rows.length) return c.json({ erro: 'Não autenticado' }, 401);
+    const { rows } = await banco.query<{ carta: CartaContada; vezes: number }>(
+      'select carta, sum(vezes)::int as vezes from acesso_a_modulo where usuario_id = $1 and dia > $2::date - 30 group by carta',
+      [sessao.user.id, hojeRecife()],
+    );
+    return c.json({ acessos: Object.fromEntries(rows.map((x) => [x.carta, x.vezes])) } satisfies AcessosDaPessoa);
   });
 
   // só o telefone se altera por aqui; quem ainda tem a senha provisória não chega (o /api/eu manda para a troca)
