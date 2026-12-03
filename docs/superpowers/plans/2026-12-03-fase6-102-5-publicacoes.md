@@ -5,11 +5,11 @@
 **Goal:** a coluna da direita da tela inicial ganha "Publicações": textos maiores, com capa e documento ou link, que abrem grandes por cima da tela inicial e têm endereço próprio. O gestor e o auxiliar administrativo publicam para a unidade e as de baixo.
 
 **Architecture:**
-- **Dados:** duas tabelas novas (0071), `publicacao` e `publicacao_leitura`. A capa e o anexo usam o depósito `arquivo` (0057).
+- **Dados:** duas tabelas novas (0072), `publicacao` e `publicacao_leitura`. A capa e o anexo usam o depósito `arquivo` (0057).
 - **Quem vê:** os lotados hoje na unidade da publicação e nas de baixo, como no aviso.
 - **Endereço:** a publicação aberta é uma rota filha da tela inicial (`/publicacoes/{endereço}`). A tela inicial fica montada por baixo.
 
-**Tech Stack:** Hono + Postgres (migração 0071), zod em `pacotes/contratos`, React + TanStack Router/Query, Vitest.
+**Tech Stack:** Hono + Postgres (migração 0072), zod em `pacotes/contratos`, React + TanStack Router/Query, Vitest.
 
 **Spec:**
 - `docs/ideias/publicacoes-e-missoes.md`: o modelo e as escolhas da CONCEPÇÃO nas publicações.
@@ -20,7 +20,7 @@
 
 ## Global Constraints
 
-- Migração `apps/api/banco/migracoes/0071_publicacao.sql`: idempotente, numa transação, sem o prefixo do esquema. O teste roda a migração duas vezes. Se a 0071 já existir na `main`, usar o próximo número livre e avisar a PLANEJAMENTO.
+- Migração `apps/api/banco/migracoes/0072_publicacao.sql`: idempotente, numa transação, sem o prefixo do esquema. O teste roda a migração duas vezes. Se a 0072 já existir na `main`, usar o próximo número livre e avisar a PLANEJAMENTO.
 - **Limites:** título até 120 caracteres; resumo até 200; texto até 20 000. Arquivo até 4 MB (`LIMITE_DO_ARQUIVO`), um por pedido.
 - **Anexo:** nenhum ou um, por arquivo (os tipos do depósito) ou por link `http://` ou `https://` (a mesma validação de `MaterialNovo`), com nome.
 - **Capa:** opcional, PNG ou JPG.
@@ -64,9 +64,9 @@ Da PLANEJAMENTO:
 ### Task 1: as tabelas, os contratos e o endereço
 
 **Files:**
-- Create: `apps/api/banco/migracoes/0071_publicacao.sql`, `pacotes/contratos/src/publicacoes.ts`, `apps/api/src/publicacoes/endereco.ts`
+- Create: `apps/api/banco/migracoes/0072_publicacao.sql`, `pacotes/contratos/src/publicacoes.ts`, `apps/api/src/publicacoes/endereco.ts`
 - Modify: `pacotes/contratos/src/index.ts`
-- Test: `apps/api/test/migracao-0071.test.ts`, `apps/api/test/publicacoes-endereco.test.ts`
+- Test: `apps/api/test/migracao-0072.test.ts`, `apps/api/test/publicacoes-endereco.test.ts`
 
 **Interfaces:**
 - **`publicacao`:**
@@ -89,12 +89,12 @@ Da PLANEJAMENTO:
   - `ListaDePublicacoes = {publicacoes: ResumoDaPublicacao[], ondePublicar: {id, rotulo}[]}`.
 
 - [ ] **Step 1: Testes que falham:**
-  - `a migração 0071 roda duas vezes`
+  - `a migração 0072 roda duas vezes`
   - `apagar o arquivo deixa a publicação`
   - `o endereço sai do título`: `'Operação Verão 2027!'` → `'operacao-verao-2027'`; `'???'` → `'publicacao'`; título de 200 letras → no máximo 80.
   - `apagar militar leva as publicações dele`
   - `apagar quem retirou não apaga a publicação de outro autor`
-- [ ] **Step 2:** `pnpm --filter api test migracao-0071 publicacoes-endereco`. Esperado: FAIL.
+- [ ] **Step 2:** `pnpm --filter api test migracao-0072 publicacoes-endereco`. Esperado: FAIL.
 - [ ] **Step 3:** Implementar. Rodar também `apagar-militar` e `registros-alheios`.
 - [ ] **Step 4:** PASS. **Step 5:** Commit `6.102.5: as tabelas das publicações e o endereço curto`.
 
@@ -208,6 +208,6 @@ Ativar a skill `frontend-design:frontend-design` nesta tarefa e na T5.
 
 - [ ] `pnpm test && pnpm typecheck && pnpm build:vercel`, todos com saída 0.
 - [ ] Rodar o site local com dados fictícios e conferir em 1440, 768 e 390 px: publicar com capa e documento; colar o endereço numa aba sem sessão; editar; retirar; um militar de outra unidade.
-- [ ] No diff, nenhuma matrícula `990` e nenhum `.env`. A única migração é a 0071.
+- [ ] No diff, nenhuma matrícula `990` e nenhum `.env`. A única migração é a 0072.
 - [ ] Revisão final do branch com o Opus medium (model explícito). Corrigir os Critical e os Important, cada um com um teste que falhava antes.
 - [ ] Push da branch `fase6-102-5-publicacoes`. Mandar à PLANEJAMENTO o resumo: as escolhas (com o custo, se erradas), o que ficou de fora de propósito e os minors adiados.
