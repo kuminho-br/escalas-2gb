@@ -158,7 +158,9 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                 </ul>
               )}
               {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
-              {!soConsulta && (
+              {/* fora do vínculo (6.95): no lugar do botão, o motivo; o que já está no dia continua com as ações dele */}
+              {!soConsulta && p.semLancar && <p className="text-sm text-apagado">{p.semLancar}</p>}
+              {!soConsulta && !p.semLancar && (
                 <>
                   {/* no celular o botão fica fixo no pé da folha (depois de tudo, mesmo com a lista de serviços aberta) */}
                   <div className="max-md:sticky max-md:bottom-0 max-md:order-last max-md:-mx-4 max-md:-mb-4 max-md:border-t max-md:border-linha max-md:bg-superficie max-md:p-3">

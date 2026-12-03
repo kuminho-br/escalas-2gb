@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils';
 
 /** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. */
 export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})`;
-const DICA_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';
 
 /** O nome acessível da célula: "SD ALFA, dia 12: Pronto A, JES A, choque, afastado: Férias". */
 export function nomeDaCelula(l: Pick<LinhaDaGrade, 'posto' | 'nomeGuerra'>, dia: number, blocos: BlocoDaGrade[], choque: boolean, afastado?: string | null): string {
@@ -60,38 +59,35 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   escolha?: EscolhaNaTabela;
   /** o lote (6.84): a célula é livre (encaixe tracejado), travada (hachurada, com o motivo na dica), feita neste lote (contorno vinho) ou, no Remover, aceso ou apagado */
   lote?: LoteNaTabela;
-  /** o dia fica fora do vínculo de quem foi trazido de outra unidade (6.96): a célula sem serviço fica travada, hachurada, com a dica fixa */
+  /** o dia fora do vínculo de quem não é desta unidade (6.96, 6.95): a célula abre como as outras (o painel diz por que não lança); no lote ela trava */
   foraDoVinculo?: boolean;
 }) {
   // o serviço de outra unidade (6.96) é só para ler: o lote e as permutas só enxergam os daqui
   const noLote = lote?.estado(linha, data, blocos.filter((b) => !b.deOutraUnidade)) ?? null;
-  // 6.99: só trava quando nenhum serviço desta unidade está no dia (para remover ou trocar); o serviço de outra unidade sozinho não destrava
-  const travadaPeloVinculo = foraDoVinculo && !blocos.some((b) => !b.deOutraUnidade);
   const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} />;
   return (
     <button
       type="button"
-      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (travadaPeloVinculo ? ', fora do período nesta unidade' : '') + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
-      title={travadaPeloVinculo ? DICA_FORA_DO_VINCULO : noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
+      aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
+      title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
       data-lote-estado={noLote?.tipo}
       data-fora-do-vinculo={foraDoVinculo ? '' : undefined}
-      aria-disabled={travadaNoLote || travadaPeloVinculo ? true : undefined}
+      aria-disabled={travadaNoLote ? true : undefined}
       aria-busy={noLote?.ocupada ? true : undefined}
       data-choque={choque ? '' : undefined}
       data-choque-anterior={choque ? (ligacao.anterior ?? undefined) : undefined}
       data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-escolhida={escolhida ? '' : undefined}
       data-afastado={afastado ? '' : undefined}
-      onClick={travadaPeloVinculo ? undefined : lote ? (e) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
+      onClick={lote ? (e) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
       className={cn(
         'group/celula relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
         noLote?.tipo === 'livre' && 'border border-dashed border-encaixe hover:bg-black/[0.04]',
         noLote?.tipo === 'travada' && 'lote-travada',
         noLote?.tipo === 'apagada' && 'cursor-default opacity-45',
-        travadaPeloVinculo && 'lote-travada',
         noLote?.tipo === 'feita' && 'ring-2 ring-vinho ring-inset',
         // o contorno do choque e o da escolhida ficam por cima do traço do afastado (um pseudo-elemento sobre tudo), então o traço nunca os esconde
         // o do choque é de borda (para abrir de um lado quando liga ao vizinho); o da escolhida sem choque é um anel

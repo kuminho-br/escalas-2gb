@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { GrupoDaGrade } from 'contratos';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Maximize2, Minimize2 } from 'lucide-react';
@@ -6,7 +6,7 @@ import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { ehMilitarComum } from '@/api/eu';
-import { consultaGrade } from '@/api/grade';
+import { consultaBuscaNaGrade, consultaGrade } from '@/api/grade';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { consultaOpcoesDaPermuta, consultaPermutas } from '@/api/permutas';
 import { FaixaDaGrade } from '@/componentes/grade/FaixaDaGrade';
@@ -35,6 +35,7 @@ import { somarMeses } from 'contratos';
 import { mesAtual, mesCurto } from '@/lib/meses';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { normalizarBusca } from '@/lib/texto';
+import { useAtrasado } from '@/lib/useAtrasado';
 import { cn } from '@/lib/utils';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -164,11 +165,23 @@ function GradeGeral() {
   const [texto2, setTexto2] = useState(busca.busca2 ?? '');
   const procura = normalizarBusca(texto) || normalizarBusca(texto2);
   const porEquipe = grade ? (equipes.length ? grade.grupos.filter((g) => equipes.includes(g.chave)) : grade.grupos) : [];
-  // a busca olha o nome de guerra e a matrícula, sem acento e sem maiúscula; o grupo que fica sem ninguém some
+  // 6.95 (item 123.2): quem não está no mês, pelo texto de cada caixa, 300 ms depois da última tecla (a API pede pelo menos 3 letras ou 4 dígitos)
+  const buscado = useAtrasado(texto.trim(), 300);
+  const buscado2 = useAtrasado(texto2.trim(), 300);
+  const aBuscar = [...new Set([buscado, buscado2].filter((t) => t.length >= 3))];
+  const resultados = useQueries({ queries: aBuscar.map((t) => ({ ...consultaBuscaNaGrade(eu.unidade.id, mes, t), enabled: !!grade })) });
+  const naGrade = new Set(grade?.grupos.flatMap((g) => g.linhas.map((l) => l.militarId)));
+  const achados = [...new Map(resultados.flatMap((r) => r.data ?? []).filter((l) => !naGrade.has(l.militarId)).map((l) => [l.militarId, l])).values()];
+  const procurando = procura !== '' && (buscado !== texto.trim() || buscado2 !== texto2.trim() || resultados.some((r) => r.isFetching));
+  const erroDaBusca = procura ? resultados.find((r) => r.error)?.error : undefined;
+  // a busca olha o nome de guerra e a matrícula, sem acento e sem maiúscula; o grupo que fica sem ninguém some. Os achados fora do mês vão no fim, fora do filtro de equipes e dos máximos
   const grupos = procura
-    ? porEquipe
-        .map((g) => ({ ...g, linhas: g.linhas.filter((l) => combinaComAsBuscas(l, [texto, texto2])) }))
-        .filter((g) => g.linhas.length > 0)
+    ? [
+        ...porEquipe
+          .map((g) => ({ ...g, linhas: g.linhas.filter((l) => combinaComAsBuscas(l, [texto, texto2])) }))
+          .filter((g) => g.linhas.length > 0),
+        ...(achados.length ? [{ chave: 'busca', nome: 'Achados pela busca', linhas: achados }] : []),
+      ]
     : porEquipe;
   // o filtro dos afastados (6.70): tira só quem está afastado em todos os dias do mês mostrado; o grupo que fica sem ninguém some, e a contagem da faixa acompanha
   const esconderAfastados = busca.esconderAfastados === true;
@@ -327,8 +340,9 @@ function GradeGeral() {
       {comum && <p className="text-apagado">A grade geral é dos auxiliares administrativos e gestores.</p>}
       {!comum && dados.isPending && <Espera />}
       {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
-      {grade && grade.grupos.length === 0 && <p className="text-apagado">Ninguém para mostrar neste mês.</p>}
-      {grade && grade.grupos.length > 0 && grupos.length === 0 && <p className="text-apagado">Ninguém com esse nome nas equipes escolhidas.</p>}
+      {erroDaBusca && <p role="alert" className="text-alerta">{mensagemDe(erroDaBusca)}</p>}
+      {grade && grade.grupos.length === 0 && grupos.length === 0 && <p className="text-apagado">Ninguém para mostrar neste mês.</p>}
+      {grade && grade.grupos.length > 0 && grupos.length === 0 && !procurando && <p className="text-apagado">Ninguém com esse nome nas equipes escolhidas.</p>}
       {grade && grupos.length > 0 && semOsAfastados.length === 0 && <p className="text-apagado">Ninguém para mostrar: todos estão afastados o mês todo.</p>}
       {grade && semOsAfastados.length > 0 && (
         <div className={cn('grid items-start gap-4', (lote.historico || (modoPermutas ? permutaDoPainel : escolhida)) && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>

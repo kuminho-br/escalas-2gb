@@ -70,6 +70,12 @@ const CELULA_FINAL = 'border-b border-b-[#EEF0F3] bg-superficie px-2 py-1 group-
 /** O fundo leve da marca (linha e coluna da célula escolhida) nas partes presas, que são opacas: o mesmo tom vinho, já misturado com o branco. */
 const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
 
+/** A matrícula e, em quem é de fora da unidade (6.95), de onde ele é: "100001-1 · DA · ADM". Comprido demais, corta com reticências (o texto inteiro fica na dica). */
+function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean }) {
+  const texto = linha.origem ? `${linha.matricula} · ${linha.origem}` : linha.matricula;
+  return <span className={cn('col-start-1 row-start-2 truncate text-xs text-apagado', cheia && 'max-md:hidden')} title={linha.origem ? texto : undefined}>{texto}</span>;
+}
+
 /**
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
@@ -212,7 +218,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           <span className="text-sm text-apagado">{l.posto}</span>
                           <strong className={cn('text-[15px] leading-tight font-semibold', mesTodo && 'text-apagado')}>{l.nomeGuerra}</strong>
                         </span>
-                        <span className={cn('col-start-1 row-start-2 text-xs text-apagado', cheia && 'max-md:hidden')}>{l.matricula}</span>
+                        <SegundaLinha linha={l} cheia={cheia} />
                         <IdCard aria-hidden data-icone-da-ficha className="col-start-2 row-start-1 size-4 justify-self-end text-vinho opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100" />
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </button>
@@ -222,7 +228,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           <span className="text-sm text-apagado">{l.posto}</span>
                           <strong className={cn('text-[15px] leading-tight font-semibold', mesTodo && 'text-apagado')}>{l.nomeGuerra}</strong>
                         </span>
-                        <span className={cn('col-start-1 row-start-2 text-xs text-apagado', cheia && 'max-md:hidden')}>{l.matricula}</span>
+                        <SegundaLinha linha={l} cheia={cheia} />
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </div>
                     )}

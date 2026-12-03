@@ -55,6 +55,16 @@ function api(painel: PainelDoDia = PAINEL, extra: Parameters<typeof simularApi>[
 const painel = () => screen.findByRole('complementary', { name: 'Dia de SD CABO' });
 
 describe('grade geral: o painel do dia', () => {
+  it('com semLancar, mostra o motivo e não o botão de adicionar', async () => {
+    api({ ...PAINEL, opcoes: [], semLancar: 'Fora do período em que este militar está nesta unidade.' });
+    abrir(ABERTA);
+    const p = await painel();
+    expect(await within(p).findByText('Fora do período em que este militar está nesta unidade.')).toBeInTheDocument();
+    expect(within(p).queryByRole('button', { name: 'Adicionar serviço neste dia' })).toBeNull();
+    // o que já está no dia continua com as ações dele
+    expect(within(p).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
+  });
+
   it('o cartão risca quem saiu e mostra o novo e o número da permuta', async () => {
     const servico = { ...PAINEL.servicos[0]!, permuta: { id: 'p-12', numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'FARIAS' } } };
     api({ ...PAINEL, servicos: [servico] });
