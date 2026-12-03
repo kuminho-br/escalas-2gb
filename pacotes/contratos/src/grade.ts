@@ -43,11 +43,16 @@ export type LinhaDaGrade = {
   horasPedidas: number;
   /** só na linha do Adm: a cota de saldo do mês, a barra na frente da matrícula */
   saldos?: SaldosDoMes;
-  /** só na linha de quem foi trazido de outra unidade (6.96): os dias do mês fora do vínculo dele com esta unidade; a tabela os trava */
+  /** só nas linhas de fora da unidade (o alcance, "Externos" e a busca): os dias do mês em que ele não está lotado no alcance nem trazido para cá (6.96, 6.95); a célula abre, mas não aceita serviço novo */
   foraDoVinculo?: string[];
+  /** só nas linhas do grupo do alcance e de "Externos" (6.95): de onde ele é, "DA · ADM", "DA · Alfa" ou "DA · Sem equipe" (a lotação do dia 1 do mês ou a mais recente) */
+  origem?: string;
 };
 
-/** `chave`: o id da equipe, 'sem-equipe', 'adm' ou 'outras' (escalados na seção, lotados em outra unidade). */
+/**
+ * `chave`: o id da equipe, 'sem-equipe', 'adm', 'alcance:{unidadeId}' (o efetivo recebido pela competência Escalas, "Efetivo da DA"), 'outras' ("Externos": de fora do alcance, escalados ou
+ * trazidos para cá) ou 'busca' ("Achados pela busca": quem não está no mês).
+ */
 export type GrupoDaGrade = { chave: string; nome: string; linhas: LinhaDaGrade[] };
 
 export type GradeDoMes = {

@@ -77,10 +77,10 @@ afterAll(async () => {
 });
 
 describe('os trazidos na Grade', () => {
-  it('os trazidos vigentes aparecem em "Outras seções", mesmo sem serviço, e o vínculo encerrado antes do mês não', async () => {
+  it('os trazidos vigentes aparecem em "Externos", mesmo sem serviço, e o vínculo encerrado antes do mês não', async () => {
     const g = await grade(api.ids.secao);
     const outras = g.grupos.find((x) => x.chave === 'outras')!;
-    expect(outras.nome).toBe('Outras seções');
+    expect(outras.nome).toBe('Externos');
     expect(outras.linhas.map((l) => l.nomeGuerra).sort()).toEqual(['DUPLO', 'TRAZ1', 'TRAZ2']);
     expect(linhaDe(g, 'TRAZ1')!.dias).toEqual({});
     expect(linhaDe(g, 'ENCERRADO')).toBeUndefined();
@@ -134,11 +134,11 @@ describe('o serviço de outra unidade na Grade', () => {
     expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '1ª SB' });
   });
 
-  it('o serviço PJES de outra unidade não conta na coluna PJES, nas Diárias nem nas horas', async () => {
+  // 6.95 (item 130): as colunas somam os serviços do militar no mês em todas as unidades
+  it('o serviço PJES de outra unidade conta na coluna PJES e nas horas', async () => {
     const duplo = linhaDe(await grade(api.ids.secao), 'DUPLO')!;
-    // o JES da 3ª SB do dia 8 aparece com a marca, mas não entra na conta
     expect(duplo.dias[dia(8)]![0]!).toMatchObject({ servico: { nome: 'JES', tipo: 'pjes' }, deOutraUnidade: { unidadeSigla: '3ª SB' } });
-    expect(duplo).toMatchObject({ pjes: 0, diarias: 0, horasTiradas: 0 });
+    expect(duplo).toMatchObject({ pjes: 1, diarias: 0, horasTiradas: 12 * 60 });
   });
 
   it('o painel do dia mostra o serviço de outra unidade com a marca', async () => {
