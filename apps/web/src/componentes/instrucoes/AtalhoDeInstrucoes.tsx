@@ -5,11 +5,13 @@ import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import type { TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import { diaEMes } from '@/lib/instrucoes';
 
+export const ARTE_DAS_INSTRUCOES = { foto: 'quartel', corte: '50% 15%', Icone: GraduationCap } as const;
+
 /**
  * A carta "Instruções" da tela inicial (6.88, só no Laboratório): diz o que há de novo para a pessoa; a marca âmbar conta as instruções que ela ainda não leu. Para o adjunto de dia, no dia do serviço dele,
  * a carta ganha o contorno aceso e leva direto a "Registrar a instrução de hoje" (e volta ao normal quando o registro é enviado).
  */
-export function AtalhoDeInstrucoes({ tamanho }: { tamanho: TamanhoDaCarta }) {
+export function AtalhoDeInstrucoes({ tamanho, acessos }: { tamanho: TamanhoDaCarta; acessos?: number }) {
   const dados = useQuery(consultaMinhasInstrucoes()).data;
   const registrar = dados?.registrarHoje && !dados.registrarHoje.enviado ? dados.registrarHoje : null;
   const vigente = dados?.vigentes[0];
@@ -21,12 +23,12 @@ export function AtalhoDeInstrucoes({ tamanho }: { tamanho: TamanhoDaCarta }) {
   const marca = dados?.naoLidas ?? 0;
   return (
     <CartaDoModulo
+      chave="instrucoes"
       nome="Instruções"
       situacao={situacao}
-      Icone={GraduationCap}
-      foto="quartel"
-      corte="50% 15%"
+      {...ARTE_DAS_INSTRUCOES}
       tamanho={tamanho}
+      acessos={acessos}
       destaque={!!registrar}
       para={registrar ? '/instrucoes/registrar' : '/instrucoes'}
       marca={marca > 0 && <span role="img" aria-label={`${marca} para ler`} className="grid h-5 min-w-5 place-items-center rounded-full bg-falta px-1.5 text-apoio leading-none font-semibold text-black">{marca}</span>}

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { RodapeDaUnidade } from 'contratos';
+import type { AcessosDaPessoa, RodapeDaUnidade } from 'contratos';
 import { pedir } from './cliente';
 
 /** A unidade de trabalho e o endereço que vale para ela, para o rodapé da tela inicial (6.102.1). */
@@ -15,5 +15,14 @@ export const consultaSaude = queryOptions({
   queryKey: ['inicio', 'saude'],
   queryFn: () => pedir<{ ok: boolean }>('GET', '/api/saude'),
   refetchInterval: 60_000,
+  retry: false,
+});
+
+/** Os acessos da pessoa a cada carta nos últimos 30 dias (6.102.2): lidos ao abrir a tela inicial. */
+export const consultaAcessos = queryOptions({
+  queryKey: ['inicio', 'acessos'],
+  queryFn: () => pedir<AcessosDaPessoa>('GET', '/api/eu/acessos'),
+  staleTime: 0,
+  refetchOnWindowFocus: false,
   retry: false,
 });

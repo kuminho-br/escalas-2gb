@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { baixarArquivo, enviarArquivo, pedir } from '@/api/cliente';
 import { emLaboratorio, entrarNoModo, sairDoModo } from '@/laboratorio/modo';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // 6.59, Task 4: o cartão, a escolha do perfil de teste, a faixa e o prefixo dos pedidos. Dados fictícios (D7).
 const PERFIS = [
@@ -65,6 +65,16 @@ describe('o modo Laboratório e o prefixo dos pedidos', () => {
     }
   });
 
+  it('os acessos da pessoa (6.102.2) são do real, mesmo no Laboratório; o resto de /api/eu continua no espelho', async () => {
+    const f = simularApi({ '/api/eu/acessos': { status: 200, corpo: { acessos: {} } }, '/api/lab/eu/ficha': { status: 200, corpo: {} } });
+    entrarNoModo();
+    await pedir('GET', '/api/eu/acessos');
+    await pedir('POST', '/api/eu/acessos', { carta: 'escalas' });
+    await pedir('GET', '/api/eu/ficha');
+    expect(chamadas(f).map((c) => c.caminho)).toEqual(['/api/eu/acessos', '/api/eu/acessos', '/api/lab/eu/ficha']);
+    expect(chamadas(f)[1]!.cabecalhos['x-laboratorio']).toBeUndefined();
+  });
+
   it('o modo vive na aba (sessionStorage), não no navegador: uma aba nova abre no real', () => {
     entrarNoModo();
     expect(emLaboratorio()).toBe(true);
@@ -108,6 +118,7 @@ describe('o cartão, a escolha do perfil e a faixa', () => {
     // depois de escolher, o sistema fala com o Laboratório: o /eu foi buscado de novo, agora em /api/lab/eu e com o cabeçalho
     await waitFor(() => expect(chamadas(f).some((c) => c.caminho === '/api/lab/eu' && c.cabecalhos['x-laboratorio'] === '1')).toBe(true));
     // e o cartão não aparece dentro do Laboratório
+    await cartasProntas();
     expect(screen.queryByRole('button', { name: /^Laboratório/ })).not.toBeInTheDocument();
   });
 

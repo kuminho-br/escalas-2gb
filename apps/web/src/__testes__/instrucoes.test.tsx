@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { somarDiasDe } from '@/lib/instrucoes';
 import { hoje } from '@/lib/meses';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // 6.88, Task 4: as telas da Instrução do dia, no modo Laboratório. Dados fictícios (D7).
 const HOJE = hoje();
@@ -47,6 +47,7 @@ describe('o módulo Instruções no Laboratório (6.88)', () => {
     simularApi({ '/api/eu': { status: 200, corpo: COMUM } });
     abrir('/');
     await screen.findByRole('navigation', { name: 'Módulos' });
+    await cartasProntas();
     expect(screen.queryByRole('link', { name: /Instruções/ })).toBeNull();
   });
 

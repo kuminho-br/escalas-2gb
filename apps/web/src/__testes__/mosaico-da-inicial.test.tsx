@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { tituloDaAba } from '@/lib/titulo-da-aba';
-import { abrir, EU_EXEMPLO, simularApi, SO_ESCALAS } from './apoio';
+import { abrir, EU_EXEMPLO, simularApi, SO_ESCALAS, cartasProntas } from './apoio';
 
 // 6.102.1, Tarefa 4: o mosaico dos módulos. Nomes fictícios.
 const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [] };
@@ -13,6 +13,7 @@ const cartas = async (eu: EuDaApi = EU_EXEMPLO, extra: Record<string, unknown> =
   simularApi({ '/api/eu': { status: 200, corpo: eu }, ...extra } as Parameters<typeof simularApi>[0]);
   abrir('/');
   await screen.findByRole('heading', { level: 1 });
+  await cartasProntas();
   const nav = screen.getByRole('navigation', { name: 'Módulos' });
   const itens = within(nav).getAllByRole('listitem');
   return { nav, itens, nomes: itens.map((li) => li.querySelector('b')?.textContent) };

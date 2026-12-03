@@ -2,7 +2,7 @@ import type { AcessoDoMilitar, FichaMilitar } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, simularApi, responderConfirmacao } from './apoio';
+import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, simularApi, responderConfirmacao, ehGravacao } from './apoio';
 
 const FICHA: FichaMilitar = {
   id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [],
@@ -94,7 +94,7 @@ describe('Acesso ao sistema', () => {
     const b = within(await bloco());
     await userEvent.click(await b.findByRole('button', { name: 'Desativar acesso' }));
     await responderConfirmacao('Cancelar');
-    expect(f.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toBe(false);
+    expect(f.mock.calls.some(ehGravacao)).toBe(false);
     await userEvent.click(b.getByRole('button', { name: 'Desativar acesso' }));
     await responderConfirmacao('Desativar');
     await waitFor(() => expect(f.mock.calls.some(([e, i]) => String(e).endsWith('/desativar-acesso') && (i as RequestInit).method === 'POST')).toBe(true));

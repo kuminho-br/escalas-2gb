@@ -1,10 +1,13 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { TamanhoDaCarta } from '@/lib/cartas-da-inicial';
+import { entrar, podeAnimar, retratarCartas, type CartaAnimada } from '@/lib/entrada-no-modulo';
 import { cn } from '@/lib/utils';
 
 type Props = {
+  /** a chave da carta nas animações de entrar e voltar (6.102.2); sem ela, a carta não anima */
+  chave?: CartaAnimada;
   nome: string;
   situacao: string;
   Icone: LucideIcon;
@@ -14,6 +17,8 @@ type Props = {
   /** uma arte própria no lugar do fundo sem foto (as listras do Laboratório) */
   arte?: string;
   tamanho: TamanhoDaCarta;
+  /** os acessos da pessoa nos últimos 30 dias (6.102.2), na dica; sem eles, sem dica */
+  acessos?: number;
   suaFuncao?: boolean;
   marca?: ReactNode;
   /** o contorno aceso: há o que fazer hoje neste módulo (o adjunto de dia nas Instruções, 6.88) */
@@ -22,11 +27,14 @@ type Props = {
   aoClicar?: () => void;
 };
 
+const dicaDosAcessos = (n: number) => (n === 0 ? 'Nenhum acesso seu nos últimos 30 dias' : n === 1 ? '1 acesso seu nos últimos 30 dias' : `${n} acessos seus nos últimos 30 dias`);
+
 /**
  * Uma carta do mosaico da tela inicial (6.102.1): de cantos chanfrados, com a foto do quartel sob uma camada vinho ou o ícone grande em marca d'água.
  * O chanfro (`clip-path`) cortaria o contorno do foco: o anel é por dentro. Sem rota e sem clique, a carta não é link e fica tracejada.
  */
-export function CartaDoModulo({ nome, situacao, Icone, foto, corte, arte, tamanho, suaFuncao, marca, destaque, para, aoClicar }: Props) {
+export function CartaDoModulo({ chave, nome, situacao, Icone, foto, corte, arte, tamanho, acessos, suaFuncao, marca, destaque, para, aoClicar }: Props) {
+  const dica = acessos === undefined ? undefined : dicaDosAcessos(acessos);
   const corpo = (
     <>
       <span aria-hidden className={cn('chanfrado absolute inset-0 isolate overflow-hidden bg-casco2', arte)}>
@@ -61,8 +69,13 @@ export function CartaDoModulo({ nome, situacao, Icone, foto, corte, arte, tamanh
       <span aria-hidden data-anel-interno className="anel-chanfrado pointer-events-none absolute inset-0 hidden bg-limao group-focus-visible:block" />
     </>
   );
-  if (!para && !aoClicar) return <div className="relative block size-full min-w-0 rounded-controle border border-dashed border-encaixe text-apagado">{corpo}</div>;
+  if (!para && !aoClicar) return <div title={dica} className="relative block size-full min-w-0 rounded-controle border border-dashed border-encaixe text-apagado">{corpo}</div>;
   const classe = 'group relative block size-full min-w-0 text-left text-white focus-visible:outline-hidden motion-safe:transition motion-safe:hover:-translate-y-0.5 hover:brightness-110';
-  if (!para) return <button type="button" onClick={aoClicar} className={cn(classe, 'cursor-pointer')}>{corpo}</button>;
-  return <Link to={para} data-acao={destaque ? '' : undefined} className={classe}>{corpo}</Link>;
+  if (!para) return <button type="button" title={dica} onClick={aoClicar} className={cn(classe, 'cursor-pointer')}>{corpo}</button>;
+  // só o clique simples (e o Enter): com Ctrl, ⌘, Shift, Alt ou o botão do meio, o navegador age como sempre. A navegação não espera a animação
+  const aoEntrar = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!chave || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !podeAnimar()) return;
+    entrar({ carta: chave, nome, arte: { foto, corte, Icone }, origem: e.currentTarget.getBoundingClientRect(), retratos: retratarCartas() });
+  };
+  return <Link to={para} onClick={aoEntrar} title={dica} data-acao={destaque ? '' : undefined} className={classe}>{corpo}</Link>;
 }

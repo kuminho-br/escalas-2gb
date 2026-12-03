@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
@@ -86,6 +86,19 @@ export function chamadasA(fetchFalso: ReturnType<typeof simularApi>, rota: strin
     return new URL(url, 'http://localhost').pathname === caminho && (init?.method ?? 'GET').toUpperCase() === metodo;
   }).length;
 }
+
+/** As cartas da tela inicial aparecem quando os acessos respondem (6.102.2): antes disso há só o lugar delas. */
+export const cartasProntas = () =>
+  waitFor(() => {
+    const nav = screen.getByRole('navigation', { name: 'Módulos' });
+    if (nav.querySelector('[data-lugar-da-carta]')) throw new Error('As cartas ainda não apareceram.');
+  });
+
+/** Uma gravação da tela: tudo o que não é leitura, menos a contagem de acesso ao módulo, que toda entrada faz sozinha (6.102.2). */
+export const ehGravacao = ([entrada, init]: readonly unknown[]) => {
+  const metodo = (init as RequestInit | undefined)?.method ?? 'GET';
+  return metodo !== 'GET' && !String(entrada).endsWith('/api/eu/acessos');
+};
 
 /** Uma promessa que se resolve quando `soltar()` é chamado. */
 export function trava(): { espera: Promise<void>; soltar: () => void } {

@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { EntradaNoModulo } from '@/componentes/inicio/EntradaNoModulo';
 import { TransicaoDoLogin } from '@/componentes/TransicaoDoLogin';
 import { useTransicao } from '@/lib/transicao-login/armazem';
 import { tituloDaAba } from '@/lib/titulo-da-aba';
@@ -23,6 +24,7 @@ function Raiz() {
         <Outlet />
       </div>
       <TransicaoDoLogin />
+      <EntradaNoModulo />
     </>
   );
 }
