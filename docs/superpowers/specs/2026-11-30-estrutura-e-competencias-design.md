@@ -91,7 +91,10 @@ O tipo continua sendo cadastro do usuário (só nome e ordem). Ganha duas marcas
 | Alcance | **uma unidade fixa**, com a marca "inclui as unidades de baixo" (a "própria árvore" saiu na 6.93.1: a hierarquia já dá isso a quem tem nível de acesso). Padrão ao criar: a unidade assessorada, ou seja, a primeira acima cujo tipo aparece na lotação |
 | Vigência | desde, até (como os níveis de acesso) |
 
-- **Sem herança** (decisão do usuário, 3/12/2026): a competência vale só para a unidade que a recebeu, não para as de baixo. Se o filho pudesse tudo o que o pai pode, o GB não precisaria delegar competências às seções administrativas. As competências da mesma unidade se somam (6.93.1).
+- **Sem herança para baixo** (decisões do usuário, 3/12/2026): o poder da competência e o alcance dela são coisas diferentes.
+  - **O poder sobe e não desce:** quem tem nível de acesso na unidade dona ou numa unidade acima dela tem a competência (a Divisão de Operações ganha a da 1ª SB sem cadastro); quem tem nível só numa unidade abaixo da dona, não. Se o filho pudesse tudo o que o pai pode, o GB não precisaria delegar competências às seções administrativas.
+  - **O alcance desce** quando "e as de baixo" está marcado.
+  - As competências se somam (6.93.1).
 - **Quem recebe:** quem tem **nível de acesso** (gestor ou auxiliar administrativo) na unidade, não qualquer lotado nela (escolha da DOMÍNIO).
 - **Quem configura:** quem edita a estrutura daquela unidade (o administrador e o gestor da unidade de cima para baixo) (escolha da DOMÍNIO).
 - **Alcance é sempre sobre militares:** de quem eu cuido dos dados, ou de que efetivo eu escalo. Gerir as coisas da própria unidade (as escalas da SB, a meta, as guarnições) continua vindo da linha.
@@ -101,7 +104,7 @@ O tipo continua sendo cadastro do usuário (só nome e ordem). Ganha duas marcas
 ```
 pode(pessoa, assunto, militar ou unidade) =
      administrador
-  ou nível de acesso numa unidade U que tem o assunto (cadastrado nela)
+  ou nível de acesso numa unidade U que tem o assunto (cadastrado nela ou numa unidade abaixo dela)
      e o alvo está no alcance daquela competência para U
 ```
 
@@ -113,8 +116,9 @@ pode(pessoa, assunto, militar ou unidade) =
 | Unidade | Assunto | Alcance |
 |---|---|---|
 | Seção de Pessoal | Pecúlio | 2º GB (fixo) |
-| Divisão de Operações | Escalas | 2º GB (fixo) |
-| cada SB que escala o GB (1ª SB no piloto) | Escalas | 2º GB (fixo) |
+| cada SB que escala efetivo de fora (no piloto, a 1ª SB, com alcance na DA) | Escalas | a unidade do efetivo |
+
+A Divisão de Operações não precisa de cadastro: o poder das competências das SBs sobe para ela.
 | SICT | Instrução | 2º GB (fixo) |
 
 A PLANEJAMENTO confere com o usuário se as SBs precisam de Instrução na própria árvore (hoje "Registrar a instrução de hoje" é de quem tem nível de acesso).
