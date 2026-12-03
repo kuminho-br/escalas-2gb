@@ -39,6 +39,7 @@ const FICHA = (id: string, nomeGuerra: string, matricula: string): FichaMilitar 
   rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }], afastamentos: [],
 });
 const PAINEL: PainelDoDia = {
+  semLancar: null,
   militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
   data: DIA, afastamento: null, disponibilidade: [], choques: ['Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)'], opcoes: [],
   servicos: [{ alocacaoId: 'a-1', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],

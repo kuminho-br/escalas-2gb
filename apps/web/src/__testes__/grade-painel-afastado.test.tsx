@@ -20,6 +20,7 @@ const opcao: OpcaoDeServico = {
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true,
 };
 const painelCom = (afastamento: PainelDoDia['afastamento']): PainelDoDia => ({
+  semLancar: null,
   militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
   data: DIA, afastamento, disponibilidade: [], servicos: [], choques: [], opcoes: [opcao],
 });

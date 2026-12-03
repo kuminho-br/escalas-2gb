@@ -49,6 +49,7 @@ const GRADE: GradeDoMes = {
   }],
 };
 const PAINEL: PainelDoDia = {
+  semLancar: null,
   militar: { militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: true },
   data: dia(10), afastamento: null, disponibilidade: [], choques: [],
   servicos: [{ alocacaoId: 'a1', escalaId: 'e1', servico: { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', escala: 'Ordinário', guarnicao: 'ABT', funcao: 'Motorista', acumulaCom: [] }],

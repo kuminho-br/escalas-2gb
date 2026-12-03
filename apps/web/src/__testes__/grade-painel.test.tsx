@@ -23,6 +23,7 @@ const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
   servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', semVoluntariado: false }], semVoluntariado: false, ordinario: true, ...o,
 });
 const PAINEL: PainelDoDia = {
+  semLancar: null,
   militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
   data: DIA,
   afastamento: null,

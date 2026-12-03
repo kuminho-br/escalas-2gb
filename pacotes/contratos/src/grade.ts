@@ -100,6 +100,9 @@ export type OpcaoDeServico = {
   ordinario: boolean;
 };
 
+/** O motivo de não lançar serviço novo num dia em que o militar não está nem lotado na unidade, nem no alcance dela, nem trazido para ela (6.95). */
+export const MSG_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';
+
 export type PainelDoDia = {
   militar: { militarId: string; posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[]; voluntarioJes: boolean };
   data: string;
@@ -113,4 +116,6 @@ export type PainelDoDia = {
   /** frases do motor sobre os choques que tocam o dia, sem o código da regra */
   choques: string[];
   opcoes: OpcaoDeServico[];
+  /** por que não se lança serviço novo neste dia (6.95), com `opcoes` vazio; null quando se lança */
+  semLancar: string | null;
 };

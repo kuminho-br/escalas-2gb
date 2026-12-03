@@ -301,3 +301,61 @@ describe('quanto custa abrir o painel', () => {
     expect(nAdm).toBeLessThanOrEqual(44);
   });
 });
+
+// 6.95, Tarefa 4: o painel abre para o efetivo do alcance e diz por que não lança fora do vínculo
+describe('o painel do dia com o alcance e fora do vínculo (6.95)', () => {
+  const MOTIVO = 'Fora do período em que este militar está nesta unidade.';
+  let da: string;
+  let competencia: string;
+  beforeAll(async () => {
+    da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    competencia = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const criar = async (nome: string, matricula: string, unidade: string, jornada: 'pronto' | 'adm') => {
+      militar[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome });
+      await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: unidade, jornada, desde: '2026-01-01' });
+    };
+    await criar('ADMDADA', '101351-1', da, 'adm');
+    await criar('TRAZIDO', '101352-2', outraSecao, 'adm');
+    await inserir(api.banco, 'vinculo_externo', { militar_id: militar.TRAZIDO, unidade_id: api.ids.secao, desde: '2026-12-01', ate: '2026-12-15' });
+    const pronto = await inserir(api.banco, 'servico', { unidade_id: outraSecao, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
+    const turno = await inserir(api.banco, 'turno', { servico_id: pronto, letra: 'A', inicio: '08:00', fim: '20:00' });
+    const dela = (await (await api.pedir('admin', 'POST', `/api/unidades/${outraSecao}/escalas`, { nome: 'Ordinário 2ª SB' })).json()).id as string;
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [dela, pronto]);
+    await inserir(api.banco, 'alocacao', { militar_id: militar.TRAZIDO, escala_id: dela, servico_id: pronto, turno_id: turno, data: '2026-12-20', origem: 'manual' });
+  });
+  afterAll(async () => {
+    await api.banco.query('delete from competencia where id = $1', [competencia]);
+  });
+
+  it('o painel abre para o efetivo do alcance', async () => {
+    const p = await ler('ADMDADA');
+    expect(p.semLancar).toBeNull();
+    expect(p.militar).toMatchObject({ jornada: 'adm' });
+    expect(p.opcoes.flatMap((o) => o.servicos.map((s) => s.nome))).toContain('Saldo');
+    expect(p.unidadeDeOrigem).toContain('DA');
+  });
+
+  it('quem é daqui lança como antes', async () => {
+    expect((await ler('ALFA')).semLancar).toBeNull();
+  });
+
+  it('dia fora do vínculo mostra o motivo', async () => {
+    const p = await ler('TRAZIDO', '2026-12-20');
+    expect(p.servicos.map((s) => s.servico.nome)).toEqual(['Pronto']);
+    expect(p.opcoes).toEqual([]);
+    expect(p.semLancar).toBe(MOTIVO);
+    expect((await ler('TRAZIDO', '2026-12-10')).semLancar).toBeNull();
+  });
+
+  it('competência vencida mostra o motivo', async () => {
+    await api.banco.query("update competencia set ate = '2026-12-20' where id = $1", [competencia]);
+    try {
+      const p = await ler('ADMDADA', '2026-12-22');
+      expect(p.semLancar).toBe(MOTIVO);
+      expect(p.opcoes).toEqual([]);
+    } finally {
+      await api.banco.query('update competencia set ate = null where id = $1', [competencia]);
+    }
+  });
+});
