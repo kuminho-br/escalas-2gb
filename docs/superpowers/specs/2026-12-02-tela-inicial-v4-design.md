@@ -69,6 +69,7 @@ Para a PLANEJAMENTO registrar em `docs/decisoes.md`.
 20. **Publicações e missões cadastradas:** passam pela CONCEPÇÃO antes do plano.
 21. **A busca da primeira entrega:** acha militares (o Pecúlio Digital) e módulos; escalas, documentos e as últimas pesquisas vêm com a busca unificada.
 22. **"Tudo funcionando":** um teste simples de que o sistema responde, com "Instabilidade" em âmbar quando falhar.
+23. **A placa de escala em prévia:** mostra "Em prévia", porque sem o detalhe do primeiro serviço a tela deixaria de avisar que o serviço pode mudar.
 
 ## Abordagens consideradas
 
@@ -159,7 +160,7 @@ Esse ajuste é da entrega da Entrada, a spec `2026-11-20-transicao-login-design.
 ### 4. Seus próximos serviços
 
 - **A faixa:** o título "Seus próximos serviços" e o link "Ver a minha escala". As placas rolam para o lado.
-- **A placa:** dia da semana, dia do mês, serviço e horário, com o fio na cor do serviço. Os dados vêm da API de hoje (6.55).
+- **A placa:** dia da semana, dia do mês, serviço e horário, com o fio na cor do serviço. Os dados vêm da API de hoje (6.55). A placa de uma escala em prévia mostra "Em prévia" (decisão 23).
 - **A placa acesa:** a do serviço que está acontecendo agora (entre o início e o fim do turno) acende, com fundo e brilho em brasa e "Em serviço agora". Sem contagem regressiva.
 - **Movimento:** a lâmpada pulsa devagar e para quando a pessoa pede menos movimento.
 - **Sem serviços** (conta sem militar, ou API sem resposta): a faixa some, como hoje.

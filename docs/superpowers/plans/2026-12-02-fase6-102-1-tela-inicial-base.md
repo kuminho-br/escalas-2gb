@@ -60,7 +60,7 @@ O quadro que encolhe ao rolar e o detalhe do primeiro serviço saem.
 ## Escolhas deste plano (da PLANEJAMENTO)
 
 1. **Busca da parte 1** (decisão 21): militares, pela Consulta que todos podem usar, e módulos, filtrados no próprio site. Por isso o texto da caixa é "Buscar militar ou módulo". O texto da spec ("…escala, documento ou sistema") entra com a busca completa, na parte 8.
-2. **"Tudo funcionando"** (decisão 22): `GET /api/saude` a cada 60 s, sem nova tentativa. Essa rota já passa pela checagem das migrações. Quando falha, aparece "Instabilidade" em âmbar.
+2. **"Tudo funcionando"** (decisão 22): `GET /api/saude` a cada 60 s, sem nova tentativa. A rota só confirma que a API responde: não consulta o banco, e a checagem das migrações a pula. Quando falha, aparece "Instabilidade" em âmbar.
 3. **Versão:**
    - O texto é "Versão 1f6a4a6, de 02/12/2026": o commit curto (`VERCEL_GIT_COMMIT_SHA`) e o dia do build (hora de Recife). O sistema não guarda o número da entrega ("6.98" da spec).
    - Fora da Vercel, o texto é "Versão local".
