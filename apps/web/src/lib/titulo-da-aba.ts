@@ -13,6 +13,7 @@ const FORA_DO_MENU: Record<string, string> = {
   'sem-lotacao': 'Sem lotação',
   'efetivo-do-dia': 'Efetivo do dia',
   guarnicoes: 'Guarnições',
+  missoes: 'Missões que cadastrei',
   // os endereços antigos da consulta redirecionam para a pesquisa do Pecúlio Geral
   consulta: 'Pecúlio Digital',
 };

@@ -33,6 +33,7 @@ import { Route as AppMeuVoluntariadoRouteImport } from './routes/_app/meu-volunt
 import { Route as AppMilitaresRouteImport } from './routes/_app/militares'
 import { Route as AppMinhaEscalaRouteImport } from './routes/_app/minha-escala'
 import { Route as AppMinhaFichaRouteImport } from './routes/_app/minha-ficha'
+import { Route as AppMissoesRouteImport } from './routes/_app/missoes'
 import { Route as AppOficiaisRouteImport } from './routes/_app/oficiais'
 import { Route as AppPeculioRouteImport } from './routes/_app/peculio'
 import { Route as AppServicosRouteImport } from './routes/_app/servicos'
@@ -177,6 +178,11 @@ const AppMinhaFichaRoute = AppMinhaFichaRouteImport.update({
   path: '/minha-ficha',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMissoesRoute = AppMissoesRouteImport.update({
+  id: '/missoes',
+  path: '/missoes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOficiaisRoute = AppOficiaisRouteImport.update({
   id: '/oficiais',
   path: '/oficiais',
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/militares': typeof AppMilitaresRouteWithChildren
   '/minha-escala': typeof AppMinhaEscalaRoute
   '/minha-ficha': typeof AppMinhaFichaRoute
+  '/missoes': typeof AppMissoesRoute
   '/oficiais': typeof AppOficiaisRoute
   '/peculio': typeof AppPeculioRoute
   '/servicos': typeof AppServicosRouteWithChildren
@@ -364,6 +371,7 @@ export interface FileRoutesByTo {
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/minha-escala': typeof AppMinhaEscalaRoute
   '/minha-ficha': typeof AppMinhaFichaRoute
+  '/missoes': typeof AppMissoesRoute
   '/oficiais': typeof AppOficiaisRoute
   '/peculio': typeof AppPeculioRoute
   '/voluntariado': typeof AppVoluntariadoRoute
@@ -413,6 +421,7 @@ export interface FileRoutesById {
   '/_app/militares': typeof AppMilitaresRouteWithChildren
   '/_app/minha-escala': typeof AppMinhaEscalaRoute
   '/_app/minha-ficha': typeof AppMinhaFichaRoute
+  '/_app/missoes': typeof AppMissoesRoute
   '/_app/oficiais': typeof AppOficiaisRoute
   '/_app/peculio': typeof AppPeculioRoute
   '/_app/servicos': typeof AppServicosRouteWithChildren
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/militares'
     | '/minha-escala'
     | '/minha-ficha'
+    | '/missoes'
     | '/oficiais'
     | '/peculio'
     | '/servicos'
@@ -509,6 +519,7 @@ export interface FileRouteTypes {
     | '/meu-voluntariado'
     | '/minha-escala'
     | '/minha-ficha'
+    | '/missoes'
     | '/oficiais'
     | '/peculio'
     | '/voluntariado'
@@ -557,6 +568,7 @@ export interface FileRouteTypes {
     | '/_app/militares'
     | '/_app/minha-escala'
     | '/_app/minha-ficha'
+    | '/_app/missoes'
     | '/_app/oficiais'
     | '/_app/peculio'
     | '/_app/servicos'
@@ -760,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/minha-ficha'
       fullPath: '/minha-ficha'
       preLoaderRoute: typeof AppMinhaFichaRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/missoes': {
+      id: '/_app/missoes'
+      path: '/missoes'
+      fullPath: '/missoes'
+      preLoaderRoute: typeof AppMissoesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/oficiais': {
@@ -986,6 +1005,7 @@ interface AppRouteChildren {
   AppMilitaresRoute: typeof AppMilitaresRouteWithChildren
   AppMinhaEscalaRoute: typeof AppMinhaEscalaRoute
   AppMinhaFichaRoute: typeof AppMinhaFichaRoute
+  AppMissoesRoute: typeof AppMissoesRoute
   AppOficiaisRoute: typeof AppOficiaisRoute
   AppPeculioRoute: typeof AppPeculioRoute
   AppServicosRoute: typeof AppServicosRouteWithChildren
@@ -1024,6 +1044,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMilitaresRoute: AppMilitaresRouteWithChildren,
   AppMinhaEscalaRoute: AppMinhaEscalaRoute,
   AppMinhaFichaRoute: AppMinhaFichaRoute,
+  AppMissoesRoute: AppMissoesRoute,
   AppOficiaisRoute: AppOficiaisRoute,
   AppPeculioRoute: AppPeculioRoute,
   AppServicosRoute: AppServicosRouteWithChildren,

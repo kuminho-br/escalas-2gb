@@ -7,6 +7,7 @@ import { mensagemDe } from '@/api/cliente';
 import type { Eu } from '@/api/eu';
 import { atualizarMissoes, consultaMissoes, consultaMissoesAutomaticas, desmarcarMissao, marcarMissao } from '@/api/missoes';
 import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
+import { JanelaDaMissao } from '@/componentes/missoes/JanelaDaMissao';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { hoje } from '@/lib/meses';
@@ -50,6 +51,7 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
   const [voz, setVoz] = useState('');
   const [chegou, setChegou] = useState<string | null>(null);
   const [zerouAgora, setZerouAgora] = useState(false);
+  const [cadastrando, setCadastrando] = useState(false);
   const focarProxima = useRef(false);
   const total = automaticas.length + dados.abertas.length;
   const calmo = pedeMenosMovimento();
@@ -115,6 +117,11 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
       <header className="flex min-h-[var(--altura-controle)] items-center gap-2">
         <h2 id={titulo} className="font-cond text-nome font-semibold">Missões pendentes</h2>
         {total > 0 && <Losango key={total} n={total} className={chegou && !calmo ? 'losango-pop' : undefined} />}
+        {dados.podeCadastrar && (
+          <Button type="button" variant="link" className="ml-auto min-h-[var(--altura-controle)] px-1 text-apoio text-apagado hover:text-tinta" onClick={() => setCadastrando(true)}>
+            Nova missão
+          </Button>
+        )}
       </header>
 
       {total > 0 && (
@@ -188,7 +195,13 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
           </ul>
         </div>
       )}
+      {dados.cadastrei && (
+        <Link to="/missoes" className="inline-flex min-h-[var(--altura-controle)] items-center justify-self-start rounded-xs text-apoio text-apagado underline underline-offset-4 hover:text-tinta">
+          Acompanhar as que cadastrei
+        </Link>
+      )}
       <span role="status" className="sr-only">{voz}</span>
+      {cadastrando && <JanelaDaMissao eu={eu} aoFechar={() => setCadastrando(false)} />}
     </section>
   );
 }
