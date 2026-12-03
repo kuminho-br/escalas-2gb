@@ -9,6 +9,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
+import { missoesAutomaticas } from './automaticas.ts';
 import { militaresDoDestino } from './destinos.ts';
 import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes, missoesEnviadas } from './missoes.ts';
 
@@ -27,6 +28,9 @@ export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date
   const naoAchada = (c: Context) => c.json({ erro: MSG_MISSAO_NAO_ENCONTRADA }, 404);
 
   r.get('/missoes', async (c) => c.json(await minhasMissoes(dep.banco, c.get('usuarioId'), hoje())));
+
+  // à parte das cadastradas: cada mês de cada escala monta a escala inteira, e a tela não espera por isso
+  r.get('/missoes/automaticas', async (c) => c.json(await missoesAutomaticas(dep.banco, c.get('usuarioId'), c.req.query('unidade'), hoje())));
 
   r.get('/missoes/alcance', async (c) => c.json(await alcanceDaMissao(dep.banco, c.get('usuarioId'), hoje())));
 
