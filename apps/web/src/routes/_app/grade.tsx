@@ -29,7 +29,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { afastadoNoMesTodo } from '@/lib/afastamento-na-grade';
-import { buscaDaGrade, combinaComAsBuscas } from '@/lib/busca-da-grade';
+import { buscaDaGrade, combinaComAsBuscas, type BuscaDaGrade } from '@/lib/busca-da-grade';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { somarMeses } from 'contratos';
 import { mesAtual, mesCurto } from '@/lib/meses';
@@ -40,7 +40,8 @@ import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 
 export const Route = createFileRoute('/_app/grade')({
-  validateSearch: buscaDaGrade,
+  // `permuta` (6.102.4): o endereço de uma missão abre o modo Permutas no painel dela. Fica fora de `buscaDaGrade`, para /?permuta= não cair no redirecionamento da tela inicial
+  validateSearch: (s: Record<string, unknown>): BuscaDaGrade & { permuta?: string } => ({ ...buscaDaGrade(s), permuta: typeof s.permuta === 'string' && s.permuta ? s.permuta : undefined }),
   component: GradeGeral,
 });
 
@@ -127,6 +128,18 @@ function GradeGeral() {
       void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
     },
   });
+  // a permuta pedida pelo endereço (a missão "Aprovar a permuta"): liga o modo e abre o painel dela, uma vez; a que não é do mês é ignorada. Aplicado, o parâmetro sai do endereço
+  const permutaPedida = busca.permuta;
+  useEffect(() => {
+    if (!permutaPedida || (podePermutar && !permutas.data)) return;
+    if (podePermutar && permutas.data!.some((p) => p.id === permutaPedida)) {
+      lote.concluir();
+      setModoPermutas(true);
+      setPermutaAberta(permutaPedida);
+    }
+    void navigate({ search: (s) => ({ ...s, permuta: undefined, militar: undefined, dia: undefined }), replace: true });
+    // `lote` muda a cada desenho: o efeito responde ao endereço e à chegada das permutas
+  }, [permutaPedida, permutas.data, podePermutar, navigate]);
   const alternarModo = () => {
     if (!modoPermutas) lote.concluir();
     setModoPermutas((v) => !v);

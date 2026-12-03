@@ -528,6 +528,76 @@
   from { transform: rotate(-2deg); }
   to { transform: rotate(2deg); }
 }
+/* o losango das missões (6.102.4) */
+.losango {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* o painel das missões: as duas quinas cortadas pelo chanfro ganham um filete vermelho */
+.quinas-vermelhas {
+  position: relative;
+}
+.quinas-vermelhas::before,
+.quinas-vermelhas::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 4px;
+  background: var(--color-alerta);
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+.quinas-vermelhas::before {
+  top: 5px;
+  left: -3px;
+}
+.quinas-vermelhas::after {
+  right: -3px;
+  bottom: 5px;
+}
+/* o carimbo bate na missão cumprida e a linha treme (menos de meio segundo); o número pula, a linha chega nas cumpridas, e a faixa passa uma vez quando tudo zera */
+.carimbo-grande {
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-alerta) 55%, transparent));
+  animation: carimbo-bate 0.34s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+@keyframes carimbo-bate {
+  0% { opacity: 0; transform: rotate(-30deg) scale(2.8); }
+  70% { opacity: 1; transform: rotate(-12deg) scale(0.9); }
+  85% { transform: rotate(-12deg) scale(1.07); }
+  100% { opacity: 1; transform: rotate(-12deg) scale(1); }
+}
+.linha-batida {
+  animation: linha-treme 0.22s 0.22s;
+}
+@keyframes linha-treme {
+  25% { transform: translate(2px, 2px); }
+  50% { transform: translate(-2px, 1px); }
+  75% { transform: translate(1px, -1px); }
+}
+.linha-chega {
+  animation: linha-chega 0.45s ease-out;
+}
+@keyframes linha-chega {
+  from { opacity: 0; transform: translateY(-12px); }
+}
+.losango-pop {
+  animation: losango-pop 0.4s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+@keyframes losango-pop {
+  from { transform: scale(1.7); }
+}
+.faixa-passa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 36%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.95), transparent);
+  animation: faixa-passa 1.1s 0.15s ease-out forwards;
+}
+@keyframes faixa-passa {
+  to { left: 110%; }
+}
 .veu-vinho {
   background: linear-gradient(180deg, rgb(142 27 27 / 0.45), rgb(50 6 6 / 0.92));
   mix-blend-mode: multiply;
