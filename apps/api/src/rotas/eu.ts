@@ -12,6 +12,7 @@ import { lerCorpo } from '../erros.ts';
 import { unidadesComEscalaEmMontagem } from '../visao/visao.ts';
 import { coletasAbertasDoMilitar } from '../voluntariado/leitura.ts';
 import { MSG_CRIE_A_SENHA, MSG_SENHA_VENCIDA } from '../usuarios/mensagens.ts';
+import { rotasLinksUteis } from './links-uteis.ts';
 
 export interface Eu {
   usuario: { id: string; nome: string; email: string };
@@ -197,6 +198,9 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
     );
     return c.json({ acessos: Object.fromEntries(rows.map((x) => [x.carta, x.vezes])) } satisfies AcessosDaPessoa);
   });
+
+  // os links úteis da própria conta (6.102.3): listar, criar, tirar e a imagem do ícone
+  r.route('/links', rotasLinksUteis(banco, auth));
 
   // só o telefone se altera por aqui; quem ainda tem a senha provisória não chega (o /api/eu manda para a troca)
   r.patch('/telefone', async (c) => {

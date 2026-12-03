@@ -30,3 +30,4 @@ export * from './instrucoes.ts';
 export * from './travas.ts';
 export * from './adaptacao.ts';
 export * from './inicio.ts';
+export * from './links-uteis.ts';

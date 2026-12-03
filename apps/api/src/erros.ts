@@ -11,16 +11,20 @@ export async function lerCorpo<T>(c: Context, esquema: z.ZodType<T>): Promise<{ 
     return { ok: false, resposta: c.json({ erro: 'Não foi possível ler os dados enviados.' }, 400) };
   }
   const r = esquema.safeParse(bruto);
-  if (r.success) return { ok: true, dados: r.data };
+  return r.success ? { ok: true, dados: r.data } : { ok: false, resposta: recusaDoEsquema(c, r.error) };
+}
+
+/** O 400 do que o contrato recusa, com a mensagem por campo (para o corpo JSON e para os campos de um formulário). */
+export function recusaDoEsquema(c: Context, erro: z.ZodError): Response {
   const campos: Record<string, string> = {};
   // chave que o contrato não conhece: diz qual (e não só "confira os campos")
-  const desconhecidas = r.error.issues.flatMap((p) => (p.code === 'unrecognized_keys' ? (p as { keys: string[] }).keys : []));
-  if (desconhecidas.length) return { ok: false, resposta: c.json({ erro: `Campo desconhecido: ${desconhecidas.join(', ')}.` }, 400) };
-  for (const p of r.error.issues) {
+  const desconhecidas = erro.issues.flatMap((p) => (p.code === 'unrecognized_keys' ? (p as { keys: string[] }).keys : []));
+  if (desconhecidas.length) return c.json({ erro: `Campo desconhecido: ${desconhecidas.join(', ')}.` }, 400);
+  for (const p of erro.issues) {
     const k = p.path.join('.');
     if (!(k in campos)) campos[k] = p.message;
   }
-  return { ok: false, resposta: c.json({ erro: 'Confira os campos destacados.', campos }, 400) };
+  return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
 }
 
 const MENSAGENS: Record<string, string> = {
