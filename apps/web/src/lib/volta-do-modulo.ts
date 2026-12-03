@@ -8,6 +8,20 @@ import { esquecerSaida, estadoDaEntrada, naJanela, naPagina, podeAnimar, pousar,
 const MAIS_UM = 500;
 const DESLIZA = 300;
 
+/**
+ * A carta tem de estar à vista, onde é vista e para onde vai, ou a tela encolheria para fora dela: abaixo da dobra (a regra no celular), a página rola até lá, ainda coberta pela camada.
+ * Sem caber os dois lugares, vale o de onde ela é vista, que é onde a camada pousa. Os lugares são da página.
+ */
+function trazerAVista(visto: Lugar, destino: Lugar): void {
+  const altura = window.innerHeight;
+  const aVista = (r: Lugar) => r.top >= window.scrollY && r.top + r.height <= window.scrollY + altura;
+  if (aVista(visto) && aVista(destino)) return;
+  const topo = Math.min(visto.top, destino.top);
+  const fundo = Math.max(visto.top + visto.height, destino.top + destino.height);
+  const meio = fundo - topo <= altura ? (topo + fundo) / 2 : visto.top + visto.height / 2;
+  window.scrollTo(0, Math.max(0, Math.round(meio - altura / 2)));
+}
+
 /** Cada carta que mudou de lugar ou de tamanho desde a saída vai do antigo ao novo, depois de `atraso`; até lá, é vista no antigo. */
 function deslizar(retratos: Record<string, Lugar> | undefined, atraso: number): void {
   for (const li of document.querySelectorAll<HTMLElement>('li[data-carta]')) {
@@ -57,8 +71,13 @@ export function useVoltaDoModulo(pronto: boolean, desenhoDa: (carta: CartaContad
     if (agora.fase !== 'voltando' || agora.destino !== undefined) return;
     const li = document.querySelector<HTMLElement>(`li[data-carta="${saida.carta}"]`);
     // a camada encolhe para onde a carta é vista agora: no lugar de onde a pessoa saiu, antes de ela deslizar (medido antes dos deslizes)
-    const antes = saida.retratos?.[saida.carta];
-    const destino = li ? (antes ? naJanela(antes) : li.getBoundingClientRect()) : null;
+    let destino: Lugar | null = null;
+    if (li) {
+      const atual = naPagina(li.getBoundingClientRect());
+      const visto = saida.retratos?.[saida.carta] ?? atual;
+      trazerAVista(visto, atual);
+      destino = naJanela(visto);
+    }
     deslizar(saida.retratos, destino ? ENCOLHE : SOME);
     pousar(destino);
     if (!li) return;

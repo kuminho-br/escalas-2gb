@@ -25,6 +25,26 @@ const lugaresPelaPosicao = () =>
     const [left, top, width, height] = i < 0 ? [0, 0, 0, 0] : [i * 100, 300, 90, 90];
     return { left, top, width, height, right: left! + width!, bottom: top! + height!, x: left, y: top, toJSON: () => ({}) } as DOMRect;
   });
+/**
+ * Uma janela baixa (500 px) com as cartas uma embaixo da outra, de 200 em 200 px na página: da terceira em diante ficam abaixo da dobra. O lugar na janela acompanha a rolagem.
+ */
+const janelaBaixa = () => {
+  const original = Object.getOwnPropertyDescriptor(window, 'scrollY');
+  let rolagem = 0;
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => rolagem });
+  desfazer.push(() => void (original ? Object.defineProperty(window, 'scrollY', original) : delete (window as { scrollY?: number }).scrollY));
+  vi.stubGlobal('innerHeight', 500);
+  const rolar = vi.fn((a: number | ScrollToOptions, b?: number) => void (rolagem = typeof a === 'number' ? b! : (a.top ?? 0)));
+  vi.stubGlobal('scrollTo', rolar);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const i = this.matches('li[data-carta]') ? [...this.parentElement!.children].indexOf(this) : -1;
+    const [left, top, width, height] = i < 0 ? [0, 0, 0, 0] : [0, 100 + i * 200 - rolagem, 90, 90];
+    return { left, top, width, height, right: left! + width!, bottom: top! + height!, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+  });
+  /** as rolagens pedidas pela volta (as do roteador vêm com um objeto) */
+  return () => rolar.mock.calls.filter((c) => typeof c[0] === 'number');
+};
+let desfazer: (() => void)[] = [];
 const menosMovimento = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener: () => {}, removeEventListener: () => {} }));
 
 type Rotas = Parameters<typeof simularApi>[0];
@@ -48,6 +68,8 @@ async function irEVoltar(router: ReturnType<typeof abrir>) {
 const terminou = () => waitFor(() => expect(estadoDaEntrada().fase).toBe('parada'), { timeout: 3000 });
 
 afterEach(() => {
+  for (const f of desfazer) f();
+  desfazer = [];
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   delete (Element.prototype as { animate?: unknown }).animate;
@@ -74,6 +96,32 @@ describe('a volta do módulo (6.102.2)', () => {
     expect(camada()).toBeNull();
     expect(estadoDaEntrada().cartaAnterior).toBeNull();
     expect(estadoDaEntrada().retratos).toBeUndefined();
+  });
+
+  it('com a carta abaixo da dobra, a tela rola até ela antes de encolher', async () => {
+    const chamadas = animar();
+    const rolagens = janelaBaixa();
+    const { router } = montar();
+    await irEVoltar(router);
+    await screen.findByText('+1', undefined, { timeout: 2000 });
+    // Minha ficha, a quinta, está a 900 px do alto da página: vai para o meio da janela de 500 px
+    expect(rolagens()).toEqual([[0, 695]]);
+    const encolhe = chamadas.find((c) => c.alvo.matches('[data-volta-do-modulo]'))!;
+    expect(encolhe.quadros.at(-1)!.clipPath).toMatch(/^inset\(205px /);
+    await terminou();
+  });
+
+  it('com a carta já à vista, a tela não rola', async () => {
+    animar();
+    const rolagens = janelaBaixa();
+    const { router } = montar();
+    await cartasProntas();
+    await router.navigate({ to: '/grade' });
+    await waitFor(() => expect(estadoDaEntrada().cartaAnterior).toBe('escalas'));
+    act(() => router.history.back());
+    await screen.findByText('+1', undefined, { timeout: 2000 });
+    expect(rolagens()).toEqual([]);
+    await terminou();
   });
 
   it('a camada leva a arte da carta de onde veio', async () => {
