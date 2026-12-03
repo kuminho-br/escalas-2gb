@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { AcessosDaPessoa, CartaContada } from 'contratos';
 import type { Eu } from '@/api/eu';
@@ -15,6 +15,8 @@ import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { Losango } from '@/componentes/inicio/Losango';
 import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
+import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
+import { JanelaDaPublicacao } from '@/componentes/publicacoes/JanelaDaPublicacao';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
@@ -25,27 +27,14 @@ import { MODULOS } from '@/lib/modulos';
 import type { MissaoAutomatica } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
-import { buscaDaGrade, temBuscaDaGrade, type BuscaDaGrade } from '@/lib/busca-da-grade';
 import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
 import { useTransicao } from '@/lib/transicao-login/armazem';
 import { cn } from '@/lib/utils';
 
-type Busca = BuscaDaGrade & { aviso?: 'outro-papel' | 'laboratorio-encerrado' };
-
-export const Route = createFileRoute('/_app/')({
-  // a Grade geral era a página inicial: os favoritos antigos (/?mes=…) continuam levando a ela, agora em /grade
-  validateSearch: (s: Record<string, unknown>): Busca => ({ ...buscaDaGrade(s), aviso: s.aviso === 'outro-papel' || s.aviso === 'laboratorio-encerrado' ? s.aviso : undefined }),
-  beforeLoad: ({ search }) => {
-    const { aviso: _aviso, ...grade } = search;
-    if (temBuscaDaGrade(grade)) throw redirect({ to: '/grade', search: grade });
-  },
-  component: Inicio,
-});
-
-/** A tela inicial (6.102.1): no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos com as missões ao lado (6.102.4) e o rodapé. */
-function Inicio() {
-  const { eu } = Route.useRouteContext();
-  const { aviso: avisoDoEndereco } = Route.useSearch();
+/** A tela inicial (6.102.1), montada pelo layout que ela divide com a publicação aberta (6.102.5), para abrir e fechar a publicação sem desmontá-la: no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos com as missões ao lado (6.102.4) e o rodapé. */
+export function TelaInicial({ eu }: { eu: Eu }) {
+  // o aviso é do endereço da própria tela inicial; com uma publicação aberta por cima, não há aviso
+  const { aviso: avisoDoEndereco } = useSearch({ strict: false }) as { aviso?: 'outro-papel' | 'laboratorio-encerrado' };
   const navigate = useNavigate();
   // o aviso aparece uma vez: depois de mostrado sai do endereço, e recarregar a página não o mostra de novo
   const [aviso, setAviso] = useState(avisoDoEndereco);
@@ -75,7 +64,16 @@ function Inicio() {
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
   // as missões (6.102.4): o painel na coluna da direita, e o losango nas cartas dos módulos que resolvem as automáticas
   const missoes = useMissoes(eu);
-  const comMissoes = missoes.estado !== 'fora';
+  // as publicações (6.102.5), abaixo das missões na mesma coluna
+  const publicacoes = usePublicacoes();
+  const [publicando, setPublicando] = useState(false);
+  const comColuna = missoes.estado !== 'fora' || publicacoes.estado !== 'fora';
+  const painelDePublicacoes =
+    publicacoes.estado === 'pronto' ? (
+      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => setPublicando(true)} /></div>
+    ) : publicacoes.estado === 'esperando' ? (
+      <div aria-hidden="true" data-lugar-das-publicacoes className="h-56 rounded-superficie bg-casco/60" />
+    ) : null;
   const painelDeMissoes =
     missoes.estado === 'pronto' ? (
       <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDeMissoes eu={eu} dados={missoes.dados!} automaticas={missoes.automaticas} automaticasSabidas={missoes.automaticasSabidas} /></div>
@@ -99,8 +97,8 @@ function Inicio() {
       {/* os links úteis da pessoa (6.102.3), entre os serviços e os módulos; no Laboratório, os mesmos do real */}
       <LinksUteis chegada={chegadaDosCartoes} />
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda; à direita, numa coluna mais larga, as missões e as ferramentas em teste. Fora dele, as missões ficam numa
-          coluna de 340 px a partir de lg (6.102.4). No celular, uma coluna só, com o resto embaixo dos módulos; sem as missões, o contêiner não tem grade */}
-      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} data-coluna-das-missoes={!emLaboratorio && comMissoes ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comMissoes ? 'grid items-start lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-5' : 'contents'}>
+          coluna de 340 px a partir de lg (6.102.4). No celular, uma coluna só, com o resto embaixo dos módulos; sem missões nem publicações, o contêiner não tem grade */}
+      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comColuna ? 'grid items-start lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-5' : 'contents'}>
       {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
       <div className="grid min-w-0 content-start gap-2.5 pt-6 pb-8 md:pb-10">
         {/* um div, e não um header: fora de uma seção, o header seria lido como o cabeçalho da página */}
@@ -109,7 +107,7 @@ function Inicio() {
           <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
         </div>
         <nav aria-labelledby="titulo-dos-modulos">
-          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comMissoes ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
+          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comColuna ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
             {cartas.map((c, i) =>
               // até a ordem ser conhecida, o lugar das cartas fica reservado, para a tela não pular
               uso === null ? (
@@ -128,15 +126,25 @@ function Inicio() {
       </div>
       {/* dentro do Laboratório: as missões e as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
       {emLaboratorio ? (
-        <div className="grid min-w-0 content-start gap-4 pb-8 md:pt-6">
+        <div data-coluna-da-direita className="grid min-w-0 content-start gap-4 pb-8 md:pt-6">
           {painelDeMissoes}
+          {painelDePublicacoes}
           <FerramentasEmTeste />
         </div>
       ) : (
-        comMissoes && <div className="min-w-0 pb-8 lg:pt-6">{painelDeMissoes}</div>
+        comColuna && (
+          <div data-coluna-da-direita className="grid min-w-0 content-start gap-4 pb-8 lg:pt-6">
+            {painelDeMissoes}
+            {painelDePublicacoes}
+          </div>
+        )
       )}
       </div>
       <RodapeDaInicial eu={eu} />
+      {/* a janela de publicar (6.102.5): ao publicar, abre a publicação nova */}
+      {publicando && publicacoes.dados && (
+        <JanelaDaPublicacao eu={eu} ondePublicar={publicacoes.dados.ondePublicar} aoFechar={() => setPublicando(false)} aoPublicar={(endereco) => void navigate({ to: '/publicacoes/$endereco', params: { endereco }, resetScroll: false })} />
+      )}
       {/* a janela de publicar, editar e retirar um aviso (6.56): uma só, fora do painel */}
       {janelaDoAviso && (
         <JanelaDoAviso

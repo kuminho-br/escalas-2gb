@@ -70,6 +70,8 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.materiais = await inserir(api.banco, 'instrucao_material', { instrucao_id: ids.instrucoes, titulo: 'Alheio', arquivo_id: ids.arquivos });
   // uma competência da unidade alheia (6.93): mudar ou excluir é do administrador e de quem tem nível de gestão acima dela
   ids.competencias = await inserir(api.banco, 'competencia', { unidade_id: outra, assunto: 'escalas', alcance_unidade_id: outra, desde: '2026-01-01' });
+  // uma publicação da unidade alheia (6.102.5): alterar, retirar e mexer nos arquivos é do autor e de quem tem nível de acesso nela (ou acima)
+  ids.publicacoes = await inserir(api.banco, 'publicacao', { unidade_id: outra, autor_id: api.usuarios.admin, titulo: 'Alheia', resumo: 'r', texto: 't', endereco: 'alheia' });
   // uma mudança de cima e o aviso dela na unidade alheia (6.98.7): forçar e ficar ciente são dela
   ids.mudancas = await inserir(api.banco, 'mudanca_de_cima', { assunto: 'servicos', item_id: ids.servicos, unidade_id: outra, o_que: '{os dados}', feita_por: api.usuarios.admin });
   ids['avisos-de-mudanca'] = await inserir(api.banco, 'aviso_de_mudanca', { mudanca_id: ids.mudancas, adaptacao_id: ids.servicos, unidade_id: outra });
@@ -96,6 +98,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.method === 'GET' && r.path === '/api/unidades/:id/rodape') continue;
     // os links úteis (6.102.3) são da conta, e não de uma unidade: cada pessoa vê e tira só os seus (testes em links-uteis.test.ts)
     if (r.path.startsWith('/api/eu/links')) continue;
+    // a leitura das publicações (6.102.5: marcar como aberta, a capa e o anexo) é de quem a vê; para os outros, 404 (testes em publicacoes.test.ts e publicacoes-arquivos.test.ts)
+    if (r.path === '/api/publicacoes/:id/aberta' || (r.method === 'GET' && (r.path === '/api/publicacoes/:id/capa' || r.path === '/api/publicacoes/:id/anexo'))) continue;
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
