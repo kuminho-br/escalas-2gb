@@ -28,6 +28,8 @@ const quadro: Record<string, string> = {};
 const LEITURAS = [
   '/api/unidades/:u/grade/:mes',
   '/api/unidades/:u/grade/:mes/militares/:militarId/dias/:data',
+  // 6.95: a busca de quem não está no mês, com a mesma permissão da Grade
+  '/api/unidades/:u/grade/:mes/busca',
   '/api/unidades/:u/escalas',
   '/api/escalas/:id/mes/:mes',
   '/api/unidades/:u/cotas',
@@ -41,6 +43,7 @@ const LEITURAS = [
 const enderecos = () => [
   `/api/unidades/${outra}/grade/${mes}`,
   `/api/unidades/${outra}/grade/${mes}/militares/${ids.militares}/dias/${mes}-05`,
+  `/api/unidades/${outra}/grade/${mes}/busca?texto=ALHEIO`,
   `/api/unidades/${outra}/escalas`,
   `/api/escalas/${ids.escalas}/mes/${mes}`,
   `/api/unidades/${outra}/cotas?mes=${proximo}`,
