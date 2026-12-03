@@ -7,10 +7,12 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { noAlcanceNoDia } from '../escala/alcance-de-escalas.ts';
 
 const FRASE_DE_QUEM_ESCALA = 'Trazer e tirar militar de outra unidade é de quem escala nesta unidade.';
 const FRASE_DA_UNIDADE = 'Este militar já é desta unidade.';
 const SEM_LOTACAO = 'Este militar ainda não tem lotação.';
+const MSG_NO_ALCANCE = 'Este militar já pode ser escalado aqui: ele está no alcance da competência de Escalas desta unidade.';
 
 /** Os externos vigentes na unidade no dia (o vínculo cobre o dia), do posto mais alto para o mais baixo, e por antiguidade dentro do posto. */
 export async function externosVigentes(c: Consulta, unidadeId: string, dia: string): Promise<MilitarExterno[]> {
@@ -76,6 +78,11 @@ export function rotasExternos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     ).rows[0];
     if (!lotacao) return c.json({ erro: SEM_LOTACAO }, 400);
     if (lotacao.da_unidade) return c.json({ erro: FRASE_DA_UNIDADE }, 400);
+    // 6.95: quem está hoje no alcance da competência Escalas desta unidade já é escalado aqui, e não é externo
+    const noAlcance = (
+      await dep.banco.query(`select 1 from rastreio r where r.militar_id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) and ${noAlcanceNoDia('r.unidade_id', 3, 2)}`, [militarId, hoje, u])
+    ).rows.length > 0;
+    if (noAlcance) return c.json({ erro: MSG_NO_ALCANCE }, 409);
     const jaEsta = `Já está na escala de ${siglaDaUnidade}.`;
     const aberto = (await dep.banco.query('select 1 from vinculo_externo where militar_id = $1 and unidade_id = $2 and (ate is null or ate >= $3::date)', [militarId, u, hoje])).rows.length > 0;
     if (aberto) return c.json({ erro: jaEsta }, 409);

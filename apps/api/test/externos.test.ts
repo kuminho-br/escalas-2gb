@@ -86,6 +86,20 @@ describe('trazer o militar externo para a escala da unidade', () => {
     }
   });
 
+  it('não traz quem está no alcance', async () => {
+    const da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const id = await militarDe(da);
+    const k = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
+    try {
+      const r = await trazer(id);
+      expect(r.status).toBe(409);
+      expect((await r.json()).erro).toBe('Este militar já pode ser escalado aqui: ele está no alcance da competência de Escalas desta unidade.');
+      expect((await externos()).map((e) => e.militarId)).not.toContain(id);
+    } finally {
+      await api.banco.query('delete from competencia where id = $1', [k]);
+    }
+  });
+
   it('o administrador traz em qualquer unidade (um militar da 1ª SB para a 2ª SB)', async () => {
     const id = await militarDe(api.ids.secao);
     const r = await trazer(id, 'admin', outraSecao);

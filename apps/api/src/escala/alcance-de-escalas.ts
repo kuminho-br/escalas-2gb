@@ -38,5 +38,15 @@ export const noAlcance = (colunaUnidade: string, pIds: number, pAbaixo: number) 
 /** O trecho SQL com os índices (a partir de 0, na ordem dos parâmetros) dos alcances que cobrem a unidade de `colunaUnidade`. */
 export const alcancesQueCobrem = (colunaUnidade: string, pIds: number, pAbaixo: number) => `array(select na_a.n::int - 1 ${cobre(colunaUnidade, pIds, pAbaixo)} order by na_a.n)`;
 
+/**
+ * O trecho SQL que diz se a unidade de `colunaUnidade` está no alcance de uma competência Escalas que vale para a unidade `$pUnidade` no dia `$pDia`. Sem consulta à parte: o painel do dia conta as
+ * consultas da elegibilidade.
+ */
+export const noAlcanceNoDia = (colunaUnidade: string, pUnidade: number, pDia: number) =>
+  `exists (select 1 from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
+             join unidade na_n on na_n.id = na_k.alcance_unidade_id join unidade na_t on na_t.id = ${colunaUnidade}
+            where na_k.assunto = 'escalas' and na_uk.caminho @> na_u.caminho and na_k.desde <= $${pDia}::date and (na_k.ate is null or na_k.ate >= $${pDia}::date)
+              and case when na_k.inclui_abaixo then na_n.caminho @> na_t.caminho else na_n.id = na_t.id end)`;
+
 /** O nome do grupo da Grade: "Efetivo do 2º GB", "Efetivo da DA". */
 export const nomeDoGrupoDoAlcance = (sigla: string) => `Efetivo ${/^\d+º/.test(sigla) ? 'do' : 'da'} ${sigla}`;

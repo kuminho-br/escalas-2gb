@@ -297,3 +297,25 @@ describe('renomear a equipe 1 não muda a pré-escala (6.64, Review Focus 2)', (
     }
   });
 });
+
+// 6.95: o efetivo do alcance da competência Escalas não entra na pré-escala do Pronto, mesmo numa equipe de mesmo nome (Review Focus 1)
+describe('o alcance fica fora da pré-escala do Pronto', () => {
+  const mesSolto = somarMeses(atual, 3);
+  let competencia: string;
+  beforeAll(async () => {
+    const da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    competencia = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
+    seq++;
+    militar.ALCANCE = await inserir(api.banco, 'militar', { matricula: `10${String(5000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: 'ALCANCE', antiguidade: 0, motorista: false, cnh: [], voluntario_jes: false });
+    await inserir(api.banco, 'rastreio', { militar_id: militar.ALCANCE, unidade_id: da, equipe_id: equipe.Alfa, jornada: 'pronto', desde: `${atual}-01` });
+  });
+  afterAll(async () => {
+    await api.banco.query('delete from competencia where id = $1', [competencia]);
+  });
+
+  it('a pré-escala do Pronto não põe o alcance', async () => {
+    const { novas } = await planejarPreEscala(api.banco, escala, mesSolto, equipe.Alfa!, api.ids.secao);
+    const doDia1 = novas.filter((x) => x.data === `${mesSolto}-01` && x.turnoId === turnoA).map((x) => nomeDe(x.militarId)).sort();
+    expect(doDia1).toEqual(['A1', 'A2', 'A3']);
+  });
+});
