@@ -128,6 +128,11 @@ export async function enviarArquivo<T>(caminho: string, arquivo: File, campos: R
   const corpo = new FormData();
   for (const [k, v] of Object.entries(campos)) corpo.append(k, v);
   corpo.append('arquivo', arquivo);
+  return enviarFormulario<T>(caminho, corpo);
+}
+
+/** Um POST de formulário (com arquivo), para quem monta os campos. */
+export async function enviarFormulario<T>(caminho: string, corpo: FormData): Promise<T> {
   let r: Response;
   try {
     r = await buscar(caminho, { method: 'POST', credentials: 'include', body: corpo });

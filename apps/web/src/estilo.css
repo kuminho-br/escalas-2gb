@@ -516,6 +516,18 @@
 .anel-chanfrado {
   clip-path: polygon(evenodd, 14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px, 14px 0, 14.8px 2px, 2px 14.8px, 2px calc(100% - 2px), calc(100% - 14.8px) calc(100% - 2px), calc(100% - 2px) calc(100% - 14.8px), calc(100% - 2px) 2px, 14.8px 2px, 14px 0);
 }
+/* o chanfro menor, de 10 px: o ícone de um link útil (6.102.3) */
+.chanfrado-menor {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+/* no modo de edição dos links úteis, os ícones tremem de leve (quem pede menos movimento não vê: o componente nem liga a classe) */
+.icone-tremendo {
+  animation: icone-tremendo 0.35s ease-in-out infinite alternate;
+}
+@keyframes icone-tremendo {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(2deg); }
+}
 .veu-vinho {
   background: linear-gradient(180deg, rgb(142 27 27 / 0.45), rgb(50 6 6 / 0.92));
   mix-blend-mode: multiply;
