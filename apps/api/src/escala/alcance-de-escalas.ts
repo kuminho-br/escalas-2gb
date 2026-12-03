@@ -1,0 +1,35 @@
+// O alcance da competência Escalas (6.95): de que efetivo as escalas de uma unidade tiram gente além do dela. Vale a competência do assunto `escalas` da própria unidade ou de uma de cima; o alcance é a
+// unidade fixa da competência e, se ela inclui as de baixo, as que estão abaixo dela (a mesma leitura de `podeNoAssunto`). Só o cadastro decide: nada de sigla, nome ou tipo de unidade aqui.
+import type { Consulta } from '../banco/banco.ts';
+
+/** `desde` e `ate`: o período das competências deste alcance. */
+export type AlcanceDeEscalas = { unidadeId: string; sigla: string; incluiAbaixo: boolean; desde: string; ate: string | null };
+
+/** As competências Escalas que valem para a unidade e se sobrepõem a `[de, ate]`, uma a uma (duas podem ter o mesmo alcance). */
+export async function competenciasDeEscalas(c: Consulta, unidadeId: string, de: string, ate: string): Promise<AlcanceDeEscalas[]> {
+  const { rows } = await c.query<{ unidade_id: string; sigla: string; inclui_abaixo: boolean; desde: string; ate: string | null }>(
+    `select a.id as unidade_id, a.sigla, k.inclui_abaixo, to_char(k.desde, 'YYYY-MM-DD') as desde, to_char(k.ate, 'YYYY-MM-DD') as ate
+       from competencia k join unidade uk on uk.id = k.unidade_id join unidade u on u.id = $1 join unidade a on a.id = k.alcance_unidade_id
+      where k.assunto = 'escalas' and uk.caminho @> u.caminho and k.desde <= $3::date and (k.ate is null or k.ate >= $2::date)`,
+    [unidadeId, de, ate],
+  );
+  return rows.map((r) => ({ unidadeId: r.unidade_id, sigla: r.sigla, incluiAbaixo: r.inclui_abaixo, desde: r.desde, ate: r.ate }));
+}
+
+/** Os alcances da unidade no período, sem repetir a unidade alcançada (as de baixo somam e o período cobre os dois), pela sigla. */
+export async function alcancesDeEscalas(c: Consulta, unidadeId: string, de: string, ate: string): Promise<AlcanceDeEscalas[]> {
+  const porUnidade = new Map<string, AlcanceDeEscalas>();
+  for (const k of await competenciasDeEscalas(c, unidadeId, de, ate)) {
+    const ja = porUnidade.get(k.unidadeId);
+    porUnidade.set(k.unidadeId, !ja ? k : { ...ja, incluiAbaixo: ja.incluiAbaixo || k.incluiAbaixo, desde: ja.desde < k.desde ? ja.desde : k.desde, ate: ja.ate === null || k.ate === null ? null : ja.ate > k.ate ? ja.ate : k.ate });
+  }
+  return [...porUnidade.values()].sort((x, y) => x.sigla.localeCompare(y.sigla, 'pt-BR') || x.unidadeId.localeCompare(y.unidadeId));
+}
+
+/** O trecho SQL que diz se a unidade de `colunaUnidade` está em algum alcance. Os parâmetros: `$pIds` são as unidades alcançadas (uuid[]) e `$pAbaixo` as marcas "inclui as de baixo" (boolean[]). */
+export const noAlcance = (colunaUnidade: string, pIds: number, pAbaixo: number) =>
+  `exists (select 1 from unnest($${pIds}::uuid[], $${pAbaixo}::boolean[]) as na_a(unidade, abaixo) join unidade na_n on na_n.id = na_a.unidade join unidade na_t on na_t.id = ${colunaUnidade}
+            where case when na_a.abaixo then na_n.caminho @> na_t.caminho else na_n.id = na_t.id end)`;
+
+/** O nome do grupo da Grade: "Efetivo do 2º GB", "Efetivo da DA". */
+export const nomeDoGrupoDoAlcance = (sigla: string) => `Efetivo ${/^\d+º/.test(sigla) ? 'do' : 'da'} ${sigla}`;

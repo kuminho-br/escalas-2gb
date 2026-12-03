@@ -4,19 +4,34 @@ import { diasDoMes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 
-/** Os saldos do mês de cada militar (os que não têm nenhum entram com 0) e o total do parâmetro em vigor na unidade. Passar do total é permitido: `feitos` pode ser maior. */
-export async function cotasDeSaldo(c: Consulta, unidadeId: string, militarIds: string[], mes: string): Promise<Map<string, SaldosDoMes>> {
+/**
+ * Os saldos do mês de cada militar (os que não têm nenhum entram com 0) e o total do parâmetro. Passar do total é permitido: `feitos` pode ser maior.
+ * 6.95: o total é o do parâmetro na unidade onde o militar está lotado (o período que cobre o dia 1 ou, sem ele, o mais recente que começa no mês ou antes); sem lotação, o de `unidadePadrao`.
+ */
+export async function cotasDeSaldo(c: Consulta, unidadePadrao: string, militarIds: string[], mes: string): Promise<Map<string, SaldosDoMes>> {
   const cotas = new Map<string, SaldosDoMes>();
   if (!militarIds.length) return cotas;
-  const total = Number(await parametroEmVigor(c, unidadeId, 'SALDOS_ADM_POR_MILITAR', mes));
+  const ids = [...new Set(militarIds)];
   const dias = diasDoMes(mes);
+  const lotacoes = (
+    await c.query<{ militar_id: string; unidade_id: string }>(
+      `select distinct on (militar_id) militar_id, unidade_id from rastreio
+        where militar_id = any($1::uuid[]) and desde <= $3::date
+        order by militar_id, (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc`,
+      [ids, dias[0]!, dias[dias.length - 1]!],
+    )
+  ).rows;
+  const unidadeDe = new Map(lotacoes.map((l) => [l.militar_id, l.unidade_id]));
+  const totais = new Map<string, number>();
+  for (const unidade of new Set(ids.map((id) => unidadeDe.get(id) ?? unidadePadrao))) totais.set(unidade, Number(await parametroEmVigor(c, unidade, 'SALDOS_ADM_POR_MILITAR', mes)));
   const { rows } = await c.query<{ militar_id: string; n: number }>(
     `select a.militar_id, count(*)::int as n
        from alocacao a join servico s on s.id = a.servico_id
       where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date and lower(btrim(s.nome)) = 'saldo'
       group by a.militar_id`,
-    [[...new Set(militarIds)], dias[0]!, dias[dias.length - 1]!],
+    [ids, dias[0]!, dias[dias.length - 1]!],
   );
-  for (const id of militarIds) cotas.set(id, { feitos: rows.find((r) => r.militar_id === id)?.n ?? 0, total });
+  const feitos = new Map(rows.map((r) => [r.militar_id, r.n]));
+  for (const id of ids) cotas.set(id, { feitos: feitos.get(id) ?? 0, total: totais.get(unidadeDe.get(id) ?? unidadePadrao)! });
   return cotas;
 }
