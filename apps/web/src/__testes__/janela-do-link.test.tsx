@@ -206,6 +206,20 @@ describe('a janela de novo link (6.102.3)', () => {
     expect(chamadasA(fetchFalso, POST)).toBe(2);
   });
 
+  it('o PNG que só o servidor recusa (um JPG renomeado) mostra a frase uma vez', async () => {
+    imagemDe(64, 64);
+    const frase = 'A imagem precisa ser PNG.';
+    const { fetchFalso, janela } = await abrirJanela({ status: 400, corpo: { erro: frase, campos: { imagem: frase } } });
+    await preencher(janela);
+    await modo(janela, 'Enviar imagem');
+    await escolher(janela, png());
+    await waitFor(() => expect(previa(janela).querySelector('img')).not.toBeNull());
+    await enviar(janela);
+    await waitFor(() => expect(chamadasA(fetchFalso, POST)).toBe(1));
+    expect(await within(janela).findByRole('alert')).toHaveTextContent(frase);
+    expect(within(janela).getAllByText(frase)).toHaveLength(1);
+  });
+
   it('cancelar fecha sem gravar e devolve o foco ao Adicionar', async () => {
     const { fetchFalso, painel, janela } = await abrirJanela();
     await preencher(janela);

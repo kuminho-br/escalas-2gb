@@ -108,8 +108,11 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
       aoAdicionar?.(novo);
       aoFechar();
     } catch (err) {
-      setErro(mensagemDe(err));
-      setCampos(camposDe(err));
+      const recusados = camposDe(err);
+      const mensagem = mensagemDe(err);
+      // a recusa do PNG vem como mensagem e no campo: dita uma vez, no campo
+      setErro(Object.values(recusados).includes(mensagem) ? null : mensagem);
+      setCampos(recusados);
     } finally {
       enviando.current = false;
       setGravando(false);
