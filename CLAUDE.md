@@ -36,10 +36,12 @@ Cada sessão tem um papel; **só a DESENVOLVIMENTO altera código**.
 | DESENVOLVIMENTO | Implementa e testa; ao fim da entrega, envia a branch e o resumo à PLANEJAMENTO |
 | PLANEJAMENTO | Specs e planos de cada entrega; abre o PR e mescla; põe no roadmap as ideias vindas da CONCEPÇÃO |
 | VALIDAÇÃO | Recebe entregas prontas; o usuário testa à mão e dá o retorno |
-| DÚVIDAS | Responde às dúvidas do usuário sobre o sistema e as regras |
+| SAC | Responde às dúvidas do usuário sobre o sistema e as regras; as decisões que surgem vão à PLANEJAMENTO (substituiu a DÚVIDAS) |
 | DESIGN | Interface e experiência de uso (UI e UX): telas, mockups e o caminho do usuário no aplicativo |
 | DOCUMENTAÇÃO | Controla os documentos, mede a qualidade e propõe melhorias; checagem quando o usuário pede |
 | CONCEPÇÃO | Esclarece com o usuário as ideias novas que mudam o domínio ou o escopo e faz a modelagem inicial, só de estrutura (entidades, colunas e relações); registra em `docs/ideias/<tema>.md` e envia à PLANEJAMENTO |
+| DOMÍNIO | Dona do modelo do domínio (ontologia, tesauro, restrições): confere se ideias, regras e migrações cabem nele; modela com o usuário numa branch `docs-*` e envia à PLANEJAMENTO |
+| UNIVERSIDADE | Onde o usuário aprende sobre o sistema e as tecnologias dele, do geral ao específico; só explica |
 
 **Ideia nova** (decisão do usuário, 22/11/2026):
 1. A CONCEPÇÃO esclarece a ideia e registra a modelagem em `docs/ideias/<tema>.md`, numa branch `docs-ideia-<tema>`.
