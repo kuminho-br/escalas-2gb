@@ -1,6 +1,7 @@
 import type { Candidatos } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { avaliarFaixa, MSG_EXTERNO_SO_EM_OPERACOES } from '../src/escala/elegibilidade.ts';
+import type { Consulta } from '../src/banco/banco.ts';
+import { avaliarCandidatos, avaliarFaixa, MSG_EXTERNO_SO_EM_OPERACOES } from '../src/escala/elegibilidade.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -145,6 +146,34 @@ describe('escalar o efetivo do alcance', () => {
     expect(alfa.servicos.find((x) => x.nome === 'Saldo')!.choque).toMatchObject({ tipo: 'expediente', podeResolver: false });
     const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ALFA, data: dia(14), turnoId: turno.Saldo, guarnicaoId: abt, funcaoId: combatente, resolverChoque: { expediente: true } });
     expect(r.status).toBe(403);
+  });
+
+  // o alcance traz dezenas de Adm da mesma unidade, todos de expediente num dia útil: a pergunta de quem pode tirar vai ao banco uma vez, não uma por militar
+  it('o custo dos em choque não cresce a cada militar da mesma unidade', async () => {
+    // o Expediente da unidade (o banco só aceita sem escala o serviço com esse nome)
+    const ja = (await api.banco.query<{ id: string }>("select id from servico where unidade_id = $1 and nome = 'Expediente'", [api.ids.secao])).rows[0]?.id;
+    const expediente = ja ?? (await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' }));
+    const doExpediente =
+      (await api.banco.query<{ id: string }>('select id from turno where servico_id = $1', [expediente])).rows[0]?.id ??
+      (await inserir(api.banco, 'turno', { servico_id: expediente, letra: 'A', inicio: '08:00', fim: '16:00' }));
+    await api.banco.query('update servico set tira_do_expediente = true where id = (select servico_id from turno where id = $1)', [turno.Saldo]);
+    const lancar = (nome: string) => inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: null, unidade_id: api.ids.secao, servico_id: expediente, turno_id: doExpediente, data: dia(16), origem: 'pre_escala' });
+    const medir = async () => {
+      let n = 0;
+      const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
+      const c = await avaliarCandidatos(contador, { escalaId, unidadeId: api.ids.secao, data: dia(16), inicio: '08:00', fim: '20:00', guarnicaoId: null, funcaoId: null }, { usuarioId: api.usuarios.escalante, hoje: '2026-12-03' });
+      return { n, emChoque: c.emChoque };
+    };
+    await criar('CHOQUE1', 70, { unidade: da, jornada: 'adm' });
+    await lancar('CHOQUE1');
+    const com1 = await medir();
+    for (const [i, nome] of ['CHOQUE2', 'CHOQUE3', 'CHOQUE4'].entries()) {
+      await criar(nome, 71 + i, { unidade: da, jornada: 'adm' });
+      await lancar(nome);
+    }
+    const com4 = await medir();
+    expect(com4.emChoque.filter((x) => x.nomeGuerra.startsWith('CHOQUE'))).toHaveLength(4);
+    expect(com4.n).toBe(com1.n);
   });
 
   it('quem saiu do alcance e foi trazido é do alcance antes e externo depois (só em operações)', async () => {

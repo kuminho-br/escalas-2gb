@@ -327,7 +327,8 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
     (a) => a.militarMotivo === null && motivoFinal(a) !== null && !semVoluntariadoIds.has(a.candidato.militarId) && !idsAcumulando.has(a.candidato.militarId) && a.porTurno.some((t) => t.conflito),
   );
   const idsEmChoque = new Set(emChoqueAvaliados.map((a) => a.candidato.militarId));
-  const emChoque = await Promise.all(emChoqueAvaliados.sort(ordem).map((a) => comChoque(c, v, a, quem)));
+  const lembrada = comMemoria(c);
+  const emChoque = await Promise.all(emChoqueAvaliados.sort(ordem).map((a) => comChoque(lembrada, v, a, quem)));
   const contagem = new Map<string, number>();
   for (const a of avaliados) {
     if (idsAcumulando.has(a.candidato.militarId) || idsEmChoque.has(a.candidato.militarId)) continue; // quem pode acumular ou está em choque aparece nas outras listas, não como "de fora"
@@ -345,6 +346,23 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
     for (const x of doAdm) x.saldos = cotas.get(x.militarId)!;
   }
   return { aptos, emChoque, semVoluntariado, fora, acumular };
+}
+
+/**
+ * A consulta que lembra o que já perguntou, só para leituras: na lista em choque, a pergunta "pode tirar de lá?" se repete por militar da mesma unidade (o alcance traz dezenas, 6.95) e vai ao banco
+ * uma vez só.
+ */
+function comMemoria(c: Consulta): Consulta {
+  const feitas = new Map<string, Promise<{ rows: unknown[] }>>();
+  return {
+    exec: (sql) => c.exec(sql),
+    query: <T>(sql: string, params?: unknown[]) => {
+      const chave = JSON.stringify([sql, params ?? []]);
+      const ja = feitas.get(chave) ?? c.query(sql, params);
+      feitas.set(chave, ja);
+      return ja as Promise<{ rows: T[] }>;
+    },
+  };
 }
 
 /** O militar em choque, com o choque de cada turno em que ele acontece e se quem pede pode resolvê-lo. */
