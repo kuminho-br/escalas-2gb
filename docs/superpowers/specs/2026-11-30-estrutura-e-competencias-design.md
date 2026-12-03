@@ -88,10 +88,10 @@ O tipo continua sendo cadastro do usuário (só nome e ordem). Ganha duas marcas
 |---|---|
 | Unidade | quem tem a competência |
 | Assunto | do catálogo fixo, que acompanha os módulos: **Pecúlio**, **Escalas**, **Instrução** (cresce com os módulos, como os blocos de "Quem vê o quê") |
-| Alcance | **a própria árvore** (relativo: cada unidade que herda cuida da sua) ou **uma unidade fixa** (absoluto: a mesma para todas que herdam). Padrão ao criar: a unidade assessorada, ou seja, a primeira acima cujo tipo aparece na lotação |
+| Alcance | **uma unidade fixa**, com a marca "inclui as unidades de baixo" (a "própria árvore" saiu na 6.93.1: a hierarquia já dá isso a quem tem nível de acesso). Padrão ao criar: a unidade assessorada, ou seja, a primeira acima cujo tipo aparece na lotação |
 | Vigência | desde, até (como os níveis de acesso) |
 
-- **Herança:** a competência vale para a unidade e as de baixo, como os parâmetros e os feriados. A unidade de baixo pode ter a sua própria para o mesmo assunto; vale a mais próxima.
+- **Sem herança** (decisão do usuário, 3/12/2026): a competência vale só para a unidade que a recebeu, não para as de baixo. Se o filho pudesse tudo o que o pai pode, o GB não precisaria delegar competências às seções administrativas. As competências da mesma unidade se somam (6.93.1).
 - **Quem recebe:** quem tem **nível de acesso** (gestor ou auxiliar administrativo) na unidade, não qualquer lotado nela (escolha da DOMÍNIO).
 - **Quem configura:** quem edita a estrutura daquela unidade (o administrador e o gestor da unidade de cima para baixo) (escolha da DOMÍNIO).
 - **Alcance é sempre sobre militares:** de quem eu cuido dos dados, ou de que efetivo eu escalo. Gerir as coisas da própria unidade (as escalas da SB, a meta, as guarnições) continua vindo da linha.
@@ -101,7 +101,7 @@ O tipo continua sendo cadastro do usuário (só nome e ordem). Ganha duas marcas
 ```
 pode(pessoa, assunto, militar ou unidade) =
      administrador
-  ou nível de acesso numa unidade U que tem o assunto (própria ou herdada)
+  ou nível de acesso numa unidade U que tem o assunto (cadastrado nela)
      e o alvo está no alcance daquela competência para U
 ```
 
@@ -113,8 +113,8 @@ pode(pessoa, assunto, militar ou unidade) =
 | Unidade | Assunto | Alcance |
 |---|---|---|
 | Seção de Pessoal | Pecúlio | 2º GB (fixo) |
-| Divisão de Operações (herdado pelas SBs) | Pecúlio | a própria árvore |
-| Divisão de Operações (herdado pelas SBs) | Escalas | 2º GB (fixo) |
+| Divisão de Operações | Escalas | 2º GB (fixo) |
+| cada SB que escala o GB (1ª SB no piloto) | Escalas | 2º GB (fixo) |
 | SICT | Instrução | 2º GB (fixo) |
 
 A PLANEJAMENTO confere com o usuário se as SBs precisam de Instrução na própria árvore (hoje "Registrar a instrução de hoje" é de quem tem nível de acesso).
