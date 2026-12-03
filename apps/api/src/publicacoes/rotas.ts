@@ -1,12 +1,12 @@
 // As publicações (6.102.5): a lista e a aberta pelo endereço, publicar, marcar como aberta, alterar e retirar. As gravações levam a conta à auditoria (`comUsuario`).
-import { Id, MSG_PUBLICACAO_NAO_ENCONTRADA, MSG_SEM_NIVEL_PARA_PUBLICAR, MudarPublicacao, NovaPublicacao, type ListaDePublicacoes } from 'contratos';
+import { Id, MSG_ARQUIVO_GRANDE, MSG_CAPA_PNG_OU_JPG, MSG_PUBLICACAO_NAO_ENCONTRADA, MSG_SEM_NIVEL_PARA_PUBLICAR, MudarPublicacao, NovaPublicacao, type ListaDePublicacoes } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { apagarArquivo } from '../instrucoes/arquivos.ts';
+import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, respostaDoArquivo, TAMANHO_MAXIMO, tipoAceito } from '../instrucoes/arquivos.ts';
 import { enderecoDoTitulo, enderecoLivre } from './endereco.ts';
 import { noAr, ondePublicar, podePublicarNa, podeVerPublicacao, publicacaoDoEndereco, publicacoesVisiveis } from './publicacoes.ts';
 
@@ -16,6 +16,10 @@ const TENTATIVAS = 10;
 
 type Anexo = { anexo_nome: string | null; anexo_link: string | null; anexo_arquivo_id: string | null; anexo_arquivo_apagado: boolean };
 type Linha = Anexo & { titulo: string; resumo: string; texto: string; capa_id: string | null };
+
+/** O envio de arquivo logo depois de publicar ainda é a publicação (a janela publica e depois manda a capa e o anexo): não marca "atualizada em". */
+const AINDA_PUBLICANDO_MS = 10 * 60_000;
+const ASSINATURAS: Record<string, number[]> = { 'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'image/jpeg': [0xff, 0xd8, 0xff] };
 
 /** `agora`: o relógio (os testes o trocam). */
 export function rotasPublicacoes(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
@@ -111,6 +115,53 @@ export function rotasPublicacoes(dep: { banco: Banco; auth: Auth; agora?: () => 
     });
     return feito ? c.body(null, 204) : naoAchada(c);
   });
+
+  /** A capa ou o anexo por arquivo (multipart, campo `arquivo`): vai para o depósito da unidade da publicação, e o que saiu é apagado, na mesma transação. */
+  for (const onde of ['capa', 'anexo'] as const) {
+    r.post(`/publicacoes/:id/${onde}`, async (c) => {
+      const p = await paraAlterar(c);
+      if ('resposta' in p) return p.resposta;
+      const form = (c.req.header('content-type') ?? '').startsWith('multipart/form-data') ? await c.req.parseBody().catch(() => null) : null;
+      const arquivo = form?.arquivo;
+      if (!(arquivo instanceof File)) return c.json({ erro: 'Escolha o arquivo.' }, 400);
+      if (arquivo.size > TAMANHO_MAXIMO) return c.json({ erro: MSG_ARQUIVO_GRANDE }, 400);
+      const conteudo = new Uint8Array(await arquivo.arrayBuffer());
+      if (onde === 'capa') {
+        // a capa é mostrada na própria página: o nome, o tipo e o começo do arquivo precisam ser de PNG ou JPG
+        const assinatura = ASSINATURAS[tipoAceito(arquivo.name, arquivo.type) ?? ''];
+        if (!assinatura || !assinatura.every((b, i) => conteudo[i] === b)) return c.json({ erro: MSG_CAPA_PNG_OU_JPG }, 400);
+      }
+      const usuarioId = c.get('usuarioId');
+      try {
+        const feito = await comUsuario(dep.banco, usuarioId, async (tx) => {
+          const atual = (await tx.query<{ capa_id: string | null; anexo_arquivo_id: string | null; publicada_em: Date | string; atualizada: boolean }>(
+            'select capa_id, anexo_arquivo_id, publicada_em, atualizada_em is not null as atualizada from publicacao where id = $1 and retirada_em is null for update', [p.id])).rows[0];
+          if (!atual) return false;
+          const g = await guardarArquivo(tx, p.unidadeId, usuarioId, { nome: arquivo.name, tipo: arquivo.type, conteudo });
+          const quando = agora();
+          const publicando = !atual.atualizada && quando.getTime() - new Date(atual.publicada_em).getTime() < AINDA_PUBLICANDO_MS;
+          if (onde === 'capa') await tx.query('update publicacao set capa_id = $2, atualizada_em = $3 where id = $1', [p.id, g.id, publicando ? null : quando]);
+          else await tx.query('update publicacao set anexo_arquivo_id = $2, anexo_nome = $3, anexo_link = null, anexo_arquivo_apagado = false, atualizada_em = $4 where id = $1', [p.id, g.id, g.nome.slice(0, 120), publicando ? null : quando]);
+          await apagarOsQueSairam(tx, atual, { capa_id: onde === 'capa' ? g.id : atual.capa_id, anexo_arquivo_id: onde === 'anexo' ? g.id : atual.anexo_arquivo_id });
+          return true;
+        });
+        return feito ? c.body(null, 204) : naoAchada(c);
+      } catch (e) {
+        if (e instanceof RecusaDoArquivo) return c.json({ erro: e.message }, 400);
+        throw e;
+      }
+    });
+
+    r.get(`/publicacoes/:id/${onde}`, async (c) => {
+      const id = c.req.param('id') ?? '';
+      const usuarioId = c.get('usuarioId');
+      const arquivoId = Id.safeParse(id).success && (await podeVerPublicacao(dep.banco, usuarioId, id, hoje()))
+        ? (await dep.banco.query<{ a: string | null }>(`select ${onde === 'capa' ? 'capa_id' : 'anexo_arquivo_id'} as a from publicacao where id = $1 and retirada_em is null`, [id])).rows[0]?.a
+        : null;
+      const a = arquivoId ? await lerArquivo(dep.banco, arquivoId) : null;
+      return a ? respostaDoArquivo(a, onde === 'capa' ? 'inline' : 'attachment') : naoAchada(c);
+    });
+  }
 
   r.post('/publicacoes/:id/retirar', async (c) => {
     const p = await paraAlterar(c);

@@ -9,7 +9,7 @@ import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { adjuntoEscalado, gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
 import { painelDaSemana } from './painel.ts';
-import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE } from './arquivos.ts';
+import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, respostaDoArquivo } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
@@ -157,16 +157,14 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   // ---- o depósito: baixar um arquivo. Vê quem tem nível de acesso na unidade (ou acima) e quem é lotado nela ou numa de baixo ----
   r.get('/arquivos/:id', async (c) => {
     const id = c.req.param('id') ?? '';
-    const a = Id.safeParse(id).success ? await lerArquivo(dep.banco, id) : null;
+    // a capa e o anexo de uma publicação (6.102.5) só saem pela rota dela: assim a retirada vale também para o arquivo
+    const a = Id.safeParse(id).success && !(await dep.banco.query('select 1 from publicacao where capa_id = $1 or anexo_arquivo_id = $1', [id])).rows.length ? await lerArquivo(dep.banco, id) : null;
     if (!a) return c.json({ erro: 'Arquivo não encontrado.' }, 404);
     const hoje = hojeRecife();
     const militarId = await militarDaConta(c);
     const pode = (await temPapel(dep.banco, c.get('usuarioId'), a.unidadeId, CADASTRO, hoje)) || (!!militarId && (await militarVeAUnidade(dep.banco, militarId, a.unidadeId, hoje)));
     if (!pode) return c.json({ erro: 'Você não tem acesso a este arquivo.' }, 403);
-    const ascii = a.nome.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
-    return new Response(new Uint8Array(a.conteudo), {
-      headers: { 'Content-Type': a.tipo, 'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
-    });
+    return respostaDoArquivo(a);
   });
 
   // ---- o que o militar vê e a leitura ----

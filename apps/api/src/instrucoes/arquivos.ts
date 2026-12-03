@@ -47,6 +47,15 @@ export async function lerArquivo(c: Consulta, id: string): Promise<{ unidadeId: 
   return r ? { unidadeId: r.unidade_id, nome: r.nome, tipo: r.tipo, conteudo: r.conteudo } : null;
 }
 
+/** A resposta com o arquivo: o nome no cabeçalho (com o de reserva sem acentos), sem guardar no navegador e sem adivinhar o tipo. `inline` mostra na própria página (a capa de uma publicação). */
+export function respostaDoArquivo(a: { nome: string; tipo: string; conteudo: Uint8Array }, disposicao: 'attachment' | 'inline' = 'attachment'): Response {
+  const ascii = a.nome.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+  const completo = encodeURIComponent(a.nome).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return new Response(new Uint8Array(a.conteudo), {
+    headers: { 'Content-Type': a.tipo, 'Content-Disposition': `${disposicao}; filename="${ascii}"; filename*=UTF-8''${completo}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
+
 /** Apaga o arquivo; os materiais que o usavam ficam, marcados como "arquivo apagado". */
 export async function apagarArquivo(tx: Consulta, id: string): Promise<void> {
   await tx.query('delete from arquivo where id = $1', [id]);
