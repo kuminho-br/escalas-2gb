@@ -1,5 +1,5 @@
 // As missões cadastradas (6.102.4): o que a pessoa recebe, e o alcance de quem cadastra.
-import type { AlcanceDaMissao, MinhasMissoes, MissaoCadastrada, ModoDaMissao, PessoaDoAlcance } from 'contratos';
+import type { AlcanceDaMissao, MinhasMissoes, MissaoCadastrada, MissaoEnviada, ModoDaMissao, PessoaDoAlcance } from 'contratos';
 import { alcanceDeCadastro, CADASTRO, ehAdministrador } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { podePublicarEmAlgumaUnidade } from '../avisos/avisos.ts';
@@ -7,6 +7,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { somarDias } from '../datas.ts';
 import { COM_ACENTO, palavrasDaBusca, SEM_ACENTO } from '../visao/consulta.ts';
+import { paraQuemEm } from './destinos.ts';
 
 /** O instante em texto (ISO, UTC). */
 export const iso = (coluna: string) => `to_char(${coluna} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -65,6 +66,53 @@ export async function minhasMissoes(c: Consulta, usuarioId: string, hoje: string
   const cumpridas = rows.filter((x) => x.cumprida_em !== null).sort((a, b) => texto(b.cumprida_em!, a.cumprida_em!));
   const cadastrei = (await c.query('select 1 from missao where autor_id = $1 and cancelada_em is null limit 1', [usuarioId])).rows.length > 0;
   return { abertas: abertas.map(paraMissao), cumpridas: cumpridas.map(paraMissao), podeCadastrar: await podePublicarEmAlgumaUnidade(c, usuarioId, hoje), cadastrei };
+}
+
+/** As missões que a conta cadastrou e não cancelou, da mais nova para a mais velha, cada uma com a lista (sem os tirados): quem falta primeiro, por posto e nome. */
+export async function missoesEnviadas(c: Consulta, usuarioId: string, hoje: string): Promise<MissaoEnviada[]> {
+  const { rows } = await c.query<{ id: string; texto: string; prazo: string | null; modo: ModoDaMissao; criada_em: string; cumprida_em: string | null; marcada_por: string | null; por_id: string | null; por_posto: string | null; por_nome: string | null }>(
+    `select m.id, m.texto, to_char(m.prazo, 'YYYY-MM-DD') as prazo, m.modo, ${iso('m.criada_em')} as criada_em, ${iso('m.cumprida_em')} as cumprida_em, m.marcada_por,
+            cm.id as por_id, cp.sigla as por_posto, cm.nome_guerra as por_nome
+       from missao m left join militar cm on cm.id = m.cumprida_por left join posto_grad cp on cp.id = cm.posto_grad_id
+      where m.autor_id = $1 and m.cancelada_em is null order by m.criada_em desc, m.id`,
+    [usuarioId],
+  );
+  if (!rows.length) return [];
+  const lista = (await c.query<{ missao_id: string; militar_id: string; posto: string; nome_guerra: string; cumprida_em: string | null; marcada_por: string | null }>(
+    `select d.missao_id, d.militar_id, p.sigla as posto, mi.nome_guerra, ${iso('d.cumprida_em')} as cumprida_em, d.marcada_por
+       from missao_destinatario d join militar mi on mi.id = d.militar_id join posto_grad p on p.id = mi.posto_grad_id
+      where d.missao_id = any($1::uuid[]) and d.tirado_em is null order by p.ordem desc, mi.antiguidade nulls last, mi.nome_guerra`,
+    [rows.map((m) => m.id)],
+  )).rows;
+  const enviadas: MissaoEnviada[] = [];
+  for (const m of rows) {
+    const unica = m.modo === 'uma_vez';
+    const possoDesmarcar = unica && podeDesmarcar(m.cumprida_em, m.marcada_por, m.prazo, usuarioId, hoje);
+    const destinatarios = lista
+      .filter((d) => d.missao_id === m.id)
+      .map((d) => {
+        // na "uma vez basta", o cumprimento é da missão: aparece em quem cumpriu
+        const dele = unica && d.militar_id === m.por_id;
+        const cumpridaEm = unica ? (dele ? m.cumprida_em : null) : d.cumprida_em;
+        return { militarId: d.militar_id, posto: d.posto, nomeGuerra: d.nome_guerra, cumpridaEm, possoDesmarcar: unica ? dele && possoDesmarcar : podeDesmarcar(d.cumprida_em, d.marcada_por, m.prazo, usuarioId, hoje) };
+      })
+      .sort((a, b) => Number(a.cumpridaEm !== null) - Number(b.cumpridaEm !== null));
+    const falta = unica ? m.cumprida_em === null : destinatarios.some((d) => d.cumpridaEm === null);
+    enviadas.push({
+      id: m.id,
+      texto: m.texto,
+      prazo: m.prazo,
+      atrasada: falta && m.prazo !== null && m.prazo < hoje,
+      modo: m.modo,
+      paraQuem: await paraQuemEm(c, m.id),
+      criadaEm: m.criada_em,
+      cumpridaEm: unica ? m.cumprida_em : null,
+      cumpridaPor: unica && m.por_id ? { militarId: m.por_id, posto: m.por_posto!, nomeGuerra: m.por_nome! } : null,
+      possoDesmarcar,
+      destinatarios,
+    });
+  }
+  return enviadas;
 }
 
 /** As unidades que a pessoa alcança (na ordem da árvore, com o rótulo) e as equipes do Pronto que valem nelas. */

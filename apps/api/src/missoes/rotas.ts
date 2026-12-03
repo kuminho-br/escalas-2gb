@@ -1,7 +1,7 @@
 // As missões da tela inicial (6.102.4): GET /api/missoes (as minhas), POST (cadastrar), marcar e desmarcar, e o alcance de quem cadastra. As gravações levam a conta à auditoria (`comUsuario`).
 import {
   Id, MarcarMissao, MSG_DATA_PASSADA, MSG_FORA_DO_ALCANCE, MSG_JA_CUMPRIDA, MSG_MISSAO_NAO_ENCONTRADA, MSG_NINGUEM_NO_DESTINO, MSG_PRAZO_PASSOU, MSG_SEM_NIVEL_NA_UNIDADE, MSG_SO_QUEM_MARCOU,
-  NovaMissao, type ModoDaMissao,
+  MSG_TIRAR_TODOS, MudarMissao, NovaMissao, type ModoDaMissao,
 } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirSessao, militaresForaDoAlcance, temPapel, type AmbienteApi } from '../acesso.ts';
@@ -10,7 +10,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { militaresDoDestino } from './destinos.ts';
-import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes } from './missoes.ts';
+import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes, missoesEnviadas } from './missoes.ts';
 
 const MSG_PESSOA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha de novo.';
 
@@ -123,6 +123,61 @@ export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date
         : tx.query('update missao_destinatario set cumprida_em = null, marcada_por = null where missao_id = $1 and militar_id = $2 and marcada_por = $3', [a.id, a.militarId, usuarioId]),
     );
     return c.body(null, 204);
+  });
+
+  r.get('/missoes/enviadas', async (c) => c.json(await missoesEnviadas(dep.banco, c.get('usuarioId'), hoje())));
+
+  /** A missão que a conta cadastrou e não cancelou; para qualquer outra pessoa, 404. */
+  async function doAutor(c: Context<AmbienteApi>): Promise<{ resposta: Response } | { id: string; texto: string; prazo: string | null }> {
+    const id = c.req.param('id') ?? '';
+    const m = Id.safeParse(id).success
+      ? (await dep.banco.query<{ texto: string; prazo: string | null }>("select texto, to_char(prazo, 'YYYY-MM-DD') as prazo from missao where id = $1 and autor_id = $2 and cancelada_em is null", [id, c.get('usuarioId')])).rows[0]
+      : undefined;
+    return m ? { id, ...m } : { resposta: naoAchada(c) };
+  }
+
+  r.patch('/missoes/:id', async (c) => {
+    const m = await doAutor(c);
+    if ('resposta' in m) return m.resposta;
+    const corpo = await lerCorpo(c, MudarMissao);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    const mudaTexto = d.texto !== undefined && d.texto !== m.texto;
+    const mudaPrazo = d.prazo !== undefined && d.prazo !== m.prazo;
+    // sem mudança não grava: a auditoria só recebe mudança de verdade
+    if (!mudaTexto && !mudaPrazo) return c.body(null, 204);
+    // o prazo só se confere quando muda: a atrasada continua editável
+    if (mudaPrazo && d.prazo && d.prazo < hoje()) return c.json({ erro: 'Confira os campos destacados.', campos: { prazo: MSG_DATA_PASSADA } }, 400);
+    const gravou = await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
+      tx.query('update missao set texto = coalesce($2::text, texto), prazo = case when $3::boolean then $4::date else prazo end where id = $1 and cancelada_em is null returning id', [m.id, d.texto ?? null, mudaPrazo, d.prazo ?? null]),
+    );
+    return gravou.rows.length ? c.body(null, 204) : naoAchada(c);
+  });
+
+  r.post('/missoes/:id/cancelar', async (c) => {
+    const m = await doAutor(c);
+    if ('resposta' in m) return m.resposta;
+    const usuarioId = c.get('usuarioId');
+    const cancelou = await comUsuario(dep.banco, usuarioId, (tx) => tx.query('update missao set cancelada_em = $2, cancelada_por = $3 where id = $1 and cancelada_em is null returning id', [m.id, agora(), usuarioId]));
+    return cancelou.rows.length ? c.body(null, 204) : naoAchada(c);
+  });
+
+  r.post('/missoes/:id/destinatarios/:militarId/tirar', async (c) => {
+    const m = await doAutor(c);
+    if ('resposta' in m) return m.resposta;
+    const militarId = c.req.param('militarId');
+    const usuarioId = c.get('usuarioId');
+    const feito = await comUsuario(dep.banco, usuarioId, async (tx) => {
+      // a missão presa até o fim: duas retiradas ao mesmo tempo não deixam a lista vazia
+      if (!(await tx.query('select 1 from missao where id = $1 and cancelada_em is null for no key update', [m.id])).rows.length) return 'nao' as const;
+      const lista = (await tx.query<{ militar_id: string }>('select militar_id from missao_destinatario where missao_id = $1 and tirado_em is null', [m.id])).rows;
+      if (!lista.some((d) => d.militar_id === militarId)) return 'nao' as const;
+      if (lista.length === 1) return 'ultimo' as const;
+      await tx.query('update missao_destinatario set tirado_em = $3, tirado_por = $4 where missao_id = $1 and militar_id = $2', [m.id, militarId, agora(), usuarioId]);
+      return 'ok' as const;
+    });
+    if (feito === 'nao') return naoAchada(c);
+    return feito === 'ultimo' ? c.json({ erro: MSG_TIRAR_TODOS }, 409) : c.body(null, 204);
   });
 
   return r;
