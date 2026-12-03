@@ -1,0 +1,129 @@
+// As missões da tela inicial (6.102.4): GET /api/missoes (as minhas), POST (cadastrar), marcar e desmarcar, e o alcance de quem cadastra. As gravações levam a conta à auditoria (`comUsuario`).
+import {
+  Id, MarcarMissao, MSG_DATA_PASSADA, MSG_FORA_DO_ALCANCE, MSG_JA_CUMPRIDA, MSG_MISSAO_NAO_ENCONTRADA, MSG_NINGUEM_NO_DESTINO, MSG_PRAZO_PASSOU, MSG_SEM_NIVEL_NA_UNIDADE, MSG_SO_QUEM_MARCOU,
+  NovaMissao, type ModoDaMissao,
+} from 'contratos';
+import { Hono, type Context } from 'hono';
+import { CADASTRO, exigirSessao, militaresForaDoAlcance, temPapel, type AmbienteApi } from '../acesso.ts';
+import type { Auth } from '../auth.ts';
+import { comUsuario, type Banco } from '../banco/banco.ts';
+import { hojeRecife } from '../datas.ts';
+import { lerCorpo } from '../erros.ts';
+import { militaresDoDestino } from './destinos.ts';
+import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes } from './missoes.ts';
+
+const MSG_PESSOA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha de novo.';
+
+/** A missão no ar e a situação de quem se marca ou desmarca. */
+type Alvo = { id: string; modo: ModoDaMissao; prazo: string | null; autor: boolean; militarId: string; cumpridaEm: string | null; marcadaPor: string | null };
+
+/** `agora`: o relógio (os testes o trocam). */
+export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
+  const r = new Hono<AmbienteApi>();
+  r.use('/missoes', exigirSessao(dep.banco, dep.auth));
+  r.use('/missoes/*', exigirSessao(dep.banco, dep.auth));
+  const agora = () => dep.agora?.() ?? new Date();
+  const hoje = () => hojeRecife(agora());
+  const naoAchada = (c: Context) => c.json({ erro: MSG_MISSAO_NAO_ENCONTRADA }, 404);
+
+  r.get('/missoes', async (c) => c.json(await minhasMissoes(dep.banco, c.get('usuarioId'), hoje())));
+
+  r.get('/missoes/alcance', async (c) => c.json(await alcanceDaMissao(dep.banco, c.get('usuarioId'), hoje())));
+
+  r.get('/missoes/alcance/militares', async (c) => c.json(await militaresDoAlcance(dep.banco, c.get('usuarioId'), c.req.query('busca') ?? '', hoje())));
+
+  r.post('/missoes', async (c) => {
+    const corpo = await lerCorpo(c, NovaMissao);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    const usuarioId = c.get('usuarioId');
+    const dia = hoje();
+    const unidade = (await dep.banco.query<{ extinta: boolean }>('select (ate is not null and ate < $2::date) as extinta from unidade where id = $1', [d.unidadeId, dia])).rows[0];
+    if (!unidade) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (unidade.extinta) return c.json({ erro: 'Esta unidade não existe mais.' }, 400);
+    if (!(await temPapel(dep.banco, usuarioId, d.unidadeId, CADASTRO, dia))) return c.json({ erro: MSG_SEM_NIVEL_NA_UNIDADE }, 403);
+    if (d.prazo && d.prazo < dia) return c.json({ erro: 'Confira os campos destacados.', campos: { prazo: MSG_DATA_PASSADA } }, 400);
+    const destino = d.destino;
+    const militares = await militaresDoDestino(dep.banco, destino, dia);
+    if (!militares.length) return c.json({ erro: MSG_NINGUEM_NO_DESTINO }, 400);
+    if (destino.tipo === 'lista' && militares.length < destino.militarIds.length) return c.json({ erro: MSG_PESSOA_SUMIU }, 400);
+    // alguém fora do alcance recusa o cadastro inteiro: a lista não é cortada em silêncio
+    if ((await militaresForaDoAlcance(dep.banco, usuarioId, militares, dia)).length) return c.json({ erro: MSG_FORA_DO_ALCANCE }, 403);
+    const daUnidade = destino.tipo === 'unidade' || destino.tipo === 'equipe' || destino.tipo === 'nivel';
+    const quando = agora();
+    const id = await comUsuario(dep.banco, usuarioId, async (tx) => {
+      const criada = (await tx.query<{ id: string }>(
+        `insert into missao (unidade_id, autor_id, texto, prazo, modo, destino, destino_unidade_id, destino_so_a_unidade, destino_equipe_id, destino_papel, criada_em)
+         values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11) returning id`,
+        [d.unidadeId, usuarioId, d.texto, d.prazo, d.modo, destino.tipo, daUnidade ? destino.unidadeId : null, daUnidade ? destino.soAUnidade : false,
+          destino.tipo === 'equipe' ? destino.equipeId : null, destino.tipo === 'nivel' ? destino.papel : null, quando],
+      )).rows[0]!.id;
+      await tx.query('insert into missao_destinatario (missao_id, militar_id, incluido_em) select $1, x, $3 from unnest($2::uuid[]) as x', [criada, militares, quando]);
+      return criada;
+    });
+    return c.json({ id, destinatarios: militares.length }, 201);
+  });
+
+  /**
+   * Quem se marca ou desmarca: sem `militarId`, a própria pessoa; com ele, só o autor, e o militar precisa estar na lista. Na "uma vez basta", o autor desmarca sem dizer quem (o cumprimento é da missão).
+   * Quem não é destinatário nem autor, e a missão cancelada, são 404.
+   */
+  async function alvoDa(c: Context<AmbienteApi>, acao: 'cumprir' | 'desmarcar'): Promise<{ resposta: Response } | Alvo> {
+    const corpo = await lerCorpo(c, MarcarMissao);
+    if (!corpo.ok) return { resposta: corpo.resposta };
+    const id = c.req.param('id') ?? '';
+    if (!Id.safeParse(id).success) return { resposta: naoAchada(c) };
+    const usuarioId = c.get('usuarioId');
+    const m = (await dep.banco.query<{ autor_id: string; modo: ModoDaMissao; prazo: string | null; cumprida_em: string | null; marcada_por: string | null; meu: string }>(
+      `select m.autor_id, m.modo, to_char(m.prazo, 'YYYY-MM-DD') as prazo, ${iso('m.cumprida_em')} as cumprida_em, m.marcada_por, (select militar_id from usuario where id = $2) as meu
+         from missao m where m.id = $1 and m.cancelada_em is null`,
+      [id, usuarioId],
+    )).rows[0];
+    if (!m) return { resposta: naoAchada(c) };
+    const autor = m.autor_id === usuarioId;
+    if (corpo.dados.militarId !== undefined && !autor) return { resposta: naoAchada(c) };
+    const militarId = corpo.dados.militarId ?? m.meu;
+    const dele = (await dep.banco.query<{ cumprida_em: string | null; marcada_por: string | null }>(
+      `select ${iso('cumprida_em')} as cumprida_em, marcada_por from missao_destinatario where missao_id = $1 and militar_id = $2 and tirado_em is null`,
+      [id, militarId],
+    )).rows[0];
+    const unicaDoAutor = acao === 'desmarcar' && m.modo === 'uma_vez' && autor && corpo.dados.militarId === undefined;
+    if (!dele && !unicaDoAutor) return { resposta: naoAchada(c) };
+    const cumprimento = m.modo === 'uma_vez' ? m : dele!;
+    return { id, modo: m.modo, prazo: m.prazo, autor, militarId, cumpridaEm: cumprimento.cumprida_em, marcadaPor: cumprimento.marcada_por };
+  }
+
+  r.post('/missoes/:id/cumprir', async (c) => {
+    const a = await alvoDa(c, 'cumprir');
+    if ('resposta' in a) return a.resposta;
+    const usuarioId = c.get('usuarioId');
+    if (a.modo === 'cada_um') {
+      // marcar de novo não muda quem marcou
+      await comUsuario(dep.banco, usuarioId, (tx) => tx.query('update missao_destinatario set cumprida_em = $3, marcada_por = $4 where missao_id = $1 and militar_id = $2 and cumprida_em is null', [a.id, a.militarId, agora(), usuarioId]));
+      return c.body(null, 204);
+    }
+    // `cumprida_em is null`: de duas marcações ao mesmo tempo, só a primeira grava
+    const gravou = await comUsuario(dep.banco, usuarioId, (tx) =>
+      tx.query('update missao set cumprida_em = $2, cumprida_por = $3, marcada_por = $4 where id = $1 and cumprida_em is null and cancelada_em is null returning id', [a.id, agora(), a.militarId, usuarioId]),
+    );
+    if (gravou.rows.length) return c.body(null, 204);
+    return (await dep.banco.query('select 1 from missao where id = $1 and cancelada_em is null', [a.id])).rows.length ? c.json({ erro: MSG_JA_CUMPRIDA }, 409) : naoAchada(c);
+  });
+
+  r.post('/missoes/:id/desmarcar', async (c) => {
+    const a = await alvoDa(c, 'desmarcar');
+    if ('resposta' in a) return a.resposta;
+    const usuarioId = c.get('usuarioId');
+    if (a.cumpridaEm === null) return c.body(null, 204);
+    if (a.marcadaPor !== usuarioId) return c.json({ erro: MSG_SO_QUEM_MARCOU }, 409);
+    if (a.prazo !== null && hoje() > a.prazo) return c.json({ erro: MSG_PRAZO_PASSOU }, 409);
+    await comUsuario(dep.banco, usuarioId, (tx) =>
+      a.modo === 'uma_vez'
+        ? tx.query('update missao set cumprida_em = null, cumprida_por = null, marcada_por = null where id = $1 and marcada_por = $2', [a.id, usuarioId])
+        : tx.query('update missao_destinatario set cumprida_em = null, marcada_por = null where missao_id = $1 and militar_id = $2 and marcada_por = $3', [a.id, a.militarId, usuarioId]),
+    );
+    return c.body(null, 204);
+  });
+
+  return r;
+}
