@@ -7,6 +7,7 @@ import { consultaLinks, tirarLink } from '@/api/links-uteis';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
 import { IconeDoLink } from './IconeDoLink';
+import { JanelaDoLink } from './JanelaDoLink';
 
 /**
  * Os links úteis da pessoa (6.102.3), entre os próximos serviços e os módulos: um carrossel de atalhos para outros sistemas, que abrem em aba nova, com "Adicionar" no último encaixe. No modo de edição
@@ -34,6 +35,8 @@ function Painel({ links }: { links: LinkUtil[] }) {
   const titulo = useId();
   const [editando, setEditando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [adicionando, setAdicionando] = useState(false);
+  const [novoLink, setNovoLink] = useState<string | null>(null);
   const trilho = useRef<HTMLUListElement>(null);
   const sobra = useSobra(trilho, links);
   useRodaDeitada(trilho);
@@ -47,6 +50,14 @@ function Painel({ links }: { links: LinkUtil[] }) {
     const el = onde === 'adicionar' ? trilho.current?.querySelector<HTMLElement>('[data-adicionar]') : trilho.current?.querySelectorAll<HTMLElement>('[data-tirar]')[onde];
     el?.focus();
   }, [links]);
+
+  // o link recém-criado entra no fim: o carrossel rola até lá, para ele ficar à vista
+  useLayoutEffect(() => {
+    const el = trilho.current;
+    if (!el || !novoLink || !links.some((l) => l.id === novoLink)) return;
+    el.scrollLeft = el.scrollWidth;
+    setNovoLink(null);
+  }, [links, novoLink]);
 
   async function tirar(link: LinkUtil, indice: number) {
     setErro(null);
@@ -114,7 +125,7 @@ function Painel({ links }: { links: LinkUtil[] }) {
           </li>
         ))}
         <li className={CLASSE_DO_ENCAIXE}>
-          <button type="button" data-adicionar className={cn(CLASSE_DO_ATALHO, 'group hover:text-tinta')}>
+          <button type="button" data-adicionar onClick={() => { setErro(null); setAdicionando(true); }} className={cn(CLASSE_DO_ATALHO, 'group hover:text-tinta')}>
             <span aria-hidden className="grid size-12 place-items-center rounded-controle border border-dashed border-encaixe group-hover:border-tinta">
               <Plus className="size-6" />
             </span>
@@ -123,6 +134,7 @@ function Painel({ links }: { links: LinkUtil[] }) {
         </li>
       </ul>
       {erro && <p role="alert" className="px-1 pb-1 text-apoio text-alerta">{erro}</p>}
+      {adicionando && <JanelaDoLink aoFechar={() => setAdicionando(false)} aoAdicionar={(l) => setNovoLink(l.id)} />}
     </section>
   );
 }
