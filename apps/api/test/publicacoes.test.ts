@@ -66,7 +66,10 @@ describe('publicar e ver (6.102.5)', () => {
   it('os lotados na unidade e abaixo veem; os de cima e os de outra não', async () => {
     const p = await publicada();
     expect(p.endereco).toBe('operacao-verao-2027');
-    for (const quem of ['NASB', 'NASUB', 'CHEFE', 'CHEFEGB']) expect((await lista(quem)).publicacoes.map((x) => x.id), quem).toEqual([p.id]);
+    for (const quem of ['NASB', 'NASUB', 'CHEFE']) expect((await lista(quem)).publicacoes.map((x) => x.id), quem).toEqual([p.id]);
+    // o nível de acesso de cima abre pelo endereço e altera, mas a lista dele segue a lotação, como a do aviso
+    expect((await lista('CHEFEGB')).publicacoes).toEqual([]);
+    expect(await aberta('CHEFEGB', p.endereco)).toMatchObject({ podeAlterar: true });
     for (const quem of ['NOGB', 'NAOUTRA']) {
       expect((await lista(quem)).publicacoes, quem).toEqual([]);
       await erro(await abrir(quem, p.endereco), 404, 'Publicação não encontrada.');
@@ -89,6 +92,7 @@ describe('publicar e ver (6.102.5)', () => {
     expect((await aberta('NASB', p.endereco)).autor).toEqual({ posto: 'SD', nomeGuerra: 'ASSESSOR' });
     // a assessora é a autora: vê e altera a própria, mesmo sem nível na assessorada
     expect(await aberta('ASSESSOR', p.endereco)).toMatchObject({ podeAlterar: true, abertaPor: 0 });
+    expect((await lista('ASSESSOR')).publicacoes.map((x) => x.id)).toEqual([p.id]);
   });
 
   it('quem publica onde: sem nível, 403; unidade extinta, 400; unidade que não existe, 404', async () => {

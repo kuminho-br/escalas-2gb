@@ -1,4 +1,4 @@
-// As publicações (6.102.5): quem vê (os lotados hoje na unidade e nas de baixo, o autor e quem pode alterar), onde se publica, e a leitura de uma e de várias.
+// As publicações (6.102.5): quem vê (os lotados hoje na unidade e nas de baixo, o autor e, pelo endereço, quem pode alterar), onde se publica, e a leitura de uma e de várias.
 import type { AnexoDaPublicacao, ListaDePublicacoes, PublicacaoAberta, ResumoDaPublicacao } from 'contratos';
 import { alcanceDeCadastro, CADASTRO } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
@@ -10,10 +10,14 @@ import { iso } from '../missoes/missoes.ts';
 const PODE_ALTERAR = `(p.autor_id = $1 or exists (
   select 1 from papel_usuario pu join unidade pa on pa.id = pu.unidade_id
    where pu.usuario_id = $1 and pu.desde <= $2::date and (pu.ate is null or pu.ate >= $2::date) and pu.papel = any($3) and pa.caminho @> u.caminho))`;
-/** A conta vê: pode alterar, ou o militar dela está lotado hoje na unidade da publicação ou numa de baixo. */
-const VE = `(${PODE_ALTERAR} or u.caminho @> (
+/** O militar da conta ($1) está lotado hoje ($2) na unidade da publicação (u) ou numa de baixo. */
+const LOTADO = `u.caminho @> (
   select lu.caminho from rastreio r join usuario x on x.militar_id = r.militar_id join unidade lu on lu.id = r.unidade_id
-   where x.id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) limit 1))`;
+   where x.id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) limit 1)`;
+/** A conta abre pelo endereço: pode alterar, ou está lotada. */
+const VE = `(${PODE_ALTERAR} or ${LOTADO})`;
+/** A lista (a tela inicial e "Todas as publicações") segue a lotação, como a do aviso, mais as da própria pessoa: quem só pode alterar chega pelo endereço. */
+const NA_LISTA = `(p.autor_id = $1 or ${LOTADO})`;
 const MEU_MILITAR = '(select militar_id from usuario where id = $1)';
 
 type Linha = {
@@ -42,9 +46,9 @@ const anexoDe = (x: Linha): AnexoDaPublicacao | null =>
     : x.anexo_arquivo_id ? { tipo: 'arquivo', nome: x.anexo_nome!, mime: x.mime!, tamanho: x.tamanho! }
       : x.apagado ? { tipo: 'apagado', nome: x.anexo_nome! } : null;
 
-/** As publicações que a conta vê, sem as retiradas, da mais nova para a mais velha. */
+/** As publicações da lista da conta, sem as retiradas, da mais nova para a mais velha. */
 export async function publicacoesVisiveis(c: Consulta, usuarioId: string, hoje: string, limite: number): Promise<ResumoDaPublicacao[]> {
-  const { rows } = await c.query<Linha>(`${SELECIONAR(false)} where p.retirada_em is null and ${VE} order by p.publicada_em desc, p.id limit $4`, [usuarioId, hoje, CADASTRO, limite]);
+  const { rows } = await c.query<Linha>(`${SELECIONAR(false)} where p.retirada_em is null and ${NA_LISTA} order by p.publicada_em desc, p.id limit $4`, [usuarioId, hoje, CADASTRO, limite]);
   return rows.map(resumoDe);
 }
 
