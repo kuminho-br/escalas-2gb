@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
-import { abrir, corpoEnviado, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, corpoEnviado, chamadasA, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // 6.60, Task 2: a lista das ferramentas em teste, o retorno e a tela do administrador. Dados fictícios (D7).
 const FERRAMENTAS = [
@@ -137,6 +137,7 @@ describe('os retornos e o cadastro, para o administrador', () => {
     simularApi({ ...base, '/api/laboratorio/retornos': { status: 200, corpo: RETORNOS } });
     const router = abrir('/laboratorio/retornos');
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await cartasProntas();
     expect(screen.queryByRole('link', { name: /Retornos do Laboratório/ })).not.toBeInTheDocument();
   });
 

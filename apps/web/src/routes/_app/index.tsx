@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import type { AcessosDaPessoa } from 'contratos';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
+import { consultaAcessos } from '@/api/inicio';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
 import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
@@ -55,6 +57,8 @@ function Inicio() {
   const [janelaDoAviso, setJanelaDoAviso] = useState<ModoDaJanela | null>(null);
   const [publicado, setPublicado] = useState<string | null>(null);
   const emLaboratorio = useModoLaboratorio();
+  const uso = usarUsoCongelado();
+  const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos);
   usarTemaDaInicial();
   // a chegada pela animação do login: a cena pousa na foto; a saudação entra no pouso e recebe o foco, e os cartões sobem durante o afastamento
   const { fase, cartoes } = useTransicao();
@@ -86,11 +90,18 @@ function Inicio() {
         </div>
         <nav aria-labelledby="titulo-dos-modulos">
           <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && 'md:grid-cols-3 lg:grid-cols-4')}>
-            {cartasDaInicial(eu, emLaboratorio).map((c, i) => (
-              <li key={typeof c.modulo === 'string' ? c.modulo : c.modulo.id} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
-                <CartaDaInicial carta={c} eu={eu} agora={agora} />
-              </li>
-            ))}
+            {cartas.map((c, i) =>
+              // até a ordem ser conhecida, o lugar das cartas fica reservado, para a tela não pular
+              uso === null ? (
+                <li key={`lugar-${i}`} aria-hidden="true" data-lugar-da-carta className={cn('min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
+                  <span className="chanfrado block size-full bg-casco2/50" />
+                </li>
+              ) : (
+                <li key={typeof c.modulo === 'string' ? c.modulo : c.modulo.id} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
+                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} />
+                </li>
+              ),
+            )}
           </ul>
         </nav>
       </div>
@@ -115,17 +126,37 @@ function Inicio() {
   );
 }
 
+/** Quanto a tela inicial espera os acessos antes de abrir as cartas na ordem padrão: a pessoa não fica sem os módulos por causa do tamanho deles. */
+const ESPERA_PELOS_ACESSOS = 3000;
+
+/**
+ * Os acessos que decidem a ordem das cartas, congelados enquanto a tela inicial está aberta (6.102.2): vale a primeira resposta desta abertura. null = ainda não se sabe;
+ * `acessos` undefined = não deu para saber (a ordem padrão, e sem a dica).
+ */
+function usarUsoCongelado() {
+  const consulta = useQuery(consultaAcessos);
+  const [uso, setUso] = useState<{ acessos: AcessosDaPessoa['acessos'] | undefined } | null>(null);
+  // a resposta guardada de antes não serve: a ordem é a de agora
+  if (uso === null && consulta.isFetchedAfterMount) setUso({ acessos: consulta.isError ? undefined : consulta.data?.acessos });
+  useEffect(() => {
+    const t = setTimeout(() => setUso((u) => u ?? { acessos: undefined }), ESPERA_PELOS_ACESSOS);
+    return () => clearTimeout(t);
+  }, []);
+  return uso;
+}
+
 const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 row-span-2', largo: 'col-span-2', normal: '' };
 /** As cartas com a foto do quartel, e o ponto dela que cada uma mostra. */
 const CORTE_DA_FOTO: Partial<Record<string, string>> = { escalas: '78% 62%', peculio: '22% 45%' };
 
-function CartaDaInicial({ carta: { modulo, tamanho }, eu, agora }: { carta: Carta; eu: Eu; agora: Date }) {
+function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDica }: { carta: Carta; eu: Eu; agora: Date; comDica: boolean }) {
   // o Laboratório (6.59): para todo militar com conta
   if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} />;
   // o administrador lê o que as pessoas acharam das ferramentas em teste (6.60)
   if (modulo === 'retornos') return <CartaDoModulo nome="Retornos do Laboratório" situacao="O que acharam das ferramentas em teste." Icone={MessageSquareText} foto={null} tamanho={tamanho} para="/laboratorio/retornos" />;
   // a carta das Instruções (6.88) lê do servidor o que há de novo para a pessoa
-  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} />;
+  const usos = comDica ? acessos : undefined;
+  if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} />;
   const corte = CORTE_DA_FOTO[modulo.id];
-  return <CartaDoModulo nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} suaFuncao={modulo.daFuncao} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

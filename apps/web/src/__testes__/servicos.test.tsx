@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { textoDuracao } from '@/lib/turnos';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao, ehGravacao } from './apoio';
 
 const servico = (s: Partial<Servico>): Servico => ({
   id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, ativo: true, fixo: false, turnos: [], ...s,
@@ -315,7 +315,7 @@ describe('ficha do serviço em painel único', () => {
     abrir('/servicos/s3');
     await userEvent.click(await screen.findByRole('button', { name: 'Desativar' }));
     await responderConfirmacao('Cancelar');
-    expect(f.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    expect(f.mock.calls.some(ehGravacao)).toBe(false);
   });
 
   it('serviço desativado mostra a etiqueta e Reativar, sem perguntar', async () => {

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { baixarArquivo, enviarArquivo, pedir } from '@/api/cliente';
 import { emLaboratorio, entrarNoModo, sairDoModo } from '@/laboratorio/modo';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // 6.59, Task 4: o cartão, a escolha do perfil de teste, a faixa e o prefixo dos pedidos. Dados fictícios (D7).
 const PERFIS = [
@@ -118,6 +118,7 @@ describe('o cartão, a escolha do perfil e a faixa', () => {
     // depois de escolher, o sistema fala com o Laboratório: o /eu foi buscado de novo, agora em /api/lab/eu e com o cabeçalho
     await waitFor(() => expect(chamadas(f).some((c) => c.caminho === '/api/lab/eu' && c.cabecalhos['x-laboratorio'] === '1')).toBe(true));
     // e o cartão não aparece dentro do Laboratório
+    await cartasProntas();
     expect(screen.queryByRole('button', { name: /^Laboratório/ })).not.toBeInTheDocument();
   });
 

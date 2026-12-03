@@ -15,6 +15,7 @@ import { guardarEstadoDoMenu, lerEstadoDoMenu, type EstadoDoMenu } from '@/lib/e
 import { useTelaEstreita } from '@/lib/useTelaEstreita';
 import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useContarEntradas } from '@/lib/acessos';
 import { moduloDoEndereco, TELAS_DE_LEITURA } from '@/lib/modulos';
 import { escolherUnidade, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
 
@@ -48,6 +49,8 @@ export const Route = createFileRoute('/_app')({
 function Casca() {
   const { eu } = Route.useRouteContext();
   const local = useLocation();
+  // cada entrada numa carta da tela inicial é contada, por qualquer caminho (6.102.2)
+  useContarEntradas();
   const modulo = moduloDoEndereco(local.pathname, local.search as Record<string, unknown>);
   // o trilho é do módulo em que a pessoa está; na tela inicial e na Minha ficha não há
   const comTrilho = modulo !== null && modulo.itens.length > 0;

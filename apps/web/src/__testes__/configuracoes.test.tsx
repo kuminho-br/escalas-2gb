@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { hoje } from '@/lib/meses';
 import { cleanup } from '@testing-library/react';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi, ehGravacao } from './apoio';
 
 const PARAMS = '/api/unidades/u-1sb/parametros';
 const mesAtual = () => {
@@ -518,7 +518,7 @@ describe('configurações: a coleta do voluntariado (7.2)', () => {
     expect(screen.getAllByText(/Só o gestor ou o administrador muda\./).length).toBeGreaterThan(0);
     // 6.96: os militares de outras unidades saíram daqui (são a aba "De outras unidades" de Militares)
     expect(screen.queryByRole('heading', { name: 'Militares de outras unidades' })).toBeNull();
-    expect(f.mock.calls.some(([, init]) => init?.method && init.method !== 'GET')).toBe(false);
+    expect(f.mock.calls.some(ehGravacao)).toBe(false);
   });
 
   it('o gestor da unidade de trabalho (ou de uma acima dela) liga normalmente', async () => {

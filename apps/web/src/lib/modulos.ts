@@ -1,4 +1,5 @@
 import type { LinkProps } from '@tanstack/react-router';
+import type { CartaContada } from 'contratos';
 import {
   CalendarCheck,
   CalendarDays,
@@ -180,4 +181,14 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (DO_PECULIO.has(primeiro)) return porId('peculio');
   if (DA_CONFECCAO.has(primeiro)) return porId('escalas');
   return null;
+}
+
+/**
+ * A carta da tela inicial a que o endereço pertence, para contar os acessos (6.102.2); null na tela inicial e no que não tem carta. É o módulo do endereço, com uma exceção: o Pecúlio
+ * Digital (a pesquisa, a consulta e a ficha aberta pela pesquisa) é uma carta à parte do Pecúlio Geral.
+ */
+export function cartaDoEndereco(caminho: string, busca: Record<string, unknown>): CartaContada | null {
+  const [, primeiro = '', segundo = ''] = caminho.toLowerCase().split('/');
+  if (primeiro === 'consulta' || (primeiro === 'peculio' && (segundo === 'pesquisar' || (segundo === 'militar' && busca.de === 'pesquisa')))) return 'peculio-digital';
+  return moduloDoEndereco(caminho, busca)?.id ?? null;
 }

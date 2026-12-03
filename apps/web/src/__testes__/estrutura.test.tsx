@@ -2,7 +2,7 @@ import type { EfeitoDeMover, NoDaArvore, TipoDeUnidadeComUso } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, nosDaArvore, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, nosDaArvore, simularApi, cartasProntas } from './apoio';
 
 // Entrega 6.25, Task 4: a árvore de unidades, editável. Dados fictícios.
 const GB = { id: 'u-gb', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'grupamento', maeId: null };
@@ -319,6 +319,7 @@ describe('quem vê o módulo Estrutura (6.26)', () => {
       comEstrutura({}, eu as typeof EU_EXEMPLO);
       abrir('/');
       await screen.findByRole('heading', { level: 1 });
+      await cartasProntas();
       const cartao = screen.queryByRole('link', { name: /^Árvore hierárquica/ });
       expect(cartao !== null, JSON.stringify(eu.papeis)).toBe(aparece);
       if (cartao) expect(cartao).toHaveAttribute('href', '/estrutura');

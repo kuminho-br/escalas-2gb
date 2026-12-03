@@ -9,7 +9,7 @@ import { diaEMes } from '@/lib/instrucoes';
  * A carta "Instruções" da tela inicial (6.88, só no Laboratório): diz o que há de novo para a pessoa; a marca âmbar conta as instruções que ela ainda não leu. Para o adjunto de dia, no dia do serviço dele,
  * a carta ganha o contorno aceso e leva direto a "Registrar a instrução de hoje" (e volta ao normal quando o registro é enviado).
  */
-export function AtalhoDeInstrucoes({ tamanho }: { tamanho: TamanhoDaCarta }) {
+export function AtalhoDeInstrucoes({ tamanho, acessos }: { tamanho: TamanhoDaCarta; acessos?: number }) {
   const dados = useQuery(consultaMinhasInstrucoes()).data;
   const registrar = dados?.registrarHoje && !dados.registrarHoje.enviado ? dados.registrarHoje : null;
   const vigente = dados?.vigentes[0];
@@ -27,6 +27,7 @@ export function AtalhoDeInstrucoes({ tamanho }: { tamanho: TamanhoDaCarta }) {
       foto="quartel"
       corte="50% 15%"
       tamanho={tamanho}
+      acessos={acessos}
       destaque={!!registrar}
       para={registrar ? '/instrucoes/registrar' : '/instrucoes'}
       marca={marca > 0 && <span role="img" aria-label={`${marca} para ler`} className="grid h-5 min-w-5 place-items-center rounded-full bg-falta px-1.5 text-apoio leading-none font-semibold text-black">{marca}</span>}

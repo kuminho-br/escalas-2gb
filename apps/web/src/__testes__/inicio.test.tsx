@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { saudacao } from '@/lib/saudacao';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 describe('saudação', () => {
   // Recife é UTC-3, sem horário de verão
@@ -63,6 +63,7 @@ describe('tela inicial', () => {
     simularApi({ '/api/eu': { status: 200, corpo: comPapel } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
+    await cartasProntas();
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
     expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).toHaveAttribute('href', '/grade');
     // a unidade não entra na frase: já está no Topo, e o artigo erraria o gênero ("da 2º GB")
@@ -86,6 +87,7 @@ describe('tela inicial', () => {
     simularApi({ '/api/eu': { status: 200, corpo: comum } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
+    await cartasProntas();
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
     expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Visualização de escalas', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
     expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
@@ -97,6 +99,7 @@ describe('tela inicial', () => {
     simularApi({ '/api/eu': { status: 200, corpo: { ...comum, unidades: [unidade], unidadesSoConsulta: [unidade] } } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
+    await cartasProntas();
     expect(screen.getByRole('link', { name: /Confecção de escalas/ })).toHaveTextContent(/Escalas de \w+, só para ver/);
   });
 

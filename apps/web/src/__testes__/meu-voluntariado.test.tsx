@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { EuDaApi } from '@/api/eu';
 import { mesAtual } from '@/lib/meses';
-import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // Cenário fictício: o militar comum (sem nível de acesso), lotado na 1ª SB, com a coleta de MES aberta.
 const MES = somarMeses(mesAtual(), 1);
@@ -139,6 +139,7 @@ describe('o atalho da Visualização na tela inicial (7.2)', () => {
     api();
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
+    await cartasProntas();
     const atalho = screen.getByText('Visualização de escalas').closest('a')!;
     expect(atalho).toHaveAttribute('href', '/minha-escala');
     expect(within(atalho).getByText(/^O voluntariado de .+ está aberto$/)).toBeInTheDocument();
@@ -148,6 +149,7 @@ describe('o atalho da Visualização na tela inicial (7.2)', () => {
     simularApi({ '/api/eu': { status: 200, corpo: { ...COMUM, coletasAbertas: [] } } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
+    await cartasProntas();
     const atalho = screen.getByText('Visualização de escalas').closest('a')!;
     expect(within(atalho).getByText('Sua escala e o seu voluntariado')).toBeInTheDocument();
   });

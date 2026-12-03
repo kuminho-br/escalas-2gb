@@ -6,7 +6,7 @@ import { MENSAGEM_PENDENTE, haAlteracoesPendentes } from '@/componentes/Alteraco
 import { navegador, pedir } from '@/api/cliente';
 import { atualizarGuarnicoes } from '@/api/guarnicoes';
 import { mesAtual } from '@/lib/meses';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao, ehGravacao } from './apoio';
 
 const linha = (l: Partial<LinhaGuarnicao>): LinhaGuarnicao => ({
   id: 'g1', nome: 'Auto Bomba 1', viatura: 'ABT-01', prioridade: 1, ativa: true, minimo: 2, maximo: 4, aPartirDe: null, ...l,
@@ -558,7 +558,7 @@ describe('revisão final: guarnição', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Desativar agora' }));
     await responderConfirmacao('Desativar');
     expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE);
-    expect(f.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    expect(f.mock.calls.some(ehGravacao)).toBe(false);
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
     confirmar.mockRestore();
   });

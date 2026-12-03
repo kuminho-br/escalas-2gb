@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { hoje, mesAtual } from '@/lib/meses';
 import { escolherUnidade, guardarUnidade, guardarUnidadeDeConsulta, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
-import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // Entrega 6.12, Task 9: as telas de escala numa unidade só de consulta. Dados fictícios (D7).
 const unidade = (id: string, sigla: string, nivel: number, tipo: string, caminho: string[], maeId: string | null): UnidadeDeTrabalho => ({ id, sigla, nivel, tipo, caminho, maeId });
@@ -324,6 +324,7 @@ describe('quem só tem unidades de consulta: o oficial, com a marca ligada', () 
     api({ ...OFICIAL, unidadesSoConsulta: [] });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
+    await cartasProntas();
     expect(screen.queryByRole('link', { name: /Confecção de escalas/ })).toBeNull();
   });
 
