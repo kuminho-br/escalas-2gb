@@ -18,7 +18,7 @@ export function LinksUteis({ chegada }: { chegada?: string }) {
   if (consulta.isPending) {
     return (
       <div aria-hidden="true" data-lugar-dos-links className="pt-5">
-        <div className="chanfrado h-[174px] bg-casco/60 md:h-[166px]" />
+        <div className="chanfrado h-[182px] bg-casco/60 md:h-[174px]" />
       </div>
     );
   }
@@ -139,7 +139,7 @@ function Painel({ links }: { links: LinkUtil[] }) {
   );
 }
 
-const CLASSE_DO_ENCAIXE = 'relative w-24 flex-none snap-start max-md:w-[76px]';
+const CLASSE_DO_ENCAIXE = 'relative w-24 flex-none snap-start max-md:w-[84px]';
 const CLASSE_DO_ATALHO = 'flex w-full flex-col items-center gap-1.5 rounded-xs px-0.5 py-2 text-center text-apagado';
 
 function Nome({ children }: { children: string }) {

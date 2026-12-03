@@ -1,5 +1,5 @@
 import type { IconeDaGaleria, LinkUtil } from 'contratos';
-import { Banknote, CalendarDays, Cross, FileText, Flame, Folder, Globe, Link as Corrente, Mail, Map as Mapa, MessagesSquare, Newspaper, Phone, Shield, type LucideIcon } from 'lucide-react';
+import { Banknote, CalendarDays, Cross, FileText, Flame, Folder, Globe, Link as Corrente, Mail, Map as Mapa, MessagesSquare, Newspaper, Phone, Plus, Shield, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** A galeria de ícones dos links úteis (6.102.3): o desenho e o nome que a leitura de tela ouve. A ordem é a do contrato. */
@@ -39,7 +39,8 @@ export function IconeDoLink({ link, tamanho = 48, src, className }: { link: Pick
     const origem = src === undefined ? `/api/eu/links/${link.id}/imagem` : src;
     return (
       <span aria-hidden data-icone-do-link="imagem" className={cn(quadro, 'bg-casco2')} style={medida}>
-        {origem && <img src={origem} alt="" className="size-full object-contain" />}
+        {/* sem imagem ainda (a prévia antes de escolher o arquivo), o lugar dela */}
+        {origem ? <img src={origem} alt="" className="size-full object-contain" /> : <Plus className="size-1/2 text-apagado" />}
       </span>
     );
   }
