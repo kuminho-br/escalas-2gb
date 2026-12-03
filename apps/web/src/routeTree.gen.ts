@@ -52,6 +52,7 @@ import { Route as AppMilitaresIndexRouteImport } from './routes/_app/militares/i
 import { Route as AppMilitaresIdRouteImport } from './routes/_app/militares/$id'
 import { Route as AppPeculioAniversariosRouteImport } from './routes/_app/peculio_.aniversarios'
 import { Route as AppPeculioPesquisarRouteImport } from './routes/_app/peculio_.pesquisar'
+import { Route as AppPublicacoesIndexRouteImport } from './routes/_app/publicacoes.index'
 import { Route as AppServicosIndexRouteImport } from './routes/_app/servicos/index'
 import { Route as AppServicosIdRouteImport } from './routes/_app/servicos/$id'
 import { Route as AppConfiguracoesModelosDeGuarnicaoIdRouteImport } from './routes/_app/configuracoes_.modelos-de-guarnicao.$id'
@@ -274,6 +275,11 @@ const AppPeculioPesquisarRoute = AppPeculioPesquisarRouteImport.update({
   path: '/peculio/pesquisar',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPublicacoesIndexRoute = AppPublicacoesIndexRouteImport.update({
+  id: '/publicacoes/',
+  path: '/publicacoes/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppServicosIndexRoute = AppServicosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/escalas/': typeof AppEscalasIndexRoute
   '/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/militares/': typeof AppMilitaresIndexRoute
+  '/publicacoes/': typeof AppPublicacoesIndexRoute
   '/servicos/': typeof AppServicosIndexRoute
   '/configuracoes/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/escalas/$id/ordem': typeof AppEscalasIdOrdemRoute
@@ -391,6 +398,7 @@ export interface FileRoutesByTo {
   '/escalas': typeof AppEscalasIndexRoute
   '/guarnicoes': typeof AppGuarnicoesIndexRoute
   '/militares': typeof AppMilitaresIndexRoute
+  '/publicacoes': typeof AppPublicacoesIndexRoute
   '/servicos': typeof AppServicosIndexRoute
   '/configuracoes/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/escalas/$id/ordem': typeof AppEscalasIdOrdemRoute
@@ -442,6 +450,7 @@ export interface FileRoutesById {
   '/_app/escalas/': typeof AppEscalasIndexRoute
   '/_app/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/_app/militares/': typeof AppMilitaresIndexRoute
+  '/_app/publicacoes/': typeof AppPublicacoesIndexRoute
   '/_app/servicos/': typeof AppServicosIndexRoute
   '/_app/configuracoes_/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/_app/escalas_/$id/ordem': typeof AppEscalasIdOrdemRoute
@@ -493,6 +502,7 @@ export interface FileRouteTypes {
     | '/escalas/'
     | '/guarnicoes/'
     | '/militares/'
+    | '/publicacoes/'
     | '/servicos/'
     | '/configuracoes/modelos-de-guarnicao/$id'
     | '/escalas/$id/ordem'
@@ -539,6 +549,7 @@ export interface FileRouteTypes {
     | '/escalas'
     | '/guarnicoes'
     | '/militares'
+    | '/publicacoes'
     | '/servicos'
     | '/configuracoes/modelos-de-guarnicao/$id'
     | '/escalas/$id/ordem'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/_app/escalas/'
     | '/_app/guarnicoes/'
     | '/_app/militares/'
+    | '/_app/publicacoes/'
     | '/_app/servicos/'
     | '/_app/configuracoes_/modelos-de-guarnicao/$id'
     | '/_app/escalas_/$id/ordem'
@@ -907,6 +919,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeculioPesquisarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/publicacoes/': {
+      id: '/_app/publicacoes/'
+      path: '/publicacoes'
+      fullPath: '/publicacoes/'
+      preLoaderRoute: typeof AppPublicacoesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/servicos/': {
       id: '/_app/servicos/'
       path: '/'
@@ -1021,6 +1040,7 @@ interface AppRouteChildren {
   AppPeculioAniversariosRoute: typeof AppPeculioAniversariosRoute
   AppPeculioPesquisarRoute: typeof AppPeculioPesquisarRoute
   AppGuarnicoesIndexRoute: typeof AppGuarnicoesIndexRoute
+  AppPublicacoesIndexRoute: typeof AppPublicacoesIndexRoute
   AppConfiguracoesModelosDeGuarnicaoIdRoute: typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   AppEscalasIdOrdemRoute: typeof AppEscalasIdOrdemRoute
   AppPeculioMilitarIdRoute: typeof AppPeculioMilitarIdRoute
@@ -1060,6 +1080,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeculioAniversariosRoute: AppPeculioAniversariosRoute,
   AppPeculioPesquisarRoute: AppPeculioPesquisarRoute,
   AppGuarnicoesIndexRoute: AppGuarnicoesIndexRoute,
+  AppPublicacoesIndexRoute: AppPublicacoesIndexRoute,
   AppConfiguracoesModelosDeGuarnicaoIdRoute:
     AppConfiguracoesModelosDeGuarnicaoIdRoute,
   AppEscalasIdOrdemRoute: AppEscalasIdOrdemRoute,

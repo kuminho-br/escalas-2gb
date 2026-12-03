@@ -15,6 +15,7 @@ import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { Losango } from '@/componentes/inicio/Losango';
 import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
+import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
@@ -75,7 +76,15 @@ function Inicio() {
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
   // as missões (6.102.4): o painel na coluna da direita, e o losango nas cartas dos módulos que resolvem as automáticas
   const missoes = useMissoes(eu);
-  const comMissoes = missoes.estado !== 'fora';
+  // as publicações (6.102.5), abaixo das missões na mesma coluna
+  const publicacoes = usePublicacoes();
+  const comColuna = missoes.estado !== 'fora' || publicacoes.estado !== 'fora';
+  const painelDePublicacoes =
+    publicacoes.estado === 'pronto' ? (
+      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => {}} /></div>
+    ) : publicacoes.estado === 'esperando' ? (
+      <div aria-hidden="true" data-lugar-das-publicacoes className="h-56 rounded-superficie bg-casco/60" />
+    ) : null;
   const painelDeMissoes =
     missoes.estado === 'pronto' ? (
       <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDeMissoes eu={eu} dados={missoes.dados!} automaticas={missoes.automaticas} automaticasSabidas={missoes.automaticasSabidas} /></div>
@@ -99,8 +108,8 @@ function Inicio() {
       {/* os links úteis da pessoa (6.102.3), entre os serviços e os módulos; no Laboratório, os mesmos do real */}
       <LinksUteis chegada={chegadaDosCartoes} />
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda; à direita, numa coluna mais larga, as missões e as ferramentas em teste. Fora dele, as missões ficam numa
-          coluna de 340 px a partir de lg (6.102.4). No celular, uma coluna só, com o resto embaixo dos módulos; sem as missões, o contêiner não tem grade */}
-      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} data-coluna-das-missoes={!emLaboratorio && comMissoes ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comMissoes ? 'grid items-start lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-5' : 'contents'}>
+          coluna de 340 px a partir de lg (6.102.4). No celular, uma coluna só, com o resto embaixo dos módulos; sem missões nem publicações, o contêiner não tem grade */}
+      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comColuna ? 'grid items-start lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-5' : 'contents'}>
       {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
       <div className="grid min-w-0 content-start gap-2.5 pt-6 pb-8 md:pb-10">
         {/* um div, e não um header: fora de uma seção, o header seria lido como o cabeçalho da página */}
@@ -109,7 +118,7 @@ function Inicio() {
           <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
         </div>
         <nav aria-labelledby="titulo-dos-modulos">
-          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comMissoes ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
+          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comColuna ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
             {cartas.map((c, i) =>
               // até a ordem ser conhecida, o lugar das cartas fica reservado, para a tela não pular
               uso === null ? (
@@ -128,12 +137,18 @@ function Inicio() {
       </div>
       {/* dentro do Laboratório: as missões e as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
       {emLaboratorio ? (
-        <div className="grid min-w-0 content-start gap-4 pb-8 md:pt-6">
+        <div data-coluna-da-direita className="grid min-w-0 content-start gap-4 pb-8 md:pt-6">
           {painelDeMissoes}
+          {painelDePublicacoes}
           <FerramentasEmTeste />
         </div>
       ) : (
-        comMissoes && <div className="min-w-0 pb-8 lg:pt-6">{painelDeMissoes}</div>
+        comColuna && (
+          <div data-coluna-da-direita className="grid min-w-0 content-start gap-4 pb-8 lg:pt-6">
+            {painelDeMissoes}
+            {painelDePublicacoes}
+          </div>
+        )
       )}
       </div>
       <RodapeDaInicial eu={eu} />

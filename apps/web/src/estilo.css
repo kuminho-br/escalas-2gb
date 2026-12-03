@@ -528,6 +528,10 @@
   from { transform: rotate(-2deg); }
   to { transform: rotate(2deg); }
 }
+/* a etiqueta "Nova" das publicações (6.102.5): o corte inclinado */
+.etiqueta-nova {
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
 /* o losango das missões (6.102.4) */
 .losango {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
