@@ -1,7 +1,7 @@
 // Quem está logado e o que pode fazer (adendo do design, "Atores").
 // Papéis valem para a unidade e as de baixo. Sem papel vigente, o usuário é militar comum:
 // entra no site, mas não vê cadastros.
-import { MSG_SEM_PECULIO, type Assunto } from 'contratos';
+import { ASSUNTOS, MSG_SEM_PECULIO, type Assunto } from 'contratos';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Auth } from './auth.ts';
 import type { Banco, Consulta } from './banco/banco.ts';
@@ -127,6 +127,42 @@ export async function alcancesDe(c: Consulta, usuarioId: string, assunto: Assunt
     [usuarioId, hoje, hoje, CADASTRO, assunto],
   );
   return rows.map((r) => ({ unidadeId: r.unidade_id, incluiAbaixo: r.inclui_abaixo, origem: r.origem }));
+}
+
+/**
+ * O alcance de quem cadastra missão (6.102.4, e publicação na 6.102.5): a soma da hierarquia e das competências vigentes em qualquer assunto, uma linha por unidade (com as de baixo, se algum poder
+ * as incluir). Vazio para quem não tem nível de acesso; o administrador alcança a raiz com tudo abaixo.
+ */
+export async function alcanceDeCadastro(c: Consulta, usuarioId: string, hoje: string): Promise<AlcanceDaPessoa[]> {
+  if (await ehAdministrador(c, usuarioId, hoje)) {
+    const raiz = (await c.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
+    return [{ unidadeId: raiz, incluiAbaixo: true, origem: 'hierarquia' }];
+  }
+  const porUnidade = new Map<string, AlcanceDaPessoa>();
+  for (const assunto of ASSUNTOS) {
+    for (const a of await alcancesDe(c, usuarioId, assunto, hoje)) {
+      const ja = porUnidade.get(a.unidadeId);
+      if (!ja) porUnidade.set(a.unidadeId, a);
+      else porUnidade.set(a.unidadeId, { unidadeId: a.unidadeId, incluiAbaixo: ja.incluiAbaixo || a.incluiAbaixo, origem: ja.origem === 'hierarquia' || a.origem === 'hierarquia' ? 'hierarquia' : 'competencia' });
+    }
+  }
+  return [...porUnidade.values()];
+}
+
+/** Dos militares dados, os que estão fora do alcance de quem cadastra, pela lotação de hoje (sem lotação hoje, fora; o administrador alcança todos). Na ordem recebida. */
+export async function militaresForaDoAlcance(c: Consulta, usuarioId: string, militarIds: string[], hoje: string): Promise<string[]> {
+  if (!militarIds.length || (await ehAdministrador(c, usuarioId, hoje))) return [];
+  const alcance = await alcanceDeCadastro(c, usuarioId, hoje);
+  const { rows } = await c.query<{ id: string }>(
+    `select x.id from unnest($1::uuid[]) with ordinality as x(id, n)
+      where not exists (
+        select 1 from rastreio r join unidade t on t.id = r.unidade_id join unnest($3::uuid[], $4::boolean[]) as a(unidade, abaixo) on true join unidade n on n.id = a.unidade
+         where r.militar_id = x.id and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) and (case when a.abaixo then n.caminho @> t.caminho else n.id = t.id end)
+      )
+      order by x.n`,
+    [militarIds, hoje, alcance.map((a) => a.unidadeId), alcance.map((a) => a.incluiAbaixo)],
+  );
+  return rows.map((r) => r.id);
 }
 
 /** 403 com a frase fixa para quem não cuida do Pecúlio da unidade (a importação do Pecúlio). null se pode. */

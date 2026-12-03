@@ -118,8 +118,8 @@ describe('migração 0054', () => {
       expect(await fks()).toEqual([{ tabela: 'rastreio', coluna: 'equipe_id' }]);
       await semear(banco);
       await migrar(banco);
-      // a 0064 (6.98.1) acrescenta o desligamento da equipe herdada, que some junto com a equipe
-      expect(await fks()).toEqual([{ tabela: 'equipe_desligada', coluna: 'equipe_id' }, { tabela: 'rastreio', coluna: 'equipe_id' }]);
+      // a 0064 (6.98.1) acrescenta o desligamento da equipe herdada, que some junto com a equipe; a 0071 (6.102.4), a missão para uma equipe, que conta como uso (a exclusão desativa)
+      expect(await fks()).toEqual([{ tabela: 'equipe_desligada', coluna: 'equipe_id' }, { tabela: 'missao', coluna: 'destino_equipe_id' }, { tabela: 'rastreio', coluna: 'equipe_id' }]);
       // e todas as colunas "equipe" de qualquer tabela continuam apontando para uma linha que existe
       const solta = await banco.query('select 1 from public.rastreio r where r.equipe_id is not null and not exists (select 1 from public.equipe e where e.id = r.equipe_id)');
       expect(solta.rows).toHaveLength(0);

@@ -13,6 +13,8 @@ import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
 import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
+import { Losango } from '@/componentes/inicio/Losango';
+import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
@@ -20,6 +22,7 @@ import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
 import { cartasDaInicial, type Carta, type TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import type { ArteDaCarta } from '@/lib/entrada-no-modulo';
 import { MODULOS } from '@/lib/modulos';
+import type { MissaoAutomatica } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import { buscaDaGrade, temBuscaDaGrade, type BuscaDaGrade } from '@/lib/busca-da-grade';
@@ -39,7 +42,7 @@ export const Route = createFileRoute('/_app/')({
   component: Inicio,
 });
 
-/** A tela inicial (6.102.1): no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos e o rodapé. */
+/** A tela inicial (6.102.1): no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos com as missões ao lado (6.102.4) e o rodapé. */
 function Inicio() {
   const { eu } = Route.useRouteContext();
   const { aviso: avisoDoEndereco } = Route.useSearch();
@@ -70,6 +73,15 @@ function Inicio() {
   const { fase, cartoes } = useTransicao();
   const chegadaDaSaudacao = fase === 'pousou' ? 'entrando' : fase === 'parada' ? undefined : 'escondida';
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
+  // as missões (6.102.4): o painel na coluna da direita, e o losango nas cartas dos módulos que resolvem as automáticas
+  const missoes = useMissoes(eu);
+  const comMissoes = missoes.estado !== 'fora';
+  const painelDeMissoes =
+    missoes.estado === 'pronto' ? (
+      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDeMissoes eu={eu} dados={missoes.dados!} automaticas={missoes.automaticas} automaticasSabidas={missoes.automaticasSabidas} /></div>
+    ) : missoes.estado === 'esperando' ? (
+      <div aria-hidden="true" data-lugar-das-missoes className="chanfrado h-56 bg-casco/60" />
+    ) : null;
   return (
     <div className="-mt-3">
       <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
@@ -86,9 +98,9 @@ function Inicio() {
       )}
       {/* os links úteis da pessoa (6.102.3), entre os serviços e os módulos; no Laboratório, os mesmos do real */}
       <LinksUteis chegada={chegadaDosCartoes} />
-      {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda e as ferramentas em teste à direita, numa coluna mais larga; no celular, uma coluna só, com as
-          ferramentas embaixo. Fora do Laboratório, o contêiner não tem grade e a tela é a de sempre */}
-      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : 'contents'}>
+      {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda; à direita, numa coluna mais larga, as missões e as ferramentas em teste. Fora dele, as missões ficam numa
+          coluna de 340 px a partir de lg (6.102.4). No celular, uma coluna só, com o resto embaixo dos módulos; sem as missões, o contêiner não tem grade */}
+      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} data-coluna-das-missoes={!emLaboratorio && comMissoes ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comMissoes ? 'grid items-start lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-5' : 'contents'}>
       {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
       <div className="grid min-w-0 content-start gap-2.5 pt-6 pb-8 md:pb-10">
         {/* um div, e não um header: fora de uma seção, o header seria lido como o cabeçalho da página */}
@@ -97,7 +109,7 @@ function Inicio() {
           <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
         </div>
         <nav aria-labelledby="titulo-dos-modulos">
-          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && 'md:grid-cols-3 lg:grid-cols-4')}>
+          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comMissoes ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
             {cartas.map((c, i) =>
               // até a ordem ser conhecida, o lugar das cartas fica reservado, para a tela não pular
               uso === null ? (
@@ -106,7 +118,7 @@ function Inicio() {
                 </li>
               ) : (
                 <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada relative min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
-                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} />
+                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} pendentes={pendentesDaCarta(chaveDaCarta(c), missoes.automaticas)} />
                   {maisUm === chaveDaCarta(c) && <span aria-hidden="true" className="mais-um pointer-events-none absolute top-1 right-5 z-10 font-numero text-placa text-limao">+1</span>}
                 </li>
               ),
@@ -114,8 +126,15 @@ function Inicio() {
           </ul>
         </nav>
       </div>
-      {/* dentro do Laboratório: as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
-      {emLaboratorio && <div className="md:pt-6"><FerramentasEmTeste /></div>}
+      {/* dentro do Laboratório: as missões e as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
+      {emLaboratorio ? (
+        <div className="grid min-w-0 content-start gap-4 pb-8 md:pt-6">
+          {painelDeMissoes}
+          <FerramentasEmTeste />
+        </div>
+      ) : (
+        comMissoes && <div className="min-w-0 pb-8 lg:pt-6">{painelDeMissoes}</div>
+      )}
       </div>
       <RodapeDaInicial eu={eu} />
       {/* a janela de publicar, editar e retirar um aviso (6.56): uma só, fora do painel */}
@@ -164,11 +183,15 @@ function desenhoDa(carta: CartaContada): { nome: string; arte: ArteDaCarta } {
 
 const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo : modulo.id);
 
+/** Quantas missões automáticas a carta resolve (a das Instruções continua com a marca âmbar própria). */
+const pendentesDaCarta = (chave: string, automaticas: MissaoAutomatica[]) =>
+  automaticas.filter((m) => (chave === 'escalas' ? m.tipo === 'vagas' || m.tipo === 'permuta' : chave === 'minha-ficha' && m.tipo === 'telefone')).length;
+
 const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 row-span-2', largo: 'col-span-2', normal: '' };
 /** As cartas com a foto do quartel, e o ponto dela que cada uma mostra. */
 const CORTE_DA_FOTO: Partial<Record<string, string>> = { escalas: '78% 62%', peculio: '22% 45%' };
 
-function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDica }: { carta: Carta; eu: Eu; agora: Date; comDica: boolean }) {
+function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDica, pendentes }: { carta: Carta; eu: Eu; agora: Date; comDica: boolean; pendentes: number }) {
   // o Laboratório (6.59): para todo militar com conta
   if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} />;
   // o administrador lê o que as pessoas acharam das ferramentas em teste (6.60)
@@ -177,5 +200,5 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDic
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} />;
   const corte = CORTE_DA_FOTO[modulo.id];
-  return <CartaDoModulo chave={modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

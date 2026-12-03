@@ -168,6 +168,32 @@ export async function gravarVinculos(tx: Consulta, escalaId: string, vigencia: s
   }
 }
 
+/** As escalas que a unidade vê (no mês, quando dado: é ele que diz que adaptação vale), por nome: as dela e as que descem, com os serviços e as marcas da adaptação. */
+export async function listaDeEscalas(c: Consulta, u: string, mes?: string): Promise<LinhaEscala[]> {
+  const vistos = encobrir(await candidatos(c, 'escala', u, mes));
+  const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
+  const valem = new Map(vistos.map((v) => [v.id, v.apto]));
+  const escalas = (
+    await c.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
+      // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
+      `select x.id, x.nome, x.ativa, x.monta_blocos_voluntariado as "montaBlocosVoluntariado", x.distribuicao, case when x.unidade_id = $2 then null else un.sigla end as "herdadoDe", ${COLUNAS_DA_ADAPTACAO('escala').colunas}
+         from escala x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[]) and (x.unidade_id = $2 or x.distribuicao = 'pre_escala')`,
+      [vistos.map((v) => v.id), u],
+    )
+  ).rows;
+  const servicos = (
+    await c.query<{ escala_id: string; nome: string }>(
+      `select es.escala_id, s.nome from escala_servico es join servico s on s.id = es.servico_id
+        where es.escala_id = any($1) order by es.ordem`,
+      [escalas.map((e) => e.id)],
+    )
+  ).rows;
+  const linhas: LinhaEscala[] = escalas
+    .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
+    .sort(porNome);
+  return linhas;
+}
+
 export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
@@ -187,28 +213,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     // 6.98.6: a lista pode ser pedida por mês (a Escala do mês pede o da tela): é ele que diz que adaptação vale
     const mes = c.req.query('mes');
     if (mes !== undefined && !Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const vistos = encobrir(await candidatos(dep.banco, 'escala', u, mes));
-    const guardados = new Map(vistos.map((v) => [v.id, v.guardadoPor]));
-    const valem = new Map(vistos.map((v) => [v.id, v.apto]));
-    const escalas = (
-      await dep.banco.query<LinhaDaAdaptacao & { id: string; nome: string; ativa: boolean; montaBlocosVoluntariado: boolean; distribuicao: LinhaEscala['distribuicao']; herdadoDe: string | null }>(
-        // 6.98.5: as escalas da unidade e as que descem; a rodada dos oficiais é só da dona e não desce
-        `select x.id, x.nome, x.ativa, x.monta_blocos_voluntariado as "montaBlocosVoluntariado", x.distribuicao, case when x.unidade_id = $2 then null else un.sigla end as "herdadoDe", ${COLUNAS_DA_ADAPTACAO('escala').colunas}
-           from escala x join unidade un on un.id = x.unidade_id where x.id = any($1::uuid[]) and (x.unidade_id = $2 or x.distribuicao = 'pre_escala')`,
-        [vistos.map((v) => v.id), u],
-      )
-    ).rows;
-    const servicos = (
-      await dep.banco.query<{ escala_id: string; nome: string }>(
-        `select es.escala_id, s.nome from escala_servico es join servico s on s.id = es.servico_id
-          where es.escala_id = any($1) order by es.ordem`,
-        [escalas.map((e) => e.id)],
-      )
-    ).rows;
-    const linhas: LinhaEscala[] = escalas
-      .map(({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde, ...e }) => ({ ...e, servicos: servicos.filter((s) => s.escala_id === e.id).map((s) => s.nome), ...marcasDaAdaptacao({ origemId, origemNome, origemDe, adaptacaoDesde, adaptacaoAte, mudouEmCima, guardadaDesde }, guardados.get(e.id), { mes, vale: valem.get(e.id) }) }))
-      .sort(porNome);
-    return c.json(linhas);
+    return c.json(await listaDeEscalas(dep.banco, u, mes));
   });
 
   r.post('/unidades/:u/escalas', async (c) => {
