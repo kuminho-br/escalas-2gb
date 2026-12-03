@@ -1,6 +1,6 @@
 # Publicações e missões cadastradas
 
-03/12/2026 · modelada; pronta para a PLANEJAMENTO elaborar o plano · CONCEPÇÃO · origem: tela inicial v4 (6.102), via PLANEJAMENTO, 02/12/2026
+03/12/2026 · no roadmap (6.102.4 e 6.102.5, com os planos prontos) · CONCEPÇÃO · origem: tela inicial v4 (6.102), via PLANEJAMENTO, 02/12/2026
 
 Base: a spec `docs/superpowers/specs/2026-12-02-tela-inicial-v4-design.md` (decisões 5, 6, 7 e 20; itens 8 e 10; "Dados novos", 1 e 2; critérios de aceite 7 e 8) e o mockup `docs/telas/refatoracao/inicio-v4/` (proposta F). Modelo de referência para "quem vê": o aviso da 6.56 (`apps/api/banco/migracoes/0047_aviso.sql`).
 
