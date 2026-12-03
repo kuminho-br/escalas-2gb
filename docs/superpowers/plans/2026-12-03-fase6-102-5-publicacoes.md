@@ -31,6 +31,8 @@
 - **O texto é corrido:** quebras de linha mantidas (`whitespace-pre-line`), sem formatação e sem HTML.
 - **Painel de texto:** cantos arredondados; fecha com Esc e com o clique fora, e devolve o foco.
 - Em 390 px a página não rola para o lado; tudo que se toca tem pelo menos 44 px.
+- **Laboratório:** as rotas das publicações não entram em `DO_REAL`; no Laboratório vão ao espelho, como os avisos.
+- **`retirada_por` fica fora de qualquer check** (o mesmo motivo da 6.102.4): apagar quem retirou não apaga a publicação de outro autor.
 - Dados de teste fictícios. Nenhuma matrícula `990`.
 
 ## Escolhas deste plano
@@ -46,6 +48,8 @@ Da PLANEJAMENTO:
 6. **Arquivos em dois passos:** primeiro a publicação, depois a capa e o anexo. Se um arquivo não subir, a publicação fica no ar, a janela continua aberta em edição e diz o que faltou.
 7. **O arquivo de publicação** só se baixa pela rota da publicação; `/api/arquivos/:id` responde 404 para ele. Assim a retirada vale também para o arquivo.
 8. **Endereço colado sem estar logado:** depois de entrar, a pessoa cai na publicação.
+9. **Trocar o anexo** (por outro arquivo, por link ou por nenhum) apaga o arquivo antigo do depósito, na mesma transação. Tirar a capa também.
+10. **Conta sem militar** não tem "Nova" (nunca registra leitura) e não conta em "Aberta por".
 
 ## Review Focus
 
@@ -70,7 +74,8 @@ Da PLANEJAMENTO:
   - `titulo` (1 a 120), `resumo` (1 a 200), `texto` (1 a 20000), `endereco text not null unique`;
   - `capa_id → arquivo on delete set null`;
   - `anexo_nome text`, `anexo_link text`, `anexo_arquivo_id → arquivo on delete set null`, `anexo_arquivo_apagado boolean not null default false`; check: no máximo um entre link, arquivo e apagado;
-  - `publicada_em timestamptz not null default now()`, `atualizada_em`, `retirada_em`, `retirada_por → usuario` (as duas juntas ou nenhuma);
+  - check: `anexo_nome` preenchido se e só se há link, arquivo ou "arquivo apagado";
+  - `publicada_em timestamptz not null default now()`, `atualizada_em`, `retirada_em`, `retirada_por → usuario` (as rotas gravam as duas juntas; sem check, ver Global Constraints);
   - gatilho `before delete on arquivo`: o anexo que usava o arquivo fica `anexo_arquivo_apagado = true` (como o `instrucao_arquivo_apagado`);
   - gatilho `auditoria_registro`. Índice por `unidade_id` nas não retiradas.
 - **`publicacao_leitura`:** `publicacao_id → publicacao on delete cascade`, `militar_id → militar`, `aberta_em timestamptz not null default now()`, chave primária `(publicacao_id, militar_id)`. Sem auditoria: é uso.
@@ -88,6 +93,7 @@ Da PLANEJAMENTO:
   - `apagar o arquivo deixa a publicação`
   - `o endereço sai do título`: `'Operação Verão 2027!'` → `'operacao-verao-2027'`; `'???'` → `'publicacao'`; título de 200 letras → no máximo 80.
   - `apagar militar leva as publicações dele`
+  - `apagar quem retirou não apaga a publicação de outro autor`
 - [ ] **Step 2:** `pnpm --filter api test migracao-0071 publicacoes-endereco`. Esperado: FAIL.
 - [ ] **Step 3:** Implementar. Rodar também `apagar-militar` e `registros-alheios`.
 - [ ] **Step 4:** PASS. **Step 5:** Commit `6.102.5: as tabelas das publicações e o endereço curto`.
@@ -105,7 +111,7 @@ Da PLANEJAMENTO:
 - `POST /api/publicacoes` (`NovaPublicacao`) → 201 `{id, endereco}`; 403 fora do que a escolha 1 permite; 400 em unidade extinta.
 - `GET /api/publicacoes/:endereco` → `PublicacaoAberta`; 404 para quem não vê; retirada devolve só `{retirada: true}` a quem a veria.
 - `POST /api/publicacoes/:id/aberta` → 204; grava a leitura do militar da conta uma vez.
-- `PATCH /api/publicacoes/:id` (`MudarPublicacao`) → 204; sem mudança não grava; com mudança, preenche `atualizada_em`. O endereço não muda.
+- `PATCH /api/publicacoes/:id` (`MudarPublicacao`) → 204; sem mudança não grava; com mudança, preenche `atualizada_em`. O endereço não muda. Escolha 9 para o anexo.
 - `POST /api/publicacoes/:id/retirar` → 204.
 - `PATCH` e retirar: 403 para quem não é o autor nem tem nível de acesso na unidade ou acima.
 - `podeVerPublicacao(c, usuarioId, publicacaoId, hoje): Promise<boolean>` (escolha 2), usada pela T3.
@@ -132,7 +138,7 @@ Da PLANEJAMENTO:
 - `POST /api/publicacoes/:id/capa` (multipart, campo `arquivo`) → 204; só PNG ou JPG (400 `"A capa precisa ser PNG ou JPG."`).
 - `POST /api/publicacoes/:id/anexo` (multipart, campo `arquivo`) → 204; troca o anexo que houver.
 - Os dois usam `guardarArquivo` na unidade da publicação e apagam o arquivo que saiu, na mesma transação. Pedem o mesmo poder do `PATCH`.
-- `GET /api/publicacoes/:id/capa` (inline) e `GET /api/publicacoes/:id/anexo` (download, os cabeçalhos de `/arquivos/:id`): pedem `podeVerPublicacao`; retirada: 404.
+- `GET /api/publicacoes/:id/capa` (`Content-Disposition: inline`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`) e `GET /api/publicacoes/:id/anexo` (download, os cabeçalhos de `/arquivos/:id`): pedem `podeVerPublicacao`; retirada: 404.
 - `GET /api/arquivos/:id` responde 404 para arquivo que é capa ou anexo de publicação.
 
 - [ ] **Step 1: Testes que falham:**
@@ -150,7 +156,7 @@ Da PLANEJAMENTO:
 Ativar a skill `frontend-design:frontend-design` nesta tarefa e na T5.
 
 **Files:**
-- Create: `apps/web/src/api/publicacoes.ts`, `apps/web/src/componentes/inicio/PainelDePublicacoes.tsx`, `apps/web/src/componentes/publicacoes/ItemDaPublicacao.tsx`, a rota `/publicacoes` (em `apps/web/src/routes/_app/`)
+- Create: `apps/web/src/api/publicacoes.ts`, `apps/web/src/componentes/inicio/PainelDePublicacoes.tsx`, `apps/web/src/componentes/publicacoes/ItemDaPublicacao.tsx`, a rota `/publicacoes` (`apps/web/src/routes/_app/publicacoes.index.tsx`, ver a T5)
 - Modify: a tela inicial (a coluna da direita, abaixo das missões), `apps/web/src/lib/titulo-da-aba.ts`
 - Test: `apps/web/src/__testes__/publicacoes-na-inicial.test.tsx`
 
@@ -170,14 +176,19 @@ Ativar a skill `frontend-design:frontend-design` nesta tarefa e na T5.
 ### Task 5: a publicação aberta, com endereço próprio, e a janela de publicar
 
 **Files:**
-- Create: `apps/web/src/componentes/publicacoes/PublicacaoAberta.tsx`, `apps/web/src/componentes/publicacoes/JanelaDaPublicacao.tsx`, `apps/web/src/componentes/inicio/TelaInicial.tsx`, as rotas de layout da tela inicial e de `/publicacoes/$endereco`
-- Modify: `apps/web/src/routes/_app/index.tsx` (a tela passa ao componente e ao layout), `apps/web/src/routes/_app.tsx` (escolha 8), `apps/web/src/lib/titulo-da-aba.ts`
+- Create:
+  - `apps/web/src/componentes/publicacoes/PublicacaoAberta.tsx`, `apps/web/src/componentes/publicacoes/JanelaDaPublicacao.tsx`, `apps/web/src/componentes/inicio/TelaInicial.tsx`;
+  - `apps/web/src/routes/_app/_inicio.tsx`: o layout sem caminho, que desenha a `TelaInicial` e o `<Outlet />`;
+  - `apps/web/src/routes/_app/_inicio/index.tsx`: o `validateSearch` e o `beforeLoad` de hoje (o aviso e o redirecionamento `/?mes=…` → Grade);
+  - `apps/web/src/routes/_app/_inicio/publicacoes.$endereco.tsx`: a publicação aberta;
+  - a lista da T4 fica em `apps/web/src/routes/_app/publicacoes.index.tsx`, sem um `publicacoes.tsx` que viraria pai da aberta. Se o gerador de rotas recusar a divisão, parar e avisar a PLANEJAMENTO.
+- Modify/Delete: `apps/web/src/routes/_app/index.tsx` (sai: o conteúdo vai para a `TelaInicial` e o `_inicio/index.tsx`), `apps/web/src/routes/_app.tsx` (escolha 8), `apps/web/src/lib/titulo-da-aba.ts`
 - Test: `apps/web/src/__testes__/publicacao-aberta.test.tsx`
 
 **Interfaces:**
 - **Rotas:** `/` e `/publicacoes/{endereço}` dividem um layout sem caminho próprio que desenha a `TelaInicial`; navegar de uma para a outra não a desmonta (o tema escuro, a ordem das cartas e a rolagem ficam). `/publicacoes` continua uma tela à parte. O redirecionamento antigo `/?mes=…` → Grade continua.
 - Abrir uma publicação não conta como entrada em módulo (6.102.2) nem dispara a volta.
-- **`PublicacaoAberta`:** diálogo grande, por cima da tela inicial: a capa, a linha de quem publicou, o título, "atualizada em", o texto, o anexo (nome, tipo, tamanho e "Abrir"; link abre em aba nova com `rel="noopener noreferrer"`), "Copiar o endereço" (o endereço completo) e "Voltar à tela inicial". Para quem pode: "Aberta por N militares", "Editar" e "Retirar" (com confirmação). Ao abrir, chama `marcarAberta` e a lista perde o "Nova". Fechar vai para `/`.
+- **`PublicacaoAberta`:** diálogo grande, por cima da tela inicial: a capa, a linha de quem publicou, o título, "atualizada em", o texto, o anexo (nome, tipo, tamanho e "Abrir"; link abre em aba nova com `rel="noopener noreferrer"`), "Copiar o endereço" (o endereço completo; se a área de transferência recusar, o endereço aparece selecionado num campo de texto) e "Voltar à tela inicial". Para quem pode: "Aberta por N militares", "Editar" e "Retirar" (com confirmação). Ao abrir, chama `marcarAberta` e a lista perde o "Nova". Fechar vai para `/`. Retirar fecha, vai para `/` e atualiza a lista.
 - **`JanelaDaPublicacao`** (título `"Publicar"` ou `"Editar publicação"`): "Unidade" (as de `ondePublicar`; parada na edição), "Título", "Resumo", "Texto", "Capa (opcional)" e "Anexo": "Nenhum", "Arquivo" ou "Link" (nome e endereço). Segue a escolha 6. Ao publicar, abre a publicação nova.
 - **Escolha 8:** em `_app.tsx`, sem sessão num endereço `/publicacoes/…`, o redirecionamento leva `voltar` com o caminho para `/entrar`.
 
