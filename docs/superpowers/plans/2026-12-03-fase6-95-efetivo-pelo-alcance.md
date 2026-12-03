@@ -4,7 +4,7 @@
 
 **Goal:** a unidade escala e enxerga na Grade todo o efetivo do alcance da competência Escalas dela (o "Efetivo da DA" na 1ª SB), com a cota de Saldo, o PJES e as Diárias contados pelo militar e não pela Grade, e os dias fora do vínculo abertos para leitura.
 
-**Architecture:** um módulo novo, `escala/alcance-de-escalas.ts`, diz quais unidades a competência Escalas da unidade alcança num período. A elegibilidade (`avaliarFaixa`), a Grade (`montarGradeDoMes`), o painel do dia e os externos passam a usá-lo. A pré-escala do Pronto e o expediente continuam só com a própria unidade. No site, a Grade ganha o grupo do alcance, a célula fora do vínculo deixa de travar e a busca acha quem não está no mês.
+**Architecture:** um módulo novo, `escala/alcance-de-escalas.ts`, diz quais unidades a competência Escalas da unidade alcança num período. A elegibilidade (`avaliarFaixa`), a Grade (`montarGradeDoMes`), o painel do dia e os externos passam a usá-lo. A pré-escala do Pronto continua só com a própria unidade. O expediente do Adm do alcance cuja unidade não tem pré-escala passa a sair na pré-escala de quem tem a competência. No site, a Grade ganha o grupo do alcance, a célula fora do vínculo deixa de travar e a busca acha quem não está no mês.
 
 **Tech Stack:** Hono + Postgres (PGlite nos testes), zod em `pacotes/contratos`, React + TanStack Query, Vitest.
 
@@ -31,13 +31,19 @@
   - (2) Nos meses anteriores ao vínculo, a busca da Grade acha o militar e mostra a linha dele só para leitura.
   - Motivo do usuário: a alocação de militar em serviço e guarnição é informação pública.
 - **6.95 entra nesta entrega:** o efetivo do alcance pode ser escalado em toda parte: painel do dia, Escala do mês e o "Escolher militar", inclusive no Saldo e no JES.
+- **O expediente do Adm da DA fica com a 1ª SB,** ou seja, com quem ficou com a competência de escala.
 
 ## Global Constraints
 
 - O alcance vem só da competência `escalas` cadastrada. Nada de sigla, nome ou tipo de unidade no código (anti-objetivo da spec).
 - Quais competências valem para a unidade U: as do assunto `escalas` cuja unidade é U ou está acima de U (`uk.caminho @> u.caminho`). O alcance é `alcance_unidade_id`, com as de baixo quando `inclui_abaixo`. É a mesma leitura de `podeNoAssunto`.
 - O efetivo da própria unidade continua sendo quem está lotado exatamente nela (`rastreio.unidade_id = U`). Quem está lotado em U em algum dia do mês nunca aparece no grupo do alcance.
-- **Pré-escala:** o Pronto e o expediente continuam só com a própria unidade (spec: "a pré-escala do Pronto continua usando só os da própria árvore"). O efetivo do alcance entra pela mão do escalante, nas vagas.
+- **Pré-escala:** o Pronto continua só com a própria unidade (spec: "a pré-escala do Pronto continua usando só os da própria árvore"). O efetivo do alcance entra no Pronto pela mão do escalante, nas vagas.
+- **Expediente** (decisão do usuário, 3/12):
+  - o expediente do Adm do alcance fica com a unidade que tem a competência Escalas sobre ele (o da DA, com a 1ª SB);
+  - a pré-escala lança o expediente dos Adm lotados na própria unidade e, além deles, dos Adm do alcance cuja unidade de lotação não tem escala ativa com pré-escala;
+  - quem tem pré-escala própria continua com o expediente lá;
+  - se dois alcances cobrirem o mesmo Adm, vale a pré-escala que gerar primeiro: a outra não repete, pela regra de hoje, que pula o dia que já tem expediente em qualquer unidade.
 - **Externo:** quem está no alcance não é externo, mesmo com vínculo, e a regra da 6.64 ("Militar externo só entra em operações.") não vale para ele.
 - Só praças nas telas de praça: o filtro `SO_QBMG_OU_SEM_QUADRO` e `ehOficial` continuam valendo para o efetivo do alcance.
 - **Textos exatos:**
@@ -174,7 +180,7 @@
   - `apps/web/src/componentes/escala-do-mes/EscolherMilitar.tsx`.
 - Test:
   - `apps/api/test/escala-alcance.test.ts` (novo);
-  - `apps/api/test/pre-escala.test.ts`, `apps/api/test/externos.test.ts`;
+  - `apps/api/test/pre-escala.test.ts`, `apps/api/test/pre-escala-expediente.test.ts`, `apps/api/test/externos.test.ts`;
   - `apps/web/src/__testes__/escolher-militar-alcance.test.tsx` (novo).
 
 **Interfaces:**
@@ -190,8 +196,13 @@
    - Ele traz as mesmas colunas, com `origem 'alcance'`, a equipe real e `lotado_no_dia` pela lotação.
    - Quem aparece em dois ramos vale nesta ordem: unidade, depois alcance, depois externo. O vínculo de quem está no alcance é ignorado.
 2. **A ordem dos candidatos.** Quem já está no turno vem primeiro, depois a própria unidade antes do alcance, depois o Pronto antes do Adm, depois a antiguidade. O "Escolher militar" mostra a sigla em `unidade` (ex.: "SD ALFA · DA").
-3. **A pré-escala do Pronto.** Chama `avaliarFaixa` com `soDaUnidade: true`. O expediente (`planejarExpediente`) não muda.
-4. **Trazer externo.** `POST /unidades/:u/externos` de um militar cuja lotação de hoje está no alcance responde 409 com o texto exato de Global Constraints.
+3. **A pré-escala do Pronto.** Chama `avaliarFaixa` com `soDaUnidade: true`.
+4. **O expediente** (`planejarExpediente`).
+   - A consulta dos `periodos` ganha os períodos Adm lotados no alcance que vale no mês (`alcancesDeEscalas(c, unidadeId, 1º dia, último dia)` e `noAlcance('l.unidade_id', …)`).
+   - Eles valem só quando a unidade da lotação não tem escala `ativa` com `distribuicao = 'pre_escala'` (`not exists (select 1 from escala e where e.unidade_id = l.unidade_id and e.ativa and e.distribuicao = 'pre_escala')`).
+   - O resto da função não muda: os dias que a competência não cobre ficam sem expediente, e os feriados são os da unidade que gera.
+   - A prévia conta esses expedientes em `entramNoExpediente`, como os outros.
+5. **Trazer externo.** `POST /unidades/:u/externos` de um militar cuja lotação de hoje está no alcance responde 409 com o texto exato de Global Constraints.
 
 - [ ] **Step 1: testes que falham**
 
@@ -209,6 +220,13 @@
     - SD BRAVO (DA, equipe "Alfa") não entra no Pronto da 1ª SB no dia da equipe "Alfa" da 1ª SB;
     - os da 1ª SB entram.
 
+  Em `pre-escala-expediente.test.ts`:
+  - `o expediente do Adm do alcance sai na pré-escala de quem tem a competência`: com a DA sem escala, a pré-escala de 2026-12 da 1ª SB lança o Expediente de SD ALFA nos dias úteis.
+  - `quem tem pré-escala própria não ganha expediente de fora`:
+    - um Adm da 2ª SB (com escala ativa de pré-escala), coberto também pelo alcance, não recebe expediente da pré-escala da 1ª SB;
+    - o Adm da 1ª SB recebe, como hoje.
+  - `o expediente já lançado não repete`: o dia de SD ALFA que já tem Expediente lançado por outra unidade não ganha outro.
+
   Em `externos.test.ts`:
   - `não traz quem está no alcance`: trazer SD ALFA para a 1ª SB responde 409 com o texto exato.
 
@@ -219,7 +237,7 @@
 - [ ] **Step 2:** os testes novos falham.
 - [ ] **Step 3:** implementar.
 - [ ] **Step 4:** `pnpm --filter api test escala pre-escala externos` e `pnpm --filter web test escolher-militar` ficam verdes.
-- [ ] **Step 5:** commit `6.95: o efetivo do alcance pode ser escalado, menos na pré-escala do Pronto`.
+- [ ] **Step 5:** commit `6.95: o efetivo do alcance pode ser escalado, e o expediente do Adm do alcance sai na pré-escala de quem tem a competência`.
 
 ### Task 4: o painel do dia e a busca de quem não está no mês (API)
 
@@ -336,6 +354,5 @@
 
 ## Fora desta entrega
 
-- O expediente do Adm lotado numa unidade sem pré-escala (ex.: a DA). A pré-escala de cada unidade continua lançando só o expediente dos próprios Adm. Se a DA não tiver escala no sistema, o Adm dela fica sem expediente lançado.
 - A Consulta (`visao/consulta.ts`) e o "externo = fora do alcance" nela. A spec lista os dois, mas eles não mudam o que se escala.
 - `exigirLeituraDaEscala` pela soma da competência (pendência da 6.96).
