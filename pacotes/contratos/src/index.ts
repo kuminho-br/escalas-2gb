@@ -32,3 +32,4 @@ export * from './adaptacao.ts';
 export * from './inicio.ts';
 export * from './links-uteis.ts';
 export * from './missoes.ts';
+export * from './publicacoes.ts';
