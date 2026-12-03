@@ -53,9 +53,9 @@ O lugar dela entre as quatro telas principais:
 
 1. **Quem aparece** (decisão do usuário):
    - todos os lotados na seção no mês;
-   - quem é de fora e foi escalado na seção, num grupo "Outras seções" no fim;
+   - quem é de fora e foi escalado na seção, num grupo "Externos" no fim (antes chamado "Outras seções"; renomeado na 6.95);
    - *minha decisão:* a equipe e a jornada de cada militar são as da lotação vigente no dia 1 do mês, ou, se ele chegou depois, as da primeira lotação dele no mês;
-   - ordem: as equipes pela ordem do ciclo, depois o Adm, depois "Outras seções"; dentro de cada grupo, por antiguidade.
+   - ordem: as equipes pela ordem do ciclo, depois o Adm, depois o efetivo do alcance (6.95), depois "Externos"; dentro de cada grupo, por antiguidade.
 2. **Expediente do Adm:** bloco cinza nos dias úteis (segunda a sexta, sem feriado), quando o militar está lotado e não está afastado. É implícito, não é uma alocação.
 3. **Choques:** os do motor (`detectarChoques`), com o expediente implícito do Adm, como na lista "Escolher militar". A célula dos dois dias envolvidos ganha o contorno. Descanso curto não aparece.
 4. **Contagens:**
