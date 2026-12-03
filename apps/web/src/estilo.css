@@ -486,6 +486,16 @@
 @keyframes miolo-aparece {
   from { opacity: 0; transform: translateY(12px); }
 }
+/* o "+1" que a carta ganha na volta: sobe e some em 0,5 s */
+.mais-um {
+  text-shadow: 0 0 12px rgb(200 238 60 / 0.7), 0 1px 4px rgb(0 0 0 / 0.8);
+  animation: mais-um-sobe 0.5s ease-out forwards;
+}
+@keyframes mais-um-sobe {
+  from { opacity: 0; transform: translateY(8px); }
+  25% { opacity: 1; }
+  to { opacity: 0; transform: translateY(-18px); }
+}
 
 /* A caixa de busca sobre a foto (6.102.1): clara nos dois temas, com o chanfro de 12 px; o anel do foco fica por fora, no quadro dela. */
 .caixa-de-busca {

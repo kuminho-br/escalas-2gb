@@ -9,6 +9,8 @@ import { pedeMenosMovimento } from './transicao-login/regra';
 export type ArteDaCarta = { foto: 'quartel' | null; corte?: string; Icone: LucideIcon };
 /** As cartas que animam: as contadas e a dos Retornos (que não é um módulo e não conta). */
 export type CartaAnimada = CartaContada | 'retornos';
+/** O lugar de uma carta na página (já somada a rolagem, para valer depois que a tela rola). */
+export type Lugar = { left: number; top: number; width: number; height: number };
 
 export type EstadoDaEntrada = {
   fase: 'parada' | 'entrando' | 'voltando';
@@ -20,7 +22,9 @@ export type EstadoDaEntrada = {
   /** o lugar da carta clicada, de onde a camada cresce */
   origem?: DOMRect;
   /** o lugar de cada carta na hora da saída, para o deslize das que mudarem na volta */
-  retratos?: Record<string, DOMRect>;
+  retratos?: Record<string, Lugar>;
+  /** na volta, para onde a camada encolhe (na janela): undefined enquanto as cartas não apareceram; null = não há carta, a camada só some */
+  destino?: Lugar | null;
   /** A carta da tela em que a pessoa estava antes de voltar ao início: é para ela que a volta encolhe. */
   cartaAnterior: CartaContada | null;
 };
@@ -37,17 +41,35 @@ function publicar(novo: EstadoDaEntrada) {
 /** Há como animar: o navegador anima e o aparelho não pede menos movimento. Sem isso, tudo acontece direto. */
 export const podeAnimar = (): boolean => typeof Element.prototype.animate === 'function' && !pedeMenosMovimento();
 
-/** O lugar de cada carta do mosaico na tela, pela chave dela. */
-export function retratarCartas(): Record<string, DOMRect> {
-  return Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-carta]')].map((el) => [el.dataset.carta!, el.getBoundingClientRect()]));
+export const naPagina = ({ left, top, width, height }: Lugar): Lugar => ({ left: left + window.scrollX, top: top + window.scrollY, width, height });
+export const naJanela = ({ left, top, width, height }: Lugar): Lugar => ({ left: left - window.scrollX, top: top - window.scrollY, width, height });
+
+/** O lugar de cada carta do mosaico na página, pela chave dela. */
+export function retratarCartas(): Record<string, Lugar> {
+  return Object.fromEntries([...document.querySelectorAll<HTMLElement>('li[data-carta]')].map((el) => [el.dataset.carta!, naPagina(el.getBoundingClientRect())]));
 }
 
 /** A pessoa entrou por uma carta: a camada começa (a navegação já está acontecendo). */
-export function entrar(d: { carta: CartaAnimada; nome: string; arte: ArteDaCarta; origem: DOMRect; retratos: Record<string, DOMRect> }): void {
+export function entrar(d: { carta: CartaAnimada; nome: string; arte: ArteDaCarta; origem: DOMRect; retratos: Record<string, Lugar> }): void {
   publicar({ ...d, fase: 'entrando', vez: estado.vez + 1, cartaAnterior: estado.cartaAnterior });
 }
 
-/** A camada saiu. Os retratos e a carta anterior ficam para a volta. */
+/** A tela inicial montou com a carta de onde a pessoa veio: a camada cobre a tela com a arte dela. O que serviu à volta é esquecido aqui, para ela não se repetir. */
+export function voltar(d: { carta: CartaContada; nome: string; arte: ArteDaCarta }): void {
+  publicar({ ...d, fase: 'voltando', vez: estado.vez + 1, cartaAnterior: null });
+}
+
+/** As cartas apareceram (ou a camada desistiu de esperá-las): diz para onde a camada encolhe; null = ela só some. */
+export function pousar(destino: Lugar | null): void {
+  if (estado.fase === 'voltando' && estado.destino === undefined) publicar({ ...estado, destino });
+}
+
+/** A tela inicial montou sem volta: esquece de onde se veio e os lugares guardados. */
+export function esquecerSaida(): void {
+  if (estado.cartaAnterior !== null || estado.retratos) publicar({ ...estado, cartaAnterior: null, retratos: undefined });
+}
+
+/** A camada saiu. Depois da entrada, os retratos e a carta anterior ficam para a volta. */
 export function terminar(): void {
   if (estado.fase !== 'parada') publicar({ fase: 'parada', vez: estado.vez, retratos: estado.retratos, cartaAnterior: estado.cartaAnterior });
 }

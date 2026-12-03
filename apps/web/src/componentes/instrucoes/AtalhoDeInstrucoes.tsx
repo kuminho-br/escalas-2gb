@@ -5,6 +5,8 @@ import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import type { TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import { diaEMes } from '@/lib/instrucoes';
 
+export const ARTE_DAS_INSTRUCOES = { foto: 'quartel', corte: '50% 15%', Icone: GraduationCap } as const;
+
 /**
  * A carta "Instruções" da tela inicial (6.88, só no Laboratório): diz o que há de novo para a pessoa; a marca âmbar conta as instruções que ela ainda não leu. Para o adjunto de dia, no dia do serviço dele,
  * a carta ganha o contorno aceso e leva direto a "Registrar a instrução de hoje" (e volta ao normal quando o registro é enviado).
@@ -24,9 +26,7 @@ export function AtalhoDeInstrucoes({ tamanho, acessos }: { tamanho: TamanhoDaCar
       chave="instrucoes"
       nome="Instruções"
       situacao={situacao}
-      Icone={GraduationCap}
-      foto="quartel"
-      corte="50% 15%"
+      {...ARTE_DAS_INSTRUCOES}
       tamanho={tamanho}
       acessos={acessos}
       destaque={!!registrar}

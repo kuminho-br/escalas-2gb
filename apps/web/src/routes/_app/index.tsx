@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import type { AcessosDaPessoa } from 'contratos';
+import type { AcessosDaPessoa, CartaContada } from 'contratos';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
 import { consultaAcessos } from '@/api/inicio';
@@ -12,11 +12,14 @@ import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
 import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
 import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
-import { AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
+import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
 import { cartasDaInicial, type Carta, type TamanhoDaCarta } from '@/lib/cartas-da-inicial';
+import type { ArteDaCarta } from '@/lib/entrada-no-modulo';
+import { MODULOS } from '@/lib/modulos';
+import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import { buscaDaGrade, temBuscaDaGrade, type BuscaDaGrade } from '@/lib/busca-da-grade';
 import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
@@ -59,6 +62,8 @@ function Inicio() {
   const emLaboratorio = useModoLaboratorio();
   const uso = usarUsoCongelado();
   const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos);
+  // a volta de um módulo (6.102.2): a camada encolhe para a carta de onde a pessoa veio, que ganha o "+1"
+  const maisUm = useVoltaDoModulo(uso !== null, desenhoDa);
   usarTemaDaInicial();
   // a chegada pela animação do login: a cena pousa na foto; a saudação entra no pouso e recebe o foco, e os cartões sobem durante o afastamento
   const { fase, cartoes } = useTransicao();
@@ -97,8 +102,9 @@ function Inicio() {
                   <span className="chanfrado block size-full bg-casco2/50" />
                 </li>
               ) : (
-                <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
+                <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada relative min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
                   <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} />
+                  {maisUm === chaveDaCarta(c) && <span aria-hidden="true" className="mais-um pointer-events-none absolute top-1 right-5 z-10 font-numero text-placa text-limao">+1</span>}
                 </li>
               ),
             )}
@@ -143,6 +149,14 @@ function usarUsoCongelado() {
     return () => clearTimeout(t);
   }, []);
   return uso;
+}
+
+/** O nome e a arte de uma carta, para a camada da volta. */
+function desenhoDa(carta: CartaContada): { nome: string; arte: ArteDaCarta } {
+  if (carta === 'instrucoes') return { nome: 'Instruções', arte: ARTE_DAS_INSTRUCOES };
+  const modulo = MODULOS.find((m) => m.id === carta)!;
+  const corte = CORTE_DA_FOTO[carta];
+  return { nome: modulo.nome, arte: { foto: corte ? 'quartel' : null, corte, Icone: modulo.icone } };
 }
 
 const chaveDaCarta = ({ modulo }: Carta) => (typeof modulo === 'string' ? modulo : modulo.id);
