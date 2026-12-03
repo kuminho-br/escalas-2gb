@@ -9,3 +9,18 @@ export function diaDaPublicacao(iso: string): string {
 
 /** O endereço de uma publicação no site. */
 export const caminhoDaPublicacao = (endereco: string) => `/publicacoes/${endereco}`;
+
+const TIPOS: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint',
+  'image/png': 'Imagem',
+  'image/jpeg': 'Imagem',
+};
+
+/** O tipo e o tamanho de um arquivo anexo: "PDF, 1,2 MB". */
+export function tipoETamanho(mime: string, bytes: number): string {
+  const tamanho = bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${TIPOS[mime] ?? 'Arquivo'}, ${tamanho}`;
+}

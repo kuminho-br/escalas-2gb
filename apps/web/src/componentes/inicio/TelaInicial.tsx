@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { AcessosDaPessoa, CartaContada } from 'contratos';
 import type { Eu } from '@/api/eu';
@@ -16,6 +16,7 @@ import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { Losango } from '@/componentes/inicio/Losango';
 import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
 import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
+import { JanelaDaPublicacao } from '@/componentes/publicacoes/JanelaDaPublicacao';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
@@ -26,27 +27,14 @@ import { MODULOS } from '@/lib/modulos';
 import type { MissaoAutomatica } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
-import { buscaDaGrade, temBuscaDaGrade, type BuscaDaGrade } from '@/lib/busca-da-grade';
 import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
 import { useTransicao } from '@/lib/transicao-login/armazem';
 import { cn } from '@/lib/utils';
 
-type Busca = BuscaDaGrade & { aviso?: 'outro-papel' | 'laboratorio-encerrado' };
-
-export const Route = createFileRoute('/_app/')({
-  // a Grade geral era a página inicial: os favoritos antigos (/?mes=…) continuam levando a ela, agora em /grade
-  validateSearch: (s: Record<string, unknown>): Busca => ({ ...buscaDaGrade(s), aviso: s.aviso === 'outro-papel' || s.aviso === 'laboratorio-encerrado' ? s.aviso : undefined }),
-  beforeLoad: ({ search }) => {
-    const { aviso: _aviso, ...grade } = search;
-    if (temBuscaDaGrade(grade)) throw redirect({ to: '/grade', search: grade });
-  },
-  component: Inicio,
-});
-
-/** A tela inicial (6.102.1): no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos com as missões ao lado (6.102.4) e o rodapé. */
-function Inicio() {
-  const { eu } = Route.useRouteContext();
-  const { aviso: avisoDoEndereco } = Route.useSearch();
+/** A tela inicial (6.102.1), montada pelo layout que ela divide com a publicação aberta (6.102.5), para abrir e fechar a publicação sem desmontá-la: no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos com as missões ao lado (6.102.4) e o rodapé. */
+export function TelaInicial({ eu }: { eu: Eu }) {
+  // o aviso é do endereço da própria tela inicial; com uma publicação aberta por cima, não há aviso
+  const { aviso: avisoDoEndereco } = useSearch({ strict: false }) as { aviso?: 'outro-papel' | 'laboratorio-encerrado' };
   const navigate = useNavigate();
   // o aviso aparece uma vez: depois de mostrado sai do endereço, e recarregar a página não o mostra de novo
   const [aviso, setAviso] = useState(avisoDoEndereco);
@@ -78,10 +66,11 @@ function Inicio() {
   const missoes = useMissoes(eu);
   // as publicações (6.102.5), abaixo das missões na mesma coluna
   const publicacoes = usePublicacoes();
+  const [publicando, setPublicando] = useState(false);
   const comColuna = missoes.estado !== 'fora' || publicacoes.estado !== 'fora';
   const painelDePublicacoes =
     publicacoes.estado === 'pronto' ? (
-      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => {}} /></div>
+      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => setPublicando(true)} /></div>
     ) : publicacoes.estado === 'esperando' ? (
       <div aria-hidden="true" data-lugar-das-publicacoes className="h-56 rounded-superficie bg-casco/60" />
     ) : null;
@@ -152,6 +141,10 @@ function Inicio() {
       )}
       </div>
       <RodapeDaInicial eu={eu} />
+      {/* a janela de publicar (6.102.5): ao publicar, abre a publicação nova */}
+      {publicando && publicacoes.dados && (
+        <JanelaDaPublicacao eu={eu} ondePublicar={publicacoes.dados.ondePublicar} aoFechar={() => setPublicando(false)} aoPublicar={(endereco) => void navigate({ to: '/publicacoes/$endereco', params: { endereco }, resetScroll: false })} />
+      )}
       {/* a janela de publicar, editar e retirar um aviso (6.56): uma só, fora do painel */}
       {janelaDoAviso && (
         <JanelaDoAviso

@@ -22,7 +22,8 @@ import { escolherUnidade, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
     const dados = await context.queryClient.ensureQueryData(consultaEu);
-    if (!dados) throw redirect({ to: '/entrar' });
+    // quem colou o endereço de uma publicação sem estar logado cai nela depois de entrar (6.102.5)
+    if (!dados) throw redirect({ to: '/entrar', search: location.pathname.toLowerCase().startsWith('/publicacoes/') ? { voltar: location.pathname } : {} });
     // o Laboratório foi encerrado por trás (outra aba saiu, ou o espelho está em manutenção): a aba voltou ao real, e a tela inicial diz isso
     if (consumirEncerrado()) throw redirect({ to: '/', search: { aviso: 'laboratorio-encerrado' } });
     // entrou com a senha provisória: nada abre antes de criar a senha

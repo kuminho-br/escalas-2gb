@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ResumoDaPublicacao } from 'contratos';
 import { Link2, Paperclip } from 'lucide-react';
-import { caminhoDaPublicacao, diaDaPublicacao } from '@/lib/publicacoes';
+import { diaDaPublicacao } from '@/lib/publicacoes';
 import { CapaDaPublicacao } from './CapaDaPublicacao';
 
 /**
@@ -11,7 +11,7 @@ import { CapaDaPublicacao } from './CapaDaPublicacao';
 export function ItemDaPublicacao({ publicacao: p, destaque }: { publicacao: ResumoDaPublicacao; destaque?: boolean }) {
   const Icone = p.anexo === 'link' ? Link2 : Paperclip;
   return (
-    <Link to={caminhoDaPublicacao(p.endereco) as never} resetScroll={false} data-destaque={destaque ? '' : undefined} className="group grid gap-1 rounded-controle py-3 text-left">
+    <Link to="/publicacoes/$endereco" params={{ endereco: p.endereco }} resetScroll={false} data-destaque={destaque ? '' : undefined} className="group grid gap-1 rounded-controle py-3 text-left">
       {destaque && p.temCapa && (
         <span aria-hidden className="relative mb-1.5 block h-28 overflow-hidden rounded-controle bg-passa">
           <CapaDaPublicacao id={p.id} className="size-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105" />

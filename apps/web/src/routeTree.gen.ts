@@ -15,7 +15,7 @@ import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EsqueciASenhaRouteImport } from './routes/esqueci-a-senha'
 import { Route as PrimeiroAcessoRouteImport } from './routes/primeiro-acesso'
 import { Route as SemLotacaoRouteImport } from './routes/sem-lotacao'
-import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppInicioRouteImport } from './routes/_app/_inicio'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoes'
 import { Route as AppConfiguracoesDaEscalaRouteImport } from './routes/_app/configuracoes-da-escala'
 import { Route as AppConsultaRouteImport } from './routes/_app/consulta'
@@ -38,6 +38,7 @@ import { Route as AppOficiaisRouteImport } from './routes/_app/oficiais'
 import { Route as AppPeculioRouteImport } from './routes/_app/peculio'
 import { Route as AppServicosRouteImport } from './routes/_app/servicos'
 import { Route as AppVoluntariadoRouteImport } from './routes/_app/voluntariado'
+import { Route as AppInicioIndexRouteImport } from './routes/_app/_inicio/index'
 import { Route as AppConsultaIdRouteImport } from './routes/_app/consulta_.$id'
 import { Route as AppEscalasDaCorporacaoIdRouteImport } from './routes/_app/escalas-da-corporacao_.$id'
 import { Route as AppEscalasIndexRouteImport } from './routes/_app/escalas/index'
@@ -55,6 +56,7 @@ import { Route as AppPeculioPesquisarRouteImport } from './routes/_app/peculio_.
 import { Route as AppPublicacoesIndexRouteImport } from './routes/_app/publicacoes.index'
 import { Route as AppServicosIndexRouteImport } from './routes/_app/servicos/index'
 import { Route as AppServicosIdRouteImport } from './routes/_app/servicos/$id'
+import { Route as AppInicioPublicacoesEnderecoRouteImport } from './routes/_app/_inicio/publicacoes.$endereco'
 import { Route as AppConfiguracoesModelosDeGuarnicaoIdRouteImport } from './routes/_app/configuracoes_.modelos-de-guarnicao.$id'
 import { Route as AppEscalasIdOrdemRouteImport } from './routes/_app/escalas_.$id.ordem'
 import { Route as AppPeculioMilitarIdRouteImport } from './routes/_app/peculio_.militar.$id'
@@ -88,9 +90,8 @@ const SemLotacaoRoute = SemLotacaoRouteImport.update({
   path: '/sem-lotacao',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppIndexRoute = AppIndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppInicioRoute = AppInicioRouteImport.update({
+  id: '/_inicio',
   getParentRoute: () => AppRoute,
 } as any)
 const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
@@ -204,6 +205,11 @@ const AppVoluntariadoRoute = AppVoluntariadoRouteImport.update({
   path: '/voluntariado',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInicioIndexRoute = AppInicioIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppInicioRoute,
+} as any)
 const AppConsultaIdRoute = AppConsultaIdRouteImport.update({
   id: '/consulta_/$id',
   path: '/consulta/$id',
@@ -290,6 +296,12 @@ const AppServicosIdRoute = AppServicosIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppServicosRoute,
 } as any)
+const AppInicioPublicacoesEnderecoRoute =
+  AppInicioPublicacoesEnderecoRouteImport.update({
+    id: '/publicacoes/$endereco',
+    path: '/publicacoes/$endereco',
+    getParentRoute: () => AppInicioRoute,
+  } as any)
 const AppConfiguracoesModelosDeGuarnicaoIdRoute =
   AppConfiguracoesModelosDeGuarnicaoIdRouteImport.update({
     id: '/configuracoes_/modelos-de-guarnicao/$id',
@@ -308,7 +320,7 @@ const AppPeculioMilitarIdRoute = AppPeculioMilitarIdRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AppIndexRoute
+  '/': typeof AppInicioIndexRoute
   '/criar-senha': typeof CriarSenhaRoute
   '/entrar': typeof EntrarRoute
   '/esqueci-a-senha': typeof EsqueciASenhaRoute
@@ -353,11 +365,13 @@ export interface FileRoutesByFullPath {
   '/militares/': typeof AppMilitaresIndexRoute
   '/publicacoes/': typeof AppPublicacoesIndexRoute
   '/servicos/': typeof AppServicosIndexRoute
+  '/publicacoes/$endereco': typeof AppInicioPublicacoesEnderecoRoute
   '/configuracoes/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/escalas/$id/ordem': typeof AppEscalasIdOrdemRoute
   '/peculio/militar/$id': typeof AppPeculioMilitarIdRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof AppInicioIndexRoute
   '/criar-senha': typeof CriarSenhaRoute
   '/entrar': typeof EntrarRoute
   '/esqueci-a-senha': typeof EsqueciASenhaRoute
@@ -382,7 +396,6 @@ export interface FileRoutesByTo {
   '/oficiais': typeof AppOficiaisRoute
   '/peculio': typeof AppPeculioRoute
   '/voluntariado': typeof AppVoluntariadoRoute
-  '/': typeof AppIndexRoute
   '/consulta/$id': typeof AppConsultaIdRoute
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
@@ -400,6 +413,7 @@ export interface FileRoutesByTo {
   '/militares': typeof AppMilitaresIndexRoute
   '/publicacoes': typeof AppPublicacoesIndexRoute
   '/servicos': typeof AppServicosIndexRoute
+  '/publicacoes/$endereco': typeof AppInicioPublicacoesEnderecoRoute
   '/configuracoes/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/escalas/$id/ordem': typeof AppEscalasIdOrdemRoute
   '/peculio/militar/$id': typeof AppPeculioMilitarIdRoute
@@ -412,6 +426,7 @@ export interface FileRoutesById {
   '/esqueci-a-senha': typeof EsqueciASenhaRoute
   '/primeiro-acesso': typeof PrimeiroAcessoRoute
   '/sem-lotacao': typeof SemLotacaoRoute
+  '/_app/_inicio': typeof AppInicioRouteWithChildren
   '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/_app/consulta': typeof AppConsultaRoute
@@ -434,7 +449,6 @@ export interface FileRoutesById {
   '/_app/peculio': typeof AppPeculioRoute
   '/_app/servicos': typeof AppServicosRouteWithChildren
   '/_app/voluntariado': typeof AppVoluntariadoRoute
-  '/_app/': typeof AppIndexRoute
   '/_app/consulta_/$id': typeof AppConsultaIdRoute
   '/_app/escalas-da-corporacao_/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/_app/escalas/$id': typeof AppEscalasIdRoute
@@ -447,11 +461,13 @@ export interface FileRoutesById {
   '/_app/peculio_/aniversarios': typeof AppPeculioAniversariosRoute
   '/_app/peculio_/pesquisar': typeof AppPeculioPesquisarRoute
   '/_app/servicos/$id': typeof AppServicosIdRoute
+  '/_app/_inicio/': typeof AppInicioIndexRoute
   '/_app/escalas/': typeof AppEscalasIndexRoute
   '/_app/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/_app/militares/': typeof AppMilitaresIndexRoute
   '/_app/publicacoes/': typeof AppPublicacoesIndexRoute
   '/_app/servicos/': typeof AppServicosIndexRoute
+  '/_app/_inicio/publicacoes/$endereco': typeof AppInicioPublicacoesEnderecoRoute
   '/_app/configuracoes_/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/_app/escalas_/$id/ordem': typeof AppEscalasIdOrdemRoute
   '/_app/peculio_/militar/$id': typeof AppPeculioMilitarIdRoute
@@ -504,11 +520,13 @@ export interface FileRouteTypes {
     | '/militares/'
     | '/publicacoes/'
     | '/servicos/'
+    | '/publicacoes/$endereco'
     | '/configuracoes/modelos-de-guarnicao/$id'
     | '/escalas/$id/ordem'
     | '/peculio/militar/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/criar-senha'
     | '/entrar'
     | '/esqueci-a-senha'
@@ -533,7 +551,6 @@ export interface FileRouteTypes {
     | '/oficiais'
     | '/peculio'
     | '/voluntariado'
-    | '/'
     | '/consulta/$id'
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
@@ -551,6 +568,7 @@ export interface FileRouteTypes {
     | '/militares'
     | '/publicacoes'
     | '/servicos'
+    | '/publicacoes/$endereco'
     | '/configuracoes/modelos-de-guarnicao/$id'
     | '/escalas/$id/ordem'
     | '/peculio/militar/$id'
@@ -562,6 +580,7 @@ export interface FileRouteTypes {
     | '/esqueci-a-senha'
     | '/primeiro-acesso'
     | '/sem-lotacao'
+    | '/_app/_inicio'
     | '/_app/configuracoes'
     | '/_app/configuracoes-da-escala'
     | '/_app/consulta'
@@ -584,7 +603,6 @@ export interface FileRouteTypes {
     | '/_app/peculio'
     | '/_app/servicos'
     | '/_app/voluntariado'
-    | '/_app/'
     | '/_app/consulta_/$id'
     | '/_app/escalas-da-corporacao_/$id'
     | '/_app/escalas/$id'
@@ -597,11 +615,13 @@ export interface FileRouteTypes {
     | '/_app/peculio_/aniversarios'
     | '/_app/peculio_/pesquisar'
     | '/_app/servicos/$id'
+    | '/_app/_inicio/'
     | '/_app/escalas/'
     | '/_app/guarnicoes/'
     | '/_app/militares/'
     | '/_app/publicacoes/'
     | '/_app/servicos/'
+    | '/_app/_inicio/publicacoes/$endereco'
     | '/_app/configuracoes_/modelos-de-guarnicao/$id'
     | '/_app/escalas_/$id/ordem'
     | '/_app/peculio_/militar/$id'
@@ -660,11 +680,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SemLotacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/': {
-      id: '/_app/'
-      path: '/'
+    '/_app/_inicio': {
+      id: '/_app/_inicio'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AppIndexRouteImport
+      preLoaderRoute: typeof AppInicioRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/configuracoes': {
@@ -821,6 +841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVoluntariadoRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/_inicio/': {
+      id: '/_app/_inicio/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AppInicioIndexRouteImport
+      parentRoute: typeof AppInicioRoute
+    }
     '/_app/consulta_/$id': {
       id: '/_app/consulta_/$id'
       path: '/consulta/$id'
@@ -940,6 +967,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppServicosIdRouteImport
       parentRoute: typeof AppServicosRoute
     }
+    '/_app/_inicio/publicacoes/$endereco': {
+      id: '/_app/_inicio/publicacoes/$endereco'
+      path: '/publicacoes/$endereco'
+      fullPath: '/publicacoes/$endereco'
+      preLoaderRoute: typeof AppInicioPublicacoesEnderecoRouteImport
+      parentRoute: typeof AppInicioRoute
+    }
     '/_app/configuracoes_/modelos-de-guarnicao/$id': {
       id: '/_app/configuracoes_/modelos-de-guarnicao/$id'
       path: '/configuracoes/modelos-de-guarnicao/$id'
@@ -963,6 +997,20 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AppInicioRouteChildren {
+  AppInicioIndexRoute: typeof AppInicioIndexRoute
+  AppInicioPublicacoesEnderecoRoute: typeof AppInicioPublicacoesEnderecoRoute
+}
+
+const AppInicioRouteChildren: AppInicioRouteChildren = {
+  AppInicioIndexRoute: AppInicioIndexRoute,
+  AppInicioPublicacoesEnderecoRoute: AppInicioPublicacoesEnderecoRoute,
+}
+
+const AppInicioRouteWithChildren = AppInicioRoute._addFileChildren(
+  AppInicioRouteChildren,
+)
 
 interface AppEscalasRouteChildren {
   AppEscalasIdRoute: typeof AppEscalasIdRoute
@@ -1007,6 +1055,7 @@ const AppServicosRouteWithChildren = AppServicosRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppInicioRoute: typeof AppInicioRouteWithChildren
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppConfiguracoesDaEscalaRoute: typeof AppConfiguracoesDaEscalaRoute
   AppConsultaRoute: typeof AppConsultaRoute
@@ -1029,7 +1078,6 @@ interface AppRouteChildren {
   AppPeculioRoute: typeof AppPeculioRoute
   AppServicosRoute: typeof AppServicosRouteWithChildren
   AppVoluntariadoRoute: typeof AppVoluntariadoRoute
-  AppIndexRoute: typeof AppIndexRoute
   AppConsultaIdRoute: typeof AppConsultaIdRoute
   AppEscalasDaCorporacaoIdRoute: typeof AppEscalasDaCorporacaoIdRoute
   AppGuarnicoesIdRoute: typeof AppGuarnicoesIdRoute
@@ -1047,6 +1095,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppInicioRoute: AppInicioRouteWithChildren,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppConfiguracoesDaEscalaRoute: AppConfiguracoesDaEscalaRoute,
   AppConsultaRoute: AppConsultaRoute,
@@ -1069,7 +1118,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeculioRoute: AppPeculioRoute,
   AppServicosRoute: AppServicosRouteWithChildren,
   AppVoluntariadoRoute: AppVoluntariadoRoute,
-  AppIndexRoute: AppIndexRoute,
   AppConsultaIdRoute: AppConsultaIdRoute,
   AppEscalasDaCorporacaoIdRoute: AppEscalasDaCorporacaoIdRoute,
   AppGuarnicoesIdRoute: AppGuarnicoesIdRoute,
