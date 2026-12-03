@@ -12,6 +12,7 @@ import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
 import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
 import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
+import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
@@ -38,7 +39,7 @@ export const Route = createFileRoute('/_app/')({
   component: Inicio,
 });
 
-/** A tela inicial (6.102.1): no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os módulos e o rodapé. */
+/** A tela inicial (6.102.1): no tema escuro, a foto com a saudação e os avisos ao lado, os próximos serviços, os links úteis (6.102.3), os módulos e o rodapé. */
 function Inicio() {
   const { eu } = Route.useRouteContext();
   const { aviso: avisoDoEndereco } = Route.useSearch();
@@ -83,6 +84,8 @@ function Inicio() {
           <ProximosServicos servicos={proximos} agora={agora} />
         </div>
       )}
+      {/* os links úteis da pessoa (6.102.3), entre os serviços e os módulos; no Laboratório, os mesmos do real */}
+      <LinksUteis chegada={chegadaDosCartoes} />
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda e as ferramentas em teste à direita, numa coluna mais larga; no celular, uma coluna só, com as
           ferramentas embaixo. Fora do Laboratório, o contêiner não tem grade e a tela é a de sempre */}
       <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : 'contents'}>
