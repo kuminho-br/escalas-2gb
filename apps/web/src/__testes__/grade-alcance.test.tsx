@@ -63,6 +63,15 @@ describe('a Grade com o efetivo do alcance', () => {
     expect(await within(p).findByText('Fora do período em que este militar está nesta unidade.')).toBeInTheDocument();
   });
 
+  // com o grupo do alcance e os Externos, os segmentos passam da largura a 768 px com o menu aberto: a caixa quebra a linha em vez de cortar o último
+  it('o filtro de equipes quebra a linha quando não cabe, em vez de cortar o último', async () => {
+    api();
+    abrir(`/grade?mes=${MES}`);
+    const caixa = await screen.findByRole('group', { name: 'Equipe' });
+    expect(caixa).toHaveClass('md:flex', 'md:flex-wrap');
+    for (const b of within(caixa).getAllByRole('button')) expect(b).toHaveClass('md:grow');
+  });
+
   it('a busca espera a pessoa parar de digitar', async () => {
     const f = api();
     abrir(`/grade?mes=${MES}`);

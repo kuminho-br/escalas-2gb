@@ -413,7 +413,7 @@ function GradeGeral() {
 }
 
 /**
- * O grupo de filtro das equipes (6.46; Manual, "Grupo de filtro"): o rótulo em cima e os segmentos numa caixa só. Mais de um pode ficar marcado; o
+ * O grupo de filtro das equipes (6.46; Manual, "Grupo de filtro"): o rótulo em cima e os segmentos numa caixa só (quando não cabem numa linha, quebram dentro dela, 6.95). Mais de um pode ficar marcado; o
  * marcado tem fundo `tinta`, texto branco e um visto antes do nome, e não muda de largura (o lugar do visto é guardado, e no não marcado o mesmo espaço vale dos dois lados, para o nome
  * ficar no centro). "Todas" é o primeiro segmento, marcado quando nenhum outro está. Abaixo de 768 px (o corte do resto do site), três por linha, com 44 px, e a última linha estica até o fim.
  */
@@ -425,9 +425,9 @@ function FiltroDeEquipes({ grupos, ligadas, aoAlternar }: { grupos: GrupoDaGrade
   const sobra = segmentos.length % 3;
   const estica = (i: number) => (sobra === 1 && i === segmentos.length - 1 ? 'max-md:col-span-6' : sobra === 2 && i >= segmentos.length - 2 ? 'max-md:col-span-3' : '');
   return (
-    <div className="grid gap-1.5 max-md:w-full">
+    <div className="grid max-w-full min-w-0 gap-1.5 max-md:w-full">
       <span id="gg-equipe" className="text-corpo font-medium">Equipe</span>
-      <div role="group" aria-labelledby="gg-equipe" className="grid grid-cols-6 gap-px overflow-hidden rounded-controle border border-encaixe bg-linha md:flex">
+      <div role="group" aria-labelledby="gg-equipe" className="grid grid-cols-6 gap-px overflow-hidden rounded-controle border border-encaixe bg-linha md:flex md:flex-wrap">
         {segmentos.map((s, i) => {
           const ligado = s.chave === undefined ? ligadas.length === 0 : ligadas.includes(s.chave);
           return (
@@ -437,7 +437,7 @@ function FiltroDeEquipes({ grupos, ligadas, aoAlternar }: { grupos: GrupoDaGrade
               aria-pressed={ligado}
               onClick={() => aoAlternar(s.chave)}
               className={cn(
-                'col-span-2 inline-flex h-11 items-center justify-center gap-1.5 bg-superficie px-3 font-cond text-corpo font-semibold whitespace-nowrap uppercase transition-colors hover:bg-passa focus-visible:-outline-offset-2 aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:focus-visible:outline-white md:h-(--altura-controle)',
+                'col-span-2 inline-flex h-11 items-center justify-center gap-1.5 bg-superficie px-3 font-cond text-corpo font-semibold whitespace-nowrap uppercase transition-colors hover:bg-passa focus-visible:-outline-offset-2 aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:focus-visible:outline-white md:h-(--altura-controle) md:grow',
                 estica(i),
               )}
             >
