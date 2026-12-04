@@ -33,3 +33,4 @@ export * from './inicio.ts';
 export * from './links-uteis.ts';
 export * from './missoes.ts';
 export * from './publicacoes.ts';
+export * from './quiz.ts';
