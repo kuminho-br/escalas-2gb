@@ -1,7 +1,9 @@
 import { mesPorExtenso, type MapaDoLote, type PainelDoDia } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hojeRecife } from '../src/datas.ts';
+import type { Consulta } from '../src/banco/banco.ts';
+import { hojeRecife, somarDias } from '../src/datas.ts';
+import { mapaDoLote } from '../src/escala/lote.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -202,3 +204,66 @@ describe('as vagas do dia para o menu do lote (o painel do dia, filtrado pelo tu
     expect(doB.map((o) => o.funcao)).toEqual([null]);
   });
 });
+
+// 6.103: o mapa lê o mês uma vez. A prova é que sai igual, célula a célula, ao que cada dia daria sozinho, inclusive nas pontas do mês
+describe('o mapa do lote lendo o mês uma vez (6.103)', () => {
+  const ultimo = diasDoMes(mes).at(-1)!;
+  const antes = somarDias(dia(1), -1);
+  const depois = somarDias(ultimo, 1);
+  const turnosDoMapa = () => [servico.JES!.A, servico.JES!.B, servico.Pronto!.A, servico.Pronto!.B];
+
+  beforeAll(async () => {
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
+    await inserir(api.banco, 'cota', { mes: `${mes}-01`, unidade_id: api.ids.secao, servico_id: servico.JES!.id, quantidade: 100, prioridade: 1 });
+    const de = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1 and mae_id = $2', [sigla, api.ids.gb])).rows[0]!.id;
+    const [sb2, da] = [await de('2ª SB'), await de('DA')];
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const novo = async (nome: string, n: number, ...periodos: { unidade: string; desde?: string; ate?: string | null }[]) => {
+      militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${960 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true });
+      for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: p.unidade, jornada: 'pronto', desde: p.desde ?? '2026-01-01', ate: p.ate ?? null, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+    };
+    for (const [nome, n] of [['FOXTROT', 1], ['GOLF', 2], ['HOTEL', 3], ['INDIA', 4]] as const) await novo(nome, n, { unidade: api.ids.secao });
+    await novo('JULIET', 5, { unidade: sb2 });
+    await novo('KILO', 6, { unidade: da });
+    await novo('LIMA', 7, { unidade: api.ids.secao, ate: dia(10) }, { unidade: sb2, desde: dia(11) });
+    // as pontas: o JES que passa da meia-noite no último dia do mês anterior, o Pronto no 1º do mês seguinte, o afastamento sobre o dia 1 e o voluntariado do último dia ao seguinte
+    await alocar('FOXTROT', 'JES', 'B', antes);
+    await alocar('GOLF', 'Pronto', 'A', depois);
+    const tipo = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where ativo limit 1')).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: militar.HOTEL, tipo_afastamento_id: tipo, inicio: antes, fim: dia(1) });
+    await inserir(api.banco, 'disponibilidade', { militar_id: militar.INDIA, data: ultimo, inicio_min: 1140, fim_min: 1440, origem: 'manual' });
+    await inserir(api.banco, 'disponibilidade', { militar_id: militar.INDIA, data: depois, inicio_min: 0, fim_min: 420, origem: 'manual' });
+    // o trazido por uma parte do mês e o efetivo do alcance com a competência que acaba no meio dele
+    await inserir(api.banco, 'vinculo_externo', { militar_id: militar.JULIET, unidade_id: api.ids.secao, desde: dia(10), ate: dia(20) });
+    await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01', ate: dia(15) });
+    // um serviço em outra unidade (o choque olha todas), com o mesmo nome de um daqui
+    const deLa = await inserir(api.banco, 'servico', { unidade_id: sb2, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B' });
+    const turnoDeLa = await inserir(api.banco, 'turno', { servico_id: deLa, letra: 'A', inicio: '07:00', fim: '19:00' });
+    const escalaDeLa = (await (await api.pedir('admin', 'POST', `/api/unidades/${sb2}/escalas`, { nome: 'Ordinário 2ª SB' })).json()).id as string;
+    await api.banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [escalaDeLa, deLa]);
+    for (const d of [dia(1), dia(7), ultimo]) await inserir(api.banco, 'alocacao', { militar_id: militar.INDIA, escala_id: escalaDeLa, servico_id: deLa, turno_id: turnoDeLa, data: d, origem: 'manual' });
+  });
+
+  const doMapa = async (turnoId: string, opcoes: { semLeiturasDoMes?: boolean } = {}) => (await mapaDoLote(api.banco, escalaId, mes, turnoId, api.ids.secao, opcoes))!;
+
+  it('o mapa do lote sai igual, célula a célula, ao que cada dia daria sozinho', async () => {
+    for (const turnoId of turnosDoMapa()) {
+      const rapido = await doMapa(turnoId);
+      expect(rapido).toEqual(await doMapa(turnoId, { semLeiturasDoMes: true }));
+    }
+    // o cenário mexe mesmo nas pontas: o afastado no dia 1, a emenda vinda do mês anterior e a que vai para o seguinte, e o voluntariado que passa do último dia
+    const jesB = await doMapa(servico.JES!.B);
+    expect(celula(jesB, 'HOTEL', dia(1))!.motivo).toBe('Afastado');
+    expect(celula(jesB, 'GOLF', ultimo)!.motivo).toBe('Choque de horário');
+    expect(celula(jesB, 'INDIA', ultimo)!.motivo).toBeNull();
+    expect(celula(await doMapa(servico.Pronto!.A), 'FOXTROT', dia(1))!.motivo).toBe('Choque de horário');
+  });
+
+  it('o mapa do lote faz no máximo 2 × dias + 12 consultas', async () => {
+    let n = 0;
+    const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
+    expect(await mapaDoLote(contador, escalaId, mes, servico.JES!.A, api.ids.secao)).not.toBeNull();
+    expect(n).toBeLessThanOrEqual(2 * diasDoMes(mes).length + 12);
+  });
+});
+
