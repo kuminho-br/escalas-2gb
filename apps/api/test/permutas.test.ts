@@ -401,3 +401,27 @@ describe('a marca na Grade e no Efetivo do dia', () => {
     expect(trecho.ocupante).toMatchObject({ nomeGuerra: 'F', permutaDe: { posto: 'SD', nomeGuerra: 'E' } });
   });
 });
+
+// 6.109 (itens 50 e 62): o que a unidade permite é conferido de novo na autorização
+describe('os parâmetros conferidos de novo na autorização (6.109)', () => {
+  const parametro = async (chave: string, valor: 'true' | 'false') => expect((await api.pedir('admin', 'POST', `${secao()}/parametros`, { chave, valor, vigencia: '2026-12' })).status).toBe(201);
+  const situacao = async (id: string) => (await api.banco.query<{ situacao: string }>('select situacao from permuta where id = $1', [id])).rows[0]!.situacao;
+
+  it.each([
+    ['PERMUTA_SERVICOS_DIFERENTES', ['JES1', 'Pronto', null, '2027-01-20'], ['JES2', 'JES', null, '2027-01-21'], 'Esta unidade não permite permuta entre serviços diferentes.'],
+    ['PERMUTA_FUNCOES_DIFERENTES', ['D', 'Pronto', 'combatente', '2027-01-22'], ['MOT', 'Pronto', 'motorista', '2027-01-23'], 'Esta unidade não permite permuta entre funções diferentes.'],
+  ] as const)('%s desligado depois do registro: a autorização recusa com a frase, e a permuta continua aguardando', async (chave, um, outro, frase) => {
+    await parametro(chave, 'true');
+    const funcao = (f: string | null) => (f === null ? null : f === 'motorista' ? motorista : combatente);
+    const a1 = await alocar(um[0], um[1], 'a', um[3], funcao(um[2]));
+    const a2 = await alocar(outro[0], outro[1], 'a', outro[3], funcao(outro[2]));
+    const registrada = await registrar(a1, a2, { comoGestor: 'so-registrar' });
+    expect(registrada.status, await registrada.clone().text()).toBe(201);
+    const p = (await registrada.json()) as Permuta;
+    await parametro(chave, 'false');
+    const r = await decidir(p.id, 'autorizar');
+    expect([r.status, await erro(r)]).toEqual([409, frase]);
+    expect(await situacao(p.id)).toBe('aguardando_aprovacao');
+    expect(await donoDe(a1)).toBe(militar[um[0]]);
+  });
+});

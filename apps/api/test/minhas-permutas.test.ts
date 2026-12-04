@@ -257,3 +257,30 @@ describe('sem o aceite', () => {
     expect(await r.json()).toMatchObject({ situacao: 'aguardando_aprovacao', esperaVoce: false });
   });
 });
+
+// 6.109 (itens 50 e 62): o aceite do colega confere de novo o que a unidade permite. Em janeiro de 2027, para não cruzar os dias de cima.
+describe('os parâmetros conferidos de novo no aceite (6.109)', () => {
+  beforeAll(async () => {
+    await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2027-01-01', estado: 'publicada' });
+    // o RAMALHO também assume JES neste bloco
+    await api.banco.query('update militar set voluntario_pjes = true where id = $1', [ramalho.militarId]);
+  });
+  const situacao = async (id: string) => (await api.banco.query<{ situacao: string }>('select situacao from permuta where id = $1', [id])).rows[0]!.situacao;
+
+  it.each([
+    ['PERMUTA_SERVICOS_DIFERENTES', 'JES', 'combatente', 5, 'Esta unidade não permite permuta entre serviços diferentes.'],
+    ['PERMUTA_FUNCOES_DIFERENTES', 'Pronto', 'sem', 7, 'Esta unidade não permite permuta entre funções diferentes.'],
+  ] as const)('%s desligado antes do aceite: 409 com a frase, e o pedido continua esperando', async (chave, servicoDoColega, funcaoDoColega, dia, frase) => {
+    await parametro('PERMUTA_PRECISA_ACEITE', 'true');
+    await parametro(chave, 'true');
+    const minha = await alocar('RAMALHO', 'Pronto', 'a', `2027-01-0${dia}`);
+    const dele = await alocar('PEIXOTO', servicoDoColega, 'a', `2027-01-0${dia + 1}`, funcaoDoColega === 'sem' ? null : combatente);
+    const pedido = await pedir(ramalho, minha, dele);
+    expect(pedido.status, await pedido.clone().text()).toBe(201);
+    const p = (await pedido.json()) as MinhaPermuta;
+    await parametro(chave, 'false');
+    const r = await peixoto.pedir('POST', `/api/minhas-permutas/${p.id}/aceitar`, {});
+    expect([r.status, await erro(r)]).toEqual([409, frase]);
+    expect(await situacao(p.id)).toBe('aguardando_aceite');
+  });
+});

@@ -57,6 +57,15 @@ function fraseDaRecusa(verbo: string, nome: string, servico: string, motivo: str
 
 type Par = { a: Aloc; b: Aloc; unidadeId: string; mes: string; resumo: string; funcoesDiferem: boolean };
 
+/** O que a unidade permite entre os dois serviços, conferido no registro e de novo no aceite e na autorização (6.109): serviço e função diferentes só com o parâmetro ligado. */
+export async function conferirParametros(tx: Consulta, a: Aloc, b: Aloc): Promise<{ funcoesDiferem: boolean }> {
+  const mes = a.data.slice(0, 7);
+  if (a.servico_id !== b.servico_id && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre serviços diferentes.');
+  const funcoesDiferem = a.funcao_id !== b.funcao_id;
+  if (funcoesDiferem && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre funções diferentes.');
+  return { funcoesDiferem };
+}
+
 /** As regras do par, antes de qualquer troca: existem, são de militares diferentes, da mesma unidade e mês, com a mesma duração; serviço e função iguais (ou o parâmetro ligado); sem acúmulo e fora de outra permuta. */
 async function regrasDoPar(tx: Consulta, idA: string, idB: string): Promise<Par> {
   if (idA === idB) throw new Recusa('Escolha dois serviços diferentes.');
@@ -71,9 +80,7 @@ async function regrasDoPar(tx: Consulta, idA: string, idB: string): Promise<Par>
   const duracaoA = duracaoMinutos(a.inicio, a.fim);
   if (duracaoA !== duracaoMinutos(b.inicio, b.fim)) throw new Recusa('Os dois serviços precisam ter a mesma duração.');
   const servicoIgual = a.servico_id === b.servico_id;
-  if (!servicoIgual && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre serviços diferentes.');
-  const funcoesDiferem = a.funcao_id !== b.funcao_id;
-  if (funcoesDiferem && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre funções diferentes.');
+  const { funcoesDiferem } = await conferirParametros(tx, a, b);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [[idA, idB]])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
   if ((await tx.query('select 1 from permuta_item where alocacao_id = any($1::uuid[]) and vigente limit 1', [[idA, idB]])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
   const resumo = `Mesmo mês, ${servicoIgual ? `mesmo serviço (${a.servico})` : `serviços diferentes (${a.servico} e ${b.servico})`} e mesma duração (${horas(duracaoA)}).`;
@@ -104,6 +111,8 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
   });
   const [a, b] = alocs as [Aloc, Aloc];
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
+  // a unidade pode ter desligado o parâmetro depois do registro
+  if (verbo === 'autorizar' || verbo === 'aceitar') await conferirParametros(tx, a, b);
   // o novo dono de cada alocação é o dono da outra
   const dono: [Aloc, Aloc] = [b, a];
   for (const [k, aloc] of [a, b].entries()) {
