@@ -30,7 +30,7 @@ const PEIXOTO: [string, string] = ['m-eu', 'SD PEIXOTO'];
 const RAMALHO: [string, string] = ['m-ramalho', '2º SGT RAMALHO'];
 const permuta = (id: string, numero: string, situacao: MinhaPermuta['situacao'], extra: Partial<MinhaPermuta> = {}): MinhaPermuta => ({
   id, numero, situacao, motivo: 'Compromisso de família no dia 3.', itens: [lado('x-1', PEIXOTO, RAMALHO, 3, '19:00', '07:00'), lado('x-2', RAMALHO, PEIXOTO, 1, '07:00', '19:00')], registradaPor: 'SD PEIXOTO', registradaEm: '2026-11-28T12:00:00Z',
-  decididaPor: null, decididaEm: null, motivoDaRecusa: null, avisos: [], euId: 'm-eu', pediu: { militarId: 'm-eu', nome: 'SD PEIXOTO' }, esperaVoce: false, ...extra,
+  decididaPor: null, decididaEm: null, motivoDaRecusa: null, numeroSei: null, avisos: [], euId: 'm-eu', pediu: { militarId: 'm-eu', nome: 'SD PEIXOTO' }, esperaVoce: false, ...extra,
 });
 const PEDIDO_PARA_MIM = permuta('p-1', '14/2026', 'aguardando_aceite', {
   euId: 'm-ramalho', pediu: { militarId: 'm-eu', nome: 'SD PEIXOTO' }, esperaVoce: true,

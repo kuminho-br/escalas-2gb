@@ -1,17 +1,16 @@
-// O documento .docx de uma permuta autorizada (6.87), para o SEI: o termo com os dois militares e os dois serviços, o motivo, o local e a data, e quem assinou. Os nomes, os horários e a cidade vêm do cadastro;
-// os textos fixos ficam em `texto-do-documento.ts`. Quem chama confere a situação (só a autorizada).
+// O documento .docx de uma permuta (6.87), desde o registro (aguardando a aprovação, 6.109) ou autorizada, para o SEI: o termo com os dois militares e os dois serviços, o motivo, o local e a data, e quem assinou. Os nomes, os horários e a cidade vêm do cadastro;
+// os textos fixos ficam em `texto-do-documento.ts`. Quem chama confere a situação. Antes da autorização ninguém assina, e o dia é o da exportação.
 import { mesPorExtenso } from 'contratos';
 import { AlignmentType, BorderStyle, Document, Footer, Packer, Paragraph, Tab, TabStopType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { Consulta } from '../banco/banco.ts';
 import { enderecoEmVigor } from '../cadastros/endereco-da-unidade.ts';
-import { ORDEM_DO_TURNO, COLUNAS, LETRA, TITULO, abertura, assinatura, localEData, militarNaTabela, motivo, REFERENCIAS, rodape, servicoNaTabela, unidadesDoCabecalho } from './texto-do-documento.ts';
+import { hojeRecife } from '../datas.ts';
+import { ORDEM_DO_TURNO, COLUNAS, LETRA, TITULO, abertura, assinatura, localEData, militarNaTabela, motivo, REFERENCIAS, rodape, servicoNaTabela, unidadesDoCabecalho, dataPorExtenso, linhaDoSei } from './texto-do-documento.ts';
 
 type Item = { data: string; letra: string; inicio: string; fim: string; servico: string; posto: string; matricula: string; nome: string };
 
 const dataCurta = (d: string) => d.split('-').reverse().join('/');
 const hora = (h: string) => `${Number(h.slice(0, 2))}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;
-/** "2026-11-27" -> "27 de novembro de 2026" (o dia já vem calculado em Recife pelo banco; ao meio-dia UTC o dia não muda em fuso nenhum). */
-const dataPorExtenso = (dia: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dia}T12:00:00Z`));
 /** Tira os caracteres de controle que o XML do Word não aceita (o arquivo viraria "corrompido"); a quebra de linha vira espaço. */
 const limpar = (texto: string) => texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[\r\n]+/g, ' ');
 const servicoDe = (i: Item) => servicoNaTabela(dataCurta(i.data), { ordem: ORDEM_DO_TURNO[i.letra] ?? `${i.letra}º`, letra: i.letra }, `${hora(i.inicio)} às ${hora(i.fim)}`);
@@ -30,8 +29,8 @@ const celula = (texto: string, i: number, negrito = false) =>
 /** O documento da permuta como arquivo .docx. A permuta precisa existir; o gestor e o endereço podem faltar (o documento sai com o que há). */
 export async function documentoDaPermuta(c: Consulta, permutaId: string): Promise<Buffer> {
   const p = (
-    await c.query<{ numero: number; ano: number; mes: string; motivo: string; unidade_id: string; dia_da_decisao: string | null; decidida_por: string | null }>(
-      "select numero, ano, to_char(mes, 'YYYY-MM') as mes, motivo, unidade_id, to_char(decidida_em at time zone 'America/Recife', 'YYYY-MM-DD') as dia_da_decisao, decidida_por from permuta where id = $1",
+    await c.query<{ numero: number; ano: number; mes: string; motivo: string; unidade_id: string; dia_da_decisao: string | null; decidida_por: string | null; situacao: string; numero_sei: string | null }>(
+      "select numero, ano, to_char(mes, 'YYYY-MM') as mes, motivo, unidade_id, to_char(decidida_em at time zone 'America/Recife', 'YYYY-MM-DD') as dia_da_decisao, decidida_por, situacao, numero_sei from permuta where id = $1",
       [permutaId],
     )
   ).rows[0]!;
@@ -46,7 +45,8 @@ export async function documentoDaPermuta(c: Consulta, permutaId: string): Promis
     )
   ).rows;
   // quem assinou: o militar do cadastro ligado à conta que autorizou (e não o nome da conta), com a função do militar
-  const gestor = p.decidida_por
+  const autorizada = p.situacao === 'autorizada';
+  const gestor = autorizada && p.decidida_por
     ? (
         await c.query<{ nome: string; posto: string; funcao: string | null }>(
           `select coalesce(nullif(trim(m.nome_completo), ''), m.nome_guerra) as nome, po.sigla as posto, fm.nome as funcao
@@ -56,7 +56,7 @@ export async function documentoDaPermuta(c: Consulta, permutaId: string): Promis
         )
       ).rows[0]
     : undefined;
-  const cadeia = (await c.query<{ nome: string }>('select a.nome from unidade u join unidade a on a.caminho @> u.caminho where u.id = $1 order by nlevel(a.caminho)', [p.unidade_id])).rows.map((r) => r.nome);
+  const cadeia = (await c.query<{ nome: string; aparece: boolean }>('select a.nome, coalesce(t.aparece_na_lotacao, true) as aparece from unidade u join unidade a on a.caminho @> u.caminho left join tipo_unidade t on t.codigo = a.tipo where u.id = $1 order by nlevel(a.caminho)', [p.unidade_id])).rows;
   const cidade = (await enderecoEmVigor(c, p.unidade_id)).endereco?.cidade?.trim() || null;
   const numero = `${p.numero}/${p.ano}`;
   const [raiz, ...abaixo] = cadeia;
@@ -75,9 +75,10 @@ export async function documentoDaPermuta(c: Consulta, permutaId: string): Promis
         }),
       },
       children: [
-        paragrafo((raiz ?? '').toUpperCase(), { negrito: true, alinhar: AlignmentType.CENTER, depois: 0 }),
+        paragrafo((raiz?.nome ?? '').toUpperCase(), { negrito: true, alinhar: AlignmentType.CENTER, depois: 0 }),
         ...(abaixo.length ? [paragrafo(unidadesDoCabecalho(abaixo).map((n) => n.toUpperCase()).join(' · '), { tamanho: LETRA.secundario, alinhar: AlignmentType.CENTER, depois: 280 })] : []),
-        paragrafo(TITULO, { negrito: true, alinhar: AlignmentType.CENTER, depois: 240 }),
+        paragrafo(TITULO, { negrito: true, alinhar: AlignmentType.CENTER, depois: p.numero_sei ? 0 : 240 }),
+        ...(p.numero_sei ? [paragrafo(linhaDoSei(p.numero_sei), { tamanho: LETRA.secundario, alinhar: AlignmentType.CENTER, depois: 240 })] : []),
         paragrafo(abertura(mesPorExtenso(p.mes), juntar([...new Set(itens.map((i) => i.servico))])), { alinhar: AlignmentType.JUSTIFIED }),
         new Table({
           width: { size: 9638, type: WidthType.DXA },
@@ -91,7 +92,7 @@ export async function documentoDaPermuta(c: Consulta, permutaId: string): Promis
         new Paragraph({ spacing: { before: 200 }, children: [] }),
         paragrafo(motivo(p.motivo)),
         paragrafo(REFERENCIAS, { tamanho: LETRA.secundario, depois: 320 }),
-        paragrafo(localEData(cidade, p.dia_da_decisao ? dataPorExtenso(p.dia_da_decisao) : '____'), { alinhar: AlignmentType.CENTER, depois: 560 }),
+        paragrafo(localEData(cidade, dataPorExtenso((autorizada && p.dia_da_decisao) || hojeRecife())), { alinhar: AlignmentType.CENTER, depois: 560 }),
         ...(gestor
           ? [
               paragrafo(assinatura(gestor.nome.toUpperCase(), gestor.posto), { negrito: true, alinhar: AlignmentType.CENTER, depois: 0 }),

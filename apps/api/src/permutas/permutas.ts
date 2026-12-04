@@ -196,7 +196,7 @@ export async function conferir(tx: Consulta, idA: string, idB: string, travar = 
  * Registra a permuta (aguardando a aprovação); com `comoGestor: 'autorizar'` autoriza na mesma transação. A conferência roda já aqui, e uma recusa não grava nada.
  * O pedido do militar (`papel: 'militar'`, 6.86) começa esperando o colega quando a unidade exige o aceite (`PERMUTA_PRECISA_ACEITE`), e esperando o gestor quando não exige.
  */
-export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
+export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor' | 'numeroSei'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
   const par = await regrasDoPar(tx, d.alocacaoA, d.alocacaoB);
   // o serviço que já passou não entra no pedido do militar (6.109): quem precisar pede ao gestor
   if (papel === 'militar' && [par.a.data, par.b.data].some((d) => d < hojeRecife())) throw new Recusa(MSG_SERVICO_PASSADO);
@@ -211,9 +211,9 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
   const numero = (await tx.query<{ n: number }>('select coalesce(max(numero), 0)::int + 1 as n from permuta where unidade_id = $1 and ano = $2', [par.unidadeId, ano])).rows[0]!.n;
   const id = (
     await tx.query<{ id: string }>(
-      `insert into permuta (unidade_id, mes, numero, ano, motivo, situacao, registrada_como, registrada_por, aviso)
-       values ($1, ($2 || '-01')::date, $3, $4, $5, $9, $6, $7, $8) returning id`,
-      [par.unidadeId, par.mes, numero, ano, d.motivo, papel, usuarioId, avisos.join('\n') || null, situacao],
+      `insert into permuta (unidade_id, mes, numero, ano, motivo, situacao, registrada_como, registrada_por, aviso, numero_sei)
+       values ($1, ($2 || '-01')::date, $3, $4, $5, $9, $6, $7, $8, $10) returning id`,
+      [par.unidadeId, par.mes, numero, ano, d.motivo, papel, usuarioId, avisos.join('\n') || null, situacao, d.numeroSei?.trim() || null],
     )
   ).rows[0]!.id;
   const itens = itensDoPar(par);
@@ -270,6 +270,13 @@ export async function recusar(tx: Consulta, permutaId: string, usuarioId: string
   if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa(MSG_JA_DECIDIDA);
   await tx.query("update permuta set situacao = 'recusada', motivo_da_recusa = $3, decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId, motivo]);
   await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
+  return (await lerPermuta(tx, permutaId))!;
+}
+
+/** Grava ou tira o número SEI do documento (6.109), em qualquer situação: ele costuma chegar depois. */
+export async function mudarNumeroSei(tx: Consulta, permutaId: string, numero: string | null): Promise<Permuta> {
+  await travarPermuta(tx, permutaId);
+  await tx.query('update permuta set numero_sei = $2 where id = $1', [permutaId, numero?.trim() || null]);
   return (await lerPermuta(tx, permutaId))!;
 }
 
@@ -395,7 +402,7 @@ export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): P
 
 type LinhaDaPermuta = {
   id: string; numero: number; ano: number; situacao: SituacaoDaPermuta; motivo: string; aviso: string | null; motivo_da_recusa: string | null; registrada_em: string; decidida_em: string | null;
-  registrada_por: string | null; decidida_por: string | null;
+  registrada_por: string | null; decidida_por: string | null; numero_sei: string | null;
 };
 
 async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]> {
@@ -427,12 +434,12 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
     }) as [ItemDaPermuta, ItemDaPermuta];
     return {
       id: l.id, numero: `${l.numero}/${l.ano}`, situacao: l.situacao, motivo: l.motivo, itens, registradaPor: l.registrada_por ?? '', registradaEm: l.registrada_em, decididaPor: l.decidida_por, decididaEm: l.decidida_em,
-      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [],
+      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [], numeroSei: l.numero_sei,
     };
   });
 }
 
-const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
+const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.numero_sei, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
                                   coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por
                            from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
                            left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
