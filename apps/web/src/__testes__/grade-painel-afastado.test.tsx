@@ -21,7 +21,7 @@ const opcao: OpcaoDeServico = {
 };
 const painelCom = (afastamento: PainelDoDia['afastamento']): PainelDoDia => ({
   semLancar: null,
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: DIA, afastamento, disponibilidade: [], servicos: [], choques: [], opcoes: [opcao],
 });
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false } as unknown as EscalaDoMes;

@@ -50,7 +50,7 @@ const GRADE: GradeDoMes = {
 };
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: true },
+  militar: { militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: true },
   data: dia(10), afastamento: null, disponibilidade: [], choques: [],
   servicos: [{ alocacaoId: 'a1', escalaId: 'e1', servico: { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', escala: 'Ordinário', guarnicao: 'ABT', funcao: 'Motorista', acumulaCom: [] }],
   opcoes: [],
@@ -86,7 +86,7 @@ const EFETIVO: EfetivoDoDia = {
   }],
   desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semFuncao: [],
 };
-const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
+const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
 const MES_DO_VOLUNTARIADO = (() => {
   const d = new Date();
   const proximo = new Date(d.getFullYear(), d.getMonth() + 1, 1);

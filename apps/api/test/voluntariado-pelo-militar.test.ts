@@ -109,7 +109,7 @@ describe('o militar marca o próprio voluntariado', () => {
   it('com a coleta fechada ele vê o mês, não marca, e a resposta traz o motivo em texto pronto (409 ao tentar)', async () => {
     await fechar();
     const v = await meu(marcador);
-    expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: false, motivo: fechada(mes), unidadeSigla: '1ª SB', voluntarioJes: false });
+    expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: false, motivo: fechada(mes), unidadeSigla: '1ª SB', voluntarioPjes: false });
     const r = await marcar(marcador, mes, [{ data: dia(mes, 5), inicio: '08:00', fim: '16:00' }]);
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe(fechada(mes));
@@ -165,12 +165,12 @@ describe('o militar marca o próprio voluntariado', () => {
     await api.banco.query('delete from voluntariado_coleta where unidade_id = $1 and mes = $2::date', [api.ids.secao, `${passado}-01`]);
   });
 
-  it('o voluntário JES continua sendo um atributo do cadastro: marcar não exige, e a tela diz se ele tem', async () => {
+  it('o voluntário PJES continua sendo um atributo do cadastro: marcar não exige, e a tela diz se ele tem', async () => {
     await abrir();
-    expect((await meu(marcador)).voluntarioJes).toBe(false);
-    await api.banco.query('update militar set voluntario_jes = true where id = $1', [marcador.militarId]);
-    expect((await meu(marcador)).voluntarioJes).toBe(true);
-    await api.banco.query('update militar set voluntario_jes = false where id = $1', [marcador.militarId]);
+    expect((await meu(marcador)).voluntarioPjes).toBe(false);
+    await api.banco.query('update militar set voluntario_pjes = true where id = $1', [marcador.militarId]);
+    expect((await meu(marcador)).voluntarioPjes).toBe(true);
+    await api.banco.query('update militar set voluntario_pjes = false where id = $1', [marcador.militarId]);
   });
 
   it('sem lotação no mês ele não marca (409), nem vê o mês como marcável', async () => {

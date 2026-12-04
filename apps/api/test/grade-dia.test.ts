@@ -77,7 +77,7 @@ beforeAll(async () => {
   const criar = async (nome: string, extra: { cnh?: string[]; jes?: boolean; jornada?: 'pronto' | 'adm'; unidade?: string; foraDoQuadro?: boolean } = {}) => {
     seq++;
     const id = await inserir(api.banco, 'militar', {
-      matricula: `10130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
+      matricula: `10130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_pjes: extra.jes ?? false,
     });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', {
@@ -114,7 +114,7 @@ describe('o dia do militar', () => {
   it('traz o militar, os serviços do dia com escala, horário, guarnição, função e acumulaCom, e os horários marcados', async () => {
     const p = await ler('ALFA');
     expect(p.data).toBe(DIA);
-    expect(p.militar).toMatchObject({ militarId: militar.ALFA, posto: 'SD', nomeGuerra: 'ALFA', equipe: 'Alfa', jornada: 'pronto', cnh: ['E'], voluntarioJes: false });
+    expect(p.militar).toMatchObject({ militarId: militar.ALFA, posto: 'SD', nomeGuerra: 'ALFA', equipe: 'Alfa', jornada: 'pronto', cnh: ['E'], voluntarioPjes: false });
     expect(p.afastamento).toBeNull();
     expect(p.disponibilidade).toEqual([{ inicio: '08:00', fim: '20:00' }]);
     expect(p.servicos).toEqual([
@@ -280,7 +280,7 @@ describe('quanto custa abrir o painel', () => {
     const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const alfa = (await api.banco.query<{ id: string }>("select id from equipe where unidade_id = $1 and nome = 'Alfa'", [api.ids.secao])).rows[0]!.id;
     const criarCheio = async (nome: string, matricula: string, jornada: 'pronto' | 'adm') => {
-      militar[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome, motorista: true, cnh: ['E'], voluntario_jes: true });
+      militar[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome, motorista: true, cnh: ['E'], voluntario_pjes: true });
       await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: jornada === 'adm' ? null : alfa, jornada, desde: '2026-11-01' });
     };
     // dois serviços no dia, um na véspera e um no dia seguinte, em dia de feriado: o pronto (com guarnição) e o do Adm (que também lê feriados e afastamentos)

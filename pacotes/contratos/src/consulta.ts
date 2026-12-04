@@ -38,7 +38,7 @@ export type FichaDeConsulta = LinhaDaConsulta & {
   /** A função do militar entra aqui, no bloco "Situação"; o abono de permanência nunca vem. */
   situacao?: { equipe: string | null; jornada: 'pronto' | 'adm'; situacaoDoMilitar: string; funcao: string | null; historico: PeriodoDaConsulta[] };
   afastamentos?: { tipo: string; inicio: string; fim: string; motivo?: string | null; boletim?: string | null }[];
-  dadosDaEscala?: { motorista: boolean; cnh: string[]; voluntarioJes: boolean };
+  dadosDaEscala?: { motorista: boolean; cnh: string[]; voluntarioPjes: boolean };
   comportamento?: { comportamento: string | null; boletim: string | null };
   podeAbrirFichaCompleta: boolean;
   /**
@@ -81,7 +81,7 @@ export const FiltrosDaBusca = z.object({
   jornada: Jornada.optional(),
   equipe: z.string().trim().min(1).max(40).optional(),
   situacaoIds: z.array(z.string().uuid()).max(50).optional(),
-  voluntarioJes: z.boolean().optional(),
+  voluntarioPjes: z.boolean().optional(),
   motorista: z.boolean().optional(),
   cnh: z.array(CategoriaCnh).max(5).optional(),
   funcaoIds: z.array(z.string().uuid()).max(100).optional(),

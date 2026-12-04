@@ -47,7 +47,7 @@ const SERVICOS: { nome: string; tipo: string; operacao: string | null; cor: stri
   { nome: 'Defensoria', tipo: 'pjes', operacao: null, cor: '#8C4A7A', turnos: [['A', '07:00', '19:00']] },
 ];
 
-// quem é motorista (posição na ordem de criação) e com qual CNH; quem é voluntário JES
+// quem é motorista (posição na ordem de criação) e com qual CNH; quem é voluntário PJES
 const MOTORISTAS: Record<number, string[]> = { 3: ['B'], 9: ['B'], 18: ['D'], 22: ['B'], 30: ['D'], 35: ['B'], 41: ['B'], 50: ['D'] };
 const VOLUNTARIOS_JES = new Set([2, 5, 11, 17, 20, 26, 33, 39, 44, 52]);
 
@@ -100,7 +100,7 @@ export async function cargaExemploEm(tx: Consulta, mes: string, opcoes: { deTest
         const cnh = MOTORISTAS[n] ?? [];
         const militar = await id(
           tx,
-          `insert into militar (matricula, posto_grad_id, nome_guerra, antiguidade, motorista, cnh, voluntario_jes, de_teste)
+          `insert into militar (matricula, posto_grad_id, nome_guerra, antiguidade, motorista, cnh, voluntario_pjes, de_teste)
            values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
           [matriculaDaCarga(n), postos.get(posto), NOMES[n - 1], k + 1, cnh.length > 0, cnh, VOLUNTARIOS_JES.has(n), deTeste],
         );

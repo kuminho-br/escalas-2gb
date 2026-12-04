@@ -127,12 +127,12 @@ describe('o formato de cada célula (o que a importação lê)', () => {
     const eq = await inserir(api.banco, 'equipe', { unidade_id: sb1, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
     await militar('FORMATO', sb1, {
       jornada: 'pronto', equipe: eq,
-      mil: { nascimento_dia: 15, nascimento_mes: 3, motorista: true, cnh: ['D', 'A'], voluntario_jes: true, abono_permanencia: false, sexo: 'M', cpf: '52998224725', cep: '50030000', uf: 'PE' },
+      mil: { nascimento_dia: 15, nascimento_mes: 3, motorista: true, cnh: ['D', 'A'], voluntario_pjes: true, abono_permanencia: false, sexo: 'M', cpf: '52998224725', cep: '50030000', uf: 'PE' },
     });
     await militar('SEMANO', sb1, { mil: { nascimento_dia: 29, nascimento_mes: 2, nascimento_ano: 1992 } });
     const { linhas, ws } = await lerArquivo(await exportar('gestorGb', { ids: [m.FORMATO, m.SEMANO], colunas: TODAS }));
     const l = deMatricula(linhas, 'FORMATO');
-    expect(l).toMatchObject({ 'NASCIMENTO': '15/03', 'CNH': 'AD', 'MOTORISTA': 'SIM', 'VOLUNTÁRIO JES': 'SIM', 'ABONO DE PERMANÊNCIA': 'NÃO', 'JORNADA': 'PRONTO', 'EQUIPE': 'Alfa', 'SEXO': 'M', 'CPF': '52998224725', 'CEP': '50030000', 'UF': 'PE', 'QUADRO': 'QBMG', 'LOTAÇÃO': '1ª SB' });
+    expect(l).toMatchObject({ 'NASCIMENTO': '15/03', 'CNH': 'AD', 'MOTORISTA': 'SIM', 'VOLUNTÁRIO PJES': 'SIM', 'ABONO DE PERMANÊNCIA': 'NÃO', 'JORNADA': 'PRONTO', 'EQUIPE': 'Alfa', 'SEXO': 'M', 'CPF': '52998224725', 'CEP': '50030000', 'UF': 'PE', 'QUADRO': 'QBMG', 'LOTAÇÃO': '1ª SB' });
     expect(deMatricula(linhas, 'SEMANO')['NASCIMENTO']).toBe('29/02/1992');
     // as células são texto de verdade (o Excel não vira data nem número): a data e a matrícula, e a coluna com o formato de texto
     const col = (rotulo: string) => TODAS.indexOf(rotulo) + 1;
@@ -166,11 +166,11 @@ describe('o período aberto (o que a importação lê)', () => {
 
 describe('quem vê o quê (6.11): o que a pessoa não vê sai vazio', () => {
   it('Review Focus 2: o escalante da 1ª SB exportando militares da 2ª SB (sem nível lá) leva só a identificação; o gestor do GB leva tudo', async () => {
-    await militar('DADOS', sb2, { jornada: 'adm', mil: { telefone: '(81) 99999-0001', email: 'dados@bombeiros.pe.gov.br', comportamento: 'Bom', comportamento_boletim: 'BG 01/2026', cpf: '11144477735', nascimento_dia: 15, nascimento_mes: 3, motorista: true, cnh: ['B'], voluntario_jes: true } });
+    await militar('DADOS', sb2, { jornada: 'adm', mil: { telefone: '(81) 99999-0001', email: 'dados@bombeiros.pe.gov.br', comportamento: 'Bom', comportamento_boletim: 'BG 01/2026', cpf: '11144477735', nascimento_dia: 15, nascimento_mes: 3, motorista: true, cnh: ['B'], voluntario_pjes: true } });
     const corpo = { ids: [m.DADOS], colunas: TODAS };
     const escalante = deMatricula((await lerArquivo(await exportar('escalante', corpo))).linhas, 'DADOS');
     expect(escalante).toMatchObject({ 'NOME DE GUERRA': 'DADOS', 'NOME COMPLETO': 'Fulano DADOS', 'POSTO/GRAD': 'SD', 'LOTAÇÃO': '2ª SB', 'QUADRO': 'QBMG' });
-    for (const rotulo of ['TELEFONE', 'E-MAIL', 'E-MAIL PESSOAL', 'SITUAÇÃO', 'JORNADA', 'EQUIPE', 'FUNÇÃO', 'MOTORISTA', 'CNH', 'VOLUNTÁRIO JES', 'COMPORTAMENTO', 'BOLETIM DO COMPORTAMENTO', 'ANTIGUIDADE', 'SEXO', 'NASCIMENTO', 'CPF', 'CEP', 'ABONO DE PERMANÊNCIA']) expect(escalante[rotulo], rotulo).toBe('');
+    for (const rotulo of ['TELEFONE', 'E-MAIL', 'E-MAIL PESSOAL', 'SITUAÇÃO', 'JORNADA', 'EQUIPE', 'FUNÇÃO', 'MOTORISTA', 'CNH', 'VOLUNTÁRIO PJES', 'COMPORTAMENTO', 'BOLETIM DO COMPORTAMENTO', 'ANTIGUIDADE', 'SEXO', 'NASCIMENTO', 'CPF', 'CEP', 'ABONO DE PERMANÊNCIA']) expect(escalante[rotulo], rotulo).toBe('');
     const gestor = deMatricula((await lerArquivo(await exportar('gestorGb', corpo))).linhas, 'DADOS');
     expect(gestor).toMatchObject({ 'TELEFONE': '(81) 99999-0001', 'E-MAIL': 'dados@bombeiros.pe.gov.br', 'COMPORTAMENTO': 'Bom', 'CPF': '11144477735', 'NASCIMENTO': '15/03', 'MOTORISTA': 'SIM', 'CNH': 'B', 'JORNADA': 'ADM' });
   });
@@ -197,7 +197,7 @@ describe('a volta completa (exportar, importar de volta)', () => {
 
   it('Review Focus 1: o arquivo exportado com todas as colunas, enviado à prévia da importação, não muda nada em nenhuma linha', async () => {
     const eq = (await api.banco.query<{ id: string }>("select id from equipe where unidade_id = $1 and nome = 'Alfa'", [sb1])).rows[0]!.id;
-    await militar('VOLTA1', sb1, { jornada: 'pronto', equipe: eq, posto: 'CB', mil: { sexo: 'F', nascimento_dia: 1, nascimento_mes: 12, nascimento_ano: 1990, telefone: '(81) 98888-0001', email: 'volta1@bombeiros.pe.gov.br', email_pessoal: 'volta1@exemplo.test', comportamento: 'Ótimo', comportamento_boletim: 'BG 02/2026', cpf: '39053344705', cep: '50030000', logradouro: 'Rua das Flores', numero: '12', complemento: 'Ap 3', bairro: 'Boa Vista', cidade: 'Recife', uf: 'PE', motorista: true, cnh: ['C', 'B'], voluntario_jes: true, abono_permanencia: true } });
+    await militar('VOLTA1', sb1, { jornada: 'pronto', equipe: eq, posto: 'CB', mil: { sexo: 'F', nascimento_dia: 1, nascimento_mes: 12, nascimento_ano: 1990, telefone: '(81) 98888-0001', email: 'volta1@bombeiros.pe.gov.br', email_pessoal: 'volta1@exemplo.test', comportamento: 'Ótimo', comportamento_boletim: 'BG 02/2026', cpf: '39053344705', cep: '50030000', logradouro: 'Rua das Flores', numero: '12', complemento: 'Ap 3', bairro: 'Boa Vista', cidade: 'Recife', uf: 'PE', motorista: true, cnh: ['C', 'B'], voluntario_pjes: true, abono_permanencia: true } });
     await militar('VOLTA2', sb2, { mil: { nascimento_dia: 5, nascimento_mes: 6 } });
     const r = await exportar('gestorGb', { ids: [m.VOLTA1, m.VOLTA2], colunas: TODAS });
     const previa = await importar(await r.arrayBuffer(), 'gestorGb');

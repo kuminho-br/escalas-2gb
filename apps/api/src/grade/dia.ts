@@ -23,7 +23,7 @@ const diaMes = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
 /** `jornada`, `equipe`, `desde` e `ate`: a lotação nesta unidade no mês, se há; `jornada_real` e `equipe_real`: a lotação do dia (ou a mais recente), onde for. */
 type Dados = {
-  id: string; matricula: string; nome_guerra: string; posto: string; motorista: boolean; cnh: string[]; voluntario_jes: boolean;
+  id: string; matricula: string; nome_guerra: string; posto: string; motorista: boolean; cnh: string[]; voluntario_pjes: boolean;
   jornada: 'pronto' | 'adm' | null; equipe: string | null; desde: string | null; ate: string | null;
   jornada_real: 'pronto' | 'adm' | null; equipe_real: string | null;
   /** no dia, está lotado nesta unidade, no alcance dela ou trazido para ela (6.95) */
@@ -39,7 +39,7 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   const cobre = (t: string) => `${t}.desde <= $3::date and (${t}.ate is null or ${t}.ate >= $3::date)`;
   const { rows } = await c.query<Dados>(
     // uma consulta só (o painel do dia tem teto de consultas)
-    `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, m.motorista, m.cnh, m.voluntario_jes, l.jornada, e.nome as equipe,
+    `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, m.motorista, m.cnh, m.voluntario_pjes, l.jornada, e.nome as equipe,
             to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, o.jornada as jornada_real, o.equipe as equipe_real,
             (exists (select 1 from rastreio r where r.militar_id = m.id and ${cobre('r')} and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 3)}))
              or exists (select 1 from vinculo_externo ve where ve.militar_id = m.id and ve.unidade_id = $2::uuid and ${cobre('ve')})) as pode_lancar
@@ -149,7 +149,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   }
 
   return {
-    militar: { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.jornada ? m.equipe : m.equipe_real, jornada, cnh: m.motorista ? m.cnh : [], voluntarioJes: m.voluntario_jes },
+    militar: { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.jornada ? m.equipe : m.equipe_real, jornada, cnh: m.motorista ? m.cnh : [], voluntarioPjes: m.voluntario_pjes },
     data, unidadeDeOrigem, afastamento, disponibilidade, servicos, choques, opcoes, semLancar: m.pode_lancar ? null : MSG_FORA_DO_VINCULO,
   };
 }

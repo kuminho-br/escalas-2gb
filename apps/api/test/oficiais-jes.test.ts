@@ -13,9 +13,9 @@ const quadro: Record<string, string> = {};
 const ids: Record<string, string> = {};
 let seq = 0;
 
-async function oficial(nome: string, antiguidade: number, voluntarioJes: boolean) {
+async function oficial(nome: string, antiguidade: number, voluntarioPjes: boolean) {
   seq++;
-  const id = await inserir(api.banco, 'militar', { matricula: `1007${String(10 + seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto.CAP, nome_guerra: nome.toUpperCase(), antiguidade, voluntario_jes: voluntarioJes });
+  const id = await inserir(api.banco, 'militar', { matricula: `1007${String(10 + seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto.CAP, nome_guerra: nome.toUpperCase(), antiguidade, voluntario_pjes: voluntarioPjes });
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.gb, jornada: 'pronto', desde: '2026-12-01', quadro_id: quadro.QOC });
   ids[nome] = id;
 }
@@ -34,7 +34,7 @@ beforeAll(async () => {
   api = await montarApi();
   for (const p of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from posto_grad')).rows) posto[p.sigla] = p.id;
   for (const q of (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from quadro')).rows) quadro[q.sigla] = q.id;
-  await oficial('a', 1, false); // nenhum é voluntário JES no cadastro: na escala dos oficiais, todos podem
+  await oficial('a', 1, false); // nenhum é voluntário PJES no cadastro: na escala dos oficiais, todos podem
   await oficial('b', 2, false);
   rodada = await escalaDaRodada(api.banco, api.ids.gb, 'Oficiais de operações', { semCota: true });
   // outra escala da unidade que também usa o serviço JES
@@ -46,7 +46,7 @@ afterAll(async () => {
 });
 
 describe('JES para todo elegível', () => {
-  it('quem não é voluntário JES no cadastro recebe JES na escala dos oficiais (201/200, sem a recusa de antes)', async () => {
+  it('quem não é voluntário PJES no cadastro recebe JES na escala dos oficiais (201/200, sem a recusa de antes)', async () => {
     await cotaDeJes('2027-06', 15);
     expect((await abrir('2027-06')).status).toBe(200);
     const r = await lancarJes('2027-06', '2027-06-02', 'A', 'a');

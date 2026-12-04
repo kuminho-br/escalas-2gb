@@ -49,7 +49,7 @@ export const COLUNAS = {
   equipe: { rotulo: 'EQUIPE', obrigatoria: false, ajuda: 'Nome de uma equipe cadastrada que combine com a jornada (equipe do Pronto para o Pronto, equipe do ADM para o ADM). O nome que não existe ou não combina vira aviso, e a equipe não é gravada. A importação não cria equipe.' },
   motorista: { rotulo: 'MOTORISTA', obrigatoria: false, ajuda: 'SIM se o militar está no quadro de motoristas; NÃO se não está.', opcoes: SIM_NAO },
   cnh: { rotulo: 'CNH', obrigatoria: false, ajuda: 'Categorias da carteira, juntas (ex.: AD). Para a escala, só vale com o militar no quadro de motoristas.' },
-  vjes: { rotulo: 'VOLUNTÁRIO JES', obrigatoria: false, ajuda: 'SIM se o militar é voluntário JES; NÃO se não é.', opcoes: SIM_NAO },
+  vpjes: { rotulo: 'VOLUNTÁRIO PJES', obrigatoria: false, ajuda: 'SIM se o militar é voluntário PJES; NÃO se não é.', opcoes: SIM_NAO },
   funcao: { rotulo: 'FUNÇÃO', obrigatoria: false, ajuda: 'O nome de uma função do catálogo (lista abaixo). Célula vazia não tira a função do militar.' },
   abono: { rotulo: 'ABONO DE PERMANÊNCIA', obrigatoria: false, ajuda: 'SIM se o militar recebe abono de permanência; NÃO se não recebe.', opcoes: SIM_NAO },
 } satisfies Record<string, ColunaModelo>;
@@ -82,7 +82,7 @@ type Existente = {
   id: string; matricula: string; posto_grad_id: string; posto: string; nome_completo: string | null; nome_guerra: string; antiguidade: number | null; sexo: 'M' | 'F' | null;
   nascimento_dia: number | null; nascimento_mes: number | null; nascimento_ano: number | null; cpf: string | null; cep: string | null; logradouro: string | null;
   numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null; telefone: string | null; email: string | null; email_pessoal: string | null;
-  comportamento: string | null; comportamento_boletim: string | null; motorista: boolean; cnh: string[]; voluntario_jes: boolean;
+  comportamento: string | null; comportamento_boletim: string | null; motorista: boolean; cnh: string[]; voluntario_pjes: boolean;
   funcao_militar_id: string | null; funcao_nome: string | null; abono_permanencia: boolean;
   /** a lotação de hoje (a do período que cobre o mês; sem ela, a mais recente) */
   unidade_id: string | null; unidade_sigla: string | null;
@@ -106,7 +106,7 @@ async function existentes(tx: Consulta, mes: string): Promise<Map<string, Existe
   const { rows } = await tx.query<Existente>(
     `select m.id, m.matricula, m.posto_grad_id, p.sigla as posto, m.nome_completo, m.nome_guerra, m.antiguidade, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano,
             m.cpf, m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim,
-            m.motorista, m.cnh, m.voluntario_jes, m.funcao_militar_id, fm.nome as funcao_nome, m.abono_permanencia, l.unidade_id, un.sigla as unidade_sigla, to_char(l.desde, 'YYYY-MM-DD') as unidade_desde,
+            m.motorista, m.cnh, m.voluntario_pjes, m.funcao_militar_id, fm.nome as funcao_nome, m.abono_permanencia, l.unidade_id, un.sigla as unidade_sigla, to_char(l.desde, 'YYYY-MM-DD') as unidade_desde,
             a.unidade_id as aberto_unidade, ae.nome as aberto_equipe, a.equipe_id as aberto_equipe_id, a.jornada as aberto_jornada, a.quadro_id as aberto_quadro_id, aq.sigla as aberto_quadro,
             a.situacao_id as aberto_situacao_id, asm.nome as aberto_situacao
        from militar m
@@ -314,7 +314,7 @@ export const importadorPeculio: Importador<Plano> = {
       const comportamento = ler('comportamento', lerComportamento(texto('comportamento')));
       const boletim = ler('boletim', lerTexto(texto('boletim'), 60));
       const motorista = ler('motorista', lerSimNao(texto('motorista')));
-      const voluntarioJes = ler('vjes', lerSimNao(texto('vjes')));
+      const voluntarioPjes = ler('vpjes', lerSimNao(texto('vpjes')));
       const cnh = ler('cnh', lerCnh(texto('cnh')));
       // categoria repetida (AAD) vale como as categorias distintas (AD), e a prévia avisa
       const cnhDigitada = texto('cnh').replace(/[^A-Za-z]/g, '').toUpperCase();
@@ -417,7 +417,7 @@ export const importadorPeculio: Importador<Plano> = {
       comparar('cidade', 'cidade', e?.cidade, cidade);
       comparar('UF', 'uf', e?.uf, uf);
       comparar('motorista', 'motorista', e?.motorista, motorista, (v) => simNao(Boolean(v)));
-      comparar('voluntário JES', 'voluntario_jes', e?.voluntario_jes, voluntarioJes, (v) => simNao(Boolean(v)));
+      comparar('voluntário PJES', 'voluntario_pjes', e?.voluntario_pjes, voluntarioPjes, (v) => simNao(Boolean(v)));
       if (funcao && !(e && funcao.id === e.funcao_militar_id)) {
         campos.funcao_militar_id = funcao.id;
         if (e) mudancas.push(`função: ${e.funcao_nome ?? 'vazia'} → ${funcao.nome}`);

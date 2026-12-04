@@ -80,7 +80,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                 {p.unidadeDeOrigem && <p className="text-sm text-apagado">Unidade de origem: {p.unidadeDeOrigem}</p>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {p.militar.cnh.length > 0 && <span className="rounded border border-linha px-1.5 text-xs">CNH {[...p.militar.cnh].sort().at(-1)}</span>}
-                  <span className="rounded border border-linha px-1.5 text-xs">{p.militar.voluntarioJes ? 'Voluntário JES' : 'Não é voluntário JES'}</span>
+                  <span className="rounded border border-linha px-1.5 text-xs">{p.militar.voluntarioPjes ? 'Voluntário PJES' : 'Não é voluntário PJES'}</span>
                 </div>
               </>
             )}

@@ -181,7 +181,7 @@ describe('quem moveu fica registrado (6.23, Task 2)', () => {
   it('o cadastro do militar e a importação do Pecúlio também gravam o autor', async () => {
     const cadastro = await api.pedir('gestorGb', 'POST', `/api/unidades/${u.naDA}/militares`, {
       matricula: '100799-9', postoGradId: (await api.banco.query<{ id: string }>('select id from posto_grad order by ordem limit 1')).rows[0]!.id, nomeCompleto: 'Fulano de Tal da Silva', nomeGuerra: 'AUTORIA', antiguidade: 9001,
-      motorista: false, cnh: [], voluntarioJes: false, lotacao: { equipeId: null, jornada: 'adm', desde: hoje },
+      motorista: false, cnh: [], voluntarioPjes: false, lotacao: { equipeId: null, jornada: 'adm', desde: hoje },
     });
     expect(cadastro.status, JSON.stringify(await cadastro.clone().json())).toBe(201);
     const novoId = (await cadastro.json()).id as string;

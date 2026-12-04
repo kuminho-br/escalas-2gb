@@ -62,13 +62,13 @@ beforeAll(async () => {
   militar.PEIXOTO = peixoto.militarId;
   militar.RAMALHO = ramalho.militarId;
   militar.LIMA = lima.militarId;
-  // PEIXOTO é voluntário JES: o JES do colega só pode entrar nas opções de quem poderia assumi-lo
-  await api.banco.query('update militar set voluntario_jes = true where id = $1', [peixoto.militarId]);
+  // PEIXOTO é voluntário PJES: o JES do colega só pode entrar nas opções de quem poderia assumi-lo
+  await api.banco.query('update militar set voluntario_pjes = true where id = $1', [peixoto.militarId]);
   for (const id of [peixoto.militarId, ramalho.militarId, lima.militarId]) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   // colegas só de dados (sem conta) para o teste das opções
   for (const [k, nome] of ['OUTRO', 'COL1', 'COL2'].entries()) {
-    const m = await inserir(api.banco, 'militar', { matricula: `10096${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: nome, motorista: false, cnh: [], voluntario_jes: false });
+    const m = await inserir(api.banco, 'militar', { matricula: `10096${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: nome, motorista: false, cnh: [], voluntario_pjes: false });
     militar[nome] = m;
     await inserir(api.banco, 'rastreio', { militar_id: m, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
   }

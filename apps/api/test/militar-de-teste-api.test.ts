@@ -9,7 +9,7 @@ let sd: string;
 const atual = hojeRecife().slice(0, 7);
 
 const novo = (matricula: string, extra: Record<string, unknown> = {}) => ({
-  matricula, postoGradId: sd, nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+  matricula, postoGradId: sd, nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
   lotacao: { equipeId: null, jornada: 'adm', desde: `${atual}-01` }, ...extra,
 });
 const marca = async (id: string) => (await api.banco.query<{ de_teste: boolean }>('select de_teste from militar where id = $1', [id])).rows[0]!.de_teste;

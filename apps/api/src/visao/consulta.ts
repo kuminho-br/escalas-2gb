@@ -76,13 +76,13 @@ export async function buscarMilitares(c: Consulta, d: { texto: string; unidadeId
 
 type LinhaDaFicha = LinhaBanco & {
   funcao: string | null; telefone: string | null; email: string | null; email_pessoal: string | null; comportamento: string | null; comportamento_boletim: string | null;
-  motorista: boolean; cnh: string[]; voluntario_jes: boolean;
+  motorista: boolean; cnh: string[]; voluntario_pjes: boolean;
 };
 
 /** A ficha de consulta de um militar, só com os blocos que `usuarioId` vê; null se o militar não existe. */
 export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId: string, hoje: string, unidadeDeTrabalho?: string): Promise<FichaDeConsulta | null> {
   const m = (await c.query<LinhaDaFicha>(
-    `select ${COLUNAS}, (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_jes
+    `select ${COLUNAS}, (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes
        ${DO_MILITAR_HOJE} where m.id = $2`,
     [hoje, militarId],
   )).rows[0];
@@ -137,7 +137,7 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
     ficha.afastamentos = rows.map((a) => ({ tipo: a.tipo, inicio: a.inicio, fim: a.fim, ...(comMotivo ? { motivo: a.motivo, boletim: a.boletim } : {}) }));
   }
 
-  if (blocos.has('dados_da_escala')) ficha.dadosDaEscala = { motorista: m.motorista, cnh: [...m.cnh].sort(), voluntarioJes: m.voluntario_jes };
+  if (blocos.has('dados_da_escala')) ficha.dadosDaEscala = { motorista: m.motorista, cnh: [...m.cnh].sort(), voluntarioPjes: m.voluntario_pjes };
   if (blocos.has('comportamento')) ficha.comportamento = { comportamento: m.comportamento, boletim: m.comportamento_boletim };
   return ficha;
 }

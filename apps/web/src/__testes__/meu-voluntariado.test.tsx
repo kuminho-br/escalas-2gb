@@ -16,7 +16,7 @@ const dia = (n: number, mes = MES) => `${mes}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
 const meu = (extra: Partial<MeuVoluntariado> = {}, mes = MES): MeuVoluntariado => ({
   militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null,
-  coletaAberta: true, podeMarcar: true, motivo: null, voluntarioJes: true, unidadeSigla: '1ª SB', ...extra,
+  coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, unidadeSigla: '1ª SB', ...extra,
 });
 const FECHADA = (mes = MES) => `A coleta de ${mesPorExtenso(mes)} está fechada. Fale com o escalante da sua seção.`;
 
@@ -95,18 +95,18 @@ describe('Meu voluntariado (7.2)', () => {
     expect(within(calendario()).queryByRole('button', { name: /^Dia 5, / })).toBeNull();
   });
 
-  it('quem não tem o atributo de voluntário JES lê o aviso (o que marcar vale para diárias)', async () => {
-    api({}, COMUM, meu({ voluntarioJes: false }));
+  it('quem não tem o atributo de voluntário PJES lê o aviso (o que marcar vale para diárias)', async () => {
+    api({}, COMUM, meu({ voluntarioPjes: false }));
     abrir('/meu-voluntariado');
     await carregada();
-    expect(screen.getByText('Você não tem o atributo de voluntário JES: o que marcar vale para diárias. Para JES e PJES, fale com quem cuida do seu cadastro.')).toBeInTheDocument();
+    expect(screen.getByText('Você não tem o atributo de voluntário PJES: o que marcar vale para diárias. Para os serviços do tipo PJES, fale com quem cuida do seu cadastro.')).toBeInTheDocument();
   });
 
-  it('quem é voluntário JES não vê o aviso', async () => {
+  it('quem é voluntário PJES não vê o aviso', async () => {
     api();
     abrir('/meu-voluntariado');
     await carregada();
-    expect(screen.queryByText(/atributo de voluntário JES/)).toBeNull();
+    expect(screen.queryByText(/atributo de voluntário PJES/)).toBeNull();
   });
 
   it('outro mês: a seta muda o mês e a tela pede o mês novo', async () => {

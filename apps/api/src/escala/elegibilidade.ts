@@ -8,7 +8,6 @@ import {
   compararAntiguidade,
   detectarChoques,
   diasDoMes,
-  exigeVoluntarioJes,
   turnoCoberto,
   unirFaixas,
   type Faixa,
@@ -153,10 +152,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // quadro) são do período de rastreio que vale no dia, na lotação dele; a equipe é a Externa do cadastro (a única, da corporação, 6.64); `lotado_no_dia` é o vínculo cobrir o dia
   const pool = (
     await c.query<{
-      id: string; matricula: string; nome_guerra: string; ativo: boolean; situacao: string; motorista: boolean; cnh: string[]; voluntario_jes: boolean; posto: string; posto_ordem: number; antiguidade: number | null;
+      id: string; matricula: string; nome_guerra: string; ativo: boolean; situacao: string; motorista: boolean; cnh: string[]; voluntario_pjes: boolean; posto: string; posto_ordem: number; antiguidade: number | null;
       jornada: 'pronto' | 'adm'; equipe: string | null; lotado_no_dia: boolean; quadro: string | null; origem: OrigemDoCandidato; lotacao_unidade: string; lotacao_sigla: string | null;
     }>(
-      `select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
+      `select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
               (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'unidade' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id = $1
@@ -167,7 +166,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           and l.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
        union all
-       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
+       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
               (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'alcance' as origem, l.unidade_id as lotacao_unidade, un.sigla as lotacao_sigla
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id <> $1
@@ -180,7 +179,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
           and ${noAlcanceNoDia('l.unidade_id', 1, 2)}
        union all
-       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,
+       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,
               l.jornada, (select ex.nome from equipe ex where ex.tipo = 'externa' limit 1) as equipe, q.sigla as quadro, (ve.desde <= $2::date and (ve.ate is null or ve.ate >= $2::date)) as lotado_no_dia, 'externo' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
          from vinculo_externo ve
          join militar m on m.id = ve.militar_id join posto_grad p on p.id = m.posto_grad_id
@@ -267,7 +266,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         if (externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
         // RN-03: o Saldo é do Adm (a regra e a frase são do motor; aqui sem o código da regra)
         else if (violacoesSaldo([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = 'Saldo só para militar do ADM';
-        else if ((turno.tipo === 'pjes' || exigeVoluntarioJes(turno.nome)) && !m.voluntario_jes) motivo = 'Não é voluntário JES';
+        // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige
+        else if (turno.tipo === 'pjes' && !m.voluntario_pjes) motivo = 'Não é voluntário PJES';
         else {
           const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira });
           if (choque) {

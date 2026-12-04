@@ -300,7 +300,7 @@ describe('Salvar que mostra o estado', () => {
   describe('fichas de militar e de guarnição', () => {
     const linhaM = (l: Partial<LinhaMilitar>): LinhaMilitar => ({
       id: 'm1', matricula: '100001-1', posto: 'SD', quadro: null, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
-      voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
+      voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
     });
     const FICHA_M: FichaMilitar = {
       ...linhaM({}), podeEditar: { peculio: true, escala: true }, postoGradId: 'p-sd', veDadosRestritos: true, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'João da Silva Andrade', sexo: 'M', nascimento: { dia: 15, mes: 3 }, telefone: '(81) 99999-0000', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamentoBoletim: 'BG 01/2026', antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [],

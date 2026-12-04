@@ -17,7 +17,7 @@ type Linha = {
   id: string; matricula: string; posto: string; nome_completo: string | null; nome_guerra: string; antiguidade: number | null; sexo: string | null;
   nascimento_dia: number | null; nascimento_mes: number | null; nascimento_ano: number | null; cpf: string | null; cep: string | null; logradouro: string | null; numero: string | null;
   complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null; telefone: string | null; email: string | null; email_pessoal: string | null;
-  comportamento: string | null; comportamento_boletim: string | null; motorista: boolean; cnh: string[]; voluntario_jes: boolean; funcao: string | null; abono_permanencia: boolean;
+  comportamento: string | null; comportamento_boletim: string | null; motorista: boolean; cnh: string[]; voluntario_pjes: boolean; funcao: string | null; abono_permanencia: boolean;
   unidade_id: string | null; unidade_sigla: string | null; unidade_mae: string | null;
   quadro: string | null; situacao: string | null; jornada: 'pronto' | 'adm' | null; equipe: string | null;
 };
@@ -43,7 +43,7 @@ export async function exportarMilitares(c: Consulta, usuarioId: string, pedido: 
   // marcada para depois, saem os valores do período aberto: assim exportar e importar o mesmo arquivo não desfaz a mudança marcada nem cria equipe na seção errada
   const { rows } = await c.query<Linha>(
     `select m.id, m.matricula, p.sigla as posto, m.nome_completo, m.nome_guerra, m.antiguidade, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano, m.cpf, m.cep, m.logradouro,
-            m.numero, m.complemento, m.bairro, m.cidade, m.uf, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_jes,
+            m.numero, m.complemento, m.bairro, m.cidade, m.uf, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes,
             fm.nome as funcao, m.abono_permanencia, l.unidade_id, un.sigla as unidade_sigla, mae.sigla as unidade_mae,
             aq.sigla as quadro, asm.nome as situacao, a.jornada, ae.nome as equipe
        from militar m
@@ -115,7 +115,7 @@ export async function exportarMilitares(c: Consulta, usuarioId: string, pedido: 
       case 'EQUIPE': return l.equipe ?? '';
       case 'MOTORISTA': return simNao(l.motorista);
       case 'CNH': return [...l.cnh].sort().join('');
-      case 'VOLUNTÁRIO JES': return simNao(l.voluntario_jes);
+      case 'VOLUNTÁRIO PJES': return simNao(l.voluntario_pjes);
       case 'FUNÇÃO': return l.funcao ?? '';
       case 'ABONO DE PERMANÊNCIA': return simNao(l.abono_permanencia);
       default: return '';

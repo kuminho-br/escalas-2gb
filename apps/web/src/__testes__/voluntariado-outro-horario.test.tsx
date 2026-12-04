@@ -10,7 +10,7 @@ import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 // Cenário fictício: o militar ANDRADE (m3) e os blocos de sempre (00–08, 08–16, 16–20, 20–24). O mês é o seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
-  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
+  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = { mes: MES, coletaAberta: false, militares: [militar('m3', 'ANDRADE')] };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }];

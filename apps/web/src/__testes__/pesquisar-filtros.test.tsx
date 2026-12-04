@@ -71,7 +71,7 @@ describe('os filtros na tela', () => {
     api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Outros filtros');
-    for (const rotulo of ['Posto ou graduação', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Voluntário JES', 'No quadro de motoristas', 'Função', 'Afastado hoje', 'Cadastro incompleto']) {
+    for (const rotulo of ['Posto ou graduação', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Voluntário PJES', 'No quadro de motoristas', 'Função', 'Afastado hoje', 'Cadastro incompleto']) {
       expect(screen.getByLabelText(rotulo), rotulo).toBeInTheDocument();
     }
     for (const c of ['A', 'B', 'C', 'D', 'E']) expect(screen.getByRole('checkbox', { name: `CNH ${c}` })).toBeInTheDocument();
@@ -110,12 +110,12 @@ describe('os filtros na tela', () => {
     await abrirCriterios('Outros filtros');
     await userEvent.selectOptions(await screen.findByLabelText('Posto ou graduação'), 'p-cb');
     await userEvent.selectOptions(screen.getByLabelText('Quadro'), 'q-bmg');
-    await userEvent.selectOptions(screen.getByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await userEvent.selectOptions(screen.getByLabelText('Cadastro incompleto'), 'nao');
     await userEvent.click(screen.getByRole('checkbox', { name: 'CNH D' }));
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(corpos(f)).toEqual([{ postoGradIds: ['p-cb'], quadroIds: ['q-bmg'], voluntarioJes: true, cadastroIncompleto: false, cnh: ['D'] }]);
+    expect(corpos(f)).toEqual([{ postoGradIds: ['p-cb'], quadroIds: ['q-bmg'], voluntarioPjes: true, cadastroIncompleto: false, cnh: ['D'] }]);
   });
 
   it('a marca âmbar do botão e a contagem da aba dizem quantos critérios; cada um vira uma etiqueta, e o x a tira e busca de novo', async () => {
@@ -149,7 +149,7 @@ describe('os filtros na tela', () => {
     await userEvent.type(await campoDoTexto(), 'andr');
     await abrirCriterios('Outros filtros');
     await userEvent.selectOptions(screen.getByLabelText('Jornada'), 'pronto');
-    await userEvent.selectOptions(screen.getByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
     await userEvent.click(within(screen.getByRole('group', { name: 'Critérios em uso' })).getByRole('button', { name: 'Limpar critérios' }));

@@ -196,7 +196,7 @@ describe('a ficha de consulta', () => {
       ],
     },
     afastamentos: [{ tipo: 'LTS', inicio: '2026-12-10', fim: '2026-12-20', motivo: 'Tratamento de saúde', boletim: 'BG 99/2026' }],
-    dadosDaEscala: { motorista: true, cnh: ['D'], voluntarioJes: true },
+    dadosDaEscala: { motorista: true, cnh: ['D'], voluntarioPjes: true },
     comportamento: { comportamento: 'Bom', boletim: 'BG 12/2026' },
     podeAbrirFichaCompleta: true,
   };
@@ -241,7 +241,7 @@ describe('a ficha de consulta', () => {
     expect(afastamentos[0]).toHaveTextContent('de 10/12/2026 a 20/12/2026');
     expect(afastamentos[0]).toHaveTextContent('Tratamento de saúde');
     expect(afastamentos[0]).toHaveTextContent('BG 99/2026');
-    expect(screen.getByText('Voluntário JES').nextElementSibling).toHaveTextContent('Sim');
+    expect(screen.getByText('Voluntário PJES').nextElementSibling).toHaveTextContent('Sim');
     expect(screen.getByText('CNH').nextElementSibling).toHaveTextContent('D');
     expect(screen.getByText('Comportamento', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Bom');
     expect(screen.getByText('BG 12/2026')).toBeInTheDocument();

@@ -458,7 +458,7 @@ describe('o Novo militar, no Pecúlio', () => {
     abrir('/peculio');
     const dialogo = await abrirODialogo();
     for (const campo of ['Matrícula', 'Posto-graduação', 'Quadro', 'Nome completo', 'Nome de guerra', 'Antiguidade', 'Unidade', 'Lotado desde']) expect(dialogo.getByLabelText(campo)).toBeInTheDocument();
-    for (const campo of ['Equipe', 'Jornada', 'Motorista', 'CNH', 'Voluntário JES']) expect(dialogo.queryByLabelText(campo)).toBeNull();
+    for (const campo of ['Equipe', 'Jornada', 'Motorista', 'CNH', 'Voluntário PJES']) expect(dialogo.queryByLabelText(campo)).toBeNull();
     expect(dialogo.getByLabelText('Lotado desde')).toHaveAttribute('type', 'date');
     expect(dialogo.getByLabelText('Lotado desde')).toHaveValue(hoje());
   });
@@ -479,7 +479,7 @@ describe('o Novo militar, no Pecúlio', () => {
     await userEvent.click(dialogo.getByRole('button', { name: 'Criar' }));
     await waitFor(() =>
       expect(corpoEnviado(f, 'POST /api/unidades/u-2sb/militares')).toEqual({
-        matricula: '100010-0', postoGradId: 'p-cb', quadroId: 'q-qbmg', nomeCompleto: 'Novo da Silva', nomeGuerra: 'NOVO', antiguidade: null, motorista: false, cnh: [], voluntarioJes: false,
+        matricula: '100010-0', postoGradId: 'p-cb', quadroId: 'q-qbmg', nomeCompleto: 'Novo da Silva', nomeGuerra: 'NOVO', antiguidade: null, motorista: false, cnh: [], voluntarioPjes: false,
         lotacao: { equipeId: null, jornada: 'pronto', desde: '2026-12-15' },
       }),
     );

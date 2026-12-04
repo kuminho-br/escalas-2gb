@@ -26,7 +26,7 @@ const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
 
 const criarMilitar = async (nome: string, n: number, extra: Record<string, unknown> = {}) => {
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${950 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true, ...extra });
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${950 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true, ...extra });
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 };
 const alocar = (nome: string, servicoNome: string, turno: 'A' | 'B', data: string, extra: Record<string, unknown> = {}) =>
@@ -62,7 +62,7 @@ beforeAll(async () => {
   abt = ((await modelo.json()) as { id: string }).id;
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
   await criarMilitar('ALFA', 1);
-  await criarMilitar('BRAVO', 2, { voluntario_jes: false });
+  await criarMilitar('BRAVO', 2, { voluntario_pjes: false });
   await criarMilitar('CHARLIE', 3);
   await criarMilitar('DELTA', 4);
   await criarMilitar('ECHO', 5);
@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
-  it('o mapa trava o afastado, o que já está no turno, o sem voluntário JES e o sem voluntariado', async () => {
+  it('o mapa trava o afastado, o que já está no turno, o sem voluntário PJES e o sem voluntariado', async () => {
     await criarCota(20);
     await disponivel('ALFA', dia(5));
     await disponivel('ALFA', dia(6));
@@ -88,7 +88,7 @@ describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
     expect(corpo.celulas).toHaveLength(5 * diasDoMes(mes).length);
     expect(celula(corpo, 'ALFA', dia(5))!.motivo).toBeNull();
     expect(celula(corpo, 'ALFA', dia(6))!.motivo).toBe('Já está neste turno.');
-    expect(celula(corpo, 'BRAVO', dia(5))!.motivo).toBe('Não é voluntário JES');
+    expect(celula(corpo, 'BRAVO', dia(5))!.motivo).toBe('Não é voluntário PJES');
     expect(celula(corpo, 'CHARLIE', dia(2))!.motivo).toBe('Afastado');
     expect(celula(corpo, 'DELTA', dia(5))!.motivo).toBe('Não marcou voluntariado neste horário');
     // quem não tem nada contra: a célula livre de um dia com voluntariado marcado é a única livre do dia
@@ -105,7 +105,7 @@ describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
     expect(corpo.cota).toEqual({ quantidade: 1, usadas: 1 });
     expect(celula(corpo, 'ALFA', dia(9))!.motivo).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
     // quem já tinha outro motivo continua com o dele
-    expect(celula(corpo, 'BRAVO', dia(9))!.motivo).toBe('Não é voluntário JES');
+    expect(celula(corpo, 'BRAVO', dia(9))!.motivo).toBe('Não é voluntário PJES');
     expect(corpo.celulas.every((c) => c.motivo !== null)).toBe(true);
   });
 
@@ -219,7 +219,7 @@ describe('o mapa do lote lendo o mês uma vez (6.103)', () => {
     const [sb2, da] = [await de('2ª SB'), await de('DA')];
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const novo = async (nome: string, n: number, ...periodos: { unidade: string; desde?: string; ate?: string | null }[]) => {
-      militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${960 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true });
+      militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${960 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
       for (const p of periodos) await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: p.unidade, jornada: 'pronto', desde: p.desde ?? '2026-01-01', ate: p.ate ?? null, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
     };
     for (const [nome, n] of [['FOXTROT', 1], ['GOLF', 2], ['HOTEL', 3], ['INDIA', 4]] as const) await novo(nome, n, { unidade: api.ids.secao });

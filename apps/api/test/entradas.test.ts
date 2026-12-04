@@ -17,7 +17,7 @@ beforeAll(async () => {
   cb = postos.find((p) => p.sigla === 'CB')!.id;
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   const r = await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.secao}/militares`, {
-    matricula: '100950-1', postoGradId: sd, nomeCompleto: 'Fulano de Tal Entrada', nomeGuerra: 'ENTRADA', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+    matricula: '100950-1', postoGradId: sd, nomeCompleto: 'Fulano de Tal Entrada', nomeGuerra: 'ENTRADA', antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
     lotacao: { equipeId: alfa, jornada: 'pronto', desde: `${atual}-01` },
   });
   expect(r.status).toBe(201);

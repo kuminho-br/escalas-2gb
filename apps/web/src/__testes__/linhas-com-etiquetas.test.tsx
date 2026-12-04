@@ -13,8 +13,8 @@ const PECULIO: ListaDoPeculio = {
   ],
 };
 const MILITARES: LinhaMilitar[] = [
-  { id: 'm1', matricula: '100001-1', posto: 'SD', quadro: null, nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', equipe: 'Bravo', jornada: 'pronto', motorista: 'B', voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [] },
-  { id: 'm2', matricula: '100002-2', posto: 'CB', quadro: null, nomeGuerra: 'BARRETO', nomeCompleto: 'Maria Barreto', equipe: null, jornada: 'adm', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [] },
+  { id: 'm1', matricula: '100001-1', posto: 'SD', quadro: null, nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', equipe: 'Bravo', jornada: 'pronto', motorista: 'B', voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [] },
+  { id: 'm2', matricula: '100002-2', posto: 'CB', quadro: null, nomeGuerra: 'BARRETO', nomeCompleto: 'Maria Barreto', equipe: null, jornada: 'adm', motorista: null, voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [] },
 ];
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 // a linha inteira: o <li> (no Pecúlio o link cobre só a parte de cima e as plaquinhas ficam fora dele, 6.78)

@@ -66,7 +66,7 @@ beforeAll(async () => {
     nome_completo: 'João da Silva Andrade', telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', sexo: 'M',
     cpf: '52998224725', nascimento_dia: 15, nascimento_mes: 3, nascimento_ano: 1985,
     cep: '50000000', logradouro: 'Rua Fictícia', numero: '10', bairro: 'Centro', cidade: 'Recife', uf: 'PE',
-    comportamento: 'Bom', comportamento_boletim: 'BG 12/2026', motorista: true, cnh: ['D'], voluntario_jes: true,
+    comportamento: 'Bom', comportamento_boletim: 'BG 12/2026', motorista: true, cnh: ['D'], voluntario_pjes: true,
   });
   const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: alvo.ANDRADE, tipo_afastamento_id: tipo, inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20), motivo: 'Tratamento de saúde', boletim: 'BG 99/2026' });
@@ -211,7 +211,7 @@ describe('a ficha de consulta', () => {
     expect(f.situacao!.historico).toEqual([{ desde: dia1, ate: null, lotacao: '2ª SB / 2º GB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacaoDoMilitar: f.situacao!.situacaoDoMilitar }]);
     expect(f.afastamentos).toEqual([{ tipo: 'LTS', inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20) }]);
     expect(Object.keys(f.afastamentos![0]!).sort()).toEqual(['fim', 'inicio', 'tipo']);
-    expect(f.dadosDaEscala).toEqual({ motorista: true, cnh: ['D'], voluntarioJes: true });
+    expect(f.dadosDaEscala).toEqual({ motorista: true, cnh: ['D'], voluntarioPjes: true });
     expect('comportamento' in f).toBe(false);
     expect(f.podeAbrirFichaCompleta).toBe(false);
   });

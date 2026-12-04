@@ -34,7 +34,7 @@ let seq = 0;
 async function criarMilitar(nome: string, daEquipe: string, antiguidade: number, cnh: string[] = []) {
   seq++;
   militar[nome] = await inserir(api.banco, 'militar', {
-    matricula: `10${String(5000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_jes: false, antiguidade,
+    matricula: `10${String(5000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_pjes: false, antiguidade,
   });
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: equipe[daEquipe], jornada: 'pronto', desde: `${atual}-01` });
 }
@@ -306,7 +306,7 @@ describe('o alcance fica fora da pré-escala do Pronto', () => {
     const da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
     competencia = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
     seq++;
-    militar.ALCANCE = await inserir(api.banco, 'militar', { matricula: `10${String(5000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: 'ALCANCE', antiguidade: 0, motorista: false, cnh: [], voluntario_jes: false });
+    militar.ALCANCE = await inserir(api.banco, 'militar', { matricula: `10${String(5000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: 'ALCANCE', antiguidade: 0, motorista: false, cnh: [], voluntario_pjes: false });
     await inserir(api.banco, 'rastreio', { militar_id: militar.ALCANCE, unidade_id: da, equipe_id: equipe.Alfa, jornada: 'pronto', desde: `${atual}-01` });
   });
   afterAll(async () => {

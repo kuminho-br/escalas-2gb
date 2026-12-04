@@ -16,15 +16,15 @@ import { hoje } from '@/lib/meses';
 import { escolherUnidade, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
 import { useSelecao } from './Selecao';
 
-type Campo = 'unidade' | 'equipe' | 'jornada' | 'quadro' | 'situacao' | 'voluntarioJes' | 'funcao' | 'abono' | 'comportamento';
+type Campo = 'unidade' | 'equipe' | 'jornada' | 'quadro' | 'situacao' | 'voluntarioPjes' | 'funcao' | 'abono' | 'comportamento';
 /** Os campos do rastreio (valem a partir de um dia, pela regra de "Alterar situação") e os simples do Pecúlio (a regra do PATCH da ficha). */
 const DO_RASTREIO: Campo[] = ['unidade', 'equipe', 'jornada', 'quadro', 'situacao'];
-const ROTULOS: Record<Campo, string> = { unidade: 'Lotação', equipe: 'Equipe', jornada: 'Jornada', quadro: 'Quadro', situacao: 'Situação', voluntarioJes: 'Voluntário JES', funcao: 'Função', abono: 'Abono de permanência', comportamento: 'Comportamento' };
-const ORDEM: Campo[] = ['unidade', 'equipe', 'jornada', 'quadro', 'situacao', 'voluntarioJes', 'funcao', 'abono', 'comportamento'];
+const ROTULOS: Record<Campo, string> = { unidade: 'Lotação', equipe: 'Equipe', jornada: 'Jornada', quadro: 'Quadro', situacao: 'Situação', voluntarioPjes: 'Voluntário PJES', funcao: 'Função', abono: 'Abono de permanência', comportamento: 'Comportamento' };
+const ORDEM: Campo[] = ['unidade', 'equipe', 'jornada', 'quadro', 'situacao', 'voluntarioPjes', 'funcao', 'abono', 'comportamento'];
 const SEM = 'nenhum';
 
-type Valores = { unidadeId: string; equipe: string; semEquipe: boolean; jornada: string; quadro: string; situacaoId: string; voluntarioJes: 'sim' | 'nao'; funcao: string; abono: 'sim' | 'nao'; comportamento: string };
-const VALORES_INICIAIS: Valores = { unidadeId: '', equipe: '', semEquipe: false, jornada: '', quadro: '', situacaoId: '', voluntarioJes: 'sim', funcao: '', abono: 'sim', comportamento: '' };
+type Valores = { unidadeId: string; equipe: string; semEquipe: boolean; jornada: string; quadro: string; situacaoId: string; voluntarioPjes: 'sim' | 'nao'; funcao: string; abono: 'sim' | 'nao'; comportamento: string };
+const VALORES_INICIAIS: Valores = { unidadeId: '', equipe: '', semEquipe: false, jornada: '', quadro: '', situacaoId: '', voluntarioPjes: 'sim', funcao: '', abono: 'sim', comportamento: '' };
 
 const militares = (n: number) => (n === 1 ? '1 militar' : `${n} militares`);
 
@@ -54,7 +54,7 @@ function corpoDoLote(ids: string[], marcados: Set<Campo>, v: Valores, desde: str
   if (marcados.has('jornada')) campos.jornada = v.jornada as 'pronto' | 'adm';
   if (marcados.has('quadro')) campos.quadroId = v.quadro === SEM ? null : v.quadro;
   if (marcados.has('situacao')) campos.situacaoId = v.situacaoId;
-  if (marcados.has('voluntarioJes')) campos.voluntarioJes = v.voluntarioJes === 'sim';
+  if (marcados.has('voluntarioPjes')) campos.voluntarioPjes = v.voluntarioPjes === 'sim';
   if (marcados.has('funcao')) campos.funcaoMilitarId = v.funcao === SEM ? null : v.funcao;
   if (marcados.has('abono')) campos.abonoPermanencia = v.abono === 'sim';
   if (marcados.has('comportamento')) campos.comportamento = v.comportamento as NonNullable<LoteDeMilitares['campos']['comportamento']>;
@@ -226,10 +226,10 @@ export function AtualizarEmLote({ aoFechar }: { aoFechar: (aplicou: boolean) => 
                   </Selecao>
                 </div>
               )}
-              {marcados.has('voluntarioJes') && (
+              {marcados.has('voluntarioPjes') && (
                 <div className="grid gap-1.5">
-                  <Label htmlFor="lote-jes">Voluntário JES</Label>
-                  <Selecao id="lote-jes" value={valores.voluntarioJes} onChange={(e) => mudar({ voluntarioJes: e.target.value as 'sim' | 'nao' })}>
+                  <Label htmlFor="lote-jes">Voluntário PJES</Label>
+                  <Selecao id="lote-jes" value={valores.voluntarioPjes} onChange={(e) => mudar({ voluntarioPjes: e.target.value as 'sim' | 'nao' })}>
                     <option value="sim">Sim</option>
                     <option value="nao">Não</option>
                   </Selecao>

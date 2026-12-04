@@ -138,9 +138,9 @@ describe('a prévia', () => {
 
   it('só campos simples, sem "desde": a prévia sai; com campo do rastreio e sem "desde": 400', async () => {
     await militar('S1', sb1);
-    const p = await verPrevia(gestorGb, lote(['S1'], { voluntarioJes: true }));
+    const p = await verPrevia(gestorGb, lote(['S1'], { voluntarioPjes: true }));
     expect(p.mudam).toHaveLength(1);
-    expect(p.mudam[0]!.para).toContain('Voluntário JES');
+    expect(p.mudam[0]!.para).toContain('Voluntário PJES');
     const r = await previa(gestorGb, lote(['S1'], { jornada: 'pronto' }));
     expect(r.status).toBe(400);
   });
@@ -244,14 +244,14 @@ describe('aplicar', () => {
     expect((await api.banco.query<{ funcao_militar_id: string }>('select funcao_militar_id from militar where id = $1', [m.AS1])).rows[0]!.funcao_militar_id).toBe(outra);
   });
 
-  it('campos simples (voluntário JES, abono, comportamento, função) mudam pelo mesmo caminho da ficha', async () => {
+  it('campos simples (voluntário PJES, abono, comportamento, função) mudam pelo mesmo caminho da ficha', async () => {
     await militar('H1', sb1);
     const funcao = await inserir(api.banco, 'funcao_militar', { nome: 'Chefe de seção do lote' });
-    const corpo = lote(['H1'], { voluntarioJes: true, abonoPermanencia: true, comportamento: 'Bom', funcaoMilitarId: funcao });
+    const corpo = lote(['H1'], { voluntarioPjes: true, abonoPermanencia: true, comportamento: 'Bom', funcaoMilitarId: funcao });
     const p = await verPrevia(gestorGb, corpo);
     expect((await aplicar(gestorGb, { ...corpo, assinatura: p.assinatura })).status).toBe(200);
-    const mil = (await api.banco.query<{ voluntario_jes: boolean; abono_permanencia: boolean; comportamento: string; funcao_militar_id: string }>('select voluntario_jes, abono_permanencia, comportamento, funcao_militar_id from militar where id = $1', [m.H1])).rows[0]!;
-    expect(mil).toEqual({ voluntario_jes: true, abono_permanencia: true, comportamento: 'Bom', funcao_militar_id: funcao });
+    const mil = (await api.banco.query<{ voluntario_pjes: boolean; abono_permanencia: boolean; comportamento: string; funcao_militar_id: string }>('select voluntario_pjes, abono_permanencia, comportamento, funcao_militar_id from militar where id = $1', [m.H1])).rows[0]!;
+    expect(mil).toEqual({ voluntario_pjes: true, abono_permanencia: true, comportamento: 'Bom', funcao_militar_id: funcao });
     const aud = (await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'militar' and registro_id = $1 and acao = 'update' order by id desc limit 1", [m.H1])).rows[0]!;
     expect(aud.usuario_id).toBe(gestorGb.usuarioId);
   });

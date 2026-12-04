@@ -24,7 +24,7 @@ export type MilitarDoVoluntariado = {
   /** nome da equipe do Pronto; null para o Adm ou sem equipe */
   equipe: string | null;
   jornada: 'pronto' | 'adm';
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   /** já houve lançamento no mês (mesmo com zero horas) */
   lancado: boolean;
   /** soma das faixas do mês, em horas, depois de unir as que se tocam */
@@ -59,7 +59,7 @@ export type MeuVoluntariado = VoluntariadoDoMilitar & {
   coletaAberta: boolean;
   podeMarcar: boolean;
   motivo: string | null;
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   unidadeSigla: string;
 };
 

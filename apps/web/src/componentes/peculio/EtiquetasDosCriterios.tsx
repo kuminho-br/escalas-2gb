@@ -52,7 +52,7 @@ export function useEtiquetasDosCriterios(c: Criterios, unidades: UnidadeDaConsul
   if (extras.equipe.trim()) lista.push({ chave: 'extra:equipe', texto: 'Equipe: ', destaque: extras.equipe.trim().toUpperCase() });
   if (extras.situacaoId) lista.push({ chave: 'extra:situacaoId', texto: 'Situação do militar: ', destaque: nome(situacoes.data, extras.situacaoId, (s) => s.nome) });
   if (extras.funcaoId) lista.push({ chave: 'extra:funcaoId', texto: 'Função: ', destaque: nome(funcoes.data, extras.funcaoId, (f) => f.nome) });
-  if (extras.voluntarioJes) lista.push({ chave: 'extra:voluntarioJes', texto: 'Voluntário JES: ', destaque: SIM_NAO[extras.voluntarioJes] });
+  if (extras.voluntarioPjes) lista.push({ chave: 'extra:voluntarioPjes', texto: 'Voluntário PJES: ', destaque: SIM_NAO[extras.voluntarioPjes] });
   if (extras.motorista) lista.push({ chave: 'extra:motorista', texto: 'No quadro de motoristas: ', destaque: SIM_NAO[extras.motorista] });
   if (extras.cnh.length > 0) lista.push({ chave: 'extra:cnh', texto: 'CNH: ', destaque: extras.cnh.join(', ') });
   if (extras.afastadoHoje) lista.push({ chave: 'extra:afastadoHoje', texto: 'Afastado hoje: ', destaque: SIM_NAO[extras.afastadoHoje] });

@@ -16,7 +16,7 @@ const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinari
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const linha = (nome: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({ militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra });
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('CABO', { dias: { [DIA]: [BLOCO] } })] }, { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('DELTA')] }] };
-const PAINEL: PainelDoDia = { semLancar: null, militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false }, data: DIA, afastamento: null, disponibilidade: [], servicos: [], choques: [], opcoes: [] };
+const PAINEL: PainelDoDia = { semLancar: null, militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: false }, data: DIA, afastamento: null, disponibilidade: [], servicos: [], choques: [], opcoes: [] };
 const entrar = async (caminho: string) => {
   simularApi({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },

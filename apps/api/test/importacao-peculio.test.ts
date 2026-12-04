@@ -14,7 +14,7 @@ const hoje = hojeRecife();
 const atual = hoje.slice(0, 7);
 const CAB = [
   'MATRÍCULA', 'POSTO/GRAD', 'NOME COMPLETO', 'NOME DE GUERRA', 'ANTIGUIDADE', 'SEXO', 'NASCIMENTO', 'TELEFONE', 'E-MAIL', 'COMPORTAMENTO', 'BOLETIM DO COMPORTAMENTO',
-  'CPF', 'CEP', 'LOGRADOURO', 'NÚMERO', 'COMPLEMENTO', 'BAIRRO', 'CIDADE', 'UF', 'LOTAÇÃO', 'QUADRO', 'SITUAÇÃO', 'JORNADA', 'EQUIPE', 'MOTORISTA', 'CNH', 'VOLUNTÁRIO JES',
+  'CPF', 'CEP', 'LOGRADOURO', 'NÚMERO', 'COMPLEMENTO', 'BAIRRO', 'CIDADE', 'UF', 'LOTAÇÃO', 'QUADRO', 'SITUAÇÃO', 'JORNADA', 'EQUIPE', 'MOTORISTA', 'CNH', 'VOLUNTÁRIO PJES',
   'FUNÇÃO', 'ABONO DE PERMANÊNCIA',
 ];
 /** A planilha de antes desta entrega: 20 colunas, sem as sete novas. */
@@ -44,7 +44,7 @@ async function importar(linhas: Linha[], confirmar = false, cab = CAB) {
 const militar = async (matricula: string) =>
   (await api.banco.query<Record<string, unknown>>(
     `select m.id, p.sigla as posto, m.nome_completo, m.nome_guerra, m.antiguidade, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano, m.telefone, m.email,
-            m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_jes, m.cpf, m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf
+            m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes, m.cpf, m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf
        from militar m join posto_grad p on p.id = m.posto_grad_id where m.matricula = $1`,
     [matricula],
   )).rows[0];
@@ -99,7 +99,7 @@ describe('importar o Pecúlio célula por célula (Task 1)', () => {
     expect((await importar([ANDRADE, LIMA], true)).gravados).toBe(2);
     expect(await militar('100301-1')).toMatchObject({
       posto: 'SD', nome_completo: 'João da Silva Andrade', nome_guerra: 'ANDRADE', antiguidade: 4001, sexo: 'M', nascimento_dia: 15, nascimento_mes: 3,
-      telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamento_boletim: 'BG 01/2026', motorista: false, cnh: [], voluntario_jes: false,
+      telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamento_boletim: 'BG 01/2026', motorista: false, cnh: [], voluntario_pjes: false,
     });
     expect(await rastreio('100301-1')).toEqual([{ sigla: '1ª SB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null }]);
     expect(await rastreio('100302-2')).toEqual([expect.objectContaining({ sigla: '2ª SB', jornada: 'pronto', equipe: null })]);
@@ -284,7 +284,7 @@ describe('quem pode importar o Pecúlio', () => {
 describe('os dados da escala, o quadro e a situação na planilha do Pecúlio (Task 2)', () => {
   it('militar novo sem essas colunas: Pronto, sem equipe, situação padrão, não motorista, sem CNH, não voluntário', async () => {
     await importar([NOVO('100401-1', 'PADRAO')], true);
-    expect(await militar('100401-1')).toMatchObject({ motorista: false, cnh: [], voluntario_jes: false });
+    expect(await militar('100401-1')).toMatchObject({ motorista: false, cnh: [], voluntario_pjes: false });
     expect(await rastreio('100401-1')).toEqual([expect.objectContaining({ jornada: 'pronto', equipe: null, situacao: 'Ativa', quadro: 'QBMG' })]);
   });
 
@@ -341,13 +341,13 @@ describe('os dados da escala, o quadro e a situação na planilha do Pecúlio (T
     expect((await rastreio('100402-2')).at(-1)).toMatchObject({ jornada: 'adm', equipe: 'ADM' });
   });
 
-  it('MOTORISTA e VOLUNTÁRIO JES: SIM, S, X, 1 / NÃO, NAO, N, 0; outra coisa é ignorada', async () => {
+  it('MOTORISTA e VOLUNTÁRIO PJES: SIM, S, X, 1 / NÃO, NAO, N, 0; outra coisa é ignorada', async () => {
     const previa = await importar([
-      { 'MATRÍCULA': '100401-1', 'MOTORISTA': 'x', 'VOLUNTÁRIO JES': '1' },
-      { 'MATRÍCULA': '100402-2', 'MOTORISTA': 'nao', 'VOLUNTÁRIO JES': 'talvez' },
+      { 'MATRÍCULA': '100401-1', 'MOTORISTA': 'x', 'VOLUNTÁRIO PJES': '1' },
+      { 'MATRÍCULA': '100402-2', 'MOTORISTA': 'nao', 'VOLUNTÁRIO PJES': 'talvez' },
     ], true);
-    expect(previa.ignoradas).toEqual([expect.objectContaining({ chave: '100402-2', coluna: 'VOLUNTÁRIO JES', motivo: 'Use SIM ou NÃO.' })]);
-    expect(await militar('100401-1')).toMatchObject({ motorista: true, voluntario_jes: true });
+    expect(previa.ignoradas).toEqual([expect.objectContaining({ chave: '100402-2', coluna: 'VOLUNTÁRIO PJES', motivo: 'Use SIM ou NÃO.' })]);
+    expect(await militar('100401-1')).toMatchObject({ motorista: true, voluntario_pjes: true });
     expect(await militar('100402-2')).toMatchObject({ motorista: false });
   });
 
@@ -412,13 +412,13 @@ describe('os dados da escala, o quadro e a situação na planilha do Pecúlio (T
     expect(r[1]).toMatchObject({ situacao: 'Reserva', equipe: 'Alfa', jornada: 'pronto', quadro: 'QBMG', desde: hoje, ate: null });
   });
 
-  it('a planilha de 20 colunas de antes desta entrega importa sem tocar em equipe, jornada, motorista, CNH e voluntário JES (Review Focus 1)', async () => {
+  it('a planilha de 20 colunas de antes desta entrega importa sem tocar em equipe, jornada, motorista, CNH e voluntário PJES (Review Focus 1)', async () => {
     const antes = await militar('100405-5');
     const periodos = await rastreio('100405-5');
-    await api.banco.query("update militar set motorista = true, cnh = '{D}', voluntario_jes = true where matricula = '100405-5'");
+    await api.banco.query("update militar set motorista = true, cnh = '{D}', voluntario_pjes = true where matricula = '100405-5'");
     const previa = await importar([{ 'MATRÍCULA': '100405-5', 'POSTO/GRAD': 'SD', 'NOME COMPLETO': 'Quatro de Tal Novo', 'NOME DE GUERRA': 'QUATRO', 'LOTAÇÃO': '1ª SB' }], true, CAB_DE_20);
     expect(previa.alterados[0].mudancas).toEqual(['nome completo: QUATRO de Tal → Quatro de Tal Novo']);
-    expect(await militar('100405-5')).toMatchObject({ motorista: true, cnh: ['D'], voluntario_jes: true, nome_completo: 'Quatro de Tal Novo' });
+    expect(await militar('100405-5')).toMatchObject({ motorista: true, cnh: ['D'], voluntario_pjes: true, nome_completo: 'Quatro de Tal Novo' });
     expect(await rastreio('100405-5')).toEqual(periodos);
     void antes;
   });
@@ -450,7 +450,7 @@ describe('os dados da escala, o quadro e a situação na planilha do Pecúlio (T
   });
 
   it('importar duas vezes a mesma planilha completa: na segunda, tudo cai em iguais e nenhum período novo é aberto', async () => {
-    const linha = NOVO('100410-0', 'COMPLETO', { 'QUADRO': 'QBMG', 'SITUAÇÃO': 'Ativa', 'JORNADA': 'PRONTO', 'EQUIPE': 'ALFA', 'MOTORISTA': 'SIM', 'CNH': 'D', 'VOLUNTÁRIO JES': 'NÃO' });
+    const linha = NOVO('100410-0', 'COMPLETO', { 'QUADRO': 'QBMG', 'SITUAÇÃO': 'Ativa', 'JORNADA': 'PRONTO', 'EQUIPE': 'ALFA', 'MOTORISTA': 'SIM', 'CNH': 'D', 'VOLUNTÁRIO PJES': 'NÃO' });
     await importar([linha], true);
     const periodos = await rastreio('100410-0');
     expect(await importar([linha])).toMatchObject({ novos: [], alterados: [], iguais: 1, ignoradas: [] });
@@ -509,5 +509,14 @@ describe('a coluna opcional E-MAIL PESSOAL (item 23 da 6.18)', () => {
       { linha: 3, chave: '100393-3', coluna: 'E-MAIL PESSOAL', motivo: 'Este é um e-mail institucional: use outro, pessoal.' },
     ]));
     expect(previa.novos.map((n: { chave: string }) => n.chave)).toEqual(expect.arrayContaining(['100392-2', '100393-3']));
+  });
+});
+
+// 6.105: a planilha é contrato: o cabeçalho é VOLUNTÁRIO PJES, e o antigo não é aceito (quem envia se adapta)
+describe('o cabeçalho antigo do voluntário (6.105)', () => {
+  it('a coluna VOLUNTÁRIO JES não é reconhecida', async () => {
+    const cab = CAB.map((c) => (c === 'VOLUNTÁRIO PJES' ? 'VOLUNTÁRIO JES' : c));
+    await importar([NOVO('100488-8', 'CABANTIGO', { 'VOLUNTÁRIO JES': 'SIM' })], true, cab);
+    expect(await militar('100488-8')).toMatchObject({ nome_guerra: 'CABANTIGO', voluntario_pjes: false });
   });
 });

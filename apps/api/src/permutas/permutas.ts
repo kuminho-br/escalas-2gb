@@ -46,10 +46,10 @@ async function carregar(c: Consulta, ids: string[], travar: boolean): Promise<Ma
 const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/.$/, '');
 const horas = (minutos: number) => `${minutos / 60} h`.replace('.', ',');
 
-/** A frase da recusa: nomeia o militar e a regra (o voluntário JES, a uma diária por dia, o choque, o afastamento). */
+/** A frase da recusa: nomeia o militar e a regra (o voluntário PJES, a uma diária por dia, o choque, o afastamento). */
 function fraseDaRecusa(verbo: string, nome: string, servico: string, motivo: string): string {
   const inicio = `Não dá para ${verbo}: ${nome}`;
-  if (motivo === 'Não é voluntário JES') return `${inicio} não tem o cadastro de voluntário JES, que o serviço ${servico} exige.`;
+  if (motivo === 'Não é voluntário PJES') return `${inicio} não tem o cadastro de voluntário PJES, que o serviço ${servico} exige.`;
   if (motivo === 'Afastado') return `${inicio} está afastado nesse dia.`;
   if (motivo === JA_ESCALADO) return `${inicio} já está escalado nesse horário.`;
   return `${inicio} não pode assumir o serviço: ${minuscula(motivo)}.`;
@@ -481,7 +481,7 @@ export async function comoMinha(c: Consulta, permutas: Permuta[], militarId: str
 
 /**
  * As opções de troca de um serviço para a Grade (6.85.1): cada serviço do mês na unidade, menos o escolhido, com o motivo de quem não pode (`null` pode). Só os motivos baratos (militar, duração, serviço e função
- * conforme os parâmetros, permuta e acúmulo); choque, voluntário JES e afastamento ficam na conferência da janela. Não trava nada. O serviço escolhido que não pode entrar em permuta
+ * conforme os parâmetros, permuta e acúmulo); choque, voluntário PJES e afastamento ficam na conferência da janela. Não trava nada. O serviço escolhido que não pode entrar em permuta
  * (Expediente sem escala, já numa permuta, com acúmulo) é recusa, com o motivo.
  */
 export async function opcoesDaPermuta(c: Consulta, alocacaoId: string): Promise<OpcoesDaPermuta> {

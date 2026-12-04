@@ -36,7 +36,7 @@ afterAll(async () => {
 
 describe('lotar um militar em qualquer unidade', () => {
   const novo = (matricula: string, nomeGuerra: string) => ({
-    matricula, postoGradId: postoSd, nomeCompleto: `${nomeGuerra} de Tal`, nomeGuerra, antiguidade: 7000 + Number(matricula.slice(3, 6)), motorista: false, cnh: [], voluntarioJes: false,
+    matricula, postoGradId: postoSd, nomeCompleto: `${nomeGuerra} de Tal`, nomeGuerra, antiguidade: 7000 + Number(matricula.slice(3, 6)), motorista: false, cnh: [], voluntarioPjes: false,
     lotacao: { equipeId: null, jornada: 'pronto', desde: `${mes}-01` },
   });
 

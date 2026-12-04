@@ -1,5 +1,5 @@
 // O mapa do lote (6.84): para um serviço e um turno escolhidos na Grade geral, o estado de cada célula (militar e dia) no mês. Livre ou travada, com o motivo. A trava é só do lote:
-// todo motivo que a elegibilidade dá (afastado, choque, CNH, voluntário JES, voluntariado, a emenda do PJES, a cota) trava a célula, e o painel do dia continua sem bloquear nada.
+// todo motivo que a elegibilidade dá (afastado, choque, CNH, voluntário PJES, voluntariado, a emenda do PJES, a cota) trava a célula, e o painel do dia continua sem bloquear nada.
 import { mesParaData, type MapaDoLote } from 'contratos';
 import { diasDoMes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';

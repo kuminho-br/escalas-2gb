@@ -94,11 +94,11 @@ describe('a função e o abono na ficha', () => {
 
   it('quem não tem nível recebe 403 e nada é gravado; o auxiliar da seção grava (a hierarquia dá o Pecúlio dela, 6.93.1)', async () => {
     const f = await nova('Motorista da seção');
-    for (const corpo of [{ funcaoMilitarId: f }, { abonoPermanencia: true }, { funcaoMilitarId: f, voluntarioJes: true }]) {
+    for (const corpo of [{ funcaoMilitarId: f }, { abonoPermanencia: true }, { funcaoMilitarId: f, voluntarioPjes: true }]) {
       const r = await editar(alvo, corpo, 'semPapel');
       expect(r.status, JSON.stringify(corpo)).toBe(403);
     }
-    expect(await ficha(alvo)).toMatchObject({ funcaoMilitarId: null, abonoPermanencia: false, voluntarioJes: false });
+    expect(await ficha(alvo)).toMatchObject({ funcaoMilitarId: null, abonoPermanencia: false, voluntarioPjes: false });
     expect((await editar(alvo, { funcaoMilitarId: f, abonoPermanencia: true }, 'escalante')).status).toBe(200);
     await api.banco.query('update militar set funcao_militar_id = null, abono_permanencia = false where id = $1', [alvo]);
   });

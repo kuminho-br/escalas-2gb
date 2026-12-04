@@ -123,7 +123,7 @@ export const NovoMilitar = z.object({
   antiguidade: Antiguidade,
   motorista: z.boolean(),
   cnh: CnhSemRepetir,
-  voluntarioJes: z.boolean(),
+  voluntarioPjes: z.boolean(),
   lotacao: z.object({ equipeId: Id.nullable(), jornada: Jornada, desde: Data }),
 });
 export type NovoMilitar = z.infer<typeof NovoMilitar>;
@@ -145,7 +145,7 @@ export const EdicaoMilitar = z.object({
   antiguidade: Antiguidade.optional(),
   motorista: z.boolean().optional(),
   cnh: CnhSemRepetir.optional(),
-  voluntarioJes: z.boolean().optional(),
+  voluntarioPjes: z.boolean().optional(),
   // a função (do catálogo; null limpa) e o abono de permanência são do Pecúlio, como o e-mail
   funcaoMilitarId: Id.nullable().optional(),
   abonoPermanencia: z.boolean().optional(),
@@ -212,7 +212,7 @@ export type LinhaMilitar = {
   jornada: 'pronto' | 'adm' | null;
   /** Categoria mais alta da carteira, se está no quadro de motoristas. */
   motorista: string | null;
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   ativo: boolean;
   situacao: string;
   pendencias: string[];
@@ -282,7 +282,7 @@ export type FichaMilitar = LinhaMilitar & {
   cnhPorHierarquia: string[];
   /**
    * O que quem pede pode editar: `peculio` (identificação, dados pessoais, contato, comportamento, afastamentos e a lotação) é de quem cuida do Pecúlio do militar (a competência
-   * Pecúlio, 6.93); `escala` (as habilitações: motorista e CNH) é de quem tem papel na lotação ou acima. Equipe, jornada e voluntário JES são do Pecúlio (6.32).
+   * Pecúlio, 6.93); `escala` (as habilitações: motorista e CNH) é de quem tem papel na lotação ou acima. Equipe, jornada e voluntário PJES são do Pecúlio (6.32).
    */
   podeEditar: { peculio: boolean; escala: boolean };
   /** Os períodos de lotação + equipe + jornada, do mais novo para o mais velho. */

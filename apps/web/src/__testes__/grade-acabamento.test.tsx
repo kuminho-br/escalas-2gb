@@ -31,7 +31,7 @@ const GRADE: GradeDoMes = {
   ],
 };
 const FICHA = (id: string, nomeGuerra: string, matricula: string): FichaMilitar => ({
-  id, matricula, posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra, equipe: 'Alfa', jornada: 'pronto', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [],
+  id, matricula, posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra, equipe: 'Alfa', jornada: 'pronto', motorista: null, voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [],
   podeEditar: { peculio: true, escala: true },
   postoGradId: 'p-sd', veDadosRestritos: false, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true },
   nomeCompleto: `Fulano ${nomeGuerra}`, sexo: 'M', nascimento: null, telefone: null, email: null, comportamento: null, comportamentoBoletim: null, antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false,
@@ -40,7 +40,7 @@ const FICHA = (id: string, nomeGuerra: string, matricula: string): FichaMilitar 
 });
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: DIA, afastamento: null, disponibilidade: [], choques: ['Choque de horário: Pronto A (08h–20h) com JES A (08h–20h)'], opcoes: [],
   servicos: [{ alocacaoId: 'a-1', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],
 };

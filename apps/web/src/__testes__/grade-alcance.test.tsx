@@ -24,7 +24,7 @@ const GRADE: GradeDoMes = {
 };
 const ZULU = linha('ZULU', '100099-9', { foraDoVinculo: DIAS.map((d) => d.data), dias: { [dia(7)]: [DE_FORA] } });
 const PAINEL: PainelDoDia = {
-  semLancar: 'Fora do período em que este militar está nesta unidade.', militar: { militarId: 'm-ZULU', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', cnh: [], voluntarioJes: false },
+  semLancar: 'Fora do período em que este militar está nesta unidade.', militar: { militarId: 'm-ZULU', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: dia(7), unidadeDeOrigem: '2ª SB / 2º GB', afastamento: null, disponibilidade: [], servicos: [], choques: [], opcoes: [],
 };
 const ROTA_BUSCA = `GET /api/unidades/u-1sb/grade/${MES}/busca`;

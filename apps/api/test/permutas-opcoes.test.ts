@@ -60,7 +60,7 @@ beforeAll(async () => {
   const alfa = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   for (const [k, n] of ['A', 'B', 'C', 'D', 'E'].entries()) {
-    militar[n] = await inserir(api.banco, 'militar', { matricula: `10098${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_jes: true });
+    militar[n] = await inserir(api.banco, 'militar', { matricula: `10098${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_pjes: true });
     await inserir(api.banco, 'rastreio', { militar_id: militar[n], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
   }
 });
