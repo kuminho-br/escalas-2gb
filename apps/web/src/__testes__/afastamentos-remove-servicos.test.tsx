@@ -1,0 +1,159 @@
+import type { FichaMilitar, ServicoQueSai } from 'contratos';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
+
+// 6.107: a janela do afastamento mostra os serviços que saem. Ficha fictícia (D7), hoje 07/12/2026.
+fixarHoje('2026-12-07');
+
+const FICHA: FichaMilitar = {
+  id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
+  voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [],
+  podeEditar: { peculio: true, escala: true },
+  postoGradId: 'p-sd', veDadosRestritos: false, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'Fulano de Teste', sexo: 'M', nascimento: { dia: 1, mes: 1 }, telefone: null, email: null, comportamento: null, comportamentoBoletim: null, antiguidade: null, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [],
+  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
+  afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't-ferias', inicio: '2026-12-05', fim: '2026-12-10', motivo: null, boletim: null }],
+};
+
+const sai = (data: string, servico: string, turno: string): ServicoQueSai => ({ alocacaoId: `${data}-${servico}-${turno}`, data, servico, turno, unidade: '1ª SB', escalaId: 'e1', estado: 'publicada' });
+const LISTA = 'GET /api/militares/m1/afastamentos/servicos';
+
+/** Os serviços que a API diz que saem, escolhidos pelo período pedido (a query conta aqui, ao contrário do `simularApi`). */
+function api(porPeriodo: Record<string, ServicoQueSai[]> = {}, extra: Parameters<typeof simularApi>[0] = {}) {
+  const f = simularApi({
+    '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+    'GET /api/militares/m1': { status: 200, corpo: FICHA },
+    'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [{ id: 't-ferias', nome: 'Férias', ativo: true }] },
+    [LISTA]: { status: 200, corpo: [] },
+    'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a2', removidos: [] } },
+    'PATCH /api/afastamentos/a1': { status: 200, corpo: { id: 'a1', removidos: [] } },
+    ...extra,
+  });
+  const padrao = f.getMockImplementation()!;
+  f.mockImplementation(async (entrada, init) => {
+    const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+    if (url.pathname === '/api/militares/m1/afastamentos/servicos') {
+      const corpo = porPeriodo[`${url.searchParams.get('inicio')}..${url.searchParams.get('fim')}`] ?? [];
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return padrao(entrada, init);
+  });
+  return f;
+}
+const pedidos = (f: ReturnType<typeof api>) => f.mock.calls.map(([e]) => new URL(typeof e === 'string' ? e : e instanceof URL ? e.href : e.url, 'http://localhost')).filter((u) => u.pathname === '/api/militares/m1/afastamentos/servicos').map((u) => `${u.searchParams.get('inicio')}..${u.searchParams.get('fim')}`);
+const datas = (inicio: string, fim: string) => {
+  fireEvent.change(screen.getByLabelText('Início'), { target: { value: inicio } });
+  fireEvent.change(screen.getByLabelText('Fim'), { target: { value: fim } });
+};
+const novo = async () => {
+  abrir('/militares/m1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
+  await screen.findByRole('option', { name: 'Férias' });
+};
+const alterar = async () => {
+  abrir('/militares/m1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Alterar o afastamento Férias de 05/12/2026 a 10/12/2026' }));
+  await screen.findByRole('option', { name: 'Férias' });
+};
+const PASSOU = 'Os dias e turnos que já começaram ficam como estão; o escalante decide.';
+
+describe('a janela do afastamento mostra os serviços que saem (6.107)', () => {
+  it('com serviços no período, lista por dia, diz que serão removidos e o botão é "Lançar e remover"', async () => {
+    const f = api({ '2026-12-15..2026-12-20': [sai('2026-12-15', 'Pronto', 'A'), sai('2026-12-15', 'Pronto', 'B'), sai('2026-12-19', 'Saldo', 'C')] });
+    await novo();
+    datas('2026-12-15', '2026-12-20');
+    const aviso = await screen.findByRole('group', { name: 'Estes serviços serão removidos:' });
+    expect(within(aviso).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['15/12 Pronto A e B', '19/12 Saldo C']);
+    expect(screen.queryByText(PASSOU)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Lançar e remover' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/militares/m1/afastamentos')).toEqual({ tipoAfastamentoId: 't-ferias', inicio: '2026-12-15', fim: '2026-12-20' }));
+  });
+
+  it('sem serviço no período, não há lista e o botão é "Lançar"', async () => {
+    const f = api();
+    await novo();
+    datas('2026-12-15', '2026-12-20');
+    await waitFor(() => expect(pedidos(f)).toContain('2026-12-15..2026-12-20'));
+    const botao = await screen.findByRole('button', { name: 'Lançar' });
+    await waitFor(() => expect(botao).toBeEnabled());
+    expect(screen.queryByRole('group', { name: 'Estes serviços serão removidos:' })).toBeNull();
+  });
+
+  it('com dias que já passaram, diz que eles ficam, e a lista pede o período inteiro (a API só devolve de hoje em diante)', async () => {
+    api({ '2026-12-05..2026-12-12': [sai('2026-12-09', 'Pronto', 'A')] });
+    await novo();
+    datas('2026-12-05', '2026-12-12');
+    expect(await screen.findByText(PASSOU)).toBeInTheDocument();
+    const aviso = await screen.findByRole('group', { name: 'Estes serviços serão removidos:' });
+    expect(within(aviso).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['09/12 Pronto A']);
+  });
+
+  it('o período que começa hoje também avisa: o turno de hoje que já começou fica', async () => {
+    const f = api();
+    await novo();
+    datas('2026-12-07', '2026-12-12');
+    await waitFor(() => expect(pedidos(f)).toContain('2026-12-07..2026-12-12'));
+    expect(screen.getByText(PASSOU)).toBeInTheDocument();
+  });
+
+  it('o período incompleto ou ao contrário não pede a lista', async () => {
+    const f = api();
+    await novo();
+    fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2026-12-15' } });
+    datas('2026-12-20', '2026-12-18');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(pedidos(f)).toEqual([]);
+  });
+
+  it('ao estender, a lista traz só os dias novos (os dois lados) e o botão grava a alteração', async () => {
+    const f = api({ '2026-12-11..2026-12-15': [sai('2026-12-12', 'Pronto', 'A')] });
+    await alterar();
+    expect(screen.getByLabelText('Início')).toHaveValue('2026-12-05');
+    datas('2026-12-05', '2026-12-15');
+    const aviso = await screen.findByRole('group', { name: 'Estes serviços serão removidos:' });
+    expect(within(aviso).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['12/12 Pronto A']);
+    expect(pedidos(f)).toEqual(['2026-12-11..2026-12-15']);
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar e remover' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/afastamentos/a1')).toEqual({ fim: '2026-12-15' }));
+  });
+
+  it('ao encurtar, nada é pedido nem listado, e o botão é "Salvar"', async () => {
+    const f = api();
+    await alterar();
+    datas('2026-12-06', '2026-12-09');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(pedidos(f)).toEqual([]);
+    expect(screen.queryByRole('group', { name: 'Estes serviços serão removidos:' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/afastamentos/a1')).toEqual({ inicio: '2026-12-06', fim: '2026-12-09' }));
+  });
+
+  it('se a conferência falha, a janela diz e não grava; "Tentar de novo" confere outra vez', async () => {
+    const f = api();
+    const padrao = f.getMockImplementation()!;
+    let falha = true;
+    f.mockImplementation(async (entrada, init) => {
+      const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+      if (falha && url.pathname === '/api/militares/m1/afastamentos/servicos') return new Response(JSON.stringify({ erro: 'Fora do ar.' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+      return padrao(entrada, init);
+    });
+    await novo();
+    datas('2026-12-15', '2026-12-20');
+    expect(await screen.findByText('Não deu para conferir os serviços do período.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lançar' })).toBeDisabled();
+    falha = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lançar' })).toBeEnabled());
+    expect(chamadasA(f, 'POST /api/militares/m1/afastamentos')).toBe(0);
+  });
+
+  it('depois de gravar, diz quantos serviços saíram', async () => {
+    api({ '2026-12-15..2026-12-20': [sai('2026-12-15', 'Pronto', 'A')] }, { 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a2', removidos: [sai('2026-12-15', 'Pronto', 'A')] } } });
+    await novo();
+    datas('2026-12-15', '2026-12-20');
+    await userEvent.click(await screen.findByRole('button', { name: 'Lançar e remover' }));
+    expect(await screen.findByText('Afastamento lançado. 1 serviço removido.')).toBeInTheDocument();
+  });
+});

@@ -12,6 +12,7 @@ import {
   type Assunto,
   NovoAfastamento,
   NovoMilitar,
+  PeriodoDoAfastamento,
   type Comportamento,
   type Equipe,
   type FichaMilitar,
@@ -28,6 +29,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { removerServicosDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
 import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
 import { cancelarPeriodo, editarPeriodo, periodosQueQuemPedePodeMexer } from './mudanca-do-rastreio.ts';
@@ -789,6 +791,18 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     }
   });
 
+  /** 6.107: o que sairia se o afastamento fosse lançado no período, para a janela mostrar antes de gravar. A porta é a do lançar. */
+  r.get('/militares/:id/afastamentos/servicos', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
+    if (negado) return negado;
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
+    if (naoEDono) return naoEDono;
+    const periodo = PeriodoDoAfastamento.safeParse({ inicio: c.req.query('inicio'), fim: c.req.query('fim') });
+    if (!periodo.success) return c.json({ erro: 'Confira o período do afastamento.' }, 400);
+    return c.json(await servicosNoAfastamento(dep.banco, id, periodo.data.inicio, periodo.data.fim));
+  });
+
   r.post('/militares/:id/afastamentos', async (c) => {
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
@@ -801,12 +815,14 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const tipoRuim = await conferirTipo(c, d.tipoAfastamentoId);
     if (tipoRuim) return tipoRuim;
     try {
-      const novo = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) =>
-        (await tx.query<{ id: string }>(
+      // 6.107: o lançamento e a saída dos serviços do período são uma coisa só
+      const novo = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        const criado = (await tx.query<{ id: string }>(
           'insert into afastamento (militar_id, tipo_afastamento_id, inicio, fim, motivo, boletim) values ($1, $2, $3, $4, $5, $6) returning id',
           [id, d.tipoAfastamentoId, d.inicio, d.fim, d.motivo ?? null, d.boletim ?? null],
-        )).rows[0]!,
-      );
+        )).rows[0]!;
+        return { ...criado, removidos: await removerServicosDoAfastamento(tx, id, d.inicio, d.fim, c.get('usuarioId'), d.tipoAfastamentoId) };
+      });
       return c.json(novo, 201);
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
@@ -817,7 +833,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'afastamento', id, NA_FICHA);
     if (negado) return negado;
-    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, await militarDoAfastamento(dep.banco, id));
+    const militarId = await militarDoAfastamento(dep.banco, id);
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, militarId);
     if (naoEDono) return naoEDono;
     const corpo = await lerCorpo(c, EdicaoAfastamento);
     if (!corpo.ok) return corpo.resposta;
@@ -839,10 +856,12 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       if (tipoRuim) return tipoRuim;
     }
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
-        tx.query('update afastamento set tipo_afastamento_id = $2, inicio = $3, fim = $4, motivo = $5, boletim = $6 where id = $1', [id, novo.tipo, novo.inicio, novo.fim, novo.motivo, novo.boletim]),
-      );
-      return c.json({ id, tipoAfastamentoId: novo.tipo, inicio: novo.inicio, fim: novo.fim, motivo: novo.motivo, boletim: novo.boletim });
+      const removidos = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await tx.query('update afastamento set tipo_afastamento_id = $2, inicio = $3, fim = $4, motivo = $5, boletim = $6 where id = $1', [id, novo.tipo, novo.inicio, novo.fim, novo.motivo, novo.boletim]);
+        // 6.107: só os dias que o período ganhou; encurtar não devolve
+        return removerServicosDoAfastamento(tx, militarId, novo.inicio, novo.fim, c.get('usuarioId'), novo.tipo, { inicio: atual.inicio, fim: atual.fim });
+      });
+      return c.json({ id, tipoAfastamentoId: novo.tipo, inicio: novo.inicio, fim: novo.fim, motivo: novo.motivo, boletim: novo.boletim, removidos });
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }

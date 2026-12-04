@@ -31,6 +31,14 @@ function atualizarQuemDependeDaEscala(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['registro-do-passado'] });
 }
 
+/** 6.107: o afastamento tirou serviços: as telas de escala, as cotas e as missões buscam de novo. */
+export function atualizarDepoisDaRemocao(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+  void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
+  void queryClient.invalidateQueries({ queryKey: ['missoes'] });
+  atualizarQuemDependeDaEscala(queryClient);
+}
+
 let gravacoes = 0;
 /** Quantas gravações desta tela já deram certo (sobe a cada uma): o aviso "ficou em retificação" só vale quando uma gravação feita aqui acendeu a etiqueta, e não quando outra pessoa mexeu e a escala foi lida de novo. */
 export const gravacoesDaTela = () => gravacoes;

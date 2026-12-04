@@ -1,17 +1,36 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FichaMilitar } from 'contratos';
+import type { EdicaoAfastamento, FichaMilitar, ServicoQueSai } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaCatalogo } from '@/api/configuracoes';
 import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
-import { apagarAfastamento, atualizarMilitares, criarAfastamento } from '@/api/militares';
+import { atualizarDepoisDaRemocao } from '@/api/escala-do-mes';
+import { apagarAfastamento, atualizarMilitares, consultaServicosDoAfastamento, criarAfastamento, editarAfastamento } from '@/api/militares';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
+import { diasNovos } from '@/lib/afastamentos';
+import { hoje } from '@/lib/meses';
+import { useAtrasado } from '@/lib/useAtrasado';
 import { avisoDaLista, DonoDoBloco, dataBr, Secao } from './Secao';
+import { ServicosQueSaem } from './ServicosQueSaem';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { useAviso } from '@/componentes/resposta/useAviso';
+
+type Afastamento = FichaMilitar['afastamentos'][number];
+
+/** O que a alteração manda: só o que mudou (o motivo e o boletim apagados vão como `null`). */
+function oQueMudou(a: Afastamento, d: { tipo: string; inicio: string; fim: string; motivo: string; boletim: string }): EdicaoAfastamento {
+  const texto = (v: string) => v.trim() || null;
+  return {
+    ...(d.tipo !== a.tipoAfastamentoId ? { tipoAfastamentoId: d.tipo } : {}),
+    ...(d.inicio !== a.inicio ? { inicio: d.inicio } : {}),
+    ...(d.fim !== a.fim ? { fim: d.fim } : {}),
+    ...(texto(d.motivo) !== (a.motivo ?? null) ? { motivo: texto(d.motivo) } : {}),
+    ...(texto(d.boletim) !== (a.boletim ?? null) ? { boletim: texto(d.boletim) } : {}),
+  };
+}
 
 export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
   const queryClient = useQueryClient();
@@ -31,12 +50,45 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
   const [motivo, setMotivo] = useState('');
   const [boletim, setBoletim] = useState('');
   const [erro, setErro] = useState<string | null>(null);
-  const tipoEscolhido = tipo || ativos[0]?.id || '';
-  // o formulário aberto com uma data digitada é alteração pendente: trocar de ficha pergunta antes
-  usePendencia('afastamento', aberto && Boolean(inicio || fim || motivo || boletim));
+  // 6.107: o afastamento que se está alterando (nulo: um novo)
+  const [alterando, setAlterando] = useState<Afastamento | null>(null);
+  const tipoEscolhido = tipo || alterando?.tipoAfastamentoId || ativos[0]?.id || '';
+  // o tipo desativado continua na lista do afastamento que já o usa
+  const opcoes = alterando && !ativos.some((t) => t.id === alterando.tipoAfastamentoId) ? [{ id: alterando.tipoAfastamentoId, nome: alterando.tipo }, ...ativos] : ativos;
+  const mudancas = alterando ? oQueMudou(alterando, { tipo: tipoEscolhido, inicio, fim, motivo, boletim }) : null;
+  // o formulário aberto com uma data digitada (ou o alterado com uma mudança) é alteração pendente: trocar de ficha pergunta antes
+  usePendencia('afastamento', aberto && (mudancas ? Object.keys(mudancas).length > 0 : Boolean(inicio || fim || motivo || boletim)));
+
+  // 6.107: com o período completo, a janela pergunta o que sai antes de gravar (ao alterar, só pelos dias que o período ganha); o atraso é o de quem digita a data
+  const completo = Boolean(inicio && fim && fim >= inicio);
+  const periodos = !aberto || !completo ? [] : alterando ? diasNovos(alterando, { inicio, fim }) : [{ inicio, fim }];
+  const chave = periodos.map((p) => `${p.inicio}..${p.fim}`).join('|');
+  const chaveParada = useAtrasado(chave, 400);
+  const parados = chaveParada ? chaveParada.split('|').map((x) => ({ inicio: x.slice(0, 10), fim: x.slice(12) })) : [];
+  const conferencia = useQuery({ ...consultaServicosDoAfastamento(ficha.id, parados), enabled: parados.length > 0 });
+  const conferindo = periodos.length > 0 && (chave !== chaveParada || conferencia.isFetching || conferencia.isPending);
+  const falhou = periodos.length > 0 && !conferindo && conferencia.isError;
+  const saem: ServicoQueSai[] = periodos.length > 0 && !conferindo && !falhou ? (conferencia.data ?? []) : [];
+  // o que já começou fica: os dias passados e, se o período pega hoje, o turno de hoje que já começou
+  const passou = periodos.some((p) => p.inicio <= hoje());
+
+  function abrirNovo() {
+    fechar();
+    setAberto(true);
+  }
+  function alterar(a: Afastamento) {
+    fechar();
+    setAlterando(a);
+    setInicio(a.inicio);
+    setFim(a.fim);
+    setMotivo(a.motivo ?? '');
+    setBoletim(a.boletim ?? '');
+    setAberto(true);
+  }
 
   function fechar() {
     setAberto(false);
+    setAlterando(null);
     setTipo('');
     setInicio('');
     setFim('');
@@ -49,17 +101,23 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
   const incluir = travar(gravar);
   async function gravar() {
     setErro(null);
+    if (mudancas && !Object.keys(mudancas).length) return fechar();
     try {
-      // o motivo e o boletim só vão quando preenchidos
-      await criarAfastamento(ficha.id, { tipoAfastamentoId: tipoEscolhido, inicio, fim, ...(motivo.trim() ? { motivo: motivo.trim() } : {}), ...(boletim.trim() ? { boletim: boletim.trim() } : {}) });
+      const r = alterando
+        ? await editarAfastamento(alterando.id, mudancas!)
+        // o motivo e o boletim só vão quando preenchidos
+        : await criarAfastamento(ficha.id, { tipoAfastamentoId: tipoEscolhido, inicio, fim, ...(motivo.trim() ? { motivo: motivo.trim() } : {}), ...(boletim.trim() ? { boletim: boletim.trim() } : {}) });
       atualizarMilitares(queryClient, ficha.id);
+      const n = r.removidos.length;
+      if (n) atualizarDepoisDaRemocao(queryClient);
+      avisar({ texto: `${alterando ? 'Afastamento alterado.' : 'Afastamento lançado.'}${n ? ` ${n === 1 ? '1 serviço removido' : `${n} serviços removidos`}.` : ''}` });
       fechar();
     } catch (err) {
       setErro(mensagemDe(err));
     }
   }
 
-  async function apagar(a: FichaMilitar['afastamentos'][number]) {
+  async function apagar(a: Afastamento) {
     if (!(await confirmar({ titulo: 'Remover o afastamento?', texto: `${a.tipo}, de ${dataBr(a.inicio)} a ${dataBr(a.fim)}.`, verbo: 'Remover', perigoso: true }))) return;
     try {
       await apagarAfastamento(a.id);
@@ -78,7 +136,12 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
           <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
             <span className="font-medium">{a.tipo}</span>
             <span className="text-apagado">de {dataBr(a.inicio)} a {dataBr(a.fim)}</span>
-            {peculio && <Button size="xs" variant="discreto" className="ml-auto" onClick={() => void apagar(a)}>Remover</Button>}
+            {peculio && (
+              <span className="ml-auto flex gap-1">
+                <Button size="xs" variant="discreto" aria-label={`Alterar o afastamento ${a.tipo} de ${dataBr(a.inicio)} a ${dataBr(a.fim)}`} onClick={() => alterar(a)}>Alterar</Button>
+                <Button size="xs" variant="discreto" onClick={() => void apagar(a)}>Remover</Button>
+              </span>
+            )}
             {a.motivo && <span className="basis-full text-xs text-apagado">{`Motivo: ${a.motivo}`}</span>}
             {a.boletim && <span className="basis-full text-xs text-apagado">{`Boletim: ${a.boletim}`}</span>}
           </li>
@@ -88,7 +151,7 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
       {erro && <p role="alert" className="mb-3 text-sm text-alerta">{erro}</p>}
       {peculio && !aberto && (
         <div>
-          <Button type="button" variant="secundario" onClick={() => setAberto(true)}>Incluir afastamento</Button>
+          <Button type="button" variant="secundario" onClick={abrirNovo}>Incluir afastamento</Button>
         </div>
       )}
       {peculio && aberto && (
@@ -96,7 +159,7 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
           <div className="grid gap-1.5 sm:max-w-xs">
             <Label htmlFor="af-tipo">Tipo de afastamento</Label>
             <Selecao id="af-tipo" value={tipoEscolhido} onChange={(e) => setTipo(e.target.value)} aria-invalid={tiposNaoCarregaram || undefined} aria-describedby={tiposNaoCarregaram ? 'af-tipo-erro' : undefined}>
-              {ativos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              {opcoes.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </Selecao>
             {avisoDosTipos && <p id="af-tipo-erro" className="text-apoio text-alerta">{avisoDosTipos}</p>}
           </div>
@@ -119,8 +182,9 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
             <Label htmlFor="af-boletim">Boletim do afastamento</Label>
             <Input id="af-boletim" maxLength={60} value={boletim} placeholder="Opcional" onChange={(e) => setBoletim(e.target.value)} />
           </div>
+          <ServicosQueSaem conferindo={conferindo} falhou={falhou} servicos={saem} passou={passou} aoTentar={() => void conferencia.refetch()} />
           <div className="flex gap-2">
-            <Button type="submit" disabled={!tipoEscolhido || salvando}>Salvar</Button>
+            <Button type="submit" disabled={!tipoEscolhido || salvando || conferindo || falhou}>{alterando ? (saem.length ? 'Salvar e remover' : 'Salvar') : saem.length ? 'Lançar e remover' : 'Lançar'}</Button>
             <Button type="button" variant="discreto" onClick={fechar}>Cancelar</Button>
           </div>
         </form>
