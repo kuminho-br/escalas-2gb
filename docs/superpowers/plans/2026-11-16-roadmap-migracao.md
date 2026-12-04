@@ -36,8 +36,8 @@
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
-| 8. Primeiro mês real | Distribuições automáticas, documento, Escala por militar e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento** (o piloto de dezembro) |
-| 9. Operação diária | Efetivo por dia na operação, permutas, escala executada | Escalantes | planejada |
+| 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento** (o piloto de dezembro) |
+| 9. Operação diária | Efetivo por dia na operação, permutas (com a linha do tempo, o comparativo e a busca de quem troca), escala executada | Escalantes | planejada |
 | 10. Regras novas | Regras validadas no laboratório e a tela de Ajuda | Escalantes | planejada |
 | 11. Institucionalização | Níveis acima do GB, Histórico, servidor do Estado | Corporação | planejada |
 
@@ -197,7 +197,7 @@ Design: `docs/superpowers/specs/2026-11-25-fase7-visualizacao-de-escalas-design.
 | 4 | Montagem: o estado da escala, "Lançar prévia", "Publicar", "Republicar", o motivo do passado, as alterações no passado | mesclada (#253) |
 | 5 | Módulo Visualização: Minha escala e Escalas, com o estado | mesclada (#255) |
 
-Planos: `docs/superpowers/plans/2026-11-25-fase7-1-…` a `fase7-5-…` (a 3.1 é `fase7-3-1-…`). **Os estados da escala:** rascunho (só quem monta vê), prévia (a unidade e as de baixo; o passado trava), publicada (toda a corporação; mudança vira retificação, com a etiqueta "Escala em retificação" até o gestor republicar), retificada e remessada (a remessa aos superiores é da fase 9). Só o gestor publica. A 1 e a 2 são a prioridade. O .xlsx é a fase 8; a comparação com outro militar entra com a Escala por militar (fase 8) e a busca por permutantes, na fase 9.
+Planos: `docs/superpowers/plans/2026-11-25-fase7-1-…` a `fase7-5-…` (a 3.1 é `fase7-3-1-…`). **Os estados da escala:** rascunho (só quem monta vê), prévia (a unidade e as de baixo; o passado trava), publicada (toda a corporação; mudança vira retificação, com a etiqueta "Escala em retificação" até o gestor republicar), retificada e remessada (a remessa aos superiores é da fase 9). Só o gestor publica. A 1 e a 2 são a prioridade. O .xlsx é a fase 8; a comparação com outros militares e a busca de quem troca entram juntas na fase 9, com as permutas (ideia `docs/ideias/linha-do-tempo-e-permutas.md`, 3/12).
 
 ## Fase 8 — Primeiro mês real · em andamento
 
@@ -207,13 +207,12 @@ Planos: `docs/superpowers/plans/2026-11-25-fase7-1-…` a `fase7-5-…` (a 3.1 �
 - **Gerar documento:** modelos de impressão em Configurações, a escala em .xlsx a partir do modelo e o histórico dos documentos.
 - **O mesmo modelo de guarnição mais de uma vez no dia.**
 - **Otimizar o painel do dia** da Grade geral: 42 consultas com uma escala e três faixas, e cresce com cada faixa.
-- **Escala por militar:** militares escolhidos, o mês, comparados. Forma com a Grade geral, a Escala do mês e o Efetivo por dia as quatro telas principais. A Minha escala (fase 7) é o caso de um militar só.
+- **Escala por militar:** decidida em 3/12 (ideia `docs/ideias/linha-do-tempo-e-permutas.md`). O uso principal é a permuta, como a hipótese dizia, e por isso ela foi para a fase 9, junto com as permutas.
 - **Piloto na 1ª SB:** dezembro de 2026, em paralelo com as planilhas, **só à mão**: saber se o sistema faz a escala como hoje se faz (24/11). A automação fica para uma rodada seguinte.
 
 **A decidir:**
 - distribuições: onde se configura a ordem dos buracos do Pronto; o saldo que não cabe; se a cota limita as vagas; se a compulsória (RN-41, RN-43) entra já;
 - documento: o modelo atual de impressão; só o Ordinário ou também as operações;
-- Escala por militar: o que se compara, quantos militares, se escala ou só mostra, como se liga às outras telas. Hipótese: o uso é a permuta; se for, a tela pode ir junto com as permutas (fase 9).
 - `ADM_CUMPRE_CARGA` existe em Configurações, mas nada o lê (age como desligado, como na RN-17). Sem prioridade (P-34): um parâmetro para "cumpre 160h mas pode tirar PJES no expediente".
 - A "prioridade" da cota ordena as operações na distribuição, sem regra no catálogo; talvez o campo saia (P-35, sem prioridade).
 
@@ -226,7 +225,12 @@ Planos: `docs/superpowers/plans/2026-11-25-fase7-1-…` a `fase7-5-…` (a 3.1 �
 
 - Efetivo por dia na operação: operações do período das 08h de D às 08h de D+1, motoristas de serviço, presença e impressão.
 - Permutas registradas (a Grade geral já trata a troca entre dois ordinários como permuta).
-- **Busca por permutantes** (área pessoal): o militar escolhe um dia do mês e o sistema mostra quem está disponível para permutar com ele. Depende das specs de permutas, feitas no começo desta fase.
+- **Linha do tempo, comparativo e busca de quem troca** (área pessoal; ideia `docs/ideias/linha-do-tempo-e-permutas.md`, decisões do usuário de 3/12). É a antiga "Escala por militar" (fase 8) somada à "Busca por permutantes".
+  - **Linha do tempo:** a Minha escala vira uma linha do tempo. Os serviços aparecem em blocos proporcionais à duração, a folga é o espaço vazio e a cor é a do serviço.
+  - **Comparativo:** com "Comparar com…", até 8 militares de qualquer unidade ficam empilhados no mesmo eixo de horas, um mês por vez. Mostra só as escalas publicadas e retificadas, sem afastamentos. Quando o colega é da mesma seção, os blocos dele que trocam com os meus ganham uma marca. Nada fica salvo no servidor.
+  - **Busca de quem troca:** o militar escolhe um serviço seu e o sistema lista os colegas da seção que formam um par válido. Aparece só quem cabe. "Pedir permuta" abre o pedido da 6.86 já preenchido.
+  - **Para o plano:** não há tabela nova. A busca usa a mesma regra da validação de `apps/api/src/permutas/permutas.ts`, num lugar só, para a lista nunca oferecer um par que o pedido recusa. O peso da busca (um serviço contra todos os da seção no mês) se decide no plano. A regra do voluntário segue a 6.105 (tipo PJES).
+  - **Mockup:** a linha do tempo e o comparativo são telas novas. A DESIGN desenha quando o usuário falar com ela.
 - Escala executada: gerar e enviar até o dia 5 do mês seguinte.
 - **Remessar a escala** (estado "remessada", criado na 7.3.1): o botão que envia a escala cumprida aos superiores, para comprovar carga horária ou cotas; depois dele só o administrador altera.
 
