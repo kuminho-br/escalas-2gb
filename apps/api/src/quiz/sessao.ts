@@ -129,7 +129,7 @@ export async function avancar(tx: Consulta, sessaoId: string, usuarioId: string,
   await para(proximo ? 'pergunta_no_ar' : 'podio', proximo);
 }
 
-type Jogador = { militarId: string; nome: string; equipe: string; pontos: number; sequencia: number; acertos: number; alternativa: LetraDoQuiz | null; acertou: boolean | null; ganhou: number | null };
+type Jogador = { militarId: string; nome: string; equipe: string; pontos: number; sequencia: number; acertos: number; perguntas: number; alternativa: LetraDoQuiz | null; acertou: boolean | null; ganhou: number | null };
 type LinhaDoEstado = {
   estado: EstadoDaSessao; sigla: string; baralho: string; data: string; unidade_id: string; conduzo: boolean | null; liberada_em: Date | string | null; cartao_atual_id: string | null;
   total: number; numero: number; pergunta: string | null; tipo: TipoDoCartao; a: string; b: string; c: string | null; d: string | null; certa: LetraDoQuiz; tempo_segundos: number; meu: string | null; jogadores: Jogador[];
@@ -149,10 +149,12 @@ export async function lerEstado(c: Consulta, sessaoId: string, usuarioId: string
               (select count(*)::int from quiz_cartao x where x.baralho_id = s.baralho_id and (x.ordem, x.id) <= (k.ordem, k.id)) as numero,
               k.pergunta, k.tipo, k.a, k.b, k.c, k.d, k.certa, k.tempo_segundos, (select militar_id from usuario where id = $2) as meu,
               (select coalesce(json_agg(x order by x.pontos desc, x.ordem desc, x.nome), '[]'::json) from (
-                 select j.militar_id as "militarId", p.sigla || ' ' || m.nome_guerra as nome, p.ordem, j.equipe, j.pontos, j.sequencia,
-                        (select count(*)::int from quiz_resposta q where q.sessao_id = j.sessao_id and q.militar_id = j.militar_id and q.acertou) as acertos,
+                 select j.militar_id as "militarId", p.sigla || ' ' || m.nome_guerra as nome, p.ordem, j.equipe, j.pontos, j.sequencia, f.acertos, f.perguntas,
                         a.alternativa, a.acertou, a.pontos as ganhou
                    from quiz_jogador j join militar m on m.id = j.militar_id join posto_grad p on p.id = m.posto_grad_id
+                   -- só as perguntas que já fecharam: com a pergunta no ar, a resposta certa não aparece nem pelos acertos
+                   left join lateral (select count(*)::int as perguntas, count(*) filter (where q.acertou)::int as acertos from quiz_resposta q
+                      where q.sessao_id = j.sessao_id and q.militar_id = j.militar_id and not (s.estado = 'pergunta_no_ar' and q.cartao_id = s.cartao_atual_id)) f on true
                    left join quiz_resposta a on a.sessao_id = j.sessao_id and a.militar_id = j.militar_id and a.cartao_id = s.cartao_atual_id
                   where j.sessao_id = s.id) x) as jogadores
          from quiz_sessao s join quiz_baralho b on b.id = s.baralho_id join unidade u on u.id = s.unidade_id left join quiz_cartao k on k.id = s.cartao_atual_id
@@ -201,7 +203,7 @@ export async function lerEstado(c: Consulta, sessaoId: string, usuarioId: string
     podio: fim ? posicoes.slice(0, 3) : [],
     eu: eu
       ? {
-          equipe: eu.equipe, pontos: eu.pontos, posicao: minha + 1, acertos: eu.acertos, sequencia: eu.sequencia, respondida: eu.alternativa,
+          equipe: eu.equipe, pontos: eu.pontos, posicao: minha + 1, acertos: eu.acertos, perguntas: eu.perguntas, sequencia: eu.sequencia, respondida: eu.alternativa,
           ultima: fechou && eu.acertou !== null ? { respondeu: eu.alternativa !== null, acertou: eu.acertou, pontos: eu.ganhou ?? 0 } : null,
         }
       : null,

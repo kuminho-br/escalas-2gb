@@ -54,12 +54,16 @@ import { Route as AppMilitaresIdRouteImport } from './routes/_app/militares/$id'
 import { Route as AppPeculioAniversariosRouteImport } from './routes/_app/peculio_.aniversarios'
 import { Route as AppPeculioPesquisarRouteImport } from './routes/_app/peculio_.pesquisar'
 import { Route as AppPublicacoesIndexRouteImport } from './routes/_app/publicacoes.index'
+import { Route as AppQuizIndexRouteImport } from './routes/_app/quiz/index'
 import { Route as AppServicosIndexRouteImport } from './routes/_app/servicos/index'
 import { Route as AppServicosIdRouteImport } from './routes/_app/servicos/$id'
 import { Route as AppInicioPublicacoesEnderecoRouteImport } from './routes/_app/_inicio/publicacoes.$endereco'
 import { Route as AppConfiguracoesModelosDeGuarnicaoIdRouteImport } from './routes/_app/configuracoes_.modelos-de-guarnicao.$id'
 import { Route as AppEscalasIdOrdemRouteImport } from './routes/_app/escalas_.$id.ordem'
 import { Route as AppPeculioMilitarIdRouteImport } from './routes/_app/peculio_.militar.$id'
+import { Route as AppQuizConduzirIdRouteImport } from './routes/_app/quiz/conduzir.$id'
+import { Route as AppQuizProjetarIdRouteImport } from './routes/_app/quiz/projetar.$id'
+import { Route as AppQuizSalaIdRouteImport } from './routes/_app/quiz/sala.$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -286,6 +290,11 @@ const AppPublicacoesIndexRoute = AppPublicacoesIndexRouteImport.update({
   path: '/publicacoes/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppQuizIndexRoute = AppQuizIndexRouteImport.update({
+  id: '/quiz/',
+  path: '/quiz/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppServicosIndexRoute = AppServicosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -316,6 +325,21 @@ const AppEscalasIdOrdemRoute = AppEscalasIdOrdemRouteImport.update({
 const AppPeculioMilitarIdRoute = AppPeculioMilitarIdRouteImport.update({
   id: '/peculio_/militar/$id',
   path: '/peculio/militar/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizConduzirIdRoute = AppQuizConduzirIdRouteImport.update({
+  id: '/quiz/conduzir/$id',
+  path: '/quiz/conduzir/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizProjetarIdRoute = AppQuizProjetarIdRouteImport.update({
+  id: '/quiz/projetar/$id',
+  path: '/quiz/projetar/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizSalaIdRoute = AppQuizSalaIdRouteImport.update({
+  id: '/quiz/sala/$id',
+  path: '/quiz/sala/$id',
   getParentRoute: () => AppRoute,
 } as any)
 
@@ -364,11 +388,15 @@ export interface FileRoutesByFullPath {
   '/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/militares/': typeof AppMilitaresIndexRoute
   '/publicacoes/': typeof AppPublicacoesIndexRoute
+  '/quiz/': typeof AppQuizIndexRoute
   '/servicos/': typeof AppServicosIndexRoute
   '/publicacoes/$endereco': typeof AppInicioPublicacoesEnderecoRoute
   '/configuracoes/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/escalas/$id/ordem': typeof AppEscalasIdOrdemRoute
   '/peculio/militar/$id': typeof AppPeculioMilitarIdRoute
+  '/quiz/conduzir/$id': typeof AppQuizConduzirIdRoute
+  '/quiz/projetar/$id': typeof AppQuizProjetarIdRoute
+  '/quiz/sala/$id': typeof AppQuizSalaIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppInicioIndexRoute
@@ -412,11 +440,15 @@ export interface FileRoutesByTo {
   '/guarnicoes': typeof AppGuarnicoesIndexRoute
   '/militares': typeof AppMilitaresIndexRoute
   '/publicacoes': typeof AppPublicacoesIndexRoute
+  '/quiz': typeof AppQuizIndexRoute
   '/servicos': typeof AppServicosIndexRoute
   '/publicacoes/$endereco': typeof AppInicioPublicacoesEnderecoRoute
   '/configuracoes/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/escalas/$id/ordem': typeof AppEscalasIdOrdemRoute
   '/peculio/militar/$id': typeof AppPeculioMilitarIdRoute
+  '/quiz/conduzir/$id': typeof AppQuizConduzirIdRoute
+  '/quiz/projetar/$id': typeof AppQuizProjetarIdRoute
+  '/quiz/sala/$id': typeof AppQuizSalaIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -466,11 +498,15 @@ export interface FileRoutesById {
   '/_app/guarnicoes/': typeof AppGuarnicoesIndexRoute
   '/_app/militares/': typeof AppMilitaresIndexRoute
   '/_app/publicacoes/': typeof AppPublicacoesIndexRoute
+  '/_app/quiz/': typeof AppQuizIndexRoute
   '/_app/servicos/': typeof AppServicosIndexRoute
   '/_app/_inicio/publicacoes/$endereco': typeof AppInicioPublicacoesEnderecoRoute
   '/_app/configuracoes_/modelos-de-guarnicao/$id': typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   '/_app/escalas_/$id/ordem': typeof AppEscalasIdOrdemRoute
   '/_app/peculio_/militar/$id': typeof AppPeculioMilitarIdRoute
+  '/_app/quiz/conduzir/$id': typeof AppQuizConduzirIdRoute
+  '/_app/quiz/projetar/$id': typeof AppQuizProjetarIdRoute
+  '/_app/quiz/sala/$id': typeof AppQuizSalaIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -519,11 +555,15 @@ export interface FileRouteTypes {
     | '/guarnicoes/'
     | '/militares/'
     | '/publicacoes/'
+    | '/quiz/'
     | '/servicos/'
     | '/publicacoes/$endereco'
     | '/configuracoes/modelos-de-guarnicao/$id'
     | '/escalas/$id/ordem'
     | '/peculio/militar/$id'
+    | '/quiz/conduzir/$id'
+    | '/quiz/projetar/$id'
+    | '/quiz/sala/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -567,11 +607,15 @@ export interface FileRouteTypes {
     | '/guarnicoes'
     | '/militares'
     | '/publicacoes'
+    | '/quiz'
     | '/servicos'
     | '/publicacoes/$endereco'
     | '/configuracoes/modelos-de-guarnicao/$id'
     | '/escalas/$id/ordem'
     | '/peculio/militar/$id'
+    | '/quiz/conduzir/$id'
+    | '/quiz/projetar/$id'
+    | '/quiz/sala/$id'
   id:
     | '__root__'
     | '/_app'
@@ -620,11 +664,15 @@ export interface FileRouteTypes {
     | '/_app/guarnicoes/'
     | '/_app/militares/'
     | '/_app/publicacoes/'
+    | '/_app/quiz/'
     | '/_app/servicos/'
     | '/_app/_inicio/publicacoes/$endereco'
     | '/_app/configuracoes_/modelos-de-guarnicao/$id'
     | '/_app/escalas_/$id/ordem'
     | '/_app/peculio_/militar/$id'
+    | '/_app/quiz/conduzir/$id'
+    | '/_app/quiz/projetar/$id'
+    | '/_app/quiz/sala/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -953,6 +1001,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPublicacoesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/quiz/': {
+      id: '/_app/quiz/'
+      path: '/quiz'
+      fullPath: '/quiz/'
+      preLoaderRoute: typeof AppQuizIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/servicos/': {
       id: '/_app/servicos/'
       path: '/'
@@ -993,6 +1048,27 @@ declare module '@tanstack/react-router' {
       path: '/peculio/militar/$id'
       fullPath: '/peculio/militar/$id'
       preLoaderRoute: typeof AppPeculioMilitarIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quiz/conduzir/$id': {
+      id: '/_app/quiz/conduzir/$id'
+      path: '/quiz/conduzir/$id'
+      fullPath: '/quiz/conduzir/$id'
+      preLoaderRoute: typeof AppQuizConduzirIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quiz/projetar/$id': {
+      id: '/_app/quiz/projetar/$id'
+      path: '/quiz/projetar/$id'
+      fullPath: '/quiz/projetar/$id'
+      preLoaderRoute: typeof AppQuizProjetarIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quiz/sala/$id': {
+      id: '/_app/quiz/sala/$id'
+      path: '/quiz/sala/$id'
+      fullPath: '/quiz/sala/$id'
+      preLoaderRoute: typeof AppQuizSalaIdRouteImport
       parentRoute: typeof AppRoute
     }
   }
@@ -1089,9 +1165,13 @@ interface AppRouteChildren {
   AppPeculioPesquisarRoute: typeof AppPeculioPesquisarRoute
   AppGuarnicoesIndexRoute: typeof AppGuarnicoesIndexRoute
   AppPublicacoesIndexRoute: typeof AppPublicacoesIndexRoute
+  AppQuizIndexRoute: typeof AppQuizIndexRoute
   AppConfiguracoesModelosDeGuarnicaoIdRoute: typeof AppConfiguracoesModelosDeGuarnicaoIdRoute
   AppEscalasIdOrdemRoute: typeof AppEscalasIdOrdemRoute
   AppPeculioMilitarIdRoute: typeof AppPeculioMilitarIdRoute
+  AppQuizConduzirIdRoute: typeof AppQuizConduzirIdRoute
+  AppQuizProjetarIdRoute: typeof AppQuizProjetarIdRoute
+  AppQuizSalaIdRoute: typeof AppQuizSalaIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1129,10 +1209,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeculioPesquisarRoute: AppPeculioPesquisarRoute,
   AppGuarnicoesIndexRoute: AppGuarnicoesIndexRoute,
   AppPublicacoesIndexRoute: AppPublicacoesIndexRoute,
+  AppQuizIndexRoute: AppQuizIndexRoute,
   AppConfiguracoesModelosDeGuarnicaoIdRoute:
     AppConfiguracoesModelosDeGuarnicaoIdRoute,
   AppEscalasIdOrdemRoute: AppEscalasIdOrdemRoute,
   AppPeculioMilitarIdRoute: AppPeculioMilitarIdRoute,
+  AppQuizConduzirIdRoute: AppQuizConduzirIdRoute,
+  AppQuizProjetarIdRoute: AppQuizProjetarIdRoute,
+  AppQuizSalaIdRoute: AppQuizSalaIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

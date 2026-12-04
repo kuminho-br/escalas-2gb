@@ -76,7 +76,8 @@ export type CartaoNoAr = { id: string; pergunta: string; tipo: TipoDoCartao; alt
 export type PosicaoNoPlacar = { posicao: number; nome: string; pontos: number; emLinha: boolean };
 export type EquipeDoQuiz = { nome: string; jogadores: number; /** a média dos pontos dos jogadores */ pressao: number };
 export type EuNoQuiz = {
-  equipe: string; pontos: number; posicao: number; acertos: number; sequencia: number; respondida: LetraDoQuiz | null;
+  /** `acertos` e `perguntas` contam só as que já fecharam com ele na sala */
+  equipe: string; pontos: number; posicao: number; acertos: number; perguntas: number; sequencia: number; respondida: LetraDoQuiz | null;
   /** o resultado da pergunta que fechou */
   ultima: { respondeu: boolean; acertou: boolean; pontos: number } | null;
 };

@@ -102,6 +102,8 @@ describe('a pergunta no ar', () => {
     const id = noCelular.cartao!.id;
     passar(2_000);
     expect((await responder('ALFA', id, 'A')).status).toBe(204);
+    // enquanto a pergunta está no ar, o celular não revela se acertou
+    expect((await ler(gente.ALFA!, 'militar')).eu).toMatchObject({ respondida: 'A', acertos: 0, perguntas: 0, ultima: null });
     expect(await erro(await responder('ALFA', id, 'B'))).toEqual([409, 'Você já respondeu.']);
     passar(8_000);
     for (const nome of ['CHARLIE', 'DELTA', 'ECO', 'FOX']) expect((await responder(nome, id, 'A')).status).toBe(204);
@@ -162,7 +164,8 @@ describe('a pergunta no ar', () => {
     expect(podio.estado).toBe('podio');
     expect(podio.podio.map((x) => [x.posicao, x.nome])[0]).toEqual([1, 'SD ALFA']);
     expect(podio.podio).toHaveLength(3);
-    expect((await ler(gente.ALFA!, 'militar')).eu).toMatchObject({ posicao: 1, acertos: 3 });
+    // "Você acertou 3 de 4": as perguntas que fecharam com ele na sala
+    expect((await ler(gente.ALFA!, 'militar')).eu).toMatchObject({ posicao: 1, acertos: 3, perguntas: 4 });
     expect((await avancar()).estado).toBe('encerrada');
     expect(await (await gente.ALFA!.pedir('GET', '/api/quiz/salas-abertas')).json()).toEqual([]);
   });
@@ -185,6 +188,8 @@ describe('a leitura do estado', () => {
     expect((await responder('ALFA', e.cartao!.id, 'A')).status).toBe(204);
     expect((await avancar({ encerrar: true })).estado).toBe('podio');
     expect(await pontos('ALFA')).toEqual({ pontos: 1000, sequencia: 1 });
+    // encerrado na primeira de quatro: enfrentou uma
+    expect((await ler(gente.ALFA!, 'militar')).eu).toMatchObject({ acertos: 1, perguntas: 1 });
     expect((await avancar({ encerrar: true })).estado).toBe('encerrada');
   });
 });
