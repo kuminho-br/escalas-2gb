@@ -122,3 +122,33 @@ describe('o defeito do JES que virava Saldo (6.71)', () => {
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-ADM', data: DIA, turnoId: 't-jes', guarnicaoId: null, funcaoId: null }));
   });
 });
+
+// 6.106 (item 109): o serviço sem escala é opção do painel do dia, sem escala nem guarnição para escolher
+describe('o serviço sem escala no painel do dia (6.106)', () => {
+  const semEscala = (turnoId: string, nome: string) => opcao({ escalaId: null, escala: 'Sem escala', semEscala: true, inicio: '08:00', fim: '16:00', servicos: [{ servicoId: `s-${turnoId}`, turnoId, nome, letra: 'A', semVoluntariado: false }] });
+
+  it('o lançado aparece como "Sem escala"', async () => {
+    api(PAINEL);
+    abrir(ABERTA);
+    expect(within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' })).toHaveTextContent('Sem escala');
+  });
+
+  it('oferece "Expediente A" sem pedir vaga, e escalar manda só o militar, o dia e o turno', async () => {
+    const POST = 'POST /api/unidades/u-1sb/alocacoes-sem-escala';
+    const f = api({ ...PAINEL, servicos: [], opcoes: [semEscala('t-exp', 'Expediente')] }, { [POST]: { status: 201, corpo: { alocacaoId: 'a-nova' } } });
+    abrir(ABERTA);
+    const p = await painel();
+    await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
+    const linha = within(p).getByRole('listitem', { name: '08h–16h' });
+    expect(linha).toHaveTextContent('Expediente A');
+    expect(within(p).queryByLabelText('Vaga de 08h–16h')).toBeNull();
+    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-ADM', data: DIA, turnoId: 't-exp' }));
+  });
+
+  it('dois serviços sem escala no mesmo horário são duas linhas', () => {
+    render(<AdicionarServico opcoes={[semEscala('t-exp', 'Expediente'), semEscala('t-plantao', 'Plantão')]} salvando={false} aoEscolher={() => {}} />);
+    const linhas = screen.getAllByRole('listitem', { name: '08h–16h' });
+    expect(linhas.map((l) => l.querySelector('[data-nome-do-servico]')!.textContent)).toEqual(['Expediente A', 'Plantão A']);
+  });
+});

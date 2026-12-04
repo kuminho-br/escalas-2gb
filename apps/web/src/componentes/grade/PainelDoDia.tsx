@@ -3,7 +3,7 @@ import { textoFaixa, type OpcaoDeServico, type ServicoNoDia } from 'contratos';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
-import { escalar, removerAlocacao } from '@/api/escala-do-mes';
+import { escalar, lancarSemEscala, removerAlocacao } from '@/api/escala-do-mes';
 import { consultaPainelDoDia } from '@/api/grade';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useSoConsulta } from '@/componentes/FaixaSoConsulta';
@@ -42,7 +42,10 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
   const adicionar = travar(async (o: OpcaoDeServico, turnoId: string) => {
     setErro(null);
     try {
-      await escalar(queryClient, o.escalaId, unidadeId, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...(p?.afastamento ? { mesmoAfastado: true } : {}) });
+      const aviso = p?.afastamento ? { mesmoAfastado: true } : {};
+      // 6.106: o serviço sem escala vai direto no dia, sem escala nem vaga
+      if (o.escalaId === null) await lancarSemEscala(queryClient, unidadeId, { militarId, data, turnoId, ...aviso });
+      else await escalar(queryClient, o.escalaId, unidadeId, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
       setAdicionando(false);
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));
@@ -140,7 +143,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                       {s.deOutraUnidade ? (
                         <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>
                       ) : (
-                        <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                        <p className="text-sm">{s.escalaId === null ? 'Sem escala' : `${s.escala} · ${s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}`}</p>
                       )}
                       {/* a permuta autorizada (6.85.1): quem saiu, riscado; o novo (o militar do painel); e o número */}
                       {s.permuta && (

@@ -1,5 +1,5 @@
 // A cota de um serviço PJES ou diária num mês, lida do banco para conferir se cabe mais um militar (6.72). A regra em si é `conferirCota`, do motor; aqui só se
-// contam os escalados (as alocações do serviço no mês, em escalas da unidade: a mesma contagem das "distribuídas" da tela Cotas) e se escrevem as frases.
+// contam os escalados (as alocações do serviço no mês lançadas pela unidade, com escala ou sem ela (6.106): a mesma contagem das "distribuídas" da tela Cotas) e se escrevem as frases.
 import { mesParaData, mesPorExtenso, type DiaDaCota } from 'contratos';
 import { conferirCota } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -31,13 +31,13 @@ export async function cotaDoServico(c: Consulta, unidadeId: string, servicoId: s
   return { ...cota, dias: (await diasDasCotas(c, [cota.id])).get(cota.id) ?? [] };
 }
 
-/** Quantos já estão escalados em cada serviço no mês, e em cada dia (alocações em escalas da unidade). */
+/** Quantos já estão escalados em cada serviço no mês, e em cada dia (as alocações da unidade, também as do serviço sem escala). */
 export async function escaladosDosServicos(c: Consulta, unidadeId: string, servicoIds: string[], mes: string): Promise<Map<string, { total: number; porDia: Record<string, number> }>> {
   const resultado = new Map<string, { total: number; porDia: Record<string, number> }>();
   if (!servicoIds.length) return resultado;
   const { rows } = await c.query<{ servico_id: string; data: string; n: number }>(
     `select a.servico_id, to_char(a.data, 'YYYY-MM-DD') as data, count(*)::int as n
-       from alocacao a join escala e on e.id = a.escala_id
+       from alocacao a
       where a.unidade_id = $1 and a.servico_id = any($2::uuid[]) and a.data >= $3::date and a.data < ($3::date + interval '1 month')
       group by a.servico_id, a.data`,
     [unidadeId, servicoIds, mesParaData(mes)],

@@ -34,7 +34,7 @@ import { nomeDaVaga } from './vagas.ts';
  * `ignorarAlocacoes` (6.85): as alocações que a busca de choques deixa de fora. A permuta troca o dono de duas alocações e confere o novo dono: o serviço que ele assume (e o que deixou, já do colega)
  * não pode contar como choque.
  */
-export type VagaConsultada = { escalaId: string; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
+export type VagaConsultada = { /** nulo: o serviço sem escala (6.106), com os turnos em `turnos` */ escalaId: string | null; /** os turnos já lidos (o serviço sem escala não tem escala de onde ler); a faixa pedida os filtra */ turnos?: TurnoDaFaixa[]; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
 export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
@@ -137,7 +137,7 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
  */
 export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
-  const turnos = (
+  const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
       `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
@@ -349,7 +349,7 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
   const mes = v.data.slice(0, 7);
   // só conta como vaga de card a que ainda está vinculada a esta faixa neste mês (a original de quem ficou sem guarnição aparece em "Sem guarnição")
-  const vinculo = (await vinculosDaEscala(c, v.escalaId, { unidadeId: v.unidadeId, mes })).find((x) => x.vigencia <= mes);
+  const vinculo = (await vinculosDaEscala(c, v.escalaId!, { unidadeId: v.unidadeId, mes })).find((x) => x.vigencia <= mes);
   const lista: { a: Avaliado; alocacaoId: string; vaga: string }[] = [];
   const jaVistos = new Set<string>();
   for (const al of doFaixa) {
@@ -420,7 +420,7 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
  * A consulta que lembra o que já perguntou, só para leituras: na lista em choque, a pergunta "pode tirar de lá?" se repete por militar da mesma unidade (o alcance traz dezenas, 6.95) e vai ao banco
  * uma vez só.
  */
-function comMemoria(c: Consulta): Consulta {
+export function comMemoria(c: Consulta): Consulta {
   const feitas = new Map<string, Promise<{ rows: unknown[] }>>();
   return {
     exec: (sql) => c.exec(sql),
