@@ -6,6 +6,7 @@ import {
   CORES_SERVICO,
   COR_PADRAO_SERVICO,
   mesPorExtenso,
+  MSG_SO_ORDINARIO_SEM_ESCALA,
   textoFaixa,
   tipoDoServicoFixo,
   tituloPadraoEscala,
@@ -195,7 +196,7 @@ export const importadorServicosEscalas: Importador<Plano> = {
     }
 
     const servicosSistema = (
-      await tx.query<{ id: string; nome: string; tipo: TipoServico; rotulo_impressao: string | null }>('select id, nome, tipo, rotulo_impressao from servico where unidade_id = $1', [unidadeId])
+      await tx.query<{ id: string; nome: string; tipo: TipoServico; rotulo_impressao: string | null; sem_escala: boolean }>('select id, nome, tipo, rotulo_impressao, sem_escala from servico where unidade_id = $1', [unidadeId])
     ).rows;
     const turnosSistema = servicosSistema.length
       ? (
@@ -267,6 +268,17 @@ export const importadorServicosEscalas: Importador<Plano> = {
           linha: linhasDoServico.length ? Math.min(...linhasDoServico) : 1,
           mensagem: `${ex.nome}: o serviço tem ${cotas} ${cotas === 1 ? 'cota' : 'cotas'} de operações e não pode virar Ordinário`,
           solucao: `Apague ${cotas === 1 ? 'a cota' : 'as cotas'} na tela de Cotas antes de mudar o tipo.`,
+        });
+        continue;
+      }
+      // 6.106: o marcado "Não usa escala nem guarnição" só é ordinário
+      if (ex.sem_escala && tipo !== ex.tipo && tipo !== 'ordinario') {
+        const linhasDoServico = [...s.turnos.values()].map((t) => t.linha);
+        problemas.push({
+          aba: ABA_T,
+          linha: linhasDoServico.length ? Math.min(...linhasDoServico) : 1,
+          mensagem: `${ex.nome}: ${MSG_SO_ORDINARIO_SEM_ESCALA}`,
+          solucao: 'Desmarque "Não usa escala nem guarnição" no cadastro do serviço, ou deixe o TIPO DE SERVIÇO como Ordinário.',
         });
         continue;
       }

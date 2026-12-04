@@ -20,7 +20,7 @@ const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => (
 const gradeCom = (a: LinhaDaGrade['dias'] = {}, b: LinhaDaGrade['dias'] = {}): GradeDoMes => ({ mes: MES, dias: DIAS, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [linha('ANDRADE', a), linha('BRAVO', b), linha('CORDEIRO')] }] });
 const ESCALAS: LinhaEscala[] = [{ id: 'e-1', nome: 'Ordinário', ativa: true, servicos: ['JES', 'Pronto'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' }];
 const turno = (id: string, letra: 'A' | 'B') => ({ id, letra, inicio: letra === 'A' ? '07:00' : '19:00', fim: letra === 'A' ? '19:00' : '07:00', duracaoMinutos: 720, turnosPadrao: [] });
-const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico => ({ ...s, operacao: null, rotuloImpressao: null, tiraDoExpediente: false, ativo: true, fixo: true, turnos: [turno(ids[0], 'A'), turno(ids[1], 'B')] });
+const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico => ({ ...s, operacao: null, rotuloImpressao: null, tiraDoExpediente: false, semEscala: false, ativo: true, fixo: true, turnos: [turno(ids[0], 'A'), turno(ids[1], 'B')] });
 const SERVICOS = [servico(JES, ['t-jes-a', 't-jes-b']), servico(PRONTO, ['t-pronto-a', 't-pronto-b'])];
 const MILITARES = ['ANDRADE', 'BRAVO', 'CORDEIRO'];
 const mapa = (motivos: Record<string, string | null> = {}, cota: MapaDoLote['cota'] = { quantidade: 10, usadas: 2 }): MapaDoLote => ({

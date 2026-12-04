@@ -13,7 +13,8 @@ import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
 import { ocupantesDaFuncao } from '../escala/alocacoes.ts';
-import { avaliarFaixa, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
+import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
+import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque } from '../escala/horarios.ts';
@@ -181,8 +182,12 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
   return (await recusaDaCota(c, { unidadeId, servicoId, nomeDoServico: nome, data })) === null;
 }
 
-/** "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"). */
-async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
+/**
+ * "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"); depois, os serviços
+ * sem escala (6.106), um turno por opção. As leituras que se repetem entre as faixas (os candidatos, os horários, o que o militar tem) vão ao banco uma vez só.
+ */
+async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
+  const c = comMemoria(consulta);
   const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
@@ -239,6 +244,18 @@ async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, da
         resultado.push({ ...base, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null });
       }
     }
+  }
+  for (const t of await turnosSemEscala(c, unidadeId, mes)) {
+    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
+    const a = avaliados[0];
+    const motivo = a?.porTurno[0]?.motivo;
+    if (!a || a.militarMotivo || (motivo !== null && motivo !== SEM_VOLUNTARIADO)) continue;
+    if (t.tipo !== 'ordinario' && !(await cotaAceitaNoDia(c, unidadeId, t.servicoId, t.nome, data))) continue;
+    const semVoluntariado = motivo === SEM_VOLUNTARIADO;
+    resultado.push({
+      escalaId: null, escala: 'Sem escala', semEscala: true, inicio: t.inicio, fim: t.fim, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
+      servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado }], semVoluntariado, ordinario: tipoDoServicoFixo(t.nome) !== null,
+    });
   }
   return resultado;
 }

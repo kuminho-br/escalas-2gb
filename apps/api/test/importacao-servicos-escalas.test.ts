@@ -316,6 +316,17 @@ describe('importação de serviços, turnos e escalas', () => {
       ['AR', '20:00-08:00'],
     ]);
   });
+
+  // 6.106: a planilha também não leva um serviço marcado para PJES ou Diária
+  it('o serviço marcado "Não usa escala nem guarnição" não vira PJES pela planilha: vira problema na linha', async () => {
+    const com = (tipo: string) => [...TURNOS, ['Sobreaviso', 'A', '18:00', '23:00', 5, tipo, '']];
+    await importar({ t: com('Ordinário') }, true);
+    await api.banco.query('update servico set sem_escala = true where id = $1', [(await servico('Sobreaviso')).id]);
+    const previa = await importar({ t: com('PJES') });
+    expect(previa.problemas).toContainEqual(expect.objectContaining({ aba: 'TURNOS', linha: 8, mensagem: 'Sobreaviso: Só serviço ordinário pode ficar sem escala.' }));
+    await importar({ t: com('PJES') }, true);
+    expect(await servico('Sobreaviso')).toMatchObject({ tipo: 'ordinario', semEscala: true });
+  });
 });
 
 describe('turno único', () => {

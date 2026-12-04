@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca } from 'contratos';
+import type { AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
 import { pedir } from './cliente';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
@@ -75,6 +75,16 @@ export async function mover(queryClient: QueryClient, d: Movimentos): Promise<vo
 }
 export const escalar = (queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao) =>
   gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d));
+/** 6.106: lançar um serviço sem escala (o painel do dia). A API devolve só a alocação: o que depende da escala é lido de novo, com a gravação feita ou recusada. */
+export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<void> {
+  try {
+    await pedir<{ alocacaoId: string }>('POST', `/api/unidades/${unidadeId}/alocacoes-sem-escala`, d);
+  } finally {
+    void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+    void queryClient.invalidateQueries({ queryKey: ['candidatos'] });
+    atualizarQuemDependeDaEscala(queryClient);
+  }
+}
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
 export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer'] }> {
   let desfazer: AlocacaoResolvida['desfazer'] = { alocacaoId: '', remocaoId: null };

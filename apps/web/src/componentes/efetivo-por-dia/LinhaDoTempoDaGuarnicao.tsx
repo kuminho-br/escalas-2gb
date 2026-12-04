@@ -4,7 +4,7 @@ import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
 import { MSG_TIRE_O_ACUMULO, MSG_TURNOS_DEMAIS, type Alvo, type Pegavel } from '@/lib/dar-funcao';
-import { type Janela } from '@/lib/efetivo';
+import { textoDaVinda, type Janela } from '@/lib/efetivo';
 import type { CSSProperties, ReactNode } from 'react';
 import { textoMinutos } from '@/lib/turnos';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,8 @@ export type AcoesDaLinha = {
   dar?: { data: string };
   aoClicarVaga?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
   aoClicarOcupado?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
+  /** 6.106: o trecho que vem do dia anterior não se pega nem abre as alocações: o clique leva ao dia em que o turno começa (também numa unidade só de consulta). */
+  aoIrParaODia?: (data: string) => void;
 };
 
 /** "08h", e "24h" para o fim do dia (1440), que o relógio escreveria "00h". */
@@ -97,7 +99,8 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
   }
   const o = t.ocupante;
-  if (!acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
+  // o que vem de ontem não se pega nem é alvo: se muda no dia em que começa
+  if (o.alocacoes[0]!.vemDoDia || !acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
   const a = o.alocacoes[0]!;
   const emenda = o.alocacoes.length > 1;
   const ultima = o.alocacoes.at(-1)!;
@@ -140,6 +143,12 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
  */
 function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pegavel = false, dica }: { funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; o: NonNullable<TrechoNoEfetivo['ocupante']>; base: string; estilo?: CSSProperties; acoes: AcoesDaLinha; /** dentro de um alvo ou de uma placa que se pega (6.76) */ dentro?: boolean; /** o trecho que se pega: o clique é do dar função, e o nome acessível é o da placa que se pega */ pegavel?: boolean; dica?: string }) {
   const [mostrarHorario, setMostrarHorario] = useState(false);
+  const vem = o.alocacoes[0]!.vemDoDia;
+  const irParaODia = vem ? acoes.aoIrParaODia : undefined;
+  const soVer = vem ? !irParaODia : acoes.soLeitura;
+  const aoClicar = vem ? irParaODia && (() => irParaODia(vem)) : acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t);
+  const nome = vem ? `${nomeDoTrecho(funcao.funcao, t)}, ${textoDaVinda(vem)}` : nomeDoTrecho(funcao.funcao, t);
+  const dicaPadrao = vem ? `${dicaDoTrecho(t)}, ${textoDaVinda(vem)}${irParaODia ? '. Toque para ver aquele dia.' : ''}` : dicaDoTrecho(t);
   return (
     // o trecho é a placa do militar, no lugar e na largura do horário dele; sem o menu das ações: clicar abre as alocações do trecho
     <div
@@ -157,10 +166,12 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         empilhada
         horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
         servicoSoSeAmplo
-        aoClicar={acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t)}
-        role={acoes.soLeitura ? 'group' : undefined}
-        rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
-        dica={dica ?? dicaDoTrecho(t)}
+        aoClicar={aoClicar}
+        role={soVer ? 'group' : undefined}
+        rotuloAcessivel={pegavel ? undefined : nome}
+        dica={dica ?? dicaPadrao}
+        // 6.106: o trecho que continua diz até que horas vai e de que dia vem, à vista
+        nota={vem ? (<><span className="block">{`até ${hora(t.fim)}`}</span><span className="block">{textoDaVinda(vem)}</span></>) : undefined}
         extra={o.acumulo ? <span className="shrink-0 text-apoio text-apagado">acumula</span> : undefined}
         // 6.85 e 6.97: a permuta autorizada, na terceira linha da placa e em qualquer largura: o ⇄, quem saiu riscado e quem entrou
         permuta={o.permutaDe ? { deixou: `${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}` } : undefined}

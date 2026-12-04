@@ -53,7 +53,7 @@ describe('a marca da permuta na Grade', () => {
 
 describe('o Efetivo do dia com permuta', () => {
   const EFETIVO = (permutaDe: { posto: string; nomeGuerra: string } | null): EfetivoDoDia => ({
-    data: '2026-12-03', meta: { origem: 'padrao', total: 1, ativadas: 1 }, desativadas: [], cotas: [], semFuncao: [],
+    data: '2026-12-03', meta: { origem: 'padrao', total: 1, ativadas: 1 }, desativadas: [], cotas: [], semEscala: [], semFuncao: [],
     guarnicoes: [{
       guarnicaoId: 'g-abt', nome: 'ABT', viatura: null, ordem: 1, ativada: true, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [], alocados: 1,
       funcoes: [{

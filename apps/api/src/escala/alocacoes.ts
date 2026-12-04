@@ -1,6 +1,7 @@
 // Escalar, remover e desfazer a remoção (telas: "Escolher militar", "Remover", "Desfazer").
 // A conferência e a gravação acontecem na mesma transação; a recusa sai como Recusa (409) com a frase que a tela mostra.
-import type { DesfazerResolucao, Movimento, NovaAlocacao, NovoAcumulo, ResolverChoque } from 'contratos';
+import type { DesfazerResolucao, Movimento, NovaAlocacao, NovaAlocacaoSemEscala, NovoAcumulo, ResolverChoque } from 'contratos';
+import { ehExpediente } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -9,6 +10,7 @@ import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { avaliarFaixa, motivoDeFora, podeTirarDe, podeTirarDoExpediente, SEM_VOLUNTARIADO } from './elegibilidade.ts';
+import { turnosSemEscala } from './sem-escala.ts';
 
 /** A frase de quando o militar já está escalado naquele serviço e turno (o "Desfazer" da desativação a reconhece). */
 export const JA_ESCALADO_NO_TURNO = 'Este militar já está escalado neste turno.';
@@ -29,6 +31,13 @@ export class RecusaDaCota extends Recusa {
 
 /** A recusa por falta de nível de acesso (403), como a de `exigirPapel`, mas dentro da transação. */
 export class Proibida extends Error {}
+
+/** Lançar sem escala um serviço que não tem a marca (6.106), ou que a unidade não enxerga no mês: 400. */
+export class UsaEscala extends Error {
+  constructor() {
+    super('Este serviço usa escala: escolha a escala.');
+  }
+}
 
 type VagaConferida = { funcao: string; maximo: number; cnhExigida: string | null };
 
@@ -132,6 +141,37 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
 }
 
 /**
+ * Lança um serviço marcado "Não usa escala nem guarnição" (6.106), sem escala nem vaga, com as conferências de sempre: o turno é de um serviço marcado que a unidade enxerga no mês, o militar pode
+ * (só o voluntariado se contorna) e o serviço do tipo PJES ou diária tem cota que aceita o dia. Devolve o id da alocação.
+ */
+export async function escalarSemEscala(tx: Consulta, d: NovaAlocacaoSemEscala, unidadeId: string): Promise<string> {
+  const mes = d.data.slice(0, 7);
+  const turno = (await turnosSemEscala(tx, unidadeId, mes)).find((t) => t.turnoId === d.turnoId);
+  if (!turno) throw new UsaEscala();
+  // dois escalantes no mesmo serviço do mês: o segundo espera o primeiro e confere de novo (a vaga não existe; a trava é a da cota)
+  await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`cota|${unidadeId}|${turno.servicoId}|${mes}`]);
+  const igual = (await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [d.militarId, d.data, turno.servicoId, d.turnoId])).rows.length;
+  if (igual) throw new Recusa(JA_ESCALADO_NO_TURNO);
+  const motivo = await motivoDeFora(tx, { escalaId: null, turnos: [turno], unidadeId, data: d.data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: null, funcaoId: null, militarId: d.militarId, turnoId: d.turnoId, ignorarAfastamento: d.mesmoAfastado });
+  if (motivo && motivo !== SEM_VOLUNTARIADO) throw new Recusa(motivo);
+  if (turno.tipo !== 'ordinario') {
+    const recusa = await recusaDaCota(tx, { unidadeId, servicoId: turno.servicoId, nomeDoServico: turno.nome, data: d.data });
+    if (recusa) throw new RecusaDaCota(recusa, turno.nome, mes);
+  }
+  try {
+    return (
+      await tx.query<{ id: string }>(
+        "insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, null, $2, $3, $4, $5::date, 'manual') returning id",
+        [d.militarId, unidadeId, turno.servicoId, d.turnoId, d.data],
+      )
+    ).rows[0]!.id;
+  } catch (e) {
+    if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(JA_ESCALADO_NO_TURNO);
+    throw e;
+  }
+}
+
+/**
  * Tira o militar da vaga e guarda a remoção (a pré-escala não o põe de volta nessa combinação), com a vaga de onde ele saiu: guarnição, função e as vagas acumuladas,
  * para o "Desfazer" devolvê-lo ao mesmo lugar. Devolve a escala, o mês e o id da remoção.
  */
@@ -193,8 +233,19 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
     )
   ).rows[0];
   if (!r || !r.devolvivel) throw new Recusa(NAO_DA_PARA_DESFAZER);
-  // o expediente do Adm lançado pela pré-escala (6.40) não tem escala: volta como estava, sem vaga nem acúmulo
   if (r.escala_id === null) {
+    // outro serviço sem escala (6.106) foi lançado à mão: volta pelas mesmas conferências do lançar (choque, afastamento, voluntariado e cota)
+    const { nome } = (await tx.query<{ nome: string }>('select nome from servico where id = $1', [r.servico_id])).rows[0]!;
+    if (!ehExpediente(nome)) {
+      try {
+        await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);
+      } catch (e) {
+        if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
+        throw e instanceof Recusa || e instanceof UsaEscala ? new Recusa(NAO_DA_PARA_DESFAZER) : e;
+      }
+      return { escalaId: null, mes: r.data.slice(0, 7) };
+    }
+    // o expediente do Adm (6.40) volta como estava, sem vaga nem acúmulo
     const ocupado = (await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [r.militar_id, r.data, r.servico_id, r.turno_id])).rows.length;
     if (ocupado) throw new Recusa(NAO_DA_PARA_DESFAZER);
     await tx.query("insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, null, $5, $2, $3, $4::date, 'pre_escala')", [r.militar_id, r.servico_id, r.turno_id, r.data, r.unidade_id]);

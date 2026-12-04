@@ -1,4 +1,6 @@
 // Grade geral: o mês de todo o efetivo da seção, agrupado em equipes (uma linha por militar, uma coluna por dia).
+import { z } from 'zod';
+import { Data, Id } from './comum.ts';
 import type { SaldosDoMes } from './escala-do-mes.ts';
 
 /** Um bloco de um dia: um serviço escalado, com a letra do turno. O expediente do Adm é o serviço "Expediente" lançado pela pré-escala e vem como qualquer outro (6.71). */
@@ -87,7 +89,8 @@ export type ServicoNoDia = {
  * todos os serviços da opção são fixos (Pronto, Saldo, Expediente, JES, reconhecidos pelo nome): é o que separa a aba Ordinário da Operações.
  */
 export type OpcaoDeServico = {
-  escalaId: string;
+  /** nulo: o serviço sem escala (6.106), com `semEscala` */
+  escalaId: string | null;
   escala: string;
   inicio: string;
   fim: string;
@@ -95,10 +98,17 @@ export type OpcaoDeServico = {
   guarnicao: string | null;
   funcaoId: string | null;
   funcao: string | null;
-  servicos: { servicoId: string; turnoId: string; nome: string; semVoluntariado: boolean }[];
+  /** `letra`: só no serviço sem escala (6.106), em que a opção é um turno ("Expediente A") */
+  servicos: { servicoId: string; turnoId: string; nome: string; letra?: 'A' | 'B' | 'C'; semVoluntariado: boolean }[];
   semVoluntariado: boolean;
   ordinario: boolean;
+  /** 6.106: o serviço marcado "Não usa escala nem guarnição": lança sem escala nem vaga */
+  semEscala?: boolean;
 };
+
+/** 6.106: lançar um serviço sem escala (a rota `POST /api/unidades/:u/alocacoes-sem-escala`). `mesmoAfastado`: o painel mostrou o aviso do afastamento. */
+export const NovaAlocacaoSemEscala = z.object({ militarId: Id, data: Data, turnoId: Id, mesmoAfastado: z.boolean().optional() });
+export type NovaAlocacaoSemEscala = z.infer<typeof NovaAlocacaoSemEscala>;
 
 /** O motivo de não lançar serviço novo num dia em que o militar não está nem lotado na unidade, nem no alcance dela, nem trazido para ela (6.95). */
 export const MSG_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';

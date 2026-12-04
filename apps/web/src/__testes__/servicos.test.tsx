@@ -6,7 +6,7 @@ import { textoDuracao } from '@/lib/turnos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao, ehGravacao } from './apoio';
 
 const servico = (s: Partial<Servico>): Servico => ({
-  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, ativo: true, fixo: false, turnos: [], ...s,
+  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false, turnos: [], ...s,
 });
 const BIOMA = servico({
   id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: 'Guardiões do Bioma', cor: '#C08A1E',
@@ -225,7 +225,7 @@ describe('serviços', () => {
     expect(screen.queryByLabelText('Operação')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
-      expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toEqual({ nome: 'Bioma', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false }),
+      expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toEqual({ nome: 'Bioma', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false }),
     );
   });
 
@@ -244,6 +244,47 @@ describe('serviços', () => {
     api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Saldo', tiraDoExpediente: true, fixo: true }) } });
     abrir('/servicos/s3');
     expect(await screen.findByRole('checkbox', { name: 'Pode tirar o militar do ADM do expediente' })).toBeChecked();
+  });
+
+  it('6.106: a opção "Não usa escala nem guarnição" vem com a dica, mostra o que está gravado e grava ao ligar', async () => {
+    const comum = { ...BIOMA, tipo: 'ordinario' as const, operacao: null };
+    const f = api({ 'GET /api/servicos/s3': { status: 200, corpo: comum }, 'PATCH /api/servicos/s3': { status: 200, corpo: { ...comum, semEscala: true } } });
+    abrir('/servicos/s3');
+    const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
+    expect(opcao).not.toBeChecked();
+    expect(opcao).toBeEnabled();
+    expect(screen.getByText('Lançado direto no dia, sem escala nem guarnição.')).toBeInTheDocument();
+    await userEvent.click(opcao);
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toMatchObject({ semEscala: true }));
+  });
+
+  it.each(['pjes', 'diaria'] as const)('6.106: no serviço %s a caixa fica desligada, com o motivo na dica', async (tipo) => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: { ...BIOMA, tipo } } });
+    abrir('/servicos/s3');
+    const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
+    expect(opcao).toBeDisabled();
+    expect(opcao).toHaveAccessibleDescription('Só serviço ordinário pode ficar sem escala.');
+  });
+
+  it('6.106: no marcado que muda para PJES, a caixa continua podendo ser desligada, e desligada não liga mais', async () => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: { ...BIOMA, tipo: 'ordinario', operacao: null, semEscala: true } } });
+    abrir('/servicos/s3');
+    const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
+    await userEvent.selectOptions(screen.getByLabelText('Tipo'), 'pjes');
+    expect(opcao).toBeEnabled();
+    expect(opcao).toHaveAccessibleDescription('Só serviço ordinário pode ficar sem escala.');
+    await userEvent.click(opcao);
+    expect(opcao).not.toBeChecked();
+    expect(opcao).toBeDisabled();
+  });
+
+  it('6.106: no Expediente a caixa vem marcada e travada (a pré-escala do Adm depende dele)', async () => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: servico({ id: 's3', nome: 'Expediente', semEscala: true, fixo: true }) } });
+    abrir('/servicos/s3');
+    const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
+    expect(opcao).toBeChecked();
+    expect(opcao).toBeDisabled();
   });
 
   it('remover turno pede à API e mostra o erro dela', async () => {

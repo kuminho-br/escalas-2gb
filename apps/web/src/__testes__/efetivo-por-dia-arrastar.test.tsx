@@ -28,7 +28,7 @@ const SEM_FUNCAO: SemFuncaoNoEfetivo[] = [
   { escalaId: 'e1', escala: 'Ordinário', inicio: '08:00', fim: '20:00', militares: [SOLTO] },
   { escalaId: 'e1', escala: 'Ordinário', inicio: '20:00', fim: '08:00', militares: [NOITE] },
 ];
-const EFETIVO = (semFuncao: SemFuncaoNoEfetivo[] = SEM_FUNCAO): EfetivoDoDia => ({ data: DIA, meta: { origem: 'padrao', total: 1, ativadas: 1 }, guarnicoes: [ABT], desativadas: [], cotas: [], semFuncao });
+const EFETIVO = (semFuncao: SemFuncaoNoEfetivo[] = SEM_FUNCAO): EfetivoDoDia => ({ data: DIA, meta: { origem: 'padrao', total: 1, ativadas: 1 }, guarnicoes: [ABT], desativadas: [], cotas: [], semEscala: [], semFuncao });
 
 function api(efetivo: EfetivoDoDia = EFETIVO(), extra: Parameters<typeof simularApi>[0] = {}) {
   return simularApi({
@@ -100,6 +100,19 @@ describe('a faixa "Alocados sem função"', () => {
     await userEvent.click(placa('MOTOR'));
     const faixa = within(await faixaDosSemFuncao());
     expect(faixa.getByText('Solte aqui para tirar a função. Ele continua no turno.')).toBeInTheDocument();
+    await userEvent.click(faixa.getByText('Solte aqui para tirar a função. Ele continua no turno.'));
+    await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
+    expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-MOTOR', de: { guarnicaoId: 'g-abt', funcaoId: 'f-mot' }, para: null }] });
+  });
+
+  // 6.106: o grupo que vem de ontem pode ter a mesma escala e a mesma faixa de um turno de hoje (00h–08h)
+  it('o grupo que vem de ontem não recebe ninguém: quem é pego num turno de hoje na mesma faixa tem a área de soltar dele', async () => {
+    const deHoje: GuarnicaoNoEfetivo = { ...ABT, horarios: [{ inicio: '00:00', fim: '08:00' }], funcoes: [{ funcaoId: 'f-mot', funcao: 'Motorista', minimo: 1, cnhExigida: null, linhas: [[ocupado('MOTOR', 0, 480, [aloc('a-MOTOR', '00:00', '08:00')])]] }] };
+    const f = api({ ...EFETIVO([{ escalaId: 'e1', escala: 'Ordinário', inicio: '00:00', fim: '08:00', militares: [{ ...NOITE, vemDoDia: '2026-12-02' }] }]), guarnicoes: [deHoje] });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await cartao();
+    await userEvent.click(placa('MOTOR'));
+    const faixa = within(await faixaDosSemFuncao());
     await userEvent.click(faixa.getByText('Solte aqui para tirar a função. Ele continua no turno.'));
     await waitFor(() => expect(chamadasA(f, MOVER)).toBe(1));
     expect(corpoEnviado(f, MOVER)).toEqual({ movimentos: [{ alocacaoId: 'a-MOTOR', de: { guarnicaoId: 'g-abt', funcaoId: 'f-mot' }, para: null }] });

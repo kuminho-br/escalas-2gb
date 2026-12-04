@@ -9,7 +9,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio'
 // 6.98.6, Tarefa 5: adaptar, desfazer e travar o item nas fichas, e as marcas nas listas. Dados fictícios.
 const MES = mesAtual();
 const PROX = somarMeses(MES, 1);
-const servico = (s: Partial<Servico> = {}): Servico => ({ id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, ativo: true, fixo: false, turnos: [], ...s });
+const servico = (s: Partial<Servico> = {}): Servico => ({ id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false, turnos: [], ...s });
 const HERDADO = servico({ herdadoDe: '2º GB', podeAdaptar: true });
 const COPIA = servico({ id: 'c1', herdadoDe: null, adaptacao: { origemId: 's9', origemNome: 'Pronto', de: '2º GB', desde: PROX, ate: null } });
 const PROPRIO = servico({ id: 's1', nome: 'Bioma', tipo: 'diaria', herdadoDe: null, trava: { unidadeId: 'u-1sb', travadoPor: null, travaPropria: false, temaTravado: false, podeTravar: true } });

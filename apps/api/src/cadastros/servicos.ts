@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
-import { DadosTurno, EdicaoServico, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
+import { DadosTurno, ehExpediente, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -15,8 +15,9 @@ import { registrarMudanca } from './mudanca.ts';
 type Ctx = Context<AmbienteApi>;
 const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
 const NOME_DO_TIPO: Record<TipoServico, string> = { ordinario: 'Ordinário', pjes: 'PJES', diaria: 'Diária' };
+const MSG_MARCA_DO_EXPEDIENTE = 'O Expediente não usa escala: a marca não sai.';
 
-type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; ativo: boolean; fixo: boolean };
+type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; ativo: boolean; fixo: boolean };
 
 /** Turno como a tela mostra: duração e turnos padrão calculados pelo horário. */
 export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; fim: string }): TurnoSalvo {
@@ -34,7 +35,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
-    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.ativo, x.fixo, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.ativo, x.fixo, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
        from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
     [ids, leitora],
   );
@@ -55,6 +56,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       rotuloImpressao: s.rotulo_impressao,
       cor: s.cor,
       tiraDoExpediente: s.tira_do_expediente,
+      semEscala: s.sem_escala,
       ativo: s.ativo,
       fixo: s.fixo,
       herdadoDe: s.herdado_de,
@@ -116,12 +118,13 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (igual) return c.json({ erro: `Já existe o serviço "${igual}".` }, 409);
     const tipoErrado = recusaDoFixoComTipoErrado(c, d.nome, d.tipo);
     if (tipoErrado) return tipoErrado;
+    if (d.semEscala && d.tipo !== 'ordinario') return c.json({ erro: MSG_SO_ORDINARIO_SEM_ESCALA }, 400);
     try {
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
           await tx.query<{ id: string }>(
-            'insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente) values ($1, $2, $3, $4, $5, $6, coalesce($7, false)) returning id',
-            [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null],
+            'insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente, sem_escala) values ($1, $2, $3, $4, $5, $6, coalesce($7, false), coalesce($8, false)) returning id',
+            [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null],
           )
         ).rows[0]!.id;
         await travarSeOTemaEstiver(tx, 'servicos', u, id);
@@ -160,6 +163,10 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (atual.fixo && (d.nome !== atual.nome || d.tipo !== atual.tipo)) return c.json({ erro: `O serviço "${atual.nome}" é fixo: o nome e o tipo não mudam.` }, 409);
     const tipoErrado = recusaDoFixoComTipoErrado(c, d.nome, d.tipo);
     if (tipoErrado) return tipoErrado;
+    // 6.106: a pré-escala do Adm lança o Expediente sem escala: a marca dele não sai
+    if (d.semEscala === false && atual.fixo && ehExpediente(atual.nome)) return c.json({ erro: MSG_MARCA_DO_EXPEDIENTE }, 400);
+    // vale o que fica gravado: ligar a marca num PJES ou diária e trocar o tipo de um marcado são a mesma recusa
+    if ((d.semEscala ?? atual.semEscala) && d.tipo !== 'ordinario') return c.json({ erro: MSG_SO_ORDINARIO_SEM_ESCALA }, 400);
     // cota só existe para PJES e diária: virar ordinário deixaria cotas que ninguém consegue editar nem copiar
     if (d.tipo === 'ordinario') {
       const n = (await dep.banco.query<{ n: number }>('select count(*)::int as n from cota where servico_id = $1', [id])).rows[0]!.n;
@@ -170,8 +177,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     }
     try {
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await tx.query('update servico set nome = $2, tipo = $3, operacao = $4, rotulo_impressao = $5, cor = $6, tira_do_expediente = coalesce($7, tira_do_expediente) where id = $1', [
-          id, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null,
+        await tx.query('update servico set nome = $2, tipo = $3, operacao = $4, rotulo_impressao = $5, cor = $6, tira_do_expediente = coalesce($7, tira_do_expediente), sem_escala = coalesce($8, sem_escala) where id = $1', [
+          id, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null,
         ]);
         await registrarMudanca(tx, 'servico', id, 'os dados', c.get('usuarioId'));
         return carregarServico(tx, id);

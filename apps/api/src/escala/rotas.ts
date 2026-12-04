@@ -1,5 +1,5 @@
 // Escala do mês: leitura (aqui) e, nas tarefas seguintes, candidatos, escalar e remover.
-import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
+import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaAlocacaoSemEscala, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
 import { z } from 'zod';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -9,7 +9,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { mesPassado } from '../cadastros/guarnicoes.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, voltarAoTurno } from './alocacoes.ts';
+import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, escalarSemEscala, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, UsaEscala, voltarAoTurno } from './alocacoes.ts';
 import { avaliarCandidatos } from './elegibilidade.ts';
 import { mapaDoLote } from './lote.ts';
 import { montarEscalaDoMes } from './leitura.ts';
@@ -27,7 +27,7 @@ const ConsultaDeCandidatos = z.object({ data: Data, inicio: Hora, fim: Hora, gua
 export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/escalas/:id/mes/*', '/escalas/:id/alocacoes', '/alocacoes/*', '/remocoes/*', '/resolucoes/*', '/acumulos/*', '/escalas/:id/ordem/*']) r.use(caminho, sessao);
+  for (const caminho of ['/escalas/:id/mes/*', '/escalas/:id/alocacoes', '/alocacoes/*', '/remocoes/*', '/resolucoes/*', '/acumulos/*', '/escalas/:id/ordem/*', '/unidades/:u/alocacoes-sem-escala']) r.use(caminho, sessao);
 
   r.get('/escalas/:id/mes/:mes', async (c) => {
     const id = c.req.param('id');
@@ -209,6 +209,26 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       if (p) return p;
       if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       if (e instanceof Proibida) return c.json({ erro: e.message }, 403);
+      return respostaDoErroDoBanco(c, e);
+    }
+  });
+
+  /**
+   * 6.106: lança um serviço marcado "Não usa escala nem guarnição", direto no dia (o painel da Grade; o expediente tirado volta por aqui). Como o expediente da pré-escala, o lançado sem escala não
+   * entra na trava do passado, que é das escalas.
+   */
+  r.post('/unidades/:u/alocacoes-sem-escala', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirPapel(c, u, CADASTRO);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, NovaAlocacaoSemEscala);
+    if (!corpo.ok) return corpo.resposta;
+    try {
+      const alocacaoId = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => escalarSemEscala(tx, corpo.dados, u));
+      return c.json({ alocacaoId }, 201);
+    } catch (e) {
+      if (e instanceof UsaEscala) return c.json({ erro: e.message }, 400);
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
       return respostaDoErroDoBanco(c, e);
     }
   });

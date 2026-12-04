@@ -126,10 +126,10 @@ describe('o expediente do Adm na pré-escala (6.40)', () => {
     expect(previa.removidosQueNaoVoltam).toBeGreaterThanOrEqual(1);
   });
 
-  it('a alocação sem escala só vale para o serviço Expediente: qualquer outro serviço é recusado pelo banco', async () => {
+  it('a alocação sem escala só vale para o serviço marcado: o Saldo, sem a marca, é recusado pelo banco', async () => {
     await expect(
       api.banco.query("insert into alocacao (militar_id, escala_id, servico_id, turno_id, data, origem) values ($1, null, $2, $3, $4::date, 'manual')", [militar.ADM1, saldo.id, saldo.turno, uteis[1]!]),
-    ).rejects.toThrow(/Expediente/);
+    ).rejects.toThrow(/Este serviço usa escala: escolha a escala\./);
   });
 
   it('uma unidade sem o serviço Expediente gera só o Pronto e avisa', async () => {

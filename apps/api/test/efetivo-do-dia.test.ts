@@ -1,6 +1,8 @@
 import type { EfetivoDoDia, GuarnicaoNoEfetivo } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife } from '../src/datas.ts';
+import { montarEfetivoDoDia } from '../src/efetivo/efetivo-do-dia.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -32,6 +34,8 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 const FAIXA_A = { inicio: '08:00', fim: '20:00' };
 const FAIXA_B = { inicio: '20:00', fim: '08:00' };
 const FAIXA_DIARIA = { inicio: '08:00', fim: '16:00' };
+// 6.106: o que o painel desse dia fazia antes (medido na base) mais duas: o bloco "Sem escala" e o rótulo da lotação
+const TETO_DE_CONSULTAS = 33 + 2;
 
 const efetivo = (data: string, quem: 'escalante' | 'semPapel' = 'escalante', unidade = api.ids.secao) => api.pedir(quem, 'GET', `/api/unidades/${unidade}/efetivo-do-dia/${data}`);
 const ler = async (data: string): Promise<EfetivoDoDia> => {
@@ -119,7 +123,8 @@ describe('o turno que atravessa a meia-noite (Review Focus 1)', () => {
     expect(g).toMatchObject({ ordem: 1, ativada: false, viatura: null });
     expect(g.horarios).toEqual([{ inicio: '08:00', fim: '08:00' }]);
     expect(g.faltas).toEqual([{ funcao: 'Motorista', faltam: 1, inicio: '20:00', fim: '08:00' }]);
-    expect(resumo(g)).toEqual([['Motorista', 'MOT-A', 480, 1200, 'Pronto', false]]);
+    // 6.106: o de ontem aparece como o trecho que continua (00h às 08h), sem ativar nem fechar vaga
+    expect(resumo(g)).toEqual([['Motorista', 'MOT-B', 0, 480, 'Pronto', false], ['Motorista', 'MOT-A', 480, 1200, 'Pronto', false]]);
     expect(vagas(g)).toEqual([['Motorista', 1200, 1920, ['Ordinário 20:00–08:00']]]);
     expect(e.meta).toEqual({ origem: 'dia', total: 1, ativadas: 0 });
   });
@@ -367,8 +372,9 @@ describe('quem está sem função e o que a tela precisa para dar função (6.76
     expect(e.semFuncao[0]!.militares[0]).toHaveProperty('militarId');
   });
 
-  it('um dia sem ninguém sem função não tem grupo vazio', async () => {
-    expect((await ler(dia(7))).semFuncao).toEqual([]);
+  it('no dia seguinte só sobra o que continua da véspera (6.106), e um dia sem ninguém não tem grupo vazio', async () => {
+    expect((await ler(dia(7))).semFuncao.map((g) => [g.inicio, g.fim, g.militares.map((m) => [m.nomeGuerra, m.vemDoDia])])).toEqual([['00:00', '08:00', [['AUX-NOITE', d]]]]);
+    expect((await ler(dia(399))).semFuncao).toEqual([]);
   });
 
   it('a alocação do trecho traz a escala, e o ocupante traz motorista e CNH', async () => {
@@ -405,6 +411,104 @@ describe('acesso', () => {
 
   it('um dia sem nada é um painel vazio, e a meta padrão vazia não quebra', async () => {
     // bem longe do dia da cota (dia(5)), para nunca cair no mesmo mês dela
-    expect(await ler(dia(400))).toEqual({ data: dia(400), meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semFuncao: [] });
+    expect(await ler(dia(400))).toEqual({ data: dia(400), meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semEscala: [], semFuncao: [] });
+  });
+});
+
+// 6.106 (itens 109 e 83): os serviços sem escala num bloco próprio, e o turno que começou ontem aparece como o trecho que continua
+describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () => {
+  const [ano, mesNum] = atual.split('-').map(Number) as [number, number];
+  const proximo = mesNum === 12 ? `${ano + 1}-01` : `${ano}-${String(mesNum + 1).padStart(2, '0')}`;
+  const primeiro = `${proximo}-01`;
+  const ultimo = new Date(Date.parse(`${primeiro}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  let noite: { id: string; b: string };
+  let longo: { id: string; a: string };
+  let tarde: { id: string; c: string };
+  let expediente: { id: string; a: string };
+  let sobreaviso: string;
+  let turnoDoSobreaviso: string;
+
+  beforeAll(async () => {
+    noite = (await servicoComTurnos('Noite', 'ordinario', '#333333', [['B', '19:00', '07:00']])) as typeof noite;
+    longo = (await servicoComTurnos('Plantão 24h', 'ordinario', '#444444', [['A', '07:00', '07:00']])) as typeof longo;
+    tarde = (await servicoComTurnos('Tarde', 'ordinario', '#666666', [['C', '16:00', '00:00']])) as typeof tarde;
+    for (const [i, s] of [noite.id, longo.id, tarde.id].entries()) await inserir(api.banco, 'escala_servico', { escala_id: ordinario, servico_id: s, ordem: 10 + i }, 'escala_id');
+    expediente = (await servicoComTurnos('Expediente', 'ordinario', '#8A94A1', [['A', '08:00', '16:00']])) as typeof expediente;
+    sobreaviso = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'ordinario', cor: '#555555', sem_escala: true });
+    turnoDoSobreaviso = await inserir(api.banco, 'turno', { servico_id: sobreaviso, letra: 'A', inicio: '18:00', fim: '23:00' });
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-E'")).rows[0]!.id;
+    let n = 0;
+    for (const [nome, unidade] of [['VEM-NOITE', api.ids.secao], ['VEM-LONGO', api.ids.secao], ['VEM-SOLTO', api.ids.secao], ['VEM-TARDE', api.ids.secao], ['HOJE', api.ids.secao], ['EXP-1', api.ids.secao], ['EXP-2', api.ids.secao], ['SOBRE', outraSecao]] as const) {
+      n++;
+      militares[nome] = await inserir(api.banco, 'militar', { matricula: `10082${n}-${n}`, posto_grad_id: posto, nome_guerra: nome });
+      await inserir(api.banco, 'rastreio', { militar_id: militares[nome], unidade_id: unidade, jornada: 'adm', desde: '2020-01-01' });
+    }
+    await definirMeta(primeiro, [abt]);
+    // gente do próprio dia na meta, para o painel não sair vazio
+    await alocar('HOJE', ordinario, pronto.id, pronto.a, primeiro, salvamento, motorista);
+    for (const [nome, servico, turno] of [['EXP-2', expediente.id, expediente.a], ['EXP-1', expediente.id, expediente.a], ['SOBRE', sobreaviso, turnoDoSobreaviso]] as const) {
+      await inserir(api.banco, 'alocacao', { militar_id: militares[nome], escala_id: null, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data: primeiro, origem: 'manual' });
+    }
+  });
+
+  it('o bloco "Sem escala": um grupo por serviço e turno, em ordem de início, cada militar com a seção dele; só os lançados pela unidade', async () => {
+    const e = await ler(primeiro);
+    expect(e.semEscala.map((g) => [g.servico.nome, g.inicio, g.fim, g.militares.map((m) => [m.nomeGuerra, m.lotacao])])).toEqual([
+      ['Expediente', '08:00', '16:00', [['EXP-1', '1ª SB / 2º GB'], ['EXP-2', '1ª SB / 2º GB']]],
+      ['Sobreaviso', '18:00', '23:00', [['SOBRE', '2ª SB / 2º GB']]],
+    ]);
+    expect((await api.pedir('admin', 'GET', `/api/unidades/${outraSecao}/efetivo-do-dia/${primeiro}`).then((r) => r.json()) as EfetivoDoDia).semEscala).toEqual([]);
+  });
+
+  it('o 19h–07h do último dia do mês aparece no dia 1 como 00h–07h, e a ativação, as faltas, a meta e as cotas ficam como estavam', async () => {
+    const antes = await ler(primeiro);
+    const alocacaoId = await alocar('VEM-NOITE', ordinario, noite.id, noite.b, ultimo, abt, motorista);
+    const depois = await ler(primeiro);
+    const g = card(depois, 'ABT');
+    expect(resumo(g)).toContainEqual(['Motorista', 'VEM-NOITE', 0, 420, 'Noite', false]);
+    const trecho = g.funcoes.flatMap((f) => f.linhas.flat()).find((t) => t.ocupante?.nomeGuerra === 'VEM-NOITE')!;
+    expect(trecho.ocupante!.alocacoes).toEqual([{ alocacaoId, escalaId: ordinario, acumuloId: null, inicio: '00:00', fim: '07:00', acumulaCom: [], vemDoDia: ultimo }]);
+    const semOTrecho = card(antes, 'ABT');
+    expect([g.ativada, g.faltas, g.alocados]).toEqual([semOTrecho.ativada, semOTrecho.faltas, semOTrecho.alocados]);
+    expect(vagas(g)).toEqual(vagas(semOTrecho));
+    expect(depois.meta).toEqual(antes.meta);
+    expect(depois.cotas).toEqual(antes.cotas);
+  });
+
+  it('o de 24 h (07h–07h) também continua das 00h às 07h, e o que termina à meia-noite não continua', async () => {
+    await alocar('VEM-LONGO', ordinario, longo.id, longo.a, ultimo, salvamento, motorista);
+    await alocar('VEM-TARDE', ordinario, tarde.id, tarde.c, ultimo, salvamento, motorista);
+    const g = card(await ler(primeiro), 'Salvamento');
+    expect(resumo(g)).toContainEqual(['Motorista', 'VEM-LONGO', 0, 420, 'Plantão 24h', false]);
+    expect(resumo(g).some((t) => t[1] === 'VEM-TARDE')).toBe(false);
+  });
+
+  it('em "Alocados sem função", o que vem de ontem tem o grupo dele, das 00h ao fim, com o dia de onde vem', async () => {
+    const alocacaoId = await alocar('VEM-SOLTO', ordinario, noite.id, noite.b, ultimo, null, null);
+    const e = await ler(primeiro);
+    const vem = e.semFuncao.find((g) => g.militares.some((m) => m.nomeGuerra === 'VEM-SOLTO'))!;
+    expect(vem).toMatchObject({ escalaId: ordinario, inicio: '00:00', fim: '07:00' });
+    expect(vem.militares).toEqual([expect.objectContaining({ alocacaoId, vemDoDia: ultimo })]);
+  });
+
+  it('o painel não faz mais que duas consultas a mais que antes', async () => {
+    let n = 0;
+    const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
+    await montarEfetivoDoDia(contador, api.ids.secao, primeiro);
+    expect(n).toBeLessThanOrEqual(TETO_DE_CONSULTAS);
+  });
+
+  // decisão de 3/12: "o serviço que passa da meia-noite" é todo serviço, o sem escala também
+  it('o serviço sem escala que passa da meia-noite aparece no bloco do dia seguinte, cortado em 00h, com o dia de onde vem', async () => {
+    const noturno = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso Noturno', tipo: 'ordinario', cor: '#777777', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: noturno, letra: 'A', inicio: '19:00', fim: '07:00' });
+    const [ontem, amanha] = [`${proximo}-05`, `${proximo}-06`];
+    await inserir(api.banco, 'alocacao', { militar_id: militares['SOBRE'], escala_id: null, unidade_id: api.ids.secao, servico_id: noturno, turno_id: turno, data: ontem, origem: 'manual' });
+    expect((await ler(amanha)).semEscala).toEqual([
+      { servico: { id: noturno, nome: 'Sobreaviso Noturno', cor: '#777777' }, inicio: '00:00', fim: '07:00', vemDoDia: ontem, militares: [expect.objectContaining({ nomeGuerra: 'SOBRE', lotacao: '2ª SB / 2º GB' })] },
+    ]);
+    const noDia = (await ler(ontem)).semEscala;
+    expect(noDia).toEqual([expect.objectContaining({ inicio: '19:00', fim: '07:00' })]);
+    expect(noDia[0]).not.toHaveProperty('vemDoDia');
   });
 });

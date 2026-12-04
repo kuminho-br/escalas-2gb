@@ -5,9 +5,12 @@ import { Button } from '@/componentes/ui/button';
 import { tipoNaFrase } from '@/lib/afastamento-na-grade';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 
-/** Um turno de uma escala: as vagas em que o militar pode entrar nele, na ordem em que a API as manda ("Sem guarnição" por último). */
+/** Um turno de uma escala: as vagas em que o militar pode entrar nele, na ordem em que a API as manda ("Sem guarnição" por último). No serviço sem escala (6.106), cada serviço é um turno. */
 type Turno = { chave: string; faixa: string; vagas: OpcaoDeServico[] };
-type GrupoDaEscala = { escalaId: string; escala: string; turnos: Turno[] };
+type GrupoDaEscala = { escalaId: string | null; escala: string; turnos: Turno[] };
+
+const chaveDoTurno = (o: OpcaoDeServico) => (o.semEscala ? `sem|${o.servicos[0]!.turnoId}` : `${o.escalaId}|${o.inicio}|${o.fim}`);
+const nomeDoServico = (s: OpcaoDeServico['servicos'][number]) => (s.letra ? `${s.nome} ${s.letra}` : s.nome);
 
 /** Agrupa as opções por escala e, dentro dela, por turno (a faixa de horário). */
 function agrupar(opcoes: OpcaoDeServico[]): GrupoDaEscala[] {
@@ -15,7 +18,7 @@ function agrupar(opcoes: OpcaoDeServico[]): GrupoDaEscala[] {
   for (const o of opcoes) {
     let grupo = grupos.find((g) => g.escalaId === o.escalaId);
     if (!grupo) grupos.push((grupo = { escalaId: o.escalaId, escala: o.escala, turnos: [] }));
-    const chave = `${o.escalaId}|${o.inicio}|${o.fim}`;
+    const chave = chaveDoTurno(o);
     let turno = grupo.turnos.find((t) => t.chave === chave);
     if (!turno) grupo.turnos.push((turno = { chave, faixa: textoFaixa(o.inicio, o.fim), vagas: [] }));
     turno.vagas.push(o);
@@ -25,7 +28,7 @@ function agrupar(opcoes: OpcaoDeServico[]): GrupoDaEscala[] {
   return grupos;
 }
 
-const quantosTurnos = (opcoes: OpcaoDeServico[]) => new Set(opcoes.map((o) => `${o.escalaId}|${o.inicio}|${o.fim}`)).size;
+const quantosTurnos = (opcoes: OpcaoDeServico[]) => new Set(opcoes.map(chaveDoTurno)).size;
 
 /** O texto da vaga na lista: "Guarnição · Função" quando o turno tem mais de uma guarnição, só a função quando tem uma só. */
 function textoDaVaga(o: OpcaoDeServico, maisDeUmaGuarnicao: boolean): string {
@@ -57,12 +60,13 @@ function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando:
             {opcao.servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         ) : (
-          <span data-nome-do-servico className="min-w-0 truncate text-sm">{servico.nome}</span>
+          <span data-nome-do-servico className="min-w-0 truncate text-sm">{nomeDoServico(servico)}</span>
         )}
         {servico.semVoluntariado && <span className="text-xs text-pendencia">não marcou</span>}
         <Button type="button" size="sm" className="ml-auto" aria-label={`Escalar${militar ? ` ${militar}` : ''} às ${turno.faixa}`} disabled={salvando} onClick={() => aoEscolher(opcao, turnoId)}>Escalar</Button>
       </div>
-      <Selecao
+      {/* o serviço sem escala (6.106) não tem vaga para escolher */}
+      {!opcao.semEscala && <Selecao
         aria-label={`Vaga de ${turno.faixa}`}
         value={String(vaga)}
         onChange={(e) => {
@@ -72,7 +76,7 @@ function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando:
         className="w-full"
       >
         {turno.vagas.map((v, i) => <option key={`${v.guarnicaoId ?? ''}|${v.funcaoId ?? ''}`} value={i}>{textoDaVaga(v, maisDeUmaGuarnicao)}</option>)}
-      </Selecao>
+      </Selecao>}
     </li>
   );
 }
@@ -81,7 +85,7 @@ function Grupos({ opcoes, salvando, aoEscolher }: { opcoes: OpcaoDeServico[]; sa
   return (
     <div className="grid gap-3">
       {agrupar(opcoes).map((g) => (
-        <section key={g.escalaId} className="grid gap-1.5">
+        <section key={g.escalaId ?? 'sem-escala'} className="grid gap-1.5">
           <h3 className="font-cond text-sm font-semibold text-apagado">{g.escala}</h3>
           <ul className="grid gap-2">
             {g.turnos.map((t) => <LinhaDoTurno key={t.chave} turno={t} salvando={salvando} aoEscolher={aoEscolher} />)}
