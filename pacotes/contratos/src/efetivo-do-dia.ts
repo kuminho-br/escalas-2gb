@@ -95,6 +95,8 @@ export type SemEscalaNoEfetivo = {
   /** HH:MM */
   inicio: string;
   fim: string;
+  /** o turno que começou no dia anterior e passa da meia-noite ('aaaa-mm-dd'): o grupo vai das 00h ao fim e não conta no dia */
+  vemDoDia?: string;
   militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; lotacao: string; motorista: boolean; cnh: CategoriaCnh[] }[];
 };
 

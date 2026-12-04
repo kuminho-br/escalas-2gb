@@ -13,6 +13,8 @@ export function tipoDoServicoFixo(nome: string): TipoServico | null {
 }
 /** O serviço fixo Expediente, pelo nome: o da pré-escala do Adm, sempre sem escala (6.106). */
 export const ehExpediente = (nome: string): boolean => nome.trim().toLowerCase() === 'expediente';
+/** 6.106: a marca "Não usa escala nem guarnição" é só do serviço ordinário (PJES e diária ficam na trava do passado, na remessa e na impressão das escalas). */
+export const MSG_SO_ORDINARIO_SEM_ESCALA = 'Só serviço ordinário pode ficar sem escala.';
 
 export const LetraTurno = z.enum(['A', 'B', 'C']);
 export type LetraTurno = z.infer<typeof LetraTurno>;
@@ -38,7 +40,7 @@ export const DadosServico = z
     cor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Use a cor no formato #RRGGBB.'),
     /** 6.37: lançar este serviço no horário do expediente do Adm tira o militar do expediente do dia, depois de confirmar. Sem o campo: no cadastro novo, desligada (o Saldo já nasce ligado); na edição, não muda. */
     tiraDoExpediente: z.boolean().optional(),
-    /** 6.106: "Não usa escala nem guarnição": lançado direto no dia, sem escala. No Expediente a marca não sai. Sem o campo: no cadastro novo, desligada (o Expediente já nasce marcado); na edição, não muda. */
+    /** 6.106: "Não usa escala nem guarnição": lançado direto no dia, sem escala; só no serviço ordinário. No Expediente a marca não sai. Sem o campo: no cadastro novo, desligada (o Expediente já nasce marcado); na edição, não muda. */
     semEscala: z.boolean().optional(),
   })
   .refine((s) => s.operacao === null || s.tipo === 'diaria', { path: ['operacao'], message: 'Operação só existe em serviço de diária.' });

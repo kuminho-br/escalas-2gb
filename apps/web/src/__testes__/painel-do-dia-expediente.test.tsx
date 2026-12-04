@@ -133,6 +133,15 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     expect(within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' })).toHaveTextContent('Sem escala');
   });
 
+  // a troca é das escalas: num serviço sem escala a janela abriria vazia
+  it('o serviço sem escala, o Expediente inclusive, não tem "Trocar"; "Remover" fica', async () => {
+    api(PAINEL);
+    abrir(ABERTA);
+    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' });
+    expect(within(servico).queryByRole('button', { name: 'Trocar' })).toBeNull();
+    expect(within(servico).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
+  });
+
   it('oferece "Expediente A" sem pedir vaga, e escalar manda só o militar, o dia e o turno', async () => {
     const POST = 'POST /api/unidades/u-1sb/alocacoes-sem-escala';
     const f = api({ ...PAINEL, servicos: [], opcoes: [semEscala('t-exp', 'Expediente')] }, { [POST]: { status: 201, corpo: { alocacaoId: 'a-nova' } } });

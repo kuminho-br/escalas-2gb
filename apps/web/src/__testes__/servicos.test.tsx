@@ -247,7 +247,8 @@ describe('serviços', () => {
   });
 
   it('6.106: a opção "Não usa escala nem guarnição" vem com a dica, mostra o que está gravado e grava ao ligar', async () => {
-    const f = api({ 'PATCH /api/servicos/s3': { status: 200, corpo: { ...BIOMA, semEscala: true } } });
+    const comum = { ...BIOMA, tipo: 'ordinario' as const, operacao: null };
+    const f = api({ 'GET /api/servicos/s3': { status: 200, corpo: comum }, 'PATCH /api/servicos/s3': { status: 200, corpo: { ...comum, semEscala: true } } });
     abrir('/servicos/s3');
     const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
     expect(opcao).not.toBeChecked();
@@ -256,6 +257,26 @@ describe('serviços', () => {
     await userEvent.click(opcao);
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toMatchObject({ semEscala: true }));
+  });
+
+  it.each(['pjes', 'diaria'] as const)('6.106: no serviço %s a caixa fica desligada, com o motivo na dica', async (tipo) => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: { ...BIOMA, tipo } } });
+    abrir('/servicos/s3');
+    const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
+    expect(opcao).toBeDisabled();
+    expect(opcao).toHaveAccessibleDescription('Só serviço ordinário pode ficar sem escala.');
+  });
+
+  it('6.106: no marcado que muda para PJES, a caixa continua podendo ser desligada, e desligada não liga mais', async () => {
+    api({ 'GET /api/servicos/s3': { status: 200, corpo: { ...BIOMA, tipo: 'ordinario', operacao: null, semEscala: true } } });
+    abrir('/servicos/s3');
+    const opcao = await screen.findByRole('checkbox', { name: 'Não usa escala nem guarnição' });
+    await userEvent.selectOptions(screen.getByLabelText('Tipo'), 'pjes');
+    expect(opcao).toBeEnabled();
+    expect(opcao).toHaveAccessibleDescription('Só serviço ordinário pode ficar sem escala.');
+    await userEvent.click(opcao);
+    expect(opcao).not.toBeChecked();
+    expect(opcao).toBeDisabled();
   });
 
   it('6.106: no Expediente a caixa vem marcada e travada (a pré-escala do Adm depende dele)', async () => {

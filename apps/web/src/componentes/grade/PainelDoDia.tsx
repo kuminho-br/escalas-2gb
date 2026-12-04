@@ -131,9 +131,12 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                                 Permutar
                               </Button>
                             )}
-                            <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => setTrocando({ alocacaoId: s.alocacaoId, acumulaCom: s.acumulaCom })}>
-                              Trocar
-                            </Button>
+                            {/* 6.106: a troca é das escalas; no serviço sem escala (o Expediente inclusive) tira-se por "Remover" e lança-se o outro */}
+                            {s.escalaId !== null && (
+                              <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => setTrocando({ alocacaoId: s.alocacaoId, acumulaCom: s.acumulaCom })}>
+                                Trocar
+                              </Button>
+                            )}
                             <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => void remover(s.alocacaoId)}>
                               Remover
                             </Button>

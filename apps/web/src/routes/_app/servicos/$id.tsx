@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { TipoServico, type Servico, ehExpediente } from 'contratos';
+import { MSG_SO_ORDINARIO_SEM_ESCALA, TipoServico, type Servico, ehExpediente } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
@@ -83,8 +83,9 @@ function Identificacao({ s }: { s: Servico }) {
   const [cor, setCor] = useState(s.cor);
   const [tira, setTira] = useState(s.tiraDoExpediente);
   const [semEscala, setSemEscala] = useState(s.semEscala);
-  // o Expediente da pré-escala é sempre sem escala (a API recusa tirar a marca)
-  const marcaTravada = s.fixo && ehExpediente(s.nome);
+  // o Expediente da pré-escala é sempre sem escala (a API recusa tirar a marca). Fora do ordinário a caixa não liga; a marcada que muda de tipo ainda se desliga (sem desligar, a API recusa)
+  const soOrdinario = tipo !== 'ordinario';
+  const marcaTravada = (s.fixo && ehExpediente(s.nome)) || (soOrdinario && !semEscala);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
   const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira, semEscala });
   const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente, d.semEscala]);
@@ -155,7 +156,7 @@ function Identificacao({ s }: { s: Servico }) {
             <Checkbox id="sv-sem-escala" checked={semEscala} disabled={marcaTravada} onChange={(e) => setSemEscala(e.target.checked)} aria-describedby="sv-sem-escala-ajuda" />
             Não usa escala nem guarnição
           </label>
-          <p id="sv-sem-escala-ajuda" className="text-apoio text-apagado">Lançado direto no dia, sem escala nem guarnição.</p>
+          <p id="sv-sem-escala-ajuda" className="text-apoio text-apagado">{soOrdinario ? MSG_SO_ORDINARIO_SEM_ESCALA : 'Lançado direto no dia, sem escala nem guarnição.'}</p>
         </div>
         <div className="grid gap-1">
           <label htmlFor="sv-tira" className="flex items-center gap-2 text-sm font-medium">

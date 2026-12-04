@@ -497,4 +497,18 @@ describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () =>
     await montarEfetivoDoDia(contador, api.ids.secao, primeiro);
     expect(n).toBeLessThanOrEqual(TETO_DE_CONSULTAS);
   });
+
+  // decisão de 3/12: "o serviço que passa da meia-noite" é todo serviço, o sem escala também
+  it('o serviço sem escala que passa da meia-noite aparece no bloco do dia seguinte, cortado em 00h, com o dia de onde vem', async () => {
+    const noturno = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso Noturno', tipo: 'ordinario', cor: '#777777', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: noturno, letra: 'A', inicio: '19:00', fim: '07:00' });
+    const [ontem, amanha] = [`${proximo}-05`, `${proximo}-06`];
+    await inserir(api.banco, 'alocacao', { militar_id: militares['SOBRE'], escala_id: null, unidade_id: api.ids.secao, servico_id: noturno, turno_id: turno, data: ontem, origem: 'manual' });
+    expect((await ler(amanha)).semEscala).toEqual([
+      { servico: { id: noturno, nome: 'Sobreaviso Noturno', cor: '#777777' }, inicio: '00:00', fim: '07:00', vemDoDia: ontem, militares: [expect.objectContaining({ nomeGuerra: 'SOBRE', lotacao: '2ª SB / 2º GB' })] },
+    ]);
+    const noDia = (await ler(ontem)).semEscala;
+    expect(noDia).toEqual([expect.objectContaining({ inicio: '19:00', fim: '07:00' })]);
+    expect(noDia[0]).not.toHaveProperty('vemDoDia');
+  });
 });

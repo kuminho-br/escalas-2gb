@@ -140,25 +140,25 @@ async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Pro
 
 /**
  * Os serviços sem escala do dia (6.106): quem a unidade lançou sem escala, um grupo por serviço e turno, em ordem de início, com a seção de cada um. Vale a alocação sem escala, mesmo que o
- * cadastro deixe de ter a marca depois.
+ * cadastro deixe de ter a marca depois. O turno de ontem que passa da meia-noite tem o grupo dele, das 00h ao fim.
  */
 async function semEscalaDoDia(c: Consulta, unidadeId: string, data: string): Promise<SemEscalaNoEfetivo[]> {
   const { rows } = await c.query<{
     id: string; militar_id: string; inicio: string; fim: string; letra: string; servico_id: string; servico: string; cor: string; nome_guerra: string; posto: string; motorista: boolean; cnh: Entrada['cnh'];
-    lotacao: string | null;
+    lotacao: string | null; vem: string | null;
   }>(
-    `select a.id, a.militar_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra, s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.motorista, m.cnh, p.sigla as posto,
+    `select a.id, a.militar_id, ${INICIO_NO_DIA} as inicio, to_char(t.fim, 'HH24:MI') as fim, ${VEM_DO_DIA} as vem, t.letra, s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.motorista, m.cnh, p.sigla as posto,
             (select r.unidade_id from rastreio r where r.militar_id = a.militar_id order by (r.desde <= a.data and (r.ate is null or r.ate >= a.data)) desc, r.desde desc limit 1) as lotacao
        from alocacao a join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-      where a.unidade_id = $1 and a.data = $2::date and a.escala_id is null
-      order by t.inicio, s.nome, t.letra, m.nome_guerra`,
+      where a.unidade_id = $1 and ${DO_DIA_OU_VEM_DE_ONTEM} and a.escala_id is null
+      order by inicio, s.nome, t.letra, m.nome_guerra`,
     [unidadeId, data],
   );
   const rotulos = await rotuloDaLotacao(c, rows.map((r) => r.lotacao), data);
   const grupos = new Map<string, SemEscalaNoEfetivo>();
   for (const r of rows) {
-    const chave = `${r.servico_id}|${r.letra}`;
-    const g = grupos.get(chave) ?? { servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, inicio: r.inicio, fim: r.fim, militares: [] };
+    const chave = `${r.vem ?? ''}|${r.servico_id}|${r.letra}`;
+    const g = grupos.get(chave) ?? { servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, inicio: r.inicio, fim: r.fim, ...(r.vem ? { vemDoDia: r.vem } : {}), militares: [] };
     g.militares.push({ alocacaoId: r.id, militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, lotacao: (r.lotacao ? rotulos.get(r.lotacao) : null) ?? '', motorista: r.motorista, cnh: r.cnh });
     grupos.set(chave, g);
   }

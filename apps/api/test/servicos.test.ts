@@ -336,4 +336,29 @@ describe('a marca "Não usa escala nem guarnição" (6.106)', () => {
     expect((await marcar(s, false)).status).toBe(200);
     await expect(api.banco.query('update alocacao set presente = true where id = $1', [a])).resolves.toBeDefined();
   });
+
+  // decisão da PLANEJAMENTO (4/12, a confirmar pelo usuário): a marca é só do serviço ordinário
+  const recusa = async (r: Response) => [r.status, ((await r.json()) as { erro?: string }).erro];
+  const SO_ORDINARIO = [400, 'Só serviço ordinário pode ficar sem escala.'];
+  const gravado = async (nome: string) => (await api.banco.query<{ tipo: string; sem_escala: boolean }>('select tipo, sem_escala from servico where unidade_id = $1 and nome = $2', [api.ids.secao, nome])).rows;
+
+  it.each(['pjes', 'diaria'])('criar um serviço %s já marcado é recusado, e nada é gravado', async (tipo) => {
+    const nome = `Marcado ao Nascer ${tipo}`;
+    expect(await recusa(await api.pedir('escalante', 'POST', `${secao()}/servicos`, dados(nome, { tipo, semEscala: true })))).toEqual(SO_ORDINARIO);
+    expect(await gravado(nome)).toEqual([]);
+  });
+
+  it.each(['pjes', 'diaria'])('marcar um serviço %s é recusado', async (tipo) => {
+    const s = await criar(`Pago ${tipo}`, { tipo });
+    expect(await recusa(await marcar(s, true))).toEqual(SO_ORDINARIO);
+    expect(await gravado(s.nome)).toEqual([{ tipo, sem_escala: false }]);
+  });
+
+  it.each(['pjes', 'diaria'])('trocar o tipo de um serviço marcado para %s é recusado; desmarcando junto, a troca passa', async (tipo) => {
+    const s = await criar(`Marcado que Muda ${tipo}`, { semEscala: true });
+    expect(await recusa(await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados(s.nome, { tipo })))).toEqual(SO_ORDINARIO);
+    expect(await gravado(s.nome)).toEqual([{ tipo: 'ordinario', sem_escala: true }]);
+    expect((await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados(s.nome, { tipo, semEscala: false }))).status).toBe(200);
+    expect(await gravado(s.nome)).toEqual([{ tipo, sem_escala: false }]);
+  });
 });

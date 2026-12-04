@@ -1,7 +1,7 @@
 // Serviços (de onde vem a hora) e os turnos de cada um. Excluir serviço é desativar; turno se remove
 // enquanto ninguém foi escalado nele.
 import { candidatos, COLUNAS_DA_ADAPTACAO, encobrir, marcasDaAdaptacao, unidadeQueLe, type LinhaDaAdaptacao } from './heranca.ts';
-import { DadosTurno, ehExpediente, EdicaoServico, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
+import { DadosTurno, ehExpediente, EdicaoServico, MSG_SO_ORDINARIO_SEM_ESCALA, NovoServico, SituacaoServico, tipoDoServicoFixo, type LetraTurno, type Servico, type TipoServico, type TurnoSalvo } from 'contratos';
 import { duracaoMinutos, normalizar, turnosPadraoExigidos } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -118,6 +118,7 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (igual) return c.json({ erro: `Já existe o serviço "${igual}".` }, 409);
     const tipoErrado = recusaDoFixoComTipoErrado(c, d.nome, d.tipo);
     if (tipoErrado) return tipoErrado;
+    if (d.semEscala && d.tipo !== 'ordinario') return c.json({ erro: MSG_SO_ORDINARIO_SEM_ESCALA }, 400);
     try {
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
@@ -164,6 +165,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (tipoErrado) return tipoErrado;
     // 6.106: a pré-escala do Adm lança o Expediente sem escala: a marca dele não sai
     if (d.semEscala === false && atual.fixo && ehExpediente(atual.nome)) return c.json({ erro: MSG_MARCA_DO_EXPEDIENTE }, 400);
+    // vale o que fica gravado: ligar a marca num PJES ou diária e trocar o tipo de um marcado são a mesma recusa
+    if ((d.semEscala ?? atual.semEscala) && d.tipo !== 'ordinario') return c.json({ erro: MSG_SO_ORDINARIO_SEM_ESCALA }, 400);
     // cota só existe para PJES e diária: virar ordinário deixaria cotas que ninguém consegue editar nem copiar
     if (d.tipo === 'ordinario') {
       const n = (await dep.banco.query<{ n: number }>('select count(*)::int as n from cota where servico_id = $1', [id])).rows[0]!.n;

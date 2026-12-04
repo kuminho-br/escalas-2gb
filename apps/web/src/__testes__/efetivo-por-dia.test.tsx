@@ -943,6 +943,21 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
   });
 
+  it('o sem escala que vem de ontem diz "até 07h" e "vem do dia 11", o clique leva àquele dia e o número conta só quem é do dia', async () => {
+    const plantao = { alocacaoId: 'x-2', militarId: 'm-3', posto: 'SD', nomeGuerra: 'PLANTAO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] };
+    const comNoite: EfetivoDoDia = { ...COM, semFuncao: [], guarnicoes: [], semEscala: [{ servico: { id: 's-sob', nome: 'Sobreaviso', cor: '#555555' }, inicio: '00:00', fim: '07:00', vemDoDia: ONTEM, militares: [plantao] }, ...COM.semEscala] };
+    api(comNoite, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    const bloco = await screen.findByRole('region', { name: 'Sem escala' });
+    expect(bloco).toHaveTextContent('até 07h');
+    expect(bloco).toHaveTextContent('vem do dia 11');
+    expect(within(bloco).getByText('1')).toBeInTheDocument();
+    // só o de ontem se clica: o de hoje é só para ver
+    expect(within(bloco).getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(within(bloco).getByRole('button', { name: 'SD PLANTAO, até 07h, vem do dia 11' }));
+    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
+  });
+
   it('só com quem vem de ontem, a faixa não conta ninguém nem pede para arrastar', async () => {
     api(COM);
     abrir(`/efetivo-por-dia?data=${DIA}`);

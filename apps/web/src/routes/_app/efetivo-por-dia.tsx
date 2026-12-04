@@ -241,7 +241,7 @@ function EfetivoPorDia() {
             </div>
           )}
           {/* 6.106: depois das guarnições, quem está no dia sem escala nem guarnição */}
-          <SemEscala grupos={e.semEscala} />
+          <SemEscala grupos={e.semEscala} aoIrParaODia={irPara} />
           {vaga && !opcao && vaga.trecho.opcoes.length > 1 && <EscolherHorarioDaVaga opcoes={vaga.trecho.opcoes} aoEscolher={setOpcao} aoFechar={fecharVaga} />}
           {vaga && opcao && (
             <EscolherMilitar
