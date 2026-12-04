@@ -110,10 +110,11 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
           <dd>{permuta.registradaPor}, {instante(permuta.registradaEm)}</dd>
           {autorizada && permuta.decididaPor && (<><dt className="text-apagado">Autorizou</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
           {permuta.situacao === 'recusada' && permuta.decididaPor && (<><dt className="text-apagado">Recusou</dt><dd>{permuta.decididaPor}, {permuta.motivoDaRecusa}</dd></>)}
+          {permuta.situacao === 'cancelada' && permuta.decididaPor && (<><dt className="text-apagado">Cancelou</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
           {permuta.situacao === 'desfeita' && permuta.decididaPor && (<><dt className="text-apagado">Desfez</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
         </dl>
 
-        {permuta.avisos.length > 0 && permuta.situacao !== 'recusada' && permuta.situacao !== 'desfeita' && (
+        {permuta.avisos.length > 0 && permuta.situacao !== 'recusada' && permuta.situacao !== 'desfeita' && permuta.situacao !== 'cancelada' && (
           <ul aria-label="Avisos" className="grid gap-1.5">
             {permuta.avisos.map((a) => (
               <li key={a} className="flex items-start gap-2 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">

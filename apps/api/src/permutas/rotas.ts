@@ -11,7 +11,7 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoDaPermuta } from './documento.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -189,7 +189,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const dono = await militarDaAlocacao(dep.banco, alocacao.data);
       if (!dono) return c.json({ erro: 'Serviço não encontrado.' }, 404);
       if (dono !== militarId) return c.json({ erro: MSG_NAO_E_SEU }, 403);
-      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => opcoesDoPedido(tx, alocacao.data, colega?.success ? colega.data : null)));
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => opcoesDoPedido(tx, alocacao.data, colega?.success ? colega.data : null, hojeRecife())));
     } catch (e) {
       return resposta(c, e);
     }
@@ -237,6 +237,23 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   };
   r.post('/minhas-permutas/:id/aceitar', doColega('aceitar'));
   r.post('/minhas-permutas/:id/recusar', doColega('recusar'));
+
+  /** Cancelar (6.109): só quem pediu, e só antes de autorizada. */
+  r.post('/minhas-permutas/:id/cancelar', async (c) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const id = c.req.param('id');
+    if (!Id.safeParse(id).success) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    try {
+      const partes = await partesDoPedido(dep.banco, id);
+      if (!partes) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+      if (partes.pediuId !== militarId) return c.json({ erro: 'Só quem pediu cancela o pedido.' }, 403);
+      const permuta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => (await comoMinha(tx, [await cancelar(tx, id, c.get('usuarioId'))], militarId))[0]!);
+      return c.json(permuta);
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
 
   return r;
 }

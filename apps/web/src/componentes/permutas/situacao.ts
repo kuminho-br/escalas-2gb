@@ -8,6 +8,7 @@ export const TOM_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
   autorizada: 'bg-passa text-tinta',
   recusada: 'bg-alerta/10 text-alerta',
   desfeita: 'bg-passa text-apagado',
+  cancelada: 'bg-passa text-apagado',
 };
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];

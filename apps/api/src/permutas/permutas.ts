@@ -3,6 +3,7 @@
 import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { hojeRecife } from '../datas.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
@@ -14,6 +15,8 @@ export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços de
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
 const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
 const MSG_SO_AUTORIZADA = 'Só se desfaz uma permuta autorizada.';
+const MSG_JA_DECIDIDA = 'Esta permuta já foi decidida.';
+const MSG_SERVICO_PASSADO = 'Este serviço já passou. Peça ao gestor, que registra pela Grade.';
 const MSG_SERVICO_NAO_EXISTE = 'Um dos serviços não existe mais. Atualize a tela.';
 const MSG_EXPEDIENTE = 'Expediente não entra em permuta.';
 const MOTIVO_NUMA_PERMUTA = 'Já está numa permuta.';
@@ -68,9 +71,9 @@ export async function conferirParametros(tx: Consulta, a: Aloc, b: Aloc): Promis
 }
 
 /** As regras do par, antes de qualquer troca: existem, são de militares diferentes, da mesma unidade e mês, com a mesma duração; serviço e função iguais (ou o parâmetro ligado); sem acúmulo e fora de outra permuta. */
-async function regrasDoPar(tx: Consulta, idA: string, idB: string): Promise<Par> {
+async function regrasDoPar(tx: Consulta, idA: string, idB: string, travar = true): Promise<Par> {
   if (idA === idB) throw new Recusa('Escolha dois serviços diferentes.');
-  const achadas = await carregar(tx, [idA, idB], true);
+  const achadas = await carregar(tx, [idA, idB], travar);
   const a = achadas.get(idA);
   const b = achadas.get(idB);
   if (!a || !b) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
@@ -100,11 +103,12 @@ async function cnhDaVaga(tx: Consulta, guarnicaoId: string, funcaoId: string, me
 /**
  * Troca o dono das duas alocações e confere as regras de alocação do novo dono, na mesma transação (quem chama desfaz se der recusa). Em ordem: trava e confere que cada uma continua como no registro;
  * troca o `militar_id`; com funções diferentes, quem não pode ocupar a vaga (CNH, quadro de motoristas) entra no turno sem função; confere (`motivoDeFora` com `ignorarAlocacoes` = as duas).
+ * Sem `gravar` (as opções do pedido, 6.109) nada é travado nem escrito: a troca fica só na conta, e o choque de chave (o mesmo serviço, dia e turno) é perguntado antes.
  */
-async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], funcoesDiferem: boolean, verbo: Exclude<Verbo, 'desfazer'>): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
+async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], funcoesDiferem: boolean, verbo: Exclude<Verbo, 'desfazer'>, gravar = true): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
   const ids = itens.map((i) => i.alocacaoId);
   if (ids.some((i) => i === null)) throw new Recusa(MSG_ESCALA_MUDOU_DESDE_O_REGISTRO);
-  const achadas = await carregar(tx, ids as string[], true);
+  const achadas = await carregar(tx, ids as string[], gravar);
   const alocs = itens.map((i) => achadas.get(i.alocacaoId!));
   itens.forEach((i, k) => {
     const a = alocs[k];
@@ -117,10 +121,16 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
   // o novo dono de cada alocação é o dono da outra
   const dono: [Aloc, Aloc] = [b, a];
   for (const [k, aloc] of [a, b].entries()) {
+    const jaTem = new Recusa(`${dono[k]!.nome} já tem esse serviço neste turno.`);
+    if (!gravar) {
+      // o que a troca esbarraria na chave: as alocações já trocadas deixam de ser do dono de antes
+      if ((await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and turno_id = $3 and id <> all($4::uuid[]) limit 1', [dono[k]!.militar_id, aloc.data, aloc.turno_id, (ids as string[]).slice(0, k + 1)])).rows.length) throw jaTem;
+      continue;
+    }
     try {
       await tx.query('update alocacao set militar_id = $2 where id = $1', [aloc.id, dono[k]!.militar_id]);
     } catch (e) {
-      if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(`${dono[k]!.nome} já tem esse serviço neste turno.`);
+      if ((e as { code?: string } | null)?.code === '23505') throw jaTem;
       throw e;
     }
   }
@@ -132,7 +142,7 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
       const exigida = await cnhDaVaga(tx, aloc.guarnicao_id, aloc.funcao_id, aloc.data.slice(0, 7));
       const motivo = exigida ? motivoDaCnh(novo, exigida) : null;
       if (motivo) {
-        await tx.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [aloc.id]);
+        if (gravar) await tx.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [aloc.id]);
         vagas[k] = { g: null, f: null };
         avisos.push(`${novo.nome} entra no turno sem função: ${motivo}.`);
       }
@@ -169,11 +179,12 @@ async function semGravar<T>(tx: Consulta, fazer: () => Promise<T>): Promise<T> {
 const itensDoPar = ({ a, b }: Par): [ItemParaAplicar, ItemParaAplicar] =>
   [a, b].map((x) => ({ alocacaoId: x.id, militarOriginal: x.militar_id, data: x.data, turnoId: x.turno_id, guarnicaoOriginal: x.guarnicao_id, funcaoOriginal: x.funcao_id })) as [ItemParaAplicar, ItemParaAplicar];
 
-/** A conferência antes de gravar: o que vale e o que só avisa. Não grava nada. A recusa vem na resposta (`pode: false`), e não como erro. */
-export async function conferir(tx: Consulta, idA: string, idB: string): Promise<ConferenciaDaPermuta> {
+/** A conferência antes de gravar: o que vale e o que só avisa. Não grava nada. A recusa vem na resposta (`pode: false`), e não como erro. Sem `travar` (as opções do pedido), não trava nem escreve. */
+export async function conferir(tx: Consulta, idA: string, idB: string, travar = true): Promise<ConferenciaDaPermuta> {
   try {
-    const par = await regrasDoPar(tx, idA, idB);
-    const { avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, 'registrar'));
+    const par = await regrasDoPar(tx, idA, idB, travar);
+    const rodar = () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, 'registrar', travar);
+    const { avisos } = travar ? await semGravar(tx, rodar) : await rodar();
     return { pode: true, recusa: null, avisos, resumo: par.resumo };
   } catch (e) {
     if (e instanceof Recusa) return { pode: false, recusa: e.message, avisos: [], resumo: '' };
@@ -187,6 +198,8 @@ export async function conferir(tx: Consulta, idA: string, idB: string): Promise<
  */
 export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
   const par = await regrasDoPar(tx, d.alocacaoA, d.alocacaoB);
+  // o serviço que já passou não entra no pedido do militar (6.109): quem precisar pede ao gestor
+  if (papel === 'militar' && [par.a.data, par.b.data].some((d) => d < hojeRecife())) throw new Recusa(MSG_SERVICO_PASSADO);
   // o militar só pede com escala que já saiu do rascunho (a Minha escala só mostra essas)
   if (papel === 'militar' && (await escalasAbertas(tx, [d.alocacaoA, d.alocacaoB])) !== 2) throw new Recusa(MSG_ESCALA_FECHADA);
   const { depois, avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, papel === 'militar' ? 'pedir' : 'registrar'));
@@ -254,8 +267,17 @@ export async function autorizar(tx: Consulta, permutaId: string, usuarioId: stri
 /** Recusa (o motivo é obrigatório): a Grade nunca mudou, e os dois serviços ficam livres para outra permuta. */
 export async function recusar(tx: Consulta, permutaId: string, usuarioId: string, motivo: string): Promise<Permuta> {
   const p = await travarPermuta(tx, permutaId);
-  if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa('Esta permuta já foi decidida.');
+  if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa(MSG_JA_DECIDIDA);
   await tx.query("update permuta set situacao = 'recusada', motivo_da_recusa = $3, decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId, motivo]);
+  await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
+  return (await lerPermuta(tx, permutaId))!;
+}
+
+/** Quem pediu cancela o pedido enquanto ele não é autorizado (6.109): a Grade nunca mudou, e os dois serviços ficam livres. */
+export async function cancelar(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
+  const p = await travarPermuta(tx, permutaId);
+  if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa(MSG_JA_DECIDIDA);
+  await tx.query("update permuta set situacao = 'cancelada', decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId]);
   await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
   return (await lerPermuta(tx, permutaId))!;
 }
@@ -496,9 +518,10 @@ async function alocacoesDoMes(c: Consulta, unidadeId: string, mes: string): Prom
  * deixem), fora de permuta vigente e sem acúmulo. O Expediente sem escala não é uma alocação e não entra. Dos serviços de `colegaId` volta só o que a conferência das regras aceita (com os avisos dela);
  * a conferência roda um a um, por isso só para o colega escolhido.
  */
-export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: string | null): Promise<OpcoesDoPedido> {
+export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: string | null, hoje: string): Promise<OpcoesDoPedido> {
   const minha = (await carregar(tx, [minhaId], false)).get(minhaId);
   if (!minha) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
+  if (minha.data < hoje) throw new Recusa(MSG_SERVICO_PASSADO);
   if ((await tx.query('select 1 from permuta_item where alocacao_id = $1 and vigente limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
   if ((await escalasAbertas(tx, [minhaId])) !== 1) throw new Recusa(MSG_ESCALA_FECHADA);
@@ -506,13 +529,14 @@ export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: st
   const servicosDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
   const funcoesDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
-  const rows = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter((r) => r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta);
+  const rows = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter((r) => r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta && r.data >= hoje);
   const podem = rows.filter((r) => duracaoMinutos(r.inicio, r.fim) === duracao && (servicosDiferentes || r.servico_id === minha.servico_id) && (funcoesDiferentes || r.funcao_id === minha.funcao_id));
   const colegas = [...new Map(podem.map((r) => [r.militar_id, { militarId: r.militar_id, nome: r.nome }])).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!colegaId) return { colegas, servicos: null };
   const servicos: ServicoDoColega[] = [];
   for (const r of podem.filter((x) => x.militar_id === colegaId)) {
-    const conferencia = await conferir(tx, minhaId, r.id);
+    // só lê: duas pessoas vendo opções do mesmo serviço não esperam uma à outra (6.109)
+    const conferencia = await conferir(tx, minhaId, r.id, false);
     if (conferencia.pode) servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, vaga: r.vaga, avisos: conferencia.avisos });
   }
   return { colegas, servicos };

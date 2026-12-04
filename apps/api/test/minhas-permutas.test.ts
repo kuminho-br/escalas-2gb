@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
+import type { Consulta } from '../src/banco/banco.ts';
+import { opcoesDoPedido } from '../src/permutas/permutas.ts';
 
 // 6.86, Task 5: o militar pede a permuta pela Minha escala e o colega aceita ou recusa. Cenário fictício (D7), dezembro de 2026: escala Ordinário com Pronto (A 08–20, B 20–08), JES (pjes, A 08–20)
 // e Bioma (diária, A 08–16); guarnição ABT com Motorista e Combatente. PEIXOTO é quem pede, RAMALHO o colega e LIMA um terceiro; cada teste usa os seus dias.
@@ -282,5 +284,86 @@ describe('os parâmetros conferidos de novo no aceite (6.109)', () => {
     const r = await peixoto.pedir('POST', `/api/minhas-permutas/${p.id}/aceitar`, {});
     expect([r.status, await erro(r)]).toEqual([409, frase]);
     expect(await situacao(p.id)).toBe('aguardando_aceite');
+  });
+});
+
+// 6.109 (item 61): quem pediu cancela o pedido enquanto ele não é autorizado. Fevereiro de 2027.
+describe('cancelar o pedido (6.109)', () => {
+  const cancelar = (quem: Pessoa, id: string) => quem.pedir('POST', `/api/minhas-permutas/${id}/cancelar`, {});
+  const situacao = async (id: string) => (await api.banco.query<{ situacao: string; vigentes: number }>('select p.situacao, (select count(*)::int from permuta_item i where i.permuta_id = p.id and i.vigente) as vigentes from permuta p where p.id = $1', [id])).rows[0]!;
+  const dia2 = (n: number) => `2027-02-${String(n).padStart(2, '0')}`;
+  beforeAll(async () => {
+    await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2027-02-01', estado: 'publicada' });
+  });
+  const novo = async (minhaData: string, delaData: string) => {
+    const minha = await alocar('PEIXOTO', 'Pronto', 'a', minhaData);
+    const dele = await alocar('RAMALHO', 'Pronto', 'a', delaData);
+    const r = await pedir(peixoto, minha, dele);
+    expect(r.status, await r.clone().text()).toBe(201);
+    return { minha, dele, p: (await r.json()) as MinhaPermuta };
+  };
+
+  it('esperando o colega: só quem pediu cancela; os dois serviços ficam livres', async () => {
+    await parametro('PERMUTA_PRECISA_ACEITE', 'true');
+    const { minha, dele, p } = await novo(dia2(2), dia2(3));
+    expect(await erro(await cancelar(ramalho, p.id))).toBe('Só quem pediu cancela o pedido.');
+    expect((await cancelar(lima, p.id)).status).toBe(403);
+    const r = await cancelar(peixoto, p.id);
+    expect([r.status, ((await r.json()) as MinhaPermuta).situacao]).toEqual([200, 'cancelada']);
+    expect(await situacao(p.id)).toEqual({ situacao: 'cancelada', vigentes: 0 });
+    expect((await pedir(peixoto, minha, dele)).status).toBe(201);
+  });
+
+  // Review Focus 3
+  it('esperando o gestor também cancela; depois de autorizada, "Esta permuta já foi decidida." e nada muda', async () => {
+    await parametro('PERMUTA_PRECISA_ACEITE', 'false');
+    const um = await novo(dia2(5), dia2(6));
+    expect((await cancelar(peixoto, um.p.id)).status).toBe(200);
+    const dois = await novo(dia2(8), dia2(9));
+    expect((await api.pedir('gestorGb', 'POST', `/api/permutas/${dois.p.id}/autorizar`, {})).status).toBe(200);
+    const r = await cancelar(peixoto, dois.p.id);
+    expect([r.status, await erro(r)]).toEqual([409, 'Esta permuta já foi decidida.']);
+    expect(await dono(dois.minha)).toBe(militar.RAMALHO);
+    await parametro('PERMUTA_PRECISA_ACEITE', 'true');
+  });
+
+  it('a registrada pelo escalante não é do militar: 403', async () => {
+    const minha = await alocar('PEIXOTO', 'Pronto', 'a', dia2(11));
+    const dele = await alocar('RAMALHO', 'Pronto', 'a', dia2(12));
+    const p = (await (await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA: minha, alocacaoB: dele, motivo: 'Troca combinada' })).json()) as MinhaPermuta;
+    expect((await cancelar(peixoto, p.id)).status).toBe(403);
+  });
+
+  // item 60: o serviço que já passou não entra (hoje é 17/11/2026)
+  it('o meu serviço passado recusa as opções e o pedido; o passado do colega não aparece', async () => {
+    await inserir(api.banco, 'escala_estado', { escala_id: escala, mes: '2026-11-01', estado: 'publicada' });
+    const passada = 'Este serviço já passou. Peça ao gestor, que registra pela Grade.';
+    const minhaPassada = await alocar('PEIXOTO', 'Pronto', 'a', '2026-11-10');
+    const minha = await alocar('PEIXOTO', 'Pronto', 'a', '2026-11-20');
+    const delePassado = await alocar('RAMALHO', 'Pronto', 'a', '2026-11-12');
+    const dele = await alocar('RAMALHO', 'Pronto', 'a', '2026-11-25');
+    const opcoes = (id: string) => peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${id}&colegaId=${militar.RAMALHO}`);
+    expect(await erro(await opcoes(minhaPassada))).toBe(passada);
+    const o = (await (await opcoes(minha)).json()) as OpcoesDoPedido;
+    expect(o.servicos!.map((x) => x.alocacaoId)).toContain(dele);
+    expect(o.servicos!.map((x) => x.alocacaoId)).not.toContain(delePassado);
+    expect(await erro(await pedir(peixoto, minhaPassada, dele))).toBe(passada);
+    expect(await erro(await pedir(peixoto, minha, delePassado))).toBe(passada);
+  });
+
+  // item 69 e Review Focus 5: as opções só leem; duas pessoas pedindo ao mesmo tempo não esperam uma à outra
+  it('as opções não travam nem gravam nada; o serviço no mesmo dia e turno do colega continua de fora', async () => {
+    const minha = await alocar('PEIXOTO', 'Pronto', 'a', dia2(15));
+    // o COL1 já está no mesmo dia e turno que o meu: trocar com ele não cabe
+    const mesmoTurno = await alocar('COL1', 'Pronto', 'a', dia2(15));
+    const outro = await alocar('RAMALHO', 'Pronto', 'a', dia2(16));
+    const consultas: string[] = [];
+    const opcoes = await api.banco.transacao(async (tx) => {
+      const espiao: Consulta = { query: (sql: string, p?: unknown[]) => { consultas.push(sql); return tx.query(sql, p); }, exec: (sql: string) => { consultas.push(sql); return tx.exec(sql); } } as Consulta;
+      return [await opcoesDoPedido(espiao, minha, militar.RAMALHO!, '2026-11-17'), await opcoesDoPedido(espiao, minha, militar.COL1!, '2026-11-17')] as const;
+    });
+    expect(opcoes[0].servicos!.map((x) => x.alocacaoId)).toContain(outro);
+    expect(opcoes[1].servicos!.map((x) => x.alocacaoId)).not.toContain(mesmoTurno);
+    expect(consultas.filter((q) => /for\s+(no\s+key\s+)?(update|share)|^\s*(update|insert|delete|savepoint)/i.test(q))).toEqual([]);
   });
 });

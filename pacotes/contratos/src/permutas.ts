@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Id } from './comum.ts';
 import { Justificativa } from './escala-do-mes.ts';
 
-export const SITUACOES_DA_PERMUTA = ['aguardando_aceite', 'aguardando_aprovacao', 'autorizada', 'recusada', 'desfeita'] as const;
+export const SITUACOES_DA_PERMUTA = ['aguardando_aceite', 'aguardando_aprovacao', 'autorizada', 'recusada', 'desfeita', 'cancelada'] as const;
 export type SituacaoDaPermuta = (typeof SITUACOES_DA_PERMUTA)[number];
 /** Como a situação aparece na tela. */
 export const ROTULO_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
@@ -12,6 +12,7 @@ export const ROTULO_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
   autorizada: 'Autorizada',
   recusada: 'Recusada',
   desfeita: 'Desfeita',
+  cancelada: 'Cancelada',
 };
 
 /** Registrar uma permuta entre duas alocações. `comoGestor` (só quem é gestor): "autorizar" registra e autoriza; "so-registrar" deixa aguardando a aprovação. */
