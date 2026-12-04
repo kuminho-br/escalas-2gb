@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { ConferenciaDaPermuta, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, OpcoesDoPedido, PedidoDePermuta, Permuta } from 'contratos';
+import type { ConferenciaDaPermuta, ConferenciaDoDesfazer, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, OpcoesDoPedido, PedidoDePermuta, Permuta } from 'contratos';
 import { baixarPorGet, pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
@@ -26,6 +26,8 @@ async function gravando<T>(queryClient: QueryClient, pedido: Promise<T>): Promis
 export const registrarPermuta = (queryClient: QueryClient, d: NovaPermuta) => gravando(queryClient, pedir<Permuta>('POST', '/api/permutas', d));
 export const autorizarPermuta = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<Permuta>('POST', `/api/permutas/${id}/autorizar`, {}));
 export const recusarPermuta = (queryClient: QueryClient, id: string, motivo: string) => gravando(queryClient, pedir<Permuta>('POST', `/api/permutas/${id}/recusar`, { motivo }));
+/** O que impede desfazer (6.109): conferido sempre de novo ao abrir o "Desfazer" do painel. */
+export const consultaDoDesfazer = (id: string) => queryOptions({ queryKey: ['permutas', 'desfazer', id], queryFn: () => pedir<ConferenciaDoDesfazer>('POST', `/api/permutas/${id}/desfazer/conferir`, {}), gcTime: 0, staleTime: 0, retry: false });
 export const desfazerPermuta = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<Permuta>('POST', `/api/permutas/${id}/desfazer`, {}));
 
 /** As permutas do militar da conta no mês, nas duas pontas (6.86). */

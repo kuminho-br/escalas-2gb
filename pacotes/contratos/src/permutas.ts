@@ -60,6 +60,9 @@ export type Permuta = {
   avisos: string[];
 };
 
+/** O que o painel confere ao abrir o "Desfazer" (6.109): se pode, e a frase do que impede. */
+export type ConferenciaDoDesfazer = { pode: boolean; motivo: string | null };
+
 export type ConferenciaDaPermuta = { pode: boolean; recusa: string | null; avisos: string[]; /** "Mesmo mês, mesmo serviço (JES) e mesma duração (12 h)." */ resumo: string };
 
 /** O pedido do militar pela Minha escala (6.86): o serviço dele, o serviço do colega e o motivo. */

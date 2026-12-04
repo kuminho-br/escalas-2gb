@@ -11,7 +11,7 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoDaPermuta } from './documento.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -103,6 +103,20 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   };
   r.post('/permutas/:id/autorizar', decisao('autorizar'));
   r.post('/permutas/:id/desfazer', decisao('desfazer'));
+
+  /** O que o painel confere ao abrir o "Desfazer" (6.109): não grava nada. */
+  r.post('/permutas/:id/desfazer/conferir', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
+    if (!unidadeId) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, GESTAO);
+    if (negado) return negado;
+    try {
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => conferirDesfazer(tx, id)));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
 
   r.post('/permutas/:id/recusar', async (c) => {
     const id = c.req.param('id');

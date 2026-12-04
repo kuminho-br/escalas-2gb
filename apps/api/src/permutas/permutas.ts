@@ -1,6 +1,6 @@
 // Permutas (6.85): dois militares trocam dois serviços do mesmo mês; o gestor da unidade autoriza no sistema. Autorizar troca o `militar_id` das duas alocações no lugar: a alocação, com a vaga,
 // continua a mesma. A conferência das regras de alocação roda DEPOIS da troca, na mesma transação, e uma recusa desfaz tudo; conferir antes de gravar é a mesma função num savepoint que volta atrás.
-import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
+import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
@@ -13,6 +13,7 @@ export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registr
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
 const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
+const MSG_SO_AUTORIZADA = 'Só se desfaz uma permuta autorizada.';
 const MSG_SERVICO_NAO_EXISTE = 'Um dos serviços não existe mais. Atualize a tela.';
 const MSG_EXPEDIENTE = 'Expediente não entra em permuta.';
 const MOTIVO_NUMA_PERMUTA = 'Já está numa permuta.';
@@ -43,16 +44,16 @@ async function carregar(c: Consulta, ids: string[], travar: boolean): Promise<Ma
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/.$/, '');
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/\.$/, '');
 const horas = (minutos: number) => `${minutos / 60} h`.replace('.', ',');
 
-/** A frase da recusa: nomeia o militar e a regra (o voluntário PJES, a uma diária por dia, o choque, o afastamento). */
-function fraseDaRecusa(verbo: string, nome: string, servico: string, motivo: string): string {
-  const inicio = `Não dá para ${verbo}: ${nome}`;
-  if (motivo === 'Não é voluntário PJES') return `${inicio} não tem o cadastro de voluntário PJES, que o serviço ${servico} exige.`;
-  if (motivo === 'Afastado') return `${inicio} está afastado nesse dia.`;
-  if (motivo === JA_ESCALADO) return `${inicio} já está escalado nesse horário.`;
-  return `${inicio} não pode assumir o serviço: ${minuscula(motivo)}.`;
+type Verbo = 'registrar' | 'autorizar' | 'pedir' | 'aceitar' | 'desfazer';
+
+/** A frase da recusa: nomeia o militar e a regra (o voluntário PJES, a uma diária por dia, o choque, o afastamento). Ao desfazer, ela diz que ele não pode voltar ao serviço (6.109). */
+function fraseDaRecusa(verbo: Verbo, nome: string, servico: string, motivo: string): string {
+  const dele = motivo === 'Não é voluntário PJES' ? `não tem o cadastro de voluntário PJES, que o serviço ${servico} exige` : motivo === 'Afastado' ? 'está afastado nesse dia' : motivo === JA_ESCALADO ? 'já está escalado nesse horário' : null;
+  if (verbo === 'desfazer') return `${nome} não pode voltar ao serviço: ${dele ?? minuscula(motivo)}.`;
+  return dele ? `Não dá para ${verbo}: ${nome} ${dele}.` : `Não dá para ${verbo}: ${nome} não pode assumir o serviço: ${minuscula(motivo)}.`;
 }
 
 type Par = { a: Aloc; b: Aloc; unidadeId: string; mes: string; resumo: string; funcoesDiferem: boolean };
@@ -100,7 +101,7 @@ async function cnhDaVaga(tx: Consulta, guarnicaoId: string, funcaoId: string, me
  * Troca o dono das duas alocações e confere as regras de alocação do novo dono, na mesma transação (quem chama desfaz se der recusa). Em ordem: trava e confere que cada uma continua como no registro;
  * troca o `militar_id`; com funções diferentes, quem não pode ocupar a vaga (CNH, quadro de motoristas) entra no turno sem função; confere (`motivoDeFora` com `ignorarAlocacoes` = as duas).
  */
-async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], funcoesDiferem: boolean, verbo: 'registrar' | 'autorizar' | 'pedir' | 'aceitar'): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
+async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], funcoesDiferem: boolean, verbo: Exclude<Verbo, 'desfazer'>): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
   const ids = itens.map((i) => i.alocacaoId);
   if (ids.some((i) => i === null)) throw new Recusa(MSG_ESCALA_MUDOU_DESDE_O_REGISTRO);
   const achadas = await carregar(tx, ids as string[], true);
@@ -264,12 +265,25 @@ type ItemAutorizado = {
   data: string; turno_id: string;
 };
 
-/** Desfaz uma autorizada: só vale se os dois serviços estão exatamente como ficaram na autorização (mesmo dono e mesma vaga, sem acúmulo). Devolve os donos e as vagas de antes. */
-export async function desfazer(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
-  const p = await travarPermuta(tx, permutaId);
-  if (p.situacao !== 'autorizada') throw new Recusa('Só se desfaz uma permuta autorizada.');
+/** Quantos militares (a vaga própria ou o acúmulo) já ocupam a vaga neste turno, fora as alocações da permuta. */
+async function ocupantesDaVaga(tx: Consulta, a: Aloc, guarnicaoId: string, funcaoId: string, daPermuta: string[]): Promise<number> {
+  return (
+    await tx.query<{ n: number }>(
+      `select count(*)::int as n from alocacao x
+         where x.escala_id = $1 and x.unidade_id = $2 and x.data = $3::date and x.turno_id = $4 and x.id <> all($7::uuid[])
+           and ((x.guarnicao_id = $5 and x.funcao_id = $6) or exists (select 1 from alocacao_acumulo y where y.alocacao_id = x.id and y.guarnicao_id = $5 and y.funcao_id = $6))`,
+      [a.escala_id, a.unidade_id, a.data, a.turno_id, guarnicaoId, funcaoId, daPermuta],
+    )
+  ).rows[0]!.n;
+}
+
+/**
+ * Devolve os donos e as vagas de antes e confere o que impede cada um de voltar (6.109, item 49): alguém mexeu num dos serviços, a vaga de antes foi ocupada, ou uma regra de alocação (choque,
+ * afastamento, CNH…). Lança a recusa; quem chama desfaz (o desfazer pela transação, a conferência do painel por um savepoint).
+ */
+async function voltar(tx: Consulta, permutaId: string): Promise<void> {
   const { rows: itens } = await tx.query<ItemAutorizado>(
-    "select alocacao_id, militar_original_id, militar_novo_id, guarnicao_original_id, funcao_original_id, guarnicao_depois_id, funcao_depois_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from permuta_item where permuta_id = $1",
+    "select alocacao_id, militar_original_id, militar_novo_id, guarnicao_original_id, funcao_original_id, guarnicao_depois_id, funcao_depois_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from permuta_item where permuta_id = $1 order by data, id",
     [permutaId],
   );
   if (itens.some((i) => i.alocacao_id === null)) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
@@ -280,17 +294,61 @@ export async function desfazer(tx: Consulta, permutaId: string, usuarioId: strin
     return !!a && a.militar_id === i.militar_novo_id && a.guarnicao_id === i.guarnicao_depois_id && a.funcao_id === i.funcao_depois_id && a.data === i.data && a.turno_id === i.turno_id;
   });
   if (!comoFicou || (await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
-  try {
-    for (const i of itens) {
-      await tx.query('update alocacao set militar_id = $2, guarnicao_id = $3, funcao_id = $4 where id = $1', [i.alocacao_id, i.militar_original_id, i.guarnicao_original_id, i.funcao_original_id]);
-    }
-  } catch (e) {
-    if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
-    throw e;
+  const alocs = itens.map((i) => achadas.get(i.alocacao_id!)!);
+  // quem volta é hoje o dono do outro serviço: o nome vem de lá
+  const nomeDe = (militarId: string) => alocs.find((a) => a.militar_id === militarId)!.nome;
+  // a vaga que a permuta deixou vazia (quem entrou não podia ocupá-la) pode ter sido ocupada por outro
+  for (const [k, i] of itens.entries()) {
+    const { guarnicao_original_id: g, funcao_original_id: f } = i;
+    if (!g || !f || (g === i.guarnicao_depois_id && f === i.funcao_depois_id)) continue;
+    const a = alocs[k]!;
+    const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [g])).get(g) ?? [], a.data.slice(0, 7));
+    const maximo = versao?.composicao.find((x) => x.funcaoId === f)?.maximo;
+    if (maximo === undefined) continue;
+    const voltam = itens.filter((x, j) => x.guarnicao_original_id === g && x.funcao_original_id === f && alocs[j]!.data === a.data && alocs[j]!.turno_id === a.turno_id).length;
+    if ((await ocupantesDaVaga(tx, a, g, f, ids)) + voltam > maximo) throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: a vaga dele foi ocupada.`);
   }
+  for (const i of itens) {
+    try {
+      await tx.query('update alocacao set militar_id = $2, guarnicao_id = $3, funcao_id = $4 where id = $1', [i.alocacao_id, i.militar_original_id, i.guarnicao_original_id, i.funcao_original_id]);
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: já tem esse serviço neste turno.`);
+      throw e;
+    }
+  }
+  for (const [k, i] of itens.entries()) {
+    const a = alocs[k]!;
+    const motivo = await motivoDeFora(tx, {
+      escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: i.guarnicao_original_id, funcaoId: i.funcao_original_id, militarId: i.militar_original_id, turnoId: a.turno_id, ignorarAlocacoes: ids,
+    });
+    // o voluntariado só avisa, como no registro
+    if (motivo && motivo !== SEM_VOLUNTARIADO) throw new Recusa(fraseDaRecusa('desfazer', nomeDe(i.militar_original_id), a.servico, motivo));
+  }
+}
+
+async function travarAutorizada(tx: Consulta, permutaId: string): Promise<void> {
+  if ((await travarPermuta(tx, permutaId)).situacao !== 'autorizada') throw new Recusa(MSG_SO_AUTORIZADA);
+}
+
+/** Desfaz uma autorizada: devolve os donos e as vagas de antes, se nada impede. */
+export async function desfazer(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
+  await travarAutorizada(tx, permutaId);
+  await voltar(tx, permutaId);
   await tx.query("update permuta set situacao = 'desfeita', decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId]);
   await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
   return (await lerPermuta(tx, permutaId))!;
+}
+
+/** O que o painel confere ao abrir o "Desfazer": o mesmo que o desfazer faria, num savepoint que volta atrás. */
+export async function conferirDesfazer(tx: Consulta, permutaId: string): Promise<ConferenciaDoDesfazer> {
+  try {
+    await travarAutorizada(tx, permutaId);
+    await semGravar(tx, () => voltar(tx, permutaId));
+    return { pode: true, motivo: null };
+  } catch (e) {
+    if (e instanceof Recusa) return { pode: false, motivo: e.message };
+    throw e;
+  }
 }
 
 /** As alocações vivas de uma permuta (para o passado: os turnos que a autorização ou o desfazer tocam). */

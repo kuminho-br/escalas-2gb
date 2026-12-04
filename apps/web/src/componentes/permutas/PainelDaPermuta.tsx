@@ -1,9 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
 import { CircleAlert, FileDown, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
-import { autorizarPermuta, baixarDocumentoDaPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
+import { autorizarPermuta, baixarDocumentoDaPermuta, consultaDoDesfazer, desfazerPermuta, recusarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
@@ -38,8 +38,12 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
   const [recusando, setRecusando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [desfazendo, setDesfazendo] = useState(false);
   const raiz = useRef<HTMLElement>(null);
-  useEffect(() => raiz.current?.focus(), [permuta.id]);
+  useEffect(() => {
+    raiz.current?.focus();
+    setDesfazendo(false);
+  }, [permuta.id]);
   const teclar = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) aoFechar();
   };
@@ -50,6 +54,7 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
       avisar({ texto: aviso(await fazer()) });
       setRecusando(false);
       setMotivo('');
+      setDesfazendo(false);
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
@@ -121,7 +126,9 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
 
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
 
-        {recusando ? (
+        {desfazendo && autorizada ? (
+          <Desfazendo id={permuta.id} salvando={salvando} aoConfirmar={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)} aoVoltar={() => setDesfazendo(false)} />
+        ) : recusando ? (
           <div className="grid gap-2">
             <Label htmlFor="motivo-da-recusa">Motivo da recusa (obrigatório)</Label>
             <Textarea id="motivo-da-recusa" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} />
@@ -148,7 +155,7 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
               </Button>
             )}
             {gestor && autorizada && (
-              <Button type="button" variant="secundario" disabled={salvando} onClick={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)}>Desfazer</Button>
+              <Button type="button" variant="secundario" disabled={salvando} onClick={() => setDesfazendo(true)}>Desfazer</Button>
             )}
             {!gestor && (pendente || autorizada) && <p className="basis-full text-sm text-apagado">Quem autoriza ou desfaz é o gestor da unidade.</p>}
           </div>
@@ -158,3 +165,21 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
   );
 }
 
+
+/** O "Desfazer" (6.109): confere antes o que impede cada um de voltar; quando não dá, a frase fica no lugar do botão de confirmar. */
+function Desfazendo({ id, salvando, aoConfirmar, aoVoltar }: { id: string; salvando: boolean; aoConfirmar: () => void; aoVoltar: () => void }) {
+  const conferencia = useQuery(consultaDoDesfazer(id));
+  const c = conferencia.data;
+  return (
+    <div className="grid gap-2">
+      {conferencia.isPending && <p role="status" className="text-sm text-apagado">Conferindo…</p>}
+      {conferencia.error && <p role="alert" className="text-sm text-alerta">{mensagemDe(conferencia.error)}</p>}
+      {c?.pode && <p className="text-corpo">Cada militar volta ao serviço e à função de antes.</p>}
+      {c && !c.pode && <p role="alert" className="text-sm text-alerta">{c.motivo}</p>}
+      <div className="flex flex-wrap gap-2">
+        {c?.pode && <Button type="button" variant="perigoso" disabled={salvando} onClick={aoConfirmar}>Desfazer a permuta</Button>}
+        <Button type="button" variant="discreto" onClick={aoVoltar}>Voltar</Button>
+      </div>
+    </div>
+  );
+}

@@ -134,14 +134,33 @@ describe('o modo Permutas na Grade (6.85)', () => {
     await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-gb/permutas')).toBeGreaterThan(antes));
   });
 
-  it('o gestor desfaz uma autorizada', async () => {
-    const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer': { status: 200, corpo: { ...AUTORIZADA, situacao: 'desfeita' } } });
+  it('o gestor desfaz uma autorizada: o painel confere ao abrir o Desfazer e só então desfaz', async () => {
+    const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer/conferir': { status: 200, corpo: { pode: true, motivo: null } }, 'POST /api/permutas/p-12/desfazer': { status: 200, corpo: { ...AUTORIZADA, situacao: 'desfeita' } } });
     await ligarModo();
     await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
     const painel = within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' }));
     expect(painel.getByText('Autorizou')).toBeInTheDocument();
     await userEvent.click(painel.getByRole('button', { name: 'Desfazer' }));
+    const confirmar = await painel.findByRole('button', { name: 'Desfazer a permuta' });
+    expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer/conferir')).toBe(1);
+    expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer')).toBe(0);
+    await userEvent.click(confirmar);
     await waitFor(() => expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer')).toBe(1));
+  });
+
+  // 6.109 (item 49)
+  it('quando não dá para desfazer, o painel mostra a frase e não oferece confirmar', async () => {
+    const frase = 'SD BRAGA não pode voltar ao serviço: choque de horário.';
+    const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer/conferir': { status: 200, corpo: { pode: false, motivo: frase } } });
+    await ligarModo();
+    await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
+    const painel = within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' }));
+    await userEvent.click(painel.getByRole('button', { name: 'Desfazer' }));
+    expect(await painel.findByText(frase)).toBeInTheDocument();
+    expect(painel.queryByRole('button', { name: 'Desfazer a permuta' })).toBeNull();
+    await userEvent.click(painel.getByRole('button', { name: 'Voltar' }));
+    expect(painel.queryByText(frase)).toBeNull();
+    expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer')).toBe(0);
   });
 
   it('recusar pede o motivo', async () => {
