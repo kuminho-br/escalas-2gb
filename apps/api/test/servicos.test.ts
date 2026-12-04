@@ -273,3 +273,67 @@ describe('a opção "Pode tirar o militar do Adm do expediente" (6.37)', () => {
     expect(rows[0]!.tira_do_expediente).toBe(true);
   });
 });
+
+describe('a marca "Não usa escala nem guarnição" (6.106)', () => {
+  const MSG_USA_ESCALA = /Este serviço usa escala: escolha a escala\./;
+  let militar: string;
+  let dia = 0;
+  beforeAll(async () => {
+    militar = (await api.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1', [api.usuarios.escalante])).rows[0]!.militar_id;
+  });
+  const comTurno = async (s: Servico) => ((await (await turno(s.id, 'A', '08:00', '16:00')).json()) as Servico).turnos[0]!.id;
+  const lancarSemEscala = (servicoId: string, turnoId: string) =>
+    inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: null, unidade_id: api.ids.secao, servico_id: servicoId, turno_id: turnoId, data: `2027-03-${String(++dia).padStart(2, '0')}`, origem: 'manual' });
+  const marcar = (s: Servico, semEscala: boolean) => api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados(s.nome, { tipo: s.tipo, semEscala }));
+
+  it('o serviço marcado aceita a alocação sem escala, e a leitura devolve a marca', async () => {
+    const s = await criar('Plantão de Sobreaviso', { semEscala: true });
+    expect(s.semEscala).toBe(true);
+    expect(((await (await api.pedir('escalante', 'GET', `/api/servicos/${s.id}`)).json()) as Servico).semEscala).toBe(true);
+    await expect(lancarSemEscala(s.id, await comTurno(s))).resolves.toEqual(expect.any(String));
+  });
+
+  it('o serviço sem a marca nasce assim e o banco recusa a alocação sem escala; ligar a marca passa a aceitar; editar sem mandar não a muda', async () => {
+    const s = await criar('Plantão Comum');
+    expect(s.semEscala).toBe(false);
+    const t = await comTurno(s);
+    await expect(lancarSemEscala(s.id, t)).rejects.toThrow(MSG_USA_ESCALA);
+    expect(((await (await marcar(s, true)).json()) as Servico).semEscala).toBe(true);
+    await lancarSemEscala(s.id, t);
+    const r = await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados(s.nome, { cor: '#112233' }));
+    expect(((await r.json()) as Servico).semEscala).toBe(true);
+  });
+
+  it('o Expediente nasce marcado, e a marca dele não sai', async () => {
+    const lista: Servico[] = await (await api.pedir('escalante', 'GET', `${secao()}/servicos`)).json();
+    const expediente = lista.find((x) => x.nome === 'Expediente') ?? (await criar('Expediente'));
+    expect(expediente.semEscala).toBe(true);
+    const r = await marcar(expediente, false);
+    expect(r.status).toBe(400);
+    expect((await r.json()).erro).toBe('O Expediente não usa escala: a marca não sai.');
+    // o resto do cadastro dele continua editável
+    expect((await marcar(expediente, true)).status).toBe(200);
+    // e o criado direto no banco (importação, carga, espelho) também nasce marcado
+    const id = await inserir(api.banco, 'servico', { unidade_id: outraSecao, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' });
+    expect((await api.banco.query<{ sem_escala: boolean }>('select sem_escala from servico where id = $1', [id])).rows[0]!.sem_escala).toBe(true);
+  });
+
+  // Review Focus 2: a marca vale para o que se lança depois
+  it('marcar um serviço que já tem alocação com escala não mexe nela', async () => {
+    const s = await criar('Operação Antiga');
+    const t = await comTurno(s);
+    const escala = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Escala Antiga 6.106' })).json()) as { id: string }).id;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [s.id] })).status).toBe(200);
+    const antiga = await inserir(api.banco, 'alocacao', { militar_id: militar, escala_id: escala, unidade_id: api.ids.secao, servico_id: s.id, turno_id: t, data: '2027-04-01', origem: 'manual' });
+    expect((await marcar(s, true)).status).toBe(200);
+    await api.banco.query('update alocacao set presente = true where id = $1', [antiga]);
+    expect((await api.banco.query<{ escala_id: string }>('select escala_id from alocacao where id = $1', [antiga])).rows[0]!.escala_id).toBe(escala);
+  });
+
+  it('tirar a marca depois não prende a alocação que já está sem escala', async () => {
+    const s = await criar('Plantão Desmarcado', { semEscala: true });
+    const a = await lancarSemEscala(s.id, await comTurno(s));
+    expect((await marcar(s, false)).status).toBe(200);
+    await expect(api.banco.query('update alocacao set presente = true where id = $1', [a])).resolves.toBeDefined();
+  });
+});

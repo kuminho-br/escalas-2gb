@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { TipoServico, type Servico } from 'contratos';
+import { TipoServico, type Servico, ehExpediente } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
@@ -82,14 +82,17 @@ function Identificacao({ s }: { s: Servico }) {
   const [rotulo, setRotulo] = useState(s.rotuloImpressao ?? '');
   const [cor, setCor] = useState(s.cor);
   const [tira, setTira] = useState(s.tiraDoExpediente);
+  const [semEscala, setSemEscala] = useState(s.semEscala);
+  // o Expediente da pré-escala é sempre sem escala (a API recusa tirar a marca)
+  const marcaTravada = s.fixo && ehExpediente(s.nome);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira });
-  const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente]);
+  const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira, semEscala });
+  const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente, d.semEscala]);
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente
-  const [salvo, setSalvo] = useState(() => assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente }));
+  const [salvo, setSalvo] = useState(() => assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala }));
   const sujo = assinatura(dados()) !== salvo;
   usePendencia('identificacao', sujo);
-  const doServidor = assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente });
+  const doServidor = assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala });
   useSincronizar(doServidor, sujo, () => {
     setNome(s.nome);
     setTipo(s.tipo);
@@ -97,6 +100,7 @@ function Identificacao({ s }: { s: Servico }) {
     setRotulo(s.rotuloImpressao ?? '');
     setCor(s.cor);
     setTira(s.tiraDoExpediente);
+    setSemEscala(s.semEscala);
     setSalvo(doServidor);
   });
 
@@ -145,6 +149,13 @@ function Identificacao({ s }: { s: Servico }) {
             <Label htmlFor="sv-cor">Cor</Label>
             <SeletorDeCor id="sv-cor" valor={cor} aoMudar={setCor} />
           </div>
+        </div>
+        <div className="grid gap-1">
+          <label htmlFor="sv-sem-escala" className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox id="sv-sem-escala" checked={semEscala} disabled={marcaTravada} onChange={(e) => setSemEscala(e.target.checked)} aria-describedby="sv-sem-escala-ajuda" />
+            Não usa escala nem guarnição
+          </label>
+          <p id="sv-sem-escala-ajuda" className="text-apoio text-apagado">Lançado direto no dia, sem escala nem guarnição.</p>
         </div>
         <div className="grid gap-1">
           <label htmlFor="sv-tira" className="flex items-center gap-2 text-sm font-medium">

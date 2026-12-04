@@ -10,7 +10,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, responderConfir
 const MES = mesAtual();
 const PROX = somarMeses(MES, 1);
 const DIA = `${MES}-02`;
-const servico = (s: Partial<Servico> = {}): Servico => ({ id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, ativo: true, fixo: false, turnos: [], herdadoDe: null, ...s });
+const servico = (s: Partial<Servico> = {}): Servico => ({ id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false, turnos: [], herdadoDe: null, ...s });
 const abaixo = (ultima: Partial<NonNullable<NonNullable<Servico['abaixo']>['ultimaMudanca']>> = {}, unidades = [{ sigla: '1ª SB', guardadaDesde: null as string | null }, { sigla: '2ª SB', guardadaDesde: null as string | null }]): Servico['abaixo'] => ({
   unidades, ultimaMudanca: { id: 'm1', oQue: ['os turnos', 'os dados'], feitaEm: DIA, forcada: false, podeForcar: true, ...ultima },
 });

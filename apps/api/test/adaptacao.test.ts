@@ -79,6 +79,12 @@ describe('6.98.6: adaptar', () => {
     expect((await linha('select unidade_id, adapta_id from servico where id = $1', [origem]))[0]).toEqual({ unidade_id: api.ids.gb, adapta_id: null });
   });
 
+  it('a cópia do serviço leva a marca "Não usa escala nem guarnição" (6.106)', async () => {
+    const sobreaviso = await criar(`/api/unidades/${api.ids.gb}/servicos`, { nome: 'Sobreaviso AD', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', semEscala: true });
+    const copia = await adaptado('servicos', sobreaviso);
+    expect((await linha('select sem_escala from servico where id = $1', [copia]))[0]).toEqual({ sem_escala: true });
+  });
+
   it('a guarnição adaptada tem uma versão no mês de início, igual à em vigor, com a composição', async () => {
     const copia = await adaptado('guarnicoes', guarnicao);
     const versoes = await linha<{ id: string; desde: string; viatura: string; prioridade: number; ativa: boolean }>("select id, to_char(vigencia_desde, 'YYYY-MM') as desde, viatura, prioridade, ativa from guarnicao_versao where guarnicao_id = $1", [copia]);
