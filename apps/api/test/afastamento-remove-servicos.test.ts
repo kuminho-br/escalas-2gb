@@ -248,3 +248,45 @@ describe('o que mais acompanha a remoção (6.107)', () => {
     expect((await api.pedir('escalante', 'POST', `/api/remocoes/${remocao}/desfazer`)).status).toBe(200);
   });
 });
+
+describe('o turno de hoje que já começou e quem recebe a pendência (6.107, revisão final)', () => {
+  it('o turno de hoje que já começou sai como os demais, e a mudança fica no registro do passado; o que não começou e a escala em rascunho não registram', async () => {
+    const m = await militar('AGORA');
+    const e = await escalaNova('Agora 6.107', ['Pronto', 'Saldo']);
+    const rascunho = await escalaNova('Rascunho 6.107', ['Plantão 24h']);
+    await alocar(m, e, 'Pronto', dia(3));
+    await alocar(m, e, 'Saldo', dia(3));
+    await alocar(m, rascunho, 'Plantão 24h', dia(3));
+    expect((await passar(e, 'publicar')).status).toBe(200);
+    // dois dias depois (a sessão do teste vale 7), 12:00 em Recife: o Pronto (08h) e o 24h (07h) começaram, o Saldo (16h) não
+    vi.setSystemTime(new Date(`${dia(3)}T15:00:00Z`));
+    try {
+      expect((await afastar(m, dia(3), dia(3))).removidos).toHaveLength(3);
+    } finally {
+      vi.setSystemTime(new Date(`${dia(1)}T15:00:00Z`));
+    }
+    const registro = (await api.banco.query<{ tipo: string; escala_id: string; data: string; justificativa: string; antes: { servico: string; militares: { nomeGuerra: string }[] }; depois: { militares: unknown[] } }>(
+      `select tipo, escala_id, to_char(data, 'YYYY-MM-DD') as data, justificativa, antes, depois from registro_de_alteracao where escala_id = any($1::uuid[])`, [[e, rascunho]],
+    )).rows;
+    expect(registro.map((r) => [r.tipo, r.escala_id, r.data, r.justificativa])).toEqual([['escala_no_passado', e, dia(3), 'Afastamento (Férias) lançado depois do início do turno']]);
+    expect(registro[0]!.antes.militares.map((x) => x.nomeGuerra)).toEqual(['AGORA']);
+    expect(registro[0]!.depois.militares).toEqual([]);
+  });
+
+  it('quem sai de afastamento não recebe a própria pendência: sendo o único auxiliar da unidade, ela vai ao gestor', async () => {
+    const e = await escalaNova('Próprio 6.107', ['Pronto']);
+    await alocar(militarEscalante, e, 'Pronto', dia(29));
+    const gestor = (await api.banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1', [api.usuarios.semPapel])).rows[0]!.militar_id;
+    await api.banco.query("insert into papel_usuario (usuario_id, papel, unidade_id, desde) values ($1, 'gestor', $2, '2026-01-01')", [api.usuarios.semPapel, api.ids.secao]);
+    try {
+      const r = await api.pedir('admin', 'POST', `/api/militares/${militarEscalante}/afastamentos`, { tipoAfastamentoId: ferias, inicio: dia(29), fim: dia(29) });
+      expect(r.status).toBe(201);
+      const missoes = (await api.banco.query<{ id: string; destino_papel: string }>("select id, destino_papel from missao where texto like 'Vaga aberta: SD ESCALANTE %'")).rows;
+      expect(missoes.map((x) => x.destino_papel)).toEqual(['gestor']);
+      expect(await destinatarios(missoes[0]!.id)).toEqual([gestor]);
+    } finally {
+      await api.banco.query('delete from papel_usuario where usuario_id = $1', [api.usuarios.semPapel]);
+    }
+  });
+});
+
