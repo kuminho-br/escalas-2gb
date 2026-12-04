@@ -54,8 +54,16 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
     'GET /api/funcoes-do-militar': { status: 200, corpo: FUNCOES },
     'GET /api/militares/m1': { status: 200, corpo: FICHA },
     'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [{ id: 't-ferias', nome: 'Férias', ativo: true }, { id: 't-curso', nome: 'Curso', ativo: false }] },
+    // 6.107: a janela confere o que sai antes de gravar
+    'GET /api/militares/m1/afastamentos/servicos': { status: 200, corpo: [] },
     ...extra,
   });
+}
+/** "Lançar" o afastamento: o botão espera a conferência do período (6.107). */
+async function lancarAfastamento() {
+  const botao = screen.getByRole('button', { name: 'Lançar' });
+  await waitFor(() => expect(botao).toBeEnabled());
+  await userEvent.click(botao);
 }
 
 describe('lista de militares', () => {
@@ -557,18 +565,18 @@ describe('ficha do militar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(await screen.findByLabelText('Início'), { target: { value: '2026-12-05' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2026-12-08' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     expect(await screen.findByText('As datas se sobrepõem a outro período já cadastrado.')).toBeInTheDocument();
     expect(screen.getByLabelText('Início')).toBeInTheDocument();
   });
 
   it('o formulário fecha depois de gravar', async () => {
-    api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: FICHA } });
+    api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a9', removidos: [] } } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(await screen.findByLabelText('Início'), { target: { value: '2026-12-15' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2026-12-16' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     await waitFor(() => expect(screen.queryByLabelText('Início')).toBeNull());
     expect(screen.getByRole('button', { name: 'Incluir afastamento' })).toBeInTheDocument();
   });
@@ -950,7 +958,7 @@ describe('afastamento com motivo e boletim (fase 5)', () => {
   });
 
   it('incluir LTS com motivo e boletim manda os dois; o campo motivo traz o aviso "Não escreva diagnóstico."', async () => {
-    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9' } } });
+    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9', removidos: [] } } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     await userEvent.selectOptions(screen.getByLabelText('Tipo de afastamento'), 'LTS');
@@ -963,17 +971,17 @@ describe('afastamento com motivo e boletim (fase 5)', () => {
     expect(screen.getByLabelText('Boletim do afastamento')).toHaveAttribute('maxlength', '60');
     fireEvent.change(motivo, { target: { value: '  Cirurgia programada ' } });
     fireEvent.change(screen.getByLabelText('Boletim do afastamento'), { target: { value: 'BG 01/2027' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ tipoAfastamentoId: 't-lts', inicio: '2027-01-05', fim: '2027-01-09', motivo: 'Cirurgia programada', boletim: 'BG 01/2027' }));
   });
 
   it('sem motivo e sem boletim, o pedido vai só com o tipo e as datas', async () => {
-    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9' } } });
+    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9', removidos: [] } } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2027-01-05' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2027-01-09' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ tipoAfastamentoId: 't-ferias', inicio: '2027-01-05', fim: '2027-01-09' }));
   });
 
@@ -1055,11 +1063,11 @@ describe('remover, nomes das ações e erros por campo', () => {
     expect(f.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
   });
 
-  it('o formulário de afastamento salva com Salvar', async () => {
+  it('o formulário de um afastamento novo grava com "Lançar" (6.107)', async () => {
     api();
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
-    expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lançar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
   });
 
@@ -1255,16 +1263,17 @@ describe('revisão 3: o aviso de salvo e o afastamento', () => {
     expect(screen.getByText('Alterações salvas.')).toBeInTheDocument();
   });
 
-  it('Salvar o afastamento com dois cliques manda um pedido só', async () => {
+  it('Lançar o afastamento com dois cliques manda um pedido só', async () => {
     const { espera, soltar } = trava();
-    const f = api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a9' }, espera } });
+    const f = api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a9', removidos: [] }, espera } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2026-12-03' } });
-    const salvar = screen.getByRole('button', { name: 'Salvar' });
-    fireEvent.click(salvar);
-    fireEvent.click(salvar);
+    const lancar = screen.getByRole('button', { name: 'Lançar' });
+    await waitFor(() => expect(lancar).toBeEnabled());
+    fireEvent.click(lancar);
+    fireEvent.click(lancar);
     soltar();
     await waitFor(() => expect(chamadasA(f, 'POST /api/militares/m1/afastamentos')).toBe(1));
   });
