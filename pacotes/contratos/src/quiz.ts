@@ -89,3 +89,15 @@ export type EstadoDoQuiz = {
   podio: PosicaoNoPlacar[]; eu: EuNoQuiz | null;
 };
 export type SalaAberta = { id: string; baralho: string; unidadeSigla: string; estado: EstadoDaSessao; conduzo: boolean; entrei: boolean };
+
+// As deficiências (6.118, decisão 10): as vê o próprio militar, quem cuida da Instrução da lotação dele e o gestor.
+export const MESES_DAS_DEFICIENCIAS = 3;
+export type DeficienciasDoQuiz = {
+  militar: { id: string; nome: string };
+  meses: number;
+  /** o acerto em porcentagem, do mais fraco ao mais forte */
+  porTema: { tema: string; acerto: number; respostas: number }[];
+  /** as cinco perguntas que mais erra */
+  maisErra: { pergunta: string; tema: string; errou: number; de: number }[];
+};
+export type MilitarDoQuiz = { id: string; nome: string };

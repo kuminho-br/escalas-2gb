@@ -161,7 +161,11 @@ export const MODULOS: Modulo[] = [
     rota: '/quiz',
     icone: Gauge,
     ve: (eu) => emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
-    itens: [[{ nome: 'Salas', icone: Gauge, para: '/quiz', exato: true }]],
+    itens: [[
+      { nome: 'Salas', icone: Gauge, para: '/quiz', exato: true },
+      { nome: 'Acervo', icone: Layers, para: '/quiz/acervo', ve: (eu) => temAssunto(eu, 'instrucao') },
+      { nome: 'Deficiências', icone: PieChart, para: '/quiz/deficiencias' },
+    ]],
   },
   { id: 'minha-ficha', nome: 'Minha ficha', situacao: () => 'Seus dados e o seu telefone', rota: '/minha-ficha', icone: UserRound, ve: () => true, itens: [] },
   // o painel das configurações gerais (entrega 6.26): todos abrem, e cada seção só aparece para quem a vê; as configurações da escala ficam no módulo de escalas
