@@ -80,7 +80,7 @@ describe('6.98.6: adaptar', () => {
   });
 
   it('a cópia do serviço leva a marca "Não usa escala nem guarnição" (6.106)', async () => {
-    const sobreaviso = await criar(`/api/unidades/${api.ids.gb}/servicos`, { nome: 'Sobreaviso AD', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', semEscala: true });
+    const sobreaviso = await criar(`/api/unidades/${api.ids.gb}/servicos`, { nome: 'Sobreaviso AD', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', semEscala: true });
     const copia = await adaptado('servicos', sobreaviso);
     expect((await linha('select sem_escala from servico where id = $1', [copia]))[0]).toEqual({ sem_escala: true });
   });
