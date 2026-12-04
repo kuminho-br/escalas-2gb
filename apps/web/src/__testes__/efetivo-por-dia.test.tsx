@@ -926,6 +926,7 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     const router = abrir(`/efetivo-por-dia?data=${DIA}`);
     const resgate = await screen.findByRole('region', { name: 'Resgate' });
     const trecho = within(resgate).getByRole('button', { name: 'Motorista: SD NOITE, 00h–07h, Pronto, matrícula 100001-1, vem do dia 11' });
+    expect(trecho).toHaveTextContent('até 07h');
     expect(trecho).toHaveTextContent('vem do dia 11');
     await userEvent.click(trecho);
     await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));

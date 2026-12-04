@@ -468,4 +468,30 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
   it('quem não escala é 403', async () => {
     expect((await lancar({ militarId: militar.VOLTA, data: `${MES}-02`, turnoId: servico.Expediente!.a }, 'semPapel')).status).toBe(403);
   });
+
+  it('"Desfazer" a remoção de um serviço sem escala que não é o expediente confere de novo o choque e a cota, e ele volta lançado à mão', async () => {
+    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Plantão Extra', tipo: 'pjes', cor: '#444444', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '14:00' });
+    await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: api.ids.secao, servico_id: s, quantidade: 1, prioridade: 3 });
+    const dia = `${MES}-08`;
+    const lancado = async (militarId: string, data: string) => {
+      const r = await lancar({ militarId, data, turnoId: turno });
+      expect(r.status).toBe(201);
+      return ((await r.json()) as { alocacaoId: string }).alocacaoId;
+    };
+    const tirar = async (alocacaoId: string) => expect((await api.pedir('escalante', 'DELETE', `/api/alocacoes/${alocacaoId}`)).status).toBe(200);
+    await tirar(await lancado(militar.SOBRE1!, dia));
+    const remocao = (await api.banco.query<{ id: string }>('select id from remocao where militar_id = $1 and data = $2::date and servico_id = $3', [militar.SOBRE1, dia, s])).rows[0]!.id;
+    const desfazer = () => api.pedir('escalante', 'POST', `/api/remocoes/${remocao}/desfazer`);
+    // com um Saldo no mesmo horário, não volta
+    await alocar('SOBRE1', 'Saldo', 'a', dia);
+    expect(await erro(await desfazer())).toEqual([409, 'A escala mudou desde então. Não dá mais para desfazer.']);
+    await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.SOBRE1, dia]);
+    // outro ocupou a única vaga da cota
+    const outro = await lancado(militar.SOBRE2!, `${MES}-09`);
+    expect(await erro(await desfazer())).toEqual([409, 'Não dá para desfazer: a cota de Plantão Extra em dezembro de 2026 acabou.']);
+    await tirar(outro);
+    expect((await desfazer()).status).toBe(200);
+    expect((await api.banco.query('select escala_id, unidade_id, origem from alocacao where militar_id = $1 and data = $2::date and servico_id = $3', [militar.SOBRE1, dia, s])).rows).toEqual([{ escala_id: null, unidade_id: api.ids.secao, origem: 'manual' }]);
+  });
 });

@@ -170,7 +170,8 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         role={soVer ? 'group' : undefined}
         rotuloAcessivel={pegavel ? undefined : nome}
         dica={dica ?? dicaPadrao}
-        nota={vem ? textoDaVinda(vem) : undefined}
+        // 6.106: o trecho que continua diz até que horas vai e de que dia vem, à vista
+        nota={vem ? (<><span className="block">{`até ${hora(t.fim)}`}</span><span className="block">{textoDaVinda(vem)}</span></>) : undefined}
         extra={o.acumulo ? <span className="shrink-0 text-apoio text-apagado">acumula</span> : undefined}
         // 6.85 e 6.97: a permuta autorizada, na terceira linha da placa e em qualquer largura: o ⇄, quem saiu riscado e quem entrou
         permuta={o.permutaDe ? { deixou: `${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}` } : undefined}

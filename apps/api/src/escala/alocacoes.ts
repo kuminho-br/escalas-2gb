@@ -1,6 +1,7 @@
 // Escalar, remover e desfazer a remoção (telas: "Escolher militar", "Remover", "Desfazer").
 // A conferência e a gravação acontecem na mesma transação; a recusa sai como Recusa (409) com a frase que a tela mostra.
 import type { DesfazerResolucao, Movimento, NovaAlocacao, NovaAlocacaoSemEscala, NovoAcumulo, ResolverChoque } from 'contratos';
+import { ehExpediente } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -232,8 +233,19 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
     )
   ).rows[0];
   if (!r || !r.devolvivel) throw new Recusa(NAO_DA_PARA_DESFAZER);
-  // o expediente do Adm lançado pela pré-escala (6.40) não tem escala: volta como estava, sem vaga nem acúmulo
   if (r.escala_id === null) {
+    // outro serviço sem escala (6.106) foi lançado à mão: volta pelas mesmas conferências do lançar (choque, afastamento, voluntariado e cota)
+    const { nome } = (await tx.query<{ nome: string }>('select nome from servico where id = $1', [r.servico_id])).rows[0]!;
+    if (!ehExpediente(nome)) {
+      try {
+        await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);
+      } catch (e) {
+        if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
+        throw e instanceof Recusa || e instanceof UsaEscala ? new Recusa(NAO_DA_PARA_DESFAZER) : e;
+      }
+      return { escalaId: null, mes: r.data.slice(0, 7) };
+    }
+    // o expediente do Adm (6.40) volta como estava, sem vaga nem acúmulo
     const ocupado = (await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [r.militar_id, r.data, r.servico_id, r.turno_id])).rows.length;
     if (ocupado) throw new Recusa(NAO_DA_PARA_DESFAZER);
     await tx.query("insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, null, $5, $2, $3, $4::date, 'pre_escala')", [r.militar_id, r.servico_id, r.turno_id, r.data, r.unidade_id]);
