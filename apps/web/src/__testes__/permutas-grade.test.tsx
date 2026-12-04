@@ -424,6 +424,25 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
     }
   });
 
+  // 6.109 (item 53)
+  it('no celular, com o painel da permuta aberto, a Grade atrás fica inerte', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
+    try {
+      entrar();
+      await ligarModo();
+      const grade = () => document.querySelector('[data-grade]')!;
+      expect(grade()).not.toHaveAttribute('inert');
+      await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
+      await screen.findByRole('complementary', { name: 'Permuta 12/2026' });
+      expect(grade()).toHaveAttribute('inert');
+      await userEvent.click(screen.getByRole('button', { name: 'Fechar o painel da permuta' }));
+      expect(grade()).not.toHaveAttribute('inert');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('o botão Permutas tem o tamanho dos outros e fica depois de Expandir grade', async () => {
     entrar(EU_EXEMPLO);
     const permutas = await botaoPermutas();

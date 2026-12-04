@@ -7,7 +7,7 @@ import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
-import { diaCurto, horarioCurto, TOM_DA_SITUACAO } from './situacao';
+import { diaCurto, horarioCurto, OBSERVACAO_PARA_O_MILITAR, TOM_DA_SITUACAO } from './situacao';
 
 /** "ter 1, 7h às 19h" */
 const quando = (i: ItemDaPermuta) => `${diaCurto(i.data)}, ${horarioCurto(i.inicio, i.fim)}`;
@@ -79,11 +79,7 @@ function Pedido({ p }: { p: MinhaPermuta }) {
             </tbody>
           </table>
           <p className="text-corpo">Motivo: {p.motivo} Aceito, o pedido vai ao gestor da unidade.</p>
-          {p.avisos.length > 0 && (
-            <ul aria-label="Avisos" className="grid gap-1 text-sm text-pendencia">
-              {p.avisos.map((a) => <li key={a}>{a}</li>)}
-            </ul>
-          )}
+          {p.avisos.length > 0 && <p className="text-sm text-pendencia">{OBSERVACAO_PARA_O_MILITAR}</p>}
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="secundario" className="max-sm:min-h-11" disabled={salvando} onClick={() => void agir(() => recusarPedido(queryClient, p.id), 'Você recusou o pedido.')}>Recusar</Button>
@@ -101,7 +97,7 @@ function Pedido({ p }: { p: MinhaPermuta }) {
               </div>
             </>
           )}
-          {p.situacao === 'recusada' && p.motivoDaRecusa && <p className="text-corpo text-apagado">{p.motivoDaRecusa === MOTIVO_DA_RECUSA_DO_COLEGA ? p.motivoDaRecusa : `Motivo da recusa: ${p.motivoDaRecusa}`}</p>}
+          {p.situacao === 'recusada' && p.motivoDaRecusa && <p className="text-corpo text-apagado">{p.motivoDaRecusa === MOTIVO_DA_RECUSA_DO_COLEGA ? p.motivoDaRecusa : `Recusada pelo gestor: ${p.motivoDaRecusa}`}</p>}
         </>
       )}
     </article>

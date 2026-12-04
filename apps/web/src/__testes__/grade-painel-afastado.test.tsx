@@ -113,7 +113,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.');
     // de volta à lista: a linha do BRAVO tem o contorno de alerta; a do CHARLIE, não
     const linhaDoBravo = within(d).getByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' });
@@ -137,7 +137,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await within(d).findByRole('alert');
     await userEvent.click(within(d).getByRole('button', { name: /CHARLIE/ }));
     expect(within(d).getByText('Trocar CABO por CHARLIE?')).toBeInTheDocument();

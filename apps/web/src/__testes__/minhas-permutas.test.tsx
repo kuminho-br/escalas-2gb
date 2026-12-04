@@ -68,9 +68,10 @@ describe('Pedir permuta na Minha escala (6.86)', () => {
     const ultima = f.mock.calls.map(([e]) => String(e)).filter((u) => u.includes('/api/minhas-permutas/opcoes')).at(-1)!;
     expect(ultima).toContain('alocacaoId=s-3');
     expect(ultima).toContain('colegaId=m-ramalho');
-    // o aviso da conferência aparece ao escolher o serviço
+    // o aviso da conferência vem resumido ao escolher o serviço (6.109): o detalhe fica com o gestor
     await userEvent.click(lista.getAllByRole('button')[1]!);
-    expect(await d.findByText(/entra no turno sem função/)).toBeInTheDocument();
+    expect(await d.findByText('Há uma observação neste serviço; o gestor vai conferir.')).toBeInTheDocument();
+    expect(d.queryByText(/entra no turno sem função/)).toBeNull();
   });
 
   it('sem motivo, não envia; com o serviço e o motivo, envia o pedido e avisa', async () => {
@@ -136,7 +137,7 @@ describe('Minhas permutas na Minha escala (6.86)', () => {
     expect(aprovacao.getByText(/Nº 13\/2026\./)).toBeInTheDocument();
     expect(aprovacao.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancelar pedido']);
     expect(within(secao.getByRole('article', { name: 'Permuta 9/2026' })).getByText('Autorizada')).toBeInTheDocument();
-    expect(within(secao.getByRole('article', { name: 'Permuta 8/2026' })).getByText('Motivo da recusa: Falta gente nesse dia')).toBeInTheDocument();
+    expect(within(secao.getByRole('article', { name: 'Permuta 8/2026' })).getByText('Recusada pelo gestor: Falta gente nesse dia')).toBeInTheDocument();
     expect(within(secao.getByRole('article', { name: 'Permuta 7/2026' })).getByText('Recusada pelo colega.')).toBeInTheDocument();
     // a que espera por mim vem primeiro
     expect(secao.getAllByRole('article')[0]).toHaveAccessibleName('Permuta 14/2026');
@@ -175,6 +176,16 @@ describe('Minhas permutas na Minha escala (6.86)', () => {
     entrar([servico('s-3', 3)], [], {});
     expect(await screen.findByRole('region', { name: 'Dia 3' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Minhas permutas' })).toBeNull();
+  });
+});
+
+// 6.109 (item 63)
+describe('a observação resumida para o militar (6.109)', () => {
+  it('o pedido que espera o aceite mostra só a frase, uma vez, no lugar dos avisos', async () => {
+    entrar([], [{ ...PEDIDO_PARA_MIM, avisos: ['SD PEIXOTO não marcou o voluntariado deste horário.', '2º SGT RAMALHO entra no turno sem função: Sem a CNH exigida.'] }]);
+    const a = within(await screen.findByRole('article', { name: 'Permuta 14/2026' }));
+    expect(a.getAllByText('Há uma observação neste serviço; o gestor vai conferir.')).toHaveLength(1);
+    expect(a.queryByText(/voluntariado|CNH/)).toBeNull();
   });
 });
 
