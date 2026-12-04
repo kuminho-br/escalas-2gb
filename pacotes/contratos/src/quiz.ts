@@ -54,3 +54,37 @@ export type BaralhoDeBaixo = { id: string; nome: string; cartoes: number; unidad
 
 export type LinhaDaPlanilha = { linha: number; pergunta: string; certa: string; tempo: string; erro: string | null };
 export type PreviaDaPlanilha = { linhas: LinhaDaPlanilha[]; prontas: number; comErro: number };
+
+// A sessão ao vivo. Os estados: sala_aberta → pergunta_no_ar → respostas → placar → (próxima pergunta ou) podio → encerrada. Só quem conduz muda.
+export const EstadoDaSessao = z.enum(['sala_aberta', 'pergunta_no_ar', 'respostas', 'placar', 'podio', 'encerrada']);
+export type EstadoDaSessao = z.infer<typeof EstadoDaSessao>;
+export type TelaDoQuiz = 'conduzir' | 'militar' | 'projetar';
+export const NovaSessaoDoQuiz = z.object({ baralhoId: Id, instrucaoId: Id.nullable().optional() });
+export type NovaSessaoDoQuiz = z.infer<typeof NovaSessaoDoQuiz>;
+/** O avanço diz de onde sai (o estado e o cartão que a tela mostra): um toque repetido não pula pergunta. `encerrar`: fechar antes do fim. */
+export const AvancoDaSessao = z.object({ de: EstadoDaSessao, cartaoId: Id.nullable(), encerrar: z.boolean().optional() });
+export type AvancoDaSessao = z.infer<typeof AvancoDaSessao>;
+export const RespostaDoQuiz = z.object({ cartaoId: Id, alternativa: LetraDoQuiz });
+export type RespostaDoQuiz = z.infer<typeof RespostaDoQuiz>;
+
+export const MSG_SO_DE_SERVICO = 'Esta sala é de quem está de serviço no horário da instrução.';
+export const SEM_GUARNICAO = 'Sem guarnição';
+/** Quantos aparecem no placar ao vivo: ninguém é exposto por errar. */
+export const NO_PLACAR = 5;
+
+export type CartaoNoAr = { id: string; pergunta: string; tipo: TipoDoCartao; alternativas: { letra: LetraDoQuiz; texto: string }[]; tempoSegundos: number; restanteMs: number; certa: LetraDoQuiz | null };
+export type PosicaoNoPlacar = { posicao: number; nome: string; pontos: number; emLinha: boolean };
+export type EquipeDoQuiz = { nome: string; jogadores: number; /** a média dos pontos dos jogadores */ pressao: number };
+export type EuNoQuiz = {
+  equipe: string; pontos: number; posicao: number; acertos: number; sequencia: number; respondida: LetraDoQuiz | null;
+  /** o resultado da pergunta que fechou */
+  ultima: { respondeu: boolean; acertou: boolean; pontos: number } | null;
+};
+export type EstadoDoQuiz = {
+  id: string; estado: EstadoDaSessao; baralho: string; unidadeSigla: string; data: string; conduzo: boolean;
+  numero: number | null; total: number; cartao: CartaoNoAr | null;
+  jogadores: number; responderam: number; divisao: Record<LetraDoQuiz, number> | null;
+  sala: { nome: string; equipe: string }[]; placar: PosicaoNoPlacar[]; equipes: EquipeDoQuiz[]; /** o máximo de pontos de um jogador (o fim do manômetro) */ teto: number;
+  podio: PosicaoNoPlacar[]; eu: EuNoQuiz | null;
+};
+export type SalaAberta = { id: string; baralho: string; unidadeSigla: string; estado: EstadoDaSessao; conduzo: boolean; entrei: boolean };

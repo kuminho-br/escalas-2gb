@@ -4,6 +4,7 @@ import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
+import { rotasDaSessao } from './rotas-da-sessao.ts';
 import { rotasDoAcervo } from './rotas-do-acervo.ts';
 
 export function rotasQuiz(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
@@ -12,5 +13,6 @@ export function rotasQuiz(dep: { banco: Banco; auth: Auth; agora?: () => Date })
   const agora = () => dep.agora?.() ?? new Date();
   const hoje = () => hojeRecife(agora());
   rotasDoAcervo(r, dep, hoje);
+  rotasDaSessao(r, dep, agora, hoje);
   return r;
 }
