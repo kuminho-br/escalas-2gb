@@ -1,13 +1,14 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import type { EstadoDaSessao, SalaAberta, TemaDoQuiz } from 'contratos';
+import { MSG_SALA_ABERTA, type EstadoDaSessao, type SalaAberta, type TemaDoQuiz } from 'contratos';
 import { useState } from 'react';
-import { foiCancelado, mensagemDe } from '@/api/cliente';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaMinhasInstrucoes } from '@/api/instrucoes';
 import { abrirSala, consultaSalasAbertas, consultaTema, consultaTemas } from '@/api/quiz';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
+import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Button } from '@/componentes/ui/button';
 
 const SITUACAO: Record<EstadoDaSessao, string> = { sala_aberta: 'esperando a primeira pergunta', pergunta_no_ar: 'em andamento', respostas: 'em andamento', placar: 'em andamento', podio: 'no pódio', encerrada: 'encerrada' };
@@ -70,16 +71,25 @@ function Baralhos({ temas }: { temas: TemaDoQuiz[] }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const avisar = useAviso();
+  const confirmar = useConfirmar();
   const { salvando, travar } = useTrava();
   const detalhes = useQueries({ queries: temas.filter((t) => t.baralhos > 0).map((t) => consultaTema(t.id)) });
   const vigentes = useQuery(consultaMinhasInstrucoes()).data?.vigentes ?? [];
   // sem escolha, a primeira instrução vigente: o horário dela decide quem está de serviço
   const [escolha, setEscolha] = useState<string | null>(null);
   const instrucaoId = escolha ?? vigentes[0]?.id ?? '';
-  const abrir = travar(async (baralhoId: string) => {
+  /** `cuida`: quem cuida da Instrução do tema pode encerrar a sala que ficou aberta (esquecida, ou o celular de quem conduzia morreu). */
+  const abrir = travar(async (baralhoId: string, cuida: boolean) => {
+    const pedido = { baralhoId, ...(instrucaoId ? { instrucaoId } : {}) };
+    const entrar = ({ id }: { id: string }) => navigate({ to: '/quiz/conduzir/$id', params: { id } });
     try {
-      const { id } = await abrirSala(queryClient, { baralhoId, ...(instrucaoId ? { instrucaoId } : {}) });
-      await navigate({ to: '/quiz/conduzir/$id', params: { id } });
+      try {
+        await entrar(await abrirSala(queryClient, pedido));
+      } catch (e) {
+        if (!(cuida && e instanceof ErroApi && e.message === MSG_SALA_ABERTA)) throw e;
+        if (!(await confirmar({ titulo: 'Há uma sala aberta nesta unidade', texto: 'Encerrar aquela e abrir esta? O que já foi respondido lá continua contando.', verbo: 'Encerrar e abrir' }))) return;
+        await entrar(await abrirSala(queryClient, { ...pedido, substituir: true }));
+      }
     } catch (e) {
       if (!foiCancelado(e)) avisar({ texto: mensagemDe(e), erro: true });
     }
@@ -110,7 +120,7 @@ function Baralhos({ temas }: { temas: TemaDoQuiz[] }) {
                   <span className="block text-corpo font-medium">{b.nome}</span>
                   <span className="block text-apoio text-apagado">{b.cartoes === 0 ? 'sem perguntas' : `${b.cartoes} ${b.cartoes === 1 ? 'pergunta' : 'perguntas'}`}</span>
                 </span>
-                <Button type="button" variant="secundario" disabled={salvando || b.cartoes === 0} aria-label={`Abrir a sala com ${b.nome}`} onClick={() => void abrir(b.id)}>Abrir a sala</Button>
+                <Button type="button" variant="secundario" disabled={salvando || b.cartoes === 0} aria-label={`Abrir a sala com ${b.nome}`} onClick={() => void abrir(b.id, t.podeMexer)}>Abrir a sala</Button>
               </li>
             ))}
           </ul>

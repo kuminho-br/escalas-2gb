@@ -17,7 +17,7 @@ type Ctx = Context<AmbienteApi>;
 const idValido = (id: string | undefined) => (id && Id.safeParse(id).success ? id : null);
 const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje: () => string): void {
+export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje: () => string, agora: () => Date): void {
   const { banco } = dep;
   const naoAchado = (c: Ctx, o: string) => c.json({ erro: `${o} não encontrado.` }, 404);
   const cuida = (c: Ctx, unidadeId: string) => cuidaDaInstrucao(banco, c.get('usuarioId'), unidadeId, hoje());
@@ -33,7 +33,7 @@ export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje:
     return (await cuida(c, baralho.unidadeId)) ? { baralho } : { resposta: c.json({ erro: MSG_SEM_INSTRUCAO }, 403) };
   };
   const cartaoCuidado = async (c: Ctx, id: string | undefined) => {
-    const linha = idValido(id) ? (await banco.query<{ unidade_id: string }>('select b.unidade_id from quiz_cartao k join quiz_baralho b on b.id = k.baralho_id where k.id = $1', [id])).rows[0] : undefined;
+    const linha = idValido(id) ? (await banco.query<{ unidade_id: string }>('select b.unidade_id from quiz_cartao k join quiz_baralho b on b.id = k.baralho_id where k.id = $1 and k.retirado_em is null', [id])).rows[0] : undefined;
     if (!linha) return { resposta: naoAchado(c, 'Cartão') };
     return (await cuida(c, linha.unidade_id)) ? { id: id! } : { resposta: c.json({ erro: MSG_SEM_INSTRUCAO }, 403) };
   };
@@ -125,13 +125,13 @@ export function rotasDoAcervo(r: Hono<AmbienteApi>, dep: { banco: Banco }, hoje:
     if (!k.id) return k.resposta;
     const corpo = await lerCorpo(c, DadosCartao);
     if (!corpo.ok) return corpo.resposta;
-    return gravar(c, (tx) => mudarCartao(tx, k.id, corpo.dados), () => c.body(null, 200));
+    return gravar(c, (tx) => mudarCartao(tx, k.id, corpo.dados, agora()), () => c.body(null, 200));
   });
 
   r.delete('/quiz/cartoes/:id', async (c) => {
     const k = await cartaoCuidado(c, c.req.param('id'));
     if (!k.id) return k.resposta;
-    return gravar(c, (tx) => apagarCartao(tx, k.id), () => c.body(null, 204));
+    return gravar(c, (tx) => apagarCartao(tx, k.id, agora()), () => c.body(null, 204));
   });
 
   // os níveis de cima veem os baralhos dos de baixo e podem pegá-los (decisão 6)

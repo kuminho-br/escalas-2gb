@@ -193,3 +193,80 @@ describe('a leitura do estado', () => {
     expect((await avancar({ encerrar: true })).estado).toBe('encerrada');
   });
 });
+
+describe('a sala esquecida', () => {
+  const abrir = async (quem: 'escalante' | 'gestorGb', extra: Record<string, unknown> = {}) => api.pedir(quem, 'POST', '/api/quiz/sessoes', { baralhoId: baralho, ...extra });
+  const estadoDe = async (id: string) => (await api.banco.query<{ estado: string }>('select estado from quiz_sessao where id = $1', [id])).rows[0]!.estado;
+
+  it('quem cuida da Instrução encerra a sala aberta e abre outra; o que já foi respondido conta; os outros não', async () => {
+    const r = await abrir('escalante');
+    expect(r.status, await r.clone().text()).toBe(201);
+    sala = ((await r.json()) as { id: string }).id;
+    const velha = sala;
+    expect((await gente.ALFA!.pedir('POST', `/api/quiz/sessoes/${velha}/entrar`)).status).toBe(204);
+    const e = await avancar();
+    passar(2_000);
+    expect((await responder('ALFA', e.cartao!.id, 'A')).status).toBe(204);
+    expect(await erro(await abrir('gestorGb'))).toEqual([409, 'Já há uma sala aberta nesta unidade.']);
+    expect(await erro(await gente.ALFA!.pedir('POST', '/api/quiz/sessoes', { baralhoId: baralho, substituir: true }))).toEqual([403, 'Só quem cuida da Instrução encerra a sala aberta de outra pessoa.']);
+    expect((await abrir('gestorGb', { substituir: true })).status).toBe(201);
+    expect(await estadoDe(velha)).toBe('encerrada');
+    expect((await api.banco.query<{ pontos: number }>('select pontos from quiz_jogador where sessao_id = $1 and militar_id = $2', [velha, gente.ALFA!.militarId])).rows[0]!.pontos).toBe(950);
+  });
+
+  it('uma sala aberta há mais de 12 horas some das salas e é encerrada quando outra abre', async () => {
+    const aberta = (await api.banco.query<{ id: string }>("select id from quiz_sessao where estado <> 'encerrada'")).rows[0]!.id;
+    passar(13 * 3_600_000);
+    expect(await (await gente.ALFA!.pedir('GET', '/api/quiz/salas-abertas')).json()).toEqual([]);
+    const r = await abrir('escalante');
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await estadoDe(aberta)).toBe('encerrada');
+    sala = ((await r.json()) as { id: string }).id;
+    expect((await avancar({ encerrar: true })).estado).toBe('encerrada');
+  });
+});
+
+describe('a pergunta que já saiu', () => {
+  const MSG_NA_SALA = 'Esta pergunta está numa sala aberta. Mude depois que o quiz acabar.';
+  const NOVA = { pergunta: 'Pergunta 1 corrigida', a: 'Certa', b: 'Errada', c: null, d: null, certa: 'B', tempoSegundos: 20 };
+
+  it('no ar não se muda nem se tira; depois, mudar ou tirar guarda o que foi respondido', async () => {
+    const tema = (await api.banco.query<{ id: string }>('select tema_id as id from quiz_baralho where id = $1', [baralho])).rows[0]!.id;
+    const outro = ((await (await api.pedir('escalante', 'POST', '/api/quiz/baralhos', { temaId: tema, nome: 'Duas' })).json()) as { id: string }).id;
+    for (const n of [1, 2]) expect((await api.pedir('escalante', 'POST', `/api/quiz/baralhos/${outro}/cartoes`, { ...NOVA, pergunta: `Pergunta ${n}`, certa: 'A' })).status).toBe(201);
+    const lidos = async () => (await (await api.pedir('escalante', 'GET', `/api/quiz/baralhos/${outro}`)).json()) as { baralho: { cartoes: number }; cartoes: { id: string; pergunta: string; certa: string }[] };
+    const [um, dois] = (await lidos()).cartoes;
+    sala = ((await (await api.pedir('escalante', 'POST', '/api/quiz/sessoes', { baralhoId: outro })).json()) as { id: string }).id;
+    // o relógio andou um dia; ALFA está de serviço hoje: as respostas dele vão direto no banco
+    await api.banco.query('insert into quiz_jogador (sessao_id, militar_id, equipe) values ($1, $2, $3)', [sala, gente.ALFA!.militarId, 'ABT']);
+    await avancar();
+    expect(await erro(await api.pedir('escalante', 'PATCH', `/api/quiz/cartoes/${um!.id}`, NOVA))).toEqual([409, MSG_NA_SALA]);
+    expect(await erro(await api.pedir('escalante', 'DELETE', `/api/quiz/cartoes/${um!.id}`))).toEqual([409, MSG_NA_SALA]);
+    expect((await responder('ALFA', um!.id, 'A')).status).toBe(204);
+    await avancar();
+    await avancar();
+    await avancar();
+    expect((await responder('ALFA', dois!.id, 'A')).status).toBe(204);
+    await avancar({ encerrar: true });
+    await avancar({ encerrar: true });
+
+    // mudar a certa de uma que já saiu cria a versão nova; a antiga fica com as respostas
+    expect((await api.pedir('escalante', 'PATCH', `/api/quiz/cartoes/${um!.id}`, NOVA)).status).toBe(200);
+    const depois = await lidos();
+    expect(depois.baralho.cartoes).toBe(2);
+    expect(depois.cartoes.map((c) => [c.pergunta, c.certa])).toEqual([['Pergunta 1 corrigida', 'B'], ['Pergunta 2', 'A']]);
+    expect(depois.cartoes[0]!.id).not.toBe(um!.id);
+    const antiga = await api.banco.query<{ certa: string; acertou: boolean }>('select k.certa, r.acertou from quiz_resposta r join quiz_cartao k on k.id = r.cartao_id where r.sessao_id = $1 and k.id = $2', [sala, um!.id]);
+    expect(antiga.rows).toEqual([{ certa: 'A', acertou: true }]);
+    // a antiga não volta: nem se muda, nem entra na próxima sala
+    expect((await api.pedir('escalante', 'PATCH', `/api/quiz/cartoes/${um!.id}`, NOVA)).status).toBe(404);
+    // tirar uma que já saiu some do baralho e guarda as respostas
+    expect((await api.pedir('escalante', 'DELETE', `/api/quiz/cartoes/${dois!.id}`)).status).toBe(204);
+    expect((await lidos()).cartoes.map((c) => c.pergunta)).toEqual(['Pergunta 1 corrigida']);
+    expect((await api.banco.query('select 1 from quiz_resposta where cartao_id = $1', [dois!.id])).rows).toHaveLength(1);
+    sala = ((await (await api.pedir('escalante', 'POST', '/api/quiz/sessoes', { baralhoId: outro })).json()) as { id: string }).id;
+    expect(await avancar()).toMatchObject({ numero: 1, total: 1, cartao: { pergunta: 'Pergunta 1 corrigida' } });
+    await avancar({ encerrar: true });
+    await avancar({ encerrar: true });
+  });
+});

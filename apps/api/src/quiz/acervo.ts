@@ -4,10 +4,11 @@ import { tipoDoCartao, type BaralhoDeBaixo, type BaralhoDoQuiz, type CartaoDoQui
 import { normalizar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
+import { limiteDaSala } from './validade.ts';
 
 export const MSG_TEMA_CHEIO = 'O tema tem baralhos ou subtemas.';
 export const MSG_BARALHO_USADO = 'Este baralho já foi usado numa sessão.';
-export const MSG_CARTAO_USADO = 'Este cartão já apareceu numa sessão.';
+export const MSG_CARTAO_NA_SALA = 'Esta pergunta está numa sala aberta. Mude depois que o quiz acabar.';
 export const MSG_SO_DE_BAIXO = 'Só dá para pegar baralhos das unidades de baixo.';
 
 export async function temasDaUnidade(c: Consulta, unidadeId: string): Promise<TemaDoQuiz[]> {
@@ -41,7 +42,7 @@ export async function apagarTema(tx: Consulta, id: string): Promise<void> {
 }
 
 type LinhaDoBaralho = { id: string; tema_id: string; nome: string; unidade_id: string; sigla: string; cartoes: number; origem_sigla: string | null; copiado_em: string | null; usado_em: string | null };
-const BARALHOS = `select b.id, b.tema_id, b.nome, b.unidade_id, u.sigla, (select count(*)::int from quiz_cartao k where k.baralho_id = b.id) as cartoes,
+const BARALHOS = `select b.id, b.tema_id, b.nome, b.unidade_id, u.sigla, (select count(*)::int from quiz_cartao k where k.baralho_id = b.id and k.retirado_em is null) as cartoes,
     o.sigla as origem_sigla, to_char(b.copiado_em at time zone 'America/Recife', 'YYYY-MM-DD') as copiado_em,
     (select to_char(max(s.data), 'YYYY-MM-DD') from quiz_sessao s where s.baralho_id = b.id) as usado_em
   from quiz_baralho b join unidade u on u.id = b.unidade_id left join unidade o on o.id = b.origem_unidade_id`;
@@ -70,7 +71,7 @@ export async function apagarBaralho(tx: Consulta, id: string): Promise<void> {
 
 export async function cartoesDoBaralho(c: Consulta, baralhoId: string): Promise<CartaoDoQuiz[]> {
   const { rows } = await c.query<{ id: string; ordem: number; pergunta: string; tipo: 'multipla' | 'vf'; a: string; b: string; c: string | null; d: string | null; certa: CartaoDoQuiz['certa']; tempo_segundos: number }>(
-    'select id, ordem, pergunta, tipo, a, b, c, d, certa, tempo_segundos from quiz_cartao where baralho_id = $1 order by ordem, id',
+    'select id, ordem, pergunta, tipo, a, b, c, d, certa, tempo_segundos from quiz_cartao where baralho_id = $1 and retirado_em is null order by ordem, id',
     [baralhoId],
   );
   return rows.map(({ tempo_segundos, ...r }) => ({ ...r, tempoSegundos: tempo_segundos }));
@@ -93,13 +94,41 @@ export async function criarCartao(tx: Consulta, baralhoId: string, d: DadosCarta
   ).rows[0]!.id;
 }
 
-export async function mudarCartao(tx: Consulta, id: string, d: DadosCartao): Promise<void> {
-  await tx.query('update quiz_cartao set pergunta = $2, tipo = $3, a = $4, b = $5, c = $6, d = $7, certa = $8, tempo_segundos = $9 where id = $1', [id, ...valores(d)]);
+/** O cartão está numa sala aberta (no ar ou na tela)? E já saiu em alguma? A sala esquecida não segura a pergunta. */
+async function usoDoCartao(c: Consulta, id: string, agora: Date): Promise<{ naSala: boolean; saiu: boolean }> {
+  const r = (
+    await c.query<{ na_sala: boolean; saiu: boolean }>(
+      `select exists (select 1 from quiz_sessao where cartao_atual_id = $1 and estado <> 'encerrada' and criada_em > $2) as na_sala,
+              exists (select 1 from quiz_resposta where cartao_id = $1) or exists (select 1 from quiz_sessao where cartao_atual_id = $1) as saiu`,
+      [id, limiteDaSala(agora)],
+    )
+  ).rows[0]!;
+  return { naSala: r.na_sala, saiu: r.saiu };
 }
 
-export async function apagarCartao(tx: Consulta, id: string): Promise<void> {
-  if ((await tx.query('select 1 from quiz_resposta where cartao_id = $1 union all select 1 from quiz_sessao where cartao_atual_id = $1', [id])).rows.length) throw new Recusa(MSG_CARTAO_USADO);
-  await tx.query('delete from quiz_cartao where id = $1', [id]);
+const retirar = (tx: Consulta, id: string, agora: Date) => tx.query('update quiz_cartao set retirado_em = $2 where id = $1', [id, agora]);
+
+/** Muda a pergunta. A que já saiu numa sala não é reescrita: a versão nova entra no lugar dela, e a antiga guarda o que foi respondido. */
+export async function mudarCartao(tx: Consulta, id: string, d: DadosCartao, agora: Date): Promise<void> {
+  const uso = await usoDoCartao(tx, id, agora);
+  if (uso.naSala) throw new Recusa(MSG_CARTAO_NA_SALA);
+  if (!uso.saiu) {
+    await tx.query('update quiz_cartao set pergunta = $2, tipo = $3, a = $4, b = $5, c = $6, d = $7, certa = $8, tempo_segundos = $9 where id = $1', [id, ...valores(d)]);
+    return;
+  }
+  await tx.query(
+    'insert into quiz_cartao (baralho_id, pergunta, tipo, a, b, c, d, certa, tempo_segundos, ordem) select baralho_id, $2, $3, $4, $5, $6, $7, $8, $9, ordem from quiz_cartao where id = $1',
+    [id, ...valores(d)],
+  );
+  await retirar(tx, id, agora);
+}
+
+/** Tira a pergunta do baralho; a que já saiu numa sala fica guardada com as respostas. */
+export async function apagarCartao(tx: Consulta, id: string, agora: Date): Promise<void> {
+  const uso = await usoDoCartao(tx, id, agora);
+  if (uso.naSala) throw new Recusa(MSG_CARTAO_NA_SALA);
+  if (uso.saiu) await retirar(tx, id, agora);
+  else await tx.query('delete from quiz_cartao where id = $1', [id]);
 }
 
 /** A unidade `deBaixo` está abaixo (e não é) da unidade `deCima`. */
@@ -110,7 +139,7 @@ export async function estaAbaixo(c: Consulta, deBaixo: string, deCima: string): 
 /** Os baralhos das unidades de baixo da unidade do tema: os do tema de mesmo nome primeiro. */
 export async function baralhosDeBaixo(c: Consulta, tema: { id: string; nome: string; unidadeId: string }): Promise<BaralhoDeBaixo[]> {
   const { rows } = await c.query<{ id: string; nome: string; cartoes: number; sigla: string; tema: string; ja: boolean }>(
-    `select b.id, b.nome, (select count(*)::int from quiz_cartao k where k.baralho_id = b.id) as cartoes, u.sigla, t.nome as tema,
+    `select b.id, b.nome, (select count(*)::int from quiz_cartao k where k.baralho_id = b.id and k.retirado_em is null) as cartoes, u.sigla, t.nome as tema,
             exists (select 1 from quiz_baralho x where x.origem_baralho_id = b.id and x.unidade_id = $1) as ja
        from quiz_baralho b join quiz_tema t on t.id = b.tema_id join unidade u on u.id = b.unidade_id, unidade eu
       where eu.id = $1 and u.id <> eu.id and u.caminho <@ eu.caminho
@@ -132,7 +161,7 @@ export async function copiarBaralho(tx: Consulta, origem: BaralhoDoQuiz, tema: {
     )
   ).rows[0]!.id;
   await tx.query(
-    'insert into quiz_cartao (baralho_id, pergunta, tipo, a, b, c, d, certa, tempo_segundos, ordem) select $2, pergunta, tipo, a, b, c, d, certa, tempo_segundos, ordem from quiz_cartao where baralho_id = $1',
+    'insert into quiz_cartao (baralho_id, pergunta, tipo, a, b, c, d, certa, tempo_segundos, ordem) select $2, pergunta, tipo, a, b, c, d, certa, tempo_segundos, ordem from quiz_cartao where baralho_id = $1 and retirado_em is null',
     [origem.id, id],
   );
   return id;

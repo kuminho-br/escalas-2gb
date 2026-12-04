@@ -39,6 +39,8 @@ create table if not exists quiz_cartao (
   certa text not null check (certa in ('A', 'B', 'C', 'D')),
   tempo_segundos int not null check (tempo_segundos between 5 and 120),
   ordem int not null,
+  -- a pergunta que já saiu numa sala e foi mudada ou tirada: some do baralho e guarda o que foi respondido
+  retirado_em timestamptz,
   check (d is null or c is not null),
   check (tipo <> 'vf' or (c is null and d is null)),
   check (certa <> 'C' or c is not null),

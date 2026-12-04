@@ -1,10 +1,10 @@
 // As rotas da sessão ao vivo (6.118). Quem abre conduz; o estado é lido a cada segundo pelas três telas.
-import { AvancoDaSessao, Id, NovaSessaoDoQuiz, RespostaDoQuiz, type EstadoDoQuiz, type SalaAberta, type TelaDoQuiz } from 'contratos';
+import { AvancoDaSessao, Id, MSG_SALA_ABERTA, NovaSessaoDoQuiz, RespostaDoQuiz, type EstadoDoQuiz, type SalaAberta, type TelaDoQuiz } from 'contratos';
 import type { Context, Hono } from 'hono';
 import type { AmbienteApi } from '../acesso.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { podeConduzir } from './acesso.ts';
+import { cuidaDaInstrucao, podeConduzir } from './acesso.ts';
 import { lerBaralho } from './acervo.ts';
 import { abrirSessao, avancar, DaSala, entrar, lerEstado, responder, salasAbertas } from './sessao.ts';
 
@@ -18,7 +18,7 @@ export function rotasDaSessao(r: Hono<AmbienteApi>, dep: { banco: Banco }, agora
       return await fn();
     } catch (e) {
       if (e instanceof DaSala) return c.json({ erro: e.message }, e.status);
-      return respostaDoErroDoBanco(c, e, { '23505': 'Já há uma sala aberta nesta unidade.' });
+      return respostaDoErroDoBanco(c, e, { '23505': MSG_SALA_ABERTA });
     }
   };
   const idDaSala = (c: Ctx) => {
@@ -39,13 +39,14 @@ export function rotasDaSessao(r: Hono<AmbienteApi>, dep: { banco: Banco }, agora
     const baralho = await lerBaralho(banco, corpo.dados.baralhoId);
     if (!baralho) return c.json({ erro: 'Baralho não encontrado.' }, 404);
     if (!(await podeConduzir(banco, c.get('usuarioId'), baralho.unidadeId, hoje()))) return c.json({ erro: 'Só conduz quem cuida da Instrução ou está de serviço hoje.' }, 403);
+    const troca = { substituir: corpo.dados.substituir ?? false, cuida: await cuidaDaInstrucao(banco, c.get('usuarioId'), baralho.unidadeId, hoje()) };
     return daSala(c, async () => {
-      const id = await comUsuario(banco, c.get('usuarioId'), (tx) => abrirSessao(tx, baralho, c.get('usuarioId'), corpo.dados.instrucaoId ?? null, agora()));
+      const id = await comUsuario(banco, c.get('usuarioId'), (tx) => abrirSessao(tx, baralho, c.get('usuarioId'), corpo.dados.instrucaoId ?? null, agora(), troca));
       return c.json({ id }, 201);
     });
   });
 
-  r.get('/quiz/salas-abertas', async (c) => c.json<SalaAberta[]>(await salasAbertas(banco, c.get('usuarioId'))));
+  r.get('/quiz/salas-abertas', async (c) => c.json<SalaAberta[]>(await salasAbertas(banco, c.get('usuarioId'), agora())));
 
   r.post('/quiz/sessoes/:id/entrar', (c) => gravar(c, (tx, id) => entrar(tx, id, c.get('usuarioId'))));
 

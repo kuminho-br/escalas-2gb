@@ -1,7 +1,7 @@
 // A sessão ao vivo do quiz (6.118): abrir a sala, entrar (quem está de serviço no horário, na equipe da guarnição), responder dentro do tempo medido aqui, avançar (só quem conduz) e o
 // estado que as três telas leem a cada segundo (uma consulta só).
 import {
-  LETRAS_DO_QUIZ, MSG_SO_DE_SERVICO, NO_PLACAR, SEM_GUARNICAO,
+  LETRAS_DO_QUIZ, MSG_SALA_ABERTA, MSG_SO_DE_SERVICO, NO_PLACAR, SEM_GUARNICAO,
   type AvancoDaSessao, type BaralhoDoQuiz, type EstadoDaSessao, type EstadoDoQuiz, type LetraDoQuiz, type RespostaDoQuiz, type SalaAberta, type TelaDoQuiz, type TipoDoCartao,
 } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
@@ -10,6 +10,7 @@ import { vigentesNaUnidade } from '../instrucoes/cronograma.ts';
 import { deServicoNoHorario, guarnicaoNoHorario } from '../instrucoes/aplicacao.ts';
 import { cuidaDaInstrucao, militarDaConta } from './acesso.ts';
 import { bonusDaSequencia, pontosDoAcerto, tetoDoBaralho } from './pontos.ts';
+import { limiteDaSala } from './validade.ts';
 
 /** A folga para a resposta que saiu no tempo e chegou pela rede um pouco depois. */
 const FOLGA_MS = 1000;
@@ -22,8 +23,13 @@ export class DaSala extends Error {
 const naoAchada = () => new DaSala('Sala não encontrada.', 404);
 const horaDe = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
-/** Abre a sala do baralho na unidade dele. O horário é o do registro da instrução no dia, quando há; senão, o de agora. */
-export async function abrirSessao(tx: Consulta, baralho: BaralhoDoQuiz, usuarioId: string, instrucaoId: string | null, agora: Date): Promise<string> {
+export const MSG_SO_QUEM_CUIDA = 'Só quem cuida da Instrução encerra a sala aberta de outra pessoa.';
+
+/**
+ * Abre a sala do baralho na unidade dele. O horário é o do registro da instrução no dia, quando há; senão, o de agora. A sala já aberta é encerrada antes se foi esquecida, ou se quem abre pede
+ * "substituir" e é quem a conduz ou quem cuida da Instrução (`cuida`).
+ */
+export async function abrirSessao(tx: Consulta, baralho: BaralhoDoQuiz, usuarioId: string, instrucaoId: string | null, agora: Date, troca: { substituir: boolean; cuida: boolean }): Promise<string> {
   if (!baralho.cartoes) throw new DaSala('Este baralho ainda não tem perguntas.', 409);
   const { dia, minutos } = agoraRecife(agora);
   let horario = horaDe(minutos);
@@ -32,7 +38,14 @@ export async function abrirSessao(tx: Consulta, baralho: BaralhoDoQuiz, usuarioI
     const registrado = (await tx.query<{ horario: string }>("select to_char(horario, 'HH24:MI') as horario from instrucao_aplicacao where instrucao_id = $1 and unidade_id = $2 and data = $3::date", [instrucaoId, baralho.unidadeId, dia])).rows[0];
     if (registrado) horario = registrado.horario;
   }
-  if ((await tx.query("select 1 from quiz_sessao where unidade_id = $1 and estado <> 'encerrada'", [baralho.unidadeId])).rows.length) throw new DaSala('Já há uma sala aberta nesta unidade.', 409);
+  const aberta = (await tx.query<{ id: string; criada_em: Date | string; conduz_usuario_id: string | null }>("select id, criada_em, conduz_usuario_id from quiz_sessao where unidade_id = $1 and estado <> 'encerrada'", [baralho.unidadeId])).rows[0];
+  if (aberta) {
+    if (new Date(aberta.criada_em) > limiteDaSala(agora)) {
+      if (!troca.substituir) throw new DaSala(MSG_SALA_ABERTA, 409);
+      if (aberta.conduz_usuario_id !== usuarioId && !troca.cuida) throw new DaSala(MSG_SO_QUEM_CUIDA, 403);
+    }
+    await encerrarDeVez(tx, aberta.id, agora);
+  }
   return (
     await tx.query<{ id: string }>(
       'insert into quiz_sessao (baralho_id, unidade_id, instrucao_id, conduz_usuario_id, data, horario, criada_em) values ($1, $2, $3, $4, $5::date, $6::time, $7) returning id',
@@ -99,9 +112,17 @@ async function fecharPergunta(tx: Consulta, sessaoId: string, cartaoId: string, 
   }
 }
 
+/** Encerra a sala sem passar pelo pódio: a pergunta no ar fecha antes, para o que foi respondido contar. */
+async function encerrarDeVez(tx: Consulta, sessaoId: string, agora: Date): Promise<void> {
+  const s = await prender(tx, sessaoId, 'update');
+  if (s.estado === 'encerrada') return;
+  if (s.estado === 'pergunta_no_ar') await fecharPergunta(tx, sessaoId, s.cartao_atual_id!, agora);
+  await tx.query("update quiz_sessao set estado = 'encerrada', cartao_atual_id = null, liberada_em = null, encerrada_em = $2 where id = $1", [sessaoId, agora]);
+}
+
 async function proximoCartao(tx: Consulta, baralhoId: string, depoisDe: string | null): Promise<string | null> {
   const { rows } = await tx.query<{ id: string }>(
-    `select id from quiz_cartao where baralho_id = $1 and ($2::uuid is null or (ordem, id) > (select ordem, id from quiz_cartao where id = $2)) order by ordem, id limit 1`,
+    `select id from quiz_cartao where baralho_id = $1 and retirado_em is null and ($2::uuid is null or (ordem, id) > (select ordem, id from quiz_cartao where id = $2)) order by ordem, id limit 1`,
     [baralhoId, depoisDe],
   );
   return rows[0]?.id ?? null;
@@ -145,8 +166,8 @@ export async function lerEstado(c: Consulta, sessaoId: string, usuarioId: string
   const r = (
     await c.query<LinhaDoEstado>(
       `select s.estado, u.sigla, b.nome as baralho, to_char(s.data, 'YYYY-MM-DD') as data, s.unidade_id, s.conduz_usuario_id = $2 as conduzo, s.liberada_em, s.cartao_atual_id,
-              (select count(*)::int from quiz_cartao x where x.baralho_id = s.baralho_id) as total,
-              (select count(*)::int from quiz_cartao x where x.baralho_id = s.baralho_id and (x.ordem, x.id) <= (k.ordem, k.id)) as numero,
+              (select count(*)::int from quiz_cartao x where x.baralho_id = s.baralho_id and x.retirado_em is null) as total,
+              (select count(*)::int from quiz_cartao x where x.baralho_id = s.baralho_id and x.retirado_em is null and (x.ordem, x.id) <= (k.ordem, k.id)) as numero,
               k.pergunta, k.tipo, k.a, k.b, k.c, k.d, k.certa, k.tempo_segundos, (select militar_id from usuario where id = $2) as meu,
               (select coalesce(json_agg(x order by x.pontos desc, x.ordem desc, x.nome), '[]'::json) from (
                  select j.militar_id as "militarId", p.sigla || ' ' || m.nome_guerra as nome, p.ordem, j.equipe, j.pontos, j.sequencia, f.acertos, f.perguntas,
@@ -211,14 +232,14 @@ export async function lerEstado(c: Consulta, sessaoId: string, usuarioId: string
 }
 
 /** As salas abertas que a conta vê: as que ela conduz, as em que entrou e as da unidade em que está de serviço no horário. */
-export async function salasAbertas(c: Consulta, usuarioId: string): Promise<SalaAberta[]> {
+export async function salasAbertas(c: Consulta, usuarioId: string, agora: Date): Promise<SalaAberta[]> {
   const militarId = await militarDaConta(c, usuarioId);
   const { rows } = await c.query<{ id: string; estado: EstadoDaSessao; unidade_id: string; sigla: string; baralho: string; data: string; horario: string; conduzo: boolean | null; entrei: boolean }>(
     `select s.id, s.estado, s.unidade_id, u.sigla, b.nome as baralho, to_char(s.data, 'YYYY-MM-DD') as data, to_char(s.horario, 'HH24:MI') as horario, s.conduz_usuario_id = $1 as conduzo,
             exists (select 1 from quiz_jogador j where j.sessao_id = s.id and j.militar_id = $2) as entrei
        from quiz_sessao s join unidade u on u.id = s.unidade_id join quiz_baralho b on b.id = s.baralho_id
-      where s.estado <> 'encerrada' order by s.criada_em desc`,
-    [usuarioId, militarId],
+      where s.estado <> 'encerrada' and s.criada_em > $3 order by s.criada_em desc`,
+    [usuarioId, militarId, limiteDaSala(agora)],
   );
   const salas: SalaAberta[] = [];
   for (const s of rows) {

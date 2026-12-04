@@ -341,6 +341,47 @@ describe('o módulo e as salas', () => {
     expect(screen.queryByRole('heading', { name: 'Abrir uma sala' })).toBeNull();
   });
 
+  /** O primeiro pedido de abrir encontra uma sala aberta; o seguinte abre. */
+  function comSalaAberta(podeMexer: boolean) {
+    const f = simularApi({
+      ...rotas,
+      '/api/lab/quiz/salas-abertas': { status: 200, corpo: [] },
+      '/api/lab/quiz/temas': { status: 200, corpo: [TEMA] },
+      '/api/lab/quiz/temas/t1': { status: 200, corpo: { ...COM_BARALHOS, podeMexer } },
+      'POST /api/lab/quiz/sessoes': { status: 201, corpo: { id: 's1' } },
+      '/api/lab/quiz/sessoes/s1/estado': { status: 200, corpo: NA_SALA },
+    });
+    const padrao = f.getMockImplementation()!;
+    let pedidos = 0;
+    f.mockImplementation(async (entrada, init) => {
+      const url = new URL(typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url, 'http://localhost');
+      if (url.pathname === '/api/lab/quiz/sessoes' && init?.method === 'POST' && pedidos++ === 0) {
+        await padrao(entrada, init);
+        return new Response(JSON.stringify({ erro: 'Já há uma sala aberta nesta unidade.' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+      }
+      return padrao(entrada, init);
+    });
+    return f;
+  }
+
+  it('com uma sala aberta na unidade, quem cuida da Instrução pode encerrá-la e abrir a nova', async () => {
+    const f = comSalaAberta(true);
+    const router = abrir('/quiz');
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir a sala com Abordagem' }));
+    await responderConfirmacao('Encerrar e abrir');
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/lab/quiz/sessoes')).toEqual({ baralhoId: 'b1', substituir: true }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/quiz/conduzir/s1'));
+  });
+
+  it('quem não cuida da Instrução só ouve que há uma sala aberta', async () => {
+    const f = comSalaAberta(false);
+    abrir('/quiz');
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir a sala com Abordagem' }));
+    expect(await screen.findByText('Já há uma sala aberta nesta unidade.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(chamadasA(f, 'POST /api/lab/quiz/sessoes')).toBe(1);
+  });
+
   it('quem pode conduzir abre a sala de um baralho e vai para a condução', async () => {
     const f = simularApi({
       ...rotas,

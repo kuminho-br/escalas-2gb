@@ -13,7 +13,7 @@ export function rotasQuiz(dep: { banco: Banco; auth: Auth; agora?: () => Date })
   r.use('/quiz/*', exigirSessao(dep.banco, dep.auth));
   const agora = () => dep.agora?.() ?? new Date();
   const hoje = () => hojeRecife(agora());
-  rotasDoAcervo(r, dep, hoje);
+  rotasDoAcervo(r, dep, hoje, agora);
   rotasDaSessao(r, dep, agora, hoje);
   rotasDasDeficiencias(r, dep, agora, hoje);
   return r;

@@ -59,7 +59,8 @@ export type PreviaDaPlanilha = { linhas: LinhaDaPlanilha[]; prontas: number; com
 export const EstadoDaSessao = z.enum(['sala_aberta', 'pergunta_no_ar', 'respostas', 'placar', 'podio', 'encerrada']);
 export type EstadoDaSessao = z.infer<typeof EstadoDaSessao>;
 export type TelaDoQuiz = 'conduzir' | 'militar' | 'projetar';
-export const NovaSessaoDoQuiz = z.object({ baralhoId: Id, instrucaoId: Id.nullable().optional() });
+/** `substituir`: encerrar a sala que está aberta na unidade e abrir esta (quem conduz a aberta ou quem cuida da Instrução). */
+export const NovaSessaoDoQuiz = z.object({ baralhoId: Id, instrucaoId: Id.nullable().optional(), substituir: z.boolean().optional() });
 export type NovaSessaoDoQuiz = z.infer<typeof NovaSessaoDoQuiz>;
 /** O avanço diz de onde sai (o estado e o cartão que a tela mostra): um toque repetido não pula pergunta. `encerrar`: fechar antes do fim. */
 export const AvancoDaSessao = z.object({ de: EstadoDaSessao, cartaoId: Id.nullable(), encerrar: z.boolean().optional() });
@@ -67,6 +68,7 @@ export type AvancoDaSessao = z.infer<typeof AvancoDaSessao>;
 export const RespostaDoQuiz = z.object({ cartaoId: Id, alternativa: LetraDoQuiz });
 export type RespostaDoQuiz = z.infer<typeof RespostaDoQuiz>;
 
+export const MSG_SALA_ABERTA = 'Já há uma sala aberta nesta unidade.';
 export const MSG_SO_DE_SERVICO = 'Esta sala é de quem está de serviço no horário da instrução.';
 export const SEM_GUARNICAO = 'Sem guarnição';
 /** Quantos aparecem no placar ao vivo: ninguém é exposto por errar. */
