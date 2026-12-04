@@ -251,6 +251,8 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
       const [de, ate] = [x.a.dia, x.b.dia].sort() as [string, string];
       pares.set(`${de}|${ate}`, { de, ate });
     }
+    // 6.107: o serviço num dia de afastamento também leva o contorno (o dia que já passou, que o afastamento lançado depois não tira; e o lançado aceitando o aviso de afastado)
+    for (const data of Object.keys(blocos)) if (afastamentos.some((a) => a.militar_id === p.id && a.inicio <= data && a.fim >= data)) marcados.add(data);
 
     // os afastamentos da linha: cada período só com os dias do mês em que a linha vale; as datas reais vêm do afastamento inteiro
     const daLinha: AfastamentoNaGrade[] = periodosDeAfastamento(dias.filter(dentro), (d) => afastamentos.find((a) => a.militar_id === p.id && a.inicio <= d && a.fim >= d)?.tipo ?? null).map((per) => {
