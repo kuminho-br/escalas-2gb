@@ -9,6 +9,7 @@ import {
   Contact,
   Eye,
   FileText,
+  Gauge,
   GraduationCap,
   LayoutGrid,
   ListTree,
@@ -30,7 +31,7 @@ import { mesPorExtenso } from '@/lib/saudacao';
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
 export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). */ ve?: (eu: Eu | EuDaApi) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
-export type IdModulo = 'instrucoes' | 'escalas' | 'peculio' | 'peculio-digital' | 'visualizacao' | 'minha-ficha' | 'configuracoes' | 'estrutura';
+export type IdModulo = 'quiz' | 'instrucoes' | 'escalas' | 'peculio' | 'peculio-digital' | 'visualizacao' | 'minha-ficha' | 'configuracoes' | 'estrutura';
 
 /**
  * Um módulo do sistema: o atalho da tela inicial e o trilho de dentro dele. `itens` são os blocos do trilho (vazio = sem trilho) e `pe` os itens
@@ -152,6 +153,20 @@ export const MODULOS: Modulo[] = [
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
     ]],
   },
+  // o quiz da instrução (6.118): só no Laboratório; o militar entra na sala e quem pode conduzir abre a dela
+  {
+    id: 'quiz',
+    nome: 'Quiz da instrução',
+    situacao: () => 'Ao vivo no fim da instrução',
+    rota: '/quiz',
+    icone: Gauge,
+    ve: (eu) => emLaboratorio() && (Boolean(eu.militar) || temAssunto(eu, 'instrucao')),
+    itens: [[
+      { nome: 'Salas', icone: Gauge, para: '/quiz', exato: true },
+      { nome: 'Acervo', icone: Layers, para: '/quiz/acervo', ve: (eu) => temAssunto(eu, 'instrucao') },
+      { nome: 'Deficiências', icone: PieChart, para: '/quiz/deficiencias' },
+    ]],
+  },
   { id: 'minha-ficha', nome: 'Minha ficha', situacao: () => 'Seus dados e o seu telefone', rota: '/minha-ficha', icone: UserRound, ve: () => true, itens: [] },
   // o painel das configurações gerais (entrega 6.26): todos abrem, e cada seção só aparece para quem a vê; as configurações da escala ficam no módulo de escalas
   { id: 'configuracoes', nome: 'Configurações', situacao: () => 'Suas preferências', rota: '/configuracoes', icone: Settings, ve: () => true, itens: [] },
@@ -174,6 +189,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'consulta') return porId('peculio');
   if (primeiro === 'estrutura') return porId('estrutura');
   if (primeiro === 'instrucoes') return porId('instrucoes');
+  if (primeiro === 'quiz') return porId('quiz');
   if (primeiro === 'meu-voluntariado' || primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao') return porId('visualizacao');
   // o modelo de guarnição abre de dentro das configurações da escala (o endereço antigo /configuracoes/modelos-de-guarnicao/:id continua valendo)
   if (primeiro === 'configuracoes') return (caminho.split('/')[2] ?? '').toLowerCase() === 'modelos-de-guarnicao' ? porId('escalas') : porId('configuracoes');
@@ -190,5 +206,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
 export function cartaDoEndereco(caminho: string, busca: Record<string, unknown>): CartaContada | null {
   const [, primeiro = '', segundo = ''] = caminho.toLowerCase().split('/');
   if (primeiro === 'consulta' || (primeiro === 'peculio' && (segundo === 'pesquisar' || (segundo === 'militar' && busca.de === 'pesquisa')))) return 'peculio-digital';
-  return moduloDoEndereco(caminho, busca)?.id ?? null;
+  const id = moduloDoEndereco(caminho, busca)?.id;
+  // o quiz só existe no Laboratório, e os acessos são contados no real: não conta (6.118)
+  return id && id !== 'quiz' ? id : null;
 }

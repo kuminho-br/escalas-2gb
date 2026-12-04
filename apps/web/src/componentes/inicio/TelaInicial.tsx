@@ -18,6 +18,7 @@ import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoe
 import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
 import { JanelaDaPublicacao } from '@/componentes/publicacoes/JanelaDaPublicacao';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
+import { AvisoDeSalaAberta } from '@/componentes/quiz/AvisoDeSalaAberta';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
@@ -89,6 +90,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       {aviso === 'outro-papel' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
       )}
+      {/* a sala do quiz aberta (6.118), só no Laboratório */}
+      {emLaboratorio && <AvisoDeSalaAberta />}
       {proximos && (
         <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada pt-5">
           <ProximosServicos servicos={proximos} agora={agora} />
@@ -208,5 +211,5 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDic
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} />;
   const corte = CORTE_DA_FOTO[modulo.id];
-  return <CartaDoModulo chave={modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={modulo.id === 'quiz' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

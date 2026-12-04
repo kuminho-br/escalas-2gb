@@ -33,6 +33,16 @@ export async function deServicoNoHorario(c: Consulta, unidadeId: string, data: s
 type ComOrdem = { ordem: { ordem: number; antiguidade: number | null; nome_guerra: string } };
 const porAntiguidade = (x: ComOrdem, y: ComOrdem) => y.ordem.ordem - x.ordem.ordem || (x.ordem.antiguidade ?? 1e9) - (y.ordem.antiguidade ?? 1e9) || x.ordem.nome_guerra.localeCompare(y.ordem.nome_guerra, 'pt-BR');
 
+/** A guarnição do militar no horário (a da alocação dele que cobre o horário na unidade), ou null: é a equipe dele no quiz da instrução (6.118). */
+export async function guarnicaoNoHorario(c: Consulta, unidadeId: string, militarId: string, data: string, horario: string): Promise<string | null> {
+  const { rows } = await c.query<{ nome: string }>(
+    `select g.nome from alocacao a join turno t on t.id = a.turno_id join guarnicao g on g.id = a.guarnicao_id
+      where a.unidade_id = $1 and a.militar_id = $4 and ${COBRE} order by t.inicio, g.nome limit 1`,
+    [unidadeId, data, horario, militarId],
+  );
+  return rows[0]?.nome ?? null;
+}
+
 /** Quem tem alocação na unidade no dia (ou no turno do dia anterior que ainda vale), sem os afastados do dia: de quem o adjunto pode ser e quem pode registrar. */
 export async function deServicoNoDia(c: Consulta, unidadeId: string, data: string): Promise<PessoaDeServico[]> {
   const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(

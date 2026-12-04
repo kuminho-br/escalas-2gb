@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { Auth } from '../auth.ts';
 import { conferirSessao } from '../acesso.ts';
 import type { Banco } from '../banco/banco.ts';
+import { rotasQuiz } from '../quiz/rotas.ts';
 import { rotasEu } from '../rotas/eu.ts';
 import { montarRotasDoSistema } from '../rotas-do-sistema.ts';
 import { bancoDoEspelho } from './banco-do-espelho.ts';
@@ -47,5 +48,7 @@ export function rotasDoLaboratorioSobreOEspelho(dep: { banco: Banco; auth: Auth;
   lab.all('/eu/senha', (c) => c.json({ erro: 'Não encontrado.' }, 404));
   lab.route('/eu', rotasEu(comAuth.banco, comAuth.auth));
   montarRotasDoSistema(lab, comAuth, { agora: dep.agora, limiteDeBuscas: dep.limiteDeBuscas, comContas: false }, '/');
+  // o que nasce no Laboratório e ainda não existe no real: o quiz da instrução (6.118)
+  lab.route('/', rotasQuiz({ ...comAuth, agora: dep.agora }));
   return lab;
 }
