@@ -1,5 +1,6 @@
 // Militares: identificação, dados do Pecúlio (nascimento, contato, comportamento), rastreio (lotação, equipe e jornada no tempo), CNH e afastamentos.
 import { z } from 'zod';
+import type { EstadoDaEscala } from './escala-do-mes.ts';
 import { Data, Id, Matricula, Mes, Nome } from './comum.ts';
 
 export const Jornada = z.enum(['pronto', 'adm']);
@@ -167,6 +168,13 @@ export const EdicaoAfastamento = z.object({
 });
 export type EdicaoAfastamento = z.infer<typeof EdicaoAfastamento>;
 export const MENSAGEM_FIM_ANTES_DO_INICIO = MSG_FIM;
+
+/** O período que a leitura dos serviços que saem recebe (6.107). */
+export const PeriodoDoAfastamento = z.object({ inicio: Data, fim: Data }).refine((a) => a.fim >= a.inicio, { path: ['fim'], message: MSG_FIM });
+export type PeriodoDoAfastamento = z.infer<typeof PeriodoDoAfastamento>;
+
+/** 6.107: um serviço que o afastamento tira (os do período, de hoje em diante). `unidade`: a sigla de quem o lançou; `estado`: o da escala no mês, nulo no serviço sem escala. */
+export type ServicoQueSai = { alocacaoId: string; data: string; servico: string; turno: string; unidade: string; escalaId: string | null; estado: EstadoDaEscala | null };
 
 export type Posto = { id: string; sigla: string; nome: string; ordem: number };
 /** A sigla e o nome de um posto ou graduação, que o administrador corrige nas Configurações (a ordem não muda). */
