@@ -20,6 +20,9 @@ export function janelaDoDia(guarnicoes: GuarnicaoNoEfetivo[]): { inicio: number;
   return { inicio: Math.min(...pontos), fim: Math.max(...pontos) };
 }
 
+/** "vem do dia 30": o turno que começou no dia anterior e continua neste (6.106). `data` é o dia em que ele começa. */
+export const textoDaVinda = (data: string) => `vem do dia ${Number(data.slice(8))}`;
+
 /** A janela do dia: do menor início ao maior fim, em minutos desde as 00h do dia. */
 export type Janela = { inicio: number; fim: number };
 

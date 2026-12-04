@@ -84,7 +84,7 @@ const EFETIVO: EfetivoDoDia = {
     guarnicaoId: 'g1', nome: 'ABT', viatura: null, ordem: 1, ativada: false, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [{ funcao: 'Motorista', faltam: 1, inicio: '08:00', fim: '20:00' }], alocados: 1,
     funcoes: [{ funcaoId: 'f1', funcao: 'Motorista', minimo: 2, cnhExigida: 'D', linhas: [[trecho(480, 1200, true)], [trecho(480, 1200, false)]] }],
   }],
-  desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semFuncao: [],
+  desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semEscala: [], semFuncao: [],
 };
 const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
 const MES_DO_VOLUNTARIADO = (() => {

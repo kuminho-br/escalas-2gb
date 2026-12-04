@@ -12,6 +12,7 @@ import { AlocadosSemFuncao } from '@/componentes/efetivo-por-dia/AlocadosSemFunc
 import { AlocacoesDoTrecho } from '@/componentes/efetivo-por-dia/AlocacoesDoTrecho';
 import { CardDoEfetivo } from '@/componentes/efetivo-por-dia/CardDoEfetivo';
 import { EscolherHorarioDaVaga } from '@/componentes/efetivo-por-dia/EscolherHorarioDaVaga';
+import { SemEscala } from '@/componentes/efetivo-por-dia/SemEscala';
 import type { VagaDaTela } from '@/componentes/escala-do-mes/CardDaGuarnicao';
 import { EscolherMilitar } from '@/componentes/escala-do-mes/EscolherMilitar';
 import { AvisoDesfazer } from '@/componentes/efetivo-por-dia/AvisoDesfazer';
@@ -206,7 +207,7 @@ function EfetivoPorDia() {
           </div>
           <CotasRestantes cotas={e.cotas} />
           {/* 6.76: quem está sem função no dia, por turno; só quem pode escalar vê a faixa (é de onde se arrasta) */}
-          {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} data={data} />}
+          {!soConsulta && <AlocadosSemFuncao grupos={e.semFuncao} data={data} aoIrParaODia={irPara} />}
           {aviso && <AvisoDesfazer texto={aviso.texto} erro={erroDoAviso} salvando={salvando} aoDesfazer={() => void desfazerUltima()} aoSumir={limparAviso} />}
           {e.guarnicoes.length === 0 ? (
             <Vazio titulo="Nenhuma guarnição neste dia" frase="Nenhuma está na meta nem escalada." />
@@ -217,7 +218,7 @@ function EfetivoPorDia() {
                   key={g.guarnicaoId}
                   g={g}
                   janela={janela}
-                  acoes={soConsulta ? { soLeitura: true } : { dar: { data }, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }) }}
+                  acoes={soConsulta ? { soLeitura: true, aoIrParaODia: irPara } : { dar: { data }, aoClicarVaga: clicarVaga(g), aoClicarOcupado: (funcao, trecho) => setOcupado({ funcao: funcao.funcao, trecho }), aoIrParaODia: irPara }}
                   meta={soConsulta ? undefined : controlesDa(g)}
                 />
               ))}
@@ -239,6 +240,8 @@ function EfetivoPorDia() {
               </Button>
             </div>
           )}
+          {/* 6.106: depois das guarnições, quem está no dia sem escala nem guarnição */}
+          <SemEscala grupos={e.semEscala} />
           {vaga && !opcao && vaga.trecho.opcoes.length > 1 && <EscolherHorarioDaVaga opcoes={vaga.trecho.opcoes} aoEscolher={setOpcao} aoFechar={fecharVaga} />}
           {vaga && opcao && (
             <EscolherMilitar

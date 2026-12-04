@@ -36,6 +36,10 @@ export type PropsDaPlaca = {
   horarioEmbaixo?: ReactNode;
   /** Algo à direita do nome (o horário do trecho). */
   extra?: ReactNode;
+  /** Na empilhada: uma linha embaixo da matrícula, em qualquer largura (o "vem do dia 30" do turno que continua de ontem, 6.106). */
+  nota?: ReactNode;
+  /** Só a faixa na cor do serviço, sem o nome dele: onde o grupo já diz o serviço (o bloco "Sem escala", 6.106). */
+  semNomeDoServico?: boolean;
   /**
    * O serviço está numa permuta autorizada (6.85, 6.97): a linha de baixo da placa, em qualquer largura: o ⇄, o nome de quem saiu riscado e, ao lado, o de quem entrou (o da placa).
    * `numero` vai na dica ("Permuta nº 12/2026").
@@ -57,10 +61,10 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
  * A placa do sistema de estilo: um militar num lugar. Altura de controle, borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
  * Patente em 13 px, nome em 17 px estreita pela linha de base; quem corta, com reticências, é o nome. Os três pontos das ações ficam sempre à mostra.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, empilhada = false, horarioEmbaixo, extra, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, empilhada = false, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const dica = dicaDeFora ?? [`${patente} ${nome}`, matricula, servico?.nome].filter(Boolean).join(', ');
-  const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !ehServicoPronto(servico.nome) ? servico.nome : null;
+  const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !semNomeDoServico && !ehServicoPronto(servico.nome) ? servico.nome : null;
   const com = estado === 'choque' && choque;
   const classe = cn(
     servicoSoSeAmplo && '@container',
@@ -95,6 +99,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
               {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
             </span>
           )}
+          {nota && <span data-nota className="flex min-w-0 flex-wrap items-center gap-x-1 text-apoio leading-tight font-medium text-apagado">{nota}</span>}
           {linhaDaPermuta}
         </span>
       ) : (
