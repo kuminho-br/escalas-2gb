@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiz da instrução</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+</defs></svg>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Quiz da instrução</h1>
+  <p>A competição ao vivo no fim da instrução. Cada militar entra pelo próprio sistema no celular, o instrutor libera as perguntas, e a tela projetada mostra as respostas e o placar na hora. Depois, o sistema guarda o que cada um errou, para mostrar onde estão as deficiências.</p>
+  <p class="menor">Versão 1, para a sua revisão (pedido de 29/11/2026, com o que a CONCEPÇÃO já levantou). Várias perguntas ainda estão em aberto: o que eu desenhei sem a sua resposta está marcado como <span class="qz-pr">proposta</span>. Perguntas e nomes são de exemplo.</p>
+</header>
+
+<section class="bloco largo" id="ao-vivo">
+  <div class="regra">
+    <h2>1. A sessão ao vivo</h2>
+    <p>Três telas ligadas: o celular de quem conduz, o celular de um militar (CB ALMEIDA, da guarnição ABT) e a tela projetada. Experimente: em "Conduzir o quiz", clique em "Liberar o questionário" e responda no celular do meio antes de o tempo acabar. Os outros onze respondem sozinhos.</p>
+    <p class="nota"><span class="qz-pr">proposta</span> <b>O que deve deixar mais divertido que o Kahoot:</b> as equipes são as guarnições do dia (ABT, APH, Apoio), e os acertos sobem a pressão da linha de cada uma, num manômetro na tela projetada; quem acerta três seguidas pressuriza a linha (+200); o que cada um errou volta na revisão da semana. <span class="qz-pr">proposta da CONCEPÇÃO</span> Quem entra na sala é quem está de serviço no horário da instrução.</p>
+  </div>
+  <div class="qz-sim" role="group" aria-label="Ir direto para um momento">
+    <span class="nota">Ir direto para:</span>
+    <button type="button" class="botao secundario" data-ir="espera">Sala aberta</button>
+    <button type="button" class="botao secundario" data-ir="pergunta">Pergunta no ar</button>
+    <button type="button" class="botao secundario" data-ir="respostas">Respostas</button>
+    <button type="button" class="botao secundario" data-ir="placar">Placar</button>
+    <button type="button" class="botao secundario" data-ir="fim">Pódio</button>
+  </div>
+  <div class="qz-palco">
+    <figure><div class="qz-cel" data-conducao></div><figcaption>Quem conduz (o instrutor), no celular. Só ele libera e avança.</figcaption></figure>
+    <figure><div class="qz-cel" data-militar></div><figcaption>O militar, no celular. Entra sem código nem QR: a sala aparece no sistema dele.</figcaption></figure>
+    <figure class="proj"><div class="qz-proj" data-projetor aria-live="polite"></div><figcaption>A tela projetada (16:9), escura, com letras grandes para ler de longe. Cada alternativa tem letra, forma e cor, para quem não distingue cores.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco" id="acervo">
+  <div class="regra">
+    <h2>2. O acervo por tema</h2>
+    <p>Uma pasta por tema, como no Anki. Cada tema guarda os baralhos (as perguntas) e os documentos, e a instrução puxa os dois do tema. Os níveis de cima conseguem pegar baralhos criados pelos de baixo.</p>
+    <p class="nota"><span class="qz-pr">proposta da CONCEPÇÃO</span> Um acervo só, com documentos e baralhos no mesmo tema. <span class="qz-pr">proposta</span> <b>Pegar de baixo</b> faz uma cópia própria, que guarda de onde veio: quem pegou pode mudar à vontade, sem mexer no original.</p>
+  </div>
+  <div class="prancha"><div class="peca">
+    <div class="qz-solta qz-acervo">
+      <ul class="qz-arvore" aria-label="Temas">
+        <li>Incêndio <small>4</small></li>
+        <li class="sub">Mangueiras e linhas <small>2</small></li>
+        <li>Salvamento <small>6</small></li>
+        <li class="sub atual">Salvamento aquático <small>3</small></li>
+        <li class="sub">Salvamento em altura <small>2</small></li>
+        <li>Atendimento pré-hospitalar <small>5</small></li>
+        <li>Desencarceramento <small>1</small></li>
+      </ul>
+      <div class="qz-tema">
+        <header><h4>Salvamento aquático</h4><button type="button" class="botao secundario"><svg class="i" aria-hidden="true"><use href="#i-planilha"/></svg>Carregar planilha</button><button type="button" class="botao principal"><svg class="i" aria-hidden="true"><use href="#i-mais"/></svg>Novo baralho</button></header>
+        <div class="qz-baralhos">
+          <div class="qz-baralho"><b>Abordagem da vítima</b><small>12 cartões · 1ª SB · SICT</small><span class="etiqueta">Usado na instrução de 30/11</span></div>
+          <div class="qz-baralho"><b>Sinais de afogamento</b><small>8 cartões · 1ª SB · SICT</small></div>
+          <div class="qz-baralho"><b>Equipamentos</b><small>10 cartões · cópia da 3ª SB, 27/11</small></div>
+        </div>
+        <ul class="qz-docs" aria-label="Documentos do tema">
+          <li><svg class="i" aria-hidden="true"><use href="#i-arquivo"/></svg>Manual de Salvamento Aquático, capítulo 3</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-arquivo"/></svg>Lista de conferência da aproximação</li>
+        </ul>
+        <p class="qz-de-baixo"><b>Das unidades de baixo:</b> 2ª SB tem "Nós e amarrações" (6 cartões), 3ª SB tem "Equipamentos" (10 cartões, já copiado). <a class="elo" href="#acervo">Ver e pegar</a></p>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="bloco" id="planilha">
+  <div class="regra">
+    <h2>3. Carregar as perguntas por planilha</h2>
+    <p>A SICT carrega as perguntas e respostas pelo modelo fixo do sistema, como nas outras importações: baixa o modelo, preenche e envia. Antes de gravar, a prévia mostra cada linha e o que está errado nela.</p>
+    <p class="nota"><span class="qz-pr">proposta</span> Colunas do modelo: pergunta, as alternativas A a D (C e D podem ficar vazias, para verdadeiro ou falso), a letra da certa e o tempo em segundos.</p>
+  </div>
+  <div class="prancha"><div class="peca">
+    <div class="qz-carga" role="dialog" aria-label="Carregar planilha">
+      <h4>Carregar planilha · Salvamento aquático</h4>
+      <p class="qz-sub" style="font-size:var(--t13)">perguntas-salvamento.xlsx · 12 linhas · 11 prontas, 1 com erro</p>
+      <table class="qz-tabela">
+        <thead><tr><th scope="col">Linha</th><th scope="col">Pergunta</th><th scope="col">Certa</th><th scope="col">Tempo</th></tr></thead>
+        <tbody>
+          <tr><td>2</td><td>Ao avistar uma vítima de afogamento, qual é o primeiro passo?</td><td>B</td><td>20 s</td></tr>
+          <tr><td>3</td><td>A vítima em pânico deve ser abordada de frente.</td><td>B</td><td>15 s</td></tr>
+          <tr class="erro"><td>4</td><td>O que levar na aproximação? <br><b>A certa é "E", mas só existem A a D.</b></td><td>E</td><td>20 s</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="botao discreto">Cancelar</button><button type="button" class="botao principal">Gravar as 11 prontas</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="bloco" id="estatisticas">
+  <div class="regra">
+    <h2>4. As deficiências de cada militar</h2>
+    <p>Depois das sessões, o sistema junta as respostas de cada militar: quanto ele acerta em cada tema e as perguntas que mais erra. É o que mostra onde a instrução precisa insistir.</p>
+    <p class="nota"><span class="qz-pr">proposta</span> <b>Quem vê:</b> o próprio militar vê as dele; a SICT e o gestor da unidade veem as de todos. No placar ao vivo aparecem só os cinco primeiros, para ninguém ser exposto por errar.</p>
+  </div>
+  <div class="prancha"><div class="peca">
+    <div class="qz-solta">
+      <h4 style="font:600 var(--t20)/26px var(--cond);margin-bottom:12px">CB ALMEIDA · últimos 3 meses</h4>
+      <div class="qz-stats">
+        <section class="qz-card" aria-labelledby="st1"><h4 id="st1">Acerto por tema</h4><ul class="qz-acerto">
+          <li><span>Mangueiras e linhas</span><span class="b"><i style="width:88%"></i></span><span>88%</span></li>
+          <li><span>Salvamento aquático</span><span class="b"><i style="width:71%"></i></span><span>71%</span></li>
+          <li><span>Atendimento pré-hospitalar</span><span class="b"><i style="width:64%"></i></span><span>64%</span></li>
+          <li><span>Desencarceramento</span><span class="b"><i class="baixo" style="width:38%"></i></span><span>38%</span></li></ul></section>
+        <section class="qz-card" aria-labelledby="st2"><h4 id="st2">O que ele mais erra</h4><ul class="qz-erros">
+          <li>Qual a sequência de estabilização do veículo?<small>Desencarceramento · errou 3 de 3</small></li>
+          <li>O que levar na aproximação, sempre que possível?<small>Salvamento aquático · errou 2 de 3</small></li>
+          <li>Qual a frequência das compressões na RCP?<small>Atendimento pré-hospitalar · errou 2 de 4</small></li></ul></section>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que preciso que você responda</h2>
+  <ul>
+    <li><b>O que torna o quiz mais divertido que o Kahoot:</b> desenhei as equipes por guarnição com o manômetro da pressão, a linha pressurizada (três seguidas, +200) e o pódio final. O que mais você imagina?</li>
+    <li><b>Como se pega um cartão de baixo:</b> desenhei cópia própria, que guarda a origem. Ou o mesmo cartão, compartilhado?</li>
+    <li><b>Tipos de pergunta:</b> desenhei múltipla escolha (até 4) e verdadeiro ou falso. Precisa de pergunta com imagem?</li>
+    <li><b>Quem vê as estatísticas:</b> desenhei o próprio militar, a SICT e o gestor; no placar ao vivo, só os cinco primeiros.</li>
+    <li><b>Quem entra na sala</b> (proposta da CONCEPÇÃO): quem está de serviço no horário da instrução, como na presença do adjunto.</li>
+  </ul>
+  <p>Suas respostas vão também à CONCEPÇÃO, para o documento. <a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="../pecas.js"></script>
+<script src="quiz.js"></script>
+<script>
+(function () {
+  'use strict';
+  var q = window.Quiz.montar({ conducao: document.querySelector('[data-conducao]'), militar: document.querySelector('[data-militar]'), projetor: document.querySelector('[data-projetor]') });
+  document.querySelector('.qz-sim').addEventListener('click', function (e) { var b = e.target.closest('[data-ir]'); if (b) q.ir(b.dataset.ir); });
+})();
+</script>
+</body>
+</html>
