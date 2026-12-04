@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
+import { cn } from '@/lib/utils';
 import { abrir, cartasProntas, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
 
 // 6.118, Task 4: as telas da sessão ao vivo (conduzir, a sala do militar e a projeção). Só no Laboratório. Dados fictícios (D7).
@@ -224,11 +225,25 @@ describe('a tela projetada', () => {
     return t;
   };
 
+  it('as letras do palco não se perdem quando se junta uma cor', () => {
+    expect(cn('text-palco-corpo', 'text-quiz-apagado')).toBe('text-palco-corpo text-quiz-apagado');
+    expect(cn('text-palco-degrau', 'text-white')).toBe('text-palco-degrau text-white');
+  });
+
+  it('enquanto projeta, a página por baixo não rola (o projetor não ganha barra)', async () => {
+    api(NA_SALA);
+    abrir('/quiz/projetar/s1');
+    await tela();
+    expect(document.documentElement).toHaveClass('overflow-hidden');
+    await userEvent.click(screen.getByRole('link', { name: 'Sair da tela' }));
+    await waitFor(() => expect(document.documentElement).not.toHaveClass('overflow-hidden'));
+  });
+
   it('na sala, quem chegou, por equipe', async () => {
     api(NA_SALA);
     abrir('/quiz/projetar/s1');
     const t = await tela();
-    expect(within(t).getByText('3 na sala')).toBeInTheDocument();
+    expect(within(t).getByText('3 na sala')).toHaveClass('text-palco-corpo');
     expect(within(within(t).getByRole('list', { name: 'ABT' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['SD ALFA', 'SD BRAVO']);
     expect(within(t).getByRole('list', { name: 'Sem guarnição' })).toHaveTextContent('SD CHARLIE');
   });

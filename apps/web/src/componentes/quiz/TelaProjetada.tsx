@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { EstadoDoQuiz, PosicaoNoPlacar } from 'contratos';
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEstado } from '@/api/quiz';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -17,6 +17,11 @@ const APAGADO = 'text-quiz-apagado';
 export function TelaProjetada({ id }: { id: string }) {
   const sala = useQuery(consultaEstado(id, 'projetar'));
   const e = sala.data;
+  // a casca fica por baixo e é mais alta que a janela no Laboratório: sem isto o projetor mostra a barra de rolagem
+  useEffect(() => {
+    document.documentElement.classList.add('overflow-hidden');
+    return () => document.documentElement.classList.remove('overflow-hidden');
+  }, []);
   return (
     <section aria-label="Tela do quiz" className="fixed inset-x-0 top-(--faixa) bottom-0 z-44 grid place-items-center overflow-auto bg-quiz-palco text-quiz-tinta">
       <div className="flex flex-col gap-[2cqw] p-[2.5cqw]" style={{ width: 'min(100vw, calc((100dvh - var(--faixa)) * 16 / 9))', aspectRatio: '16 / 9', containerType: 'inline-size' }}>

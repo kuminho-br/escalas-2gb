@@ -58,7 +58,7 @@ describe('os módulos pelo assunto', () => {
 
   it('sem nível de acesso, os módulos de todos continuam: Minha ficha, Visualização e Consulta', () => {
     const comum = comAssuntos([], { papeis: [] });
-    expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'minha-ficha', 'peculio', 'peculio-digital', 'visualizacao']);
+    expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'minha-ficha', 'peculio', 'peculio-digital', 'quiz', 'visualizacao']);
     expect(ve('peculio', 'Pecúlio Digital', comum)).toBe(true);
     expect(ve('peculio', 'Pecúlio da unidade', comum)).toBe(false);
     // gerir as escalas é da linha: a Confecção abre pelo nível de acesso, qualquer que seja o assunto (o assunto Escalas entra na 6.95)

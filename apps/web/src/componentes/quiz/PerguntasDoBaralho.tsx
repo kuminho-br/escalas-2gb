@@ -38,7 +38,7 @@ export function PerguntasDoBaralho({ baralhoId }: { baralhoId: string }) {
       <ol className="grid gap-2">
         {dados.data.cartoes.map((k) => (
           <li key={k.id} className="flex flex-wrap items-start gap-x-4 gap-y-1">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 grow basis-56">
               <p className="text-corpo font-medium">{k.pergunta}</p>
               <p className="flex items-center gap-2 text-apoio text-apagado">
                 <Marca letra={k.certa} className="text-corpo" />

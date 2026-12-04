@@ -124,7 +124,7 @@ function Baralho({ b, podeMexer }: { b: BaralhoDoQuiz; podeMexer: boolean }) {
   return (
     <li className="grid gap-3 rounded-superficie border border-linha bg-superficie p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 grow basis-56">
           <h3 className="font-cond text-nome font-semibold">{b.nome}</h3>
           <p className="text-corpo text-apagado">{`${quantas(b.cartoes)}, ${origem}`}</p>
           {b.usadoEm && <Etiqueta tipo="neutra" className="mt-1">{`Usado em ${diaCurto(b.usadoEm)}`}</Etiqueta>}

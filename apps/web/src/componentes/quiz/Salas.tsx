@@ -40,7 +40,7 @@ function Abertas() {
 function Sala({ s }: { s: SalaAberta }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-superficie border border-linha bg-superficie p-4">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 grow basis-56">
         <h3 className="font-cond text-nome font-semibold">{s.baralho}</h3>
         <p className="text-corpo text-apagado">{`${s.unidadeSigla}, ${SITUACAO[s.estado]}`}</p>
       </div>
