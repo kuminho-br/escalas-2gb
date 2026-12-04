@@ -7,7 +7,7 @@ export type ValoresIdentificacao = {
   nomeGuerra: string;
   sexo: 'M' | 'F' | null;
   antiguidade: number | null;
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   funcaoMilitarId: string | null;
   abonoPermanencia: boolean;
 };
@@ -27,7 +27,7 @@ export function alteracoesDaIdentificacao(antes: ValoresIdentificacao, depois: V
   if (depois.sexo !== antes.sexo) mudou.sexo = depois.sexo;
   if (nomeNormalizado(depois.nomeGuerra) !== nomeNormalizado(antes.nomeGuerra)) mudou.nomeGuerra = nomeNormalizado(depois.nomeGuerra);
   if (depois.antiguidade !== antes.antiguidade) mudou.antiguidade = depois.antiguidade;
-  if (depois.voluntarioJes !== antes.voluntarioJes) mudou.voluntarioJes = depois.voluntarioJes;
+  if (depois.voluntarioPjes !== antes.voluntarioPjes) mudou.voluntarioPjes = depois.voluntarioPjes;
   if (depois.funcaoMilitarId !== antes.funcaoMilitarId) mudou.funcaoMilitarId = depois.funcaoMilitarId;
   if (depois.abonoPermanencia !== antes.abonoPermanencia) mudou.abonoPermanencia = depois.abonoPermanencia;
   return mudou;

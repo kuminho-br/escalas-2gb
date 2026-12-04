@@ -60,7 +60,7 @@ beforeAll(async () => {
   let seq = 0;
   const criar = async (nome: string, extra: { cnh?: string[]; jes?: boolean } = {}) => {
     seq++;
-    const id = await inserir(api.banco, 'militar', { matricula: `100${800 + seq}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false });
+    const id = await inserir(api.banco, 'militar', { matricula: `100${800 + seq}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_pjes: extra.jes ?? false });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
   };
@@ -188,13 +188,13 @@ describe('as regras do par', () => {
     expect(await posicao(a1)).toEqual({ militar_id: militar.MOT, guarnicao_id: abt, funcao_id: combatente });
   });
 
-  it('voluntário JES faltando: 409 com o nome e a regra', async () => {
+  it('voluntário PJES faltando: 409 com o nome e a regra', async () => {
     const a1 = await alocar('JES1', 'JES', 'a', dia(25), null);
-    // o B não é voluntário JES (gravado direto, como veio de antes do cadastro)
+    // o B não é voluntário PJES (gravado direto, como veio de antes do cadastro)
     const a2 = await alocar('E', 'JES', 'a', dia(26), null);
     const r = await registrar(a1, a2);
     expect(r.status).toBe(409);
-    expect(await erro(r)).toBe('Não dá para registrar: SD E não tem o cadastro de voluntário JES, que o serviço JES exige.');
+    expect(await erro(r)).toBe('Não dá para registrar: SD E não tem o cadastro de voluntário PJES, que o serviço JES exige.');
     expect(await donoDe(a1)).toBe(militar.JES1);
   });
 
@@ -243,7 +243,7 @@ describe('as regras do par', () => {
     const y = await alocar('D', 'JES', 'a', dia(2), null);
     const c2 = (await (await api.pedir('escalante', 'POST', '/api/permutas/conferir', { alocacaoA: x, alocacaoB: y })).json()) as ConferenciaDaPermuta;
     expect(c2.pode).toBe(false);
-    expect(c2.recusa).toMatch(/voluntário JES/);
+    expect(c2.recusa).toMatch(/voluntário PJES/);
   });
 });
 
@@ -254,7 +254,7 @@ describe('o nome de quem registrou e de quem autorizou (6.85.1)', () => {
     // dois militares só deste teste, para não disputar dia com os outros
     const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     for (const [k, n] of ['N1', 'N2'].entries()) {
-      militar[n] = await inserir(api.banco, 'militar', { matricula: `10097${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_jes: false });
+      militar[n] = await inserir(api.banco, 'militar', { matricula: `10097${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_pjes: false });
       await inserir(api.banco, 'rastreio', { militar_id: militar[n], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
     }
     const a1 = await alocar('N1', 'Pronto', 'a', dia(2));

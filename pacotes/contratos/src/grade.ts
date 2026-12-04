@@ -104,7 +104,7 @@ export type OpcaoDeServico = {
 export const MSG_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';
 
 export type PainelDoDia = {
-  militar: { militarId: string; posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[]; voluntarioJes: boolean };
+  militar: { militarId: string; posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[]; voluntarioPjes: boolean };
   data: string;
   /** o rótulo da lotação do militar (6.92) quando ele não é desta unidade (um trazido de outra, 6.96); nulo para quem é daqui */
   unidadeDeOrigem?: string | null;

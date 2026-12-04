@@ -1,5 +1,5 @@
 // A atualização em lote do Pecúlio (6.52): a mesma mudança para vários militares, depois de uma prévia. Os campos do rastreio (lotação, equipe, jornada, quadro, situação) seguem a regra
-// de "Alterar situação"; os simples (voluntário JES, função, abono, comportamento) seguem a do PATCH da ficha. Tudo ou nada, até 500 militares.
+// de "Alterar situação"; os simples (voluntário PJES, função, abono, comportamento) seguem a do PATCH da ficha. Tudo ou nada, até 500 militares.
 import { z } from 'zod';
 import { Data } from './comum.ts';
 import { Comportamento, Jornada } from './militares.ts';
@@ -14,7 +14,7 @@ export const CamposDoLote = z
     jornada: Jornada.optional(),
     quadroId: z.string().uuid().nullable().optional(),
     situacaoId: z.string().uuid().optional(),
-    voluntarioJes: z.boolean().optional(),
+    voluntarioPjes: z.boolean().optional(),
     funcaoMilitarId: z.string().uuid().nullable().optional(),
     abonoPermanencia: z.boolean().optional(),
     comportamento: Comportamento.optional(),

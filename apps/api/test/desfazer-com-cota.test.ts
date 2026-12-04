@@ -5,7 +5,7 @@ import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.81, Tarefa 1: o "Desfazer" que põe um serviço de volta confere a cota (antes passava dela: 11 de 10). Cenário fictício (D7): uma seção com JES (PJES) e Pronto
-// (ordinário) numa escala só, o modelo ABT vinculado à faixa 08h–20h, e três militares voluntários JES. Tudo no mês seguinte, para não cair no passado.
+// (ordinário) numa escala só, o modelo ABT vinculado à faixa 08h–20h, e três militares voluntários PJES. Tudo no mês seguinte, para não cair no passado.
 let api: ApiDeTeste;
 let escalaId: string;
 let abt: string;
@@ -57,7 +57,7 @@ beforeAll(async () => {
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   for (const [i, nome] of ['ALFA', 'BRAVO', 'CHARLIE'].entries()) {
-    militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${850 + i}-${i}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true });
+    militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${850 + i}-${i}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
     await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
   }
 });

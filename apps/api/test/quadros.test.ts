@@ -14,7 +14,7 @@ const atual = hojeRecife().slice(0, 7);
 const MSG_FORA = 'Este posto-graduação não existe nesse quadro.';
 
 const novo = (matricula: string, postoSigla: string, extra: Record<string, unknown> = {}) => ({
-  matricula, postoGradId: posto[postoSigla], nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+  matricula, postoGradId: posto[postoSigla], nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
   lotacao: { equipeId: alfa, jornada: 'pronto', desde: `${atual}-01` }, ...extra,
 });
 const criar = (matricula: string, postoSigla: string, extra: Record<string, unknown> = {}) =>

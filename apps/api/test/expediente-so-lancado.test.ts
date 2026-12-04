@@ -18,7 +18,7 @@ let seq = 0;
 async function criar(nome: string, jornada: 'pronto' | 'adm' = 'adm'): Promise<string> {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const id = await inserir(api.banco, 'militar', { matricula: `100${String(700 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true });
+  const id = await inserir(api.banco, 'militar', { matricula: `100${String(700 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, jornada, desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
   return id;
 }

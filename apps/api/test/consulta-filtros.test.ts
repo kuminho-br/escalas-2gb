@@ -63,11 +63,11 @@ beforeAll(async () => {
   const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
 
   // completos e em dia
-  await militar('ALFA1', '100501-1', sb1, { jornada: 'pronto', equipe: equipeA, mil: { motorista: true, cnh: ['D'], voluntario_jes: true, funcao_militar_id: funcao } });
+  await militar('ALFA1', '100501-1', sb1, { jornada: 'pronto', equipe: equipeA, mil: { motorista: true, cnh: ['D'], voluntario_pjes: true, funcao_militar_id: funcao } });
   await militar('ALFA2', '100502-2', sb1, { jornada: 'pronto', equipe: equipeA, posto: 'CB', mil: { cnh: ['B'] } });
   await militar('ADM1', '100503-3', sb2, { jornada: 'adm' });
   await militar('DOGB', '100504-4', sb3, { jornada: 'adm', posto: '3º SGT' });
-  await militar('OUTRO', '100505-5', sb9, { jornada: 'adm', mil: { voluntario_jes: true } });
+  await militar('OUTRO', '100505-5', sb9, { jornada: 'adm', mil: { voluntario_pjes: true } });
   // cada pendência de cadastro, sozinha
   // a CNH pela hierarquia (6.53): quem só tem E, D, C, B ou A, todos no 9º GB
   for (const [nome, cnh, n] of [['SOE', 'E', 1], ['SOA', 'A', 2], ['SOB', 'B', 3], ['SOC', 'C', 4]] as const) await militar(nome, `10052${n}-${n}`, sb9b, { jornada: 'adm', mil: { cnh: [cnh] } });
@@ -135,8 +135,8 @@ describe('cada filtro, sozinho', () => {
     expect(nomes(await buscar('gestorGb', { ...unidade, equipe: 'alfa' }))).toEqual(['ALFA1', 'ALFA2']);
     expect(nomes(await buscar('gestorGb', { ...unidade, situacaoIds: await ids("select id from situacao_militar where nome <> 'Ativa' limit 1") }))).toEqual(['DESATIVADO']);
     // JES e motorista: o OUTRO (9º GB) é voluntário e está fora do alcance de quem é gestor do 2º GB, então não vem
-    expect(nomes(await buscar('gestorGb', { ...unidade, voluntarioJes: true }))).toEqual(['ALFA1']);
-    expect(nomes(await buscar('admin', { ...unidade, voluntarioJes: true }))).toEqual(['ALFA1', 'OUTRO']);
+    expect(nomes(await buscar('gestorGb', { ...unidade, voluntarioPjes: true }))).toEqual(['ALFA1']);
+    expect(nomes(await buscar('admin', { ...unidade, voluntarioPjes: true }))).toEqual(['ALFA1', 'OUTRO']);
     expect(nomes(await buscar('gestorGb', { ...unidade, motorista: true }))).toEqual(['ALFA1', 'MOTSEMCNH']);
     // a CNH pela hierarquia: B traz quem tem B ou uma que a habilite (o ALFA1 tem D)
     expect(nomes(await buscar('gestorGb', { ...unidade, cnh: ['B', 'C'] }))).toEqual(['ALFA1', 'ALFA2']);
@@ -271,12 +271,12 @@ describe('a busca sem corte (6.54, buscar/todos)', () => {
 
 describe('a borda de visão', () => {
   it('Review Focus 4: o militar comum manda filtro restrito e ele é ignorado (nem erro, nem vazamento)', async () => {
-    const r = await buscar('semPapel', { unidades: [{ id: api.ids.gb, comAsDeBaixo: true }], voluntarioJes: true, cadastroIncompleto: true, jornada: 'pronto', motorista: true, matriculas: ['100501-1'] });
+    const r = await buscar('semPapel', { unidades: [{ id: api.ids.gb, comAsDeBaixo: true }], voluntarioPjes: true, cadastroIncompleto: true, jornada: 'pronto', motorista: true, matriculas: ['100501-1'] });
     // só a lotação vale: vem quem está no 2º GB, voluntário ou não, com cadastro em dia ou não
     expect(nomes(r)).toEqual(expect.arrayContaining(['ALFA1', 'ALFA2', 'ADM1', 'DOGB', 'SEMEQUIPE', 'SEMQUADRO']));
     expect(r.naoEncontradas).toEqual([]);
     // sem nenhum filtro que valha (só os restritos): 400
-    expect((await enviar('semPapel', { voluntarioJes: true })).status).toBe(400);
+    expect((await enviar('semPapel', { voluntarioPjes: true })).status).toBe(400);
     expect((await enviar('semPapel', { matriculas: ['100501-1'] })).status).toBe(400);
   });
 
@@ -286,7 +286,7 @@ describe('a borda de visão', () => {
   });
 
   it('filtro restrito só enxerga quem está no alcance da pessoa: o escalante da 1ª SB não descobre quem é voluntário em outra unidade', async () => {
-    const r = await buscar(escalante1sb, { unidades: [{ id: api.ids.raiz, comAsDeBaixo: true }], voluntarioJes: true });
+    const r = await buscar(escalante1sb, { unidades: [{ id: api.ids.raiz, comAsDeBaixo: true }], voluntarioPjes: true });
     expect(nomes(r)).toEqual(['ALFA1']);
   });
 

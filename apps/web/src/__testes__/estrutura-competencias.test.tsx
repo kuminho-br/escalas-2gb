@@ -30,8 +30,8 @@ const LISTA: ListaDeCompetencias = {
   podeMudar: true,
   competencias: [
     comp('k1', 'instrucao', { incluiAbaixo: false }),
-    comp('k2', 'peculio', { daUnidadeId: 'raiz', daUnidadeSigla: 'CBMPE', propria: false }),
-    comp('k3', 'instrucao', { daUnidadeId: 'raiz', daUnidadeSigla: 'CBMPE', propria: false, alcanceUnidadeId: 'u-3sb', alcanceSigla: '3ª SB' }),
+    comp('k2', 'peculio', { daUnidadeId: 'u-1sb', daUnidadeSigla: '1ª SB', propria: false }),
+    comp('k3', 'instrucao', { daUnidadeId: 'u-2pb', daUnidadeSigla: '2º PB', propria: false, alcanceUnidadeId: 'u-3sb', alcanceSigla: '3ª SB' }),
   ],
 };
 const ROTA = 'GET /api/unidades/u-3sb/competencias';
@@ -46,7 +46,7 @@ const abrirJanela = async () => {
 };
 
 describe('as competências na Estrutura (6.93)', () => {
-  it('a seção Competências mostra as próprias e as herdadas, com o alcance ("{sigla} e as de baixo" ou "só {sigla}"), as datas e a origem; todas somam, sem "não vale aqui"', async () => {
+  it('a seção Competências mostra as próprias e as das unidades de baixo, com o alcance ("{sigla} e as de baixo" ou "só {sigla}"), as datas e a origem; todas somam, sem "não vale aqui"', async () => {
     api();
     const janela = await abrirJanela();
     const itens = within(await janela.findByRole('list', { name: 'Competências' })).getAllByRole('listitem');
@@ -57,8 +57,10 @@ describe('as competências na Estrutura (6.93)', () => {
     expect(within(itens[0]!).getByText(/Desde 01\/01\/2026/)).toBeInTheDocument();
     expect(within(itens[1]!).getByText('Pecúlio')).toBeInTheDocument();
     expect(within(itens[1]!).getByText('2º GB e as de baixo')).toBeInTheDocument();
-    expect(within(itens[1]!).getByText('vem do CBMPE')).toBeInTheDocument();
-    expect(within(itens[2]!).getByText('vem do CBMPE')).toBeInTheDocument();
+    expect(within(itens[1]!).getByText('vem da 1ª SB')).toBeInTheDocument();
+    expect(within(itens[2]!).getByText('vem do 2º PB')).toBeInTheDocument();
+    // o poder sobe e não desce (6.104): o texto da janela diz a quem vale
+    expect(janela.getByText(/nível de acesso nesta unidade ou numa acima dela/)).toBeInTheDocument();
     expect(janela.queryByText(/não vale aqui/)).toBeNull();
   });
 
@@ -104,7 +106,7 @@ describe('as competências na Estrutura (6.93)', () => {
     const f = api(LISTA, { 'PATCH /api/competencias/k1': { status: 200, corpo: comp('k1', 'instrucao', { ate: hoje() }) } });
     const janela = await abrirJanela();
     const itens = within(await janela.findByRole('list', { name: 'Competências' })).getAllByRole('listitem');
-    // só a própria tem os botões; as herdadas, não
+    // só a própria tem os botões; as de baixo, não
     expect(within(itens[1]!).queryByRole('button')).toBeNull();
     await userEvent.click(within(itens[0]!).getByRole('button', { name: 'Encerrar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/competencias/k1')).toEqual({ ate: hoje() }));
@@ -144,6 +146,6 @@ describe('as competências na Estrutura (6.93)', () => {
   it('a unidade sem nenhuma competência diz isso, e a lista vazia não quebra', async () => {
     api({ podeMudar: true, competencias: [] });
     const janela = await abrirJanela();
-    expect(await janela.findByText('Esta unidade não tem competência própria nem herdada.')).toBeInTheDocument();
+    expect(await janela.findByText('Esta unidade não tem competência própria nem das unidades de baixo.')).toBeInTheDocument();
   });
 });

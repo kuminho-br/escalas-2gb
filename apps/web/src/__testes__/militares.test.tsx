@@ -11,7 +11,7 @@ import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvo
 const EQUIPE = (id: string, nome: string, posicaoCiclo: number) => ({ id, nome, tipo: 'pronto' as const, posicaoCiclo, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true });
 const linha = (l: Partial<LinhaMilitar>): LinhaMilitar => ({
   id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
-  voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
+  voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
 });
 const LISTA = [
   linha({}),
@@ -896,8 +896,8 @@ describe('ficha ampliada (fase 5)', () => {
     expect(screen.getAllByText(FRASE)).toHaveLength(4);
     expect(screen.queryByRole('button', { name: 'Incluir afastamento' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remover' })).toBeNull();
-    // o voluntário JES é da SP (6.32); o que é da escala (as habilitações: motorista e CNH) continua com quem tem papel na seção
-    expect(screen.getByLabelText('Voluntário JES')).toBeDisabled();
+    // o voluntário PJES é da SP (6.32); o que é da escala (as habilitações: motorista e CNH) continua com quem tem papel na seção
+    expect(screen.getByLabelText('Voluntário PJES')).toBeDisabled();
     expect(screen.getByRole('button', { name: /^D\b/ })).toBeEnabled();
   });
 
@@ -1206,10 +1206,10 @@ describe('identificação grava só o que mudou', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/militares/m1')).toBe(1));
     expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText('Voluntário JES'));
+    await userEvent.click(screen.getByLabelText('Voluntário PJES'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/militares/m1')).toBe(2));
-    expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ voluntarioJes: true });
+    expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ voluntarioPjes: true });
   });
 
   it('mudar e voltar ao original não deixa nada para salvar', async () => {
@@ -1514,16 +1514,16 @@ describe('a ficha da escala (6.32)', () => {
     expect(bloco.queryByRole('button', { name: 'Salvar habilitações' })).toBeNull();
   });
 
-  it('a SB (sem nível de acesso acima da lotação): o voluntário JES é só para leitura e não há "Alterar situação"; quem tem nível acima edita o voluntário e altera a situação', async () => {
+  it('a SB (sem nível de acesso acima da lotação): o voluntário PJES é só para leitura e não há "Alterar situação"; quem tem nível acima edita o voluntário e altera a situação', async () => {
     api({ 'GET /api/militares/m1': { status: 200, corpo: SEM_PECULIO } });
     abrir('/militares/m1');
-    expect(await screen.findByLabelText('Voluntário JES')).toBeDisabled();
+    expect(await screen.findByLabelText('Voluntário PJES')).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /Histórico de rastreio/ }));
     expect(screen.queryByRole('button', { name: 'Alterar situação' })).toBeNull();
     cleanup();
     api();
     abrir('/militares/m1');
-    expect(await screen.findByLabelText('Voluntário JES')).toBeEnabled();
+    expect(await screen.findByLabelText('Voluntário PJES')).toBeEnabled();
     // a seção lembra que a pessoa a abriu acima: só abre se ainda estiver recolhida
     const historico = screen.getByRole('button', { name: /Histórico de rastreio/ });
     if (historico.getAttribute('aria-expanded') === 'false') await userEvent.click(historico);

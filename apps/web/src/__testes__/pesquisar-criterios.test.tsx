@@ -167,7 +167,7 @@ describe('revisão do Opus (6.63)', () => {
     await userEvent.type(await campo(), 'silva');
     await abrirCriterios('Outros filtros');
     await userEvent.selectOptions(screen.getByLabelText('Jornada'), 'pronto');
-    await userEvent.selectOptions(screen.getByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await clicarBuscar();
     await lista();
     // depois da busca: um texto novo na barra e um filtro novo na aba, sem buscar
@@ -177,7 +177,7 @@ describe('revisão do Opus (6.63)', () => {
     await userEvent.selectOptions(screen.getByLabelText('Quadro'), 'q-bmg');
     await userEvent.click(within(screen.getByRole('group', { name: 'Critérios em uso' })).getByRole('button', { name: /^Tirar o critério: Jornada/ }));
     await waitFor(() => expect(corpos(f)).toHaveLength(2));
-    expect(corpos(f)[1]).toEqual({ texto: 'silva', voluntarioJes: true });
+    expect(corpos(f)[1]).toEqual({ texto: 'silva', voluntarioPjes: true });
     expect(await campo()).toHaveValue('costa');
     await abrirCriterios(/^Outros filtros/);
     expect(screen.getByLabelText('Quadro')).toHaveValue('q-bmg');

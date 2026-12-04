@@ -126,7 +126,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('a Minha ficha não tem mais a preferência da animação', async () => {
     simularApi({
       '/api/eu': { status: 200, corpo: COMUM },
-      'GET /api/eu/ficha': { status: 200, corpo: { postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '100001-1', telefone: null, email: null, sexo: null, nascimento: null, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, comportamento: null, comportamentoBoletim: null, situacao: null, motorista: false, cnh: [], cnhPorHierarquia: [], voluntarioJes: false, funcao: null, abonoPermanencia: false } },
+      'GET /api/eu/ficha': { status: 200, corpo: { postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '100001-1', telefone: null, email: null, sexo: null, nascimento: null, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, comportamento: null, comportamentoBoletim: null, situacao: null, motorista: false, cnh: [], cnhPorHierarquia: [], voluntarioPjes: false, funcao: null, abonoPermanencia: false } },
     });
     abrir('/minha-ficha');
     await screen.findByRole('heading', { level: 1, name: 'Minha ficha' });

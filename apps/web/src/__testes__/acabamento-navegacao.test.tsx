@@ -11,7 +11,7 @@ const SB1 = { ...EU_EXEMPLO.unidades[0]!, maeId: 'u-gb' };
 const SB2 = { id: 'u-2sb', sigla: '2ª SB', nivel: 4, caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '2ª SB'], tipo: 'secao', maeId: 'u-gb' };
 const GESTOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB' }], unidades: [GB, SB1, SB2] };
 const linha = (id: string, nome: string): LinhaMilitar => ({
-  id, matricula: `100${id.slice(1).padStart(3, '0')}-1`, posto: 'SD', quadro: null, nomeGuerra: nome, equipe: null, jornada: 'adm', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [],
+  id, matricula: `100${id.slice(1).padStart(3, '0')}-1`, posto: 'SD', quadro: null, nomeGuerra: nome, equipe: null, jornada: 'adm', motorista: null, voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [],
 });
 
 afterEach(() => localStorage.clear());

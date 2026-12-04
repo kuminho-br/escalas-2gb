@@ -14,17 +14,17 @@ export type Extras = {
   equipe: string;
   situacaoId: string;
   funcaoId: string;
-  voluntarioJes: '' | 'sim' | 'nao';
+  voluntarioPjes: '' | 'sim' | 'nao';
   motorista: '' | 'sim' | 'nao';
   afastadoHoje: '' | 'sim' | 'nao';
   cadastroIncompleto: '' | 'sim' | 'nao';
   cnh: string[];
 };
-export const EXTRAS_VAZIOS: Extras = { postoGradId: '', quadroId: '', jornada: '', equipe: '', situacaoId: '', funcaoId: '', voluntarioJes: '', motorista: '', afastadoHoje: '', cadastroIncompleto: '', cnh: [] };
+export const EXTRAS_VAZIOS: Extras = { postoGradId: '', quadroId: '', jornada: '', equipe: '', situacaoId: '', funcaoId: '', voluntarioPjes: '', motorista: '', afastadoHoje: '', cadastroIncompleto: '', cnh: [] };
 
 /** Quantos filtros de "Mais filtros" a pessoa preencheu (o número vai no botão). */
 export function contarExtras(e: Extras): number {
-  return [e.postoGradId, e.quadroId, e.jornada, e.equipe.trim(), e.situacaoId, e.funcaoId, e.voluntarioJes, e.motorista, e.afastadoHoje, e.cadastroIncompleto].filter(Boolean).length + (e.cnh.length > 0 ? 1 : 0);
+  return [e.postoGradId, e.quadroId, e.jornada, e.equipe.trim(), e.situacaoId, e.funcaoId, e.voluntarioPjes, e.motorista, e.afastadoHoje, e.cadastroIncompleto].filter(Boolean).length + (e.cnh.length > 0 ? 1 : 0);
 }
 
 const simNao = (v: '' | 'sim' | 'nao') => (v === '' ? undefined : v === 'sim');
@@ -38,7 +38,7 @@ export function extrasParaFiltros(e: Extras): Partial<FiltrosDaBusca> {
   if (e.equipe.trim()) f.equipe = e.equipe.trim();
   if (e.situacaoId) f.situacaoIds = [e.situacaoId];
   if (e.funcaoId) f.funcaoIds = [e.funcaoId];
-  for (const k of ['voluntarioJes', 'motorista', 'afastadoHoje', 'cadastroIncompleto'] as const) {
+  for (const k of ['voluntarioPjes', 'motorista', 'afastadoHoje', 'cadastroIncompleto'] as const) {
     const v = simNao(e[k]);
     if (v !== undefined) f[k] = v;
   }
@@ -108,7 +108,7 @@ export function FiltrosDaPesquisa({ valor, aoMudar }: { valor: Extras; aoMudar: 
           {(funcoes.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
         </Selecao>
       </div>
-      <SimNao id="f-jes" rotulo="Voluntário JES" valor={valor.voluntarioJes} aoMudar={(v) => mudar({ voluntarioJes: v })} />
+      <SimNao id="f-jes" rotulo="Voluntário PJES" valor={valor.voluntarioPjes} aoMudar={(v) => mudar({ voluntarioPjes: v })} />
       <SimNao id="f-motorista" rotulo="No quadro de motoristas" valor={valor.motorista} aoMudar={(v) => mudar({ motorista: v })} />
       <fieldset className="grid gap-1.5">
         <legend className="text-corpo font-medium">Categoria de CNH</legend>

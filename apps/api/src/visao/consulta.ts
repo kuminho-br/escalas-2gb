@@ -5,6 +5,7 @@ import type { FichaDeConsulta, LinhaDaConsulta, PeriodoDaConsulta, ResultadoDaCo
 import { CADASTRO, ehAdministrador, podeNoAssunto, temPapel } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { noAlcanceNoDia } from '../escala/alcance-de-escalas.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { blocosDaUnidade } from './visao.ts';
 
@@ -39,8 +40,8 @@ export async function unidadesDaConsulta(c: Consulta, hoje: string): Promise<Uni
   return rows.map(paraUnidade).sort(porCaminho).map((u) => ({ id: u.id, sigla: u.sigla, nivel: u.nivel, maeId: u.maeId, ...nomes.get(u.id)! }));
 }
 
-type LinhaBanco = { id: string; posto: string; nome_guerra: string; nome_completo: string | null; matricula: string; lotacao: string | null; quadro: string | null; unidade_id: string | null; da_unidade?: boolean | null };
-const paraLinha = (m: LinhaBanco, rotulos: Map<string, string>): LinhaDaConsulta => ({ id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.lotacao, quadro: m.quadro, lotacaoCaminho: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, ...(m.da_unidade == null ? {} : { daUnidade: m.da_unidade }) });
+type LinhaBanco = { id: string; posto: string; nome_guerra: string; nome_completo: string | null; matricula: string; lotacao: string | null; quadro: string | null; unidade_id: string | null; da_unidade?: boolean | null; no_alcance?: boolean | null };
+const paraLinha = (m: LinhaBanco, rotulos: Map<string, string>): LinhaDaConsulta => ({ id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.lotacao, quadro: m.quadro, lotacaoCaminho: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, ...(m.da_unidade == null ? {} : { daUnidade: m.da_unidade }), ...(m.no_alcance == null ? {} : { noAlcance: m.no_alcance }) });
 
 /** O período de hoje, com a sigla da unidade e a do quadro: a lotação e o quadro que a consulta mostra. */
 const DO_MILITAR_HOJE = `
@@ -57,8 +58,9 @@ const COLUNAS = 'm.id, p.sigla as posto, m.nome_guerra, m.nome_completo, m.matri
  */
 export async function buscarMilitares(c: Consulta, d: { texto: string; unidadeId: string | null; hoje: string; unidadeDeTrabalho?: string | null }): Promise<ResultadoDaConsulta> {
   const { rows } = await c.query<LinhaBanco>(
-    // com a unidade de trabalho (6.36), cada linha diz se o militar já é dela (lotado nela ou numa de baixo): quem já é não precisa ser trazido
-    `select ${COLUNAS}, case when $6::uuid is null then null else coalesce(un.caminho <@ (select caminho from unidade where id = $6::uuid), false) end as da_unidade ${DO_MILITAR_HOJE}
+    // com a unidade de trabalho (6.36), cada linha diz se o militar já é dela (lotado nela ou numa de baixo) ou do alcance dela hoje (6.103): quem já é não precisa ser trazido
+    `select ${COLUNAS}, case when $6::uuid is null then null else coalesce(un.caminho <@ (select caminho from unidade where id = $6::uuid), false) end as da_unidade,
+            case when $6::uuid is null then null else coalesce(${noAlcanceNoDia('un.id', 6, 1)}, false) end as no_alcance ${DO_MILITAR_HOJE}
       where ($2::uuid is null or un.caminho <@ (select caminho from unidade where id = $2::uuid))
         and not exists (
           select 1 from unnest($3::text[]) as w(t)
@@ -74,13 +76,13 @@ export async function buscarMilitares(c: Consulta, d: { texto: string; unidadeId
 
 type LinhaDaFicha = LinhaBanco & {
   funcao: string | null; telefone: string | null; email: string | null; email_pessoal: string | null; comportamento: string | null; comportamento_boletim: string | null;
-  motorista: boolean; cnh: string[]; voluntario_jes: boolean;
+  motorista: boolean; cnh: string[]; voluntario_pjes: boolean;
 };
 
 /** A ficha de consulta de um militar, só com os blocos que `usuarioId` vê; null se o militar não existe. */
 export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId: string, hoje: string, unidadeDeTrabalho?: string): Promise<FichaDeConsulta | null> {
   const m = (await c.query<LinhaDaFicha>(
-    `select ${COLUNAS}, (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_jes
+    `select ${COLUNAS}, (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes
        ${DO_MILITAR_HOJE} where m.id = $2`,
     [hoje, militarId],
   )).rows[0];
@@ -89,10 +91,12 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
   const ficha: FichaDeConsulta = { ...paraLinha(m, await rotuloDaLotacao(c, [m.unidade_id], hoje)), // sem lotação (o militar recém-criado, o administrador da instalação) só o administrador abre a ficha, para dar a primeira
     podeAbrirFichaCompleta: m.unidade_id ? await temPapel(c, usuarioId, m.unidade_id, CADASTRO, hoje) : await ehAdministrador(c, usuarioId, hoje) };
 
-  // o militar externo: quem escala na unidade de trabalho (6.96) vê o botão de trazer ou tirar, desde que o militar não seja da unidade nem de uma de baixo
+  // o militar externo: quem escala na unidade de trabalho (6.96) vê o botão de trazer ou tirar, desde que o militar não seja da unidade, nem de uma de baixo, nem do alcance dela hoje (6.103)
   if (unidadeDeTrabalho && m.unidade_id && (await podeNoAssunto(c, usuarioId, 'escalas', { unidadeId: unidadeDeTrabalho }, hoje))) {
-    const alvo = (await c.query<{ sigla: string; da_unidade: boolean }>('select a.sigla, u.caminho <@ a.caminho as da_unidade from unidade a join unidade u on u.id = $2 where a.id = $1', [unidadeDeTrabalho, m.unidade_id])).rows[0];
-    if (alvo && !alvo.da_unidade) {
+    const alvo = (
+      await c.query<{ sigla: string; ja_escalavel: boolean }>(`select a.sigla, (u.caminho <@ a.caminho or ${noAlcanceNoDia('u.id', 1, 3)}) as ja_escalavel from unidade a join unidade u on u.id = $2 where a.id = $1`, [unidadeDeTrabalho, m.unidade_id, hoje])
+    ).rows[0];
+    if (alvo && !alvo.ja_escalavel) {
       const vinculo = (await c.query<{ id: string }>('select id from vinculo_externo where militar_id = $1 and unidade_id = $2 and desde <= $3::date and (ate is null or ate >= $3::date)', [militarId, unidadeDeTrabalho, hoje])).rows[0];
       ficha.externo = { unidadeSigla: alvo.sigla, vinculoId: vinculo?.id ?? null };
     }
@@ -133,7 +137,7 @@ export async function fichaDeConsulta(c: Consulta, usuarioId: string, militarId:
     ficha.afastamentos = rows.map((a) => ({ tipo: a.tipo, inicio: a.inicio, fim: a.fim, ...(comMotivo ? { motivo: a.motivo, boletim: a.boletim } : {}) }));
   }
 
-  if (blocos.has('dados_da_escala')) ficha.dadosDaEscala = { motorista: m.motorista, cnh: [...m.cnh].sort(), voluntarioJes: m.voluntario_jes };
+  if (blocos.has('dados_da_escala')) ficha.dadosDaEscala = { motorista: m.motorista, cnh: [...m.cnh].sort(), voluntarioPjes: m.voluntario_pjes };
   if (blocos.has('comportamento')) ficha.comportamento = { comportamento: m.comportamento, boletim: m.comportamento_boletim };
   return ficha;
 }

@@ -115,7 +115,7 @@ function Blocos({ f }: { f: FichaDeConsultaDados }) {
           <Dados>
             <Dado rotulo="Motorista">{simNao(f.dadosDaEscala.motorista)}</Dado>
             <Dado rotulo="CNH">{f.dadosDaEscala.cnh.join(', ')}</Dado>
-            <Dado rotulo="Voluntário JES">{simNao(f.dadosDaEscala.voluntarioJes)}</Dado>
+            <Dado rotulo="Voluntário PJES">{simNao(f.dadosDaEscala.voluntarioPjes)}</Dado>
           </Dados>
         </Secao>
       )}

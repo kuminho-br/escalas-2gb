@@ -46,7 +46,7 @@ let seq = 0;
 async function criarMilitar(nome: string, cnh: string[] = []) {
   seq++;
   militar[nome] = await inserir(api.banco, 'militar', {
-    matricula: `10${String(8000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_jes: false,
+    matricula: `10${String(8000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: cnh.length > 0, cnh, voluntario_pjes: false,
   });
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: equipe, jornada: 'pronto', desde: `${atual}-01` });
 }

@@ -28,7 +28,7 @@ const jes = { servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', semVoluntariado
 const saldo = { servicoId: 's-saldo', turnoId: 't-saldo', nome: 'Saldo', semVoluntariado: false };
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', equipe: null, jornada: 'adm', cnh: [], voluntarioJes: true },
+  militar: { militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', equipe: null, jornada: 'adm', cnh: [], voluntarioPjes: true },
   data: DIA,
   afastamento: null,
   disponibilidade: [],

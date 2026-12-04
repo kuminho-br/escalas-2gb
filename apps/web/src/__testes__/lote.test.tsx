@@ -68,7 +68,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     await selecionarTodos();
     const p = await abrirPainel();
     expect(p.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-    for (const campo of ['Lotação', 'Equipe', 'Jornada', 'Quadro', 'Situação', 'Voluntário JES', 'Função', 'Abono de permanência', 'Comportamento']) {
+    for (const campo of ['Lotação', 'Equipe', 'Jornada', 'Quadro', 'Situação', 'Voluntário PJES', 'Função', 'Abono de permanência', 'Comportamento']) {
       expect(p.getByRole('checkbox', { name: campo }), campo).toBeInTheDocument();
     }
     await userEvent.click(p.getByRole('checkbox', { name: 'Jornada' }));
@@ -80,9 +80,9 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     let p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
-    expect(await p.findByLabelText('Voluntário JES')).toBeInTheDocument();
+    expect(await p.findByLabelText('Voluntário PJES')).toBeInTheDocument();
     expect(p.queryByLabelText('A partir de')).toBeNull();
     await userEvent.click(p.getByRole('button', { name: 'Voltar' }));
     await userEvent.click(p.getByRole('checkbox', { name: 'Jornada' }));
@@ -152,14 +152,14 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
-    await userEvent.selectOptions(await p.findByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(await p.findByLabelText('Voluntário PJES'), 'sim');
     await userEvent.click(p.getByRole('button', { name: 'Ver a prévia' }));
     await userEvent.click(await p.findByRole('button', { name: 'Aplicar a 2 militares' }));
     expect(await p.findByText('2 militares alterados')).toBeInTheDocument();
     expect(p.getByText('Nada muda para este militar.')).toBeInTheDocument();
-    expect(corpos(f, '/lote/aplicar')).toEqual([{ militarIds: ['m1', 'm2'], campos: { voluntarioJes: true }, assinatura: 'abc123' }]);
+    expect(corpos(f, '/lote/aplicar')).toEqual([{ militarIds: ['m1', 'm2'], campos: { voluntarioPjes: true }, assinatura: 'abc123' }]);
     const antes = corpos(f, '/militares/buscar').length;
     await userEvent.click(p.getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -189,9 +189,9 @@ describe('o painel Atualizar em lote (6.52)', () => {
     // o painel começa agrupado por unidade: a lotação está no título do grupo, e as duas linhas ficam nele
     expect(within(painel.getByRole('region', { name: '1ª SB' })).getAllByRole('listitem')).toHaveLength(2);
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
-    await userEvent.selectOptions(await p.findByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(await p.findByLabelText('Voluntário PJES'), 'sim');
     await userEvent.click(p.getByRole('button', { name: 'Ver a prévia' }));
     await userEvent.click(await p.findByRole('button', { name: 'Aplicar a 2 militares' }));
     await p.findByText('2 militares alterados');
@@ -202,7 +202,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     expect(depois.getByRole('button', { name: 'Tirar SD ANDRADE' })).toBeInTheDocument();
     expect(depois.getByRole('button', { name: 'Tirar SD BARRETO' })).toBeInTheDocument();
     // o lote trocou pelos ids (e só os campos marcados), e a leitura nova pediu os mesmos militares, pelas matrículas de cada um
-    expect(corpos(f, '/lote/aplicar')[0]).toMatchObject({ militarIds: ['m1', 'm2'], campos: { voluntarioJes: true } });
+    expect(corpos(f, '/lote/aplicar')[0]).toMatchObject({ militarIds: ['m1', 'm2'], campos: { voluntarioPjes: true } });
     expect(pedidos).toEqual([{ matriculas: ['100001-1', '100002-2'] }]);
     // cada linha ficou com a lotação do seu militar: o m1 mudou, o m2 não
     expect(within(depois.getByRole('region', { name: '2ª SB' })).getByRole('button', { name: 'Tirar SD ANDRADE' })).toBeInTheDocument();
@@ -222,9 +222,9 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
-    await userEvent.selectOptions(await p.findByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(await p.findByLabelText('Voluntário PJES'), 'sim');
     await userEvent.click(p.getByRole('button', { name: 'Ver a prévia' }));
     await userEvent.click(await p.findByRole('button', { name: 'Aplicar a 2 militares' }));
     await p.findByText('2 militares alterados');
@@ -256,7 +256,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
     await userEvent.click(await p.findByRole('button', { name: 'Ver a prévia' }));
     const aplicar = await p.findByRole('button', { name: 'Aplicar a 2 militares' });
@@ -272,7 +272,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
     await userEvent.click(await p.findByRole('button', { name: 'Ver a prévia' }));
     await userEvent.click(await p.findByRole('button', { name: 'Aplicar a 2 militares' }));
@@ -288,7 +288,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
     await userEvent.click(await p.findByRole('button', { name: 'Ver a prévia' }));
     expect(await p.findByText('1 militar vai mudar')).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe('o painel Atualizar em lote (6.52)', () => {
     abrir('/peculio/pesquisar');
     await selecionarTodos();
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
     await userEvent.click(await p.findByRole('button', { name: 'Ver a prévia' }));
     expect(await p.findByText('Nenhum militar vai mudar.')).toBeInTheDocument();
@@ -330,9 +330,9 @@ describe('depois de aplicar, a ficha lê de novo (6.53, item d)', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Voltar' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/peculio/pesquisar'));
     const p = await abrirPainel();
-    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário JES' }));
+    await userEvent.click(p.getByRole('checkbox', { name: 'Voluntário PJES' }));
     await userEvent.click(p.getByRole('button', { name: 'Continuar' }));
-    await userEvent.selectOptions(await p.findByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(await p.findByLabelText('Voluntário PJES'), 'sim');
     await userEvent.click(p.getByRole('button', { name: 'Ver a prévia' }));
     await userEvent.click(await p.findByRole('button', { name: 'Aplicar a 2 militares' }));
     await p.findByText('2 militares alterados');

@@ -34,7 +34,7 @@ export const COLUNAS_DA_EXPORTACAO: readonly { rotulo: string; bloco: BlocoDaExp
   { rotulo: 'EQUIPE', bloco: 'situacao' },
   { rotulo: 'MOTORISTA', bloco: 'dados_da_escala' },
   { rotulo: 'CNH', bloco: 'dados_da_escala' },
-  { rotulo: 'VOLUNTÁRIO JES', bloco: 'dados_da_escala' },
+  { rotulo: 'VOLUNTÁRIO PJES', bloco: 'dados_da_escala' },
   { rotulo: 'FUNÇÃO', bloco: 'situacao' },
   { rotulo: 'ABONO DE PERMANÊNCIA', bloco: 'ficha_completa' },
 ];

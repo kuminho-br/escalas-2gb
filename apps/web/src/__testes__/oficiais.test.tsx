@@ -101,7 +101,7 @@ const dia = (n: number) => `2027-01-${String(n).padStart(2, '0')}`;
 const LETRA: Record<string, string> = { 't-a': 'A', 't-b': 'B' };
 const vazios = (): EscalaDosOficiais['turnos'] => Array.from({ length: 31 }, (_, i) => i + 1).flatMap((n) => ['t-a', 't-b'].map((turnoId) => ({ dia: dia(n), letra: LETRA[turnoId]!, turnoId, servico: null, alocacaoId: null, militarId: null as string | null, saiuMilitarId: null as string | null })));
 const oficial = (o: Partial<OficialDoMes> & Pick<OficialDoMes, 'militarId' | 'nomeGuerra' | 'posto' | 'ordem'>): OficialDoMes => ({
-  matricula: '100100-0', quadro: 'QOC', lotacao: '2º GB', semAntiguidade: false, saldoAnterior: 0, saldoPrevisto: o.saldoAnterior ?? 0, dias: 31, devido: 20.5, cota: 21, sobra: false, escolhidos: 0, jes: 0, vermelhos: 0, voluntarioJes: false, afastamentos: [], participa: true, novo: false, ...o,
+  matricula: '100100-0', quadro: 'QOC', lotacao: '2º GB', semAntiguidade: false, saldoAnterior: 0, saldoPrevisto: o.saldoAnterior ?? 0, dias: 31, devido: 20.5, cota: 21, sobra: false, escolhidos: 0, jes: 0, vermelhos: 0, voluntarioPjes: false, afastamentos: [], participa: true, novo: false, ...o,
 });
 const O1 = oficial({ militarId: 'm-1', nomeGuerra: 'ALFA', posto: 'CEL', ordem: 1, matricula: '100101-1', saldoAnterior: 0.75 });
 const O2 = oficial({ militarId: 'm-2', nomeGuerra: 'BRAVO', posto: 'CAP', ordem: 2, matricula: '100102-2', semAntiguidade: true, cota: 21, sobra: true });
@@ -286,7 +286,7 @@ describe('a aba Escala do mês', () => {
     });
 
     it('JES vale para qualquer participante (sem a exigência de ser voluntário): escolher o oficial e clicar no turno lança "jes"', async () => {
-      const { lancados } = servidorVivo(escala({ oficiais: [O1, { ...O2, voluntarioJes: false }, O3] }));
+      const { lancados } = servidorVivo(escala({ oficiais: [O1, { ...O2, voluntarioPjes: false }, O3] }));
       await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
       await userEvent.click(doOficial('CAP BRAVO'));
       await escolher(/^03\/01, Dia/);

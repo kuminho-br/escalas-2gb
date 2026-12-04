@@ -39,9 +39,9 @@ export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string 
 export async function lotadosNoMes(c: Consulta, unidadeId: string, mes: string, somente?: string): Promise<LotadoNoCiclo[]> {
   const inicio = mesParaData(mes);
   const { rows } = await c.query<{
-    id: string; matricula: string; nome_guerra: string; voluntario_jes: boolean; posto: string; jornada: 'pronto' | 'adm'; equipe: string | null; tipo: string | null; posicao_ciclo: number | null; trecho: number; desde: string;
+    id: string; matricula: string; nome_guerra: string; voluntario_pjes: boolean; posto: string; jornada: 'pronto' | 'adm'; equipe: string | null; tipo: string | null; posicao_ciclo: number | null; trecho: number; desde: string;
   }>(
-    `select m.id, m.matricula, m.nome_guerra, m.voluntario_jes, p.sigla as posto, l.jornada, e.nome as equipe, e.tipo, e.posicao_ciclo, to_char(l.desde, 'YYYY-MM-DD') as desde,
+    `select m.id, m.matricula, m.nome_guerra, m.voluntario_pjes, p.sigla as posto, l.jornada, e.nome as equipe, e.tipo, e.posicao_ciclo, to_char(l.desde, 'YYYY-MM-DD') as desde,
             (least(coalesce(l.ate, date '9999-12-31'), ($1::date + interval '1 month' - interval '1 day')::date) - greatest(l.desde, $1::date) + 1)::int as trecho
        from militar m join posto_grad p on p.id = m.posto_grad_id
        join rastreio l on l.militar_id = m.id and l.unidade_id = $2
@@ -56,7 +56,7 @@ export async function lotadosNoMes(c: Consulta, unidadeId: string, mes: string, 
     if (!atual || r.trecho > atual.trecho || (r.trecho === atual.trecho && r.desde > atual.desde)) melhor.set(r.id, r);
   }
   return [...melhor.values()]
-    .map((r): LotadoNoCiclo => ({ militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, equipe: r.equipe, jornada: r.jornada, voluntarioJes: r.voluntario_jes, rotuloDoCiclo: r.tipo === 'pronto' && r.posicao_ciclo !== null ? rotuloDoCiclo(r.posicao_ciclo) : null }))
+    .map((r): LotadoNoCiclo => ({ militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, equipe: r.equipe, jornada: r.jornada, voluntarioPjes: r.voluntario_pjes, rotuloDoCiclo: r.tipo === 'pronto' && r.posicao_ciclo !== null ? rotuloDoCiclo(r.posicao_ciclo) : null }))
     .sort((a, b) => a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt-BR') || a.matricula.localeCompare(b.matricula));
 }
 
@@ -203,8 +203,8 @@ export async function coletasAbertasDoMilitar(c: Consulta, militarId: string, aP
 export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, mesAtual: string): Promise<MeuVoluntariado> {
   const passado = mes < mesAtual;
   const aberta = !passado && (await coletaAberta(c, unidadeId, mes));
-  const { rows } = await c.query<{ sigla: string; voluntario_jes: boolean }>(
-    'select u.sigla, m.voluntario_jes from unidade u, militar m where u.id = $1 and m.id = $2',
+  const { rows } = await c.query<{ sigla: string; voluntario_pjes: boolean }>(
+    'select u.sigla, m.voluntario_pjes from unidade u, militar m where u.id = $1 and m.id = $2',
     [unidadeId, militarId],
   );
   return {
@@ -212,7 +212,7 @@ export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId:
     coletaAberta: aberta,
     podeMarcar: aberta,
     motivo: aberta ? null : passado ? mensagemSoAPartirDe(mesAtual) : mensagemColetaFechada(mes),
-    voluntarioJes: rows[0]?.voluntario_jes ?? false,
+    voluntarioPjes: rows[0]?.voluntario_pjes ?? false,
     unidadeSigla: rows[0]?.sigla ?? '',
   };
 }

@@ -6,7 +6,7 @@ import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 
 // 6.72: a cota com dias e a cota esgotada que bloqueia. Cenário fictício: uma seção com Pronto (ordinário), JES (PJES, A 08h–20h) e Bioma (diária, A 08h–20h),
-// numa escala só, e militares 100xxx-x (voluntários JES) lotados na seção.
+// numa escala só, e militares 100xxx-x (voluntários PJES) lotados na seção.
 let api: ApiDeTeste;
 let escalaId: string;
 const servico: Record<string, { id: string; turno: string }> = {};
@@ -20,7 +20,7 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 async function criar(nome: string): Promise<string> {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const id = await inserir(api.banco, 'militar', { matricula: `100${String(800 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true });
+  const id = await inserir(api.banco, 'militar', { matricula: `100${String(800 + seq).padStart(3, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
   return id;
 }

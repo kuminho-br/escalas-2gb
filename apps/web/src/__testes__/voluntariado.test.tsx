@@ -11,12 +11,12 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from '.
 // Cenário fictício: 5 militares, 2 já lançados; o mês de lançamento é o mês seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
-  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
+  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
   mes: MES, coletaAberta: false,
   militares: [
-    militar('m3', 'ANDRADE', { voluntarioJes: false }),
+    militar('m3', 'ANDRADE', { voluntarioPjes: false }),
     militar('m1', 'CABRAL', { lancado: true, horas: 48, dias: 9 }),
     militar('m4', 'DANTAS'),
     militar('m2', 'ESTEVES', { lancado: true, horas: 16, dias: 4 }),
@@ -69,10 +69,10 @@ describe('voluntariado: lista e cabeçalho', () => {
     expect(await screen.findByRole('heading', { name: 'SD ANDRADE' })).toBeInTheDocument();
   });
 
-  it('o cabeçalho diz a equipe e avisa de quem não é voluntário JES (a legenda A/B saiu: os blocos mostram o horário)', async () => {
+  it('o cabeçalho diz a equipe e avisa de quem não é voluntário PJES (a legenda A/B saiu: os blocos mostram o horário)', async () => {
     api();
     abrir('/voluntariado');
-    expect(await screen.findByText(/Equipe Alfa\./)).toHaveTextContent('Não é voluntário JES: os horários valem só para diárias.');
+    expect(await screen.findByText(/Equipe Alfa\./)).toHaveTextContent('Não é voluntário PJES: os horários valem só para diárias.');
     expect(screen.queryByText('A 08h às 20h')).toBeNull();
     expect(screen.queryByText('B 20h às 08h')).toBeNull();
   });

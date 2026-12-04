@@ -5,7 +5,7 @@ import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // 6.95, Tarefa 2: a Grade mostra o efetivo do alcance da competência Escalas, "Externos" fica só para quem vem de fora dele, e PJES e Diárias somam todas as unidades.
-// Cenário fictício (D7), dezembro de 2026: a Divisão (DivOp) com a 1ª SB (a unidade da Grade) e a DA embaixo; a competência Escalas da Divisão alcança a DA. Matrículas 100xxx-x.
+// Cenário fictício (D7), dezembro de 2026: a Divisão (DivOp) com a 1ª SB (a unidade da Grade) e a DA embaixo; a competência Escalas é da 1ª SB e alcança a DA (6.104: o poder sobe, não desce). Matrículas 100xxx-x.
 let api: ApiDeTeste;
 let divisao: string;
 let da: string;
@@ -58,7 +58,7 @@ beforeAll(async () => {
   const de = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from unidade where sigla = $1 and mae_id = $2', [sigla, api.ids.gb])).rows[0]!.id;
   [sb2, sb3] = [await de('2ª SB'), await de('3ª SB')];
   await api.banco.query('update unidade set mae_id = $2 where id in ($1, $3)', [api.ids.secao, divisao, da]);
-  competencia = await inserir(api.banco, 'competencia', { unidade_id: divisao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
+  competencia = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
   for (const [unidade, valor] of [[da, 6], [api.ids.secao, 4]] as const) {
     await inserir(api.banco, 'parametro', { chave: 'SALDOS_ADM_POR_MILITAR', unidade_id: unidade, vigencia_desde: `${MES}-01`, valor: JSON.stringify(valor) });
   }

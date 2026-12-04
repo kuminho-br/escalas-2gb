@@ -286,10 +286,10 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
   });
 
   it('a janela mostra a recusa da conferência (a regra de alocação só aparece aqui) e não deixa gravar', async () => {
-    const f = await ligarFaixa(GESTOR, CONFERE({ pode: false, recusa: 'Não dá para registrar: SD NUNES não tem o cadastro de voluntário JES, que o serviço JES exige.', avisos: [], resumo: '' }));
+    const f = await ligarFaixa(GESTOR, CONFERE({ pode: false, recusa: 'Não dá para registrar: SD NUNES não tem o cadastro de voluntário PJES, que o serviço JES exige.', avisos: [], resumo: '' }));
     const janela = await escolherOsDois();
     await userEvent.type(janela.getByLabelText('Motivo (obrigatório)'), 'Curso');
-    expect(await janela.findByRole('alert')).toHaveTextContent('SD NUNES não tem o cadastro de voluntário JES, que o serviço JES exige.');
+    expect(await janela.findByRole('alert')).toHaveTextContent('SD NUNES não tem o cadastro de voluntário PJES, que o serviço JES exige.');
     expect(janela.getByRole('button', { name: 'Registrar e autorizar' })).toBeDisabled();
     expect(janela.getByRole('button', { name: 'Só registrar' })).toBeDisabled();
     expect(chamadasA(f, 'POST /api/permutas')).toBe(0);
@@ -398,7 +398,7 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
 describe('Permutar no painel do dia (6.85.1)', () => {
   const PRONTO_A = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
   const PAINEL_DO_TAVARES = {
-    militar: { militarId: 'm-TAVARES', posto: 'CB', nomeGuerra: 'TAVARES', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: true },
+    militar: { militarId: 'm-TAVARES', posto: 'CB', nomeGuerra: 'TAVARES', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: true },
     data: `${MES}-14`, afastamento: null, disponibilidade: [], choques: [], paresDeChoque: [], opcoes: [],
     servicos: [{ alocacaoId: 'a-t14', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO_A, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],
   };

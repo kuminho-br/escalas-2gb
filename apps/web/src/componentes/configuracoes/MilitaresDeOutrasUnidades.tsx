@@ -138,6 +138,8 @@ function ResultadoDaBusca({ texto, unidadeId, sigla, jaNaEscala }: { texto: stri
               </span>
               {m.daUnidade ? (
                 <span className="shrink-0 text-sm text-apagado">Já é desta unidade.</span>
+              ) : m.noAlcance ? (
+                <span className="shrink-0 text-sm text-apagado">Já pode ser escalado aqui.</span>
               ) : jaNaEscala.has(m.id) ? (
                 <span className="shrink-0 text-sm text-apagado">Já está na escala.</span>
               ) : (

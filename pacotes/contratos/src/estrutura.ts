@@ -85,9 +85,12 @@ export type AssuntoDaUnidade = { assunto: Assunto; unidadeId: string; incluiAbai
 /** A recusa de quem não cuida do Pecúlio do militar (ou da unidade). */
 export const MSG_SEM_PECULIO = 'Você não cuida do Pecúlio deste militar.';
 
+/** O artigo antes da sigla de uma unidade: "do 2º GB", "da 1ª SB". */
+export const artigoDaSigla = (sigla: string): 'do' | 'da' => (/^\d+º/.test(sigla) ? 'do' : 'da');
+
 /**
- * Uma competência: o assunto de que a unidade cuida e sobre quem (uma unidade, com ou sem as de baixo). Vale para quem tem nível de acesso nela ou numa de baixo, e soma com a hierarquia e com as
- * outras competências. `daUnidadeId` é a unidade que a tem (a própria ou uma de cima); `propria` diz se é da unidade consultada.
+ * Uma competência: o assunto de que a unidade cuida e sobre quem (uma unidade, com ou sem as de baixo). Vale para quem tem nível de acesso nela ou numa de cima (o poder sobe e não desce, 6.104), e soma
+ * com a hierarquia e com as outras competências. `daUnidadeId` é a unidade que a tem (a própria ou uma de baixo); `propria` diz se é da unidade consultada.
  */
 export type CompetenciaDaUnidade = {
   id: string;

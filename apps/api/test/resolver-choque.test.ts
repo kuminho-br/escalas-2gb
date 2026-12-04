@@ -48,7 +48,7 @@ async function montar(unidadeId: string, nome: string, servicosDaEscala: string[
 async function criar(nome: string, d: { unidade: string; jornada?: 'pronto' | 'adm'; jes?: boolean }): Promise<string> {
   seq++;
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  const id = await inserir(api.banco, 'militar', { matricula: `10${String(6000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: d.jes ?? true });
+  const id = await inserir(api.banco, 'militar', { matricula: `10${String(6000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: d.jes ?? true });
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: d.unidade, jornada: d.jornada ?? 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
   return id;
 }

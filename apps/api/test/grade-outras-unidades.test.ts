@@ -150,3 +150,15 @@ describe('o serviço de outra unidade na Grade', () => {
     expect(p.unidadeDeOrigem).toMatch(/^2ª SB/);
   });
 });
+
+// 6.103: quem foi escalado aqui sem vínculo nenhum no mês fica com todos os dias fora (o lote os trava com o motivo, como o painel)
+describe('o externo sem vínculo na Grade (6.103)', () => {
+  it('o externo escalado aqui sem vínculo no mês tem todos os dias em foraDoVinculo', async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    militar.SOLTO = await inserir(api.banco, 'militar', { matricula: '100968-8', posto_grad_id: sd, nome_guerra: 'SOLTO', antiguidade: 8 });
+    await inserir(api.banco, 'rastreio', { militar_id: militar.SOLTO, unidade_id: sb2, equipe_id: null, jornada: 'pronto', desde: '2026-01-01', ate: null });
+    await alocar('SOLTO', await servicoEm(api.ids.secao, 'Diária', '08:00', '20:00', 'diaria'), dia(9));
+    const outras = (await grade(api.ids.secao)).grupos.find((x) => x.chave === 'outras')!;
+    expect(outras.linhas.find((l) => l.nomeGuerra === 'SOLTO')!.foraDoVinculo).toEqual(Array.from({ length: 31 }, (_, i) => dia(i + 1)));
+  });
+});

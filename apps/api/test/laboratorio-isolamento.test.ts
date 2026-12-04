@@ -24,7 +24,7 @@ const entrar = async (quem: Quem, nivel: string) => {
   expect(r.status).toBe(200);
 };
 const novoMilitar = (matricula: string, postoGradId: string) => ({
-  matricula, postoGradId, nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `LAB${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+  matricula, postoGradId, nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `LAB${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
   lotacao: { equipeId: null, jornada: 'adm', desde: `${atual}-01` },
 });
 

@@ -53,7 +53,7 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 | Habilitações | Bloco da ficha com o quadro de motoristas e a CNH; o único que a seção edita (RN-12). | Em uso |
 | Quadro de motoristas | Marca de quem dirige para a escala. A CNH só vale para a escala com o militar no quadro. | Em uso |
 | CNH | A carteira do militar (A a E). Hierarquia do CTB, fixa no código: A é isolada; C habilita B; D habilita C e B; E habilita D, C e B. | Em uso |
-| Voluntário JES | Atributo do militar, editado só pela SP. Sem ele, o militar não é escalado em JES nem em PJES, nem à mão (RN-46). | Em uso |
+| Voluntário PJES | Atributo do militar, editado só pela SP. Sem ele, o militar não é escalado em nenhum serviço do tipo PJES (JES, CPRH, Defensoria…), nem à mão (RN-46). | Em uso |
 | Militar externo | Militar de outra unidade trazido pelo gestor para tirar serviço aqui, sem mudar a lotação, até alguém tirar (RN-32). | Em uso |
 
 ## Serviços e turnos
@@ -62,15 +62,15 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 |---|---|---|
 | Serviço | De onde vem a hora: Pronto, Expediente, Saldo, JES, as diárias e os PJES. Cadastro da unidade, com nome, tipo, cor e turnos (RN-01, RN-83). | Em uso |
 | Serviço fixo | Pronto, Saldo, JES e Expediente: o sistema os cria em cada unidade, e o usuário não muda o nome nem o tipo (RN-111). | Em uso |
-| Tipo de serviço | Ordinário, PJES ou Diária. Decide regras (o dia vermelho, o voluntário JES), mas não aparece na marca da escala (RN-02). | Em uso |
+| Tipo de serviço | Ordinário, PJES ou Diária. Decide regras (o dia vermelho, o voluntário PJES), mas não aparece na marca da escala (RN-02). | Em uso |
 | Turno | Letra (A, B, C) com início e fim, dentro de um serviço. A mesma letra tem horários diferentes em serviços diferentes. | Em uso |
 | Ordinário | Tipo do serviço regular: Pronto, Expediente e Saldo. | Em uso |
 | Expediente | O serviço do ADM em dia útil. A pré-escala o lança, sem escala; o expediente calculado conta para o choque (RN-19, RN-20). | Em uso |
 | Saldo | Serviço ordinário em que um militar do ADM cobre um turno do Pronto; só o ADM tira (RN-03). Pode tirar o militar do expediente do dia, com confirmação (RN-25). Na escala dos oficiais, é o serviço da cota de saldo. Não confundir com o saldo do oficial. | Em uso |
 | Cota de saldo do ADM | Quantos saldos cada militar do ADM deve tirar no mês (parâmetro, padrão 6), mostrada numa barra ("2/6") que não trava (RN-18). | Em uso |
-| PJES | Tipo dos serviços extras de jornada especial: JES, Defensoria, CPRH… Exige o voluntário JES. | Em uso; a sigla, Em aberto (G2) |
+| PJES | Tipo dos serviços extras de jornada especial: JES, Defensoria, CPRH… Exige o voluntário PJES. | Em uso; a sigla, Em aberto (G2) |
 | JES | Serviço do tipo PJES de 12 h (A 08–20, B 20–08). Não conta na carga horária (RN-16). | Em uso |
-| Diária | Serviço extra pago por cota, em geral de 8 h (Bioma, PE Seguro, Eleições). Uma por dia, pela data de início do turno (RN-36); não exige o voluntário JES (RN-04). A diária é o próprio serviço: não há campo "operação". | Em uso |
+| Diária | Serviço extra pago por cota, em geral de 8 h (Bioma, PE Seguro, Eleições). Uma por dia, pela data de início do turno (RN-36); não exige o voluntário PJES (RN-04). A diária é o próprio serviço: não há campo "operação". | Em uso |
 | Dobradinha | Duas diárias de dias diferentes emendadas (16h–00h do dia D e 00h–08h de D+1). É permitida (RN-37). | Em uso |
 
 ## Escalas e montagem

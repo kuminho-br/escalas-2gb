@@ -45,7 +45,7 @@ async function criarMilitar(nome: string, extra: { cnh?: string[]; jes?: boolean
   seq++;
   const id = await inserir(api.banco, 'militar', {
     matricula: `10${String(3000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: extra.posto, nome_guerra: nome,
-    motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
+    motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_pjes: extra.jes ?? false,
   });
   militar[nome] = id;
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: extra.jornada === 'adm' ? null : equipe, jornada: extra.jornada ?? 'pronto', desde: extra.desde ?? `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, extra.ativo === false ? 'Desativado' : 'Ativa') });
@@ -167,10 +167,10 @@ describe('quem pode ocupar a vaga', () => {
     expect(await motivo('INATIVO', D, FAIXA.A, T('Pronto A'))).toBe('Desativado');
   });
 
-  it('JES: só voluntário JES, e com o voluntariado marcado para o horário', async () => {
+  it('JES: só voluntário PJES, e com o voluntariado marcado para o horário', async () => {
     expect(await motivo('JESVOL', D, FAIXA.JES, T('JES A'))).toBeNull();
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
-    expect(await motivo('NAOJES', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário JES');
+    expect(await motivo('NAOJES', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário PJES');
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
     expect(nomes(r)).toEqual(['JESVOL']);
   });
@@ -311,17 +311,17 @@ describe('quem ficou de fora só por falta de voluntariado (o escalante pode com
 
   it('vem em semVoluntariado, com o serviço do turno, e continua contado em "ficaram de fora"', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
-    // ADMJES (voluntário JES e do Adm) também não marcou o dia: sem expediente calculado (6.71), ele é candidato como qualquer um
+    // ADMJES (voluntário PJES e do Adm) também não marcou o dia: sem expediente calculado (6.71), ele é candidato como qualquer um
     expect(r.semVoluntariado.map((c) => c.nomeGuerra).sort()).toEqual(['ADMJES', 'JESSEM']);
     expect(r.semVoluntariado.find((c) => c.nomeGuerra === 'JESSEM')).toMatchObject({ servicos: [{ servicoId: servico.JES, turnoId: T('JES A'), nome: 'JES' }] });
     expect(nomes(r)).toEqual(['JESVOL']);
     expect(r.fora).toContainEqual({ motivo: SEM_VOLUNTARIADO, quantidade: 2 });
   });
 
-  it('quem não é voluntário JES numa vaga de PJES não vem, mesmo sem ter marcado nada', async () => {
+  it('quem não é voluntário PJES numa vaga de PJES não vem, mesmo sem ter marcado nada', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
     expect(r.semVoluntariado.map((c) => c.nomeGuerra)).not.toContain('NAOJES');
-    expect(await motivo('NAOJES', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário JES');
+    expect(await motivo('NAOJES', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário PJES');
   });
 
   it('quem não marcou e também tem choque de horário fica de fora de vez (Review Focus 3)', async () => {
@@ -369,7 +369,7 @@ describe('o militar externo como candidato (6.33)', () => {
   async function criarExterno(nome: string, extra: { jes?: boolean; ate?: string | null } = {}) {
     seqExt++;
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-C'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: `10${String(5000 + seqExt).padStart(4, '0')}-${seqExt % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: extra.jes ?? false });
+    const id = await inserir(api.banco, 'militar', { matricula: `10${String(5000 + seqExt).padStart(4, '0')}-${seqExt % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: extra.jes ?? false });
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: outraSecao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
     await api.banco.query('insert into vinculo_externo (militar_id, unidade_id, desde, ate) values ($1, $2, $3::date, $4::date)', [id, api.ids.secao, `${atual}-01`, extra.ate ?? null]);
     externo[nome] = id;
@@ -392,12 +392,12 @@ describe('o militar externo como candidato (6.33)', () => {
     await inserir(api.banco, 'alocacao', { militar_id: externo.EXTCHOQUE, escala_id: outraEscala, servico_id: s.id, turno_id: turnoDela, data: D, origem: 'manual' });
   });
 
-  it('o externo vigente aparece na vaga de JES, elegível sem voluntariado marcado, com a equipe Externa do cadastro; quem não é voluntário JES fica de fora', async () => {
+  it('o externo vigente aparece na vaga de JES, elegível sem voluntariado marcado, com a equipe Externa do cadastro; quem não é voluntário PJES fica de fora', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
     expect(nomes(r)).toEqual(expect.arrayContaining(['EXTJES', 'JESVOL']));
     expect(r.aptos.find((a) => a.nomeGuerra === 'EXTJES')).toMatchObject({ equipe: 'Externa', jornada: 'pronto' });
     expect(nomes(r)).not.toContain('EXTNAO');
-    expect(await motivoExt('EXTNAO', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário JES');
+    expect(await motivoExt('EXTNAO', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário PJES');
     expect(await motivoExt('EXTJES', D, FAIXA.JES, T('JES A'))).toBeNull();
   });
 
@@ -474,5 +474,26 @@ describe('o militar externo como candidato (6.33)', () => {
     const plano = await planejarPreEscala(api.banco, escalaId, atual, equipe, api.ids.secao);
     expect(plano.novas.length).toBeGreaterThan(0);
     expect(plano.novas.filter((n) => idsDosExternos().includes(n.militarId))).toEqual([]);
+  });
+});
+
+// 6.105 (decisão do usuário de 3/12): serviço e tipo de serviço são coisas diferentes; o atributo vale para todo serviço do tipo PJES, e não só para o serviço JES
+describe('o voluntário é do tipo PJES (6.105)', () => {
+  const FAIXA_NOVA = { inicio: '10:00', fim: '18:00' };
+  beforeAll(async () => {
+    await criarServico('CPRH', 'pjes', 'A', FAIXA_NOVA);
+    await criarServico('Praia', 'diaria', 'A', FAIXA_NOVA);
+    const ids = ['Pronto', 'Madrugada', 'JES', 'Bioma', 'Saldo', 'PE Seguro', 'CPRH', 'Praia'].map((n) => servico[n]);
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: ids })).status).toBe(200);
+    await criarMilitar('SEMATRIBUTO', { posto: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-C'")).rows[0]!.id });
+    await faixaMarcada('SEMATRIBUTO', D, 600, 1080);
+  });
+
+  it('um serviço do tipo PJES que não é o JES exige o atributo', async () => {
+    expect(await motivo('SEMATRIBUTO', D, FAIXA_NOVA, T('CPRH A'))).toBe('Não é voluntário PJES');
+  });
+
+  it('a diária não exige o atributo', async () => {
+    expect(await motivo('SEMATRIBUTO', D, FAIXA_NOVA, T('Praia A'))).toBeNull();
   });
 });

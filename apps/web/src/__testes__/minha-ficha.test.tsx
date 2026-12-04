@@ -22,7 +22,7 @@ const FICHA: MinhaFicha = {
   motorista: true,
   cnh: ['D'],
   cnhPorHierarquia: ['B', 'C'],
-  voluntarioJes: true,
+  voluntarioPjes: true,
   funcao: 'Chefe de seção',
   abonoPermanencia: false,
 };

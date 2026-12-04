@@ -124,6 +124,21 @@ describe('o lote na Grade (6.84)', () => {
     expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
   });
 
+  // 6.103: o externo sem vínculo no mês vem com todos os dias fora; o mapa não o traz, e o lote diz o mesmo motivo do painel
+  it('no lote, o externo sem vínculo nenhum fica travado com o motivo, também no dia em que já tem serviço aqui', async () => {
+    const externo: LinhaDaGrade = { ...linha('SOLTO', { [dia(6)]: [bloco('a-solto', PRONTO)] }), foraDoVinculo: DIAS.map((d) => d.data) };
+    const g = gradeCom();
+    api({}, { ...g, grupos: [...g.grupos, { chave: 'outras', nome: 'Externos', linhas: [externo] }] });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    await livre('ANDRADE', 6);
+    for (const n of [5, 6]) {
+      const c = await celula('SOLTO', n);
+      await waitFor(() => expect(c).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.'));
+      expect(c).toHaveAttribute('data-lote-estado', 'travada');
+    }
+  });
+
   it('na terceira escalada a cota acaba e as livres travam, sem recarregar', async () => {
     const FRASE = 'A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.';
     const f = api();

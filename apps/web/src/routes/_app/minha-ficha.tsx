@@ -90,7 +90,7 @@ function MinhaFichaTela() {
           <Dados>
             <Dado rotulo="No quadro de motoristas" valor={f.motorista ? 'Sim' : 'Não'} />
             <Dado rotulo="CNH" valor={[...f.cnh, ...f.cnhPorHierarquia.map((c) => `${c} (pela hierarquia)`)].join(', ')} />
-            <Dado rotulo="Voluntário JES" valor={f.voluntarioJes ? 'Sim' : 'Não'} />
+            <Dado rotulo="Voluntário PJES" valor={f.voluntarioPjes ? 'Sim' : 'Não'} />
           </Dados>
         </Secao>
         <Secao titulo="Senha">

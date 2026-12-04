@@ -1,5 +1,5 @@
 // Escala dos oficiais (QOC e QOA): uma escala comum de rodada de cotas (entrega 6.27). O mês tem um lugar por dia e por letra de turno; o lugar é tomado por um
-// lançamento de JES (à mão, só voluntário JES) ou de Saldo (a rodada de cotas, o que sobra depois dos JES). As cotas se refazem sozinhas entre "Abrir o mês" e fechar a escala.
+// lançamento de JES (à mão, só voluntário PJES) ou de Saldo (a rodada de cotas, o que sobra depois dos JES). As cotas se refazem sozinhas entre "Abrir o mês" e fechar a escala.
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
 
@@ -38,8 +38,8 @@ export interface OficialDoMes {
   jes: number;
   /** Quantos lugares em dia vermelho o oficial tomou no mês, de JES ou de Saldo (todos pesam igual; não mudam a cota). */
   vermelhos: number;
-  /** É voluntário JES: só quem é pode tomar um lugar de JES. */
-  voluntarioJes: boolean;
+  /** É voluntário PJES: só quem é pode tomar um lugar de JES. */
+  voluntarioPjes: boolean;
   afastamentos: { inicio: string; fim: string; tipo: string }[];
   /** O gestor marcou este oficial para a rodada do mês. Quem não participa não tem cota, vez nem turno. */
   participa: boolean;

@@ -7,7 +7,7 @@ import {
   motivoDaCnh,
   compararAntiguidade,
   detectarChoques,
-  exigeVoluntarioJes,
+  diasDoMes,
   turnoCoberto,
   unirFaixas,
   type Faixa,
@@ -24,7 +24,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
 import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
-import { noAlcanceNoDia } from './alcance-de-escalas.ts';
+import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
 
@@ -68,11 +68,74 @@ import { ehOficial, MOTIVO_OFICIAL } from './quadros-da-escala.ts';
 
 const PESO_DA_ORIGEM: Record<OrigemDoCandidato, number> = { unidade: 0, alcance: 1, externo: 2 };
 
+/** As leituras que valem para o mês inteiro (6.103, o mapa do lote): `avaliarFaixa` recorta o dia delas em vez de ler de novo. */
+export type LeiturasDoMes = {
+  /** a população lida; o dia com um candidato fora dela é lido como sempre */
+  ids: Set<string>;
+  /** lidas uma vez; cada dia usa uma cópia (os serviços de outras unidades e a candidata entram nelas) */
+  regras: HorariosDeChoque;
+  flexibilidadeMin: number;
+  /** `${militarId}|${data}` */
+  afastados: Set<string>;
+  /** `${militarId}|${data}`, do primeiro dia do mês ao primeiro do seguinte */
+  disponibilidade: Map<string, Faixa[]>;
+  /** do último dia do mês anterior ao primeiro do seguinte */
+  alocacoes: AlocacaoDaJanela[];
+};
+
+/** A flexibilidade do voluntariado em vigor no mês, em minutos. */
+const flexibilidadeDoMes = async (c: Consulta, unidadeId: string, mes: string) => Number(await parametroEmVigor(c, unidadeId, 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', mes)) * 60;
+
+const disponibilidadeEntre = async (c: Consulta, ids: string[], de: string, ate: string): Promise<Map<string, Faixa[]>> => {
+  const mapa = new Map<string, Faixa[]>();
+  if (!ids.length) return mapa;
+  const { rows } = await c.query<{ militar_id: string; data: string; inicio_min: number; fim_min: number }>(
+    "select militar_id, to_char(data, 'YYYY-MM-DD') as data, inicio_min, fim_min from disponibilidade where militar_id = any($1) and data between $2::date and $3::date",
+    [ids, de, ate],
+  );
+  for (const r of rows) mapa.set(`${r.militar_id}|${r.data}`, [...(mapa.get(`${r.militar_id}|${r.data}`) ?? []), { inicio: r.inicio_min, fim: r.fim_min }]);
+  return mapa;
+};
+
+/** Tudo o que `avaliarFaixa` lê por dia e vale para o mês: de quem pode ser candidato em algum dia (a unidade, o alcance e os trazidos), numa leitura de cada coisa. */
+export async function lerLeiturasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<LeiturasDoMes> {
+  const dias = diasDoMes(mes);
+  const primeiro = dias[0]!;
+  const ultimo = dias.at(-1)!;
+  const ids = (
+    await c.query<{ militar_id: string }>(
+      `select l.militar_id from rastreio l where (l.unidade_id = $1 or ${noAlcanceNoPeriodo('l.unidade_id', 1, 2, 3)}) and l.desde <= $3::date and (l.ate is null or l.ate >= $2::date)
+       union select ve.militar_id from vinculo_externo ve where ve.unidade_id = $1 and ve.desde <= $3::date and (ve.ate is null or ve.ate >= $2::date)`,
+      [unidadeId, primeiro, ultimo],
+    )
+  ).rows.map((r) => r.militar_id);
+  const regras = await horariosDaUnidade(c, unidadeId, mes);
+  const flexibilidadeMin = await flexibilidadeDoMes(c, unidadeId, mes);
+  const periodos = ids.length
+    ? (
+        await c.query<{ militar_id: string; inicio: string; fim: string }>(
+          "select militar_id, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from afastamento where militar_id = any($1) and inicio <= $3::date and fim >= $2::date",
+          [ids, primeiro, ultimo],
+        )
+      ).rows
+    : [];
+  const afastados = new Set(periodos.flatMap((a) => dias.filter((d) => a.inicio <= d && a.fim >= d).map((d) => `${a.militar_id}|${d}`)));
+  const disponibilidade = await disponibilidadeEntre(c, ids, primeiro, somarDias(ultimo, 1));
+  const alocacoes = await alocacoesDaJanela(c, ids, somarDias(primeiro, -1), somarDias(ultimo, 1), unidadeId);
+  return { ids: new Set(ids), regras, flexibilidadeMin, afastados, disponibilidade, alocacoes };
+}
+
+/** As regras do mês para um dia: o dia mexe nelas (os serviços de fora e a candidata), e o mês não pode mudar por isso. */
+const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
+  horarios: { ...r.horarios }, tipos: { ...r.tipos }, tiramDoExpediente: [...r.tiramDoExpediente], lidos: r.lidos,
+  emenda: r.emenda ? { de: [...r.emenda.de], para: [...r.emenda.para] } : null,
+});
+
 /**
  * Avalia, para uma faixa e um dia, cada militar da unidade, do alcance da competência Escalas dela (6.95) e os trazidos: o motivo de não poder (ou nulo) e, por turno da faixa, o motivo de cada turno.
- * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade).
+ * `soDaUnidade`: sem o alcance (a pré-escala do Pronto segue as equipes da própria unidade). `doMes`: as leituras do mês já feitas (6.103); o resultado é o mesmo de ler no dia.
  */
-export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
+export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = (
     await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
@@ -89,10 +152,10 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // quadro) são do período de rastreio que vale no dia, na lotação dele; a equipe é a Externa do cadastro (a única, da corporação, 6.64); `lotado_no_dia` é o vínculo cobrir o dia
   const pool = (
     await c.query<{
-      id: string; matricula: string; nome_guerra: string; ativo: boolean; situacao: string; motorista: boolean; cnh: string[]; voluntario_jes: boolean; posto: string; posto_ordem: number; antiguidade: number | null;
+      id: string; matricula: string; nome_guerra: string; ativo: boolean; situacao: string; motorista: boolean; cnh: string[]; voluntario_pjes: boolean; posto: string; posto_ordem: number; antiguidade: number | null;
       jornada: 'pronto' | 'adm'; equipe: string | null; lotado_no_dia: boolean; quadro: string | null; origem: OrigemDoCandidato; lotacao_unidade: string; lotacao_sigla: string | null;
     }>(
-      `select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
+      `select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
               (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'unidade' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id = $1
@@ -103,7 +166,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           and l.desde <= (date_trunc('month', $2::date) + interval '1 month' - interval '1 day')::date
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
        union all
-       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
+       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, e.nome as equipe, q.sigla as quadro,
               (l.desde <= $2::date and (l.ate is null or l.ate >= $2::date)) as lotado_no_dia, 'alcance' as origem, l.unidade_id as lotacao_unidade, un.sigla as lotacao_sigla
          from militar m join posto_grad p on p.id = m.posto_grad_id
          join rastreio l on l.militar_id = m.id and l.unidade_id <> $1
@@ -116,7 +179,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           and (l.ate is null or l.ate >= date_trunc('month', $2::date)::date)
           and ${noAlcanceNoDia('l.unidade_id', 1, 2)}
        union all
-       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_jes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,
+       select m.id, m.matricula, m.nome_guerra, sm.escalavel as ativo, sm.nome as situacao, m.motorista, m.cnh, m.voluntario_pjes, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade,
               l.jornada, (select ex.nome from equipe ex where ex.tipo = 'externa' limit 1) as equipe, q.sigla as quadro, (ve.desde <= $2::date and (ve.ate is null or ve.ate >= $2::date)) as lotado_no_dia, 'externo' as origem, l.unidade_id as lotacao_unidade, null as lotacao_sigla
          from vinculo_externo ve
          join militar m on m.id = ve.militar_id join posto_grad p on p.id = m.posto_grad_id
@@ -140,31 +203,33 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
   // as telas de praças só pegam o QBMG e quem está sem quadro, pelo quadro do período que vale no dia; o militar pedido pelo id passa (e recebe o motivo)
   const militares = [...porMilitar.values()].filter((m) => somenteMilitar !== undefined || !ehOficial(m.quadro));
   const ids = militares.map((m) => m.id);
+  const doMes = opcoes.doMes && ids.every((id) => opcoes.doMes!.ids.has(id)) ? opcoes.doMes : null;
+  const doDia = new Set(ids);
 
-  const afastados = new Set(
-    ids.length
-      ? (await c.query<{ militar_id: string }>('select militar_id from afastamento where militar_id = any($1) and inicio <= $2::date and fim >= $2::date', [ids, v.data])).rows.map((r) => r.militar_id)
-      : [],
-  );
-  const regras = await horariosDaUnidade(c, unidadeId, v.data.slice(0, 7));
+  const afastados = doMes
+    ? new Set(ids.filter((id) => doMes.afastados.has(`${id}|${v.data}`)))
+    : new Set(
+        ids.length
+          ? (await c.query<{ militar_id: string }>('select militar_id from afastamento where militar_id = any($1) and inicio <= $2::date and fim >= $2::date', [ids, v.data])).rows.map((r) => r.militar_id)
+          : [],
+      );
+  const regras = doMes ? copiaDasRegras(doMes.regras) : await horariosDaUnidade(c, unidadeId, v.data.slice(0, 7));
   const { horarios, tipos } = regras;
 
   // as alocações do dia anterior ao seguinte (o turno que passa da meia-noite pega o dia vizinho): as dos serviços da seção e, desde a 6.37, as de todas as outras unidades
-  // (o choque vale em qualquer unidade; o serviço de fora entra com a sigla: "Pronto (2ª SB)")
-  const todas = (await alocacoesDaJanela(c, ids, somarDias(v.data, -1), somarDias(v.data, 1), unidadeId)).filter((a) => !v.ignorarAlocacoes?.includes(a.id));
+  // (o choque vale em qualquer unidade; o serviço de fora entra com a sigla: "Pronto (2ª SB)"). As do mês vêm em cópia: o nome do serviço muda ao entrar nas regras
+  const anterior = somarDias(v.data, -1);
+  const seguinte = somarDias(v.data, 1);
+  const janela = doMes
+    ? doMes.alocacoes.filter((a) => a.data >= anterior && a.data <= seguinte && doDia.has(a.militarId)).map((a) => ({ ...a }))
+    : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId);
+  const todas = janela.filter((a) => !v.ignorarAlocacoes?.includes(a.id));
   somarOutrasUnidades(regras, todas);
   const porChave = new Map(todas.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));
   // a disponibilidade lançada no dia e no dia seguinte (o turno pertence ao dia em que começa; o que passa da meia-noite usa o dia seguinte)
-  const disponibilidade = new Map<string, Faixa[]>();
-  if (ids.length) {
-    const { rows } = await c.query<{ militar_id: string; data: string; inicio_min: number; fim_min: number }>(
-      "select militar_id, to_char(data, 'YYYY-MM-DD') as data, inicio_min, fim_min from disponibilidade where militar_id = any($1) and data between $2::date and $2::date + 1",
-      [ids, v.data],
-    );
-    for (const r of rows) disponibilidade.set(`${r.militar_id}|${r.data}`, [...(disponibilidade.get(`${r.militar_id}|${r.data}`) ?? []), { inicio: r.inicio_min, fim: r.fim_min }]);
-  }
+  const disponibilidade = doMes ? doMes.disponibilidade : await disponibilidadeEntre(c, ids, v.data, seguinte);
   // flexibilidade do voluntariado (horas cheias que podem faltar nas pontas do turno), em vigor no mês da vaga; só afrouxa o voluntariado
-  const flexibilidadeMin = Number(await parametroEmVigor(c, unidadeId, 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', v.data.slice(0, 7))) * 60;
+  const flexibilidadeMin = doMes ? doMes.flexibilidadeMin : await flexibilidadeDoMes(c, unidadeId, v.data.slice(0, 7));
 
   let exigida: string | null = null;
   if (v.guarnicaoId && v.funcaoId) {
@@ -201,7 +266,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         if (externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
         // RN-03: o Saldo é do Adm (a regra e a frase são do motor; aqui sem o código da regra)
         else if (violacoesSaldo([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = 'Saldo só para militar do ADM';
-        else if ((turno.tipo === 'pjes' || exigeVoluntarioJes(turno.nome)) && !m.voluntario_jes) motivo = 'Não é voluntário JES';
+        // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige
+        else if (turno.tipo === 'pjes' && !m.voluntario_pjes) motivo = 'Não é voluntário PJES';
         else {
           const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira });
           if (choque) {
@@ -231,6 +297,8 @@ export function choqueDoTurno(d: {
   regras: HorariosDeChoque; porChave: Map<string, AlocacaoDaJanela>; poePorCima: boolean;
 }): { motivo: string; conflito: Conflito } | null {
   const { turno, regras } = d;
+  // sem nada gravado, não há com o que chocar: a conta nem é montada (o mapa do lote pergunta isto por militar e por dia, com o alcance em centenas)
+  if (!d.existentes.length) return null;
   // antes de copiar a emenda: o serviço encoberto (6.98.5) entra nas regras com a sigla
   const nome = nomeNoMotor(regras, turno);
   const candidata: AlocChoque = { mat: d.militarId, dia: d.data, turno: turno.letra, servico: d.poePorCima ? nome : `${nome}${NOVA}` };

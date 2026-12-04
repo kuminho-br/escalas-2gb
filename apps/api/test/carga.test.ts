@@ -83,7 +83,7 @@ describe('carga de exemplo', () => {
     ]);
     expect(await n("select count(*)::int as n from equipe e join unidade u on u.id = e.unidade_id where u.mae_id is not null")).toBe(0);
     expect(await n('select count(*)::int as n from militar where motorista')).toBe(8);
-    expect(await n('select count(*)::int as n from militar where voluntario_jes')).toBe(10);
+    expect(await n('select count(*)::int as n from militar where voluntario_pjes')).toBe(10);
     expect(await n('select count(distinct nome_guerra)::int as n from militar')).toBe(53);
   });
 
