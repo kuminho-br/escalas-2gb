@@ -50,8 +50,11 @@ export function periodosDeAfastamento(dias: string[], tipoDoDia: (dia: string) =
 /** O dia de 'aaaa-mm-dd' pertence ao mês 'aaaa-mm'? */
 const doMes = (d: string, mes: string) => d.slice(0, 7) === mes;
 
-/** `extras`: militares que a busca achou fora do mês (6.95): entram no grupo "Achados pela busca", só para ler; os que já estão na Grade não se repetem. */
-export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: string, opcoes: { extras?: string[] } = {}): Promise<GradeDoMes> {
+/**
+ * `extras`: militares que a busca achou (6.95), na ordem dela: os que já estão na Grade saem, e os outros (até `maximoDeExtras`, 6.103) entram no grupo "Achados pela busca", só para ler. Quem corta é a
+ * Grade, que sabe quem está nela: cortando antes, um nome comum tomava a conta de quem está fora.
+ */
+export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: string, opcoes: { extras?: string[]; maximoDeExtras?: number } = {}): Promise<GradeDoMes> {
   const dias = diasDoMes(mes);
   const primeiro = dias[0]!;
   const ultimo = dias[dias.length - 1]!;
@@ -153,7 +156,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   // quem foi escalado aqui sem lotação na seção no mês nem no alcance, e quem foi trazido: vai para "Externos"
   const idsDeFora = [...new Set([...alocacoes.filter((a) => doMes(a.data, mes) && !idsLotados.has(a.militarId) && !idsNoAlcance.has(a.militarId)).map((a) => a.militarId), ...vinculos.map((v) => v.militar_id)])];
   const naGrade = new Set([...idsLotados, ...linhasDoAlcance.map((p) => p.id), ...idsDeFora]);
-  const idsExtras = [...new Set(opcoes.extras ?? [])].filter((id) => !naGrade.has(id));
+  const idsExtras = [...new Set(opcoes.extras ?? [])].filter((id) => !naGrade.has(id)).slice(0, opcoes.maximoDeExtras);
   const idsAParte = [...idsDeFora, ...idsExtras];
   const aParte: (Pessoa & Origem)[] = idsAParte.length
     ? (
@@ -308,13 +311,13 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   }
   for (const p of aParte.filter((x) => idsDeFora.includes(x.id))) {
     const linha = montarLinha(p, p.jornada, null);
-    // quem foi trazido tem os dias do mês fora do vínculo marcados (o vínculo que acaba no meio do mês, ou que começa nele); quem só foi escalado aqui, sem vínculo, não tem
-    const fora = vinculos.some((v) => v.militar_id === p.id) ? dias.filter((d) => !vinculoNoDia(p.id, d)) : [];
+    // os dias sem vínculo ficam marcados (o vínculo que acaba ou começa no meio do mês); quem foi escalado aqui sem vínculo nenhum no mês fica com todos (6.103)
+    const fora = dias.filter((d) => !vinculoNoDia(p.id, d));
     poe('outras', 'Externos', 2_000_000, { ...comFora(linha, fora), ...(p.origem ? { origem: p.origem } : {}) }, p.antiguidade);
   }
-  // 6.95 (item 123.2): quem a busca achou fora do mês, só para ler. A decisão 123 torna pública a alocação: afastamento e voluntariado de quem não está no mês daqui ficam de fora
+  // 6.95 (item 123.2): quem a busca achou fora do mês, só para ler (todos os dias fora do vínculo). A linha mostra o afastamento e as horas pedidas como as outras (decisão de 3/12, 6.103)
   for (const p of aParte.filter((x) => idsExtras.includes(x.id))) {
-    poe('busca', 'Achados pela busca', 3_000_000, comFora({ ...montarLinha(p, p.jornada, null), afastamentos: [], horasPedidas: 0 }, dias), p.antiguidade);
+    poe('busca', 'Achados pela busca', 3_000_000, comFora(montarLinha(p, p.jornada, null), dias), p.antiguidade);
   }
 
   const ordenados: GrupoDaGrade[] = [...grupos.entries()]

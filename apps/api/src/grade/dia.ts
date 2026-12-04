@@ -15,6 +15,7 @@ import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas
 import { ocupantesDaFuncao } from '../escala/alocacoes.ts';
 import { avaliarFaixa, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
+import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque } from '../escala/horarios.ts';
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -27,13 +28,11 @@ type Dados = {
   jornada_real: 'pronto' | 'adm' | null; equipe_real: string | null;
   /** no dia, está lotado nesta unidade, no alcance dela ou trazido para ela (6.95) */
   pode_lancar: boolean;
-  /** sem ligação com a unidade no mês (só a busca o acharia): o painel mostra as alocações, e não o afastamento nem o voluntariado */
-  so_alocacoes: boolean;
 };
 
 /**
  * O militar que a Grade desta unidade mostra: lotado nela no mês da data, escalado nela no mês, no alcance da competência Escalas dela (6.95) ou que a busca da Grade acharia (lotação aqui ou vínculo em
- * qualquer data, ou lotação no alcance de hoje). Null se não é daqui.
+ * qualquer data, ou lotação no alcance de hoje; como a busca, só o QBMG e quem está sem quadro, 6.103). Null se não é daqui.
  */
 async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<Dados | null> {
   const mes = data.slice(0, 7);
@@ -57,19 +56,22 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   );
   const d = rows[0];
   if (!d) return null;
-  if (d.jornada) return { ...d, so_alocacoes: false };
+  if (d.jornada) return d;
   const dias = diasDoMes(mes);
   const ligacao = (
     await c.query<{ no_mes: boolean; achavel: boolean }>(
       `select (exists (select 1 from alocacao a where a.militar_id = $1 and a.unidade_id = $2::uuid and to_char(a.data, 'YYYY-MM') = $3)
                or exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid and ve.desde <= $6::date and (ve.ate is null or ve.ate >= $5::date))
                or exists (select 1 from rastreio r where r.militar_id = $1 and r.desde <= $6::date and (r.ate is null or r.ate >= $5::date) and ${noAlcanceNoPeriodo('r.unidade_id', 2, 5, 6)})) as no_mes,
-              (exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid)
-               or exists (select 1 from rastreio r where r.militar_id = $1 and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)}))) as achavel`,
+              ((exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid)
+                or exists (select 1 from rastreio r where r.militar_id = $1 and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)})))
+               and exists (select 1 from militar m left join lateral (select r.quadro_id from rastreio r where r.militar_id = m.id
+                                                   order by (r.desde <= $4::date and (r.ate is null or r.ate >= $4::date)) desc, r.desde desc limit 1) l on true
+                            where m.id = $1 and ${SO_QBMG_OU_SEM_QUADRO})) as achavel`,
       [militarId, unidadeId, mes, hojeRecife(), dias[0]!, dias.at(-1)!],
     )
   ).rows[0]!;
-  return ligacao.no_mes || ligacao.achavel ? { ...d, so_alocacoes: !ligacao.no_mes } : null;
+  return ligacao.no_mes || ligacao.achavel ? d : null;
 }
 
 export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<PainelDoDia | null> {
@@ -78,19 +80,16 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   if (!m) return null;
   const jornada = m.jornada ?? m.jornada_real ?? 'pronto';
 
-  // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Sem ligação no mês (6.95), nem ele nem o voluntariado
-  const afastamento = m.so_alocacoes ? null : (
+  // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Também para quem só a busca acha (decisão de 3/12, 6.103)
+  const afastamento =
     (
       await c.query<{ tipo: string; inicio: string; fim: string }>(
         "select ta.nome as tipo, to_char(a.inicio, 'YYYY-MM-DD') as inicio, to_char(a.fim, 'YYYY-MM-DD') as fim from afastamento a join tipo_afastamento ta on ta.id = a.tipo_afastamento_id where a.militar_id = $1 and a.inicio <= $2::date and a.fim >= $2::date limit 1",
         [militarId, data],
       )
-    ).rows[0] ?? null
-  );
+    ).rows[0] ?? null;
 
-  const marcadas = m.so_alocacoes
-    ? []
-    : (await c.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date', [militarId, data])).rows;
+  const marcadas = (await c.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date', [militarId, data])).rows;
   const disponibilidade = unirFaixas(marcadas.map((r) => ({ inicio: r.inicio_min, fim: r.fim_min }))).map((f) => ({ inicio: hhmm(f.inicio), fim: hhmm(f.fim) }));
 
   // os serviços do dia

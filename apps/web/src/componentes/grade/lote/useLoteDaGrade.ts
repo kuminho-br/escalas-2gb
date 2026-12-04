@@ -257,7 +257,9 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
     if (feitasDoEscalar.has(chave)) return { tipo: 'feita', motivo: null, ocupada, acesos: null };
     if (foraDoVinculo) return { tipo: 'travada', motivo: MOTIVO_FORA_DO_VINCULO, ocupada, acesos: null };
     if (!mapa.data) return { tipo: 'travada', motivo: 'Buscando o mapa do lote…', ocupada, acesos: null };
-    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? (porChave.has(chave) ? porChave.get(chave)! : 'Este militar não está no lote.');
+    // quem o mapa não traz num dia fora do vínculo (6.103: o escalado aqui sem vínculo, mesmo com serviço no dia) diz o mesmo motivo do painel
+    const semCelula = linha.foraDoVinculo?.includes(data) ? MOTIVO_FORA_DO_VINCULO : 'Este militar não está no lote.';
+    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? (porChave.has(chave) ? porChave.get(chave)! : semCelula);
     return motivo === null ? { tipo: 'livre', motivo: null, ocupada, acesos: null } : { tipo: 'travada', motivo, ocupada, acesos: null };
   };
 

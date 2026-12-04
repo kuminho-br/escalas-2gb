@@ -359,3 +359,35 @@ describe('o painel do dia com o alcance e fora do vínculo (6.95)', () => {
     }
   });
 });
+
+// 6.103 (decisão do usuário de 3/12): o painel de quem a busca acha mostra tudo; o oficial que a busca não acharia continua sem painel
+describe('o painel de quem a busca acha (6.103)', () => {
+  let achado: string;
+  let oficial: string;
+  beforeAll(async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const doOficial = (await api.banco.query<{ id: string }>('select id from quadro where oficial limit 1')).rows[0]!.id;
+    // os dois só tiveram lotação aqui no ano passado: nada no mês da Grade
+    const criar = async (nome: string, matricula: string, quadro?: string) => {
+      const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome });
+      await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2025-01-01', ate: '2025-06-30', ...(quadro ? { quadro_id: quadro } : {}) });
+      return id;
+    };
+    achado = await criar('ACHADOLTS', '101361-1');
+    oficial = await criar('ACHADOOF', '101362-2', doOficial);
+    const lts = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: achado, tipo_afastamento_id: lts, inicio: `${MES}-09`, fim: `${MES}-11` });
+    await inserir(api.banco, 'disponibilidade', { militar_id: achado, data: DIA, inicio_min: 480, fim_min: 1200, origem: 'manual' });
+  });
+
+  it('o painel de quem a busca acha mostra o afastamento, a disponibilidade e o voluntariado', async () => {
+    const p = await montarPainelDoDia(api.banco, api.ids.secao, achado, DIA);
+    expect(p!.afastamento).toEqual(expect.objectContaining({ tipo: 'LTS' }));
+    expect(p!.disponibilidade.length).toBeGreaterThan(0);
+    expect(p!.semLancar).toBe('Fora do período em que este militar está nesta unidade.');
+  });
+
+  it('o painel não abre para o oficial que só a busca acharia', async () => {
+    expect(await montarPainelDoDia(api.banco, api.ids.secao, oficial, DIA)).toBeNull();
+  });
+});

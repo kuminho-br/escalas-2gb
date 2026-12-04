@@ -10,7 +10,7 @@ import { montarGradeDoMes } from './grade.ts';
 const MINIMO_DE_LETRAS = 3;
 const MINIMO_DE_DIGITOS = 4;
 const LIMITE = 20;
-/** Quantos que combinam entram na conta antes de tirar os que já estão na Grade. */
+/** Quantos de fora da Grade, na ordem do nome, ela monta antes de cortar em `LIMITE`. */
 const CONFERIDOS = 200;
 
 export async function buscarNaGrade(c: Consulta, unidadeId: string, mes: string, texto: string, hoje: string): Promise<LinhaDaGrade[]> {
@@ -28,12 +28,11 @@ export async function buscarNaGrade(c: Consulta, unidadeId: string, mes: string,
         and ${SO_QBMG_OU_SEM_QUADRO}
         and (exists (select 1 from rastreio r where r.militar_id = m.id and (r.unidade_id = $1 or ${noAlcanceNoDia('r.unidade_id', 1, 2)}))
              or exists (select 1 from vinculo_externo ve where ve.militar_id = m.id and ve.unidade_id = $1))
-      order by m.nome_guerra
-      limit ${CONFERIDOS}`,
+      order by m.nome_guerra, m.matricula`,
     [unidadeId, hoje, nome, matricula, COM_ACENTO, SEM_ACENTO],
   );
   if (!rows.length) return [];
-  // a linha vem da própria Grade: os que já estão nela não se repetem no grupo da busca
-  const grade = await montarGradeDoMes(c, unidadeId, mes, { extras: rows.map((r) => r.id) });
+  // a linha vem da própria Grade: ela tira os que já estão nela e só então corta (6.103: com um nome comum, nenhum de fora se perde na conta)
+  const grade = await montarGradeDoMes(c, unidadeId, mes, { extras: rows.map((r) => r.id), maximoDeExtras: CONFERIDOS });
   return (grade.grupos.find((g) => g.chave === 'busca')?.linhas ?? []).slice(0, LIMITE);
 }
