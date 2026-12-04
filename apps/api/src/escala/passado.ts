@@ -172,22 +172,6 @@ export async function comPassado<T>(
   return resultado;
 }
 
-/**
- * A mudança que o sistema faz por causa de outro ato (6.107: o afastamento tira o militar também do turno de hoje que já começou): não pede gestor nem justificativa, mas o que mexer num turno
- * já começado de uma escala fora do rascunho (ou em qualquer turno de uma remessada) entra no registro, com o `motivo` de quem chama (pelo menos 10 letras).
- */
-export async function comRegistroDoPassado<T>(tx: Consulta, usuarioId: string, tocados: Tocado[], motivo: string, fazer: () => Promise<T>, agora = agoraRecife()): Promise<T> {
-  const aRegistrar: Alvo[] = [];
-  for (const a of await alvosDe(tx, tocados)) {
-    const { estado } = await estadoParaAlterar(tx, a.escalaId, a.mes, a.unidadeId);
-    if (estado === 'remessada' || (estado !== 'rascunho' && jaComecou(a.data, a.inicio, agora))) aRegistrar.push(a);
-  }
-  const antes = aRegistrar.length ? await retratar(tx, aRegistrar) : null;
-  const resultado = await fazer();
-  if (antes) await registrarDiferencas(tx, usuarioId, motivo, antes, await retratar(tx, aRegistrar));
-  return resultado;
-}
-
 /** O turno da alocação (escala, dia e turno), ou nada se ela já não existe. */
 export async function tocadoDaAlocacao(c: Consulta, alocacaoId: string): Promise<Tocado[]> {
   const { rows } = await c.query<{ escala_id: string | null; unidade_id: string; data: string; turno_id: string }>("select escala_id, unidade_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from alocacao where id = $1", [alocacaoId]);

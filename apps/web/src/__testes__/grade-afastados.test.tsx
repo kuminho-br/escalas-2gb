@@ -199,7 +199,7 @@ describe('a legenda', () => {
     expect(quadrado.style.backgroundColor).not.toBe('');
     expect(quadrado).toHaveStyle({ backgroundColor: ajustado.backgroundColor, color: ajustado.color });
     expect(within(legenda).getByText('Afastado').closest('li')!.querySelector('[data-traco-do-afastado]')).not.toBeNull();
-    expect(within(legenda).getByText('Choque de horário')).toBeInTheDocument();
+    expect(within(legenda).getByText('Choque de horário ou afastamento')).toBeInTheDocument();
   });
 
   it('só traz o afastado quando alguém está afastado na grade', () => {

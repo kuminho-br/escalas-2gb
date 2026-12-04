@@ -4,7 +4,7 @@ import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
 
-// 6.107: o afastamento lançado depois da escala tira o militar dos serviços de hoje em diante. Cenário fictício (D7), dezembro de 2026, 1ª SB: Pronto (A 08–20), Saldo (C 16–20),
+// 6.107: o afastamento lançado depois da escala tira o militar dos serviços que ainda não começaram. Cenário fictício (D7), dezembro de 2026, 1ª SB: Pronto (A 08–20), Saldo (C 16–20),
 // Plantão 24h (A 07–07), Expediente (sem escala) e Sobreaviso (ordinário sem escala). Cada teste usa o seu militar e a sua escala.
 fixarHoje('2026-12-01');
 
@@ -100,19 +100,21 @@ describe('lançar o afastamento tira o militar dos serviços (6.107)', () => {
   });
 
   // Review Focus 1
-  it('o dia que já passou fica; o de hoje e os seguintes saem', async () => {
+  it('o dia que já passou e o turno de hoje que já começou ficam; o de hoje que ainda não começou e os seguintes saem', async () => {
     const m = await militar('AF3');
-    const e = await escalaNova('Passado 6.107', ['Pronto']);
+    const e = await escalaNova('Passado 6.107', ['Pronto', 'Saldo']);
     const passado = await alocar(m, e, 'Pronto', dia(5));
-    const hoje = await alocar(m, e, 'Pronto', dia(7));
+    const comecado = await alocar(m, e, 'Pronto', dia(7));
+    const maisTarde = await alocar(m, e, 'Saldo', dia(7));
     const depois = await alocar(m, e, 'Pronto', dia(9));
+    // 12:00 em Recife: o Pronto das 08h começou, o Saldo das 16h não
     vi.setSystemTime(new Date(`${dia(7)}T15:00:00Z`));
     try {
-      expect((await afastar(m, dia(5), dia(10))).removidos.map((x) => x.data)).toEqual([dia(7), dia(9)]);
+      expect((await afastar(m, dia(5), dia(10))).removidos.map((x) => [x.data, x.servico])).toEqual([[dia(7), 'Saldo'], [dia(9), 'Pronto']]);
     } finally {
       vi.setSystemTime(new Date(`${dia(1)}T15:00:00Z`));
     }
-    expect([await existe(passado), await existe(hoje), await existe(depois)]).toEqual([true, false, false]);
+    expect([await existe(passado), await existe(comecado), await existe(maisTarde), await existe(depois)]).toEqual([true, true, false, false]);
   });
 
   // Review Focus 2
@@ -249,28 +251,29 @@ describe('o que mais acompanha a remoção (6.107)', () => {
   });
 });
 
-describe('o turno de hoje que já começou e quem recebe a pendência (6.107, revisão final)', () => {
-  it('o turno de hoje que já começou sai como os demais, e a mudança fica no registro do passado; o que não começou e a escala em rascunho não registram', async () => {
-    const m = await militar('AGORA');
-    const e = await escalaNova('Agora 6.107', ['Pronto', 'Saldo']);
-    const rascunho = await escalaNova('Rascunho 6.107', ['Plantão 24h']);
-    await alocar(m, e, 'Pronto', dia(3));
-    await alocar(m, e, 'Saldo', dia(3));
-    await alocar(m, rascunho, 'Plantão 24h', dia(3));
+describe('o turno de hoje que já começou e quem recebe a pendência (6.107)', () => {
+  // o turno que já começou conta como passado, pela hora de Recife e o critério da trava do passado
+  it('o LTS lançado às 21h não tira o Pronto das 08h do mesmo dia e tira o de amanhã; nada vai ao registro do passado', async () => {
+    const m = await militar('NOITE');
+    const e = await escalaNova('Noite 6.107', ['Pronto']);
+    const hoje = await alocar(m, e, 'Pronto', dia(3));
+    const amanha = await alocar(m, e, 'Pronto', dia(4));
     expect((await passar(e, 'publicar')).status).toBe(200);
-    // dois dias depois (a sessão do teste vale 7), 12:00 em Recife: o Pronto (08h) e o 24h (07h) começaram, o Saldo (16h) não
-    vi.setSystemTime(new Date(`${dia(3)}T15:00:00Z`));
+    const lts = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
+    // 21h do dia 3 em Recife
+    vi.setSystemTime(new Date(`${dia(4)}T00:00:00Z`));
     try {
-      expect((await afastar(m, dia(3), dia(3))).removidos).toHaveLength(3);
+      const previa = await api.pedir('gestorGb', 'GET', `/api/militares/${m}/afastamentos/servicos?inicio=${dia(3)}&fim=${dia(10)}`);
+      expect(((await previa.json()) as ServicoQueSai[]).map((x) => x.data)).toEqual([dia(4)]);
+      const r = await api.pedir('gestorGb', 'POST', `/api/militares/${m}/afastamentos`, { tipoAfastamentoId: lts, inicio: dia(3), fim: dia(10) });
+      expect(r.status).toBe(201);
+      expect(((await r.json()) as { removidos: ServicoQueSai[] }).removidos.map((x) => x.alocacaoId)).toEqual([amanha]);
     } finally {
       vi.setSystemTime(new Date(`${dia(1)}T15:00:00Z`));
     }
-    const registro = (await api.banco.query<{ tipo: string; escala_id: string; data: string; justificativa: string; antes: { servico: string; militares: { nomeGuerra: string }[] }; depois: { militares: unknown[] } }>(
-      `select tipo, escala_id, to_char(data, 'YYYY-MM-DD') as data, justificativa, antes, depois from registro_de_alteracao where escala_id = any($1::uuid[])`, [[e, rascunho]],
-    )).rows;
-    expect(registro.map((r) => [r.tipo, r.escala_id, r.data, r.justificativa])).toEqual([['escala_no_passado', e, dia(3), 'Afastamento (Férias) lançado depois do início do turno']]);
-    expect(registro[0]!.antes.militares.map((x) => x.nomeGuerra)).toEqual(['AGORA']);
-    expect(registro[0]!.depois.militares).toEqual([]);
+    expect([await existe(hoje), await existe(amanha)]).toEqual([true, false]);
+    expect((await api.banco.query('select 1 from registro_de_alteracao where escala_id = $1', [e])).rows).toEqual([]);
+    expect((await missoesDe('NOITE')).map((x) => x.texto)).toEqual(['Vaga aberta: SD NOITE saiu do Pronto A de 04/12 por afastamento (LTS). Escale outro militar.']);
   });
 
   it('quem sai de afastamento não recebe a própria pendência: sendo o único auxiliar da unidade, ela vai ao gestor', async () => {

@@ -57,7 +57,7 @@ const alterar = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Alterar o afastamento Férias de 05/12/2026 a 10/12/2026' }));
   await screen.findByRole('option', { name: 'Férias' });
 };
-const PASSOU = 'Os dias que já passaram ficam como estão; o escalante decide.';
+const PASSOU = 'Os dias e turnos que já começaram ficam como estão; o escalante decide.';
 
 describe('a janela do afastamento mostra os serviços que saem (6.107)', () => {
   it('com serviços no período, lista por dia, diz que serão removidos e o botão é "Lançar e remover"', async () => {
@@ -88,6 +88,14 @@ describe('a janela do afastamento mostra os serviços que saem (6.107)', () => {
     expect(await screen.findByText(PASSOU)).toBeInTheDocument();
     const aviso = await screen.findByRole('group', { name: 'Estes serviços serão removidos:' });
     expect(within(aviso).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['09/12 Pronto A']);
+  });
+
+  it('o período que começa hoje também avisa: o turno de hoje que já começou fica', async () => {
+    const f = api();
+    await novo();
+    datas('2026-12-07', '2026-12-12');
+    await waitFor(() => expect(pedidos(f)).toContain('2026-12-07..2026-12-12'));
+    expect(screen.getByText(PASSOU)).toBeInTheDocument();
   });
 
   it('o período incompleto ou ao contrário não pede a lista', async () => {

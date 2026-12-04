@@ -4,7 +4,7 @@ import { Button } from '@/componentes/ui/button';
 import { servicosPorDia } from '@/lib/afastamentos';
 
 /**
- * 6.107: o que a janela do afastamento diz antes de gravar: os serviços que saem, por dia, e que os dias que já passaram ficam. Enquanto confere (ou quando a conferência falha), diz isso.
+ * 6.107: o que a janela do afastamento diz antes de gravar: os serviços que saem, por dia, e que o que já começou fica. Enquanto confere (ou quando a conferência falha), diz isso.
  */
 export function ServicosQueSaem({ conferindo, falhou, servicos, passou, aoTentar }: { conferindo: boolean; falhou: boolean; servicos: ServicoQueSai[]; passou: boolean; aoTentar: () => void }) {
   const titulo = useId();
@@ -25,7 +25,7 @@ export function ServicosQueSaem({ conferindo, falhou, servicos, passou, aoTentar
           </ul>
         </div>
       )}
-      {passou && <p className="text-sm text-apagado">Os dias que já passaram ficam como estão; o escalante decide.</p>}
+      {passou && <p className="text-sm text-apagado">Os dias e turnos que já começaram ficam como estão; o escalante decide.</p>}
     </div>
   );
 }

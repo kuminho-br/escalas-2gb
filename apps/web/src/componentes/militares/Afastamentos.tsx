@@ -69,7 +69,8 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
   const conferindo = periodos.length > 0 && (chave !== chaveParada || conferencia.isFetching || conferencia.isPending);
   const falhou = periodos.length > 0 && !conferindo && conferencia.isError;
   const saem: ServicoQueSai[] = periodos.length > 0 && !conferindo && !falhou ? (conferencia.data ?? []) : [];
-  const passou = periodos.some((p) => p.inicio < hoje());
+  // o que já começou fica: os dias passados e, se o período pega hoje, o turno de hoje que já começou
+  const passou = periodos.some((p) => p.inicio <= hoje());
 
   function abrirNovo() {
     fechar();
