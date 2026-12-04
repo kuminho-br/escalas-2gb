@@ -241,3 +241,38 @@ describe('a busca da Consulta diz quem já é da unidade de trabalho (6.36)', ()
     expect(r.status).toBe(404);
   });
 });
+
+// 6.103: quem está no alcance da competência Escalas da unidade já pode ser escalado lá: "De outras unidades" e a ficha da Consulta não oferecem trazer
+describe('a Consulta e o alcance (6.103)', () => {
+  let da: string;
+  let competencia: string;
+  let doAlcance: string;
+  let deFora: string;
+  const matriculaDe = async (id: string) => (await api.banco.query<{ matricula: string }>('select matricula from militar where id = $1', [id])).rows[0]!.matricula;
+  const naBusca = async (id: string, unidadeDeTrabalho?: string) => {
+    const r = await api.pedir('gestorGb', 'GET', `/api/consulta/militares?texto=${await matriculaDe(id)}${unidadeDeTrabalho ? `&unidadeDeTrabalho=${unidadeDeTrabalho}` : ''}`);
+    return ((await r.json()) as { militares: { id: string; daUnidade?: boolean; noAlcance?: boolean }[] }).militares.find((m) => m.id === id)!;
+  };
+
+  beforeAll(async () => {
+    da = (await api.banco.query<{ id: string }>("select id from unidade where sigla = 'DA' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    competencia = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, desde: '2026-01-01' });
+    doAlcance = await militarDe(da);
+    deFora = await militarDe();
+  });
+  afterAll(async () => {
+    await api.banco.query('delete from competencia where id = $1', [competencia]);
+  });
+
+  it('na busca com a unidade de trabalho, quem está no alcance vem marcado; sem a unidade, a chave nem existe', async () => {
+    expect(await naBusca(doAlcance, api.ids.secao)).toMatchObject({ daUnidade: false, noAlcance: true });
+    expect(await naBusca(deFora, api.ids.secao)).toMatchObject({ daUnidade: false, noAlcance: false });
+    expect('noAlcance' in (await naBusca(doAlcance))).toBe(false);
+  });
+
+  it('a ficha de quem está no alcance, pedida com a unidade de trabalho, não oferece trazer; a de quem está fora continua oferecendo', async () => {
+    const ficha = async (id: string) => (await api.pedir('gestorGb', 'GET', `/api/consulta/militares/${id}?unidade=${api.ids.secao}`)).json();
+    expect((await ficha(doAlcance)).externo).toBeUndefined();
+    expect((await ficha(deFora)).externo).toEqual({ unidadeSigla: '1ª SB', vinculoId: null });
+  });
+});

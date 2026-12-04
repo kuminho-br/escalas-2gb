@@ -18,6 +18,8 @@ export type LinhaDaConsulta = {
   lotacaoCaminho: string | null;
   /** Só vem quando a busca é pedida com a unidade de trabalho: o militar já é dela (lotado nela ou numa de baixo), então não há o que trazer. */
   daUnidade?: boolean;
+  /** Só vem com a unidade de trabalho: o militar está, hoje, no alcance da competência Escalas dela, então já pode ser escalado lá sem ser trazido. */
+  noAlcance?: boolean;
 };
 
 /** No máximo 50 linhas; `haMais` diz que há mais (a pessoa refina a busca). */
@@ -41,7 +43,8 @@ export type FichaDeConsulta = LinhaDaConsulta & {
   podeAbrirFichaCompleta: boolean;
   /**
    * O botão do militar externo (6.33): só vem quando a ficha é pedida com a unidade de trabalho (`?unidade=`), quem pede é gestor nela ou acima e o militar não é
-   * da unidade (nem de uma de baixo). `vinculoId` nulo = pode trazer para a escala de `unidadeSigla`; com id = já está, e o gestor pode tirar.
+   * da unidade (nem de uma de baixo) nem do alcance de hoje da competência Escalas dela (6.103: esse já pode ser escalado lá). `vinculoId` nulo = pode trazer para a escala de `unidadeSigla`; com id =
+   * já está, e o gestor pode tirar.
    */
   externo?: { unidadeSigla: string; vinculoId: string | null };
 };

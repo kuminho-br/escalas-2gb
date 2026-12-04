@@ -119,6 +119,22 @@ describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96
     expect(within(resultado).getByRole('button', { name: 'Trazer CB BRAVO' })).toBeInTheDocument();
   });
 
+  // 6.103: quem está no alcance da competência Escalas da unidade já pode ser escalado lá, sem ser trazido
+  it('quem está no alcance diz "Já pode ser escalado aqui." e não tem "Trazer"', async () => {
+    comEscalas({
+      [`GET ${EXTERNOS}`]: { status: 200, corpo: [] },
+      [`GET ${BUSCA}`]: { status: 200, corpo: { militares: [linhaDaBusca('m-perto', 'PERTO', { lotacao: 'DA', noAlcance: true }), linhaDaBusca('m-bravo', 'BRAVO', { noAlcance: false })], haMais: false } },
+    });
+    await abrirAba();
+    await userEvent.type(await screen.findByLabelText('Buscar militar de outra unidade por nome ou matrícula'), 'perto');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    const resultado = await screen.findByRole('list', { name: 'Resultado da busca' });
+    const perto = within(resultado).getByText('PERTO').closest('li')!;
+    expect(perto).toHaveTextContent('Já pode ser escalado aqui.');
+    expect(within(perto).queryByRole('button')).toBeNull();
+    expect(within(resultado).getByRole('button', { name: 'Trazer CB BRAVO' })).toBeInTheDocument();
+  });
+
   it('busca curta pede 3 letras, sem ir ao servidor; sem resultado, diz que não achou', async () => {
     const f = comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [] }, [`GET ${BUSCA}`]: { status: 200, corpo: { militares: [], haMais: false } } });
     await abrirAba();
