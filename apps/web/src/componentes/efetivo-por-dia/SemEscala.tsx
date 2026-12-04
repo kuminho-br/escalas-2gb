@@ -16,7 +16,7 @@ export function SemEscala({ grupos }: { grupos: SemEscalaNoEfetivo[] }) {
         <h2 id={titulo} className="text-corpo font-semibold">Sem escala</h2>
         <span className="rounded-full bg-passa px-2 text-apoio font-medium">{total}</span>
       </header>
-      <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
+      <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
         {grupos.map((g) => (
           <div key={`${g.servico.id}|${g.inicio}|${g.militares[0]?.alocacaoId}`} className="grid content-start gap-1.5 p-1.5">
             <p className="flex flex-wrap items-baseline gap-x-2 font-cond text-sm font-semibold">

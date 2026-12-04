@@ -1,5 +1,4 @@
 import { MAX_MOVIMENTOS, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type TrechoNoEfetivo } from 'contratos';
-import { ArrowRightFromLine } from 'lucide-react';
 import { useState } from 'react';
 import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { classeDoEncaixe } from '@/componentes/Encaixe';
@@ -171,7 +170,7 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         role={soVer ? 'group' : undefined}
         rotuloAcessivel={pegavel ? undefined : nome}
         dica={dica ?? dicaPadrao}
-        nota={vem ? (<><ArrowRightFromLine aria-hidden className="size-3 shrink-0" strokeWidth={2} />{textoDaVinda(vem)}</>) : undefined}
+        nota={vem ? textoDaVinda(vem) : undefined}
         extra={o.acumulo ? <span className="shrink-0 text-apoio text-apagado">acumula</span> : undefined}
         // 6.85 e 6.97: a permuta autorizada, na terceira linha da placa e em qualquer largura: o ⇄, quem saiu riscado e quem entrou
         permuta={o.permutaDe ? { deixou: `${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}` } : undefined}

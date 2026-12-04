@@ -99,7 +99,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
               {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
             </span>
           )}
-          {nota && <span data-nota className="flex min-w-0 flex-wrap items-center gap-x-1 text-apoio leading-tight font-medium text-apagado">{nota}</span>}
+          {nota && <span data-nota className="min-w-0 text-apoio leading-tight font-medium text-tinta">{nota}</span>}
           {linhaDaPermuta}
         </span>
       ) : (
