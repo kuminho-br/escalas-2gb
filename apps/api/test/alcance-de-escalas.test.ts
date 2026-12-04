@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco/banco.ts';
-import { alcancesDeEscalas, noAlcance, nomeDoGrupoDoAlcance } from '../src/escala/alcance-de-escalas.ts';
+import { alcancesDeEscalas, competenciasDeEscalas, noAlcance, nomeDoGrupoDoAlcance } from '../src/escala/alcance-de-escalas.ts';
 import { bancoDeTeste, inserir } from './banco-teste.ts';
 
-// 6.95, Task 1: quais unidades a competência Escalas da unidade alcança. Árvore: a Divisão (DivOp) com a 1ª SB embaixo; a DA ao lado, com uma seção dentro.
+// 6.95, Task 1 (6.104: o poder sobe): quais unidades a competência Escalas da unidade alcança. Árvore: a Divisão (DivOp) com a 1ª SB embaixo (e uma unidade debaixo dela); a DA ao lado, com uma seção dentro.
 let banco: Banco;
 let divisao: string;
 let sb1: string;
 let da: string;
 let secaoDaDa: string;
+let abaixoDaSb1: string;
 let outra: string;
 
 const idDe = async (sigla: string) => (await banco.query<{ id: string }>('select id from unidade where sigla = $1', [sigla])).rows[0]!.id;
@@ -18,6 +19,7 @@ beforeAll(async () => {
   [divisao, sb1, da, outra] = [await idDe('DivOp'), await idDe('1ª SB'), await idDe('DA'), await idDe('2ª SB')];
   await banco.query('update unidade set mae_id = $2 where id = $1', [sb1, divisao]);
   secaoDaDa = await inserir(banco, 'unidade', { mae_id: da, sigla: 'SPT', nome: 'Seção de Teste', tipo: 'secao', desde: '2026-01-01' });
+  abaixoDaSb1 = await inserir(banco, 'unidade', { mae_id: sb1, sigla: 'SPA', nome: 'Unidade abaixo da 1ª SB de teste', tipo: 'secao', desde: '2026-01-01' });
 });
 afterAll(async () => {
   await banco.fechar();
@@ -26,20 +28,30 @@ afterAll(async () => {
 const competencia = (d: { unidade: string; alcance: string; assunto?: string; abaixo?: boolean; desde?: string; ate?: string | null }) =>
   inserir(banco, 'competencia', { unidade_id: d.unidade, assunto: d.assunto ?? 'escalas', alcance_unidade_id: d.alcance, inclui_abaixo: d.abaixo ?? true, desde: d.desde ?? '2026-01-01', ate: d.ate ?? null });
 const apagar = () => banco.query('delete from competencia');
-const dezembro = () => alcancesDeEscalas(banco, sb1, '2026-12-01', '2026-12-31');
+const dezembro = () => alcancesDeEscalas(banco, divisao, '2026-12-01', '2026-12-31');
 
 describe('o alcance de Escalas', () => {
-  it('a competência da unidade de cima vale para a de baixo', async () => {
+  it('a competência da unidade de baixo vale para a de cima, e a de cima não desce', async () => {
+    await apagar();
+    await competencia({ unidade: sb1, alcance: da });
+    expect(await dezembro()).toEqual([{ unidadeId: da, sigla: 'DA', incluiAbaixo: true, desde: '2026-01-01', ate: null }]);
+    // não desce para a unidade de baixo da dona nem passa para o lado
+    for (const unidade of [abaixoDaSb1, outra]) expect(await alcancesDeEscalas(banco, unidade, '2026-12-01', '2026-12-31')).toEqual([]);
     await apagar();
     await competencia({ unidade: divisao, alcance: da });
-    expect(await dezembro()).toEqual([{ unidadeId: da, sigla: 'DA', incluiAbaixo: true, desde: '2026-01-01', ate: null }]);
-    // a competência de uma unidade de baixo ou ao lado não sobe nem passa para o lado
-    expect(await alcancesDeEscalas(banco, outra, '2026-12-01', '2026-12-31')).toEqual([]);
+    expect(await alcancesDeEscalas(banco, sb1, '2026-12-01', '2026-12-31')).toEqual([]);
+  });
+
+  it('a Grade da DivOp usa a competência Escalas da 1ª SB; a da unidade abaixo da 1ª SB não usa', async () => {
+    await apagar();
+    await competencia({ unidade: sb1, alcance: da });
+    expect((await competenciasDeEscalas(banco, divisao, '2026-12-01', '2026-12-31')).map((k) => k.unidadeId)).toEqual([da]);
+    expect(await competenciasDeEscalas(banco, abaixoDaSb1, '2026-12-01', '2026-12-31')).toEqual([]);
   });
 
   it('competência de Pecúlio não conta', async () => {
     await apagar();
-    await competencia({ unidade: divisao, alcance: da, assunto: 'peculio' });
+    await competencia({ unidade: sb1, alcance: da, assunto: 'peculio' });
     expect(await dezembro()).toEqual([]);
   });
 
