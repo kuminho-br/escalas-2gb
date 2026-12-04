@@ -49,11 +49,14 @@ export const alcancesQueCobrem = (colunaUnidade: string, pIds: number, pAbaixo: 
  */
 export const noAlcanceNoDia = (colunaUnidade: string, pUnidade: number, pDia: number) => noAlcanceNoPeriodo(colunaUnidade, pUnidade, pDia, pDia);
 
-/** O mesmo, para uma competência que se sobrepõe a `[$pDe, $pAte]`. */
+/**
+ * O mesmo, para uma competência que se sobrepõe a `[$pDe, $pAte]`. Como lista (`= any(array(...))`), e não `in (select ...)`: o conjunto é calculado antes e filtra a lotação já na leitura dela, e não
+ * depois de juntar o rastreio inteiro com o militar (6.103: é o que sobra, por dia, no mapa do lote).
+ */
 export const noAlcanceNoPeriodo = (colunaUnidade: string, pUnidade: number, pDe: number, pAte: number) =>
-  `${colunaUnidade} in (select na_t.id from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
+  `${colunaUnidade} = any(array(select na_t.id from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
              join unidade na_n on na_n.id = na_k.alcance_unidade_id join unidade na_t on ${dentro('na_k.inclui_abaixo')}
-            where na_k.assunto = 'escalas' and na_u.caminho @> na_uk.caminho and na_k.desde <= $${pAte}::date and (na_k.ate is null or na_k.ate >= $${pDe}::date))`;
+            where na_k.assunto = 'escalas' and na_u.caminho @> na_uk.caminho and na_k.desde <= $${pAte}::date and (na_k.ate is null or na_k.ate >= $${pDe}::date)))`;
 
 /** O nome do grupo da Grade: "Efetivo do 2º GB", "Efetivo da DA". */
 export const nomeDoGrupoDoAlcance = (sigla: string) => `Efetivo ${artigoDaSigla(sigla)} ${sigla}`;

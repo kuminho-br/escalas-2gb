@@ -297,6 +297,8 @@ export function choqueDoTurno(d: {
   regras: HorariosDeChoque; porChave: Map<string, AlocacaoDaJanela>; poePorCima: boolean;
 }): { motivo: string; conflito: Conflito } | null {
   const { turno, regras } = d;
+  // sem nada gravado, não há com o que chocar: a conta nem é montada (o mapa do lote pergunta isto por militar e por dia, com o alcance em centenas)
+  if (!d.existentes.length) return null;
   // antes de copiar a emenda: o serviço encoberto (6.98.5) entra nas regras com a sigla
   const nome = nomeNoMotor(regras, turno);
   const candidata: AlocChoque = { mat: d.militarId, dia: d.data, turno: turno.letra, servico: d.poePorCima ? nome : `${nome}${NOVA}` };
