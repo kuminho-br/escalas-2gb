@@ -1,4 +1,4 @@
-// A enquete dos destaques do 2º GB: a votação em duas missões, o cartão pegando fogo na tela inicial (v4) e o acompanhamento dos oficiais.
+// A enquete dos destaques do 2º GB: a votação em duas missões, o cartão com a chama em volta na tela inicial (v4) e o acompanhamento dos oficiais.
 // window.Enquete.votar(raiz, sexo) · window.Enquete.cartao(raiz, perfil) · window.Enquete.oficiais(raiz)
 // Os 312 militares, os votos e as contas são de exemplo, gerados aqui com uma semente fixa. "Você" é o CB ALMEIDA, da 1ª SB.
 (function () {
@@ -182,7 +182,7 @@
   }
 
   /* ====================================================================== 2. o cartão na tela inicial */
-  // as três "tintas" da chama e a do vapor, desenhadas uma vez
+  // as três "tintas" da chama, desenhadas uma vez
   var TINTAS = null;
   function tintas() {
     if (TINTAS) return TINTAS;
@@ -193,65 +193,50 @@
     TINTAS = {
       q: faz([[0, 'rgba(255,246,205,1)'], [.4, 'rgba(255,196,70,.7)'], [1, 'rgba(255,150,30,0)']]),
       l: faz([[0, 'rgba(255,168,48,1)'], [.45, 'rgba(255,96,22,.6)'], [1, 'rgba(230,60,10,0)']]),
-      v: faz([[0, 'rgba(226,58,24,.9)'], [.5, 'rgba(140,26,10,.45)'], [1, 'rgba(90,10,5,0)']]),
-      s: faz([[0, 'rgba(225,232,238,.5)'], [.6, 'rgba(190,200,210,.22)'], [1, 'rgba(170,180,190,0)']]) };
+      v: faz([[0, 'rgba(226,58,24,.9)'], [.5, 'rgba(140,26,10,.45)'], [1, 'rgba(90,10,5,0)']]) };
     return TINTAS;
   }
-  function fogo(raiz) {   // as chamas sobem pela base e pelos lados do cartão; as brasas sobem mais; ao apagar, vem o jato d'água e o vapor
-    var st = raiz._fogo || (raiz._fogo = { p: [], modo: 'aceso', t: 0, raf: 0, ult: 0, aoApagar: null });
+  function fogo(raiz) {   // uma chama leve em toda a volta do cartão e algumas brasas subindo no meio dele
+    var st = raiz._fogo || (raiz._fogo = { p: [], raf: 0, ult: 0 });
     if (st.raf || calmo()) return;
-    var T = tintas(), M = 44, r = Math.random;
+    var T = tintas(), M = 26, r = Math.random;
     function passo(agora) {
       var tile = raiz.querySelector('.enq-tile.pendente');
-      if (!tile) { st.raf = 0; return; }
+      if (!tile) { st.raf = 0; st.p = []; return; }
       st.raf = requestAnimationFrame(passo);
       var dt = Math.min(.05, (agora - st.ult) / 1000 || .016); st.ult = agora;
       var b = tile.getBoundingClientRect(); if (b.bottom < -80 || b.top > window.innerHeight + 80) return;
-      var w = tile.clientWidth, h = tile.clientHeight, k = Math.max(.62, Math.min(1.2, w / 300));
+      var w = tile.clientWidth, h = tile.clientHeight, k = Math.max(.7, Math.min(1.1, w / 300)), volta = 2 * (w + h);
       var fora = tile.querySelector('.fogo-fora'), dentro = tile.querySelector('.fogo-dentro');
       if (fora.width !== w + 2 * M || fora.height !== h + 2 * M) { fora.width = w + 2 * M; fora.height = h + 2 * M; fora.style.cssText = 'left:' + (-M) + 'px;top:' + (-M) + 'px;width:' + (w + 2 * M) + 'px;height:' + (h + 2 * M) + 'px'; }
       if (dentro.width !== w || dentro.height !== h) { dentro.width = w; dentro.height = h; }
-      var forca = 1;
-      if (st.modo === 'apagando') { st.t += dt; forca = Math.max(0, 1 - st.t / .75); }
-      // nascem: as línguas de fogo mudam de altura ao longo da base e com o tempo
-      var n = 300 * k * forca * dt, i;
-      for (i = Math.floor(n + r()); i > 0; i--) {
-        if (r() < .16) { var esq = r() < .5; st.p.push({ tp: 'c', x: esq ? -5 + r() * 9 : w - 4 + r() * 9, y: h * (.45 + r() * .55), vx: (esq ? -1 : 1) * r() * 8, vy: -(60 + r() * 90) * k, r: (9 + r() * 10) * k, vida: .4 + r() * .35, i: 0, f: r() * 6 }); continue; }
-        var x = -12 + r() * (w + 24), lingua = .5 + .5 * Math.sin(x * .045 + agora / 380) * Math.sin(x * .017 - agora / 610 + 1.3);
-        st.p.push({ tp: 'c', x: x, y: h - 2 + r() * 16, vx: -10 + r() * 20, vy: -(70 + 200 * lingua * (.7 + r() * .5)) * k, r: (15 + r() * 15) * k, vida: .45 + .5 * lingua + r() * .2, i: 0, f: r() * 6 });
+      // nascem: as chamas, em toda a volta (a altura muda ao longo da borda e com o tempo)
+      var i;
+      for (i = Math.floor(volta * .4 * dt + r()); i > 0; i--) {
+        var d = r() * volta, x, y, nx = 0, ny = 0;
+        if (d < w) { x = d; y = 0; ny = -1; } else if (d < w + h) { x = w; y = d - w; nx = 1; } else if (d < 2 * w + h) { x = d - w - h; y = h; ny = 1; } else { x = 0; y = d - 2 * w - h; nx = -1; }
+        var lingua = .5 + .5 * Math.sin(d * .06 + agora / 300) * Math.sin(d * .021 - agora / 520 + 1.3);
+        st.p.push({ tp: 'c', x: x - nx * 2, y: y - ny * 2, vx: nx * (3 + r() * 9), vy: ny * (3 + r() * 9) - (10 + 26 * lingua) * k, r: (5 + r() * 5) * k, vida: .3 + .35 * lingua + r() * .15, i: 0, f: r() * 6 });
       }
-      if (r() < 11 * forca * dt) st.p.push({ tp: 'b', x: r() * w, y: h - r() * h * .3, vx: -20 + r() * 40, vy: -(110 + r() * 150) * k, r: 1.4 + r() * 1.8, vida: 1 + r() * 1.3, i: 0, f: r() * 6 });
-      if (st.modo === 'apagando') {
-        if (st.t < .9) for (i = Math.floor(240 * dt + r()); i > 0; i--) st.p.push({ tp: 'a', x: -M + r() * 12, y: h * (.42 + r() * .55), vx: (760 + r() * 420) * k, vy: -70 + r() * 110, r: 1.6 + r() * 1.6, vida: .45 + r() * .35, i: 0, f: 0 });
-        if (st.t > .22 && st.t < 1.5) for (i = Math.floor(38 * dt + r()); i > 0; i--) st.p.push({ tp: 'v', x: r() * w, y: h * (.55 + r() * .45), vx: -8 + r() * 30, vy: -(26 + r() * 40), r: (18 + r() * 18) * k, vida: 1.2 + r() * .9, i: 0, f: r() * 6 });
-      }
-      // andam
+      // nascem: poucas brasas, no meio do cartão
+      if (r() < 4.5 * dt) st.p.push({ tp: 'b', x: w * (.08 + r() * .84), y: h * (.45 + r() * .5), vx: -8 + r() * 16, vy: -(22 + r() * 40), r: 1.1 + r() * 1.3, vida: 1.6 + r() * 1.8, i: 0, f: r() * 6 });
       st.p = st.p.filter(function (q) {
         q.i += dt; if (q.i >= q.vida) return false;
-        if (q.tp === 'a') { q.vy += 320 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
-        else { q.x += (q.vx + Math.sin(q.i * 7 + q.f) * (q.tp === 'b' ? 26 : 15)) * dt; q.y += q.vy * dt; q.vy *= 1 - .55 * dt; }
+        q.x += (q.vx + Math.sin(q.i * 7 + q.f) * (q.tp === 'b' ? 14 : 6)) * dt; q.y += q.vy * dt;
         return true;
       });
-      // pintam: a mesma cena nos dois quadros, um atrás do cartão e outro dentro dele, atrás do texto
-      [[fora.getContext('2d'), M, fora], [dentro.getContext('2d'), 0, dentro]].forEach(function (par) {
+      // pintam: as chamas atrás do cartão (só a ponta aparece em volta dele) e dentro, rente à borda; as brasas, só dentro
+      [[fora.getContext('2d'), M, fora, false], [dentro.getContext('2d'), 0, dentro, true]].forEach(function (par) {
         var g = par[0], o = par[1];
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, par[2].width, par[2].height); g.setTransform(1, 0, 0, 1, o, o);
         g.globalCompositeOperation = 'lighter';
-        if (forca > 0 && o === 0) {   // o braseiro da base, que tremula (só dentro do cartão)
-          var cl = g.createLinearGradient(0, h, 0, h * .38); cl.addColorStop(0, 'rgba(255,150,40,' + (.5 + .1 * Math.sin(agora / 90)) * forca + ')'); cl.addColorStop(.45, 'rgba(255,90,20,' + .2 * forca + ')'); cl.addColorStop(1, 'rgba(255,90,20,0)');
-          g.fillStyle = cl; g.fillRect(0, h * .38, w, h * .62);
-        }
         st.p.forEach(function (q) {
           var f = q.i / q.vida;
-          if (q.tp === 'c') { var rr = q.r * (1 - f * .7); g.globalAlpha = Math.pow(1 - f, 1.15) * .34; g.drawImage(f < .2 ? T.q : f < .52 ? T.l : T.v, q.x - rr * .9, q.y - rr * 1.9, rr * 1.8, rr * 3.8); }
-          else if (q.tp === 'b') { g.globalAlpha = 1 - f; g.drawImage(T.q, q.x - q.r * 2, q.y - q.r * 2, q.r * 4, q.r * 4); }
-          else if (q.tp === 'a') { g.globalAlpha = (1 - f) * .85; g.strokeStyle = 'rgb(196,232,255)'; g.lineWidth = q.r; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x - q.vx * .028, q.y - q.vy * .028); g.stroke(); }
+          if (q.tp === 'c') { var rr = q.r * (1 - f * .6); g.globalAlpha = Math.pow(1 - f, 1.2) * (par[3] ? .2 : .32); g.drawImage(f < .2 ? T.q : f < .55 ? T.l : T.v, q.x - rr, q.y - rr * 1.5, rr * 2, rr * 3); }
+          else if (par[3]) { g.globalAlpha = Math.sin(Math.PI * Math.min(1, f * 1.15)) * (.75 + .25 * Math.sin(q.i * 18 + q.f)); g.drawImage(T.q, q.x - q.r * 2, q.y - q.r * 2, q.r * 4, q.r * 4); }
         });
-        g.globalCompositeOperation = 'source-over';
-        st.p.forEach(function (q) { if (q.tp !== 'v') return; var f = q.i / q.vida, rr = q.r * (1 + f * 1.5); g.globalAlpha = (1 - f) * .55; g.drawImage(T.s, q.x - rr, q.y - rr, rr * 2, rr * 2); });
-        g.globalAlpha = 1;
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       });
-      if (st.modo === 'apagando' && st.t > 2.1) { st.modo = 'aceso'; st.t = 0; st.p = []; var f2 = st.aoApagar; st.aoApagar = null; if (f2) f2(); }
     }
     st.ult = performance.now(); st.raf = requestAnimationFrame(passo);
   }
@@ -289,13 +274,10 @@
     raiz._depois = porCartao; raiz._enqEstado = raiz._enqEstado || 'pendente';
     window.InicioV4.montar(raiz, 'f', perfil || 'escalante');
   }
-  function estadoDoCartao(raiz, estado) { raiz._enqEstado = estado; raiz._enqRecem = false; if (raiz._fogo) { raiz._fogo.modo = 'aceso'; raiz._fogo.t = 0; raiz._fogo.aoApagar = null; } deslizar(raiz, raiz._redesenhar); }
-  function apagar(raiz, depois) {   // o fogo apaga com o jato d'água; o cartão encolhe e ganha o brasão aceso
+  function estadoDoCartao(raiz, estado) { raiz._enqEstado = estado; raiz._enqRecem = false; deslizar(raiz, raiz._redesenhar); }
+  function votou(raiz) {   // depois do voto, o cartão deixa de pegar fogo: encolhe e ganha o brasão aceso
     if (raiz._enqEstado !== 'pendente') return;
-    var fim = function () { raiz._enqEstado = 'votado'; raiz._enqRecem = true; deslizar(raiz, raiz._redesenhar); raiz._enqRecem = false; if (depois) depois(); };
-    if (calmo() || !raiz._fogo || !raiz.querySelector('.enq-tile.pendente')) { fim(); return; }
-    if (raiz._fogo.modo === 'apagando') return;
-    raiz._fogo.modo = 'apagando'; raiz._fogo.t = 0; raiz._fogo.aoApagar = fim;
+    raiz._enqEstado = 'votado'; raiz._enqRecem = true; deslizar(raiz, raiz._redesenhar); raiz._enqRecem = false;
   }
 
   /* ====================================================================== 3. o acompanhamento dos oficiais */
@@ -399,5 +381,5 @@
     requestAnimationFrame(function () { raiz.querySelectorAll('.enq-barra i[data-w]').forEach(function (i) { i.style.width = i.dataset.w + '%'; }); });
   }
 
-  window.Enquete = { votar: votar, cartao: cartao, estadoDoCartao: estadoDoCartao, apagar: apagar, oficiais: oficiais, dados: D };
+  window.Enquete = { votar: votar, cartao: cartao, estadoDoCartao: estadoDoCartao, votou: votou, oficiais: oficiais, dados: D };
 })();

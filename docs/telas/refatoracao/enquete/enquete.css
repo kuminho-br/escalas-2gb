@@ -175,12 +175,12 @@
 .d-tile.enq-tile{isolation:isolate}
 .enq-tile .fogo-fora{position:absolute;z-index:-1;max-width:none;pointer-events:none}
 .enq-tile .fogo-dentro{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
-.enq-tile.pendente .arte{justify-content:flex-start;gap:6px;padding-top:52px;background:linear-gradient(180deg,#1A1512,#2B1208 62%,#571A06);box-shadow:inset 0 0 0 2px rgba(255,138,61,.9)}
+.enq-tile.pendente .arte{justify-content:flex-start;gap:6px;padding-top:52px;background:linear-gradient(180deg,#1B1613,#25140C);box-shadow:inset 0 0 0 2px rgba(255,138,61,.9),inset 0 0 26px rgba(255,120,40,.2)}
 .enq-tile.pendente b{font-size:clamp(21px,2.5cqw,30px);line-height:1.04;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 .enq-tile.pendente small{font-size:var(--t15);line-height:20px;color:#FFE6D6;text-shadow:0 1px 6px rgba(0,0,0,.9)}
 .enq-tile.pendente .tag{background:var(--sinal);color:#fff}
 /* quem pede menos movimento vê o cartão aceso, sem chamas */
-.enq-tile.pendente.calmo .arte{background:linear-gradient(180deg,#1A1512,#4A1606 55%,#C2410C 88%,#FF8A3D);box-shadow:inset 0 0 0 2px #FF8A3D,inset 0 -30px 60px rgba(255,138,61,.35)}
+.enq-tile.pendente.calmo .arte{box-shadow:inset 0 0 0 3px #FF8A3D,inset 0 0 34px rgba(255,138,61,.5)}
 .enq-tile .br{position:absolute;top:9px;left:12px;width:34px;max-width:none;filter:drop-shadow(0 0 8px rgba(255,220,130,.95))}
 .enq-tile.votado .arte,.enq-tile.oficial .arte{background:linear-gradient(160deg,#232A32,#12161B)}
 .enq-tile.votado small,.enq-tile.oficial small{color:var(--medio)}

@@ -39,7 +39,7 @@ A urgência vem da modelagem: é uma ferramenta de última hora.
 4. **Cada candidato na lista:** a graduação e o nome de guerra, com o nome em destaque ("3º SGT **NUNES**"), e na linha de baixo a unidade de lotação ("2ª SB"), com o mesmo rótulo de lotação do resto do sistema (6.92). Sem a jornada, sem matrícula e sem foto. A lista tem busca no topo.
 5. **O ponto alto:** a sequência de carimbos, revisão e grande final, com orgulho e pertencimento (ver "A tela de votar").
 6. **A participação da tropa:** o QBMG vê quantos já votaram ("214 de 312"), com a barra coletiva, sem nomes e sem ranking.
-7. **O cartão na tela inicial:** pega fogo antes do voto, o fogo apaga com água depois do voto, depois o cartão fica pequeno com a participação, e some no encerramento (para o QBMG).
+7. **O cartão na tela inicial:** antes do voto, uma chama leve em toda a volta do cartão e algumas brasas no meio dele; depois do voto, o cartão deixa de pegar fogo, sem animação de apagar, e fica pequeno com a participação; some no encerramento (para o QBMG).
 8. **O acompanhamento dos oficiais:** uma sala de operações com a participação, a apuração em ranking, quem falta, com a situação da conta, e os votos nominais.
 9. **A volta do oficial:** a tela guarda o que ele viu ao sair e, ao voltar, anda do estado antigo até o de agora, com as trocas de posição.
 10. **Tema:** o escuro da tela inicial v4.
@@ -115,14 +115,12 @@ Voltando à enquete, a pessoa vê o cartão do voto: "Você escolheu os destaque
 O cartão entra no mosaico de módulos da tela inicial v4.
 
 1. **Antes de votar:**
-   - **O fogo:** chamas sobem pela base do cartão, com brasas soltas e um tremor de calor no ar. O losango vermelho do lado diz "Voto pendente".
+   - **O fogo:** uma chama leve e baixa corre por toda a volta do cartão, e algumas brasas sobem no meio dele. Não há fogo grande na base. O losango vermelho do lado diz "Voto pendente".
    - **O tamanho:** o cartão fica no maior tamanho do mosaico (2×2) e passa à frente dos módulos que crescem com o uso.
    - **O texto:** "Destaques do 2º GB: escolha os seus. Faltam 98 votos."
-   - **Menos movimento:** o cartão fica aceso, sem chamas.
-2. **Logo depois de votar, a primeira vez que a pessoa volta à tela inicial:**
-   - o fogo apaga com um jato d'água e um pouco de vapor;
-   - o cartão encolhe para o tamanho normal e ganha o brasão aceso com "Voto registrado".
-3. **Depois disso:** o cartão fica pequeno, com a barra da tropa ("214 de 312 votaram"). Tocar nele mostra o voto.
+   - **Menos movimento:** o cartão fica aceso, com o contorno em brasa, sem chamas.
+2. **Depois de votar:** o cartão deixa de pegar fogo, sem animação de apagar. Ele encolhe para o tamanho normal e ganha o brasão aceso com "Voto registrado".
+3. **Dali em diante:** o cartão fica pequeno, com a barra da tropa ("215 de 312 votaram"). Tocar nele mostra o voto.
 4. **No encerramento:** o cartão some para o QBMG e fica para os oficiais, com o resultado.
 
 ## O acompanhamento dos oficiais
@@ -188,7 +186,7 @@ O cartão entra no mosaico de módulos da tela inicial v4.
 1. O militar vota nas duas categorias e confirma em menos de um minuto pelo celular.
 2. Ele não se vê na lista, e o voto não muda depois de confirmado.
 3. As imagens seguem o sexo de quem vota.
-4. Antes do voto, o cartão da tela inicial pega fogo e não bloqueia nada. Depois do voto, o fogo apaga com água.
+4. Antes do voto, o cartão da tela inicial tem a chama leve em volta e não bloqueia nada. Depois do voto, ele aparece sem fogo, sem animação de apagar.
 5. O QBMG vê só o próprio voto e a participação da tropa.
 6. O oficial vê a participação por SB, o ranking das duas categorias, quem falta com a situação da conta, e os votos nominais.
 7. Ao voltar, o oficial vê a tela andar do estado antigo para o de agora, com as trocas de posição e "Desde a sua última visita".
