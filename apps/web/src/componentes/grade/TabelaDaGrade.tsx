@@ -152,9 +152,9 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                         {d.feriado && <span aria-hidden data-ponto-feriado className="mx-auto mt-0.5 block size-1 rounded-full bg-vinho" />}
                       </>
                     );
-                    // o cabeçalho do dia é um botão que marca a coluna (6.89): só marca, não abre nada
+                    // o cabeçalho do dia é um botão que marca a coluna (6.89) e abre o resumo do dia (6.110)
                     return aoMarcarDia ? (
-                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
+                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-haspopup="dialog" data-dia-do-resumo={d.data} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
                         {conteudo}
                       </button>
                     ) : (
