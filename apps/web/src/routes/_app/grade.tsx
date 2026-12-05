@@ -138,11 +138,13 @@ function GradeGeral() {
   const permutas = useQuery({ ...consultaPermutas(eu.unidade.id, mes), enabled: podePermutar });
   // 6.111: as unidades das linhas, a da Grade primeiro: as de baixo trazem as escalas (no lote) e as permutas delas
   const unidades = [...new Map([[eu.unidade.id, eu.unidade.sigla], ...(grade?.grupos.flatMap((g) => g.linhas.map((l) => [l.unidadeId, l.unidadeSigla] as const)) ?? [])]).entries()].map(([id, sigla]) => ({ id, sigla }));
-  const permutasDeBaixo = useQueries({ queries: unidades.slice(1).map((u) => ({ ...consultaPermutas(u.id, mes), enabled: podePermutar })) });
-  const todasAsPermutas = [...(permutas.data ?? []), ...permutasDeBaixo.flatMap((r) => r.data ?? [])];
+  // as de baixo só no modo Permutas (com dez seções, seriam dez pedidos a cada carga); a que aparece em duas listas entra uma vez
+  const permutasDeBaixo = useQueries({ queries: unidades.slice(1).map((u) => ({ ...consultaPermutas(u.id, mes), enabled: podePermutar && modoPermutas })) });
+  const todasAsPermutas = [...new Map([...(permutas.data ?? []), ...(modoPermutas ? permutasDeBaixo.flatMap((r) => r.data ?? []) : [])].map((p) => [p.id, p])).values()];
   const vigentes = todasAsPermutas.filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
   const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
-  const pendentes = todasAsPermutas.filter((p) => p.situacao === 'aguardando_aprovacao').length;
+  // o contador do botão é o da unidade da Grade, com o modo ligado ou não
+  const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao').length;
   const permutaDoPainel = todasAsPermutas.find((p) => p.id === permutaAberta) ?? null;
   // 6.84: o lote. Ligar um desliga o outro: o lote fecha o modo Permutas (e o painel do dia) e o modo Permutas fecha o lote
   const lote = useLoteDaGrade({

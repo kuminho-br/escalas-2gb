@@ -129,6 +129,21 @@ describe('de cima também edita (6.111)', () => {
     expect(new Set(enderecos(f, '/api/escalas/e-1/mes/').map((u) => new URL(u, 'http://x').searchParams.get('unidade')))).toEqual(new Set(['u-1sb', 'u-3sb']));
   });
 
+  // revisão final: com 10 seções, cada carga da Grade fazia uma busca por seção, e o contador somava as delas (a permuta entre duas contava duas vezes)
+  it('as permutas das unidades de baixo só são buscadas no modo Permutas, e o contador do botão continua o da unidade da Grade', async () => {
+    const pendente = (id: string) => ({ id, numero: '4/2026', mes: MES, situacao: 'aguardando_aprovacao', motivo: 'x', pedidaEm: `${dia(1)}T10:00:00Z`, itens: [{ alocacaoId: 'a-erick' }] }) as unknown as Permuta;
+    const f = api({ 'GET /api/unidades/u-1sb/permutas': { status: 200, corpo: [pendente('p-1')] }, 'GET /api/unidades/u-3sb/permutas': { status: 200, corpo: [pendente('p-1'), pendente('p-2')] } });
+    abrir(`/grade?mes=${MES}`);
+    await celula('ERICK', 3);
+    const botao = await screen.findByRole('button', { name: /^Permutas/ });
+    await waitFor(() => expect(botao).toHaveTextContent('1'));
+    expect(enderecos(f, '/api/unidades/u-3sb/permutas')).toEqual([]);
+    await userEvent.click(botao);
+    await waitFor(() => expect(enderecos(f, '/api/unidades/u-3sb/permutas')).toHaveLength(1));
+    await waitFor(async () => expect(await celula('ERICK', 3)).toHaveAccessibleName(/abrir a permuta/));
+    expect(botao).toHaveTextContent('1');
+  });
+
   it('o modo Permutas mostra também as permutas das unidades de baixo', async () => {
     const permuta = {
       id: 'p-3', numero: '3/2026', mes: MES, situacao: 'autorizada', motivo: 'x', pedidaEm: `${dia(1)}T10:00:00Z`,
