@@ -122,8 +122,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
               b.deOutraUnidade && 'de-outra-unidade',
-              // em rascunho lá (6.111): um tracejado em volta do quadradinho
-              b.deOutraUnidade?.emRascunho && 'outline-1 outline-offset-1 outline-apagado outline-dashed',
+              // em rascunho lá (6.111): o ponto no canto (estilo.css)
+              b.deOutraUnidade?.emRascunho && 'em-rascunho',
               // no Remover (6.84) acendem, com o contorno tracejado, só os serviços que o clique tira; o resto apaga
               noLote?.acesos && (noLote.acesos.has(b.alocacaoId) ? 'escolha-alvo' : 'opacity-20'),
               // no modo Permutas o resto apaga; a pendente fica tracejada; o par aberto ganha o contorno vinho

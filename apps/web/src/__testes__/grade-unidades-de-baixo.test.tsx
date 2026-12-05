@@ -118,7 +118,10 @@ describe('a marca "em rascunho" (6.111)', () => {
     const marca = c.querySelector('[data-de-outra-unidade]')!;
     expect(marca).toHaveAttribute('title', 'Escalado em outra unidade: Pronto A (3ª SB), em rascunho');
     expect(marca).toHaveAttribute('data-em-rascunho');
-    expect(within(screen.getByRole('list', { name: 'Legenda' })).getByText('Em rascunho na outra unidade')).toBeInTheDocument();
+    // o contorno do quadradinho de outra unidade já é tracejado: o rascunho é um ponto no canto, também na legenda
+    expect(marca).toHaveClass('de-outra-unidade', 'em-rascunho');
+    const item = within(screen.getByRole('list', { name: 'Legenda' })).getByText('Em rascunho na outra unidade');
+    expect(item.querySelector('.em-rascunho')).not.toBeNull();
   });
 
   it('com a escala de lá publicada, sem a marca', async () => {

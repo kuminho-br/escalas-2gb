@@ -80,7 +80,7 @@ export function LegendaDaGrade({ grupos, filtro = null, aoFiltrar }: {
       )}
       {temEmRascunho && (
         <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="de-outra-unidade relative mx-px h-4 w-4.5 rounded-[3px] bg-apagado/40 outline-1 outline-offset-1 outline-apagado outline-dashed" />
+          <span aria-hidden className="de-outra-unidade em-rascunho relative h-[18px] w-5 rounded-[3px] bg-apagado/40" />
           Em rascunho na outra unidade
         </li>
       )}
