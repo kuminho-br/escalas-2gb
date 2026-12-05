@@ -100,7 +100,7 @@ async function ancoraDaUnidade(c: Consulta, unidadeId: string): Promise<AncoraDo
   const hoje = hojeRecife();
   const mes = hoje.slice(0, 7);
   const propria = (
-    await c.query<{ posicao: number; data: string }>("select posicao, to_char(data, 'YYYY-MM-DD') as data from ancora_do_ciclo where unidade_id = $1 order by definida_em desc, id desc limit 1", [unidadeId])
+    await c.query<{ posicao: number; data: string }>("select posicao, to_char(data, 'YYYY-MM-DD') as data from ancora_do_ciclo where unidade_id = $1 order by ordem desc limit 1", [unidadeId])
   ).rows[0] ?? null;
   const { equipes } = await equipesDoCiclo(c, unidadeId, mes);
   const a = await ancoraQueVale(c, unidadeId, mes);

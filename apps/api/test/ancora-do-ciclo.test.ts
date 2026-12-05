@@ -128,6 +128,16 @@ describe('a âncora do ciclo desce da unidade de cima', () => {
     expect(await vale(unidade['4ª SB']!, '2027-01')).toEqual({ posicao: 1, data: dia(1), deUnidade: divOp });
   });
 
+  // o CI do #442: com o relógio parado dos testes, duas âncoras saem com a mesma `definida_em`, e o desempate pelo id (aleatório) escolhia qualquer uma
+  it('com a mesma hora, a mais nova é a gravada por último, e não a de maior id', async () => {
+    const hora = '2026-12-01T12:00:00Z';
+    for (const [id, posicao] of [['ffffffff-ffff-4fff-8fff-ffffffffffff', 1], ['00000000-0000-4000-8000-000000000000', 3]] as const) {
+      await inserir(api.banco, 'ancora_do_ciclo', { id, unidade_id: unidade['5ª SB'], posicao, data: dia(1), definida_em: hora });
+    }
+    expect(await vale(unidade['5ª SB']!)).toEqual({ posicao: 3, data: dia(1), deUnidade: unidade['5ª SB'] });
+    expect((await ler(gestorDivOp, unidade['5ª SB']!)).propria).toEqual({ posicao: 3, data: dia(1) });
+  });
+
   it('a migração roda de novo sem erro', async () => {
     await api.banco.exec(readFileSync(join(PASTA_MIGRACOES, '0077_ancora_do_ciclo.sql'), 'utf8'));
   });

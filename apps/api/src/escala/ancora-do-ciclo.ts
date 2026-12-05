@@ -18,7 +18,7 @@ async function ancorasDoCaminho(c: Consulta, unidadeId: string): Promise<Linha[]
                          where t.assunto = 'equipes' and t.item_id is null and t.retirada_em is null and d.caminho @> x.caminho and d.id <> x.id) as guardada
            from ancora_do_ciclo a join unidade x on x.id = a.unidade_id join unidade u on u.id = $1
           where x.caminho @> u.caminho
-          order by a.unidade_id, a.definida_em desc, a.id desc
+          order by a.unidade_id, a.ordem desc
        ) y order by y.nivel desc`,
       [unidadeId],
     )
