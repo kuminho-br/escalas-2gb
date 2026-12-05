@@ -35,3 +35,4 @@ export * from './missoes.ts';
 export * from './publicacoes.ts';
 export * from './quiz.ts';
 export * from './ancora-do-ciclo.ts';
+export * from './enquete.ts';
