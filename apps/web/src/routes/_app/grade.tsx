@@ -35,7 +35,7 @@ import { useEhCelular } from '@/lib/useEhCelular';
 import { somarMeses } from 'contratos';
 import { mesAtual, mesCurto } from '@/lib/meses';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
-import { gruposAbertos } from '@/lib/resumo-do-dia';
+import { gruposAbertos, nomeDoFiltro, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { normalizarBusca } from '@/lib/texto';
 import { useAtrasado } from '@/lib/useAtrasado';
 import { cn } from '@/lib/utils';
@@ -80,6 +80,8 @@ function GradeGeral() {
   const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
   // 6.89: o dia marcado no cabeçalho (um por vez; trocar de mês tira a marca). 6.110: com o dia marcado, o resumo dele fica aberto
   const [diaMarcado, setDiaMarcado] = useState<string | null>(null);
+  // 6.110: o item da legenda que filtra a Grade (um por vez; trocar de mês tira o filtro)
+  const [filtro, setFiltro] = useState<FiltroDaLegenda | null>(null);
   // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
   const pedidoDasOpcoes = useRef(0);
   const encerrarEscolha = () => {
@@ -154,6 +156,7 @@ function GradeGeral() {
   // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior
   useEffect(() => {
     setDiaMarcado(null);
+    setFiltro(null);
     pedidoDasOpcoes.current++;
     setEscolha(null);
     setMotivos(null);
@@ -353,7 +356,7 @@ function GradeGeral() {
           {/* no celular o painel do dia (e o da permuta, 6.109) cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
           <div data-grade inert={celular && (modoPermutas ? !!permutaDoPainel : !!escolhida)} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
-            <LegendaDaGrade grupos={semOsAfastados} />
+            <LegendaDaGrade grupos={semOsAfastados} daGradeInteira={grade.grupos} filtro={filtro} aoFiltrar={setFiltro} />
             {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}
             {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={modoPermutas ? undefined : <BotaoDeAjuda chave="permutas" />} />}
             <TabelaDaGrade
@@ -366,6 +369,7 @@ function GradeGeral() {
               lote={lote.tabela}
               diaMarcado={diaMarcado}
               aoMarcarDia={(data) => setDiaMarcado((atual) => (atual === data ? null : data))}
+              filtro={filtro}
               aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
               aoAbrirFicha={eu.soConsulta ? undefined : (militar) => void navigate({ search: (s) => ({ ...s, ficha: militar }) })}
               recolhidas={recolhidasNaTela}
@@ -378,6 +382,8 @@ function GradeGeral() {
               data={diaMarcado}
               dias={grade.dias.map((d) => d.data)}
               grupos={gruposAbertos(semOsAfastados, recolhidasNaTela)}
+              filtro={filtro}
+              filtradoPor={filtro ? nomeDoFiltro(grade.grupos, filtro) : undefined}
               aoMudarDia={setDiaMarcado}
               aoFechar={() => setDiaMarcado(null)}
             />

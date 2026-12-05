@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
 import { hoje, somarDias } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
+import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
@@ -80,7 +81,7 @@ function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean })
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia }: {
+export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, filtro = null }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
@@ -93,6 +94,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   /** o dia marcado pelo clique no cabeçalho (6.89): a coluna toda leva o mesmo fundo da coluna da célula escolhida; sem `aoMarcarDia` o cabeçalho é só texto */
   diaMarcado?: string | null;
   aoMarcarDia?: (data: string) => void;
+  /** o item da legenda que filtra a Grade (6.110) */
+  filtro?: FiltroDaLegenda | null;
   /** a escolha dos dois serviços da permuta (6.85.1): os serviços viram botões, e a célula não abre o painel do dia */
   escolha?: EscolhaNaTabela;
   /** o lote (6.84): o estado de cada célula e o que o clique faz */
@@ -262,6 +265,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           permutas={permutas}
                           escolha={escolha}
                           lote={lote}
+                          filtro={filtro}
                           afastado={afastamentoDoDia(l.afastamentos, d.data)}
                           foraDoVinculo={l.foraDoVinculo?.includes(d.data) ?? false}
                         />

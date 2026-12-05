@@ -23,6 +23,19 @@ export function passaNoFiltro(b: BlocoDaGrade, filtro: FiltroDaLegenda | null): 
   return filtro.tipo === 'permuta' ? !!b.permuta : b.servico.id === filtro.servicoId;
 }
 
+/** Os serviços que aparecem nos grupos, em ordem de nome (os da legenda). O de outra unidade não entra: a marca dele é uma só. */
+export function servicosDosGrupos(grupos: GrupoDaGrade[]): { id: string; nome: string; cor: string }[] {
+  const porId = new Map<string, { id: string; nome: string; cor: string }>();
+  for (const b of grupos.flatMap((g) => g.linhas.flatMap((l) => Object.values(l.dias).flat()))) {
+    if (!b.deOutraUnidade && !porId.has(b.servico.id)) porId.set(b.servico.id, { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor });
+  }
+  return [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/** O nome do item da legenda que filtra. */
+export const nomeDoFiltro = (grupos: GrupoDaGrade[], f: FiltroDaLegenda) =>
+  f.tipo === 'afastado' ? 'Afastado' : f.tipo === 'permuta' ? 'Permuta' : (servicosDosGrupos(grupos).find((s) => s.id === f.servicoId)?.nome ?? '');
+
 /** Os grupos sem os recolhidos: o que está fechado na tela não entra na conta. */
 export const gruposAbertos = (grupos: GrupoDaGrade[], recolhidos: Set<string>) => grupos.filter((g) => !recolhidos.has(g.chave));
 

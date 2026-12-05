@@ -5,10 +5,14 @@ import { MarcaDePermuta } from './MarcaDePermuta';
 import type { LoteNaTabela } from './lote/lote';
 import { type AfastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-grade';
 import { estiloDaCor } from '@/lib/cores';
+import { passaNoFiltro, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { cn } from '@/lib/utils';
 
 /** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. */
 export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})`;
+
+/** O traço do afastado é o registro do item "Afastado": com outro item filtrando, fica claro (6.110). */
+const tracoForaDo = (filtro: FiltroDaLegenda | null) => filtro && filtro.tipo !== 'afastado' && 'opacity-20';
 
 /** O nome acessível da célula: "SD ALFA, dia 12: Pronto A, JES A, choque, afastado: Férias". */
 export function nomeDaCelula(l: Pick<LinhaDaGrade, 'posto' | 'nomeGuerra'>, dia: number, blocos: BlocoDaGrade[], choque: boolean, afastado?: string | null): string {
@@ -40,7 +44,7 @@ const contornoDoChoque = (l: LigacaoDoChoque) =>
  * serviço Expediente lançado pela pré-escala, 6.71: um quadrado como os outros). O choque é um contorno vermelho. O afastado (6.70) é um tracejado âmbar no meio da célula, por trás dos quadrados, com o tipo escrito no primeiro dia do
  * período e, na dica, o período inteiro. A célula é um botão: clicar abre o painel do dia daquele militar.
  */
-export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha, lote, foraDoVinculo = false }: {
+export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_LIGACAO, escolhida, aoEscolher, afastado, permutas, escolha, lote, foraDoVinculo = false, filtro = null }: {
   linha: LinhaDaGrade;
   dia: number;
   /** 'aaaa-mm-dd': para devolver o foco a esta célula quando o painel do dia fechar */
@@ -61,11 +65,13 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   lote?: LoteNaTabela;
   /** o dia fora do vínculo de quem não é desta unidade (6.96, 6.95): a célula abre como as outras (o painel diz por que não lança); no lote ela trava */
   foraDoVinculo?: boolean;
+  /** o item da legenda que filtra a Grade (6.110): o que não é dele fica claro */
+  filtro?: FiltroDaLegenda | null;
 }) {
   // o serviço de outra unidade (6.96) é só para ler: o lote e as permutas só enxergam os daqui
   const noLote = lote?.estado(linha, data, blocos.filter((b) => !b.deOutraUnidade)) ?? null;
   const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
-  if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} />;
+  if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} filtro={filtro} />;
   return (
     <button
       type="button"
@@ -101,13 +107,17 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
       )}
     >
       {noLote?.tipo === 'livre' && blocos.length === 0 && <span aria-hidden className="pointer-events-none absolute inset-0 hidden place-items-center text-corpo font-semibold text-apagado group-hover/celula:grid">+</span>}
-      {afastado && <span aria-hidden data-traco-do-afastado data-comeca={afastado.comeca ? '' : undefined} data-termina={afastado.termina ? '' : undefined} className="afastado-traco" />}
-      {afastado?.comeca && <span aria-hidden data-rotulo-do-afastado className="pointer-events-none absolute top-1 left-1 z-10 font-cond text-[11px] leading-none font-semibold whitespace-nowrap text-pendencia">{afastado.tipo}</span>}
+      {afastado && <span aria-hidden data-traco-do-afastado data-comeca={afastado.comeca ? '' : undefined} data-termina={afastado.termina ? '' : undefined} className={cn('afastado-traco', tracoForaDo(filtro))} />}
+      {afastado?.comeca && <span aria-hidden data-rotulo-do-afastado className={cn('pointer-events-none absolute top-1 left-1 z-10 font-cond text-[11px] leading-none font-semibold whitespace-nowrap text-pendencia', tracoForaDo(filtro))}>{afastado.tipo}</span>}
       {blocos.map((b, i) => {
+        // o serviço que o lote vai tirar continua aceso, mesmo fora do filtro
+        const foraDoFiltro = !passaNoFiltro(b, filtro) && !noLote?.acesos?.has(b.alocacaoId);
         return (
           <span
             key={`${b.alocacaoId}|${i}`}
             aria-hidden
+            data-bloco={b.servico.id}
+            data-fora-do-filtro={foraDoFiltro ? '' : undefined}
             data-aceso={noLote?.acesos?.has(b.alocacaoId) ? '' : undefined}
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
@@ -118,6 +128,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
               permutas && !permutas.mapa.has(b.alocacaoId) && 'opacity-20',
               permutas?.mapa.get(b.alocacaoId)?.pendente && 'outline-[1.5px] outline-offset-1 outline-tinta outline-dashed',
               permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta && 'outline-[2.5px] outline-offset-2 outline-vinho outline-solid',
+              foraDoFiltro && 'opacity-20',
             )}
             style={estiloDaCor(b.servico.cor)}
             title={b.deOutraUnidade ? textoDeOutraUnidade(b) : b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
@@ -138,7 +149,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
  * A célula na escolha da permuta (6.85.1). No 1º passo todo serviço com alocação é um alvo; no 2º, só os que a API diz que podem trocar (motivo nulo) são alvos, e os outros ficam hachurados e apagados,
  * com o motivo na dica e no nome acessível. O serviço que saiu leva o contorno vinho duplo e, clicado de novo, volta ao 1º passo.
  */
-function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, escolha }: { linha: LinhaDaGrade; dia: number; data: string; blocos: BlocoDaGrade[]; choque: boolean; ligacao: LigacaoDoChoque; afastado?: AfastamentoDoDia | null; escolha: EscolhaNaTabela }) {
+function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, escolha, filtro }: { linha: LinhaDaGrade; dia: number; data: string; blocos: BlocoDaGrade[]; choque: boolean; ligacao: LigacaoDoChoque; afastado?: AfastamentoDoDia | null; escolha: EscolhaNaTabela; filtro: FiltroDaLegenda | null }) {
   return (
     <div
       role="group"
@@ -150,8 +161,8 @@ function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, 
       data-afastado={afastado ? '' : undefined}
       className={cn('relative isolate flex h-7 w-full min-w-12 items-center justify-evenly rounded px-px max-md:h-11', choque && ['bg-alerta/10', contornoDoChoque(ligacao)])}
     >
-      {afastado && <span aria-hidden data-traco-do-afastado data-comeca={afastado.comeca ? '' : undefined} data-termina={afastado.termina ? '' : undefined} className="afastado-traco" />}
-      {afastado?.comeca && <span aria-hidden className="pointer-events-none absolute top-1 left-1 z-10 font-cond text-[11px] leading-none font-semibold whitespace-nowrap text-pendencia">{afastado.tipo}</span>}
+      {afastado && <span aria-hidden data-traco-do-afastado data-comeca={afastado.comeca ? '' : undefined} data-termina={afastado.termina ? '' : undefined} className={cn('afastado-traco', tracoForaDo(filtro))} />}
+      {afastado?.comeca && <span aria-hidden className={cn('pointer-events-none absolute top-1 left-1 z-10 font-cond text-[11px] leading-none font-semibold whitespace-nowrap text-pendencia', tracoForaDo(filtro))}>{afastado.tipo}</span>}
       {blocos.map((b, i) => {
         const ehSai = escolha.sai === b.alocacaoId;
         // 1º passo (sem motivos): todo serviço é alvo; 2º: só os de motivo nulo. O que a API não listou (Expediente sem escala, outra unidade) é travado
@@ -174,9 +185,12 @@ function CelulaDeEscolha({ linha, dia, data, blocos, choque, ligacao, afastado, 
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
               ehSai ? 'escolha-sai' : alvo ? 'escolha-alvo' : 'escolha-travado',
+              !ehSai && !passaNoFiltro(b, filtro) && 'opacity-20',
             )}
             style={estiloDaCor(b.servico.cor)}
             data-de-outra-unidade={deFora ? '' : undefined}
+            data-bloco={b.servico.id}
+            data-fora-do-filtro={!ehSai && !passaNoFiltro(b, filtro) ? '' : undefined}
           >
             {b.letra}
           </button>
