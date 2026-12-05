@@ -24,7 +24,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO
 describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96)', () => {
   const EXTERNOS = '/api/unidades/u-1sb/externos';
   const BUSCA = '/api/consulta/militares';
-  const alfa = { vinculoId: 'v1', militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100101-1', lotacao: '2ª SB', desde: '2026-11-20', ate: null };
+  const alfa = { vinculoId: 'v1', militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100101-1', lotacao: '2ª SB', desde: '2026-11-10', ate: null };
   const linhaDaBusca = (id: string, nomeGuerra: string, extra: Record<string, unknown> = {}) => ({
     id, postoGrad: 'CB', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '100102-2', lotacao: '2ª SB', quadro: 'QBMG', daUnidade: false, ...extra,
   });
@@ -44,7 +44,75 @@ describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96
     expect(item).toHaveTextContent('ALFA');
     expect(item).toHaveTextContent('100101-1');
     expect(item).toHaveTextContent('lotado em 2ª SB');
-    expect(item).toHaveTextContent('desde 20/11/2026');
+    expect(item).toHaveTextContent('Desde 10/11/2026');
+    expect(item).not.toHaveTextContent('até');
+  });
+
+  // 6.121: o período do vínculo aparece na linha; o futuro diz "A partir de" e o fim marcado, "até" (hoje é 17/11/2026)
+  it('a linha diz o período: "Desde" no que já vale, "A partir de" no que começa depois, e "até" quando tem fim', async () => {
+    const bravo = { ...alfa, vinculoId: 'v2', militarId: 'm-bravo', nomeGuerra: 'BRAVO', desde: '2026-12-01', ate: '2026-12-31' };
+    const charlie = { ...alfa, vinculoId: 'v3', militarId: 'm-charlie', nomeGuerra: 'CHARLIE', desde: '2026-11-17', ate: '2026-11-17' };
+    comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa, bravo, charlie] } });
+    await abrirAba();
+    const lista = await screen.findByRole('list', { name: 'Militares de outras unidades na escala' });
+    const linha = (nome: string) => within(lista).getByText(nome).closest('li')!;
+    expect(linha('ALFA')).toHaveTextContent('Desde 10/11/2026');
+    expect(linha('BRAVO')).toHaveTextContent('A partir de 01/12/2026 até 31/12/2026');
+    expect(linha('CHARLIE')).toHaveTextContent('Desde 17/11/2026 até 17/11/2026');
+  });
+
+  const abrirPeriodo = async (quem = 'SD ALFA') => {
+    await abrirAba();
+    await userEvent.click(await screen.findByRole('button', { name: `Mudar período de ${quem}` }));
+    return screen.getByRole('form', { name: `Período de ${quem}` });
+  };
+
+  it('"Mudar período" abre "Desde" preenchido e "Até" vazio, com a dica; "Cancelar" fecha sem enviar nada', async () => {
+    const f = comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] } });
+    const form = await abrirPeriodo();
+    const desde = within(form).getByLabelText('Desde');
+    expect(desde).toHaveValue('2026-11-10');
+    expect(desde).toHaveFocus();
+    const ate = within(form).getByLabelText('Até');
+    expect(ate).toHaveValue('');
+    expect(ate).toHaveAccessibleDescription('Vazio: até alguém tirar');
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('form', { name: 'Período de SD ALFA' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mudar período de SD ALFA' })).toHaveFocus();
+    expect(chamadasA(f, `PATCH ${EXTERNOS}/v1`)).toBe(0);
+  });
+
+  it('"Salvar período" manda o desde e o até vazio como null, avisa e fecha', async () => {
+    const rotas: Parameters<typeof simularApi>[0] = {
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      'GET /api/unidades/u-1sb/militares': { status: 200, corpo: LISTA_DE_MILITARES },
+      'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [EQUIPE] },
+      [`GET ${EXTERNOS}`]: { status: 200, corpo: [alfa] },
+      [`PATCH ${EXTERNOS}/v1`]: { status: 200, corpo: { ...alfa, desde: '2026-11-01' } },
+    };
+    const f = simularApi(rotas);
+    const form = await abrirPeriodo();
+    await userEvent.clear(within(form).getByLabelText('Desde'));
+    await userEvent.type(within(form).getByLabelText('Desde'), '2026-11-01');
+    rotas[`GET ${EXTERNOS}`] = { status: 200, corpo: [{ ...alfa, desde: '2026-11-01' }] };
+    await userEvent.click(within(form).getByRole('button', { name: 'Salvar período' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH ${EXTERNOS}/v1`)).toBe(1));
+    expect(corpoEnviado(f, `PATCH ${EXTERNOS}/v1`)).toEqual({ desde: '2026-11-01', ate: null });
+    expect(await screen.findByText('Período de SD ALFA salvo.')).toBeInTheDocument();
+    expect(await screen.findByText('Desde 01/11/2026')).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Período de SD ALFA' })).toBeNull();
+  });
+
+  it('o vínculo com fim abre com o "Até" preenchido; a recusa da API aparece no formulário, que continua aberto', async () => {
+    const comFim = { ...alfa, ate: '2026-11-30' };
+    const recusa = 'Este militar já tem outro período na escala de 1ª SB nessas datas.';
+    const f = comEscalas({ [`GET ${EXTERNOS}`]: { status: 200, corpo: [comFim] }, [`PATCH ${EXTERNOS}/v1`]: { status: 409, corpo: { erro: recusa } } });
+    const form = await abrirPeriodo();
+    expect(within(form).getByLabelText('Até')).toHaveValue('2026-11-30');
+    await userEvent.click(within(form).getByRole('button', { name: 'Salvar período' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent(recusa);
+    expect(corpoEnviado(f, `PATCH ${EXTERNOS}/v1`)).toEqual({ desde: '2026-11-10', ate: '2026-11-30' });
+    expect(screen.getByRole('form', { name: 'Período de SD ALFA' })).toBeInTheDocument();
   });
 
   it('sem nenhum, diz que a escala de 1ª SB não tem militar de outra unidade', async () => {
