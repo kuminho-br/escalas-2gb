@@ -8,6 +8,7 @@
 - Cada documento tem **um lugar só** e **um dono** (coluna "Quem cuida").
 - Documento novo entra neste índice no mesmo PR que o cria.
 - **Sem adendos** (desde 20/11/2026): a mudança vai direto no texto do documento, que diz como as coisas estão hoje, e a decisão ganha uma linha em [decisoes.md](decisoes.md) no mesmo PR. O histórico fica no registro e no git.
+- **Página publicada** (artefato do claude.ai feito a partir de um documento) é só uma vista dele: vale o arquivo do repositório, e o rodapé da página diz isso. A página é gerada do arquivo da `main` por um script guardado em `docs/ferramentas/`, e quem cuida dela a gera de novo a cada mudança mesclada no arquivo. As páginas estão em [Páginas publicadas](#páginas-publicadas).
 - A situação diz se o documento vale: `vigente`, `em execução`, `concluído` (descreve algo já feito; serve de histórico), `superado` (não usar) ou `rascunho`.
 
 ## Para começar
@@ -171,6 +172,12 @@
 | [telas/refatoracao/escala-e-efetivo/index.html](telas/refatoracao/escala-e-efetivo/index.html) | Área "Escala do mês e Efetivo por dia": as duas telas com o dar função arrastando (ou tocando) e o "Escolher militar" em abas, entrega 6.76 (dados fictícios) | DESIGN | aprovado em 28/11/2026 (entrega 6.76) |
 
 As versões v5 a v11 dos esboços ficam só na pasta local `.superpowers/` (fora do git) e estão superadas pela v12.
+
+## Páginas publicadas
+
+| Página | Vista de | Para que serve | Quem cuida | Situação |
+|---|---|---|---|---|
+| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo e link para cada verbete | DOMÍNIO | vigente (gerada em 05/12/2026 da varredura da DOMÍNIO, ainda fora da `main`) |
 
 ## Fora do repositório
 
