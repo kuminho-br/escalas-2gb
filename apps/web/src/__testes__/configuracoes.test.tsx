@@ -123,12 +123,24 @@ describe('configurações', () => {
     expect(screen.queryByText('Equipes no ciclo do Pronto')).toBeNull();
   });
 
-  it('Configurações da escala não tem a aba Atividades, só as da escala (cinco, com a Ajuda)', async () => {
+  // 6.121 (item 122): as Equipes saem das Configurações e vêm para cá, depois de "Regras do processo"
+  it('o endereço antigo das Configurações (?aba=equipes) leva à aba Equipes daqui, com as equipes da unidade', async () => {
+    api({ 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: [{ id: 'e1', nome: 'Alfa', tipo: 'pronto', posicaoCiclo: 1, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true, padrao: true }] } }, GESTOR);
+    const router = abrir('/configuracoes?aba=equipes');
+    expect(await screen.findByRole('region', { name: 'Pronto' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/configuracoes-da-escala');
+    expect(router.state.location.search).toEqual({ aba: 'equipes' });
+    expect(screen.getByRole('tab', { name: 'Equipes' })).toHaveAttribute('aria-selected', 'true');
+    // 6.121: a 768 px sobra pouco ao lado do menu: os cartões encolhem com a coluna em vez de empurrar a página para o lado
+    expect(screen.getByRole('region', { name: 'Pronto' }).parentElement).toHaveClass('grid-cols-[minmax(0,1fr)]');
+  });
+
+  it('Configurações da escala não tem a aba Atividades, só as da escala (seis, com a Equipes e a Ajuda)', async () => {
     api();
     abrir('/configuracoes-da-escala');
     await screen.findByRole('tab', { name: 'Regras do processo' });
     expect(screen.queryByRole('tab', { name: 'Atividades' })).toBeNull();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
   });
 
   it('o endereço antigo com ?aba=atividades abre a primeira aba', async () => {

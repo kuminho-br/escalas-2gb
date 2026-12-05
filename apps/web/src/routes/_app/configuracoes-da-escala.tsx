@@ -6,11 +6,12 @@ import { useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscalas, marcarBlocosDoVoluntariado } from '@/api/escalas';
 import { consultaParametros, salvarParametro } from '@/api/configuracoes';
-import { ehGestorNaUnidade, podeMudarParametro } from '@/api/eu';
+import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarComum, podeMudarParametro } from '@/api/eu';
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { ColetaDoVoluntariado } from '@/componentes/configuracoes/ColetaDoVoluntariado';
+import { EquipesDaUnidade } from '@/componentes/configuracoes/EquipesDaUnidade';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
 import { TextosDeAjuda } from '@/componentes/configuracoes/TextosDeAjuda';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
@@ -39,6 +40,8 @@ function ConfiguracoesDaEscala() {
   const { eu } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const podeMudar = podeMudarParametro(eu);
+  // 6.121 (item 122): as equipes vieram das Configurações, com as mesmas regras: quem tem nível de acesso vê, quem gere é o gestor ou o administrador
+  const comNivel = !ehMilitarComum(eu);
   // o que a unidade de cima travou (6.98.2) fica só para leitura nesta unidade
   const travadoRegras = useTravadoPor(eu.unidade.id, 'regras') !== null;
   const travadoVoluntariado = useTravadoPor(eu.unidade.id, 'voluntariado') !== null;
@@ -57,7 +60,7 @@ function ConfiguracoesDaEscala() {
       }
     >
       <PainelComMenu
-        secoes={[{ valor: 'regras', nome: 'Regras do processo' }, { valor: 'voluntariado', nome: 'Voluntariado' }, { valor: 'modelos', nome: 'Modelos de guarnição' }, { valor: 'meta', nome: 'Meta de ativação' }, { valor: 'ajuda', nome: 'Ajuda' }]}
+        secoes={[{ valor: 'regras', nome: 'Regras do processo' }, ...(comNivel ? [{ valor: 'equipes', nome: 'Equipes' }] : []), { valor: 'voluntariado', nome: 'Voluntariado' }, { valor: 'modelos', nome: 'Modelos de guarnição' }, { valor: 'meta', nome: 'Meta de ativação' }, { valor: 'ajuda', nome: 'Ajuda' }]}
         valor={aba}
         rotulo="Seção das configurações da escala"
         aoEscolher={(v) => void navigate({ search: { aba: ABAS_DA_ESCALA.find((a) => a === v) }, replace: true })}
@@ -66,6 +69,11 @@ function ConfiguracoesDaEscala() {
           <div className="mb-3"><AvisoDeTrava assunto="regras" unidadeId={eu.unidade.id} /></div>
           <RegrasDoProcesso unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} podeMudar={podeMudar && !travadoRegras} />
         </TabsContent>
+        {comNivel && (
+          <TabsContent value="equipes">
+            <EquipesDaUnidade unidadeId={eu.unidade.id} podeGerir={ehGestorOuAdministrador(eu)} admin={ehAdministrador(eu)} />
+          </TabsContent>
+        )}
         <TabsContent value="voluntariado">
           {/* a coleta é do gestor NA unidade de trabalho (ou de uma acima dela): gestor só em outra unidade vê o estado e não muda */}
           <ColetaDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
@@ -180,7 +188,7 @@ function RegrasDoProcesso({ unidadeId, sigla, podeMudar }: { unidadeId: string; 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {/* o tamanho do ciclo do Pronto fica na aba Equipes das Configurações (6.98.1) */}
+          {/* o tamanho do ciclo do Pronto fica na aba Equipes das Configurações da escala (6.98.1; a aba veio para cá na 6.121) */}
           {data.filter((p) => p.chave !== 'CICLO_DO_PRONTO_EQUIPES').map((p) => (
             <TableRow key={p.chave}>
               <TableCell className="whitespace-normal">

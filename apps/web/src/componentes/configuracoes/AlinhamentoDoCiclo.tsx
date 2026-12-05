@@ -65,7 +65,7 @@ export function AlinhamentoDoCiclo({ unidadeId, podeMudar }: { unidadeId: string
           </div>
           <div className="grid gap-1">
             <Label htmlFor={idDoDia} className="text-apoio">{`Em que dia trabalha a equipe ${escolhida.nome}?`}</Label>
-            <Input id={idDoDia} type="date" value={dia} onChange={(e) => setDia(e.target.value)} className="w-44" />
+            <Input id={idDoDia} type="date" value={dia} onChange={(e) => setDia(e.target.value)} className="w-44 max-w-full" />
           </div>
           <Button type="submit" size="sm" disabled={salvando || !dia}>Marcar</Button>
         </form>
