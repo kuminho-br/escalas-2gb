@@ -163,7 +163,6 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         nome={o.nomeGuerra}
         servico={{ nome: o.servico.nome, cor: o.servico.cor }}
         matricula={o.matricula}
-        empilhada
         horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
         servicoSoSeAmplo
         aoClicar={aoClicar}
@@ -172,8 +171,8 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         dica={dica ?? dicaPadrao}
         // 6.106: o trecho que continua diz até que horas vai e de que dia vem, à vista
         nota={vem ? (<><span className="block">{`até ${hora(t.fim)}`}</span><span className="block">{textoDaVinda(vem)}</span></>) : undefined}
-        extra={o.acumulo ? <span className="shrink-0 text-apoio text-apagado">acumula</span> : undefined}
-        // 6.85 e 6.97: a permuta autorizada, na terceira linha da placa e em qualquer largura: o ⇄, quem saiu riscado e quem entrou
+        extra={o.acumulo ? 'acumula' : undefined}
+        // 6.85, 6.97 e 6.112: a permuta autorizada, numa linha da placa e em qualquer largura: o ⇄ e quem saiu, riscado
         permuta={o.permutaDe ? { deixou: `${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}` } : undefined}
         className="h-full w-full"
       />
