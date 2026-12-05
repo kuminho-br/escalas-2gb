@@ -8,7 +8,6 @@ Perguntas para levar aos escalantes. Ao responder, a resposta vai para o termo, 
 
 | Nº | Termo | Pergunta | Era |
 |---|---|---|---|
-| G1 | SB | Qual é o significado da sigla? | P1 |
 | G2 | PJES, JES | Qual é o significado das siglas? | P2 |
 | G3 | Escala ordinária e extraordinária | O sistema não usa os dois termos: usa o tipo do serviço (Ordinário, PJES, Diária). Os documentos oficiais usam? Se sim, o critério é o tipo do serviço? | P5 |
 | G4 | Afastamento | Os tipos do normativo (licenças, LTS, RTS; RN-52) entram todos no catálogo? Hoje todo afastamento tira o militar de qualquer serviço; vale assim para todos os tipos? | P10 |
@@ -29,5 +28,6 @@ As marcações da planilha antiga de permutas (PERMUTA, ENTROU, SÓ 1ºT, SÓ 2�
 ## Respondidas ou sem efeito no sistema novo
 
 - **Respondidas pelo catálogo:** P3 (a origem é da cota, RN-35), P4 (diárias, RN-04), P9 (CNH, RN-12), P12 (funções, RN-94), P14 (Saldo, RN-13), P15 e P23 (voluntariado por faixa, RN-105; o passado, RN-85), P17 (JES para não voluntário, RN-46), P19 (ordem de preenchimento, RN-13), P22 (Apoio Operacional Aquartelado, RN-96), P24 (hierarquia da CNH, fixa no código).
+- **Respondida pelo QOD:** G1 (SB é Seção de Bombeiros, pela aba de siglas do QOD; spec de estrutura e competências, 30/11/2026).
 - **Respondidas pelo sistema novo:** P6 (a escala é o agrupamento de serviços; as telas têm nomes próprios: Escala do mês, Grade geral), P8 (militar de outra unidade, RN-32), P16 (Configurações, com o painel geral e as da escala), P20 (a diária é o próprio serviço, RN-83; ver a D18), P27 (a prioridade da guarnição não é mais editável; a ordem é a da meta de ativação, RN-108).
 - **Sem efeito:** P18 e as divergências D1 a D17 eram entre o protótipo e o catálogo do claude.ai (abas, colunas, cartões de entrega); o sistema novo tem uma fonte só, o banco.
