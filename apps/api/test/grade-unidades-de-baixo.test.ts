@@ -28,7 +28,7 @@ const linhaDe = (g: GradeDoMes, nome: string): LinhaDaGrade => g.grupos.flatMap(
 const nomes = (g: GradeDoMes) => g.grupos.map((x) => [x.nome, x.linhas.map((l) => l.nomeGuerra)]);
 const blocos = (l: LinhaDaGrade, n: number) => (l.dias[dia(n)] ?? []).map((b) => `${b.servico.nome} ${b.letra}${b.deOutraUnidade ? ` (outra: ${b.deOutraUnidade.unidadeSigla})` : ''}`);
 
-/** A Grade sem os ids (que mudam a cada execução) e sem os campos que a 6.111 acrescentou: o que sobra é o que a tela mostrava antes. */
+/** A Grade sem os ids (que mudam a cada execução) e sem os campos que a 6.111 e a 6.121 acrescentaram: o que sobra é o que a tela mostrava antes. */
 async function comoAntes(u: string) {
   const g = await grade(u);
   const nomeDe = new Map<string, string>();
@@ -44,6 +44,7 @@ async function comoAntes(u: string) {
     const linha = l as Partial<LinhaDaGrade>;
     delete linha.unidadeId;
     delete linha.unidadeSigla;
+    delete linha.externo; // 6.121: a marca de externo
     l.dias = Object.fromEntries(Object.entries(l.dias).sort(([x], [y]) => x.localeCompare(y)));
     for (const lista of Object.values(l.dias)) {
       lista.sort((x, y) => x.inicio.localeCompare(y.inicio) || x.servico.nome.localeCompare(y.servico.nome));

@@ -53,8 +53,10 @@ export type LinhaDaGrade = {
   saldos?: SaldosDoMes;
   /** só nas linhas de fora da unidade (o alcance, "Externos" e a busca): os dias do mês em que ele não está lotado no alcance nem trazido para cá (6.96, 6.95); a célula abre, mas não aceita serviço novo */
   foraDoVinculo?: string[];
-  /** só nas linhas do grupo do alcance e de "Externos" (6.95): de onde ele é, "DA · ADM", "DA · Alfa" ou "DA · Sem equipe" (a lotação do dia 1 do mês ou a mais recente) */
+  /** só nas linhas do grupo do alcance e nas de externo (6.95, 6.121): de onde ele é, "DA · ADM", "DA · Alfa" ou "DA · Sem equipe" (a lotação do dia 1 do mês ou a mais recente) */
   origem?: string;
+  /** linha de militar externo (6.121): trazido ou escalado por uma unidade fora da lotação dele; no grupo "Externos" ou, agrupando por unidade com as subordinadas, no grupo de quem o trouxe */
+  externo?: true;
 };
 
 /**
