@@ -1,5 +1,5 @@
-import { mesPorExtenso, somarMeses, type Equipe, type Parametro } from 'contratos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { mesPorExtenso, somarMeses, type AncoraDoCiclo, type Equipe, type Parametro } from 'contratos';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -314,6 +314,63 @@ describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
     await abrirAba();
     expect(within(linha('Pronto', 'Pronto do GB')).queryByRole('button', { name: /Desligar/ })).toBeNull();
     expect(within(linha('ADM', 'ADM')).queryByRole('button', { name: /Desligar/ })).toBeNull();
+  });
+});
+
+// 6.111: a âncora do ciclo, "a equipe da posição P trabalha no dia D"
+describe('em que dia cada equipe trabalha (6.111)', () => {
+  const ROTA_ANCORA = 'GET /api/unidades/u-gb/ancora-do-ciclo';
+  const PUT_ANCORA = 'PUT /api/unidades/u-gb/ancora-do-ciclo';
+  const CICLO = [{ posicao: 1, nome: 'Alfa' }, { posicao: 2, nome: 'Bravo' }, { posicao: 3, nome: 'Charlie' }, { posicao: 4, nome: 'Delta' }];
+  const ancora = (extra: Partial<AncoraDoCiclo> = {}): AncoraDoCiclo => ({ propria: null, vale: null, cicloDiferente: false, equipes: CICLO, ...extra });
+  const painel = async () => within(await screen.findByRole('group', { name: 'Em que dia cada equipe trabalha' }));
+
+  it('diz de onde vem quando a de cima vale', async () => {
+    api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora({ vale: { posicao: 1, data: '2026-12-01', unidadeId: 'u-divop', unidade: 'DivOp', equipe: 'Alfa' } }) } });
+    await abrirAba();
+    expect((await painel()).getByText('Vem da DivOp: Alfa trabalha em 01/12/2026.')).toBeInTheDocument();
+  });
+
+  it('a própria diz que foi marcada nesta unidade; sem nenhuma, diz o que a pré-escala faz', async () => {
+    api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora({ propria: { posicao: 2, data: '2026-12-02' }, vale: { posicao: 2, data: '2026-12-02', unidadeId: 'u-gb', unidade: '2º GB', equipe: 'Bravo' } }) } });
+    await abrirAba();
+    expect((await painel()).getByText('Marcado nesta unidade: Bravo trabalha em 02/12/2026.')).toBeInTheDocument();
+  });
+
+  it('sem dia marcado, a pré-escala segue pelo mês anterior', async () => {
+    api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora() } });
+    await abrirAba();
+    expect((await painel()).getByText('Sem dia marcado: a pré-escala acha a equipe do dia 1 pelo mês anterior.')).toBeInTheDocument();
+  });
+
+  it('a seção com ciclo diferente pede a sua; o gestor escolhe a equipe, o dia e marca', async () => {
+    const f = api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora({ cicloDiferente: true }) }, [PUT_ANCORA]: { status: 200, corpo: ancora() } });
+    await abrirAba();
+    const p = await painel();
+    expect(p.getByText('Esta seção tem um ciclo diferente: marque em que dia uma equipe trabalha.')).toBeInTheDocument();
+    await userEvent.selectOptions(p.getByRole('combobox', { name: 'Equipe' }), 'Bravo');
+    const marcar = p.getByRole('button', { name: 'Marcar' });
+    expect(marcar).toBeDisabled();
+    fireEvent.change(p.getByLabelText('Em que dia trabalha a equipe Bravo?'), { target: { value: '2026-12-02' } });
+    await userEvent.click(marcar);
+    await waitFor(() => expect(corpoEnviado(f, PUT_ANCORA)).toEqual({ posicao: 2, data: '2026-12-02' }));
+    expect(await p.findByRole('status')).toHaveTextContent('Marcado: Bravo trabalha em 02/12/2026.');
+  });
+
+  it('o auxiliar vê e não marca; travado por cima, nem o gestor', async () => {
+    api(AUXILIAR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora() } });
+    await abrirAba();
+    expect((await painel()).queryByRole('button', { name: 'Marcar' })).toBeNull();
+  });
+
+  it('travado por uma unidade de cima, o gestor não marca', async () => {
+    api(GESTOR, PADRAO, {
+      [ROTA_ANCORA]: { status: 200, corpo: ancora() },
+      'GET /api/unidades/u-gb/travas': { status: 200, corpo: [{ assunto: 'equipes', travadoPor: { unidadeId: 'u-x', rotulo: 'DInter/1' }, travaPropria: false, podeTravar: true }] },
+    });
+    await abrirAba();
+    const p = await painel();
+    await waitFor(() => expect(p.queryByRole('button', { name: 'Marcar' })).toBeNull());
   });
 });
 

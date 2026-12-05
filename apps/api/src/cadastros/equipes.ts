@@ -1,7 +1,7 @@
 // O cadastro das equipes (6.64): as padrão são da corporação e as unidades as herdam, como os feriados (a unidade vê as da corporação, as das unidades acima e as suas).
 // O gestor cria (do tipo ADM ou Pronto), renomeia e exclui as da própria unidade; as herdadas, só quem as criou. As quatro primeiras do Pronto e a Externa são as padrão, criadas pela migração.
 // A equipe do Pronto herdada a unidade desliga só para si (6.98.1): `equipe_desligada` vale para ela e para as de baixo, a partir de um mês.
-import { EdicaoDeEquipe, MudancaDeLigamentoDaEquipe, mesParaData, mesPorExtenso, NovaEquipe, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
+import { EdicaoDeEquipe, MudancaDeLigamentoDaEquipe, mesParaData, mesPorExtenso, NovaAncora, NovaEquipe, type AncoraDoCiclo, type Equipe, type ResultadoDaExclusaoDeEquipe } from 'contratos';
 import { CICLO_MAX, conferirEquipeEJornada, normalizar } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, podeNoAssunto, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -9,10 +9,14 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
+import { equipesDoCiclo } from '../escala/pre-escala.ts';
+import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 export const MSG_NOME_REPETIDO = 'Já existe uma equipe com esse nome.';
+export const MSG_SEM_EQUIPE_NA_POSICAO = 'Não há equipe nesta posição do ciclo.';
 export const MSG_USADA_E_DESATIVADA = 'A equipe já foi usada; ela foi desativada em vez de apagada.';
 const MSG_PADRAO = 'As equipes padrão da corporação não se excluem: só se renomeiam.';
 export const MSG_SEM_POSICAO = 'Já há 8 equipes no ciclo do Pronto.';
@@ -91,10 +95,26 @@ async function nomeJaExiste(c: Consulta, unidadeId: string, nome: string, exceto
   return rows.some((r) => r.id !== exceto && normalizar(r.nome) === chave);
 }
 
+/** A âncora do ciclo como a tela das equipes a mostra, no mês atual (6.111). */
+async function ancoraDaUnidade(c: Consulta, unidadeId: string): Promise<AncoraDoCiclo> {
+  const hoje = hojeRecife();
+  const mes = hoje.slice(0, 7);
+  const propria = (
+    await c.query<{ posicao: number; data: string }>("select posicao, to_char(data, 'YYYY-MM-DD') as data from ancora_do_ciclo where unidade_id = $1 order by ordem desc limit 1", [unidadeId])
+  ).rows[0] ?? null;
+  const { equipes } = await equipesDoCiclo(c, unidadeId, mes);
+  const a = await ancoraQueVale(c, unidadeId, mes);
+  const vale =
+    a && 'posicao' in a
+      ? { posicao: a.posicao, data: a.data, unidadeId: a.deUnidade, unidade: (await rotuloDaLotacao(c, [a.deUnidade], hoje)).get(a.deUnidade) ?? '', equipe: equipes.find((e) => e.ordem === a.posicao)?.nome ?? '' }
+      : null;
+  return { propria, vale, cicloDiferente: !!a && 'cicloDiferente' in a, equipes: equipes.map((e) => ({ posicao: e.ordem, nome: e.nome })) };
+}
+
 export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/unidades/:u/equipes', '/unidades/:u/equipes/*', '/equipes/*']) r.use(caminho, sessao);
+  for (const caminho of ['/unidades/:u/equipes', '/unidades/:u/equipes/*', '/unidades/:u/ancora-do-ciclo', '/equipes/*']) r.use(caminho, sessao);
 
   /** A equipe e a unidade que a criou, para conferir quem pode mexer: 404 se não existe, 403 com a frase fixa se a equipe é de outra unidade. */
   async function daEquipe(c: Ctx, id: string): Promise<{ resposta: Response } | { unidadeId: string }> {
@@ -109,16 +129,43 @@ export function rotasEquipes(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     return { unidadeId };
   }
 
+  /** null se pode ler as equipes da unidade: a soma (6.93.1), quem cuida do Pecúlio ou das Escalas dela também lê (a ficha e o lote escolhem a equipe da lotação). */
+  async function exigirLeituraDasEquipes(c: Ctx, u: string): Promise<Response | null> {
+    const negado = await exigirPapel(c, u, CADASTRO);
+    if (!negado) return null;
+    const hoje = hojeRecife();
+    const pode = (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'peculio', { unidadeId: u }, hoje)) || (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'escalas', { unidadeId: u }, hoje));
+    return pode ? null : negado;
+  }
+
   r.get('/unidades/:u/equipes', async (c) => {
     const u = c.req.param('u');
-    const negado = await exigirPapel(c, u, CADASTRO);
-    // a soma (6.93.1): quem cuida do Pecúlio ou das Escalas da unidade também lê as equipes dela (a ficha e o lote escolhem a equipe da lotação)
-    if (negado) {
-      const hoje = hojeRecife();
-      const pode = (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'peculio', { unidadeId: u }, hoje)) || (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'escalas', { unidadeId: u }, hoje));
-      if (!pode) return negado;
-    }
-    return c.json(await equipesVisiveis(dep.banco, c.req.param('u')));
+    const negado = await exigirLeituraDasEquipes(c, u);
+    if (negado) return negado;
+    return c.json(await equipesVisiveis(dep.banco, u));
+  });
+
+  /** A âncora do ciclo (6.111): quem lê as equipes lê; só o gestor marca, e não sob a trava de equipes de uma unidade de cima. */
+  r.get('/unidades/:u/ancora-do-ciclo', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDasEquipes(c, u);
+    if (negado) return negado;
+    return c.json(await ancoraDaUnidade(dep.banco, u));
+  });
+
+  r.put('/unidades/:u/ancora-do-ciclo', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirPapel(c, u, GESTAO);
+    if (negado) return negado;
+    const travado = await exigirSemTrava(c, u, 'equipes');
+    if (travado) return travado;
+    const corpo = await lerCorpo(c, NovaAncora);
+    if (!corpo.ok) return corpo.resposta;
+    const { posicao, data } = corpo.dados;
+    const { equipes } = await equipesDoCiclo(dep.banco, u, data.slice(0, 7));
+    if (!equipes.some((e) => e.ordem === posicao)) return c.json({ erro: MSG_SEM_EQUIPE_NA_POSICAO, campos: { posicao: MSG_SEM_EQUIPE_NA_POSICAO } }, 400);
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('insert into ancora_do_ciclo (unidade_id, posicao, data, definida_por) values ($1, $2, $3::date, $4)', [u, posicao, data, c.get('usuarioId')]));
+    return c.json(await ancoraDaUnidade(dep.banco, u));
   });
 
   r.post('/unidades/:u/equipes', async (c) => {

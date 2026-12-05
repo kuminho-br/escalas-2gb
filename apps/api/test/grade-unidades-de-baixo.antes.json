@@ -1,0 +1,1042 @@
+{
+ "1ª SB": {
+  "mes": "2026-12",
+  "dias": [
+   {
+    "data": "2026-12-01",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-02",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-03",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-04",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-05",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-06",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-07",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-08",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-09",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-10",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-11",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-12",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-13",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-14",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-15",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-16",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-17",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-18",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-19",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-20",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-21",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-22",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-23",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-24",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-25",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-26",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-27",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-28",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-29",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-30",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-31",
+    "diaDaSemana": 4,
+    "feriado": null
+   }
+  ],
+  "grupos": [
+   {
+    "chave": "equipe Alfa",
+    "nome": "Alfa",
+    "linhas": [
+     {
+      "militarId": "ABEL",
+      "posto": "SD",
+      "nomeGuerra": "ABEL",
+      "matricula": "101302-2",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-03": [
+        {
+         "alocacaoId": "alocação ABEL 03 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00"
+        }
+       ],
+       "2026-12-12": [
+        {
+         "alocacaoId": "alocação ABEL 12 Pronto em 2ª SB",
+         "servico": {
+          "id": "serviço Pronto de 2ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "2ª SB"
+         }
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 720
+     },
+     {
+      "militarId": "TRANSF",
+      "posto": "SD",
+      "nomeGuerra": "TRANSF",
+      "matricula": "101305-5",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-02": [
+        {
+         "alocacaoId": "alocação TRANSF 02 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00"
+        }
+       ],
+       "2026-12-20": [
+        {
+         "alocacaoId": "alocação TRANSF 20 Pronto em 2ª SB",
+         "servico": {
+          "id": "serviço Pronto de 2ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "2ª SB"
+         }
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0
+     }
+    ]
+   },
+   {
+    "chave": "equipe Bravo",
+    "nome": "Bravo",
+    "linhas": [
+     {
+      "militarId": "BRUNO",
+      "posto": "CB",
+      "nomeGuerra": "BRUNO",
+      "matricula": "101303-3",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-03": [
+        {
+         "alocacaoId": "alocação BRUNO 03 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "B",
+         "inicio": "20:00",
+         "fim": "08:00"
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [
+       {
+        "tipo": "Férias",
+        "inicio": "2026-12-14",
+        "fim": "2026-12-16",
+        "inicioReal": "2026-12-14",
+        "fimReal": "2026-12-16"
+       }
+      ],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0
+     }
+    ]
+   },
+   {
+    "chave": "adm",
+    "nome": "ADM",
+    "linhas": [
+     {
+      "militarId": "CAIO",
+      "posto": "SD",
+      "nomeGuerra": "CAIO",
+      "matricula": "101304-4",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "adm",
+      "saldos": {
+       "feitos": 0,
+       "total": 6
+      },
+      "dias": {
+       "2026-12-10": [
+        {
+         "alocacaoId": "alocação CAIO 10 JES em 1ª SB",
+         "servico": {
+          "id": "serviço JES de 1ª SB",
+          "nome": "JES",
+          "cor": "#2F8F5B",
+          "tipo": "pjes"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00"
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 1,
+      "diarias": 0,
+      "horasTiradas": 720,
+      "horasPedidas": 0
+     }
+    ]
+   },
+   {
+    "chave": "alcance:unidade 2ª SB em 2º GB",
+    "nome": "Efetivo da 2ª SB",
+    "linhas": [
+     {
+      "militarId": "DAVI",
+      "posto": "SD",
+      "nomeGuerra": "DAVI",
+      "matricula": "101306-6",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-05": [
+        {
+         "alocacaoId": "alocação DAVI 05 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00"
+        }
+       ],
+       "2026-12-07": [
+        {
+         "alocacaoId": "alocação DAVI 07 Pronto em 2ª SB",
+         "servico": {
+          "id": "serviço Pronto de 2ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "2ª SB"
+         }
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0,
+      "origem": "2ª SB · Alfa"
+     }
+    ]
+   },
+   {
+    "chave": "outras",
+    "nome": "Externos",
+    "linhas": [
+     {
+      "militarId": "IVO",
+      "posto": "SD",
+      "nomeGuerra": "IVO",
+      "matricula": "101307-7",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "adm",
+      "saldos": {
+       "feitos": 0,
+       "total": 6
+      },
+      "dias": {
+       "2026-12-04": [
+        {
+         "alocacaoId": "alocação IVO 04 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00"
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0,
+      "foraDoVinculo": [
+       "2026-12-01",
+       "2026-12-02",
+       "2026-12-03",
+       "2026-12-04",
+       "2026-12-05",
+       "2026-12-06",
+       "2026-12-07",
+       "2026-12-08",
+       "2026-12-09",
+       "2026-12-10",
+       "2026-12-11",
+       "2026-12-12",
+       "2026-12-13",
+       "2026-12-14",
+       "2026-12-15",
+       "2026-12-16",
+       "2026-12-17",
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20",
+       "2026-12-21",
+       "2026-12-22",
+       "2026-12-23",
+       "2026-12-24",
+       "2026-12-25",
+       "2026-12-26",
+       "2026-12-27",
+       "2026-12-28",
+       "2026-12-29",
+       "2026-12-30",
+       "2026-12-31"
+      ],
+      "origem": "DA · ADM"
+     }
+    ]
+   }
+  ]
+ },
+ "gb": {
+  "mes": "2026-12",
+  "dias": [
+   {
+    "data": "2026-12-01",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-02",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-03",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-04",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-05",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-06",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-07",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-08",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-09",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-10",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-11",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-12",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-13",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-14",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-15",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-16",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-17",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-18",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-19",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-20",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-21",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-22",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-23",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-24",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-25",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-26",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-27",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-28",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-29",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-30",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-31",
+    "diaDaSemana": 4,
+    "feriado": null
+   }
+  ],
+  "grupos": [
+   {
+    "chave": "adm",
+    "nome": "ADM",
+    "linhas": [
+     {
+      "militarId": "JONAS",
+      "posto": "SD",
+      "nomeGuerra": "JONAS",
+      "matricula": "101301-1",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "adm",
+      "saldos": {
+       "feitos": 0,
+       "total": 6
+      },
+      "dias": {},
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0
+     }
+    ]
+   },
+   {
+    "chave": "alcance:unidade 2ª SB em 2º GB",
+    "nome": "Efetivo da 2ª SB",
+    "linhas": [
+     {
+      "militarId": "TRANSF",
+      "posto": "SD",
+      "nomeGuerra": "TRANSF",
+      "matricula": "101305-5",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-02": [
+        {
+         "alocacaoId": "alocação TRANSF 02 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "1ª SB"
+         }
+        }
+       ],
+       "2026-12-20": [
+        {
+         "alocacaoId": "alocação TRANSF 20 Pronto em 2ª SB",
+         "servico": {
+          "id": "serviço Pronto de 2ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "2ª SB"
+         }
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0,
+      "foraDoVinculo": [
+       "2026-12-01",
+       "2026-12-02",
+       "2026-12-03",
+       "2026-12-04",
+       "2026-12-05",
+       "2026-12-06",
+       "2026-12-07",
+       "2026-12-08",
+       "2026-12-09",
+       "2026-12-10",
+       "2026-12-11",
+       "2026-12-12",
+       "2026-12-13",
+       "2026-12-14"
+      ],
+      "origem": "2ª SB · Alfa"
+     },
+     {
+      "militarId": "DAVI",
+      "posto": "SD",
+      "nomeGuerra": "DAVI",
+      "matricula": "101306-6",
+      "motorista": false,
+      "cnh": null,
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-05": [
+        {
+         "alocacaoId": "alocação DAVI 05 Pronto em 1ª SB",
+         "servico": {
+          "id": "serviço Pronto de 1ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "1ª SB"
+         }
+        }
+       ],
+       "2026-12-07": [
+        {
+         "alocacaoId": "alocação DAVI 07 Pronto em 2ª SB",
+         "servico": {
+          "id": "serviço Pronto de 2ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "2ª SB"
+         }
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 0,
+      "horasTiradas": 0,
+      "horasPedidas": 0,
+      "origem": "2ª SB · Alfa"
+     }
+    ]
+   }
+  ]
+ },
+ "DivOp": {
+  "mes": "2026-12",
+  "dias": [
+   {
+    "data": "2026-12-01",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-02",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-03",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-04",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-05",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-06",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-07",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-08",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-09",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-10",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-11",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-12",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-13",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-14",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-15",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-16",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-17",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-18",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-19",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-20",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-21",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-22",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-23",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-24",
+    "diaDaSemana": 4,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-25",
+    "diaDaSemana": 5,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-26",
+    "diaDaSemana": 6,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-27",
+    "diaDaSemana": 0,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-28",
+    "diaDaSemana": 1,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-29",
+    "diaDaSemana": 2,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-30",
+    "diaDaSemana": 3,
+    "feriado": null
+   },
+   {
+    "data": "2026-12-31",
+    "diaDaSemana": 4,
+    "feriado": null
+   }
+  ],
+  "grupos": [
+   {
+    "chave": "outras",
+    "nome": "Externos",
+    "linhas": [
+     {
+      "militarId": "ERICK",
+      "posto": "SD",
+      "nomeGuerra": "ERICK",
+      "matricula": "101308-8",
+      "motorista": true,
+      "cnh": [
+       "D"
+      ],
+      "jornada": "pronto",
+      "dias": {
+       "2026-12-03": [
+        {
+         "alocacaoId": "alocação ERICK 03 Pronto em 3ª SB",
+         "servico": {
+          "id": "serviço Pronto de 3ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "3ª SB"
+         }
+        }
+       ],
+       "2026-12-15": [
+        {
+         "alocacaoId": "alocação ERICK 15 Operação em DivOp",
+         "servico": {
+          "id": "serviço Operação de DivOp",
+          "nome": "Operação",
+          "cor": "#2F8F5B",
+          "tipo": "diaria"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00"
+        }
+       ],
+       "2026-12-20": [
+        {
+         "alocacaoId": "alocação ERICK 20 Pronto em 4ª SB",
+         "servico": {
+          "id": "serviço Pronto de 4ª SB",
+          "nome": "Pronto",
+          "cor": "#2F8F5B",
+          "tipo": "ordinario"
+         },
+         "letra": "A",
+         "inicio": "08:00",
+         "fim": "20:00",
+         "deOutraUnidade": {
+          "unidadeSigla": "4ª SB"
+         }
+        }
+       ]
+      },
+      "choques": [],
+      "paresDeChoque": [],
+      "afastamentos": [],
+      "pjes": 0,
+      "diarias": 1,
+      "horasTiradas": 720,
+      "horasPedidas": 0,
+      "origem": "3ª SB · Alfa"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -66,7 +66,7 @@ describe('a busca da Grade', () => {
     expect(outros).toEqual([]);
     expect(zulu).toMatchObject({ militarId: militar.ZÚLU, nomeGuerra: 'ZÚLU' });
     expect(zulu!.foraDoVinculo).toEqual(dezembro);
-    expect(zulu!.dias[`${MES}-07`]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB' });
+    expect(zulu!.dias[`${MES}-07`]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB', emRascunho: true });
   });
 
   it('não acha quem já está na Grade; acha quem só teve lotação aqui antes; o oficial não entra', async () => {

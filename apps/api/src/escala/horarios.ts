@@ -53,6 +53,8 @@ export type AlocacaoDaJanela = {
   servicoNome: string; donaSigla: string; escalaId: string | null; escala: string; distribuicao: string; unidadeId: string; unidadeSigla: string;
   /** a Grade desenha o serviço de outra unidade (6.96): o serviço e a cor dele */
   servicoId: string; cor: string;
+  /** 6.111: a escala dele, no mês e na unidade dele, não está publicada (rascunho ou prévia); sem escala, nunca */
+  emRascunho: boolean;
   /** a vaga em que ele está (6.40: quem a pré-escala pôs no turno está sem guarnição) e o turno */
   guarnicaoId: string | null; turnoId: string;
 };
@@ -62,17 +64,19 @@ export async function alocacoesDaJanela(c: Consulta, ids: string[], de: string, 
   if (!ids.length) return [];
   const { rows } = await c.query<{
     id: string; militar_id: string; data: string; nome: string; sigla: string; outra: boolean; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean;
-    escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string; dona: string;
+    escala_id: string | null; escala: string; distribuicao: string; unidade_id: string; guarnicao_id: string | null; turno_id: string; servico_id: string; cor: string; dona: string; em_rascunho: boolean;
   }>(
     `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, s.nome, un.sigla, s.id as servico_id, s.cor, a.unidade_id <> $4 as outra, s.tipo, s.tira_do_expediente as tira, t.letra,
-            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, a.guarnicao_id, a.turno_id, d.sigla as dona
+            to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, e.id as escala_id, coalesce(e.nome, '') as escala, coalesce(e.distribuicao, '') as distribuicao, a.unidade_id, a.guarnicao_id, a.turno_id, d.sigla as dona,
+            (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
        from alocacao a join servico s on s.id = a.servico_id join unidade d on d.id = s.unidade_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
+       left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
       where a.militar_id = any($1::uuid[]) and a.data between $2::date and $3::date`,
     [ids, de, ate, unidadeId],
   );
   return rows.map((r) => ({
     id: r.id, militarId: r.militar_id, data: r.data, servico: r.outra ? `${r.nome} (${r.sigla})` : r.nome, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, tira: r.tira, outra: r.outra,
-    servicoNome: r.nome, donaSigla: r.dona, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor,
+    servicoNome: r.nome, donaSigla: r.dona, emRascunho: r.em_rascunho, escalaId: r.escala_id, escala: r.escala, distribuicao: r.distribuicao, unidadeId: r.unidade_id, unidadeSigla: r.sigla, guarnicaoId: r.guarnicao_id, turnoId: r.turno_id, servicoId: r.servico_id, cor: r.cor,
   }));
 }
 

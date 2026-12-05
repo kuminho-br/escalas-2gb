@@ -23,7 +23,7 @@ const bloco = (servico: typeof PRONTO | typeof JES | typeof EXPEDIENTE, letra: s
 });
 const EXPEDIENTE = { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' as const };
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const GRADE: GradeDoMes = {
   mes: MES,
@@ -34,12 +34,12 @@ const GRADE: GradeDoMes = {
       linhas: [
         linha('CABO', {
           dias: { [dia(2)]: [bloco(PRONTO, 'A')], [dia(31)]: [bloco(PRONTO, 'B', '20:00', '08:00')] },
-          choques: [dia(31)], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 4, diarias: 0, horasTiradas: 24 * 60, horasPedidas: 60 * 60,
+          choques: [dia(31)], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 4, diarias: 0, horasTiradas: 24 * 60, horasPedidas: 60 * 60,
         }),
-        linha('SD1', { dias: { [dia(5)]: [bloco(PRONTO, 'A'), bloco(JES, 'A', '20:00', '23:00')] }, motorista: false, cnh: null, pjes: 8, diarias: 2, horasTiradas: 90, horasPedidas: 180 }),
+        linha('SD1', { dias: { [dia(5)]: [bloco(PRONTO, 'A'), bloco(JES, 'A', '20:00', '23:00')] }, motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 8, diarias: 2, horasTiradas: 90, horasPedidas: 180 }),
       ],
     },
-    { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', { dias: { [dia(8)]: [bloco(JES, 'A')] }, motorista: false, cnh: null, pjes: 2, diarias: 1 })] },
+    { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', { dias: { [dia(8)]: [bloco(JES, 'A')] }, motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 2, diarias: 1 })] },
     { chave: 'adm', nome: 'Adm', linhas: [linha('ADM', { jornada: 'adm', dias: { [dia(2)]: [bloco(EXPEDIENTE, 'A', '08:00', '16:00')] } })] },
   ],
 };
@@ -275,7 +275,7 @@ describe('grade geral: a tabela', () => {
 
   it('uma grade sem linhas ou sem colunas não quebra com uma célula escolhida (Review Focus 5)', () => {
     const escolhida = { militarId: 'm-CABO', dia: dia(2) };
-    const maximos = { motorista: false, cnh: null, pjes: 0, diarias: 0 };
+    const maximos = { motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0 };
     const semLinhas = render(<TabelaDaGrade grade={{ ...GRADE, grupos: [] }} grupos={[]} maximos={maximos} escolhida={escolhida} aoEscolher={() => {}} aoAbrirFicha={() => {}} recolhidas={new Set()} aoAlternar={() => {}} />);
     expect(semLinhas.container.querySelector('[data-linha-marcada]')).toBeNull();
     // o dia escolhido não está nas colunas (a grade do mês não tem nenhum dia): nada é marcado e nada quebra

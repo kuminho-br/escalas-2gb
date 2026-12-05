@@ -15,7 +15,7 @@ const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const };
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A'): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null });
 const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
-  militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
 const gradeCom = (a: LinhaDaGrade['dias'] = {}, b: LinhaDaGrade['dias'] = {}): GradeDoMes => ({ mes: MES, dias: DIAS, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [linha('ANDRADE', a), linha('BRAVO', b), linha('CORDEIRO')] }] });
 const ESCALAS: LinhaEscala[] = [{ id: 'e-1', nome: 'Ordinário', ativa: true, servicos: ['JES', 'Pronto'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' }];

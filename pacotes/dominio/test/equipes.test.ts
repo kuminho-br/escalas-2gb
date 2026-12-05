@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CICLO_EQUIPES } from '../src/pre-escala.ts';
-import { conferirEquipeEJornada, rotuloDoCiclo, TIPOS_DE_EQUIPE } from '../src/equipes.ts';
+import { conferirEquipeEJornada, equipeNoDia, rotuloDoCiclo, TIPOS_DE_EQUIPE } from '../src/equipes.ts';
 
 describe('equipes como cadastro (6.64)', () => {
   it('os tipos são três e fixos no código: cada um tem comportamento no motor', () => {
@@ -35,5 +35,18 @@ describe('equipes como cadastro (6.64)', () => {
     expect(rotuloDoCiclo(8)).toBe('HOTEL');
     expect(() => rotuloDoCiclo(5, 4)).toThrow();
     expect(rotuloDoCiclo(4, 4)).toBe('DELTA');
+  });
+});
+
+// 6.111: a âncora do ciclo ("a equipe da posição P trabalha no dia D"); as outras seguem o ciclo, um dia cada
+describe('equipeNoDia (6.111)', () => {
+  const ancora = { posicao: 1, data: '2026-12-01' };
+  it('conta por dias corridos a partir da âncora, para a frente e para trás', () => {
+    expect(['2026-12-01', '2026-12-02', '2026-12-05', '2026-11-30', '2026-11-27'].map((d) => equipeNoDia(ancora, d, 4))).toEqual([1, 2, 1, 4, 1]);
+  });
+  it('a âncora no meio do mês anterior dá a equipe certa no dia 1 (Review Focus 4)', () => {
+    expect(equipeNoDia({ posicao: 2, data: '2026-11-20' }, '2026-12-01', 4)).toBe(1);
+    expect(equipeNoDia({ posicao: 2, data: '2027-01-10' }, '2026-12-01', 4)).toBe(2);
+    expect(equipeNoDia({ posicao: 3, data: '2026-11-30' }, '2026-12-01', 3)).toBe(1);
   });
 });

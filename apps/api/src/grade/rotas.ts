@@ -1,7 +1,7 @@
 // Rotas da Grade geral: o mês de todo o efetivo da seção.
 import { Data, Id, Mes } from 'contratos';
-import { Hono } from 'hono';
-import { CADASTRO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
+import { Hono, type Context } from 'hono';
+import { CADASTRO, exigirPapel, exigirSessao, temPapel, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
@@ -12,6 +12,12 @@ import { montarGradeDoMes } from './grade.ts';
 
 export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
+  /** 6.111: o `?daGrade=` do painel só vale se é uma unidade acima de `u` e a pessoa tem nível de acesso nela; senão é como se não viesse. */
+  async function gradeDeCima(c: Context<AmbienteApi>, u: string, pedida: string | undefined): Promise<string | undefined> {
+    if (!pedida || pedida === u || !Id.safeParse(pedida).success) return undefined;
+    const acima = (await dep.banco.query('select 1 from unidade d join unidade x on x.id = $2 where d.id = $1 and d.caminho @> x.caminho', [pedida, u])).rows.length > 0;
+    return acima && (await temPapel(dep.banco, c.get('usuarioId'), pedida, CADASTRO, hojeRecife())) ? pedida : undefined;
+  }
   r.use('/unidades/:u/grade/*', exigirSessao(dep.banco, dep.auth));
 
   r.get('/unidades/:u/grade/:mes', async (c) => {
@@ -20,7 +26,8 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     if (negado) return negado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    return c.json(await montarGradeDoMes(dep.banco, u, mes));
+    // 6.111: "Unidades de baixo", agrupadas por unidade (o padrão) ou por equipe
+    return c.json(await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade' }));
   });
 
   /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.95): só para ler. */
@@ -44,7 +51,7 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     if (!Data.safeParse(data).success) return c.json({ erro: 'Data inválida: use o formato aaaa-mm-dd.' }, 400);
     if (data.slice(0, 7) !== mes) return c.json({ erro: 'A data precisa ser do mês da grade.' }, 400);
     const militarId = c.req.param('militarId');
-    const painel = Id.safeParse(militarId).success ? await montarPainelDoDia(dep.banco, u, militarId, data) : null;
+    const painel = Id.safeParse(militarId).success ? await montarPainelDoDia(dep.banco, u, militarId, data, await gradeDeCima(c, u, c.req.query('daGrade'))) : null;
     if (!painel) return c.json({ erro: 'Militar não encontrado nesta seção.' }, 404);
     return c.json(painel);
   });

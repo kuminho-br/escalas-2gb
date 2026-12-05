@@ -21,11 +21,11 @@ import { Espera } from '@/componentes/resposta/Espera';
  * O painel do dia de um militar na Grade geral: como ele está naquele dia (afastamento, horários marcados, serviços, choques) e o que dá para
  * fazer: adicionar um serviço onde ele pode entrar e remover. No computador fica ao lado da grade; no celular ocupa a tela.
  */
-export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }: { unidadeId: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
+export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoPermutar }: { /** a unidade da linha: é nela que o militar é escalado */ unidadeId: string; /** a unidade da Grade, quando a linha é de uma de baixo (6.111) */ daGrade?: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
   const queryClient = useQueryClient();
   // numa unidade só de consulta o painel mostra o dia e nada mais: sem trocar, remover nem adicionar
   const soConsulta = useSoConsulta();
-  const painel = useQuery(consultaPainelDoDia(unidadeId, data.slice(0, 7), militarId, data));
+  const painel = useQuery(consultaPainelDoDia(unidadeId, data.slice(0, 7), militarId, data, daGrade));
   const [adicionando, setAdicionando] = useState(false);
   const [trocando, setTrocando] = useState<{ alocacaoId: string; acumulaCom: string[] } | null>(null);
   const raiz = useRef<HTMLElement>(null);
@@ -144,7 +144,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                         )}
                       </div>
                       {s.deOutraUnidade ? (
-                        <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>
+                        <p className="text-sm font-medium text-apagado">{`Escalado em outra unidade (${s.deOutraUnidade.unidadeSigla})${s.deOutraUnidade.emRascunho ? ', em rascunho' : ''}`}</p>
                       ) : (
                         <p className="text-sm">{s.escalaId === null ? 'Sem escala' : `${s.escala} · ${s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}`}</p>
                       )}

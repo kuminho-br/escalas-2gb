@@ -18,7 +18,7 @@ let n = 0;
 const bloco = (s: keyof typeof SERVICO, extra: Partial<BlocoDaGrade> = {}): BlocoDaGrade => ({ alocacaoId: `a${++n}`, servico: SERVICO[s], letra: 'A', inicio: '08:00', fim: '20:00', ...extra });
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
   militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [],
-  motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const gradeDe = (mes: string): GradeDoMes => ({
   mes,
@@ -27,7 +27,7 @@ const gradeDe = (mes: string): GradeDoMes => ({
     {
       chave: 'eq', nome: 'Alfa', linhas: [
         linha('CABO', { dias: { [dia(mes, 3)]: [bloco('pronto', { permuta: { id: 'p1', numero: '1/2026' } })] }, choques: [dia(mes, 3)], paresDeChoque: [{ de: dia(mes, 3), ate: dia(mes, 3) }] }),
-        linha('BRAGA', { dias: { [dia(mes, 3)]: [bloco('saldo'), bloco('pronto', { deOutraUnidade: { unidadeSigla: '2ª SB' } })] } }),
+        linha('BRAGA', { dias: { [dia(mes, 3)]: [bloco('saldo'), bloco('pronto', { deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } })] } }),
         linha('FOLGA', { afastamentos: [{ tipo: 'Férias', inicio: dia(mes, 2), fim: dia(mes, 4), inicioReal: dia(mes, 2), fimReal: dia(mes, 4) }] }),
       ],
     },

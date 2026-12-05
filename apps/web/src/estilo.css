@@ -704,6 +704,19 @@
   background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 22%, transparent) 0 2px, transparent 2px 6px);
   pointer-events: none;
 }
+/* 6.111: a escala de lá ainda não foi publicada: um ponto na cor de pendência no canto (o contorno do quadradinho já é tracejado) */
+.de-outra-unidade.em-rascunho::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-pendencia);
+  box-shadow: 0 0 0 1.5px var(--color-superficie);
+  pointer-events: none;
+}
 .escolha-sai {
   box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho);
 }

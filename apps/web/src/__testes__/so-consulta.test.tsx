@@ -43,7 +43,7 @@ const GRADE: GradeDoMes = {
   grupos: [{
     chave: 'eq-alfa', nome: 'Alfa',
     linhas: [{
-      militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+      militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
       dias: { [dia(10)]: [{ alocacaoId: 'a1', servico: { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00' }] },
     }],
   }],

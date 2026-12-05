@@ -20,16 +20,17 @@ const TIPOS: TipoDeServico[] = ['ordinario', 'pjes', 'diaria'];
 export function passaNoFiltro(b: BlocoDaGrade, filtro: FiltroDaLegenda | null): boolean {
   if (!filtro) return true;
   if (b.deOutraUnidade || filtro.tipo === 'afastado') return false;
-  return filtro.tipo === 'permuta' ? !!b.permuta : b.servico.id === filtro.servicoId;
+  // o serviço é o nome: com as unidades de baixo (6.111), cada seção pode ter o seu "Pronto"
+  return filtro.tipo === 'permuta' ? !!b.permuta : b.servico.nome === filtro.nome;
 }
 
-/** Os serviços que aparecem nos grupos, em ordem de nome (os da legenda). O de outra unidade não entra: a marca dele é uma só. */
+/** Os serviços que aparecem nos grupos, um por nome, em ordem de nome (os da legenda). O de outra unidade não entra: a marca dele é uma só. */
 export function servicosDosGrupos(grupos: GrupoDaGrade[]): { id: string; nome: string; cor: string }[] {
-  const porId = new Map<string, { id: string; nome: string; cor: string }>();
+  const porNome = new Map<string, { id: string; nome: string; cor: string }>();
   for (const b of grupos.flatMap((g) => g.linhas.flatMap((l) => Object.values(l.dias).flat()))) {
-    if (!b.deOutraUnidade && !porId.has(b.servico.id)) porId.set(b.servico.id, { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor });
+    if (!b.deOutraUnidade && !porNome.has(b.servico.nome)) porNome.set(b.servico.nome, { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor });
   }
-  return [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return [...porNome.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /** O nome do item da legenda que filtra. */
@@ -44,7 +45,7 @@ const afastadoNoDia = (l: LinhaDaGrade, data: string) => l.afastamentos.some((a)
 export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: FiltroDaLegenda | null): ResumoDoDia {
   const escalados = new Set<string>();
   const afastados = new Set<string>();
-  const porTipo = new Map<TipoDeServico, { militares: Set<string>; servicos: Map<string, { nome: string; cor: string; militares: Set<string> }> }>();
+  const porTipo = new Map<TipoDeServico, { militares: Set<string>; servicos: Map<string, { id: string; nome: string; cor: string; militares: Set<string> }> }>();
   const motoristas: ResumoDoDia['motoristas'] = [];
   for (const l of grupos.flatMap((g) => g.linhas)) {
     const afastado = afastadoNoDia(l, data);
@@ -55,8 +56,8 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
       const tipo = porTipo.get(b.servico.tipo) ?? { militares: new Set<string>(), servicos: new Map() };
       porTipo.set(b.servico.tipo, tipo);
       tipo.militares.add(l.militarId);
-      const servico = tipo.servicos.get(b.servico.id) ?? { nome: b.servico.nome, cor: b.servico.cor, militares: new Set<string>() };
-      tipo.servicos.set(b.servico.id, servico);
+      const servico = tipo.servicos.get(b.servico.nome) ?? { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor, militares: new Set<string>() };
+      tipo.servicos.set(b.servico.nome, servico);
       servico.militares.add(l.militarId);
       if (l.motorista && !afastado) motoristas.push({ nome: `${l.posto} ${l.nomeGuerra}`, cnh: (l.cnh ?? []).join(', '), servico: `${b.servico.nome} ${b.letra}`, inicio: b.inicio });
     }
@@ -66,7 +67,7 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
     porTipo: TIPOS.flatMap((tipo) => {
       const t = porTipo.get(tipo);
       if (!t) return [];
-      const servicos = [...t.servicos].map(([id, s]) => ({ id, nome: s.nome, cor: s.cor, total: s.militares.size })).sort((x, y) => x.nome.localeCompare(y.nome));
+      const servicos = [...t.servicos.values()].map((s) => ({ id: s.id, nome: s.nome, cor: s.cor, total: s.militares.size })).sort((x, y) => x.nome.localeCompare(y.nome));
       return [{ tipo, total: t.militares.size, servicos }];
     }),
     motoristas: motoristas.sort((x, y) => x.inicio.localeCompare(y.inicio)),
