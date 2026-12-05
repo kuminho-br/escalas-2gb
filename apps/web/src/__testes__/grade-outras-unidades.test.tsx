@@ -17,7 +17,7 @@ const DA_3 = { id: 's-pronto-3', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinari
 const AQUI: BlocoDaGrade = { alocacaoId: 'a-aqui', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: DA_3, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '3ª SB' } };
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade>): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const DUPLO = linha('DUPLO', { dias: { [DIA]: [DE_FORA] } });
 const TRAZ = linha('TRAZ', { foraDoVinculo: DIAS.filter((d) => d.data > `${MES}-12`).map((d) => d.data) });

@@ -14,7 +14,7 @@ const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinari
 const bloco = (n: number): BlocoDaGrade => ({ alocacaoId: `a-${n}`, servico: PRONTO, letra: 'B', inicio: '19:00', fim: '07:00' });
 const linha = (choques: string[], paresDeChoque: LinhaDaGrade['paresDeChoque']): LinhaDaGrade => ({
   militarId: 'm-cabo', posto: 'CB', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: Object.fromEntries(choques.filter((d) => d.startsWith('2026-12')).map((d) => [d, [bloco(Number(d.slice(8)))]])),
-  choques, paresDeChoque, afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  choques, paresDeChoque, afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
 const grade = (l: LinhaDaGrade): GradeDoMes => ({ mes: '2026-12', dias: DIAS, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [l] }] });
 function abrirComChoque(l: LinhaDaGrade) {

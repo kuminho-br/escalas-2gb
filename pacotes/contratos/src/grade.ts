@@ -32,6 +32,9 @@ export type LinhaDaGrade = {
   /** a marca de motorista do cadastro e as categorias da CNH dele (6.110, o resumo do dia); `cnh` é nulo para quem não é motorista */
   motorista: boolean;
   cnh: string[] | null;
+  /** a unidade em que a linha vale (6.111): a de baixo, na linha do militar dela (é nela que ele é escalado); nas outras, a própria unidade da Grade */
+  unidadeId: string;
+  unidadeSigla: string;
   /** só os dias do mês com bloco; os blocos de cada dia vêm em ordem de início */
   dias: Record<string, BlocoDaGrade[]>;
   /** os dias do mês com choque de horário */
@@ -55,10 +58,13 @@ export type LinhaDaGrade = {
 };
 
 /**
- * `chave`: o id da equipe, 'sem-equipe', 'adm', 'alcance:{unidadeId}' (o efetivo recebido pela competência Escalas, "Efetivo da DA"), 'outras' ("Externos": de fora do alcance, escalados ou
- * trazidos para cá) ou 'busca' ("Achados pela busca": quem não está no mês).
+ * `chave`: o id da equipe, 'sem-equipe', 'adm', 'unidade:{id}' (com as unidades de baixo, agrupadas por unidade, 6.111), 'alcance:{unidadeId}' (o efetivo recebido pela competência Escalas,
+ * "Efetivo da DA"), 'outras' ("Externos": de fora do alcance, escalados ou trazidos para cá) ou 'busca' ("Achados pela busca": quem não está no mês).
  */
 export type GrupoDaGrade = { chave: string; nome: string; linhas: LinhaDaGrade[] };
+
+/** Como a Grade agrupa com as unidades de baixo (6.111): um grupo por unidade, na ordem da árvore, ou os grupos de equipe juntando as unidades. */
+export type AgrupamentoDaGrade = 'unidade' | 'equipe';
 
 export type GradeDoMes = {
   mes: string;

@@ -20,7 +20,8 @@ export function rotasGrade(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     if (negado) return negado;
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    return c.json(await montarGradeDoMes(dep.banco, u, mes));
+    // 6.111: "Unidades de baixo", agrupadas por unidade (o padrão) ou por equipe
+    return c.json(await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade' }));
   });
 
   /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.95): só para ler. */

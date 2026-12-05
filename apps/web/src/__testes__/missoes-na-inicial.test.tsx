@@ -190,7 +190,7 @@ describe('a permuta pelo endereço (6.102.4)', () => {
   const GRADE: GradeDoMes = {
     mes: MES,
     dias: Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null })),
-    grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [{ militarId: 'm-t', posto: 'CB', nomeGuerra: 'TAVARES', matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 }] }],
+    grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [{ militarId: 'm-t', posto: 'CB', nomeGuerra: 'TAVARES', matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 }] }],
   };
   const item = (alocacaoId: string, dia: number, deixa: string, assume: string): Permuta['itens'][0] => ({ alocacaoId, data: `${MES}-${String(dia).padStart(2, '0')}`, letra: 'A', inicio: '08:00', fim: '20:00', servico: 'Pronto', deixa: { militarId: `m-${deixa}`, nome: `CB ${deixa}` }, assume: { militarId: `m-${assume}`, nome: `CB ${assume}` }, vaga: 'Auxiliar da ABT' });
   const PERMUTA: Permuta = {

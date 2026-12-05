@@ -18,7 +18,7 @@ const bloco = (s: keyof typeof SERVICO, letra = 'A', inicio = '08:00', extra: Pa
 });
 const linha = (nome: string, dias: Record<string, BlocoDaGrade[]> = {}, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
   militarId: nome, posto: 'SD', nomeGuerra: nome, matricula: '100000-0', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [],
-  pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, motorista: false, cnh: null, ...extra,
+  pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', ...extra,
 });
 const grupo = (chave: string, ...linhas: LinhaDaGrade[]): GrupoDaGrade => ({ chave, nome: chave, linhas });
 const ferias = (inicio: string, fim: string) => ({ tipo: 'Férias', inicio, fim, inicioReal: inicio, fimReal: fim });

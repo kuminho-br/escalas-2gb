@@ -20,7 +20,7 @@ let n = 0;
 const bloco = (s: keyof typeof SERVICO, letra = 'A', inicio = '08:00'): BlocoDaGrade => ({ alocacaoId: `a${++n}`, servico: SERVICO[s], letra, inicio, fim: '20:00' });
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
   militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [],
-  motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const GRADE: GradeDoMes = {
   mes: '2026-12',
