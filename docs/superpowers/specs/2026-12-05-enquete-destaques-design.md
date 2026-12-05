@@ -1,6 +1,6 @@
 # Enquete dos destaques do 2º GB: a experiência (design)
 
-05/12/2026. Escrito pela DESIGN com as decisões do usuário de 05/12/2026. As regras e o modelo de dados são da CONCEPÇÃO, em `docs/ideias/enquete-destaques.md` (branch `docs-ideia-enquete-destaques`). Este documento cuida só da experiência: as telas, o movimento, as imagens e o som. Os mockups vêm depois da aprovação, numa área nova do Manual, `docs/telas/refatoracao/enquete/`.
+05/12/2026. Escrito pela DESIGN com as decisões do usuário de 05/12/2026, que aprovou este documento no mesmo dia. As regras e o modelo de dados são da CONCEPÇÃO, em `docs/ideias/enquete-destaques.md` (branch `docs-ideia-enquete-destaques`). Este documento cuida só da experiência: as telas, o movimento, as imagens e o som. Os mockups estão na área "Enquete dos destaques" do Manual, `docs/telas/refatoracao/enquete/index.html` (o código em `enquete.js` e `enquete.css`). O mockup é guia, não gabarito.
 
 ## Por quê
 
@@ -43,6 +43,8 @@ A urgência vem da modelagem: é uma ferramenta de última hora.
 8. **O acompanhamento dos oficiais:** uma sala de operações com a participação, a apuração em ranking, quem falta, com a situação da conta, e os votos nominais.
 9. **A volta do oficial:** a tela guarda o que ele viu ao sair e, ao voltar, anda do estado antigo até o de agora, com as trocas de posição.
 10. **Tema:** o escuro da tela inicial v4.
+11. **O celular primeiro:** a tela de votar é desenhada a partir do celular.
+12. **O som:** sem exceção para a votação. Vale a chave geral do sistema, que vem desligada.
 
 ## Abordagens consideradas
 
@@ -57,7 +59,7 @@ Imagens: foram considerados fotos reais do 2º GB, silhuetas desenhadas e fotos 
 
 **Para quem:** o militar do QBMG lotado no 2º GB, com conta, enquanto a enquete está aberta.
 
-**O desenho começa pelo celular** (proposta da DESIGN, em aprovação): a maior parte da tropa vota pelo celular, às vezes de serviço.
+**O desenho começa pelo celular** (decisão 11): a maior parte da tropa vota pelo celular, às vezes de serviço.
 
 ### A abertura
 
@@ -152,16 +154,16 @@ O cartão entra no mosaico de módulos da tela inicial v4.
 - **Os totais** trocam de valor com um brilho rápido. Sem os números que rolam, que o usuário negou na tela inicial.
 - **Onde a fotografia fica guardada:** no servidor, por oficial, para valer em qualquer aparelho (proposta da DESIGN).
 
-## Celular e som (em aprovação)
+## Celular e som
 
 **Celular primeiro:**
 - na tela de votar, a imagem do lado da vez ocupa a tela, e a lista sobe como gaveta;
-- na revisão, os dois lados ficam um em cima do outro.
+- na abertura, na revisão e no final, os dois lados ficam um em cima do outro.
 
 **Som:**
-- a regra geral continua: som e vibração desligados por padrão;
-- a exceção proposta: ao abrir a votação, um aviso discreto pergunta "Esta experiência tem som. Ligar?", e vale só para ela;
-- com o som ligado, o carimbo tem uma batida seca com vibração no celular, e o final tem um toque curto de corneta junto com o brasão acendendo.
+- não há exceção para a votação: o usuário recusou o aviso "Esta experiência tem som. Ligar?";
+- vale a chave geral de som e vibração do sistema, que vem desligada (tela inicial v4);
+- com a chave ligada, o carimbo tem uma batida seca com vibração no celular, e o final tem um toque curto junto com o brasão acendendo. O mockup não toca som.
 
 ## Acessibilidade e menos movimento
 
@@ -194,7 +196,7 @@ O cartão entra no mosaico de módulos da tela inicial v4.
 
 ## Apêndice: os prompts das imagens
 
-Os quatro prompts foram usados no ChatGPT em 05/12/2026, na mesma conversa. Os arquivos gerados vão para `docs/telas/refatoracao/img/enquete-*` junto com os mockups.
+Os quatro prompts foram usados no ChatGPT em 05/12/2026, na mesma conversa. Os arquivos gerados estão em `docs/telas/refatoracao/img/`, reduzidos para 768×1152 px, em JPG: `enquete-operacional-m.jpg`, `enquete-operacional-f.jpg`, `enquete-administrativo-m.jpg` e `enquete-administrativo-f.jpg`.
 
 **Estilo comum (antes de cada um):** fotografia realista, cinematográfica, formato vertical 2:3 (1024×1536), lente de 35 mm, profundidade de campo rasa, grão fino de filme. Ambiente escuro e dramático, com contraste alto. A pessoa ocupa a metade externa do quadro e se volta para a borda interna, para as duas imagens ficarem de frente uma para a outra. O terço de baixo fica mais escuro e simples. Sem texto, letra, número, logotipo, marca ou brasão legível. Mãos corretas. Pessoa fictícia.
 

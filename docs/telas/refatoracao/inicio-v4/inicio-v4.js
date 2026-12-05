@@ -459,6 +459,7 @@
     function desenhar() {
       raiz.innerHTML = prop === 'b' ? propostaB(perfil) : prop === 'c' ? propostaC(perfil) : prop === 'd' ? propostaD(perfil, estD) : prop === 'e' ? propostaE(perfil, estE) : prop === 'f' ? propostaE(perfil, estF, true) : propostaA(perfil);
       setas(raiz);
+      if (raiz._depois) raiz._depois(raiz);   // outra área do Manual (a enquete) põe o seu cartão no mosaico depois de cada desenho
     }
     raiz._redesenhar = desenhar; raiz._prop = prop; raiz._perfil = perfil;
     desenhar();
