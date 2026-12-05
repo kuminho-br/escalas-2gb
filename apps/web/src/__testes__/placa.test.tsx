@@ -42,10 +42,21 @@ describe('Placa', () => {
     expect(permuta.textContent).toBe('Permuta:CB SOUZA');
   });
 
+  // visto no trecho de 2 horas da linha do tempo (55 px a 390 px): o ⇄ ao lado, numa coluna, deixava o nome riscado com uma ou duas letras por linha
+  it('o ⇄ vai dentro do texto da permuta, e o nome riscado usa a largura toda da linha', () => {
+    render(<Placa {...COMPLETA} />);
+    const permuta = document.querySelector('[data-permuta-de]') as HTMLElement;
+    expect(permuta).toHaveClass('block');
+    expect(permuta).not.toHaveClass('flex');
+    expect(permuta.querySelector('svg')).toHaveClass('inline');
+  });
+
   it('os três pontinhos ficam na linha da patente, na ponta direita, e o serviço não passa por baixo deles', () => {
     render(<Placa {...COMPLETA} />);
     const acoes = screen.getByRole('button', { name: 'Ações de ALFA' });
     expect(acoes).toHaveClass('absolute', 'right-0.5', 'top-0.5', 'size-7');
+    // revisão final: a 2 px da borda e com a placa cortando o que sai dela, o contorno de foco por fora sumia em cima e à direita: ele vai por dentro do botão
+    expect(acoes).toHaveClass('focus-visible:-outline-offset-2');
     expect(linhaDe('SD')).toHaveClass('min-h-7');
     expect(linhaDe('Diária de reforço')).toHaveClass('mr-7');
   });

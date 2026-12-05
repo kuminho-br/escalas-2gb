@@ -80,10 +80,10 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', temAcoes && 'flex min-h-7 items-center')}>{patente}</span>
         <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{nome}</span>
         {permuta && (
-          <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className="order-3 flex min-w-0 basis-full items-center gap-1 text-apoio text-apagado">
-            <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
+          <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className="order-3 block min-w-0 basis-full break-words text-apoio text-apagado">
+            <ArrowLeftRight aria-hidden className="mr-1 inline size-3 align-[-1px]" strokeWidth={2} />
             <span className="sr-only">Permuta:</span>
-            <s className="min-w-0 break-words">{permuta.deixou}</s>
+            <s>{permuta.deixou}</s>
           </span>
         )}
         {(matricula || horarioEmbaixo || antesDaMatricula) && (
@@ -118,7 +118,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             <button
               type="button"
               aria-label={rotuloDasAcoes ?? `Ações de ${nome}`}
-              className="absolute top-0.5 right-0.5 grid size-7 place-items-center rounded-controle text-apagado hover:text-tinta focus-visible:text-tinta data-[state=open]:text-tinta"
+              className="absolute top-0.5 right-0.5 grid size-7 place-items-center rounded-controle text-apagado hover:text-tinta focus-visible:text-tinta focus-visible:-outline-offset-2 data-[state=open]:text-tinta"
             >
               <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
             </button>
