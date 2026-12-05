@@ -173,11 +173,11 @@ describe('escala do mês', () => {
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
     const grade = d1.querySelector('[data-faixa] [data-cards-do-turno]') as HTMLElement;
     expect(grade).not.toBeNull();
-    expect(grade).toHaveClass('grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]');
+    expect(grade).toHaveClass('grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]');
     expect(grade.className).not.toMatch(/(^|\s)(sm|xl|2xl):grid-cols-/);
   });
 
-  it('no card, as funções ficam uma embaixo da outra (o card cabe numa coluna de ~20rem)', async () => {
+  it('no card, as funções ficam uma embaixo da outra (o card cabe numa coluna de ~16rem)', async () => {
     api();
     abrir('/escala-do-mes');
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
@@ -186,13 +186,13 @@ describe('escala do mês', () => {
     expect(funcoes.className).not.toMatch(/auto-fill/);
   });
 
-  it('os turnos do dia ficam lado a lado numa grade de ~20rem, e o turno com uma guarnição não ocupa a linha inteira', async () => {
+  it('os turnos do dia ficam lado a lado numa grade de ~16rem (6.112), e o turno com uma guarnição não ocupa a linha inteira', async () => {
     api();
     abrir('/escala-do-mes');
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
     const grade = d1.querySelector('[data-faixas-do-dia]') as HTMLElement;
     expect(grade).not.toBeNull();
-    expect(grade).toHaveClass('grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]');
+    expect(grade).toHaveClass('grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]');
     expect(grade.querySelectorAll(':scope > [data-faixa]')).toHaveLength(2);
     expect(grade.querySelector('[data-larga]')).toBeNull();
   });
@@ -397,7 +397,7 @@ describe('escala do mês', () => {
     expect(placa).toHaveAttribute('title', 'SD MOTOR, 100001-1, Pronto');
   });
 
-  it('a Escala do mês mostra ⇄, quem saiu riscado e quem entrou, na placa da permuta (6.97)', async () => {
+  it('a Escala do mês mostra ⇄ e quem saiu riscado numa linha da placa da permuta; quem entrou é o nome dela (6.97, 6.112)', async () => {
     const c = card(true, true);
     c.funcoes[0]!.ocupantes = [{ ...ocupante('MOTOR'), permuta: { numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'SOUZA' } } }];
     const escala: EscalaDoMes = { ...ESCALA, dias: ESCALA.dias.map((d, i) => (i !== 1 ? d : { ...d, faixas: [faixa(false, c), d.faixas[1]!] })) };
@@ -409,11 +409,12 @@ describe('escala do mês', () => {
     expect(permuta).not.toBeNull();
     expect(permuta).toHaveAttribute('title', 'Permuta nº 12/2026');
     expect(permuta.querySelector('svg')).not.toBeNull();
-    // quem saiu riscado e, ao lado, quem entrou
-    const saiu = within(permuta).getByText('CB SOUZA');
-    expect(saiu.tagName).toBe('S');
-    const entrou = within(permuta).getByText('SD MOTOR');
-    expect(saiu.compareDocumentPosition(entrou) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(permuta).getByText('CB SOUZA').tagName).toBe('S');
+    expect(permuta).not.toHaveTextContent('MOTOR');
+    expect(within(placa).getByText('MOTOR')).toHaveClass('basis-full');
+    // 6.112: com a placa mais estreita, os cartões e as faixas do dia cabem em menos largura, sem nunca passar da tela (no celular, 100%) (Review Focus 3)
+    expect(placa.closest('[data-cards-do-turno]')).toHaveClass('grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]');
+    expect(placa.closest('[data-faixas-do-dia]')).toHaveClass('grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]');
     // a placa sem permuta não tem a linha
     expect(within(regiao).getAllByText('COMB')[0]!.closest('[data-placa]')!.querySelector('[data-permuta-de]')).toBeNull();
   });

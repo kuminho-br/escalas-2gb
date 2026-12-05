@@ -47,7 +47,7 @@ function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover,
           {servicos.map((t) => <Etiqueta key={t.servicoId} tipo="servico" cor={t.cor}>{t.servico}</Etiqueta>)}
         </p>
         {cards.length > 0 && (
-          <div data-cards-do-turno className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-3">
+          <div data-cards-do-turno className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-start gap-3">
             {cards.map((g) => (
               <CardDaGuarnicao key={g.guarnicaoId} card={g} dar={dar} aoEscolher={aoEscolher && ((v) => aoEscolher({ ...v, data: dia, inicio: faixa.inicio, fim: faixa.fim }))} aoRemover={aoRemover && ((o, guarnicao, vaga, daVaga) => aoRemover(o, guarnicao, Number(dia.slice(8)), vaga, daVaga))} aoTrocar={aoTrocar && aoEscolher && ((o, guarnicao, vaga, v) => aoTrocar(o, guarnicao, Number(dia.slice(8)), vaga, { ...v, data: dia, inicio: faixa.inicio, fim: faixa.fim }))} />
             ))}
@@ -128,7 +128,7 @@ export function DiaDaEscalaVista({ dia, escalaId, soVazias, aoEscolher, aoRemove
       {/* uma barra só por dia, entre o número e os turnos (sai a barra clara/escura de cada turno) */}
       <div data-barra-do-dia aria-hidden className="w-1.5 self-stretch rounded-full bg-linha" />
       {/* os turnos do dia lado a lado, numa grade de ~20rem (adendo de 19/11 depois da 2.4): no celular, um embaixo do outro */}
-      <div data-faixas-do-dia className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
+      <div data-faixas-do-dia className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
         {/* 6.72: o serviço com meta neste dia que ainda tem menos escalados do que o mínimo; só avisa, não impede fechar a escala */}
         {dia.metasAbaixo.length > 0 && (
           <ul aria-label={`Metas do dia ${n}`} className="col-span-full grid gap-0.5 rounded-md bg-pendencia-fundo px-2.5 py-1.5 text-sm text-pendencia">
