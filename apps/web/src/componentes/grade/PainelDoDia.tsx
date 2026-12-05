@@ -44,8 +44,10 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
     try {
       const aviso = p?.afastamento ? { mesmoAfastado: true } : {};
       // 6.106: o serviço sem escala vai direto no dia, sem escala nem vaga
-      if (o.escalaId === null) await lancarSemEscala(queryClient, unidadeId, { militarId, data, turnoId, ...aviso });
-      else await escalar(queryClient, o.escalaId, unidadeId, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
+      // a opção da Grade de cima (6.121) lança na unidade dela; as outras, na unidade da linha
+      const onde = o.unidadeId ?? unidadeId;
+      if (o.escalaId === null) await lancarSemEscala(queryClient, onde, { militarId, data, turnoId, ...aviso });
+      else await escalar(queryClient, o.escalaId, onde, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
       setAdicionando(false);
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));

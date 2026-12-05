@@ -115,6 +115,8 @@ export type OpcaoDeServico = {
   ordinario: boolean;
   /** 6.106: o serviço marcado "Não usa escala nem guarnição": lança sem escala nem vaga */
   semEscala?: boolean;
+  /** 6.121: a unidade em que a opção lança, quando não é a da linha: a da Grade de cima (a escala vem com a sigla dela) */
+  unidadeId?: string;
 };
 
 /** 6.106: lançar um serviço sem escala (a rota `POST /api/unidades/:u/alocacoes-sem-escala`). `mesmoAfastado`: o painel mostrou o aviso do afastamento. */
