@@ -97,7 +97,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         {nota && <span data-linha data-nota className="order-7 min-w-0 basis-full break-words text-apoio font-medium text-tinta">{nota}</span>}
         {/* o serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). O número da cota fica ao lado dele */}
         {aoLado && (
-          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-baseline gap-1.5 text-right text-apoio text-apagado', temAcoes && 'mr-7', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-baseline gap-1.5 text-right text-apoio text-apagado', temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
             <span className="min-w-0 break-words">{aoLado}</span>
             {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
           </span>

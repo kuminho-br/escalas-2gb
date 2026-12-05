@@ -50,6 +50,13 @@ describe('Placa', () => {
     expect(linhaDe('Diária de reforço')).toHaveClass('mr-7');
   });
 
+  // visto na conferência: no Efetivo por dia (sem ações), o serviço encostava na borda direita da placa
+  it('sem ações, o serviço guarda uma folga da borda direita', () => {
+    render(<Placa {...ALFA} servico={{ nome: 'JES', cor: '#6E56A8' }} />);
+    expect(linhaDe('JES')).toHaveClass('mr-1');
+    expect(linhaDe('JES')).not.toHaveClass('mr-7');
+  });
+
   it('o leitor de tela lê patente, nome, permuta, matrícula e serviço (Review Focus 4)', () => {
     render(<Placa {...COMPLETA} />);
     const [patente, nome, permuta, matricula, servico] = ['SD', 'ALFA', 'CB SOUZA', '100001-1', 'Diária de reforço'].map((t) => screen.getByText(t)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
