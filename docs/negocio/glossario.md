@@ -54,7 +54,8 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 | Quadro de motoristas | Marca de quem dirige para a escala. A CNH só vale para a escala com o militar no quadro. | Em uso |
 | CNH | A carteira do militar (A a E). Hierarquia do CTB, fixa no código: A é isolada; C habilita B; D habilita C e B; E habilita D, C e B. | Em uso |
 | Voluntário PJES | Atributo do militar, editado só pela SP. Sem ele, o militar não é escalado em nenhum serviço do tipo PJES (JES, CPRH, Defensoria…), nem à mão (RN-46). | Em uso |
-| Militar externo | Militar de outra unidade trazido pelo gestor para tirar serviço aqui, sem mudar a lotação, até alguém tirar (RN-32). | Em uso |
+| Militar externo | Militar de fora da unidade trazido por um tempo para prestar serviço nela, sem mudar a lotação (RN-32). O vínculo tem período ("desde" e "até"), que quem escala na unidade pode mudar, inclusive para trás; o vínculo só muda quem a unidade vê, e os serviços lançados ficam. Não inclui o efetivo próprio nem quem aparece pelo alcance da competência Escalas. A unidade de cima vê os externos das subordinadas. | Em uso |
+| Unidade subordinada | Unidade abaixo daquela em que se está na árvore (as SBs em relação à DivOp). É uma relação entre unidades, não a do militar com o gestor. A Grade da unidade de cima pode mostrar o efetivo e os externos das subordinadas. | Em uso |
 
 ## Serviços e turnos
 
