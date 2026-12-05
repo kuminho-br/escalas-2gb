@@ -1,7 +1,7 @@
 import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, PainelDoDia, UnidadeDaConsulta } from 'contratos';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resumoDoDia } from '@/lib/resumo-do-dia';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
@@ -148,6 +148,7 @@ describe('a marca "Externo" e as linhas de externo (6.121)', () => {
         extra: { [`GET /api/unidades/u-pb/grade/${MES}/militares/m-WALTER/dias/${DIA}`]: { status: 200, corpo: painel } },
       });
       abrir(`/grade?mes=${MES}`);
+      const pedidas: string[] = [];
       const celulas = await screen.findAllByRole('button', { name: /^SD WALTER, dia 10:/ });
       expect(celulas).toHaveLength(2);
       const [primeira, segunda] = celulas as [HTMLElement, HTMLElement];
@@ -156,6 +157,10 @@ describe('a marca "Externo" e as linhas de externo (6.121)', () => {
       expect(screen.getByRole('button', { name: 'Abrir a ficha de SD WALTER, externo da PB' })).toBeInTheDocument();
       await userEvent.click(segunda);
       const p = await screen.findByRole('complementary', { name: 'Dia de SD WALTER' });
+      // a linha do externo de baixo mostra os serviços da Grade como de outra unidade: o painel dela é o da própria unidade, sem a Grade de cima
+      pedidas.push(...(vi.mocked(fetch).mock.calls.map(([e]) => String(e instanceof Request ? e.url : e)).filter((u) => u.includes('/militares/m-WALTER/'))));
+      expect(pedidas.at(-1)).toContain('/api/unidades/u-pb/');
+      expect(pedidas.at(-1)).not.toContain('daGrade');
       expect(segunda.closest('tr')).toHaveAttribute('data-linha-marcada');
       expect(primeira.closest('tr')).not.toHaveAttribute('data-linha-marcada');
       await userEvent.click(within(p).getByRole('button', { name: 'Fechar' }));

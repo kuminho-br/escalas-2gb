@@ -149,6 +149,25 @@ describe('os externos das unidades de baixo na Grade da unidade de cima (6.121)'
     expect(na9!.foraDoVinculo).toEqual(dias(1, 14));
   });
 
+  it('externo na DivOp e na 8ª SB: cada linha tem como serviço daqui só o da sua unidade, e o da DivOp aparece na linha da 8ª SB como de outra unidade (foco 2)', async () => {
+    const v = await vinculo('XAVI', '8ª SB', dia(1));
+    const comando = await inserir(api.banco, 'servico', { unidade_id: unidade.DivOp, nome: 'Comando', tipo: 'ordinario', cor: '#C97A00', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: comando, letra: 'A', inicio: '08:00', fim: '20:00' });
+    const lancadas = [
+      await inserir(api.banco, 'alocacao', { militar_id: militar.XAVI, unidade_id: unidade.DivOp, servico_id: comando, turno_id: turno, data: dia(21), origem: 'pre_escala' }),
+      await alocar('XAVI', '8ª SB', 22),
+    ];
+    try {
+      const [daDivOp, da8] = linhas(await grade('DivOp', '?abaixo=1'), 'XAVI');
+      expect([daDivOp!.unidadeSigla, da8!.unidadeSigla]).toEqual(['DivOp', '8ª SB']);
+      expect([blocos(daDivOp!, 21), blocos(daDivOp!, 22)]).toEqual([['Comando A'], ['Pronto A (outra: 8ª SB)']]);
+      expect([blocos(da8!, 21), blocos(da8!, 22)]).toEqual([['Comando A (outra: DivOp)'], ['Pronto A']]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [lancadas]);
+      await api.banco.query('delete from vinculo_externo where id = $1', [v]);
+    }
+  });
+
   it('trazido pela 8ª SB e lotado na 9ª SB: só a linha da 9ª SB, sem marca, e o serviço da 8ª SB com deOutraUnidade', async () => {
     const vitor = aUnica(await grade('DivOp', '?abaixo=1'), 'VITOR');
     expect(vitor.grupo.chave).toBe(`unidade:${unidade['9ª SB']}`);

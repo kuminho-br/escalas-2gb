@@ -231,6 +231,8 @@ function GradeGeral() {
   // com busca, tudo o que achou aparece aberto
   const recolhidasNaTela = procura ? new Set<string>() : recolhidas;
   const escolhida = busca.militar && busca.dia ? { militarId: busca.militar, dia: busca.dia, linha: busca.linha ?? eu.unidade.id } : null;
+  // a linha do externo de uma unidade de baixo mostra os serviços da Grade como os de outra unidade (6.121): o painel dela é o da própria unidade; a Grade o escala pela linha dele daqui
+  const externoDeBaixo = !!escolhida && escolhida.linha !== eu.unidade.id && !!grade?.grupos.some((g) => g.linhas.some((l) => l.militarId === escolhida.militarId && l.unidadeId === escolhida.linha && l.externo));
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
@@ -421,7 +423,7 @@ function GradeGeral() {
             <PainelDoDia
               key={`${escolhida.linha}|${escolhida.militarId}|${escolhida.dia}`}
               unidadeId={escolhida.linha}
-              daGrade={escolhida.linha === eu.unidade.id ? undefined : eu.unidade.id}
+              daGrade={escolhida.linha === eu.unidade.id || externoDeBaixo ? undefined : eu.unidade.id}
               aoPermutar={podePermutar ? (s) => { ligarEscolha(); void escolherSai(s.alocacaoId, escolhida.militarId); } : undefined}
               militarId={escolhida.militarId}
               data={escolhida.dia}
