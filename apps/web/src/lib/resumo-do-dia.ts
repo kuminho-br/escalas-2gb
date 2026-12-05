@@ -1,0 +1,63 @@
+// O resumo do dia da Grade (6.110): a conta é feita aqui, a partir da Grade já carregada, e conta o que a Grade mostra naquele momento.
+import type { BlocoDaGrade, GrupoDaGrade, LinhaDaGrade } from 'contratos';
+
+/** O item da legenda que filtra a Grade: um serviço, "Afastado" ou "Permuta". */
+export type FiltroDaLegenda = { tipo: 'servico'; servicoId: string } | { tipo: 'afastado' } | { tipo: 'permuta' };
+
+export type TipoDeServico = BlocoDaGrade['servico']['tipo'];
+
+export type ResumoDoDia = {
+  /** militares distintos com ao menos um serviço no dia */
+  total: number;
+  porTipo: { tipo: TipoDeServico; total: number; servicos: { id: string; nome: string; cor: string; total: number }[] }[];
+  motoristas: { nome: string; cnh: string; servico: string; inicio: string }[];
+  afastados: number;
+};
+
+const TIPOS: TipoDeServico[] = ['ordinario', 'pjes', 'diaria'];
+
+/** O quadradinho continua claro com este filtro? "Afastado" não tem quadradinho: o registro dele é o traço do afastamento. */
+export function passaNoFiltro(b: BlocoDaGrade, filtro: FiltroDaLegenda | null): boolean {
+  if (!filtro) return true;
+  if (b.deOutraUnidade || filtro.tipo === 'afastado') return false;
+  return filtro.tipo === 'permuta' ? !!b.permuta : b.servico.id === filtro.servicoId;
+}
+
+/** Os grupos sem os recolhidos: o que está fechado na tela não entra na conta. */
+export const gruposAbertos = (grupos: GrupoDaGrade[], recolhidos: Set<string>) => grupos.filter((g) => !recolhidos.has(g.chave));
+
+const afastadoNoDia = (l: LinhaDaGrade, data: string) => l.afastamentos.some((a) => a.inicio <= data && a.fim >= data);
+
+/** `grupos`: o que a Grade mostra (sem os recolhidos). Só conta o serviço lançado pela unidade da Grade. */
+export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: FiltroDaLegenda | null): ResumoDoDia {
+  const escalados = new Set<string>();
+  const afastados = new Set<string>();
+  const porTipo = new Map<TipoDeServico, { militares: Set<string>; servicos: Map<string, { nome: string; cor: string; militares: Set<string> }> }>();
+  const motoristas: ResumoDoDia['motoristas'] = [];
+  for (const l of grupos.flatMap((g) => g.linhas)) {
+    const afastado = afastadoNoDia(l, data);
+    // o afastamento só fica à mostra sem filtro ou no filtro "Afastado"
+    if (afastado && (!filtro || filtro.tipo === 'afastado')) afastados.add(l.militarId);
+    for (const b of (l.dias[data] ?? []).filter((x) => !x.deOutraUnidade && passaNoFiltro(x, filtro))) {
+      escalados.add(l.militarId);
+      const tipo = porTipo.get(b.servico.tipo) ?? { militares: new Set<string>(), servicos: new Map() };
+      porTipo.set(b.servico.tipo, tipo);
+      tipo.militares.add(l.militarId);
+      const servico = tipo.servicos.get(b.servico.id) ?? { nome: b.servico.nome, cor: b.servico.cor, militares: new Set<string>() };
+      tipo.servicos.set(b.servico.id, servico);
+      servico.militares.add(l.militarId);
+      if (l.motorista && !afastado) motoristas.push({ nome: `${l.posto} ${l.nomeGuerra}`, cnh: (l.cnh ?? []).join(', '), servico: `${b.servico.nome} ${b.letra}`, inicio: b.inicio });
+    }
+  }
+  return {
+    total: escalados.size,
+    porTipo: TIPOS.flatMap((tipo) => {
+      const t = porTipo.get(tipo);
+      if (!t) return [];
+      const servicos = [...t.servicos].map(([id, s]) => ({ id, nome: s.nome, cor: s.cor, total: s.militares.size })).sort((x, y) => x.nome.localeCompare(y.nome));
+      return [{ tipo, total: t.militares.size, servicos }];
+    }),
+    motoristas: motoristas.sort((x, y) => x.inicio.localeCompare(y.inicio)),
+    afastados: afastados.size,
+  };
+}

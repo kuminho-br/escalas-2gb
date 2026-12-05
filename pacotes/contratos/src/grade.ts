@@ -29,6 +29,9 @@ export type LinhaDaGrade = {
   nomeGuerra: string;
   matricula: string;
   jornada: 'pronto' | 'adm';
+  /** a marca de motorista do cadastro e as categorias da CNH dele (6.110, o resumo do dia); `cnh` é nulo para quem não é motorista */
+  motorista: boolean;
+  cnh: string[] | null;
   /** só os dias do mês com bloco; os blocos de cada dia vêm em ordem de início */
   dias: Record<string, BlocoDaGrade[]>;
   /** os dias do mês com choque de horário */
