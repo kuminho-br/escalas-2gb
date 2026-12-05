@@ -254,8 +254,9 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveClass('@container');
+    // 6.112: o nome quebra entre as palavras, na linha dele, e o serviço do trecho estreito não toma o lugar dele (só aparece com 14 rem)
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('truncate');
-    expect(within(alfa).getByText('ALFA')).toHaveClass('[overflow-wrap:anywhere]');
+    expect(within(alfa).getByText('ALFA')).toHaveClass('break-words', 'basis-full');
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('hidden');
   });
 
@@ -338,11 +339,13 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     const placa = await placaDe('CLAYTON');
     const matricula = placa.querySelector('[data-matricula]') as HTMLElement;
     expect(matricula).toHaveTextContent('100001-1');
-    // o nome e a matrícula ficam em linhas diferentes (uma coluna), e o nome vem antes
-    const coluna = matricula.closest('.flex-col') as HTMLElement;
-    expect(coluna).not.toBeNull();
-    expect(coluna.firstElementChild).toContainElement(within(placa).getByText('CLAYTON'));
-    expect(coluna.firstElementChild).not.toContainElement(matricula);
+    // 6.112: o nome e a matrícula têm cada um a sua linha, o nome antes (na tela e na leitura)
+    const [linhaDoNome, linhaDaMatricula] = [within(placa).getByText('CLAYTON'), matricula.closest('[data-linha]') as HTMLElement];
+    expect(linhaDaMatricula).not.toContainElement(linhaDoNome);
+    expect(linhaDoNome).toHaveClass('order-4', 'basis-full');
+    expect(linhaDaMatricula).toHaveClass('order-5', 'basis-full');
+    // o serviço (JES) não ocupa linha no trecho estreito
+    expect(within(placa).getByText('JES').closest('[data-linha]')).toHaveClass('hidden');
   });
 
   // 6.97: nenhum dado fica escondido; a matrícula aparece em qualquer largura do trecho (antes sumia abaixo de 9rem e ficava só na dica)
@@ -372,7 +375,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const nome = within(await placaDe('CLAYTON')).getByText('CLAYTON');
     expect(nome).not.toHaveClass('truncate');
-    expect(nome).toHaveClass('[overflow-wrap:anywhere]');
+    expect(nome).toHaveClass('break-words');
     expect(nome).not.toHaveClass('hidden');
   });
 
@@ -434,7 +437,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(permuta.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
   });
 
-  // 6.97: a permuta aparece em qualquer largura: o ⇄, quem saiu riscado e quem entrou, na terceira linha da placa
+  // 6.97 e 6.112: a permuta aparece em qualquer largura, numa linha própria: o ⇄ e quem saiu, riscado; quem entrou é a linha do nome
   it('no Efetivo, a permuta aparece também no trecho estreito', async () => {
     comTrechos([[{ ...noite('MOURA', { permutaDe: { posto: 'CB', nomeGuerra: 'SOUZA' } }), inicio: 1200, fim: 1320 }]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
@@ -443,7 +446,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(permuta.className).not.toMatch(/hidden|@min-/);
     expect(permuta.querySelector('svg')).not.toBeNull();
     expect(within(permuta).getByText('CB SOUZA').tagName).toBe('S');
-    expect(within(permuta).getByText('SD MOURA')).toBeInTheDocument();
+    expect(permuta).not.toHaveTextContent('MOURA');
   });
 
   it('a linha da régua tem no mínimo h-16 (nome, matrícula e a permuta) e cresce com o conteúdo, com ou sem ocupante', async () => {
@@ -909,6 +912,10 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     const linha = within(bloco).getByRole('listitem');
     expect(linha).toHaveTextContent('ARAUJO');
     expect(linha).toHaveTextContent('DA / 2º GB');
+    // 6.112: a seção numa linha própria da placa, inteira
+    const secao = within(linha).getByText('DA / 2º GB');
+    expect(secao.closest('[data-linha]')).toHaveClass('basis-full', 'order-6');
+    expect(linha.querySelector('.truncate')).toBeNull();
     expect(within(bloco).queryByRole('button')).toBeNull();
     const cards = document.querySelector('[data-cards-do-efetivo]')!;
     expect(cards.compareDocumentPosition(bloco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -939,6 +946,9 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     const router = abrir(`/efetivo-por-dia?data=${DIA}`);
     const faixa = await screen.findByRole('region', { name: 'Alocados sem função' });
     const solto = within(faixa).getByRole('button', { name: 'CB SOLTO, vem do dia 11' });
+    // 6.112: "vem do dia 11" numa linha própria da placa
+    expect(within(solto).getByText('vem do dia 11').closest('[data-linha]')).toHaveClass('basis-full', 'order-6');
+    expect(within(solto).getByText('vem do dia 11')).not.toHaveClass('ml-auto');
     await userEvent.click(solto);
     await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
   });

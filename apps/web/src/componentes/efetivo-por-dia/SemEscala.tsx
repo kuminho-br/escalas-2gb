@@ -42,7 +42,7 @@ export function SemEscala({ grupos, aoIrParaODia }: { grupos: SemEscalaNoEfetivo
                         aoClicar={vem ? () => aoIrParaODia(vem) : undefined}
                         rotuloAcessivel={vem ? `${m.posto} ${m.nomeGuerra}, ${ate}, ${textoDaVinda(vem)}` : undefined}
                         dica={vem ? `${dica}, ${ate}, ${textoDaVinda(vem)}. Toque para ver aquele dia.` : dica}
-                        extra={<span className="ml-auto min-w-0 truncate pr-1 pl-1 text-apoio text-apagado">{m.lotacao}</span>}
+                        extra={m.lotacao || undefined}
                       />
                     </li>
                   );

@@ -58,7 +58,7 @@ export function AlocadosSemFuncao({ grupos, data, aoIrParaODia }: { grupos: SemF
                     aoClicar={() => aoIrParaODia(m.vemDoDia!)}
                     rotuloAcessivel={`${m.posto} ${m.nomeGuerra}, ${textoDaVinda(m.vemDoDia!)}`}
                     dica={`${m.posto} ${m.nomeGuerra}, ${m.servico.nome}, ${textoDaVinda(m.vemDoDia!)}. Toque para ver aquele dia.`}
-                    extra={<span className="ml-auto shrink-0 pr-1 text-apoio font-medium text-apagado">{textoDaVinda(m.vemDoDia!)}</span>}
+                    extra={<span className="font-medium">{textoDaVinda(m.vemDoDia!)}</span>}
                     semNomeDoServico
                     className="w-full"
                   />
@@ -76,7 +76,7 @@ export function AlocadosSemFuncao({ grupos, data, aoIrParaODia }: { grupos: SemF
                     patente={m.posto}
                     nome={m.nomeGuerra}
                     servico={{ nome: m.servico.nome, cor: m.servico.cor }}
-                    extra={m.cnh.length > 0 ? <span className="shrink-0 text-apoio font-medium text-apagado">{`CNH ${m.cnh.join(', ')}`}</span> : undefined}
+                    extra={m.cnh.length > 0 ? <span className="font-medium">{`CNH ${m.cnh.join(', ')}`}</span> : undefined}
                     className="w-full"
                   />
                 </PlacaPegavel>
