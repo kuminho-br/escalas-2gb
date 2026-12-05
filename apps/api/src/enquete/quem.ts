@@ -1,0 +1,97 @@
+// Quem é quem na enquete (6.122): quem vota, quem pode ser votado e quem acompanha. São consultas sobre o rastreio de hoje (Recife), sem tabela: votam os militares do QBMG lotados na unidade da
+// enquete ou abaixo; podem ser votados os votantes da jornada da categoria; acompanham os QOC e QOA da árvore. A enquete de teste só tem militares de teste, e a real, só os outros.
+import type { CategoriaDaEnquete, PessoaDaEnquete } from 'contratos';
+import type { Consulta } from '../banco/banco.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+
+export type LinhaDaEnquete = { id: string; titulo: string; unidadeId: string; abreEm: Date; fechaEm: Date; deTeste: boolean };
+export type Papel = 'votante' | 'oficial';
+export type Lotado = { militarId: string; unidadeId: string };
+
+/** Quanto tempo a enquete encerrada ainda aparece (decisão leve 7). */
+const DIAS_DEPOIS_DE_ENCERRADA = 30;
+
+const doDia = (r: string, p: number) => `${r}.desde <= $${p}::date and (${r}.ate is null or ${r}.ate >= $${p}::date)`;
+/** O rastreio `r` do dia (`$hoje`), de um quadro dos `quadros`, numa unidade da árvore da unidade `$arvore`. */
+const lotadoNaArvore = (arvore: number, hoje: number, quadros: string) =>
+  `rastreio r join quadro q on q.id = r.quadro_id and q.sigla in (${quadros}) join unidade lu on lu.id = r.unidade_id join unidade eu on eu.id = $${arvore} and eu.caminho @> lu.caminho and ${doDia('r', hoje)}`;
+const QBMG = "'QBMG'";
+const OFICIAIS = "'QOC', 'QOA'";
+
+type Bruta = { id: string; titulo: string; unidade_id: string; abre_em: Date; fecha_em: Date; de_teste: boolean };
+const daBruta = (x: Bruta): LinhaDaEnquete => ({ id: x.id, titulo: x.titulo, unidadeId: x.unidade_id, abreEm: new Date(x.abre_em), fechaEm: new Date(x.fecha_em), deTeste: x.de_teste });
+const COLUNAS = 'e.id, e.titulo, e.unidade_id, e.abre_em, e.fecha_em, e.de_teste';
+
+export async function enquetePorId(c: Consulta, id: string): Promise<LinhaDaEnquete | null> {
+  const x = (await c.query<Bruta>(`select ${COLUNAS} from enquete e where e.id = $1`, [id])).rows[0];
+  return x ? daBruta(x) : null;
+}
+
+/**
+ * A enquete da pessoa: a da árvore em que ela está lotada hoje, já aberta e encerrada há no máximo 30 dias; com várias, uma aberta vale mais que uma encerrada, e entre iguais a de abertura mais
+ * recente. O papel sai do quadro do rastreio de hoje (QBMG vota; QOC e QOA acompanham); outro quadro, ou nenhum, não vê.
+ */
+export async function enqueteDaPessoa(c: Consulta, usuarioId: string, agora: Date, hoje: string): Promise<{ enquete: LinhaDaEnquete; papel: Papel } | null> {
+  const x = (
+    await c.query<Bruta & { quadro: string }>(
+      `select ${COLUNAS}, q.sigla as quadro
+         from usuario u join militar m on m.id = u.militar_id join rastreio r on r.militar_id = m.id and ${doDia('r', 2)}
+         join quadro q on q.id = r.quadro_id and q.sigla in (${QBMG}, ${OFICIAIS})
+         join unidade lu on lu.id = r.unidade_id join unidade eu on eu.caminho @> lu.caminho
+         join enquete e on e.unidade_id = eu.id and e.de_teste = m.de_teste
+        where u.id = $1 and e.abre_em <= $3::timestamptz and e.fecha_em > $3::timestamptz - interval '${DIAS_DEPOIS_DE_ENCERRADA} days'
+        order by (e.fecha_em > $3::timestamptz) desc, e.abre_em desc, e.criada_em desc
+        limit 1`,
+      [usuarioId, hoje, agora.toISOString()],
+    )
+  ).rows[0];
+  return x ? { enquete: daBruta(x), papel: x.quadro === 'QBMG' ? 'votante' : 'oficial' } : null;
+}
+
+async function lotadosDoQbmg(c: Consulta, enquete: LinhaDaEnquete, hoje: string, jornada: string | null): Promise<Lotado[]> {
+  const { rows } = await c.query<{ militar_id: string; unidade_id: string }>(
+    `select r.militar_id, r.unidade_id from ${lotadoNaArvore(1, 2, QBMG)} join militar m on m.id = r.militar_id and m.de_teste = $3
+      where $4::text is null or r.jornada = $4`,
+    [enquete.unidadeId, hoje, enquete.deTeste, jornada],
+  );
+  return rows.map((x) => ({ militarId: x.militar_id, unidadeId: x.unidade_id }));
+}
+
+/** Quem vota: o QBMG lotado hoje na árvore da enquete. */
+export const votantes = (c: Consulta, enquete: LinhaDaEnquete, hoje: string) => lotadosDoQbmg(c, enquete, hoje, null);
+
+/** Quem pode ser votado na categoria: os votantes da jornada dela (a pessoa é tirada da própria lista por quem pergunta). */
+export const candidatos = (c: Consulta, enquete: LinhaDaEnquete, categoria: Pick<CategoriaDaEnquete, 'jornada'>, hoje: string) => lotadosDoQbmg(c, enquete, hoje, categoria.jornada);
+
+/** A conta é de um oficial (QOC ou QOA) lotado hoje na árvore da enquete, do mesmo lado (teste ou real)? */
+export async function ehOficialDa(c: Consulta, enquete: LinhaDaEnquete, usuarioId: string, hoje: string): Promise<boolean> {
+  const { rows } = await c.query(
+    `select 1 from ${lotadoNaArvore(1, 2, OFICIAIS)} join militar m on m.id = r.militar_id and m.de_teste = $3 join usuario u on u.militar_id = m.id where u.id = $4`,
+    [enquete.unidadeId, hoje, enquete.deTeste, usuarioId],
+  );
+  return rows.length > 0;
+}
+
+export async function categoriasDa(c: Consulta, enqueteId: string): Promise<CategoriaDaEnquete[]> {
+  return (await c.query<CategoriaDaEnquete>('select id, nome, ordem, jornada, arte from enquete_categoria where enquete_id = $1 order by ordem', [enqueteId])).rows;
+}
+
+/** O militar da conta e o sexo da ficha. */
+export async function militarDaConta(c: Consulta, usuarioId: string): Promise<{ id: string; sexo: 'M' | 'F' | null } | null> {
+  return (await c.query<{ id: string; sexo: 'M' | 'F' | null }>('select m.id, m.sexo from usuario u join militar m on m.id = u.militar_id where u.id = $1', [usuarioId])).rows[0] ?? null;
+}
+
+/** Cada militar como a enquete o mostra: o posto sem " BM", o nome de guerra e o rótulo da lotação de hoje (sem lotação hoje, o da mais recente). */
+export async function pessoas(c: Consulta, militarIds: string[], hoje: string): Promise<Map<string, PessoaDaEnquete>> {
+  const ids = [...new Set(militarIds)];
+  if (!ids.length) return new Map();
+  const { rows } = await c.query<{ id: string; posto: string; nome_guerra: string; unidade_id: string | null }>(
+    `select m.id, regexp_replace(p.sigla, ' BM$', '') as posto, m.nome_guerra,
+            (select r.unidade_id from rastreio r where r.militar_id = m.id order by (${doDia('r', 2)}) desc, r.desde desc limit 1) as unidade_id
+       from militar m join posto_grad p on p.id = m.posto_grad_id
+      where m.id = any($1::uuid[])`,
+    [ids, hoje],
+  );
+  const rotulos = await rotuloDaLotacao(c, rows.map((x) => x.unidade_id), hoje);
+  return new Map(rows.map((x) => [x.id, { id: x.id, posto: x.posto, nomeGuerra: x.nome_guerra, lotacao: (x.unidade_id && rotulos.get(x.unidade_id)) || '' }]));
+}
