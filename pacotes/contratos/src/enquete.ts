@@ -80,3 +80,6 @@ export type Acompanhamento = {
   ultimaOrdem: number;
   antes: { ultimaOrdem: number; participacao: Participacao; grupos: GrupoDaParticipacao[]; apuracao: ApuracaoDaCategoria[] } | null;
 };
+
+/** Uma enquete na lista do cadastro (administrador). */
+export type EnqueteNaLista = { id: string; titulo: string; unidadeSigla: string; abreEm: string; fechaEm: string; deTeste: boolean; votaram: number; total: number };

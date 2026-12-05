@@ -1,8 +1,8 @@
 // A participação, a apuração e o voto de cada um (6.122).
-import type { Acompanhamento, Escolha, MinhaEnquete, Participacao } from 'contratos';
+import type { Acompanhamento, EnqueteNaLista, Escolha, MinhaEnquete, Participacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { ordemDaArvore } from '../grade/grade.ts';
-import { categoriasDa, enqueteDaPessoa, gruposDas, militarDaConta, pessoas, situacaoDaConta, votantes, type LinhaDaEnquete } from './quem.ts';
+import { categoriasDa, enqueteDaPessoa, gruposDas, militarDaConta, pessoas, situacaoDaConta, todasAsEnquetes, votantes, type LinhaDaEnquete } from './quem.ts';
 
 /** "N de M" (decisão leve 5): M são os votantes de hoje mais quem já votou e não é mais votante; N é quem votou. */
 export async function participacao(c: Consulta, enquete: LinhaDaEnquete, hoje: string): Promise<Participacao> {
@@ -135,4 +135,13 @@ export async function marcarVisto(c: Consulta, enqueteId: string, usuarioId: str
      on conflict (enquete_id, usuario_id) do update set ate_ordem = greatest(enquete_visto.ate_ordem, excluded.ate_ordem), visto_em = now()`,
     [enqueteId, usuarioId, ateOrdem],
   );
+}
+
+/** A lista do cadastro (ou uma só, pelo id), cada uma com "N de M votaram". */
+export async function listaDoCadastro(c: Consulta, hoje: string, id: string | null = null): Promise<EnqueteNaLista[]> {
+  const out: EnqueteNaLista[] = [];
+  for (const e of await todasAsEnquetes(c, id)) {
+    out.push({ id: e.id, titulo: e.titulo, unidadeSigla: e.unidadeSigla, abreEm: e.abreEm.toISOString(), fechaEm: e.fechaEm.toISOString(), deTeste: e.deTeste, ...(await participacao(c, e, hoje)) });
+  }
+  return out;
 }

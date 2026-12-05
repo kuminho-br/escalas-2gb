@@ -23,6 +23,15 @@ type Bruta = { id: string; titulo: string; unidade_id: string; abre_em: Date; fe
 const daBruta = (x: Bruta): LinhaDaEnquete => ({ id: x.id, titulo: x.titulo, unidadeId: x.unidade_id, abreEm: new Date(x.abre_em), fechaEm: new Date(x.fecha_em), deTeste: x.de_teste });
 const COLUNAS = 'e.id, e.titulo, e.unidade_id, e.abre_em, e.fecha_em, e.de_teste';
 
+/** Todas as enquetes, da abertura mais recente para trás, com a sigla da unidade (o cadastro). */
+export async function todasAsEnquetes(c: Consulta, id: string | null = null): Promise<(LinhaDaEnquete & { unidadeSigla: string })[]> {
+  const { rows } = await c.query<Bruta & { sigla: string }>(
+    `select ${COLUNAS}, u.sigla from enquete e join unidade u on u.id = e.unidade_id where $1::uuid is null or e.id = $1 order by e.abre_em desc, e.criada_em desc`,
+    [id],
+  );
+  return rows.map((x) => ({ ...daBruta(x), unidadeSigla: x.sigla }));
+}
+
 export async function enquetePorId(c: Consulta, id: string): Promise<LinhaDaEnquete | null> {
   const x = (await c.query<Bruta>(`select ${COLUNAS} from enquete e where e.id = $1`, [id])).rows[0];
   return x ? daBruta(x) : null;

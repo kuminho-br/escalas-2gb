@@ -1,13 +1,13 @@
 // A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa), POST /enquetes/:id/voto (as escolhas,
-// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto. Montadas só no sistema real (`comContas`): no Laboratório não existem.
-import { MarcarVisto, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
+// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PATCH /enquetes/:id/prazo). Montadas só no sistema real (`comContas`): no Laboratório não existem.
+import { MarcarVisto, MudarPrazo, NovaEnquete, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
 import { Hono, type Context } from 'hono';
-import { exigirSessao, type AmbienteApi } from '../acesso.ts';
+import { ehAdministrador, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { acompanhamento, marcarVisto, minhaEnquete } from './apuracao.ts';
+import { acompanhamento, listaDoCadastro, marcarVisto, minhaEnquete } from './apuracao.ts';
 import { candidatos, categoriasDa, ehOficialDa, enquetePorId, militarDaConta, pessoas, votantes, type LinhaDaEnquete } from './quem.ts';
 
 const NAO_ACHADA = 'Enquete não encontrada.';
@@ -17,6 +17,8 @@ const JA_VOTOU = 'Você já votou.';
 const EM_CADA = 'Escolha um militar em cada categoria.';
 const NAO_PODE = 'Este militar não pode ser votado nesta categoria.';
 const SO_OFICIAIS = 'Só os oficiais acompanham a votação.';
+const SO_ADMIN = 'Só o administrador cadastra enquetes.';
+const TERMINOU = 'A votação já terminou.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `agora`: o relógio (os testes o trocam). */
@@ -71,6 +73,45 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     if (!corpo.ok) return corpo.resposta;
     await marcarVisto(dep.banco, acesso.enquete.id, c.get('usuarioId'), corpo.dados.ateOrdem);
     return c.body(null, 204);
+  });
+
+  /** 403 para quem não é o administrador do sistema. */
+  const soAdmin = async (c: Context<AmbienteApi>) => ((await ehAdministrador(dep.banco, c.get('usuarioId'), hoje())) ? null : c.json({ erro: SO_ADMIN }, 403));
+
+  r.get('/enquetes', async (c) => (await soAdmin(c)) ?? c.json(await listaDoCadastro(dep.banco, hoje())));
+
+  r.post('/enquetes', async (c) => {
+    const recusa = await soAdmin(c);
+    if (recusa) return recusa;
+    const corpo = await lerCorpo(c, NovaEnquete);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    const unidade = (await dep.banco.query<{ extinta: boolean }>('select (ate is not null and ate < $2::date) as extinta from unidade where id = $1', [d.unidadeId, hoje()])).rows[0];
+    if (!unidade) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (unidade.extinta) return c.json({ erro: 'Esta unidade não existe mais.' }, 400);
+    const usuarioId = c.get('usuarioId');
+    const id = await comUsuario(dep.banco, usuarioId, async (tx) => {
+      const nova = (
+        await tx.query<{ id: string }>('insert into enquete (titulo, unidade_id, abre_em, fecha_em, de_teste, criada_por) values ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) returning id', [d.titulo, d.unidadeId, d.abreEm, d.fechaEm, d.deTeste, usuarioId])
+      ).rows[0]!.id;
+      for (const [i, k] of d.categorias.entries()) await tx.query('insert into enquete_categoria (enquete_id, nome, ordem, jornada, arte) values ($1, $2, $3, $4, $5)', [nova, k.nome, i + 1, k.jornada, k.arte]);
+      return nova;
+    });
+    return c.json({ id }, 201);
+  });
+
+  // não há rota de apagar: enquete com voto não se apaga
+  r.patch('/enquetes/:id/prazo', async (c) => {
+    const recusa = await soAdmin(c);
+    if (recusa) return recusa;
+    const id = c.req.param('id');
+    const enquete = UUID.test(id) ? await enquetePorId(dep.banco, id) : null;
+    if (!enquete) return c.json({ erro: NAO_ACHADA }, 404);
+    if (agora() >= enquete.fechaEm) return c.json({ erro: TERMINOU }, 409);
+    const corpo = await lerCorpo(c, MudarPrazo);
+    if (!corpo.ok) return corpo.resposta;
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('update enquete set abre_em = $2::timestamptz, fecha_em = $3::timestamptz where id = $1', [id, corpo.dados.abreEm, corpo.dados.fechaEm]));
+    return c.json((await listaDoCadastro(dep.banco, hoje(), id))[0]);
   });
 
   r.get('/enquetes/minha', async (c) => c.json(await minhaEnquete(dep.banco, c.get('usuarioId'), agora(), hoje())));
