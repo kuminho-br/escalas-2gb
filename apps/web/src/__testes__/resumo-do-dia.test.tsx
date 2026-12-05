@@ -68,7 +68,7 @@ describe('a conta do resumo do dia', () => {
   });
 
   it('o serviço lançado por outra unidade não conta, nem na lista de motoristas; o mesmo militar conta só pelo daqui (Review Focus 3)', () => {
-    const fora = bloco('jes', 'A', '08:00', { deOutraUnidade: { unidadeSigla: '2ª SB' } });
+    const fora = bloco('jes', 'A', '08:00', { deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } });
     const motorista = { motorista: true, cnh: ['D'] };
     const r = resumoDoDia(
       [grupo('outras', linha('EXTERNO', { [DIA]: [fora, bloco('pronto', 'A', '09:00')] }, motorista), linha('SOLA', { [DIA]: [fora] }, motorista))],
@@ -150,7 +150,7 @@ describe('o filtro da legenda na conta', () => {
   });
 
   it('com filtro, o bloco de outra unidade nunca passa, ainda que o serviço seja o mesmo; sem filtro, todos passam', () => {
-    const deFora = bloco('pronto', 'A', '08:00', { deOutraUnidade: { unidadeSigla: '2ª SB' }, permuta: { id: 'p', numero: '2/2026' } });
+    const deFora = bloco('pronto', 'A', '08:00', { deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false }, permuta: { id: 'p', numero: '2/2026' } });
     expect(passaNoFiltro(deFora, { tipo: 'servico', servicoId: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' })).toBe(false);
     expect(passaNoFiltro(deFora, { tipo: 'permuta' })).toBe(false);
     expect(passaNoFiltro(deFora, null)).toBe(true);

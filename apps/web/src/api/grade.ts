@@ -1,10 +1,10 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { GradeDoMes, LinhaDaGrade, PainelDoDia } from 'contratos';
+import type { AgrupamentoDaGrade, GradeDoMes, LinhaDaGrade, PainelDoDia } from 'contratos';
 import { pedir } from './cliente';
 
-/** A grade do mês: todo o efetivo da seção, em grupos. As gravações de escala invalidam `['grade']`. */
-export const consultaGrade = (unidadeId: string, mes: string) =>
-  queryOptions({ queryKey: ['grade', unidadeId, mes], queryFn: () => pedir<GradeDoMes>('GET', `/api/unidades/${unidadeId}/grade/${mes}`) });
+/** A grade do mês: todo o efetivo da seção, em grupos. `deBaixo` (6.111): com as unidades de baixo, agrupadas por unidade ou por equipe. As gravações de escala invalidam `['grade']`. */
+export const consultaGrade = (unidadeId: string, mes: string, deBaixo: AgrupamentoDaGrade | null = null) =>
+  queryOptions({ queryKey: ['grade', unidadeId, mes, deBaixo], queryFn: () => pedir<GradeDoMes>('GET', `/api/unidades/${unidadeId}/grade/${mes}${deBaixo ? `?abaixo=1&agrupar=${deBaixo}` : ''}`) });
 
 /**
  * O dia de um militar na grade: serviços, choques e onde ele pode entrar. Fica sob `['grade']`: as gravações de escala o invalidam junto. `daGrade` (6.111): a unidade da Grade, quando o militar é de

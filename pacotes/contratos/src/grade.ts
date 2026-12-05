@@ -13,8 +13,8 @@ export type BlocoDaGrade = {
   fim: string;
   /** o serviço está numa permuta autorizada (6.85): a Grade põe as duas setas no canto do quadradinho */
   permuta?: { id: string; numero: string } | null;
-  /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote) */
-  deOutraUnidade?: { unidadeSigla: string };
+  /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote). `emRascunho` (6.111): a escala de lá não está publicada no mês */
+  deOutraUnidade?: { unidadeSigla: string; emRascunho: boolean };
 };
 
 /**
@@ -87,8 +87,8 @@ export type ServicoNoDia = {
   acumulaCom: string[];
   /** o serviço está numa permuta autorizada (6.85); `deixou` é quem tinha o serviço e o deixou (o dono original, 6.85.1) */
   permuta?: { id: string; numero: string; deixou: { posto: string; nomeGuerra: string } } | null;
-  /** o serviço é de outra unidade (6.96): só para ler */
-  deOutraUnidade?: { unidadeSigla: string };
+  /** o serviço é de outra unidade (6.96): só para ler. `emRascunho` (6.111): a escala de lá não está publicada no mês */
+  deOutraUnidade?: { unidadeSigla: string; emRascunho: boolean };
 };
 
 /**

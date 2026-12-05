@@ -11,7 +11,7 @@ fixarHoje();
 const MES = '2026-12';
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
-const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: { id: 's-pronto-2', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '2ª SB' } };
+const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: { id: 's-pronto-2', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } };
 const linha = (nomeGuerra: string, matricula: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
   militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });

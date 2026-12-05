@@ -144,7 +144,7 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
                         )}
                       </div>
                       {s.deOutraUnidade ? (
-                        <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>
+                        <p className="text-sm font-medium text-apagado">{`Escalado em outra unidade (${s.deOutraUnidade.unidadeSigla})${s.deOutraUnidade.emRascunho ? ', em rascunho' : ''}`}</p>
                       ) : (
                         <p className="text-sm">{s.escalaId === null ? 'Sem escala' : `${s.escala} · ${s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}`}</p>
                       )}

@@ -118,7 +118,7 @@ describe('o serviço de outra unidade na Grade', () => {
   it('na Grade que traz o militar, o serviço da outra unidade aparece com a marca, e o daqui não leva marca', async () => {
     const g = await grade(api.ids.secao);
     const duplo = linhaDe(g, 'DUPLO')!;
-    expect(duplo.dias[dia(5)]).toEqual([expect.objectContaining({ letra: 'A', inicio: '08:00', fim: '20:00', servico: expect.objectContaining({ nome: 'Pronto', tipo: 'ordinario' }), deOutraUnidade: { unidadeSigla: '3ª SB' } })]);
+    expect(duplo.dias[dia(5)]).toEqual([expect.objectContaining({ letra: 'A', inicio: '08:00', fim: '20:00', servico: expect.objectContaining({ nome: 'Pronto', tipo: 'ordinario' }), deOutraUnidade: { unidadeSigla: '3ª SB', emRascunho: true } })]);
     expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toBeUndefined();
   });
 
@@ -130,8 +130,8 @@ describe('o serviço de outra unidade na Grade', () => {
 
   it('na unidade de origem, os dois serviços (da 1ª SB e da 3ª SB) aparecem com a marca', async () => {
     const duplo = linhaDe(await grade(sb2), 'DUPLO')!;
-    expect(duplo.dias[dia(5)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '3ª SB' });
-    expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '1ª SB' });
+    expect(duplo.dias[dia(5)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '3ª SB', emRascunho: true });
+    expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '1ª SB', emRascunho: true });
   });
 
   // 6.95 (item 130): as colunas somam os serviços do militar no mês em todas as unidades
@@ -160,5 +160,26 @@ describe('o externo sem vínculo na Grade (6.103)', () => {
     await alocar('SOLTO', await servicoEm(api.ids.secao, 'Diária', '08:00', '20:00', 'diaria'), dia(9));
     const outras = (await grade(api.ids.secao)).grupos.find((x) => x.chave === 'outras')!;
     expect(outras.linhas.find((l) => l.nomeGuerra === 'SOLTO')!.foraDoVinculo).toEqual(Array.from({ length: 31 }, (_, i) => dia(i + 1)));
+  });
+});
+
+// 6.111 (item 118): o serviço de outra unidade diz "em rascunho" enquanto a escala de lá não está publicada. Fica por último: publica a escala da 3ª SB.
+describe('a escala de lá em rascunho (6.111)', () => {
+  const doDia5 = async () => {
+    const bloco = linhaDe(await grade(api.ids.secao), 'DUPLO')!.dias[dia(5)]![0]!;
+    const noPainel = (await painel(api.ids.secao, 'DUPLO', dia(5))).servicos[0]!;
+    return [bloco.deOutraUnidade?.emRascunho, noPainel.deOutraUnidade?.emRascunho];
+  };
+  const passar = async (passagem: 'previa' | 'publicar') => {
+    const a = (await api.banco.query<{ escala_id: string; unidade_id: string }>('select escala_id, unidade_id from alocacao where militar_id = $1 and data = $2::date', [militar.DUPLO, dia(5)])).rows[0]!;
+    expect((await api.pedir('admin', 'POST', `/api/escalas/${a.escala_id}/mes/${MES}/${passagem}?unidade=${a.unidade_id}`)).status).toBe(200);
+  };
+
+  it('sem nada lançado e na prévia, em rascunho; publicada, não (Review Focus 5)', async () => {
+    expect(await doDia5()).toEqual([true, true]);
+    await passar('previa');
+    expect(await doDia5()).toEqual([true, true]);
+    await passar('publicar');
+    expect(await doDia5()).toEqual([false, false]);
   });
 });

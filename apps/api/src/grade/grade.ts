@@ -266,7 +266,7 @@ export async function montarGradeDoMes(
     // 6.96: o serviço do militar em outra unidade aparece com a marca (só para ler): na unidade de origem, na que o trouxe e nas outras onde ele aparece
     for (const a of deOutras.filter((x) => x.militarId === p.id && (unidade.id === unidadeId || x.unidadeId !== unidade.id) && doMes(x.data, mes) && dentro(x.data))) {
       (blocos[a.data] ??= []).push({
-        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, deOutraUnidade: { unidadeSigla: a.unidadeSigla },
+        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.servicoNome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, deOutraUnidade: { unidadeSigla: a.unidadeSigla, emRascunho: a.emRascunho },
       });
     }
 

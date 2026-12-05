@@ -27,7 +27,7 @@ const gradeDe = (mes: string): GradeDoMes => ({
     {
       chave: 'eq', nome: 'Alfa', linhas: [
         linha('CABO', { dias: { [dia(mes, 3)]: [bloco('pronto', { permuta: { id: 'p1', numero: '1/2026' } })] }, choques: [dia(mes, 3)], paresDeChoque: [{ de: dia(mes, 3), ate: dia(mes, 3) }] }),
-        linha('BRAGA', { dias: { [dia(mes, 3)]: [bloco('saldo'), bloco('pronto', { deOutraUnidade: { unidadeSigla: '2ª SB' } })] } }),
+        linha('BRAGA', { dias: { [dia(mes, 3)]: [bloco('saldo'), bloco('pronto', { deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } })] } }),
         linha('FOLGA', { afastamentos: [{ tipo: 'Férias', inicio: dia(mes, 2), fim: dia(mes, 4), inicioReal: dia(mes, 2), fimReal: dia(mes, 4) }] }),
       ],
     },

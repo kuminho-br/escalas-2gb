@@ -8,8 +8,8 @@ import { estiloDaCor } from '@/lib/cores';
 import { passaNoFiltro, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { cn } from '@/lib/utils';
 
-/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. */
-export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})`;
+/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. 6.111: "em rascunho" quando a escala de lá não está publicada. */
+export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})${b.deOutraUnidade?.emRascunho ? ', em rascunho' : ''}`;
 
 /** O traço do afastado é o registro do item "Afastado": com outro item filtrando, fica claro (6.110). */
 const tracoForaDo = (filtro: FiltroDaLegenda | null) => filtro && filtro.tipo !== 'afastado' && 'opacity-20';
@@ -122,6 +122,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
               b.deOutraUnidade && 'de-outra-unidade',
+              // em rascunho lá (6.111): um tracejado em volta do quadradinho
+              b.deOutraUnidade?.emRascunho && 'outline-1 outline-offset-1 outline-apagado outline-dashed',
               // no Remover (6.84) acendem, com o contorno tracejado, só os serviços que o clique tira; o resto apaga
               noLote?.acesos && (noLote.acesos.has(b.alocacaoId) ? 'escolha-alvo' : 'opacity-20'),
               // no modo Permutas o resto apaga; a pendente fica tracejada; o par aberto ganha o contorno vinho
@@ -133,6 +135,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             style={estiloDaCor(b.servico.cor)}
             title={b.deOutraUnidade ? textoDeOutraUnidade(b) : b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
             data-de-outra-unidade={b.deOutraUnidade ? '' : undefined}
+            data-em-rascunho={b.deOutraUnidade?.emRascunho ? '' : undefined}
             data-pendente={permutas?.mapa.get(b.alocacaoId)?.pendente ? '' : undefined}
             data-par={permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta ? '' : undefined}
           >

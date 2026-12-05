@@ -172,7 +172,7 @@ describe('o grupo do alcance na Grade', () => {
     expect(g.grupos.at(-1)).toMatchObject({ chave: 'busca', nome: 'Achados pela busca' });
     expect(g.grupos.at(-1)!.linhas.map((l) => l.nomeGuerra)).toEqual(['LONGE']);
     expect(linhaDe(g, 'LONGE')!.foraDoVinculo).toEqual(dias(1, 31));
-    expect(linhaDe(g, 'LONGE')!.dias[dia(12)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB' });
+    expect(linhaDe(g, 'LONGE')!.dias[dia(12)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB', emRascunho: true });
     expect(gruposDe(g, 'DAQUI')).toEqual([alfa]);
     expect(gruposDe(g, 'ALFA')).toEqual([`alcance:${da}`]);
     expect(linhaDe(await grade(), 'LONGE')).toBeUndefined();
