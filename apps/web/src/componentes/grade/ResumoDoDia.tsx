@@ -14,6 +14,10 @@ const NOME_DO_TIPO: Record<TipoDeServico, string> = { ordinario: 'Ordinário', p
 /** O clique nestes não fecha o resumo: o número de um dia (ele troca ou fecha) e a legenda (o resumo acompanha o filtro). */
 const NAO_FECHA = '[data-dia-do-resumo], [data-legenda]';
 
+/** A altura do resumo no computador, em px: no máximo 576; com menos de 240 livres debaixo do número do dia, ele vira para cima. */
+const MAXIMO = 576;
+const MINIMO_DEBAIXO = 240;
+
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** "Quinta-feira, 3 de dezembro" */
@@ -46,12 +50,12 @@ export function ResumoDoDia({ data, dias, grupos, filtro = null, filtradoPor, ao
   const saiuPorFora = useRef(false);
   const dataAtual = useRef(data);
   dataAtual.current = data;
-  const [ancora, setAncora] = useState<HTMLElement | null>(null);
+  const [ancora, setAncora] = useState<{ botao: HTMLElement; livre: number } | null>(null);
   useLayoutEffect(() => {
     const botao = botaoDoDia(data);
-    setAncora(botao);
     // trocando pelas setas, a coluna do dia vem para a vista
     botao?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    setAncora(botao ? { botao, livre: window.innerHeight - botao.getBoundingClientRect().bottom - 16 } : null);
   }, [data]);
   const i = dias.indexOf(data);
   const anterior = dias[i - 1];
@@ -122,7 +126,7 @@ export function ResumoDoDia({ data, dias, grupos, filtro = null, filtradoPor, ao
   if (!ancora) return null;
   return (
     <Popover.Root open onOpenChange={(aberto) => !aberto && aoFechar()}>
-      <Popover.Anchor virtualRef={{ current: ancora }} />
+      <Popover.Anchor virtualRef={{ current: ancora.botao }} />
       <Popover.Portal>
         <Popover.Content
           ref={conteudo}
@@ -133,11 +137,13 @@ export function ResumoDoDia({ data, dias, grupos, filtro = null, filtradoPor, ao
           collisionPadding={8}
           aria-label={titulo}
           {...foco}
+          // debaixo do número do dia, sem cobrir a legenda: a altura é a que cabe ali, com a rolagem por dentro (com pouco espaço, ele vira para cima)
+          style={ancora.livre >= MINIMO_DEBAIXO ? { maxHeight: Math.min(ancora.livre, MAXIMO) } : undefined}
           onInteractOutside={(e) => {
             if (e.target instanceof Element && e.target.closest(NAO_FECHA)) e.preventDefault();
             else saiuPorFora.current = true;
           }}
-          className="z-50 flex max-h-[min(var(--radix-popover-content-available-height),36rem)] w-80 flex-col rounded-superficie border border-linha bg-superficie font-sans text-tinta shadow-por-cima outline-none"
+          className="z-50 flex max-h-(--radix-popover-content-available-height) w-80 flex-col rounded-superficie border border-linha bg-superficie font-sans text-tinta shadow-por-cima outline-none"
         >
           {cabecalho(<h2 className="truncate">{titulo}</h2>)}
           <div className="overflow-y-auto">{corpo}</div>

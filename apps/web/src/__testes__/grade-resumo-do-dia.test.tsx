@@ -130,6 +130,20 @@ describe('o resumo do dia na Grade (6.110)', () => {
     await resumo('Terça-feira, 1 de dezembro');
   });
 
+  // na conferência a 768 px o resumo virava para cima e cobria a legenda: a altura dele é a que cabe debaixo do número do dia
+  it('fica debaixo do número do dia: a altura é a que cabe ali, com a rolagem por dentro', async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const medida = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-dia-do-resumo') ? ({ top: 360, bottom: 400, left: 0, right: 40, x: 0, y: 360, width: 40, height: 40 } as DOMRect) : original.call(this);
+    });
+    try {
+      const { r } = await abrirNoDia();
+      expect(r.style.maxHeight).toBe(`${window.innerHeight - 400 - 16}px`);
+    } finally {
+      medida.mockRestore();
+    }
+  });
+
   it('o resumo conta o que a Grade mostra: o grupo recolhido não conta', async () => {
     api();
     abrir('/grade?mes=2026-12');
