@@ -1,36 +1,17 @@
 import type { CandidatosDaEnquete, MinhaEnquete } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.ts';
-import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
-import { inserir } from './banco-teste.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { novaEnqueteDeTeste, pessoaDaEnquete, unidadesDaEnquete, type CenarioDaEnquete } from './apoio-enquete.ts';
 
-// 6.122: quem vota, quem é votado e o voto. Cenário fictício: o GB tem a SB1 (Pronto) e a SEC-ADM (seção administrativa, Adm); a FORA é de outro lugar. A enquete é do GB, de 10/03/2027 às 8h
-// a 17/03/2027 às 18h. O relógio é injetado.
+// 6.122: quem vota, quem é votado e o voto. Cenário fictício (apoio-enquete): a enquete é do GB, de 10/03/2027 às 8h a 17/03/2027 às 18h. O relógio é injetado.
 let api: ApiDeTeste;
+let cenario: CenarioDaEnquete;
 let relogio = new Date('2027-03-12T12:00:00-03:00');
-const ids: Record<string, string> = {};
-const gente: Record<string, Pessoa> = {};
-let seq = 0;
+let gente: CenarioDaEnquete['gente'];
 const DENTRO = new Date('2027-03-12T12:00:00-03:00');
-
-async function pessoa(nome: string, d: { posto: string; quadro: string; unidade: string; jornada: 'pronto' | 'adm'; deTeste?: boolean }) {
-  seq++;
-  const p = await entrarComo(api, { matricula: `100${String(800 + seq)}-${seq % 10}`, nome, posto: d.posto });
-  if (d.deTeste) await api.banco.query('update militar set de_teste = true where id = $1', [p.militarId]);
-  const quadro = (await api.banco.query<{ id: string }>('select id from quadro where sigla = $1', [d.quadro])).rows[0]!.id;
-  await inserir(api.banco, 'rastreio', { militar_id: p.militarId, unidade_id: ids[d.unidade], quadro_id: quadro, jornada: d.jornada, desde: '2020-01-01' });
-  gente[nome] = p;
-  return p;
-}
-
-async function novaEnquete(titulo: string, unidade: string, extra: { deTeste?: boolean; abre?: string; fecha?: string } = {}) {
-  const id = await inserir(api.banco, 'enquete', {
-    titulo, unidade_id: ids[unidade], abre_em: extra.abre ?? '2027-03-10T08:00:00-03:00', fecha_em: extra.fecha ?? '2027-03-17T18:00:00-03:00', de_teste: extra.deTeste ?? false, criada_por: api.usuarios.admin,
-  });
-  const op = await inserir(api.banco, 'enquete_categoria', { enquete_id: id, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
-  const adm = await inserir(api.banco, 'enquete_categoria', { enquete_id: id, nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo' });
-  return { id, op, adm };
-}
+const pessoa = (nome: string, d: Parameters<typeof pessoaDaEnquete>[3]) => pessoaDaEnquete(api, cenario, nome, d);
+const novaEnquete = (titulo: string, extra?: Parameters<typeof novaEnqueteDeTeste>[3]) => novaEnqueteDeTeste(api, cenario, titulo, extra);
 
 let e: { id: string; op: string; adm: string };
 const minha = async (quem: string): Promise<MinhaEnquete> => (await gente[quem]!.pedir('GET', '/api/enquetes/minha')).json();
@@ -41,18 +22,15 @@ const erro = async (r: Response) => [r.status, ((await r.json()) as { erro: stri
 
 beforeAll(async () => {
   api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio }), { espelho: true });
-  const tipoDoGb = (await api.banco.query<{ tipo: string }>('select tipo from unidade where id = $1', [api.ids.gb])).rows[0]!.tipo;
-  ids.GB = await inserir(api.banco, 'unidade', { tipo: tipoDoGb, sigla: 'GB', nome: 'Grupamento', mae_id: api.ids.raiz, desde: '2020-01-01' });
-  ids.SB1 = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SB1', nome: 'Seção um', mae_id: ids.GB, desde: '2020-01-01' });
-  ids.SECADM = await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SEC-ADM', nome: 'Seção administrativa', mae_id: ids.GB, desde: '2020-01-01' });
-  ids.FORA = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'FORA', nome: 'De fora', mae_id: api.ids.raiz, desde: '2020-01-01' });
+  cenario = await unidadesDaEnquete(api);
+  gente = cenario.gente;
   await pessoa('SDALFA', { posto: 'SD', quadro: 'QBMG', unidade: 'SB1', jornada: 'pronto' });
   await pessoa('CBBETA', { posto: 'CB', quadro: 'QBMG', unidade: 'SB1', jornada: 'pronto' });
   await pessoa('SGTGAMA', { posto: '3º SGT', quadro: 'QBMG', unidade: 'SECADM', jornada: 'adm' });
   await pessoa('TENDELTA', { posto: '2º TEN', quadro: 'QOC', unidade: 'GB', jornada: 'adm' });
   await pessoa('SDFORA', { posto: 'SD', quadro: 'QBMG', unidade: 'FORA', jornada: 'pronto' });
   await pessoa('SDTESTE', { posto: 'SD', quadro: 'QBMG', unidade: 'SB1', jornada: 'pronto', deTeste: true });
-  e = await novaEnquete('Destaques do 2º GB', 'GB');
+  e = await novaEnquete('Destaques do 2º GB');
 }, 120_000);
 afterAll(async () => {
   await api.fechar();
@@ -75,7 +53,7 @@ describe('quem vê a enquete', () => {
 
   it('o militar de teste não entra na enquete real, e a de teste só tem militares de teste', async () => {
     expect(await minha('SDTESTE')).toBeNull();
-    const teste = await novaEnquete('Teste', 'GB', { deTeste: true });
+    const teste = await novaEnquete('Teste', { deTeste: true });
     expect(await minha('SDTESTE')).toMatchObject({ papel: 'votante', participacao: { total: 1 }, enquete: { id: teste.id } });
     expect(await minha('SDALFA')).toMatchObject({ enquete: { id: e.id } });
   });
@@ -165,7 +143,7 @@ describe('o prazo', () => {
     expect(await minha('TENDELTA')).toMatchObject({ enquete: { id: e.id, encerrada: true } });
     relogio = new Date('2027-04-16T19:00:00-03:00');
     expect(await minha('TENDELTA')).toBeNull();
-    const longa = await novaEnquete('Aberta', 'GB', { abre: '2027-03-01T08:00:00-03:00', fecha: '2027-03-31T18:00:00-03:00' });
+    const longa = await novaEnquete('Aberta', { abre: '2027-03-01T08:00:00-03:00', fecha: '2027-03-31T18:00:00-03:00' });
     relogio = new Date('2027-03-20T12:00:00-03:00');
     expect(await minha('TENDELTA')).toMatchObject({ enquete: { id: longa.id, aberta: true } });
   });

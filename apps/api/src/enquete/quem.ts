@@ -1,8 +1,9 @@
 // Quem é quem na enquete (6.122): quem vota, quem pode ser votado e quem acompanha. São consultas sobre o rastreio de hoje (Recife), sem tabela: votam os militares do QBMG lotados na unidade da
 // enquete ou abaixo; podem ser votados os votantes da jornada da categoria; acompanham os QOC e QOA da árvore. A enquete de teste só tem militares de teste, e a real, só os outros.
-import type { CategoriaDaEnquete, PessoaDaEnquete } from 'contratos';
+import type { CategoriaDaEnquete, PessoaDaEnquete, SituacaoDaConta } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { ordemDaArvore } from '../grade/grade.ts';
 
 export type LinhaDaEnquete = { id: string; titulo: string; unidadeId: string; abreEm: Date; fechaEm: Date; deTeste: boolean };
 export type Papel = 'votante' | 'oficial';
@@ -94,4 +95,31 @@ export async function pessoas(c: Consulta, militarIds: string[], hoje: string): 
   );
   const rotulos = await rotuloDaLotacao(c, rows.map((x) => x.unidade_id), hoje);
   return new Map(rows.map((x) => [x.id, { id: x.id, posto: x.posto, nomeGuerra: x.nome_guerra, lotacao: (x.unidade_id && rotulos.get(x.unidade_id)) || '' }]));
+}
+
+/** A situação da conta de cada militar, no critério do painel das instruções: sem conta (ou desativada), com a senha provisória ainda não trocada, ou ativa. */
+export async function situacaoDaConta(c: Consulta, militarIds: string[]): Promise<Map<string, SituacaoDaConta>> {
+  const { rows } = await c.query<{ id: string; sem: boolean; provisoria: boolean }>(
+    `select m.id, (u.id is null or not u.ativo) as sem, u.senha_provisoria_ate is not null as provisoria from militar m left join usuario u on u.militar_id = m.id where m.id = any($1::uuid[])`,
+    [militarIds],
+  );
+  return new Map(rows.map((x) => [x.id, x.sem ? 'sem-conta' : x.provisoria ? 'nao-ativada' : 'ativa']));
+}
+
+const SECOES = 'Seções administrativas';
+export type Grupo = { nome: string; trilha: string[] };
+
+/**
+ * O grupo da participação de cada unidade (decisão leve 4): o rótulo da lotação (6.92) dela, menos as seções administrativas, que se juntam num grupo só. `trilha`: as siglas da raiz até a
+ * unidade, para a ordem da árvore (a do grupo das seções é a da primeira delas).
+ */
+export async function gruposDas(c: Consulta, unidadeIds: string[], hoje: string): Promise<Map<string, Grupo>> {
+  const ids = [...new Set(unidadeIds)];
+  const { rows } = await c.query<{ id: string; tipo: string; trilha: string[] }>(
+    `select u.id, u.tipo, array(select a.sigla::text from unidade a where a.caminho @> u.caminho order by nlevel(a.caminho)) as trilha from unidade u where u.id = any($1::uuid[])`,
+    [ids],
+  );
+  const rotulos = await rotuloDaLotacao(c, ids, hoje);
+  const secoes = rows.filter((x) => x.tipo === 'secao_administrativa').map((x) => x.trilha).sort(ordemDaArvore)[0];
+  return new Map(rows.map((x) => [x.id, x.tipo === 'secao_administrativa' ? { nome: SECOES, trilha: secoes! } : { nome: rotulos.get(x.id) ?? x.trilha.at(-1)!, trilha: x.trilha }]));
 }

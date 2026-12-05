@@ -36,7 +36,7 @@ type Origem = { jornada: Jornada; deOnde?: DeOnde };
 const noDia = (p: { desde: string; ate: string | null }, d: string) => p.desde <= d && (p.ate === null || p.ate >= d);
 const SIGLAS = new Intl.Collator('pt-BR', { numeric: true });
 /** A ordem da árvore (a mãe antes das filhas, as irmãs pela sigla, a 2ª SB antes da 10ª SB), pelas siglas do alto até a unidade. */
-function ordemDaArvore(x: string[], y: string[]): number {
+export function ordemDaArvore(x: string[], y: string[]): number {
   for (let i = 0; i < Math.min(x.length, y.length); i++) {
     const n = SIGLAS.compare(x[i]!, y[i]!);
     if (n) return n;

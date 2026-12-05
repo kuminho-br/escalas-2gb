@@ -1,14 +1,14 @@
-// A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa) e POST /enquetes/:id/voto (as escolhas,
-// de uma vez). Montadas só no sistema real (`comContas`): no Laboratório não existem.
-import { NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
+// A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa), POST /enquetes/:id/voto (as escolhas,
+// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto. Montadas só no sistema real (`comContas`): no Laboratório não existem.
+import { MarcarVisto, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { minhaEnquete } from './apuracao.ts';
-import { candidatos, categoriasDa, enquetePorId, militarDaConta, pessoas, votantes, type LinhaDaEnquete } from './quem.ts';
+import { acompanhamento, marcarVisto, minhaEnquete } from './apuracao.ts';
+import { candidatos, categoriasDa, ehOficialDa, enquetePorId, militarDaConta, pessoas, votantes, type LinhaDaEnquete } from './quem.ts';
 
 const NAO_ACHADA = 'Enquete não encontrada.';
 const DE_OUTRA = 'Esta votação não é da sua unidade.';
@@ -16,6 +16,7 @@ const FECHADA = 'A votação não está aberta.';
 const JA_VOTOU = 'Você já votou.';
 const EM_CADA = 'Escolha um militar em cada categoria.';
 const NAO_PODE = 'Este militar não pode ser votado nesta categoria.';
+const SO_OFICIAIS = 'Só os oficiais acompanham a votação.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `agora`: o relógio (os testes o trocam). */
@@ -47,6 +48,30 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     }
     return out;
   }
+
+  /** A enquete do endereço, se a conta é de um oficial dela (404 se não existe, 403 para os outros). */
+  async function comoOficial(c: Context<AmbienteApi>, id: string): Promise<{ resposta: Response } | { enquete: LinhaDaEnquete; dia: string }> {
+    const enquete = UUID.test(id) ? await enquetePorId(dep.banco, id) : null;
+    if (!enquete) return { resposta: c.json({ erro: NAO_ACHADA }, 404) };
+    const dia = hoje();
+    if (!(await ehOficialDa(dep.banco, enquete, c.get('usuarioId'), dia))) return { resposta: c.json({ erro: SO_OFICIAIS }, 403) };
+    return { enquete, dia };
+  }
+
+  r.get('/enquetes/:id/acompanhamento', async (c) => {
+    const acesso = await comoOficial(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    return c.json(await acompanhamento(dep.banco, acesso.enquete, c.get('usuarioId'), acesso.dia));
+  });
+
+  r.post('/enquetes/:id/visto', async (c) => {
+    const acesso = await comoOficial(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    const corpo = await lerCorpo(c, MarcarVisto);
+    if (!corpo.ok) return corpo.resposta;
+    await marcarVisto(dep.banco, acesso.enquete.id, c.get('usuarioId'), corpo.dados.ateOrdem);
+    return c.body(null, 204);
+  });
 
   r.get('/enquetes/minha', async (c) => c.json(await minhaEnquete(dep.banco, c.get('usuarioId'), agora(), hoje())));
 
