@@ -8,6 +8,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { noAlcanceNoDia } from '../escala/alcance-de-escalas.ts';
+import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
 
 const FRASE_DE_QUEM_ESCALA = 'Trazer e tirar militar de outra unidade é de quem escala nesta unidade.';
 const FRASE_DA_UNIDADE = 'Este militar já é desta unidade.';
@@ -21,9 +22,9 @@ const MSG_FIM_ANTES = 'O fim do período não pode ser antes do início.';
  * Sem `vinculoId`, os que não terminaram antes de hoje (inclusive os que começam no futuro, 6.121); com ele, só aquele, mesmo terminado.
  */
 async function vinculosDaUnidade(c: Consulta, unidadeId: string, hoje: string, vinculoId: string | null = null): Promise<MilitarExterno[]> {
-  const { rows } = await c.query<MilitarExterno>(
+  const { rows } = await c.query<MilitarExterno & { unidadeDaLotacao: string }>(
     `select ve.id as "vinculoId", m.id as "militarId", p.sigla as posto, m.nome_guerra as "nomeGuerra", m.matricula,
-            un.sigla as lotacao, to_char(ve.desde, 'YYYY-MM-DD') as desde, to_char(ve.ate, 'YYYY-MM-DD') as ate
+            un.sigla as lotacao, un.id as "unidadeDaLotacao", to_char(ve.desde, 'YYYY-MM-DD') as desde, to_char(ve.ate, 'YYYY-MM-DD') as ate
        from vinculo_externo ve
        join militar m on m.id = ve.militar_id
        join posto_grad p on p.id = m.posto_grad_id
@@ -34,7 +35,9 @@ async function vinculosDaUnidade(c: Consulta, unidadeId: string, hoje: string, v
       order by p.ordem desc, m.antiguidade nulls last, m.nome_guerra, ve.desde`,
     [unidadeId, hoje, vinculoId],
   );
-  return rows;
+  // 6.121 (item 105): a lotação pelo rótulo, que cresce para cima quando duas unidades saem iguais
+  const rotulos = await rotuloDaLotacao(c, rows.map((r) => r.unidadeDaLotacao), hoje);
+  return rows.map(({ unidadeDaLotacao, ...r }) => ({ ...r, lotacao: rotulos.get(unidadeDaLotacao) ?? r.lotacao }));
 }
 
 export function rotasExternos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {

@@ -1,4 +1,5 @@
 // Militares: identificação, rastreio (alterar situação), CNH e afastamentos.
+import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
 import {
   AlteracaoDeSituacao,
   ConfirmarExclusao,
@@ -448,8 +449,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     );
     // os externos (6.33): militares de outra unidade trazidos para a escala daqui, vigentes no dia de referência; o resto da linha é a do período deles na lotação de origem
     const externos = (
-      await dep.banco.query<LinhaBanco & { lotacao_sigla: string | null }>(
-        `${SELECT_MILITAR}, un.sigla as lotacao_sigla
+      await dep.banco.query<LinhaBanco & { lotacao_sigla: string | null; lotacao_unidade: string | null }>(
+        `${SELECT_MILITAR}, un.sigla as lotacao_sigla, un.id as lotacao_unidade
            from vinculo_externo ve
            join militar m on m.id = ve.militar_id
            join posto_grad p on p.id = m.posto_grad_id
@@ -463,12 +464,14 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       )
     ).rows.filter((x) => !rows.some((m) => m.id === x.id));
     const afast = await afastamentosNoMes(dep.banco, [...rows, ...externos].map((m) => m.id), mes);
+    // 6.121 (item 105): a lotação do externo pelo rótulo, como na lista dos externos
+    const rotulos = await rotuloDaLotacao(dep.banco, externos.map((m) => m.lotacao_unidade), hojeRecife());
     const nomeDaExterna = externos.length ? ((await dep.banco.query<{ nome: string }>("select nome from equipe where tipo = 'externa' limit 1")).rows[0]?.nome ?? null) : null;
     const repetidas = repetidasPorAntiguidade(rows.filter((m) => m.ativo).map((m) => ({ id: m.id, nomeGuerra: m.nome_guerra, antiguidade: m.antiguidade })));
     return c.json([
       ...rows.map((m) => linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes, repetidas.get(m.id))),
       // o cadastro incompleto do externo é da unidade dele, e não daqui: sem pendências, com a equipe Externa do cadastro (6.64) e a unidade de origem
-      ...externos.map((m) => ({ ...linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes), equipe: nomeDaExterna, pendencias: [], externo: { lotacao: m.lotacao_sigla ?? '' } })),
+      ...externos.map((m) => ({ ...linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes), equipe: nomeDaExterna, pendencias: [], externo: { lotacao: rotulos.get(m.lotacao_unidade ?? '') ?? m.lotacao_sigla ?? '' } })),
     ]);
   });
 

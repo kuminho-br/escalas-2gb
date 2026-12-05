@@ -1,4 +1,4 @@
-import type { MilitarExterno } from 'contratos';
+import type { GradeDoMes, MilitarExterno } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
@@ -35,7 +35,7 @@ describe('trazer o militar externo para a escala da unidade', () => {
     const r = await trazer(id);
     expect(r.status).toBe(201);
     const criado: MilitarExterno = await r.json();
-    expect(criado).toMatchObject({ militarId: id, posto: 'SD', lotacao: '2ª SB', desde: hoje, ate: null, vinculoId: expect.any(String), nomeGuerra: expect.any(String), matricula: expect.any(String) });
+    expect(criado).toMatchObject({ militarId: id, posto: 'SD', lotacao: '2ª SB / 2º GB', desde: hoje, ate: null, vinculoId: expect.any(String), nomeGuerra: expect.any(String), matricula: expect.any(String) });
     expect((await externos()).map((e) => e.militarId)).toContain(id);
     // a lotação dele continua a da origem, e o vínculo guarda o dia em que valeu a partir de
     const lotacao = (await api.banco.query<{ unidade_id: string }>('select unidade_id from rastreio where militar_id = $1 and ate is null', [id])).rows;
@@ -104,7 +104,7 @@ describe('trazer o militar externo para a escala da unidade', () => {
     const id = await militarDe(api.ids.secao);
     const r = await trazer(id, 'admin', outraSecao);
     expect(r.status).toBe(201);
-    expect((await r.json()).lotacao).toBe('1ª SB');
+    expect((await r.json()).lotacao).toBe('1ª SB / 2º GB');
   });
 
   it('Review Focus 5: quem já é da unidade, ou de uma unidade de baixo dela, é 400 "Este militar já é desta unidade."', async () => {
@@ -181,6 +181,25 @@ describe('tirar o militar externo da escala', () => {
     const antes = (await api.banco.query<{ n: string }>('select count(*) as n from alocacao')).rows[0]!.n;
     await api.pedir('gestorGb', 'DELETE', `/api/unidades/${api.ids.secao}/externos/${v.vinculoId}`);
     expect((await api.banco.query<{ n: string }>('select count(*) as n from alocacao')).rows[0]!.n).toBe(antes);
+  });
+});
+
+// 6.121 (item 105): o externo é dito pelo rótulo da lotação, que cresce para cima quando duas unidades saem iguais, na lista dos externos, na lista de Militares e na origem da linha da Grade
+describe('o rótulo da lotação nos externos (6.121)', () => {
+  it('duas unidades SPQ, uma no 2º GB e outra no 3º GB: o externo lotado numa delas aparece como "SPQ / 2º GB"', async () => {
+    const mae = (await api.banco.query<{ mae_id: string; tipo: string }>('select mae_id, tipo from unidade where id = $1', [api.ids.gb])).rows[0]!;
+    const gb3 = await inserir(api.banco, 'unidade', { tipo: mae.tipo, sigla: '3º GB', nome: '3º GB de teste', mae_id: mae.mae_id, desde: '2020-01-01' });
+    const spq = async (u: string) => inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPQ', nome: 'SPQ de teste', mae_id: u, desde: '2020-01-01' });
+    const doGb = await spq(api.ids.gb);
+    await spq(gb3);
+    const id = await militarDe(doGb);
+    const v: MilitarExterno = await (await trazer(id)).json();
+    expect(v.lotacao).toBe('SPQ / 2º GB');
+    expect((await externos()).find((e) => e.militarId === id)?.lotacao).toBe('SPQ / 2º GB');
+    const lista = (await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/militares`)).json()) as { id: string; externo?: { lotacao: string } }[];
+    expect(lista.find((l) => l.id === id)?.externo).toEqual({ lotacao: 'SPQ / 2º GB' });
+    const grade = (await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.secao}/grade/${hoje.slice(0, 7)}`)).json()) as GradeDoMes;
+    expect(grade.grupos.flatMap((g) => g.linhas).find((l) => l.militarId === id)?.origem).toMatch(/^SPQ \/ 2º GB · /);
   });
 });
 
@@ -302,7 +321,7 @@ describe('o militar externo na Consulta e na lista de Militares (6.33, Task 3)',
     const id = await militarDe();
     const v: MilitarExterno = await (await trazer(id)).json();
     const linha = (await lista()).find((l: { id: string }) => l.id === id);
-    expect(linha).toMatchObject({ id, equipe: 'Externa', externo: { lotacao: '2ª SB' }, pendencias: [] });
+    expect(linha).toMatchObject({ id, equipe: 'Externa', externo: { lotacao: '2ª SB / 2º GB' }, pendencias: [] });
     // quem é da unidade não tem a chave
     expect((await lista()).filter((l: { externo?: unknown }) => l.externo === undefined).length).toBeGreaterThan(0);
     await api.pedir('gestorGb', 'DELETE', `/api/unidades/${api.ids.secao}/externos/${v.vinculoId}`);

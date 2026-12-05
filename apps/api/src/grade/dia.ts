@@ -140,15 +140,17 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
   // 6.121: na linha de uma unidade de baixo, aberta da Grade de cima, também as escalas da unidade da Grade em que ele pode entrar
   const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, !!afastamento);
 
-  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele, a do dia ou a mais recente. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída
-  // (e antes da chegada): a lotação daqui não cobre o dia
+  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída (e antes da chegada).
+  // 6.121: é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; se nenhuma de fora cobre o dia, não aparece
   let unidadeDeOrigem: string | null = null;
   const lotadoNoDia = !!m.jornada && !!m.desde && m.desde <= data && (m.ate === null || m.ate >= data);
   if (!lotadoNoDia) {
     const origem = (
       await c.query<{ unidade_id: string }>(
-        'select unidade_id from rastreio where militar_id = $1 order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1',
-        [militarId, data],
+        `select r.unidade_id from rastreio r join unidade un on un.id = r.unidade_id join unidade alvo on alvo.id = $3
+          where r.militar_id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) and not un.caminho <@ alvo.caminho
+          order by r.desde desc limit 1`,
+        [militarId, data, unidadeId],
       )
     ).rows[0];
     if (origem) unidadeDeOrigem = (await rotuloDaLotacao(c, [origem.unidade_id], data)).get(origem.unidade_id) ?? null;
