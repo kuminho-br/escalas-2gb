@@ -134,7 +134,7 @@ describe('o filtro da legenda na conta', () => {
   ];
 
   it('por serviço: só os blocos dele contam, e os afastados ficam de fora', () => {
-    const r = resumoDoDia(grupos(), DIA, { tipo: 'servico', servicoId: 's-saldo' });
+    const r = resumoDoDia(grupos(), DIA, { tipo: 'servico', servicoId: 's-saldo', nome: 'Saldo', cor: '#2B7BB9' });
     expect(r).toEqual({ total: 1, porTipo: [{ tipo: 'ordinario', total: 1, servicos: [{ id: 's-saldo', nome: 'Saldo', cor: '#2B7BB9', total: 1 }] }], motoristas: [], afastados: 0 });
   });
 
@@ -151,7 +151,7 @@ describe('o filtro da legenda na conta', () => {
 
   it('com filtro, o bloco de outra unidade nunca passa, ainda que o serviço seja o mesmo; sem filtro, todos passam', () => {
     const deFora = bloco('pronto', 'A', '08:00', { deOutraUnidade: { unidadeSigla: '2ª SB' }, permuta: { id: 'p', numero: '2/2026' } });
-    expect(passaNoFiltro(deFora, { tipo: 'servico', servicoId: 's-pronto' })).toBe(false);
+    expect(passaNoFiltro(deFora, { tipo: 'servico', servicoId: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' })).toBe(false);
     expect(passaNoFiltro(deFora, { tipo: 'permuta' })).toBe(false);
     expect(passaNoFiltro(deFora, null)).toBe(true);
     expect(passaNoFiltro(bloco('pronto'), { tipo: 'afastado' })).toBe(false);

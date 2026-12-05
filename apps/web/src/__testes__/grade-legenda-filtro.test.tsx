@@ -130,6 +130,24 @@ describe('a legenda filtra a Grade (6.110)', () => {
     expect(within(await legenda()).queryByRole('button', { name: 'Saldo' })).toBeNull();
   });
 
+  // revisão final: o serviço filtrado pode sumir da grade inteira (o último foi removido) ou só existir nos achados da busca; sem o botão, a Grade ficava toda clara sem saída
+  it('o item que filtra continua na legenda, com o nome, mesmo quando o serviço some dos dados', async () => {
+    const dados = gradeDe('2026-12');
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/unidades/u-1sb/grade/2026-12': { status: 200, corpo: dados } });
+    const router = abrir('/grade?mes=2026-12');
+    await clicar('Saldo');
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar o dia 3' }));
+    // o último Saldo do mês sai (pelo lote ou pelo painel do dia) e a Grade recarrega
+    dados.grupos[0]!.linhas[1]!.dias = {};
+    await router.options.context.queryClient.invalidateQueries();
+    await waitFor(() => expect(quadradinhos().claros).toEqual(['CABO pronto']));
+    expect(await item('Saldo')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByRole('dialog')).getByText('Filtrado por: Saldo')).toBeInTheDocument();
+    await clicar('Saldo');
+    expect(quadradinhos().claros).toEqual([]);
+    expect(within(await legenda()).queryByRole('button', { name: 'Saldo' })).toBeNull();
+  });
+
   it('trocar de mês tira o filtro', async () => {
     entrar();
     await clicar('Pronto');

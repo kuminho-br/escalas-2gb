@@ -356,7 +356,7 @@ function GradeGeral() {
           {/* no celular o painel do dia (e o da permuta, 6.109) cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
           <div data-grade inert={celular && (modoPermutas ? !!permutaDoPainel : !!escolhida)} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
-            <LegendaDaGrade grupos={semOsAfastados} daGradeInteira={grade.grupos} filtro={filtro} aoFiltrar={setFiltro} />
+            <LegendaDaGrade grupos={semOsAfastados} filtro={filtro} aoFiltrar={setFiltro} />
             {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}
             {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={modoPermutas ? undefined : <BotaoDeAjuda chave="permutas" />} />}
             <TabelaDaGrade
@@ -383,7 +383,7 @@ function GradeGeral() {
               dias={grade.dias.map((d) => d.data)}
               grupos={gruposAbertos(semOsAfastados, recolhidasNaTela)}
               filtro={filtro}
-              filtradoPor={filtro ? nomeDoFiltro(grade.grupos, filtro) : undefined}
+              filtradoPor={filtro ? nomeDoFiltro(filtro) : undefined}
               aoMudarDia={setDiaMarcado}
               aoFechar={() => setDiaMarcado(null)}
             />

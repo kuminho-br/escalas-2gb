@@ -12,11 +12,10 @@ const mesmoItem = (a: FiltroDaLegenda, b: FiltroDaLegenda) => a.tipo === b.tipo 
  * e o contorno do choque. Cada cor é um serviço; só entra o que aparece na grade. Os serviços, "Afastado" e "Permuta" são botões que filtram a Grade, um por vez (6.110).
  * No fim da linha, só no computador, a dica de como rolar para os lados.
  */
-export function LegendaDaGrade({ grupos, daGradeInteira = grupos, filtro = null, aoFiltrar }: {
+export function LegendaDaGrade({ grupos, filtro = null, aoFiltrar }: {
   /** o que está na tela */
   grupos: GrupoDaGrade[];
-  /** a grade sem a busca nem o filtro de equipes: o item que filtra continua na legenda, para ser desmarcado, mesmo que a busca o tire da tela */
-  daGradeInteira?: GrupoDaGrade[];
+  /** o item que filtra continua na legenda, para ser desmarcado, mesmo que o que ele mostra saia da tela (a busca, a equipe) ou dos dados */
   filtro?: FiltroDaLegenda | null;
   aoFiltrar?: (filtro: FiltroDaLegenda | null) => void;
 }) {
@@ -25,7 +24,7 @@ export function LegendaDaGrade({ grupos, daGradeInteira = grupos, filtro = null,
   const blocos = todos.filter((b) => !b.deOutraUnidade);
   const temDeOutra = todos.some((b) => b.deOutraUnidade);
   const naTela = servicosDosGrupos(grupos);
-  const filtrado = filtro?.tipo === 'servico' && !naTela.some((s) => s.id === filtro.servicoId) ? servicosDosGrupos(daGradeInteira).filter((s) => s.id === filtro.servicoId) : [];
+  const filtrado = filtro?.tipo === 'servico' && !naTela.some((s) => s.id === filtro.servicoId) ? [{ id: filtro.servicoId, nome: filtro.nome, cor: filtro.cor }] : [];
   const servicos = [...naTela, ...filtrado].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const temPermuta = blocos.some((b) => b.permuta) || filtro?.tipo === 'permuta';
   const temChoque = grupos.some((g) => g.linhas.some((l) => l.choques.length > 0));
@@ -50,7 +49,7 @@ export function LegendaDaGrade({ grupos, daGradeInteira = grupos, filtro = null,
     <ul aria-label="Legenda" data-legenda className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-linha px-4 py-2.5 text-[13px] text-apagado">
       {servicos.map((s) => (
         <li key={s.id} className="inline-flex">
-          {queFiltra({ tipo: 'servico', servicoId: s.id }, <>
+          {queFiltra({ tipo: 'servico', servicoId: s.id, nome: s.nome, cor: s.cor }, <>
             <span aria-hidden data-quadrado className="h-[18px] w-5 rounded-[3px]" style={estiloDaCor(s.cor)} />
             {s.nome}
           </>)}

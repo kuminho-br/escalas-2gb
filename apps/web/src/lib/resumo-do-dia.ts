@@ -1,8 +1,8 @@
 // O resumo do dia da Grade (6.110): a conta é feita aqui, a partir da Grade já carregada, e conta o que a Grade mostra naquele momento.
 import type { BlocoDaGrade, GrupoDaGrade, LinhaDaGrade } from 'contratos';
 
-/** O item da legenda que filtra a Grade: um serviço, "Afastado" ou "Permuta". */
-export type FiltroDaLegenda = { tipo: 'servico'; servicoId: string } | { tipo: 'afastado' } | { tipo: 'permuta' };
+/** O item da legenda que filtra a Grade: um serviço, "Afastado" ou "Permuta". O serviço leva o nome e a cor: o item continua na legenda mesmo que ele suma dos dados. */
+export type FiltroDaLegenda = { tipo: 'servico'; servicoId: string; nome: string; cor: string } | { tipo: 'afastado' } | { tipo: 'permuta' };
 
 export type TipoDeServico = BlocoDaGrade['servico']['tipo'];
 
@@ -33,8 +33,7 @@ export function servicosDosGrupos(grupos: GrupoDaGrade[]): { id: string; nome: s
 }
 
 /** O nome do item da legenda que filtra. */
-export const nomeDoFiltro = (grupos: GrupoDaGrade[], f: FiltroDaLegenda) =>
-  f.tipo === 'afastado' ? 'Afastado' : f.tipo === 'permuta' ? 'Permuta' : (servicosDosGrupos(grupos).find((s) => s.id === f.servicoId)?.nome ?? '');
+export const nomeDoFiltro = (f: FiltroDaLegenda) => (f.tipo === 'afastado' ? 'Afastado' : f.tipo === 'permuta' ? 'Permuta' : f.nome);
 
 /** Os grupos sem os recolhidos: o que está fechado na tela não entra na conta. */
 export const gruposAbertos = (grupos: GrupoDaGrade[], recolhidos: Set<string>) => grupos.filter((g) => !recolhidos.has(g.chave));
