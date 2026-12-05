@@ -5,10 +5,10 @@
 export const LETRA = { fonte: 'DejaVu Sans', corpo: 24, secundario: 22 } as const;
 
 /**
- * A segunda linha do cabeçalho: as unidades da cadeia, da primeira abaixo da raiz até a da permuta, separadas por " · ". Hoje vão todas (o plano diz "a cadeia até a da permuta"); o mockup mostra só as duas últimas
- * ("2º GRUPAMENTO DE BOMBEIROS · 1ª SEÇÃO DE BOMBEIROS"): para mostrar só as duas últimas, troque por `nomes.slice(-2)`.
+ * A segunda linha do cabeçalho (6.109): as duas últimas unidades da cadeia (da primeira abaixo da raiz até a da permuta), sem as que o tipo marca para não aparecer na lotação (como a divisão). A unidade da
+ * permuta entra sempre.
  */
-export const unidadesDoCabecalho = (nomes: string[]) => nomes;
+export const unidadesDoCabecalho = (cadeia: { nome: string; aparece: boolean }[]) => cadeia.filter((u, i) => u.aparece || i === cadeia.length - 1).map((u) => u.nome).slice(-2);
 
 export const TITULO = 'TERMO DE PERMUTA DE SERVIÇO';
 
@@ -25,6 +25,15 @@ export const militarNaTabela = (posto: string, matricula: string, nome: string) 
 export const servicoNaTabela = (data: string, turno: { ordem: string; letra: string }, horario: string) => `${data}, ${turno.ordem} turno (${turno.letra}), ${horario}`;
 /** A ordem do turno pela letra: A é o 1º, B o 2º, C o 3º (o banco só tem essas três letras desde a migração 0011). */
 export const ORDEM_DO_TURNO: Record<string, string> = { A: '1º', B: '2º', C: '3º' };
+
+/** A linha do número SEI, quando a permuta já tem um (6.109). */
+export const linhaDoSei = (numero: string) => `Documento SEI nº ${numero}`;
+
+/** "2026-11-27" -> "27 de novembro de 2026"; o dia 1 é "1º" (6.109). O dia já vem calculado em Recife; ao meio-dia UTC ele não muda em fuso nenhum. */
+export function dataPorExtenso(dia: string): string {
+  const texto = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dia}T12:00:00Z`));
+  return dia.endsWith('-01') ? texto.replace(/^1 /, '1º ') : texto;
+}
 
 export const motivo = (texto: string) => `Motivo: ${texto}`;
 export const REFERENCIAS = 'Referências: normas internas de escala de serviço do CBMPE (texto fixo, por enquanto).';

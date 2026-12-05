@@ -1,4 +1,5 @@
 import { inflateRawSync } from 'node:zlib';
+import { dataPorExtenso, unidadesDoCabecalho } from '../src/permutas/texto-do-documento.ts';
 import type { Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
@@ -74,11 +75,14 @@ afterAll(async () => {
 });
 
 describe('o documento da permuta (6.87)', () => {
-  it('o documento sai para a autorizada e é 409 para as outras; só quem escala baixa', async () => {
+  it('o documento sai desde o registro (aguardando aprovação) e autorizada; é 409 para as outras; só quem escala baixa', async () => {
     const p = await registrar(await alocar('CORREIA', 'a', '2026-12-05'), await alocar('BRAGA', 'b', '2026-12-07'), 'so-registrar');
-    const pendente = await baixar(p.id);
-    expect(pendente.status).toBe(409);
-    expect(((await pendente.json()) as { erro: string }).erro).toBe('Só se exporta o documento de uma permuta autorizada.');
+    expect((await baixar(p.id)).status).toBe(200);
+    const q = await registrar(await alocar('CORREIA', 'b', '2026-12-05'), await alocar('LIMA', 'a', '2026-12-07'), 'so-registrar');
+    expect((await api.pedir('gestorGb', 'POST', `/api/permutas/${q.id}/recusar`, { motivo: 'Falta gente' })).status).toBe(200);
+    const recusada = await baixar(q.id);
+    expect(recusada.status).toBe(409);
+    expect(((await recusada.json()) as { erro: string }).erro).toBe('Só se exporta o documento de uma permuta aguardando aprovação ou autorizada.');
     expect((await api.pedir('gestorGb', 'POST', `/api/permutas/${p.id}/autorizar`, {})).status).toBe(200);
     const ok = await baixar(p.id);
     expect(ok.status).toBe(200);
@@ -153,5 +157,53 @@ describe('o documento da permuta (6.87)', () => {
     const corpo = zip.get('word/document.xml')!;
     expect(corpo).toMatch(/w:sz w:val="22"/);
     expect(corpo).not.toMatch(/w:sz w:val="21[.,]6"/);
+  });
+});
+
+// 6.109 (itens 121, 73 e 74): o número SEI, o documento desde o registro, o cabeçalho e o dia primeiro
+describe('o número SEI e o documento (6.109)', () => {
+  const mudar = (id: string, numeroSei: string | null, quem: 'gestorGb' | 'escalante' | 'semPapel' = 'gestorGb') => api.pedir(quem, 'PATCH', `/api/permutas/${id}`, { numeroSei });
+
+  it('registrar grava o número; depois muda; vazio vira nenhum; quem não escala não muda', async () => {
+    const a = await alocar('CORREIA', 'a', '2026-12-22');
+    const b = await alocar('BRAGA', 'a', '2026-12-23');
+    const r = await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA: a, alocacaoB: b, motivo: 'curso de capacitação', numeroSei: ' 12345.000123/2026-01 ' });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const p = (await r.json()) as Permuta;
+    expect(p.numeroSei).toBe('12345.000123/2026-01');
+    expect((await mudar(p.id, '99999.000001/2026-02', 'semPapel')).status).toBe(403);
+    expect(((await (await mudar(p.id, '99999.000001/2026-02', 'escalante')).json()) as Permuta).numeroSei).toBe('99999.000001/2026-02');
+    const doc = texto((await documento(p.id)).get('word/document.xml')!);
+    expect(doc).toContain('Documento SEI nº 99999.000001/2026-02');
+    // aguardando: o dia é o da exportação (hoje fixo) e ninguém assina ainda
+    expect(doc).toContain('17 de novembro de 2026.');
+    expect(doc).not.toContain('MARIA GESTORA EXEMPLO');
+    expect(((await (await mudar(p.id, '   ')).json()) as Permuta).numeroSei).toBeNull();
+    expect(texto((await documento(p.id)).get('word/document.xml')!)).not.toContain('SEI');
+    expect((await mudar(p.id, 'x'.repeat(61))).status).toBe(400);
+    expect((await mudar('00000000-0000-4000-8000-000000000000', 'x')).status).toBe(404);
+  });
+
+  it('o cabeçalho leva as duas últimas unidades que aparecem na lotação', () => {
+    const u = (nome: string, aparece = true) => ({ nome, aparece });
+    expect(unidadesDoCabecalho([u('DGO'), u('DInter/1'), u('2º GB'), u('DivOp', false), u('1ª SB')])).toEqual(['2º GB', '1ª SB']);
+    // a própria unidade da permuta entra, mesmo que o tipo dela não apareça na lotação
+    expect(unidadesDoCabecalho([u('2º GB'), u('DivOp', false)])).toEqual(['2º GB', 'DivOp']);
+    expect(unidadesDoCabecalho([u('2º GB')])).toEqual(['2º GB']);
+  });
+
+  it('no documento, a segunda linha do cabeçalho é a das duas últimas unidades', async () => {
+    const nomes = (await api.banco.query<{ nome: string }>('select nome from unidade where id = any($1::uuid[]) order by nlevel(caminho)', [[api.ids.gb, api.ids.secao]])).rows.map((x) => x.nome.toUpperCase());
+    const p = await registrar(await alocar('CORREIA', 'b', '2026-12-24'), await alocar('LIMA', 'b', '2026-12-26'), 'so-registrar');
+    const linhas = texto((await documento(p.id)).get('word/document.xml')!).split('\n');
+    expect(linhas).toContain(nomes.join(' · '));
+  });
+
+  // Review Focus 4
+  it('o dia primeiro é "1º"; os outros dias como antes', () => {
+    expect(dataPorExtenso('2026-12-01')).toBe('1º de dezembro de 2026');
+    expect(dataPorExtenso('2027-01-01')).toBe('1º de janeiro de 2027');
+    expect(dataPorExtenso('2026-12-10')).toBe('10 de dezembro de 2026');
+    expect(dataPorExtenso('2026-12-11')).toBe('11 de dezembro de 2026');
   });
 });

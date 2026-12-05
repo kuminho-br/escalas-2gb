@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Id } from './comum.ts';
 import { Justificativa } from './escala-do-mes.ts';
 
-export const SITUACOES_DA_PERMUTA = ['aguardando_aceite', 'aguardando_aprovacao', 'autorizada', 'recusada', 'desfeita'] as const;
+export const SITUACOES_DA_PERMUTA = ['aguardando_aceite', 'aguardando_aprovacao', 'autorizada', 'recusada', 'desfeita', 'cancelada'] as const;
 export type SituacaoDaPermuta = (typeof SITUACOES_DA_PERMUTA)[number];
 /** Como a situação aparece na tela. */
 export const ROTULO_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
@@ -12,7 +12,13 @@ export const ROTULO_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
   autorizada: 'Autorizada',
   recusada: 'Recusada',
   desfeita: 'Desfeita',
+  cancelada: 'Cancelada',
 };
+
+/** O número SEI do documento da permuta (6.109): opcional, muitas permutas são lançadas antes de o documento existir. */
+const NumeroSei = z.string().trim().max(60, 'Use no máximo 60 caracteres.').nullable();
+export const AlteracaoDaPermuta = z.object({ numeroSei: NumeroSei });
+export type AlteracaoDaPermuta = z.infer<typeof AlteracaoDaPermuta>;
 
 /** Registrar uma permuta entre duas alocações. `comoGestor` (só quem é gestor): "autorizar" registra e autoriza; "so-registrar" deixa aguardando a aprovação. */
 export const NovaPermuta = z.object({
@@ -20,6 +26,7 @@ export const NovaPermuta = z.object({
   alocacaoB: Id,
   motivo: z.string().trim().min(3, 'Diga o motivo da permuta.').max(500),
   comoGestor: z.enum(['autorizar', 'so-registrar']).optional(),
+  numeroSei: NumeroSei.optional(),
   justificativa: Justificativa,
 });
 export type NovaPermuta = z.infer<typeof NovaPermuta>;
@@ -58,7 +65,11 @@ export type Permuta = {
   decididaEm: string | null;
   motivoDaRecusa: string | null;
   avisos: string[];
+  numeroSei: string | null;
 };
+
+/** O que o painel confere ao abrir o "Desfazer" (6.109): se pode, e a frase do que impede. */
+export type ConferenciaDoDesfazer = { pode: boolean; motivo: string | null };
 
 export type ConferenciaDaPermuta = { pode: boolean; recusa: string | null; avisos: string[]; /** "Mesmo mês, mesmo serviço (JES) e mesma duração (12 h)." */ resumo: string };
 

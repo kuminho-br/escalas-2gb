@@ -346,8 +346,8 @@ function GradeGeral() {
       {grade && grupos.length > 0 && semOsAfastados.length === 0 && <p className="text-apagado">Ninguém para mostrar: todos estão afastados o mês todo.</p>}
       {grade && semOsAfastados.length > 0 && (
         <div className={cn('grid items-start gap-4', (lote.historico || (modoPermutas ? permutaDoPainel : escolhida)) && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
-          {/* no celular o painel do dia cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
-          <div data-grade inert={celular && !!escolhida} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
+          {/* no celular o painel do dia (e o da permuta, 6.109) cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
+          <div data-grade inert={celular && (modoPermutas ? !!permutaDoPainel : !!escolhida)} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
             <LegendaDaGrade grupos={semOsAfastados} />
             {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}

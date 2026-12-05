@@ -8,10 +8,14 @@ export const TOM_DA_SITUACAO: Record<SituacaoDaPermuta, string> = {
   autorizada: 'bg-passa text-tinta',
   recusada: 'bg-alerta/10 text-alerta',
   desfeita: 'bg-passa text-apagado',
+  cancelada: 'bg-passa text-apagado',
 };
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+/** O que o militar vê no lugar dos avisos de CNH e voluntariado (6.109): o detalhe fica com o gestor. */
+export const OBSERVACAO_PARA_O_MILITAR = 'Há uma observação neste serviço; o gestor vai conferir.';
 
 /** "7h", "19h", "7h30": a hora sem o zero da frente. */
 export const horaCurta = (h: string) => `${Number(h.slice(0, 2))}h${h.slice(3, 5) === '00' ? '' : h.slice(3, 5)}`;

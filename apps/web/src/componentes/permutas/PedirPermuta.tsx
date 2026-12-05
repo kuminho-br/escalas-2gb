@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { cn } from '@/lib/utils';
-import { diaCurto, diaPorExtenso, horarioCurto } from './situacao';
+import { diaCurto, diaPorExtenso, horarioCurto, OBSERVACAO_PARA_O_MILITAR } from './situacao';
 
 const PASSOS = ['Seu serviço', 'Colega', 'Motivo'];
 
@@ -117,14 +117,10 @@ export function PedirPermuta({ servico, aoFechar }: { servico: MeuServico; aoFec
                         <span className="rounded-full border border-linha px-2 text-apoio text-apagado"><span className="sr-only">Turno </span>{s.letra}</span>
                       </button>
                       {marcado && s.avisos.length > 0 && (
-                        <ul aria-label="Avisos" className="mt-1.5 grid gap-1">
-                          {s.avisos.map((a) => (
-                            <li key={a} className="flex items-start gap-2 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
-                              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
-                              <span>{a}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        <p className="mt-1.5 flex items-start gap-2 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
+                          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+                          <span>{OBSERVACAO_PARA_O_MILITAR}</span>
+                        </p>
                       )}
                     </li>
                   );

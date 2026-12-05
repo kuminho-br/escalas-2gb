@@ -22,7 +22,7 @@ const umaLinha = (e: Endereco) => [[e.logradouro, e.numero].filter(Boolean).join
 
 /**
  * O endereço de uma unidade (6.87, na Estrutura): os sete campos, como no endereço do militar, com a máscara do CEP e a UF em lista. Sem endereço próprio, a janela diz de que unidade vem o que vale
- * ("Usando o endereço do 2º GB.") e oferece "Cadastrar o próprio"; sem nenhum na cadeia, avisa que o documento da permuta sai sem a cidade. Só a gestão grava; quem só lê vê o texto.
+ * ("Usando o endereço da unidade de cima (2º GB).") e oferece "Cadastrar o próprio"; sem nenhum na cadeia, avisa que o documento da permuta sai sem a cidade. Só a gestão grava; quem só lê vê o texto.
  */
 export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -92,7 +92,7 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
           <div className="grid gap-3">
             {d.emVigor && d.daUnidade ? (
               <>
-                <p className="font-medium">Usando o endereço do {d.daUnidade.sigla}.</p>
+                <p className="font-medium">{`Usando o endereço da unidade de cima (${d.daUnidade.sigla}).`}</p>
                 <p className="text-corpo text-apagado">{umaLinha(d.emVigor)}</p>
               </>
             ) : (

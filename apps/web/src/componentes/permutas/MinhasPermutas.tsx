@@ -2,12 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { MOTIVO_DA_RECUSA_DO_COLEGA, ROTULO_DA_SITUACAO, type ItemDaPermuta, type MinhaPermuta } from 'contratos';
 import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
-import { aceitarPedido, recusarPedido } from '@/api/permutas';
+import { aceitarPedido, cancelarPedido, recusarPedido } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
-import { diaCurto, horarioCurto, TOM_DA_SITUACAO } from './situacao';
+import { diaCurto, horarioCurto, OBSERVACAO_PARA_O_MILITAR, TOM_DA_SITUACAO } from './situacao';
 
 /** "ter 1, 7h às 19h" */
 const quando = (i: ItemDaPermuta) => `${diaCurto(i.data)}, ${horarioCurto(i.inicio, i.fim)}`;
@@ -52,7 +52,10 @@ function Pedido({ p }: { p: MinhaPermuta }) {
     }
   });
 
-  const etiqueta = p.esperaVoce ? 'Esperando você' : ROTULO_DA_SITUACAO[p.situacao];
+  const euPedi = p.pediu?.militarId === p.euId;
+  const etiqueta = p.esperaVoce ? 'Esperando você' : p.situacao === 'cancelada' ? (euPedi ? 'Cancelada por você' : 'Cancelada por quem pediu') : ROTULO_DA_SITUACAO[p.situacao];
+  // quem pediu pode desistir enquanto o pedido não é autorizado (6.109)
+  const cancelavel = euPedi && (p.situacao === 'aguardando_aceite' || p.situacao === 'aguardando_aprovacao');
   const tom = TOM_DA_SITUACAO[p.situacao];
   return (
     <article aria-label={`Permuta ${p.numero}`} className="grid gap-2 rounded-xl border border-linha bg-superficie p-3">
@@ -76,11 +79,7 @@ function Pedido({ p }: { p: MinhaPermuta }) {
             </tbody>
           </table>
           <p className="text-corpo">Motivo: {p.motivo} Aceito, o pedido vai ao gestor da unidade.</p>
-          {p.avisos.length > 0 && (
-            <ul aria-label="Avisos" className="grid gap-1 text-sm text-pendencia">
-              {p.avisos.map((a) => <li key={a}>{a}</li>)}
-            </ul>
-          )}
+          {p.avisos.length > 0 && <p className="text-sm text-pendencia">{OBSERVACAO_PARA_O_MILITAR}</p>}
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="secundario" className="max-sm:min-h-11" disabled={salvando} onClick={() => void agir(() => recusarPedido(queryClient, p.id), 'Você recusou o pedido.')}>Recusar</Button>
@@ -89,8 +88,16 @@ function Pedido({ p }: { p: MinhaPermuta }) {
         </>
       ) : (
         <>
-          <p className="text-corpo">{p.situacao === 'recusada' || p.situacao === 'desfeita' ? `Você deixaria ${quando(meu)} e assumiria ${quando(dele)}.` : `Você deixa ${quando(meu)} e assume ${quando(dele)}.`} Nº {p.numero}.</p>
-          {p.situacao === 'recusada' && p.motivoDaRecusa && <p className="text-corpo text-apagado">{p.motivoDaRecusa === MOTIVO_DA_RECUSA_DO_COLEGA ? p.motivoDaRecusa : `Motivo da recusa: ${p.motivoDaRecusa}`}</p>}
+          <p className="text-corpo">{p.situacao === 'recusada' || p.situacao === 'desfeita' || p.situacao === 'cancelada' ? `Você deixaria ${quando(meu)} e assumiria ${quando(dele)}.` : `Você deixa ${quando(meu)} e assume ${quando(dele)}.`} Nº {p.numero}.</p>
+          {cancelavel && (
+            <>
+              {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
+              <div className="flex justify-end">
+                <Button type="button" variant="secundario" className="max-sm:min-h-11" disabled={salvando} onClick={() => void agir(() => cancelarPedido(queryClient, p.id), 'Pedido cancelado.')}>Cancelar pedido</Button>
+              </div>
+            </>
+          )}
+          {p.situacao === 'recusada' && p.motivoDaRecusa && <p className="text-corpo text-apagado">{p.motivoDaRecusa === MOTIVO_DA_RECUSA_DO_COLEGA ? p.motivoDaRecusa : `Recusada pelo gestor: ${p.motivoDaRecusa}`}</p>}
         </>
       )}
     </article>

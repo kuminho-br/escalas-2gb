@@ -393,11 +393,11 @@ describe('o endereço da unidade (6.87)', () => {
     return within(await screen.findByRole('dialog', { name: 'Endereço da 1ª SB' }));
   };
 
-  it('a tela mostra "Usando o endereço do 2º GB" quando a unidade não tem o próprio, com "Cadastrar o próprio"', async () => {
+  it('a tela mostra "Usando o endereço da unidade de cima (2º GB)." quando a unidade não tem o próprio, com "Cadastrar o próprio"', async () => {
     comEstrutura({ [ROTA]: { status: 200, corpo: { proprio: null, emVigor: CARUARU, daUnidade: { id: 'u-gb', sigla: '2º GB' } } } });
     abrir('/estrutura');
     const janela = await abrirEndereco();
-    expect(await janela.findByText('Usando o endereço do 2º GB.')).toBeInTheDocument();
+    expect(await janela.findByText('Usando o endereço da unidade de cima (2º GB).')).toBeInTheDocument();
     expect(janela.getByText(/Caruaru/)).toBeInTheDocument();
     expect(janela.getByRole('button', { name: 'Cadastrar o próprio' })).toBeInTheDocument();
     expect(janela.queryByLabelText('CEP')).toBeNull();

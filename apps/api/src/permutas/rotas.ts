@@ -1,6 +1,6 @@
 // As rotas das permutas (6.85). Registrar e conferir: quem escala (`CADASTRO`); registrar "como gestor", autorizar, recusar e desfazer: a gestão da unidade. Toda rota que muda a escala passa por
 // `comPassado` com os turnos das duas alocações; a recusa das regras é 409 com a frase.
-import { DecisaoDaPermuta, Id, Mes, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta } from 'contratos';
+import { AlteracaoDaPermuta, DecisaoDaPermuta, Id, Mes, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -11,7 +11,7 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoDaPermuta } from './documento.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
-import { aceitar, alocacoesDaPermuta, autorizar, comoMinha, conferir, desfazer, listar, militarDaAlocacao, minhasPermutas, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
+import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar } from './permutas.ts';
 
 /** A permuta não retifica a escala publicada (decisão de 28/11): ela só aparece no Efetivo do dia e na Grade. */
 const SEM_RETIFICAR = { retificar: false };
@@ -104,6 +104,20 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   r.post('/permutas/:id/autorizar', decisao('autorizar'));
   r.post('/permutas/:id/desfazer', decisao('desfazer'));
 
+  /** O que o painel confere ao abrir o "Desfazer" (6.109): não grava nada. */
+  r.post('/permutas/:id/desfazer/conferir', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
+    if (!unidadeId) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, GESTAO);
+    if (negado) return negado;
+    try {
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => conferirDesfazer(tx, id)));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
+
   r.post('/permutas/:id/recusar', async (c) => {
     const id = c.req.param('id');
     const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
@@ -119,7 +133,23 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     }
   });
 
-  /** O documento .docx de uma permuta autorizada, para o SEI (6.87): quem escala na unidade da permuta baixa; as outras situações são 409. */
+  /** O número SEI do documento (6.109): quem escala na unidade da permuta grava ou tira. */
+  r.patch('/permutas/:id', async (c) => {
+    const id = c.req.param('id');
+    const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
+    if (!unidadeId) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    const negado = await exigirPapel(c, unidadeId, CADASTRO);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, AlteracaoDaPermuta);
+    if (!corpo.ok) return corpo.resposta;
+    try {
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => mudarNumeroSei(tx, id, corpo.dados.numeroSei)));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
+
+  /** O documento .docx de uma permuta, para o SEI (6.87), desde o registro (6.109): quem escala na unidade da permuta baixa, aguardando a aprovação ou autorizada. */
   r.get('/permutas/:id/documento', async (c) => {
     const id = c.req.param('id');
     const unidadeId = await unidadeDoRegistro(dep.banco, 'permuta', id);
@@ -127,7 +157,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
     const p = (await dep.banco.query<{ situacao: string; numero: number; ano: number }>('select situacao, numero, ano from permuta where id = $1', [id])).rows[0]!;
-    if (p.situacao !== 'autorizada') return c.json({ erro: 'Só se exporta o documento de uma permuta autorizada.' }, 409);
+    if (p.situacao !== 'autorizada' && p.situacao !== 'aguardando_aprovacao') return c.json({ erro: 'Só se exporta o documento de uma permuta aguardando aprovação ou autorizada.' }, 409);
     const arquivo = await documentoDaPermuta(dep.banco, id);
     return new Response(new Uint8Array(arquivo), {
       headers: {
@@ -175,7 +205,7 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const dono = await militarDaAlocacao(dep.banco, alocacao.data);
       if (!dono) return c.json({ erro: 'Serviço não encontrado.' }, 404);
       if (dono !== militarId) return c.json({ erro: MSG_NAO_E_SEU }, 403);
-      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => opcoesDoPedido(tx, alocacao.data, colega?.success ? colega.data : null)));
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => opcoesDoPedido(tx, alocacao.data, colega?.success ? colega.data : null, hojeRecife())));
     } catch (e) {
       return resposta(c, e);
     }
@@ -223,6 +253,23 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   };
   r.post('/minhas-permutas/:id/aceitar', doColega('aceitar'));
   r.post('/minhas-permutas/:id/recusar', doColega('recusar'));
+
+  /** Cancelar (6.109): só quem pediu, e só antes de autorizada. */
+  r.post('/minhas-permutas/:id/cancelar', async (c) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const id = c.req.param('id');
+    if (!Id.safeParse(id).success) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+    try {
+      const partes = await partesDoPedido(dep.banco, id);
+      if (!partes) return c.json({ erro: 'Permuta não encontrada.' }, 404);
+      if (partes.pediuId !== militarId) return c.json({ erro: 'Só quem pediu cancela o pedido.' }, 403);
+      const permuta = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => (await comoMinha(tx, [await cancelar(tx, id, c.get('usuarioId'))], militarId))[0]!);
+      return c.json(permuta);
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
 
   return r;
 }

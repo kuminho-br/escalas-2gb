@@ -31,11 +31,11 @@ const item = (alocacaoId: string, deixa: string, assume: string, data: string, l
   alocacaoId, data, letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00', servico: 'Pronto', deixa: { militarId: `m-${deixa}`, nome: `SD ${deixa}` }, assume: { militarId: `m-${assume}`, nome: `SD ${assume}` }, vaga: 'Auxiliar da ABT',
 });
 const AUTORIZADA: Permuta = {
-  id: 'p-12', numero: '12/2026', situacao: 'autorizada', motivo: 'Curso de capacitação no dia 7.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, avisos: [],
+  id: 'p-12', numero: '12/2026', situacao: 'autorizada', motivo: 'Curso de capacitação no dia 7.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, numeroSei: null, avisos: [],
   itens: [item('a-b5', 'BRAGA', 'CORREIA', `${MES}-05`), item('a-c7', 'CORREIA', 'BRAGA', `${MES}-07`, 'B')],
 };
 const PENDENTE: Permuta = {
-  id: 'p-13', numero: '13/2026', situacao: 'aguardando_aprovacao', motivo: 'Consulta médica no dia 9.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-28T12:05:00Z', decididaPor: null, decididaEm: null, motivoDaRecusa: null,
+  id: 'p-13', numero: '13/2026', situacao: 'aguardando_aprovacao', motivo: 'Consulta médica no dia 9.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-28T12:05:00Z', decididaPor: null, decididaEm: null, motivoDaRecusa: null, numeroSei: null,
   avisos: ['SD LIMA não marcou o voluntariado deste horário.'],
   itens: [item('a-t9', 'TAVARES', 'LIMA', `${MES}-09`), item('a-l11', 'LIMA', 'TAVARES', `${MES}-11`, 'B')],
 };
@@ -105,14 +105,14 @@ describe('o modo Permutas na Grade (6.85)', () => {
     expect(await screen.findByText('Permuta nº 13/2026 autorizada.')).toBeInTheDocument();
   });
 
-  it('Exportar .docx baixa o documento da permuta autorizada; a pendente não tem o botão', async () => {
+  it('Exportar .docx desde o registro (a pendente e a autorizada); a que espera o colega não tem o botão', async () => {
     const original = URL.createObjectURL;
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() }));
     try {
       const f = entrar(EU_EXEMPLO, { 'GET /api/permutas/p-12/documento': { status: 200, corpo: {} } });
       await ligarModo();
       await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
-      expect(within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' })).queryByRole('button', { name: 'Exportar .docx' })).toBeNull();
+      expect(within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' })).getByRole('button', { name: 'Exportar .docx' })).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Fechar o painel da permuta' }));
       await userEvent.click(celula('BRAGA', 5));
       await userEvent.click(within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' })).getByRole('button', { name: 'Exportar .docx' }));
@@ -134,14 +134,48 @@ describe('o modo Permutas na Grade (6.85)', () => {
     await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-gb/permutas')).toBeGreaterThan(antes));
   });
 
-  it('o gestor desfaz uma autorizada', async () => {
-    const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer': { status: 200, corpo: { ...AUTORIZADA, situacao: 'desfeita' } } });
+  it('o gestor desfaz uma autorizada: o painel confere ao abrir o Desfazer e só então desfaz', async () => {
+    const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer/conferir': { status: 200, corpo: { pode: true, motivo: null } }, 'POST /api/permutas/p-12/desfazer': { status: 200, corpo: { ...AUTORIZADA, situacao: 'desfeita' } } });
     await ligarModo();
     await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
     const painel = within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' }));
     expect(painel.getByText('Autorizou')).toBeInTheDocument();
     await userEvent.click(painel.getByRole('button', { name: 'Desfazer' }));
+    const confirmar = await painel.findByRole('button', { name: 'Desfazer a permuta' });
+    expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer/conferir')).toBe(1);
+    expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer')).toBe(0);
+    await userEvent.click(confirmar);
     await waitFor(() => expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer')).toBe(1));
+  });
+
+  // 6.109 (item 49)
+  it('quando não dá para desfazer, o painel mostra a frase e não oferece confirmar', async () => {
+    const frase = 'SD BRAGA não pode voltar ao serviço: choque de horário.';
+    const f = entrar(GESTOR, { 'POST /api/permutas/p-12/desfazer/conferir': { status: 200, corpo: { pode: false, motivo: frase } } });
+    await ligarModo();
+    await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
+    const painel = within(await screen.findByRole('complementary', { name: 'Permuta 12/2026' }));
+    await userEvent.click(painel.getByRole('button', { name: 'Desfazer' }));
+    expect(await painel.findByText(frase)).toBeInTheDocument();
+    expect(painel.queryByRole('button', { name: 'Desfazer a permuta' })).toBeNull();
+    await userEvent.click(painel.getByRole('button', { name: 'Voltar' }));
+    expect(painel.queryByText(frase)).toBeNull();
+    expect(chamadasA(f, 'POST /api/permutas/p-12/desfazer')).toBe(0);
+  });
+
+  // 6.109 (item 121)
+  it('o painel tem o número SEI, que grava quando muda', async () => {
+    const f = entrar(EU_EXEMPLO, { 'PATCH /api/permutas/p-13': { status: 200, corpo: { ...PENDENTE, numeroSei: '12345.000123/2026-01' } } });
+    await ligarModo();
+    await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
+    const painel = within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' }));
+    const campo = painel.getByLabelText('Número SEI do documento');
+    expect(campo).toHaveValue('');
+    expect(painel.queryByRole('button', { name: 'Salvar o número' })).toBeNull();
+    await userEvent.type(campo, '12345.000123/2026-01');
+    await userEvent.click(painel.getByRole('button', { name: 'Salvar o número' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/permutas/p-13')).toEqual({ numeroSei: '12345.000123/2026-01' }));
+    expect(await screen.findByText('Número SEI salvo.')).toBeInTheDocument();
   });
 
   it('recusar pede o motivo', async () => {
@@ -165,6 +199,7 @@ describe('o modo Permutas na Grade (6.85)', () => {
     await userEvent.click(await waitFor(() => celula('TAVARES', 9)));
     const painel = within(await screen.findByRole('complementary', { name: 'Permuta 13/2026' }));
     expect(painel.queryByRole('button', { name: 'Autorizar' })).toBeNull();
+    expect(painel.queryByRole('button', { name: 'Exportar .docx' })).toBeNull();
     await userEvent.click(painel.getByRole('button', { name: 'Recusar' }));
     await userEvent.type(painel.getByLabelText('Motivo da recusa (obrigatório)'), 'Colega sem resposta');
     await userEvent.click(painel.getAllByRole('button', { name: 'Recusar' })[0]!);
@@ -276,6 +311,15 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
     expect(e.queryByRole('button', { name: 'Só registrar' })).toBeNull();
   });
 
+  it('o número SEI vai junto no registro, quando preenchido (6.109)', async () => {
+    const f = await ligarFaixa(EU_EXEMPLO, { 'POST /api/permutas': { status: 201, corpo: { ...PENDENTE, numero: '16/2026' } } });
+    const janela = await escolherOsDois();
+    await userEvent.type(janela.getByLabelText('Número SEI do documento (opcional)'), '12345.000123/2026-01');
+    await userEvent.type(janela.getByLabelText('Motivo (obrigatório)'), 'Compromisso de família');
+    await userEvent.click(await janela.findByRole('button', { name: 'Registrar e enviar ao gestor' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/permutas')).toEqual({ alocacaoA: 'a-t14', alocacaoB: 'a-n20', motivo: 'Compromisso de família', numeroSei: '12345.000123/2026-01' }));
+  });
+
   it('"Só registrar" manda o modo certo e avisa "registrada"', async () => {
     const f = await ligarFaixa(GESTOR, { 'POST /api/permutas': { status: 201, corpo: { ...PENDENTE, numero: '15/2026' } } });
     const janela = await escolherOsDois();
@@ -375,6 +419,25 @@ describe('Registrar permuta escolhendo na Grade (6.85.1)', () => {
       await userEvent.click(await janela.findByRole('button', { name: '3º SGT NUNES' }));
       await userEvent.click(within(janela.getByRole('list', { name: 'Serviços de 3º SGT NUNES' })).getByRole('button'));
       expect(await janela.findByText('Mesmo mês, mesmo serviço (Pronto) e mesma duração (12 h).')).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  // 6.109 (item 53)
+  it('no celular, com o painel da permuta aberto, a Grade atrás fica inerte', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
+    try {
+      entrar();
+      await ligarModo();
+      const grade = () => document.querySelector('[data-grade]')!;
+      expect(grade()).not.toHaveAttribute('inert');
+      await userEvent.click(await waitFor(() => celula('BRAGA', 5)));
+      await screen.findByRole('complementary', { name: 'Permuta 12/2026' });
+      expect(grade()).toHaveAttribute('inert');
+      await userEvent.click(screen.getByRole('button', { name: 'Fechar o painel da permuta' }));
+      expect(grade()).not.toHaveAttribute('inert');
     } finally {
       window.matchMedia = original;
     }
