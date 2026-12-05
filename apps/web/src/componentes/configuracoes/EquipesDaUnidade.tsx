@@ -7,6 +7,7 @@ import { desligarEquipe, excluirEquipe, incluirEquipe, reativarEquipe, religarEq
 import { consultaEquipes } from '@/api/militares';
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
+import { AlinhamentoDoCiclo } from '@/componentes/configuracoes/AlinhamentoDoCiclo';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
@@ -97,6 +98,7 @@ export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin }
           <section key={tipo} aria-label={titulo} className="rounded-xl border border-linha bg-superficie">
             <h3 className="border-b border-linha px-4 py-2.5 font-cond text-lg font-semibold">{titulo}</h3>
             {tipo === 'pronto' && regraDoCiclo && <CicloDoPronto unidadeId={unidadeId} regra={regraDoCiclo} podeMudar={podeGerir} ligadas={doProntoLigadas.filter((e) => e.ativa).length} />}
+            {tipo === 'pronto' && <AlinhamentoDoCiclo unidadeId={unidadeId} podeMudar={podeGerir} />}
             <ul className="divide-y divide-linha">
               {doTipo.map((e) => (
                 <Item key={e.id} equipe={e} podeMudar={podeMudar(e)} podeLigar={podeGerir && e.tipo === 'pronto' && e.herdada && !e.desligadaDeCima}

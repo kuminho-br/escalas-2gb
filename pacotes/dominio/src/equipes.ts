@@ -22,3 +22,12 @@ export function rotuloDoCiclo(posicao: number, tamanho = CICLO_MAX): string {
   if (!Number.isInteger(posicao) || rotulo === undefined) throw new Error(`Posição do ciclo inválida: ${posicao}.`);
   return rotulo;
 }
+
+/** A âncora do ciclo (6.111): "a equipe da posição `posicao` trabalha no dia `data`" ('aaaa-mm-dd'). As outras seguem o ciclo, um dia cada. */
+export type AncoraDoPronto = { posicao: number; data: string };
+
+/** A posição do ciclo (de 1 a `tamanho`) que trabalha no dia `data`, pela âncora: a conta é por dias corridos, para a frente e para trás. */
+export function equipeNoDia(ancora: AncoraDoPronto, data: string, tamanho: number): number {
+  const dias = Math.round((Date.parse(`${data}T00:00:00Z`) - Date.parse(`${ancora.data}T00:00:00Z`)) / 86_400_000);
+  return ((((ancora.posicao - 1 + dias) % tamanho) + tamanho) % tamanho) + 1;
+}

@@ -2,11 +2,12 @@
 // O banco é traduzido para o que o motor recebe (matrícula = id do militar, equipe = nome do ciclo ALFA…DELTA pela ordem do ciclo).
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { mesParaData, type PreviaDaPreEscala } from 'contratos';
-import { rotuloDoCiclo, detectarEquipeInicial, diaDaSemana, diasDoMes, equipeDoDia, intervaloDoTurno, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
+import { rotuloDoCiclo, detectarEquipeInicial, diaDaSemana, diasDoMes, equipeDoDia, equipeNoDia, intervaloDoTurno, mesAnterior, mesVizinho, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance } from './alcance-de-escalas.ts';
 import { avaliarFaixa, porAntiguidade, type Avaliado } from './elegibilidade.ts';
+import { ancoraQueVale } from './ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from './ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from './quadros-da-escala.ts';
 
@@ -29,7 +30,7 @@ type CicloDoMes = { tamanho: number; equipes: EquipeDoCiclo[]; foraDoCiclo: Equi
  * (6.98.1: a regra "Equipes no ciclo do Pronto"). O motor usa a posição, nunca o nome cadastrado: renomear a equipe 1 não muda o cálculo. As que a unidade ou uma acima desligou no mês
  * ficam de fora, e as de posição maior que o ciclo vêm à parte (`foraDoCiclo`): a pré-escala não as escala.
  */
-async function equipesDoCiclo(c: Consulta, unidadeId: string, mes: string): Promise<CicloDoMes> {
+export async function equipesDoCiclo(c: Consulta, unidadeId: string, mes: string): Promise<CicloDoMes> {
   const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
   const { rows } = await c.query<{ id: string; nome: string; posicao_ciclo: number; ativa: boolean }>(
     `select e.id, e.nome, e.posicao_ciclo, e.ativa from equipe e join unidade un on un.id = e.unidade_id join unidade alvo on alvo.id = $1
@@ -49,9 +50,18 @@ async function equipesDoCiclo(c: Consulta, unidadeId: string, mes: string): Prom
 }
 const cicloDaEquipe = (e: EquipeDoCiclo) => rotuloDoCiclo(e.ordem);
 
-/** A equipe que trabalha no dia 1 do mês, descoberta pelo Pronto turno A dos últimos dias do mês anterior; sem saber, `equipeId` nulo e o motivo. */
+/**
+ * A equipe que trabalha no dia 1 do mês: pela âncora do ciclo, a da unidade ou a de cima (6.111); sem âncora que sirva, descoberta pelo Pronto turno A dos últimos dias do mês anterior. Sem saber,
+ * `equipeId` nulo e o motivo.
+ */
 export async function equipeDoDia1(c: Consulta, unidadeId: string, mes: string): Promise<{ equipeId: string | null; motivo: string }> {
   const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
+  const ancora = await ancoraQueVale(c, unidadeId, mes);
+  if (ancora && 'posicao' in ancora) {
+    const posicao = equipeNoDia(ancora, mesParaData(mes), tamanho);
+    const equipe = (await equipesDoCiclo(c, unidadeId, mes)).equipes.find((e) => e.ordem === posicao);
+    return equipe ? { equipeId: equipe.id, motivo: '' } : { equipeId: null, motivo: `Ninguém na posição ${posicao} do ciclo no dia 1: escolha a equipe do dia 1.` };
+  }
   // o rodízio de outro tamanho não se descobre pelo mês anterior: a equipe do dia 1 é escolha do escalante
   if (tamanho !== (await tamanhoDoCiclo(c, unidadeId, mesAnterior(mes)))) return { equipeId: null, motivo: MSG_CICLO_MUDOU };
   const { equipes } = await equipesDoCiclo(c, unidadeId, mes);
