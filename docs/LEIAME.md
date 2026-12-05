@@ -178,7 +178,7 @@ As versões v5 a v11 dos esboços ficam só na pasta local `.superpowers/` (fora
 
 | Página | Vista de | Para que serve | Quem cuida | Situação |
 |---|---|---|---|---|
-| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo e link para cada verbete | DOMÍNIO | rascunho (gerada em 05/12/2026 da varredura da DOMÍNIO, ainda fora da `main`) |
+| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo e link para cada verbete | DOMÍNIO | vigente (varredura da DOMÍNIO de 05/12/2026, na `main` desde o #449) |
 
 ## Fora do repositório
 
