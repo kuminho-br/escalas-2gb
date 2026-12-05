@@ -47,6 +47,8 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
   const afastados = new Set<string>();
   const porTipo = new Map<TipoDeServico, { militares: Set<string>; servicos: Map<string, { id: string; nome: string; cor: string; militares: Set<string> }> }>();
   const motoristas: ResumoDoDia['motoristas'] = [];
+  // o mesmo serviço pode estar em duas linhas do militar (externo aqui e numa unidade subordinada, 6.121): o motorista entra uma vez
+  const jaListados = new Set<string>();
   for (const l of grupos.flatMap((g) => g.linhas)) {
     const afastado = afastadoNoDia(l, data);
     // o afastamento só fica à mostra sem filtro ou no filtro "Afastado"
@@ -59,7 +61,10 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
       const servico = tipo.servicos.get(b.servico.nome) ?? { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor, militares: new Set<string>() };
       tipo.servicos.set(b.servico.nome, servico);
       servico.militares.add(l.militarId);
-      if (l.motorista && !afastado) motoristas.push({ nome: `${l.posto} ${l.nomeGuerra}`, cnh: (l.cnh ?? []).join(', '), servico: `${b.servico.nome} ${b.letra}`, inicio: b.inicio });
+      if (l.motorista && !afastado && !jaListados.has(b.alocacaoId)) {
+        jaListados.add(b.alocacaoId);
+        motoristas.push({ nome: `${l.posto} ${l.nomeGuerra}`, cnh: (l.cnh ?? []).join(', '), servico: `${b.servico.nome} ${b.letra}`, inicio: b.inicio });
+      }
     }
   }
   return {

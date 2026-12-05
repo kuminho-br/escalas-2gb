@@ -1,4 +1,4 @@
-// "Unidades de baixo" na Grade geral (6.111): o navegador lembra, por unidade, se está ligado e como agrupa.
+// "Unidades subordinadas" na Grade geral (6.111; o nome, 6.121): o navegador lembra, por unidade, se está ligado e como agrupa.
 import type { AgrupamentoDaGrade } from 'contratos';
 
 /** `ligado` e o último agrupamento escolhido (o padrão é por unidade). */
