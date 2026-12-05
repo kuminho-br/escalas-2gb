@@ -88,7 +88,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   grupos: GrupoDaGrade[];
   maximos: { pjes: number; diarias: number };
   escolhida: { militarId: string; dia: string } | null;
-  aoEscolher: (militarId: string, dia: string) => void;
+  /** `unidadeId`: a unidade da linha (6.111): é nela que o militar é escalado */
+  aoEscolher: (militarId: string, dia: string, unidadeId: string) => void;
   /** o modo Permutas (6.85): clicar numa célula com permuta a abre, e as outras não fazem nada */
   permutas?: ModoDaTabela;
   /** o dia marcado pelo clique no cabeçalho (6.89): a coluna toda leva o mesmo fundo da coluna da célula escolhida; sem `aoMarcarDia` o cabeçalho é só texto */
@@ -258,7 +259,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           ligacao={ligacaoDoChoque(l, d.data, diasDoMes)}
                           escolhida={escolhida?.militarId === l.militarId && escolhida.dia === d.data}
                           aoEscolher={() => {
-                            if (!permutas) return aoEscolher(l.militarId, d.data);
+                            if (!permutas) return aoEscolher(l.militarId, d.data, l.unidadeId);
                             const doPar = (l.dias[d.data] ?? []).map((b) => permutas.mapa.get(b.alocacaoId)).find(Boolean);
                             if (doPar) permutas.aoAbrir(doPar.id);
                           }}

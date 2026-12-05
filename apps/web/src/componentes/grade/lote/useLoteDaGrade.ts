@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import type { BlocoDaGrade, LinhaDaGrade, Servico } from 'contratos';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
@@ -13,6 +13,7 @@ import type { Plaquinha } from './MenuDeVagas';
 import { MOTIVO_FORA_DO_VINCULO, type EstadoDaCelulaDoLote, type ItemDoHistorico, type LoteNaTabela } from './lote';
 
 type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
+const MOTIVO_DE_OUTRA_ESCALA = 'Esta escala não é da unidade deste militar.';
 const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem função' };
 type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada'; qualquer: boolean };
 type Menu = { tipo: 'vaga'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; vagas: Vaga[] | null } | { tipo: 'saida'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; blocos: BlocoDaGrade[] };
@@ -25,7 +26,7 @@ const quemDe = (l: LinhaDaGrade) => `${l.posto} ${l.nomeGuerra}`;
  * A trava é só do lote: quem diz se a célula está livre é o mapa da API (todo motivo trava), e o painel do dia continua sem bloquear. Este gancho guarda o estado e devolve o que a faixa, a tabela,
  * o histórico e o menu de vagas desenham. \`aoLigar\` é o gancho da tela para desligar o modo Permutas e fechar o painel do dia (o lote e as permutas desligam um ao outro).
  */
-export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string; mes: string; aoLigar: () => void }) {
+export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeId: string; /** as unidades das linhas da Grade, a da Grade primeiro (6.111) */ unidades: { id: string; sigla: string }[]; mes: string; aoLigar: () => void }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const [ligado, setLigado] = useState(false);
@@ -44,26 +45,34 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
   const proximoId = useRef(1);
   const pedidoDoMenu = useRef(0);
 
-  const escalas = useQuery({ ...consultaEscalas(unidadeId), enabled: ligado });
-  const servicos = useQuery({ ...consultaServicos(unidadeId), enabled: ligado });
-  // os serviços de cada escala de pré-escala ativa (as de rodada de cotas são dos oficiais); um item por escala e serviço. A lista de escalas traz os nomes; o nome do serviço é único na unidade
-  const opcoes = useMemo(
-    () =>
-      (escalas.data ?? [])
-        .filter((e) => e.ativa && e.distribuicao === 'pre_escala')
-        .flatMap((e) =>
-          e.servicos.flatMap((nome) => {
-            const s = (servicos.data ?? []).find((x) => x.nome === nome && x.ativo);
-            return s && s.turnos.length ? [{ chave: `${e.id}|${s.id}`, escalaId: e.id, servicoId: s.id, nome: s.nome, turnos: s.turnos }] : [];
-          }),
-        ),
-    [escalas.data, servicos.data],
-  );
+  // 6.111: as escalas e os serviços de cada unidade das linhas; a escala que desce vale em todas as que a leem
+  const escalas = useQueries({ queries: unidades.map((u) => ({ ...consultaEscalas(u.id), enabled: ligado })) });
+  const servicos = useQueries({ queries: unidades.map((u) => ({ ...consultaServicos(u.id), enabled: ligado })) });
+  // os serviços de cada escala de pré-escala ativa (as de rodada de cotas são dos oficiais); um item por escala e serviço. A lista de escalas traz os nomes; o nome do serviço é único na unidade.
+  // O item que a unidade da Grade não lê leva a sigla de quem o lê
+  const porItem = new Map<string, { chave: string; escalaId: string; servicoId: string; rotulo: string; turnos: Servico['turnos']; unidades: string[] }>();
+  unidades.forEach((u, i) => {
+    for (const e of (escalas[i]?.data ?? []).filter((x) => x.ativa && x.distribuicao === 'pre_escala')) {
+      for (const nome of e.servicos) {
+        const s = (servicos[i]?.data ?? []).find((x) => x.nome === nome && x.ativo);
+        if (!s?.turnos.length) continue;
+        const chave = `${e.id}|${s.id}`;
+        const item = porItem.get(chave) ?? { chave, escalaId: e.id, servicoId: s.id, rotulo: s.nome, turnos: s.turnos, unidades: [] };
+        item.unidades.push(u.id);
+        porItem.set(chave, item);
+      }
+    }
+  });
+  const siglas = new Map(unidades.map((u) => [u.id, u.sigla]));
+  const opcoes = [...porItem.values()].map((o) => ({ ...o, nome: o.rotulo, rotulo: o.unidades.includes(unidadeId) ? o.rotulo : `${o.rotulo} (${o.unidades.map((u) => siglas.get(u)).join(', ')})` }));
   // o que vale agora: o escolhido, ou o primeiro serviço e o primeiro turno dele (o padrão ao ligar)
   const atual = opcoes.find((o) => o.chave === config.servico) ?? opcoes[0] ?? null;
   const turno = atual?.turnos.find((t) => t.id === config.turno) ?? atual?.turnos[0] ?? null;
-  const mapa = useQuery({ ...consultaMapaDoLote(atual?.escalaId ?? '', unidadeId, mes, turno?.id ?? ''), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno });
-  const porChave = useMemo(() => new Map((mapa.data?.celulas ?? []).map((c) => [chaveDa(c.militarId, c.data), c.motivo] as const)), [mapa.data]);
+  // o mapa de cada unidade que lê a escala escolhida
+  const unidadesDoMapa = atual?.unidades ?? [];
+  const mapas = useQueries({ queries: unidadesDoMapa.map((u) => ({ ...consultaMapaDoLote(atual?.escalaId ?? '', u, mes, turno?.id ?? ''), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno })) });
+  const porChave = new Map<string, string | null>(unidadesDoMapa.flatMap((u, i) => (mapas[i]?.data?.celulas ?? []).map((c) => [`${u}|${chaveDa(c.militarId, c.data)}`, c.motivo] as const)));
+  const mapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.data;
   // as células "feitas": no Escalar, só as do turno de agora (em outro turno do mesmo dia quem diz é o mapa); no Remover, as do que foi removido
   const feitasDoEscalar = useMemo(() => new Set(historico.filter((i) => i.estado === 'feito' && i.tipo === 'escalou' && i.turnoId === turno?.id).map((i) => chaveDa(i.militarId, i.data))), [historico, turno?.id]);
   const feitasDoRemover = useMemo(() => new Set(historico.filter((i) => i.estado === 'feito' && i.tipo === 'removeu').map((i) => chaveDa(i.militarId, i.data))), [historico]);
@@ -139,7 +148,7 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
       const meu = ++pedidoDoMenu.current;
       setMenu({ tipo: 'vaga', linha, data, elemento, vagas: null });
       void queryClient
-        .fetchQuery({ ...consultaPainelDoDia(unidadeId, mes, linha.militarId, data), staleTime: 0 })
+        .fetchQuery({ ...consultaPainelDoDia(linha.unidadeId, mes, linha.militarId, data, linha.unidadeId === unidadeId ? undefined : unidadeId), staleTime: 0 })
         .then((painel) => {
           if (meu !== pedidoDoMenu.current) return;
           const doTurno = painel.opcoes.filter((o) => o.escalaId === atual?.escalaId && o.servicos.some((s) => s.turnoId === turno?.id));
@@ -161,7 +170,7 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
     if (pendentes.current.has(chave)) return;
     marcar(chave, true);
     try {
-      const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
+      const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
       guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null });
     } catch (err) {
       // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase
@@ -256,18 +265,22 @@ export function useLoteDaGrade({ unidadeId, mes, aoLigar }: { unidadeId: string;
     if (ocupada) return { tipo: 'travada', motivo: 'Gravando…', ocupada, acesos: null };
     if (feitasDoEscalar.has(chave)) return { tipo: 'feita', motivo: null, ocupada, acesos: null };
     if (foraDoVinculo) return { tipo: 'travada', motivo: MOTIVO_FORA_DO_VINCULO, ocupada, acesos: null };
-    if (!mapa.data) return { tipo: 'travada', motivo: 'Buscando o mapa do lote…', ocupada, acesos: null };
+    if (atual && !atual.unidades.includes(linha.unidadeId)) return { tipo: 'travada', motivo: MOTIVO_DE_OUTRA_ESCALA, ocupada, acesos: null };
+    if (!mapaDa(linha.unidadeId)) return { tipo: 'travada', motivo: 'Buscando o mapa do lote…', ocupada, acesos: null };
     // quem o mapa não traz num dia fora do vínculo (6.103: o escalado aqui sem vínculo, mesmo com serviço no dia) diz o mesmo motivo do painel
     const semCelula = linha.foraDoVinculo?.includes(data) ? MOTIVO_FORA_DO_VINCULO : 'Este militar não está no lote.';
-    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? (porChave.has(chave) ? porChave.get(chave)! : semCelula);
+    const noMapa = `${linha.unidadeId}|${chave}`;
+    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? (porChave.has(noMapa) ? porChave.get(noMapa)! : semCelula);
     return motivo === null ? { tipo: 'livre', motivo: null, ocupada, acesos: null } : { tipo: 'travada', motivo, ocupada, acesos: null };
   };
 
   const feitos = historico.filter((i) => i.estado === 'feito' && (config.modo === 'escalar' ? i.tipo === 'escalou' : i.tipo === 'removeu')).length;
-  const resta = config.modo === 'escalar' && mapa.data?.cota ? Math.max(0, mapa.data.cota.quantidade - mapa.data.cota.usadas) : null;
+  // a cota é da unidade: com a escala lida por mais de uma, vale a da unidade da Grade
+  const cota = mapaDa(unidadesDoMapa.includes(unidadeId) ? unidadeId : unidadesDoMapa.length === 1 ? unidadesDoMapa[0]! : '')?.cota;
+  const resta = config.modo === 'escalar' && cota ? Math.max(0, cota.quantidade - cota.usadas) : null;
   const campos: CamposDoLote = {
     modo: config.modo,
-    servicos: opcoes.map((o) => ({ chave: o.chave, nome: o.nome })),
+    servicos: opcoes.map((o) => ({ chave: o.chave, nome: o.rotulo })),
     servico: atual?.chave ?? '',
     turnos: (atual?.turnos ?? []).map((t) => ({ id: t.id, texto: `Turno ${t.letra}, ${t.inicio} às ${t.fim}` })),
     turno: turno?.id ?? '',

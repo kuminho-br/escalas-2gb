@@ -118,13 +118,18 @@ function GradeGeral() {
   /** Esc e "Cancelar": do 2º passo volta ao 1º; do 1º desliga a faixa. Nada fica gravado. */
   const cancelarEscolha = () => (escolha?.etapa === 'colega' ? voltarAoPrimeiroPasso() : encerrarEscolha());
   const permutas = useQuery({ ...consultaPermutas(eu.unidade.id, mes), enabled: podePermutar });
-  const vigentes = (permutas.data ?? []).filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
+  // 6.111: as unidades das linhas, a da Grade primeiro: as de baixo trazem as escalas (no lote) e as permutas delas
+  const unidades = [...new Map([[eu.unidade.id, eu.unidade.sigla], ...(grade?.grupos.flatMap((g) => g.linhas.map((l) => [l.unidadeId, l.unidadeSigla] as const)) ?? [])]).entries()].map(([id, sigla]) => ({ id, sigla }));
+  const permutasDeBaixo = useQueries({ queries: unidades.slice(1).map((u) => ({ ...consultaPermutas(u.id, mes), enabled: podePermutar })) });
+  const todasAsPermutas = [...(permutas.data ?? []), ...permutasDeBaixo.flatMap((r) => r.data ?? [])];
+  const vigentes = todasAsPermutas.filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
   const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
-  const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao').length;
-  const permutaDoPainel = (permutas.data ?? []).find((p) => p.id === permutaAberta) ?? null;
+  const pendentes = todasAsPermutas.filter((p) => p.situacao === 'aguardando_aprovacao').length;
+  const permutaDoPainel = todasAsPermutas.find((p) => p.id === permutaAberta) ?? null;
   // 6.84: o lote. Ligar um desliga o outro: o lote fecha o modo Permutas (e o painel do dia) e o modo Permutas fecha o lote
   const lote = useLoteDaGrade({
     unidadeId: eu.unidade.id,
+    unidades,
     mes,
     aoLigar: () => {
       setModoPermutas(false);
@@ -205,7 +210,7 @@ function GradeGeral() {
     });
   // com busca, tudo o que achou aparece aberto
   const recolhidasNaTela = procura ? new Set<string>() : recolhidas;
-  const escolhida = busca.militar && busca.dia ? { militarId: busca.militar, dia: busca.dia } : null;
+  const escolhida = busca.militar && busca.dia ? { militarId: busca.militar, dia: busca.dia, linha: busca.linha ?? eu.unidade.id } : null;
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
@@ -370,7 +375,7 @@ function GradeGeral() {
               diaMarcado={diaMarcado}
               aoMarcarDia={(data) => setDiaMarcado((atual) => (atual === data ? null : data))}
               filtro={filtro}
-              aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
+              aoEscolher={(militar, dia, unidade) => void navigate({ search: (s) => ({ ...s, militar, dia, linha: unidade === eu.unidade.id ? undefined : unidade }) })}
               aoAbrirFicha={eu.soConsulta ? undefined : (militar) => void navigate({ search: (s) => ({ ...s, ficha: militar }) })}
               recolhidas={recolhidasNaTela}
               aoAlternar={alternarRecolhida}
@@ -392,8 +397,9 @@ function GradeGeral() {
           {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => setPermutaAberta(null)} />}
           {!modoPermutas && !lote.ligado && escolhida && (
             <PainelDoDia
-              key={`${escolhida.militarId}|${escolhida.dia}`}
-              unidadeId={eu.unidade.id}
+              key={`${escolhida.linha}|${escolhida.militarId}|${escolhida.dia}`}
+              unidadeId={escolhida.linha}
+              daGrade={escolhida.linha === eu.unidade.id ? undefined : eu.unidade.id}
               aoPermutar={podePermutar ? (s) => { ligarEscolha(); void escolherSai(s.alocacaoId, escolhida.militarId); } : undefined}
               militarId={escolhida.militarId}
               data={escolhida.dia}
