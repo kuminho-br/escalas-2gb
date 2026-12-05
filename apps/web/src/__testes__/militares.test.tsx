@@ -67,7 +67,7 @@ async function lancarAfastamento() {
 }
 
 describe('lista de militares', () => {
-  const EXTERNO = linha({ id: 'm9', matricula: '100009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacaoSigla: '2ª SB' } });
+  const EXTERNO = linha({ id: 'm9', matricula: '100009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacao: '2ª SB' } });
 
   it('6.33: o militar externo aparece com a etiqueta "Externo · 2ª SB", a equipe "Externo" no filtro, e leva à ficha da Consulta (a ficha da escala é da lotação dele)', async () => {
     api({ 'GET /api/unidades/u-1sb/militares': { status: 200, corpo: [...LISTA, EXTERNO] } });

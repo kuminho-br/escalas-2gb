@@ -24,7 +24,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO
 describe('militares de outras unidades: a aba de Militares (6.36, movida na 6.96)', () => {
   const EXTERNOS = '/api/unidades/u-1sb/externos';
   const BUSCA = '/api/consulta/militares';
-  const alfa = { vinculoId: 'v1', militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100101-1', lotacaoSigla: '2ª SB', desde: '2026-11-20' };
+  const alfa = { vinculoId: 'v1', militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100101-1', lotacao: '2ª SB', desde: '2026-11-20', ate: null };
   const linhaDaBusca = (id: string, nomeGuerra: string, extra: Record<string, unknown> = {}) => ({
     id, postoGrad: 'CB', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '100102-2', lotacao: '2ª SB', quadro: 'QBMG', daUnidade: false, ...extra,
   });

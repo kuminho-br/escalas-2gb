@@ -35,7 +35,7 @@ describe('trazer o militar externo para a escala da unidade', () => {
     const r = await trazer(id);
     expect(r.status).toBe(201);
     const criado: MilitarExterno = await r.json();
-    expect(criado).toMatchObject({ militarId: id, posto: 'SD', lotacaoSigla: '2ª SB', desde: hoje, vinculoId: expect.any(String), nomeGuerra: expect.any(String), matricula: expect.any(String) });
+    expect(criado).toMatchObject({ militarId: id, posto: 'SD', lotacao: '2ª SB', desde: hoje, ate: null, vinculoId: expect.any(String), nomeGuerra: expect.any(String), matricula: expect.any(String) });
     expect((await externos()).map((e) => e.militarId)).toContain(id);
     // a lotação dele continua a da origem, e o vínculo guarda o dia em que valeu a partir de
     const lotacao = (await api.banco.query<{ unidade_id: string }>('select unidade_id from rastreio where militar_id = $1 and ate is null', [id])).rows;
@@ -104,7 +104,7 @@ describe('trazer o militar externo para a escala da unidade', () => {
     const id = await militarDe(api.ids.secao);
     const r = await trazer(id, 'admin', outraSecao);
     expect(r.status).toBe(201);
-    expect((await r.json()).lotacaoSigla).toBe('1ª SB');
+    expect((await r.json()).lotacao).toBe('1ª SB');
   });
 
   it('Review Focus 5: quem já é da unidade, ou de uma unidade de baixo dela, é 400 "Este militar já é desta unidade."', async () => {
@@ -184,6 +184,96 @@ describe('tirar o militar externo da escala', () => {
   });
 });
 
+// 6.121: o período do vínculo ("desde" e "até") muda para qualquer dia, inclusive no passado (decisão do usuário, 5/12). O vínculo só muda a visibilidade: as alocações ficam.
+describe('mudar o período do vínculo (6.121)', () => {
+  const mudar = (vinculoId: string, corpo: unknown, quem: 'escalante' | 'gestorGb' | 'admin' | 'semPapel' = 'escalante', unidadeId = api.ids.secao) =>
+    api.pedir(quem, 'PATCH', `/api/unidades/${unidadeId}/externos/${vinculoId}`, corpo);
+  const trazido = async () => {
+    const id = await militarDe();
+    return (await (await trazer(id)).json()) as MilitarExterno;
+  };
+  const naLista = async (vinculoId: string) => (await externos()).find((e) => e.vinculoId === vinculoId);
+
+  it('mudar o desde para um dia passado: 200, e o GET mostra o novo desde', async () => {
+    const v = await trazido();
+    const r = await mudar(v.vinculoId, { desde: somarDias(hoje, -20), ate: null });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ...v, desde: somarDias(hoje, -20), ate: null });
+    expect((await naLista(v.vinculoId))?.desde).toBe(somarDias(hoje, -20));
+  });
+
+  it('mudar o desde para o futuro: o vínculo continua na lista', async () => {
+    const v = await trazido();
+    expect((await mudar(v.vinculoId, { desde: somarDias(hoje, 5), ate: somarDias(hoje, 40) })).status).toBe(200);
+    expect(await naLista(v.vinculoId)).toMatchObject({ desde: somarDias(hoje, 5), ate: somarDias(hoje, 40) });
+  });
+
+  it('um período que já terminou sai da lista (fica no banco), e o até de hoje ainda aparece', async () => {
+    const v = await trazido();
+    expect((await mudar(v.vinculoId, { desde: somarDias(hoje, -30), ate: somarDias(hoje, -10) })).status).toBe(200);
+    expect(await naLista(v.vinculoId)).toBeUndefined();
+    const guardado = (await api.banco.query<{ ate: string }>("select to_char(ate, 'YYYY-MM-DD') as ate from vinculo_externo where id = $1", [v.vinculoId])).rows[0]!;
+    expect(guardado.ate).toBe(somarDias(hoje, -10));
+    // um vínculo antigo também pode ser mudado (qualquer vínculo da unidade)
+    expect((await mudar(v.vinculoId, { desde: somarDias(hoje, -30), ate: hoje })).status).toBe(200);
+    expect(await naLista(v.vinculoId)).toMatchObject({ ate: hoje });
+  });
+
+  it('o até antes do desde: 400 "O fim do período não pode ser antes do início."', async () => {
+    const v = await trazido();
+    const r = await mudar(v.vinculoId, { desde: hoje, ate: somarDias(hoje, -1) });
+    expect(r.status).toBe(400);
+    expect((await r.json()).erro).toBe('O fim do período não pode ser antes do início.');
+    expect(await naLista(v.vinculoId)).toMatchObject({ desde: hoje, ate: null });
+  });
+
+  it('data que não existe ou campo faltando: 400, nada muda', async () => {
+    const v = await trazido();
+    for (const corpo of [{ desde: '2026-02-30', ate: null }, { ate: null }, { desde: hoje }]) expect((await mudar(v.vinculoId, corpo)).status, JSON.stringify(corpo)).toBe(400);
+    expect(await naLista(v.vinculoId)).toMatchObject({ desde: hoje, ate: null });
+  });
+
+  it('dois períodos sobrepostos do mesmo militar na unidade: 409 "Este militar já tem outro período na escala de {sigla} nessas datas."', async () => {
+    const v = await trazido();
+    await inserir(api.banco, 'vinculo_externo', { militar_id: v.militarId, unidade_id: api.ids.secao, desde: somarDias(hoje, -60), ate: somarDias(hoje, -30) });
+    const r = await mudar(v.vinculoId, { desde: somarDias(hoje, -40), ate: null });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Este militar já tem outro período na escala de 1ª SB nessas datas.');
+    expect(await naLista(v.vinculoId)).toMatchObject({ desde: hoje, ate: null });
+  });
+
+  it('as alocações não mudam', async () => {
+    const v = await trazido();
+    await mudar(v.vinculoId, { desde: somarDias(hoje, -10), ate: null });
+    const servicoId = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'PRONTO 6121', tipo: 'ordinario', cor: '#7a3b0f', sem_escala: true });
+    const turnoId = await inserir(api.banco, 'turno', { servico_id: servicoId, letra: 'A', inicio: '08:00', fim: '20:00' });
+    const guardadas = async () => (await api.banco.query("select id, to_char(data, 'YYYY-MM-DD') as data, unidade_id from alocacao where militar_id = $1", [v.militarId])).rows;
+    await inserir(api.banco, 'alocacao', { unidade_id: api.ids.secao, militar_id: v.militarId, servico_id: servicoId, turno_id: turnoId, data: somarDias(hoje, -5), origem: 'pre_escala' });
+    const antes = await guardadas();
+    expect(antes).toHaveLength(1);
+    expect((await mudar(v.vinculoId, { desde: somarDias(hoje, 2), ate: null })).status).toBe(200);
+    expect(await guardadas()).toEqual(antes);
+  });
+
+  it('quem não escala na unidade: 403 com a frase fixa', async () => {
+    const v = await trazido();
+    const r = await mudar(v.vinculoId, { desde: somarDias(hoje, -3), ate: null }, 'semPapel');
+    expect(r.status).toBe(403);
+    expect((await r.json()).erro).toBe(FRASE);
+    expect(await naLista(v.vinculoId)).toMatchObject({ desde: hoje });
+  });
+
+  it('vínculo de outra unidade: 404 "Vínculo não encontrado."', async () => {
+    const v = await trazido();
+    for (const [unidadeId, vinculoId] of [[outraSecao, v.vinculoId], [api.ids.secao, '00000000-0000-4000-8000-000000000000'], [api.ids.secao, 'x']] as const) {
+      const r = await mudar(vinculoId, { desde: somarDias(hoje, -3), ate: null }, 'admin', unidadeId);
+      expect(r.status).toBe(404);
+      expect((await r.json()).erro).toBe('Vínculo não encontrado.');
+    }
+    expect(await naLista(v.vinculoId)).toMatchObject({ desde: hoje });
+  });
+});
+
 describe('o militar externo na Consulta e na lista de Militares (6.33, Task 3)', () => {
   const fichaDaConsulta = async (id: string, quem: 'escalante' | 'gestorGb' | 'admin', unidadeId?: string) =>
     (await api.pedir(quem, 'GET', `/api/consulta/militares/${id}${unidadeId ? `?unidade=${unidadeId}` : ''}`)).json();
@@ -212,7 +302,7 @@ describe('o militar externo na Consulta e na lista de Militares (6.33, Task 3)',
     const id = await militarDe();
     const v: MilitarExterno = await (await trazer(id)).json();
     const linha = (await lista()).find((l: { id: string }) => l.id === id);
-    expect(linha).toMatchObject({ id, equipe: 'Externa', externo: { lotacaoSigla: '2ª SB' }, pendencias: [] });
+    expect(linha).toMatchObject({ id, equipe: 'Externa', externo: { lotacao: '2ª SB' }, pendencias: [] });
     // quem é da unidade não tem a chave
     expect((await lista()).filter((l: { externo?: unknown }) => l.externo === undefined).length).toBeGreaterThan(0);
     await api.pedir('gestorGb', 'DELETE', `/api/unidades/${api.ids.secao}/externos/${v.vinculoId}`);

@@ -64,7 +64,7 @@ function ListaDosExternos({ externos, unidadeId, sigla }: { externos: MilitarExt
               <span className="font-cond text-apoio text-apagado">{e.posto}</span>
               <span className="font-cond text-base font-semibold">{e.nomeGuerra}</span>
             </span>
-            <span className="text-xs text-apagado">{`${e.matricula} · lotado em ${e.lotacaoSigla} · desde ${dataBr(e.desde)}`}</span>
+            <span className="text-xs text-apagado">{`${e.matricula} · lotado em ${e.lotacao} · desde ${dataBr(e.desde)}`}</span>
           </span>
           <Button type="button" variant="secundario" size="sm" disabled={salvando} aria-label={`Tirar ${nomeDe(e.posto, e.nomeGuerra)}`} onClick={() => void tirar(e)}>Tirar</Button>
         </li>

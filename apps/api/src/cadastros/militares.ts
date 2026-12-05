@@ -468,7 +468,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     return c.json([
       ...rows.map((m) => linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes, repetidas.get(m.id))),
       // o cadastro incompleto do externo é da unidade dele, e não daqui: sem pendências, com a equipe Externa do cadastro (6.64) e a unidade de origem
-      ...externos.map((m) => ({ ...linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes), equipe: nomeDaExterna, pendencias: [], externo: { lotacaoSigla: m.lotacao_sigla ?? '' } })),
+      ...externos.map((m) => ({ ...linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes), equipe: nomeDaExterna, pendencias: [], externo: { lotacao: m.lotacao_sigla ?? '' } })),
     ]);
   });
 
