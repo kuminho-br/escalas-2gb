@@ -19,7 +19,7 @@ import { alcancesQueCobrem, competenciasDeEscalas, noAlcance, nomeDoGrupoDoAlcan
 import { cotasDeSaldo } from '../escala/cota-de-saldo.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
-type Pessoa = { id: string; matricula: string; nomeGuerra: string; posto: string; postoOrdem: number; antiguidade: number | null; ativo: boolean };
+type Pessoa = { id: string; matricula: string; nomeGuerra: string; posto: string; postoOrdem: number; antiguidade: number | null; ativo: boolean; motorista: boolean; cnh: string[] };
 type Lotado = Pessoa & { jornada: 'pronto' | 'adm'; equipeId: string | null; equipe: string | null; ordemCiclo: number | null; desde: string; ate: string | null };
 type Alocacao = { id: string; militarId: string; data: string; servicoId: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string };
 type Jornada = 'pronto' | 'adm';
@@ -68,10 +68,10 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
 
   const lotados = (
     await c.query<{
-      id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; ativo: boolean; jornada: 'pronto' | 'adm';
+      id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[]; ativo: boolean; jornada: 'pronto' | 'adm';
       equipe_id: string | null; equipe: string | null; ordem_ciclo: number | null; desde: string; ate: string | null;
     }>(
-      `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, ${PODE_SER_ESCALADO} as ativo, l.jornada, l.equipe_id, e.nome as equipe, e.posicao_ciclo as ordem_ciclo,
+      `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh, ${PODE_SER_ESCALADO} as ativo, l.jornada, l.equipe_id, e.nome as equipe, e.posicao_ciclo as ordem_ciclo,
               to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate
          from rastreio l join militar m on m.id = l.militar_id join posto_grad p on p.id = m.posto_grad_id
          left join equipe e on e.id = l.equipe_id
@@ -80,7 +80,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
       [unidadeId, primeiro, ultimo],
     )
   ).rows.map((r): Lotado => ({
-    id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, ativo: r.ativo,
+    id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, motorista: r.motorista, cnh: r.cnh, ativo: r.ativo,
     jornada: r.jornada, equipeId: r.equipe_id, equipe: r.equipe, ordemCiclo: r.ordem_ciclo, desde: r.desde, ate: r.ate,
   }));
 
@@ -117,10 +117,10 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   const lotacoesNoAlcance = competencias.length
     ? (
         await c.query<{
-          id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; ativo: boolean; jornada: Jornada; equipe: string | null;
+          id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[]; ativo: boolean; jornada: Jornada; equipe: string | null;
           desde: string; ate: string | null; sigla: string; cobertas: number[];
         }>(
-          `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, ${PODE_SER_ESCALADO} as ativo, l.jornada, e.nome as equipe,
+          `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh, ${PODE_SER_ESCALADO} as ativo, l.jornada, e.nome as equipe,
                   to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, un.sigla, ${alcancesQueCobrem('l.unidade_id', 4, 5)} as cobertas
              from rastreio l join militar m on m.id = l.militar_id join posto_grad p on p.id = m.posto_grad_id join unidade un on un.id = l.unidade_id
              left join equipe e on e.id = l.equipe_id
@@ -132,7 +132,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
     : [];
   const porAlcance = new Map<string, Pessoa & { periodos: PeriodoNoAlcance[] }>();
   for (const r of lotacoesNoAlcance) {
-    const p = porAlcance.get(r.id) ?? { id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, ativo: true, periodos: [] };
+    const p = porAlcance.get(r.id) ?? { id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, motorista: r.motorista, cnh: r.cnh, ativo: true, periodos: [] };
     p.periodos.push({ desde: r.desde, ate: r.ate, ativo: r.ativo, jornada: r.jornada, equipe: r.equipe, sigla: r.sigla, cobertas: r.cobertas });
     porAlcance.set(r.id, p);
   }
@@ -160,9 +160,9 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
   const idsAParte = [...idsDeFora, ...idsExtras];
   const aParte: (Pessoa & Origem)[] = idsAParte.length
     ? (
-        await c.query<{ id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; jornada: Jornada | null; equipe: string | null; sigla: string | null }>(
+        await c.query<{ id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[]; jornada: Jornada | null; equipe: string | null; sigla: string | null }>(
           // a jornada real e a origem: a lotação que cobre o dia 1 do mês ou a mais recente
-          `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, l.jornada, l.equipe, l.sigla
+          `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh, l.jornada, l.equipe, l.sigla
              from militar m join posto_grad p on p.id = m.posto_grad_id
              left join lateral (select r.jornada, e.nome as equipe, un.sigla from rastreio r join unidade un on un.id = r.unidade_id left join equipe e on e.id = r.equipe_id
                                  where r.militar_id = m.id and r.desde <= $3::date order by (r.desde <= $2::date and (r.ate is null or r.ate >= $2::date)) desc, r.desde desc limit 1) l on true
@@ -170,7 +170,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
           [idsAParte, primeiro, ultimo],
         )
       ).rows.map((r) => ({
-        id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, ativo: true,
+        id: r.id, matricula: r.matricula, nomeGuerra: r.nome_guerra, posto: r.posto, postoOrdem: r.posto_ordem, antiguidade: r.antiguidade, motorista: r.motorista, cnh: r.cnh, ativo: true,
         jornada: r.jornada ?? 'pronto', ...(r.sigla ? { origem: origemDe(r.sigla, r.jornada ?? 'pronto', r.equipe) } : {}),
       }))
     : [];
@@ -262,7 +262,7 @@ export async function montarGradeDoMes(c: Consulta, unidadeId: string, mes: stri
 
     const doTipo = extrasDoMes.filter((a) => a.militarId === p.id && dentro(a.data));
     return {
-      militarId: p.id, posto: p.posto, nomeGuerra: p.nomeGuerra, matricula: p.matricula, jornada, ...(jornada === 'adm' ? { saldos: cotas.get(p.id) } : {}),
+      militarId: p.id, posto: p.posto, nomeGuerra: p.nomeGuerra, matricula: p.matricula, motorista: p.motorista, cnh: p.motorista ? p.cnh : null, jornada, ...(jornada === 'adm' ? { saldos: cotas.get(p.id) } : {}),
       dias: blocos, choques: [...marcados].sort(), paresDeChoque: [...pares.values()].sort((p, q) => p.de.localeCompare(q.de) || p.ate.localeCompare(q.ate)), afastamentos: daLinha,
       pjes: doTipo.filter((a) => a.tipo === 'pjes').length,
       diarias: doTipo.filter((a) => a.tipo === 'diaria').length,

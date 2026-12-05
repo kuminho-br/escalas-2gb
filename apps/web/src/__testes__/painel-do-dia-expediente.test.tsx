@@ -16,7 +16,7 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const EXPEDIENTE = { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-exp', servico: EXPEDIENTE, letra: 'A', inicio: '08:00', fim: '16:00' };
 const ADM: LinhaDaGrade = {
-  militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', jornada: 'adm', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', jornada: 'adm', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'adm', nome: 'ADM', linhas: [ADM] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
