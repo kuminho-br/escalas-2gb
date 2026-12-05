@@ -151,7 +151,7 @@ function ItemMilitar({ m, escolhido }: { m: LinhaMilitar; escolhido: boolean }) 
         <span className="mt-1 flex flex-wrap gap-1.5">
           <EtiquetaDeDado icone={IdCard}>{m.matricula}</EtiquetaDeDado>
           {m.jornada && <EtiquetaDeDado icone={m.jornada === 'adm' ? Briefcase : Clock}>{`${NOME_JORNADA[m.jornada]}${m.equipe && !externo ? ` · ${m.equipe.toUpperCase()}` : ''}`}</EtiquetaDeDado>}
-          {externo && <EtiquetaDeDado icone={ArrowRightLeft}>{`Externo · ${externo.lotacaoSigla}`}</EtiquetaDeDado>}
+          {externo && <EtiquetaDeDado icone={ArrowRightLeft}>{`Externo · ${externo.lotacao}`}</EtiquetaDeDado>}
           {m.motorista && <EtiquetaDeDado icone={Car}>{`Motorista ${m.motorista}`}</EtiquetaDeDado>}
           {!disponivel && <EtiquetaDeDado icone={CalendarOff}>{m.situacao}</EtiquetaDeDado>}
           {m.lotacaoAPartirDe && <EtiquetaDeDado icone={CalendarClock}>{`Lotação a partir de ${dataBr(m.lotacaoAPartirDe)}`}</EtiquetaDeDado>}
@@ -174,7 +174,7 @@ function ItemMilitar({ m, escolhido }: { m: LinhaMilitar; escolhido: boolean }) 
         <span className="mt-1 flex flex-wrap gap-1.5">
           <EtiquetaDeDado icone={IdCard}>{m.matricula}</EtiquetaDeDado>
           {m.jornada && <EtiquetaDeDado icone={m.jornada === 'adm' ? Briefcase : Clock}>{`${NOME_JORNADA[m.jornada]}${m.equipe && !externo ? ` · ${m.equipe.toUpperCase()}` : ''}`}</EtiquetaDeDado>}
-          {externo && <EtiquetaDeDado icone={ArrowRightLeft}>{`Externo · ${externo.lotacaoSigla}`}</EtiquetaDeDado>}
+          {externo && <EtiquetaDeDado icone={ArrowRightLeft}>{`Externo · ${externo.lotacao}`}</EtiquetaDeDado>}
           {m.motorista && <EtiquetaDeDado icone={Car}>{`Motorista ${m.motorista}`}</EtiquetaDeDado>}
           {!disponivel && <EtiquetaDeDado icone={CalendarOff}>{m.situacao}</EtiquetaDeDado>}
           {m.lotacaoAPartirDe && <EtiquetaDeDado icone={CalendarClock}>{`Lotação a partir de ${dataBr(m.lotacaoAPartirDe)}`}</EtiquetaDeDado>}

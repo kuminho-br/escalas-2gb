@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { GradeDoMes, LinhaDaGrade } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
+import { rotuloDaLotacao } from '../src/cadastros/rotulo-da-lotacao.ts';
+import { hojeRecife } from '../src/datas.ts';
 import { montarGradeDoMes } from '../src/grade/grade.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
@@ -28,7 +30,7 @@ const linhaDe = (g: GradeDoMes, nome: string): LinhaDaGrade => g.grupos.flatMap(
 const nomes = (g: GradeDoMes) => g.grupos.map((x) => [x.nome, x.linhas.map((l) => l.nomeGuerra)]);
 const blocos = (l: LinhaDaGrade, n: number) => (l.dias[dia(n)] ?? []).map((b) => `${b.servico.nome} ${b.letra}${b.deOutraUnidade ? ` (outra: ${b.deOutraUnidade.unidadeSigla})` : ''}`);
 
-/** A Grade sem os ids (que mudam a cada execução) e sem os campos que a 6.111 acrescentou: o que sobra é o que a tela mostrava antes. */
+/** A Grade sem os ids (que mudam a cada execução) e sem os campos que a 6.111 e a 6.121 acrescentaram: o que sobra é o que a tela mostrava antes. */
 async function comoAntes(u: string) {
   const g = await grade(u);
   const nomeDe = new Map<string, string>();
@@ -40,10 +42,19 @@ async function comoAntes(u: string) {
   await ler("select s.id, 'serviço ' || s.nome || ' de ' || u.sigla as nome from servico s join unidade u on u.id = s.unidade_id");
   await ler("select id, 'equipe ' || nome as nome from equipe");
   await ler("select a.id, 'alocação ' || m.nome_guerra || ' ' || to_char(a.data, 'DD') || ' ' || s.nome || ' em ' || u.sigla as nome from alocacao a join militar m on m.id = a.militar_id join servico s on s.id = a.servico_id join unidade u on u.id = a.unidade_id");
+  // 6.121 (item 105): a origem passa a vir com o rótulo da lotação; na comparação, volta à sigla
+  const unidades = (await api.banco.query<{ id: string; sigla: string }>('select id, sigla from unidade')).rows;
+  const rotulos = await rotuloDaLotacao(api.banco, unidades.map((x) => x.id), hojeRecife());
+  const siglaDoRotulo = new Map(unidades.map((x) => [rotulos.get(x.id)!, x.sigla]));
   for (const l of g.grupos.flatMap((x) => x.linhas)) {
     const linha = l as Partial<LinhaDaGrade>;
+    if (l.origem) {
+      const [rotulo, ...resto] = l.origem.split(' · ');
+      l.origem = [siglaDoRotulo.get(rotulo!) ?? rotulo, ...resto].join(' · ');
+    }
     delete linha.unidadeId;
     delete linha.unidadeSigla;
+    delete linha.externo; // 6.121: a marca de externo
     l.dias = Object.fromEntries(Object.entries(l.dias).sort(([x], [y]) => x.localeCompare(y)));
     for (const lista of Object.values(l.dias)) {
       lista.sort((x, y) => x.inicio.localeCompare(y.inicio) || x.servico.nome.localeCompare(y.servico.nome));
@@ -139,8 +150,9 @@ afterAll(async () => {
   await api.fechar();
 });
 
-// quantas consultas a Grade de cada unidade deste cenário faz sem o botão: medidas antes da 6.111
-const CONSULTAS = { '1ª SB': 17, gb: 15, DivOp: 16 };
+// quantas consultas a Grade de cada unidade deste cenário faz sem o botão: 17, 15 e 16 medidas antes da 6.111. A 6.121 acrescenta a dos rótulos das origens (item 105), uma por Grade com linha de fora; na DivOp,
+// mais a dos caminhos da planilha, porque o cenário tem duas "3ª SB"
+const CONSULTAS = { '1ª SB': 18, gb: 16, DivOp: 18 };
 const contar = async (u: string, opcoes?: Parameters<typeof montarGradeDoMes>[3]) => {
   let n = 0;
   const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;

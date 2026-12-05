@@ -11,7 +11,7 @@ const EXCECOES: Record<string, string> = {
 };
 // quem lê a lista de unidades sem escolher unidade nenhuma: só para escrever o nome (a unidade de cada serviço) ou para saber o que há na árvore
 const SO_LE_O_NOME: Record<string, string> = {
-  'routes/_app/grade.tsx': 'a Grade geral lê a lista só para saber se a unidade tem unidades abaixo, e então mostrar o botão "Unidades de baixo" (6.111); não tem escolha de unidade',
+  'routes/_app/grade.tsx': 'a Grade geral lê a lista só para saber se a unidade tem unidades abaixo, e então mostrar o botão "Unidades subordinadas" (6.111, 6.121); não tem escolha de unidade',
   'routes/_app/minha-escala.tsx': 'a Minha escala escreve a unidade de cada serviço com o nome completo (6.53); não tem escolha de unidade',
   'componentes/peculio/PainelDeSelecionados.tsx': 'o painel dos selecionados lê a árvore só para pôr os grupos por unidade na ordem dela (6.63); não tem escolha de unidade',
 };

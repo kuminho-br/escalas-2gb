@@ -23,7 +23,7 @@ const CASOS: Caso[] = [
   { tela: 'Regras do processo', rota: '/configuracoes-da-escala?aba=regras', assunto: 'regras', botao: 'Mudar a partir de…', extra: { 'GET /api/unidades/u-1sb/parametros': { status: 200, corpo: [PARAMETRO] } } },
   { tela: 'Textos de ajuda', rota: '/configuracoes-da-escala?aba=ajuda', assunto: 'ajuda', botao: /^Mudar: /, extra: { 'GET /api/unidades/u-1sb/ajuda': { status: 200, corpo: [{ chave: 'grade', rotulo: 'Grade', texto: 'Texto.', origem: 'inicial', deQuem: null }] } } },
   { tela: 'Cronograma de instruções', rota: '/instrucoes/cronograma', assunto: 'cronograma', botao: 'Nova instrução', lab: true, extra: { 'GET /api/unidades/u-1sb/instrucoes': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/instrucoes/config': { status: 200, corpo: { funcaoAdjuntoId: null, propria: null, daUnidade: null } }, 'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [] } } },
-  { tela: 'Equipes', rota: '/configuracoes?aba=equipes', assunto: 'equipes', botao: 'Incluir', extra: { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: EQUIPES } } },
+  { tela: 'Equipes', rota: '/configuracoes-da-escala?aba=equipes', assunto: 'equipes', botao: 'Incluir', extra: { 'GET /api/unidades/u-1sb/equipes': { status: 200, corpo: EQUIPES } } },
 ];
 
 const noLab = (rota: string, lab?: true) => (lab ? rota.replace(/(^| )\/api\//, '$1/api/lab/') : rota);

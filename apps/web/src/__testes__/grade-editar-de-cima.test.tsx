@@ -84,6 +84,37 @@ describe('de cima também edita (6.111)', () => {
     expect(corpoEnviado(f, 'POST /api/escalas/e-3/alocacoes')).toMatchObject({ militarId: 'm-ERICK', data: dia(10), turnoId: 't-pronto3' });
   });
 
+  // 6.121: a linha de baixo também oferece as escalas da Grade, com a sigla; cada opção lança na unidade dela, mesmo quando a escala é a mesma
+  it('as opções da unidade da Grade ficam em grupo próprio, com a sigla, e lançam na unidade dela', async () => {
+    const daLinha = painel('m-ERICK', 'ERICK', 'e-3', 's-pronto3', 't-pronto3');
+    const daGrade = { ...daLinha.opcoes[0]!, unidadeId: 'u-1sb', escala: 'Ordinário (1ª SB)', servicos: [{ servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', semVoluntariado: false }] };
+    const f = api({ [`GET /api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(10)}`]: { status: 200, corpo: { ...daLinha, opcoes: [daLinha.opcoes[0]!, daGrade] } } });
+    abrir(`/grade?mes=${MES}`);
+    await userEvent.click(await celula('ERICK', 10));
+    const p = await screen.findByRole('complementary', { name: 'Dia de SD ERICK' });
+    await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
+    const grupo = (await within(p).findByRole('heading', { name: 'Ordinário (1ª SB)' })).closest('section')!;
+    expect(within(p).getByRole('heading', { name: 'Ordinário' })).toBeInTheDocument();
+    await userEvent.click(within(grupo).getByRole('button', { name: /^Escalar / }));
+    await waitFor(() => expect(enderecos(f, '/api/escalas/e-3/alocacoes')).toHaveLength(1));
+    expect(enderecos(f, '/api/escalas/e-3/alocacoes')[0]).toContain('?unidade=u-1sb');
+    expect(corpoEnviado(f, 'POST /api/escalas/e-3/alocacoes')).toMatchObject({ militarId: 'm-ERICK', turnoId: 't-jes' });
+  });
+
+  // o lote lança na unidade da linha: as vagas dele são as dela, sem as da Grade
+  it('no lote, escolhendo a vaga a cada clique, as vagas da linha de baixo são pedidas sem a Grade de cima', async () => {
+    const f = api({ [`GET /api/unidades/u-3sb/grade/${MES}/militares/m-ERICK/dias/${dia(5)}`]: { status: 200, corpo: painel('m-ERICK', 'ERICK', 'e-3', 's-pronto3', 't-pronto3') } });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const caixa = within(faixa).getByRole('combobox', { name: 'Serviço' });
+    await waitFor(() => expect(within(caixa).getAllByRole('option')).toHaveLength(2));
+    await userEvent.selectOptions(caixa, 'Serviço: Pronto (3ª SB)');
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Vaga' }), 'cada');
+    await userEvent.click(await estado('ERICK', 5, 'livre'));
+    await waitFor(() => expect(enderecos(f, `/militares/m-ERICK/dias/${dia(5)}`)).toHaveLength(1));
+    expect(enderecos(f, `/militares/m-ERICK/dias/${dia(5)}`)[0]).not.toContain('daGrade');
+  });
+
   it('o painel da linha da própria unidade segue como antes', async () => {
     const f = api();
     abrir(`/grade?mes=${MES}`);

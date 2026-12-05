@@ -123,6 +123,7 @@ ${FIM}`,
   'configuracoes-da-escala': `As Configurações da escala valem para a unidade de trabalho e para as de baixo.
 
 - Regras do processo: os valores em vigor, com vigência por mês. Uma mudança vale a partir do mês escolhido, e os meses anteriores ficam como estavam. A unidade mais próxima vence.
+- Equipes: as equipes do Pronto e do ADM que a unidade usa, e o tamanho do ciclo do Pronto.
 - Voluntariado: o gestor abre e fecha a coleta do mês e escolhe quais escalas entram nos blocos do dia.
 - Modelos de guarnição: o que cada guarnição leva (funções, mínimo e máximo, CNH).
 - Meta de ativação: as guarnições que o dia precisa ter, na ordem.

@@ -148,7 +148,8 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       const meu = ++pedidoDoMenu.current;
       setMenu({ tipo: 'vaga', linha, data, elemento, vagas: null });
       void queryClient
-        .fetchQuery({ ...consultaPainelDoDia(linha.unidadeId, mes, linha.militarId, data, linha.unidadeId === unidadeId ? undefined : unidadeId), staleTime: 0 })
+        // o lote lança na unidade da linha: as vagas são as dela, sem as da Grade de cima (6.121)
+        .fetchQuery({ ...consultaPainelDoDia(linha.unidadeId, mes, linha.militarId, data), staleTime: 0 })
         .then((painel) => {
           if (meu !== pedidoDoMenu.current) return;
           const doTurno = painel.opcoes.filter((o) => o.escalaId === atual?.escalaId && o.servicos.some((s) => s.turnoId === turno?.id));

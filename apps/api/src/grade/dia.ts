@@ -136,17 +136,21 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   // fora do vínculo no dia (6.95): o painel mostra os serviços e o motivo, sem opções
-  const opcoes = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento) : [];
+  const daLinha = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento) : [];
+  // 6.121: na linha de uma unidade de baixo, aberta da Grade de cima, também as escalas da unidade da Grade em que ele pode entrar
+  const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, !!afastamento);
 
-  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele, a do dia ou a mais recente. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída
-  // (e antes da chegada): a lotação daqui não cobre o dia
+  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída (e antes da chegada).
+  // 6.121: é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; se nenhuma de fora cobre o dia, não aparece
   let unidadeDeOrigem: string | null = null;
   const lotadoNoDia = !!m.jornada && !!m.desde && m.desde <= data && (m.ate === null || m.ate >= data);
   if (!lotadoNoDia) {
     const origem = (
       await c.query<{ unidade_id: string }>(
-        'select unidade_id from rastreio where militar_id = $1 order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1',
-        [militarId, data],
+        `select r.unidade_id from rastreio r join unidade un on un.id = r.unidade_id join unidade alvo on alvo.id = $3
+          where r.militar_id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) and not un.caminho <@ alvo.caminho
+          order by r.desde desc limit 1`,
+        [militarId, data, unidadeId],
       )
     ).rows[0];
     if (origem) unidadeDeOrigem = (await rotuloDaLotacao(c, [origem.unidade_id], data)).get(origem.unidade_id) ?? null;
@@ -154,8 +158,41 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
 
   return {
     militar: { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.jornada ? m.equipe : m.equipe_real, jornada, cnh: m.motorista ? m.cnh : [], voluntarioPjes: m.voluntario_pjes },
-    data, unidadeDeOrigem, afastamento, disponibilidade, servicos, choques, opcoes, semLancar: m.pode_lancar ? null : MSG_FORA_DO_VINCULO,
+    // com opção da Grade de cima, há onde lançar mesmo fora do vínculo da linha (6.121)
+    data, unidadeDeOrigem, afastamento, disponibilidade, servicos, choques, opcoes, semLancar: m.pode_lancar || opcoes.length ? null : MSG_FORA_DO_VINCULO,
   };
+}
+
+type Servico = OpcaoDeServico['servicos'][number];
+
+/** As opções sem os serviços em que `fora` vale; a opção que fica sem serviço sai. */
+const semOsTurnos = (opcoes: OpcaoDeServico[], fora: (o: OpcaoDeServico, s: Servico) => boolean): OpcaoDeServico[] =>
+  opcoes.flatMap((o) => {
+    const servicos = o.servicos.filter((s) => !fora(o, s));
+    return servicos.length ? [{ ...o, servicos, semVoluntariado: servicos[0]!.semVoluntariado }] : [];
+  });
+
+/**
+ * As opções da linha de baixo com as da unidade da Grade (6.121), na elegibilidade de quando ela escala o militar sem o botão. As da unidade da Grade levam a sigla e lançam nela (`unidadeId`). Sem
+ * repetir o mesmo serviço e turno: a escala (ou o serviço sem escala) que é da própria unidade da Grade, lida também pela linha, fica a da Grade; nos outros casos, fica a da linha.
+ */
+async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: string, militarId: string, data: string, mes: string, afastado: boolean): Promise<OpcaoDeServico[]> {
+  const m = await dadosDoMilitar(c, daGrade, militarId, data);
+  if (!m?.pode_lancar) return daLinha;
+  const deCima = await opcoesDoDia(c, daGrade, militarId, data, mes, cnhParaEscala(m), afastado);
+  if (!deCima.length) return daLinha;
+  const donaDe = (o: OpcaoDeServico) => o.escalaId ?? o.servicos[0]!.servicoId;
+  const { rows } = await c.query<{ sigla: string; proprias: string[] }>(
+    `select sigla, array(select id from escala where unidade_id = $1 and id = any($2::uuid[]) union all select id from servico where unidade_id = $1 and id = any($2::uuid[])) as proprias
+       from unidade where id = $1`,
+    [daGrade, deCima.map(donaDe)],
+  );
+  const { sigla, proprias } = rows[0]!;
+  const chave = (o: OpcaoDeServico, s: Servico) => `${o.escalaId}|${s.turnoId}`;
+  const daPropria = new Set(deCima.filter((o) => proprias.includes(donaDe(o))).flatMap((o) => o.servicos.map((s) => chave(o, s))));
+  const linha = semOsTurnos(daLinha, (o, s) => daPropria.has(chave(o, s)));
+  const oferecidos = new Set(linha.flatMap((o) => o.servicos.map((s) => s.turnoId)));
+  return [...linha, ...semOsTurnos(deCima, (_, s) => oferecidos.has(s.turnoId)).map((o) => ({ ...o, unidadeId: daGrade, escala: `${o.escala} (${sigla})` }))];
 }
 
 /** Os choques que tocam o dia, como frases. Usa as alocações do dia anterior ao seguinte, em todas as unidades; o expediente é só o lançado pela pré-escala (6.71). */

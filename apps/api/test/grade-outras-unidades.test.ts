@@ -106,6 +106,16 @@ describe('os trazidos na Grade', () => {
     expect((await painel(api.ids.secao, 'SAIU', dia(5))).unidadeDeOrigem).toBeNull();
   });
 
+  // 6.121 (sobra da 6.99): a unidade de origem é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; sem nenhuma, ela não aparece
+  it('sem lotação antes do dia 15 e lotado aqui desde o dia 15: o painel do dia 5 não diz a própria unidade como origem', async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const novato = await inserir(api.banco, 'militar', { matricula: '100967-7', posto_grad_id: sd, nome_guerra: 'NOVATO', antiguidade: 7 });
+    await inserir(api.banco, 'rastreio', { militar_id: novato, unidade_id: api.ids.secao, equipe_id: null, jornada: 'pronto', desde: dia(15), ate: null });
+    const r = await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/${novato}/dias/${dia(5)}`);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as PainelDoDia).unidadeDeOrigem).toBeNull();
+  });
+
   it('o militar da unidade não leva "unidade de origem"', async () => {
     const lotado = await inserir(api.banco, 'militar', { matricula: '100969-9', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'DAQUI', antiguidade: 9 });
     await inserir(api.banco, 'rastreio', { militar_id: lotado, unidade_id: api.ids.secao, equipe_id: null, jornada: 'pronto', desde: '2026-01-01', ate: null });

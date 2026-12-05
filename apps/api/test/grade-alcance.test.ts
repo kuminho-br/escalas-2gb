@@ -143,7 +143,8 @@ describe('o grupo do alcance na Grade', () => {
     const g = await grade();
     expect(grupo(g, 'outras')!.nome).toBe('Externos');
     expect(gruposDe(g, 'DEFORA')).toEqual(['outras']);
-    expect(linhaDe(g, 'DEFORA')).toMatchObject({ jornada: 'adm', origem: '2ª SB · ADM' });
+    // 6.121 (item 105): a origem pelo rótulo da lotação
+    expect(linhaDe(g, 'DEFORA')).toMatchObject({ jornada: 'adm', origem: '2ª SB / 2º GB · ADM' });
     expect(linhaDe(g, 'DEFORA')!.saldos).toMatchObject({ feitos: 0 });
   });
 

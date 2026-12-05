@@ -9,7 +9,7 @@ import { mesAtual } from '@/lib/meses';
 import { esquecerUnidadeDaAba, guardarUnidade } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
-// 6.64, Task 5: a aba "Equipes" das Configurações (as equipes herdadas e as da unidade). Dados fictícios.
+// 6.64, Task 5: a aba "Equipes" (as equipes herdadas e as da unidade), nas Configurações da escala desde a 6.121. Dados fictícios.
 const GESTOR: EuDaApi = {
   ...EU_EXEMPLO,
   papeis: [{ papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB' }],
@@ -29,7 +29,7 @@ function api(eu: EuDaApi, equipes: Equipe[], extra: Parameters<typeof simularApi
   return simularApi({ '/api/eu': { status: 200, corpo: eu }, [ROTA]: { status: 200, corpo: equipes }, ...extra });
 }
 const abrirAba = async () => {
-  abrir('/configuracoes?aba=equipes');
+  abrir('/configuracoes-da-escala?aba=equipes');
   await screen.findByRole('region', { name: 'Pronto' });
 };
 const grupo = (nome: string) => within(screen.getByRole('region', { name: nome }));
@@ -38,7 +38,7 @@ const linha = (grupoNome: string, nome: string) => grupo(grupoNome).getAllByRole
 beforeEach(() => guardarUnidade('u-gb'));
 afterAll(() => esquecerUnidadeDaAba());
 
-describe('a aba Equipes das Configurações (6.64)', () => {
+describe('a aba Equipes das Configurações da escala (6.64; veio das Configurações na 6.121)', () => {
   it('lista as equipes que a unidade vê por tipo (Pronto, ADM e Externa), com a posição do ciclo e a marca "da corporação" nas herdadas', async () => {
     api(GESTOR, [...PADRAO, DO_GB]);
     await abrirAba();
@@ -386,8 +386,9 @@ describe('nenhuma tela escreve o nome de uma equipe (6.64)', () => {
   it('Alfa, Bravo, Charlie, Delta e Externa vêm do cadastro: não há esses nomes em texto de tela nem em exemplo', () => {
     const achados = arquivos(RAIZ)
       .flatMap((p) => readFileSync(p, 'utf8').split('\n').map((l, i) => ({ p, i: i + 1, l })))
-      // comentários, a etiqueta "Externo · {unidade}" (o militar de fora, e não a equipe) e o título do tipo "Externa" (os tipos são fixos no código) não contam
+      // comentários, a etiqueta "Externo · {unidade}" e a marca "Externo" da linha da Grade (6.121) (o militar de fora, e não a equipe) e o título do tipo "Externa" (os tipos são fixos no código) não contam
       .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l) && !/Externo · /.test(l) && !/titulo: '/.test(l))
+      .filter(({ p, l }) => !(p.endsWith('TabelaDaGrade.tsx') && l.includes('>Externo</span>')))
       .filter(({ l }) => /['"`>](Alfa|Bravo|Charlie|Delta|Externa|Externo)['"`<]|Ex\.: Alfa/.test(l));
     expect(achados.map(({ p, i }) => `${p.slice(RAIZ.length + 1)}:${i}`)).toEqual([]);
   });

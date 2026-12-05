@@ -1,11 +1,12 @@
 import type { BlocoDaGrade, GradeDoMes, LinhaDaGrade, PainelDoDia, UnidadeDaConsulta } from 'contratos';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resumoDoDia } from '@/lib/resumo-do-dia';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
 
-// 6.111: o botão "Unidades de baixo", o agrupamento e a marca "em rascunho" no serviço de outra unidade. Dezembro de 2026; nomes fictícios.
+// 6.111: o botão das unidades de baixo (6.121: "Unidades subordinadas"), o agrupamento e a marca "em rascunho" no serviço de outra unidade; 6.121: a marca "Externo". Dezembro de 2026; nomes fictícios.
 fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
 
 const MES = '2026-12';
@@ -31,18 +32,18 @@ type Falso = ReturnType<typeof simularApi>;
 /** A busca (o que vem depois do ?) das leituras da Grade, na ordem. */
 const pedidosDaGrade = (f: Falso) =>
   f.mock.calls.map(([e]) => new URL(String(e instanceof Request ? e.url : e), 'http://x')).filter((u) => u.pathname === `/api/unidades/u-1sb/grade/${MES}`).map((u) => u.search);
-const botao = () => screen.findByRole('button', { name: 'Unidades de baixo' });
+const botao = () => screen.findByRole('button', { name: 'Unidades subordinadas' });
 const agrupar = () => screen.queryByRole('group', { name: 'Agrupar' });
 
 afterEach(() => localStorage.clear());
 
-describe('o botão "Unidades de baixo" (6.111)', () => {
+describe('o botão "Unidades subordinadas" (6.111; o nome, 6.121)', () => {
   it('só aparece em unidade com unidades abaixo', async () => {
     api({ unidades: SEM_FILHAS });
     abrir(`/grade?mes=${MES}`);
     await screen.findByRole('table', { name: /dezembro de 2026/i });
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole('button', { name: 'Unidades de baixo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Unidades subordinadas' })).toBeNull();
   });
 
   it('desligado por padrão; ligado, pede as de baixo agrupadas por unidade; "Por equipe" troca; desligado, volta ao de antes', async () => {
@@ -85,7 +86,7 @@ describe('o botão "Unidades de baixo" (6.111)', () => {
   });
 });
 
-// com as unidades de baixo, duas seções podem ter cada uma o seu "Pronto": na legenda, no filtro e no resumo é um serviço só, pelo nome
+// com as unidades subordinadas, duas seções podem ter cada uma o seu "Pronto": na legenda, no filtro e no resumo é um serviço só, pelo nome
 describe('o mesmo serviço em duas unidades (6.111)', () => {
   const aqui = (alocacaoId: string, id: string): BlocoDaGrade => ({ alocacaoId, servico: { ...PRONTO, id }, letra: 'A', inicio: '08:00', fim: '20:00' });
   const GRADE: GradeDoMes = {
@@ -107,6 +108,88 @@ describe('o mesmo serviço em duas unidades (6.111)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Marcar o dia 10' }));
     const r = await screen.findByRole('dialog');
     expect(within(within(r).getByRole('group', { name: 'Ordinário: 2' })).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Pronto 2']);
+  });
+});
+
+describe('a marca "Externo" e as linhas de externo (6.121)', () => {
+  const pronto = (alocacaoId: string): BlocoDaGrade => ({ alocacaoId, servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' });
+  const linhaDoMilitar = (nome: string) => screen.getByRole('button', { name: new RegExp(`^Abrir a ficha de SD ${nome}`) }).closest('tr')!;
+
+  it('a linha de externo mostra a marca "Externo" junto do nome, e as outras não mostram', async () => {
+    api({ grade: gradeCom(false, [{ chave: 'unidade:u-pb', nome: 'PB', linhas: [linha('ZECA', { unidadeId: 'u-pb', unidadeSigla: 'PB', externo: true, origem: 'DA · ADM' }), linha('OTTO', { unidadeId: 'u-pb', unidadeSigla: 'PB' })] }]) });
+    abrir(`/grade?mes=${MES}`);
+    await screen.findByRole('table', { name: /dezembro de 2026/i });
+    const marca = within(linhaDoMilitar('ZECA')).getByText('Externo');
+    const nome = marca.closest('[data-nome-do-militar]') as HTMLElement;
+    expect(nome).toHaveTextContent('ZECA');
+    // a matrícula e a origem continuam na linha de baixo, inteiras
+    expect(linhaDoMilitar('ZECA')).toHaveTextContent('100001-1 · DA · ADM');
+    // o nome comprido cede o lugar, e a marca não é cortada; a linha do nome toma também a coluna da barra de saldo
+    expect(nome).toHaveClass('col-start-1', 'col-end-3');
+    expect(marca.closest('[data-externo]')).toHaveClass('shrink-0');
+    expect(within(nome).getByText('ZECA')).toHaveClass('min-w-0', 'truncate');
+    expect(screen.getByRole('button', { name: 'Abrir a ficha de SD ZECA, externo' })).toBeInTheDocument();
+    // agrupado por unidade, o grupo já diz a unidade
+    expect(document.querySelector('[data-trazido-por]')).toBeNull();
+    for (const outro of ['OTTO', 'DUPLO']) expect(within(linhaDoMilitar(outro)).queryByText('Externo'), outro).toBeNull();
+  });
+
+  it('o mesmo militar em duas linhas de externo: sem chave repetida; clicar numa marca só ela, e fechar devolve o foco a ela', async () => {
+    const painel: PainelDoDia = {
+      semLancar: null, militar: { militarId: 'm-WALTER', posto: 'SD', nomeGuerra: 'WALTER', matricula: '100001-1', equipe: null, jornada: 'pronto', cnh: [], voluntarioPjes: false },
+      data: DIA, afastamento: null, disponibilidade: [], servicos: [], choques: [], opcoes: [],
+    };
+    const erros: string[] = [];
+    const original = console.error;
+    console.error = (...a: unknown[]) => { erros.push(a.map(String).join(' ')); };
+    try {
+      api({
+        grade: gradeCom(false, [{ chave: 'outras', nome: 'Externos', linhas: [linha('WALTER', { externo: true }), linha('WALTER', { externo: true, unidadeId: 'u-pb', unidadeSigla: 'PB' })] }]),
+        extra: { [`GET /api/unidades/u-pb/grade/${MES}/militares/m-WALTER/dias/${DIA}`]: { status: 200, corpo: painel } },
+      });
+      abrir(`/grade?mes=${MES}`);
+      const pedidas: string[] = [];
+      const celulas = await screen.findAllByRole('button', { name: /^SD WALTER, dia 10:/ });
+      expect(celulas).toHaveLength(2);
+      const [primeira, segunda] = celulas as [HTMLElement, HTMLElement];
+      // "Por equipe", com as unidades juntas: a marca diz a unidade que o trouxe (decisão da 6.121: "cada um com a sigla da unidade que o trouxe")
+      expect([primeira, segunda].map((c) => c.closest('tr')!.querySelector('[data-trazido-por]')?.textContent)).toEqual(['1ª SB', 'PB']);
+      expect(screen.getByRole('button', { name: 'Abrir a ficha de SD WALTER, externo da PB' })).toBeInTheDocument();
+      await userEvent.click(segunda);
+      const p = await screen.findByRole('complementary', { name: 'Dia de SD WALTER' });
+      // a linha do externo de baixo mostra os serviços da Grade como de outra unidade: o painel dela é o da própria unidade, sem a Grade de cima
+      pedidas.push(...(vi.mocked(fetch).mock.calls.map(([e]) => String(e instanceof Request ? e.url : e)).filter((u) => u.includes('/militares/m-WALTER/'))));
+      expect(pedidas.at(-1)).toContain('/api/unidades/u-pb/');
+      expect(pedidas.at(-1)).not.toContain('daGrade');
+      expect(segunda.closest('tr')).toHaveAttribute('data-linha-marcada');
+      expect(primeira.closest('tr')).not.toHaveAttribute('data-linha-marcada');
+      await userEvent.click(within(p).getByRole('button', { name: 'Fechar' }));
+      await waitFor(() => expect(segunda).toHaveFocus());
+    } finally {
+      console.error = original;
+    }
+    expect(erros.filter((e) => e.includes('same key'))).toEqual([]);
+  });
+
+  it('sem unidades juntas (o botão desligado), o externo leva só a marca', async () => {
+    api({ grade: gradeCom(false, [{ chave: 'outras', nome: 'Externos', linhas: [linha('SOZINHO', { externo: true })] }]) });
+    abrir(`/grade?mes=${MES}`);
+    expect(within((await screen.findByRole('button', { name: 'Abrir a ficha de SD SOZINHO, externo' })).closest('tr')!).getByText('Externo')).toBeInTheDocument();
+    expect(document.querySelector('[data-trazido-por]')).toBeNull();
+  });
+
+  it('o resumo do dia conta o externo de baixo como qualquer linha, e o motorista em duas linhas aparece uma vez', () => {
+    const motorista = { motorista: true, cnh: ['D'], dias: { [DIA]: [pronto('a-motor')] } };
+    const r = resumoDoDia(
+      [
+        { chave: 'unidade:u-1sb', nome: '1ª SB', linhas: [linha('MOTOR', motorista)] },
+        { chave: 'unidade:u-pb', nome: 'PB', linhas: [linha('MOTOR', { ...motorista, unidadeId: 'u-pb', unidadeSigla: 'PB', externo: true }), linha('ZECA', { unidadeId: 'u-pb', unidadeSigla: 'PB', externo: true, dias: { [DIA]: [pronto('a-zeca')] } })] },
+      ],
+      DIA,
+      null,
+    );
+    expect(r.total).toBe(2);
+    expect(r.motoristas.map((m) => m.nome)).toEqual(['SD MOTOR']);
   });
 });
 

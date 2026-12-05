@@ -65,7 +65,7 @@ function GradeGeral() {
   };
   // o militar comum não vê a grade (é dos auxiliares administrativos e gestores): sem consulta e sem alerta. Quem a vê só para consulta (as camadas de visão) a abre
   const comum = ehMilitarComum(eu) && !eu.soConsulta;
-  // 6.111: "Unidades de baixo", lembrado por unidade; o botão só aparece onde há unidade abaixo
+  // 6.111: "Unidades subordinadas" (o nome, 6.121), lembrado por unidade; o botão só aparece onde há unidade abaixo
   const [escolhaDeBaixo, setEscolhaDeBaixo] = useState(() => ({ unidade: eu.unidade.id, valor: lerUnidadesDeBaixo(eu.unidade.id) }));
   const deBaixo = escolhaDeBaixo.unidade === eu.unidade.id ? escolhaDeBaixo.valor : lerUnidadesDeBaixo(eu.unidade.id);
   const dados = useQuery({
@@ -231,6 +231,8 @@ function GradeGeral() {
   // com busca, tudo o que achou aparece aberto
   const recolhidasNaTela = procura ? new Set<string>() : recolhidas;
   const escolhida = busca.militar && busca.dia ? { militarId: busca.militar, dia: busca.dia, linha: busca.linha ?? eu.unidade.id } : null;
+  // a linha do externo de uma unidade de baixo mostra os serviços da Grade como os de outra unidade (6.121): o painel dela é o da própria unidade; a Grade o escala pela linha dele daqui
+  const externoDeBaixo = !!escolhida && escolhida.linha !== eu.unidade.id && !!grade?.grupos.some((g) => g.linhas.some((l) => l.militarId === escolhida.militarId && l.unidadeId === escolhida.linha && l.externo));
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
@@ -291,10 +293,11 @@ function GradeGeral() {
   // ao escolher uma célula, a grade rola só o necessário para ela continuar à vista ao lado do painel
   const militarEscolhido = escolhida?.militarId;
   const diaEscolhido = escolhida?.dia;
+  const linhaEscolhida = escolhida?.linha;
   const gradeCarregada = !!grade;
   useEffect(() => {
-    if (!militarEscolhido || !diaEscolhido || !gradeCarregada) return;
-    const celula = document.querySelector<HTMLElement>(`tr[data-militar="${militarEscolhido}"] [data-data="${diaEscolhido}"]`);
+    if (!militarEscolhido || !diaEscolhido || !linhaEscolhida || !gradeCarregada) return;
+    const celula = celulaDaLinha(militarEscolhido, linhaEscolhida, diaEscolhido);
     // no celular o painel é uma folha que cobre quase dois terços da tela (6.70): a tabela sobe para o alto da tela e a linha escolhida rola para logo abaixo do cabeçalho dos dias
     const caixa = celula?.closest<HTMLElement>('[data-rolagem]');
     const linha = celula?.closest('tr');
@@ -304,7 +307,7 @@ function GradeGeral() {
       caixa.scrollTo?.({ top: caixa.scrollTop + linha.getBoundingClientRect().top - caixa.getBoundingClientRect().top - cabecalho });
     }
     celula?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
-  }, [militarEscolhido, diaEscolhido, gradeCarregada, celular]);
+  }, [militarEscolhido, diaEscolhido, linhaEscolhida, gradeCarregada, celular]);
 
   return (
     <Moldura
@@ -420,14 +423,14 @@ function GradeGeral() {
             <PainelDoDia
               key={`${escolhida.linha}|${escolhida.militarId}|${escolhida.dia}`}
               unidadeId={escolhida.linha}
-              daGrade={escolhida.linha === eu.unidade.id ? undefined : eu.unidade.id}
+              daGrade={escolhida.linha === eu.unidade.id || externoDeBaixo ? undefined : eu.unidade.id}
               aoPermutar={podePermutar ? (s) => { ligarEscolha(); void escolherSai(s.alocacaoId, escolhida.militarId); } : undefined}
               militarId={escolhida.militarId}
               data={escolhida.dia}
               aoFechar={() => {
                 void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
                 // o foco volta à célula que abriu o painel
-                setTimeout(() => document.querySelector<HTMLElement>(`tr[data-militar="${escolhida.militarId}"] [data-data="${escolhida.dia}"]`)?.focus(), 0);
+                setTimeout(() => celulaDaLinha(escolhida.militarId, escolhida.linha, escolhida.dia)?.focus(), 0);
               }}
             />
           )}
@@ -458,16 +461,20 @@ function GradeGeral() {
   );
 }
 
+/** A célula do dia na linha do militar na unidade (o mesmo militar pode ter mais de uma linha, 6.121); sem linha nessa unidade (um endereço antigo), a primeira dele. */
+const celulaDaLinha = (militarId: string, unidadeId: string, dia: string) =>
+  document.querySelector<HTMLElement>(`tr[data-militar="${militarId}"][data-unidade="${unidadeId}"] [data-data="${dia}"]`) ?? document.querySelector<HTMLElement>(`tr[data-militar="${militarId}"] [data-data="${dia}"]`);
+
 /** A Grade está agrupada por unidade (6.111)? O filtro se chama "Unidade". */
 const porUnidades = (grupos: GrupoDaGrade[] | undefined) => !!grupos?.some((g) => g.chave.startsWith('unidade:'));
 
-/** "Unidades de baixo" (6.111): liga e desliga; ligado, "Por unidade" ou "Por equipe". */
+/** "Unidades subordinadas" (6.111; o nome, 6.121): liga e desliga; ligado, "Por unidade" ou "Por equipe". */
 function BotaoDeBaixo({ valor, aoMudar }: { valor: UnidadesDeBaixo; aoMudar: (v: UnidadesDeBaixo) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 self-end max-md:w-full">
       <Button type="button" variant="secundario" aria-pressed={valor.ligado} onClick={() => aoMudar({ ...valor, ligado: !valor.ligado })} className="max-md:h-11 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
         <Network aria-hidden />
-        Unidades de baixo
+        Unidades subordinadas
       </Button>
       {valor.ligado && (
         <span role="group" aria-label="Agrupar" className="inline-flex overflow-hidden rounded-controle border border-encaixe">

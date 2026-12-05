@@ -7,17 +7,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs'
 
 /** Um turno de uma escala: as vagas em que o militar pode entrar nele, na ordem em que a API as manda ("Sem guarnição" por último). No serviço sem escala (6.106), cada serviço é um turno. */
 type Turno = { chave: string; faixa: string; vagas: OpcaoDeServico[] };
-type GrupoDaEscala = { escalaId: string | null; escala: string; turnos: Turno[] };
+type GrupoDaEscala = { chave: string; escala: string; turnos: Turno[] };
 
-const chaveDoTurno = (o: OpcaoDeServico) => (o.semEscala ? `sem|${o.servicos[0]!.turnoId}` : `${o.escalaId}|${o.inicio}|${o.fim}`);
+/** A mesma escala pode vir da linha e da unidade da Grade de cima (6.121): são grupos e turnos separados, cada um lançando na sua unidade. */
+const chaveDaEscala = (o: OpcaoDeServico) => `${o.unidadeId ?? ''}|${o.escalaId ?? 'sem-escala'}`;
+const chaveDoTurno = (o: OpcaoDeServico) => (o.semEscala ? `${o.unidadeId ?? ''}|sem|${o.servicos[0]!.turnoId}` : `${chaveDaEscala(o)}|${o.inicio}|${o.fim}`);
 const nomeDoServico = (s: OpcaoDeServico['servicos'][number]) => (s.letra ? `${s.nome} ${s.letra}` : s.nome);
 
 /** Agrupa as opções por escala e, dentro dela, por turno (a faixa de horário). */
 function agrupar(opcoes: OpcaoDeServico[]): GrupoDaEscala[] {
   const grupos: GrupoDaEscala[] = [];
   for (const o of opcoes) {
-    let grupo = grupos.find((g) => g.escalaId === o.escalaId);
-    if (!grupo) grupos.push((grupo = { escalaId: o.escalaId, escala: o.escala, turnos: [] }));
+    let grupo = grupos.find((g) => g.chave === chaveDaEscala(o));
+    if (!grupo) grupos.push((grupo = { chave: chaveDaEscala(o), escala: o.escala, turnos: [] }));
     const chave = chaveDoTurno(o);
     let turno = grupo.turnos.find((t) => t.chave === chave);
     if (!turno) grupo.turnos.push((turno = { chave, faixa: textoFaixa(o.inicio, o.fim), vagas: [] }));
@@ -85,7 +87,7 @@ function Grupos({ opcoes, salvando, aoEscolher }: { opcoes: OpcaoDeServico[]; sa
   return (
     <div className="grid gap-3">
       {agrupar(opcoes).map((g) => (
-        <section key={g.escalaId ?? 'sem-escala'} className="grid gap-1.5">
+        <section key={g.chave} className="grid gap-1.5">
           <h3 className="font-cond text-sm font-semibold text-apagado">{g.escala}</h3>
           <ul className="grid gap-2">
             {g.turnos.map((t) => <LinhaDoTurno key={t.chave} turno={t} salvando={salvando} aoEscolher={aoEscolher} />)}

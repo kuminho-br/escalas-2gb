@@ -1,5 +1,5 @@
 // 6.111 (item 119): de cima também edita. Cenário fictício, dezembro de 2026: a DivOp do 2º GB com a 3ª SB e a 4ª SB debaixo; o ERICK é da 3ª SB, que tem o Pronto e a escala dela; a DivOp tem a Operação.
-import type { GradeDoMes, MapaDoLote, PainelDoDia } from 'contratos';
+import { MSG_FORA_DO_VINCULO, type GradeDoMes, type MapaDoLote, type PainelDoDia } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { equipePadrao, inserir } from './banco-teste.ts';
@@ -95,6 +95,11 @@ describe('de cima também edita', () => {
     expect(semDizer).toMatchObject({ escalaId: null, deOutraUnidade: { unidadeSigla: 'DivOp' } });
   });
 
+  // 6.121: a DivOp só tem o ERICK como externo, e o externo só entra em operações: o ordinário dela não vira opção dela
+  it('quem a DivOp só tem como externo não ganha o ordinário dela como opção da DivOp', async () => {
+    expect((await painel(gestorDivOp, sb3, 10, `?daGrade=${divOp}`)).corpo.opcoes.some((o) => o.unidadeId === divOp)).toBe(false);
+  });
+
   it('a Grade dita no pedido só vale se está acima da unidade e a pessoa tem nível nela', async () => {
     // a 4ª SB não está acima da 3ª SB
     expect((await painel(gestorDivOp, sb3, 15, `?daGrade=${sb4}`)).corpo.servicos[0]!.deOutraUnidade).toBeDefined();
@@ -102,5 +107,67 @@ describe('de cima também edita', () => {
     const p = await painel(auxiliar4, sb3, 15, `?daGrade=${divOp}`);
     if (p.status === 200) expect(p.corpo.servicos[0]!.deOutraUnidade).toBeDefined();
     expect((await painel(gestorDivOp, sb3, 15, '?daGrade=nada')).status).toBe(200);
+  });
+});
+
+// 6.121: na linha de baixo, aberta da Grade de cima, também as escalas da unidade da Grade em que ele pode entrar (a mesma elegibilidade de quando ela o escala sem o botão); a opção dela leva
+// a sigla e lança na unidade dela. Depois dos testes acima: aqui a competência Escalas da DivOp passa a alcançar a 3ª SB e a DA.
+describe('na linha de baixo, também as escalas da unidade da Grade (6.121)', () => {
+  const competencias: string[] = [];
+  let gugu: string;
+  const painelDe = async (militarId: string, unidade: string, n: number, consulta = '') =>
+    (await (await gestorDivOp.pedir('GET', `/api/unidades/${unidade}/grade/${MES}/militares/${militarId}/dias/${dia(n)}${consulta}`)).json()) as PainelDoDia;
+  const opcoes = (p: PainelDoDia) => p.opcoes.map((o) => `${o.escala}|${o.unidadeId === divOp ? 'DivOp' : (o.unidadeId ?? '')}|${o.servicos.map((s) => s.nome).join('+')}`);
+
+  beforeAll(async () => {
+    const da = (await divisoesDoGb(api)).da;
+    for (const alcance of [sb3, da]) competencias.push(await inserir(api.banco, 'competencia', { unidade_id: divOp, assunto: 'escalas', alcance_unidade_id: alcance, inclui_abaixo: false, desde: '2026-11-01' }));
+    // uma escala do 2º GB, que a DivOp e a 3ª SB leem
+    const apoio = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Apoio', tipo: 'ordinario', cor: '#2F8F5B' });
+    await inserir(api.banco, 'turno', { servico_id: apoio, letra: 'A', inicio: '08:00', fim: '20:00' });
+    const r = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/escalas`, { nome: 'Escala Apoio' });
+    expect(r.status).toBe(201);
+    expect((await api.pedir('admin', 'PUT', `/api/escalas/${(await r.json()).id}/servicos`, { servicoIds: [apoio] })).status).toBe(200);
+    // o GUGU, da DA, escalado pela 4ª SB no dia 2: a linha dele na 4ª SB não aceita serviço novo dela
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    gugu = await inserir(api.banco, 'militar', { matricula: '101404-4', posto_grad_id: sd, nome_guerra: 'GUGU', antiguidade: 2 });
+    await inserir(api.banco, 'rastreio', { militar_id: gugu, unidade_id: da, jornada: 'adm', desde: '2026-11-01' });
+    await inserir(api.banco, 'alocacao', { militar_id: gugu, escala_id: escala.divOp, unidade_id: sb4, servico_id: servico.operacao!.id, turno_id: servico.operacao!.a, data: dia(2), origem: 'manual' });
+  });
+  afterAll(async () => {
+    await api.banco.query('delete from competencia where id = any($1::uuid[])', [competencias]);
+  });
+
+  it('o painel oferece as escalas da seção e as da DivOp em que ele entra, a da DivOp com a sigla; a mesma escala não aparece duas vezes', async () => {
+    const o = opcoes(await painelDe(erick, sb3, 20, `?daGrade=${divOp}`));
+    expect(o).toContain('Escala Pronto||Pronto');
+    expect(o).toContain('Escala Operação (DivOp)|DivOp|Operação');
+    expect(o).not.toContain('Escala Operação||Operação');
+    // a escala que vem de cima das duas fica uma vez só, como a seção a lança
+    expect(o.filter((x) => x.startsWith('Escala Apoio'))).toEqual(['Escala Apoio||Apoio']);
+  });
+
+  it('lançar pela opção da DivOp grava a alocação com a unidade da DivOp, e ela aparece na linha dele na Grade de cima', async () => {
+    const opcao = (await painelDe(erick, sb3, 21, `?daGrade=${divOp}`)).opcoes.find((o) => o.unidadeId === divOp)!;
+    const r = await gestorDivOp.pedir('POST', `/api/escalas/${opcao.escalaId}/alocacoes?unidade=${opcao.unidadeId}`, { militarId: erick, data: dia(21), turnoId: opcao.servicos[0]!.turnoId, guarnicaoId: null, funcaoId: null });
+    expect(r.status).toBe(201);
+    const [a] = await alocacaoDe(21);
+    expect(a).toMatchObject({ unidade_id: divOp, escala_id: escala.divOp });
+    expect(await blocosDaGrade(divOp, '?abaixo=1', 21)).toEqual([`${a!.id} Operação A`]);
+  });
+
+  it('sem dizer de que Grade vem, o painel não muda', async () => {
+    const o = opcoes(await painelDe(erick, sb3, 22));
+    expect(o).toContain('Escala Operação||Operação');
+    expect(o.some((x) => x.includes('(DivOp)'))).toBe(false);
+  });
+
+  it('quem a seção não pode lançar no dia, mas a DivOp pode: o painel oferece as dela, sem o aviso de fora do vínculo', async () => {
+    const semDizer = await painelDe(gugu, sb4, 10);
+    expect(semDizer.semLancar).toBe(MSG_FORA_DO_VINCULO);
+    const daGrade = await painelDe(gugu, sb4, 10, `?daGrade=${divOp}`);
+    expect(daGrade.semLancar).toBeNull();
+    expect(daGrade.opcoes.length).toBeGreaterThan(0);
+    expect(daGrade.opcoes.every((o) => o.unidadeId === divOp)).toBe(true);
   });
 });

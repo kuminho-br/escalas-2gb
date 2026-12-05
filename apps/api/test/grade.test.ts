@@ -15,8 +15,8 @@ let escala: string;
 const servico: Record<string, { id: string; cor: string; a: string; b?: string }> = {};
 const militar: Record<string, string> = {};
 const MES = '2026-12';
-// quantas consultas a Grade deste cenário faz: medida antes da 6.110, que não acrescenta nenhuma
-const CONSULTAS_DA_GRADE = 16;
+// quantas consultas a Grade deste cenário faz: 16 medidas antes da 6.110, que não acrescenta nenhuma; a 6.121 acrescenta a dos rótulos das origens (item 105), só quando há linha com origem
+const CONSULTAS_DA_GRADE = 17;
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 
