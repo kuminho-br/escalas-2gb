@@ -1,34 +1,64 @@
 # Glossário — Sistema de Gestão - 2º GB
 
-Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. Reescrito na segunda conferência, em 25/11/2026 (`main` depois da 7.5); a versão do protótipo, colhida do claude.ai em 20/11/2026, fica no git. Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). As regras citadas estão no [catálogo](regras/LEIAME.md).
+Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. Reescrito em 25/11/2026 e atualizado pela DOMÍNIO em 05/12/2026 (varredura da `main`: decisões até 05/12, specs, ideias e migrações até a 0077).
+
+Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras: [catálogo](regras/LEIAME.md); quando ele ainda não acompanha uma decisão, a linha cita a data dela ([decisoes.md](../decisoes.md)).
 
 ## Como ler
 
-- **Situação:** `Em uso` (já está no sistema), `Fase N` (definido, entra na fase N do roadmap) ou `Em aberto (Gx)` (falta confirmar; a pergunta está nas pendências).
+- **Situação:** `Em uso` (já está no sistema), `Entrega 6.N` (decidido, com entrega no roadmap), `Fase N` (definido, entra na fase N do roadmap), `Em aberto (Gx)` (falta confirmar; a pergunta está nas pendências), `Postergado` (fica para depois, sem fase) ou `Fora de uso` (saiu do sistema; fica para quem lê documentos antigos). `Em uso, no Laboratório` é o que só roda lá.
 - Na tela, diz-se **escala** (nunca "matriz"), **nível de acesso** (nunca "papel"), **patente** na placa do militar (posto ou graduação, sem "BM") e **ADM** para a jornada administrativa.
+- Nomes novos de telas (02 e 03/12/2026): **Árvore hierárquica** (antes "Estrutura"), **Pecúlio Geral** (antes "Pesquisar militares"), **Escala dos oficiais** (antes "Oficiais").
 - Princípio (usuário, 14/11/2026): o sistema deixa o usuário cadastrar, em vez de copiar o modelo atual da escala real. A escala real serve para conferir se o cadastro comporta a realidade.
 
-## Unidades e acesso
+## Unidades
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Árvore de unidades | A estrutura da corporação, da raiz (CBMPE) às seções, editável pela tela Estrutura. Toda unidade se comporta igual, qualquer que seja o tipo (RN-134). | Em uso |
-| Unidade | Um nó da árvore: sigla, nome, tipo, unidade de cima, início e fim. A sigla não se repete entre irmãs. Com histórico, é extinta, não apagada. | Em uso |
-| Tipo de unidade | Só um nome (Corporação, Grupamento, Divisão, Seção…), num cadastro do administrador. Nenhuma regra depende dele. | Em uso |
+| Árvore de unidades | A estrutura da corporação, da raiz (CBMPE) às seções: a linha de comando. Editável na tela Árvore hierárquica. Toda unidade se comporta igual, qualquer que seja o tipo (RN-134). | Em uso |
+| Pai, filho e irmã | O pai é a unidade logo acima; os filhos, as logo abaixo; irmãs são as que têm o mesmo pai. | Em uso |
+| Árvore de uma unidade | A unidade mais todas as de baixo (filhos, netos e assim por diante). É onde vale o nível de acesso dado nela. | Em uso |
+| Unidade subordinada | Unidade abaixo daquela em que se está (as SBs em relação à DivOp): relação entre unidades, não a do militar com o gestor. A Grade de cima mostra o efetivo e os externos das subordinadas. | Em uso; os externos, Entrega 6.121 |
+| Unidade | Um nó da árvore: sigla, nome, tipo, unidade de cima, início, fim e endereço. A sigla não se repete entre irmãs. Com histórico, é extinta, não apagada. | Em uso |
+| Tipo de unidade | Um nome (Grupamento, Divisão, Seção de Bombeiros, Seção administrativa…) com duas marcas: **aparece na lotação** e **mostra a unidade de cima**. Nenhuma regra depende do nome do tipo. | Em uso |
+| Rótulo da lotação | Como a lotação se escreve em todo lugar: a unidade e, se o tipo a mostra, a primeira de cima que aparece ("1ª SB / 2º GB", "SP"). A divisão não aparece. Se dois rótulos ficam iguais, o rótulo cresce para cima ("SPQ / 2º GB"). | Em uso; o crescimento, Entrega 6.121 |
+| Caminho de siglas | Como a planilha identifica a unidade ("2º GB / 1ª SB"). A importação aceita o menor pedaço final que aponte uma unidade só. | Em uso |
+| Endereço da unidade | CEP, logradouro, número, complemento, bairro, cidade e UF. Unidade sem endereço usa o da unidade de cima mais próxima. Vai no documento da permuta e no rodapé da tela inicial. | Em uso |
+| QOD | Quadro de Organização e Distribuição do CBMPE. Base da árvore do 2º GB. As vagas e os encargos dele ainda não estão no sistema. | Postergado |
 | GB | Grupamento de Bombeiros. O uso começa pelo 2º GB; os outros, na fase 11 (RN-27). | Em uso |
-| Divisão | Unidade entre o grupamento e as seções: DA (Divisão Administrativa) e DivOp (Divisão Operacional). Conta como unidade acima das suas seções. | Em uso |
-| SB | Seção do GB (1ª a 7ª SB). O piloto é a 1ª SB. | Em uso; a sigla, Em aberto (G1) |
-| SP | A seção de pessoal: quem tem nível de acesso numa unidade acima da lotação do militar e, por isso, cuida da ficha dele no Pecúlio (RN-135). | Em uso |
-| Nível de acesso | O que a pessoa edita: administrador, coordenador, gestor ou auxiliar administrativo, dado numa unidade, válido nela e nas de baixo, por período (RN-115). | Em uso |
-| Administrador | Nível dado na raiz, válido em toda a árvore; cuida dos catálogos do sistema. Continua sendo um militar como os outros. | Em uso |
-| Coordenador | O quinto nível: edita como o gestor na sua unidade e abaixo, e vê as unidades irmãs. Nome técnico `gestor_lateral`. | Em uso |
-| Gestor | Nível de quem chefia a unidade no sistema: o que o auxiliar faz, mais publicar a escala, alterar o passado, abrir a coleta, trazer o externo, a meta padrão e dar níveis. | Em uso |
-| Auxiliar administrativo | Nome, na tela, do nível de quem monta a escala. Nos textos de ajuda, é **o escalante**; no banco, `escalante`. | Em uso |
-| Militar comum | Quem não tem nível de acesso vigente. Vê o que é dele, a consulta e as escalas que o estado permite. | Em uso |
-| Camada de visão | De onde vem o direito de **ver** o que a pessoa não edita: todos, oficial e coordenador. As camadas se somam (RN-133). | Em uso |
+| Divisão | Nó de comando entre o grupamento e as seções, com chefe e efetivo próprios: DivOp (Divisão de Operações) e DA (Divisão Administrativa). Não aparece no rótulo da lotação. | Em uso |
+| SB | Seção de Bombeiros (1ª a 7ª SB), abaixo da DivOp: subunidade operacional, com quartel e guarnições próprios. O piloto é a 1ª SB. | Em uso |
+| Seção administrativa | Órgão de apoio do comando, no quartel do GB, com 3 a 14 militares (as seções da DA, como a SP e a Tesouraria, e a SICT). Tipo próprio, separado da Seção de Bombeiros. | Em uso |
+| Unidade assessorada | O nó que uma seção administrativa assessora: a primeira unidade acima cujo tipo aparece na lotação (a SP assessora o 2º GB). É o alcance padrão das competências dela, e ela publica em nome da assessorada. | Em uso |
+| SP | Seção de Pessoal, na DA. Tem a competência Pecúlio sobre o 2º GB inteiro. | Em uso |
+| SICT | Seção de Instrução e Coordenação Técnica, na DivOp. Tem a competência Instrução e cadastra o cronograma. | Em uso |
+
+## Acesso
+
+| Termo | Definição | Situação |
+|---|---|---|
+| Acesso efetivo | O que a pessoa pode fazer: o **nível de acesso da unidade** (onde ela atua) somado ao **nível de acesso pessoal** (o que ela faz ali). Dentro do espaço da unidade, vale o poder; fora dele, o perfil (03/12/2026). | Em uso |
+| Espaço da unidade | O nível de acesso da unidade: a árvore dela, em todos os assuntos, mais o alcance de cada competência que ela tem, só no assunto dela. A hierarquia e a competência se somam, e uma nunca anula a outra (01/12/2026). | Em uso |
+| Competência | Encargo de uma unidade, a **dona**, sobre um **assunto**, com **alcance** e vigência (desde, até). Competências se somam. A encerrada não vale. | Em uso |
+| Assunto | O tema de uma competência: Pecúlio, Escalas ou Instrução. Hoje assunto e módulo são a mesma coisa. Não confundir com o assunto da configuração. | Em uso |
+| Alcance | Sobre quem a competência age: uma unidade fixa, com a marca "inclui as unidades de baixo" (marcada por padrão). Padrão ao criar: a unidade assessorada. No alcance, a pessoa age com o seu nível, só no assunto da competência. | Em uso |
+| Poder da competência | Quem tem a competência: quem tem nível de acesso na dona ou numa unidade acima, até o **teto**. Irmãs e unidades abaixo da dona não ganham nada: a competência não se herda para baixo (03/12/2026). | Em uso |
+| Teto da competência | Onde o poder para de subir: na unidade do alcance, se ela está acima da dona; senão, no ancestral comum mais próximo das duas. A competência Escalas da 1ª SB sobre a DA vale na 1ª SB, na DivOp e no 2º GB (05/12/2026). | Entrega 6.121 |
+| Nível de acesso pessoal | O perfil, que vale em toda a corporação, mais o poder, que vale só no espaço da unidade. Os graus são não vê, vê, edita, cria e exclui. Navegar por qualquer unidade e pela Árvore hierárquica é aberto a todos; navegar não é editar. | Em uso |
+| Perfil | Militar comum ou oficial. Muda o que a pessoa vê em qualquer unidade, dentro ou fora da sua árvore. | Em uso |
+| Militar comum | Toda conta. Vê o que é público: Minha ficha, Minha escala, Visualização, Pecúlio Geral e a consulta que "Quem vê o quê" permite. | Em uso |
+| Oficial | Perfil de quem é de um quadro de oficiais (QOC ou QOA): vê mais que o militar comum em qualquer unidade, pela camada de visão do oficial. | Em uso |
+| Nível de acesso | O poder dado a uma pessoa numa unidade, por período: auxiliar administrativo, gestor ou administrador. Vale no espaço da unidade; fora dele, vale o perfil (RN-115). | Em uso |
+| Auxiliar administrativo | Opera os assuntos: escalar, remover, cadastrar, editar e excluir. Nos textos de ajuda, é **o escalante**; no banco, `escalante`. Não trava configurações. | Em uso |
+| Gestor | O que o auxiliar faz, mais as configurações do módulo, a estrutura, os níveis de acesso, as competências e as travas. Só ele publica a escala, altera o passado, abre a coleta e autoriza a permuta. | Em uso |
+| Gestor delegado | Auxiliar administrativo que recebe do gestor poderes de gestor, com início e fim opcional, como os níveis de acesso. | Entrega 6.100 |
+| Administrador (Admin do Sistema) | A equipe de TI. Nível dado na raiz, com espaço na corporação inteira; cuida dos catálogos únicos e nunca é travado. Os poderes a mais são o atalho para o que só se faria direto no banco. | Em uso |
+| Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
+| Camada de visão | De onde vem o direito de **ver** o que a pessoa não edita: todos e oficial. As camadas se somam (RN-133). | Em uso |
 | Borda | A tabela de Configurações › Quem vê o quê: que bloco da ficha (Identificação, Contato, Situação…) cada camada vê. | Em uso |
-| Módulo | Cartão da tela inicial: Confecção de escalas, Visualização de escalas, Pecúlio, Estrutura, Configurações e Minha ficha. | Em uso |
-| Senha provisória | Senha gerada na ficha do militar para o primeiro acesso: aparece uma vez, vale 7 dias e só serve para criar a senha (RS-08). | Em uso |
+| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Pecúlio Digital, Árvore hierárquica, Instruções, Quiz da instrução, Minha ficha, Configurações). O tamanho segue o uso da pessoa nos últimos 30 dias. | Em uso |
+| Senha provisória | Senha gerada na ficha do militar para o primeiro acesso: aparece uma vez, vale 7 dias e só serve para criar a senha (RS-08). É a reserva do código por e-mail. | Em uso |
+| Código de acesso | Código mandado ao e-mail institucional da ficha, no primeiro acesso e no "Esqueci minha senha" (o mesmo mecanismo). | Em uso |
 
 ## O militar
 
@@ -36,74 +66,84 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 |---|---|---|
 | Militar | Pessoa do cadastro, identificada pela matrícula. Todo usuário é um militar. | Em uso |
 | Matrícula | O identificador do militar. Não diz se o militar é de teste (a faixa `990xxx-x` é de militares reais); no banco, quem diz é a marca `de_teste`. | Em uso |
-| Pecúlio | A ficha do militar e o módulo que cuida dela; é a origem dos dados do militar (RN-135). A planilha do Pecúlio importa tudo, e só a matrícula é obrigatória. | Em uso |
+| Pecúlio | A ficha do militar e o assunto de quem cuida dela; é a origem dos dados do militar (RN-135). A planilha do Pecúlio importa tudo, e só a matrícula é obrigatória. | Em uso |
+| Pecúlio Digital | O módulo do Pecúlio, aberto a todo militar: Pecúlio da unidade, Pecúlio Geral e Aniversários. Hoje o módulo ainda se chama "Pecúlio Geral" e a pesquisa, "Pecúlio Digital". | Entrega 6.113 (os nomes) |
+| Pecúlio da unidade | A lista de fichas da unidade, para quem cuida do Pecúlio (a carta leva a marca "Sua função"). | Em uso |
+| Pecúlio Geral | A pesquisa de qualquer militar da corporação, com critérios, exportar, importar e a atualização em lote. Antes "Pesquisar militares". | Em uso |
+| Atualização pedida | Mudança na própria ficha que o militar pede em Minha ficha; quem tem o Pecúlio na unidade dele ou acima aprova ou recusa, campo a campo. | Entrega 6.116 |
 | Ficha da escala | A ficha do militar vista no módulo de escalas: a seção edita só as Habilitações e vê o resto. A ficha completa fica no Pecúlio. | Em uso |
 | Posto/graduação (patente) | O posto do oficial ou a graduação da praça. Dá a primeira ordem de antiguidade; sigla e nome editáveis pelo administrador. | Em uso |
 | Antiguidade | A "Ordem" do Pecúlio, o lugar no ranking do GB. As listas vão do mais antigo ao mais moderno: posto, depois a antiguidade (RN-101, RN-116). | Em uso |
-| Quadro | QOC, QOA ou QBMG; todo militar tem um. Os quadros "de oficiais" (QOC e QOA) dão a camada de visão do oficial e a escala dos oficiais (RN-137). | Em uso |
-| Rastreio | O histórico do militar por período: lotação, equipe, jornada, quadro e situação. A escala de um dia usa o período daquele dia (RN-136). | Em uso |
-| Lotação | Só a unidade em que o militar está, em qualquer ponto da árvore. | Em uso |
+| Quadro | QOC, QOA ou QBMG; todo militar tem um. Os quadros "de oficiais" (QOC e QOA) dão o perfil de oficial e a escala dos oficiais (RN-137). | Em uso |
+| Rastreio | O histórico do militar por período: lotação, equipe, jornada, quadro e situação. A escala de um dia usa o período daquele dia (RN-136). A mudança que ainda não vale pode ser editada ou cancelada. | Em uso |
+| Lotação | Só a unidade em que o militar está, em qualquer ponto da árvore. Escreve-se pelo rótulo da lotação. | Em uso |
 | Situação do militar | Ativa, Reserva, Agregado, Adido…: catálogo com "pode ser escalado". Não é o tipo de afastamento. | Em uso |
-| Afastamento | Período em que o militar não é escalado: tipo (Férias, LTS, Curso, Adido, Agregado, L.E, DTS, Outro), início e fim, motivo curto (sem diagnóstico) e boletim. | Em uso; os tipos do normativo, Em aberto (G4) |
+| Afastamento | Período em que o militar não é escalado: tipo, início e fim, motivo curto (sem diagnóstico) e boletim. Lançar ou estender remove os serviços dos dias que não passaram ("Lançar e remover"). | Em uso; os tipos do normativo, Em aberto (G4) |
 | Jornada | O regime do militar no período: Pronto ou ADM. | Em uso |
 | Pronto | Efetivo operacional, em equipes de 24 h de serviço por 72 h de folga. Na situação padrão emenda os turnos A e B: 08h do dia D às 08h de D+1 (RN-44). | Em uso |
 | ADM | Efetivo administrativo, de expediente em dia útil (hoje 08h às 16h). Por ora, o oficial segue a mesma jornada (P-37). | Em uso |
-| Equipe | Grupo do Pronto (Alfa, Bravo, Charlie, Delta), da unidade. Vazia para o ADM. O militar externo aparece na equipe "Externo". | Em uso |
-| Ciclo de equipes | Uma equipe por dia, em rodízio. A equipe do dia 1 vem dos últimos dias do mês anterior (RN-22). | Em uso |
+| Equipe | Cadastro do tipo Pronto (Alfa, Bravo, Charlie, Delta), ADM ou Externa, herdado da corporação. A unidade pode criar uma equipe ou desligar uma herdada só para si. Opcional para o ADM. O motor lê o tipo e a posição, nunca o nome. | Em uso |
+| Ciclo do Pronto | Uma equipe do Pronto por dia, em rodízio. O tamanho é parâmetro (de 2 a 8, padrão 4). A **âncora** ("a equipe da posição P trabalha no dia D") é marcada pela unidade de cima e desce às de baixo. | Em uso |
 | Habilitações | Bloco da ficha com o quadro de motoristas e a CNH; o único que a seção edita (RN-12). | Em uso |
 | Quadro de motoristas | Marca de quem dirige para a escala. A CNH só vale para a escala com o militar no quadro. | Em uso |
 | CNH | A carteira do militar (A a E). Hierarquia do CTB, fixa no código: A é isolada; C habilita B; D habilita C e B; E habilita D, C e B. | Em uso |
-| Voluntário PJES | Atributo do militar, editado só pela SP. Sem ele, o militar não é escalado em nenhum serviço do tipo PJES (JES, CPRH, Defensoria…), nem à mão (RN-46). | Em uso |
-| Militar externo | Militar de fora da unidade trazido por um tempo para prestar serviço nela, sem mudar a lotação (RN-32). O vínculo tem período ("desde" e "até"), que quem escala na unidade pode mudar, inclusive para trás; o vínculo só muda quem a unidade vê, e os serviços lançados ficam. Não inclui o efetivo próprio nem quem aparece pelo alcance da competência Escalas. A unidade de cima vê os externos das subordinadas. | Em uso |
-| Unidade subordinada | Unidade abaixo daquela em que se está na árvore (as SBs em relação à DivOp). É uma relação entre unidades, não a do militar com o gestor. A Grade da unidade de cima pode mostrar o efetivo e os externos das subordinadas. | Em uso |
+| Voluntário PJES | Campo do Pecúlio: sem ele, o militar não é escalado em nenhum serviço do tipo PJES (JES, CPRH, Defensoria…), nem à mão (RN-46). Vai para a seção Voluntariado da ficha, com o número do processo e o "Conferido". | Em uso; a seção, Entrega 6.115 |
+| Militar externo | Militar de fora da unidade trazido por um tempo para prestar serviço nela, sem mudar a lotação (RN-32). O vínculo tem período, que quem escala pode mudar, inclusive para trás; os serviços lançados ficam. Não inclui o efetivo do alcance. Só é escalado em serviço que não é do tipo ordinário. | Em uso; o período para trás e a visão da unidade de cima, Entrega 6.121 |
+| Efetivo do alcance | Todo o efetivo do alcance da competência Escalas, num grupo próprio da Grade ("Efetivo da DA"), mesmo sem serviço no mês. Pode ser escalado em toda parte, menos na pré-escala do Pronto, que segue a própria unidade. | Em uso |
 
 ## Serviços e turnos
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Serviço | De onde vem a hora: Pronto, Expediente, Saldo, JES, as diárias e os PJES. Cadastro da unidade, com nome, tipo, cor e turnos (RN-01, RN-83). | Em uso |
+| Serviço | De onde vem a hora: Pronto, Expediente, Saldo, JES, as diárias e os PJES. Cadastro com nome, tipo, cor e turnos (RN-01, RN-83); desce pela árvore (herança). | Em uso |
 | Serviço fixo | Pronto, Saldo, JES e Expediente: o sistema os cria em cada unidade, e o usuário não muda o nome nem o tipo (RN-111). | Em uso |
-| Tipo de serviço | Ordinário, PJES ou Diária. Decide regras (o dia vermelho, o voluntário PJES), mas não aparece na marca da escala (RN-02). | Em uso |
-| Turno | Letra (A, B, C) com início e fim, dentro de um serviço. A mesma letra tem horários diferentes em serviços diferentes. | Em uso |
+| Tipo de serviço | Ordinário, PJES ou Diária. Decide regras (o voluntário PJES, o dia vermelho, o externo), mas não aparece na marca da escala (RN-02). Serviço e tipo de serviço são coisas diferentes. | Em uso |
+| Turno | Letra (A, B, C) com início e fim, dentro de um serviço; a mesma letra muda de horário entre serviços. O que passa da meia-noite aparece no dia seguinte como o trecho que continua; meta e cotas contam no dia do início. | Em uso |
 | Ordinário | Tipo do serviço regular: Pronto, Expediente e Saldo. | Em uso |
-| Expediente | O serviço do ADM em dia útil. A pré-escala o lança, sem escala; o expediente calculado conta para o choque (RN-19, RN-20). | Em uso |
-| Saldo | Serviço ordinário em que um militar do ADM cobre um turno do Pronto; só o ADM tira (RN-03). Pode tirar o militar do expediente do dia, com confirmação (RN-25). Na escala dos oficiais, é o serviço da cota de saldo. Não confundir com o saldo do oficial. | Em uso |
-| Cota de saldo do ADM | Quantos saldos cada militar do ADM deve tirar no mês (parâmetro, padrão 6), mostrada numa barra ("2/6") que não trava (RN-18). | Em uso |
+| Serviço sem escala | Serviço com a marca "Não usa escala nem guarnição": lança-se sem escala nem vaga. O Expediente nasce com ela. | Em uso |
+| Expediente | O serviço do ADM em dia útil, lançado pela pré-escala. Só o que foi lançado choca; sem pré-escala, nada choca com expediente (27/11/2026). | Em uso |
+| Saldo | Serviço ordinário em que um militar do ADM cobre um turno do Pronto; só o ADM tira (RN-03). Na escala dos oficiais, é o serviço da cota de saldo. Não confundir com o saldo do oficial. | Em uso |
+| Cota de saldo do ADM | Quantos saldos cada militar do ADM deve tirar no mês (parâmetro, padrão 6), numa barra ("2/6") que não trava (RN-18). Aparece em qualquer Grade, com o total da unidade de lotação. | Em uso |
 | PJES | Tipo dos serviços extras de jornada especial: JES, Defensoria, CPRH… Exige o voluntário PJES. | Em uso; a sigla, Em aberto (G2) |
-| JES | Serviço do tipo PJES de 12 h (A 08–20, B 20–08). Não conta na carga horária (RN-16). | Em uso |
-| Diária | Serviço extra pago por cota, em geral de 8 h (Bioma, PE Seguro, Eleições). Uma por dia, pela data de início do turno (RN-36); não exige o voluntário PJES (RN-04). A diária é o próprio serviço: não há campo "operação". | Em uso |
+| JES | Serviço fixo do tipo PJES, de 12 h (A 08–20, B 20–08). Não conta na carga horária (RN-16). | Em uso |
+| Diária | Serviço extra pago por cota, em geral de 8 h (Bioma, PE Seguro, Eleições). Uma por dia, pela data de início do turno (RN-36); não exige o voluntário PJES (RN-04). É o próprio serviço: não há campo "operação". | Em uso |
 | Dobradinha | Duas diárias de dias diferentes emendadas (16h–00h do dia D e 00h–08h de D+1). É permitida (RN-37). | Em uso |
 
 ## Escalas e montagem
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Escala | Agrupamento de serviços que guarnecem os mesmos modelos de guarnição (ex.: o Ordinário agrupa Pronto, JES e Saldo). A demanda é da escala (RN-100). | Em uso |
+| Escala | Agrupamento de serviços que guarnecem os mesmos modelos de guarnição (ex.: o Ordinário agrupa Pronto, JES e Saldo). A demanda é da escala (RN-100). Desce pela árvore, e a seção lança a escala herdada no seu mês. | Em uso |
 | Distribuição da escala | Como a escala é preenchida: pela pré-escala (as escalas de praças) ou pela rodada de cotas (a escala dos oficiais). | Em uso |
-| Alocação | Um militar num serviço e turno numa data, com guarnição e função quando ocupa uma vaga. | Em uso |
+| Alocação | Um militar num serviço e turno numa data, com guarnição e função quando ocupa uma vaga. Guarda a unidade em que foi escalada. É informação pública. | Em uso |
 | Modelo de guarnição | O molde de um posto operacional: funções com mínimo, máximo e CNH, com versões por mês (RN-10, RN-11, RN-93). | Em uso |
 | Guarnição | O modelo que ganhou militares num dia. Só conta como ativada se cada função tem o mínimo em todo o horário (RN-109). | Em uso |
 | Vaga | Um lugar de uma função num modelo (modelo + função + nº da vaga). | Em uso |
 | Função | O que o militar faz na vaga (chefe, motorista, socorrista…). Catálogo da unidade (RN-94). Não confundir com a função do militar no Pecúlio. | Em uso |
+| Adjunto de dia | A vaga do Apoio Operacional Aquartelado (RN-96). Registra a instrução aplicada no dia. | Em uso |
 | Meta de ativação | A lista dos modelos que devem sair num dia, com a ordem de ativação. Nasce da meta padrão do nível e muda por dia (RN-108). | Em uso |
 | Ordem de escalação | A sequência das vagas, por escala e mês. A tela existe; quem a usará é a automação da fase 8 (RN-102). | Fase 8 |
 | Acúmulo | Um militar já escalado na faixa ocupando também outra vaga vazia, com a marca "acumula com …" (RN-104). | Em uso |
-| Pré-escala | A sugestão automática do mês: põe a equipe do dia nos turnos do Pronto e o ADM no expediente; o escalante distribui nas vagas à mão. Gerar de novo só completa lacunas e respeita as remoções (RN-22, RN-112, RN-113). | Em uso |
-| Choque | Dois serviços do mesmo militar com horários sobrepostos, em qualquer unidade; o expediente conta. Trava a alocação, não o fechamento da escala (RN-23). | Em uso |
-| Emenda | Serviço que começa quando outro termina. JES seguido de Pronto é proibido; Pronto seguido de JES é permitido (RN-24). | Em uso |
+| Alocados sem função | Quem está no turno sem vaga. Recebe função arrastando (ou tocando) para uma vaga onde cabe. | Em uso |
+| Pré-escala | A sugestão automática do mês: a equipe do dia nos turnos do Pronto e o ADM no expediente (também o ADM do alcance sem pré-escala própria); o escalante distribui nas vagas. Gerar de novo só completa lacunas e respeita as remoções (RN-22, RN-112, RN-113). | Em uso |
+| Choque | Dois serviços do mesmo militar com horários sobrepostos, em qualquer unidade. Trava a alocação, não o fechamento da escala (RN-23). | Em uso |
+| PJES antes do Pronto | Tirar um PJES e emendar em seguida com Pronto ou Saldo. Parâmetro "Permitir PJES antes do Pronto ou do Saldo?", hoje "Não"; o inverso é permitido. Substitui a emenda proibida da RN-24. O dado já gravado que fere a regra fica marcado em vermelho. | Em uso |
 | Carga horária mensal | 160 h do Pronto no mês, parâmetro (RN-15); quem a usa são as distribuições. | Fase 8 |
 | Escala do mês | Tela de montagem de uma escala, dia a dia, com um cartão por guarnição em cada turno. | Em uso |
 | Efetivo por dia | Tela do dia: a meta de ativação e as guarnições ativadas. | Em uso |
-| Grade geral | Tela de todos os militares no mês, com a marca de cada dia (a cor é o serviço, a letra é o turno). | Em uso |
-| Escala por militar | Tela de militares escolhidos, comparados no mês. | Fase 8 |
-| Permuta | Troca de serviço entre um par de militares, no mesmo mês, aprovada pelo chefe fora do sistema (RN-86 a RN-88). | Fase 9 |
+| Grade geral | Tela de todos os militares no mês, com a marca de cada dia (a cor é o serviço, a letra é o turno). Grupos: lotados, efetivo do alcance, externos e, com o botão, as unidades de baixo. Tem o modo lote e o modo Permutas. | Em uso |
+| Trocar (na Grade) | Pôr outro militar na mesma vaga, ou o mesmo militar em outra vaga do turno. É só uma alocação, não uma permuta. | Em uso |
+| Permuta | Troca de serviço entre um par de militares, no mesmo mês: os dois serviços trocam de dono, com a vaga. Só vale depois de autorizada pelo gestor no sistema (muda a RN-88); o militar pode pedir pela Minha escala. Gera o documento .docx para o SEI. | Em uso |
+| Minha escala | Os próprios serviços do militar no mês, com quem compõe a guarnição (RN-121). Vai virar uma linha do tempo, em blocos proporcionais à duração. | Em uso; a linha do tempo, Fase 9 |
+| Comparativo de escalas | Até 8 militares no mesmo eixo de horas, um mês por vez, com a busca de quem troca. Substitui a antiga "Escala por militar". | Fase 9 |
+| Escala executada | A escala como foi cumprida, enviada até o dia 5 do mês seguinte. | Fase 9 |
 
 ## Cotas e voluntariado
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Cota | Quantas vezes se pode escalar militares num serviço extra (PJES ou diária) num mês; a unidade é obrigada a executá-la. Cada vaga preenchida consome uma (RN-33, RN-82); acabada, bloqueia escalar mais naquele serviço (RN-126). Há uma só por serviço e mês, sem origem. Não confundir com a cota de saldo. | Em uso |
-| Dias da cota | A lista opcional de dias de uma cota, cada um com a meta (o mínimo de militares) e, no banco, um máximo. O resto do total vale nos outros dias (RN-125). | Em uso |
+| Cota | Quantas vezes a unidade pode (e deve) escalar militares num serviço PJES ou diária no mês. Cada vaga preenchida consome uma (RN-33, RN-82); acabada, bloqueia escalar mais (RN-126). Uma por serviço, unidade e mês; sem cadastro, vale zero. Não confundir com a cota de saldo. | Em uso |
+| Dias da cota | A lista opcional de dias de uma cota, cada um com a meta (o mínimo de militares) e um máximo. O resto do total vale nos outros dias (RN-125). | Em uso |
 | Cota restante | Quantidade do mês menos as alocações no serviço ("JES: restam 26 de 40") (RN-114). | Em uso |
 | Voluntariado | Em que faixas de horário de cada dia o militar aceita tirar JES e diárias, por mês. É do militar e vale em todas as seções que o escalam (RN-105, RN-124). | Em uso |
 | Bloco do dia | Faixa de horário pronta para marcar, vinda dos turnos dos serviços que pedem voluntariado (RN-107). | Em uso |
@@ -116,7 +156,7 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Rascunho | A escala em começo, que só quem monta vê. Não tem trava do passado. | Em uso |
+| Rascunho | A escala em começo, que só quem monta vê. Não tem trava do passado. O serviço lançado em rascunho noutra unidade aparece na Grade com a marca "em rascunho". | Em uso |
 | Prévia | A escala mostrada à unidade e às de baixo; ainda pode mudar. | Em uso |
 | Publicada | A versão final esperada, vista por toda a corporação. Só o gestor publica. | Em uso |
 | Escala em retificação | Etiqueta da escala publicada que mudou e ainda não foi republicada; ela continua visível. | Em uso |
@@ -124,14 +164,12 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 | Remessada | A escala cumprida e enviada aos superiores; só o administrador a altera. | O estado, Em uso; a remessa, Fase 9 |
 | Passado | O turno que já começou. Fora do rascunho, só o gestor o altera, com justificativa (RN-85). | Em uso |
 | Registro de alteração | O valor antigo, o novo, quem, quando e por quê, de cada exceção: o passado e a correção do voluntariado (RN-120). | Em uso |
-| Minha escala | Os próprios serviços do militar no mês, com quem compõe a guarnição (RN-121). | Em uso |
-| Escala executada | A escala como foi cumprida, enviada até o dia 5 do mês seguinte. | Fase 9 |
 
 ## Escala dos oficiais
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Rodada de cotas | O jeito de distribuir da escala dos oficiais: JES à mão, o resto em Saldo pela cota de saldo (RN-125, RN-127). | Em uso |
+| Rodada de cotas | O jeito de distribuir da escala dos oficiais: os serviços extras da escala à mão, cada um com a sua cota, e o resto em Saldo pela cota de saldo (RN-125, RN-127). | Em uso |
 | Elegível e participante | Elegível é o oficial (QOC ou QOA) da unidade ou de baixo; participante é quem o gestor escolhe para o mês (RN-126). | Em uso |
 | Cota de saldo (oficiais) | Quantos turnos de Saldo cada oficial deve tirar no mês: o devido arredondado para baixo, com a sobra do mais moderno para o mais antigo. | Em uso |
 | Presença e devido | Presença: a parte do mês em que o oficial participa sem afastamento. Devido: os lugares do mês na proporção da presença, com casas decimais. | Em uso |
@@ -141,14 +179,50 @@ Os termos do domínio na linguagem do sistema novo. Quem cuida: DOCUMENTAÇÃO. 
 | Dia vermelho | Dia ruim, que ninguém quer tirar, marcado pelo escalante; conta só no serviço ordinário (RN-117). | Em uso |
 | Memorial de cálculo | O registro de cada recálculo das cotas: motivo, quem e a conta (RN-131). | Em uso |
 
-## Configurações
+## Configurações e herança
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Parâmetro | Valor que muda com o tempo (carga mensal, saldos do ADM, flexibilidade do voluntariado…), com vigência, válido na unidade e nas de baixo; a mais próxima vence (RN-28). | Em uso |
+| Parâmetro | Valor que muda com o tempo (carga mensal, saldos do ADM, ciclo do Pronto, permutas…), com vigência, válido na unidade e nas de baixo; a mais próxima vence (RN-28). Fica em Regras do processo. | Em uso |
 | Vigência | O mês a partir do qual um valor vale. Mês passado é recusado. | Em uso |
+| Herança de configurações | A configuração desce pela árvore, do CBMPE até a seção, por referência (nada é copiado). Desce e o gestor edita: serviços e turnos, guarnições, funções, equipes, regras do processo, ajuda e endereço. Desce e o auxiliar edita: escalas e feriados. Não desce: cotas, voluntariado e cronograma de instruções. O item próprio de mesmo nome encobre o herdado. | Em uso |
+| Assunto da configuração | Cada tema que a herança e a trava tratam (Serviços e turnos, Guarnições, Equipes, Regras do processo, Escalas, Feriados, Cotas…), com a competência que o rege. Catálogo separado do assunto da competência. | Em uso |
+| Trava | Marca que a unidade de cima põe num assunto da configuração ou num item, valendo para as de baixo, nunca para ela mesma. Marcam o administrador, o gestor da unidade ou de cima e o gestor de uma unidade com a competência do assunto sobre ela. Nunca trava escalar. | Em uso |
+| Adaptação | Cópia própria que a unidade de baixo faz de um serviço, guarnição ou escala herdada, com vigência. Deixa de acompanhar o de cima até a unidade desfazer. | Em uso |
+| Mudança de cima | Mudança no item de origem que tem adaptação embaixo: vira um aviso a cada adaptação. O gestor da dona pode **forçar**, e a adaptação fica guardada a partir do mês seguinte. | Em uso |
+| Texto de ajuda | O "?" ao lado do título de cada tela de escalas, numa janela flutuante. Os textos ficam nas Configurações, vêm da corporação e o gestor adapta para a sua unidade e as de baixo. | Em uso |
 | Feriado | Data da unidade (ou de uma de cima) que tira o dia do expediente. | Em uso; pontos facultativos, Em aberto (G5) |
 | Dia útil | Dia que não é sábado, domingo nem feriado. | Em uso |
 | Normativos | A Portaria do Comando Geral nº 314/2025 e o Decreto nº 46.331/2018. As regras tiradas deles (RN-52 a RN-80) aguardam validação (P-15). | Em uso |
 | Regra (RN) e requisito (RS) | A regra de negócio vale mesmo sem sistema; o requisito é o que o sistema oferece para cumpri-la. IDs nunca reaproveitados. | Em uso |
 | Barreiras | Suporte: o sistema ajuda o escalante a não errar. Automação: o sistema faz sozinho. Base: o cadastro que sustenta as duas. A automação nunca impede o escalante de fechar a escala. | Em uso |
+
+## Tela inicial e comunicação
+
+| Termo | Definição | Situação |
+|---|---|---|
+| Aviso | Lembrete rápido no alto da tela inicial: título, texto, unidade, autor, "fixado" e "vale até" opcional. Veem os lotados na unidade e nas de baixo; publica quem tem nível de acesso na unidade ou acima. | Em uso |
+| Publicação | Texto maior, com um anexo (arquivo ou link), capa opcional e endereço próprio; marca "Nova" até a pessoa abrir. Publicam o gestor e o auxiliar, pela hierarquia e pela competência. | Em uso |
+| Missão | Pendência da pessoa. A automática o sistema junta e some quando resolvida. A cadastrada é do gestor ou do auxiliar, com destino, prazo opcional e o modo "cada um cumpre a sua" ou "uma vez basta". | Em uso |
+| Link útil | Atalho para outro sistema que cada pessoa cadastra na tela inicial. Não há lista pronta. | Em uso |
+
+## Instrução
+
+| Termo | Definição | Situação |
+|---|---|---|
+| Instrução | Um tema com vigência (em geral uma semana), material e quem ministra (texto livre). Cadastrada no cronograma pela SICT. | Em uso, no Laboratório |
+| Material da instrução | Arquivo (no depósito de arquivos) ou link, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em uso, no Laboratório |
+| Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; o afastado sai sozinho. | Em uso, no Laboratório |
+| Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em uso, no Laboratório |
+| Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em uso, no Laboratório |
+
+## Laboratório
+
+| Termo | Definição | Situação |
+|---|---|---|
+| Laboratório | Módulo onde as pessoas testam ferramentas em ideia ou em construção, com dados falsos, e deixam um retorno. | Em uso |
+| Espelho | Área à parte do banco, com as mesmas tabelas do real e só registros de teste. Toda migração vale para os dois. | Em uso |
+| Perfil de teste | Usuário de teste do espelho, um por nível de acesso, que a pessoa escolhe ao entrar no Laboratório com a própria conta. | Em uso |
+| Ferramenta em teste | O que o Laboratório oferece para testar: nome, o que testar, situação, início e fim. | Em uso |
+| Retorno | A opinião deixada sobre uma ferramenta em teste. Fica no banco real, com o nome real, e não se altera. | Em uso |
+| Militar de teste | Militar com a marca `de_teste`. Dados de teste que vão a um banco remoto usam a faixa de matrícula `100xxx-x`. | Em uso |
