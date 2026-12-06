@@ -18,10 +18,12 @@ describe('Placa', () => {
   const linhaDe = (texto: string) => screen.getByText(texto).closest('[data-linha]') as HTMLElement;
   const antes = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('as linhas, de cima para baixo: patente e serviço, a permuta, o nome e a matrícula', () => {
+  // 6.125 (escolha 1A): quem saiu passa para cima de tudo (`order-first`, com a linha tracejada embaixo), e quem assume vem como numa placa comum
+  it('as linhas, de cima para baixo: quem saiu, patente e serviço, o nome e a matrícula', () => {
     render(<Placa {...COMPLETA} antesDaMatricula={<span>saldo</span>} />);
     const [patente, servico, permuta, nome, matricula] = ['SD', 'Diária de reforço', 'CB SOUZA', 'ALFA', '100001-1'].map(linhaDe) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
-    expect([patente, servico, permuta, nome, matricula].map(ordemNaTela)).toEqual([1, 2, 3, 4, 5]);
+    expect(permuta).toHaveClass('order-first');
+    expect([patente, servico, nome, matricula].map(ordemNaTela)).toEqual([1, 2, 4, 5]);
     // permuta, nome e matrícula ocupam cada um a sua linha; a patente e o serviço dividem a primeira (o serviço à direita, e desce se não couber)
     for (const l of [permuta, nome, matricula]) expect(l).toHaveClass('basis-full');
     for (const l of [patente, servico]) expect(l).not.toHaveClass('basis-full');
@@ -39,20 +41,21 @@ describe('Placa', () => {
     expect(permuta).toHaveClass('text-apagado');
     expect(permuta.querySelector('svg')).not.toBeNull();
     expect(within(permuta).getByText('CB SOUZA').tagName).toBe('S');
-    expect(permuta.textContent).toBe('Permuta:CB SOUZA');
+    expect(permuta.textContent).toBe('Permuta:SaiuCB SOUZA');
   });
 
   // visto no trecho de 2 horas da linha do tempo (55 px a 390 px): o ⇄ ao lado, numa coluna, deixava o nome riscado com uma ou duas letras por linha
-  it('o ⇄ vai dentro do texto da permuta, e o nome riscado usa a largura toda da linha', () => {
+  it('o ⇄ vai dentro do selo "Saiu", que não encolhe, e o nome riscado quebra e usa a largura toda da linha', () => {
     render(<Placa {...COMPLETA} />);
     const permuta = document.querySelector('[data-permuta-de]') as HTMLElement;
-    expect(permuta).toHaveClass('block');
-    expect(permuta).not.toHaveClass('flex');
-    expect(permuta.querySelector('svg')).toHaveClass('inline');
+    expect(permuta).toHaveClass('flex-wrap', 'basis-full');
+    expect(permuta.querySelector('[data-selo-saiu] svg')).toHaveClass('shrink-0');
+    expect(within(permuta).getByText('CB SOUZA')).toHaveClass('min-w-0', 'break-words');
   });
 
+  // com a permuta, os três pontinhos ficam na linha de quem saiu (placa-permuta.test.tsx); aqui, a placa comum
   it('os três pontinhos ficam na linha da patente, na ponta direita, e o serviço não passa por baixo deles', () => {
-    render(<Placa {...COMPLETA} />);
+    render(<Placa {...COMPLETA} permuta={undefined} />);
     const acoes = screen.getByRole('button', { name: 'Ações de ALFA' });
     expect(acoes).toHaveClass('absolute', 'right-0.5', 'top-0.5', 'size-7');
     // revisão final: a 2 px da borda e com a placa cortando o que sai dela, o contorno de foco por fora sumia em cima e à direita: ele vai por dentro do botão

@@ -36,8 +36,8 @@ export type PropsDaPlaca = {
   /** Só a faixa na cor do serviço, sem o nome dele: onde o grupo já diz o serviço (o bloco "Sem escala", 6.106). */
   semNomeDoServico?: boolean;
   /**
-   * O serviço está numa permuta autorizada (6.85, 6.97, 6.112): uma linha própria, entre a patente e o nome, em qualquer largura: o ⇄ e quem estava no lugar, riscado e claro (quem vai tirar o
-   * serviço é a linha do nome). `numero` vai na dica ("Permuta nº 12/2026").
+   * O serviço está numa permuta autorizada (6.85, 6.97, 6.112, 6.125): quem saiu fica numa linha própria no alto da placa, em qualquer largura, com o selo "Saiu" e o nome riscado e claro, e uma
+   * linha tracejada o separa de quem assume (patente, nome e matrícula, embaixo). `numero` vai na dica ("Permuta nº 12/2026").
    */
   permuta?: { deixou: string; numero?: string };
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
@@ -54,13 +54,15 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
 
 /**
  * A placa do sistema de estilo: um militar num lugar, uma informação por linha (6.112). Borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
- * De cima para baixo: a patente (com o serviço à direita, que desce uma linha se não couber, e os três pontinhos na ponta); na permuta, quem estava no lugar, riscado; o nome de guerra; a matrícula.
+ * De cima para baixo: na permuta, quem saiu (o selo "Saiu" e o nome riscado, com os três pontinhos na ponta) e a linha tracejada; a patente (com o serviço à direita, que desce uma linha se não couber,
+ * e os três pontinhos na ponta, quando não há permuta); o nome de guerra; a matrícula.
  * Nada é cortado com reticências: o nome comprido quebra entre as palavras (no meio, só se a palavra sozinha não couber) e a placa cresce para baixo. A ordem no documento é a que o leitor de
  * tela lê (patente, nome, permuta, matrícula e serviço); a ordem na tela vem de `order`.
  */
 export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
-  const dica = dicaDeFora ?? [`${patente} ${nome}`, matricula, servico?.nome].filter(Boolean).join(', ');
+  const semQuemAssume = !patente && !nome;
+  const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
   const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !semNomeDoServico && !ehServicoPronto(servico.nome) ? servico.nome : null;
   const com = estado === 'choque' && choque;
   const temAcoes = !aoClicar && !!acoes && acoes.length > 0;
@@ -77,13 +79,25 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
       <i aria-hidden data-faixa-servico className="absolute inset-y-0 left-0 w-[5px] bg-linha" style={servico ? { backgroundColor: servico.cor } : undefined} />
       <span data-linhas className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 leading-tight">
         {/* com as ações, a primeira linha tem a altura do botão delas, que fica na ponta direita */}
-        <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', temAcoes && 'flex min-h-7 items-center')}>{patente}</span>
-        <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{nome}</span>
+        {!semQuemAssume && <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', temAcoes && !permuta && 'flex min-h-7 items-center')}>{patente}</span>}
+        {!semQuemAssume && <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{nome}</span>}
         {permuta && (
-          <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className="order-3 block min-w-0 basis-full break-words text-apoio text-apagado">
-            <ArrowLeftRight aria-hidden className="mr-1 inline size-3 align-[-1px]" strokeWidth={2} />
+          <span
+            data-linha
+            data-permuta-de
+            title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'}
+            className={cn(
+              'order-first flex min-h-7 min-w-0 basis-full flex-wrap items-center gap-x-2 text-apoio text-apagado',
+              // quem assume vem embaixo: a linha tracejada vai da faixa colorida até a borda direita (cancela o respiro da placa dos dois lados)
+              semQuemAssume ? (temAcoes ? 'pr-7' : 'pr-1') : cn('-ml-2.5 -mr-1 grow border-b border-dashed border-linha pl-2.5', temAcoes ? 'pr-8' : 'pr-1'),
+            )}
+          >
             <span className="sr-only">Permuta:</span>
-            <s>{permuta.deixou}</s>
+            <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 font-medium">
+              <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
+              Saiu
+            </span>
+            <s className="min-w-0 break-words">{permuta.deixou}</s>
           </span>
         )}
         {(matricula || horarioEmbaixo || antesDaMatricula) && (
@@ -97,7 +111,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         {nota && <span data-linha data-nota className="order-7 min-w-0 basis-full break-words text-apoio font-medium text-tinta">{nota}</span>}
         {/* o serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). O número da cota fica ao lado dele */}
         {aoLado && (
-          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-baseline gap-1.5 text-right text-apoio text-apagado', temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-baseline gap-1.5 text-right text-apoio text-apagado', temAcoes && !permuta ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
             <span className="min-w-0 break-words">{aoLado}</span>
             {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
           </span>
