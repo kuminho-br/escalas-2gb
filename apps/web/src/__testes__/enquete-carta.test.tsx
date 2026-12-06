@@ -51,7 +51,7 @@ describe('a carta da enquete na tela inicial', () => {
     expect(link).toHaveClass('carta-com-contorno', 'enq-tile', 'pendente');
     expect(link).not.toHaveClass('calmo');
     // as outras descem um lugar: a que era grande vira larga, as outras ficam como estavam
-    expect(nomes().slice(1, 4)).toEqual(['Confecção de escalas', 'Pecúlio Geral', 'Árvore hierárquica']);
+    expect(nomes().slice(1, 4)).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica']);
     expect(itens().slice(1, 4).map(tamanho)).toEqual(['largo', 'largo', 'largo']);
   });
 

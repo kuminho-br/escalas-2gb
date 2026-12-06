@@ -124,12 +124,12 @@ describe('a Minha escala (7.5)', () => {
     expect(chamadasA(f, `GET /api/eu/escala/${seguinte}`)).toBe(1);
   });
 
-  it('o trilho do módulo tem Minha escala, Meu voluntariado e Escalas', async () => {
+  it('o trilho do módulo tem Minha escala e Escalas (o Meu voluntariado é carta própria, 6.113)', async () => {
     api([]);
     abrir('/minha-escala');
     await screen.findByRole('heading', { name: 'Minha escala' });
     const trilho = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
-    expect(trilho.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Minha escala', 'Meu voluntariado', 'Escalas']);
+    expect(trilho.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Minha escala', 'Escalas']);
     expect(trilho.getByRole('link', { name: 'Minha escala' })).toHaveAttribute('aria-current', 'page');
   });
 });

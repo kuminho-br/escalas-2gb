@@ -174,10 +174,10 @@ describe('achados da revisão da 6.50', () => {
     expect(caixa).toBeInTheDocument();
   });
 
-  it('no trilho, só o item da tela aberta fica destacado: em "Pecúlio Digital", o "Pecúlio da unidade" não', async () => {
+  it('no trilho, só o item da tela aberta fica destacado: em "Pecúlio Geral", o "Pecúlio da unidade" não', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: GESTOR_GB }, 'GET /api/consulta/unidades': { status: 200, corpo: [] } });
     abrir('/peculio/pesquisar');
-    const pesquisar = await screen.findByRole('link', { name: 'Pecúlio Digital' });
+    const pesquisar = await screen.findByRole('link', { name: 'Pecúlio Geral' });
     expect(pesquisar).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Pecúlio da unidade' })).not.toHaveAttribute('aria-current');
   });

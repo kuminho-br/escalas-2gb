@@ -8,16 +8,18 @@ const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [] };
 const quemVe = (eu: EuDaApi) => MODULOS.filter((m) => m.ve({ ...eu, unidade: eu.unidades[0]! })).map((m) => m.id);
 
 describe('os módulos e quem os vê', () => {
-  it('o militar comum vê o Pecúlio Geral (só a pesquisa), a Visualização, a Minha ficha e as Configurações', () => {
-    expect(quemVe(COMUM)).toEqual(['peculio', 'peculio-digital', 'visualizacao', 'minha-ficha', 'configuracoes']);
+  it('o militar comum vê o Pecúlio Digital (só o Pecúlio Geral), a Visualização, o Meu voluntariado, a Minha ficha e as Configurações', () => {
+    expect(quemVe(COMUM)).toEqual(['peculio', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'configuracoes']);
   });
 
   it('o auxiliar, o gestor e o administrador veem os sete', () => {
-    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'peculio-digital', 'estrutura', 'visualizacao', 'minha-ficha', 'configuracoes']);
+    for (const papel of ['escalante', 'gestor', 'administrador'] as const) expect(quemVe(comPapel(papel))).toEqual(['escalas', 'peculio', 'estrutura', 'visualizacao', 'meu-voluntariado', 'minha-ficha', 'configuracoes']);
+    // a conta sem militar não tem voluntariado
+    expect(quemVe({ ...comPapel('administrador'), militar: null } as unknown as EuDaApi)).not.toContain('meu-voluntariado');
   });
 
   it('cada módulo tem a sua rota (a Visualização abre em Minha escala, 7.5)', () => {
-    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['peculio-digital', '/peculio/pesquisar'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['instrucoes', '/instrucoes'], ['quiz', '/quiz'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
+    expect(MODULOS.map((m) => [m.id, m.rota])).toEqual([['escalas', '/grade'], ['peculio', '/peculio'], ['estrutura', '/estrutura'], ['visualizacao', '/minha-escala'], ['meu-voluntariado', '/meu-voluntariado'], ['instrucoes', '/instrucoes'], ['quiz', '/quiz'], ['minha-ficha', '/minha-ficha'], ['configuracoes', '/configuracoes']]);
   });
 });
 
@@ -50,8 +52,10 @@ describe('o módulo de cada endereço', () => {
     const minha = moduloDoEndereco('/minha-ficha', {})!;
     expect(minha.id).toBe('minha-ficha');
     expect(minha.itens).toEqual([]);
-    expect(MODULOS.find((m) => m.id === 'visualizacao')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Minha escala', 'Meu voluntariado', 'Escalas']]);
-    expect(id('/meu-voluntariado')).toBe('visualizacao');
+    expect(MODULOS.find((m) => m.id === 'visualizacao')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Minha escala', 'Escalas']]);
+    // o Meu voluntariado é carta própria, sem trilho (6.113)
+    expect(id('/meu-voluntariado')).toBe('meu-voluntariado');
+    expect(MODULOS.find((m) => m.id === 'meu-voluntariado')!.itens).toEqual([]);
     expect(id('/minha-escala')).toBe('visualizacao');
     expect(id('/escalas-da-corporacao')).toBe('visualizacao');
     expect(id('/escalas-da-corporacao/e1')).toBe('visualizacao');
@@ -69,9 +73,9 @@ describe('o módulo de cada endereço', () => {
     expect(id('/nao-existe')).toBeNull();
   });
 
-  it('o trilho da Confecção tem os blocos de hoje e o do Pecúlio Geral, as três telas (6.50)', () => {
+  it('o trilho da Confecção tem os blocos de hoje e o do Pecúlio, as três telas (6.50)', () => {
     const nomes = (m: string) => MODULOS.find((x) => x.id === m)!.itens.flat().map((i) => i.nome);
     expect(nomes('escalas')).toEqual(['Grade geral', 'Escala do mês', 'Efetivo por dia', 'Escala dos oficiais', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
-    expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pecúlio Digital', 'Aniversários']);
+    expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários']);
   });
 });

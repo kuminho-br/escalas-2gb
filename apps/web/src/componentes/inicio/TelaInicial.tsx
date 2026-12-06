@@ -222,5 +222,5 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDic
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} />;
   const corte = CORTE_DA_FOTO[modulo.id];
-  return <CartaDoModulo chave={modulo.id === 'quiz' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={modulo.id === 'quiz' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

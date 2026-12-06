@@ -18,11 +18,11 @@ const FORA_DO_MENU: Record<string, string> = {
   // a votação e o acompanhamento dos destaques (6.122); o cadastro tem o nome da seção
   destaques: 'Destaques do 2º GB',
   'destaques/enquetes': 'Enquetes',
-  // os endereços antigos da consulta redirecionam para a pesquisa do Pecúlio Geral
-  consulta: 'Pecúlio Digital',
+  // os endereços antigos da consulta redirecionam para o Pecúlio Geral (a pesquisa)
+  consulta: 'Pecúlio Geral',
 };
 
-/** O endereço de cada item do menu, sem a barra do começo, e o nome dele: 'grade' → 'Grade geral', 'peculio/pesquisar' → 'Pecúlio Digital'. */
+/** O endereço de cada item do menu, sem a barra do começo, e o nome dele: 'grade' → 'Grade geral', 'peculio/pesquisar' → 'Pecúlio Geral'. */
 const DO_MENU = new Map<string, string>(
   MODULOS.flatMap((m) => [...m.itens.flat(), ...(m.pe ?? []), ...(m.rota && m.itens.length === 0 ? [{ nome: m.nome, para: m.rota }] : [])])
     .filter((i): i is typeof i & { para: string } => typeof i.para === 'string')

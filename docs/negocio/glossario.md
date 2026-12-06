@@ -56,7 +56,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
 | Camada de visão | De onde vem o direito de **ver** o que a pessoa não edita: todos e oficial. As camadas se somam (RN-133). | Em uso |
 | Borda | A tabela de Configurações › Quem vê o quê: que bloco da ficha (Identificação, Contato, Situação…) cada camada vê. | Em uso |
-| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Pecúlio Digital, Árvore hierárquica, Instruções, Quiz da instrução, Minha ficha, Configurações). O tamanho segue o uso da pessoa nos últimos 30 dias. | Em uso |
+| Módulo | Carta da tela inicial (Confecção de escalas, Visualização de escalas, Meu voluntariado, Pecúlio Digital, Árvore hierárquica, Instruções, Quiz da instrução, Minha ficha, Configurações). O tamanho segue o uso da pessoa nos últimos 30 dias. | Em uso |
 | Senha provisória | Senha gerada na ficha do militar para o primeiro acesso: aparece uma vez, vale 7 dias e só serve para criar a senha (RS-08). É a reserva do código por e-mail. | Em uso |
 | Código de acesso | Código mandado ao e-mail institucional da ficha, no primeiro acesso e no "Esqueci minha senha" (o mesmo mecanismo). | Em uso |
 
@@ -67,7 +67,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Militar | Pessoa do cadastro, identificada pela matrícula. Todo usuário é um militar. | Em uso |
 | Matrícula | O identificador do militar. Não diz se o militar é de teste (a faixa `990xxx-x` é de militares reais); no banco, quem diz é a marca `de_teste`. | Em uso |
 | Pecúlio | A ficha do militar e o assunto de quem cuida dela; é a origem dos dados do militar (RN-135). A planilha do Pecúlio importa tudo, e só a matrícula é obrigatória. | Em uso |
-| Pecúlio Digital | O módulo do Pecúlio, aberto a todo militar: Pecúlio da unidade, Pecúlio Geral e Aniversários. Hoje o módulo ainda se chama "Pecúlio Geral" e a pesquisa, "Pecúlio Digital". | Entrega 6.113 (os nomes) |
+| Pecúlio Digital | O módulo do Pecúlio, uma carta só na tela inicial, aberta a todo militar: Pecúlio da unidade, Pecúlio Geral e Aniversários. Quem cuida do Pecúlio entra pelo da unidade (com "Sua função"); os outros, direto no Pecúlio Geral. | Em uso (Entrega 6.113) |
+| Meu voluntariado | Carta própria de todo militar na tela inicial, com o voluntariado do mês (coleta aberta, ou "Marque os dias em que pode trabalhar"). Antes ficava dentro da Visualização de escalas. | Em uso (Entrega 6.113) |
 | Pecúlio da unidade | A lista de fichas da unidade, para quem cuida do Pecúlio (a carta leva a marca "Sua função"). | Em uso |
 | Pecúlio Geral | A pesquisa de qualquer militar da corporação, com critérios, exportar, importar e a atualização em lote. Antes "Pesquisar militares". | Em uso |
 | Atualização pedida | Mudança na própria ficha que o militar pede em Minha ficha; quem tem o Pecúlio na unidade dele ou acima aprova ou recusa, campo a campo. | Entrega 6.116 |

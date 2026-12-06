@@ -43,7 +43,7 @@ describe('Importar e Exportar no alto (6.63)', () => {
   it('ficam ao lado do título e já estão lá antes da primeira busca: o Exportar desabilitado, com a dica', async () => {
     api(GESTOR_GB);
     abrir('/peculio/pesquisar');
-    const titulo = await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' });
+    const titulo = await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' });
     const cabecalho = titulo.closest('header')!;
     expect(within(cabecalho).getByRole('button', { name: /^Importar/ })).toBeEnabled();
     const exportar = within(cabecalho).getByRole('button', { name: 'Exportar' });
@@ -70,7 +70,7 @@ describe('Importar e Exportar no alto (6.63)', () => {
   it('o militar comum não vê nem Importar nem Exportar', async () => {
     api(COMUM);
     abrir('/peculio/pesquisar');
-    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' });
+    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' });
     expect(screen.queryByRole('button', { name: /^Importar/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Exportar' })).toBeNull();
   });
