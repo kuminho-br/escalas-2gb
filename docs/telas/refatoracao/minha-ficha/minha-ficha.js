@@ -73,6 +73,7 @@
 
   // a demonstração: o que o militar pediu agora, e a edição aberta
   var extra = {};
+  var cientes = {};   // os campos decididos em que o militar já marcou "Ciente"
   var ed = { secao: null, ficha: false, campo: null, rascunho: {}, revisao: null };
 
   function info(id) {
@@ -80,6 +81,7 @@
     var m = MOMENTOS[E.momento], i = m && m[id];
     if (!i) return null;
     var o = { pedido: PEDIDO_V[id] }; for (var k in i) o[k] = i[k];
+    if (cientes[id]) o.ciente = true;
     return o;
   }
   function registrado(c) { var i = info(c.id); return i && i.s === 'aprovado' ? i.pedido : c.v; }
@@ -90,7 +92,7 @@
   // ---------------- os estados, para o militar
   function chip(i, q, comoBotao) {
     var t, cls, ic;
-    if (i.s === 'pendente') { t = 'Aguardando a análise'; cls = 'aguarda'; ic = IC.relogio; }
+    if (i.s === 'pendente') { t = 'Aguardando'; cls = 'aguarda'; ic = IC.relogio; }
     else if (i.s === 'analise') { t = 'Em análise ' + (q === 'B' ? 'por ' + i.quem + ' ' : '') + 'desde ' + i.desde; cls = 'analise'; ic = IC.lupa; }
     else if (i.s === 'aprovado') { t = 'Aprovado em ' + i.em; cls = 'aprovado'; ic = IC.visto; }
     else { t = 'Recusado em ' + i.em; cls = 'recusado'; ic = IC.x; }
@@ -99,28 +101,34 @@
   }
   function v(x, cls) { return '<span class="mf-v' + (cls ? ' ' + cls : '') + '">' + (x ? esc(x) : '<span class="nada">Sem registro</span>') + '</span>'; }
 
+  // o "Ciente" de cada campo decidido: tira a marca do campo (decisão do usuário, 06/12)
+  function ciente(c, i) {
+    return '<button type="button" class="mf-ciente" data-ciente="' + c.id + '" aria-label="Ciente: ' + c.n + ' ' + (i.s === 'aprovado' ? 'aprovado' : 'recusado') + '">' + IC.visto + '<span>Ciente</span></button>';
+  }
   function valorComEstado(c, i, p3, q, reg) {
     if (reg === undefined) reg = registrado(c);
     if (!i) return v(reg);
     var espera = esperando(i);
+    if (!espera && i.ciente) return v(i.s === 'aprovado' ? i.pedido : reg);
+    var ok = espera ? '' : ciente(c, i);
     if (p3 === 'A') {
-      if (espera) return '<span class="mf-linha">' + v(i.pedido) + chip(i, q) + '</span><small class="mf-vale">Vale até a análise: ' + (reg ? esc(reg) : 'sem registro') + '</small>';
-      if (i.s === 'aprovado') return '<span class="mf-linha">' + v(i.pedido) + chip(i, q) + '</span>';
-      return '<span class="mf-linha">' + v(reg) + chip(i, q) + '</span><small class="mf-vale recusa">Você pediu ' + esc(i.pedido) + '. Motivo: ' + esc(i.motivo) + '</small>';
+      if (espera) return '<span class="mf-linha">' + v(i.pedido) + chip(i, q) + '</span><small class="mf-vale">Valor atual: ' + (reg ? esc(reg) : 'sem registro') + '</small>';
+      if (i.s === 'aprovado') return '<span class="mf-linha">' + v(i.pedido) + chip(i, q) + ok + '</span>';
+      return '<span class="mf-linha">' + v(reg) + chip(i, q) + ok + '</span><small class="mf-vale recusa">Você pediu ' + esc(i.pedido) + '. Motivo: ' + esc(i.motivo) + '</small>';
     }
     if (p3 === 'B') {
       var antes = i.s === 'aprovado' ? c.v : null;
       return '<span class="mf-par">' +
-        '<span><small>' + (i.s === 'aprovado' ? 'Registrado agora' : 'Registrado, vale hoje') + '</small>' + v(i.s === 'aprovado' ? i.pedido : reg) + '</span>' +
-        (i.s === 'aprovado' ? '<span class="antes"><small>Antes</small>' + v(antes, 'apagado') + '</span>'
+        '<span><small>Valor atual</small>' + v(i.s === 'aprovado' ? i.pedido : reg) + '</span>' +
+        (i.s === 'aprovado' ? '<span class="antes"><small>Valor antigo</small>' + v(antes, 'apagado') + '</span>'
           : '<span class="pedido"><small>Pedido</small>' + v(i.pedido, i.s === 'recusado' ? 'riscado' : 'forte') + '</span>') +
-        '</span>' + chip(i, q) + (i.s === 'recusado' ? '<small class="mf-vale recusa">Motivo: ' + esc(i.motivo) + '</small>' : '');
+        '</span><span class="mf-linha">' + chip(i, q) + ok + '</span>' + (i.s === 'recusado' ? '<small class="mf-vale recusa">Motivo: ' + esc(i.motivo) + '</small>' : '');
     }
     // C: o valor no lugar e o selo; os detalhes abrem ao tocar no selo
-    var det = espera ? 'Vale até a análise: ' + (reg ? esc(reg) : 'sem registro') + '.'
-      : i.s === 'aprovado' ? 'Antes: ' + (c.v ? esc(c.v) : 'sem registro') + '. Já vale.'
+    var det = espera ? 'Valor atual: ' + (reg ? esc(reg) : 'sem registro') + '.'
+      : i.s === 'aprovado' ? 'Valor antigo: ' + (c.v ? esc(c.v) : 'sem registro') + '. O novo já vale.'
         : 'Você pediu ' + esc(i.pedido) + '. Motivo: ' + esc(i.motivo);
-    return '<span class="mf-linha">' + v(espera || i.s === 'aprovado' ? i.pedido : reg) + '<span class="mf-toca">' + chip(i, q, true) + '<span class="mf-det" role="note" hidden>' + det + '</span></span></span>';
+    return '<span class="mf-linha">' + v(espera || i.s === 'aprovado' ? i.pedido : reg) + '<span class="mf-toca">' + chip(i, q, true) + '<span class="mf-det" role="note" hidden>' + det + '</span></span>' + ok + '</span>';
   }
 
   // ---------------- a edição
@@ -166,7 +174,7 @@
   function ajudaDoCampo(c) {
     var i = info(c.id);
     if (!esperando(i)) return '';
-    return '<span class="ajuda">' + (i.s === 'analise' ? 'Em análise' : 'Aguardando a análise') + ': mudar aqui troca o valor pedido.</span>';
+    return '<span class="ajuda">' + (i.s === 'analise' ? 'Em análise' : 'Aguardando') + ': mudar aqui troca o valor pedido.</span>';
   }
 
   // ---------------- a ficha
@@ -179,7 +187,7 @@
     }
     var mudar = E.p1 === 'C' && s.liberada && !ed.campo ? '<button type="button" class="mf-mudar" data-mudar="' + c.id + '" aria-label="Mudar ' + c.n + '">' + IC.lapis + '<span>Mudar</span></button>' : '';
     var corpo = r !== undefined
-      ? '<span class="mf-linha">' + v(r) + '<span class="mf-est preparo">' + IC.lapis + '<span>No pedido em preparo</span></span></span><small class="mf-vale">Hoje: ' + (mostrado(c) ? esc(mostrado(c)) : 'sem registro') + '</small>'
+      ? '<span class="mf-linha">' + v(r) + '<span class="mf-est preparo">' + IC.lapis + '<span>No pedido em preparo</span></span></span><small class="mf-vale">Valor atual: ' + (mostrado(c) ? esc(mostrado(c)) : 'sem registro') + '</small>'
       : valorComEstado(c, i, E.p3, E.q);
     return '<div class="mf-dado' + (c.largo ? ' largo' : '') + '" id="mf-' + c.id + '"><dt><span>' + c.n + '</span>' + mudar + '</dt><dd>' + corpo + '</dd></div>';
   }
@@ -227,6 +235,7 @@
     var ids = Object.keys(CAMPOS).filter(function (id) { return info(id); });
     // pedido novo depois de um já concluído: o aviso fala só do novo
     if (E.momento === 'analisado' && Object.keys(extra).length) ids = ids.filter(function (id) { return extra[id]; });
+    ids = ids.filter(function (id) { var i = info(id); return esperando(i) || !i.ciente; });
     if (!ids.length) return '';
     var n = { pendente: 0, analise: 0, aprovado: 0, recusado: 0 };
     ids.forEach(function (id) { n[info(id).s]++; });
@@ -239,7 +248,7 @@
     if (n.aprovado) partes.push(frase(n.aprovado, 'aprovado', 'aprovados'));
     if (n.recusado) partes.push(frase(n.recusado, 'recusado', 'recusados'));
     var titulo = aberto ? 'Seu pedido de ' + data + ': ' + frase(ids.length, 'campo', 'campos') : 'Seu pedido de ' + data + ' foi analisado em 05/12';
-    var txt = partes.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' + (n.recusado ? ' O motivo da recusa está no campo.' : '');
+    var txt = partes.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' + (n.recusado ? ' O motivo da recusa está no campo.' : '') + (n.aprovado + n.recusado ? ' Marque "Ciente" em cada campo decidido para tirar a marca.' : '');
     return '<section class="mf-aviso ' + tom + '" aria-label="Seu pedido"><div><h3>' + titulo + '</h3><p>' + txt + '</p></div><ul>' + ids.map(function (id) {
       var i = info(id), c = CAMPOS[id];
       return '<li><button type="button" class="mf-ir" data-ir="' + id + '"><span>' + c.n + '</span><i class="pt ' + ({ pendente: 'aguarda', analise: 'analise', aprovado: 'aprovado', recusado: 'recusado' })[i.s] + '" aria-hidden="true"></i><span class="so-leitor">' + ({ pendente: 'aguardando', analise: 'em análise', aprovado: 'aprovado', recusado: 'recusado' })[i.s] + '</span></button></li>';
@@ -288,7 +297,8 @@
       ['Pedido, aguardando', { s: 'pendente', pedido: '(81) 9 9123-4567' }],
       ['Em análise', { s: 'analise', pedido: '(81) 9 9123-4567', quem: '2º Sgt QUIRINO', desde: '04/12' }],
       ['Aprovado', { s: 'aprovado', pedido: '(81) 9 9123-4567', em: '05/12' }],
-      ['Recusado', { s: 'recusado', pedido: '(81) 9 9123-4567', em: '05/12', motivo: 'O número não atende. Confira e peça de novo.' }]
+      ['Recusado', { s: 'recusado', pedido: '(81) 9 9123-4567', em: '05/12', motivo: 'O número não atende. Confira e peça de novo.' }],
+      ['Aprovado, depois do "Ciente"', { s: 'aprovado', pedido: '(81) 9 9123-4567', em: '05/12', ciente: true }]
     ];
     return ['A', 'B', 'C'].map(function (p) {
       return '<div class="mf-perto' + (E.p3 === p ? ' na-tela' : '') + '"><p class="t">' + NOMES.p3[p] + '</p><dl class="mf-dados uma">' + casos.map(function (k) {
@@ -298,16 +308,14 @@
     }).join('');
   }
 
-  // ---------------- até quando a marca fica (seção 3, d)
+  // ---------------- até quando a marca fica (seção 3, d): decidido em 06/12, um "Ciente" em cada campo decidido
   function marcas() {
-    var M = { a: '<span class="mf-est aprovado">' + IC.visto + '<span>Telefone aprovado</span></span>', r: '<span class="mf-est recusado">' + IC.x + '<span>CNH recusada, com o motivo</span></span>', n: '<span class="mf-sem">sem marca</span>' };
-    var linhas = [
-      ['A. Até ele ver', [M.a + M.r, M.n, M.n]],
-      ['B. Até o próximo pedido', [M.a + M.r, M.a + M.r, M.n]],
-      ['C. O aprovado até ver; o recusado até o próximo pedido', [M.a + M.r, M.r, M.n]]
-    ];
-    return '<div class="mf-rola"><table class="mf-tabela"><caption class="so-leitor">O que a ficha marca em cada visita, em cada opção</caption><thead><tr><th scope="col">Opção</th><th scope="col">Abre a ficha depois da análise</th><th scope="col">Volta outro dia</th><th scope="col">Faz um pedido novo</th></tr></thead><tbody>' +
-      linhas.map(function (l, i) { return '<tr' + (i === 2 ? ' class="rec"' : '') + '><th scope="row">' + l[0] + '</th>' + l[1].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    var tel = { id: 'm1', n: 'Telefone', v: '(81) 9 8765-4321' }, cnh = { id: 'm2', n: 'CNH', v: 'B' };
+    var ap = { s: 'aprovado', pedido: '(81) 9 9123-4567', em: '05/12' }, re = { s: 'recusado', pedido: 'D (e C e B pela hierarquia)', em: '05/12', motivo: 'Falta a cópia da CNH D. Entregue a cópia na 1ª SB e peça de novo.' };
+    function caso(t, c, i, reg) { return '<div class="mf-dado"><dt><span>' + t + '</span></dt><dd>' + valorComEstado(c, i, E.p3, E.q, reg) + '</dd></div>'; }
+    function com(i) { var o = {}; for (var k in i) o[k] = i[k]; o.ciente = true; return o; }
+    return '<div class="mf-pertos"><div class="mf-perto"><p class="t">Depois da análise</p><dl class="mf-dados uma">' + caso('Telefone', tel, ap, ap.pedido) + caso('CNH', cnh, re, 'B') + '</dl></div>' +
+      '<div class="mf-perto"><p class="t">Depois do "Ciente" em cada um</p><dl class="mf-dados uma">' + caso('Telefone', tel, com(ap), ap.pedido) + caso('CNH', cnh, com(re), 'B') + '</dl></div></div>';
   }
 
   // ---------------- a fila de quem cuida do Pecúlio
@@ -494,10 +502,20 @@
     if (!b) return;
     var a = function (n) { return b.getAttribute(n); };
     // as escolhas
-    if (a('data-op')) { var x = a('data-op').split(':'); E[x[0]] = x[1]; ed = { secao: null, ficha: false, campo: null, rascunho: {}, revisao: null }; desenha(); return; }
+    if (a('data-ciente')) {
+      var cid = a('data-ciente'); if (!CAMPOS[cid]) return;
+      var dd = document.getElementById('mf-' + cid);
+      var feito = function () {
+        cientes[cid] = true; desenha();
+        var prox = q('[data-ficha] [data-ciente]'); if (prox) prox.focus(); else { var tit = q('[data-ficha] .mf-titulo h2'); if (tit) { tit.tabIndex = -1; tit.focus(); } }
+      };
+      if (dd && !matchMedia('(prefers-reduced-motion: reduce)').matches) { dd.classList.add('saindo'); setTimeout(feito, 200); } else feito();
+      return;
+    }
+    if (a('data-op')) { var x = a('data-op').split(':'); if (x[0] === 'momento') cientes = {}; E[x[0]] = x[1]; ed = { secao: null, ficha: false, campo: null, rascunho: {}, revisao: null }; desenha(); return; }
     if (a('data-larg')) { E.larg = a('data-larg'); desenha(); return; }
     if (b.hasAttribute('data-rec')) { for (var k in REC) E[k] = REC[k]; desenha(); return; }
-    if (b.hasAttribute('data-recomeca')) { extra = {}; ed = { secao: null, ficha: false, campo: null, rascunho: {}, revisao: null }; desenha(); return; }
+    if (b.hasAttribute('data-recomeca')) { extra = {}; cientes = {}; ed = { secao: null, ficha: false, campo: null, rascunho: {}, revisao: null }; desenha(); return; }
     if (a('data-ver')) { var y = a('data-ver').split(':'); E[y[0]] = y[1]; desenha(); q('#tela').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
     // a ficha
     if (a('data-editar')) { ed.secao = a('data-editar'); desenha(); var f = q('[data-secao="' + ed.secao + '"] [data-campo]'); if (f) (f.querySelector('input') || f).focus(); return; }

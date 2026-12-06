@@ -251,3 +251,9 @@
 @media (prefers-reduced-motion:reduce){.mf-secao.editando > :not(header),.mf-dado.acabou,.fl-campo.acabou{animation:none}}
 .mf-h3{font:600 var(--t20)/26px var(--cond)}
 .mf-secao.consulta .mf-dados{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))}
+/* o "Ciente" de cada campo decidido */
+.mf-ciente{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);color:var(--tinta);font:500 var(--t13)/1 var(--texto);cursor:pointer}
+.mf-ciente .mf-ic{width:13px;height:13px}
+.mf-ciente:hover{border-color:var(--tinta);background:var(--passa)}
+@media (pointer:coarse){.mf-ciente{min-height:32px;padding:0 10px}}
+.mf-dado.saindo .mf-est,.mf-dado.saindo .mf-ciente,.mf-dado.saindo .mf-vale,.mf-dado.saindo .mf-par .antes{opacity:0;transition:opacity .18s ease-out}

@@ -63,12 +63,12 @@
   <div class="regra">
     <h2>3. Os estados do pedido, para o militar</h2>
     <p><b>Hoje</b> o valor pedido aparece no lugar do registrado, com a ajuda "Pedido aguardando análise.", e o resultado vem numa lista no alto da ficha. Isso continua: o valor pedido fica no lugar. O que muda é deixar claro, em cada campo, qual valor vale.</p>
-    <p>Cada estado tem um selo próprio. Aguardando é âmbar. Aprovado é verde e recusado é vermelho, os dois cheios: são decisões. Em análise é azul e só com contorno, porque está andando e ainda não decidiu nada. No alto da ficha, um aviso resume o pedido, e cada campo dele é um atalho para o lugar do campo.</p>
+    <p>Cada estado tem um selo próprio. "Aguardando" é âmbar, com esse texto curto para não se confundir com "Em análise". Aprovado é verde e recusado é vermelho, os dois cheios: são decisões. Em análise é azul e só com contorno, porque está andando e ainda não decidiu nada. No alto da ficha, um aviso resume o pedido, e cada campo dele é um atalho para o lugar do campo.</p>
   </div>
   <div class="mf-pertos" data-galeria></div>
   <div class="regra">
-    <p><b>A. No lugar, com o que vale:</b> o valor pedido fica no lugar, com o selo ao lado, e uma linha embaixo diz o que vale até a análise. Na recusa, o valor registrado volta, e a linha diz o que foi pedido e o motivo.</p>
-    <p><b>B. Registrado e pedido:</b> os dois valores lado a lado, o registrado primeiro. Fica claro, mas o pedido deixa de ocupar o lugar sozinho, como você pediu que continuasse.</p>
+    <p><b>A. No lugar, com o que vale:</b> o valor pedido fica no lugar, com o selo ao lado, e uma linha embaixo diz o valor atual ("Valor atual: …"), o que vale enquanto o pedido não é decidido. Na recusa, o valor registrado volta, e a linha diz o que foi pedido e o motivo.</p>
+    <p><b>B. Registrado e pedido:</b> os dois valores lado a lado, o valor atual primeiro; no aprovado, o valor atual e o valor antigo. Fica claro, mas o pedido deixa de ocupar o lugar sozinho, como você pediu que continuasse.</p>
     <p><b>C. No lugar, detalhes ao tocar:</b> o valor e o selo; o que vale, as datas e o motivo abrem ao tocar no selo. É a mais limpa, mas o motivo da recusa fica escondido até o militar tocar.</p>
   </div>
   <div class="regra">
@@ -77,10 +77,11 @@
   </div>
   <div class="regra">
     <h3 class="mf-h3">Até quando o aprovado e o recusado ficam marcados (ponto d)</h3>
-    <p>No exemplo, o telefone foi aprovado e a CNH recusada. A tabela mostra o que a ficha marca em cada visita. Em todas, a tela inicial avisa "ficha analisada" até ele abrir a ficha, como hoje.</p>
+    <p><b>Decidido por você (06/12):</b> cada campo aprovado ou recusado ganha um botão "Ciente" ao lado do selo. Ao clicar, o selo e a linha de baixo saem, e o campo fica só com o valor que vale. Um clique em cada campo, não um para todos. O aviso no alto da ficha só some quando não sobra nenhum campo decidido sem "Ciente".</p>
+    <p class="nota">Minha decisão, para você corrigir: o aviso "ficha analisada" da tela inicial também fica até o último "Ciente", e não some só por abrir a ficha, como hoje. Clique em "Ciente" na tela do alto (em "Exemplo do pedido", "Analisado") para ver.</p>
+    <span class="mf-muda">Muda o comportamento: a marca sai com o "Ciente" de cada campo</span>
   </div>
   <div data-marcas></div>
-  <p class="regra nota">Recomendo a C: o aprovado já vale, então basta ser visto uma vez. O recusado fica até o próximo pedido, porque o motivo diz o que fazer para pedir de novo (no exemplo, entregar a cópia da CNH).</p>
 </section>
 
 <section class="bloco largo" id="fila">
@@ -117,7 +118,7 @@
       <li>A ficha abre para consulta. A edição é um passo à parte, com "Cancelar", que volta sem pedir nada.</li>
       <li>O pedido feito com outro já aguardando se soma a ele. O aviso diz isso antes do envio.</li>
       <li>Os campos do Pecúlio saem das seções pedíveis e vão para a Situação funcional, sempre para consulta.</li>
-      <li>O campo mostra o estado com um selo e diz o que vale até a análise. As marcas de aprovado e recusado ficam pelo tempo que você escolher (ponto d).</li>
+      <li>O campo mostra o estado com um selo e o valor atual. O aprovado e o recusado ficam marcados até o militar clicar "Ciente" naquele campo.</li>
       <li>A fila tem o "Em análise", por campo, com quem e desde quando, e o "Largar" e o "Assumir" a análise; filtros; e o agrupamento por militar e por seção.</li>
       <li>"Exportar ficha em PDF" é uma ação nova do próprio militar.</li>
     </ul>
@@ -132,7 +133,7 @@
     <ol>
       <li><b>Consultar e editar: A</b>, a sua proposta. O "Editar" está onde o dado está, e o "Cancelar" deixa claro que nada foi pedido.</li>
       <li><b>Organização: B</b>, duas colunas. Separa o que pode ser pedido do que é só consulta sem precisar ler os avisos. No celular, a Situação funcional vem primeiro.</li>
-      <li><b>Valor pedido: A</b>, no lugar, com o que vale embaixo. É o comportamento de hoje, com a dúvida resolvida em uma linha. <b>O militar vê: A</b>, "Em análise desde", sem o nome. <b>Marcas: C</b>, o aprovado até ver e o recusado até o próximo pedido.</li>
+      <li><b>Valor pedido: A</b>, no lugar, com o que vale embaixo. É o comportamento de hoje, com a dúvida resolvida em uma linha. <b>O militar vê: A</b>, "Em análise desde", sem o nome. <b>Marcas:</b> o "Ciente" em cada campo, como você decidiu.</li>
       <li><b>Fila: A, não trava</b>, com "Assumir" e "Largar" a análise.</li>
       <li><b>PDF: o mesmo da ficha, sem a senha nem os pedidos</b>, com o botão no alto (A).</li>
     </ol>
