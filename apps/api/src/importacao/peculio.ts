@@ -490,7 +490,9 @@ export const importadorPeculio: Importador<Plano> = {
         );
         continue;
       }
-      if (nomes.length) await tx.query(`update militar set ${nomes.map((n, i) => `${n} = $${i + 2}`).join(', ')} where id = $1`, [it.id, ...nomes.map((n) => it.campos[n])]);
+      // 6.115: mudar a caixa "Voluntariado PJES" desmarca o "Conferido" (com quem e quando), como na ficha
+      const desmarcaOConferido = nomes.includes('voluntario_pjes') ? ', voluntario_pjes_conferido = false, voluntario_pjes_conferido_por = null, voluntario_pjes_conferido_em = null' : '';
+      if (nomes.length) await tx.query(`update militar set ${nomes.map((n, i) => `${n} = $${i + 2}`).join(', ')}${desmarcaOConferido} where id = $1`, [it.id, ...nomes.map((n) => it.campos[n])]);
       const mudanca: Parameters<typeof mudarPeriodoAberto>[3] = {};
       if (it.rastreio.quadroId !== undefined) mudanca.quadroId = it.rastreio.quadroId;
       if (it.rastreio.situacaoId !== undefined) mudanca.situacaoId = it.rastreio.situacaoId;

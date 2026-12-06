@@ -2,6 +2,7 @@
 import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
 import {
   AlteracaoDeSituacao,
+  ConferidoDoVoluntariado,
   ConfirmarExclusao,
   NovoPosto,
   EdicaoAfastamento,
@@ -21,6 +22,7 @@ import {
   type ListaDoPeculio,
   type Posto,
   type UnidadeDeLotacao,
+  type VoluntariadoDoMilitar,
 } from 'contratos';
 import { cnhHabilitadas, diasDoMes } from 'dominio';
 import { Hono, type Context } from 'hono';
@@ -29,6 +31,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
+import { faixasDoMes, unidadeDoMilitarNoMes, voluntariadoDoMilitar } from '../voluntariado/leitura.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { removerServicosDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
 import { temVotoDeVerdade } from '../enquete/quem.ts';
@@ -250,8 +253,17 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
   const mexe = await periodosQueQuemPedePodeMexer(c, usuarioId, rastreio.rows.map((l) => ({ id: l.id, unidadeId: l.unidade_id, desde: l.desde })), podeEditar.peculio, admin, hoje);
   // CPF, nascimento, endereço e abono de permanência: de quem cuida do Pecúlio e do administrador; para os outros as chaves nem saem
   const veDadosRestritos = podeEditar.peculio || admin;
+  // a seção Voluntariado (6.115): o processo e o "Conferido", com quem e quando (o dia de Recife); sem a conta de quem conferiu (apagada), só o dia
+  const vol = (await c.query<{ processo: string | null; conferido: boolean; em: string | null; posto: string | null; nome_guerra: string | null }>(
+    `select m.voluntario_pjes_processo as processo, m.voluntario_pjes_conferido as conferido, to_char(m.voluntario_pjes_conferido_em at time zone 'America/Recife', 'YYYY-MM-DD') as em,
+            p.sigla as posto, pm.nome_guerra
+       from militar m left join usuario u on u.id = m.voluntario_pjes_conferido_por left join militar pm on pm.id = u.militar_id left join posto_grad p on p.id = pm.posto_grad_id
+      where m.id = $1`,
+    [id],
+  )).rows[0]!;
   return {
     ...linhaDe(m, afastamentos.rows, mes, repetidaCom),
+    voluntariado: { pjes: m.voluntario_pjes, processo: vol.processo, conferido: vol.conferido, conferidoPor: vol.conferido && vol.posto && vol.nome_guerra ? `${postoCurto(vol.posto)} ${vol.nome_guerra}` : null, conferidoEm: vol.conferido ? vol.em : null },
     antiguidadeRepetidaCom: repetidaCom,
     podeEditar,
     postoGradId: m.posto_grad_id,
@@ -341,7 +353,7 @@ async function exigirDonoDoPeculio(c: Ctx, unidadeId: string): Promise<Response 
 }
 
 /** Os campos da ficha que são do Pecúlio, de quem cuida dele. O resto do PATCH é da escala (a SB edita): as habilitações, motorista e CNH. O voluntário PJES é da SP (6.32). */
-const CAMPOS_DO_PECULIO = ['postoGradId', 'nomeCompleto', 'nomeGuerra', 'antiguidade', 'sexo', 'nascimento', 'cpf', 'rgFuncional', 'endereco', 'telefone', 'email', 'emailPessoal', 'comportamento', 'comportamentoBoletim', 'funcaoMilitarId', 'abonoPermanencia', 'voluntarioPjes'] as const;
+const CAMPOS_DO_PECULIO = ['postoGradId', 'nomeCompleto', 'nomeGuerra', 'antiguidade', 'sexo', 'nascimento', 'cpf', 'rgFuncional', 'endereco', 'telefone', 'email', 'emailPessoal', 'comportamento', 'comportamentoBoletim', 'funcaoMilitarId', 'abonoPermanencia', 'voluntarioPjes', 'voluntarioPjesProcesso'] as const;
 
 const militarDoAfastamento = async (c: Consulta, afastamentoId: string): Promise<string> =>
   (await c.query<{ militar_id: string }>('select militar_id from afastamento where id = $1', [afastamentoId])).rows[0]!.militar_id;
@@ -615,6 +627,47 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     return c.body(null, 204);
   });
 
+  // 6.115: o "Conferido" do voluntariado PJES, o controle temporário de quem cuida do Pecúlio da unidade do militar (o poder ou a competência, também de cima). Marcar guarda quem e quando; marcar de novo
+  // o que já está marcado não troca quem conferiu; desmarcar limpa os dois. A ficha volta atualizada, como no PATCH.
+  r.put('/militares/:id/voluntariado/conferido', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
+    if (negado) return negado;
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
+    if (naoEDono) return naoEDono;
+    const mes = mesDaConsulta(c);
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const corpo = await lerCorpo(c, ConferidoDoVoluntariado);
+    if (!corpo.ok) return corpo.resposta;
+    const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      await tx.query('select id from militar where id = $1 for update', [id]);
+      await tx.query(
+        `update militar set voluntario_pjes_conferido_por = case when not $2::boolean then null when voluntario_pjes_conferido then voluntario_pjes_conferido_por else $3::uuid end,
+                voluntario_pjes_conferido_em = case when not $2::boolean then null when voluntario_pjes_conferido then voluntario_pjes_conferido_em else now() end,
+                voluntario_pjes_conferido = $2::boolean
+          where id = $1`,
+        [id, corpo.dados.conferido, c.get('usuarioId')],
+      );
+      return carregarFicha(tx, id, mes, c.get('usuarioId'));
+    });
+    return c.json(ficha);
+  });
+
+  // 6.115: o voluntariado marcado do militar no mês, só para ler (o calendário da seção Voluntariado da ficha): as faixas do mês, as do mês anterior, os blocos da seção dele no mês e a folga.
+  // A mesma porta da ficha. Sem seção no mês, só as faixas.
+  r.get('/militares/:id/voluntariado', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
+    if (negado) return negado;
+    const mes = mesDaConsulta(c);
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const unidadeId = await unidadeDoMilitarNoMes(dep.banco, id, mes);
+    const dados: VoluntariadoDoMilitar = unidadeId
+      ? await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes)
+      : { militarId: id, mes, faixas: await faixasDoMes(dep.banco, id, mes), doMesAnterior: [], blocos: [], folgas: null };
+    return c.json(dados);
+  });
+
   r.patch('/militares/:id', async (c) => {
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
@@ -643,9 +696,9 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         // o estado atual é lido já dentro da transação, com a linha travada: duas edições ao mesmo tempo, em campos
         // diferentes, não se atropelam (a segunda parte do que a primeira gravou)
-        const atual = (await tx.query<Pick<LinhaBanco, 'posto_grad_id' | 'nome_completo' | 'nome_guerra' | 'sexo' | 'nascimento_dia' | 'nascimento_mes' | 'nascimento_ano' | 'cpf' | 'rg_funcional' | 'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf' | 'telefone' | 'email' | 'email_pessoal' | 'comportamento' | 'comportamento_boletim' | 'antiguidade' | 'motorista' | 'cnh' | 'voluntario_pjes' | 'funcao_militar_id' | 'abono_permanencia'>>(
+        const atual = (await tx.query<Pick<LinhaBanco, 'posto_grad_id' | 'nome_completo' | 'nome_guerra' | 'sexo' | 'nascimento_dia' | 'nascimento_mes' | 'nascimento_ano' | 'cpf' | 'rg_funcional' | 'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf' | 'telefone' | 'email' | 'email_pessoal' | 'comportamento' | 'comportamento_boletim' | 'antiguidade' | 'motorista' | 'cnh' | 'voluntario_pjes' | 'funcao_militar_id' | 'abono_permanencia'> & { voluntario_pjes_processo: string | null }>(
           `select posto_grad_id, nome_completo, nome_guerra, sexo, nascimento_dia, nascimento_mes, nascimento_ano, cpf, rg_funcional, cep, logradouro, numero, complemento, bairro, cidade, uf,
-                  telefone, email, email_pessoal, comportamento, comportamento_boletim, antiguidade, motorista, cnh, voluntario_pjes, funcao_militar_id, abono_permanencia from militar where id = $1 for update`,
+                  telefone, email, email_pessoal, comportamento, comportamento_boletim, antiguidade, motorista, cnh, voluntario_pjes, funcao_militar_id, abono_permanencia, voluntario_pjes_processo from militar where id = $1 for update`,
           [id],
         )).rows[0]!;
         // `undefined` mantém o que está gravado; `null` limpa
@@ -668,11 +721,17 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
         const motorista = d.motorista ?? atual.motorista;
         const cnh = d.cnh ?? atual.cnh;
         const postoGradId = d.postoGradId ?? atual.posto_grad_id;
+        // o número do processo (6.115) e o "Conferido": mudar a caixa ou o processo desmarca o "Conferido", limpando quem e quando; gravar o mesmo valor não mexe
+        const processo = d.voluntarioPjesProcesso === undefined ? atual.voluntario_pjes_processo : d.voluntarioPjesProcesso;
+        const mudouOVoluntariado = (d.voluntarioPjes !== undefined && d.voluntarioPjes !== atual.voluntario_pjes) || processo !== atual.voluntario_pjes_processo;
         await tx.query(
           `update militar set posto_grad_id = $2, nome_guerra = $3, antiguidade = $4, motorista = $5, cnh = $6, voluntario_pjes = $7,
                   nome_completo = $8, sexo = $9, nascimento_dia = $10, nascimento_mes = $11, nascimento_ano = $12, telefone = $13, email = $14, comportamento = $15, comportamento_boletim = $16,
                   cpf = $17, cep = $18, logradouro = $19, numero = $20, complemento = $21, bairro = $22, cidade = $23, uf = $24,
-                  funcao_militar_id = $25, abono_permanencia = $26, email_pessoal = $27, rg_funcional = $28
+                  funcao_militar_id = $25, abono_permanencia = $26, email_pessoal = $27, rg_funcional = $28, voluntario_pjes_processo = $29,
+                  voluntario_pjes_conferido = case when $30::boolean then false else voluntario_pjes_conferido end,
+                  voluntario_pjes_conferido_por = case when $30::boolean then null else voluntario_pjes_conferido_por end,
+                  voluntario_pjes_conferido_em = case when $30::boolean then null else voluntario_pjes_conferido_em end
             where id = $1`,
           [
             id,
@@ -703,6 +762,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
             d.abonoPermanencia ?? atual.abono_permanencia,
             emailPessoal,
             novo(d.rgFuncional, atual.rg_funcional),
+            processo,
+            mudouOVoluntariado,
           ],
         );
         // o quadro vale por período e acompanha o posto: trocar o MAJ do QOA por CEL leva o período aberto ao QOC (um período novo, a partir de hoje)
