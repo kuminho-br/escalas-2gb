@@ -19,7 +19,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Pai, filho e irmã | O pai é a unidade logo acima; os filhos, as logo abaixo; irmãs são as que têm o mesmo pai. | Em uso |
 | Árvore de uma unidade | A unidade mais todas as de baixo (filhos, netos e assim por diante). É onde vale o nível de acesso dado nela. | Em uso |
 | Unidade subordinada | Unidade abaixo daquela em que se está (as SBs em relação à DivOp): relação entre unidades, não a do militar com o gestor. A Grade de cima mostra o efetivo e os externos das subordinadas. | Em uso; os externos, Entrega 6.121 |
-| Unidade | Um nó da árvore: sigla, nome, tipo, unidade de cima, início, fim e endereço. A sigla não se repete entre irmãs. Com histórico, é extinta, não apagada. | Em uso |
+| Unidade | Um nó da árvore: sigla, nome, tipo, unidade de cima, início, fim e endereço. A sigla não se repete entre irmãs. Com histórico, é extinta, não apagada. A posição não guarda histórico: mover vale para todo o tempo; reorganizar a partir de uma data é extinguir e criar outra (06/12/2026). | Em uso |
 | Tipo de unidade | Um nome (Grupamento, Divisão, Seção de Bombeiros, Seção administrativa…) com duas marcas: **aparece na lotação** e **mostra a unidade de cima**. Nenhuma regra depende do nome do tipo. | Em uso |
 | Rótulo da lotação | Como a lotação se escreve em todo lugar: a unidade e, se o tipo a mostra, a primeira de cima que aparece ("1ª SB / 2º GB", "SP"). A divisão não aparece. Se dois rótulos ficam iguais, o rótulo cresce para cima ("SPQ / 2º GB"). | Em uso; o crescimento, Entrega 6.121 |
 | Caminho de siglas | Como a planilha identifica a unidade ("2º GB / 1ª SB"). A importação aceita o menor pedaço final que aponte uma unidade só. | Em uso |
