@@ -132,3 +132,9 @@ export async function gruposDas(c: Consulta, unidadeIds: string[], hoje: string)
   const secoes = rows.filter((x) => x.tipo === 'secao_administrativa').map((x) => x.trilha).sort(ordemDaArvore)[0];
   return new Map(rows.map((x) => [x.id, x.tipo === 'secao_administrativa' ? { nome: SECOES, trilha: secoes! } : { nome: rotulos.get(x.id) ?? x.trilha.at(-1)!, trilha: x.trilha }]));
 }
+
+/** O militar votou ou foi votado numa enquete de verdade: o voto não se apaga, e então ele também não (a de teste sai na limpeza). */
+export async function temVotoDeVerdade(c: Consulta, militarId: string): Promise<boolean> {
+  const { rows } = await c.query('select 1 from enquete_voto v join enquete e on e.id = v.enquete_id and not e.de_teste where v.votante_id::text = $1 or v.votado_id::text = $1 limit 1', [militarId]);
+  return rows.length > 0;
+}

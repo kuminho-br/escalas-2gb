@@ -50,14 +50,17 @@ async function votosDa(c: Consulta, enqueteId: string): Promise<Voto[]> {
   return rows.map((x) => ({ votanteId: x.votante_id, categoriaId: x.categoria_id, votadoId: x.votado_id, votadoEm: new Date(x.votado_em).toISOString(), ordem: Number(x.ordem) }));
 }
 
-/** A unidade de quem votou e hoje não é mais votante: a do último rastreio começado até o dia do voto (o grupo em que a pessoa votou). */
+/** O grupo de quem votou e ficou sem lotação nenhuma (o rastreio foi apagado depois do voto): por último. */
+const SEM_LOTACAO = { nome: 'Sem lotação', trilha: [] as string[] };
+
+/** A unidade de quem votou e hoje não é mais votante: a do último rastreio começado até o dia do voto (o grupo em que a pessoa votou); se uma correção tirou esse período, a do que restar. */
 async function unidadeNoVoto(c: Consulta, enqueteId: string, militarIds: string[]): Promise<Map<string, string>> {
   if (!militarIds.length) return new Map();
   const { rows } = await c.query<{ votante_id: string; unidade_id: string }>(
     `select distinct on (v.votante_id) v.votante_id, r.unidade_id from enquete_voto v
-       join rastreio r on r.militar_id = v.votante_id and r.desde <= (v.votado_em at time zone 'America/Recife')::date
+       join rastreio r on r.militar_id = v.votante_id
       where v.enquete_id = $1 and v.votante_id = any($2::uuid[])
-      order by v.votante_id, r.desde desc`,
+      order by v.votante_id, (r.desde <= (v.votado_em at time zone 'America/Recife')::date) desc, r.desde desc`,
     [enqueteId, militarIds],
   );
   return new Map(rows.map((x) => [x.votante_id, x.unidade_id]));
@@ -75,8 +78,8 @@ export async function acompanhamento(c: Consulta, enquete: LinhaDaEnquete, usuar
   const sairam = [...new Set(votos.map((v) => v.votanteId))].filter((id) => !unidadeDe.has(id));
   for (const [militarId, unidadeId] of await unidadeNoVoto(c, enquete.id, sairam)) unidadeDe.set(militarId, unidadeId);
   const grupos = await gruposDas(c, [...unidadeDe.values()], hoje);
-  const grupoDo = (militarId: string) => grupos.get(unidadeDe.get(militarId)!)!;
-  const quem = await pessoas(c, [...unidadeDe.keys(), ...votos.map((v) => v.votadoId)], hoje);
+  const grupoDo = (militarId: string) => grupos.get(unidadeDe.get(militarId) ?? '') ?? SEM_LOTACAO;
+  const quem = await pessoas(c, [...unidadeDe.keys(), ...sairam, ...votos.map((v) => v.votadoId)], hoje);
   const porNome = (a: string, b: string) => quem.get(a)!.nomeGuerra.localeCompare(quem.get(b)!.nomeGuerra, 'pt') || quem.get(a)!.lotacao.localeCompare(quem.get(b)!.lotacao, 'pt');
 
   /** A participação, os grupos e o ranking com os votos dados (os de agora, ou os até a marca do visto). */
@@ -98,7 +101,7 @@ export async function acompanhamento(c: Consulta, enquete: LinhaDaEnquete, usuar
     });
     return {
       participacao: { votaram: votaram.size, total: membros.size },
-      grupos: [...contagem.values()].sort((a, b) => ordemDaArvore(a.trilha, b.trilha)).map((g) => ({ nome: g.nome, votaram: g.votaram, total: g.total })),
+      grupos: [...contagem.values()].sort((a, b) => Number(!a.trilha.length) - Number(!b.trilha.length) || ordemDaArvore(a.trilha, b.trilha)).map((g) => ({ nome: g.nome, votaram: g.votaram, total: g.total })),
       apuracao,
     };
   }

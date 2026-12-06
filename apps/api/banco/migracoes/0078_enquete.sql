@@ -1,6 +1,7 @@
 -- Entrega 6.122: a enquete dos destaques (docs/ideias/enquete-destaques.md). Quem vota, quem pode ser votado, quem acompanha e a situação da conta são consultas sobre `rastreio` e `usuario`, sem
--- tabela. O voto não muda nem se apaga (regra no banco), e a marca do visto é o último voto que o oficial viu. Roda numa transação só (a do migrador), é idempotente e não usa o prefixo do esquema
--- (vale para o real e para o espelho; as rotas só existem no real).
+-- tabela. O voto não muda nem se apaga (regra no banco; só o voto de uma enquete de teste sai, na limpeza dos dados de teste), e a marca do visto é o último voto que o oficial viu. Quem cadastrou
+-- aceita vazio: apagar a conta não leva a enquete (6.13). Roda numa transação só (a do migrador), é idempotente e não usa o prefixo do esquema (vale para o real e para o espelho; as rotas só
+-- existem no real).
 
 create table if not exists enquete (
   id uuid primary key default gen_random_uuid(),
@@ -9,7 +10,7 @@ create table if not exists enquete (
   abre_em timestamptz not null,
   fecha_em timestamptz not null check (fecha_em > abre_em),
   de_teste boolean not null default false,
-  criada_por uuid not null references usuario (id),
+  criada_por uuid references usuario (id),
   criada_em timestamptz not null default now()
 );
 create index if not exists enquete_da_unidade on enquete (unidade_id, abre_em);
@@ -40,6 +41,10 @@ create index if not exists enquete_voto_da_enquete on enquete_voto (enquete_id, 
 
 create or replace function enquete_voto_imutavel() returns trigger language plpgsql as $$
 begin
+  -- o voto da enquete de teste sai com o militar de teste na limpeza dos dados de teste (6.58); o de verdade, nunca
+  if tg_op = 'DELETE' and exists (select 1 from enquete e where e.id = old.enquete_id and e.de_teste) then
+    return old;
+  end if;
   raise exception 'O voto não muda depois de confirmado.';
 end $$;
 drop trigger if exists enquete_voto_imutavel on enquete_voto;

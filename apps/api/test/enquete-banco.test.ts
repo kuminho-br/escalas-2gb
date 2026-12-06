@@ -54,6 +54,13 @@ describe('o voto no banco', () => {
     await expect(banco.query('delete from enquete_voto where id = $1', [voto])).rejects.toThrow('O voto não muda depois de confirmado.');
   });
 
+  it('o voto de uma enquete de teste pode sair (a limpeza dos dados de teste), mas não muda', async () => {
+    const teste = await novaEnquete('De teste', { de_teste: true });
+    const voto = await votar({ enquete_id: teste, categoria_id: await novaCategoria(teste) });
+    await expect(banco.query('update enquete_voto set votado_id = $2 where id = $1', [voto, await militar()])).rejects.toThrow('O voto não muda depois de confirmado.');
+    await banco.query('delete from enquete_voto where id = $1', [voto]);
+  });
+
   it('a categoria é da mesma enquete', async () => {
     await expect(votar({ categoria_id: outraCategoria })).rejects.toThrow('A categoria não é desta enquete.');
   });
