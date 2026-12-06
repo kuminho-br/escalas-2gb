@@ -41,13 +41,13 @@
   // ---------------- quem usa a ficha
   var EUS = {
     QUIRINO: { nome: '2º Sgt QUIRINO', peculio: true, escala: false, unidades: ['u-1sb'] },
-    SOUZA: { nome: 'Cb SOUZA', peculio: false, escala: true, unidades: [] }
+    SOUZA: { nome: 'Cb SOUZA', peculio: false, escala: true, unidades: ['e-1sb'] }
   };
   function eu() { return EUS[E.eu]; }
 
   // ---------------- as escolhas
-  var REC = { org: 'A', lugar: 'A', escrever: 'B' };
-  var E = { org: 'A', lugar: 'A', escrever: 'B', aberta: 'peculio', eu: 'QUIRINO', larg: 'larga' };
+  var REC = { org: 'B', lugar: 'A', escrever: 'B' };   // a versão aprovada pelo usuário em 06/12
+  var E = { org: 'B', lugar: 'A', escrever: 'B', aberta: 'peculio', eu: 'QUIRINO', larg: 'larga' };
   var NOMES = {
     org: { A: 'A. Duas colunas', B: 'B. Uma coluna com sumário' },
     lugar: { A: 'A. Faixa no alto', B: 'B. Seção da coluna' },
@@ -108,20 +108,24 @@
     { chave: 'FALCAO', t: 'Cb FALCÃO', tipo: 'pessoa', sub: 'Auxiliar administrativo, 2ª SB' },
     { chave: 'u-1sb', t: 'Pecúlio da 1ª SB', tipo: 'unidade', sub: 'Quem cuida do Pecúlio na 1ª SB', pessoas: 2 },
     { chave: 'u-2sb', t: 'Pecúlio da 2ª SB', tipo: 'unidade', sub: 'Quem cuida do Pecúlio na 2ª SB', pessoas: 1 },
-    { chave: 'u-2gb', t: 'Pecúlio do 2º GB', tipo: 'unidade', sub: 'Quem cuida do Pecúlio no 2º GB', pessoas: 2 }
+    { chave: 'u-2gb', t: 'Pecúlio do 2º GB', tipo: 'unidade', sub: 'Quem cuida do Pecúlio no 2º GB', pessoas: 2 },
+    { chave: 'e-1sb', t: 'Escalante da 1ª SB', tipo: 'unidade', sub: 'Quem escala na 1ª SB', pessoas: 2 },
+    { chave: 'e-2sb', t: 'Escalante da 2ª SB', tipo: 'unidade', sub: 'Quem escala na 2ª SB', pessoas: 1 }
   ];
   function sug(chave) { return SUGESTOES.filter(function (s) { return s.chave === chave; })[0]; }
   function lembrado(chave, feito) { var s = sug(chave); return { chave: chave, t: s.t, tipo: s.tipo, pessoas: s.pessoas || 1, feitos: feito ? 1 : 0, feito: feito || null }; }
   function notasBase() {
     return {
       abertas: [
-        { id: 'n1', texto: 'Pedir a cópia da certidão de casamento para trocar o nome completo. Sem ela, o pedido do militar não pode ser aprovado.', autor: 'QUIRINO', em: '03/12', prazo: '2026-12-11',
+        { id: 'n1', texto: 'Pedir a cópia da certidão de casamento para trocar o nome completo. Sem ela, o pedido do militar não pode ser aprovado.', autor: 'QUIRINO', em: '03/12', prazo: '2026-12-11', modulo: 'peculio',
           lembra: [lembrado('SOUZA'), (function () { var l = lembrado('u-2gb'); l.feitos = 1; return l; })()] },
-        { id: 'n2', texto: 'Conferir o processo do PJES antes de fechar a escala de dezembro.', autor: 'SOUZA', em: '01/12', prazo: '2026-12-04',
-          lembra: [lembrado('QUIRINO')] }
+        { id: 'n2', texto: 'Conferir o processo do PJES antes de fechar a escala de dezembro.', autor: 'SOUZA', em: '01/12', prazo: '2026-12-04', modulo: 'peculio',
+          lembra: [lembrado('QUIRINO')] },
+        { id: 'n3', texto: 'Conferir com o Pecúlio o atestado médico: ele não pode ser escalado à noite até o dia 15.', autor: 'SOUZA', em: '05/12', prazo: '2026-12-10', modulo: 'escalas',
+          lembra: [lembrado('u-1sb')] }
       ],
       encerradas: [
-        { id: 'n0', texto: 'Atualizar o endereço depois da mudança de casa.', autor: 'QUIRINO', em: '10/11', prazo: '2026-11-20', por: '2º Sgt QUIRINO', quando: '18/11', como: 'Endereço novo registrado.', lembra: [lembrado('SOUZA', '12/11')] }
+        { id: 'n0', texto: 'Atualizar o endereço depois da mudança de casa.', autor: 'QUIRINO', em: '10/11', prazo: '2026-11-20', modulo: 'peculio', por: '2º Sgt QUIRINO', quando: '18/11', como: 'Endereço novo registrado.', lembra: [lembrado('SOUZA', '12/11')] }
       ]
     };
   }
@@ -130,7 +134,7 @@
   var PEDIDOS, NOTAS, seq;
   var ed, form, encerrando, recusando, motivos, erroMotivo, historicoAberto, feitoCampo, notaNova;
   function recomeca() {
-    SECOES = secoesBase(); indexa(); PEDIDOS = pedidosBase(); NOTAS = notasBase(); seq = 3;
+    SECOES = secoesBase(); indexa(); PEDIDOS = pedidosBase(); NOTAS = notasBase(); seq = 4;
     ed = { secao: null }; form = null; encerrando = null; recusando = null; motivos = {}; erroMotivo = {}; historicoAberto = false; feitoCampo = null; notaNova = null;
   }
   recomeca();
@@ -286,9 +290,11 @@
       return '<li class="' + (feito ? 'feito' : '') + '">' + (feito ? IC.visto : l.tipo === 'pessoa' ? IC.pessoa : IC.unidade) + '<span><b>' + esc(nome) + '</b> <small>' + estado + '</small></span></li>';
     }).join('') + '</ul>';
   }
+  // cada nota é encerrada por quem tem poder sobre o módulo em que foi escrita (decisão do usuário, 06/12)
+  function podeEncerrar(n) { return n.modulo === 'escalas' ? eu().escala : eu().peculio; }
   function nota(n, est) {
     var at = atrasada(n) && !n.encerrada;
-    var meta = 'Escrita por ' + (n.autor === E.eu && !est ? 'você' : nomeDe(n.autor)) + ' em ' + n.em + '. ' + linhaDoPrazo(n);
+    var meta = 'Escrita por ' + (n.autor === E.eu && !est ? 'você' : nomeDe(n.autor)) + (n.modulo === 'escalas' ? ' nas Escalas' : ' no Pecúlio') + ' em ' + n.em + '. ' + linhaDoPrazo(n);
     var acoes = '';
     if (!est && !n.encerrada) {
       if (encerrando === n.id) {
@@ -297,9 +303,10 @@
           '<span class="fl-botoes"><button type="button" class="botao principal pequeno" data-encerra-ok="' + n.id + '">Encerrar nota</button><button type="button" class="botao discreto pequeno" data-volta-nota>Voltar</button></span></div>';
       } else {
         var b = [];
-        if (eu().peculio) b.push('<button type="button" class="botao secundario pequeno" data-encerrar="' + n.id + '">' + IC.visto + 'Encerrar</button>');
+        if (podeEncerrar(n)) b.push('<button type="button" class="botao secundario pequeno" data-encerrar="' + n.id + '">' + IC.visto + 'Encerrar</button>');
         if (n.autor === E.eu) b.push('<button type="button" class="botao discreto pequeno" data-mudar-nota="' + n.id + '">' + IC.lapis + 'Mudar</button>');
         if (b.length) acoes = '<span class="fl-botoes">' + b.join('') + '</span>';
+        if (!podeEncerrar(n)) acoes += '<p class="pf-quem">' + (n.modulo === 'escalas' ? 'Quem escala o militar' : 'Quem cuida do Pecúlio') + ' encerra esta nota.</p>';
       }
     }
     var fim = n.encerrada ? '<p class="nt-fim">' + IC.visto + '<span>Encerrada por ' + n.por + ' em ' + n.quando + (n.como ? ': ' + esc(n.como) : '.') + '</span></p>' : '';
@@ -315,7 +322,6 @@
     var n = NOTAS.abertas.length;
     var escrevendoAqui = form && E.escrever === 'A';
     var cab = '<header><h3>' + IC.nota + 'Notas' + (n ? '<span class="nt-n">' + n + '</span>' : '') + '</h3>' +
-      (eu().peculio ? '' : '<span class="nt-aviso">Quem cuida do Pecúlio encerra as notas.</span>') +
       (escrevendoAqui ? '' : '<button type="button" class="botao secundario pequeno" data-escrever>' + IC.mais + 'Escrever nota</button>') + '</header>';
     var corpo = escrevendoAqui ? formulario() : '';
     corpo += n ? '<div class="nt-lista">' + NOTAS.abertas.map(function (x) { return nota(x); }).join('') + '</div>'
@@ -344,7 +350,7 @@
       '<div class="campo nt-quem"><label for="nt-busca">Lembrar <span class="opc">(opcional)</span></label>' + (escolhidos ? '<ul class="nt-escolhidos" aria-label="Quem a nota lembra">' + escolhidos + '</ul>' : '') +
       '<input type="search" id="nt-busca" class="mf-in" placeholder="Nome de guerra ou unidade" autocomplete="off" value="' + esc(f.busca || '') + '" data-nt-busca>' +
       (busca.length >= 2 || f.verTodos ? '' : '<button type="button" class="nt-ver" data-ver-todos>Ver as sugestões</button>') + sugs +
-      '<span class="ajuda">Cada um recebe a nota nas Missões da tela inicial. Numa unidade, recebe quem cuida do Pecúlio dela. Sem ninguém, a nota fica só na ficha.</span></div>' +
+      '<span class="ajuda">Cada um recebe a nota nas Missões da tela inicial. Numa unidade, recebe quem cuida do Pecúlio dela ou quem escala nela, conforme a opção. Sem ninguém, a nota fica só na ficha.</span></div>' +
       '<div class="mf-acoes"><button type="button" class="botao principal" data-salva-nota>' + (f.id ? 'Salvar a nota' : 'Salvar nota') + '</button><button type="button" class="botao discreto" data-cancela-nota>Cancelar</button></div></div>';
     if (E.escrever === 'A') return corpo;
     return '<div class="mf-veu"><div class="dialogo nt-janela" role="dialog" aria-modal="true" aria-labelledby="nt-jt"><h4 id="nt-jt">' + titulo + '</h4>' + corpo + '</div></div>';
@@ -355,15 +361,16 @@
     var volta = peculio() ? 'Pecúlio da 1ª SB' : 'Militares';
     var notas = NOTAS.abertas.length;
     var fatos = '<li>Matrícula <b>000412-3</b></li><li>1ª SB / 2º GB</li><li>Pronto, equipe Alfa</li><li>Ativo</li>' + (peculio() ? '<li>Comportamento ótimo</li>' : '');
-    var atalho = peculio() && E.lugar === 'B' && notas ? '<button type="button" class="pf-atalho" data-ir-notas>' + IC.nota + frase(notas, 'nota aberta', 'notas abertas') + '</button>' : '';
-    return '<p class="pf-volta"><a href="#tela" data-voltar>' + IC.voltar + volta + '</a></p>' +
+    var atalho = E.lugar === 'B' && notas ? '<button type="button" class="pf-atalho" data-ir-notas>' + IC.nota + frase(notas, 'nota aberta', 'notas abertas') + '</button>' : '';
+    // a ficha abre dentro do módulo de onde a pessoa veio, sem trocar de módulo (decisão do usuário, 06/12)
+    return '<nav class="pf-volta" aria-label="Onde você está"><span class="pf-mod">' + (peculio() ? 'Pecúlio' : 'Escalas') + '</span><a href="#tela" data-voltar>' + IC.voltar + volta + '</a></nav>' +
       '<div class="mf-titulo"><h2>Ficha do militar</h2><div class="mf-titulo-acoes"><button type="button" class="botao secundario" data-pdf>' + IC.baixar + 'Exportar PDF</button></div></div>' +
       '<header class="mf-quem"><p class="mf-nome"><span class="posto">3º Sgt</span> ALENCAR</p><p class="mf-completo">' + esc(CAMPOS.nomeCompleto.v) + '</p>' +
       '<ul class="mf-fatos" aria-label="Resumo">' + fatos + '</ul>' + atalho + '</header>';
   }
   function visiveis(col) { return SECOES.filter(function (s) { return s.col === col && (peculio() || !s.soPeculio); }); }
   function ficha() {
-    var notasAqui = peculio();
+    var notasAqui = true;   // as notas são uma lista só, nas duas fichas (decisão do usuário, 06/12)
     var faixa = notasAqui && E.lugar === 'A' ? quadroDeNotas(true) : '';
     var secaoNotas = notasAqui && E.lugar === 'B' ? quadroDeNotas(false) : '';
     var dados = visiveis('dados').map(secao).join('');
@@ -385,23 +392,23 @@
   // ---------------- as escolhas no alto
   function grupo(k, chaves, rec) {
     return '<div class="mf-grupo" role="radiogroup" aria-label="' + ROT[k] + '"><span class="rot">' + ROT[k] + '</span>' + chaves.map(function (x) {
-      return '<button type="button" role="radio" aria-checked="' + (E[k] === x) + '" data-op="' + k + ':' + x + '"' + (rec === x ? ' class="rec" title="Minha recomendação"' : '') + '>' + NOMES[k][x] + '</button>';
+      return '<button type="button" role="radio" aria-checked="' + (E[k] === x) + '" data-op="' + k + ':' + x + '"' + (rec === x ? ' class="rec" title="Aprovada por você"' : '') + '>' + NOMES[k][x] + '</button>';
     }).join('') + '</div>';
   }
   function escolhas() {
     return grupo('org', ['A', 'B'], REC.org) + grupo('lugar', ['A', 'B'], REC.lugar) + grupo('escrever', ['A', 'B'], REC.escrever) +
       grupo('eu', ['QUIRINO', 'SOUZA']) + grupo('aberta', ['peculio', 'escalas']) +
       '<div class="mf-grupo" role="radiogroup" aria-label="Largura"><span class="rot">Largura</span><button type="button" role="radio" aria-checked="' + (E.larg === 'larga') + '" data-larg="larga">Tela larga</button><button type="button" role="radio" aria-checked="' + (E.larg === 'celular') + '" data-larg="celular">Celular (390 px)</button></div>' +
-      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec>A minha recomendação</button><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
+      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec>A versão aprovada</button><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
   }
 
   // ---------------- a nota de perto (seção 2)
   function galeria() {
     var casos = [
-      ['Com prazo', { id: 'g1', texto: 'Pedir a cópia da certidão de casamento para trocar o nome completo.', autor: 'QUIRINO', em: '03/12', prazo: '2026-12-11', lembra: [lembrado('SOUZA'), lembrado('u-2gb')] }],
-      ['Sem prazo, só na ficha', { id: 'g2', texto: 'Ele prefere ser chamado pelo telefone pessoal, não pelo da 1ª SB.', autor: 'SOUZA', em: '28/11', prazo: null, lembra: [] }],
-      ['Atrasada, um já cumpriu', { id: 'g3', texto: 'Conferir o processo do PJES antes de fechar a escala de dezembro.', autor: 'SOUZA', em: '01/12', prazo: '2026-12-04', lembra: [lembrado('QUIRINO'), lembrado('MACEDO', '03/12')] }],
-      ['Encerrada', { id: 'g4', texto: 'Atualizar o endereço depois da mudança de casa.', autor: 'QUIRINO', em: '10/11', prazo: '2026-11-20', encerrada: true, por: '2º Sgt QUIRINO', quando: '18/11', como: 'Endereço novo registrado.', lembra: [lembrado('SOUZA', '12/11')] }]
+      ['Com prazo', { id: 'g1', texto: 'Pedir a cópia da certidão de casamento para trocar o nome completo.', autor: 'QUIRINO', em: '03/12', prazo: '2026-12-11', modulo: 'peculio', lembra: [lembrado('SOUZA'), lembrado('u-2gb')] }],
+      ['Sem prazo, só na ficha', { id: 'g2', texto: 'Ele prefere ser chamado pelo telefone pessoal, não pelo da 1ª SB.', autor: 'SOUZA', em: '28/11', prazo: null, modulo: 'escalas', lembra: [] }],
+      ['Atrasada, um já cumpriu', { id: 'g3', texto: 'Conferir o processo do PJES antes de fechar a escala de dezembro.', autor: 'SOUZA', em: '01/12', prazo: '2026-12-04', modulo: 'peculio', lembra: [lembrado('QUIRINO'), lembrado('MACEDO', '03/12')] }],
+      ['Encerrada', { id: 'g4', texto: 'Atualizar o endereço depois da mudança de casa.', autor: 'QUIRINO', em: '10/11', prazo: '2026-11-20', modulo: 'peculio', encerrada: true, por: '2º Sgt QUIRINO', quando: '18/11', como: 'Endereço novo registrado.', lembra: [lembrado('SOUZA', '12/11')] }]
     ];
     return casos.map(function (k) { return '<div class="mf-perto"><p class="t">' + k[0] + '</p>' + nota(k[1], true) + '</div>'; }).join('');
   }
@@ -413,7 +420,7 @@
       n.lembra.forEach(function (l) {
         var meu = (l.tipo === 'pessoa' && l.chave === E.eu) || (l.tipo === 'unidade' && eu().unidades.indexOf(l.chave) >= 0);
         if (!meu) return;
-        if (l.tipo === 'pessoa' && l.feito) cumpridas.push(n); else abertas.push(n);
+        if ((l.tipo === 'pessoa' && l.feito) || (l.por || []).indexOf(E.eu) >= 0) cumpridas.push(n); else abertas.push(n);
       });
     });
     return { abertas: abertas, cumpridas: cumpridas };
@@ -545,7 +552,7 @@
         form = null; notaNova = nova.id; desenha(); rola(document.getElementById('nt-' + nova.id));
         avisa('Nota mudada. Quem ela lembra vê o texto e o prazo novos.'); return;
       }
-      nova = { id: 'n' + (seq++), texto: texto, autor: E.eu, em: '06/12', prazo: form.prazo || null, lembra: lem.map(function (k) { return lembrado(k); }) };
+      nova = { id: 'n' + (seq++), texto: texto, autor: E.eu, em: '06/12', prazo: form.prazo || null, modulo: peculio() ? 'peculio' : 'escalas', lembra: lem.map(function (k) { return lembrado(k); }) };
       NOTAS.abertas.unshift(nova); form = null; notaNova = nova.id; desenha(); rola(document.getElementById('nt-' + nova.id));
       avisa(lem.length ? 'Nota salva. Ela chega às Missões de ' + lembradosPorExtenso(lem) + '.' : 'Nota salva. Ela fica só na ficha.'); return;
     }
@@ -567,17 +574,17 @@
     // o painel de Missões
     if (a('data-cumprir')) {
       var nc = acharNota(a('data-cumprir'));
-      nc.lembra.forEach(function (l) { if (l.tipo === 'pessoa' && l.chave === E.eu) { l.feito = '06/12'; l.feitos = 1; } else if (l.tipo === 'unidade' && eu().unidades.indexOf(l.chave) >= 0) l.feitos = Math.min(l.pessoas, l.feitos + 1); });
+      nc.lembra.forEach(function (l) { if (l.tipo === 'pessoa' && l.chave === E.eu) { l.feito = '06/12'; l.feitos = 1; } else if (l.tipo === 'unidade' && eu().unidades.indexOf(l.chave) >= 0 && (l.por || []).indexOf(E.eu) < 0) { l.por = (l.por || []).concat(E.eu); l.feitos = Math.min(l.pessoas, l.feitos + 1); } });
       desenha(); avisa('Missão cumprida. A nota continua aberta na ficha até quem cuida do Pecúlio encerrar.'); var pc = q('[data-cumprir]'); if (pc) pc.focus(); return;
     }
     if (a('data-desmarcar')) {
       var nd = acharNota(a('data-desmarcar'));
-      nd.lembra.forEach(function (l) { if (l.tipo === 'pessoa' && l.chave === E.eu) { l.feito = null; l.feitos = 0; } });
+      nd.lembra.forEach(function (l) { if (l.tipo === 'pessoa' && l.chave === E.eu) { l.feito = null; l.feitos = 0; } else if ((l.por || []).indexOf(E.eu) >= 0) { l.por = l.por.filter(function (z) { return z !== E.eu; }); l.feitos = Math.max(0, l.feitos - 1); } });
       desenha(); avisa('Missão desmarcada. Ela volta às pendentes.'); return;
     }
     if (a('data-abre-nota')) {
       e.preventDefault();
-      E.aberta = 'peculio'; desenha();
+      E.aberta = eu().peculio ? 'peculio' : 'escalas'; desenha();
       var alvoN = document.getElementById('nt-' + a('data-abre-nota'));
       if (alvoN) { rola(alvoN); brilha(alvoN); }
     }

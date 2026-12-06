@@ -2,7 +2,8 @@
    a nota (com a folhinha do prazo), o pedido do militar no campo, o sumário e o painel de Missões da tela inicial (escuro, como no site). */
 
 /* ---------------- a tela ---------------- */
-.pf-volta{margin:-4px 0 6px}
+.pf-volta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:-4px 0 6px}
+.pf-mod{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--raio);background:var(--tinta);color:var(--claro);font:600 12px/1 var(--texto)}
 .pf-volta a{display:inline-flex;align-items:center;gap:4px;min-height:32px;color:var(--apagado);font-size:var(--t13);text-decoration:none}
 .pf-volta a:hover{color:var(--tinta);text-decoration:underline;text-underline-offset:3px}
 .pf-volta .mf-ic{width:15px;height:15px}
