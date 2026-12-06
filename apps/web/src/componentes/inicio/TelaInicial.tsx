@@ -62,7 +62,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   // a enquete dos destaques (6.122): só no real; sem resposta, sem carta
   const enquete = useQuery({ ...consultaMinhaEnquete, enabled: !emLaboratorio }).data ?? null;
   const estadoDaEnquete = emLaboratorio ? null : estadoDaCarta(enquete);
-  // o pedido de atualização da própria ficha (6.116): analisado e ainda não visto, um aviso até a pessoa abrir "Minha ficha"; sem resposta (conta sem militar, Laboratório), nada aparece
+  // o pedido de atualização da própria ficha (6.116): com campo decidido em que a pessoa ainda não deu "Ciente" (6.127), um aviso até o último "Ciente" (abrir "Minha ficha" não o tira); sem resposta (conta sem militar, Laboratório), nada aparece
   const fichaAnalisada = useQuery({ ...consultaMeuPedido, enabled: !emLaboratorio, retry: false }).data?.analisadoNaoVisto === true;
   const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos, estadoDaEnquete);
   // depois do voto, as cartas deslizam para o lugar novo e o brasão acende

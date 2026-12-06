@@ -795,3 +795,114 @@
     box-shadow: 0 0 0 6px transparent;
   }
 }
+
+/* A folha da ficha (6.127, "Exportar PDF" na Minha ficha): uma vista de impressão própria, em A4, com cabeçalho de documento e só os dados registrados (sem a senha nem os pedidos). Fica escondida na tela e é a única coisa impressa (o resto do body some da impressão);
+   o navegador salva em PDF (mesmo caminho do memorial de cálculo, sem biblioteca). As medidas são em pt (a prévia do mockup aprovado usa px na mesma escala, e a folha dele passa de uma página A4: aqui as margens e o espaço das linhas são um pouco menores para a ficha caber em uma). A página tem nome para valer só para a folha, e a numeração vem do navegador. */
+@page ficha {
+  size: A4;
+  margin: 12mm 14mm 14mm;
+  @bottom-right {
+    content: "Página " counter(page) " de " counter(pages);
+    font: 500 8.5pt/12pt var(--font-cond);
+    color: var(--color-apagado);
+  }
+}
+.folha-da-ficha {
+  display: none;
+}
+@media print {
+  .folha-da-ficha {
+    display: block;
+    page: ficha;
+  }
+  /* a folha é filha direta do body (portal): o resto da tela sai do fluxo (sem páginas em branco) e a folha, em fluxo normal, pode ter o nome de página */
+  body:has(.folha-da-ficha) > :not(.folha-da-ficha) {
+    display: none !important;
+  }
+  .folha-da-ficha,
+  .folha-da-ficha * {
+    visibility: visible;
+  }
+  .folha-da-ficha {
+    background: #fff;
+    color: var(--color-tinta);
+    font: 400 10pt/14pt var(--font-sans);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .folha-da-ficha__cabecalho {
+    display: grid;
+    grid-template-columns: 46pt 1fr 46pt;
+    align-items: center;
+    gap: 12pt;
+    padding-bottom: 10pt;
+    border-bottom: 1.5pt solid var(--color-tinta);
+    text-align: center;
+  }
+  .folha-da-ficha__cabecalho img {
+    width: 46pt;
+    height: auto;
+  }
+  .folha-da-ficha__cabecalho p {
+    font: 600 9.5pt/14pt var(--font-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .folha-da-ficha__cabecalho p:last-child {
+    font-size: 11pt;
+    letter-spacing: 0.04em;
+  }
+  .folha-da-ficha__titulo {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4pt 16pt;
+    padding: 12pt 0 8pt;
+  }
+  .folha-da-ficha__titulo h2 {
+    font: 600 20pt/24pt var(--font-cond);
+  }
+  .folha-da-ficha__corpo {
+    display: grid;
+    gap: 10pt;
+    align-content: start;
+  }
+  .folha-da-ficha__corpo section {
+    break-inside: avoid;
+  }
+  .folha-da-ficha__corpo h3 {
+    padding: 2.5pt 6pt;
+    background: var(--color-fundo);
+    font: 600 10pt/13pt var(--font-cond);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .folha-da-ficha table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .folha-da-ficha th,
+  .folha-da-ficha td {
+    padding: 3pt 6pt;
+    border-bottom: 0.5pt solid var(--color-linha);
+    text-align: left;
+    vertical-align: top;
+  }
+  .folha-da-ficha th {
+    width: 34%;
+    font-weight: 500;
+    color: var(--color-apagado);
+  }
+  .folha-da-ficha__nada {
+    color: var(--color-apagado);
+  }
+  .folha-da-ficha__pe {
+    margin-top: 12pt;
+    padding-top: 6pt;
+    border-top: 0.5pt solid var(--color-apagado);
+    font-size: 8.5pt;
+    line-height: 12pt;
+    color: var(--color-apagado);
+  }
+}

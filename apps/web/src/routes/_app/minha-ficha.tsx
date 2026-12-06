@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { NOME_DA_SECAO, type CampoDoPedido, type SecaoDoPedido } from 'contratos';
+import { Download } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { mensagemDe } from '@/api/cliente';
 import { consultaMinhaFicha } from '@/api/minha-ficha';
 import { consultaMeuPedido, darCiente } from '@/api/pedidos-da-ficha';
@@ -9,9 +11,11 @@ import { Moldura } from '@/componentes/Moldura';
 import { BotaoEditar, CartaoDaSecao, MarcaEditando, SoConsulta } from '@/componentes/minha-ficha/CartaoDaSecao';
 import { CabecalhoDoMilitar, SecaoDaSenha, SituacaoFuncional } from '@/componentes/minha-ficha/ConsultaDaFicha';
 import { DadoDaFicha } from '@/componentes/minha-ficha/DadoDaFicha';
+import { FolhaDaFicha } from '@/componentes/minha-ficha/FolhaDaFicha';
 import { EditorDeContato, EditorDeDadosPessoais, EditorDeHabilitacoes, EditorDeIdentificacao, type Pendentes, type PropsDoEditor } from '@/componentes/minha-ficha/Editores';
 import { PedidoDaMinhaFicha } from '@/componentes/minha-ficha/PedidoDaMinhaFicha';
 import { Espera } from '@/componentes/resposta/Espera';
+import { Button } from '@/componentes/ui/button';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { campoDoPedido, campoEspera } from '@/lib/pedido-da-ficha';
@@ -72,6 +76,17 @@ function MinhaFichaTela() {
       voltarA.current = null;
     }
   }, [editando]);
+  // "Exportar PDF": a folha da ficha é a vista de impressão (window.print); o dia e a hora da emissão são os de quando a pessoa imprime (também com Ctrl+P)
+  const [emitidaEm, setEmitidaEm] = useState(() => new Date());
+  useEffect(() => {
+    const antes = () => flushSync(() => setEmitidaEm(new Date()));
+    window.addEventListener('beforeprint', antes);
+    return () => window.removeEventListener('beforeprint', antes);
+  }, []);
+  const exportar = () => {
+    flushSync(() => setEmitidaEm(new Date()));
+    window.print();
+  };
   if (isPending) return <Espera />;
   if (error) return <p role="alert" className="text-alerta">{mensagemDe(error)}</p>;
 
@@ -116,7 +131,15 @@ function MinhaFichaTela() {
 
   return (
     <div className="mx-auto w-full max-w-288">
-    <Moldura titulo="Minha ficha">
+    <Moldura
+      titulo="Minha ficha"
+      acaoPrincipal={
+        <Button type="button" variant="secundario" className="print:hidden" onClick={exportar}>
+          <Download aria-hidden />
+          Exportar PDF
+        </Button>
+      }
+    >
       <div className="@container grid gap-3.5 text-corpo">
         <CabecalhoDoMilitar ficha={f} />
         {pedido && <PedidoDaMinhaFicha pedido={pedido} aoIr={aoIr} />}
@@ -163,6 +186,7 @@ function MinhaFichaTela() {
           </Coluna>
         </div>
       </div>
+      <FolhaDaFicha ficha={f} emitidaEm={emitidaEm} />
     </Moldura>
     </div>
   );
