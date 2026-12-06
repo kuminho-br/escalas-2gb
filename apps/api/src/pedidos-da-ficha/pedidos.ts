@@ -1,5 +1,5 @@
 // O pedido de atualização da própria ficha (6.116): criar ou juntar o pedido do militar, ler o pedido (o dele e a fila de quem cuida do Pecúlio) e as seções que ele pode editar.
-import { MSG_SECAO_NAO_EDITAVEL, MSG_SEM_MUDANCA, SECOES_LIBERADAS_POR_PADRAO, type CampoDoPedido, type MeuPedidoDaFicha, type PedidoDaFicha, type PedidoNaFila, type SecaoDoPedido } from 'contratos';
+import { MSG_SECAO_NAO_EDITAVEL, MSG_SEM_MUDANCA, SECOES_DO_PEDIDO, SECOES_LIBERADAS_POR_PADRAO, type CampoDoPedido, type MeuPedidoDaFicha, type PedidoDaFicha, type PedidoNaFila, type SecaoDoPedido, type SecaoEditavelNaUnidade } from 'contratos';
 import { ehAdministrador, podeNoAssunto } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { unidadeAtualDoMilitar } from '../cadastros/alterar-situacao.ts';
@@ -58,14 +58,46 @@ export async function militarDaConta(c: Consulta, usuarioId: string): Promise<st
   return (await c.query<{ militar_id: string | null }>('select militar_id from usuario where id = $1 and ativo', [usuarioId])).rows[0]?.militar_id ?? null;
 }
 
+type LinhaDaConfiguracao = { secao: SecaoDoPedido; editavel: boolean; unidade_id: string; sigla: string; nivel: number };
+
+/** As configurações das seções que valem para `unidadeId`: as da unidade e as das de cima (a mais próxima primeiro). */
+async function configuracoesQueValemPara(c: Consulta, unidadeId: string): Promise<LinhaDaConfiguracao[]> {
+  return (await c.query<LinhaDaConfiguracao>(
+    `select se.secao, se.editavel, se.unidade_id, a.sigla, nlevel(a.caminho) as nivel
+       from secao_editavel se join unidade a on a.id = se.unidade_id join unidade un on un.id = $1
+      where a.caminho @> un.caminho order by nlevel(a.caminho) desc`,
+    [unidadeId],
+  )).rows;
+}
+
+/** As seções, cada uma com a regra que vale numa unidade: a da própria unidade, senão a da unidade de cima mais próxima, senão o padrão (todas editáveis). */
+export async function secoesDaUnidade(c: Consulta, unidadeId: string): Promise<SecaoEditavelNaUnidade[]> {
+  const linhas = await configuracoesQueValemPara(c, unidadeId);
+  return SECOES_DO_PEDIDO.map((secao): SecaoEditavelNaUnidade => {
+    const regra = linhas.find((l) => l.secao === secao);
+    if (!regra) return { secao, editavel: SECOES_LIBERADAS_POR_PADRAO.includes(secao), origem: 'padrao', deUnidade: null };
+    const propria = regra.unidade_id === unidadeId;
+    return { secao, editavel: regra.editavel, origem: propria ? 'propria' : 'herdada', deUnidade: propria ? null : regra.sigla };
+  });
+}
+
+/** Marca ou desmarca uma seção como editável pelo militar, na unidade (uma linha por unidade e seção). Na transação de quem chama. */
+export async function definirSecaoEditavel(tx: Consulta, unidadeId: string, secao: SecaoDoPedido, editavel: boolean, usuarioId: string): Promise<void> {
+  await tx.query(
+    `insert into secao_editavel (unidade_id, secao, editavel, definida_por) values ($1, $2, $3, $4)
+       on conflict (unidade_id, secao) do update set editavel = excluded.editavel, definida_por = excluded.definida_por, definida_em = now()`,
+    [unidadeId, secao, editavel, usuarioId],
+  );
+}
+
 /**
  * As seções que o militar pode editar (pedir): a configuração mais próxima de cada seção na hierarquia da lotação dele (a da própria unidade, senão a da de cima mais próxima), senão o padrão.
+ * Sem lotação hoje, o padrão.
  */
 export async function secoesEditaveis(c: Consulta, militarId: string, hoje: string): Promise<SecaoDoPedido[]> {
-  void c;
-  void militarId;
-  void hoje;
-  return [...SECOES_LIBERADAS_POR_PADRAO];
+  const unidade = await unidadeAtualDoMilitar(c, militarId, hoje);
+  const regras = unidade ? await secoesDaUnidade(c, unidade) : SECOES_DO_PEDIDO.map((secao) => ({ secao, editavel: SECOES_LIBERADAS_POR_PADRAO.includes(secao) }));
+  return regras.filter((r) => r.editavel).map((r) => r.secao);
 }
 
 /**

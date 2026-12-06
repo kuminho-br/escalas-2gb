@@ -1,5 +1,5 @@
-// As rotas do pedido de atualização da ficha (6.116): o pedido do militar (`/eu/ficha/pedido`), a fila e as decisões de quem cuida do Pecúlio e, na Task 2, as seções que o militar edita.
-import { MSG_SEM_PECULIO, PedidoDeAtualizacao, RecusaDeCampoDoPedido, type EdicaoMilitar } from 'contratos';
+// As rotas do pedido de atualização da ficha (6.116): o pedido do militar (`/eu/ficha/pedido`), a fila e as decisões de quem cuida do Pecúlio e as seções que o militar edita (por unidade).
+import { MSG_SEM_PECULIO, NovaSecaoEditavel, PedidoDeAtualizacao, RecusaDeCampoDoPedido, type EdicaoMilitar } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, podeNoAssunto, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -8,7 +8,7 @@ import { aplicarEdicaoDaFicha, respostaDaEdicaoRecusada } from '../cadastros/edi
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import type { Json } from './campos.ts';
-import { filaDaUnidade, lerPedido, marcarVisto, meuPedido, militarDaConta, pedirAtualizacao, podeDecidirDe, RecusaDoPedido } from './pedidos.ts';
+import { definirSecaoEditavel, filaDaUnidade, lerPedido, marcarVisto, meuPedido, militarDaConta, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MSG_SEM_MILITAR = 'Esta conta não é de um militar.';
@@ -120,6 +120,23 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
   }
   r.post('/pedidos-da-ficha/campos/:id/aprovar', (c) => decidir(c, 'aprovar'));
   r.post('/pedidos-da-ficha/campos/:id/recusar', (c) => decidir(c, 'recusar'));
+
+  // as seções que o militar edita, por unidade (a mais próxima na hierarquia vale): ler e marcar é de quem cuida do Pecúlio da unidade
+  r.get('/unidades/:u/secoes-editaveis', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirPeculioNaUnidade(c, u);
+    if (negado) return negado;
+    return c.json(await secoesDaUnidade(dep.banco, u));
+  });
+  r.put('/unidades/:u/secoes-editaveis', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirPeculioNaUnidade(c, u);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, NovaSecaoEditavel);
+    if (!corpo.ok) return corpo.resposta;
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => definirSecaoEditavel(tx, u, corpo.dados.secao, corpo.dados.editavel, c.get('usuarioId')));
+    return c.json(await secoesDaUnidade(dep.banco, u));
+  });
 
   return r;
 }
