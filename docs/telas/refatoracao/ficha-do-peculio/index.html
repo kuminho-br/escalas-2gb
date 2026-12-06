@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ficha do Pecúlio e notas do militar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="ficha-do-peculio.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Ficha do Pecúlio e notas do militar</h1>
+  <p>A ficha que quem cuida do Pecúlio abre ganha o estilo da Minha ficha. Ela passa a abrir para leitura, com "Editar" em cada seção, e os pedidos do militar aparecem no próprio campo. A ficha também ganha as notas: um recado sobre o militar, com prazo, que chega como Missão a quem precisa lembrar.</p>
+  <p class="menor">Prancha 1, de 06/12/2026, item 48 do pool da VALIDAÇÃO. A réplica parte do código de hoje (FichaCompleta e os blocos dela, PainelDeMissoes e as Missões) e da Minha ficha aprovada no item 146. Nomes, matrículas, CPF e endereços são fictícios. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A ficha</a><a href="#decidido">O que você decidiu</a><a href="#organizar">1. Organização</a><a href="#notas">2. A nota na ficha</a><a href="#escrever">3. Escrever a nota</a><a href="#missoes">4. O lembrete nas Missões</a><a href="#pedidos">Os pedidos no campo</a><a href="#escalas">A ficha das Escalas</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a></nav>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>A ficha do Pecúlio, no estilo da Minha ficha</h2>
+    <p>A tela abre com a minha recomendação: duas colunas (1A), as notas numa faixa no alto (2A) e a nota escrita numa janela (3B). Tudo responde: escreva uma nota, mude, encerre, edite uma seção e decida os pedidos do militar.</p>
+    <p class="nota">Troque "Você é" para ver a ficha de quem cuida do Pecúlio (2º Sgt QUIRINO) e a de quem não cuida (Cb SOUZA, Auxiliar administrativo). Os dois escrevem notas, mas só o 2º Sgt QUIRINO encerra. Em "Ficha aberta", veja a mesma ficha aberta pelas Escalas.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas></div>
+  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <div data-ficha></div>
+</section>
+
+<section class="bloco largo" id="decidido">
+  <div class="regra">
+    <h2>O que você já decidiu</h2>
+    <p>As respostas de 06/12/2026, que valem para todas as alternativas abaixo:</p>
+    <ul class="mf-lista">
+      <li>A nota é do militar e fica na ficha dele no Pecúlio. Ela pode lembrar pessoas e unidades, ao mesmo tempo.</li>
+      <li>Quando a nota lembra uma unidade, quem recebe é quem cuida do Pecúlio dela.</li>
+      <li>É assunto do Pecúlio: a nota não aparece na Grade nem na Escala do mês.</li>
+      <li>A nota não tem validade. Tem prazo, como uma data de entrega, que pode ficar em branco.</li>
+      <li>O lembrete chega como Missão na tela inicial. "Marcar como cumprida" tira a Missão só de quem marcou, e a nota continua aberta na ficha.</li>
+      <li>Quem tem poder sobre o Pecúlio do militar encerra a nota. O encerramento tira a Missão de todos.</li>
+      <li>O militar não vê as notas sobre ele, nem na Minha ficha nem no PDF.</li>
+      <li>A ficha do Pecúlio ganha o estilo da Minha ficha. Ela abre para leitura, cada seção tem "Editar", e "Salvar" grava na hora, sem virar pedido.</li>
+      <li>O que o militar pediu aparece no próprio campo, com "Aprovar", "Recusar" e "Analisar".</li>
+      <li>A ficha aberta pelas Escalas usa o mesmo componente e ganha o mesmo estilo.</li>
+    </ul>
+  </div>
+  <div class="regra">
+    <h3 class="mf-h3">Minhas decisões, para você corrigir</h3>
+    <ul class="mf-lista">
+      <li><b>Quem escreve:</b> quem abre a ficha completa do militar no Pecúlio. Quem escreveu pode mudar o texto, o prazo e quem é lembrado.</li>
+      <li><b>Tamanho:</b> até 200 caracteres, o mesmo limite da Missão, porque o texto da nota é o texto da Missão.</li>
+      <li><b>Sem ninguém para lembrar,</b> a nota fica só na ficha.</li>
+      <li><b>A nota encerrada</b> vai para "Notas encerradas", no pé do quadro, com quem encerrou, quando e, se a pessoa quiser, o que foi feito.</li>
+      <li><b>Na Missão,</b> o link "Nota na ficha de 3º Sgt ALENCAR" abre a ficha. Quem não pode abrir a ficha completa vê o texto da nota, mas não vê o link.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco largo" id="organizar">
+  <div class="regra">
+    <h2>1. Organização</h2>
+    <p><b>Hoje</b> a ficha do Pecúlio tem dez blocos em sequência, todos abertos como formulário: Identificação, Contato, Dados pessoais, Comportamento, Habilitações, Voluntariado, Afastamentos, Histórico de rastreio e Acesso ao sistema, e o "Apagar militar" para o administrador. Cada um tem o próprio "Salvar". Quem só quer consultar vê caixas de texto e não sabe o que pode mudar.</p>
+    <p>Nas duas propostas, o cabeçalho é o da Minha ficha, com quem é o militar e a situação dele em uma olhada. Cada seção diz quem a muda: "Quem muda: o Pecúlio" ou "Quem muda: as Escalas", como a regra de hoje (as Habilitações são das Escalas).</p>
+  </div>
+  <div class="mf-alts">
+    <div class="mf-alt"><h3>A. Duas colunas</h3><p>Igual à Minha ficha. À esquerda, "Dados do militar": Identificação, Contato, Dados pessoais, Habilitações e Voluntariado. À direita, "Situação e acesso": a situação de hoje com o histórico, o Comportamento, os Afastamentos e o Acesso ao sistema. No celular vira uma coluna.</p><span class="mf-muda">Muda o comportamento: a ficha abre para consulta</span><button type="button" class="botao discreto" data-ver="org:A">Ver na tela</button></div>
+    <div class="mf-alt"><h3>B. Uma coluna com sumário</h3><p>As seções em sequência, numa coluna só, e um sumário preso à esquerda que leva a cada uma. É melhor para quem procura um bloco pelo nome. No celular, o sumário vira uma linha de atalhos no alto.</p><span class="mf-muda">Muda o comportamento: a ficha abre para consulta</span><button type="button" class="botao discreto" data-ver="org:B">Ver na tela</button></div>
+  </div>
+</section>
+
+<section class="bloco largo" id="notas">
+  <div class="regra">
+    <h2>2. A nota na ficha</h2>
+    <p>A nota é um recado sobre o militar, para quem cuida dele: "Pedir a cópia da certidão para trocar o nome completo". Ela tem o texto, quem escreveu e quando, o prazo e quem ela lembra. Uma folhinha de calendário, à esquerda, mostra o dia do prazo. Passado o prazo, a folhinha e a nota ficam âmbar, com "Atrasada", como a Missão atrasada na tela inicial. Cada lembrado mostra se já marcou a Missão como cumprida.</p>
+  </div>
+  <div class="mf-alts">
+    <div class="mf-alt"><h3>A. Faixa no alto</h3><p>As notas abertas ficam logo abaixo do cabeçalho, antes de todas as seções, na largura toda. É a primeira coisa que quem abre a ficha lê. Sem nota aberta, a faixa vira uma linha com "Escrever nota".</p><button type="button" class="botao discreto" data-ver="lugar:A">Ver na tela</button></div>
+    <div class="mf-alt"><h3>B. Seção da coluna</h3><p>"Notas" é uma seção como as outras: a primeira da coluna da direita (1A) ou a primeira do sumário (1B). A faixa do alto some, e o cabeçalho ganha "2 notas abertas", que leva até elas. Ocupa menos, mas a nota pode passar despercebida.</p><button type="button" class="botao discreto" data-ver="lugar:B">Ver na tela</button></div>
+  </div>
+  <div class="regra"><h3 class="mf-h3">A nota de perto</h3><p class="nota">Os estados da nota, um ao lado do outro.</p></div>
+  <div class="mf-pertos" data-galeria></div>
+</section>
+
+<section class="bloco largo" id="escrever">
+  <div class="regra">
+    <h2>3. Escrever a nota</h2>
+    <p>"Escrever nota" fica no quadro de notas. O formulário tem a nota, com até 200 caracteres; o prazo, opcional; e "Lembrar", que busca pessoas e unidades pelo nome. Cada lembrado vira uma etiqueta, com um "x" para tirar. Uma unidade lembra quem cuida do Pecúlio nela, e a etiqueta diz quantas pessoas são. "Mudar", na nota, abre o mesmo formulário para quem a escreveu.</p>
+  </div>
+  <div class="mf-alts">
+    <div class="mf-alt"><h3>A. No lugar</h3><p>O formulário abre dentro do quadro de notas, acima delas. A ficha continua à vista, e dá para copiar um dado dela para a nota.</p><button type="button" class="botao discreto" data-ver="escrever:A">Ver na tela</button></div>
+    <div class="mf-alt"><h3>B. Numa janela</h3><p>O formulário abre numa janela, como a "Nova missão" da tela inicial. É o mesmo jeito de escolher para quem vai, e quem já cadastrou uma Missão reconhece o caminho.</p><button type="button" class="botao discreto" data-ver="escrever:B">Ver na tela</button></div>
+  </div>
+  <div class="regra">
+    <h3 class="mf-h3">Encerrar</h3>
+    <p>Só quem tem poder sobre o Pecúlio do militar vê "Encerrar". Ao clicar, a nota pergunta o que foi feito (opcional) e pede a confirmação. A nota encerrada sai das abertas, vai para "Notas encerradas" e tira a Missão de todos os lembrados. Para os outros, o quadro diz: "Quem cuida do Pecúlio encerra as notas."</p>
+    <span class="mf-muda">Muda o comportamento: ação nova</span>
+  </div>
+</section>
+
+<section class="bloco largo" id="missoes">
+  <div class="regra">
+    <h2>4. O lembrete nas Missões</h2>
+    <p>Cada lembrado recebe a nota em "Missões pendentes", na tela inicial, junto com as outras Missões. O texto da Missão é o texto da nota. Embaixo vêm de onde ela veio ("Nota na ficha de 3º Sgt ALENCAR", que abre a ficha) e quem escreveu, com o prazo. Passado o prazo, aparece "Atrasada", como hoje.</p>
+    <p>"Marcar como cumprida" tira a Missão só de quem marcou, e na ficha o nome dele fica verde. A nota continua aberta até quem cuida do Pecúlio encerrar. Encerrada a nota, a Missão sai de todos.</p>
+    <p class="nota">O painel abaixo é o da pessoa escolhida em "Você é", no alto. Ele divide o estado com a ficha: marque a Missão como cumprida e veja o nome ficar verde na ficha; encerre a nota na ficha e veja a Missão sumir daqui.</p>
+  </div>
+  <div class="pm-cena">
+    <div data-painel></div>
+    <div class="regra"><p class="nota">É o painel da tela inicial de hoje, só com as Missões. O lembrete da nota é uma Missão cadastrada do tipo "cada um cumpre a sua".</p><span class="mf-muda">Muda o comportamento: a Missão nasce da nota</span></div>
+  </div>
+</section>
+
+<section class="bloco largo" id="pedidos">
+  <div class="regra">
+    <h2>Os pedidos do militar no campo</h2>
+    <p><b>Como você decidiu:</b> o que o militar pediu aparece no campo, embaixo do valor registrado, numa faixa com o valor pedido e o estado: "Aguardando" ou "Em análise por 2º Sgt QUIRINO desde 04/12". Quem cuida do Pecúlio decide ali mesmo, com os mesmos botões da fila: "Aprovar", "Recusar" (com o motivo, até 300 caracteres) e "Analisar", "Largar a análise" ou "Assumir a análise". No alto da ficha, um aviso resume o pedido, e cada campo dele é um atalho, como na Minha ficha.</p>
+    <p>A fila "Atualizações pedidas" continua. A decisão tomada na ficha vale na fila, e a da fila vale na ficha. Quem não cuida do Pecúlio vê o pedido, mas não os botões: "Quem cuida do Pecúlio decide."</p>
+    <p class="nota">Na tela do alto, o Telefone e o E-mail pessoal aguardam, e o Nome completo está em análise pelo 2º Sgt QUIRINO.</p>
+    <span class="mf-muda">Muda o comportamento: decidir o pedido na ficha</span>
+  </div>
+</section>
+
+<section class="bloco largo" id="escalas">
+  <div class="regra">
+    <h2>A ficha aberta pelas Escalas</h2>
+    <p>É o mesmo componente, então ela ganha o mesmo estilo. Continua mostrando só o que serve à escala: sem Dados pessoais, sem Comportamento, sem notas e sem os pedidos do militar. As Habilitações são das Escalas, e quem tem esse nível de acesso as edita ali.</p>
+    <button type="button" class="botao discreto" data-ver="aberta:escalas">Ver na tela</button>
+  </div>
+</section>
+
+<section class="bloco largo" id="muda">
+  <div class="regra">
+    <h2>O que muda no comportamento</h2>
+    <ul class="mf-lista">
+      <li>As fichas do Pecúlio e das Escalas abrem para consulta. A edição é um passo à parte, em cada seção, com "Salvar" e "Cancelar".</li>
+      <li>Cada seção diz quem a muda, e quem não pode mudar não vê o "Editar".</li>
+      <li>O pedido do militar é decidido no próprio campo, além da fila.</li>
+      <li>A nota é nova: escrever, mudar e encerrar, com prazo e quem lembrar.</li>
+      <li>A nota cria uma Missão para cada lembrado. Cumprir tira a Missão só de quem marcou, e encerrar a nota tira de todos.</li>
+      <li>"Exportar PDF" passa a existir também na ficha do Pecúlio. É o mesmo PDF da Minha ficha, sem as notas, e o pé diz quem emitiu.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco largo" id="recomendo">
+  <div class="regra">
+    <h2>Minha recomendação</h2>
+  </div>
+  <div class="mf-recomendo">
+    <ol>
+      <li><b>Organização: A</b>, duas colunas. É a mesma leitura da Minha ficha, e quem cuida do Pecúlio vê os dados e a situação lado a lado.</li>
+      <li><b>Lugar da nota: A</b>, a faixa no alto. A nota existe para ser lida antes de mexer na ficha. Escondida numa seção, ela perde o motivo de existir.</li>
+      <li><b>Escrever a nota: B</b>, numa janela. É o caminho da "Nova missão", com a mesma escolha de pessoas, e o código dela já existe.</li>
+    </ol>
+  </div>
+</section>
+
+</div>
+<div class="mf-recado" data-aviso role="status" hidden></div>
+<script src="ficha-do-peculio.js"></script>
+</body>
+</html>
