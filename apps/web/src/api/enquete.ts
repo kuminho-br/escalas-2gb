@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { MinhaEnquete } from 'contratos';
+import type { CandidatosDaEnquete, MinhaEnquete, NovoVoto } from 'contratos';
 import { pedir } from './cliente';
 
 /** A enquete dos destaques da pessoa (6.122). Só no sistema real; sem resposta (ou 404), não há carta. */
@@ -14,3 +14,8 @@ export function estadoDaCarta(m: MinhaEnquete | undefined): EstadoDaCartaDaEnque
   if (m.enquete.encerrada) return null;
   return m.meuVoto ? 'votado' : 'pendente';
 }
+
+export const consultaCandidatos = (enqueteId: string) => queryOptions({ queryKey: ['enquete', enqueteId, 'candidatos'], queryFn: () => pedir<CandidatosDaEnquete>('GET', `/api/enquetes/${enqueteId}/candidatos`), staleTime: 30_000 });
+
+/** O voto, de uma vez; volta a enquete da pessoa, já com ele. */
+export const votar = (enqueteId: string, votos: NovoVoto['votos']) => pedir<NonNullable<MinhaEnquete>>('POST', `/api/enquetes/${enqueteId}/voto`, { votos });

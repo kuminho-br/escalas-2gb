@@ -11,11 +11,171 @@
   --t13: 0.8125rem; --t15: 0.9375rem; --t17: 1.0625rem; --t20: 1.25rem; --t28: 1.75rem;
 }
 
+.ti.enq,
+.ti.enq-of-pagina{position:relative;container:ti/inline-size;min-width:0;overflow:hidden;background:var(--noite);color:var(--claro);color-scheme:dark;font:400 var(--t15)/22px var(--texto);font-variant-numeric:tabular-nums}
+.ti.enq a,.ti.enq-of-pagina a{color:inherit;text-decoration:none}
+.ti.enq :focus-visible,.ti.enq-of-pagina :focus-visible{outline:2px solid var(--refl);outline-offset:2px}
+.ti.enq [tabindex="-1"]:focus-visible{outline:0}
+
 /* ---------- peças comuns ---------- */
 .enq-barra{display:block;height:6px;overflow:hidden;background:var(--casco3)}
 .enq-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--refl),var(--prata));transition:width .9s cubic-bezier(.2,.8,.2,1)}
 .enq-brilha{animation:enq-brilha .7s ease-out}
 @keyframes enq-brilha{0%{color:#fff;text-shadow:0 0 16px var(--refl),0 0 4px #fff}100%{text-shadow:none}}
+.enq-volta{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:var(--t13);color:var(--medio)}
+.enq-volta::before{content:"";width:7px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.enq-nome i{font-style:normal;font-weight:500;font-size:.8em;color:var(--medio);margin-right:.3em}
+.enq-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* =====================================================================
+   1. A votação
+   ===================================================================== */
+.ti.enq{display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - var(--faixa));min-height:560px}
+.enq-topo{position:relative;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;padding:2px 20px;border-top:3px solid var(--sinal);background:rgba(14,18,22,.94)}
+.enq-topo h1{margin-right:auto;font:700 var(--t20)/1.1 var(--cond)}
+.enq-tropa{display:grid;gap:5px;min-width:230px;padding:8px 0;font-size:var(--t13);line-height:1;color:var(--medio)}
+.enq-tropa b{font:700 var(--t17)/1 var(--num);color:var(--claro)}
+.enq-recado{display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;font:600 var(--t20)/1.3 var(--cond)}
+
+.enq-painel{position:relative;display:flex;min-height:0;background:#000;isolation:isolate}
+.enq-lado{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;transition:flex-grow .7s cubic-bezier(.2,.8,.2,1)}
+.enq-lado.travavel{cursor:pointer}
+.enq-lado .foto{position:absolute;inset:0;background:#140906 center/cover no-repeat;transition:filter .6s}
+.enq-lado.op .foto{background-position:50% 24%}
+.enq-lado.adm .foto{background-position:50% 10%}
+/* um véu em cima e embaixo, para os textos lerem bem */
+.enq-lado::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(8,6,5,.78),rgba(8,6,5,0) 30%,rgba(8,6,5,0) 58%,rgba(8,6,5,.55))}
+/* a batida do carimbo: um clarão e um tremor no lado */
+.enq-lado::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:#fff;opacity:0}
+.enq-lado.treme::before{animation:enq-clarao .5s .28s ease-out}
+.enq-lado.treme .foto{animation:enq-treme .3s .28s}
+@keyframes enq-clarao{0%{opacity:.34}100%{opacity:0}}
+@keyframes enq-treme{20%{transform:translate(5px,3px)}40%{transform:translate(-4px,-2px)}60%{transform:translate(3px,-2px)}80%{transform:translate(-2px,2px)}}
+
+/* quem está aceso em cada fase */
+.enq[data-fase="abertura"] .foto{filter:saturate(.6) brightness(.5)}
+.enq[data-fase="m1"] .op,.enq[data-fase="m2"] .adm{flex-grow:1.5}
+.enq[data-fase="m1"] .adm .foto{filter:grayscale(.8) brightness(.24)}
+.enq[data-fase="m2"] .op .foto{filter:saturate(.7) brightness(.5)}
+
+.enq-rotulo{position:absolute;top:20px;left:28px;right:28px;z-index:3;display:grid;gap:5px;transition:opacity .35s}
+.enq-rotulo small{font:600 var(--t13)/1 var(--texto);color:var(--refl)}
+.enq-rotulo h2{font:700 clamp(28px,4.2cqw,50px)/.98 var(--num);letter-spacing:.01em;text-wrap:balance}
+.enq-rotulo p{font-size:var(--t15);line-height:20px;color:#E9DED8}
+.enq[data-fase="m1"] .adm .enq-rotulo{opacity:.4}
+.enq[data-fase="m2"] .op .enq-rotulo,.enq[data-fase="revisao"] .enq-rotulo,.enq[data-fase="final"] .enq-rotulo{opacity:0}
+
+/* a divisão do meio: a faixa refletiva e o brasão */
+.enq-meio{position:relative;z-index:4;flex:none;width:0}
+.enq-meio .faixa{position:absolute;top:0;bottom:0;left:-5px;width:10px;overflow:hidden;background:linear-gradient(90deg,var(--refl) 0 33%,var(--prata) 33% 67%,var(--refl) 67%);opacity:.5;transition:opacity .5s,box-shadow .5s}
+.enq-meio .faixa::after{content:"";position:absolute;left:0;right:0;top:-30%;height:28%;background:linear-gradient(180deg,transparent,#fff,transparent);opacity:0}
+.enq-meio .brasao{position:absolute;left:0;top:50%;width:92px;max-width:none;height:auto;transform:translate(-50%,-50%);filter:grayscale(.85) brightness(.6) drop-shadow(0 4px 10px rgba(0,0,0,.7));transition:filter .6s,width .5s,top .6s,opacity .4s}
+.enq[data-fase="abertura"] .brasao{width:120px;top:34%}
+.enq[data-fase="revisao"] .brasao{top:31%}
+.enq[data-fase="m1"] .brasao,.enq[data-fase="m2"] .brasao{top:39%;width:64px}
+.enq[data-fase="final"] .faixa{opacity:1;box-shadow:0 0 24px rgba(200,238,60,.75)}
+.enq[data-fase="final"] .brasao{width:128px;top:27%;filter:drop-shadow(0 0 16px rgba(255,220,130,.95)) drop-shadow(0 0 44px rgba(255,138,61,.65))}
+
+/* o carimbo com o nome escolhido */
+.enq-cravo{position:absolute;left:50%;top:47%;z-index:4;display:grid;justify-items:center;gap:12px;width:max-content;max-width:calc(100% - 28px);transform:translate(-50%,-50%);transition:top .5s}
+.enq-selo{--giro:-4deg;display:grid;justify-items:center;gap:3px;padding:14px 26px 12px;border:3px solid #E0392B;outline:1px solid #E0392B;outline-offset:4px;background:rgba(14,7,5,.66);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);text-align:center;transform:rotate(var(--giro))}
+.adm .enq-selo{--giro:3deg}
+.enq-selo small{font:600 12px/1.2 var(--texto);color:#FFB7AB}
+.enq-selo b{font:700 clamp(30px,3.8cqw,46px)/1 var(--num);color:#fff;text-wrap:balance}
+.enq-selo b i{font-style:normal;font-size:.6em;color:#F1D8D2;margin-right:.3em}
+.enq-selo em{font:500 var(--t15)/1.2 var(--texto);font-style:normal;color:#E9DED8}
+.enq-cravo.bate .enq-selo{animation:enq-bate .42s cubic-bezier(.5,0,.9,.4) both}
+@keyframes enq-bate{0%{opacity:0;transform:rotate(calc(var(--giro) - 12deg)) scale(2.7)}70%{opacity:1;transform:rotate(var(--giro)) scale(.94)}85%{transform:rotate(var(--giro)) scale(1.05)}100%{opacity:1;transform:rotate(var(--giro)) scale(1)}}
+.enq-trocar{min-height:44px;padding:0 14px;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.45);color:#fff;font:600 var(--t13)/1 var(--texto);cursor:pointer}
+.enq-trocar:hover{background:rgba(0,0,0,.7);border-color:#fff}
+.enq[data-fase="final"] .enq-cravo{top:40%}
+
+/* a lista, na frente do painel */
+.enq-gaveta{position:absolute;left:28px;right:28px;bottom:24px;z-index:5;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;height:53%;padding:14px 14px 8px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(14,18,22,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 24px 60px rgba(0,0,0,.55);animation:enq-gaveta .4s cubic-bezier(.2,.8,.2,1) both}
+.enq-gaveta.sem-ninguem{display:grid;grid-template-rows:none;place-content:center;justify-items:center;height:auto;padding:20px 16px}
+@keyframes enq-gaveta{from{opacity:0;transform:translateY(40px)}}
+.enq-busca{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;background:rgba(255,255,255,.96);color:#1C2430;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.enq-busca svg{flex:none;width:20px;height:20px;color:#8E1B1B}
+.enq-busca input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:transparent;color:#1C2430;font:500 var(--t17)/1 var(--texto)}
+.ti.enq .enq-busca input:focus-visible,.ti.enq-of-pagina .enq-busca input:focus-visible{outline:0}
+.enq-busca input::placeholder{color:#5B6675;opacity:1}
+.enq-busca:focus-within{box-shadow:inset 0 0 0 2px #8E1B1B}
+.enq-gaveta .conta{font-size:var(--t13);line-height:16px;color:var(--medio)}
+.enq-gaveta ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-content:start;overflow:auto;margin:0;padding:0 6px 4px 0;list-style:none}
+.enq-gaveta li button{display:grid;gap:1px;width:100%;min-height:50px;padding:7px 10px;border:0;border-left:3px solid transparent;border-bottom:1px solid rgba(255,255,255,.09);background:none;color:var(--claro);text-align:left;font-family:var(--texto);cursor:pointer}
+.enq-gaveta li button:hover,.enq-gaveta li button:focus-visible{background:rgba(255,255,255,.09);border-left-color:var(--brasa)}
+.enq-gaveta li b{font:700 var(--t17)/20px var(--cond)}
+.enq-gaveta li b i{font-style:normal;font-weight:500;color:var(--medio);margin-right:.3em}
+.enq-gaveta li small{font-size:var(--t13);line-height:16px;color:var(--medio)}
+.enq-gaveta .vazio{grid-column:1 / -1;padding:14px 10px;font-size:var(--t15);line-height:22px;color:var(--medio)}
+
+/* o chamado do centro: começar e confirmar */
+.enq-centro{position:absolute;left:50%;top:50%;z-index:5;display:grid;justify-items:center;gap:10px;width:min(440px,calc(100% - 36px));padding:18px 20px 16px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(10,12,15,.76);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);text-align:center;transform:translate(-50%,-18%)}
+.enq-centro h2{font:700 clamp(22px,2.6cqw,30px)/1.06 var(--cond);text-wrap:balance}
+.enq-centro p{font-size:var(--t15);line-height:21px;color:#D9DEE4}
+.enq-centro p.enq-erro{color:#FF9D92}
+.enq-centro small{font-size:var(--t13);line-height:18px;color:var(--medio)}
+.enq[data-fase="revisao"] .enq-centro{width:min(290px,calc(100% - 36px));transform:translate(-50%,-6%)}
+.enq-botao{min-height:52px;padding:0 28px;border:0;background:linear-gradient(180deg,#C92B20,#8E1B1B);color:#fff;font:700 var(--t20)/1 var(--cond);cursor:pointer;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);transition:filter .15s,transform .12s}
+.enq-botao:hover{filter:brightness(1.15)}
+.enq-botao:active{transform:translateY(2px) scale(.97);filter:brightness(.9)}
+.enq-botao:disabled{cursor:progress;filter:brightness(.8)}
+/* o recorte chanfrado esconderia o contorno do foco: ele vai por dentro */
+.ti.enq .enq-botao:focus-visible{outline-offset:-6px}
+
+/* o grande final e o cartão do voto */
+.enq-final{position:absolute;left:0;right:0;bottom:0;z-index:5;display:grid;justify-items:center;gap:12px;padding:64px 24px 22px;text-align:center;background:linear-gradient(180deg,rgba(8,10,12,0),rgba(8,10,12,.9) 36%,rgba(8,10,12,.97))}
+.enq-final h2{max-width:24ch;font:700 clamp(25px,3.4cqw,42px)/1.02 var(--num);letter-spacing:.01em;text-wrap:balance}
+.enq-final .tropa{display:grid;gap:9px;width:min(540px,100%);font-size:var(--t15);line-height:22px;color:#DDE3E9}
+.enq-final .tropa b{font:700 1.55em/1 var(--num);color:var(--refl)}
+.enq-final .enq-barra{position:relative;height:10px;overflow:visible}
+.enq-final .enq-barra i{position:relative}
+.enq-final .enq-barra i::after{content:"";position:absolute;right:-2px;top:-5px;width:6px;height:20px;border-radius:3px;background:#fff;box-shadow:0 0 14px 4px rgba(200,238,60,.9)}
+.enq-final .reg{display:inline-flex;align-items:center;gap:9px;font-size:var(--t13);line-height:18px;color:var(--medio)}
+.enq-final .reg::before{content:"";flex:none;width:11px;height:11px;background:var(--ok);transform:rotate(45deg)}
+.ti.enq .enq-final .sair{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t13);color:var(--claro);text-decoration:underline;text-underline-offset:3px}
+/* a sequência do final só roda logo depois de confirmar */
+.enq.vivo .enq-meio .faixa::after{animation:enq-corre .95s ease-in both}
+.enq.vivo .brasao{animation:enq-medalha .9s .7s cubic-bezier(.3,1.5,.5,1) both}
+.enq.vivo .enq-final{animation:enq-sobe .55s 1.3s cubic-bezier(.2,.8,.2,1) both}
+.enq.vivo .enq-final .reg{animation:enq-sobe .4s 2.5s ease-out both}
+@keyframes enq-corre{0%{top:-30%;opacity:1}100%{top:105%;opacity:1}}
+@keyframes enq-medalha{0%{transform:translate(-50%,-50%) scale(.5);filter:grayscale(.85) brightness(.6)}60%{transform:translate(-50%,-50%) scale(1.14)}100%{transform:translate(-50%,-50%) scale(1)}}
+@keyframes enq-sobe{from{opacity:0;transform:translateY(26px)}}
+
+@container ti (max-width:600px){
+  .enq-topo{padding:0 14px}
+  .enq-topo h1{font-size:var(--t17)}
+  .enq-tropa{min-width:0;width:100%;padding:0 0 8px}
+  .enq-painel{flex-direction:column}
+  .enq-lado.op .foto{background-position:30% 26%}
+  .enq-lado.adm .foto{background-position:86% 12%}
+  .enq[data-fase="m1"] .op,.enq[data-fase="m2"] .adm{flex-grow:1}
+  .enq[data-fase="m1"] .adm,.enq[data-fase="m2"] .op{flex-grow:0}
+  .enq-rotulo{top:16px;left:16px;right:16px}
+  .enq-meio{width:auto;height:0}
+  .enq-meio .faixa{top:-4px;bottom:auto;left:0;right:0;width:auto;height:8px;background:linear-gradient(180deg,var(--refl) 0 33%,var(--prata) 33% 67%,var(--refl) 67%)}
+  .enq-meio .faixa::after{top:0;bottom:0;left:-30%;right:auto;width:28%;height:auto;background:linear-gradient(90deg,transparent,#fff,transparent)}
+  .enq.vivo .enq-meio .faixa::after{animation-name:enq-corre-h}
+  .enq-meio .brasao{left:50%;top:0;width:66px}
+  .enq[data-fase="abertura"] .brasao{width:84px;top:0}
+  .enq[data-fase="abertura"] .enq-centro{top:auto;bottom:14px;transform:translateX(-50%)}
+  .enq[data-fase="m1"] .brasao,.enq[data-fase="m2"] .brasao,.enq[data-fase="revisao"] .brasao{opacity:0}
+  .enq[data-fase="abertura"] .adm .enq-rotulo{top:54px}
+  .enq[data-fase="final"] .brasao{width:92px;top:-28px}
+  .enq-gaveta{left:0;right:0;bottom:0;height:60%;padding:16px 12px 6px;border-width:1px 0 0;border-radius:18px 18px 0 0}
+  .enq-gaveta::before{content:"";position:absolute;top:6px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(255,255,255,.35)}
+  .enq-gaveta ul{grid-template-columns:minmax(0,1fr)}
+  .enq-centro{transform:translate(-50%,-34%)}
+  .enq[data-fase="revisao"] .enq-centro{transform:translate(-50%,-50%)}
+  .enq[data-fase="revisao"] .op .enq-cravo{top:36%}
+  .enq[data-fase="revisao"] .adm .enq-cravo{top:66%}
+  .enq[data-fase="final"] .op .enq-cravo{top:46%}
+  .enq[data-fase="final"] .adm .enq-cravo{top:24%}
+  .enq-selo{padding:10px 18px 9px}
+  .enq-final{gap:9px;padding:46px 16px 16px}
+}
+@keyframes enq-corre-h{0%{left:-30%;opacity:1}100%{left:105%;opacity:1}}
 
 /* =====================================================================
    2. A carta na tela inicial (o `.d-tile` do mosaico, com o fogo)
@@ -45,6 +205,7 @@
 
 /* ---------- menos movimento ---------- */
 @media (prefers-reduced-motion:reduce){
-  .enq-barra i{transition:none}
-  .enq-brilha,.enq-tile.recem .br{animation:none}
+  .enq-lado,.enq-lado .foto,.enq-meio .faixa,.enq-meio .brasao,.enq-cravo,.enq-barra i,.enq-botao{transition:none}
+  .enq-lado.treme::before,.enq-lado.treme .foto,.enq-cravo.bate .enq-selo,.enq-gaveta,.enq-brilha,.enq-tile.recem .br,
+  .enq.vivo .enq-meio .faixa::after,.enq.vivo .brasao,.enq.vivo .enq-final,.enq.vivo .enq-final .reg{animation:none}
 }

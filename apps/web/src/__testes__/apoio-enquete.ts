@@ -1,5 +1,5 @@
 // Os dados fictícios dos testes da enquete (6.122).
-import type { MinhaEnquete, PessoaDaEnquete } from 'contratos';
+import type { CandidatosDaEnquete, MinhaEnquete, PessoaDaEnquete } from 'contratos';
 
 export const CAT_OP = '11111111-1111-4111-8111-111111111111';
 export const CAT_ADM = '22222222-2222-4222-8222-222222222222';
@@ -32,3 +32,8 @@ export const ENQUETE_VOTADA: NonNullable<MinhaEnquete> = {
 };
 
 export const ENQUETE_OFICIAL: NonNullable<MinhaEnquete> = { ...ENQUETE_PENDENTE, papel: 'oficial', meuVoto: null };
+
+export const CANDIDATOS: CandidatosDaEnquete = [
+  { categoriaId: CAT_OP, candidatos: [pessoaFicticia('a1', 'CB', 'BETA'), pessoaFicticia('a3', '3º SGT', 'FALCÃO', '2ª SB / 2º GB')], foraDaLista: true },
+  { categoriaId: CAT_ADM, candidatos: [pessoaFicticia('a2', '3º SGT', 'GAMA', 'Seção de Pessoal')], foraDaLista: false },
+];

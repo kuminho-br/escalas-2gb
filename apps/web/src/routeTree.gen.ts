@@ -20,6 +20,7 @@ import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoe
 import { Route as AppConfiguracoesDaEscalaRouteImport } from './routes/_app/configuracoes-da-escala'
 import { Route as AppConsultaRouteImport } from './routes/_app/consulta'
 import { Route as AppCotasRouteImport } from './routes/_app/cotas'
+import { Route as AppDestaquesRouteImport } from './routes/_app/destaques'
 import { Route as AppEfetivoDoDiaRouteImport } from './routes/_app/efetivo-do-dia'
 import { Route as AppEfetivoPorDiaRouteImport } from './routes/_app/efetivo-por-dia'
 import { Route as AppEscalaDoMesRouteImport } from './routes/_app/escala-do-mes'
@@ -119,6 +120,11 @@ const AppConsultaRoute = AppConsultaRouteImport.update({
 const AppCotasRoute = AppCotasRouteImport.update({
   id: '/cotas',
   path: '/cotas',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDestaquesRoute = AppDestaquesRouteImport.update({
+  id: '/destaques',
+  path: '/destaques',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEfetivoDoDiaRoute = AppEfetivoDoDiaRouteImport.update({
@@ -366,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
+  '/destaques': typeof AppDestaquesRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -423,6 +430,7 @@ export interface FileRoutesByTo {
   '/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
+  '/destaques': typeof AppDestaquesRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -479,6 +487,7 @@ export interface FileRoutesById {
   '/_app/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/_app/consulta': typeof AppConsultaRoute
   '/_app/cotas': typeof AppCotasRoute
+  '/_app/destaques': typeof AppDestaquesRoute
   '/_app/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/_app/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/_app/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -539,6 +548,7 @@ export interface FileRouteTypes {
     | '/configuracoes-da-escala'
     | '/consulta'
     | '/cotas'
+    | '/destaques'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -596,6 +606,7 @@ export interface FileRouteTypes {
     | '/configuracoes-da-escala'
     | '/consulta'
     | '/cotas'
+    | '/destaques'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -651,6 +662,7 @@ export interface FileRouteTypes {
     | '/_app/configuracoes-da-escala'
     | '/_app/consulta'
     | '/_app/cotas'
+    | '/_app/destaques'
     | '/_app/efetivo-do-dia'
     | '/_app/efetivo-por-dia'
     | '/_app/escala-do-mes'
@@ -785,6 +797,13 @@ declare module '@tanstack/react-router' {
       path: '/cotas'
       fullPath: '/cotas'
       preLoaderRoute: typeof AppCotasRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/destaques': {
+      id: '/_app/destaques'
+      path: '/destaques'
+      fullPath: '/destaques'
+      preLoaderRoute: typeof AppDestaquesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/efetivo-do-dia': {
@@ -1174,6 +1193,7 @@ interface AppRouteChildren {
   AppConfiguracoesDaEscalaRoute: typeof AppConfiguracoesDaEscalaRoute
   AppConsultaRoute: typeof AppConsultaRoute
   AppCotasRoute: typeof AppCotasRoute
+  AppDestaquesRoute: typeof AppDestaquesRoute
   AppEfetivoDoDiaRoute: typeof AppEfetivoDoDiaRoute
   AppEfetivoPorDiaRoute: typeof AppEfetivoPorDiaRoute
   AppEscalaDoMesRoute: typeof AppEscalaDoMesRoute
@@ -1220,6 +1240,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConfiguracoesDaEscalaRoute: AppConfiguracoesDaEscalaRoute,
   AppConsultaRoute: AppConsultaRoute,
   AppCotasRoute: AppCotasRoute,
+  AppDestaquesRoute: AppDestaquesRoute,
   AppEfetivoDoDiaRoute: AppEfetivoDoDiaRoute,
   AppEfetivoPorDiaRoute: AppEfetivoPorDiaRoute,
   AppEscalaDoMesRoute: AppEscalaDoMesRoute,
