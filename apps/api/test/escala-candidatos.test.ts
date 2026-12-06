@@ -175,6 +175,14 @@ describe('quem pode ocupar a vaga', () => {
     expect(nomes(r)).toEqual(['JESVOL']);
   });
 
+  it('6.115, Review Focus 3: o "Conferido" do voluntariado PJES não entra na elegibilidade: com ou sem ele, quem marcou o horário continua apto', async () => {
+    for (const conferido of [false, true]) {
+      await api.banco.query('update militar set voluntario_pjes_conferido = $1 where nome_guerra = $2', [conferido, 'JESVOL']);
+      expect(await motivo('JESVOL', D, FAIXA.JES, T('JES A')), `conferido = ${conferido}`).toBeNull();
+    }
+    await api.banco.query('update militar set voluntario_pjes_conferido = false where nome_guerra = $1', ['JESVOL']);
+  });
+
   it('o voluntariado lançado à mão vale na hora para a lista, e lançar vazio tira (Fase 4.2)', async () => {
     const lancar = (faixas: { data: string; inicio: string; fim: string }[]) => api.pedir('escalante', 'PUT', `/api/militares/${militar.JESSEM}/voluntariado/${atual}`, { faixas });
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');

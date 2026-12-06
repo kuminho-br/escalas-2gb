@@ -217,7 +217,10 @@ export function rotasDoLote(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
           if (it.simples) {
             const s = it.simples;
             await tx.query(
-              `update militar set voluntario_pjes = case when $2::boolean is null then voluntario_pjes else $2::boolean end,
+              `update militar set voluntario_pjes_conferido = case when $2::boolean is not null and $2::boolean is distinct from voluntario_pjes then false else voluntario_pjes_conferido end,
+                      voluntario_pjes_conferido_por = case when $2::boolean is not null and $2::boolean is distinct from voluntario_pjes then null else voluntario_pjes_conferido_por end,
+                      voluntario_pjes_conferido_em = case when $2::boolean is not null and $2::boolean is distinct from voluntario_pjes then null else voluntario_pjes_conferido_em end,
+                      voluntario_pjes = case when $2::boolean is null then voluntario_pjes else $2::boolean end,
                       funcao_militar_id = case when $3::boolean then $4::uuid else funcao_militar_id end,
                       abono_permanencia = case when $5::boolean is null then abono_permanencia else $5::boolean end,
                       comportamento = coalesce($6::text, comportamento)

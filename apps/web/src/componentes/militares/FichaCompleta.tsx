@@ -13,6 +13,7 @@ import { ProvedorDePendencias } from '@/componentes/AlteracoesPendentes';
 import { FichaPainel } from '@/componentes/ListaDetalhe';
 import { Motorista } from '@/componentes/militares/Motorista';
 import { Rastreio } from '@/componentes/militares/Rastreio';
+import { Voluntariado } from '@/componentes/militares/Voluntariado';
 import { resumoDaLotacao } from '@/lib/militares';
 
 /**
@@ -39,6 +40,7 @@ export function FichaCompleta({ ficha, eu, completa, voltarPara, voltarBusca, se
         {completa && ficha.veDadosRestritos && <DadosPessoais key={`d-${ficha.id}`} ficha={ficha} />}
         {completa && <Comportamento key={`p-${ficha.id}`} ficha={ficha} />}
         <Motorista key={`m-${ficha.id}`} ficha={ficha} />
+        <Voluntariado key={`v-${ficha.id}`} ficha={ficha} />
         <Afastamentos key={`a-${ficha.id}`} ficha={ficha} />
         <Rastreio key={`r-${ficha.id}`} ficha={ficha} unidadeId={eu.unidade.id} />
         <AcessoAoSistema key={`s-${ficha.id}`} ficha={ficha} />
