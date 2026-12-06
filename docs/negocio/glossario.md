@@ -82,7 +82,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Afastamento | Período em que o militar não é escalado: tipo, início e fim, motivo curto (sem diagnóstico) e boletim. Lançar ou estender remove os serviços dos dias que não passaram ("Lançar e remover"). | Em uso; os tipos do normativo, Em aberto (G4) |
 | Jornada | O regime do militar no período: Pronto ou ADM. | Em uso |
 | Pronto | Efetivo operacional, em equipes de 24 h de serviço por 72 h de folga. Na situação padrão emenda os turnos A e B: 08h do dia D às 08h de D+1 (RN-44). | Em uso |
-| ADM | Efetivo administrativo, de expediente em dia útil (hoje 08h às 16h). Por ora, o oficial segue a mesma jornada (P-37). | Em uso |
+| ADM | Efetivo administrativo, de expediente em dia útil (hoje 08h às 16h). Não tira Pronto; cobre o turno do Pronto pelo Saldo (RN-03). Por ora, o oficial segue a mesma jornada (P-37). | Em uso; o Adm fora do Pronto, ainda não |
 | Equipe | Cadastro do tipo Pronto (Alfa, Bravo, Charlie, Delta), ADM ou Externa, herdado da corporação. A unidade pode criar uma equipe ou desligar uma herdada só para si. Opcional para o ADM. O motor lê o tipo e a posição, nunca o nome. | Em uso |
 | Ciclo do Pronto | Uma equipe do Pronto por dia, em rodízio. O tamanho é parâmetro (de 2 a 8, padrão 4). A **âncora** ("a equipe da posição P trabalha no dia D") é marcada pela unidade de cima e desce às de baixo. | Em uso |
 | Habilitações | Bloco da ficha com o quadro de motoristas e a CNH; o único que a seção edita (RN-12). | Em uso |
