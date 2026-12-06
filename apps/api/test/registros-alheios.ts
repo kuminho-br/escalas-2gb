@@ -106,6 +106,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.path.startsWith('/api/eu/links')) continue;
     // a leitura das publicações (6.102.5: marcar como aberta, a capa e o anexo) é de quem a vê; para os outros, 404 (testes em publicacoes.test.ts e publicacoes-arquivos.test.ts)
     if (r.path === '/api/publicacoes/:id/aberta' || (r.method === 'GET' && (r.path === '/api/publicacoes/:id/capa' || r.path === '/api/publicacoes/:id/anexo'))) continue;
+    // o "Ciente" do militar no campo decidido do próprio pedido (6.127) é da conta: o campo de outro militar responde 403 (testes em pedido-em-analise.test.ts)
+    if (r.path.startsWith('/api/eu/ficha/pedido/campos/')) continue;
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
