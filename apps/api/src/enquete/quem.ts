@@ -1,6 +1,7 @@
 // Quem é quem na enquete (6.122): quem vota, quem pode ser votado e quem acompanha. São consultas sobre o rastreio de hoje (Recife), sem tabela: votam os militares do QBMG lotados na unidade da
 // enquete ou abaixo (e, com a opção `oficiais_votam` da enquete, também os QOC e QOA, 6.123); pode ser votado só o QBMG, da jornada da categoria; acompanham os QOC e QOA da árvore (com a opção ligada,
-// depois de votar, ou com a enquete encerrada). A enquete de teste só tem militares de teste, e a real, só os outros.
+// depois de votar, ou com a enquete encerrada). Só entra quem está numa situação em que pode ser escalado (`situacao_militar.escalavel`, 6.123): reserva, agregado e adido não votam, não são votados e
+// não acompanham; quem já votou e saiu continua contado em "votaram" (`participacao`, em apuracao.ts). A enquete de teste só tem militares de teste, e a real, só os outros.
 import type { CategoriaDaEnquete, PessoaDaEnquete, SituacaoDaConta } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -14,9 +15,12 @@ export type Lotado = { militarId: string; unidadeId: string };
 const DIAS_DEPOIS_DE_ENCERRADA = 30;
 
 const doDia = (r: string, p: number) => `${r}.desde <= $${p}::date and (${r}.ate is null or ${r}.ate >= $${p}::date)`;
-/** O rastreio `r` do dia (`$hoje`), de um quadro dos `quadros`, numa unidade da árvore da unidade `$arvore`. */
+/**
+ * O rastreio `r` do dia (`$hoje`), de um quadro dos `quadros`, numa situação em que o militar pode ser escalado (a reserva, o agregado e o adido ficam de fora: 6.123, como em `0030_oficiais_participantes.sql`),
+ * numa unidade da árvore da unidade `$arvore`.
+ */
 const lotadoNaArvore = (arvore: number, hoje: number, quadros: string) =>
-  `rastreio r join quadro q on q.id = r.quadro_id and q.sigla in (${quadros}) join unidade lu on lu.id = r.unidade_id join unidade eu on eu.id = $${arvore} and eu.caminho @> lu.caminho and ${doDia('r', hoje)}`;
+  `rastreio r join quadro q on q.id = r.quadro_id and q.sigla in (${quadros}) join situacao_militar sm on sm.id = r.situacao_id and sm.escalavel join unidade lu on lu.id = r.unidade_id join unidade eu on eu.id = $${arvore} and eu.caminho @> lu.caminho and ${doDia('r', hoje)}`;
 const QBMG = "'QBMG'";
 const OFICIAIS = "'QOC', 'QOA'";
 
@@ -49,6 +53,7 @@ export async function enqueteDaPessoa(c: Consulta, usuarioId: string, agora: Dat
       `select ${COLUNAS}, q.sigla as quadro, exists (select 1 from enquete_voto v where v.enquete_id = e.id and v.votante_id = m.id) as votou
          from usuario u join militar m on m.id = u.militar_id join rastreio r on r.militar_id = m.id and ${doDia('r', 2)}
          join quadro q on q.id = r.quadro_id and q.sigla in (${QBMG}, ${OFICIAIS})
+         join situacao_militar sm on sm.id = r.situacao_id and sm.escalavel
          join unidade lu on lu.id = r.unidade_id join unidade eu on eu.caminho @> lu.caminho
          join enquete e on e.unidade_id = eu.id and e.de_teste = m.de_teste
         where u.id = $1 and e.abre_em <= $3::timestamptz and e.fecha_em > $3::timestamptz - interval '${DIAS_DEPOIS_DE_ENCERRADA} days'
