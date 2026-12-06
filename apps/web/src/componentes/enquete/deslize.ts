@@ -13,9 +13,10 @@ export const esquecerCartaDaEnquete = () => {
 
 /**
  * Depois do voto (mockup, `deslizar` e `votou`): as cartas vão do lugar de antes para o novo em 560 ms, e a da enquete encolhe sem animação de apagar o fogo. Devolve `true` quando o voto acabou de
- * ser visto aqui: o brasão acende.
+ * ser visto aqui: o brasão acende (QBMG) ou a barra enche e o ícone acende (o oficial que vota, 6.126). O oficial passa de "pendente" para "oficial" ao votar, mas também quando a enquete encerra sem o
+ * voto dele: só vale como "acabou de votar" quando `votou` (o voto está na resposta da enquete).
  */
-export function usarDeslizeDaEnquete(lista: RefObject<HTMLUListElement | null>, quem: string, estado: EstadoDaCartaDaEnquete | null, pronto: boolean): boolean {
+export function usarDeslizeDaEnquete(lista: RefObject<HTMLUListElement | null>, quem: string, estado: EstadoDaCartaDaEnquete | null, pronto: boolean, votou: boolean): boolean {
   const [recem, setRecem] = useState(false);
   useLayoutEffect(() => {
     const ul = lista.current;
@@ -28,7 +29,7 @@ export function usarDeslizeDaEnquete(lista: RefObject<HTMLUListElement | null>, 
       return [li.dataset.carta!, { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }];
     }));
     const antes = lembrado?.quem === quem ? lembrado : null;
-    if (antes?.estado === 'pendente' && estado === 'votado') {
+    if (antes?.estado === 'pendente' && (estado === 'votado' || (estado === 'oficial' && votou))) {
       setRecem(true);
       if (podeAnimar()) {
         for (const li of cartas) {

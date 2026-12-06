@@ -207,6 +207,10 @@
 .enq-tile.votado small,.enq-tile.oficial small{color:var(--medio)}
 .enq-tile .enq-barra{position:relative;height:4px;margin-top:6px}
 .enq-tile.recem .br{animation:enq-acende .9s cubic-bezier(.3,1.6,.5,1)}
+/* 6.126: o oficial que acaba de votar: o ícone acende e a barra da participação enche do zero até o número de agora */
+.enq-tile.oficial.of-recem .ic{animation:enq-acende .9s .4s cubic-bezier(.3,1.6,.5,1) both}
+.enq-tile.oficial.of-recem .enq-barra i{animation:of-enche .9s .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes of-enche{from{width:0}}
 @keyframes enq-acende{0%{transform:scale(.4);filter:grayscale(1) brightness(.5)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 
 /* =====================================================================
@@ -311,5 +315,6 @@
 @media (prefers-reduced-motion:reduce){
   .enq-lado,.enq-lado .foto,.enq-meio .faixa,.enq-meio .brasao,.enq-cravo,.enq-barra i,.enq-botao{transition:none}
   .enq-lado.treme::before,.enq-lado.treme .foto,.enq-cravo.bate .enq-selo,.enq-gaveta,.enq-brilha,.of-desde,.of-votos tr.nova td,.enq-tile.recem .br,
-  .enq.vivo .enq-meio .faixa::after,.enq.vivo .brasao,.enq.vivo .enq-final,.enq.vivo .enq-final .reg,.enq.vivo .of-saidas{animation:none}
+  .enq.vivo .enq-meio .faixa::after,.enq.vivo .brasao,.enq.vivo .enq-final,.enq.vivo .enq-final .reg,.enq.vivo .of-saidas,
+  .enq-tile.oficial.of-recem .ic,.enq-tile.oficial.of-recem .enq-barra i{animation:none}
 }

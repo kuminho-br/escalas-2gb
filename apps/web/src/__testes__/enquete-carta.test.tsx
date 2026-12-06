@@ -9,7 +9,7 @@ import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { cartasDaInicial } from '@/lib/cartas-da-inicial';
 import { criarRoteador } from '@/roteador';
 import { abrir, cartasProntas, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
-import { ENQUETE_OFICIAL, ENQUETE_PENDENTE, ENQUETE_VOTADA } from './apoio-enquete';
+import { ENQUETE_OFICIAL, ENQUETE_OFICIAL_QUE_VOTOU, ENQUETE_PENDENTE, ENQUETE_VOTADA } from './apoio-enquete';
 
 // 6.122, Tarefa 6: a carta da enquete no mosaico da tela inicial. Nomes fictícios.
 const EU = { ...EU_EXEMPLO, unidade: { id: 'u-1sb', sigla: '1ª SB' }, soConsulta: false } as unknown as Eu;
@@ -131,5 +131,69 @@ describe('a ordem das cartas com a enquete', () => {
     expect(resumo('votado')).toEqual([['enquete', 'normal'], ['escalas', 'grande'], ['peculio', 'largo'], ['estrutura', 'largo']]);
     expect(resumo('oficial')).toEqual([['enquete', 'largo'], ['escalas', 'grande'], ['peculio', 'largo'], ['estrutura', 'largo']]);
     expect(cartasDaInicial(EU, true, {}, 'pendente').map((c) => c.modulo)).not.toContain('enquete');
+  });
+});
+
+// 6.126 (item 145, escolha 2A do mockup docs/telas/refatoracao/enquete/oficial.html): na volta, a carta larga "Acompanhe a votação" do oficial que acaba de votar enche a barra da participação do zero
+// até o número de agora e acende o ícone da enquete (no lugar do brasão que acende no QBMG). Menos movimento: a carta já aparece no estado final.
+describe('a carta do acompanhamento que acaba de chegar (6.126)', () => {
+  /** A tela inicial com a enquete pendente; o voto chega depois, como a resposta que a tela de votar grava no cache. */
+  async function abrirEVotar(depois: MinhaEnquete, antes: MinhaEnquete = ENQUETE_PENDENTE) {
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/enquetes/minha': { status: 200, corpo: antes } });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<RouterProvider router={criarRoteador(queryClient, createMemoryHistory({ initialEntries: ['/'] }))} />);
+    await cartasProntas();
+    expect(await carta()).toHaveClass('pendente');
+    act(() => {
+      queryClient.setQueryData(['enquete', 'minha'], depois);
+    });
+  }
+  /** a largura da barra, em %, como o jsdom a guarda (arredondada) */
+  const largura = (el: HTMLElement) => parseFloat(el.querySelector<HTMLElement>('.enq-barra i')!.style.width);
+
+  it('o oficial que acaba de votar: a carta vira larga, enche a barra do zero até a participação de agora e acende o ícone (of-recem)', async () => {
+    await abrirEVotar(ENQUETE_OFICIAL_QUE_VOTOU);
+    await waitFor(async () => expect(await carta()).toHaveClass('oficial', 'of-recem'));
+    const link = await carta();
+    expect(tamanho(link.closest('li')!)).toBe('largo');
+    expect(link).toHaveAttribute('href', '/destaques/acompanhamento');
+    // a barra termina na participação de agora (215 de 312); a animação a faz crescer do zero
+    expect(largura(link)).toBeCloseTo((215 / 312) * 100, 2);
+    // o ícone da enquete é o que acende; o brasão é do QBMG
+    expect(link.querySelector('.ic')).not.toBeNull();
+    expect(link.querySelector('img.br')).toBeNull();
+    // e o "recem" do brasão do QBMG não se mistura
+    expect(link).not.toHaveClass('recem');
+  });
+
+  it('o QBMG continua como hoje: votado, com o brasão aceso (recem) e sem of-recem', async () => {
+    await abrirEVotar(ENQUETE_VOTADA);
+    await waitFor(async () => expect(await carta()).toHaveClass('votado', 'recem'));
+    expect(await carta()).not.toHaveClass('of-recem');
+  });
+
+  // Review Focus 3: a enquete encerra com o oficial ainda pendente
+  it('Review Focus 3: a enquete que encerra com o oficial "pendente" vira a carta do oficial sem a animação de "acabou de votar"', async () => {
+    await abrirEVotar({ ...ENQUETE_OFICIAL, enquete: { ...ENQUETE_OFICIAL.enquete, aberta: false, encerrada: true } });
+    await waitFor(async () => expect(await carta()).toHaveClass('oficial'));
+    expect(await carta()).not.toHaveClass('of-recem');
+    expect(await carta()).not.toHaveClass('recem');
+    expect(await carta()).toHaveTextContent('Veja o resultado');
+  });
+
+  // Review Focus 2: o oficial com a opção desligada nunca foi pendente
+  it('Review Focus 2: o oficial com a opção desligada vê a carta larga desde o começo, sem acender nada', async () => {
+    await abrirInicial(ENQUETE_OFICIAL);
+    const link = await carta();
+    expect(link).toHaveClass('oficial');
+    expect(link).not.toHaveClass('of-recem');
+    expect(largura(link)).toBeCloseTo((214 / 312) * 100, 2);
+  });
+
+  it('com menos movimento, a carta do oficial aparece já no estado final: nada anima (sem of-recem)', async () => {
+    menosMovimento();
+    await abrirEVotar(ENQUETE_OFICIAL_QUE_VOTOU);
+    await waitFor(async () => expect(await carta()).toHaveClass('oficial'));
+    expect(await carta()).not.toHaveClass('of-recem');
   });
 });
