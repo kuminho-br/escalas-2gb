@@ -7,20 +7,21 @@ const COMUM = { ...EU_EXEMPLO, papeis: [] };
 const trilho = async () => within(await screen.findByRole('navigation', { name: 'Navegação principal' }));
 
 describe('o Pecúlio e a Consulta de militares (6.26)', () => {
-  it('o atalho se chama "Pecúlio Geral", sem "do 2º GB"', async () => {
+  it('o atalho se chama "Pecúlio Digital", sem "do 2º GB", e é um só (6.113)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/');
     // 6.42: o cartão virou um atalho (link) na tela inicial
-    const atalho = await screen.findByRole('link', { name: /^Pecúlio Geral/ });
-    expect(atalho.querySelector('b')).toHaveTextContent(/^Pecúlio Geral$/);
+    const atalho = await screen.findByRole('link', { name: /^Pecúlio Digital/ });
+    expect(atalho.querySelector('b')).toHaveTextContent(/^Pecúlio Digital$/);
     expect(screen.queryByText(/Pecúlio do 2º GB/)).toBeNull();
+    expect(screen.getAllByRole('link', { name: /Pecúlio/ })).toHaveLength(1);
   });
 
   it('quem não tem nível de acesso entra direto na pesquisa e vê só ela no trilho (e o endereço antigo /consulta leva a ela)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/consulta': { status: 200, corpo: [] } });
     const router = abrir('/consulta');
     const menu = await trilho();
-    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio Digital']);
+    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio Geral']);
     await waitFor(() => expect(router.state.location.pathname).toBe('/peculio/pesquisar'));
   });
 
@@ -45,7 +46,7 @@ describe('o Pecúlio e a Consulta de militares (6.26)', () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/consulta': { status: 200, corpo: [] } });
     abrir('/consulta');
     const menu = await trilho();
-    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Digital', 'Aniversários']);
-    await waitFor(() => expect(menu.getByRole('link', { name: 'Pecúlio Digital' })).toHaveAttribute('aria-current', 'page'));
+    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários']);
+    await waitFor(() => expect(menu.getByRole('link', { name: 'Pecúlio Geral' })).toHaveAttribute('aria-current', 'page'));
   });
 });

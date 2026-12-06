@@ -126,31 +126,34 @@ describe('Meu voluntariado (7.2)', () => {
     expect(screen.getByText('Essa área é de outro nível de acesso.')).toBeInTheDocument();
   });
 
-  it('o trilho do módulo tem "Meu voluntariado"', async () => {
+  it('é uma carta própria, sem o trilho da Visualização (6.113)', async () => {
     api();
     abrir('/meu-voluntariado');
     await screen.findByRole('heading', { name: 'Meu voluntariado' });
-    expect(within(screen.getByRole('navigation', { name: 'Navegação principal' })).getByRole('link', { name: 'Meu voluntariado' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Navegação principal' })).toBeNull();
   });
 });
 
-describe('o atalho da Visualização na tela inicial (7.2)', () => {
-  it('é um link para Minha escala (7.5), e a situação avisa quando há coleta aberta', async () => {
+describe('as cartas da Visualização e do Meu voluntariado na tela inicial (7.2, 6.113)', () => {
+  it('a Visualização é um link para Minha escala (7.5) e não fala mais do voluntariado; a carta Meu voluntariado avisa quando há coleta aberta', async () => {
     api();
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
     const atalho = screen.getByText('Visualização de escalas').closest('a')!;
     expect(atalho).toHaveAttribute('href', '/minha-escala');
-    expect(within(atalho).getByText(/^O voluntariado de .+ está aberto$/)).toBeInTheDocument();
+    expect(within(atalho).getByText('Sua escala e as da corporação')).toBeInTheDocument();
+    const carta = screen.getByText('Meu voluntariado').closest('a')!;
+    expect(carta).toHaveAttribute('href', '/meu-voluntariado');
+    expect(within(carta).getByText(/^O voluntariado de .+ está aberto$/)).toBeInTheDocument();
   });
 
-  it('sem coleta aberta, a situação é "Sua escala e o seu voluntariado"', async () => {
+  it('sem coleta aberta, a carta diz o que fazer', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: { ...COMUM, coletasAbertas: [] } } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
-    const atalho = screen.getByText('Visualização de escalas').closest('a')!;
-    expect(within(atalho).getByText('Sua escala e o seu voluntariado')).toBeInTheDocument();
+    const carta = screen.getByText('Meu voluntariado').closest('a')!;
+    expect(within(carta).getByText('Marque os dias em que pode trabalhar')).toBeInTheDocument();
   });
 });

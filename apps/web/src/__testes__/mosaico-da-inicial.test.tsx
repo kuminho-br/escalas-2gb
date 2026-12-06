@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EuDaApi } from '@/api/eu';
+import type { Eu, EuDaApi } from '@/api/eu';
 import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
+import { cartasDaInicial } from '@/lib/cartas-da-inicial';
 import { tituloDaAba } from '@/lib/titulo-da-aba';
 import { abrir, EU_EXEMPLO, simularApi, SO_ESCALAS, cartasProntas } from './apoio';
 
@@ -29,7 +30,7 @@ afterEach(() => {
 describe('o mosaico dos módulos (6.102.1)', () => {
   it('o escalante vê as cartas da função primeiro, a primeira grande e as duas seguintes largas', async () => {
     const { itens, nomes } = await cartas();
-    expect(nomes).toEqual(['Confecção de escalas', 'Pecúlio Geral', 'Árvore hierárquica', 'Visualização de escalas', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
+    expect(nomes).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Configurações', 'Laboratório']);
     expect(itens.map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal']);
     expect(itens[0]).toHaveClass('col-span-2', 'row-span-2');
     // a grade: 2 colunas, 3 a partir de md e 4 a partir de lg, sem buracos
@@ -37,23 +38,54 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(lista).toHaveClass('grid-cols-2', 'md:grid-cols-3', 'lg:grid-cols-4', 'grid-flow-row-dense', 'auto-rows-[104px]', 'md:auto-rows-[132px]');
   });
 
-  it('o militar sem nível de acesso não vê Pecúlio Geral nem Árvore hierárquica e vê Pecúlio Digital', async () => {
+  it('o militar sem nível de acesso não vê a Árvore hierárquica e vê o Pecúlio Digital e o Meu voluntariado', async () => {
     const { nomes, itens } = await cartas(COMUM);
-    expect(nomes).toEqual(['Visualização de escalas', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
+    expect(nomes).toEqual(['Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
     expect(tamanho(itens[0]!)).toBe('grande');
   });
 
-  it('quem cuida do Pecúlio vê as duas cartas do Pecúlio, e quem só cuida das Escalas vê só o Pecúlio Digital', async () => {
-    const { nav } = await cartas();
-    expect(within(nav).getByRole('link', { name: /Pecúlio Geral/ })).toHaveAttribute('href', '/peculio');
-    expect(within(nav).getByRole('link', { name: /Pecúlio Geral/ })).toHaveTextContent('Contatos e cadastros');
-    expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveTextContent('Contatos e dados dos militares');
+  it('um só Pecúlio: quem cuida dele entra pelo Pecúlio da unidade, com "Sua função" (6.113)', async () => {
+    const { nav, itens } = await cartas();
+    const carta = within(nav).getByRole('link', { name: /Pecúlio/ });
+    expect(carta).toHaveAttribute('href', '/peculio');
+    expect(carta).toHaveTextContent('Pecúlio Digital');
+    expect(carta).toHaveTextContent('Contatos e dados dos militares');
+    expect(itens.find((li) => li.contains(carta))).toHaveTextContent('Sua função');
   });
 
-  it('quem só cuida das Escalas não vê o Pecúlio Geral', async () => {
-    const { nomes } = await cartas(SO_ESCALAS);
-    expect(nomes).not.toContain('Pecúlio Geral');
-    expect(nomes).toContain('Pecúlio Digital');
+  it('quem não cuida do Pecúlio entra direto no Pecúlio Geral, sem a marca', async () => {
+    const { nav } = await cartas(SO_ESCALAS);
+    const carta = within(nav).getByRole('link', { name: /Pecúlio/ });
+    expect(carta).toHaveAttribute('href', '/peculio/pesquisar');
+    expect(carta).not.toHaveTextContent('Sua função');
+    await userEvent.click(carta);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' })).toBeInTheDocument();
+  });
+
+  it('Meu voluntariado é carta própria de todo militar, com a coleta aberta ou o que fazer', async () => {
+    const aberta = await cartas({ ...EU_EXEMPLO, coletasAbertas: ['2026-12'] });
+    const carta = within(aberta.nav).getByRole('link', { name: /Meu voluntariado/ });
+    expect(carta).toHaveAttribute('href', '/meu-voluntariado');
+    expect(carta).toHaveTextContent('O voluntariado de dezembro está aberto');
+    expect(within(aberta.nav).getByRole('link', { name: /Visualização de escalas/ })).toHaveTextContent('Sua escala e as da corporação');
+    cleanup();
+    const fechada = await cartas();
+    expect(within(fechada.nav).getByRole('link', { name: /Meu voluntariado/ })).toHaveTextContent('Marque os dias em que pode trabalhar');
+  });
+
+  it('a conta sem militar (o administrador de instalação) não tem a carta Meu voluntariado, e o resto continua', () => {
+    const sem = { ...EU_EXEMPLO, militar: null, unidade: EU_EXEMPLO.unidades[0]!, soConsulta: false } as unknown as Eu;
+    const ids = cartasDaInicial(sem, false).map((c) => (typeof c.modulo === 'string' ? c.modulo : c.modulo.id));
+    expect(ids).not.toContain('meu-voluntariado');
+    expect(ids).toContain('peculio');
+    expect(cartasDaInicial({ ...sem, militar: EU_EXEMPLO.militar } as Eu, false).map((c) => (typeof c.modulo === 'string' ? c.modulo : c.modulo.id))).toContain('meu-voluntariado');
+  });
+
+  it('com os acessos somados, a carta do Pecúlio cresce, e nenhuma carta some', async () => {
+    const { nomes, itens } = await cartas(EU_EXEMPLO, { 'GET /api/eu/acessos': { status: 200, corpo: { acessos: { peculio: 12 } } } });
+    expect(nomes[0]).toBe('Pecúlio Digital');
+    expect(tamanho(itens[0]!)).toBe('grande');
+    expect([...nomes].sort()).toEqual([...['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Configurações', 'Laboratório']].sort());
   });
 
   it('o Laboratório é a última carta, e os Retornos são só do administrador', async () => {
@@ -72,7 +104,7 @@ describe('o mosaico dos módulos (6.102.1)', () => {
 
   it('"Sua função" só nas cartas da função', async () => {
     const { itens, nomes } = await cartas();
-    expect(itens.filter((li) => within(li).queryByText('Sua função')).map((li) => li.querySelector('b')!.textContent)).toEqual(['Confecção de escalas', 'Pecúlio Geral', 'Árvore hierárquica']);
+    expect(itens.filter((li) => within(li).queryByText('Sua função')).map((li) => li.querySelector('b')!.textContent)).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica']);
     expect(nomes).toHaveLength(8);
   });
 
@@ -86,7 +118,7 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(anel.className).toMatch(/bg-limao/);
     expect(anel.className).toMatch(/group-focus-visible:block/);
     // as três com foto do quartel
-    for (const nome of [/Confecção de escalas/, /Pecúlio Geral/]) expect(within(nav).getByRole('link', { name: nome }).querySelector('img')).toHaveAttribute('src', '/quartel.jpg');
+    for (const nome of [/Confecção de escalas/, /Pecúlio Digital/]) expect(within(nav).getByRole('link', { name: nome }).querySelector('img')).toHaveAttribute('src', '/quartel.jpg');
     expect(carta.querySelector('img')).toBeNull();
   });
 
@@ -95,18 +127,10 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(within(nav).getByText('Visualização de escalas').className.split(' ')).toEqual(expect.arrayContaining(['text-nome', 'leading-5']));
   });
 
-  it('Pecúlio Digital leva a /peculio/pesquisar', async () => {
-    const { nav } = await cartas();
-    const carta = within(nav).getByRole('link', { name: /Pecúlio Digital/ });
-    expect(carta).toHaveAttribute('href', '/peculio/pesquisar');
-    await userEvent.click(carta);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' })).toBeInTheDocument();
-  });
-
-  it('a aba e o título dizem "Árvore hierárquica" e "Pecúlio Digital"', async () => {
+  it('a aba e o título dizem "Árvore hierárquica" e "Pecúlio Geral"', async () => {
     expect(tituloDaAba('/estrutura')).toMatch(/^Árvore hierárquica · /);
-    expect(tituloDaAba('/peculio/pesquisar')).toMatch(/^Pecúlio Digital · /);
-    expect(tituloDaAba('/consulta')).toMatch(/^Pecúlio Digital · /);
+    expect(tituloDaAba('/peculio/pesquisar')).toMatch(/^Pecúlio Geral · /);
+    expect(tituloDaAba('/consulta')).toMatch(/^Pecúlio Geral · /);
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/estrutura');
     expect(await screen.findByRole('heading', { level: 1, name: 'Árvore hierárquica' })).toBeInTheDocument();

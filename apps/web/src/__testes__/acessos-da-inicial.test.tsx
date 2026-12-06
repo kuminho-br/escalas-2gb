@@ -9,7 +9,7 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi, trava } from './apoio';
 // 6.102.2, Tarefa 2: contar as entradas em cada carta e ordenar o mosaico pelo uso. Nomes fictícios.
 const GET = 'GET /api/eu/acessos';
 const POST = 'POST /api/eu/acessos';
-const PADRAO = ['Confecção de escalas', 'Pecúlio Geral', 'Árvore hierárquica', 'Visualização de escalas', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório'];
+const PADRAO = ['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Configurações', 'Laboratório'];
 const ADMINISTRADOR: EuDaApi = { ...EU_EXEMPLO, papeis: [{ papel: 'administrador', unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 
 type Rotas = Parameters<typeof simularApi>[0];
@@ -39,9 +39,10 @@ afterEach(() => {
 });
 
 describe('a carta de um endereço (6.102.2)', () => {
-  it('o Pecúlio Digital é separado do Pecúlio Geral', () => {
-    for (const caminho of ['/peculio/pesquisar', '/consulta', '/consulta/abc', '/Peculio/Pesquisar']) expect(cartaDoEndereco(caminho, {}), caminho).toBe('peculio-digital');
-    expect(cartaDoEndereco('/peculio/militar/1', { de: 'pesquisa' })).toBe('peculio-digital');
+  it('um só Pecúlio: a pesquisa, a consulta e a ficha aberta por elas contam na carta dele (6.113)', () => {
+    for (const caminho of ['/peculio/pesquisar', '/consulta', '/consulta/abc', '/Peculio/Pesquisar']) expect(cartaDoEndereco(caminho, {}), caminho).toBe('peculio');
+    expect(cartaDoEndereco('/peculio/militar/1', { de: 'pesquisa' })).toBe('peculio');
+    expect(cartaDoEndereco('/meu-voluntariado', {})).toBe('meu-voluntariado');
     expect(cartaDoEndereco('/peculio', {})).toBe('peculio');
     expect(cartaDoEndereco('/peculio/militar/1', {})).toBe('peculio');
     expect(cartaDoEndereco('/peculio/aniversarios', {})).toBe('peculio');
@@ -68,11 +69,11 @@ describe('contar as entradas (6.102.2)', () => {
     const { fetchFalso, router } = montar({}, '/minha-ficha', { ...EU_EXEMPLO, papeis: [] });
     await waitFor(() => expect(enviadas(fetchFalso)).toEqual(['minha-ficha']));
     await router.navigate({ to: '/peculio/pesquisar' });
-    await waitFor(() => expect(enviadas(fetchFalso)).toEqual(['minha-ficha', 'peculio-digital']));
+    await waitFor(() => expect(enviadas(fetchFalso)).toEqual(['minha-ficha', 'peculio']));
     // o militar sem nível de acesso não vê a Árvore hierárquica: volta ao início, e nada é contado
     await router.navigate({ to: '/estrutura' });
     await cartasNaTela();
-    expect(enviadas(fetchFalso)).toEqual(['minha-ficha', 'peculio-digital']);
+    expect(enviadas(fetchFalso)).toEqual(['minha-ficha', 'peculio']);
   });
 
   it('o registro que falha não atrapalha nem é repetido', async () => {
@@ -97,12 +98,12 @@ describe('contar as entradas (6.102.2)', () => {
 describe('a ordem pelo uso (6.102.2)', () => {
   it('a carta mais usada fica grande e as duas seguintes largas', async () => {
     montar({ 'minha-ficha': 9, visualizacao: 4, configuracoes: 4 });
-    expect(await cartasNaTela()).toEqual(['Minha ficha', 'Visualização de escalas', 'Configurações', 'Confecção de escalas', 'Pecúlio Geral', 'Árvore hierárquica', 'Pecúlio Digital', 'Laboratório']);
+    expect(await cartasNaTela()).toEqual(['Minha ficha', 'Visualização de escalas', 'Configurações', 'Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Meu voluntariado', 'Laboratório']);
     expect(within(mosaico()).getAllByRole('listitem').map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal']);
   });
 
   it('o Laboratório continua no fim, depois dos Retornos', async () => {
-    montar({ configuracoes: 99, escalas: 1, 'peculio-digital': 2 }, '/', ADMINISTRADOR);
+    montar({ configuracoes: 99, escalas: 1, peculio: 2 }, '/', ADMINISTRADOR);
     const lista = await cartasNaTela();
     expect(lista.slice(0, 3)).toEqual(['Configurações', 'Pecúlio Digital', 'Confecção de escalas']);
     expect(lista.slice(-2)).toEqual(['Retornos do Laboratório', 'Laboratório']);

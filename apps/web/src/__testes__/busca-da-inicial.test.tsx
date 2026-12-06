@@ -59,10 +59,10 @@ describe('a busca da tela inicial (6.102.1)', () => {
     expect(new URL(url, 'http://localhost').searchParams.get('texto')).toBe('falca');
   });
 
-  it('mostra até 5 militares e "Ver todos no Pecúlio Digital"', async () => {
+  it('mostra até 5 militares e "Ver todos no Pecúlio Geral"', async () => {
     const { caixa } = await abrirBusca(comMilitares(7));
     await userEvent.type(caixa, 'falca');
-    const todos = await screen.findByRole('option', { name: 'Ver todos no Pecúlio Digital' });
+    const todos = await screen.findByRole('option', { name: 'Ver todos no Pecúlio Geral' });
     expect(todos).toHaveAttribute('href', '/peculio/pesquisar?texto=falca');
     const opcoes = within(grupo('Militares')!).getAllByRole('option');
     expect(opcoes).toHaveLength(6);
@@ -78,7 +78,7 @@ describe('a busca da tela inicial (6.102.1)', () => {
     const { caixa } = await abrirBusca(comMilitares(0));
     await userEvent.type(caixa, 'zzz');
     expect(await screen.findByText('Nenhum militar com esse nome.')).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Ver todos no Pecúlio Digital' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Ver todos no Pecúlio Geral' })).toBeNull();
   });
 
   it('mostra a frase do 429', async () => {

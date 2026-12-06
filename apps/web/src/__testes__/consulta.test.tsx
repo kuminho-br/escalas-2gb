@@ -39,7 +39,7 @@ describe('a consulta de militares', () => {
   it('o militar comum abre a consulta; antes de buscar, a tela orienta e nada é pedido', async () => {
     const f = api();
     abrir('/peculio/pesquisar');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' })).toBeInTheDocument();
     expect(screen.getByText(/Busque pela matrícula ou pelo nome de guerra/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buscar' })).toBeInTheDocument();
     await waitFor(() => expect(chamadasA(f, 'GET /api/consulta/unidades')).toBe(1));
@@ -162,7 +162,7 @@ describe('a consulta de militares', () => {
   it('um endereço com texto curto e sem unidade não pede nada', async () => {
     const f = api();
     abrir('/peculio/pesquisar?texto=ab');
-    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' });
+    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' });
     expect(screen.getByText(/Busque pela matrícula/)).toBeInTheDocument();
     expect(pedidos(f)).toHaveLength(0);
   });
