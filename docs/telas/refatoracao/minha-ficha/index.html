@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minha ficha: consultar, pedir e decidir</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="minha-ficha.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Minha ficha: consultar, pedir e decidir</h1>
+  <p>A ficha do militar abre para consulta, e a edição vira um passo à parte. O pedido mostra em que pé está cada campo. A fila de quem cuida do Pecúlio ganha o "Em análise", e o militar pode baixar a ficha em PDF. Para cada ponto em aberto há mais de uma alternativa: escolha no alto e veja na tela.</p>
+  <p class="menor">Prancha 1, de 06/12/2026, item 146 do pool da VALIDAÇÃO (retorno da 6.116). A réplica parte do código de hoje (Minha ficha, Editores, PedidoDaMinhaFicha e PedidoNaFila) e das regras do pedido. Nomes, matrículas, CPF e endereços são fictícios. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A ficha</a><a href="#editar">1. Consultar e editar</a><a href="#organizar">2. Organização</a><a href="#estados">3. Estados do pedido</a><a href="#fila">4. A fila do Pecúlio</a><a href="#pdf">5. PDF</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a></nav>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>A ficha, com as suas escolhas</h2>
+    <p>A tela abre com a minha recomendação. "Exemplo do pedido" mostra a mesma ficha em quatro momentos: sem pedido, com o pedido aguardando, com parte dele em análise e parte aprovada, e já analisado, com um campo recusado. Tudo responde: edite, peça, cancele e veja o pedido somar.</p>
+    <p class="nota">Na unidade do exemplo, Dados pessoais não foi liberado para pedido. Por isso essa seção aparece só para consulta.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas></div>
+  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <div data-ficha></div>
+</section>
+
+<section class="bloco largo" id="editar">
+  <div class="regra">
+    <h2>1. Consultar e editar</h2>
+    <p><b>Hoje</b> as seções liberadas abrem como formulário, com os campos já editáveis e o "Pedir atualização" no pé de cada uma. Quem só quer consultar vê caixas de texto e não sabe se mexeu em algo.</p>
+  </div>
+  <div class="mf-alts">
+    <div class="mf-alt"><h3>A. Editar em cada seção</h3><p>A sua proposta. A ficha abre só para leitura. "Editar" libera só aquela seção, com "Pedir atualização" e "Cancelar". Enquanto uma seção está aberta, o "Editar" das outras fica apagado. O pedido só sai quando algo mudou.</p><span class="mf-muda">Muda o comportamento: a ficha abre para consulta</span><button type="button" class="botao discreto" data-ver="p1:A">Ver na tela</button></div>
+    <div class="mf-alt"><h3>B. A ficha inteira</h3><p>Um "Pedir atualização" no alto abre todas as seções liberadas de uma vez. Uma barra presa embaixo conta as mudanças. "Revisar e pedir" mostra o antes e o depois de cada campo e só então envia. Combina com a regra de um pedido por vez.</p><span class="mf-muda">Muda o comportamento: a ficha abre para consulta</span><button type="button" class="botao discreto" data-ver="p1:B">Ver na tela</button></div>
+    <div class="mf-alt"><h3>C. Campo a campo</h3><p>Cada campo liberado tem um "Mudar". O valor novo entra num pedido em preparo, que a barra de baixo conta. "Pedir atualização" envia todos juntos. É a edição mais pontual, mas a ficha fica cheia de botões.</p><span class="mf-muda">Muda o comportamento: a ficha abre para consulta</span><button type="button" class="botao discreto" data-ver="p1:C">Ver na tela</button></div>
+  </div>
+  <div class="regra">
+    <p><b>Quando já há um pedido aguardando</b> (nas três): o pedido novo se soma ao que aguarda, porque cada militar tem um pedido só. Antes de enviar, a seção avisa: "Você já tem um pedido aguardando, com 3 campos. O que mudar aqui entra nesse pedido." Um campo que já estava no pedido fica com o valor novo. Se ele estava em análise, quem analisa recebe "O militar mudou o pedido. Confira o valor novo e decida de novo.", como hoje. O limite de 20 campos continua.</p>
+    <p class="nota">Para ver: em "Exemplo do pedido", escolha "Em andamento" e edite o Contato.</p>
+  </div>
+</section>
+
+<section class="bloco largo" id="organizar">
+  <div class="regra">
+    <h2>2. Organização</h2>
+    <p><b>Hoje</b> são sete seções em sequência: Identificação, Contato, Dados pessoais (com Endereço), Comportamento, Situação de hoje, Motorista e voluntariado e Senha. O que pode ser pedido e o que vem do Pecúlio ficam misturados, inclusive dentro da Identificação.</p>
+    <p>Nas duas propostas, um cabeçalho diz quem é o militar e a situação dele em uma olhada: posto, nome de guerra, nome completo, matrícula, lotação, jornada e equipe, situação e comportamento. Posto, função, abono, comportamento, lotação, equipe, jornada, quadro, situação e voluntariado PJES vão para uma seção só, "Situação funcional", sempre para consulta, com a origem dita no alto. As quatro seções que podem ser pedidas ficam só com os campos pedíveis.</p>
+  </div>
+  <div class="mf-alts">
+    <div class="mf-alt"><h3>A. Uma coluna</h3><p>As quatro seções que podem ser pedidas vêm primeiro; depois a Situação funcional e a Senha. É a leitura mais simples e já é a do celular.</p><button type="button" class="botao discreto" data-ver="p2:A">Ver na tela</button></div>
+    <div class="mf-alt"><h3>B. Duas colunas</h3><p>À esquerda, "O que você pode pedir". À direita, "Só consulta": a Situação funcional e a Senha, paradas na rolagem. No celular vira uma coluna, com a Situação funcional primeiro.</p><button type="button" class="botao discreto" data-ver="p2:B">Ver na tela</button></div>
+  </div>
+  <p class="regra nota">A Senha fica como seção curta, só com "Trocar senha", que abre o formulário de hoje. No "B" do PDF, ela também aparece no menu "Mais".</p>
+</section>
+
+<section class="bloco largo" id="estados">
+  <div class="regra">
+    <h2>3. Os estados do pedido, para o militar</h2>
+    <p><b>Hoje</b> o valor pedido aparece no lugar do registrado, com a ajuda "Pedido aguardando análise.", e o resultado vem numa lista no alto da ficha. Isso continua: o valor pedido fica no lugar. O que muda é deixar claro, em cada campo, qual valor vale.</p>
+    <p>Cada estado tem um selo próprio. Aguardando é âmbar. Aprovado é verde e recusado é vermelho, os dois cheios: são decisões. Em análise é azul e só com contorno, porque está andando e ainda não decidiu nada. No alto da ficha, um aviso resume o pedido, e cada campo dele é um atalho para o lugar do campo.</p>
+  </div>
+  <div class="mf-pertos" data-galeria></div>
+  <div class="regra">
+    <p><b>A. No lugar, com o que vale:</b> o valor pedido fica no lugar, com o selo ao lado, e uma linha embaixo diz o que vale até a análise. Na recusa, o valor registrado volta, e a linha diz o que foi pedido e o motivo.</p>
+    <p><b>B. Registrado e pedido:</b> os dois valores lado a lado, o registrado primeiro. Fica claro, mas o pedido deixa de ocupar o lugar sozinho, como você pediu que continuasse.</p>
+    <p><b>C. No lugar, detalhes ao tocar:</b> o valor e o selo; o que vale, as datas e o motivo abrem ao tocar no selo. É a mais limpa, mas o motivo da recusa fica escondido até o militar tocar.</p>
+  </div>
+  <div class="regra">
+    <h3 class="mf-h3">O que o militar vê do "Em análise" (ponto c)</h3>
+    <p><b>A. Só "Em análise desde 04/12"</b>, sem o nome: o militar sabe que alguém pegou o pedido e desde quando. <b>B. "Em análise por 2º Sgt QUIRINO desde 04/12"</b>: ele sabe a quem perguntar, mas o nome expõe quem analisa a quem foi analisado. Troque no alto, em "3. O militar vê".</p>
+  </div>
+  <div class="regra">
+    <h3 class="mf-h3">Até quando o aprovado e o recusado ficam marcados (ponto d)</h3>
+    <p>No exemplo, o telefone foi aprovado e a CNH recusada. A tabela mostra o que a ficha marca em cada visita. Em todas, a tela inicial avisa "ficha analisada" até ele abrir a ficha, como hoje.</p>
+  </div>
+  <div data-marcas></div>
+  <p class="regra nota">Recomendo a C: o aprovado já vale, então basta ser visto uma vez. O recusado fica até o próximo pedido, porque o motivo diz o que fazer para pedir de novo (no exemplo, entregar a cópia da CNH).</p>
+</section>
+
+<section class="bloco largo" id="fila">
+  <div class="regra">
+    <h2>4. A fila de quem cuida do Pecúlio</h2>
+    <p><b>Hoje</b> cada pedido é um cartão com os campos em sequência, cada um com o valor atual, o pedido e os botões "Aprovar" e "Recusar".</p>
+    <p><b>Como você decidiu:</b> cada campo pedido é um item. Os itens se agrupam por militar e, dentro dele, por seção. A pessoa vê o pedido inteiro, mas aprova, recusa ou analisa campo a campo. Com isso, o ponto (a) está respondido: o "Em análise" é de cada campo. Um atalho, "Analisar os que aguardam", põe em análise de uma vez todos os campos que aguardam daquele militar.</p>
+    <p>O "Em análise" registra quem e desde quando: "Em análise por 2º Sgt QUIRINO desde 04/12". Todos do setor veem. É só acompanhamento: depois, a pessoa aprova ou recusa. Quem analisa pode "Largar a análise", e o campo volta a aguardar. Os filtros no alto separam o que aguarda, o que está em análise por mim e o que o militar mudou depois de pedir.</p>
+    <p><span class="mf-muda">Muda o comportamento</span> O "Em análise" é um estado novo do campo, com quem e desde quando. Os filtros e o "Assumir a análise" também são novos.</p>
+  </div>
+  <div class="mf-alts">
+    <div class="mf-alt"><h3>4b. A. Não trava</h3><p>A recomendação da VALIDAÇÃO e a minha. Quem vê "Em análise por 2º Sgt QUIRINO" ainda pode aprovar ou recusar, e pode "Assumir a análise". Nada para se quem analisa faltar.</p></div>
+    <div class="mf-alt"><h3>4b. B. Trava</h3><p>Só quem analisa decide. Os outros veem "Só 2º Sgt QUIRINO decide enquanto analisa." e um "Assumir a análise", que pede confirmação e avisa quem analisava. Evita duas pessoas no mesmo campo, mas o campo para se quem analisa sair de férias.</p></div>
+  </div>
+  <p class="regra nota">Troque "Você é" para ver a fila de um e do outro. A CNH do 3º Sgt ALENCAR está em análise pelo Cb SOUZA, e o e-mail do Cb FALCÃO foi mudado pelo militar depois de pedir. Habilitações tem as duas respostas do item 144: se as Escalas decidirem a CNH, ela aparece aqui só para consulta.</p>
+  <div class="mf-escolhas" data-fila-escolhas></div>
+  <div data-fila></div>
+</section>
+
+<section class="bloco largo" id="pdf">
+  <div class="regra">
+    <h2>5. Exportar ficha em PDF</h2>
+    <p>O próprio militar gera e baixa o arquivo. É uma folha A4 com cara de documento: os brasões e o nome da corporação no alto, "Ficha do militar" com posto, nome e matrícula, os blocos em tabela e, no pé, quem emitiu, quando e de onde. Não é uma foto da tela: sem botões, sem selos, sem cores de estado.</p>
+    <p><b>O que entra (ponto e):</b> o mesmo que a Minha ficha mostra, com os valores registrados. Ficam de fora a senha e os pedidos: o que aguarda análise não entra, e o pé da folha diz isso. <b>Onde fica o botão:</b> A, "Exportar PDF" no alto da ficha, à vista; ou B, no menu "Mais", ao lado do "Trocar senha". Troque no alto, em "5. Botão do PDF".</p>
+    <span class="mf-muda">Muda o comportamento: ação nova</span>
+  </div>
+  <div data-pdf-folha></div>
+</section>
+
+<section class="bloco largo" id="muda">
+  <div class="regra">
+    <h2>O que muda no comportamento</h2>
+    <ul class="mf-lista">
+      <li>A ficha abre para consulta. A edição é um passo à parte, com "Cancelar", que volta sem pedir nada.</li>
+      <li>O pedido feito com outro já aguardando se soma a ele. O aviso diz isso antes do envio.</li>
+      <li>Os campos do Pecúlio saem das seções pedíveis e vão para a Situação funcional, sempre para consulta.</li>
+      <li>O campo mostra o estado com um selo e diz o que vale até a análise. As marcas de aprovado e recusado ficam pelo tempo que você escolher (ponto d).</li>
+      <li>A fila tem o "Em análise", por campo, com quem e desde quando, e o "Largar" e o "Assumir" a análise; filtros; e o agrupamento por militar e por seção.</li>
+      <li>"Exportar ficha em PDF" é uma ação nova do próprio militar.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco largo" id="recomendo">
+  <div class="regra">
+    <h2>Minha recomendação</h2>
+  </div>
+  <div class="mf-recomendo">
+    <ol>
+      <li><b>Consultar e editar: A</b>, a sua proposta. O "Editar" está onde o dado está, e o "Cancelar" deixa claro que nada foi pedido.</li>
+      <li><b>Organização: B</b>, duas colunas. Separa o que pode ser pedido do que é só consulta sem precisar ler os avisos. No celular, a Situação funcional vem primeiro.</li>
+      <li><b>Valor pedido: A</b>, no lugar, com o que vale embaixo. É o comportamento de hoje, com a dúvida resolvida em uma linha. <b>O militar vê: A</b>, "Em análise desde", sem o nome. <b>Marcas: C</b>, o aprovado até ver e o recusado até o próximo pedido.</li>
+      <li><b>Fila: A, não trava</b>, com "Assumir" e "Largar" a análise.</li>
+      <li><b>PDF: o mesmo da ficha, sem a senha nem os pedidos</b>, com o botão no alto (A).</li>
+    </ol>
+    <p class="nota">Depois que você escolher, eu registro as escolhas nesta página e aviso a VALIDAÇÃO, que leva o item à PLANEJAMENTO.</p>
+  </div>
+</section>
+
+</div>
+<div class="mf-recado" data-aviso role="status" hidden></div>
+<script src="minha-ficha.js"></script>
+</body>
+</html>
