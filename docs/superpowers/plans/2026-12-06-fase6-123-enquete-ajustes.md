@@ -110,9 +110,9 @@
 2. **A marca da exclusão não vaza para outra transação.** O `set_config(..., true)` vale só para a transação. Logo depois da exclusão, um DELETE direto de voto de outra enquete real continua recusado. O teste fica na Task 1.
 3. **O oficial com a opção ligada e já votado não vota de novo.** Ele recebe "Você já votou." (409), e o acompanhamento abre para ele. O teste fica na Task 2.
 4. **O oficial com a opção ligada não é candidato:** ele não aparece em nenhuma categoria para ninguém. O teste fica na Task 2.
+5. **Excluir a enquete aberta enquanto alguém vota:** o voto que chega depois recebe 404 "Enquete não encontrada.", e não erro 500. O teste fica na Task 1.
 6. **O militar da reserva que ainda tem lotação na árvore:** não vê a carta, não vota, não aparece entre os candidatos e não conta no "N de M". O teste fica na Task 5.
 7. **Editar as categorias de uma enquete sem voto e depois votar:** o voto usa as categorias novas, e os ids continuam os mesmos. O teste fica na Task 4.
-5. **Excluir a enquete aberta enquanto alguém vota:** o voto que chega depois recebe 404 "Enquete não encontrada.", e não erro 500. O teste fica na Task 1.
 
 ---
 
