@@ -79,26 +79,22 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
       <i aria-hidden data-faixa-servico className="absolute inset-y-0 left-0 w-[5px] bg-linha" style={servico ? { backgroundColor: servico.cor } : undefined} />
       <span data-linhas className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 leading-tight">
         {/* com as ações, a primeira linha tem a altura do botão delas, que fica na ponta direita */}
-        {!semQuemAssume && <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', temAcoes && !permuta && 'flex min-h-7 items-center')}>{patente}</span>}
+        {/* a linha da patente tem 28 px com os pontinhos; com a permuta, os pontinhos sobem para a linha de quem saiu e ela baixa para 22 px (mockup aprovado, 6.125) */}
+        {!semQuemAssume && <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', permuta ? 'flex min-h-5.5 items-center' : temAcoes && 'flex min-h-7 items-center')}>{patente}</span>}
         {!semQuemAssume && <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{nome}</span>}
         {permuta && (
-          <span
-            data-linha
-            data-permuta-de
-            title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'}
-            className={cn(
-              'order-first flex min-h-7 min-w-0 basis-full flex-wrap items-center gap-x-2 text-apoio text-apagado',
-              // quem assume vem embaixo: a linha tracejada vai da faixa colorida até a borda direita (cancela o respiro da placa dos dois lados)
-              semQuemAssume ? (temAcoes ? 'pr-7' : 'pr-1') : cn('-ml-2.5 -mr-1 grow border-b border-dashed border-linha pl-2.5', temAcoes ? 'pr-8' : 'pr-1'),
-            )}
-          >
-            <span className="sr-only">Permuta:</span>
-            <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 font-medium">
-              <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
-              Saiu
+          <>
+            <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('order-first flex min-h-7 min-w-0 basis-full flex-wrap items-center gap-x-2 text-apoio text-apagado', temAcoes && 'pr-7')}>
+              <span className="sr-only">Permuta:</span>
+              <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 font-medium">
+                <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
+                Saiu
+              </span>
+              <s className="min-w-0 break-words decoration-1">{permuta.deixou}</s>
             </span>
-            <s className="min-w-0 break-words">{permuta.deixou}</s>
-          </span>
+            {/* a linha tracejada de 1 px: começa onde a faixa do serviço acaba (11 px antes do texto) e vai até o fim da linha; só há quem separar se alguém assume */}
+            {!semQuemAssume && <span aria-hidden data-divisoria className="order-[-9998] mt-[3px] mb-0.5 -ml-[11px] block h-0 grow basis-full border-t border-dashed border-linha" />}
+          </>
         )}
         {(matricula || horarioEmbaixo || antesDaMatricula) && (
           <span data-linha className="order-5 flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-apoio text-apagado">

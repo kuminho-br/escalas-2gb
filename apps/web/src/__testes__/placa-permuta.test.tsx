@@ -23,6 +23,7 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
     expect(selo.querySelector('svg')).not.toBeNull();
     expect(selo).toHaveClass('bg-passa', 'font-medium');
     expect(within(saiu).getByText('SD LIMA').tagName).toBe('S');
+    expect(within(saiu).getByText('SD LIMA')).toHaveClass('decoration-1');
     expect(saiu).toHaveClass('text-apagado');
     // o número da permuta fica na dica
     expect(saiu).toHaveAttribute('title', 'Permuta nº 12/2026');
@@ -30,12 +31,16 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
 
   it('quem assume aparece abaixo, separado por uma linha tracejada', () => {
     render(<Placa {...MOURA} permuta={PERMUTA} />);
-    const saiu = saiuDe();
-    expect(saiu).toHaveClass('border-b', 'border-dashed', 'border-linha');
+    const linha = document.querySelector('[data-divisoria]') as HTMLElement;
+    // 1 px tracejado na cor das linhas, logo depois de quem saiu e antes de quem assume (3 px em cima, 2 px embaixo)
+    expect(linha).toHaveClass('border-t', 'border-dashed', 'border-linha', 'h-0', 'mt-[3px]', 'mb-0.5');
+    expect(linha).toHaveAttribute('aria-hidden', 'true');
+    expect(saiuDe()).toHaveClass('order-first');
+    expect(linha).toHaveClass('order-[-9998]');
+    // começa 11 px antes do texto (onde a faixa do serviço acaba) e vai até o fim da linha
+    expect(linha).toHaveClass('-ml-[11px]', 'basis-full', 'grow');
     // quem assume é uma placa comum: patente, nome e matrícula, nesta ordem, todos depois de quem saiu
     expect([linhaDe('SD'), linhaDe('MOURA'), linhaDe('000207-7')].map(ordemNaTela)).toEqual([1, 4, 5]);
-    // a linha vai da faixa colorida até a borda direita: cancela o respiro da placa dos dois lados
-    expect(saiu).toHaveClass('-ml-2.5', '-mr-1', 'basis-full', 'grow');
   });
 
   it('a dica da placa diz no lugar de quem o militar está, com o número da permuta', () => {
@@ -50,8 +55,10 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
 
   it('com as ações, os três pontinhos ficam na linha de quem saiu: a patente não reserva altura nem folga para eles', () => {
     render(<Placa {...MOURA} servico={{ nome: 'JES', cor: '#6E56A8' }} permuta={PERMUTA} acoes={ACOES} />);
-    expect(saiuDe()).toHaveClass('min-h-7', 'pr-8');
+    expect(saiuDe()).toHaveClass('min-h-7', 'pr-7');
+    // a linha da patente baixa de 28 para 22 px, e o serviço não guarda folga para os pontinhos
     expect(linhaDe('SD')).not.toHaveClass('min-h-7');
+    expect(linhaDe('SD')).toHaveClass('min-h-5.5');
     expect(linhaDe('JES')).not.toHaveClass('mr-7');
   });
 
@@ -86,8 +93,7 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
     const saiu = saiuDe();
     expect(within(saiu).getByText('Saiu')).toBeInTheDocument();
     expect(within(saiu).getByText('SD LIMA').tagName).toBe('S');
-    expect(saiu).not.toHaveClass('border-dashed');
-    expect(saiu).not.toHaveClass('border-b');
+    expect(document.querySelector('[data-divisoria]')).toBeNull();
     expect(document.querySelectorAll('[data-linha]')).toHaveLength(1);
   });
 });
