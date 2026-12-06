@@ -1,0 +1,50 @@
+/* 6.122: a enquete dos destaques, portada do mockup aprovado (docs/telas/refatoracao/enquete/enquete.css, com o tema e o mosaico de docs/telas/refatoracao/inicio-v4/). Os nomes de classe e os
+   keyframes são os do mockup: o pedido é segui-lo na íntegra. Importado por estilo.css. */
+
+/* ---------- o tema da noite (o `.ti` da tela inicial v4) ---------- */
+.enq-tile,
+.ti.enq,
+.ti.enq-of-pagina {
+  --noite: #0E1216; --casco: #161C22; --casco2: #1E252D; --casco3: #262F39; --fio: #2C3641; --claro: #EEF1F4; --medio: #A9B3BF; --fraco: #77828F;
+  --sinal: #E2483A; --vinho: #8E1B1B; --brasa: #FF8A3D; --refl: #C8EE3C; --prata: #C9CED4; --ok: #3FB37F; --falta: #E7A33E;
+  --num: var(--font-numero); --cond: var(--font-cond); --texto: var(--font-sans);
+  --t13: 0.8125rem; --t15: 0.9375rem; --t17: 1.0625rem; --t20: 1.25rem; --t28: 1.75rem;
+}
+
+/* ---------- peças comuns ---------- */
+.enq-barra{display:block;height:6px;overflow:hidden;background:var(--casco3)}
+.enq-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--refl),var(--prata));transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.enq-brilha{animation:enq-brilha .7s ease-out}
+@keyframes enq-brilha{0%{color:#fff;text-shadow:0 0 16px var(--refl),0 0 4px #fff}100%{text-shadow:none}}
+
+/* =====================================================================
+   2. A carta na tela inicial (o `.d-tile` do mosaico, com o fogo)
+   ===================================================================== */
+.enq-tile{isolation:isolate}
+.enq-tile:active{scale:.99}
+.enq-tile .arte{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:14px;overflow:hidden;isolation:isolate}
+.enq-tile .ic{position:absolute;top:14px;left:16px;width:24px;height:24px;color:#fff}
+.enq-tile b{position:relative;font:700 var(--t20)/22px var(--cond)}
+.enq-tile small{position:relative;font-size:var(--t13);line-height:18px;color:#F0D6D2}
+.enq-tile .n{position:absolute;top:12px;right:12px;z-index:1;display:grid;place-items:center;width:24px;height:24px;background:var(--sinal);color:#fff;font:700 12px/1 var(--texto);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.enq-tile .tag{position:absolute;top:12px;left:44px;padding:2px 8px;background:rgba(0,0,0,.4);font:600 11px/16px var(--texto);color:#F0D6D2;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.enq-tile .fogo-fora{position:absolute;z-index:-1;max-width:none;pointer-events:none}
+.enq-tile .fogo-dentro{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+.enq-tile.pendente .arte{justify-content:flex-start;gap:6px;padding-top:52px;background:linear-gradient(180deg,#1B1613,#25140C);box-shadow:inset 0 0 0 2px rgba(255,138,61,.9),inset 0 0 26px rgba(255,120,40,.2)}
+.enq-tile.pendente b{font-size:clamp(21px,2.5vw,30px);line-height:1.04;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.enq-tile.pendente small{font-size:var(--t15);line-height:20px;color:#FFE6D6;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.enq-tile.pendente .tag{background:var(--sinal);color:#fff}
+/* quem pede menos movimento vê o cartão aceso, sem chamas */
+.enq-tile.pendente.calmo .arte{box-shadow:inset 0 0 0 3px #FF8A3D,inset 0 0 34px rgba(255,138,61,.5)}
+.enq-tile .br{position:absolute;top:9px;left:12px;width:34px;max-width:none;filter:drop-shadow(0 0 8px rgba(255,220,130,.95))}
+.enq-tile.votado .arte,.enq-tile.oficial .arte{background:linear-gradient(160deg,#232A32,#12161B)}
+.enq-tile.votado small,.enq-tile.oficial small{color:var(--medio)}
+.enq-tile .enq-barra{position:relative;height:4px;margin-top:6px}
+.enq-tile.recem .br{animation:enq-acende .9s cubic-bezier(.3,1.6,.5,1)}
+@keyframes enq-acende{0%{transform:scale(.4);filter:grayscale(1) brightness(.5)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+
+/* ---------- menos movimento ---------- */
+@media (prefers-reduced-motion:reduce){
+  .enq-barra i{transition:none}
+  .enq-brilha,.enq-tile.recem .br{animation:none}
+}
