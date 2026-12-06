@@ -58,6 +58,38 @@ section h2{font:700 clamp(28px,3.4vw,38px)/1.05 "Barlow Condensed",sans-serif;ma
 mark{background:var(--hi);color:inherit;border-radius:2px;padding:0 1px}
 .vazio{padding:40px 0;font-size:18px;color:var(--mut)}
 .vazio button{font:inherit;color:var(--redk);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}
+.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.acoes button,.sg button,.painel button{font:600 14.5px Barlow,sans-serif;min-height:40px;padding:6px 12px;border-radius:6px;cursor:pointer;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.acoes button:hover,.sg button:hover{border-color:var(--red);color:var(--redk)}
+.acoes button:focus-visible,.sg button:focus-visible,.painel :is(button,input,textarea):focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.acoes .ver[aria-expanded=true]{background:var(--soft)}
+.acoes .ver b{color:var(--redk)}
+.sgs{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.sg{background:var(--soft);border-left:4px solid var(--red);border-radius:0 6px 6px 0;padding:12px 16px}
+.sg.incorporada{border-left-color:#2e7d32}.sg.recusada{border-left-color:var(--mut);opacity:.75}
+.sg .cab{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14px;color:var(--mut)}
+.sg .cab strong{color:var(--ink);font-weight:600}
+.sg .et{font:600 12.5px Barlow,sans-serif;padding:1px 8px;border-radius:10px;border:1.5px solid currentColor}
+.sg .et.aberta{color:var(--redk)}.sg .et.incorporada{color:light-dark(#2e7d32,#81c784)}
+.sg dl{margin:8px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px}
+.sg dt{font-weight:600;color:var(--mut);font-size:14px}.sg dd{margin:0;max-width:72ch;white-space:pre-wrap}
+.sg del{color:var(--mut)}
+.sg .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.capa .nsug{font:600 15px Barlow,sans-serif;color:#fff;background:#0000002e;border-radius:20px;padding:6px 14px;border:0;min-height:40px;cursor:pointer}
+.capa .nsug[hidden]{display:none}
+.veu{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10}
+.veu[hidden]{display:none}
+.painel{background:var(--bg);color:var(--ink);border-radius:10px;width:min(680px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px 24px;box-shadow:0 18px 50px #0006}
+.painel h2{font:700 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.painel .sub{margin:0 0 16px;color:var(--mut);font-size:15px}
+.painel label{display:block;font-weight:600;margin:14px 0 6px}
+.painel label span{font-weight:400;color:var(--mut)}
+.painel input,.painel textarea{width:100%;font:16px/1.5 Barlow,sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.painel textarea{min-height:140px;resize:vertical}.painel textarea#fmot{min-height:70px}
+.painel .bt{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+.painel .prim{background:var(--red);border-color:var(--red);color:#fff}
+.painel .erro{color:var(--redk);font-weight:600;margin:12px 0 0;min-height:1.4em}
+.aviso{font-size:14px;color:var(--mut);margin:0 0 18px}
 footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--mut);font-size:14px}
 @media(max-width:900px){.corpo{grid-template-columns:minmax(0,1fr);gap:16px}
 .abas{position:static;flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:6px}
@@ -73,6 +105,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--m
 <div class="busca">
 <input id="q" type="search" placeholder="Buscar um termo ou uma palavra da definição" aria-label="Buscar no glossário" autocomplete="off">
 <span class="conta" id="conta" aria-live="polite"></span>
+<button type="button" class="nsug" id="nsug" hidden></button>
 </div>
 <div class="chips" id="chips" role="group" aria-label="Filtrar pela situação"></div>
 </div></header>
@@ -81,10 +114,25 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--m
 <nav class="abas" id="abas" aria-label="Áreas"><!--NAV--></nav>
 <main>
 <details class="ler"><summary>Como ler</summary><ul><!--LER--></ul></details>
+<p class="aviso" id="aviso"></p>
 <div id="lista"></div>
 </main>
 </div>
-<footer>Fonte: <code>docs/negocio/glossario.md</code>, versão de 05/12/2026 (DOMÍNIO). O arquivo no repositório é a versão oficial; esta página o representa. Quem cuida: DOCUMENTAÇÃO. Perguntas em aberto: <code>docs/negocio/glossario-pendencias.md</code>.</footer>
+<div class="veu" id="veu" hidden>
+<form class="painel" id="painel" role="dialog" aria-modal="true" aria-labelledby="ptit" novalidate>
+<h2 id="ptit">Sugerir mudança</h2>
+<p class="sub" id="psub"></p>
+<label for="fnome">Nome do termo</label>
+<input id="fnome" maxlength="120" autocomplete="off">
+<label for="fdef">Definição</label>
+<textarea id="fdef" maxlength="4000"></textarea>
+<label for="fmot">Por quê <span>(o que ficou confuso, de onde vem a correção)</span></label>
+<textarea id="fmot" maxlength="2000"></textarea>
+<p class="erro" id="ferro" role="alert"></p>
+<div class="bt"><button type="button" id="fcan">Cancelar</button><button type="submit" class="prim" id="fenv">Enviar sugestão</button></div>
+</form>
+</div>
+<footer>Fonte: <code>docs/negocio/glossario.md</code>, versão de 05/12/2026 (DOMÍNIO). O arquivo no repositório é a versão oficial; esta página o representa. Quem cuida: DOMÍNIO. As sugestões feitas aqui ficam guardadas com o nome de quem sugeriu; a DOMÍNIO as lê e, quando aceitas, muda o arquivo. Perguntas em aberto: <code>docs/negocio/glossario-pendencias.md</code>.</footer>
 
 <script>
 {
@@ -96,8 +144,31 @@ const SIT = [
   ['entrega','Entrega na fila',s=>/Entrega/.test(s)],
   ['fase','Fase futura',s=>/Fase \d/.test(s)],
   ['aberto','Em aberto',s=>/Em aberto/.test(s)],
-  ['depois','Postergado ou fora de uso',s=>/Postergado|Fora de uso/.test(s)]
+  ['depois','Postergado ou fora de uso',s=>/Postergado|Fora de uso/.test(s)],
+  ['sug','Com sugestão',(s,v)=>SUG.some(x=>x.termoId===v.id)]
 ];
+let SUG = [], db = null, user = null, eu = null, podeEditar = false, nomes = {}, alvo = null;
+const abertos = new Set();
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const texto = h => { const d = document.createElement('textarea'); d.innerHTML = tira(h); return d.value; };
+const SIT_NOME = {aberta:'Aberta', incorporada:'Incorporada ao glossário', recusada:'Recusada'};
+const data = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); };
+function sugHtml(s) {
+  const mudouNome = s.nome && s.nome !== s.nomeAtual, mudouDef = s.definicao && s.definicao !== s.definicaoAtual;
+  const meu = eu && s.autor === eu;
+  const bts = [];
+  if (podeEditar) {
+    if (s.situacao !== 'incorporada') bts.push(`<button type="button" data-st="incorporada" data-id="${esc(s.id)}">Marcar como incorporada</button>`);
+    if (s.situacao !== 'recusada') bts.push(`<button type="button" data-st="recusada" data-id="${esc(s.id)}">Recusar</button>`);
+    if (s.situacao !== 'aberta') bts.push(`<button type="button" data-st="aberta" data-id="${esc(s.id)}">Reabrir</button>`);
+  }
+  if (podeEditar || meu) bts.push(`<button type="button" data-del="${esc(s.id)}">Excluir</button>`);
+  return `<div class="sg ${esc(s.situacao)}"><div class="cab"><span class="et ${esc(s.situacao)}">${esc(SIT_NOME[s.situacao] || s.situacao)}</span><strong>${esc(nomes[s.autor] || (meu ? 'Você' : 'Alguém'))}</strong><span>${esc(data(s.em))}</span></div><dl>`
+    + (mudouNome ? `<dt>Nome</dt><dd><del>${esc(s.nomeAtual)}</del> → ${esc(s.nome)}</dd>` : '')
+    + (mudouDef ? `<dt>Definição</dt><dd>${esc(s.definicao)}</dd>` : '')
+    + (s.motivo ? `<dt>Por quê</dt><dd>${esc(s.motivo)}</dd>` : '')
+    + `</dl>${bts.length ? `<div class="bt">${bts.join('')}</div>` : ''}</div>`;
+}
 const q = document.getElementById('q'), lista = document.getElementById('lista'),
       conta = document.getElementById('conta'), chips = document.getElementById('chips'),
       abas = document.getElementById('abas');
@@ -120,23 +191,108 @@ function marca(html, termo) {
 
 function desenha() {
   const termo = sem(q.value.trim()), teste = SIT.find(x=>x[0]===filtro)[2];
+  const ids = new Set();
   let n = 0;
   const html = AREAS.map(a => {
-    const vs = a.termos.filter(v => teste(v.sp) && (!termo || v.busca.includes(termo)));
+    a.termos.forEach(v => ids.add(v.id));
+    const vs = a.termos.filter(v => teste(v.sp, v) && (!termo || v.busca.includes(termo)));
     n += vs.length;
     const aba = abas.querySelector(`a[href="#${a.id}"]`);
     aba.classList.toggle('vazia', !vs.length);
     aba.querySelector('span').textContent = vs.length;
     if (!vs.length) return '';
     return `<section id="${a.id}"><h2>${a.nome.replace(/[&<>]/g,'')}</h2>` + vs.map(v =>
-      `<div class="v" id="${v.id}"><div><h3><a href="#${v.id}">${marca(v.t.replace(/[&<>]/g,''), termo)}</a></h3><span class="s ${classe(v.sp)}">${v.s}</span></div><p>${marca(v.d, termo)}</p></div>`
+      `<div class="v" id="${v.id}"><div><h3><a href="#${v.id}">${marca(v.t.replace(/[&<>]/g,''), termo)}</a></h3><span class="s ${classe(v.sp)}">${v.s}</span>${acoes(v)}</div><p>${marca(v.d, termo)}</p>${abertos.has(v.id) ? `<div class="sgs">${SUG.filter(s=>s.termoId===v.id).map(sugHtml).join('')}</div>` : ''}</div>`
     ).join('') + '</section>';
   }).join('');
-  lista.innerHTML = html || `<p class="vazio">Nenhum verbete com “${q.value.replace(/[&<>"]/g,'')}” nessa situação. <button type="button" id="limpa">Limpar a busca e o filtro</button></p>`;
+  const orfas = (!termo && (filtro === 'todas' || filtro === 'sug')) ? SUG.filter(s => !ids.has(s.termoId)) : [];
+  const extra = orfas.length ? `<section id="sugestoes-sem-verbete"><h2>Sugestões de verbetes que mudaram</h2><p class="aviso">O nome destes verbetes mudou no glossário depois da sugestão.</p>` + orfas.map(s => `<div class="v"><div><h3>${esc(s.nomeAtual)}</h3><span class="s">${esc(s.area || '')}</span></div><div class="sgs">${sugHtml(s)}</div></div>`).join('') + '</section>' : '';
+  n += 0;
+  lista.innerHTML = (html + extra) || `<p class="vazio">Nenhum verbete com “${q.value.replace(/[&<>"]/g,'')}” nessa situação. <button type="button" id="limpa">Limpar a busca e o filtro</button></p>`;
   conta.textContent = n === 1 ? '1 verbete' : n + ' verbetes';
   const l = document.getElementById('limpa');
   if (l) l.addEventListener('click', () => { q.value=''; filtro='todas'; chipsDesenha(); desenha(); q.focus(); });
 }
+
+function acoes(v) {
+  const ss = SUG.filter(s => s.termoId === v.id), ab = ss.filter(s => s.situacao === 'aberta').length;
+  let h = '';
+  if (db) h += `<button type="button" class="sug" data-sug="${v.id}">Sugerir mudança</button>`;
+  if (ss.length) h += `<button type="button" class="ver" data-ver="${v.id}" aria-expanded="${abertos.has(v.id)}">${ss.length === 1 ? '1 sugestão' : ss.length + ' sugestões'}${ab ? ` · <b>${ab} aberta${ab > 1 ? 's' : ''}</b>` : ''}</button>`;
+  return h ? `<div class="acoes">${h}</div>` : '';
+}
+function contaSug() {
+  const b = document.getElementById('nsug'), ab = SUG.filter(s => s.situacao === 'aberta').length;
+  b.hidden = !ab; b.textContent = ab === 1 ? '1 sugestão aberta' : ab + ' sugestões abertas';
+}
+document.getElementById('nsug').addEventListener('click', () => { filtro = 'sug'; q.value = ''; chipsDesenha(); desenha(); lista.scrollIntoView({block:'start'}); });
+
+const veu = document.getElementById('veu'), painel = document.getElementById('painel'),
+      fnome = document.getElementById('fnome'), fdef = document.getElementById('fdef'), fmot = document.getElementById('fmot'),
+      ferro = document.getElementById('ferro'), fenv = document.getElementById('fenv');
+let devolve = null;
+function abre(v, a) {
+  alvo = {v, a}; devolve = document.activeElement;
+  document.getElementById('psub').textContent = a.nome + ' · ' + v.t;
+  fnome.value = v.t; fdef.value = texto(v.d); fmot.value = ''; ferro.textContent = '';
+  try { const r = JSON.parse(localStorage.getItem('rascunho-' + v.id) || 'null'); if (r) { fnome.value = r.n; fdef.value = r.d; fmot.value = r.m; } } catch (e) {}
+  veu.hidden = false; fdef.focus();
+}
+function fecha() { veu.hidden = true; alvo = null; if (devolve) devolve.focus(); }
+painel.addEventListener('input', () => { if (!alvo) return; try { localStorage.setItem('rascunho-' + alvo.v.id, JSON.stringify({n: fnome.value, d: fdef.value, m: fmot.value})); } catch (e) {} });
+document.getElementById('fcan').addEventListener('click', fecha);
+veu.addEventListener('click', e => { if (e.target === veu) fecha(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !veu.hidden) fecha(); });
+painel.addEventListener('submit', async e => {
+  e.preventDefault(); if (!alvo || !db) return;
+  const {v, a} = alvo, defAtual = texto(v.d);
+  const nome = fnome.value.trim(), def = fdef.value.trim(), mot = fmot.value.trim();
+  if (!nome) { ferro.textContent = 'O nome não pode ficar vazio.'; fnome.focus(); return; }
+  if (nome === v.t && def === defAtual) { ferro.textContent = 'Mude o nome ou a definição antes de enviar.'; return; }
+  fenv.disabled = true; ferro.textContent = '';
+  try {
+    await db.collection('sugestoes').add({termoId: v.id, area: a.nome, nomeAtual: v.t, definicaoAtual: defAtual,
+      nome, definicao: def, motivo: mot, autor: eu || '', em: new Date().toISOString(), situacao: 'aberta'});
+    try { localStorage.removeItem('rascunho-' + v.id); } catch (e) {}
+    abertos.add(v.id); fecha(); desenha();
+  } catch (err) {
+    ferro.textContent = err && err.code === 'invalid_argument' ? 'Você não tem permissão para sugerir nesta página. Peça ao dono acesso de colaborador.'
+      : err && err.code === 'quota_exceeded' ? 'O espaço das sugestões encheu. Avise a DOMÍNIO.' : 'Não foi possível enviar agora. Tente de novo em instantes.';
+  } finally { fenv.disabled = false; }
+});
+lista.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sug) { for (const a of AREAS) for (const v of a.termos) if (v.id === b.dataset.sug) return abre(v, a); }
+  if (b.dataset.ver) { abertos.has(b.dataset.ver) ? abertos.delete(b.dataset.ver) : abertos.add(b.dataset.ver); desenha(); document.querySelector(`[data-ver="${b.dataset.ver}"]`)?.focus(); return; }
+  if (!db) return;
+  try {
+    if (b.dataset.st) { b.disabled = true; await db.doc('sugestoes/' + b.dataset.id).update({situacao: b.dataset.st}); }
+    if (b.dataset.del) {
+      if (b.dataset.certo !== '1') { b.dataset.certo = '1'; b.textContent = 'Confirmar exclusão'; return; }
+      b.disabled = true; await db.doc('sugestoes/' + b.dataset.del).delete();
+    }
+  } catch (err) { b.disabled = false; aviso.textContent = 'Não foi possível salvar a mudança agora. Tente de novo.'; }
+});
+const aviso = document.getElementById('aviso');
+async function carregaNomes() {
+  if (!user || !user.profiles) return;
+  const ids = [...new Set(SUG.map(s => s.autor).filter(Boolean))].filter(i => !(i in nomes));
+  if (!ids.length) return;
+  try { const ps = await user.profiles(ids); for (const i of ids) nomes[i] = (ps && ps[i] && ps[i].name) || ''; desenha(); } catch (e) {}
+}
+(async () => {
+  try { user = await claude.use('user'); } catch (e) { user = null; }
+  if (user) { try { eu = await user.id(); } catch (e) {} try { podeEditar = !!(await user.canEdit()); } catch (e) {} }
+  try { db = await claude.use('db'); } catch (e) { db = null; }
+  if (!db) { aviso.textContent = 'As sugestões só aparecem para quem entra no claude.ai com acesso a esta página.'; return; }
+  desenha();
+  const espera = setTimeout(() => { aviso.textContent = 'Carregando as sugestões… a conexão está lenta.'; }, 10000);
+  db.collection('sugestoes').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(espera); aviso.textContent = ''; }
+    SUG = snap.docs.map(d => Object.assign({id: d.id}, d.data())).sort((x, y) => String(y.em).localeCompare(String(x.em)));
+    contaSug(); desenha(); carregaNomes();
+  }, err => { clearTimeout(espera); aviso.textContent = 'Não foi possível carregar as sugestões agora.'; });
+})();
 
 function chipsDesenha() {
   chips.innerHTML = SIT.map(([id,nome]) => `<button type="button" data-f="${id}" aria-pressed="${id===filtro}">${nome}</button>`).join('');
