@@ -100,7 +100,21 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     return c.json({ id }, 201);
   });
 
-  // não há rota de apagar: enquete com voto não se apaga
+  // a exclusão apaga tudo, inclusive os votos confirmados (6.123, decisão do usuário): só o administrador, a qualquer momento. O voto continua imutável fora daqui: a marca da transação libera só os
+  // votos desta enquete para o DELETE (a função `enquete_voto_imutavel`), e a auditoria registra as linhas apagadas como em qualquer DELETE. As categorias e as marcas de visto saem em cascata
+  r.delete('/enquetes/:id', async (c) => {
+    const recusa = await soAdmin(c);
+    if (recusa) return recusa;
+    const id = c.req.param('id');
+    if (!UUID.test(id) || !(await enquetePorId(dep.banco, id))) return c.json({ erro: NAO_ACHADA }, 404);
+    await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      await tx.query("select set_config('escalas.excluir_enquete', $1, true)", [id]);
+      await tx.query('delete from enquete_voto where enquete_id = $1', [id]);
+      await tx.query('delete from enquete where id = $1', [id]);
+    });
+    return c.body(null, 204);
+  });
+
   r.patch('/enquetes/:id/prazo', async (c) => {
     const recusa = await soAdmin(c);
     if (recusa) return recusa;
@@ -150,6 +164,8 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     } catch (e) {
       // o voto no outro aparelho chegou primeiro: a regra de unicidade do banco decide
       if ((e as { code?: string }).code === '23505') return c.json({ erro: JA_VOTOU }, 409);
+      // a enquete foi excluída entre a conferência e a gravação (6.123): é como se o voto chegasse depois
+      if ((e as { code?: string }).code === '23503') return c.json({ erro: NAO_ACHADA }, 404);
       throw e;
     }
     return c.json(await minhaEnquete(dep.banco, c.get('usuarioId'), quando, dia), 201);
