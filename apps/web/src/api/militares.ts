@@ -1,9 +1,15 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDeSituacao, EdicaoAfastamento, EdicaoMilitar, Equipe, FichaMilitar, FuncaoDoMilitar, LinhaMilitar, NovoAfastamento, NovoMilitar, NovoPosto, Posto, OQueVaiJunto, Quadro, UnidadeDeLotacao, SituacaoDoMilitar, ServicoQueSai } from 'contratos';
+import type { VoluntariadoDoMilitar, AlteracaoDeSituacao, EdicaoAfastamento, EdicaoMilitar, Equipe, FichaMilitar, FuncaoDoMilitar, LinhaMilitar, NovoAfastamento, NovoMilitar, NovoPosto, Posto, OQueVaiJunto, Quadro, UnidadeDeLotacao, SituacaoDoMilitar, ServicoQueSai } from 'contratos';
 import { pedir } from './cliente';
 
 export const consultaMilitares = (unidadeId: string, mes: string) =>
   queryOptions({ queryKey: ['militares', unidadeId, mes], queryFn: () => pedir<LinhaMilitar[]>('GET', `/api/unidades/${unidadeId}/militares?mes=${mes}`) });
+
+/** O voluntariado marcado do militar no mês, só para ver (a seção Voluntariado da ficha, 6.115). */
+export const consultaVoluntariadoDoMilitar = (id: string, mes: string) =>
+  queryOptions({ queryKey: ['militar', id, 'voluntariado', mes], queryFn: () => pedir<VoluntariadoDoMilitar>('GET', `/api/militares/${id}/voluntariado?mes=${mes}`) });
+/** Marca ou desmarca o "Conferido" do voluntariado PJES (quem cuida do Pecúlio); a ficha volta atualizada. */
+export const conferirVoluntariado = (id: string, conferido: boolean) => pedir<FichaMilitar>('PUT', `/api/militares/${id}/voluntariado/conferido`, { conferido });
 
 export const consultaFicha = (id: string) => queryOptions({ queryKey: ['militar', id], queryFn: () => pedir<FichaMilitar>('GET', `/api/militares/${id}`) });
 

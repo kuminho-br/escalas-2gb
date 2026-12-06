@@ -7,7 +7,6 @@ export type ValoresIdentificacao = {
   nomeGuerra: string;
   sexo: 'M' | 'F' | null;
   antiguidade: number | null;
-  voluntarioPjes: boolean;
   funcaoMilitarId: string | null;
   abonoPermanencia: boolean;
 };
@@ -27,8 +26,21 @@ export function alteracoesDaIdentificacao(antes: ValoresIdentificacao, depois: V
   if (depois.sexo !== antes.sexo) mudou.sexo = depois.sexo;
   if (nomeNormalizado(depois.nomeGuerra) !== nomeNormalizado(antes.nomeGuerra)) mudou.nomeGuerra = nomeNormalizado(depois.nomeGuerra);
   if (depois.antiguidade !== antes.antiguidade) mudou.antiguidade = depois.antiguidade;
-  if (depois.voluntarioPjes !== antes.voluntarioPjes) mudou.voluntarioPjes = depois.voluntarioPjes;
   if (depois.funcaoMilitarId !== antes.funcaoMilitarId) mudou.funcaoMilitarId = depois.funcaoMilitarId;
   if (depois.abonoPermanencia !== antes.abonoPermanencia) mudou.abonoPermanencia = depois.abonoPermanencia;
+  return mudou;
+}
+
+/** Os campos da seção "Voluntariado" da ficha (6.115): a caixa e o número do processo, já como o servidor os guarda (o processo vazio é `null`). */
+export type ValoresVoluntariado = { voluntarioPjes: boolean; processo: string | null };
+
+/** O que a tela escreve no campo do processo, como o servidor o guarda: sem os espaços das pontas, e vazio vira `null`. */
+export const processoNormalizado = (texto: string): string | null => texto.trim() || null;
+
+/** Só o que mudou na seção Voluntariado entre o último gravado e o que está na tela; sem diferença, objeto vazio. */
+export function alteracoesDoVoluntariado(antes: ValoresVoluntariado, depois: ValoresVoluntariado): EdicaoMilitar {
+  const mudou: EdicaoMilitar = {};
+  if (depois.voluntarioPjes !== antes.voluntarioPjes) mudou.voluntarioPjes = depois.voluntarioPjes;
+  if (depois.processo !== antes.processo) mudou.voluntarioPjesProcesso = depois.processo;
   return mudou;
 }

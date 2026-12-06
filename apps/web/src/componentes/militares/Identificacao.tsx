@@ -12,9 +12,9 @@ import { avisoDaLista, DonoDoBloco, Secao } from './Secao';
 import { Checkbox } from '@/componentes/ui/checkbox';
 
 /**
- * Identificação (posto-graduação, nome completo, nome de guerra, antiguidade, sexo, função e abono de permanência: do Pecúlio) e, na mesma ficha, o voluntário PJES (da escala).
+ * Identificação (posto-graduação, nome completo, nome de guerra, antiguidade, sexo, função e abono de permanência: do Pecúlio). O voluntariado PJES tem a seção própria (6.115).
  * O quadro e a situação valem por período e ficam no "Histórico de rastreio".
- * Sem papel acima da lotação, os campos do Pecúlio ficam só para leitura, com a frase; os da escala seguem com quem tem papel na seção.
+ * Sem papel acima da lotação, os campos do Pecúlio ficam só para leitura, com a frase.
  */
 export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
   const queryClient = useQueryClient();
@@ -26,7 +26,6 @@ export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
   const [nome, setNome] = useState(ficha.nomeGuerra);
   const [sexo, setSexo] = useState<'M' | 'F' | null>(ficha.sexo);
   const [antiguidade, setAntiguidade] = useState(ficha.antiguidade == null ? '' : String(ficha.antiguidade));
-  const [jes, setJes] = useState(ficha.voluntarioPjes);
   // a função escolhida: '' é "sem função"
   const [funcaoId, setFuncaoId] = useState(ficha.funcaoMilitarId ?? '');
   const [abono, setAbono] = useState(ficha.abonoPermanencia ?? false);
@@ -34,11 +33,11 @@ export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
   const [campos, setCampos] = useState<Record<string, string>>({});
   // o que está na tela, no formato do servidor (a antiguidade vazia é null)
   const atual: ValoresIdentificacao = {
-    postoGradId: posto, nomeCompleto, nomeGuerra: nome, sexo, antiguidade: antiguidade.trim() ? Number(antiguidade) : null, voluntarioPjes: jes,
+    postoGradId: posto, nomeCompleto, nomeGuerra: nome, sexo, antiguidade: antiguidade.trim() ? Number(antiguidade) : null,
     funcaoMilitarId: funcaoId || null, abonoPermanencia: abono,
   };
   const valoresDoServidor: ValoresIdentificacao = {
-    postoGradId: ficha.postoGradId, nomeCompleto: ficha.nomeCompleto ?? '', nomeGuerra: ficha.nomeGuerra, sexo: ficha.sexo, antiguidade: ficha.antiguidade, voluntarioPjes: ficha.voluntarioPjes,
+    postoGradId: ficha.postoGradId, nomeCompleto: ficha.nomeCompleto ?? '', nomeGuerra: ficha.nomeGuerra, sexo: ficha.sexo, antiguidade: ficha.antiguidade,
     funcaoMilitarId: ficha.funcaoMilitarId, abonoPermanencia: ficha.abonoPermanencia ?? false,
   };
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente, e é só isso que se grava
@@ -53,7 +52,6 @@ export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
     setNome(ficha.nomeGuerra);
     setSexo(ficha.sexo);
     setAntiguidade(antiguidadeDoServidor);
-    setJes(ficha.voluntarioPjes);
     setFuncaoId(ficha.funcaoMilitarId ?? '');
     setAbono(ficha.abonoPermanencia ?? false);
     setSalvo(valoresDoServidor);
@@ -121,10 +119,6 @@ export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
           </Campo>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <label className="flex items-center gap-2">
-            <Checkbox checked={jes} disabled={!peculio} onChange={(e) => setJes(e.target.checked)} />
-            Voluntário PJES
-          </label>
           {ficha.abonoPermanencia !== undefined && (
           <label className="flex items-center gap-2">
             <Checkbox checked={abono} disabled={!peculio} onChange={(e) => setAbono(e.target.checked)} />
