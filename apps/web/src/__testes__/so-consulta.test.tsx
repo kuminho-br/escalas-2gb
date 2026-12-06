@@ -213,9 +213,10 @@ describe('as cinco telas numa unidade só de consulta', () => {
     // a vaga que falta (obrigatória) e a opcional: as duas são só um aviso
     expect(within(secao).getAllByText('Vaga livre')).toHaveLength(1);
     expect(within(secao).getByText('Vaga opcional')).toBeInTheDocument();
-    // o resto da tela continua: o filtro das guarnições completas e quem foi removido
+    // o resto da tela continua: o filtro das guarnições completas e quem foi removido (6.125: no "N removidos" do cabeçalho do turno, a lista só com os nomes)
     expect(screen.getByRole('button', { name: 'Ocultar guarnições completas' })).toBeInTheDocument();
-    expect(within(secao).getByText('REMOVIDO')).toBeInTheDocument();
+    await userEvent.click(within(secao).getByRole('button', { name: '1 removido' }));
+    expect(within(await screen.findByRole('dialog', { name: /^Removidos das/ })).getByText('REMOVIDO')).toBeInTheDocument();
     semBotaoDeAlterar();
   });
 
