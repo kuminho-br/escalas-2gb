@@ -34,7 +34,8 @@ describe('os indicadores da placa (6.125, escolha 2B)', () => {
     expect(quadradinho.style.backgroundColor).toBe('rgb(201, 122, 0)');
     expect(within(selo).getByText('Saldo')).toBeInTheDocument();
     const cota = within(selo).getByText('2/6');
-    expect(cota).toHaveClass('font-bold', 'text-tinta');
+    // a cota não aumenta o selo: a entrelinha dela é a do texto do selo (20 px de altura no total)
+    expect(cota).toHaveClass('font-bold', 'text-tinta', 'leading-none');
     // o canto de cima: na linha da patente, à direita
     expect(linhaDe('Saldo')).toHaveClass('order-2', 'ml-auto');
     expect(linhaDe('SD')).toHaveClass('order-1');
@@ -63,7 +64,8 @@ describe('os indicadores da placa (6.125, escolha 2B)', () => {
   it('o acúmulo aparece num selo cinza no canto de baixo, na linha da matrícula, com o ícone de copiar', () => {
     render(<PlacaDoOcupante o={ocupante({ acumulaCom: ['Chefe ABT'] })} vaga="Motorista da ABT" />);
     const selo = seloDoAcumulo();
-    expect(selo).toHaveClass('bg-selo-acumulo', 'text-tinta', 'rounded-sm', 'ml-auto', 'min-h-5', 'px-1.5');
+    // 4 px até a borda de baixo da placa (2 px da placa e mais 2 px do selo), como no mockup
+    expect(selo).toHaveClass('bg-selo-acumulo', 'text-tinta', 'rounded-sm', 'ml-auto', 'mb-0.5', 'min-h-5', 'px-1.5');
     expect(selo).not.toHaveClass('border');
     // a mesma linha da matrícula, à direita dela
     const matricula = linhaDe('000207-7');

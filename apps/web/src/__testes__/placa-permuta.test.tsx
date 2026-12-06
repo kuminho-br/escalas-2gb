@@ -21,7 +21,8 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
     // o selo "Saiu", com o ícone da troca, e o nome de quem saiu riscado e apagado
     const selo = within(saiu).getByText('Saiu').closest('[data-selo-saiu]') as HTMLElement;
     expect(selo.querySelector('svg')).not.toBeNull();
-    expect(selo).toHaveClass('bg-passa', 'font-medium');
+    // 17 px de altura (entrelinha de 15 px + 1 px de cada lado), como no mockup
+    expect(selo).toHaveClass('bg-passa', 'font-medium', 'leading-3.75', 'py-px');
     expect(within(saiu).getByText('SD LIMA').tagName).toBe('S');
     expect(within(saiu).getByText('SD LIMA')).toHaveClass('decoration-1');
     expect(saiu).toHaveClass('text-apagado');
@@ -60,6 +61,8 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
     expect(linhaDe('SD')).not.toHaveClass('min-h-7');
     expect(linhaDe('SD')).toHaveClass('min-h-5.5');
     expect(linhaDe('JES')).not.toHaveClass('mr-7');
+    // e o selo do serviço vai até o fim da linha, como no mockup
+    expect(linhaDe('JES')).toHaveClass('mr-0');
   });
 
   it('sem a permuta, a placa é a de sempre: nenhum selo "Saiu" e a patente guarda o lugar dos três pontinhos', () => {

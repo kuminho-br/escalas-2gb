@@ -87,7 +87,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
           <>
             <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('order-first flex min-h-7 min-w-0 basis-full flex-wrap items-center gap-x-2 text-apoio text-apagado', temAcoes && 'pr-7')}>
               <span className="sr-only">Permuta:</span>
-              <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 font-medium">
+              <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 leading-3.75 font-medium">
                 <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
                 Saiu
               </span>
@@ -104,7 +104,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
             {/* o selo cinza do acúmulo, no canto de baixo: a outra vaga; o texto quebra dentro do selo, que cresce para baixo */}
             {acumulaCom && (
-              <span data-selo-acumulo className={cn('mr-0.5 ml-auto inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm bg-selo-acumulo px-1.5 py-0.5 text-apoio leading-3.5 text-tinta', servicoSoSeAmplo && 'hidden @min-[14rem]:inline-flex')}>
+              <span data-selo-acumulo className={cn('mr-0.5 mb-0.5 ml-auto inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm bg-selo-acumulo px-1.5 py-0.5 text-apoio leading-3.5 text-tinta', servicoSoSeAmplo && 'hidden @min-[14rem]:inline-flex')}>
                 <Copy aria-hidden className="size-[11px] shrink-0 text-apagado" strokeWidth={2} />
                 <span className="min-w-0 break-words">
                   <span className="sr-only">acumula com </span>
@@ -118,7 +118,7 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         {nota && <span data-linha data-nota className="order-7 min-w-0 basis-full break-words text-apoio font-medium text-tinta">{nota}</span>}
         {/* o selo do serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). A cota de saldo fica dentro dele, depois do nome */}
         {comSeloDoServico && (
-          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', temAcoes && !permuta ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', permuta && temAcoes ? 'mr-0' : temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
             <span data-selo-servico className="inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-linha bg-superficie px-1.5 py-px text-apoio leading-none font-medium text-tinta">
               <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor }} />
               <span className="min-w-0 break-words">{servico.nome}</span>
