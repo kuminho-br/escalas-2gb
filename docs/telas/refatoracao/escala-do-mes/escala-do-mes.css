@@ -198,4 +198,4 @@
 #muda .em-medidas{list-style:none;padding-left:0}
 #muda .em-muda{margin-right:8px;vertical-align:1px}
 .em-pertos.um{grid-template-columns:minmax(0,1fr)}
-.em-pertos.um .em-tela{padding-bottom:230px}
+[data-peca="removidos"] .em-tela{padding-bottom:230px}

@@ -230,7 +230,7 @@
   // ---------------- a tela inteira
   var DADOS = { ord: ordinario(), pes: peSeguro() };
   var RECOMENDADA = { p1: 'A', p2: 'B', p3: 'B', p4: 'A' };
-  var op = { p1: 'A', p2: 'B', p3: 'B', p4: 'A' };
+  var op = window.EM_APROVADA || { p1: 'A', p2: 'B', p3: 'B', p4: 'A' };
   var largura = 'larga';
 
   function desenhaTela() {
@@ -269,10 +269,17 @@
       ];
       b.innerHTML = casos.map(function (c) { return '<div class="em-perto"><p class="t">' + c[0] + '</p>' + cartao({ n: 'Resgate', v: 'AR', fs: [c[1]] }, op) + '</div>'; }).join('');
     }
+    var fx = document.querySelector('[data-peca="faixa"]');
+    if (fx) {
+      // dois turnos empilhados da Ordinário, só com o Apoio Aquartelado, para ver a faixa marcar o começo de cada um
+      fx.innerHTML = '<div class="em-tela"><div class="em-faixas p4-' + op.p4 + '" data-chave="ord">' + DADOS.ord.faixas.map(function (f, i) {
+        return faixa({ h: f.h, l: f.l, sv: f.sv, removidos: f.removidos, gs: [f.gs[1]] }, i, op, true);
+      }).join('') + '</div></div>';
+    }
     var c = document.querySelector('[data-peca="removidos"]');
     if (c) {
       var f = DADOS.ord.faixas[0];
-      c.innerHTML = '<div class="em-tela"><div class="em-faixas em-fixo" data-chave="ord">' + faixa({ h: f.h, l: f.l, sv: f.sv, removidos: f.removidos, gs: [] }, 0, op, true) + '</div></div>';
+      c.innerHTML = '<div class="em-tela"><div class="em-faixas em-fixo p4-' + op.p4 + '" data-chave="ord">' + faixa({ h: f.h, l: f.l, sv: f.sv, removidos: f.removidos, gs: [] }, 0, op, true) + '</div></div>';
       var r = c.querySelector('.em-rem-b');
       if (r) { r.querySelector('.em-pop').hidden = false; r.querySelector('[data-abre-rem]').setAttribute('aria-expanded', 'true'); }
     }

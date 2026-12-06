@@ -14,15 +14,15 @@
 <header class="abre">
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Escala do mês: a versão aprovada</h1>
-  <p>A permuta, os indicadores, os removidos e a divisória, como vão ficar. Você aprovou em 06/12/2026: <b>1A</b> (quem saiu, em cima), <b>2B</b> (selos nos dois cantos), <b>3B</b> (removidos no cabeçalho do turno) e <b>4A</b> (a linha só entre linhas).</p>
+  <p>A permuta, os indicadores, os removidos e a divisória, como vão ficar. Você aprovou em 06/12/2026: <b>1A</b> (quem saiu, em cima), <b>2B</b> (selos nos dois cantos), <b>3B</b> (removidos no cabeçalho do turno) e <b>4C</b> (sem linha tracejada: o cabeçalho de cada turno vira uma faixa). A escolha da divisória foi corrigida por você no mesmo dia, de 4A para 4C.</p>
   <p class="menor">Prancha 2, item 140 do pool da VALIDAÇÃO. A comparação com as outras alternativas está na <a class="voltar" href="index.html">prancha 1</a>. Nomes e matrículas são fictícios; as cores dos serviços são as do cadastro do exemplo. O selo amarelo marca o que muda no comportamento, não só na aparência.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#celular">No celular</a><a href="#permuta">1. Permuta</a><a href="#selos">2. Selos</a><a href="#removidos">3. Removidos</a><a href="#divisoria">4. Divisória</a><a href="#muda">O que muda</a></nav>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#celular">No celular</a><a href="#permuta">1. Permuta</a><a href="#selos">2. Selos</a><a href="#removidos">3. Removidos</a><a href="#divisoria">4. Faixas dos turnos</a><a href="#muda">O que muda</a></nav>
 </header>
 
 <section class="bloco largo" id="tela">
   <div class="regra">
     <h2>A tela, em tela larga</h2>
-    <p>Na Ordinário, os dois turnos têm quatro guarnições e ocupam a linha inteira: o B começa uma linha nova e ganha a linha tracejada. Na PE Seguro, os três turnos ficam lado a lado e nenhuma linha aparece. Os três pontinhos, o "4 removidos" e o "Permitir de novo" respondem como no site.</p>
+    <p>Cada turno começa por uma faixa cinza com o horário, a letra, os serviços e os removidos. Na Ordinário, os dois turnos têm quatro guarnições e ocupam a linha inteira, um embaixo do outro. Na PE Seguro, os três ficam lado a lado, cada um com a sua faixa. Não há linha tracejada. Os três pontinhos, o "4 removidos" e o "Permitir de novo" respondem como no site.</p>
   </div>
   <figure class="em-cena"><figcaption><b>Escala Ordinário</b>, dia 1</figcaption><div data-cena="ord"></div></figure>
   <figure class="em-cena"><figcaption><b>Escala PE Seguro</b>, dia 1</figcaption><div data-cena="pes"></div></figure>
@@ -31,7 +31,7 @@
 <section class="bloco largo" id="celular">
   <div class="regra">
     <h2>No celular</h2>
-    <p>Com 400 px, tudo empilha: cada turno começa uma linha nova, e a linha tracejada volta entre eles, também na PE Seguro. A lista dos removidos abre embaixo do cabeçalho, por cima dos cartões.</p>
+    <p>Com 400 px, tudo empilha, e a faixa de cada turno marca onde ele começa, do mesmo jeito que na tela larga. A lista dos removidos abre embaixo do cabeçalho, por cima dos cartões.</p>
   </div>
   <div class="em-dupla">
     <figure class="em-cena"><figcaption><b>Ordinário</b></figcaption><div data-cena="ord" data-larg="celular"></div></figure>
@@ -82,14 +82,15 @@
 
 <section class="bloco largo" id="divisoria">
   <div class="regra">
-    <h2>4. A linha tracejada só entre linhas</h2>
-    <p>Um turno ganha a linha em cima só quando começa uma linha nova na tela. Lado a lado, o espaço entre as colunas já separa, e nenhuma linha aparece. Como isso depende da largura, a tela confere onde cada turno caiu depois de desenhar, e confere de novo quando a largura muda.</p>
+    <h2>4. Os turnos separados por faixas</h2>
+    <p>A linha tracejada entre os turnos sai. No lugar dela, o cabeçalho de cada turno (horário, letra, etiquetas dos serviços e o "N removidos") vira uma faixa cinza. A faixa marca o começo do turno do mesmo jeito empilhado ou lado a lado, então a tela não precisa conferir onde cada turno caiu.</p>
   </div>
+  <div class="em-pertos um" data-peca="faixa"></div>
   <ul class="em-medidas regra">
-    <li><b>A regra:</b> o turno ganha a linha quando o topo dele fica abaixo do topo do turno anterior. Quem está na mesma linha do anterior não ganha.</li>
-    <li><b>A linha:</b> a de hoje, tracejado de 1,5 px na cor do encaixe, com 16 px até o cabeçalho.</li>
-    <li><b>Os casos:</b> Ordinário em qualquer largura: linha entre A e B. PE Seguro em tela larga: nenhuma linha. PE Seguro com dois turnos numa linha e o terceiro embaixo: só o terceiro ganha. PE Seguro no celular: linha em B e em C.</li>
-    <li><b>A linha vertical some:</b> a de hoje, entre dois turnos a partir de 1280 px, deixa de existir.</li>
+    <li><b>A faixa:</b> fundo cinza (#E2E6EB), 6 px de folga em cima e embaixo e 8 px dos lados, cantos de 6 px (o raio dos controles). O texto é o de hoje: 14 px, peso 600, na letra condensada; a letra do turno na cor apagada.</li>
+    <li><b>Dentro da faixa:</b> as etiquetas dos serviços e o botão dos removidos ficam como estão, em linha, e descem para a linha de baixo se faltar espaço.</li>
+    <li><b>Entre os turnos:</b> nenhuma linha, nem horizontal nem vertical. O espaço entre eles é o de hoje (16 px).</li>
+    <li><b>O que sai do código:</b> a regra que põe a linha em cima de todo turno depois do primeiro e a linha vertical a partir de 1280 px.</li>
   </ul>
 </section>
 
@@ -100,14 +101,14 @@
       <li><span class="em-muda">Muda</span> O Pronto passa a aparecer no selo do serviço, como os outros.</li>
       <li><span class="em-muda">Muda</span> O acúmulo não esconde mais o serviço nem a cota: cada um tem o seu canto.</li>
       <li><span class="em-muda">Muda</span> A lista dos removidos sai do fim do dia e abre por cima, a partir do cabeçalho de cada turno.</li>
-      <li><span class="em-muda">Muda</span> A linha tracejada passa a depender de onde cada turno caiu na tela.</li>
-      <li>A permuta muda só a aparência: a ordem e a divisória da placa.</li>
+      <li>A permuta e as faixas dos turnos mudam só a aparência.</li>
     </ul>
   </div>
 </section>
 
 </div>
 <div class="em-aviso" data-aviso role="status" hidden></div>
+<script>window.EM_APROVADA = { p1: 'A', p2: 'B', p3: 'B', p4: 'C' };</script>
 <script src="escala-do-mes.js"></script>
 </body>
 </html>
