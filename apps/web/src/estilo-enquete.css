@@ -134,11 +134,17 @@
 .enq-final .reg{display:inline-flex;align-items:center;gap:9px;font-size:var(--t13);line-height:18px;color:var(--medio)}
 .enq-final .reg::before{content:"";flex:none;width:11px;height:11px;background:var(--ok);transform:rotate(45deg)}
 .ti.enq .enq-final .sair{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t13);color:var(--claro);text-decoration:underline;text-underline-offset:3px}
+/* 6.126: a saída do oficial que votou (mockup do oficial): o botão principal "Ver a votação" e, ao lado, "Voltar à tela inicial"; os dois são links */
+.of-saidas{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 18px}
+.of-saidas .enq-botao{display:inline-flex;align-items:center;justify-content:center;min-height:48px;font-size:var(--t17);text-decoration:none}
+.of-volta{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:var(--claro);font:500 var(--t15)/1 var(--texto);text-decoration:underline;text-underline-offset:4px}
+.of-volta:hover{color:#fff}
 /* a sequência do final só roda logo depois de confirmar */
 .enq.vivo .enq-meio .faixa::after{animation:enq-corre .95s ease-in both}
 .enq.vivo .brasao{animation:enq-medalha .9s .7s cubic-bezier(.3,1.5,.5,1) both}
 .enq.vivo .enq-final{animation:enq-sobe .55s 1.3s cubic-bezier(.2,.8,.2,1) both}
 .enq.vivo .enq-final .reg{animation:enq-sobe .4s 2.5s ease-out both}
+.enq.vivo .of-saidas{animation:enq-sobe .4s 2.6s ease-out both}
 @keyframes enq-corre{0%{top:-30%;opacity:1}100%{top:105%;opacity:1}}
 @keyframes enq-medalha{0%{transform:translate(-50%,-50%) scale(.5);filter:grayscale(.85) brightness(.6)}60%{transform:translate(-50%,-50%) scale(1.14)}100%{transform:translate(-50%,-50%) scale(1)}}
 @keyframes enq-sobe{from{opacity:0;transform:translateY(26px)}}
@@ -305,5 +311,5 @@
 @media (prefers-reduced-motion:reduce){
   .enq-lado,.enq-lado .foto,.enq-meio .faixa,.enq-meio .brasao,.enq-cravo,.enq-barra i,.enq-botao{transition:none}
   .enq-lado.treme::before,.enq-lado.treme .foto,.enq-cravo.bate .enq-selo,.enq-gaveta,.enq-brilha,.of-desde,.of-votos tr.nova td,.enq-tile.recem .br,
-  .enq.vivo .enq-meio .faixa::after,.enq.vivo .brasao,.enq.vivo .enq-final,.enq.vivo .enq-final .reg{animation:none}
+  .enq.vivo .enq-meio .faixa::after,.enq.vivo .brasao,.enq.vivo .enq-final,.enq.vivo .enq-final .reg,.enq.vivo .of-saidas{animation:none}
 }
