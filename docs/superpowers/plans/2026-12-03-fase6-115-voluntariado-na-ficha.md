@@ -6,7 +6,7 @@
 
 **Architecture:**
 - **Depende da 6.105** (o atributo já se chama `voluntario_pjes`). Comece da `main` depois do merge dela.
-- **Banco:** a migração `0079_voluntariado_na_ficha.sql` (use o próximo número livre) cria em `militar`: `voluntario_pjes_processo text`, `voluntario_pjes_conferido boolean not null default false`, `voluntario_pjes_conferido_por uuid references usuario`, `voluntario_pjes_conferido_em timestamptz`.
+- **Banco:** a migração `0080_voluntariado_na_ficha.sql` (use o próximo número livre) cria em `militar`: `voluntario_pjes_processo text`, `voluntario_pjes_conferido boolean not null default false`, `voluntario_pjes_conferido_por uuid references usuario`, `voluntario_pjes_conferido_em timestamptz`.
 - **API:** a ficha lê e grava os campos novos (`apps/api/src/cadastros/militares.ts`); a gravação da caixa ou do processo desmarca o "Conferido" na mesma transação; uma rota marca e desmarca o "Conferido".
 - **Site:** a seção nova `apps/web/src/componentes/militares/Voluntariado.tsx` na ficha completa (`FichaCompleta.tsx`), reaproveitando `CalendarioDoVoluntariado` só para leitura.
 
@@ -38,7 +38,7 @@
 
 ### Task 1: Os campos e a regra do "Conferido", na API
 
-**Files:** Create `apps/api/banco/migracoes/0079_voluntariado_na_ficha.sql`. Modify `apps/api/src/cadastros/militares.ts`, `apps/api/src/importacao/peculio.ts`, `pacotes/contratos/src/militares.ts`. Test `apps/api/test/voluntariado-na-ficha.test.ts`.
+**Files:** Create `apps/api/banco/migracoes/0080_voluntariado_na_ficha.sql`. Modify `apps/api/src/cadastros/militares.ts`, `apps/api/src/importacao/peculio.ts`, `pacotes/contratos/src/militares.ts`. Test `apps/api/test/voluntariado-na-ficha.test.ts`.
 
 **Interfaces:** Produces na ficha `voluntariado: { pjes: boolean; processo: string | null; conferido: boolean; conferidoPor: string | null; conferidoEm: string | null }`; `PATCH /militares/:id` aceita `voluntarioPjesProcesso`; `PUT /militares/:id/voluntariado/conferido` (`{ conferido: boolean }`); `GET /militares/:id/voluntariado?mes=` (os dias marcados no mês, só leitura).
 

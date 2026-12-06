@@ -5,7 +5,7 @@
 **Goal:** Em "Minha ficha", o militar edita as seções liberadas e envia "Pedir atualização"; quem cuida do Pecúlio aprova ou recusa campo a campo na tela nova "Atualizações pedidas", que também configura quais seções o militar pode editar.
 
 **Architecture:**
-- **Banco:** a migração `0080_pedido_de_atualizacao.sql` (use o próximo número livre) cria:
+- **Banco:** a migração `0081_pedido_de_atualizacao.sql` (use o próximo número livre) cria:
   - `pedido_de_atualizacao (id, militar_id, situacao check in ('aguardando','concluido'), pedido_em, concluido_em, visto_em)`, com no máximo um `aguardando` por militar (índice único parcial);
   - `pedido_campo (id, pedido_id, secao, campo, valor_atual jsonb, valor_pedido jsonb, situacao check in ('pendente','aprovado','recusado'), motivo text, decidido_por, decidido_em)`, único por `(pedido_id, campo)`;
   - `secao_editavel (id, unidade_id, secao, editavel boolean, definida_por, definida_em)`, único por `(unidade_id, secao)`.
