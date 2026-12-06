@@ -8,8 +8,8 @@ export const consultaMeuPedido = queryOptions({ queryKey: ['meu-pedido-da-ficha'
 export type CampoPedido = { secao: SecaoDoPedido; campo: string; valor: unknown };
 /** "Pedir atualização": só os campos que mudaram. Devolve o pedido (ou `null`, quando ele deixou de ter o que pedir). */
 export const pedirAtualizacao = (campos: CampoPedido[]) => pedir<PedidoDaFicha | null>('POST', '/api/eu/ficha/pedido', { campos });
-/** O militar abriu "Minha ficha": o resultado analisado passa a visto. */
-export const marcarPedidoVisto = () => pedir<null>('POST', '/api/eu/ficha/pedido/visto');
+/** "Ciente" (6.127): o militar viu a decisão de um campo (aprovado ou recusado) e tira a marca daquele campo. */
+export const darCiente = (campoId: string) => pedir<null>('POST', `/api/eu/ficha/pedido/campos/${campoId}/ciente`);
 
 /** A fila de quem cuida do Pecúlio: os pedidos aguardando da unidade e de baixo. */
 export const consultaFilaDePedidos = (unidadeId: string) =>
@@ -17,6 +17,10 @@ export const consultaFilaDePedidos = (unidadeId: string) =>
 /** A decisão leva o valor que a tela mostrava: se o militar mudou o pedido enquanto a pessoa olhava a fila, o servidor recusa (409) e a fila é lida de novo. */
 export const decidirCampo = (campoId: string, acao: 'aprovar' | 'recusar', valor: unknown, motivo?: string) =>
   pedir<PedidoDaFicha>('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, acao === 'recusar' ? { motivo, valor } : { valor });
+
+/** "Assumir" e "Largar" a análise de um campo (6.127): só um sinal para o setor ("Em análise por … desde …"), sem trava. Devolvem o pedido na forma da fila. */
+export const assumirAnalise = (campoId: string) => pedir<PedidoNaFila>('POST', `/api/pedidos-da-ficha/campos/${campoId}/assumir`);
+export const largarAnalise = (campoId: string) => pedir<PedidoNaFila>('POST', `/api/pedidos-da-ficha/campos/${campoId}/largar`);
 
 /** As seções que o militar edita, na unidade (a mais próxima na hierarquia vale). */
 export const consultaSecoesEditaveis = (unidadeId: string) =>

@@ -27,6 +27,15 @@
   --color-selo-acumulo: #E9EDF3;
   /* a faixa cinza do cabeçalho de cada turno na Escala do mês (6.125, escolha 4C do mockup aprovado): marca onde o turno começa, sem linha tracejada entre os turnos */
   --color-faixa-do-turno: #E2E6EB;
+  /* os estados do pedido de atualização da ficha (6.127, mockup aprovado): "em análise" é azul e só de contorno (está andando, não decidiu nada); "aprovado" é verde; o âmbar do "aguardando" no ponto do atalho; as superfícies mais claras de seção só para consulta e de campo já decidido na fila */
+  --color-analise: #1F5C99;
+  --color-aprovado: #24693F;
+  --color-aprovado-fundo: #E4F2E9;
+  --color-ambar: #C98A12;
+  --color-fechada: #F8F9FB;
+  --color-decidida: #FBFCFD;
+  /* a seção aberta para edição na Minha ficha: o fio vinho à esquerda e uma sombra baixa */
+  --shadow-secao-aberta: inset 4px 0 0 var(--color-vinho), 0 6px 18px rgba(28, 36, 48, 0.08);
 
   /* texto de apoio em 13 px (o padrão do Tailwind é 12) */
   --text-xs: 0.8125rem;
@@ -770,4 +779,19 @@
   --text-palco-numero--line-height: 1;
   --text-palco-degrau: 6cqw;
   --text-palco-degrau--line-height: 1;
+}
+
+/* O campo da Minha ficha para onde o atalho do aviso do pedido leva (6.127): acende em âmbar claro e apaga em um segundo, para a pessoa achar o campo. Com menos movimento, a regra de cima já tira a animação. */
+.brilho-do-campo {
+  animation: brilho-do-campo 1.2s ease-out;
+}
+@keyframes brilho-do-campo {
+  0% {
+    background: var(--color-pendencia-fundo);
+    box-shadow: 0 0 0 6px var(--color-pendencia-fundo);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
 }
