@@ -237,7 +237,7 @@ export type ItemDoPeculio = {
   posto: string;
   nomeGuerra: string;
   nomeCompleto: string | null;
-  /** a sigla da unidade em que ele está lotado no mês */
+  /** a lotação dele no mês, pelo rótulo da 6.92 ("1ª SB / 2º GB") */
   lotacao: string;
   /** o id dessa unidade: o filtro pela árvore pega a unidade escolhida e as de baixo (6.45) */
   lotacaoId: string;
@@ -247,6 +247,7 @@ export type ItemDoPeculio = {
   /** O dia em que esta lotação começa, quando ainda não chegou; null (ou ausente) se já valia. */
   lotacaoAPartirDe?: string | null;
 };
+/** `lotacao`: o rótulo da 6.92, como na lista. */
 export type AniversarianteDoMes = { militarId: string; posto: string; nomeGuerra: string; dia: number; lotacao: string };
 /**
  * GET /api/unidades/:u/peculio?mes=aaaa-mm: os militares lotados em :u e nas de baixo, e os que fazem aniversário no mês (em ordem de dia).
@@ -297,7 +298,8 @@ export type FichaMilitar = LinhaMilitar & {
   rastreio: {
     id: string;
     unidadeId: string;
-    unidadeSigla: string;
+    /** A unidade deste período pelo rótulo da 6.92 ("1ª SB / 2º GB"); a de uma unidade extinta também leva o grupamento de cima. */
+    lotacao: string;
     equipe: string | null;
     jornada: 'pronto' | 'adm';
     quadro: string | null;

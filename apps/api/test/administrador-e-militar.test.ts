@@ -66,7 +66,7 @@ describe('a lotação do administrador na instalação (6.24)', () => {
     const peculio = await (await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/peculio?mes=${hoje.slice(0, 7)}`)).json();
     expect(JSON.stringify(peculio)).toContain(a.nome);
     const busca: { militares: { nomeGuerra: string; lotacao: string | null }[] } = await (await api.pedir('semPapel', 'GET', `/api/consulta/militares?texto=${encodeURIComponent(a.nome)}`)).json();
-    expect(busca.militares.find((m) => m.nomeGuerra === a.nome)).toMatchObject({ lotacao: '1ª SB' });
+    expect(busca.militares.find((m) => m.nomeGuerra === a.nome)).toMatchObject({ lotacao: '1ª SB / 2º GB' });
   });
 
   it('sendo QOC, entra na rodada da Escala dos oficiais', async () => {

@@ -9,7 +9,7 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 const ROTA = 'GET /api/consulta/militares';
 const MSG_429 = 'Muitas buscas em pouco tempo. Espere um minuto e tente de novo.';
 const militar = (n: number): LinhaDaConsulta => ({
-  id: `m-${n}`, postoGrad: 'SD', nomeGuerra: `FALCÃO ${n}`, nomeCompleto: `Falcão Fictício ${n}`, matricula: `10000${n}-${n}`, lotacao: '1ª SB', quadro: null, lotacaoCaminho: n === 2 ? null : '2º GB / 1ª SB',
+  id: `m-${n}`, postoGrad: 'SD', nomeGuerra: `FALCÃO ${n}`, nomeCompleto: `Falcão Fictício ${n}`, matricula: `10000${n}-${n}`, quadro: null, lotacao: n === 2 ? null : '2º GB / 1ª SB',
 });
 const abrirBusca = async (rotas: Parameters<typeof simularApi>[0] = {}, eu: EuDaApi = EU_EXEMPLO) => {
   const fetchFalso = simularApi({ '/api/eu': { status: 200, corpo: eu }, ...rotas });

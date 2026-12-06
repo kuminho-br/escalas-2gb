@@ -333,7 +333,7 @@ function LinhaDaPesquisa({ m, texto, palavras, em, selecionavel = false }: { m: 
           <span className="shrink-0 font-cond text-apoio text-apagado">{m.postoGrad}</span>
           <span className="shrink-0 font-cond text-base font-semibold"><Marcado texto={m.nomeGuerra} palavras={palavras} ligado={em.nomeDeGuerra} /></span>
           {/* o caminho longo corta com reticências; o nome não encolhe (em 360 px) */}
-          <span title={m.lotacaoCaminho ?? m.lotacao ?? undefined} className="ml-auto min-w-0 truncate rounded border border-linha px-1.5 font-cond text-xs">{m.lotacaoCaminho ?? m.lotacao ?? 'Sem lotação'}</span>
+          <span title={m.lotacao ?? undefined} className="ml-auto min-w-0 truncate rounded border border-linha px-1.5 font-cond text-xs">{m.lotacao ?? 'Sem lotação'}</span>
         </span>
         <span className="flex flex-wrap gap-x-3 text-xs text-apagado">
           {m.nomeCompleto && <span><Marcado texto={m.nomeCompleto} palavras={palavras} ligado={em.nomeCompleto} /></span>}

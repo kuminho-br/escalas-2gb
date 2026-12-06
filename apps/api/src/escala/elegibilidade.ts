@@ -22,7 +22,8 @@ import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
-import { somarDias } from '../datas.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { hojeRecife, somarDias } from '../datas.ts';
 import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
@@ -407,6 +408,16 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   const acumular = acumulando.map(({ a, alocacaoId, vaga }) => ({
     alocacaoId, militarId: a.candidato.militarId, posto: a.candidato.posto, nomeGuerra: a.candidato.nomeGuerra, matricula: a.candidato.matricula, vaga,
   }));
+  // a lotação de quem é do alcance (6.95) pelo rótulo da 6.92 (6.114), lida de uma vez; sem ninguém do alcance, nenhuma consulta a mais
+  const doAlcance = avaliados.filter((a) => a.origem === 'alcance');
+  if (doAlcance.length) {
+    const rotulos = await rotuloDaLotacao(c, doAlcance.map((a) => a.lotacaoUnidadeId), hojeRecife());
+    const deQuem = new Map(doAlcance.map((a) => [a.candidato.militarId, rotulos.get(a.lotacaoUnidadeId)]));
+    for (const x of [...aptos, ...emChoque, ...semVoluntariado]) {
+      const rotulo = deQuem.get(x.militarId);
+      if (rotulo) x.unidade = rotulo;
+    }
+  }
   // a cota de saldo do Adm à vista (6.38): só quem é do Adm, numa consulta só
   const doAdm = [...aptos, ...emChoque, ...semVoluntariado].filter((x) => x.jornada === 'adm');
   if (doAdm.length) {

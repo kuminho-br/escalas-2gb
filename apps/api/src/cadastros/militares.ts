@@ -188,11 +188,9 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
   if (!m) return null;
   const rastreio = await c.query<{
     id: string; unidade_id: string; sigla: string; equipe: string | null; jornada: 'pronto' | 'adm'; quadro: string | null; situacao: string; desde: string; ate: string | null;
-    autor_nome: string | null; autor_posto: string | null; alterado_em: string | null; cima: string | null; sigla_repetida: boolean;
+    autor_nome: string | null; autor_posto: string | null; alterado_em: string | null;
   }>(
-    `select l.id, l.unidade_id, un.sigla, e.nome as equipe,
-            (select m.sigla from unidade m where m.id = un.mae_id) as cima,
-            exists (select 1 from unidade o where lower(o.sigla) = lower(un.sigla) and o.id <> un.id and (o.ate is null or o.ate >= $2::date)) as sigla_repetida, l.jornada, q.sigla as quadro, sm.nome as situacao, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate,
+    `select l.id, l.unidade_id, un.sigla, e.nome as equipe, l.jornada, q.sigla as quadro, sm.nome as situacao, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate,
             mm.nome_guerra as autor_nome, pp.sigla as autor_posto, to_char(la.em at time zone 'America/Recife', 'YYYY-MM-DD"T"HH24:MI:SS') as alterado_em
        from rastreio l join unidade un on un.id = l.unidade_id left join equipe e on e.id = l.equipe_id left join quadro q on q.id = l.quadro_id
        join situacao_militar sm on sm.id = l.situacao_id
@@ -205,8 +203,10 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
        ) la on true
        left join usuario uu on uu.id = la.usuario_id left join militar mm on mm.id = uu.militar_id left join posto_grad pp on pp.id = mm.posto_grad_id
       where l.militar_id = $1 order by l.desde desc`,
-    [id, hojeRecife()],
+    [id],
   );
+  // a lotação de cada período pelo rótulo da 6.92, lido de uma vez (a unidade de um período antigo pode ter sido extinta)
+  const rotulos = await rotuloDaLotacao(c, rastreio.rows.map((l) => l.unidade_id), hojeRecife());
   const afastamentos = await c.query<{ id: string; tipo: string; tipo_afastamento_id: string; inicio: string; fim: string; motivo: string | null; boletim: string | null }>(
     `select a.id, t.nome as tipo, a.tipo_afastamento_id, to_char(a.inicio, 'YYYY-MM-DD') as inicio, to_char(a.fim, 'YYYY-MM-DD') as fim, a.motivo, a.boletim
        from afastamento a join tipo_afastamento t on t.id = a.tipo_afastamento_id
@@ -280,8 +280,7 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
     cnh,
     cnhPorHierarquia: cnhHabilitadas(cnh).filter((x) => !cnh.includes(x)),
     rastreio: rastreio.rows.map((l) => ({
-      // a sigla que se repete leva a unidade de cima ("2ª SB (2º GB)"), como na lista de destinos
-      id: l.id, unidadeId: l.unidade_id, unidadeSigla: l.sigla_repetida && l.cima ? `${l.sigla} (${l.cima})` : l.sigla, equipe: l.equipe, jornada: l.jornada, quadro: l.quadro, situacao: l.situacao, desde: l.desde, ate: l.ate,
+      id: l.id, unidadeId: l.unidade_id, lotacao: rotulos.get(l.unidade_id) ?? l.sigla, equipe: l.equipe, jornada: l.jornada, quadro: l.quadro, situacao: l.situacao, desde: l.desde, ate: l.ate,
       alteradoPor: l.autor_nome && l.autor_posto ? { patente: postoCurto(l.autor_posto), nomeGuerra: l.autor_nome } : null,
       alteradoEm: l.autor_nome && l.autor_posto ? l.alterado_em : null,
       podeMexer: mexe.has(l.id),
@@ -507,6 +506,9 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const veDaUnidade = new Map<string, boolean>();
     for (const un of new Set(todasAsLotacoes.map((m) => m.lotacao_id))) veDaUnidade.set(un, admin || (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'peculio', { unidadeId: un }, hoje)));
     const rows = todasAsLotacoes.filter((m) => veDaUnidade.get(m.lotacao_id) === true);
+    // a lotação de cada linha pelo rótulo da 6.92, lido de uma vez para as unidades da lista (não por linha)
+    const rotulos = await rotuloDaLotacao(dep.banco, rows.map((m) => m.lotacao_id), hoje);
+    const rotuloDe = (m: { lotacao: string; lotacao_id: string }) => rotulos.get(m.lotacao_id) ?? m.lotacao;
     const repetidas = repetidasPorAntiguidade(rows.filter((m) => m.ativo).map((m) => ({ id: m.id, nomeGuerra: m.nome_guerra, antiguidade: m.antiguidade })));
     const numeroDoMes = Number(mes.slice(5, 7));
     const veNascimento = (m: { lotacao_id: string }) => veDaUnidade.get(m.lotacao_id) === true;
@@ -517,7 +519,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
         posto: m.posto,
         nomeGuerra: m.nome_guerra,
         nomeCompleto: m.nome_completo,
-        lotacao: m.lotacao,
+        lotacao: rotuloDe(m),
         lotacaoId: m.lotacao_id,
         telefone: m.telefone,
         email: m.email,
@@ -531,7 +533,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       ...(rows.some(veNascimento)
         ? {
             aniversariantes: rows
-              .flatMap((m) => (veNascimento(m) && m.ativo && m.nascimento_dia !== null && m.nascimento_mes === numeroDoMes ? [{ militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, dia: m.nascimento_dia, lotacao: m.lotacao }] : []))
+              .flatMap((m) => (veNascimento(m) && m.ativo && m.nascimento_dia !== null && m.nascimento_mes === numeroDoMes ? [{ militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, dia: m.nascimento_dia, lotacao: rotuloDe(m) }] : []))
               .sort((a, b) => a.dia - b.dia),
           }
         : {}),

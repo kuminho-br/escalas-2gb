@@ -220,12 +220,12 @@ describe('achados da revisão final da 6.23', () => {
     expect(porUnidade(u.naDA).alteradoPor.nomeGuerra).toBe(await nomeDe(b));
   });
 
-  it('na ficha, a sigla que se repete entre grupamentos leva o grupamento ("2ª SB (2º GB)"); a que não se repete fica só com a sigla', async () => {
+  it('na ficha, a lotação é o rótulo da 6.92: a sigla com o grupamento de cima ("2ª SB / 2º GB", "SB-DA-1 / 2º GB"), sem a divisão', async () => {
     const id = await militar(u.sb2);
     const f = await (await api.pedir('admin', 'GET', `/api/militares/${id}`)).json();
-    expect(f.rastreio[0].unidadeSigla).toBe('2ª SB (2º GB)');
+    expect(f.rastreio[0].lotacao).toBe('2ª SB / 2º GB');
     const outro = await militar(u.naDA);
-    expect((await (await api.pedir('admin', 'GET', `/api/militares/${outro}`)).json()).rastreio[0].unidadeSigla).toBe('SB-DA-1');
+    expect((await (await api.pedir('admin', 'GET', `/api/militares/${outro}`)).json()).rastreio[0].lotacao).toBe('SB-DA-1 / 2º GB');
   });
 
   it('"Alterar situação" aceita qualquer unidade, de qualquer tipo: um grupamento também (6.25)', async () => {

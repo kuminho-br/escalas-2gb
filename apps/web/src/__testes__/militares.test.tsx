@@ -22,7 +22,7 @@ const FICHA: FichaMilitar = {
   ...linha({ motorista: 'D' }),
   podeEditar: { peculio: true, escala: true },
   postoGradId: 'p-sd', veDadosRestritos: true, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'João da Silva Andrade', sexo: 'M', nascimento: { dia: 15, mes: 3 }, telefone: '(81) 99999-0000', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamentoBoletim: 'BG 01/2026', antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: true, cnh: ['D'], cnhPorHierarquia: ['C', 'B'],
-  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
+  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
   afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't-ferias', inicio: '2026-12-01', fim: '2026-12-10', motivo: null, boletim: null }],
 };
 
@@ -663,8 +663,8 @@ describe('alterar situação', () => {
     // o dia anterior sai de `Date`: subtrair do texto do dia dá "00" quando a mudança cai no dia 1
     const vespera = new Date(Date.parse(`${amanha}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
     const ficha = { ...FICHA, rastreio: [
-      { id: 'l2', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Bravo', jornada: 'pronto' as const, desde: amanha, quadro: 'QBMG', situacao: 'Ativa', ate: null },
-      { id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: vespera },
+      { id: 'l2', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Bravo', jornada: 'pronto' as const, desde: amanha, quadro: 'QBMG', situacao: 'Ativa', ate: null },
+      { id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: vespera },
     ] };
     rotas({ 'GET /api/militares/m1': { status: 200, corpo: ficha } });
     abrir('/militares/m1');
@@ -1009,7 +1009,7 @@ describe('depois de gravar', () => {
 
 describe('ficha em painel único', () => {
   it('a ficha do militar é um painel só com o resumo da lotação', async () => {
-    const antiga = { ...FICHA, rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }] };
+    const antiga = { ...FICHA, rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }] };
     api({ 'GET /api/militares/m1': { status: 200, corpo: antiga } });
     abrir('/militares/m1');
     const ficha = (await screen.findByRole('heading', { level: 2, name: /ANDRADE/ })).closest('[data-ficha]') as HTMLElement;
@@ -1345,7 +1345,7 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     { id: 'sit-reserva', nome: 'Reserva', escalavel: false, ativo: true },
   ];
   const SECOES = [{ id: 'u-1sb', sigla: '1ª SB', nome: '1ª Seção de Bombeiros' }];
-  const periodo = (id: string, desde: string, ate: string | null, quadro: string, situacao: string) => ({ id, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: null, jornada: 'adm' as const, desde, ate, quadro, situacao });
+  const periodo = (id: string, desde: string, ate: string | null, quadro: string, situacao: string) => ({ id, unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: null, jornada: 'adm' as const, desde, ate, quadro, situacao });
   const comRastreio = (rastreio: FichaMilitar['rastreio'], rotas: Parameters<typeof simularApi>[0] = {}) =>
     api({
       'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rastreio } },
@@ -1405,7 +1405,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
   ];
   // a árvore da corporação: dá lugar às seções (os grupamentos entram como passagem, não escolhíveis)
   const ARVORE = { 'GET /api/consulta/unidades': { status: 200, corpo: [{ id: 'u-gb1', sigla: '1º GB', nivel: 0, maeId: null }, { id: 'u-gb', sigla: '2º GB', nivel: 0, maeId: null }, ...SECOES.map((s) => ({ id: s.id, sigla: s.sigla, nivel: 1, maeId: s.maeId }))] } };
-  const periodo = { id: 'r1', unidadeId: 'u-2sb', unidadeSigla: '2ª SB', equipe: null, jornada: 'adm' as const, desde: '2026-01-05', ate: null, quadro: 'QBMG', situacao: 'Ativa', alteradoPor: { patente: 'MAJ', nomeGuerra: 'BARRETO' }, alteradoEm: '2026-11-23T09:15:42', podeMexer: false };
+  const periodo = { id: 'r1', unidadeId: 'u-2sb', lotacao: '2ª SB', equipe: null, jornada: 'adm' as const, desde: '2026-01-05', ate: null, quadro: 'QBMG', situacao: 'Ativa', alteradoPor: { patente: 'MAJ', nomeGuerra: 'BARRETO' }, alteradoEm: '2026-11-23T09:15:42', podeMexer: false };
   const comPeriodo = () => api({
     'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rastreio: [periodo] } },
     'GET /api/situacoes-do-militar': { status: 200, corpo: SITUACOES },
@@ -1613,7 +1613,7 @@ describe('cancelar e editar uma mudança do rastreio, e o aviso de quem fica sem
   const SECOES = [{ id: 'u-1sb', sigla: '1ª SB', nome: '1ª Seção de Bombeiros' }];
   const futuro = () => somarDias(hoje(), 10);
   const periodo = (id: string, desde: string, ate: string | null, o: Partial<FichaMilitar['rastreio'][number]> = {}): FichaMilitar['rastreio'][number] => ({
-    id, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde, ate, quadro: 'QBMG', situacao: 'Ativa', ...o,
+    id, unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde, ate, quadro: 'QBMG', situacao: 'Ativa', ...o,
   });
   /** O período de hoje e uma mudança marcada para daqui a 10 dias (a que o gestor pode cancelar e editar). */
   const doisPeriodos = (marcada: Partial<FichaMilitar['rastreio'][number]> = {}, vigente: Partial<FichaMilitar['rastreio'][number]> = {}) => [

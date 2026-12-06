@@ -1,6 +1,7 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
 import { hojeRecife } from '../datas.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
@@ -218,6 +219,7 @@ export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId:
     podeMarcar: aberta,
     motivo: aberta ? null : passado ? mensagemSoAPartirDe(mesAtual) : mensagemColetaFechada(mes),
     voluntarioPjes: rows[0]?.voluntario_pjes ?? false,
-    unidadeSigla: rows[0]?.sigla ?? '',
+    // a seção do militar no mês pelo rótulo da 6.92 (a sigla só, se a unidade não vier do cadastro)
+    lotacao: (await rotuloDaLotacao(c, [unidadeId], hojeRecife())).get(unidadeId) ?? rows[0]?.sigla ?? '',
   };
 }

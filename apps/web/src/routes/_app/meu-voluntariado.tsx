@@ -60,7 +60,7 @@ function MeuVoluntariadoDaConta() {
               militar={{ posto: eu.militar.postoGrad, nomeGuerra: eu.militar.nomeGuerra, equipe: null, jornada: 'pronto', voluntarioPjes: dados.data.voluntarioPjes }}
               avisoDoCabecalho={
                 <>
-                  <span>{`${dados.data.unidadeSigla}.`}</span>
+                  <span>{`${dados.data.lotacao}.`}</span>
                   {!dados.data.voluntarioPjes && <span>{` ${AVISO_PJES}`}</span>}
                 </>
               }

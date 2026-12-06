@@ -60,7 +60,8 @@ export type MeuVoluntariado = VoluntariadoDoMilitar & {
   podeMarcar: boolean;
   motivo: string | null;
   voluntarioPjes: boolean;
-  unidadeSigla: string;
+  /** A seção em que o militar fica no mês, pelo rótulo da 6.92 ("1ª SB / 2º GB"). */
+  lotacao: string;
 };
 
 /** Uma linha do registro das exceções (correção do voluntariado; alteração no passado da escala, na fase 7.3). `texto` é a frase pronta para a tela. */

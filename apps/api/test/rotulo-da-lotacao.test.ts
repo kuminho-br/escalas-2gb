@@ -126,13 +126,11 @@ describe('o rótulo único em todas as telas', () => {
     const busca = (await (await api.pedir('admin', 'POST', '/api/consulta/militares/buscar', { texto: 'COMUM' })).json()) as ResultadoDaBusca;
     const ficha = (await (await api.pedir('admin', 'GET', `/api/consulta/militares/${militar}`)).json()) as FichaDeConsulta;
     const minha = (await (await api.pedir('semPapel', 'GET', '/api/eu/ficha')).json()) as MinhaFicha;
-    expect(busca.militares[0]!.lotacaoCaminho).toBe('8ª SB / 2º GB');
-    expect(ficha.lotacaoCaminho).toBe('8ª SB / 2º GB');
+    expect(busca.militares[0]!.lotacao).toBe('8ª SB / 2º GB');
+    expect(ficha.lotacao).toBe('8ª SB / 2º GB');
     expect(minha.situacao!.lotacao).toBe('8ª SB / 2º GB');
     // o histórico da ficha de consulta escreve a lotação do mesmo jeito
     expect(ficha.situacao?.historico[0]?.lotacao).toBe('8ª SB / 2º GB');
-    // a sigla pura continua em `lotacao` (a coluna curta das listas)
-    expect(busca.militares[0]!.lotacao).toBe('8ª SB');
   });
 
   it('o acesso ao sistema mostra, para cada unidade em que se pode dar nível, o mesmo rótulo', async () => {

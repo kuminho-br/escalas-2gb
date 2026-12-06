@@ -146,7 +146,7 @@ export type Candidato = {
   matricula: string;
   equipe: string | null;
   jornada: 'pronto' | 'adm';
-  /** só em quem é do alcance da competência Escalas (6.95): a sigla da lotação dele */
+  /** só em quem é do alcance da competência Escalas (6.95): a lotação dele pelo rótulo da 6.92 ("SPR / 2º GB") */
   unidade?: string;
   /** só no militar do Adm: a cota de saldo do mês, a barra na frente da matrícula */
   saldos?: SaldosDoMes;
