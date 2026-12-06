@@ -7,7 +7,7 @@
 **Architecture:**
 - **Site:** `apps/web/src/lib/modulos.ts` (o módulo `peculio` passa a se chamar "Pecúlio Digital" e o módulo `peculio-digital` sai; nasce o módulo `meu-voluntariado`), `apps/web/src/lib/cartas-da-inicial.ts`, `cartaDoEndereco` e `moduloDoEndereco`, e o link da busca da tela inicial (`BuscaDaInicial.tsx`).
 - **Contrato:** `CARTAS_CONTADAS` (`pacotes/contratos/src/inicio.ts`) perde `'peculio-digital'` e ganha `'meu-voluntariado'`.
-- **Banco:** a migração `0078_cartas_da_inicial.sql` (use o próximo número livre) soma os acessos de `'peculio-digital'` em `'peculio'` (por pessoa e dia), apaga as linhas de `'peculio-digital'` e troca o check da coluna `carta` de `acesso_a_modulo` para a lista nova.
+- **Banco:** a migração `0079_cartas_da_inicial.sql` (use o próximo número livre) soma os acessos de `'peculio-digital'` em `'peculio'` (por pessoa e dia), apaga as linhas de `'peculio-digital'` e troca o check da coluna `carta` de `acesso_a_modulo` para a lista nova.
 
 **Tech Stack:** React, TanStack Router, zod, Postgres, Vitest.
 
@@ -43,7 +43,7 @@
 
 ### Task 1: O contrato e a migração dos acessos
 
-**Files:** Create `apps/api/banco/migracoes/0078_cartas_da_inicial.sql`. Modify `pacotes/contratos/src/inicio.ts`. Test `apps/api/test/acesso-a-modulo.test.ts` (ou o teste da 6.102.2 que já existe).
+**Files:** Create `apps/api/banco/migracoes/0079_cartas_da_inicial.sql`. Modify `pacotes/contratos/src/inicio.ts`. Test `apps/api/test/acesso-a-modulo.test.ts` (ou o teste da 6.102.2 que já existe).
 
 - [ ] **Step 1:** Testes que falham: a soma da Review Focus 1; `POST` com `carta: 'peculio-digital'` dá 400; com `'meu-voluntariado'`, 201.
 - [ ] **Step 2:** Rode e confira que falham.
