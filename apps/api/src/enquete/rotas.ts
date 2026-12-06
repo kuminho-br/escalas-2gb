@@ -21,6 +21,7 @@ const SO_OFICIAIS = 'Só os oficiais acompanham a votação.';
 const VOTE_PRIMEIRO = 'Vote primeiro para acompanhar a votação.';
 const SO_ADMIN = 'Só o administrador cadastra enquetes.';
 const TERMINOU = 'A votação já terminou.';
+const MUDOU = 'A enquete mudou. Abra a votação de novo.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `agora`: o relógio (os testes o trocam). */
@@ -45,10 +46,10 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
 
   /** As categorias com os candidatos de hoje, sem a própria pessoa. */
   async function listas(enquete: LinhaDaEnquete, militarId: string, dia: string) {
-    const out: { categoriaId: string; ids: string[]; foraDaLista: boolean }[] = [];
+    const out: { categoriaId: string; jornada: string; ids: string[]; foraDaLista: boolean }[] = [];
     for (const categoria of await categoriasDa(dep.banco, enquete.id)) {
       const todos = (await candidatos(dep.banco, enquete, categoria, dia)).map((x) => x.militarId);
-      out.push({ categoriaId: categoria.id, ids: todos.filter((x) => x !== militarId), foraDaLista: todos.includes(militarId) });
+      out.push({ categoriaId: categoria.id, jornada: categoria.jornada, ids: todos.filter((x) => x !== militarId), foraDaLista: todos.includes(militarId) });
     }
     return out;
   }
@@ -115,17 +116,21 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     if (recusa) return recusa;
     const id = c.req.param('id');
     if (!UUID.test(id) || !(await enquetePorId(dep.banco, id))) return c.json({ erro: NAO_ACHADA }, 404);
-    await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+    const existia = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      // trava a linha primeiro: um voto que já passou pela chave estrangeira e ainda não confirmou termina antes, e o `delete` dos votos abaixo já o vê (sem isso, ele sobraria e a exclusão cairia em 500)
+      if (!(await tx.query('select 1 from enquete where id = $1 for update', [id])).rows.length) return false;
       await tx.query("select set_config('escalas.excluir_enquete', $1, true)", [id]);
       await tx.query('delete from enquete_voto where enquete_id = $1', [id]);
       await tx.query('delete from enquete where id = $1', [id]);
+      return true;
     });
+    if (!existia) return c.json({ erro: NAO_ACHADA }, 404);
     return c.body(null, 204);
   });
 
   // a edição geral (6.123): sem voto, tudo muda (as duas categorias são trocadas no lugar, pela ordem, e mantêm os ids); com algum voto, só o título e o prazo, e a unidade, as categorias e
-  // `oficiaisVotam` têm de vir como estão (409). A linha da enquete fica travada (`for update`) até o fim: o voto que chega no meio espera (a chave estrangeira do voto pede a mesma linha)
-  // e depois vê a enquete já mudada. A terminada não se edita (só se exclui).
+  // `oficiaisVotam` têm de vir como estão (409). A linha da enquete fica travada (`for update`) até o fim: um voto em trânsito termina antes (e a conferência dos votos abaixo já o vê), e o que
+  // chega no meio espera, na transação do próprio voto, que lê a enquete de novo (`for share`) e recusa se ela mudou. A terminada não se edita (só se exclui).
   r.put('/enquetes/:id', async (c) => {
     const recusa = await soAdmin(c);
     if (recusa) return recusa;
@@ -191,11 +196,22 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     if (votos.length !== pedidas.length || !pedidas.every((x) => votos.some((v) => v.categoriaId === x.categoriaId))) return c.json({ erro: EM_CADA }, 400);
     if (!votos.every((v) => pedidas.find((x) => x.categoriaId === v.categoriaId)!.ids.includes(v.votadoId))) return c.json({ erro: NAO_PODE }, 400);
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<'ok' | 'sumiu' | 'fechada' | 'mudou'> => {
+        // a enquete trava aqui até o fim do voto (`for share`): uma exclusão ou edição que chegue no meio espera este voto, e o voto que chegue no meio dela espera e só então confere (6.123, revisão). As
+        // conferências lá de cima foram feitas antes de a transação abrir; a enquete que mudou nesse intervalo não pode receber um voto conferido pelo que ela era
+        const atual = (await tx.query<{ abre_em: Date; fecha_em: Date; unidade_id: string; oficiais_votam: boolean }>('select abre_em, fecha_em, unidade_id, oficiais_votam from enquete where id = $1 for share', [enquete.id])).rows[0];
+        if (!atual) return 'sumiu';
+        if (!aberta({ ...enquete, abreEm: new Date(atual.abre_em), fechaEm: new Date(atual.fecha_em) }, quando)) return 'fechada';
+        const jornadas = new Map((await tx.query<{ id: string; jornada: string }>('select id, jornada from enquete_categoria where enquete_id = $1', [enquete.id])).rows.map((k) => [k.id, k.jornada]));
+        if (atual.unidade_id !== enquete.unidadeId || atual.oficiais_votam !== enquete.oficiaisVotam || jornadas.size !== das.length || !das.every((x) => jornadas.get(x.categoriaId) === x.jornada)) return 'mudou';
         for (const v of votos) {
           await tx.query('insert into enquete_voto (enquete_id, categoria_id, votante_id, votado_id, votado_em) values ($1, $2, $3, $4, $5::timestamptz)', [enquete.id, v.categoriaId, militarId, v.votadoId, quando.toISOString()]);
         }
+        return 'ok';
       });
+      if (resultado === 'sumiu') return c.json({ erro: NAO_ACHADA }, 404);
+      if (resultado === 'fechada') return c.json({ erro: FECHADA }, 409);
+      if (resultado === 'mudou') return c.json({ erro: MUDOU }, 409);
     } catch (e) {
       // o voto no outro aparelho chegou primeiro: a regra de unicidade do banco decide
       if ((e as { code?: string }).code === '23505') return c.json({ erro: JA_VOTOU }, 409);
