@@ -214,13 +214,14 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(grade).toHaveClass('items-start');
   });
 
-  it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço só aparece quando não é o Pronto', async () => {
+  // 6.125 (escolha 2B): o nome do serviço está no selo de toda placa, o Pronto também (o selo só se vê quando a placa é larga: ver o teste de baixo)
+  it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço, o Pronto também, vai no selo', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveAttribute('data-placa');
     expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(47, 143, 91)');
-    expect(within(alfa).queryByText('Pronto')).toBeNull();
+    expect(within(alfa).getByText('Pronto').closest('[data-selo-servico]')).not.toBeNull();
   });
 
   it('o trecho de um serviço que não é o Pronto traz o nome dele, só quando cabe', async () => {
@@ -228,7 +229,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
-    expect(within(charlie).getByText('JES').parentElement).toHaveClass('hidden', '@min-[14rem]:flex');
+    expect(within(charlie).getByText('JES').closest('[data-linha]')).toHaveClass('hidden', '@min-[14rem]:flex');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
   });
 
