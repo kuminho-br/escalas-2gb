@@ -153,7 +153,7 @@ describe('antes de abrir o mês', () => {
     expect(e.oficiais.map((o) => o.dias)).toEqual([31, 31, 31, 31, 31, 16, 31, 31]);
     expect(e.oficiais.every((o) => o.cota === null && o.devido === null)).toBe(true);
     expect(e.turnos).toEqual([]);
-    expect(e.oficiais.find((o) => o.nomeGuerra === 'M2')!.lotacao).toBe('1ª SB');
+    expect(e.oficiais.find((o) => o.nomeGuerra === 'M2')!.lotacao).toBe('1ª SB / 2º GB');
     expect(e.oficiais[5]!.afastamentos).toEqual([{ inicio: '2027-01-17', fim: '2027-01-31', tipo: 'Férias' }]);
   });
 

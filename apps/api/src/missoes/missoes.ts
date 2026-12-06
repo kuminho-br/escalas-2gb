@@ -153,8 +153,8 @@ export async function militaresDoAlcance(c: Consulta, usuarioId: string, busca: 
   const alcance = await alcanceDeCadastro(c, usuarioId, hoje);
   if (!alcance.length) return [];
   const todos = await ehAdministrador(c, usuarioId, hoje);
-  const { rows } = await c.query<{ id: string; posto: string; nome_guerra: string; sigla: string | null }>(
-    `select m.id, p.sigla as posto, m.nome_guerra, t.sigla
+  const { rows } = await c.query<{ id: string; posto: string; nome_guerra: string; unidade_id: string | null; sigla: string | null }>(
+    `select m.id, p.sigla as posto, m.nome_guerra, t.id as unidade_id, t.sigla
        from militar m join posto_grad p on p.id = m.posto_grad_id
        left join rastreio r on r.militar_id = m.id and r.desde <= $1::date and (r.ate is null or r.ate >= $1::date)
        left join unidade t on t.id = r.unidade_id
@@ -166,5 +166,7 @@ export async function militaresDoAlcance(c: Consulta, usuarioId: string, busca: 
       limit ${LIMITE_DA_BUSCA_DO_ALCANCE}`,
     [hoje, todos, alcance.map((a) => a.unidadeId), alcance.map((a) => a.incluiAbaixo), palavrasDaBusca(texto), COM_ACENTO, SEM_ACENTO],
   );
-  return rows.map((r) => ({ militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, unidadeSigla: r.sigla ?? '' }));
+  // a lotação de cada pessoa pelo rótulo da 6.92, lido de uma vez
+  const rotulos = await rotuloDaLotacao(c, rows.map((r) => r.unidade_id), hoje);
+  return rows.map((r) => ({ militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, lotacao: (r.unidade_id && rotulos.get(r.unidade_id)) || r.sigla || '' }));
 }

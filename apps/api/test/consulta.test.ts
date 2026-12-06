@@ -17,7 +17,7 @@ const dia1 = `${hoje.slice(0, 7)}-01`;
 const alvo: Record<string, string> = {};
 const quadro: Record<string, string> = {};
 const pessoa = {} as Record<'oficial' | 'auxiliarDoGb', Pessoa>;
-const SO_IDENTIFICACAO = ['id', 'postoGrad', 'nomeGuerra', 'nomeCompleto', 'matricula', 'lotacao', 'lotacaoCaminho', 'quadro', 'podeAbrirFichaCompleta'];
+const SO_IDENTIFICACAO = ['id', 'postoGrad', 'nomeGuerra', 'nomeCompleto', 'matricula', 'lotacao', 'quadro', 'podeAbrirFichaCompleta'];
 const PROIBIDAS = ['cpf', 'nascimento', 'endereco'];
 
 type Quem = 'admin' | 'gestorGb' | 'escalante' | 'semPapel' | Pessoa;
@@ -114,7 +114,7 @@ describe('a busca', () => {
   it('a linha traz só a identificação: posto, nomes, matrícula, lotação e quadro', async () => {
     const r = await buscar('semPapel', 'texto=andrade');
     expect(r).toEqual({
-      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '100821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB / 2º GB', quadro: 'QBMG' }],
+      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '100821-1', lotacao: '2ª SB / 2º GB', quadro: 'QBMG' }],
       haMais: false,
     });
   });
@@ -171,7 +171,7 @@ describe('a busca', () => {
 
   it('o militar sem lotação aparece na busca por texto, só com a identificação (Review Focus 3)', async () => {
     const r = await buscar('semPapel', 'texto=sem%20lotacao');
-    expect(r.militares).toEqual([{ id: alvo.SEMLOTACAO, postoGrad: 'SD', nomeGuerra: 'SEMLOTACAO', nomeCompleto: 'Pessoa Sem Lotação Hoje', matricula: '100823-3', lotacao: null, lotacaoCaminho: null, quadro: null }]);
+    expect(r.militares).toEqual([{ id: alvo.SEMLOTACAO, postoGrad: 'SD', nomeGuerra: 'SEMLOTACAO', nomeCompleto: 'Pessoa Sem Lotação Hoje', matricula: '100823-3', lotacao: null, quadro: null }]);
   });
 
   it('a unidade de escolha: a árvore da corporação inteira, na ordem da árvore, para qualquer pessoa com conta', async () => {
@@ -200,7 +200,7 @@ describe('a ficha de consulta', () => {
   it('o militar comum recebe só a identificação: as chaves dos outros blocos ficam ausentes (não vêm null)', async () => {
     const f = await ficha('semPapel', 'ANDRADE');
     expect(Object.keys(f).sort()).toEqual([...SO_IDENTIFICACAO].sort());
-    expect(f).toMatchObject({ nomeGuerra: 'ANDRADE', matricula: '100821-1', lotacao: '2ª SB', quadro: 'QBMG', podeAbrirFichaCompleta: false });
+    expect(f).toMatchObject({ nomeGuerra: 'ANDRADE', matricula: '100821-1', lotacao: '2ª SB / 2º GB', quadro: 'QBMG', podeAbrirFichaCompleta: false });
     for (const bloco of ['contato', 'situacao', 'afastamentos', 'dadosDaEscala', 'comportamento']) expect(bloco in f, bloco).toBe(false);
   });
 

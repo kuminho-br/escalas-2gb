@@ -8,7 +8,7 @@ import { abrir, abrirCriterios, clicarBuscar, EU_EXEMPLO, simularApi } from './a
 const NIVEL = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-gb', unidadeSigla: '2º GB' }] };
 const COMUM = { ...EU_EXEMPLO, papeis: [] };
 const linha = (id: string, nomeGuerra: string, extra: Partial<LinhaDaBusca> = {}): LinhaDaBusca => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: 'Fulano de Tal', matricula: '100601-1', lotacao: '1ª SB', quadro: 'QBMG', equipe: 'Alfa', jornada: 'pronto', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '2º GB / 1ª SB', podeAlterar: true, ...extra,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: 'Fulano de Tal', matricula: '100601-1', quadro: 'QBMG', equipe: 'Alfa', jornada: 'pronto', situacao: 'Ativa', unidadeId: 'u-1sb', lotacao: '2º GB / 1ª SB', podeAlterar: true, ...extra,
 });
 const JULIO = linha('m1', 'JÚLIO');
 const MARIA = linha('m2', 'MARIA', { nomeCompleto: 'Maria Júlio da Silva', matricula: '100602-2' });
@@ -202,7 +202,7 @@ describe('o painel "Selecionados" ao lado (6.63)', () => {
   });
 
   it('a matrícula vem na frente do nome; agrupado por unidade a lotação sai da linha, e cada grupo tem o título com a quantidade', async () => {
-    api(NIVEL, { [BUSCAR]: { status: 200, corpo: resposta([JULIO, MARIA, linha('m3', 'ZECA', { unidadeId: 'u-2sb', lotacaoCaminho: '2º GB / 2ª SB', lotacao: '2ª SB', matricula: '100603-3' })]) } });
+    api(NIVEL, { [BUSCAR]: { status: 200, corpo: resposta([JULIO, MARIA, linha('m3', 'ZECA', { unidadeId: 'u-2sb', lotacao: '2º GB / 2ª SB', matricula: '100603-3' })]) } });
     abrir('/peculio/pesquisar');
     await userEvent.type(await campo(), 'abc');
     await clicarBuscar();
@@ -237,7 +237,7 @@ describe('o painel "Selecionados" ao lado (6.63)', () => {
   });
 
   it('Review Focus 4: o militar sem lotação cai em "Sem lotação", no fim, e não some', async () => {
-    api(NIVEL, { [BUSCAR]: { status: 200, corpo: resposta([JULIO, linha('m4', 'ABREU', { unidadeId: null, lotacao: null, lotacaoCaminho: null, matricula: '100604-4' })]) } });
+    api(NIVEL, { [BUSCAR]: { status: 200, corpo: resposta([JULIO, linha('m4', 'ABREU', { unidadeId: null, lotacao: null, matricula: '100604-4' })]) } });
     abrir('/peculio/pesquisar');
     await userEvent.type(await campo(), 'abc');
     await clicarBuscar();
@@ -247,7 +247,7 @@ describe('o painel "Selecionados" ao lado (6.63)', () => {
   });
 
   it('Review Focus 3: 300 selecionados em 12 unidades, agrupados por unidade, ficam todos no painel, que rola por dentro', async () => {
-    const trezentos = Array.from({ length: 300 }, (_, i) => linha(`m${i}`, `M${String(i).padStart(3, '0')}`, { unidadeId: `u${i % 12}`, lotacao: `${(i % 12) + 1}ª SB`, lotacaoCaminho: `${(i % 12) + 1}º GB / 1ª SB`, matricula: `1007${String(i).padStart(2, '0')}-1` }));
+    const trezentos = Array.from({ length: 300 }, (_, i) => linha(`m${i}`, `M${String(i).padStart(3, '0')}`, { unidadeId: `u${i % 12}`, lotacao: `${(i % 12) + 1}º GB / 1ª SB`, matricula: `1007${String(i).padStart(2, '0')}-1` }));
     api(NIVEL, { [BUSCAR]: { status: 200, corpo: resposta(trezentos) } });
     abrir('/peculio/pesquisar');
     await userEvent.type(await campo(), 'abc');

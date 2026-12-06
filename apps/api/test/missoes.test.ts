@@ -322,7 +322,7 @@ describe('o alcance de quem cadastra, para a janela (6.102.4)', () => {
     expect(await buscar('CHEFE', 'AN')).toEqual([]);
     expect(await buscar('CHEFE', ' an ')).toEqual([]);
     const ana = await buscar('CHEFE', 'ana');
-    expect(ana).toEqual([{ militarId: m('ANA'), posto: 'SD', nomeGuerra: 'ANA', unidadeSigla: '1ª SB' }]);
+    expect(ana).toEqual([{ militarId: m('ANA'), posto: 'SD', nomeGuerra: 'ANA', lotacao: '1ª SB / 2º GB' }]);
     const matricula = (await api.banco.query<{ matricula: string }>('select matricula from militar where id = $1', [m('CAIO')])).rows[0]!.matricula;
     expect((await buscar('CHEFE', matricula.replace('-', ''))).map((x) => x.militarId)).toEqual([m('CAIO')]);
     expect(await buscar('CHEFE', 'DANI')).toEqual([]);

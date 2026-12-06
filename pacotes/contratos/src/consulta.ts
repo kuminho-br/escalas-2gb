@@ -10,12 +10,10 @@ export type LinhaDaConsulta = {
   nomeGuerra: string;
   nomeCompleto: string | null;
   matricula: string;
-  /** A sigla da unidade do período de hoje; null sem lotação hoje. */
+  /** A lotação de hoje, pelo rótulo da 6.92 ("1ª SB / 2º GB"; nunca a DivOp); null sem lotação hoje. A planilha tem outro rótulo (o caminho da importação e da exportação). */
   lotacao: string | null;
   /** A sigla do quadro do período de hoje; null sem quadro. */
   quadro: string | null;
-  /** A unidade de hoje pelo menor caminho que a identifica na corporação inteira ("2º GB / 1ª SB"; "CBMPE" na raiz), como na exportação; null sem lotação (6.62, 6.65). */
-  lotacaoCaminho: string | null;
   /** Só vem quando a busca é pedida com a unidade de trabalho: o militar já é dela (lotado nela ou numa de baixo), então não há o que trazer. */
   daUnidade?: boolean;
   /** Só vem com a unidade de trabalho: o militar está, hoje, no alcance da competência Escalas dela, então já pode ser escalado lá sem ser trazido. */

@@ -13,7 +13,7 @@ const FICHA: FichaMilitar = {
   voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [],
   podeEditar: { peculio: true, escala: true },
   postoGradId: 'p-sd', veDadosRestritos: false, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'Fulano de Teste', sexo: 'M', nascimento: { dia: 1, mes: 1 }, telefone: null, email: null, comportamento: null, comportamentoBoletim: null, antiguidade: null, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [],
-  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
+  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
   afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't-ferias', inicio: '2026-12-05', fim: '2026-12-10', motivo: null, boletim: null }],
 };
 

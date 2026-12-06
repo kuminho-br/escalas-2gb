@@ -65,7 +65,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
     params: { id: m.id },
     // o "Voltar" da ficha cai na pesquisa com o mesmo texto
     busca: { de: 'pesquisa', texto: termo },
-    corpo: <Linha titulo={`${m.postoGrad} ${m.nomeGuerra}`} detalhe={`${m.matricula}, ${m.lotacaoCaminho ?? 'Sem lotação'}`} />,
+    corpo: <Linha titulo={`${m.postoGrad} ${m.nomeGuerra}`} detalhe={`${m.matricula}, ${m.lotacao ?? 'Sem lotação'}`} />,
   }));
   if (militares.length > 0) militares.push({ chave: 'todos', para: '/peculio/pesquisar', busca: { texto: termo }, corpo: <span className="font-medium underline underline-offset-4">Ver todos no Pecúlio Geral</span> });
   const aviso = !comMilitares ? null : !emDia ? 'Buscando militares…' : consulta.error ? mensagemDe(consulta.error) : achados.length === 0 ? 'Nenhum militar com esse nome.' : null;

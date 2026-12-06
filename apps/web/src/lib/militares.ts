@@ -18,7 +18,7 @@ export function resumoDaLotacao(lotacoes: FichaMilitar['rastreio']): string {
     const proximo = proximoPeriodo(lotacoes);
     return proximo ? `Lotação a partir de ${dataBr(proximo.desde)}` : 'Sem lotação';
   }
-  return `${l.unidadeSigla}, ${NOME_JORNADA[l.jornada]}${l.equipe ? ` (${l.equipe})` : ''} desde ${dataBr(l.desde)}`;
+  return `${l.lotacao}, ${NOME_JORNADA[l.jornada]}${l.equipe ? ` (${l.equipe})` : ''} desde ${dataBr(l.desde)}`;
 }
 
 const dataBr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;

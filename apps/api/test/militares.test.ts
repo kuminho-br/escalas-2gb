@@ -57,7 +57,7 @@ describe('cadastro de militares', () => {
   it('cria militar com a primeira lotação', async () => {
     const f = await criar('100101-1', { motorista: true, cnh: ['B'] });
     expect(f).toMatchObject({ matricula: '100101-1', posto: 'SD', equipe: 'Alfa', jornada: 'pronto', motorista: 'B', pendencias: [] });
-    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, unidadeSigla: '1ª SB', equipe: 'Alfa', jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: 'GESTORGB' }), alteradoEm: expect.any(String), podeMexer: false }]);
+    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, lotacao: '1ª SB / 2º GB', equipe: 'Alfa', jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: 'GESTORGB' }), alteradoEm: expect.any(String), podeMexer: false }]);
   });
 
   it('matrícula repetida é 409', async () => {
@@ -118,9 +118,9 @@ describe('alterar situação (rastreio)', () => {
     const r = await situacao(m.id, { unidadeId: api.ids.secao, equipeId: bravo, jornada: 'pronto', desde: `${proximo}-01` });
     expect(r.status).toBe(201);
     const f = (await r.json()) as FichaMilitar;
-    expect(f.rastreio.map((l) => [l.unidadeSigla, l.equipe, l.jornada, l.desde, l.ate])).toEqual([
-      ['1ª SB', 'Bravo', 'pronto', `${proximo}-01`, null],
-      ['1ª SB', 'Alfa', 'pronto', `${atual}-01`, ultimoDiaDoMes(atual)],
+    expect(f.rastreio.map((l) => [l.lotacao, l.equipe, l.jornada, l.desde, l.ate])).toEqual([
+      ['1ª SB / 2º GB', 'Bravo', 'pronto', `${proximo}-01`, null],
+      ['1ª SB / 2º GB', 'Alfa', 'pronto', `${atual}-01`, ultimoDiaDoMes(atual)],
     ]);
   });
 
@@ -130,7 +130,7 @@ describe('alterar situação (rastreio)', () => {
     const r = await situacao(m.id, { unidadeId: api.ids.secao, equipeId: null, jornada: 'adm', desde: `${atual}-01` });
     expect(r.status).toBe(200);
     const f = (await r.json()) as FichaMilitar;
-    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, unidadeSigla: '1ª SB', equipe: null, jornada: 'adm', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: expect.any(String) }), alteradoEm: expect.any(String), podeMexer: false }]);
+    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, lotacao: '1ª SB / 2º GB', equipe: null, jornada: 'adm', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: expect.any(String) }), alteradoEm: expect.any(String), podeMexer: false }]);
     expect(f).toMatchObject({ jornada: 'adm', equipe: null });
   });
 
@@ -209,9 +209,9 @@ describe('alterar situação (rastreio)', () => {
     const m = await criar('100118-8');
     const r = await api.pedir('admin', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: outraSecao, equipeId: equipeDeOutra, jornada: 'pronto', desde: `${proximo}-01` });
     expect(r.status).toBe(201);
-    expect(((await r.json()) as FichaMilitar).rastreio.map((l) => [l.unidadeSigla, l.equipe, l.desde])).toEqual([
-      ['2ª SB', 'Alfa', `${proximo}-01`],
-      ['1ª SB', 'Alfa', `${atual}-01`],
+    expect(((await r.json()) as FichaMilitar).rastreio.map((l) => [l.lotacao, l.equipe, l.desde])).toEqual([
+      ['2ª SB / 2º GB', 'Alfa', `${proximo}-01`],
+      ['1ª SB / 2º GB', 'Alfa', `${atual}-01`],
     ]);
   });
 
@@ -615,13 +615,13 @@ describe('lista do Pecúlio e aniversariantes (módulo)', () => {
     const gb = await doPeculio(api.ids.gb);
     const por = (matricula: string) => gb.militares.find((m) => m.matricula === matricula);
     expect(por('100501-1')).toEqual({
-      militarId: a1.id, matricula: '100501-1', posto: 'SD', nomeGuerra: 'ALFAUM', nomeCompleto: 'Fulano de Tal 100501-1', lotacao: '1ª SB', lotacaoId: api.ids.secao, telefone: null, email: null, pendencias: [],
+      militarId: a1.id, matricula: '100501-1', posto: 'SD', nomeGuerra: 'ALFAUM', nomeCompleto: 'Fulano de Tal 100501-1', lotacao: '1ª SB / 2º GB', lotacaoId: api.ids.secao, telefone: null, email: null, pendencias: [],
     });
-    expect(por('100502-2')).toMatchObject({ lotacao: '2ª SB', nomeGuerra: 'BRAVODOIS' });
+    expect(por('100502-2')).toMatchObject({ lotacao: '2ª SB / 2º GB', nomeGuerra: 'BRAVODOIS' });
     const daPrimeira = await doPeculio(api.ids.secao);
     expect(daPrimeira.militares.some((m) => m.matricula === '100501-1')).toBe(true);
     expect(daPrimeira.militares.some((m) => m.matricula === '100502-2')).toBe(false);
-    expect(daPrimeira.militares.every((m) => m.lotacao === '1ª SB')).toBe(true);
+    expect(daPrimeira.militares.every((m) => m.lotacao === '1ª SB / 2º GB')).toBe(true);
     // o administrador (papel na raiz) também vê
     expect(((await (await peculio(api.ids.gb, 'admin')).json()) as ListaDoPeculio).militares.length).toBe(gb.militares.length);
   });
@@ -634,8 +634,8 @@ describe('lista do Pecúlio e aniversariantes (módulo)', () => {
   it('os aniversariantes do mês vêm em ordem de dia; quem não tem nascimento ou faz em outro mês não aparece (Review Focus 5)', async () => {
     const gb = await doPeculio(api.ids.gb);
     expect(gb.aniversariantes).toEqual([
-      { militarId: b2.id, posto: 'SD', nomeGuerra: 'BRAVODOIS', dia: 5, lotacao: '2ª SB' },
-      { militarId: a1.id, posto: 'SD', nomeGuerra: 'ALFAUM', dia: 20, lotacao: '1ª SB' },
+      { militarId: b2.id, posto: 'SD', nomeGuerra: 'BRAVODOIS', dia: 5, lotacao: '2ª SB / 2º GB' },
+      { militarId: a1.id, posto: 'SD', nomeGuerra: 'ALFAUM', dia: 20, lotacao: '1ª SB / 2º GB' },
     ]);
     // quem é só da 1ª SB: só o A
     expect((await doPeculio(api.ids.secao)).aniversariantes!.map((x) => x.nomeGuerra)).toEqual(['ALFAUM']);

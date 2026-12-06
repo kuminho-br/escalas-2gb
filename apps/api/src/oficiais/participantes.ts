@@ -3,6 +3,8 @@
 // gestor marcou (`marcadosDoMes`).
 import { diasPresentes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { hojeRecife } from '../datas.ts';
 
 export interface AfastamentoDoMes {
   inicio: string;
@@ -56,8 +58,8 @@ export async function afastamentosDoMes(c: Consulta, ids: string[], mes: string)
  */
 export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Participante[]> {
   const { inicio, fim } = limitesDoMes(mes);
-  const { rows: rastreios } = await c.query<{ militar_id: string; desde: string; ate: string | null; sigla: string; quadro: 'QOC' | 'QOA' }>(
-    `select r.militar_id, to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.sigla, q.sigla as quadro
+  const { rows: rastreios } = await c.query<{ militar_id: string; desde: string; ate: string | null; unidade_id: string; sigla: string; quadro: 'QOC' | 'QOA' }>(
+    `select r.militar_id, to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.id as unidade_id, un.sigla, q.sigla as quadro
        from rastreio r
        join unidade un on un.id = r.unidade_id
        join unidade alvo on alvo.id = $1
@@ -75,6 +77,8 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
     [ids],
   );
   const afast = await afastamentosDoMes(c, ids, mes);
+  // a lotação de cada oficial pelo rótulo da 6.92 (a do último período do mês), lida de uma vez
+  const rotulos = await rotuloDaLotacao(c, rastreios.map((r) => r.unidade_id), hojeRecife());
   return militares.map((m) => {
     const periodos = rastreios.filter((r) => r.militar_id === m.id);
     const afastamentos = afast.get(m.id) ?? [];
@@ -87,7 +91,7 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
       antiguidade: m.antiguidade,
       voluntarioPjes: m.voluntario_pjes,
       quadro: periodos.at(-1)!.quadro,
-      lotacao: periodos.at(-1)?.sigla ?? '',
+      lotacao: rotulos.get(periodos.at(-1)!.unidade_id) ?? periodos.at(-1)!.sigla,
       afastamentos,
       dias: diasPresentes(mes, periodos.map((p) => ({ desde: p.desde, ate: p.ate })), afastamentos),
     };

@@ -187,4 +187,14 @@ describe('escalar o efetivo do alcance', () => {
     expect(apto(await candidatos(dia(8)), 'SAIDA')!.unidade).toBe('DA');
     expect(await motivoNoSaldo('SAIDA', dia(22))).toBe(MSG_EXTERNO_SO_EM_OPERACOES);
   });
+
+  it('6.114: a lotação de quem é do alcance sai pelo rótulo da 6.92 (uma seção debaixo da DA: "SPR / 2º GB"), nunca pela sigla só nem com a DivOp', async () => {
+    const secaoDaDa = await inserir(api.banco, 'unidade', { mae_id: da, sigla: 'SPR', nome: 'Seção do rótulo', tipo: 'secao', desde: '2026-01-01' });
+    await criar('NASECAO', 90, { unidade: secaoDaDa, jornada: 'adm' });
+    const c = await candidatos(dia(10));
+    const quem = [...c.aptos, ...c.emChoque, ...c.semVoluntariado].find((a) => a.nomeGuerra === 'NASECAO');
+    expect(quem?.unidade).toBe('SPR / 2º GB');
+    // quem é da DA mesmo (a divisão, que não aparece na lotação) continua só com a sigla dela
+    expect(apto(c, 'ALFA')!.unidade).toBe('DA');
+  });
 });

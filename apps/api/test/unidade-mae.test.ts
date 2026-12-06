@@ -79,6 +79,7 @@ describe('a unidade-mãe em cada lista de unidades (6.45)', () => {
     const lista: ListaDoPeculio = await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/peculio?mes=${hojeRecife().slice(0, 7)}`)).json();
     expect(lista.militares.length).toBeGreaterThan(0);
     const siglaDe = new Map((await api.banco.query<{ id: string; sigla: string }>('select id, sigla from unidade')).rows.map((u) => [u.id, u.sigla]));
-    for (const m of lista.militares) expect(siglaDe.get(m.lotacaoId), m.nomeGuerra).toBe(m.lotacao);
+    // `lotacao` é o rótulo da 6.92, que sempre começa pela sigla da própria unidade
+    for (const m of lista.militares) expect(siglaDe.get(m.lotacaoId), m.nomeGuerra).toBe(m.lotacao.split(' / ')[0]);
   });
 });

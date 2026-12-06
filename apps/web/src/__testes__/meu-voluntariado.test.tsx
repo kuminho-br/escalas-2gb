@@ -16,7 +16,7 @@ const dia = (n: number, mes = MES) => `${mes}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
 const meu = (extra: Partial<MeuVoluntariado> = {}, mes = MES): MeuVoluntariado => ({
   militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null,
-  coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, unidadeSigla: '1ª SB', ...extra,
+  coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
 });
 const FECHADA = (mes = MES) => `A coleta de ${mesPorExtenso(mes)} está fechada. Fale com o escalante da sua seção.`;
 

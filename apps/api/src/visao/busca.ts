@@ -120,8 +120,8 @@ export async function buscarComFiltros(c: Consulta, usuarioId: string, f: Filtro
   // a unidade de cada militar pelo rótulo da lotação (as marcas do tipo); o cálculo é feito uma vez por busca, para as unidades da corporação
   const rotulos = await rotuloDaLotacao(c, rows.map((m) => m.unidade_id), hoje);
   const militares: LinhaDaBusca[] = rows.slice(0, limite).map((m) => ({
-    id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.lotacao, quadro: m.quadro,
-    equipe: m.equipe, jornada: m.jornada, situacao: m.situacao, unidadeId: m.unidade_id, lotacaoCaminho: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, podeAlterar: m.pode_alterar,
+    id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, quadro: m.quadro,
+    equipe: m.equipe, jornada: m.jornada, situacao: m.situacao, unidadeId: m.unidade_id, podeAlterar: m.pode_alterar,
   }));
 
   let naoEncontradas: string[] = [];

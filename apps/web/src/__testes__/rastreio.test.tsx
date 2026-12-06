@@ -8,7 +8,7 @@ import { Secao } from '@/componentes/militares/Secao';
 // Dados fictícios (D7). Hoje, nestes testes, é 24/11/2026.
 type Periodo = FichaMilitar['rastreio'][number];
 const periodo = (n: number, desde: string, ate: string | null, o: Partial<Periodo> = {}): Periodo => ({
-  id: `r${n}`, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', equipe: 'ALFA', jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde, ate, alteradoPor: null, alteradoEm: null, podeMexer: false, ...o,
+  id: `r${n}`, unidadeId: 'u-1sb', lotacao: '1ª SB', equipe: 'ALFA', jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde, ate, alteradoPor: null, alteradoEm: null, podeMexer: false, ...o,
 });
 const ficha = (rastreio: Periodo[], podeAlterar = false): FichaMilitar =>
   ({
@@ -24,8 +24,8 @@ const abrir = async () => {
 
 // do mockup da DESIGN: DGO (Adm), DGO com quadro, e a 1ª SB (Pronto, Alfa) desde 12/08/2026
 const COMUM = [
-  periodo(1, '2022-03-14', '2025-02-02', { unidadeSigla: 'DGO', equipe: null, jornada: 'adm', quadro: null }),
-  periodo(2, '2025-02-03', '2026-08-11', { unidadeSigla: 'DGO', equipe: null, jornada: 'adm', quadro: 'QBMG', alteradoPor: { patente: 'CAP', nomeGuerra: 'LINS' }, alteradoEm: '2025-02-03T14:02:00' }),
+  periodo(1, '2022-03-14', '2025-02-02', { lotacao: 'DGO', equipe: null, jornada: 'adm', quadro: null }),
+  periodo(2, '2025-02-03', '2026-08-11', { lotacao: 'DGO', equipe: null, jornada: 'adm', quadro: 'QBMG', alteradoPor: { patente: 'CAP', nomeGuerra: 'LINS' }, alteradoEm: '2025-02-03T14:02:00' }),
   periodo(3, '2026-08-12', null, { alteradoPor: { patente: 'MAJ', nomeGuerra: 'BARRETO' }, alteradoEm: '2026-08-10T09:15:00' }),
 ];
 /** N períodos colados, do mais velho ao mais novo (o último é o de hoje). */

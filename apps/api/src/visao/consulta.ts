@@ -41,7 +41,7 @@ export async function unidadesDaConsulta(c: Consulta, hoje: string): Promise<Uni
 }
 
 type LinhaBanco = { id: string; posto: string; nome_guerra: string; nome_completo: string | null; matricula: string; lotacao: string | null; quadro: string | null; unidade_id: string | null; da_unidade?: boolean | null; no_alcance?: boolean | null };
-const paraLinha = (m: LinhaBanco, rotulos: Map<string, string>): LinhaDaConsulta => ({ id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.lotacao, quadro: m.quadro, lotacaoCaminho: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, ...(m.da_unidade == null ? {} : { daUnidade: m.da_unidade }), ...(m.no_alcance == null ? {} : { noAlcance: m.no_alcance }) });
+const paraLinha = (m: LinhaBanco, rotulos: Map<string, string>): LinhaDaConsulta => ({ id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, quadro: m.quadro, ...(m.da_unidade == null ? {} : { daUnidade: m.da_unidade }), ...(m.no_alcance == null ? {} : { noAlcance: m.no_alcance }) });
 
 /** O período de hoje, com a sigla da unidade e a do quadro: a lotação e o quadro que a consulta mostra. */
 const DO_MILITAR_HOJE = `

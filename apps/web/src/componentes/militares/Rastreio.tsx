@@ -36,7 +36,7 @@ export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId:
   const dia = hoje();
   const atual = periodoDoDia(ficha.rastreio, dia);
   const proximo = proximoPeriodo(ficha.rastreio);
-  const resumo = atual ? `${atual.unidadeSigla} · ${NOME_JORNADA[atual.jornada]}` : proximo ? `Lotação a partir de ${ddmmaaaa(proximo.desde)}` : 'Sem lotação';
+  const resumo = atual ? `${atual.lotacao} · ${NOME_JORNADA[atual.jornada]}` : proximo ? `Lotação a partir de ${ddmmaaaa(proximo.desde)}` : 'Sem lotação';
   const eventos = eventosDoRastreio(ficha.rastreio, dia);
   const emEdicao = editando ? ficha.rastreio.find((p) => p.id === editando) : undefined;
   const paraCancelar = cancelando ? ficha.rastreio.find((p) => p.id === cancelando) : undefined;
@@ -272,7 +272,7 @@ function AlterarSituacao({ ficha, unidadeAtualId, aoFechar, periodo }: { ficha: 
                 unidades={secoes.data ?? []}
                 todas={todas.data}
                 valor={unidadeId}
-                textoDoValor={atual?.unidadeSigla ?? '…'}
+                textoDoValor={atual?.lotacao ?? '…'}
                 disabled={!ficha.podeEditar.peculio}
                 aoEscolher={(id) => {
                   setEscolhida(id);
