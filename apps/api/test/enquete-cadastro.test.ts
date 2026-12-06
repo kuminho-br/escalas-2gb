@@ -7,7 +7,7 @@ import { pessoaDaEnquete, unidadesDaEnquete, type CenarioDaEnquete } from './apo
 // 6.122: o cadastro da enquete, só do administrador. Cenário fictício (apoio-enquete). O relógio é injetado.
 let api: ApiDeTeste;
 let cenario: CenarioDaEnquete;
-let relogio = new Date('2027-03-01T12:00:00-03:00');
+const relogio = new Date('2027-03-01T12:00:00-03:00');
 const SO_ADMIN = 'Só o administrador cadastra enquetes.';
 
 const nova = (extra: Record<string, unknown> = {}) => ({
@@ -15,7 +15,7 @@ const nova = (extra: Record<string, unknown> = {}) => ({
   unidadeId: cenario.ids.GB,
   abreEm: '2027-03-10T08:00:00-03:00',
   fechaEm: '2027-03-17T18:00:00-03:00',
-  deTeste: false,
+  oficiaisVotam: false,
   categorias: [
     { nome: 'Destaque operacional', jornada: 'pronto', arte: 'operacional' },
     { nome: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo' },
@@ -37,7 +37,7 @@ afterAll(async () => {
 describe('o cadastro', () => {
   it('só o administrador cadastra', async () => {
     for (const quem of ['escalante', 'gestorGb', 'semPapel'] as const) {
-      for (const [metodo, caminho, corpo] of [['GET', '/api/enquetes', undefined], ['POST', '/api/enquetes', nova()], ['PATCH', `/api/enquetes/${cenario.ids.GB}/prazo`, { abreEm: nova().abreEm, fechaEm: nova().fechaEm }]] as const) {
+      for (const [metodo, caminho, corpo] of [['GET', '/api/enquetes', undefined], ['POST', '/api/enquetes', nova()], ['PUT', `/api/enquetes/${cenario.ids.GB}`, nova()], ['DELETE', `/api/enquetes/${cenario.ids.GB}`, undefined]] as const) {
         const r = await api.pedir(quem, metodo, caminho, corpo);
         expect([r.status, await r.json()], `${quem} ${metodo}`).toEqual([403, { erro: SO_ADMIN }]);
       }
@@ -51,7 +51,20 @@ describe('o cadastro', () => {
     const categorias = (await api.banco.query('select nome, ordem, jornada, arte from enquete_categoria where enquete_id = $1 order by ordem', [criada])).rows;
     expect(categorias).toEqual([{ nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' }, { nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo' }]);
     expect(await lista()).toEqual([
-      { id: criada, titulo: 'Destaques do 2º GB', unidadeSigla: 'GB', abreEm: '2027-03-10T11:00:00.000Z', fechaEm: '2027-03-17T21:00:00.000Z', deTeste: false, votaram: 0, total: 1 },
+      {
+        id: criada,
+        titulo: 'Destaques do 2º GB',
+        unidadeId: cenario.ids.GB,
+        unidadeSigla: 'GB',
+        abreEm: '2027-03-10T11:00:00.000Z',
+        fechaEm: '2027-03-17T21:00:00.000Z',
+        deTeste: false,
+        oficiaisVotam: false,
+        // a edição (6.123) abre o formulário já preenchido com a unidade e as duas categorias da lista
+        categorias: categorias.map((k, i) => ({ ...k, id: expect.any(String), ordem: i + 1 })),
+        votaram: 0,
+        total: 1,
+      },
     ]);
     // a auditoria diz quem cadastrou
     const quem = (await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'enquete' and registro_id = $1", [criada])).rows;
@@ -68,16 +81,5 @@ describe('o cadastro', () => {
     expect([r.status, await r.json()]).toEqual([404, { erro: 'Unidade não encontrada.' }]);
   });
 
-  it('muda o prazo', async () => {
-    const r = await api.pedir('admin', 'PATCH', `/api/enquetes/${criada}/prazo`, { abreEm: '2027-03-11T08:00:00-03:00', fechaEm: '2027-03-20T18:00:00-03:00' });
-    expect(r.status).toBe(200);
-    expect((await lista())[0]).toMatchObject({ abreEm: '2027-03-11T11:00:00.000Z', fechaEm: '2027-03-20T21:00:00.000Z' });
-    expect((await api.pedir('admin', 'PATCH', '/api/enquetes/0f8b1c1e-6c1a-4a7e-9d2b-1a2b3c4d5e6f/prazo', { abreEm: nova().abreEm, fechaEm: nova().fechaEm })).status).toBe(404);
-  });
-
-  it('não muda o prazo depois de terminada', async () => {
-    relogio = new Date('2027-03-20T18:00:00-03:00');
-    const r = await api.pedir('admin', 'PATCH', `/api/enquetes/${criada}/prazo`, { abreEm: nova().abreEm, fechaEm: '2027-03-25T18:00:00-03:00' });
-    expect([r.status, await r.json()]).toEqual([409, { erro: 'A votação já terminou.' }]);
-  });
+  // mudar o prazo, e o resto da edição, é a edição geral (PUT /enquetes/:id, 6.123): enquete-editar.test.ts
 });

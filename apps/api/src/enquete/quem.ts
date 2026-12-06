@@ -1,11 +1,13 @@
 // Quem é quem na enquete (6.122): quem vota, quem pode ser votado e quem acompanha. São consultas sobre o rastreio de hoje (Recife), sem tabela: votam os militares do QBMG lotados na unidade da
-// enquete ou abaixo; podem ser votados os votantes da jornada da categoria; acompanham os QOC e QOA da árvore. A enquete de teste só tem militares de teste, e a real, só os outros.
+// enquete ou abaixo (e, com a opção `oficiais_votam` da enquete, também os QOC e QOA, 6.123); pode ser votado só o QBMG, da jornada da categoria; acompanham os QOC e QOA da árvore (com a opção ligada,
+// depois de votar, ou com a enquete encerrada). Só entra quem está numa situação em que pode ser escalado (`situacao_militar.escalavel`, 6.123): reserva, agregado e adido não votam, não são votados e
+// não acompanham; quem já votou e saiu continua contado em "votaram" (`participacao`, em apuracao.ts). A enquete de teste só tem militares de teste, e a real, só os outros.
 import type { CategoriaDaEnquete, PessoaDaEnquete, SituacaoDaConta } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { ordemDaArvore } from '../grade/grade.ts';
 
-export type LinhaDaEnquete = { id: string; titulo: string; unidadeId: string; abreEm: Date; fechaEm: Date; deTeste: boolean };
+export type LinhaDaEnquete = { id: string; titulo: string; unidadeId: string; abreEm: Date; fechaEm: Date; deTeste: boolean; oficiaisVotam: boolean };
 export type Papel = 'votante' | 'oficial';
 export type Lotado = { militarId: string; unidadeId: string };
 
@@ -13,15 +15,18 @@ export type Lotado = { militarId: string; unidadeId: string };
 const DIAS_DEPOIS_DE_ENCERRADA = 30;
 
 const doDia = (r: string, p: number) => `${r}.desde <= $${p}::date and (${r}.ate is null or ${r}.ate >= $${p}::date)`;
-/** O rastreio `r` do dia (`$hoje`), de um quadro dos `quadros`, numa unidade da árvore da unidade `$arvore`. */
+/**
+ * O rastreio `r` do dia (`$hoje`), de um quadro dos `quadros`, numa situação em que o militar pode ser escalado (a reserva, o agregado e o adido ficam de fora: 6.123, como em `0030_oficiais_participantes.sql`),
+ * numa unidade da árvore da unidade `$arvore`.
+ */
 const lotadoNaArvore = (arvore: number, hoje: number, quadros: string) =>
-  `rastreio r join quadro q on q.id = r.quadro_id and q.sigla in (${quadros}) join unidade lu on lu.id = r.unidade_id join unidade eu on eu.id = $${arvore} and eu.caminho @> lu.caminho and ${doDia('r', hoje)}`;
+  `rastreio r join quadro q on q.id = r.quadro_id and q.sigla in (${quadros}) join situacao_militar sm on sm.id = r.situacao_id and sm.escalavel join unidade lu on lu.id = r.unidade_id join unidade eu on eu.id = $${arvore} and eu.caminho @> lu.caminho and ${doDia('r', hoje)}`;
 const QBMG = "'QBMG'";
 const OFICIAIS = "'QOC', 'QOA'";
 
-type Bruta = { id: string; titulo: string; unidade_id: string; abre_em: Date; fecha_em: Date; de_teste: boolean };
-const daBruta = (x: Bruta): LinhaDaEnquete => ({ id: x.id, titulo: x.titulo, unidadeId: x.unidade_id, abreEm: new Date(x.abre_em), fechaEm: new Date(x.fecha_em), deTeste: x.de_teste });
-const COLUNAS = 'e.id, e.titulo, e.unidade_id, e.abre_em, e.fecha_em, e.de_teste';
+type Bruta = { id: string; titulo: string; unidade_id: string; abre_em: Date; fecha_em: Date; de_teste: boolean; oficiais_votam: boolean };
+const daBruta = (x: Bruta): LinhaDaEnquete => ({ id: x.id, titulo: x.titulo, unidadeId: x.unidade_id, abreEm: new Date(x.abre_em), fechaEm: new Date(x.fecha_em), deTeste: x.de_teste, oficiaisVotam: x.oficiais_votam });
+const COLUNAS = 'e.id, e.titulo, e.unidade_id, e.abre_em, e.fecha_em, e.de_teste, e.oficiais_votam';
 
 /** Todas as enquetes, da abertura mais recente para trás, com a sigla da unidade (o cadastro). */
 export async function todasAsEnquetes(c: Consulta, id: string | null = null): Promise<(LinhaDaEnquete & { unidadeSigla: string })[]> {
@@ -39,14 +44,16 @@ export async function enquetePorId(c: Consulta, id: string): Promise<LinhaDaEnqu
 
 /**
  * A enquete da pessoa: a da árvore em que ela está lotada hoje, já aberta e encerrada há no máximo 30 dias; com várias, uma aberta vale mais que uma encerrada, e entre iguais a de abertura mais
- * recente. O papel sai do quadro do rastreio de hoje (QBMG vota; QOC e QOA acompanham); outro quadro, ou nenhum, não vê.
+ * recente. O papel sai do quadro do rastreio de hoje (QBMG vota; QOC e QOA acompanham); outro quadro, ou nenhum, não vê. Com a opção `oficiais_votam` da enquete (6.123), o oficial é "votante" enquanto não
+ * votou e a enquete não encerrou (a carta do voto pendente); depois do voto, ou encerrada, é "oficial" (a carta do acompanhamento).
  */
 export async function enqueteDaPessoa(c: Consulta, usuarioId: string, agora: Date, hoje: string): Promise<{ enquete: LinhaDaEnquete; papel: Papel } | null> {
   const x = (
-    await c.query<Bruta & { quadro: string }>(
-      `select ${COLUNAS}, q.sigla as quadro
+    await c.query<Bruta & { quadro: string; votou: boolean }>(
+      `select ${COLUNAS}, q.sigla as quadro, exists (select 1 from enquete_voto v where v.enquete_id = e.id and v.votante_id = m.id) as votou
          from usuario u join militar m on m.id = u.militar_id join rastreio r on r.militar_id = m.id and ${doDia('r', 2)}
          join quadro q on q.id = r.quadro_id and q.sigla in (${QBMG}, ${OFICIAIS})
+         join situacao_militar sm on sm.id = r.situacao_id and sm.escalavel
          join unidade lu on lu.id = r.unidade_id join unidade eu on eu.caminho @> lu.caminho
          join enquete e on e.unidade_id = eu.id and e.de_teste = m.de_teste
         where u.id = $1 and e.abre_em <= $3::timestamptz and e.fecha_em > $3::timestamptz - interval '${DIAS_DEPOIS_DE_ENCERRADA} days'
@@ -55,23 +62,26 @@ export async function enqueteDaPessoa(c: Consulta, usuarioId: string, agora: Dat
       [usuarioId, hoje, agora.toISOString()],
     )
   ).rows[0];
-  return x ? { enquete: daBruta(x), papel: x.quadro === 'QBMG' ? 'votante' : 'oficial' } : null;
+  if (!x) return null;
+  const enquete = daBruta(x);
+  const oficialQueVota = x.quadro !== 'QBMG' && enquete.oficiaisVotam && !x.votou && agora < enquete.fechaEm;
+  return { enquete, papel: x.quadro === 'QBMG' || oficialQueVota ? 'votante' : 'oficial' };
 }
 
-async function lotadosDoQbmg(c: Consulta, enquete: LinhaDaEnquete, hoje: string, jornada: string | null): Promise<Lotado[]> {
+async function lotadosDaArvore(c: Consulta, enquete: LinhaDaEnquete, hoje: string, jornada: string | null, quadros: string): Promise<Lotado[]> {
   const { rows } = await c.query<{ militar_id: string; unidade_id: string }>(
-    `select r.militar_id, r.unidade_id from ${lotadoNaArvore(1, 2, QBMG)} join militar m on m.id = r.militar_id and m.de_teste = $3
+    `select r.militar_id, r.unidade_id from ${lotadoNaArvore(1, 2, quadros)} join militar m on m.id = r.militar_id and m.de_teste = $3
       where $4::text is null or r.jornada = $4`,
     [enquete.unidadeId, hoje, enquete.deTeste, jornada],
   );
   return rows.map((x) => ({ militarId: x.militar_id, unidadeId: x.unidade_id }));
 }
 
-/** Quem vota: o QBMG lotado hoje na árvore da enquete. */
-export const votantes = (c: Consulta, enquete: LinhaDaEnquete, hoje: string) => lotadosDoQbmg(c, enquete, hoje, null);
+/** Quem vota: o QBMG lotado hoje na árvore da enquete e, quando a enquete deixa (6.123), os QOC e QOA também. */
+export const votantes = (c: Consulta, enquete: LinhaDaEnquete, hoje: string) => lotadosDaArvore(c, enquete, hoje, null, enquete.oficiaisVotam ? `${QBMG}, ${OFICIAIS}` : QBMG);
 
 /** Quem pode ser votado na categoria: os votantes da jornada dela (a pessoa é tirada da própria lista por quem pergunta). */
-export const candidatos = (c: Consulta, enquete: LinhaDaEnquete, categoria: Pick<CategoriaDaEnquete, 'jornada'>, hoje: string) => lotadosDoQbmg(c, enquete, hoje, categoria.jornada);
+export const candidatos = (c: Consulta, enquete: LinhaDaEnquete, categoria: Pick<CategoriaDaEnquete, 'jornada'>, hoje: string) => lotadosDaArvore(c, enquete, hoje, categoria.jornada, QBMG);
 
 /** A conta é de um oficial (QOC ou QOA) lotado hoje na árvore da enquete, do mesmo lado (teste ou real)? */
 export async function ehOficialDa(c: Consulta, enquete: LinhaDaEnquete, usuarioId: string, hoje: string): Promise<boolean> {
