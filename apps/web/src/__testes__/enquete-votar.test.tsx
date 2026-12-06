@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { CandidatosDaEnquete, MinhaEnquete } from 'contratos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
-import { CANDIDATOS, CAT_ADM, CAT_OP, ENQUETE_ID, ENQUETE_OFICIAL, ENQUETE_PENDENTE, ENQUETE_VOTADA } from './apoio-enquete';
+import { CANDIDATOS, CAT_ADM, CAT_OP, ENQUETE_ID, ENQUETE_OFICIAL, ENQUETE_OFICIAL_QUE_VOTOU, ENQUETE_PENDENTE, ENQUETE_VOTADA } from './apoio-enquete';
 
 // 6.122, Tarefa 7: a tela de votar em duas missões. Nomes fictícios.
 const MINHA = '/api/enquetes/minha';
@@ -287,5 +287,101 @@ describe('a votação em duas missões', () => {
     simularApi(rotas({}, ENQUETE_OFICIAL));
     const router = abrir('/destaques');
     await waitFor(() => expect(router.state.location.pathname).toBe('/destaques/acompanhamento'));
+  });
+});
+
+// 6.126 (item 145, escolha 1A do mockup docs/telas/refatoracao/enquete/oficial.html): com "Os oficiais (QOC e QOA) também votam", o oficial vota como o QBMG e, no fim, escolhe entre "Ver a votação" (o botão
+// principal, que abre o acompanhamento) e "Voltar à tela inicial". O QBMG continua só com "Voltar à tela inicial". Nomes fictícios.
+describe('a tela final do oficial que vota (6.126)', () => {
+  /** A resposta de "minha enquete" muda quando o voto entra: antes, a pessoa é votante; depois, o papel dela passa a 'oficial'. */
+  function aposOVoto(depois: NonNullable<MinhaEnquete>) {
+    const estado = { votou: false };
+    return {
+      estado,
+      rotas: rotas({
+        [MINHA]: { status: 200, get corpo() { return estado.votou ? depois : ENQUETE_PENDENTE; } },
+        [VOTO]: { status: 201, get corpo() { estado.votou = true; return depois; } },
+      }),
+    };
+  }
+  const nomesDosCaminhos = () => within(tela().querySelector('.enq-final')!).getAllByRole('link').map((a) => a.textContent);
+
+  it('o oficial que vota vê "Ver a votação" e "Voltar à tela inicial", nesta ordem, e fica na tela final', async () => {
+    simularApi(aposOVoto(ENQUETE_OFICIAL_QUE_VOTOU).rotas);
+    const router = abrir('/destaques');
+    await ateARevisao();
+    await user.click(screen.getByRole('button', { name: 'Confirmar o voto' }));
+    expect(await screen.findByRole('heading', { name: 'Você ajudou a escolher os destaques do 2º GB' })).toBeInTheDocument();
+    // o papel dele já é 'oficial' (a resposta do voto), e mesmo assim a tela não o leva embora antes de ele escolher
+    await passar(2000);
+    expect(router.state.location.pathname).toBe('/destaques');
+    expect(nomesDosCaminhos()).toEqual(['Ver a votação', 'Voltar à tela inicial']);
+    expect(screen.getByRole('link', { name: 'Ver a votação' })).toHaveAttribute('href', '/destaques/acompanhamento');
+    expect(screen.getByRole('link', { name: 'Voltar à tela inicial' })).toHaveAttribute('href', '/');
+  });
+
+  it('"Ver a votação" é o botão principal (o botão grande da enquete) e "Voltar à tela inicial" é o caminho discreto, um ao lado do outro', async () => {
+    simularApi(aposOVoto(ENQUETE_OFICIAL_QUE_VOTOU).rotas);
+    abrir('/destaques');
+    await ateARevisao();
+    await user.click(screen.getByRole('button', { name: 'Confirmar o voto' }));
+    const ver = await screen.findByRole('link', { name: 'Ver a votação' });
+    const voltar = screen.getByRole('link', { name: 'Voltar à tela inicial' });
+    expect(ver).toHaveClass('enq-botao');
+    expect(voltar).toHaveClass('of-volta');
+    expect(ver.parentElement).toBe(voltar.parentElement);
+    expect(ver.parentElement).toHaveClass('of-saidas');
+    // o QBMG tem o seu link de sempre, que não se mistura com estes
+    expect(tela().querySelector('.enq-final .sair')).toBeNull();
+  });
+
+  it('com "Ver a votação" a pessoa vai ao acompanhamento', async () => {
+    simularApi({ ...aposOVoto(ENQUETE_OFICIAL_QUE_VOTOU).rotas, '/api/enquetes/acompanhamento': { status: 200, corpo: {} } });
+    const router = abrir('/destaques');
+    await ateARevisao();
+    await user.click(screen.getByRole('button', { name: 'Confirmar o voto' }));
+    await user.click(await screen.findByRole('link', { name: 'Ver a votação' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/destaques/acompanhamento'));
+  });
+
+  it('o QBMG vê só "Voltar à tela inicial": a tela final é a de sempre', async () => {
+    simularApi(rotas());
+    abrir('/destaques');
+    await ateARevisao();
+    await user.click(screen.getByRole('button', { name: 'Confirmar o voto' }));
+    expect(await screen.findByRole('heading', { name: 'Você ajudou a escolher os destaques do 2º GB' })).toBeInTheDocument();
+    expect(nomesDosCaminhos()).toEqual(['Voltar à tela inicial']);
+    expect(screen.queryByRole('link', { name: 'Ver a votação' })).toBeNull();
+    expect(tela().querySelector('.enq-final .sair')).not.toBeNull();
+    expect(tela().querySelector('.of-saidas')).toBeNull();
+  });
+
+  it('o oficial que já votou e abre a votação de novo vê o cartão do voto, com os mesmos dois caminhos (e não é levado embora)', async () => {
+    simularApi(rotas({}, ENQUETE_OFICIAL_QUE_VOTOU));
+    const router = abrir('/destaques');
+    expect(await screen.findByRole('heading', { name: 'Você escolheu os destaques do 2º GB' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/destaques');
+    expect(nomesDosCaminhos()).toEqual(['Ver a votação', 'Voltar à tela inicial']);
+  });
+
+  it('o oficial que não votou (a opção desligada, ou a votação encerrada) continua indo para o acompanhamento', async () => {
+    simularApi(rotas({}, ENQUETE_OFICIAL));
+    const router = abrir('/destaques');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/destaques/acompanhamento'));
+    cleanup();
+    // com a votação encerrada, o oficial que votou também vai ao resultado
+    simularApi(rotas({}, { ...ENQUETE_OFICIAL_QUE_VOTOU, enquete: { ...ENQUETE_OFICIAL_QUE_VOTOU.enquete, aberta: false, encerrada: true } }));
+    const outro = abrir('/destaques');
+    await waitFor(() => expect(outro.state.location.pathname).toBe('/destaques/acompanhamento'));
+  });
+
+  it('com menos movimento os dois caminhos já estão à vista', async () => {
+    menosMovimento();
+    simularApi(aposOVoto(ENQUETE_OFICIAL_QUE_VOTOU).rotas);
+    abrir('/destaques');
+    await ateARevisao();
+    await user.click(screen.getByRole('button', { name: 'Confirmar o voto' }));
+    await screen.findByRole('link', { name: 'Ver a votação' });
+    expect(tela()).not.toHaveClass('vivo');
   });
 });

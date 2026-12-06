@@ -17,7 +17,8 @@ function frase(estado: EstadoDaCartaDaEnquete, { participacao: { votaram, total 
 
 /**
  * A carta da enquete no mosaico (6.122, mockup `porCartao`): antes do voto, grande e pegando fogo de leve, com o losango "Voto pendente"; depois, pequena, com o brasão aceso e a barra da tropa; para
- * o oficial, larga, levando ao acompanhamento. Com menos movimento, sem chamas: o contorno em brasa fica.
+ * o oficial, larga, levando ao acompanhamento. Com menos movimento, sem chamas: o contorno em brasa fica. O oficial que acaba de votar (`recem`, 6.126) vê a barra encher do zero até a participação de
+ * agora e o ícone acender, no lugar do brasão do QBMG (`of-recem`); com menos movimento a carta já aparece pronta.
  */
 export function CartaDaEnquete({ minha, estado, recem }: { minha: NonNullable<MinhaEnquete>; estado: EstadoDaCartaDaEnquete; recem: boolean }) {
   const calmo = pedeMenosMovimento();
@@ -34,7 +35,7 @@ export function CartaDaEnquete({ minha, estado, recem }: { minha: NonNullable<Mi
     <Link
       ref={carta}
       to={estado === 'oficial' ? '/destaques/acompanhamento' : '/destaques'}
-      className={cn('carta-com-contorno enq-tile group relative block size-full min-w-0 text-left text-white focus-visible:outline-hidden motion-safe:hover:-translate-y-0.5', estado, estado === 'pendente' && calmo && 'calmo', recem && estado === 'votado' && 'recem')}
+      className={cn('carta-com-contorno enq-tile group relative block size-full min-w-0 text-left text-white focus-visible:outline-hidden motion-safe:hover:-translate-y-0.5', estado, estado === 'pendente' && calmo && 'calmo', recem && estado === 'votado' && 'recem', recem && estado === 'oficial' && !calmo && 'of-recem')}
     >
       {queima && <canvas ref={fora} aria-hidden className="fogo-fora" />}
       <span className="arte chanfrado">

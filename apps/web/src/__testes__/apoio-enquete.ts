@@ -33,6 +33,9 @@ export const ENQUETE_VOTADA: NonNullable<MinhaEnquete> = {
 
 export const ENQUETE_OFICIAL: NonNullable<MinhaEnquete> = { ...ENQUETE_PENDENTE, papel: 'oficial', meuVoto: null };
 
+/** O oficial que vota (6.123), depois do voto: o papel dele passa de 'votante' para 'oficial', e o voto vem junto. */
+export const ENQUETE_OFICIAL_QUE_VOTOU: NonNullable<MinhaEnquete> = { ...ENQUETE_VOTADA, papel: 'oficial' };
+
 export const CANDIDATOS: CandidatosDaEnquete = [
   { categoriaId: CAT_OP, candidatos: [pessoaFicticia('a1', 'CB', 'BETA'), pessoaFicticia('a3', '3º SGT', 'FALCÃO', '2ª SB / 2º GB')], foraDaLista: true },
   { categoriaId: CAT_ADM, candidatos: [pessoaFicticia('a2', '3º SGT', 'GAMA', 'Seção de Pessoal')], foraDaLista: false },

@@ -218,7 +218,15 @@ export function TelaDeVotar({ minha }: { minha: NonNullable<MinhaEnquete> }) {
               <span aria-hidden className="enq-barra"><i style={{ width: `${total ? (mostrado / total) * 100 : 0}%` }} /></span>
             </div>
             <p className="reg">Voto registrado em {diaEHora(voto.votadoEm)}</p>
-            <Link to="/" className="sair">Voltar à tela inicial</Link>
+            {dados.papel === 'oficial' ? (
+              // o oficial que votou (6.126): o botão principal abre o acompanhamento; a tela inicial fica ao lado
+              <div className="of-saidas">
+                <Link to="/destaques/acompanhamento" className="enq-botao">Ver a votação</Link>
+                <Link to="/" className="of-volta">Voltar à tela inicial</Link>
+              </div>
+            ) : (
+              <Link to="/" className="sair">Voltar à tela inicial</Link>
+            )}
           </div>
         )}
       </div>

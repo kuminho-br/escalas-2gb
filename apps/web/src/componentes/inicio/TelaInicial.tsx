@@ -67,7 +67,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos, estadoDaEnquete);
   // depois do voto, as cartas deslizam para o lugar novo e o brasão acende
   const mosaico = useRef<HTMLUListElement>(null);
-  const acabouDeVotar = usarDeslizeDaEnquete(mosaico, eu.usuario.id, estadoDaEnquete, uso !== null);
+  const acabouDeVotar = usarDeslizeDaEnquete(mosaico, eu.usuario.id, estadoDaEnquete, uso !== null, enquete?.meuVoto != null);
   // a volta de um módulo (6.102.2): a camada encolhe para a carta de onde a pessoa veio, que ganha o "+1"
   const maisUm = useVoltaDoModulo(uso !== null, desenhoDa);
   usarTemaDaInicial();
