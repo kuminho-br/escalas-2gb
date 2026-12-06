@@ -15,7 +15,7 @@ describe('o contorno das cartas', () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/');
     await cartasProntas();
-    const carta = within(screen.getByRole('navigation', { name: 'Módulos' })).getByRole('link', { name: /Pecúlio Geral/ });
+    const carta = within(screen.getByRole('navigation', { name: 'Módulos' })).getByRole('link', { name: /Pecúlio Digital/ });
     expect(carta).toHaveClass('carta-com-contorno', 'motion-safe:hover:-translate-y-0.5');
     expect(carta).not.toHaveClass('hover:brightness-110');
     expect(carta.querySelector('[data-anel-interno]')).not.toBeNull();
