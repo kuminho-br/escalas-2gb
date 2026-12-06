@@ -189,3 +189,13 @@
 .em-tela.celular{width:min(400px,100%)}
 .em-ind.bx{align-items:flex-start;text-align:left}
 .em-ind.bx .em-ic{margin-top:3px}
+
+/* prancha 2: a versão aprovada */
+.em-so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.em-dupla{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:22px;align-items:start}
+.em-medidas{display:grid;gap:8px;max-width:72ch;padding-left:18px;list-style:disc;font-size:var(--t15);line-height:22px}
+.em-medidas b{font-weight:600}
+#muda .em-medidas{list-style:none;padding-left:0}
+#muda .em-muda{margin-right:8px;vertical-align:1px}
+.em-pertos.um{grid-template-columns:minmax(0,1fr)}
+.em-pertos.um .em-tela{padding-bottom:230px}

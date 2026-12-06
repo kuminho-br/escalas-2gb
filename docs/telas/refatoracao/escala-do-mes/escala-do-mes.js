@@ -104,7 +104,7 @@
     var s = SV[o.s];
     return '<span class="em-selo"><i style="background:' + s.c + '"></i>' + s.n + (o.cota ? ' <b>' + o.cota + '</b>' : '') + '</span>';
   }
-  function seloAcu(o) { return '<span class="em-selo acu">' + IC.acu + '<span>' + esc(o.acu) + '</span></span>'; }
+  function seloAcu(o) { return '<span class="em-selo acu">' + IC.acu + '<span><span class="em-so-leitor">acumula com </span>' + esc(o.acu) + '</span></span>'; }
 
   function placa(o, op) {
     var s = SV[o.s], p1 = op.p1, p2 = op.p2;
@@ -234,13 +234,48 @@
   var largura = 'larga';
 
   function desenhaTela() {
+    // a prancha da versão aprovada: cada [data-cena] é uma tela só, larga ou de celular
+    document.querySelectorAll('[data-cena]').forEach(function (el) {
+      var k = el.getAttribute('data-cena');
+      el.innerHTML = '<div class="em-tela' + (el.getAttribute('data-larg') === 'celular' ? ' celular' : '') + '">' + dia(DADOS[k], op, k) + '</div>';
+    });
+    desenhaPecas();
     var raiz = document.querySelector('[data-tela]');
+    if (!raiz) { divisores(document, op.p4); return; }
     raiz.innerHTML = ['ord', 'pes'].map(function (k) {
       return '<figure class="em-cena"><figcaption><b>Escala ' + DADOS[k].escala + '</b>' + (k === 'ord' ? ' (dois turnos empilhados: cada um com quatro guarnições, ocupa a linha inteira)' : ' (três turnos de uma guarnição só, lado a lado: o acúmulo de turnos)') + '</figcaption>' +
         '<div class="em-tela' + (largura === 'celular' ? ' celular' : '') + '">' + dia(DADOS[k], op, k) + '</div></figure>';
     }).join('');
-    divisores(raiz, op.p4);
+    divisores(document, op.p4);
     desenhaPerto();
+  }
+
+  // ---------------- as peças de perto da versão aprovada
+  function desenhaPecas() {
+    var a = document.querySelector('[data-peca="permuta"]');
+    if (a) {
+      var desp = DADOS.ord.faixas[0].gs[1].fs[2], desp2 = DADOS.ord.faixas[1].gs[1].fs[2], pe = DADOS.pes.faixas[2].gs[0].fs[1];
+      a.innerHTML = '<div class="em-perto"><p class="t">No cartão largo</p>' + cartao({ n: 'Apoio Aquartelado', v: null, fs: [desp, { f: 'Despachante, à noite', cnh: null, min: 0, max: 1, oc: desp2.oc }] }, op) + '</div>' +
+        '<div class="em-perto"><p class="t">No cartão estreito</p><div class="estreito">' + cartao({ n: 'PE-Seguro', v: 'AR', fs: [pe] }, op) + '</div></div>';
+    }
+    var b = document.querySelector('[data-peca="selos"]');
+    if (b) {
+      var casos = [
+        ['Saldo, com a cota', fn('Chefe', [p('3º Sgt', 'RIBEIRO', '000201-1', 'saldo', { cota: '1/6' })])],
+        ['Pronto: agora aparece', fn('Motorista', [p('3º Sgt', 'QUEIROZ', '000202-2', 'pronto')], 1, 1, 'C')],
+        ['JES', fn('Despachante', [p('3º Sgt', 'FRANÇA', '000208-8', 'jes')])],
+        ['Pronto e acúmulo', fn('Adjunto', [p('St', 'TEIXEIRA', '000205-5', 'pronto', { acu: 'Combatente Incêndio' })])],
+        ['Saldo, cota e acúmulo', fn('Resgatista', [p('3º Sgt', 'CORREIA', '000210-0', 'saldo', { cota: '2/6', acu: 'Salva-vidas Salvamento' })])]
+      ];
+      b.innerHTML = casos.map(function (c) { return '<div class="em-perto"><p class="t">' + c[0] + '</p>' + cartao({ n: 'Resgate', v: 'AR', fs: [c[1]] }, op) + '</div>'; }).join('');
+    }
+    var c = document.querySelector('[data-peca="removidos"]');
+    if (c) {
+      var f = DADOS.ord.faixas[0];
+      c.innerHTML = '<div class="em-tela"><div class="em-faixas em-fixo" data-chave="ord">' + faixa({ h: f.h, l: f.l, sv: f.sv, removidos: f.removidos, gs: [] }, 0, op, true) + '</div></div>';
+      var r = c.querySelector('.em-rem-b');
+      if (r) { r.querySelector('.em-pop').hidden = false; r.querySelector('[data-abre-rem]').setAttribute('aria-expanded', 'true'); }
+    }
   }
 
   // ---------------- os de perto (seções 1 e 2)
@@ -288,6 +323,7 @@
 
   function desenhaEscolhas() {
     var raiz = document.querySelector('[data-escolhas]');
+    if (!raiz) return;
     var rot = { p1: '1. Permuta', p2: '2. Indicadores', p3: '3. Removidos', p4: '4. Divisória' };
     raiz.innerHTML = ['p1', 'p2', 'p3', 'p4'].map(function (k) {
       return '<div class="em-grupo" role="radiogroup" aria-label="' + rot[k] + '"><span class="rot">' + rot[k] + '</span>' +
@@ -325,7 +361,7 @@
 
   function fechaPops(exceto) {
     document.querySelectorAll('.em-rem-b').forEach(function (r) {
-      if (r === exceto) return;
+      if (r === exceto || r.closest('.em-fixo')) return;
       r.querySelector('.em-pop').hidden = true;
       r.querySelector('[data-abre-rem]').setAttribute('aria-expanded', 'false');
     });
@@ -380,7 +416,7 @@
   window.addEventListener('resize', function () {
     if (window.innerWidth === ultima) return;
     ultima = window.innerWidth;
-    requestAnimationFrame(function () { divisores(document.querySelector('[data-tela]'), op.p4); });
+    requestAnimationFrame(function () { divisores(document, op.p4); });
   });
 
   aplica();
