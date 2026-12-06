@@ -110,17 +110,22 @@ export async function pedirAtualizacao(tx: Consulta, militarId: string, campos: 
   await tx.query('select id from militar where id = $1 for update', [militarId]);
   const editaveis = await secoesEditaveis(tx, militarId, hoje);
   const atual = await valoresDaFicha(tx, militarId);
+  let pedidoId = (await tx.query<{ id: string }>("select id from pedido_de_atualizacao where militar_id = $1 and situacao = 'aguardando' for update", [militarId])).rows[0]?.id ?? null;
+  // o que o militar já pediu e espera: o campo composto (o endereço, o nascimento) que ele pede de novo soma a isso, e não ao que a ficha tem (senão o segundo pedido apagaria o primeiro)
+  const queEsperam = pedidoId
+    ? Object.fromEntries((await tx.query<{ campo: string; valor_pedido: Json }>("select campo, valor_pedido from pedido_campo where pedido_id = $1 and situacao = 'pendente'", [pedidoId])).rows.map((r) => [r.campo, r.valor_pedido]))
+    : {};
+  const base = { ...atual, ...queEsperam };
   const erros: Record<string, string> = {};
   const conferidos: { secao: SecaoDoPedido; campo: string; valor: Json }[] = [];
   for (const x of campos) {
     if (!editaveis.includes(x.secao)) throw new RecusaDoPedido(400, { erro: MSG_SECAO_NAO_EDITAVEL, campos: { [x.campo]: MSG_SECAO_NAO_EDITAVEL } });
-    const r = conferirCampo(x.secao, x.campo, x.valor, atual);
+    const r = conferirCampo(x.secao, x.campo, x.valor, base);
     if (!r.ok) Object.assign(erros, r.campos);
     else conferidos.push({ secao: x.secao, campo: x.campo, valor: r.valor });
   }
   if (Object.keys(erros).length) throw new RecusaDoPedido(400, { erro: 'Confira os campos destacados.', campos: erros });
 
-  let pedidoId = (await tx.query<{ id: string }>("select id from pedido_de_atualizacao where militar_id = $1 and situacao = 'aguardando' for update", [militarId])).rows[0]?.id ?? null;
   let criado = false;
   let mudou = 0;
   for (const x of conferidos) {

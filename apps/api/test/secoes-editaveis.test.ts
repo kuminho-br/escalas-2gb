@@ -121,7 +121,7 @@ describe('o pedido e a configuração', () => {
     expect(dele.aguardando?.campos.map((c) => c.campo).sort()).toEqual(['sexo', 'telefone']);
     const fila = ((await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/pedidos-da-ficha`)).json()) as PedidoNaFila[]).find((x) => x.militar.id === p.militarId)!;
     const telefone = fila.campos.find((c) => c.campo === 'telefone')!;
-    expect((await api.pedir('gestorGb', 'POST', `/api/pedidos-da-ficha/campos/${telefone.id}/aprovar`, {})).status).toBe(200);
+    expect((await api.pedir('gestorGb', 'POST', `/api/pedidos-da-ficha/campos/${telefone.id}/aprovar`, { valor: telefone.pedido })).status).toBe(200);
     expect((await api.banco.query<{ telefone: string }>('select telefone from militar where id = $1', [p.militarId])).rows[0]!.telefone).toBe('(81) 92222-0000');
     // pedir mais um campo da seção desmarcada, agora, não passa
     const novo = await p.pedir('POST', '/api/eu/ficha/pedido', { campos: [{ secao: 'contato', campo: 'emailPessoal', valor: 'pessoal@exemplo.test' }] });

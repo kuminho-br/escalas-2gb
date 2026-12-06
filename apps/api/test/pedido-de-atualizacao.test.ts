@@ -26,8 +26,12 @@ const fila = async (quem: 'gestorGb' | 'escalante' | Pessoa, unidade = api.ids.g
   typeof quem === 'string' ? api.pedir(quem, 'GET', `/api/unidades/${unidade}/pedidos-da-ficha`) : quem.pedir('GET', `/api/unidades/${unidade}/pedidos-da-ficha`);
 const filaDe = async (p: Pessoa, quem: 'gestorGb' | 'escalante' | Pessoa = 'gestorGb', unidade = api.ids.gb): Promise<PedidoNaFila | undefined> =>
   ((await (await fila(quem, unidade)).json()) as PedidoNaFila[]).find((x) => x.militar.id === p.militarId);
-const decidir = (quem: 'gestorGb' | 'escalante' | 'semPapel' | Pessoa, campoId: string, acao: 'aprovar' | 'recusar', corpo?: unknown) =>
-  typeof quem === 'string' ? api.pedir(quem, 'POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, corpo ?? {}) : quem.pedir('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, corpo ?? {});
+/** Decide um campo mandando o valor que a tela mostrava (`valor`; por padrão o que está gravado no pedido agora). */
+async function decidir(quem: 'gestorGb' | 'escalante' | 'semPapel' | Pessoa, campoId: string, acao: 'aprovar' | 'recusar', corpo: Record<string, unknown> = {}, valor?: unknown): Promise<Response> {
+  const vista = valor !== undefined ? valor : (await api.banco.query<{ v: unknown }>('select valor_pedido as v from pedido_campo where id = $1', [campoId])).rows[0]?.v ?? null;
+  const dados = { valor: vista, ...corpo };
+  return typeof quem === 'string' ? api.pedir(quem, 'POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, dados) : quem.pedir('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, dados);
+}
 const doMilitar = async (p: Pessoa) => (await api.banco.query<Record<string, unknown>>('select telefone, nome_guerra, nome_completo, sexo, cpf, motorista, cnh, nascimento_dia, nascimento_mes, cep, cidade, uf, matricula from militar where id = $1', [p.militarId])).rows[0]!;
 const campoDe = (pedido: PedidoDaFicha, nome: string) => pedido.campos.find((c) => c.campo === nome)!;
 
@@ -233,6 +237,44 @@ describe('as decisões de quem cuida do Pecúlio', () => {
     await pedir(p, [{ secao: 'identificacao', campo: 'sexo', valor: 'M' }]);
     const campo = campoDe((await filaDe(p, acima))!, 'sexo');
     expect((await decidir(acima, campo.id, 'aprovar')).status).toBe(200);
+  });
+
+  it('Review (achado 1): se o militar mudou o pedido depois de a SP abrir a fila, aprovar o valor que ela viu é recusado (409) e nada é gravado; com o valor novo, passa', async () => {
+    const p = await novoMilitar({ telefone: '(81) 90000-1212' });
+    await pedir(p, [{ secao: 'contato', campo: 'telefone', valor: '(81) 91111-1111' }]);
+    const visto = campoDe((await filaDe(p))!, 'telefone');
+    expect(visto.pedido).toBe('(81) 91111-1111');
+    // o militar troca o pedido (o mesmo campo, a mesma linha) enquanto a SP olha a fila
+    await pedir(p, [{ secao: 'contato', campo: 'telefone', valor: '(81) 92222-2222' }]);
+    const aprovando = await decidir('gestorGb', visto.id, 'aprovar', {}, visto.pedido);
+    expect(aprovando.status).toBe(409);
+    expect(((await aprovando.json()) as { erro: string }).erro).toBe('O militar mudou o pedido. Confira o valor novo e decida de novo.');
+    expect((await decidir('gestorGb', visto.id, 'recusar', { motivo: 'Não.' }, visto.pedido)).status).toBe(409);
+    expect((await doMilitar(p)).telefone).toBe('(81) 90000-1212');
+    expect(campoDe((await filaDe(p))!, 'telefone')).toMatchObject({ pedido: '(81) 92222-2222', situacao: 'pendente' });
+    expect((await decidir('gestorGb', visto.id, 'aprovar', {}, '(81) 92222-2222')).status).toBe(200);
+    expect((await doMilitar(p)).telefone).toBe('(81) 92222-2222');
+  });
+
+  it('a decisão sem o valor que a tela mostrava é recusada (400)', async () => {
+    const p = await novoMilitar();
+    await pedir(p, [{ secao: 'identificacao', campo: 'sexo', valor: 'F' }]);
+    const campo = campoDe((await filaDe(p))!, 'sexo');
+    expect((await api.pedir('gestorGb', 'POST', `/api/pedidos-da-ficha/campos/${campo.id}/aprovar`, {})).status).toBe(400);
+    expect((await api.pedir('gestorGb', 'POST', `/api/pedidos-da-ficha/campos/${campo.id}/recusar`, { motivo: 'x' })).status).toBe(400);
+  });
+
+  it('Review (achado 3): o segundo pedido do endereço soma ao primeiro, e o ano do nascimento que já espera continua', async () => {
+    const p = await novoMilitar();
+    await api.banco.query("update militar set logradouro = 'Rua A', bairro = 'Centro', nascimento_dia = 3, nascimento_mes = 7 where id = $1", [p.militarId]);
+    await pedir(p, [{ secao: 'dados_pessoais', campo: 'endereco', valor: { logradouro: 'Rua B' } }, { secao: 'dados_pessoais', campo: 'nascimento', valor: { dia: 4, mes: 7, ano: 1990 } }]);
+    const r = await pedir(p, [{ secao: 'dados_pessoais', campo: 'endereco', valor: { bairro: 'Boa Viagem' } }, { secao: 'dados_pessoais', campo: 'nascimento', valor: { dia: 5, mes: 7 } }]);
+    expect(r.status).toBe(200);
+    const junto = (await r.json()) as PedidoDaFicha;
+    expect(campoDe(junto, 'endereco').pedido).toMatchObject({ logradouro: 'Rua B', bairro: 'Boa Viagem' });
+    expect(campoDe(junto, 'nascimento').pedido).toEqual({ dia: 5, mes: 7, ano: 1990 });
+    // o valor de antes é o da ficha (não o do pedido anterior)
+    expect(campoDe(junto, 'endereco').noPedido).toMatchObject({ logradouro: 'Rua A', bairro: 'Centro' });
   });
 
   it('o militar marca que viu o resultado (e a marca some); um pedido novo depois do concluído abre outro', async () => {

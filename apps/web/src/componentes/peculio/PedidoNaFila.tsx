@@ -25,10 +25,12 @@ function CampoDaFila({ campo, de, aoDecidir }: { campo: CampoDoPedido; de: strin
       return;
     }
     try {
-      await decidirCampo(campo.id, acao, motivo.trim());
+      await decidirCampo(campo.id, acao, campo.pedido, motivo.trim());
       aoDecidir();
     } catch (e) {
       setErro(mensagemDe(e));
+      // o pedido mudou ou já foi decidido: a fila volta a ser lida, com o valor novo
+      aoDecidir();
     }
   });
   const decidido = campo.situacao !== 'pendente';

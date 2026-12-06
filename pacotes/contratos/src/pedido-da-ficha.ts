@@ -56,8 +56,16 @@ export const PedidoDeAtualizacao = z
   .strict();
 export type PedidoDeAtualizacao = z.infer<typeof PedidoDeAtualizacao>;
 
-/** A recusa de um campo: o motivo é obrigatório. */
-export const RecusaDeCampoDoPedido = z.object({ motivo: z.string().trim().min(1, 'Diga o motivo da recusa.').max(300, 'Use no máximo 300 caracteres.') }).strict();
+export const MSG_PEDIDO_MUDOU = 'O militar mudou o pedido. Confira o valor novo e decida de novo.';
+
+/**
+ * A decisão de um campo leva o valor que a tela mostrava (`valor`): se o militar mudou o pedido enquanto a pessoa olhava a fila, o servidor recusa (409, `MSG_PEDIDO_MUDOU`) em vez de decidir um valor
+ * que ela não viu.
+ */
+export const AprovacaoDeCampoDoPedido = z.object({ valor: z.json() }).strict();
+export type AprovacaoDeCampoDoPedido = z.infer<typeof AprovacaoDeCampoDoPedido>;
+/** A recusa de um campo: o motivo é obrigatório, e leva o valor que a tela mostrava, como a aprovação. */
+export const RecusaDeCampoDoPedido = z.object({ motivo: z.string().trim().min(1, 'Diga o motivo da recusa.').max(300, 'Use no máximo 300 caracteres.'), valor: z.json() }).strict();
 export type RecusaDeCampoDoPedido = z.infer<typeof RecusaDeCampoDoPedido>;
 
 /** Marcar ou desmarcar uma seção como editável pelo militar, numa unidade. */

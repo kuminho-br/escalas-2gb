@@ -1,5 +1,5 @@
 // As rotas do pedido de atualização da ficha (6.116): o pedido do militar (`/eu/ficha/pedido`), a fila e as decisões de quem cuida do Pecúlio e as seções que o militar edita (por unidade).
-import { MSG_SEM_PECULIO, NovaSecaoEditavel, PedidoDeAtualizacao, RecusaDeCampoDoPedido, type EdicaoMilitar } from 'contratos';
+import { AprovacaoDeCampoDoPedido, MSG_PEDIDO_MUDOU, MSG_SEM_PECULIO, NovaSecaoEditavel, PedidoDeAtualizacao, RecusaDeCampoDoPedido, type EdicaoMilitar } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, podeNoAssunto, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -7,7 +7,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { aplicarEdicaoDaFicha, respostaDaEdicaoRecusada } from '../cadastros/edicao-da-ficha.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import type { Json } from './campos.ts';
+import { iguais, type Json } from './campos.ts';
 import { definirSecaoEditavel, filaDaUnidade, lerPedido, marcarVisto, meuPedido, militarDaConta, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,21 +85,32 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     if (!achado) return c.json({ erro: MSG_CAMPO_NAO_ACHADO }, 404);
     const hoje = hojeRecife();
     if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
+    // a decisão leva o valor que a tela mostrava: se o militar mudou o pedido enquanto a pessoa olhava a fila, ela não decide o que não viu
+    let valorVisto: Json;
     let motivo: string | null = null;
     if (acao === 'recusar') {
       const corpo = await lerCorpo(c, RecusaDeCampoDoPedido);
       if (!corpo.ok) return corpo.resposta;
+      valorVisto = corpo.dados.valor as Json;
       motivo = corpo.dados.motivo;
+    } else {
+      const corpo = await lerCorpo(c, AprovacaoDeCampoDoPedido);
+      if (!corpo.ok) return corpo.resposta;
+      valorVisto = corpo.dados.valor as Json;
     }
     let edicao: EdicaoMilitar = {};
     try {
       const pedido = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        // o pedido trava primeiro: duas decisões ao mesmo tempo esperam uma pela outra (e só uma conclui o pedido)
+        // a mesma ordem de trava do pedido do militar (militar, pedido, campo): pedir e decidir ao mesmo tempo não se travam um ao outro; o valor só é lido depois das travas
+        await tx.query('select id from militar where id = $1 for update', [achado.militar_id]);
+        const pai = (await tx.query<{ pedido_id: string }>('select pedido_id from pedido_campo where id = $1', [id])).rows[0];
+        if (!pai) throw new RecusaDoPedido(404, { erro: MSG_CAMPO_NAO_ACHADO });
+        await tx.query('select id from pedido_de_atualizacao where id = $1 for update', [pai.pedido_id]);
         const linha = (await tx.query<{ pedido_id: string; campo: string; valor_pedido: Json; situacao: string }>(
-          `select pc.pedido_id, pc.campo, pc.valor_pedido, pc.situacao from pedido_campo pc where pc.id = $1`, [id])).rows[0]!;
-        await tx.query('select id from pedido_de_atualizacao where id = $1 for update', [linha.pedido_id]);
-        const campo = (await tx.query<{ situacao: string }>('select situacao from pedido_campo where id = $1 for update', [id])).rows[0]!;
-        if (campo.situacao !== 'pendente') throw new RecusaDoPedido(409, { erro: MSG_JA_DECIDIDO });
+          'select pc.pedido_id, pc.campo, pc.valor_pedido, pc.situacao from pedido_campo pc where pc.id = $1 for update', [id])).rows[0];
+        if (!linha) throw new RecusaDoPedido(404, { erro: MSG_CAMPO_NAO_ACHADO });
+        if (linha.situacao !== 'pendente') throw new RecusaDoPedido(409, { erro: MSG_JA_DECIDIDO });
+        if (!iguais(valorVisto, linha.valor_pedido)) throw new RecusaDoPedido(409, { erro: MSG_PEDIDO_MUDOU });
         if (acao === 'aprovar') {
           edicao = { [linha.campo]: linha.valor_pedido } as EdicaoMilitar;
           await aplicarEdicaoDaFicha(tx, achado.militar_id, edicao);

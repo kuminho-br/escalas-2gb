@@ -14,8 +14,9 @@ export const marcarPedidoVisto = () => pedir<null>('POST', '/api/eu/ficha/pedido
 /** A fila de quem cuida do Pecúlio: os pedidos aguardando da unidade e de baixo. */
 export const consultaFilaDePedidos = (unidadeId: string) =>
   queryOptions({ queryKey: ['pedidos-da-ficha', unidadeId], queryFn: () => pedir<PedidoNaFila[]>('GET', `/api/unidades/${unidadeId}/pedidos-da-ficha`) });
-export const decidirCampo = (campoId: string, acao: 'aprovar' | 'recusar', motivo?: string) =>
-  pedir<PedidoDaFicha>('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, acao === 'recusar' ? { motivo } : {});
+/** A decisão leva o valor que a tela mostrava: se o militar mudou o pedido enquanto a pessoa olhava a fila, o servidor recusa (409) e a fila é lida de novo. */
+export const decidirCampo = (campoId: string, acao: 'aprovar' | 'recusar', valor: unknown, motivo?: string) =>
+  pedir<PedidoDaFicha>('POST', `/api/pedidos-da-ficha/campos/${campoId}/${acao}`, acao === 'recusar' ? { motivo, valor } : { valor });
 
 /** As seções que o militar edita, na unidade (a mais próxima na hierarquia vale). */
 export const consultaSecoesEditaveis = (unidadeId: string) =>

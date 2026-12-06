@@ -80,6 +80,8 @@ describe('a fila de pedidos', () => {
     const p = await pedido();
     await userEvent.click(p.getByRole('button', { name: 'Aprovar Telefone de ANDRADE' }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/pedidos-da-ficha/campos/c1/aprovar')).toBe(1));
+    // a decisão leva o valor que a tela mostrava (o servidor recusa se o militar mudou o pedido)
+    expect(corpoEnviado(f, 'POST /api/pedidos-da-ficha/campos/c1/aprovar')).toEqual({ valor: '(81) 98888-0000' });
     expect(await p.findByText('Aprovado')).toBeInTheDocument();
     expect(p.getAllByRole('button', { name: /^Aprovar / })).toHaveLength(2);
   });
@@ -94,7 +96,7 @@ describe('a fila de pedidos', () => {
     expect(chamadasA(f, 'POST /api/pedidos-da-ficha/campos/c1/recusar')).toBe(0);
     await userEvent.type(p.getByLabelText('Motivo da recusa de Telefone (de ANDRADE)'), 'Número errado.');
     await userEvent.click(p.getByRole('button', { name: 'Confirmar recusa' }));
-    await waitFor(() => expect(corpoEnviado(f, 'POST /api/pedidos-da-ficha/campos/c1/recusar')).toEqual({ motivo: 'Número errado.' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/pedidos-da-ficha/campos/c1/recusar')).toEqual({ motivo: 'Número errado.', valor: '(81) 98888-0000' }));
   });
 
   it('"Voltar" desfaz a recusa sem enviar nada', async () => {
