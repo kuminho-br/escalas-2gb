@@ -172,6 +172,7 @@ Esse ajuste é da entrega da Entrada, a spec `2026-11-20-transicao-login-design.
 - **O último encaixe** é sempre "Adicionar".
 - **Editar:** cada link ganha um "×" para tirar, e os ícones tremem de leve. O botão vira "Concluir".
 - **Ao abrir:** o link abre o endereço numa aba nova.
+- **Links da unidade (06/12/2026, entrega 6.128):** além dos links da pessoa ("Meus links"), a faixa mostra os "Links da unidade": públicos, cadastrados por quem publica aviso na unidade (hierarquia e competência) e vistos por toda conta lotada nela ou abaixo, sem opção de esconder. Os pessoais continuam como estão.
 
 **O formulário "Novo link"**
 
