@@ -91,10 +91,13 @@ describe('Placa', () => {
     for (const t of ['SD', 'CB SOUZA', '100001-1', 'CNH A, B, C, D, E', 'Diária de reforço operacional']) expect(screen.getByText(t)).toBeInTheDocument();
   });
 
-  it('com permuta, acúmulo e cota de saldo ao mesmo tempo, as quatro linhas e o "2/6" aparecem (Review Focus 2)', () => {
+  // 6.125: o acúmulo ganhou o selo cinza do canto de baixo (na linha da matrícula) e deixou o serviço e a cota onde estavam: no selo do canto de cima
+  it('com permuta, acúmulo e cota de saldo ao mesmo tempo, as linhas, o serviço e o "2/6" aparecem (Review Focus 2)', () => {
     render(<Placa {...COMPLETA} acumulaCom="Chefe ABT" antesDaMatricula={<span>saldo</span>} depoisDoServico={<span>2/6</span>} />);
-    const aoLado = linhaDe('acumula com Chefe ABT');
-    expect(within(aoLado).getByText('2/6')).toBeInTheDocument();
+    const doServico = linhaDe('Diária de reforço');
+    expect(within(doServico).getByText('2/6')).toBeInTheDocument();
+    expect(doServico).not.toHaveTextContent('acumula');
+    expect(within(linhaDe('100001-1')).getByText('Chefe ABT')).toBeInTheDocument();
     for (const t of ['SD', 'CB SOUZA', 'ALFA', '100001-1', 'saldo']) expect(screen.getByText(t)).toBeInTheDocument();
   });
 
@@ -106,13 +109,14 @@ describe('Placa', () => {
     expect(nota).toHaveClass('basis-full');
   });
 
-  it('mostra a patente (13 px, apagado, peso 500) e o nome (15 px estreita); o nome do serviço só quando a origem não é Pronto', () => {
+  // 6.125 (escolha 2B): o serviço está sempre no selo do canto de cima, o Pronto também (antes a placa o calava)
+  it('mostra a patente (13 px, apagado, peso 500) e o nome (15 px estreita); o nome do serviço sempre, o Pronto também', () => {
     const { rerender } = render(<Placa {...ALFA} servico={{ nome: 'Pronto', cor: '#2F8F5B' }} />);
     expect(screen.getByText('SD')).toHaveClass('text-apoio', 'font-medium', 'text-apagado');
     expect(screen.getByText('ALFA')).toHaveClass('font-cond', 'text-corpo', 'font-semibold');
-    expect(screen.queryByText('Pronto')).toBeNull();
+    expect(screen.getByText('Pronto')).toBeInTheDocument();
     rerender(<Placa {...ALFA} servico={{ nome: 'JES', cor: '#6E56A8' }} />);
-    expect(linhaDe('JES')).toHaveClass('text-apoio', 'text-apagado');
+    expect(screen.getByText('JES').closest('[data-selo-servico]')).toHaveClass('text-apoio', 'font-medium', 'text-tinta');
   });
 
   it('a faixa do serviço tem 5 px e a cor do cadastro; a placa tem altura de controle, borda linha, raio de controle e sombra apoiada', () => {

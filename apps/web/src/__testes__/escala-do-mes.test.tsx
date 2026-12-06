@@ -386,14 +386,14 @@ describe('escala do mês', () => {
     expect(extra).toHaveClass('hover:border-solid', 'hover:border-tinta', 'hover:bg-superficie', 'hover:text-tinta');
   });
 
-  it('a placa do ocupante tem patente, nome e matrícula; o nome do serviço só aparece quando não é o Pronto', async () => {
+  it('a placa do ocupante tem patente, nome e matrícula; o nome do serviço aparece sempre, o Pronto também (6.125)', async () => {
     api();
     abrir('/escala-do-mes');
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
     const placa = within(d1).getAllByText('MOTOR')[0]!.closest('[data-placa]') as HTMLElement;
     expect(within(placa).getByText('SD')).toBeInTheDocument();
     expect(within(placa).getByText('100001-1')).toBeInTheDocument();
-    expect(within(placa).queryByText('Pronto')).toBeNull();
+    expect(within(placa).getByText('Pronto').closest('[data-selo-servico]')).not.toBeNull();
     expect(placa).toHaveAttribute('title', 'SD MOTOR, 100001-1, Pronto');
   });
 
@@ -1057,7 +1057,8 @@ describe('acumular funções', () => {
     await userEvent.click(await within(dialogo).findByRole('button', { name: /CHEFE/ }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(within(secaoDoDia(2)).getByText('acumula com Chefe ABT')).toBeInTheDocument();
+    // 6.125: o acúmulo é o selo cinza do canto de baixo ("acumula com" só para o leitor de tela), e o serviço continua no selo de cima
+    expect(within(secaoDoDia(2)).getByText('Chefe ABT').closest('[data-selo-acumulo]')).toHaveTextContent('acumula com Chefe ABT');
   });
 
   it('dois cliques mandam um pedido só', async () => {
@@ -1089,7 +1090,7 @@ describe('acumular funções', () => {
     api(duas);
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
-    expect(within(secaoDoDia(2)).getByText('acumula com Chefe ABT e Graduado de dia')).toBeInTheDocument();
+    expect(within(secaoDoDia(2)).getByText('Chefe ABT e Graduado de dia').closest('[data-selo-acumulo]')).toHaveTextContent('acumula com Chefe ABT e Graduado de dia');
   });
 
   it('P1: tirar um acúmulo não pergunta, manda o DELETE do acúmulo (não o da alocação) e "Desfazer" acumula de novo na mesma vaga', async () => {

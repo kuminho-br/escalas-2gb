@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CircleAlert, Ellipsis } from 'lucide-react';
+import { ArrowLeftRight, CircleAlert, Copy, Ellipsis } from 'lucide-react';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -10,9 +10,9 @@ export type PropsDaPlaca = {
   patente: string;
   nome: string;
   matricula?: string;
-  /** O serviço de quem ocupa o lugar: a faixa de 5 px na cor do cadastro e, quando a origem não é o Pronto, o nome à direita. */
+  /** O serviço de quem ocupa o lugar: a faixa de 5 px na cor do cadastro e o selo do serviço no canto de cima, à direita (o Pronto também, 6.125). */
   servico?: { nome: string; cor: string };
-  /** "Chefe ABT": ocupa o lugar do nome do serviço ("acumula com Chefe ABT"). */
+  /** "Chefe ABT": o selo cinza do acúmulo, no canto de baixo, na linha da matrícula ("acumula com Chefe ABT"). Não esconde o serviço nem a cota (6.125). */
   acumulaCom?: string;
   estado?: 'normal' | 'escolhida' | 'choque';
   /** A frase do choque, embaixo da placa (só com `estado="choque"`). */
@@ -42,14 +42,14 @@ export type PropsDaPlaca = {
   permuta?: { deixou: string; numero?: string };
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
   antesDaMatricula?: ReactNode;
-  /** Ao lado do nome do serviço (o "2/6" da cota de saldo, 6.38). */
+  /** Dentro do selo do serviço, depois do nome (o "2/6" da cota de saldo, 6.38). */
   depoisDoServico?: ReactNode;
   role?: string;
   className?: string;
   style?: CSSProperties;
 };
 
-/** O serviço Pronto é o de todo dia: a placa só nomeia o serviço quando a origem é outra. */
+/** O serviço Pronto é o de todo dia. Desde a 6.125 a placa o nomeia como os outros (o selo do serviço aparece sempre); quem precisa distinguir o Pronto ainda usa esta função. */
 export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === 'pronto';
 
 /**
@@ -62,8 +62,9 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
 export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const semQuemAssume = !patente && !nome;
-  const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
-  const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !semNomeDoServico && !ehServicoPronto(servico.nome) ? servico.nome : null;
+  const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, acumulaCom && `acumula com ${acumulaCom}`, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
+  // o selo do serviço aparece sempre que a placa tem o serviço e não o dispensa (6.125: o Pronto também, e o acúmulo não toma mais o lugar dele)
+  const comSeloDoServico = !!servico && !semNomeDoServico;
   const com = estado === 'choque' && choque;
   const temAcoes = !aoClicar && !!acoes && acoes.length > 0;
   const classe = cn(
@@ -96,20 +97,33 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
             {!semQuemAssume && <span aria-hidden data-divisoria className="order-[-9998] mt-[3px] mb-0.5 -ml-[11px] block h-0 grow basis-full border-t border-dashed border-linha" />}
           </>
         )}
-        {(matricula || horarioEmbaixo || antesDaMatricula) && (
-          <span data-linha className="order-5 flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-apoio text-apagado">
+        {(matricula || horarioEmbaixo || antesDaMatricula || acumulaCom) && (
+          <span data-linha className="order-5 flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-apoio text-apagado">
             {antesDaMatricula}
             {matricula && <span data-matricula>{matricula}</span>}
             {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
+            {/* o selo cinza do acúmulo, no canto de baixo: a outra vaga; o texto quebra dentro do selo, que cresce para baixo */}
+            {acumulaCom && (
+              <span data-selo-acumulo className={cn('mr-0.5 ml-auto inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm bg-selo-acumulo px-1.5 py-0.5 text-apoio leading-3.5 text-tinta', servicoSoSeAmplo && 'hidden @min-[14rem]:inline-flex')}>
+                <Copy aria-hidden className="size-[11px] shrink-0 text-apagado" strokeWidth={2} />
+                <span className="min-w-0 break-words">
+                  <span className="sr-only">acumula com </span>
+                  {acumulaCom}
+                </span>
+              </span>
+            )}
           </span>
         )}
         {extra && <span data-linha className="order-6 min-w-0 basis-full break-words text-apoio text-apagado">{extra}</span>}
         {nota && <span data-linha data-nota className="order-7 min-w-0 basis-full break-words text-apoio font-medium text-tinta">{nota}</span>}
-        {/* o serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). O número da cota fica ao lado dele */}
-        {aoLado && (
-          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-baseline gap-1.5 text-right text-apoio text-apagado', temAcoes && !permuta ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
-            <span className="min-w-0 break-words">{aoLado}</span>
-            {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
+        {/* o selo do serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). A cota de saldo fica dentro dele, depois do nome */}
+        {comSeloDoServico && (
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', temAcoes && !permuta ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+            <span data-selo-servico className="inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-linha bg-superficie px-1.5 py-px text-apoio leading-none font-medium text-tinta">
+              <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor }} />
+              <span className="min-w-0 break-words">{servico.nome}</span>
+              {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
+            </span>
           </span>
         )}
       </span>
