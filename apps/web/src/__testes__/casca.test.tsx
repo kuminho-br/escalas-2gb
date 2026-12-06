@@ -152,12 +152,12 @@ describe('casca', () => {
     expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
   });
 
-  it('dentro do Pecúlio Geral, o trilho tem as três telas, e a ficha aberta por ele continua nesse trilho (Review Focus 4)', async () => {
+  it('dentro do Pecúlio Geral, o trilho tem as quatro telas, e a ficha aberta por ele continua nesse trilho (Review Focus 4)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/peculio/militar/m1');
     await screen.findByText('SD ANDRADE');
     const menu = screen.getByRole('navigation', { name: 'Navegação principal' });
-    expect(within(menu).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários']);
+    expect(within(menu).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários', 'Atualizações pedidas']);
     expect(within(menu).queryByText('Militares')).toBeNull();
   });
 

@@ -6,6 +6,7 @@ import {
   Layers,
   Clock,
   Cake,
+  ClipboardCheck,
   Contact,
   Eye,
   FileText,
@@ -108,6 +109,7 @@ export const MODULOS: Modulo[] = [
       { nome: 'Pecúlio da unidade', icone: Contact, para: '/peculio', ve: (eu) => temAssunto(eu, 'peculio'), exato: true },
       { nome: 'Pecúlio Geral', icone: Search, para: '/peculio/pesquisar' },
       { nome: 'Aniversários', icone: Cake, para: '/peculio/aniversarios', ve: (eu) => temAssunto(eu, 'peculio') },
+      { nome: 'Atualizações pedidas', icone: ClipboardCheck, para: '/peculio/atualizacoes', ve: (eu) => temAssunto(eu, 'peculio') },
     ]],
   },
   // a árvore de unidades (entrega 6.26): quem tem nível de acesso a vê; só quem tem poder sobre ela a edita (cada unidade diz o que a pessoa pode fazer)

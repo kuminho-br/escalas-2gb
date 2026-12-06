@@ -78,6 +78,9 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // uma enquete aberta da unidade alheia (6.122): candidatos e voto são de quem vota nela, o acompanhamento é dos oficiais dela e o prazo é do administrador
   ids.enquetes = await inserir(api.banco, 'enquete', { unidade_id: outra, titulo: 'Alheia', abre_em: new Date(Date.now() - 86_400_000).toISOString(), fecha_em: new Date(Date.now() + 7 * 86_400_000).toISOString(), criada_por: api.usuarios.admin });
   await inserir(api.banco, 'enquete_categoria', { enquete_id: ids.enquetes, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
+  // um pedido de atualização da ficha do militar da unidade alheia (6.116): aprovar e recusar o campo é de quem cuida do Pecúlio dela
+  const pedido = await inserir(api.banco, 'pedido_de_atualizacao', { militar_id: militar.id });
+  ids['pedidos-da-ficha'] = await inserir(api.banco, 'pedido_campo', { pedido_id: pedido, secao: 'contato', campo: 'telefone', valor_atual: 'null', valor_pedido: '"(81) 90000-0000"' });
   return ids;
 }
 
@@ -106,7 +109,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
-    const recurso = /^\/api\/([a-z-]+)\/:id/.exec(r.path)?.[1];
+    // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
+    const recurso = /^\/api\/([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });
