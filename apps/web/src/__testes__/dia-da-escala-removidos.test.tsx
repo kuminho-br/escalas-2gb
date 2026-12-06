@@ -8,7 +8,7 @@ import { DiaDaEscalaVista } from '@/componentes/escala-do-mes/DiaDaEscala';
 // 6.125, Task 3 (escolha 3B do mockup aprovado): os removidos saem do fim do dia. Cada turno com removidos mostra "N removidos" no cabeçalho; ao tocar, a lista abre por cima da tela, sem empurrar os turnos.
 // Turno sem removidos não mostra "0 removidos". A lista só faz o que o painel de antes fazia: "Permitir de novo" tira a marca de remoção, e o militar não volta para a vaga agora.
 const removido = (id: string, nome: string) => ({ remocaoId: id, militarId: `m-${id}`, nomeGuerra: nome, servico: 'Pronto' });
-const faixa = (inicio: string, fim: string, letra: string, removidos: FaixaDoDia['removidos']): FaixaDoDia => ({
+const faixa = (inicio: string, fim: string, letra: 'A' | 'B' | 'C', removidos: FaixaDoDia['removidos']): FaixaDoDia => ({
   inicio, fim, noturna: inicio >= '20:00', turnos: [{ turnoId: `t-${letra}`, servicoId: 's1', servico: 'Pronto', cor: '#2F8F5B', letra }], guarnicoes: [], semPosto: [], removidos,
 });
 const dia = (faixas: FaixaDoDia[]): DiaDaEscala => ({ data: '2026-12-01', diaDaSemana: 2, feriado: null, faixas, obrigatoriasVazias: 0, metasAbaixo: [] });

@@ -1,4 +1,7 @@
 import { textoFaixa, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
+import { ChevronDown, CircleMinus } from 'lucide-react';
+import { Popover } from 'radix-ui';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AlvoSemFuncao, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { cn } from '@/lib/utils';
@@ -10,14 +13,13 @@ type Acoes = {
   aoEscolher?: (vaga: VagaDaTela) => void;
   aoRemover?: (o: OcupanteDaVaga, guarnicao: string, dia: number, vaga: string, daVaga?: Omit<VagaDaTela, 'data' | 'inicio' | 'fim'>) => void;
   aoTrocar?: (o: OcupanteDaVaga, guarnicao: string, dia: number, vaga: string, daVaga: VagaDaTela) => void;
-  aoDesfazer?: (remocaoId: string) => void;
+  /** "Permitir de novo": a remoção, e quem e de que turno, para o aviso curto da tela (6.125) */
+  aoDesfazer?: (remocaoId: string, quem: { nomeGuerra: string; horario: string }) => void;
 };
 
-/** A linha tracejada entre os turnos do dia (6.76): entre linhas; com dois turnos de uma guarnição só, que ficam lado a lado na tela larga, entre colunas. */
-type Divisor = 'linha' | 'coluna' | null;
-
-function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover, aoTrocar }: { faixa: FaixaDoDia; dia: string; escalaId?: string; divisor: Divisor; soVazias: boolean } & Acoes) {
+function Faixa({ faixa, dia, escalaId, soVazias, aoEscolher, aoRemover, aoTrocar, aoDesfazer }: { faixa: FaixaDoDia; dia: string; escalaId?: string; soVazias: boolean } & Acoes) {
   const { pego } = useDarFuncao();
+  const cabecalho = useRef<HTMLDivElement>(null);
   // com `escalaId` (quem pode escalar) as placas se pegam e os lugares aceitam soltar (6.76)
   const dar = escalaId ? { escalaId, data: dia, inicio: faixa.inicio, fim: faixa.fim } : undefined;
   const listaAtiva = !!dar && !!pego?.de && pego.escalaId === escalaId && pego.data === dia && pego.inicio === faixa.inicio && pego.fim === faixa.fim;
@@ -32,20 +34,16 @@ function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover,
       data-faixa
       data-noturna={faixa.noturna ? '' : undefined}
       data-larga={faixa.guarnicoes.length > 1 ? '' : undefined}
-      className={cn(
-        'flex min-w-0',
-        faixa.guarnicoes.length > 1 && 'col-span-full',
-        divisor && 'border-dashed border-encaixe',
-        divisor === 'linha' && 'border-t-[1.5px] pt-4',
-        divisor === 'coluna' && 'border-t-[1.5px] pt-4 xl:border-t-0 xl:border-l-[1.5px] xl:pt-0 xl:pl-4',
-      )}
+      className={cn('flex min-w-0', faixa.guarnicoes.length > 1 && 'col-span-full')}
     >
       <div className="min-w-0 flex-1 grid gap-2">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-cond text-sm font-semibold">
+        {/* o cabeçalho do turno: o horário, a letra, os serviços e, se há, os removidos (6.125). Tem foco próprio para a lista dos removidos devolver o foco quando fecha por mudança dos dados */}
+        <div ref={cabecalho} tabIndex={-1} data-cabecalho-do-turno className="flex flex-wrap items-center gap-x-2 gap-y-1 font-cond text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-tinta">
           <span>{textoFaixa(faixa.inicio, faixa.fim)}</span>
           <span className="font-normal text-apagado">{letras}</span>
           {servicos.map((t) => <Etiqueta key={t.servicoId} tipo="servico" cor={t.cor}>{t.servico}</Etiqueta>)}
-        </p>
+          <RemovidosDoTurno dia={dia} horario={textoFaixa(faixa.inicio, faixa.fim)} removidos={faixa.removidos} cabecalho={cabecalho} aoDesfazer={aoDesfazer} />
+        </div>
         {cards.length > 0 && (
           <div data-cards-do-turno className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-start gap-3">
             {cards.map((g) => (
@@ -75,42 +73,70 @@ function Faixa({ faixa, dia, escalaId, divisor, soVazias, aoEscolher, aoRemover,
 }
 
 /**
- * O painel "Removidos" do dia: quem foi tirado de um turno e não volta quando a pré-escala é gerada de novo. Fica junto, no fim do dia, e cresce
- * para mostrar todos (cada um com o horário do turno e o "Permitir de novo").
+ * Os removidos do turno (6.125, escolha 3B): quem foi tirado do turno e não volta quando a pré-escala é gerada de novo. Ficam recolhidos no cabeçalho do turno ("N removidos"); ao tocar, a lista abre
+ * por cima da tela, sem empurrar os turnos, com o "Permitir de novo" de cada um. Turno sem removidos não mostra nada. Se a lista está aberta e a tela se mexe (o último removido é liberado, a
+ * pré-escala é gerada de novo, o turno some), ela fecha, e o foco vai para o cabeçalho do turno (ou para o dia, se o turno some): ele não se perde.
  */
-function Removidos({ dia, aoDesfazer }: { dia: DiaDaEscala; aoDesfazer?: Acoes['aoDesfazer'] }) {
-  const removidos = dia.faixas.flatMap((f) => f.removidos.map((r) => ({ ...r, horario: textoFaixa(f.inicio, f.fim) })));
-  if (removidos.length === 0) return null;
+function RemovidosDoTurno({ dia, horario, removidos, cabecalho, aoDesfazer }: { dia: string; horario: string; removidos: FaixaDoDia['removidos']; cabecalho: RefObject<HTMLDivElement | null>; aoDesfazer?: Acoes['aoDesfazer'] }) {
+  const [aberto, setAberto] = useState(false);
+  const n = removidos.length;
+  const abertoAgora = useRef(false);
+  abertoAgora.current = aberto;
+  useEffect(() => {
+    if (aberto && n === 0) {
+      setAberto(false);
+      cabecalho.current?.focus();
+    }
+  }, [aberto, n, cabecalho]);
+  // o turno sai da tela com a lista aberta: o foco vai para o dia
+  useEffect(() => () => {
+    if (abertoAgora.current) document.getElementById(`dia-${dia}`)?.focus();
+  }, [dia]);
+  if (n === 0) return null;
   return (
-    <section aria-label="Removidos" data-removidos className="col-span-full grid gap-1.5 rounded-lg bg-passa px-3 py-2 text-xs">
-      <h4 className="font-medium text-apagado">Removidos</h4>
-      <ul className="grid gap-1">
-        {removidos.map((r) => (
-          <li key={r.remocaoId} className="flex flex-wrap items-center gap-x-2">
-            <span className="text-apagado">{r.horario}</span>
-            <span className="font-medium">{r.nomeGuerra}</span>
-            {aoDesfazer && (
-              <button
-                type="button"
-                aria-label={`Permitir de novo ${r.nomeGuerra} neste turno`}
-                title="Tira a marca de remoção: a pré-escala poderá escalar este militar neste turno de novo. Ele não volta para a vaga agora."
-                onClick={() => aoDesfazer(r.remocaoId)}
-                className="font-medium text-vinho underline underline-offset-2"
-              >
-                Permitir de novo
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Popover.Root open={aberto} onOpenChange={setAberto}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.25 rounded-controle border border-transparent bg-passa px-2 text-apoio leading-none font-medium whitespace-nowrap text-apagado hover:border-encaixe hover:text-tinta data-[state=open]:border-encaixe data-[state=open]:text-tinta"
+        >
+          <CircleMinus aria-hidden className="size-[13px] shrink-0" strokeWidth={2} />
+          {n} {n === 1 ? 'removido' : 'removidos'}
+          <ChevronDown aria-hidden className="size-[13px] shrink-0" strokeWidth={2} />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={4}
+          collisionPadding={16}
+          aria-label={`Removidos das ${horario}`}
+          className="z-50 grid w-max max-w-70 min-w-55 gap-2 rounded-controle border border-linha bg-superficie px-3 py-2.5 text-apoio text-tinta shadow-por-cima outline-none"
+        >
+          <p className="font-cond text-corpo leading-5 font-semibold">Removidos das {horario}</p>
+          <ul className="grid gap-1.5">
+            {removidos.map((r) => (
+              <li key={r.remocaoId} className="flex flex-wrap items-center justify-between gap-x-2">
+                <span className="font-medium">{r.nomeGuerra}</span>
+                {aoDesfazer && (
+                  <button
+                    type="button"
+                    aria-label={`Permitir de novo ${r.nomeGuerra} neste turno`}
+                    title="Tira a marca de remoção: a pré-escala poderá escalar este militar neste turno de novo. Ele não volta para a vaga agora."
+                    onClick={() => aoDesfazer(r.remocaoId, { nomeGuerra: r.nomeGuerra, horario })}
+                    className="font-medium text-vinho underline underline-offset-2"
+                  >
+                    Permitir de novo
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-apoio text-apagado">Quem foi tirado deste turno não volta quando a pré-escala é gerada de novo.</p>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
-}
-
-/** O turno depois do primeiro ganha a linha tracejada, só quando o dia tem mais de uma faixa. Dois turnos de uma guarnição só ficam lado a lado na tela larga: a linha vai entre as colunas. */
-function divisorDa(dia: DiaDaEscala, i: number): Divisor {
-  if (dia.faixas.length < 2 || i === 0) return null;
-  return dia.faixas.length === 2 && dia.faixas.every((f) => f.guarnicoes.length <= 1) ? 'coluna' : 'linha';
 }
 
 /** Um dia: o número grande parado à esquerda durante a rolagem e, ao lado, as faixas do dia. */
@@ -119,7 +145,7 @@ export function DiaDaEscalaVista({ dia, escalaId, soVazias, aoEscolher, aoRemove
   const n = Number(dia.data.slice(8));
   const fimDeSemana = dia.diaDaSemana === 0 || dia.diaDaSemana === 6;
   return (
-    <section id={`dia-${dia.data}`} aria-label={`Dia ${n}`} className={cn('scroll-mt-[calc(var(--faixa)+5rem)] grid grid-cols-[4.5rem_0.375rem_1fr] gap-3 rounded-xl border border-linha p-3 sm:grid-cols-[6rem_0.375rem_1fr]', fimDeSemana ? 'bg-black/[0.03]' : 'bg-fundo/40')}>
+    <section id={`dia-${dia.data}`} aria-label={`Dia ${n}`} tabIndex={-1} className={cn('focus:outline-none scroll-mt-[calc(var(--faixa)+5rem)] grid grid-cols-[4.5rem_0.375rem_1fr] gap-3 rounded-xl border border-linha p-3 sm:grid-cols-[6rem_0.375rem_1fr]', fimDeSemana ? 'bg-black/[0.03]' : 'bg-fundo/40')}>
       <div className="self-start sticky top-[calc(var(--faixa)+4.5rem)]">
         <span className={cn('block font-cond text-4xl leading-none font-semibold', dia.feriado && 'text-alerta')}>{n}</span>
         <span className="block text-xs text-apagado">{DIA_DA_SEMANA[dia.diaDaSemana]}</span>
@@ -135,8 +161,7 @@ export function DiaDaEscalaVista({ dia, escalaId, soVazias, aoEscolher, aoRemove
             {dia.metasAbaixo.map((m) => <li key={m.servico}>{m.servico}: {m.escalados} de {m.minimo} neste dia.</li>)}
           </ul>
         )}
-        {dia.faixas.map((f, i) => <Faixa key={`${f.inicio}|${f.fim}`} faixa={f} dia={dia.data} escalaId={escalaId} divisor={divisorDa(dia, i)} soVazias={soVazias} aoEscolher={aoEscolher} aoRemover={aoRemover} aoTrocar={aoTrocar} />)}
-        <Removidos dia={dia} aoDesfazer={aoDesfazer} />
+        {dia.faixas.map((f) => <Faixa key={`${f.inicio}|${f.fim}`} faixa={f} dia={dia.data} escalaId={escalaId} soVazias={soVazias} aoEscolher={aoEscolher} aoRemover={aoRemover} aoTrocar={aoTrocar} aoDesfazer={aoDesfazer} />)}
       </div>
     </section>
   );

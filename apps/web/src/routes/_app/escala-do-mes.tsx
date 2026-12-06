@@ -113,10 +113,12 @@ function EscalaDoMes() {
       if (!foiCancelado(e)) avisar({ texto: mensagemDe(e), erro: true });
     }
   }
-  async function desfazer(remocaoId: string) {
+  async function desfazer(remocaoId: string, quem: { nomeGuerra: string; horario: string }) {
     setErro(null);
     try {
       await desfazerRemocao(queryClient, remocaoId);
+      // 6.125: o aviso curto diz o que "Permitir de novo" faz (e o que não faz)
+      avisar({ texto: `${quem.nomeGuerra} poderá ser escalado de novo nas ${quem.horario} pela pré-escala. Ele não volta para a vaga agora.` });
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));
     }
@@ -180,7 +182,7 @@ function EscalaDoMes() {
           data-dias-em-grade={dados.data.dias.length > 0 && dados.data.dias.every((d) => d.faixas.length <= 1) ? '' : undefined}
           className={cn('grid gap-3', dados.data.dias.length > 0 && dados.data.dias.every((d) => d.faixas.length <= 1) && 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start')}
         >
-          {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id) => void desfazer(id)} />)}
+          {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id, quem) => void desfazer(id, quem)} />)}
         </div>
       )}
       {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}

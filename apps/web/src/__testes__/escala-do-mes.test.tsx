@@ -941,11 +941,16 @@ describe('escolher militar e remover', () => {
     const f = api(comRemovido, { 'DELETE /api/remocoes/r1': { status: 200, corpo: ESCALA } });
     abrir('/escala-do-mes');
     const d3 = await screen.findByRole('region', { name: 'Dia 3' });
-    // os removidos vão para o painel "Removidos" do dia (não há mais a linha "Removidos:" solta entre os cards)
+    // 6.125: os removidos saem do fim do dia e ficam no cabeçalho do turno ("1 removido"), com a lista aberta por cima ao tocar
     expect(within(d3).queryByText('Removidos:')).toBeNull();
-    expect(within(d3).getByRole('region', { name: 'Removidos' })).toHaveTextContent('XAVIER');
-    await userEvent.click(within(d3).getByRole('button', { name: 'Permitir de novo XAVIER neste turno' }));
+    expect(within(d3).queryByRole('region', { name: 'Removidos' })).toBeNull();
+    await userEvent.click(within(d3).getByRole('button', { name: '1 removido' }));
+    const lista = await screen.findByRole('dialog', { name: 'Removidos das 08h–20h' });
+    expect(lista).toHaveTextContent('XAVIER');
+    await userEvent.click(within(lista).getByRole('button', { name: 'Permitir de novo XAVIER neste turno' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/remocoes/r1')).toBe(1));
+    // o aviso curto diz que a pré-escala poderá escalar de novo, e que ele não volta para a vaga agora
+    expect(await screen.findByRole('status')).toHaveTextContent('XAVIER poderá ser escalado de novo nas 08h–20h pela pré-escala. Ele não volta para a vaga agora.');
   });
 
   it('erro ao remover aparece no aviso de erro, que espera a pessoa', async () => {
