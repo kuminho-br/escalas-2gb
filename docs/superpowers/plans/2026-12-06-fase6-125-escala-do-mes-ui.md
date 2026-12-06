@@ -13,7 +13,7 @@
 - `apps/web/src/componentes/escala-do-mes/CardDaGuarnicao.tsx`: passa a quem assume e os indicadores para a placa, sem mudar a regra.
 - `apps/web/src/componentes/escala-do-mes/DiaDaEscala.tsx`: o cabeçalho do turno, o "N removidos" que abre por cima (3B) e a divisória (4C).
 
-**A aprovação é a referência, não o gabarito.** O mockup em `docs/telas/refatoracao/escala-do-mes/aprovada.html` (prancha 2 no Manual, versão 56) é o guia. A DESIGN e a DESENVOLVIMENTO adequam ao software: ativar a skill de design front-end e manter os componentes do design system do site (`apps/web/src/componentes/ui/`).
+**O mockup aprovado é quase um gabarito** (instrução do usuário de 6/12): `docs/telas/refatoracao/escala-do-mes/aprovada.html` (prancha 2 no Manual, versão 56). Seja o mais fiel possível a ele (disposição, medidas, cores, textos, selos, espaçamentos e comportamento), usando os componentes do site (`apps/web/src/componentes/ui/`) e a skill de design front-end. Só se afaste onde o software não permitir, e liste cada desvio no resumo, com o motivo.
 
 **Tech Stack:** React, Tailwind, Vitest.
 
@@ -51,7 +51,7 @@
   - `quem assume aparece abaixo, separado por uma linha tracejada`;
   - Review Focus 1: a permuta sem quem assume mostra só quem saiu.
 - [ ] **Step 2:** Rode `pnpm --filter web test -- placa-permuta`. Esperado: FALHA.
-- [ ] **Step 3: Implemente.** Leia o `Placa.tsx` de hoje antes de mexer e confirme como a permuta aparece (a linha única com `<s>`). Mude para as duas linhas da escolha 1A. Ative a skill de design front-end e adapte o mockup ao componente existente.
+- [ ] **Step 3: Implemente.** Leia o `Placa.tsx` de hoje antes de mexer e confirme como a permuta aparece (a linha única com `<s>`). Mude para as duas linhas da escolha 1A. Ative a skill de design front-end e siga o mockup o mais fielmente possível.
 - [ ] **Step 4:** Rode o teste. Esperado: PASSA.
 - [ ] **Step 5: Commit.** `6.125: a permuta com quem saiu acima`.
 
@@ -106,5 +106,5 @@
 ### Task 5: Fechamento
 
 - [ ] **Step 1:** Rode `pnpm test && pnpm typecheck && pnpm build:vercel`. Esperado: tudo verde.
-- [ ] **Step 2:** Confira no site local com dados fictícios, em 1440, 768 e 390 px. Nada rola para o lado. Fotografe um dia com permuta, um com acúmulo e Pronto, e um com removidos aberto, e compare com a prancha aprovada.
+- [ ] **Step 2:** Confira no site local com dados fictícios, em 1440, 768 e 390 px. Nada rola para o lado. Fotografe um dia com permuta, um com acúmulo e Pronto, e um com removidos aberto, e compare com a prancha aprovada, lado a lado; liste no resumo cada desvio, com o motivo.
 - [ ] **Step 3:** Revisão pelo Opus medium. Envie a branch, o resumo e as fotos à PLANEJAMENTO. Diga que a mudança de comportamento da 2B (o Pronto sempre aparece, e o acúmulo não esconde o serviço) precisa de conferência da VALIDAÇÃO.
