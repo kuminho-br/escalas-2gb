@@ -32,10 +32,12 @@
 
 | Documento | Para que serve | Quem cuida | Situação |
 |---|---|---|---|
-| [decisoes.md](decisoes.md) | Registro de decisões da fase em andamento: uma linha por decisão, da mais nova para a mais velha, com onde está o resultado | PLANEJAMENTO | vigente |
+| [decisoes.md](decisoes.md) | Registro de decisões: as mais recentes da fase em andamento (desde 4/12/2026), uma linha por decisão, da mais velha para a mais nova, com onde está o resultado | PLANEJAMENTO | vigente |
+| [decisoes/fase-6-22-a-23-11.md](decisoes/fase-6-22-a-23-11.md), [fase-6-24-a-27-11.md](decisoes/fase-6-24-a-27-11.md), [fase-6-28-a-30-11.md](decisoes/fase-6-28-a-30-11.md) e [fase-6-01-a-03-12.md](decisoes/fase-6-01-a-03-12.md) | Decisões da fase 6 de 22/11 a 3/12/2026, por período (divididas em 06/12/2026 para caber na régua) | PLANEJAMENTO | vigente |
 | [decisoes/fases-0-a-4.md](decisoes/fases-0-a-4.md), [decisoes/fase-5.md](decisoes/fase-5.md) e [decisoes/fase-7.md](decisoes/fase-7.md) | Decisões das fases já fechadas (fases 0 a 5, de 16 a 21/11/2026; fase 7, de 24 e 25/11/2026) | PLANEJAMENTO | concluído |
 | [superpowers/specs/2026-11-16-migracao-design.md](superpowers/specs/2026-11-16-migracao-design.md) | Como o sistema é pensado hoje: decisões técnicas (D1 a D7), atores, cadastros, montagem da escala e módulos | PLANEJAMENTO | vigente |
-| [superpowers/specs/2026-11-16-esquema-banco.md](superpowers/specs/2026-11-16-esquema-banco.md) | Esquema do banco: diagrama ER e uma seção por tabela | DESENVOLVIMENTO | vigente (em dia até a migração 0022) |
+| [superpowers/specs/2026-11-16-esquema-banco.md](superpowers/specs/2026-11-16-esquema-banco.md) | Esquema do banco: uma seção por tabela, com o sentido de cada uma (o diagrama fica no DER) | DESENVOLVIMENTO | vigente (seções em dia até a migração 0034) |
+| [der/LEIAME.md](der/LEIAME.md) | DER do banco: o diagrama entidade-relacionamento em Mermaid, um desenho por bloco e a visão geral, gerado das migrações (não se edita à mão) | DOCUMENTAÇÃO | vigente (gerado até a migração mais recente a cada atualização) |
 | [superpowers/specs/2026-11-16-telas.md](superpowers/specs/2026-11-16-telas.md) | Identidade visual, navegação e cada tela | PLANEJAMENTO | vigente |
 | [superpowers/specs/2026-11-18-ordem-de-escala-e-acumulo-design.md](superpowers/specs/2026-11-18-ordem-de-escala-e-acumulo-design.md) | Ordem de escala e acúmulo de funções | PLANEJAMENTO | concluído |
 | [superpowers/specs/2026-11-19-voluntariado-por-faixa-design.md](superpowers/specs/2026-11-19-voluntariado-por-faixa-design.md) | Voluntariado por faixa de horário, com 4 adendos | PLANEJAMENTO | concluído (a consolidar) |
@@ -61,6 +63,11 @@
 | [superpowers/specs/2026-11-24-deploy-so-com-codigo-design.md](superpowers/specs/2026-11-24-deploy-so-com-codigo-design.md) | Deploy só quando o código muda (caminho 1 do Vercel) | PLANEJAMENTO | aprovado |
 | [superpowers/specs/2026-11-24-peculio-geral-e-atualizacao-em-lote-design.md](superpowers/specs/2026-11-24-peculio-geral-e-atualizacao-em-lote-design.md) | Pecúlio Geral: as views, a pesquisa com filtros e a atualização em lote | PLANEJAMENTO | aprovado |
 | [superpowers/specs/2026-11-25-fase7-visualizacao-de-escalas-design.md](superpowers/specs/2026-11-25-fase7-visualizacao-de-escalas-design.md) | Fase 7: o militar marca o voluntariado, os estados da escala e a visualização de escalas | PLANEJAMENTO | aprovado |
+| [superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md](superpowers/specs/2026-12-01-heranca-de-configuracoes-design.md) | Herança de configurações e travas (6.98): o desenho, dividido em dez partes | PLANEJAMENTO | vigente (partes 1 a 5 em produção; 6 a 10 esperam ordem) |
+| [superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md](superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md) | Desenho curto: a unidade pelo caminho de siglas nas planilhas | PLANEJAMENTO | aprovado |
+| [superpowers/specs/2026-11-30-estrutura-e-competencias-design.md](superpowers/specs/2026-11-30-estrutura-e-competencias-design.md) | Estrutura organizacional e competências: a árvore como linha de comando, a competência na unidade (assunto e alcance), o rótulo da lotação pelas marcas do tipo e os acoplamentos a eliminar | DOMÍNIO | aprovado |
+| [superpowers/specs/2026-12-02-tela-inicial-v4-design.md](superpowers/specs/2026-12-02-tela-inicial-v4-design.md) | Tela inicial, versão 4 (proposta F, aprovada em 02/12/2026): tema escuro, a foto do login com a saudação e a busca, avisos ao lado, links úteis, módulos pelo uso, missões, publicações, rodapé com o mapa das unidades e o game feel; mockup em `telas/refatoracao/inicio-v4/index.html` | DESIGN | aguardando plano |
+| [superpowers/specs/2026-12-05-enquete-destaques-design.md](superpowers/specs/2026-12-05-enquete-destaques-design.md) | Enquete dos destaques do 2º GB: a experiência (a votação em duas missões, o cartão com a chama em volta na tela inicial e o acompanhamento dos oficiais); regras em `ideias/enquete-destaques.md`; mockups em `telas/refatoracao/enquete/index.html` | DESIGN | aprovado; plano da 6.122 pronto |
 
 ## Controle da documentação
 
@@ -69,6 +76,8 @@
 | [relatorio-documentacao.md](relatorio-documentacao.md) | Último relatório da checagem, feita quando o usuário pede (sobrescrito a cada vez; o histórico está no git) | DOCUMENTAÇÃO | vigente |
 | [ferramentas/checar-documentacao.sh](ferramentas/checar-documentacao.sh) | Script que mede a régua abaixo e imprime o relatório | DOCUMENTAÇÃO | vigente |
 | [ferramentas/gerar-pagina-glossario.py](ferramentas/gerar-pagina-glossario.py) | Gera a página publicada do glossário a partir do `glossario.md` (modelo em `pagina-glossario.tpl.html`) | DOMÍNIO | vigente |
+| [ferramentas/pagina-glossario.tpl.html](ferramentas/pagina-glossario.tpl.html) | Modelo da página publicada do glossário, usado pelo gerador acima | DOMÍNIO | vigente |
+| [ferramentas/der/gerar-der.mjs](ferramentas/der/gerar-der.mjs) | Gera o DER (`der/*.md`) e a página publicada dele a partir das migrações; o agrupamento das tabelas fica em [blocos.json](ferramentas/der/blocos.json) e o modelo da página em [pagina-der.tpl.html](ferramentas/der/pagina-der.tpl.html) | DOCUMENTAÇÃO | vigente |
 
 ## Planos
 
@@ -76,73 +85,7 @@
 |---|---|---|---|
 | [superpowers/plans/2026-11-16-roadmap-migracao.md](superpowers/plans/2026-11-16-roadmap-migracao.md) | Roadmap: a ordem das fases, a situação de cada entrega e as pendências conhecidas | PLANEJAMENTO | vigente |
 | [pendencias.md](pendencias.md) | Pendências conhecidas, achadas nas revisões e validações, ainda sem entrega | PLANEJAMENTO | vigente |
-| [superpowers/plans/2026-11-16-fase1-fundacao.md](superpowers/plans/2026-11-16-fase1-fundacao.md) | Fase 1: fundação | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-17-fase2-motor.md](superpowers/plans/2026-11-17-fase2-motor.md) | Fase 2: motor de regras | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-17-fase3-cadastros.md](superpowers/plans/2026-11-17-fase3-cadastros.md) | Fase 3: cadastros | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-18-revisao-1.md](superpowers/plans/2026-11-18-revisao-1.md) | Revisão 1: pendências de interface | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-18-revisao-3.md](superpowers/plans/2026-11-18-revisao-3.md) | Revisão 3: revisão de código | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-21-fase5-peculio.md](superpowers/plans/2026-11-21-fase5-peculio.md) | Fase 5: Pecúlio (entregas 1 a 3; 1 e 2 detalhadas) | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-21-fase6-usuarios-e-modulos.md](superpowers/plans/2026-11-21-fase6-usuarios-e-modulos.md) | Fase 6: Usuários e módulos (entregas 1 a 3 detalhadas; 4 condicional) | DESENVOLVIMENTO | em execução |
-| [superpowers/plans/2026-11-22-p1-escala-dos-oficiais.md](superpowers/plans/2026-11-22-p1-escala-dos-oficiais.md) | Entrega paralela P1: quadros e Escala dos oficiais (P1.1 a P1.3) | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-camadas-de-visao.md](superpowers/plans/2026-11-23-camadas-de-visao.md) | Entregas 6.10 a 6.12: divisões e chefe de divisão, camadas de visão e consulta, escalas só para leitura | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-13-peculio-origem-dos-dados.md](superpowers/plans/2026-11-23-fase6-13-peculio-origem-dos-dados.md) | Entrega 6.13: importação única do Pecúlio, apagar militar e postos editáveis | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-pendencias-antes-da-fase-7.md](superpowers/plans/2026-11-23-fase6-pendencias-antes-da-fase-7.md) | Entregas 6.15 a 6.18: abono e função, e três lotes de acabamento | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fundacao-da-interface.md](superpowers/plans/2026-11-23-fundacao-da-interface.md) | Entregas 6.20 e 6.21: sistema de estilo e resposta do sistema | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-22-escala-dos-oficiais.md](superpowers/plans/2026-11-23-fase6-22-escala-dos-oficiais.md) | Entrega 6.22: Escala dos oficiais refeita (urgente) | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-23-mover-pela-hierarquia.md](superpowers/plans/2026-11-23-fase6-23-mover-pela-hierarquia.md) | Entrega 6.23: mover o militar pela hierarquia e registrar quem moveu (urgente) | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-25-arvore-generica.md](superpowers/plans/2026-11-23-fase6-25-arvore-generica.md) | Entregas 6.25 e 6.26: árvore genérica e configurações gerais | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-27-oficiais-escala-comum.md](superpowers/plans/2026-11-23-fase6-27-oficiais-escala-comum.md) | Entregas 6.27 e 6.28: oficiais como escala comum e dias vermelhos | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-29-oficiais-tela-de-escalar.md](superpowers/plans/2026-11-23-fase6-29-oficiais-tela-de-escalar.md) | Entrega 6.29: a tela de escalar dos oficiais | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-23-fase6-30-oficiais-memorial-e-pendencias.md](superpowers/plans/2026-11-23-fase6-30-oficiais-memorial-e-pendencias.md) | Entrega 6.30: memorial de cálculo e pendências dos oficiais | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-32-ficha-da-escala.md](superpowers/plans/2026-11-24-fase6-32-ficha-da-escala.md) | Entrega 6.32: a ficha do militar na escala e a Escala do mês no ordinário | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-33-militar-externo.md](superpowers/plans/2026-11-24-fase6-33-militar-externo.md) | Entrega 6.33: o militar externo | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-36-ajustes-do-piloto.md](superpowers/plans/2026-11-24-fase6-36-ajustes-do-piloto.md) | Entrega 6.36: RG funcional, Grade sem Voluntariado, militar externo nas configurações | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-37-choque-universal.md](superpowers/plans/2026-11-24-fase6-37-choque-universal.md) | Entregas 6.37 e 6.38: choque universal; resolver o choque e a cota de saldo | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-39-choque-nos-oficiais.md](superpowers/plans/2026-11-24-fase6-39-choque-nos-oficiais.md) | Entrega 6.39: choque na escala dos oficiais | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-40-pre-escala-turnos-e-expediente.md](superpowers/plans/2026-11-24-fase6-40-pre-escala-turnos-e-expediente.md) | Entrega 6.40: a pré-escala só nos turnos e com o expediente | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-41-deploy-so-com-codigo.md](superpowers/plans/2026-11-24-fase6-41-deploy-so-com-codigo.md) | Entrega 6.41: o deploy é pulado quando o PR só mexe em documentação | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-42-tela-inicial.md](superpowers/plans/2026-11-24-fase6-42-tela-inicial.md) | Entrega 6.42: a tela inicial, versão 2 (cena menor e atalhos), no Fable | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-43-sem-previas.md](superpowers/plans/2026-11-24-fase6-43-sem-previas.md) | Entrega 6.43: os PRs não geram prévia no Vercel; só a main faz deploy | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-44-dia-vermelho-so-ordinario.md](superpowers/plans/2026-11-24-fase6-44-dia-vermelho-so-ordinario.md) | Entrega 6.44: o dia vermelho só conta no serviço ordinário | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-45-escolher-unidade-pela-arvore.md](superpowers/plans/2026-11-24-fase6-45-escolher-unidade-pela-arvore.md) | Entrega 6.45: escolher a unidade pela árvore, nó a nó (Topo e fim das listas planas) | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-47-sem-deploy-nas-branches.md](superpowers/plans/2026-11-24-fase6-47-sem-deploy-nas-branches.md) | Entrega 6.47: o Vercel não cria deploy nas branches dos PRs | DESENVOLVIMENTO | planejado |
-| [superpowers/plans/2026-11-24-fase6-46-ajustes-da-grade.md](superpowers/plans/2026-11-24-fase6-46-ajustes-da-grade.md) | Entrega 6.46: a fronteira da rolagem, a cota de saldo e os filtros de equipe da Grade | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-24-fase6-48-lista-de-quem-esta-hoje.md](superpowers/plans/2026-11-24-fase6-48-lista-de-quem-esta-hoje.md) | Entrega 6.48 (defeito): a lista de Militares mostra quem está na unidade no dia | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-25-fase6-49-historico-de-rastreio.md](superpowers/plans/2026-11-25-fase6-49-historico-de-rastreio.md) | Entrega 6.49: o histórico de rastreio com o quadro "Hoje", uma mudança por bloco e as marcas | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-25-fase6-50-peculio-geral-as-telas.md](superpowers/plans/2026-11-25-fase6-50-peculio-geral-as-telas.md) | Entrega 6.50: o Pecúlio Geral, as três telas, a ficha no lugar e a lista | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-25-fase6-51-peculio-geral-pesquisa-e-selecao.md](superpowers/plans/2026-11-25-fase6-51-peculio-geral-pesquisa-e-selecao.md) | Entrega 6.51: a pesquisa com filtros, a árvore, o arquivo e a seleção | DESENVOLVIMENTO | mesclado (#246) |
-| [superpowers/plans/2026-11-25-fase6-52-atualizacao-em-lote.md](superpowers/plans/2026-11-25-fase6-52-atualizacao-em-lote.md) | Entrega 6.52: a atualização em lote, com prévia | DESENVOLVIMENTO | mesclado (#248) |
-| [superpowers/plans/2026-11-25-fase6-53-acabamento-do-piloto.md](superpowers/plans/2026-11-25-fase6-53-acabamento-do-piloto.md) | Entrega 6.53: acabamento do piloto (CNH pela hierarquia, o motivo do passado, textos e controles) | DESENVOLVIMENTO | mesclado (#261) |
-| [superpowers/plans/2026-11-25-fase6-54-exportar-militares.md](superpowers/plans/2026-11-25-fase6-54-exportar-militares.md) | Entrega 6.54: exportar militares para Excel e a busca sem corte | DESENVOLVIMENTO | mesclado (#264) |
-| [superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md](superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md) | Desenho curto: a unidade pelo caminho de siglas nas planilhas | PLANEJAMENTO | aprovado |
-| [superpowers/specs/2026-11-30-estrutura-e-competencias-design.md](superpowers/specs/2026-11-30-estrutura-e-competencias-design.md) | Estrutura organizacional e competências: a árvore como linha de comando, a competência na unidade (assunto e alcance), o rótulo da lotação pelas marcas do tipo e os acoplamentos a eliminar | DOMÍNIO | aprovado |
-| [superpowers/specs/2026-12-02-tela-inicial-v4-design.md](superpowers/specs/2026-12-02-tela-inicial-v4-design.md) | Tela inicial, versão 4 (proposta F, aprovada em 02/12/2026): tema escuro, a foto do login com a saudação e a busca, avisos ao lado, links úteis, módulos pelo uso, missões, publicações, rodapé com o mapa das unidades e o game feel; mockup em `telas/refatoracao/inicio-v4/index.html` | DESIGN | aguardando plano |
-| [superpowers/specs/2026-12-05-enquete-destaques-design.md](superpowers/specs/2026-12-05-enquete-destaques-design.md) | Enquete dos destaques do 2º GB: a experiência (a votação em duas missões, o cartão com a chama em volta na tela inicial e o acompanhamento dos oficiais); regras em `ideias/enquete-destaques.md`; mockups em `telas/refatoracao/enquete/index.html` | DESIGN | aprovado; plano da 6.122 pronto |
-| [superpowers/plans/2026-11-25-fase6-57-caminho-de-siglas-e-planilha-de-erros.md](superpowers/plans/2026-11-25-fase6-57-caminho-de-siglas-e-planilha-de-erros.md) | Entrega 6.57: o caminho de siglas, a planilha das linhas com problema e o trilho sem Histórico e Ajuda | DESENVOLVIMENTO | mesclada (#267) |
-| [superpowers/plans/2026-11-26-fase6-55-proximos-servicos.md](superpowers/plans/2026-11-26-fase6-55-proximos-servicos.md) | Entrega 6.55: os próximos serviços em cartões na tela inicial, a cena mais alta, a barra e "Seu próximo serviço" | DESENVOLVIMENTO | mesclada (#275) |
-| [superpowers/plans/2026-11-26-fase6-56-quadro-de-avisos.md](superpowers/plans/2026-11-26-fase6-56-quadro-de-avisos.md) | Entrega 6.56: o quadro de avisos na tela inicial, com publicar, editar e retirar | DESENVOLVIMENTO | mesclada (#280) |
-| [superpowers/plans/2026-11-26-fase6-62-peculio-defeitos-e-rastreio.md](superpowers/plans/2026-11-26-fase6-62-peculio-defeitos-e-rastreio.md) | Entrega 6.62: os dois defeitos do Pecúlio e a unidade pelo menor caminho na pesquisa | DESENVOLVIMENTO | mesclada (#284) |
-| [superpowers/plans/2026-11-26-fase6-61-cabecalho-novo.md](superpowers/plans/2026-11-26-fase6-61-cabecalho-novo.md) | Entrega 6.61: o cabeçalho novo e a unidade em degraus | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-26-fase6-63-pesquisar-militares-v2.md](superpowers/plans/2026-11-26-fase6-63-pesquisar-militares-v2.md) | Entrega 6.63: Pesquisar militares, segunda versão | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-26-fase6-68-codigo-de-acesso-por-email.md](superpowers/plans/2026-11-26-fase6-68-codigo-de-acesso-por-email.md) | Entrega 6.68: primeiro acesso e "Esqueci minha senha" por código no e-mail | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-26-fase6-67-entrada-v2.md](superpowers/plans/2026-11-26-fase6-67-entrada-v2.md) | Entrega 6.67: Entrada v2 (a foto do quartel, as brasas e o pouso no quadro da tela inicial) | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-26-fase6-66-remover-do-rastreio.md](superpowers/plans/2026-11-26-fase6-66-remover-do-rastreio.md) | Entrega 6.66: remover uma mudança do histórico de rastreio (descartada em 26/11: a 6.69 cobre) | DESENVOLVIMENTO | descartada |
-| [superpowers/plans/2026-11-26-fase6-64-equipes-como-cadastro.md](superpowers/plans/2026-11-26-fase6-64-equipes-como-cadastro.md) | Entrega 6.64: equipes como cadastro (tipo, posição no ciclo, herança; o externo só nas operações) | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-26-fase6-70-afastados-na-grade.md](superpowers/plans/2026-11-26-fase6-70-afastados-na-grade.md) | Entrega 6.70 (entrega B): Grade geral redesenhada e menu lateral novo | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-26-fase6-65-acabamento-das-revisoes.md](superpowers/plans/2026-11-26-fase6-65-acabamento-das-revisoes.md) | Entrega 6.65: acabamento das revisões e a ficha pela Grade | DESENVOLVIMENTO | planejada |
-| [superpowers/plans/2026-11-25-fase6-58-espelho-e-separacao-de-dezembro.md](superpowers/plans/2026-11-25-fase6-58-espelho-e-separacao-de-dezembro.md) | Entrega 6.58: o espelho do banco e a separação dos dados de teste antes de dezembro | PLANEJAMENTO | planejada |
-| [superpowers/plans/2026-11-25-fase6-59-entrar-no-laboratorio.md](superpowers/plans/2026-11-25-fase6-59-entrar-no-laboratorio.md) | Entrega 6.59: o cartão, o perfil de teste, a faixa e o isolamento do Laboratório | PLANEJAMENTO | planejada |
-| [superpowers/plans/2026-11-25-fase6-60-ferramentas-e-retorno.md](superpowers/plans/2026-11-25-fase6-60-ferramentas-e-retorno.md) | Entrega 6.60: as ferramentas em teste e o retorno do Laboratório | PLANEJAMENTO | planejada |
-| [superpowers/plans/2026-11-25-fase7-1-api-do-voluntariado-pelo-militar.md](superpowers/plans/2026-11-25-fase7-1-api-do-voluntariado-pelo-militar.md) | Entrega 7.1: a coleta, o militar marca o próprio voluntariado e o registro das correções | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-25-fase7-2-telas-do-voluntariado.md](superpowers/plans/2026-11-25-fase7-2-telas-do-voluntariado.md) | Entrega 7.2: Meu voluntariado, outro horário no dia, a coleta e as correções | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-25-fase7-3-api-da-escala-previa.md](superpowers/plans/2026-11-25-fase7-3-api-da-escala-previa.md) | Entrega 7.3: lançar a prévia, o passado com justificativa, o registro e as leituras | DESENVOLVIMENTO | mesclado |
-| [superpowers/plans/2026-11-25-fase7-3-1-api-dos-estados-da-escala.md](superpowers/plans/2026-11-25-fase7-3-1-api-dos-estados-da-escala.md) | Entrega 7.3.1: os cinco estados da escala, a prévia por unidade, a retificação automática e as leituras | DESENVOLVIMENTO | mesclado (#251) |
-| [superpowers/plans/2026-11-25-fase7-4-estados-na-montagem.md](superpowers/plans/2026-11-25-fase7-4-estados-na-montagem.md) | Entrega 7.4: o estado da escala, lançar a prévia, publicar, republicar, o motivo do passado e as alterações no passado | DESENVOLVIMENTO | mesclado (#253) |
-| [superpowers/plans/2026-11-25-fase7-5-minha-escala-e-escalas.md](superpowers/plans/2026-11-25-fase7-5-minha-escala-e-escalas.md) | Entrega 7.5: Minha escala e Escalas, no módulo Visualização | DESENVOLVIMENTO | mesclado (#255) |
-| [superpowers/plans/2026-11-18-fase4-escala.md](superpowers/plans/2026-11-18-fase4-escala.md) | Fase 4: montagem da escala (entregas 1 a 4.3) | DESENVOLVIMENTO | concluído |
-| [superpowers/plans/2026-11-20-roadmap-documentacao.md](superpowers/plans/2026-11-20-roadmap-documentacao.md) | Roadmap da documentação | DOCUMENTAÇÃO | em execução |
-| [superpowers/plans/2026-11-24-revisao-da-documentacao.md](superpowers/plans/2026-11-24-revisao-da-documentacao.md) | Revisão geral da documentação de 24/11: o que foi corrigido e o que pede ação | DOCUMENTAÇÃO | vigente |
-| [superpowers/plans/2026-11-24-pool-de-feedbacks-do-piloto.md](superpowers/plans/2026-11-24-pool-de-feedbacks-do-piloto.md) | Pool de feedbacks do piloto de dezembro (agrupados até virar plano) | PLANEJAMENTO | ativo |
+| [superpowers/plans/LEIAME.md](superpowers/plans/LEIAME.md) | Índice dos planos: um por entrega ou lote, com a situação de cada um | DOCUMENTAÇÃO | vigente |
 
 ## Ideias
 
@@ -184,7 +127,8 @@ As versões v5 a v11 dos esboços ficam só na pasta local `.superpowers/` (fora
 
 | Página | Vista de | Para que serve | Quem cuida | Situação |
 |---|---|---|---|---|
-| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo e link para cada verbete | DOMÍNIO | vigente (varredura da DOMÍNIO de 05/12/2026, na `main` desde o #449) |
+| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo, link para cada verbete e sugestões de nome e definição por verbete, guardadas na própria página (a DOMÍNIO as lê e leva as aceitas ao arquivo) | DOMÍNIO | vigente (varredura da DOMÍNIO de 05/12/2026, na `main` desde o #449) |
+| [DER do banco](https://claude.ai/artifact/Gr9VQDcdAbYbqvuCrbm8Mx) | [der/LEIAME.md](der/LEIAME.md) | Os mesmos diagramas do DER, desenhados na página, com "Tamanho real" e "Copiar Mermaid" | DOCUMENTAÇÃO | vigente (gerada em 06/12/2026, até a migração 0082) |
 
 ## Fora do repositório
 

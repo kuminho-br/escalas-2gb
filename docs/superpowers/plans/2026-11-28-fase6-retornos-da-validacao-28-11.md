@@ -38,7 +38,7 @@
 
 ### Tarefa 1: 6.64.1, a equipe padrão sem Excluir
 
-Hoje [EquipesDaUnidade.tsx:110](apps/web/src/componentes/configuracoes/EquipesDaUnidade.tsx#L110) calcula `podeExcluir = podeMudar && equipe.tipo === 'adm'`. O administrador pode mudar todas, então o botão aparece na ADM da corporação, e a API recusa com "As equipes padrão da corporação não se excluem: só se renomeiam."
+Hoje [EquipesDaUnidade.tsx:110](../../../apps/web/src/componentes/configuracoes/EquipesDaUnidade.tsx#L110) calcula `podeExcluir = podeMudar && equipe.tipo === 'adm'`. O administrador pode mudar todas, então o botão aparece na ADM da corporação, e a API recusa com "As equipes padrão da corporação não se excluem: só se renomeiam."
 
 A regra de "padrão" já existe na API, em `ehPadrao` (`apps/api/src/cadastros/equipes.ts:102`): é da unidade raiz e é do Pronto, ou é a Externa, ou é a única ADM ativa da raiz. A tela passa a receber essa resposta pronta, para não repetir a regra.
 
@@ -78,8 +78,8 @@ Site (`equipes.test.tsx`):
 ### Tarefa 2: 6.63.1, "Pesquisar por" na barra e sem "Lotados em"
 
 Situação hoje:
-- **Onde o texto procura:** os campos Matrícula, Nome de guerra e Nome completo ficam na aba "Nome e matrícula" do painel de critérios (`AbaNomeEMatricula`, em [CriteriosDePesquisa.tsx](apps/web/src/componentes/peculio/CriteriosDePesquisa.tsx)).
-- **"Lotados em":** a barra de [peculio_.pesquisar.tsx](apps/web/src/routes/_app/peculio_.pesquisar.tsx) tem o seletor "Lotados em", que é o estado `escolhida`, gravado no endereço como `?unidade=`. A aba "Pela árvore" faz o mesmo.
+- **Onde o texto procura:** os campos Matrícula, Nome de guerra e Nome completo ficam na aba "Nome e matrícula" do painel de critérios (`AbaNomeEMatricula`, em [CriteriosDePesquisa.tsx](../../../apps/web/src/componentes/peculio/CriteriosDePesquisa.tsx)).
+- **"Lotados em":** a barra de [peculio_.pesquisar.tsx](../../../apps/web/src/routes/_app/peculio_.pesquisar.tsx) tem o seletor "Lotados em", que é o estado `escolhida`, gravado no endereço como `?unidade=`. A aba "Pela árvore" faz o mesmo.
 
 O que muda:
 - Os três campos viram uma linha logo acima da caixa de busca.
@@ -139,7 +139,7 @@ Barra e textos:
 
 ### Tarefa 3: 6.78, fichas do Pecúlio da unidade
 
-Hoje cada ficha de [peculio.tsx](apps/web/src/routes/_app/peculio.tsx) (`ItemDoPeculioNaLista`) é um `<Link>` inteiro, com as plaquinhas `EtiquetaDeDado` dentro dele. Um botão dentro de um link não é permitido, e o clique abriria a ficha.
+Hoje cada ficha de [peculio.tsx](../../../apps/web/src/routes/_app/peculio.tsx) (`ItemDoPeculioNaLista`) é um `<Link>` inteiro, com as plaquinhas `EtiquetaDeDado` dentro dele. Um botão dentro de um link não é permitido, e o clique abriria a ficha.
 
 **Arquivos:**
 - Modificar: `apps/web/src/routes/_app/peculio.tsx`
@@ -199,7 +199,7 @@ Mudanças em `peculio.tsx`:
 
 ### Tarefa 4: 6.79, "Mostrar os desativados" em Tipos de afastamento
 
-Hoje a aba mostra todos os itens, com a marca "desativado" e o botão Reativar nos desativados (`ListaDoCatalogo` e `ItemDoCatalogo`, em [configuracoes.tsx:104-189](apps/web/src/routes/_app/configuracoes.tsx#L104-L189)). A `ListaDoCatalogo` só é usada nessa aba, então a mudança vale só ali, como foi decidido.
+Hoje a aba mostra todos os itens, com a marca "desativado" e o botão Reativar nos desativados (`ListaDoCatalogo` e `ItemDoCatalogo`, em [configuracoes.tsx:104-189](../../../apps/web/src/routes/_app/configuracoes.tsx#L104-L189)). A `ListaDoCatalogo` só é usada nessa aba, então a mudança vale só ali, como foi decidido.
 
 **Arquivos:**
 - Modificar: `apps/web/src/routes/_app/configuracoes.tsx`
