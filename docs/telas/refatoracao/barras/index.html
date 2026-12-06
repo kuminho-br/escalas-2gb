@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barras de contagem</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="barras.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Barras de contagem</h1>
+  <p>O saldo do Adm, o PJES e as Diárias como barras de jogo atuais: cada serviço é um segmento separado. Três estilos para você escolher, ampliados, na Grade em tamanho real e nos casos difíceis.</p>
+  <p class="menor">Prancha de 05/12/2026, item 30 do pool da VALIDAÇÃO. Já decidido por você: o saldo enche até a cota do mês (parâmetro, padrão 6); o PJES e as Diárias têm como régua o maior número do mês em cada coluna; os segmentos são separados, num estilo atual, sem cara de 16 bits. Nomes e números são de exemplo; as cores seguem o site (vinho, e âmbar para o que passa da cota).</p>
+  <div class="br-estilos" role="group" aria-label="Estilo">
+    <button type="button" data-estilo="B" aria-pressed="true"><b>B. Lâminas inclinadas</b><small>O corte dos cantos chanfrados do sistema. Recomendada</small></button>
+    <button type="button" data-estilo="A" aria-pressed="false"><b>A. Escudo</b><small>Retos e finos, com um brilho em cima</small></button>
+    <button type="button" data-estilo="C" aria-pressed="false"><b>C. Pílulas com brilho</b><small>Arredondadas; a última cheia brilha</small></button>
+  </div>
+</header>
+
+<section class="bloco largo" id="ampliadas">
+  <div class="regra">
+    <h2>1. As três, ampliadas</h2>
+    <p>Quatro vezes o tamanho real, para ver o desenho de cada segmento: o cheio tem um degradê vinho e um brilho fino em cima; o vazio é só um contorno claro. A escolhida no alto fica marcada.</p>
+  </div>
+  <div class="br-amplia" data-ampliadas></div>
+</section>
+
+<section class="bloco largo" id="grade">
+  <div class="regra">
+    <h2>2. Na Grade, no tamanho real</h2>
+    <p>O saldo fica onde está hoje: 28 px à direita da matrícula, só nas linhas do Adm. O PJES e as Diárias ficam nas colunas de 64 px do fim da Grade, com a barra e o número ao lado. Passe o mouse sobre uma barra para ver a dica.</p>
+    <p class="nota">Experimente: "Escalar mais um" põe um serviço a mais e o segmento novo acende com um clarão rápido. Com menos movimento pedido no aparelho, ele só aparece.</p>
+    <div class="enq-controles" style="display:flex;flex-wrap:wrap;gap:8px">
+      <button type="button" class="botao secundario" data-mais="sal">Escalar mais um saldo (CB ESTEVES)</button>
+      <button type="button" class="botao secundario" data-mais="pj">Escalar mais um PJES (3º SGT DUARTE)</button>
+      <button type="button" class="botao secundario" data-mais="di">Escalar mais uma diária (SD GALVÃO)</button>
+      <button type="button" class="botao discreto" data-volta>Voltar aos números do exemplo</button>
+    </div>
+  </div>
+  <div class="br-grade" data-grade></div>
+</section>
+
+<section class="bloco largo" id="casos">
+  <div class="regra">
+    <h2>3. Os casos difíceis</h2>
+    <p>O que acontece quando o saldo passa da cota, quando a coluna tem muitos serviços, quando ninguém tem o serviço, e no cartão da guarnição e no celular.</p>
+    <p class="nota"><span class="etiqueta espera">Proposta</span> Os quatro casos são proposta minha.</p>
+  </div>
+  <div class="br-casos" data-casos></div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que falta você decidir</h2>
+  <ul>
+    <li><b>O estilo:</b> A, B ou C. Recomendo a B: traz o corte chanfrado do sistema, e o corte some sozinho quando o espaço aperta.</li>
+    <li><b>Os casos difíceis:</b> o âmbar depois da cota, os blocos de 5 acima de 12 segmentos e a coluna vazia.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="../pecas.js"></script>
+<script src="barras.js"></script>
+<script>
+(function () {
+  'use strict';
+  var B = window.Barras, estilo = 'B', g = B.gente, inicial = JSON.stringify(g);
+  var amp = document.querySelector('[data-ampliadas]'), grade = document.querySelector('[data-grade]'), casos = document.querySelector('[data-casos]');
+  function tudo(novo) {
+    B.ampliadas(amp);
+    amp.querySelectorAll('section').forEach(function (s) { if (s.dataset.estilo === estilo) s.setAttribute('data-escolhida', ''); });
+    B.grade(grade, estilo, novo); B.casos(casos, estilo);
+  }
+  document.querySelector('.br-estilos').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-estilo]'); if (!b) return; estilo = b.dataset.estilo;
+    document.querySelectorAll('.br-estilos button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); tudo();
+  });
+  var quem = { sal: 'ESTEVES', pj: 'DUARTE', di: 'GALVÃO' }, campo = { sal: 'sal', pj: 'pj', di: 'di' };
+  document.addEventListener('click', function (e) {
+    var m = e.target.closest('[data-mais]');
+    if (m) { var k = m.dataset.mais, p = g.filter(function (x) { return x.n === quem[k]; })[0]; p[campo[k]]++; tudo(k + p.n); return; }
+    if (e.target.closest('[data-volta]')) { JSON.parse(inicial).forEach(function (x, i) { Object.assign(g[i], x); }); tudo(); }
+  });
+  tudo();
+})();
+</script>
+</body>
+</html>

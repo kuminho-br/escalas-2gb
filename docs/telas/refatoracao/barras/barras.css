@@ -1,0 +1,91 @@
+/* Área "Barras de contagem" do Manual: o saldo do Adm, o PJES e as Diárias como barras de segmentos, em três estilos (A, B e C).
+   No tema claro do site (a Grade). Cada segmento é um serviço. */
+
+.br-estilos{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.br-estilos button{display:grid;gap:2px;min-width:190px;padding:10px 14px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--pg);color:var(--pg-tinta);text-align:left;font:inherit;cursor:pointer}
+.br-estilos button b{font:600 var(--t17)/22px var(--cond)}
+.br-estilos button small{font-size:var(--t13);color:var(--pg-apagado)}
+.br-estilos button[aria-pressed="true"]{border-color:var(--pg-tinta);box-shadow:0 0 0 1px var(--pg-tinta)}
+
+/* ---------------- a barra ---------------- */
+.seg{--cor:#8E1B1B;--cor2:#C0392B;--vazio:rgba(28,36,48,.11);--borda:rgba(28,36,48,.16);--acima:#D98E04;--acima2:#F2B33D;--gap:1.5px;
+  display:inline-flex;align-items:stretch;gap:var(--gap);height:6px;vertical-align:middle}
+.seg i{position:relative;flex:1 1 0;min-width:0;background:var(--vazio);box-shadow:inset 0 0 0 .5px var(--borda);overflow:hidden}
+.seg i.ch{background:linear-gradient(180deg,var(--cor2),var(--cor));box-shadow:none}
+.seg i.ch::after{content:"";position:absolute;left:0;right:0;top:0;height:34%;background:rgba(255,255,255,.38)}
+.seg i.ac{background:linear-gradient(180deg,var(--acima2),var(--acima));box-shadow:none}
+.seg i.ac::after{content:"";position:absolute;left:0;right:0;top:0;height:34%;background:rgba(255,255,255,.45)}
+/* o bloco de 5: enche por dentro, na proporção */
+.seg i.bl{background:var(--vazio)}
+.seg i.bl b{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,var(--cor2),var(--cor))}
+.seg i.bl.ch b{width:100%}
+/* acabou de entrar: um clarão no segmento novo */
+.seg i.novo{animation:seg-entra .5s ease-out}
+@keyframes seg-entra{0%{background:#fff;box-shadow:0 0 0 1px #fff,0 0 8px 2px rgba(192,57,43,.7)}100%{}}
+
+/* A. Escudo: retos, finos, com o brilho em cima */
+.seg.A i{border-radius:1px}
+/* B. Lâminas: o corte inclinado nas pontas, como os cantos chanfrados do sistema */
+.seg.B{--gap:1px;padding:0 2px}
+.seg.B i{transform:skewX(-24deg)}
+/* C. Pílulas: arredondadas, e a última cheia brilha */
+.seg.C{--gap:2px}
+.seg.C i{border-radius:999px}
+.seg.C i.ult{box-shadow:0 0 0 1px rgba(255,255,255,.7),0 0 6px 1px rgba(192,57,43,.6)}
+.seg.C i.ac.ult{box-shadow:0 0 0 1px rgba(255,255,255,.7),0 0 6px 1px rgba(217,142,4,.7)}
+
+/* o saldo: segmentos de largura fixa (28 px com a cota de 6); o que passa da cota alarga a barra */
+.seg.sal i{flex:none;width:3.4px}
+.br-amplia,.br-grade,.br-caso{color:var(--tinta)}
+
+/* ---------------- 1. ampliadas ---------------- */
+.br-amplia{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.br-amplia section{display:grid;gap:14px;align-content:start;padding:16px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.br-amplia section[data-escolhida]{border-color:var(--vinho);box-shadow:0 0 0 1px var(--vinho)}
+.br-amplia h3{font:600 var(--t17)/22px var(--cond)}
+.br-amplia .lin{display:grid;grid-template-columns:72px minmax(0,1fr) 54px;align-items:center;gap:10px;font-size:var(--t13);color:var(--apagado)}
+.br-amplia .lin b{font:600 var(--t15)/1 var(--cond);color:var(--tinta);text-align:right}
+.br-amplia .seg{height:22px;width:100%}
+.br-amplia .seg.sal i{flex:1 1 0;width:auto}
+.br-amplia .seg.B{padding:0 5px}
+.br-amplia .seg{--gap:4px}
+.br-amplia .seg.B{--gap:3px}
+.br-amplia .seg.C{--gap:5px}
+
+/* ---------------- 2. na Grade ---------------- */
+.br-grade{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.br-t{width:100%;min-width:620px;border-collapse:collapse;font-family:var(--texto)}
+.br-t th,.br-t td{height:44px;border-bottom:1px solid var(--linha);padding:0}
+.br-t thead th{height:34px;padding:0 8px;background:#F1F3F6;font:500 12px/1 var(--texto);color:var(--apagado);text-align:center}
+.br-t thead th.nome{text-align:left;padding-left:16px}
+.br-t .nome{width:230px;text-align:left}
+.br-t td.dias{padding:0 10px;color:#B5BCC6;font-size:12px;text-align:center;letter-spacing:.3em;white-space:nowrap}
+.br-t td.num{width:64px;padding:0 6px;border-left:1px solid var(--linha)}
+.br-nb{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:6px;align-content:center;height:44px;padding:2px 10px 2px 16px;cursor:default}
+.br-nb .l1{grid-column:1;grid-row:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br-nb .l1 small{margin-right:6px;font:400 var(--t13)/1 var(--cond);color:var(--apagado)}
+.br-nb .l1 strong{font:600 var(--t15)/1.2 var(--cond)}
+.br-nb .mat{grid-column:1;grid-row:2;font:400 12px/1.2 var(--cond);color:var(--apagado)}
+.br-nb .seg{grid-column:2;grid-row:2;justify-self:end;align-self:center}
+/* a coluna de 64 px: a barra e o número ao lado */
+.br-cel{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;gap:5px}
+.br-cel .seg{height:10px;width:100%}
+.br-cel b{font:600 var(--t15)/1 var(--cond);text-align:right}
+.br-cel.zero b{color:var(--encaixe)}
+
+/* ---------------- 3. os casos ---------------- */
+.br-casos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.br-caso{display:grid;gap:10px;align-content:start;padding:16px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.br-caso h3{font:600 var(--t17)/22px var(--cond)}
+.br-caso p{font-size:var(--t13);line-height:19px;color:var(--apagado)}
+.br-caso .mostra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px;border-radius:var(--raio);background:var(--fundo)}
+.br-caso .mostra > span{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--apagado)}
+.br-caso .mostra .x4 .seg{height:24px}
+.br-caso .mostra .x4 .seg.sal i{width:13px}
+.br-caso .mostra .w64{display:block;width:64px;padding:0 6px;background:var(--superficie);border:1px solid var(--linha)}
+.br-dica{display:inline-block;padding:6px 9px;border-radius:var(--raio);background:var(--tinta);color:#fff;font-size:12px;line-height:16px}
+
+@media (max-width:860px){
+  .br-amplia,.br-casos{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.seg i.novo{animation:none}}
