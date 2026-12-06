@@ -11,7 +11,7 @@ A tela de votar deve ser especial: moderna e cheia de game feel. O desenho é da
 ## Decisões do usuário (05/12/2026)
 
 1. **Alcance:** só o 2º GB.
-2. **Quem vota:** só os militares do quadro **QBMG** lotados no 2º GB. Os oficiais (QOC e QOA) não votam.
+2. **Quem vota:** os militares do quadro **QBMG** lotados no 2º GB. Os oficiais (QOC e QOA) votam só se a enquete deixar (opção do cadastro, decisão de 06/12/2026): então o oficial vota como o QBMG e só acompanha depois de votar.
 3. **Quem pode ser votado:** os militares do QBMG lotados no 2º GB.
    - Destaque **operacional**: os da jornada **Pronto**.
    - Destaque **administrativo**: os da jornada **Adm**.
@@ -26,7 +26,7 @@ A tela de votar deve ser especial: moderna e cheia de game feel. O desenho é da
 8. **O que o QBMG vê:** só o próprio voto, depois de votar, com "Voto registrado". Não vê a apuração.
 9. **Obrigatório sem bloquear:** ninguém é impedido de usar o resto do sistema. Enquanto a pessoa não vota, o cartão do módulo na tela inicial fica **pegando fogo**, com uma animação de chamas, para chamar atenção e dizer que o voto é obrigatório.
 10. **Prazo:** a enquete tem abertura e encerramento. Depois do encerramento, o cartão some para o QBMG e fica para os oficiais, com o resultado.
-11. **Quem cria:** o administrador cadastra a enquete (título, as duas categorias, quem vota e o prazo). O modelo serve para outras votações, sem código novo a cada uma.
+11. **Quem cria:** o administrador cadastra a enquete (título, as duas categorias, quem vota e o prazo). O modelo serve para outras votações, sem código novo a cada uma. O administrador também exclui a enquete, e a exclusão apaga tudo, inclusive os votos (06/12/2026). Não há mais "enquete de teste": o teste se faz com uma enquete de verdade, excluída depois.
 12. **No sistema real,** e não no Laboratório: a votação é de verdade.
 13. **Conta:** para votar, o militar precisa ter conta. Quem não tem aparece para os oficiais em "ainda não votaram", com a marca "sem conta" ou "conta não ativada", para a cobrança ser feita fora do sistema.
 
@@ -36,7 +36,7 @@ Só entidades, colunas e relações. Nomes provisórios.
 
 - **enquete:** título, unidade (o 2º GB, e as unidades de baixo entram), abre em, fecha em, quem criou, quando. Quem vota é um filtro: o quadro (QBMG) e a lotação na unidade ou abaixo dela.
 - **enquete_categoria:** enquete, nome ("Destaque operacional", "Destaque administrativo"), ordem, e o filtro de quem pode ser votado: o quadro (QBMG) e a jornada (pronto ou adm), na lotação da unidade da enquete.
-- **enquete_voto:** enquete, categoria, votante (militar), votado (militar), votado em. Uma linha por votante e categoria (única). O votante nunca é o votado (regra no banco). O voto não se altera nem se apaga.
+- **enquete_voto:** enquete, categoria, votante (militar), votado (militar), votado em. Uma linha por votante e categoria (única). O votante nunca é o votado (regra no banco). O voto não se altera nem se apaga, a não ser pela exclusão da enquete inteira.
 - **Quem votou e quem falta:** não tem tabela. É uma consulta: os votantes do filtro menos os que têm voto. A situação da conta vem de `usuario`: sem conta, conta com senha provisória ainda não trocada, ou ativa (`senha_provisoria_ate` e `ativo`, migrações 0002 e 0025).
 - **Quem vê a apuração:** os militares dos quadros QOC e QOA lotados no 2º GB ou abaixo dele. Também é uma consulta, sem tabela.
 - **Auditoria:** gatilho `registrar_auditoria` nas três tabelas.
