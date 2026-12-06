@@ -113,3 +113,19 @@
   .br-amplia,.br-casos{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.seg i.novo{animation:none}}
+
+/* ---------------- o tamanho maior (proposta da prancha 3) ---------------- */
+/* o saldo: 52 x 9 px ao lado da matrícula (6 segmentos de 7,5 px); o PJES e as Diárias: colunas de 88 px, barra de 14 px e o número ao lado */
+.grande .br-nb .seg{height:9px}
+.grande .br-nb .seg.sal i{width:7.5px}
+.grande .br-nb .seg.sal{--gap:2px}
+.grande .br-nb .seg.D i{width:3px}
+.grande .br-t td.num{width:88px;padding:0 8px}
+.grande .br-cel{grid-template-columns:minmax(0,1fr) 18px;gap:7px}
+.grande .br-cel .seg{height:14px;--gap:2px}
+.grande .br-cel .seg.B{--gap:1.5px;padding:0 3px}
+.grande .br-cel b{font-size:var(--t17)}
+.grande .br-caso .mostra .w64{width:88px;padding:0 8px}
+.grande .br-caso .mostra .seg.sal:not(.x4 .seg) i{width:7.5px}
+.br-tam{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px}
+.br-tam .rot{font-weight:500}

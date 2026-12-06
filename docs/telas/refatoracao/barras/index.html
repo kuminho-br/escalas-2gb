@@ -15,9 +15,9 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Barras de contagem</h1>
   <p>O saldo do Adm, o PJES e as Diárias como barras de jogo atuais: cada serviço é um segmento separado. Sete estilos para você escolher, ampliados, na Grade em tamanho real e nos casos difíceis.</p>
-  <p class="menor">Prancha 2, de 05/12/2026, item 30 do pool da VALIDAÇÃO. Na prancha 1 você gostou um pouco das lâminas inclinadas (B), mas achou que destoam da Grade; a prancha 2 traz quatro estilos novos (D a G), mais perto do desenho da Grade: cantos pouco arredondados, fios finos e o vinho. Já decidido por você: o saldo enche até a cota do mês (parâmetro, padrão 6); o PJES e as Diárias têm como régua o maior número do mês em cada coluna; os segmentos são separados, num estilo atual, sem cara de 16 bits. Nomes e números são de exemplo; as cores seguem o site (vinho, e âmbar para o que passa da cota).</p>
+  <p class="menor">Prancha 3, de 05/12/2026, item 30 do pool da VALIDAÇÃO. Na prancha 2 você ficou entre as lâminas inclinadas (B) e a cápsula dividida (E) e pediu barras maiores; a prancha 3 traz o tamanho maior na Grade, para comparar com o de hoje. Na prancha 1 você gostou um pouco das lâminas inclinadas (B), mas achou que destoam da Grade; a prancha 2 traz quatro estilos novos (D a G), mais perto do desenho da Grade: cantos pouco arredondados, fios finos e o vinho. Já decidido por você: o saldo enche até a cota do mês (parâmetro, padrão 6); o PJES e as Diárias têm como régua o maior número do mês em cada coluna; os segmentos são separados, num estilo atual, sem cara de 16 bits. Nomes e números são de exemplo; as cores seguem o site (vinho, e âmbar para o que passa da cota).</p>
   <div class="br-estilos" role="group" aria-label="Estilo">
-    <button type="button" data-estilo="E" aria-pressed="true"><b>E. Cápsula dividida</b><small>A barra arredondada de hoje, cortada em segmentos. Recomendada</small></button>
+    <button type="button" data-estilo="E" aria-pressed="true"><b>E. Cápsula dividida</b><small>A barra arredondada de hoje, cortada em segmentos</small></button>
     <button type="button" data-estilo="D" aria-pressed="false"><b>D. Marcas finas</b><small>Traços verticais, como um contador</small></button>
     <button type="button" data-estilo="G" aria-pressed="false"><b>G. Ponta de seta</b><small>Retos; o último cheio termina em ponta</small></button>
     <button type="button" data-estilo="F" aria-pressed="false"><b>F. Degraus</b><small>Cada um mais alto, como as barras de sinal</small></button>
@@ -25,6 +25,9 @@
     <button type="button" data-estilo="B" aria-pressed="false"><b>B. Lâminas inclinadas</b><small>O corte dos cantos chanfrados</small></button>
     <button type="button" data-estilo="C" aria-pressed="false"><b>C. Pílulas com brilho</b><small>Arredondadas; a última cheia brilha</small></button>
   </div>
+  <div class="br-tam" role="radiogroup" aria-label="Tamanho na Grade"><span class="rot">Tamanho na Grade</span>
+    <label class="marcar"><input type="radio" name="tam" value="grande" checked><span>Maior (proposta)</span></label>
+    <label class="marcar"><input type="radio" name="tam" value="hoje"><span>O de hoje</span></label></div>
 </header>
 
 <section class="bloco largo" id="ampliadas">
@@ -38,7 +41,8 @@
 <section class="bloco largo" id="grade">
   <div class="regra">
     <h2>2. Na Grade, no tamanho real</h2>
-    <p>O saldo fica onde está hoje: 28 px à direita da matrícula, só nas linhas do Adm. O PJES e as Diárias ficam nas colunas de 64 px do fim da Grade, com a barra e o número ao lado. Passe o mouse sobre uma barra para ver a dica.</p>
+    <p>O saldo fica onde está hoje, à direita da matrícula, só nas linhas do Adm. O PJES e as Diárias ficam nas colunas do fim da Grade, com a barra e o número ao lado. Passe o mouse sobre uma barra para ver a dica.</p>
+    <p class="nota"><span class="etiqueta espera">Proposta</span> O tamanho maior: o saldo passa de 28 × 6 px para 52 × 9 px (cada segmento com 7,5 px); as colunas do PJES e das Diárias passam de 64 px para 88 px, com a barra de 14 px de altura e o número maior. A Grade perde 48 px de largura para os dias do mês; a partir de 1440 px as duas colunas continuam presas à direita. Troque em "Tamanho na Grade", no alto.</p>
     <p class="nota">Experimente: "Escalar mais um" põe um serviço a mais e o segmento novo acende com um clarão rápido. Com menos movimento pedido no aparelho, ele só aparece.</p>
     <div class="enq-controles" style="display:flex;flex-wrap:wrap;gap:8px">
       <button type="button" class="botao secundario" data-mais="sal">Escalar mais um saldo (CB ESTEVES)</button>
@@ -62,7 +66,8 @@
 <section class="fecho" id="decidir">
   <h2>O que falta você decidir</h2>
   <ul>
-    <li><b>O estilo:</b> um dos sete. Recomendo a E, a cápsula dividida: é a barra arredondada que a Grade já tem, só que cortada em segmentos por frestas finas, então não destoa e passa a contar serviço por serviço. Se quiser mais cara de jogo, a G, com a ponta de seta no último segmento, traz o ângulo dos chanfros sem a hachura da B.</li>
+    <li><b>O estilo:</b> a B (lâminas inclinadas) ou a E (cápsula dividida), as suas finalistas. No tamanho maior, a B deixa de parecer hachura e mostra o corte; a E continua a mais próxima da barra de hoje.</li>
+    <li><b>O tamanho:</b> o maior (saldo 52 × 9 px, colunas de 88 px com barra de 14 px) ou outro.</li>
     <li><b>Os casos difíceis:</b> o âmbar depois da cota, os blocos de 5 acima de 12 segmentos e a coluna vazia.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
@@ -74,6 +79,7 @@
 (function () {
   'use strict';
   var B = window.Barras, estilo = 'E', g = B.gente, inicial = JSON.stringify(g);
+  document.body.classList.add('grande');
   var amp = document.querySelector('[data-ampliadas]'), grade = document.querySelector('[data-grade]'), casos = document.querySelector('[data-casos]');
   function tudo(novo) {
     B.ampliadas(amp);
@@ -84,6 +90,7 @@
     var b = e.target.closest('[data-estilo]'); if (!b) return; estilo = b.dataset.estilo;
     document.querySelectorAll('.br-estilos button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); tudo();
   });
+  document.addEventListener('change', function (e) { if (e.target.name === 'tam') document.body.classList.toggle('grande', e.target.value === 'grande'); });
   var quem = { sal: 'ESTEVES', pj: 'DUARTE', di: 'GALVÃO' }, campo = { sal: 'sal', pj: 'pj', di: 'di' };
   document.addEventListener('click', function (e) {
     var m = e.target.closest('[data-mais]');
