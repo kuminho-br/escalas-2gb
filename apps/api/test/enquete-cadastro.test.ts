@@ -15,7 +15,7 @@ const nova = (extra: Record<string, unknown> = {}) => ({
   unidadeId: cenario.ids.GB,
   abreEm: '2027-03-10T08:00:00-03:00',
   fechaEm: '2027-03-17T18:00:00-03:00',
-  deTeste: false,
+  oficiaisVotam: false,
   categorias: [
     { nome: 'Destaque operacional', jornada: 'pronto', arte: 'operacional' },
     { nome: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo' },
@@ -51,7 +51,7 @@ describe('o cadastro', () => {
     const categorias = (await api.banco.query('select nome, ordem, jornada, arte from enquete_categoria where enquete_id = $1 order by ordem', [criada])).rows;
     expect(categorias).toEqual([{ nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' }, { nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo' }]);
     expect(await lista()).toEqual([
-      { id: criada, titulo: 'Destaques do 2º GB', unidadeSigla: 'GB', abreEm: '2027-03-10T11:00:00.000Z', fechaEm: '2027-03-17T21:00:00.000Z', deTeste: false, votaram: 0, total: 1 },
+      { id: criada, titulo: 'Destaques do 2º GB', unidadeSigla: 'GB', abreEm: '2027-03-10T11:00:00.000Z', fechaEm: '2027-03-17T21:00:00.000Z', deTeste: false, oficiaisVotam: false, votaram: 0, total: 1 },
     ]);
     // a auditoria diz quem cadastrou
     const quem = (await api.banco.query<{ usuario_id: string }>("select usuario_id from auditoria where tabela = 'enquete' and registro_id = $1", [criada])).rows;

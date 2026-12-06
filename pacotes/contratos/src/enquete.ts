@@ -22,7 +22,8 @@ export const NovaEnquete = z
     unidadeId: Id,
     abreEm: Instante,
     fechaEm: Instante,
-    deTeste: z.boolean(),
+    /** Os oficiais (QOC e QOA) também votam; quem pode ser votado continua só o QBMG (6.123). */
+    oficiaisVotam: z.boolean(),
     categorias: z.array(CategoriaNova).length(2, 'A enquete tem duas categorias.'),
   })
   .strict()
@@ -82,4 +83,4 @@ export type Acompanhamento = {
 };
 
 /** Uma enquete na lista do cadastro (administrador). */
-export type EnqueteNaLista = { id: string; titulo: string; unidadeSigla: string; abreEm: string; fechaEm: string; deTeste: boolean; votaram: number; total: number };
+export type EnqueteNaLista = { id: string; titulo: string; unidadeSigla: string; abreEm: string; fechaEm: string; deTeste: boolean; oficiaisVotam: boolean; votaram: number; total: number };

@@ -17,6 +17,7 @@ const JA_VOTOU = 'Você já votou.';
 const EM_CADA = 'Escolha um militar em cada categoria.';
 const NAO_PODE = 'Este militar não pode ser votado nesta categoria.';
 const SO_OFICIAIS = 'Só os oficiais acompanham a votação.';
+const VOTE_PRIMEIRO = 'Vote primeiro para acompanhar a votação.';
 const SO_ADMIN = 'Só o administrador cadastra enquetes.';
 const TERMINOU = 'A votação já terminou.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,6 +58,12 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     if (!enquete) return { resposta: c.json({ erro: NAO_ACHADA }, 404) };
     const dia = hoje();
     if (!(await ehOficialDa(dep.banco, enquete, c.get('usuarioId'), dia))) return { resposta: c.json({ erro: SO_OFICIAIS }, 403) };
+    // com a opção de os oficiais votarem (6.123), o oficial só acompanha depois de votar, ou com a enquete encerrada (não há mais voto a esperar)
+    if (enquete.oficiaisVotam && agora() < enquete.fechaEm) {
+      const eu = await militarDaConta(dep.banco, c.get('usuarioId'));
+      const votou = eu && (await dep.banco.query('select 1 from enquete_voto where enquete_id = $1 and votante_id = $2', [enquete.id, eu.id])).rows.length > 0;
+      if (!votou) return { resposta: c.json({ erro: VOTE_PRIMEIRO }, 403) };
+    }
     return { enquete, dia };
   }
 
@@ -92,7 +99,7 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     const usuarioId = c.get('usuarioId');
     const id = await comUsuario(dep.banco, usuarioId, async (tx) => {
       const nova = (
-        await tx.query<{ id: string }>('insert into enquete (titulo, unidade_id, abre_em, fecha_em, de_teste, criada_por) values ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) returning id', [d.titulo, d.unidadeId, d.abreEm, d.fechaEm, d.deTeste, usuarioId])
+        await tx.query<{ id: string }>('insert into enquete (titulo, unidade_id, abre_em, fecha_em, oficiais_votam, criada_por) values ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) returning id', [d.titulo, d.unidadeId, d.abreEm, d.fechaEm, d.oficiaisVotam, usuarioId])
       ).rows[0]!.id;
       for (const [i, k] of d.categorias.entries()) await tx.query('insert into enquete_categoria (enquete_id, nome, ordem, jornada, arte) values ($1, $2, $3, $4, $5)', [nova, k.nome, i + 1, k.jornada, k.arte]);
       return nova;
