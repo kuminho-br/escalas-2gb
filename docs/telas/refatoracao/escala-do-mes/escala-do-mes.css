@@ -1,0 +1,191 @@
+/* Área "Escala do mês" do Manual (item 140): a réplica da tela de hoje (o dia, a faixa do turno, o cartão da guarnição e a placa, nos valores do site)
+   e as alternativas da permuta, dos indicadores, dos removidos e da divisória. As telas são sempre claras, como o site. */
+
+.em-ic{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------------- as escolhas (presas no alto enquanto se rola a tela) ---------------- */
+.em-escolhas{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:grid;gap:8px;padding:12px 14px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--pg);box-shadow:0 8px 20px rgba(0,0,0,.06)}
+.em-grupo{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.em-grupo .rot{width:112px;font-weight:600;font-size:var(--t13)}
+.em-grupo button{min-height:30px;padding:0 10px;border:1px solid var(--pg-linha);border-radius:var(--raio);background:transparent;color:var(--pg-tinta);font-size:var(--t13);cursor:pointer}
+.em-grupo button:hover{border-color:var(--pg-apagado)}
+.em-grupo button[aria-checked="true"]{border-color:var(--pg-tinta);box-shadow:inset 0 0 0 1px var(--pg-tinta);font-weight:600}
+.em-grupo button.rec::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--vinho);vertical-align:1px}
+.em-atalhos{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
+.em-legenda{font-size:var(--t13);color:var(--pg-apagado)}
+.em-legenda i{display:inline-block;width:6px;height:6px;margin:0 4px 1px 0;border-radius:50%;background:var(--vinho)}
+@media (max-width:700px){.em-grupo .rot{width:100%}.em-escolhas{position:static}}
+
+/* ---------------- a cena: a tela do site ---------------- */
+.em-cenas{display:grid;gap:22px}
+.em-cena{display:grid;gap:8px;min-width:0}
+.em-cena figcaption{font-size:var(--t13);color:var(--pg-apagado)}
+.em-cena figcaption b{color:var(--pg-tinta)}
+.em-tela{container-type:inline-size;min-width:0;padding:16px;border-radius:var(--raio-sup);background:var(--fundo);color:var(--tinta);font:400 var(--t15)/22px var(--texto);overflow-x:auto}
+.em-tela.celular{max-width:400px;margin-inline:auto;padding:10px;outline:8px solid #2A313B;outline-offset:0}
+
+/* o dia: o número parado à esquerda, a barra e as faixas */
+.em-dia{display:grid;grid-template-columns:6rem 6px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--linha);border-radius:12px;background:#EEF0F3}
+@container (max-width:640px){.em-dia{grid-template-columns:4.5rem 6px minmax(0,1fr)}}
+.em-num{align-self:start;position:sticky;top:0;display:grid;justify-items:start}
+.em-num .n{font:600 2.25rem/1 var(--cond)}
+.em-num .s{font-size:12px;line-height:16px;color:var(--apagado)}
+.em-barra{width:6px;border-radius:999px;background:var(--linha)}
+.em-faixas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:16px;min-width:0}
+
+/* a faixa do turno */
+.em-faixa{display:grid;gap:8px;align-content:start;min-width:0}
+.em-faixa.larga{grid-column:1/-1}
+.em-faixa.dv-linha{border-top:1.5px dashed var(--encaixe);padding-top:16px}
+.em-faixa.dv-coluna{border-left:1.5px dashed var(--encaixe);padding-left:16px;margin-left:-8px}
+.em-fx-cab{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font:600 14px/20px var(--cond)}
+.em-fx-cab .l{font-weight:400;color:var(--apagado)}
+.p4-C .em-fx-cab{padding:6px 8px;border-radius:var(--raio);background:#E2E6EB}
+.em-etq{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);color:var(--tinta);font:500 var(--t13)/1 var(--texto);white-space:nowrap}
+.em-etq i{width:8px;height:8px;border-radius:2px;flex:none}
+.em-etq.neutra{border-color:transparent;background:var(--passa);color:var(--apagado);cursor:pointer;gap:5px}
+.em-etq.neutra:hover,.em-etq.neutra[aria-expanded="true"]{border-color:var(--encaixe);color:var(--tinta)}
+.em-etq.neutra .em-ic{width:13px;height:13px}
+.em-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:start;gap:12px}
+
+/* o cartão da guarnição */
+.em-cartao{container-type:inline-size;display:grid;align-content:start;gap:8px;padding:12px 12px 14px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie);min-width:0}
+.em-cartao header{display:flex;align-items:flex-start;gap:8px}
+.em-cartao header > div{flex:1;min-width:0}
+.em-cartao h4{font:600 var(--t17)/1.25 var(--cond)}
+.em-cartao header p{font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.em-falta{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font:500 var(--t13)/1 var(--texto);white-space:nowrap}
+.em-completa{color:var(--encaixe)}
+.em-completa .em-ic{width:16px;height:16px;stroke-width:1.75}
+.em-funcao{display:grid;grid-template-columns:4.5rem minmax(0,1fr);align-items:start;gap:4px 8px}
+.em-funcao > p{min-width:0;font-size:var(--t13);line-height:18px;overflow-wrap:break-word}
+.em-funcao > p span{display:block;font-weight:500}
+.em-funcao > p .cnh{font-weight:400;color:var(--apagado)}
+@container (max-width:21.25rem){.em-funcao{grid-template-columns:minmax(0,1fr)}}
+.em-lugares{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+
+/* o encaixe */
+.em-enc{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px dashed var(--encaixe);border-radius:var(--raio);background:transparent;color:var(--apagado);font:500 var(--t13)/1 var(--texto);cursor:pointer;text-align:left}
+.em-enc.obr{border-color:var(--pendencia);background:var(--pendencia-fundo);color:var(--pendencia)}
+
+/* ---------------- a placa (Placa.tsx) ---------------- */
+.em-placa{position:relative;display:flex;align-items:center;min-height:36px;min-width:0;padding:2px 4px 4px 15px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);box-shadow:var(--apoiada);overflow:hidden;text-align:left}
+.em-placa::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--s,var(--linha))}
+.em-placa:hover{border-color:var(--encaixe);background:var(--passa)}
+.em-linhas{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
+.em-r1{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-height:28px;padding-right:28px}
+.em-pat{font-size:var(--t13);font-weight:500;color:var(--apagado)}
+.em-ind{display:inline-flex;align-items:center;gap:4px;margin-left:auto;min-width:0;font-size:var(--t13);color:var(--apagado);text-align:right}
+.em-ind b{font-weight:600;color:var(--tinta)}
+.em-nome{font:600 var(--t15)/1.3 var(--cond);letter-spacing:.01em;overflow-wrap:break-word}
+.em-r3{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.em-ind.bx{padding-right:2px}
+.em-ind .em-ic{width:12px;height:12px}
+.em-mais{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--raio);background:none;color:var(--apagado);cursor:pointer}
+.em-mais .em-ic{width:16px;height:16px;stroke-width:1.75}
+.em-mais:hover{color:var(--tinta)}
+
+/* hoje: a permuta é uma linha entre a patente e o nome */
+.em-perm{display:block;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.em-perm .em-ic{width:12px;height:12px;margin-right:4px;vertical-align:-1px}
+
+/* 1A. quem saiu, em cima, e uma divisória tracejada antes de quem assume */
+.em-saiu{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:28px;padding-right:28px;font-size:var(--t13);color:var(--apagado)}
+.em-saiu .rot{display:inline-flex;align-items:center;gap:4px;padding:1px 6px 1px 4px;border-radius:4px;background:var(--passa);font-size:12px;font-weight:500}
+.em-saiu .em-ic{width:12px;height:12px}
+.em-saiu s{text-decoration-thickness:1px}
+.em-sep{display:block;height:0;margin:3px 0 2px -11px;border-top:1px dashed var(--linha)}
+.com-saiu .em-r1{padding-right:0;min-height:22px}
+
+/* 1B. "No lugar de", numa faixa no pé da placa */
+.em-pe{display:flex;align-items:center;gap:6px;margin:4px -4px -4px -11px;padding:3px 8px 4px 11px;border-top:1px solid var(--linha);background:var(--passa);font-size:12px;line-height:16px;color:var(--apagado)}
+.em-pe .em-ic{width:12px;height:12px}
+.em-pe b{font-weight:600;color:var(--tinta)}
+
+/* 1C. duas placas: a de quem saiu, apagada, em cima; a de quem assume, embaixo */
+.em-par{display:grid;gap:0}
+.em-fantasma{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:26px;padding:2px 8px 6px 15px;margin-bottom:-4px;border:1px dashed var(--encaixe);border-bottom:0;border-radius:var(--raio) var(--raio) 0 0;background:var(--passa);font-size:var(--t13);color:var(--apagado)}
+.em-fantasma s{font-weight:500}
+.em-fantasma span{font-size:12px}
+.em-fantasma .em-ic{margin-left:auto;width:13px;height:13px}
+.em-par .em-placa{position:relative;z-index:1}
+
+/* 2B e 2C. os selos */
+.em-selo{display:inline-flex;align-items:center;gap:4px;height:20px;max-width:100%;padding:0 6px;border:1px solid var(--linha);border-radius:4px;background:var(--superficie);color:var(--tinta);font:500 12px/1 var(--texto);white-space:nowrap}
+.em-selo i{width:7px;height:7px;border-radius:2px;flex:none}
+.em-selo b{font-weight:700}
+.em-selo.acu{border-color:transparent;background:#E9EDF3;color:var(--tinta);white-space:normal;line-height:14px;height:auto;min-height:20px;padding:2px 6px}
+.em-selo.acu .em-ic{width:11px;height:11px;color:var(--apagado)}
+.em-ind.sl{color:var(--tinta)}
+.em-selos{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.c-linha .em-r1{min-height:28px}
+
+/* ---------------- os removidos ---------------- */
+.em-rem{grid-column:1/-1;display:grid;gap:6px;padding:8px 12px;border-radius:8px;background:var(--passa);font-size:12px;line-height:16px}
+.em-rem h4{font-weight:500;color:var(--apagado)}
+.em-rem ul{display:grid;gap:4px}
+.em-rem li,.em-rem-a li,.em-pop li,.em-gaveta li{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.em-rem .h{color:var(--apagado)}
+.em-rem .n,.em-rem-a .n,.em-pop .n,.em-gaveta .n{font-weight:500}
+.em-permitir{padding:0;border:0;background:none;color:var(--vinho);font:500 12px/16px var(--texto);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+
+/* 3A. recolhida no fim do dia */
+.em-rem-a{grid-column:1/-1;border-radius:8px;background:var(--passa);font-size:12px;line-height:16px}
+.em-rem-a summary{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;list-style:none;cursor:pointer;color:var(--apagado);font-weight:500;border-radius:8px}
+.em-rem-a summary::-webkit-details-marker{display:none}
+.em-rem-a summary:hover{color:var(--tinta);background:#E9ECF0}
+.em-rem-a summary .em-ic{transition:transform .15s}
+.em-rem-a[open] summary .em-ic{transform:rotate(90deg)}
+.em-rem-a .dica{font-weight:400}
+.em-conta{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 5px;border-radius:9px;background:#DDE2E8;color:var(--tinta);font-weight:600}
+.em-rem-a .grupos{display:flex;flex-wrap:wrap;gap:10px 32px;padding:4px 10px 10px 32px}
+.em-rem-a .grupo,.em-gaveta .grupo{display:grid;gap:4px;align-content:start}
+.em-rem-a .grupo .h,.em-gaveta .grupo .h{color:var(--apagado);font-weight:500}
+.em-rem-a .grupo ul,.em-gaveta ul{display:grid;gap:4px}
+@media (prefers-reduced-motion:reduce){.em-rem-a summary .em-ic{transition:none}}
+
+/* 3B. no cabeçalho do turno: o número abre a lista por cima */
+.em-rem-b{position:relative;display:inline-flex;font:400 var(--t13)/18px var(--texto)}
+.em-pop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;display:grid;gap:8px;width:max-content;min-width:220px;max-width:280px;padding:10px 12px;border:1px solid var(--linha);border-radius:var(--raio);background:var(--superficie);box-shadow:var(--por-cima);font-size:var(--t13);line-height:18px}
+.em-pop .t{font:600 var(--t15)/20px var(--cond)}
+.em-pop ul{display:grid;gap:6px}
+.em-pop li{justify-content:space-between}
+.em-pop .ajuda{font-size:12px;line-height:16px;color:var(--apagado)}
+
+/* 3C. na coluna do dia, e a gaveta à direita */
+.em-rem-c{margin-top:8px;padding:0;border:0;background:none;color:var(--vinho);font:500 12px/16px var(--texto);text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.em-gaveta{position:fixed;z-index:40;top:0;right:0;bottom:0;display:grid;grid-template-rows:auto 1fr;width:min(360px,100vw);padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);background:var(--superficie);color:var(--tinta);box-shadow:var(--por-cima);font:400 var(--t13)/18px var(--texto)}
+.em-gaveta .cab{display:flex;align-items:center;gap:8px;padding:14px 12px 10px 16px;border-bottom:1px solid var(--linha)}
+.em-gaveta h3{flex:1;font:600 var(--t17)/22px var(--cond)}
+.em-gaveta .fecha{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:var(--raio);background:none;color:var(--apagado);cursor:pointer}
+.em-gaveta .fecha:hover{background:var(--passa);color:var(--tinta)}
+.em-gaveta .corpo{display:grid;align-content:start;gap:16px;padding:14px 16px;overflow:auto}
+.em-gaveta .ajuda{font-size:12px;color:var(--apagado)}
+.em-gaveta li{justify-content:space-between}
+
+/* o aviso de "Permitir de novo" */
+.em-aviso{position:fixed;z-index:50;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:10px 14px;border-radius:var(--raio);background:var(--tinta);color:#fff;font-size:var(--t13);line-height:18px;box-shadow:var(--por-cima)}
+
+/* ---------------- as seções de cada problema ---------------- */
+.em-pertos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.em-perto,.em-alt{display:grid;gap:10px;align-content:start;padding:12px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);min-width:0}
+.em-perto{background:var(--fundo);color:var(--tinta)}
+.em-perto .t{font:600 var(--t17)/22px var(--cond)}
+.em-perto .estreito{max-width:230px}
+.em-perto .botao{justify-self:start}
+.em-perto.na-tela,.em-alt.na-tela{border-color:var(--vinho);box-shadow:0 0 0 1px var(--vinho)}
+.em-alts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.em-alt h3{font:600 var(--t17)/22px var(--cond)}
+.em-alt p{font-size:var(--t13);line-height:19px;color:var(--pg-apagado)}
+.em-alt .botao{justify-self:start}
+.em-muda{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font:500 12px/1 var(--texto);justify-self:start}
+.em-recomendo{display:grid;gap:8px;padding:16px;border-left:3px solid var(--vinho);background:color-mix(in srgb,var(--pg) 92%,var(--vinho))}
+.em-recomendo li{font-size:var(--t15);line-height:22px}
+.em-recomendo ol{display:grid;gap:6px;padding-left:20px;list-style:decimal}
+
+/* ajustes: os botões discretos sobre a página seguem o tema de quem vê; o celular tem largura própria (o contêiner não tem largura intrínseca) */
+.em-atalhos .botao.discreto,.em-alt .botao.discreto{color:var(--pg-tinta);text-decoration:underline;text-underline-offset:3px}
+.em-atalhos .botao.discreto:hover,.em-alt .botao.discreto:hover{background:color-mix(in srgb,var(--pg-tinta) 8%,transparent)}
+.em-tela.celular{width:min(400px,100%)}
+.em-ind.bx{align-items:flex-start;text-align:left}
+.em-ind.bx .em-ic{margin-top:3px}
