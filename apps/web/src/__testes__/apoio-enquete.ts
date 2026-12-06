@@ -1,5 +1,5 @@
 // Os dados fictícios dos testes da enquete (6.122).
-import type { CandidatosDaEnquete, MinhaEnquete, PessoaDaEnquete } from 'contratos';
+import type { Acompanhamento, CandidatosDaEnquete, MinhaEnquete, PessoaDaEnquete, VotoNominal } from 'contratos';
 
 export const CAT_OP = '11111111-1111-4111-8111-111111111111';
 export const CAT_ADM = '22222222-2222-4222-8222-222222222222';
@@ -37,3 +37,46 @@ export const CANDIDATOS: CandidatosDaEnquete = [
   { categoriaId: CAT_OP, candidatos: [pessoaFicticia('a1', 'CB', 'BETA'), pessoaFicticia('a3', '3º SGT', 'FALCÃO', '2ª SB / 2º GB')], foraDaLista: true },
   { categoriaId: CAT_ADM, candidatos: [pessoaFicticia('a2', '3º SGT', 'GAMA', 'Seção de Pessoal')], foraDaLista: false },
 ];
+
+const SB1 = '1ª SB / 2º GB';
+const SECOES = 'Seções administrativas';
+const p = pessoaFicticia;
+const voto = (ordem: number, quem: PessoaDaEnquete, grupo: string, op: PessoaDaEnquete, adm: PessoaDaEnquete): VotoNominal => ({
+  votante: { ...quem, grupo }, escolhas: [{ categoriaId: CAT_OP, votado: op }, { categoriaId: CAT_ADM, votado: adm }], votadoEm: `2027-03-12T1${ordem}:00:00.000Z`, ordem,
+});
+
+const BETA = p('a1', 'CB', 'BETA');
+const FALCAO = p('a3', '3º SGT', 'FALCÃO', '2ª SB / 2º GB');
+const GAMA = p('a2', '3º SGT', 'GAMA', 'Seção de Pessoal');
+
+/** Três votos: FALCÃO na frente no operacional; na visita anterior (um voto só) BETA liderava. */
+export const ACOMPANHAMENTO: Acompanhamento = {
+  participacao: { votaram: 3, total: 8 },
+  grupos: [{ nome: SB1, votaram: 2, total: 6 }, { nome: SECOES, votaram: 1, total: 2 }],
+  apuracao: [
+    { categoriaId: CAT_OP, ranking: [{ votado: FALCAO, votos: 2 }, { votado: BETA, votos: 1 }] },
+    { categoriaId: CAT_ADM, ranking: [{ votado: GAMA, votos: 3 }] },
+  ],
+  faltam: [
+    { ...p('f1', 'SD', 'DELTA'), grupo: SB1, conta: 'ativa' },
+    { ...p('f2', 'SD', 'ÉPSILON'), grupo: SB1, conta: 'sem-conta' },
+    { ...p('f3', 'CB', 'ZETA', 'Seção de Pessoal'), grupo: SECOES, conta: 'nao-ativada' },
+  ],
+  votos: [
+    voto(3, p('v3', 'SD', 'IOTA'), SB1, FALCAO, GAMA),
+    voto(2, p('v2', '3º SGT', 'KAPA', 'Seção de Pessoal'), SECOES, FALCAO, GAMA),
+    voto(1, p('v1', 'SD', 'LAMBDA'), SB1, BETA, GAMA),
+  ],
+  ultimaOrdem: 3,
+  antes: null,
+};
+
+export const ACOMPANHAMENTO_NA_VOLTA: Acompanhamento = {
+  ...ACOMPANHAMENTO,
+  antes: {
+    ultimaOrdem: 1,
+    participacao: { votaram: 1, total: 8 },
+    grupos: [{ nome: SB1, votaram: 1, total: 6 }, { nome: SECOES, votaram: 0, total: 2 }],
+    apuracao: [{ categoriaId: CAT_OP, ranking: [{ votado: BETA, votos: 1 }, { votado: FALCAO, votos: 0 }] }, { categoriaId: CAT_ADM, ranking: [{ votado: GAMA, votos: 1 }] }],
+  },
+};

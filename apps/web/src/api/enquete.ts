@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { CandidatosDaEnquete, MinhaEnquete, NovoVoto } from 'contratos';
-import { pedir } from './cliente';
+import type { Acompanhamento, CandidatosDaEnquete, MinhaEnquete, NovoVoto } from 'contratos';
+import { buscar, ErroApi, pedir } from './cliente';
 
 /** A enquete dos destaques da pessoa (6.122). Só no sistema real; sem resposta (ou 404), não há carta. */
 export const consultaMinhaEnquete = queryOptions({ queryKey: ['enquete', 'minha'], queryFn: () => pedir<MinhaEnquete>('GET', '/api/enquetes/minha'), staleTime: 30_000, retry: false });
@@ -19,3 +19,19 @@ export const consultaCandidatos = (enqueteId: string) => queryOptions({ queryKey
 
 /** O voto, de uma vez; volta a enquete da pessoa, já com ele. */
 export const votar = (enqueteId: string, votos: NovoVoto['votos']) => pedir<NonNullable<MinhaEnquete>>('POST', `/api/enquetes/${enqueteId}/voto`, { votos });
+
+/** Ao vivo: de 5 em 5 segundos com a tela à vista (decisão leve 2). Cada visita começa do zero (é a primeira resposta dela que diz de onde a tela anda). O 403 de quem não é oficial não se repete. */
+export const consultaAcompanhamento = (enqueteId: string) =>
+  queryOptions({
+    queryKey: ['enquete', enqueteId, 'acompanhamento'],
+    queryFn: () => pedir<Acompanhamento>('GET', `/api/enquetes/${enqueteId}/acompanhamento`),
+    refetchInterval: (q) => (q.state.error instanceof ErroApi && q.state.error.status === 403 ? false : 5000),
+    refetchIntervalInBackground: false,
+    gcTime: 0,
+    retry: false,
+  });
+
+/** A marca do visto: o último voto mostrado, sem esperar resposta; vai mesmo se a página fechar logo depois. Falhar não muda nada na tela. */
+export function marcarVisto(enqueteId: string, ateOrdem: number): void {
+  void buscar(`/api/enquetes/${enqueteId}/visto`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ateOrdem }), keepalive: true }).catch(() => {});
+}

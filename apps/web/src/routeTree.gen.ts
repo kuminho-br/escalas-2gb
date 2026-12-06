@@ -41,6 +41,7 @@ import { Route as AppServicosRouteImport } from './routes/_app/servicos'
 import { Route as AppVoluntariadoRouteImport } from './routes/_app/voluntariado'
 import { Route as AppInicioIndexRouteImport } from './routes/_app/_inicio/index'
 import { Route as AppConsultaIdRouteImport } from './routes/_app/consulta_.$id'
+import { Route as AppDestaquesAcompanhamentoRouteImport } from './routes/_app/destaques_.acompanhamento'
 import { Route as AppEscalasDaCorporacaoIdRouteImport } from './routes/_app/escalas-da-corporacao_.$id'
 import { Route as AppEscalasIndexRouteImport } from './routes/_app/escalas/index'
 import { Route as AppEscalasIdRouteImport } from './routes/_app/escalas/$id'
@@ -227,6 +228,12 @@ const AppConsultaIdRoute = AppConsultaIdRouteImport.update({
   path: '/consulta/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDestaquesAcompanhamentoRoute =
+  AppDestaquesAcompanhamentoRouteImport.update({
+    id: '/destaques_/acompanhamento',
+    path: '/destaques/acompanhamento',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppEscalasDaCorporacaoIdRoute =
   AppEscalasDaCorporacaoIdRouteImport.update({
     id: '/escalas-da-corporacao_/$id',
@@ -392,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/servicos': typeof AppServicosRouteWithChildren
   '/voluntariado': typeof AppVoluntariadoRoute
   '/consulta/$id': typeof AppConsultaIdRoute
+  '/destaques/acompanhamento': typeof AppDestaquesAcompanhamentoRoute
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
@@ -447,6 +455,7 @@ export interface FileRoutesByTo {
   '/peculio': typeof AppPeculioRoute
   '/voluntariado': typeof AppVoluntariadoRoute
   '/consulta/$id': typeof AppConsultaIdRoute
+  '/destaques/acompanhamento': typeof AppDestaquesAcompanhamentoRoute
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
@@ -507,6 +516,7 @@ export interface FileRoutesById {
   '/_app/servicos': typeof AppServicosRouteWithChildren
   '/_app/voluntariado': typeof AppVoluntariadoRoute
   '/_app/consulta_/$id': typeof AppConsultaIdRoute
+  '/_app/destaques_/acompanhamento': typeof AppDestaquesAcompanhamentoRoute
   '/_app/escalas-da-corporacao_/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/_app/escalas/$id': typeof AppEscalasIdRoute
   '/_app/guarnicoes/$id': typeof AppGuarnicoesIdRoute
@@ -568,6 +578,7 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/voluntariado'
     | '/consulta/$id'
+    | '/destaques/acompanhamento'
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
@@ -623,6 +634,7 @@ export interface FileRouteTypes {
     | '/peculio'
     | '/voluntariado'
     | '/consulta/$id'
+    | '/destaques/acompanhamento'
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
@@ -682,6 +694,7 @@ export interface FileRouteTypes {
     | '/_app/servicos'
     | '/_app/voluntariado'
     | '/_app/consulta_/$id'
+    | '/_app/destaques_/acompanhamento'
     | '/_app/escalas-da-corporacao_/$id'
     | '/_app/escalas/$id'
     | '/_app/guarnicoes/$id'
@@ -944,6 +957,13 @@ declare module '@tanstack/react-router' {
       path: '/consulta/$id'
       fullPath: '/consulta/$id'
       preLoaderRoute: typeof AppConsultaIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/destaques_/acompanhamento': {
+      id: '/_app/destaques_/acompanhamento'
+      path: '/destaques/acompanhamento'
+      fullPath: '/destaques/acompanhamento'
+      preLoaderRoute: typeof AppDestaquesAcompanhamentoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/escalas-da-corporacao_/$id': {
@@ -1213,6 +1233,7 @@ interface AppRouteChildren {
   AppServicosRoute: typeof AppServicosRouteWithChildren
   AppVoluntariadoRoute: typeof AppVoluntariadoRoute
   AppConsultaIdRoute: typeof AppConsultaIdRoute
+  AppDestaquesAcompanhamentoRoute: typeof AppDestaquesAcompanhamentoRoute
   AppEscalasDaCorporacaoIdRoute: typeof AppEscalasDaCorporacaoIdRoute
   AppGuarnicoesIdRoute: typeof AppGuarnicoesIdRoute
   AppInstrucoesCronogramaRoute: typeof AppInstrucoesCronogramaRoute
@@ -1260,6 +1281,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppServicosRoute: AppServicosRouteWithChildren,
   AppVoluntariadoRoute: AppVoluntariadoRoute,
   AppConsultaIdRoute: AppConsultaIdRoute,
+  AppDestaquesAcompanhamentoRoute: AppDestaquesAcompanhamentoRoute,
   AppEscalasDaCorporacaoIdRoute: AppEscalasDaCorporacaoIdRoute,
   AppGuarnicoesIdRoute: AppGuarnicoesIdRoute,
   AppInstrucoesCronogramaRoute: AppInstrucoesCronogramaRoute,
