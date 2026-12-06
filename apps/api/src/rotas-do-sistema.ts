@@ -29,6 +29,7 @@ import { rotasInstrucoes } from './instrucoes/rotas.ts';
 import { rotasAjuda } from './ajuda/rotas.ts';
 import { rotasPermutas } from './permutas/rotas.ts';
 import { rotasEscalaDoMes } from './escala/rotas.ts';
+import { rotasEnquete } from './enquete/rotas.ts';
 import { rotasGrade } from './grade/rotas.ts';
 import { rotasAvisos } from './avisos/rotas.ts';
 import { rotasMissoes } from './missoes/rotas.ts';
@@ -52,6 +53,8 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasMilitares(comAuth));
   app.route(prefixo, rotasDoLote(comAuth));
   if (opcoes.comContas) app.route(prefixo, rotasAcesso(comAuth));
+  // a enquete dos destaques (6.122) é votação de verdade: só no real
+  if (opcoes.comContas) app.route(prefixo, rotasEnquete({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasServicos(comAuth));
   app.route(prefixo, rotasSituacoes(comAuth));
   app.route(prefixo, rotasFuncoesDoMilitar(comAuth));

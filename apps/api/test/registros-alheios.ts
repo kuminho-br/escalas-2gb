@@ -75,6 +75,9 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // uma mudança de cima e o aviso dela na unidade alheia (6.98.7): forçar e ficar ciente são dela
   ids.mudancas = await inserir(api.banco, 'mudanca_de_cima', { assunto: 'servicos', item_id: ids.servicos, unidade_id: outra, o_que: '{os dados}', feita_por: api.usuarios.admin });
   ids['avisos-de-mudanca'] = await inserir(api.banco, 'aviso_de_mudanca', { mudanca_id: ids.mudancas, adaptacao_id: ids.servicos, unidade_id: outra });
+  // uma enquete aberta da unidade alheia (6.122): candidatos e voto são de quem vota nela, o acompanhamento é dos oficiais dela e o prazo é do administrador
+  ids.enquetes = await inserir(api.banco, 'enquete', { unidade_id: outra, titulo: 'Alheia', abre_em: new Date(Date.now() - 86_400_000).toISOString(), fecha_em: new Date(Date.now() + 7 * 86_400_000).toISOString(), criada_por: api.usuarios.admin });
+  await inserir(api.banco, 'enquete_categoria', { enquete_id: ids.enquetes, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
   return ids;
 }
 

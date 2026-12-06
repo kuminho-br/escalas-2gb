@@ -20,6 +20,7 @@ import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoe
 import { Route as AppConfiguracoesDaEscalaRouteImport } from './routes/_app/configuracoes-da-escala'
 import { Route as AppConsultaRouteImport } from './routes/_app/consulta'
 import { Route as AppCotasRouteImport } from './routes/_app/cotas'
+import { Route as AppDestaquesRouteImport } from './routes/_app/destaques'
 import { Route as AppEfetivoDoDiaRouteImport } from './routes/_app/efetivo-do-dia'
 import { Route as AppEfetivoPorDiaRouteImport } from './routes/_app/efetivo-por-dia'
 import { Route as AppEscalaDoMesRouteImport } from './routes/_app/escala-do-mes'
@@ -40,6 +41,8 @@ import { Route as AppServicosRouteImport } from './routes/_app/servicos'
 import { Route as AppVoluntariadoRouteImport } from './routes/_app/voluntariado'
 import { Route as AppInicioIndexRouteImport } from './routes/_app/_inicio/index'
 import { Route as AppConsultaIdRouteImport } from './routes/_app/consulta_.$id'
+import { Route as AppDestaquesAcompanhamentoRouteImport } from './routes/_app/destaques_.acompanhamento'
+import { Route as AppDestaquesEnquetesRouteImport } from './routes/_app/destaques_.enquetes'
 import { Route as AppEscalasDaCorporacaoIdRouteImport } from './routes/_app/escalas-da-corporacao_.$id'
 import { Route as AppEscalasIndexRouteImport } from './routes/_app/escalas/index'
 import { Route as AppEscalasIdRouteImport } from './routes/_app/escalas/$id'
@@ -119,6 +122,11 @@ const AppConsultaRoute = AppConsultaRouteImport.update({
 const AppCotasRoute = AppCotasRouteImport.update({
   id: '/cotas',
   path: '/cotas',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDestaquesRoute = AppDestaquesRouteImport.update({
+  id: '/destaques',
+  path: '/destaques',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEfetivoDoDiaRoute = AppEfetivoDoDiaRouteImport.update({
@@ -219,6 +227,17 @@ const AppInicioIndexRoute = AppInicioIndexRouteImport.update({
 const AppConsultaIdRoute = AppConsultaIdRouteImport.update({
   id: '/consulta_/$id',
   path: '/consulta/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDestaquesAcompanhamentoRoute =
+  AppDestaquesAcompanhamentoRouteImport.update({
+    id: '/destaques_/acompanhamento',
+    path: '/destaques/acompanhamento',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppDestaquesEnquetesRoute = AppDestaquesEnquetesRouteImport.update({
+  id: '/destaques_/enquetes',
+  path: '/destaques/enquetes',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEscalasDaCorporacaoIdRoute =
@@ -366,6 +385,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
+  '/destaques': typeof AppDestaquesRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -385,6 +405,8 @@ export interface FileRoutesByFullPath {
   '/servicos': typeof AppServicosRouteWithChildren
   '/voluntariado': typeof AppVoluntariadoRoute
   '/consulta/$id': typeof AppConsultaIdRoute
+  '/destaques/acompanhamento': typeof AppDestaquesAcompanhamentoRoute
+  '/destaques/enquetes': typeof AppDestaquesEnquetesRoute
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
@@ -423,6 +445,7 @@ export interface FileRoutesByTo {
   '/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
+  '/destaques': typeof AppDestaquesRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -439,6 +462,8 @@ export interface FileRoutesByTo {
   '/peculio': typeof AppPeculioRoute
   '/voluntariado': typeof AppVoluntariadoRoute
   '/consulta/$id': typeof AppConsultaIdRoute
+  '/destaques/acompanhamento': typeof AppDestaquesAcompanhamentoRoute
+  '/destaques/enquetes': typeof AppDestaquesEnquetesRoute
   '/escalas-da-corporacao/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/escalas/$id': typeof AppEscalasIdRoute
   '/guarnicoes/$id': typeof AppGuarnicoesIdRoute
@@ -479,6 +504,7 @@ export interface FileRoutesById {
   '/_app/configuracoes-da-escala': typeof AppConfiguracoesDaEscalaRoute
   '/_app/consulta': typeof AppConsultaRoute
   '/_app/cotas': typeof AppCotasRoute
+  '/_app/destaques': typeof AppDestaquesRoute
   '/_app/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/_app/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/_app/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -498,6 +524,8 @@ export interface FileRoutesById {
   '/_app/servicos': typeof AppServicosRouteWithChildren
   '/_app/voluntariado': typeof AppVoluntariadoRoute
   '/_app/consulta_/$id': typeof AppConsultaIdRoute
+  '/_app/destaques_/acompanhamento': typeof AppDestaquesAcompanhamentoRoute
+  '/_app/destaques_/enquetes': typeof AppDestaquesEnquetesRoute
   '/_app/escalas-da-corporacao_/$id': typeof AppEscalasDaCorporacaoIdRoute
   '/_app/escalas/$id': typeof AppEscalasIdRoute
   '/_app/guarnicoes/$id': typeof AppGuarnicoesIdRoute
@@ -539,6 +567,7 @@ export interface FileRouteTypes {
     | '/configuracoes-da-escala'
     | '/consulta'
     | '/cotas'
+    | '/destaques'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -558,6 +587,8 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/voluntariado'
     | '/consulta/$id'
+    | '/destaques/acompanhamento'
+    | '/destaques/enquetes'
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
@@ -596,6 +627,7 @@ export interface FileRouteTypes {
     | '/configuracoes-da-escala'
     | '/consulta'
     | '/cotas'
+    | '/destaques'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -612,6 +644,8 @@ export interface FileRouteTypes {
     | '/peculio'
     | '/voluntariado'
     | '/consulta/$id'
+    | '/destaques/acompanhamento'
+    | '/destaques/enquetes'
     | '/escalas-da-corporacao/$id'
     | '/escalas/$id'
     | '/guarnicoes/$id'
@@ -651,6 +685,7 @@ export interface FileRouteTypes {
     | '/_app/configuracoes-da-escala'
     | '/_app/consulta'
     | '/_app/cotas'
+    | '/_app/destaques'
     | '/_app/efetivo-do-dia'
     | '/_app/efetivo-por-dia'
     | '/_app/escala-do-mes'
@@ -670,6 +705,8 @@ export interface FileRouteTypes {
     | '/_app/servicos'
     | '/_app/voluntariado'
     | '/_app/consulta_/$id'
+    | '/_app/destaques_/acompanhamento'
+    | '/_app/destaques_/enquetes'
     | '/_app/escalas-da-corporacao_/$id'
     | '/_app/escalas/$id'
     | '/_app/guarnicoes/$id'
@@ -785,6 +822,13 @@ declare module '@tanstack/react-router' {
       path: '/cotas'
       fullPath: '/cotas'
       preLoaderRoute: typeof AppCotasRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/destaques': {
+      id: '/_app/destaques'
+      path: '/destaques'
+      fullPath: '/destaques'
+      preLoaderRoute: typeof AppDestaquesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/efetivo-do-dia': {
@@ -925,6 +969,20 @@ declare module '@tanstack/react-router' {
       path: '/consulta/$id'
       fullPath: '/consulta/$id'
       preLoaderRoute: typeof AppConsultaIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/destaques_/acompanhamento': {
+      id: '/_app/destaques_/acompanhamento'
+      path: '/destaques/acompanhamento'
+      fullPath: '/destaques/acompanhamento'
+      preLoaderRoute: typeof AppDestaquesAcompanhamentoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/destaques_/enquetes': {
+      id: '/_app/destaques_/enquetes'
+      path: '/destaques/enquetes'
+      fullPath: '/destaques/enquetes'
+      preLoaderRoute: typeof AppDestaquesEnquetesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/escalas-da-corporacao_/$id': {
@@ -1174,6 +1232,7 @@ interface AppRouteChildren {
   AppConfiguracoesDaEscalaRoute: typeof AppConfiguracoesDaEscalaRoute
   AppConsultaRoute: typeof AppConsultaRoute
   AppCotasRoute: typeof AppCotasRoute
+  AppDestaquesRoute: typeof AppDestaquesRoute
   AppEfetivoDoDiaRoute: typeof AppEfetivoDoDiaRoute
   AppEfetivoPorDiaRoute: typeof AppEfetivoPorDiaRoute
   AppEscalaDoMesRoute: typeof AppEscalaDoMesRoute
@@ -1193,6 +1252,8 @@ interface AppRouteChildren {
   AppServicosRoute: typeof AppServicosRouteWithChildren
   AppVoluntariadoRoute: typeof AppVoluntariadoRoute
   AppConsultaIdRoute: typeof AppConsultaIdRoute
+  AppDestaquesAcompanhamentoRoute: typeof AppDestaquesAcompanhamentoRoute
+  AppDestaquesEnquetesRoute: typeof AppDestaquesEnquetesRoute
   AppEscalasDaCorporacaoIdRoute: typeof AppEscalasDaCorporacaoIdRoute
   AppGuarnicoesIdRoute: typeof AppGuarnicoesIdRoute
   AppInstrucoesCronogramaRoute: typeof AppInstrucoesCronogramaRoute
@@ -1220,6 +1281,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConfiguracoesDaEscalaRoute: AppConfiguracoesDaEscalaRoute,
   AppConsultaRoute: AppConsultaRoute,
   AppCotasRoute: AppCotasRoute,
+  AppDestaquesRoute: AppDestaquesRoute,
   AppEfetivoDoDiaRoute: AppEfetivoDoDiaRoute,
   AppEfetivoPorDiaRoute: AppEfetivoPorDiaRoute,
   AppEscalaDoMesRoute: AppEscalaDoMesRoute,
@@ -1239,6 +1301,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppServicosRoute: AppServicosRouteWithChildren,
   AppVoluntariadoRoute: AppVoluntariadoRoute,
   AppConsultaIdRoute: AppConsultaIdRoute,
+  AppDestaquesAcompanhamentoRoute: AppDestaquesAcompanhamentoRoute,
+  AppDestaquesEnquetesRoute: AppDestaquesEnquetesRoute,
   AppEscalasDaCorporacaoIdRoute: AppEscalasDaCorporacaoIdRoute,
   AppGuarnicoesIdRoute: AppGuarnicoesIdRoute,
   AppInstrucoesCronogramaRoute: AppInstrucoesCronogramaRoute,

@@ -1,0 +1,159 @@
+// A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa), POST /enquetes/:id/voto (as escolhas,
+// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PATCH /enquetes/:id/prazo). Montadas só no sistema real (`comContas`): no Laboratório não existem.
+import { MarcarVisto, MudarPrazo, NovaEnquete, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
+import { Hono, type Context } from 'hono';
+import { ehAdministrador, exigirSessao, type AmbienteApi } from '../acesso.ts';
+import type { Auth } from '../auth.ts';
+import { comUsuario, type Banco } from '../banco/banco.ts';
+import { hojeRecife } from '../datas.ts';
+import { lerCorpo } from '../erros.ts';
+import { acompanhamento, listaDoCadastro, marcarVisto, minhaEnquete } from './apuracao.ts';
+import { candidatos, categoriasDa, ehOficialDa, enquetePorId, militarDaConta, pessoas, votantes, type LinhaDaEnquete } from './quem.ts';
+
+const NAO_ACHADA = 'Enquete não encontrada.';
+const DE_OUTRA = 'Esta votação não é da sua unidade.';
+const FECHADA = 'A votação não está aberta.';
+const JA_VOTOU = 'Você já votou.';
+const EM_CADA = 'Escolha um militar em cada categoria.';
+const NAO_PODE = 'Este militar não pode ser votado nesta categoria.';
+const SO_OFICIAIS = 'Só os oficiais acompanham a votação.';
+const SO_ADMIN = 'Só o administrador cadastra enquetes.';
+const TERMINOU = 'A votação já terminou.';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `agora`: o relógio (os testes o trocam). */
+export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date }): Hono<AmbienteApi> {
+  const r = new Hono<AmbienteApi>();
+  r.use('/enquetes', exigirSessao(dep.banco, dep.auth));
+  r.use('/enquetes/*', exigirSessao(dep.banco, dep.auth));
+  const agora = () => dep.agora?.() ?? new Date();
+  const hoje = () => hojeRecife(agora());
+
+  /** A enquete do endereço e o militar da conta, se ele é votante dela (404 se não existe, 403 se não é da unidade dele). */
+  async function comoVotante(c: Context<AmbienteApi>, id: string): Promise<{ resposta: Response } | { enquete: LinhaDaEnquete; militarId: string; dia: string; quando: Date }> {
+    const enquete = UUID.test(id) ? await enquetePorId(dep.banco, id) : null;
+    if (!enquete) return { resposta: c.json({ erro: NAO_ACHADA }, 404) };
+    const quando = agora();
+    const dia = hojeRecife(quando);
+    const eu = await militarDaConta(dep.banco, c.get('usuarioId'));
+    if (!eu || !(await votantes(dep.banco, enquete, dia)).some((v) => v.militarId === eu.id)) return { resposta: c.json({ erro: DE_OUTRA }, 403) };
+    return { enquete, militarId: eu.id, dia, quando };
+  }
+  const aberta = (e: LinhaDaEnquete, quando: Date) => e.abreEm <= quando && quando < e.fechaEm;
+
+  /** As categorias com os candidatos de hoje, sem a própria pessoa. */
+  async function listas(enquete: LinhaDaEnquete, militarId: string, dia: string) {
+    const out: { categoriaId: string; ids: string[]; foraDaLista: boolean }[] = [];
+    for (const categoria of await categoriasDa(dep.banco, enquete.id)) {
+      const todos = (await candidatos(dep.banco, enquete, categoria, dia)).map((x) => x.militarId);
+      out.push({ categoriaId: categoria.id, ids: todos.filter((x) => x !== militarId), foraDaLista: todos.includes(militarId) });
+    }
+    return out;
+  }
+
+  /** A enquete do endereço, se a conta é de um oficial dela (404 se não existe, 403 para os outros). */
+  async function comoOficial(c: Context<AmbienteApi>, id: string): Promise<{ resposta: Response } | { enquete: LinhaDaEnquete; dia: string }> {
+    const enquete = UUID.test(id) ? await enquetePorId(dep.banco, id) : null;
+    if (!enquete) return { resposta: c.json({ erro: NAO_ACHADA }, 404) };
+    const dia = hoje();
+    if (!(await ehOficialDa(dep.banco, enquete, c.get('usuarioId'), dia))) return { resposta: c.json({ erro: SO_OFICIAIS }, 403) };
+    return { enquete, dia };
+  }
+
+  r.get('/enquetes/:id/acompanhamento', async (c) => {
+    const acesso = await comoOficial(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    return c.json(await acompanhamento(dep.banco, acesso.enquete, c.get('usuarioId'), acesso.dia));
+  });
+
+  r.post('/enquetes/:id/visto', async (c) => {
+    const acesso = await comoOficial(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    const corpo = await lerCorpo(c, MarcarVisto);
+    if (!corpo.ok) return corpo.resposta;
+    await marcarVisto(dep.banco, acesso.enquete.id, c.get('usuarioId'), corpo.dados.ateOrdem);
+    return c.body(null, 204);
+  });
+
+  /** 403 para quem não é o administrador do sistema. */
+  const soAdmin = async (c: Context<AmbienteApi>) => ((await ehAdministrador(dep.banco, c.get('usuarioId'), hoje())) ? null : c.json({ erro: SO_ADMIN }, 403));
+
+  r.get('/enquetes', async (c) => (await soAdmin(c)) ?? c.json(await listaDoCadastro(dep.banco, hoje())));
+
+  r.post('/enquetes', async (c) => {
+    const recusa = await soAdmin(c);
+    if (recusa) return recusa;
+    const corpo = await lerCorpo(c, NovaEnquete);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    const unidade = (await dep.banco.query<{ extinta: boolean }>('select (ate is not null and ate < $2::date) as extinta from unidade where id = $1', [d.unidadeId, hoje()])).rows[0];
+    if (!unidade) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+    if (unidade.extinta) return c.json({ erro: 'Esta unidade não existe mais.' }, 400);
+    const usuarioId = c.get('usuarioId');
+    const id = await comUsuario(dep.banco, usuarioId, async (tx) => {
+      const nova = (
+        await tx.query<{ id: string }>('insert into enquete (titulo, unidade_id, abre_em, fecha_em, de_teste, criada_por) values ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) returning id', [d.titulo, d.unidadeId, d.abreEm, d.fechaEm, d.deTeste, usuarioId])
+      ).rows[0]!.id;
+      for (const [i, k] of d.categorias.entries()) await tx.query('insert into enquete_categoria (enquete_id, nome, ordem, jornada, arte) values ($1, $2, $3, $4, $5)', [nova, k.nome, i + 1, k.jornada, k.arte]);
+      return nova;
+    });
+    return c.json({ id }, 201);
+  });
+
+  // não há rota de apagar: enquete com voto não se apaga
+  r.patch('/enquetes/:id/prazo', async (c) => {
+    const recusa = await soAdmin(c);
+    if (recusa) return recusa;
+    const id = c.req.param('id');
+    const enquete = UUID.test(id) ? await enquetePorId(dep.banco, id) : null;
+    if (!enquete) return c.json({ erro: NAO_ACHADA }, 404);
+    if (agora() >= enquete.fechaEm) return c.json({ erro: TERMINOU }, 409);
+    const corpo = await lerCorpo(c, MudarPrazo);
+    if (!corpo.ok) return corpo.resposta;
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('update enquete set abre_em = $2::timestamptz, fecha_em = $3::timestamptz where id = $1', [id, corpo.dados.abreEm, corpo.dados.fechaEm]));
+    return c.json((await listaDoCadastro(dep.banco, hoje(), id))[0]);
+  });
+
+  r.get('/enquetes/minha', async (c) => c.json(await minhaEnquete(dep.banco, c.get('usuarioId'), agora(), hoje())));
+
+  r.get('/enquetes/:id/candidatos', async (c) => {
+    const acesso = await comoVotante(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    if (!aberta(acesso.enquete, acesso.quando)) return c.json({ erro: FECHADA }, 409);
+    const das = await listas(acesso.enquete, acesso.militarId, acesso.dia);
+    const quem = await pessoas(dep.banco, das.flatMap((x) => x.ids), acesso.dia);
+    const porNome = (a: PessoaDaEnquete, b: PessoaDaEnquete) => a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt') || a.lotacao.localeCompare(b.lotacao, 'pt');
+    const resposta: CandidatosDaEnquete = das.map((x) => ({ categoriaId: x.categoriaId, candidatos: x.ids.map((id) => quem.get(id)!).sort(porNome), foraDaLista: x.foraDaLista }));
+    return c.json(resposta);
+  });
+
+  r.post('/enquetes/:id/voto', async (c) => {
+    const acesso = await comoVotante(c, c.req.param('id'));
+    if ('resposta' in acesso) return acesso.resposta;
+    const { enquete, militarId, dia, quando } = acesso;
+    if (!aberta(enquete, quando)) return c.json({ erro: FECHADA }, 409);
+    const corpo = await lerCorpo(c, NovoVoto);
+    if (!corpo.ok) return corpo.resposta;
+    if ((await dep.banco.query('select 1 from enquete_voto where enquete_id = $1 and votante_id = $2', [enquete.id, militarId])).rows.length) return c.json({ erro: JA_VOTOU }, 409);
+    const das = await listas(enquete, militarId, dia);
+    // uma escolha, e só uma, em cada categoria que tem alguém para escolher
+    const pedidas = das.filter((x) => x.ids.length);
+    const { votos } = corpo.dados;
+    if (votos.length !== pedidas.length || !pedidas.every((x) => votos.some((v) => v.categoriaId === x.categoriaId))) return c.json({ erro: EM_CADA }, 400);
+    if (!votos.every((v) => pedidas.find((x) => x.categoriaId === v.categoriaId)!.ids.includes(v.votadoId))) return c.json({ erro: NAO_PODE }, 400);
+    try {
+      await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        for (const v of votos) {
+          await tx.query('insert into enquete_voto (enquete_id, categoria_id, votante_id, votado_id, votado_em) values ($1, $2, $3, $4, $5::timestamptz)', [enquete.id, v.categoriaId, militarId, v.votadoId, quando.toISOString()]);
+        }
+      });
+    } catch (e) {
+      // o voto no outro aparelho chegou primeiro: a regra de unicidade do banco decide
+      if ((e as { code?: string }).code === '23505') return c.json({ erro: JA_VOTOU }, 409);
+      throw e;
+    }
+    return c.json(await minhaEnquete(dep.banco, c.get('usuarioId'), quando, dia), 201);
+  });
+
+  return r;
+}

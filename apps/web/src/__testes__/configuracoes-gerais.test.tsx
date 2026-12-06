@@ -94,7 +94,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('o administrador vê também Quem vê o quê, e edita os catálogos', async () => {
     api(ADMIN);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê']);
+    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
     await userEvent.click(screen.getByRole('tab', { name: 'Postos e graduações' }));
     expect(await screen.findByRole('button', { name: 'Corrigir SD' })).toBeInTheDocument();
   });
@@ -109,7 +109,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect(menu.className).toMatch(/\bhidden\b/);
     const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
     expect(lista.parentElement!.className).toMatch(/md:hidden/);
-    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê']);
+    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
     await userEvent.selectOptions(lista, 'funcoes');
     expect(await screen.findByText('Chefe de seção')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Funções do militar' })).toHaveAttribute('aria-selected', 'true');

@@ -17,15 +17,12 @@ import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { PainelComMenu } from '@/componentes/PainelComMenu';
 import { TabsContent } from '@/componentes/ui/tabs';
-import { ABAS_DA_ESCALA, type AbaDaEscala } from '@/lib/configuracoes';
+import { ABAS_DA_ESCALA, ABAS_GERAIS as ABAS, secoesDasConfiguracoes, type AbaDaEscala, type AbaGeral as Aba } from '@/lib/configuracoes';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 
-const ABAS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'tipos', 'travas', 'quem-ve-o-que'] as const;
 /** As seções que saíram daqui para o módulo Estrutura: o endereço antigo leva a elas. */
 const DA_ESTRUTURA = { estrutura: 'arvore', 'tipos-de-unidade': 'tipos-de-unidade' } as const;
-type Aba = (typeof ABAS)[number];
-
 export const Route = createFileRoute('/_app/configuracoes')({
   // as abas da escala só passam pela validação para o beforeLoad levar o endereço antigo (/configuracoes?aba=regras…) ao lugar novo
   // as abas da escala e as da estrutura só passam pela validação para o beforeLoad levar o endereço antigo (/configuracoes?aba=regras…) ao lugar novo
@@ -35,6 +32,7 @@ export const Route = createFileRoute('/_app/configuracoes')({
     if (daEscala) throw redirect({ to: '/configuracoes-da-escala', search: { aba: daEscala }, replace: true });
     const daEstrutura = search.aba && search.aba in DA_ESTRUTURA ? DA_ESTRUTURA[search.aba as keyof typeof DA_ESTRUTURA] : undefined;
     if (daEstrutura) throw redirect({ to: '/estrutura', search: { aba: daEstrutura }, replace: true });
+    if (search.aba === 'enquetes') throw redirect({ to: '/destaques/enquetes', replace: true });
   },
   component: Configuracoes,
 });
@@ -49,22 +47,14 @@ function Configuracoes() {
   const admin = ehAdministrador(eu);
   const comNivel = !ehMilitarComum(eu);
   // as seções que esta pessoa vê; o endereço de uma que ela não vê abre as preferências
-  const secoes: { valor: Aba; nome: string }[] = [
-    { valor: 'preferencias', nome: 'Minhas preferências' },
-    ...(comNivel ? [
-      { valor: 'postos' as const, nome: 'Postos e graduações' }, { valor: 'funcoes' as const, nome: 'Funções do militar' },
-      { valor: 'situacoes' as const, nome: 'Situações do militar' }, { valor: 'tipos' as const, nome: 'Tipos de afastamento' },
-      { valor: 'travas' as const, nome: 'Travas' },
-    ] : []),
-    ...(admin ? [{ valor: 'quem-ve-o-que' as const, nome: 'Quem vê o quê' }] : []),
-  ];
+  const secoes = secoesDasConfiguracoes(eu);
   const pedida = Route.useSearch().aba;
   const aba: Aba = secoes.find((x) => x.valor === pedida)?.valor ?? 'preferencias';
   const navigate = Route.useNavigate();
 
   return (
     <Moldura titulo="Configurações">
-      <PainelComMenu secoes={secoes} valor={aba} rotulo="Seção das configurações" aoEscolher={(v) => void navigate({ search: { aba: ABAS.find((a) => a === v) }, replace: true })}>
+      <PainelComMenu secoes={secoes} valor={aba} rotulo="Seção das configurações" aoEscolher={(v) => void (v === 'enquetes' ? navigate({ to: '/destaques/enquetes' }) : navigate({ search: { aba: ABAS.find((a) => a === v) }, replace: true }))}>
         <TabsContent value="preferencias">
           <AnimacaoDeEntrada />
         </TabsContent>

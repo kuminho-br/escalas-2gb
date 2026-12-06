@@ -187,6 +187,8 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'minha-ficha') return porId('minha-ficha');
   // a Consulta de militares (e a ficha de consulta) é uma tela do Pecúlio; o endereço antigo continua valendo
   if (primeiro === 'consulta') return porId('peculio');
+  // o cadastro das enquetes (6.122) é uma seção das configurações; a votação e o acompanhamento não são de módulo nenhum
+  if (primeiro === 'destaques') return (caminho.split('/')[2] ?? '').toLowerCase() === 'enquetes' ? porId('configuracoes') : null;
   if (primeiro === 'estrutura') return porId('estrutura');
   if (primeiro === 'instrucoes') return porId('instrucoes');
   if (primeiro === 'quiz') return porId('quiz');

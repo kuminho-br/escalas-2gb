@@ -15,6 +15,9 @@ const FORA_DO_MENU: Record<string, string> = {
   guarnicoes: 'Guarnições',
   missoes: 'Missões que cadastrei',
   publicacoes: 'Publicações',
+  // a votação e o acompanhamento dos destaques (6.122); o cadastro tem o nome da seção
+  destaques: 'Destaques do 2º GB',
+  'destaques/enquetes': 'Enquetes',
   // os endereços antigos da consulta redirecionam para a pesquisa do Pecúlio Geral
   consulta: 'Pecúlio Digital',
 };
@@ -34,6 +37,6 @@ export function tituloDaAba(caminho: string): string {
   const daFicha = (primeiro === 'militares' && partes.length > 1) || (primeiro === 'peculio' && (partes[1] ?? '').toLowerCase() === 'militar');
   // o item do menu pelos dois primeiros trechos ('peculio/pesquisar') e, sem ele, pelo primeiro ('grade')
   const doMenu = DO_MENU.get(partes.slice(0, 2).join('/').toLowerCase()) ?? DO_MENU.get(primeiro);
-  const nome = daFicha ? 'Militar' : (FORA_DO_MENU[primeiro] ?? doMenu);
+  const nome = daFicha ? 'Militar' : (FORA_DO_MENU[partes.slice(0, 2).join('/').toLowerCase()] ?? FORA_DO_MENU[primeiro] ?? doMenu);
   return nome ? `${nome} · ${NOME_DO_SISTEMA}` : NOME_DO_SISTEMA;
 }

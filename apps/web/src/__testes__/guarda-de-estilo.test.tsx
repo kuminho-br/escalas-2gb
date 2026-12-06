@@ -9,6 +9,8 @@ const EXCECOES: Record<string, string> = {
   'estilo.css': 'onde os tokens nascem',
   'lib/cores.ts': 'a paleta e o contraste das cores do serviço, que vêm do cadastro',
   'lib/transicao-login/cena.ts': 'a animação do login desenha num canvas, com as cores da cena',
+  'estilo-enquete.css': 'o CSS do mockup da enquete (6.122), portado na íntegra, com as cores dele',
+  'componentes/enquete/fogo.ts': 'o fogo da carta da enquete desenha num canvas, com as tintas do mockup',
   'componentes/oficiais/CalendarioDosOficiais.tsx': 'a cor padrão do serviço, quando o cadastro não traz a cor',
   // as telas das áreas N3 a N5 ainda têm medidas à mão (letra do menu em 11,5 px, a grade com tamanhos próprios): saem na entrega de cada área
   'componentes/Trilho.tsx': 'o menu (N3): letra do menu de 84 px',

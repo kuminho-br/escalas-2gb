@@ -31,6 +31,7 @@ import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { removerServicosDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
+import { temVotoDeVerdade } from '../enquete/quem.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
 import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
 import { cancelarPeriodo, editarPeriodo, periodosQueQuemPedePodeMexer } from './mudanca-do-rastreio.ts';
@@ -602,6 +603,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (corpo.dados.matricula.trim() !== m.matricula) return c.json({ erro: 'Digite a matrícula para confirmar.', campos: { matricula: 'Digite a matrícula para confirmar.' } }, 400);
     const meu = (await dep.banco.query<{ militar_id: string | null }>('select militar_id from usuario where id = $1', [c.get('usuarioId')])).rows[0]?.militar_id;
     if (meu === id) return c.json({ erro: 'Você não pode apagar o seu próprio cadastro.' }, 409);
+    // 6.122: o voto da enquete não se apaga
+    if (await temVotoDeVerdade(dep.banco, id)) return c.json({ erro: 'Este militar tem voto na enquete dos destaques e não pode ser apagado.' }, 409);
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarMilitar(tx, id));
     } catch (e) {
