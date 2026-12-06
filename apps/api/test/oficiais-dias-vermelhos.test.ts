@@ -13,9 +13,9 @@ const ids: Record<string, string> = {};
 let rodada: RodadaDeTeste;
 let seq = 0;
 
-async function oficial(nome: string, antiguidade: number, voluntarioJes = false) {
+async function oficial(nome: string, antiguidade: number, voluntarioPjes = false) {
   seq++;
-  const id = await inserir(api.banco, 'militar', { matricula: `1006${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto.CAP, nome_guerra: nome.toUpperCase(), antiguidade, voluntario_jes: voluntarioJes });
+  const id = await inserir(api.banco, 'militar', { matricula: `1006${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: posto.CAP, nome_guerra: nome.toUpperCase(), antiguidade, voluntario_pjes: voluntarioPjes });
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.gb, jornada: 'pronto', desde: '2026-12-01', quadro_id: quadro.QOC });
   ids[nome] = id;
 }

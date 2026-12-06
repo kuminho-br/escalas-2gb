@@ -9,7 +9,7 @@ let api: ApiDeTeste;
 let raiz: string;
 const CAB = [
   'MATRÍCULA', 'POSTO/GRAD', 'NOME COMPLETO', 'NOME DE GUERRA', 'ANTIGUIDADE', 'SEXO', 'NASCIMENTO', 'TELEFONE', 'E-MAIL', 'COMPORTAMENTO', 'BOLETIM DO COMPORTAMENTO',
-  'CPF', 'CEP', 'LOGRADOURO', 'NÚMERO', 'COMPLEMENTO', 'BAIRRO', 'CIDADE', 'UF', 'LOTAÇÃO', 'QUADRO', 'SITUAÇÃO', 'JORNADA', 'EQUIPE', 'MOTORISTA', 'CNH', 'VOLUNTÁRIO JES',
+  'CPF', 'CEP', 'LOGRADOURO', 'NÚMERO', 'COMPLEMENTO', 'BAIRRO', 'CIDADE', 'UF', 'LOTAÇÃO', 'QUADRO', 'SITUAÇÃO', 'JORNADA', 'EQUIPE', 'MOTORISTA', 'CNH', 'VOLUNTÁRIO PJES',
   'FUNÇÃO', 'ABONO DE PERMANÊNCIA',
 ];
 type Linha = Record<string, string | number>;
@@ -63,7 +63,7 @@ describe('o gestor da raiz também importa, e a ficha segue a mesma regra', () =
   it('o administrador cadastra militar pela ficha na raiz (CBMPE)', async () => {
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const r = await api.pedir('admin', 'POST', `/api/unidades/${raiz}/militares`, {
-      matricula: '101005-5', postoGradId: posto, nomeGuerra: 'FICHA', nomeCompleto: 'Ficha de Teste', antiguidade: 4001, motorista: false, cnh: [], voluntarioJes: false,
+      matricula: '101005-5', postoGradId: posto, nomeGuerra: 'FICHA', nomeCompleto: 'Ficha de Teste', antiguidade: 4001, motorista: false, cnh: [], voluntarioPjes: false,
       lotacao: { equipeId: null, jornada: 'adm', desde: '2026-12-01' },
     });
     expect(r.status, await r.clone().text()).toBe(201);

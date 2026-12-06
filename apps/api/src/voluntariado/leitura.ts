@@ -1,11 +1,13 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
 import { hojeRecife } from '../datas.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
-import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
+import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { coletaAberta, mensagemColetaFechada, mensagemSoAPartirDe } from './coleta.ts';
+import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
@@ -39,9 +41,9 @@ export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string 
 export async function lotadosNoMes(c: Consulta, unidadeId: string, mes: string, somente?: string): Promise<LotadoNoCiclo[]> {
   const inicio = mesParaData(mes);
   const { rows } = await c.query<{
-    id: string; matricula: string; nome_guerra: string; voluntario_jes: boolean; posto: string; jornada: 'pronto' | 'adm'; equipe: string | null; tipo: string | null; posicao_ciclo: number | null; trecho: number; desde: string;
+    id: string; matricula: string; nome_guerra: string; voluntario_pjes: boolean; posto: string; jornada: 'pronto' | 'adm'; equipe: string | null; tipo: string | null; posicao_ciclo: number | null; trecho: number; desde: string;
   }>(
-    `select m.id, m.matricula, m.nome_guerra, m.voluntario_jes, p.sigla as posto, l.jornada, e.nome as equipe, e.tipo, e.posicao_ciclo, to_char(l.desde, 'YYYY-MM-DD') as desde,
+    `select m.id, m.matricula, m.nome_guerra, m.voluntario_pjes, p.sigla as posto, l.jornada, e.nome as equipe, e.tipo, e.posicao_ciclo, to_char(l.desde, 'YYYY-MM-DD') as desde,
             (least(coalesce(l.ate, date '9999-12-31'), ($1::date + interval '1 month' - interval '1 day')::date) - greatest(l.desde, $1::date) + 1)::int as trecho
        from militar m join posto_grad p on p.id = m.posto_grad_id
        join rastreio l on l.militar_id = m.id and l.unidade_id = $2
@@ -56,7 +58,7 @@ export async function lotadosNoMes(c: Consulta, unidadeId: string, mes: string, 
     if (!atual || r.trecho > atual.trecho || (r.trecho === atual.trecho && r.desde > atual.desde)) melhor.set(r.id, r);
   }
   return [...melhor.values()]
-    .map((r): LotadoNoCiclo => ({ militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, equipe: r.equipe, jornada: r.jornada, voluntarioJes: r.voluntario_jes, rotuloDoCiclo: r.tipo === 'pronto' && r.posicao_ciclo !== null ? rotuloDoCiclo(r.posicao_ciclo) : null }))
+    .map((r): LotadoNoCiclo => ({ militarId: r.id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, equipe: r.equipe, jornada: r.jornada, voluntarioPjes: r.voluntario_pjes, rotuloDoCiclo: r.tipo === 'pronto' && r.posicao_ciclo !== null ? rotuloDoCiclo(r.posicao_ciclo) : null }))
     .sort((a, b) => a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt-BR') || a.matricula.localeCompare(b.matricula));
 }
 
@@ -134,7 +136,12 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   const anterior = mesAnterior(mes);
   // o ciclo de outro tamanho que o do mês anterior não se descobre pela votação (6.98.1); a equipe fora do ciclo do mês também não tem folga conhecida
   const tamanho = await tamanhoDoCiclo(c, unidadeId, mes);
-  if (tamanho !== (await tamanhoDoCiclo(c, unidadeId, anterior)) || !cicloDe(tamanho).includes(grupo)) return null;
+  if (!cicloDe(tamanho).includes(grupo)) return null;
+  const folgas = (dia1: string) => diasDoMes(mes).filter((_, i) => equipeDoDia(dia1, i, tamanho) !== grupo);
+  // 6.111: com a âncora do ciclo, a equipe do dia 1 vem dela, como na pré-escala
+  const ancora = await ancoraQueVale(c, unidadeId, mes);
+  if (ancora && 'posicao' in ancora) return folgas(rotuloDoCiclo(equipeNoDia(ancora, mesParaData(mes), tamanho)));
+  if (tamanho !== (await tamanhoDoCiclo(c, unidadeId, anterior))) return null;
   // a equipe de cada militar no mês anterior e o Pronto turno A que ele cumpriu (o motor vota pelos últimos dias)
   const militares = (await lotadosNoMes(c, unidadeId, anterior)).map((m): Militar => ({ mat: m.militarId, jornada: m.jornada, equipe: m.rotuloDoCiclo ?? '' }));
   const { rows } = await c.query<{ mat: string; dia: string; servico: string; turno: string }>(
@@ -144,8 +151,7 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
     [unidadeId, PRE_ESCALA.SERVICO, mesParaData(anterior)],
   );
   const { equipe } = detectarEquipeInicial(rows, militares, { mes, tamanho });
-  if (!equipe) return null;
-  return diasDoMes(mes).filter((_, i) => equipeDoDia(equipe, i, tamanho) !== grupo);
+  return equipe ? folgas(equipe) : null;
 }
 
 export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, militarId: string, mes: string): Promise<VoluntariadoDoMilitar> {
@@ -203,8 +209,8 @@ export async function coletasAbertasDoMilitar(c: Consulta, militarId: string, aP
 export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, mesAtual: string): Promise<MeuVoluntariado> {
   const passado = mes < mesAtual;
   const aberta = !passado && (await coletaAberta(c, unidadeId, mes));
-  const { rows } = await c.query<{ sigla: string; voluntario_jes: boolean }>(
-    'select u.sigla, m.voluntario_jes from unidade u, militar m where u.id = $1 and m.id = $2',
+  const { rows } = await c.query<{ sigla: string; voluntario_pjes: boolean }>(
+    'select u.sigla, m.voluntario_pjes from unidade u, militar m where u.id = $1 and m.id = $2',
     [unidadeId, militarId],
   );
   return {
@@ -212,7 +218,8 @@ export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId:
     coletaAberta: aberta,
     podeMarcar: aberta,
     motivo: aberta ? null : passado ? mensagemSoAPartirDe(mesAtual) : mensagemColetaFechada(mes),
-    voluntarioJes: rows[0]?.voluntario_jes ?? false,
-    unidadeSigla: rows[0]?.sigla ?? '',
+    voluntarioPjes: rows[0]?.voluntario_pjes ?? false,
+    // a seção do militar no mês pelo rótulo da 6.92 (a sigla só, se a unidade não vier do cadastro)
+    lotacao: (await rotuloDaLotacao(c, [unidadeId], hojeRecife())).get(unidadeId) ?? rows[0]?.sigla ?? '',
   };
 }

@@ -100,3 +100,15 @@ describe('a Grade traz os afastamentos de cada linha', () => {
     expect(linhas(await ler(), 'MESTODO')[0]!.afastamentos[0]!.tipo).toBe('Licença especial');
   });
 });
+
+// 6.107: o dia que já passou não perde o serviço pelo afastamento lançado depois: ele fica, com o contorno de choque
+describe('o serviço num dia de afastamento leva o contorno de choque (6.107)', () => {
+  it('o dia com serviço dentro do afastamento entra nos choques da linha; fora dele, não', async () => {
+    const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'ordinario', cor: '#555555', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio: '18:00', fim: '23:00' });
+    for (const data of ['2026-12-02', '2026-12-10']) await inserir(api.banco, 'alocacao', { militar_id: militar.CRUZA, escala_id: null, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data, origem: 'manual' });
+    const l = linhas(await ler(), 'CRUZA')[0]!;
+    expect(l.choques).toEqual(['2026-12-02']);
+    expect(l.paresDeChoque).toEqual([]);
+  });
+});

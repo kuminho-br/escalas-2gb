@@ -84,7 +84,7 @@ beforeAll(async () => {
   const criar = async (nome: string, extra: { cnh?: string[]; jes?: boolean; unidade?: string; foraDoQuadro?: boolean } = {}) => {
     seq++;
     const id = await inserir(api.banco, 'militar', {
-      matricula: `10${String(1400 + seq).padStart(4, "0")}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
+      matricula: `10${String(1400 + seq).padStart(4, "0")}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_pjes: extra.jes ?? false,
     });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: extra.unidade ?? api.ids.secao, equipe_id: extra.unidade ? null : alfa, jornada: 'pronto', desde: '2026-11-01' });

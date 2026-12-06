@@ -57,5 +57,7 @@ describe('o "Escolher militar" com o efetivo do alcance', () => {
     const dialogo = await abrirVaga();
     await userEvent.click(within(dialogo).getByRole('tab', { name: /^Em choque/ }));
     expect(within(dialogo).getByText('BRAVO').closest('li')).toHaveTextContent('DA');
+    // 6.112: na placa do choque, a unidade tem a linha dela
+    expect([...document.querySelectorAll('[data-placa] [data-linha]')].some((l) => l.textContent === 'DA' && l.classList.contains('basis-full'))).toBe(true);
   });
 });

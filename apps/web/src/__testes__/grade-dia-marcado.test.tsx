@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
 
-// 6.89, Task 5: clicar no dia (no cabeçalho) marca a coluna inteira e o cabeçalho, com o mesmo tom da coluna da célula escolhida; um dia por vez; só marca. Dezembro e janeiro de 2026/27 (dados fictícios).
+// 6.89, Task 5: clicar no dia (no cabeçalho) marca a coluna inteira e o cabeçalho, com o mesmo tom da coluna da célula escolhida; um dia por vez (o resumo que abre junto é da 6.110). Dezembro e janeiro de 2026/27 (dados fictícios).
 fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
 
 const dia = (mes: string, n: number) => `${mes}-${String(n).padStart(2, '0')}`;
@@ -13,7 +13,7 @@ const diasDe = (mes: string) => Array.from({ length: 31 }, (_, i) => ({ data: di
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const bloco = (mes: string): BlocoDaGrade => ({ alocacaoId: `a-${mes}`, servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' });
 const linha = (mes: string, nomeGuerra: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
 const gradeDe = (mes: string): GradeDoMes => ({ mes, dias: diasDe(mes), grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [linha(mes, 'CABO', { [dia(mes, 2)]: [bloco(mes)] }), linha(mes, 'SD1')] }] });
 
@@ -60,17 +60,26 @@ describe('clicar no dia marca a coluna (6.89)', () => {
     expect(screen.getByRole('button', { name: 'Marcar o dia 9' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('não abre o painel e convive com a célula escolhida', async () => {
+  // 6.110: o resumo do dia abre junto da marca; clicar numa célula é clicar fora dele, e a marca sai
+  it('não abre o painel do dia; escolher uma célula fecha o resumo e tira a marca', async () => {
     api();
     abrir('/grade?mes=2026-12');
     await userEvent.click(await botaoDoDia(5));
     expect(screen.queryByRole('complementary')).toBeNull();
-    // escolher uma célula de outro dia: o painel abre, a linha dela fica marcada e a coluna do dia 5 continua marcada
     await userEvent.click(within(screen.getByRole('rowheader', { name: /CABO/ }).closest('tr')!).getByRole('button', { name: /dia 2:/ }));
     await waitFor(() => expect(document.querySelector('[data-linha-marcada]')).not.toBeNull());
-    const dias = new Set(marcadas().map((c) => c.getAttribute('data-coluna')));
-    expect(dias).toEqual(new Set(['2026-12-05', '2026-12-02']));
-    expect(screen.getByRole('button', { name: 'Marcar o dia 5' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(new Set(marcadas().map((c) => c.getAttribute('data-coluna')))).toEqual(new Set(['2026-12-02']));
+    expect(screen.getByRole('button', { name: 'Marcar o dia 5' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('com a célula escolhida, marcar um dia mantém as duas colunas marcadas', async () => {
+    api();
+    abrir('/grade?mes=2026-12');
+    await botaoDoDia(5);
+    await userEvent.click(within(screen.getByRole('rowheader', { name: /CABO/ }).closest('tr')!).getByRole('button', { name: /dia 2:/ }));
+    await userEvent.click(await botaoDoDia(5));
+    expect(new Set(marcadas().map((c) => c.getAttribute('data-coluna')))).toEqual(new Set(['2026-12-05', '2026-12-02']));
   });
 
   it('trocar de mês tira a marca', async () => {

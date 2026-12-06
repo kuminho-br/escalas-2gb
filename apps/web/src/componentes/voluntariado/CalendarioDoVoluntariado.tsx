@@ -34,9 +34,10 @@ export function CalendarioDoVoluntariado({
   soLeitura = false,
   proprio = false,
   avisoDoCabecalho,
+  naFicha = false,
 }: {
   /** quem se marca; na tela do próprio militar só o nome e o posto importam */
-  militar: Pick<MilitarDoVoluntariado, 'posto' | 'nomeGuerra' | 'equipe' | 'jornada' | 'voluntarioJes'>;
+  militar: Pick<MilitarDoVoluntariado, 'posto' | 'nomeGuerra' | 'equipe' | 'jornada' | 'voluntarioPjes'>;
   mes: string;
   dados: VoluntariadoDoMilitar;
   /** grava e segue; `soltarPendencia` tira o aviso de alteração pendente antes de navegar */
@@ -52,8 +53,10 @@ export function CalendarioDoVoluntariado({
   soLeitura?: boolean;
   /** O militar marcando o próprio mês (Meu voluntariado): o botão é só "Salvar" (não há "próximo militar"), e o cabeçalho diz o que a tela pede. */
   proprio?: boolean;
-  /** O texto sob o nome, no lugar do da equipe (Meu voluntariado diz a unidade e o aviso do voluntário JES). */
+  /** O texto sob o nome, no lugar do da equipe (Meu voluntariado diz a unidade e o aviso do voluntário PJES). */
   avisoDoCabecalho?: ReactNode;
+  /** Dentro da ficha do militar (6.115): sem o cabeçalho com o nome dele nem a moldura de cartão, que a seção da ficha já tem. */
+  naFicha?: boolean;
 }) {
   const blocos = dados.blocos.map((b) => ({ inicio: minutosDe(b.inicio), fim: minutosDe(b.fim) === 0 ? 1440 : minutosDe(b.fim) }));
   // o mês em duas camadas: os blocos inteiros (os cliques) e os outros horários (o painel do dia); `efetivas` é o mês inteiro, o que se vê e o que se envia
@@ -126,19 +129,21 @@ export function CalendarioDoVoluntariado({
   const anterior = somarMeses(mes, -1);
   const brancos = diaDaSemana(dias[0]!);
   const equipe = militar.jornada === 'adm' ? 'ADM.' : militar.equipe ? `Equipe ${militar.equipe}.` : 'Sem equipe.';
-  const aviso = militar.voluntarioJes ? '' : ' Não é voluntário JES: os horários valem só para diárias.';
+  const aviso = militar.voluntarioPjes ? '' : ' Não é voluntário PJES: os horários valem só para diárias.';
   const cortes = cortesDosBlocos(blocos);
   const rotuloDoBloco = (dia: number, b: Faixa) => `Dia ${dia}, ${hh(b.inicio)} às ${hh(b.fim === 1440 ? 1440 : b.fim)}`;
   // celular: um dia por linha, só toque (o arrasto não vale: deslizar o dedo rola a página)
   const celular = useEhCelular();
 
   return (
-    <section className="grid content-start gap-4 rounded-xl border border-linha bg-superficie p-4">
+    <section className={cn('grid content-start gap-4', !naFicha && 'rounded-xl border border-linha bg-superficie p-4')}>
+      {!naFicha && (
       <header className="grid gap-1">
         <h2 className="font-cond text-2xl leading-tight font-semibold">{`${militar.posto} ${militar.nomeGuerra}`}</h2>
         <p className="text-sm text-apagado">{avisoDoCabecalho ?? `${equipe}${aviso}`}</p>
         {!soLeitura && <button type="button" onClick={() => aoAbrirGuia?.()} className="justify-self-start rounded text-sm text-vinho underline underline-offset-2">Como marcar</button>}
       </header>
+      )}
 
       {guiaAberto && !soLeitura && <GuiaComoMarcar blocos={blocos} celular={celular} aoFechar={() => aoFecharGuia?.()} />}
 

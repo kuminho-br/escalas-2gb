@@ -12,7 +12,8 @@ export function modulosQueCasam(eu: Eu, texto: string, agora: Date): ModuloNaBus
   if (!texto.trim()) return [];
   return cartasDaInicial(eu, emLaboratorio())
     .flatMap(({ modulo }): ModuloNaBusca[] => {
-      if (modulo === 'laboratorio') return [];
+      // a enquete dos destaques (6.122) só entra no mosaico, pelo estado dela: a busca não a pede
+      if (modulo === 'laboratorio' || modulo === 'enquete') return [];
       if (modulo === 'retornos') return [{ id: 'retornos', nome: 'Retornos do Laboratório', situacao: 'O que acharam das ferramentas em teste.', para: '/laboratorio/retornos' }];
       const para = modulo.rotaDe?.(eu) ?? modulo.rota;
       return para ? [{ id: modulo.id, nome: modulo.nome, situacao: modulo.situacao(eu, agora), para }] : [];

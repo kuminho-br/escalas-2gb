@@ -43,14 +43,14 @@ const GRADE: GradeDoMes = {
   grupos: [{
     chave: 'eq-alfa', nome: 'Alfa',
     linhas: [{
-      militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+      militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
       dias: { [dia(10)]: [{ alocacaoId: 'a1', servico: { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00' }] },
     }],
   }],
 };
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: true },
+  militar: { militarId: 'm-cabo', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: true },
   data: dia(10), afastamento: null, disponibilidade: [], choques: [],
   servicos: [{ alocacaoId: 'a1', escalaId: 'e1', servico: { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', escala: 'Ordinário', guarnicao: 'ABT', funcao: 'Motorista', acumulaCom: [] }],
   opcoes: [],
@@ -84,9 +84,9 @@ const EFETIVO: EfetivoDoDia = {
     guarnicaoId: 'g1', nome: 'ABT', viatura: null, ordem: 1, ativada: false, horarios: [{ inicio: '08:00', fim: '20:00' }], faltas: [{ funcao: 'Motorista', faltam: 1, inicio: '08:00', fim: '20:00' }], alocados: 1,
     funcoes: [{ funcaoId: 'f1', funcao: 'Motorista', minimo: 2, cnhExigida: 'D', linhas: [[trecho(480, 1200, true)], [trecho(480, 1200, false)]] }],
   }],
-  desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semFuncao: [],
+  desativadas: [{ guarnicaoId: 'g9', nome: 'Antiga', viatura: null }], cotas: [], semEscala: [], semFuncao: [],
 };
-const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
+const MILITARES: MilitarDoVoluntariado[] = [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABRAL', matricula: '100021-1', equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 12, dias: 1, peloMilitar: false, correcoes: 0 }];
 const MES_DO_VOLUNTARIADO = (() => {
   const d = new Date();
   const proximo = new Date(d.getFullYear(), d.getMonth() + 1, 1);
@@ -213,9 +213,10 @@ describe('as cinco telas numa unidade só de consulta', () => {
     // a vaga que falta (obrigatória) e a opcional: as duas são só um aviso
     expect(within(secao).getAllByText('Vaga livre')).toHaveLength(1);
     expect(within(secao).getByText('Vaga opcional')).toBeInTheDocument();
-    // o resto da tela continua: o filtro das guarnições completas e quem foi removido
+    // o resto da tela continua: o filtro das guarnições completas e quem foi removido (6.125: no "N removidos" do cabeçalho do turno, a lista só com os nomes)
     expect(screen.getByRole('button', { name: 'Ocultar guarnições completas' })).toBeInTheDocument();
-    expect(within(secao).getByText('REMOVIDO')).toBeInTheDocument();
+    await userEvent.click(within(secao).getByRole('button', { name: '1 removido' }));
+    expect(within(await screen.findByRole('dialog', { name: /^Removidos das/ })).getByText('REMOVIDO')).toBeInTheDocument();
     semBotaoDeAlterar();
   });
 

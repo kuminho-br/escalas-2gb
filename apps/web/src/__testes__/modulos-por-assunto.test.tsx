@@ -53,13 +53,13 @@ describe('os módulos pelo assunto', () => {
     expect(ve('peculio', 'Aniversários', comAssuntos([A('u-1sb', 'peculio')], { papeis }))).toBe(true);
     // com nível de acesso, mas sem o assunto: a lista da unidade não aparece (a Consulta continua)
     expect(ve('peculio', 'Pecúlio da unidade', comAssuntos([A('u-1sb', 'escalas')], { papeis }))).toBe(false);
-    expect(ve('peculio', 'Pecúlio Digital', comAssuntos([], { papeis }))).toBe(true);
+    expect(ve('peculio', 'Pecúlio Geral', comAssuntos([], { papeis }))).toBe(true);
   });
 
   it('sem nível de acesso, os módulos de todos continuam: Minha ficha, Visualização e Consulta', () => {
     const comum = comAssuntos([], { papeis: [] });
-    expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'minha-ficha', 'peculio', 'peculio-digital', 'visualizacao']);
-    expect(ve('peculio', 'Pecúlio Digital', comum)).toBe(true);
+    expect(MODULOS.filter((m) => m.ve(comum)).map((m) => m.id).sort()).toEqual(['configuracoes', 'instrucoes', 'meu-voluntariado', 'minha-ficha', 'peculio', 'quiz', 'visualizacao']);
+    expect(ve('peculio', 'Pecúlio Geral', comum)).toBe(true);
     expect(ve('peculio', 'Pecúlio da unidade', comum)).toBe(false);
     // gerir as escalas é da linha: a Confecção abre pelo nível de acesso, qualquer que seja o assunto (o assunto Escalas entra na 6.95)
     expect(MODULOS.find((m) => m.id === 'escalas')!.ve(comAssuntos([A('u-1sb', 'peculio')]))).toBe(true);

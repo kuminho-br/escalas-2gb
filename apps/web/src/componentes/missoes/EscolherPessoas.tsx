@@ -42,7 +42,7 @@ export function EscolherPessoas({ multipla, valor, aoMudar, erro }: { multipla: 
             outras.map((p) => (
               <button key={p.militarId} type="button" onClick={() => escolher(p)} className="flex min-h-[var(--altura-controle)] items-center justify-between gap-2 px-3 text-left text-corpo -outline-offset-2 hover:bg-passa">
                 <span className="font-medium">{nome(p)}</span>
-                <span className="text-apoio text-apagado">{p.unidadeSigla}</span>
+                <span className="text-apoio text-apagado">{p.lotacao}</span>
               </button>
             ))
           )}

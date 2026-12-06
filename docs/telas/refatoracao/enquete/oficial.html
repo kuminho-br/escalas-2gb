@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Enquete: o oficial que vota</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../inicio-v4/inicio-v4.css">
+<link rel="stylesheet" href="enquete.css">
+<link rel="stylesheet" href="oficial.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="t-base"></g>
+<symbol id="t-mais" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="t-busca" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="t-sino" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></symbol>
+<symbol id="t-ver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7 13.5h3M11 13.5h3M15 13.5h2M7 17h3M11 17h3"/></symbol>
+<symbol id="t-ficha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.6"/><path d="M5.5 17a3.6 3.6 0 0 1 7 0M14.5 9.5h4M14.5 13h4"/></symbol>
+<symbol id="t-instr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 0 4 21.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></symbol>
+<symbol id="t-grade" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+<symbol id="t-peculio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8"/></symbol>
+<symbol id="t-estrutura" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4M5.5 16.5v-2.5h13v2.5"/></symbol>
+<symbol id="t-config" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="t-lab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3M7.5 14.5h9"/></symbol>
+<symbol id="t-retornos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM7.5 8.5h9M7.5 12h6"/></symbol>
+<symbol id="t-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+<symbol id="t-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
+<symbol id="t-portal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="t-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="t-relogio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="t-anexo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></symbol>
+<symbol id="t-seta-e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="t-seta-d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="t-dinheiro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></symbol>
+<symbol id="t-jornal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h12v15a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zM17 8h3v11a2 2 0 0 1-2 2M8 8h5M8 12h6M8 16h6"/></symbol>
+<symbol id="t-tel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 4.2 2 2 0 0 1 3.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L7 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+<symbol id="t-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></symbol>
+<symbol id="t-mapa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="t-pasta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="t-escudo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/></symbol>
+<symbol id="t-cruz" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z"/></symbol>
+<symbol id="t-chama" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5c-4 0-7-2.8-7-6.8 0-3.2 2.2-5.4 3.6-7.6.4 1.8 1.4 3 2.6 3.6C11 7 12.4 4.4 15 2.5c-.2 3 1 4.8 2.4 6.6 1 1.4 1.6 3 1.6 5 0 4.2-3 7.4-7 7.4z"/></symbol>
+<symbol id="t-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8 8 0 0 1-11.8 7l-5.2 1.5 1.5-5A8 8 0 1 1 20.5 11.5z"/></symbol>
+<symbol id="t-enquete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14.5" r="5.5"/><path d="M12 12.2l.8 1.6 1.7.2-1.25 1.2.3 1.7L12 16.1l-1.55.8.3-1.7L9.5 14l1.7-.2zM8.6 10.2L6 3h4l2 5.2M15.4 10.2L18 3h-4l-2 5.2"/></symbol>
+</defs></svg>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a> <a class="voltar" href="index.html">Enquete dos destaques</a></p>
+  <h1>Enquete: o oficial que vota</h1>
+  <p>Com "Os oficiais (QOC e QOA) também votam" ligado, o oficial vota como o QBMG. Faltam duas coisas: perguntar a ele, no fim do voto, se quer ver a votação ou voltar à tela inicial; e dar a ele, na volta, a mesma animação das cartas que o QBMG tem.</p>
+  <p class="menor">Prancha 1, de 06/12/2026, item 145 do pool da VALIDAÇÃO (retorno da 6.123). Parte da área da enquete (6.122) e do código de hoje: a tela final (TelaDeVotar), o deslize (deslize.ts) e a carta (CartaDaEnquete). Militares e votos de exemplo.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#final">1. A tela final</a><a href="#inicio">2. A volta à tela inicial</a><a href="#quadros">Os quadros da animação</a><a href="#recomendo">Minha recomendação</a></nav>
+</header>
+
+<section class="bloco largo" id="final">
+  <div class="regra">
+    <h2>1. A tela final do voto</h2>
+    <p><b>Hoje</b> a tela final é a mesma para os dois: "Você ajudou a escolher os destaques do 2º GB", a participação da tropa, o voto registrado e um único caminho, "Voltar à tela inicial". O oficial que quer ver a votação precisa voltar e abrir a carta.</p>
+    <p><b>A. Perguntar</b> (recomendada pela VALIDAÇÃO e por mim): o oficial ganha dois caminhos. "Ver a votação" é o botão principal e abre o acompanhamento; "Voltar à tela inicial" fica ao lado, como hoje. O QBMG continua só com "Voltar à tela inicial", porque não vê a apuração.</p>
+    <p><b>B. Ir direto:</b> depois do grande final, a tela diz "Abrindo o acompanhamento da votação", um fio enche em 3 segundos e o acompanhamento abre sozinho. O oficial não escolhe; para ir à tela inicial, sai pelo menu.</p>
+    <div class="enq-controles">
+      <span class="rot">O oficial</span>
+      <label class="marcar"><input type="radio" name="oficial" value="A" checked><span>A. Perguntar</span></label>
+      <label class="marcar"><input type="radio" name="oficial" value="B"><span>B. Ir direto</span></label>
+    </div>
+  </div>
+  <div class="of-lado">
+    <figure><div data-final="qbmg"></div><figcaption><b>QBMG</b>, hoje e depois: continua igual.</figcaption></figure>
+    <figure><div data-final="oficial"></div><figcaption><b data-rotulo-oficial>Oficial</b></figcaption></figure>
+  </div>
+  <p class="of-rotulo">No celular, 390 px</p>
+  <div class="of-tres">
+    <figure><div data-final="qbmg"></div><figcaption><b>QBMG</b></figcaption></figure>
+    <figure><div data-final="A"></div><figcaption><b>Oficial, A</b>: os dois caminhos lado a lado; se não couberem, um embaixo do outro.</figcaption></figure>
+    <figure><div data-final="B"></div><figcaption><b>Oficial, B</b>: o fio enche e o acompanhamento abre.</figcaption></figure>
+  </div>
+  <p class="regra nota">Em A, "Voltar à tela inicial" leva à parte 2 desta página e roda a volta com a animação.</p>
+</section>
+
+<section class="bloco largo enq-casa" id="inicio">
+  <div class="regra">
+    <h2>2. A volta à tela inicial</h2>
+    <p><b>Hoje</b>, para o QBMG, a carta passa de "pendente" (grande, pegando fogo) para "votado" (pequena, com o brasão): as cartas deslizam do lugar antigo para o novo em 560 ms, e o brasão acende. Para o oficial, a carta passa de "pendente" direto para a carta larga "Acompanhe a votação", e a troca acontece sem animação: a tela simplesmente aparece arrumada de outro jeito.</p>
+    <p><b>A. A mesma animação</b> (recomendada pela VALIDAÇÃO e por mim): o oficial volta e as cartas deslizam em 560 ms, como para o QBMG. A carta da enquete já chega como a carta larga, sem animação de apagar o fogo, e vai do tamanho grande para o largo. No lugar do brasão que acende, a barra da participação enche do zero até a de agora, e o ícone da enquete acende (<span class="etiqueta espera">Proposta</span>).</p>
+    <p><b>B. Sem animação</b>, como hoje.</p>
+    <div class="of-botoes">
+      <button type="button" class="botao secundario" data-volta="antes" aria-pressed="true">Antes do voto</button>
+      <button type="button" class="botao secundario" data-volta="A" aria-pressed="false">Voltar depois do voto: A, com animação</button>
+      <button type="button" class="botao secundario" data-volta="B" aria-pressed="false">Voltar depois do voto: B, sem animação</button>
+    </div>
+    <p class="nota">Quem pede menos movimento no aparelho vê a troca sem deslize, nas duas opções, como já acontece com o QBMG.</p>
+  </div>
+  <div class="enq-quadros">
+    <figure><div class="ti" data-casa></div><figcaption>Computador. A tela inicial, versão 4, rolada até os módulos.</figcaption></figure>
+    <figure class="celular"><div class="ti" data-casa></div><figcaption>Celular, 390 px.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="quadros">
+  <div class="regra">
+    <h2>Os quadros da animação (A)</h2>
+    <p>O mosaico medido nas duas telas acima, antes e depois do voto, e o lugar de cada carta ao longo dos 560 ms, com a mesma curva do QBMG. A carta da enquete tem o contorno: em brasa antes do voto, em verde-limão depois. As outras cartas abrem espaço para ela.</p>
+    <button type="button" class="botao discreto" data-refaz-filme>Medir de novo</button>
+  </div>
+  <p class="of-rotulo">Computador</p>
+  <div class="of-filme" data-filme="largo"></div>
+  <p class="of-rotulo">Celular, 390 px</p>
+  <div class="of-filme estreito" data-filme="celular"></div>
+</section>
+
+<section class="fecho" id="recomendo">
+  <h2>Minha recomendação</h2>
+  <p><b>Aprovada por você em 06/12/2026: 1A e 2A.</b> O QBMG continua como está; o oficial escolhe entre "Ver a votação" e "Voltar à tela inicial"; na volta, as cartas deslizam como para o QBMG, e a barra da participação enche no lugar do brasão.</p>
+  <ul>
+    <li><b>Tela final: A, perguntar.</b> O oficial vota e quase sempre quer ver como está a votação: "Ver a votação" vem primeiro, mas a tela inicial continua a um toque. Ir direto (B) tira a escolha de quem só queria votar e voltar ao trabalho.</li>
+    <li><b>Volta à tela inicial: A, a mesma animação</b>, com a barra enchendo no lugar do brasão. O deslize explica para onde a carta foi; sem ele, o oficial volta e a tela parece outra.</li>
+    <li><b>Para a implementação:</b> a tela final ganha os dois caminhos quando quem votou é oficial; o deslize, que hoje só roda de "pendente" para "votado", passa a rodar também de "pendente" para "oficial"; o "recém-votado" da carta larga enche a barra e acende o ícone. Nada muda para o QBMG.</li>
+  </ul>
+</section>
+</div>
+<div class="of-recado" data-aviso role="status" hidden></div>
+<script src="../pecas.js"></script>
+<script src="../inicio-v4/inicio-v4.js"></script>
+<script src="enquete.js"></script>
+<script src="oficial.js"></script>
+</body>
+</html>

@@ -11,7 +11,7 @@ import { abrir, chamadasA, corpoEnviado, escolherNaArvore, EU_EXEMPLO, nosDaArvo
 const EQUIPE = (id: string, nome: string, posicaoCiclo: number) => ({ id, nome, tipo: 'pronto' as const, posicaoCiclo, ativa: true, unidadeId: 'u-cbmpe', unidadeSigla: 'CBMPE', daCorporacao: true, herdada: true });
 const linha = (l: Partial<LinhaMilitar>): LinhaMilitar => ({
   id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
-  voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
+  voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
 });
 const LISTA = [
   linha({}),
@@ -22,7 +22,8 @@ const FICHA: FichaMilitar = {
   ...linha({ motorista: 'D' }),
   podeEditar: { peculio: true, escala: true },
   postoGradId: 'p-sd', veDadosRestritos: true, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'João da Silva Andrade', sexo: 'M', nascimento: { dia: 15, mes: 3 }, telefone: '(81) 99999-0000', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamentoBoletim: 'BG 01/2026', antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: true, cnh: ['D'], cnhPorHierarquia: ['C', 'B'],
-  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
+  voluntariado: { pjes: false, processo: null, conferido: false, conferidoPor: null, conferidoEm: null },
+  rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }],
   afastamentos: [{ id: 'a1', tipo: 'Férias', tipoAfastamentoId: 't-ferias', inicio: '2026-12-01', fim: '2026-12-10', motivo: null, boletim: null }],
 };
 
@@ -54,12 +55,20 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
     'GET /api/funcoes-do-militar': { status: 200, corpo: FUNCOES },
     'GET /api/militares/m1': { status: 200, corpo: FICHA },
     'GET /api/sistema/tipos-afastamento': { status: 200, corpo: [{ id: 't-ferias', nome: 'Férias', ativo: true }, { id: 't-curso', nome: 'Curso', ativo: false }] },
+    // 6.107: a janela confere o que sai antes de gravar
+    'GET /api/militares/m1/afastamentos/servicos': { status: 200, corpo: [] },
     ...extra,
   });
 }
+/** "Lançar" o afastamento: o botão espera a conferência do período (6.107). */
+async function lancarAfastamento() {
+  const botao = screen.getByRole('button', { name: 'Lançar' });
+  await waitFor(() => expect(botao).toBeEnabled());
+  await userEvent.click(botao);
+}
 
 describe('lista de militares', () => {
-  const EXTERNO = linha({ id: 'm9', matricula: '100009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacaoSigla: '2ª SB' } });
+  const EXTERNO = linha({ id: 'm9', matricula: '100009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacao: '2ª SB' } });
 
   it('6.33: o militar externo aparece com a etiqueta "Externo · 2ª SB", a equipe "Externo" no filtro, e leva à ficha da Consulta (a ficha da escala é da lotação dele)', async () => {
     api({ 'GET /api/unidades/u-1sb/militares': { status: 200, corpo: [...LISTA, EXTERNO] } });
@@ -557,18 +566,18 @@ describe('ficha do militar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(await screen.findByLabelText('Início'), { target: { value: '2026-12-05' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2026-12-08' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     expect(await screen.findByText('As datas se sobrepõem a outro período já cadastrado.')).toBeInTheDocument();
     expect(screen.getByLabelText('Início')).toBeInTheDocument();
   });
 
   it('o formulário fecha depois de gravar', async () => {
-    api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: FICHA } });
+    api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a9', removidos: [] } } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(await screen.findByLabelText('Início'), { target: { value: '2026-12-15' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2026-12-16' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     await waitFor(() => expect(screen.queryByLabelText('Início')).toBeNull());
     expect(screen.getByRole('button', { name: 'Incluir afastamento' })).toBeInTheDocument();
   });
@@ -655,8 +664,8 @@ describe('alterar situação', () => {
     // o dia anterior sai de `Date`: subtrair do texto do dia dá "00" quando a mudança cai no dia 1
     const vespera = new Date(Date.parse(`${amanha}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
     const ficha = { ...FICHA, rastreio: [
-      { id: 'l2', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Bravo', jornada: 'pronto' as const, desde: amanha, quadro: 'QBMG', situacao: 'Ativa', ate: null },
-      { id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: vespera },
+      { id: 'l2', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Bravo', jornada: 'pronto' as const, desde: amanha, quadro: 'QBMG', situacao: 'Ativa', ate: null },
+      { id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: vespera },
     ] };
     rotas({ 'GET /api/militares/m1': { status: 200, corpo: ficha } });
     abrir('/militares/m1');
@@ -892,12 +901,12 @@ describe('ficha ampliada (fase 5)', () => {
     for (const rotulo of ['Posto-graduação', 'Nome completo', 'Nome de guerra', 'Antiguidade', 'Sexo', 'Telefone', 'E-mail institucional', 'Comportamento', 'Boletim']) {
       expect(screen.getByLabelText(rotulo), rotulo).toBeDisabled();
     }
-    // Identificação, Contato, Comportamento e Afastamentos (os Dados pessoais nem aparecem: ver abaixo)
-    expect(screen.getAllByText(FRASE)).toHaveLength(4);
+    // Identificação, Contato, Comportamento, Voluntariado e Afastamentos (os Dados pessoais nem aparecem: ver abaixo)
+    expect(screen.getAllByText(FRASE)).toHaveLength(5);
     expect(screen.queryByRole('button', { name: 'Incluir afastamento' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remover' })).toBeNull();
-    // o voluntário JES é da SP (6.32); o que é da escala (as habilitações: motorista e CNH) continua com quem tem papel na seção
-    expect(screen.getByLabelText('Voluntário JES')).toBeDisabled();
+    // o voluntariado PJES é da SP (6.32, e a seção própria desde a 6.115); o que é da escala (as habilitações: motorista e CNH) continua com quem tem papel na seção
+    expect(screen.getByLabelText('Voluntariado PJES')).toBeDisabled();
     expect(screen.getByRole('button', { name: /^D\b/ })).toBeEnabled();
   });
 
@@ -950,7 +959,7 @@ describe('afastamento com motivo e boletim (fase 5)', () => {
   });
 
   it('incluir LTS com motivo e boletim manda os dois; o campo motivo traz o aviso "Não escreva diagnóstico."', async () => {
-    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9' } } });
+    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9', removidos: [] } } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     await userEvent.selectOptions(screen.getByLabelText('Tipo de afastamento'), 'LTS');
@@ -963,17 +972,17 @@ describe('afastamento com motivo e boletim (fase 5)', () => {
     expect(screen.getByLabelText('Boletim do afastamento')).toHaveAttribute('maxlength', '60');
     fireEvent.change(motivo, { target: { value: '  Cirurgia programada ' } });
     fireEvent.change(screen.getByLabelText('Boletim do afastamento'), { target: { value: 'BG 01/2027' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ tipoAfastamentoId: 't-lts', inicio: '2027-01-05', fim: '2027-01-09', motivo: 'Cirurgia programada', boletim: 'BG 01/2027' }));
   });
 
   it('sem motivo e sem boletim, o pedido vai só com o tipo e as datas', async () => {
-    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9' } } });
+    const f = api({ ...TIPOS, [POST]: { status: 201, corpo: { id: 'a9', removidos: [] } } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2027-01-05' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2027-01-09' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await lancarAfastamento();
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ tipoAfastamentoId: 't-ferias', inicio: '2027-01-05', fim: '2027-01-09' }));
   });
 
@@ -1001,7 +1010,7 @@ describe('depois de gravar', () => {
 
 describe('ficha em painel único', () => {
   it('a ficha do militar é um painel só com o resumo da lotação', async () => {
-    const antiga = { ...FICHA, rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }] };
+    const antiga = { ...FICHA, rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }] };
     api({ 'GET /api/militares/m1': { status: 200, corpo: antiga } });
     abrir('/militares/m1');
     const ficha = (await screen.findByRole('heading', { level: 2, name: /ANDRADE/ })).closest('[data-ficha]') as HTMLElement;
@@ -1055,11 +1064,11 @@ describe('remover, nomes das ações e erros por campo', () => {
     expect(f.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
   });
 
-  it('o formulário de afastamento salva com Salvar', async () => {
+  it('o formulário de um afastamento novo grava com "Lançar" (6.107)', async () => {
     api();
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
-    expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lançar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
   });
 
@@ -1206,10 +1215,10 @@ describe('identificação grava só o que mudou', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/militares/m1')).toBe(1));
     expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText('Voluntário JES'));
+    fireEvent.change(screen.getByLabelText('Nome completo'), { target: { value: 'Outro Nome Completo' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/militares/m1')).toBe(2));
-    expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ voluntarioJes: true });
+    expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ nomeCompleto: 'Outro Nome Completo' });
   });
 
   it('mudar e voltar ao original não deixa nada para salvar', async () => {
@@ -1255,16 +1264,17 @@ describe('revisão 3: o aviso de salvo e o afastamento', () => {
     expect(screen.getByText('Alterações salvas.')).toBeInTheDocument();
   });
 
-  it('Salvar o afastamento com dois cliques manda um pedido só', async () => {
+  it('Lançar o afastamento com dois cliques manda um pedido só', async () => {
     const { espera, soltar } = trava();
-    const f = api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a9' }, espera } });
+    const f = api({ 'POST /api/militares/m1/afastamentos': { status: 201, corpo: { id: 'a9', removidos: [] }, espera } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     fireEvent.change(screen.getByLabelText('Início'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText('Fim'), { target: { value: '2026-12-03' } });
-    const salvar = screen.getByRole('button', { name: 'Salvar' });
-    fireEvent.click(salvar);
-    fireEvent.click(salvar);
+    const lancar = screen.getByRole('button', { name: 'Lançar' });
+    await waitFor(() => expect(lancar).toBeEnabled());
+    fireEvent.click(lancar);
+    fireEvent.click(lancar);
     soltar();
     await waitFor(() => expect(chamadasA(f, 'POST /api/militares/m1/afastamentos')).toBe(1));
   });
@@ -1336,7 +1346,7 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     { id: 'sit-reserva', nome: 'Reserva', escalavel: false, ativo: true },
   ];
   const SECOES = [{ id: 'u-1sb', sigla: '1ª SB', nome: '1ª Seção de Bombeiros' }];
-  const periodo = (id: string, desde: string, ate: string | null, quadro: string, situacao: string) => ({ id, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: null, jornada: 'adm' as const, desde, ate, quadro, situacao });
+  const periodo = (id: string, desde: string, ate: string | null, quadro: string, situacao: string) => ({ id, unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: null, jornada: 'adm' as const, desde, ate, quadro, situacao });
   const comRastreio = (rastreio: FichaMilitar['rastreio'], rotas: Parameters<typeof simularApi>[0] = {}) =>
     api({
       'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rastreio } },
@@ -1396,7 +1406,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
   ];
   // a árvore da corporação: dá lugar às seções (os grupamentos entram como passagem, não escolhíveis)
   const ARVORE = { 'GET /api/consulta/unidades': { status: 200, corpo: [{ id: 'u-gb1', sigla: '1º GB', nivel: 0, maeId: null }, { id: 'u-gb', sigla: '2º GB', nivel: 0, maeId: null }, ...SECOES.map((s) => ({ id: s.id, sigla: s.sigla, nivel: 1, maeId: s.maeId }))] } };
-  const periodo = { id: 'r1', unidadeId: 'u-2sb', unidadeSigla: '2ª SB', equipe: null, jornada: 'adm' as const, desde: '2026-01-05', ate: null, quadro: 'QBMG', situacao: 'Ativa', alteradoPor: { patente: 'MAJ', nomeGuerra: 'BARRETO' }, alteradoEm: '2026-11-23T09:15:42', podeMexer: false };
+  const periodo = { id: 'r1', unidadeId: 'u-2sb', lotacao: '2ª SB', equipe: null, jornada: 'adm' as const, desde: '2026-01-05', ate: null, quadro: 'QBMG', situacao: 'Ativa', alteradoPor: { patente: 'MAJ', nomeGuerra: 'BARRETO' }, alteradoEm: '2026-11-23T09:15:42', podeMexer: false };
   const comPeriodo = () => api({
     'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rastreio: [periodo] } },
     'GET /api/situacoes-do-militar': { status: 200, corpo: SITUACOES },
@@ -1472,7 +1482,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
 });
 
 describe('a ficha da escala (6.32)', () => {
-  const NOMES = ['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema'];
+  const NOMES = ['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema'];
   const secoes = () => screen.getAllByRole('heading', { level: 3 }).map((h) => NOMES.find((n) => (h.textContent ?? '').startsWith(n))).filter(Boolean);
   const SEM_PECULIO: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: true } };
   const SO_LEITURA: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: false } };
@@ -1481,7 +1491,7 @@ describe('a ficha da escala (6.32)', () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
-    expect(secoes()).toEqual(['Identificação', 'Contato', 'Habilitações', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema']);
+    expect(secoes()).toEqual(['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema']);
     expect(screen.queryByRole('heading', { name: 'Dados pessoais' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Comportamento' })).toBeNull();
   });
@@ -1490,7 +1500,7 @@ describe('a ficha da escala (6.32)', () => {
     api();
     abrir('/militares/m1?de=peculio');
     await screen.findByText('Férias');
-    expect(secoes()).toEqual(['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema']);
+    expect(secoes()).toEqual(['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema']);
   });
 
   it('"Motorista" vira "Habilitações", com o quadro de motoristas, as categorias da CNH e o botão "Salvar habilitações"', async () => {
@@ -1514,16 +1524,16 @@ describe('a ficha da escala (6.32)', () => {
     expect(bloco.queryByRole('button', { name: 'Salvar habilitações' })).toBeNull();
   });
 
-  it('a SB (sem nível de acesso acima da lotação): o voluntário JES é só para leitura e não há "Alterar situação"; quem tem nível acima edita o voluntário e altera a situação', async () => {
+  it('a SB (sem nível de acesso acima da lotação): o voluntário PJES é só para leitura e não há "Alterar situação"; quem tem nível acima edita o voluntário e altera a situação', async () => {
     api({ 'GET /api/militares/m1': { status: 200, corpo: SEM_PECULIO } });
     abrir('/militares/m1');
-    expect(await screen.findByLabelText('Voluntário JES')).toBeDisabled();
+    expect(await screen.findByLabelText('Voluntariado PJES')).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /Histórico de rastreio/ }));
     expect(screen.queryByRole('button', { name: 'Alterar situação' })).toBeNull();
     cleanup();
     api();
     abrir('/militares/m1');
-    expect(await screen.findByLabelText('Voluntário JES')).toBeEnabled();
+    expect(await screen.findByLabelText('Voluntariado PJES')).toBeEnabled();
     // a seção lembra que a pessoa a abriu acima: só abre se ainda estiver recolhida
     const historico = screen.getByRole('button', { name: /Histórico de rastreio/ });
     if (historico.getAttribute('aria-expanded') === 'false') await userEvent.click(historico);
@@ -1539,7 +1549,7 @@ describe('toda seção da ficha recolhe, e a tela lembra (6.32)', () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
-    for (const t of ['Identificação', 'Contato', 'Habilitações', 'Afastamentos', 'Acesso ao sistema']) expect(botaoDa(t), t).toHaveAttribute('aria-expanded', 'true');
+    for (const t of ['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Acesso ao sistema']) expect(botaoDa(t), t).toHaveAttribute('aria-expanded', 'true');
     expect(botaoDa('Histórico de rastreio')).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(botaoDa('Afastamentos'));
     expect(botaoDa('Afastamentos')).toHaveAttribute('aria-expanded', 'false');
@@ -1604,7 +1614,7 @@ describe('cancelar e editar uma mudança do rastreio, e o aviso de quem fica sem
   const SECOES = [{ id: 'u-1sb', sigla: '1ª SB', nome: '1ª Seção de Bombeiros' }];
   const futuro = () => somarDias(hoje(), 10);
   const periodo = (id: string, desde: string, ate: string | null, o: Partial<FichaMilitar['rastreio'][number]> = {}): FichaMilitar['rastreio'][number] => ({
-    id, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde, ate, quadro: 'QBMG', situacao: 'Ativa', ...o,
+    id, unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde, ate, quadro: 'QBMG', situacao: 'Ativa', ...o,
   });
   /** O período de hoje e uma mudança marcada para daqui a 10 dias (a que o gestor pode cancelar e editar). */
   const doisPeriodos = (marcada: Partial<FichaMilitar['rastreio'][number]> = {}, vigente: Partial<FichaMilitar['rastreio'][number]> = {}) => [

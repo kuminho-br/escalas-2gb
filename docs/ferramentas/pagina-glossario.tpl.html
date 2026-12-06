@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glossário do 2º GB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* VOICE: obra de consulta, calma e exata, como o manual de bolso do bombeiro.
+   IDEA: o manual de campo com índice de dedo: capa vermelha, abas por área, verbetes.
+   PICTURE: a própria consulta: busca grande na capa e as abas que levam a cada área.
+   COLOUR and TYPE: branco de página, vermelho de viatura #c8102e, tinta grafite, amarelo refletivo só no achado; Barlow Condensed nos verbetes, Barlow no texto.
+   LAYOUT: faixa vermelha com título, busca e situações; abaixo, abas à esquerda e verbetes em duas colunas (termo | definição). */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#1b1e22,#e9e7e3);--mut:light-dark(#5d636b,#a3a8ae);
+--red:#c8102e;--redk:light-dark(#9e0c24,#ff6b7d);--line:light-dark(#e4e1dc,#2b2f34);--soft:light-dark(#f6f4f1,#1d2024);
+--hi:light-dark(#ffd84d,#7a5d00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.58 Barlow,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+code{font:0.92em/1 ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.capa{background:var(--red);color:#fff;padding:clamp(28px,4vw,52px) max(5vw,16px) 26px}
+.capa .in{max-width:1240px;margin:0 auto}
+.capa h1{font:700 clamp(40px,6vw,64px)/1 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.capa p{margin:0;max-width:64ch;color:#ffe3e7}
+.busca{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.busca input{flex:1 1 320px;font:inherit;font-size:19px;padding:13px 16px;border:0;border-radius:6px;background:#fff;color:#1b1e22;min-height:52px}
+.busca input:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+.conta{font:600 17px "Barlow Condensed",sans-serif;color:#fff;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips button{font:600 15px Barlow,sans-serif;min-height:40px;padding:6px 14px;border-radius:20px;border:1.5px solid #ffffff99;background:transparent;color:#fff;cursor:pointer}
+.chips button[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
+.chips button:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+.corpo{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 64px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}
+.abas{position:sticky;top:16px;align-self:start;display:flex;flex-direction:column;gap:2px}
+.abas a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;padding:8px 12px;border-left:4px solid var(--line);font:600 17px "Barlow Condensed",sans-serif}
+.abas a:hover,.abas a:focus-visible{border-color:var(--red);color:var(--redk);outline:none}
+.abas a span{color:var(--mut);font-weight:600}
+.abas a.vazia{opacity:.35}
+details.ler{background:var(--soft);border-radius:8px;padding:12px 18px;margin-bottom:28px}
+details.ler summary{cursor:pointer;font:700 19px "Barlow Condensed",sans-serif;min-height:32px}
+details.ler ul{margin:8px 0 4px;padding-left:20px}details.ler li{margin:6px 0;max-width:80ch}
+section{margin-bottom:36px}
+section h2{font:700 clamp(28px,3.4vw,38px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px;padding-bottom:8px;border-bottom:3px solid var(--red)}
+.v{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:6px 28px;padding:16px 0;border-bottom:1px solid var(--line)}
+.v h3{font:700 21px/1.15 "Barlow Condensed",sans-serif;margin:0 0 8px}
+.v h3 a{text-decoration:none}.v h3 a:hover{color:var(--redk)}
+.v p{margin:0;max-width:72ch}
+.s{display:inline-block;font:600 13.5px/1.35 Barlow,sans-serif;padding:3px 9px;border-radius:4px;border:1.5px solid var(--line);color:var(--mut)}
+.s.uso{border-color:var(--ink);color:var(--ink)}
+.s.entrega{border-color:var(--red);color:var(--redk)}
+.s.fase{border-color:#b98900;color:light-dark(#7a5a00,#f2c94c)}
+.s.aberto{border-style:dashed;border-color:var(--mut)}
+.s.fora{text-decoration:line-through}
+mark{background:var(--hi);color:inherit;border-radius:2px;padding:0 1px}
+.vazio{padding:40px 0;font-size:18px;color:var(--mut)}
+.vazio button{font:inherit;color:var(--redk);background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--mut);font-size:14px}
+@media(max-width:900px){.corpo{grid-template-columns:minmax(0,1fr);gap:16px}
+.abas{position:static;flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:6px}
+.abas a{flex:none;border-left:0;border-bottom:4px solid var(--line);padding:6px 10px}}
+@media(max-width:600px){.v{grid-template-columns:minmax(0,1fr)}.v h3{margin-bottom:4px}}
+@media(prefers-reduced-motion:no-preference){.v.alvo{animation:pisca 1.6s ease-out}@keyframes pisca{from{background:var(--hi)}to{background:transparent}}}
+</style>
+</head>
+<body>
+<header class="capa"><div class="in">
+<h1>Glossário do 2º GB</h1>
+<p>Os termos do domínio na linguagem do sistema novo: <!--TOTAL--> verbetes em <!--AREAS--> áreas, com a situação de cada um no sistema.</p>
+<div class="busca">
+<input id="q" type="search" placeholder="Buscar um termo ou uma palavra da definição" aria-label="Buscar no glossário" autocomplete="off">
+<span class="conta" id="conta" aria-live="polite"></span>
+</div>
+<div class="chips" id="chips" role="group" aria-label="Filtrar pela situação"></div>
+</div></header>
+
+<div class="corpo">
+<nav class="abas" id="abas" aria-label="Áreas"><!--NAV--></nav>
+<main>
+<details class="ler"><summary>Como ler</summary><ul><!--LER--></ul></details>
+<div id="lista"></div>
+</main>
+</div>
+<footer>Fonte: <code>docs/negocio/glossario.md</code>, versão de 05/12/2026 (DOMÍNIO). O arquivo no repositório é a versão oficial; esta página o representa. Quem cuida: DOCUMENTAÇÃO. Perguntas em aberto: <code>docs/negocio/glossario-pendencias.md</code>.</footer>
+
+<script>
+{
+const AREAS = /*DADOS*/[];
+const SIT = [
+  ['todas','Todas',()=>true],
+  ['uso','Em uso',s=>/Em uso/.test(s)&&!/Laboratório/.test(s)],
+  ['lab','No Laboratório',s=>/Laboratório/.test(s)],
+  ['entrega','Entrega na fila',s=>/Entrega/.test(s)],
+  ['fase','Fase futura',s=>/Fase \d/.test(s)],
+  ['aberto','Em aberto',s=>/Em aberto/.test(s)],
+  ['depois','Postergado ou fora de uso',s=>/Postergado|Fora de uso/.test(s)]
+];
+const q = document.getElementById('q'), lista = document.getElementById('lista'),
+      conta = document.getElementById('conta'), chips = document.getElementById('chips'),
+      abas = document.getElementById('abas');
+let filtro = 'todas';
+const sem = t => t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const tira = h => h.replace(/<[^>]+>/g,'');
+const slug = t => sem(t).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const classe = s => /^Fora de uso/.test(s)?'fora':/^Em aberto/.test(s)?'aberto':/^Entrega/.test(s)?'entrega':/^Fase/.test(s)?'fase':/^Em uso/.test(s)?'uso':'';
+for (const a of AREAS) for (const v of a.termos) { v.id = 't-'+slug(v.t); v.busca = sem(v.t+' '+tira(v.d)+' '+v.sp); }
+
+function marca(html, termo) {
+  if (!termo) return html;
+  // marca só no texto, fora das etiquetas; compara sem acentos
+  return html.replace(/(^|>)([^<]+)/g, (m, a, txt) => {
+    const base = sem(txt); let out = '', i = 0, k;
+    while ((k = base.indexOf(termo, i)) >= 0) { out += txt.slice(i,k) + '<mark>' + txt.slice(k,k+termo.length) + '</mark>'; i = k + termo.length; }
+    return a + out + txt.slice(i);
+  });
+}
+
+function desenha() {
+  const termo = sem(q.value.trim()), teste = SIT.find(x=>x[0]===filtro)[2];
+  let n = 0;
+  const html = AREAS.map(a => {
+    const vs = a.termos.filter(v => teste(v.sp) && (!termo || v.busca.includes(termo)));
+    n += vs.length;
+    const aba = abas.querySelector(`a[href="#${a.id}"]`);
+    aba.classList.toggle('vazia', !vs.length);
+    aba.querySelector('span').textContent = vs.length;
+    if (!vs.length) return '';
+    return `<section id="${a.id}"><h2>${a.nome.replace(/[&<>]/g,'')}</h2>` + vs.map(v =>
+      `<div class="v" id="${v.id}"><div><h3><a href="#${v.id}">${marca(v.t.replace(/[&<>]/g,''), termo)}</a></h3><span class="s ${classe(v.sp)}">${v.s}</span></div><p>${marca(v.d, termo)}</p></div>`
+    ).join('') + '</section>';
+  }).join('');
+  lista.innerHTML = html || `<p class="vazio">Nenhum verbete com “${q.value.replace(/[&<>"]/g,'')}” nessa situação. <button type="button" id="limpa">Limpar a busca e o filtro</button></p>`;
+  conta.textContent = n === 1 ? '1 verbete' : n + ' verbetes';
+  const l = document.getElementById('limpa');
+  if (l) l.addEventListener('click', () => { q.value=''; filtro='todas'; chipsDesenha(); desenha(); q.focus(); });
+}
+
+function chipsDesenha() {
+  chips.innerHTML = SIT.map(([id,nome]) => `<button type="button" data-f="${id}" aria-pressed="${id===filtro}">${nome}</button>`).join('');
+}
+chips.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; chipsDesenha(); desenha(); });
+q.addEventListener('input', desenha);
+document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+
+function vaiAoHash() {
+  const id = location.hash.slice(1); if (!id) return;
+  let el = document.getElementById(id);
+  if (!el && (q.value || filtro !== 'todas')) { q.value=''; filtro='todas'; chipsDesenha(); desenha(); el = document.getElementById(id); }
+  if (!el) return;
+  el.scrollIntoView({block:'start'});
+  if (el.classList.contains('v')) { el.classList.remove('alvo'); void el.offsetWidth; el.classList.add('alvo'); }
+}
+window.addEventListener('hashchange', vaiAoHash);
+chipsDesenha(); desenha(); vaiAoHash();
+}
+</script>
+</body>
+</html>

@@ -1,9 +1,10 @@
-import { mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade } from 'contratos';
+import { artigoDaSigla, mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade } from 'contratos';
 import { ChevronDown, ChevronRight, IdCard } from 'lucide-react';
 import { Fragment, useEffect, useRef } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
 import { hoje, somarDias } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
+import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
@@ -70,6 +71,28 @@ const CELULA_FINAL = 'border-b border-b-[#EEF0F3] bg-superficie px-2 py-1 group-
 /** O fundo leve da marca (linha e coluna da célula escolhida) nas partes presas, que são opacas: o mesmo tom vinho, já misturado com o branco. */
 const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
 
+/**
+ * A patente e o nome. Quem é externo na unidade da linha leva a marca "Externo" depois do nome (6.121), e a primeira linha dele toma também a coluna da barra de saldo (o ícone da ficha fica no
+ * canto): o nome comprido corta com reticências, e a marca fica inteira. Com as unidades juntas num grupo só ("Por equipe"), a marca leva a sigla de quem o trouxe (`trazidoPor`). Na tela cheia do
+ * celular, onde
+ * a matrícula não aparece, a patente e a marca dividem a primeira linha, e o nome fica embaixo.
+ */
+function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; className?: string }) {
+  const externo = !!linha.externo;
+  return (
+    <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'col-end-3 gap-1 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
+      <span className="text-sm text-apagado">{linha.posto}</span>
+      <strong title={externo ? linha.nomeGuerra : undefined} className={cn('text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && 'min-w-0 truncate', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
+      {externo && (
+        <span data-externo title={trazidoPor ? `Externo ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : undefined} className="inline-flex shrink-0 divide-x divide-linha rounded-[4px] border border-linha font-cond text-[11px] leading-4 font-semibold text-apagado">
+          <span className="px-[3px]">Externo</span>
+          {trazidoPor && <span data-trazido-por className="px-[3px] text-tinta">{trazidoPor}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A matrícula e, em quem é de fora da unidade (6.95), de onde ele é: "100001-1 · DA · ADM". Comprido demais, corta com reticências (o texto inteiro fica na dica). */
 function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean }) {
   const texto = linha.origem ? `${linha.matricula} · ${linha.origem}` : linha.matricula;
@@ -80,19 +103,23 @@ function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean })
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia }: {
+export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, filtro = null }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
   grupos: GrupoDaGrade[];
   maximos: { pjes: number; diarias: number };
-  escolhida: { militarId: string; dia: string } | null;
-  aoEscolher: (militarId: string, dia: string) => void;
+  /** `linha`: a unidade da linha escolhida (o mesmo militar pode ter mais de uma linha, 6.121) */
+  escolhida: { militarId: string; dia: string; linha?: string } | null;
+  /** `unidadeId`: a unidade da linha (6.111): é nela que o militar é escalado */
+  aoEscolher: (militarId: string, dia: string, unidadeId: string) => void;
   /** o modo Permutas (6.85): clicar numa célula com permuta a abre, e as outras não fazem nada */
   permutas?: ModoDaTabela;
   /** o dia marcado pelo clique no cabeçalho (6.89): a coluna toda leva o mesmo fundo da coluna da célula escolhida; sem `aoMarcarDia` o cabeçalho é só texto */
   diaMarcado?: string | null;
   aoMarcarDia?: (data: string) => void;
+  /** o item da legenda que filtra a Grade (6.110) */
+  filtro?: FiltroDaLegenda | null;
   /** a escolha dos dois serviços da permuta (6.85.1): os serviços viram botões, e a célula não abre o painel do dia */
   escolha?: EscolhaNaTabela;
   /** o lote (6.84): o estado de cada célula e o que o clique faz */
@@ -109,6 +136,11 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   const colunaDeHoje = useRef<HTMLTableCellElement>(null);
   const jaRolou = useRef(false);
   const caixa = useSombraDaRolagem();
+  // com linhas de mais de uma unidade (as subordinadas juntas), o externo no grupo "Externos" diz quem o trouxe (6.121)
+  const variasUnidades = new Set(grade.grupos.flatMap((g) => g.linhas.map((l) => l.unidadeId))).size > 1;
+  // a linha escolhida é a da unidade dela; sem linha do militar nessa unidade (um endereço antigo), todas as dele
+  const temALinha = !!escolhida?.linha && grupos.some((g) => g.linhas.some((x) => x.militarId === escolhida.militarId && x.unidadeId === escolhida.linha));
+  const eAEscolhida = (l: LinhaDaGrade) => escolhida?.militarId === l.militarId && (!temALinha || l.unidadeId === escolhida.linha);
   /** a coluna marcada: a da célula escolhida e a do dia marcado no cabeçalho (podem ser duas) */
   const diasDoMes = new Set(grade.dias.map((x) => x.data));
   const colunaMarcadaDe = (data: string) => escolhida?.dia === data || diaMarcado === data;
@@ -152,9 +184,9 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                         {d.feriado && <span aria-hidden data-ponto-feriado className="mx-auto mt-0.5 block size-1 rounded-full bg-vinho" />}
                       </>
                     );
-                    // o cabeçalho do dia é um botão que marca a coluna (6.89): só marca, não abre nada
+                    // o cabeçalho do dia é um botão que marca a coluna (6.89) e abre o resumo do dia (6.110)
                     return aoMarcarDia ? (
-                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
+                      <button type="button" aria-label={`Marcar o dia ${n}`} aria-haspopup="dialog" data-dia-do-resumo={d.data} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
                         {conteudo}
                       </button>
                     ) : (
@@ -198,11 +230,12 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                 <td className={cn('min-[1440px]:sticky min-[1440px]:z-10', FUNDO_DA_FAIXA, COLUNAS_FINAIS[1].direita)} />
               </tr>
               {(recolhidas.has(g.chave) ? [] : g.linhas).map((l) => {
-                const linhaMarcada = escolhida?.militarId === l.militarId;
+                const linhaMarcada = eAEscolhida(l);
                 // afastado em todos os dias do mês mostrado: o nome em tom apagado (quem dá para escalar é quem não está assim)
                 const mesTodo = afastadoNoMesTodo(l.afastamentos, grade.dias.map((x) => x.data));
+                const trazidoPor = l.externo && g.chave === 'outras' && variasUnidades ? l.unidadeSigla : undefined;
                 return (
-                <tr key={l.militarId} data-militar={l.militarId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho/[0.06]' : 'hover:bg-black/[0.03]')}>
+                <tr key={`${l.unidadeId}|${l.militarId}`} data-militar={l.militarId} data-unidade={l.unidadeId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho/[0.06]' : 'hover:bg-black/[0.03]')}>
                   <th scope="row" data-afastado-o-mes-todo={mesTodo ? '' : undefined} className={cn('sticky left-0 z-10 min-w-[13rem] border-b border-b-[#EEF0F3] p-0 text-left font-normal', cheia && MILITAR_ESTREITO, FRONTEIRA_DO_MILITAR, linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-[#F7F7F8]')}>
                     {/* a célula do nome é um botão só, da borda à borda (6.70): abre a ficha do militar. Ao passar o mouse, fundo vinho suave e o ícone da ficha no canto; no teclado, contorno por dentro.
                         A matrícula fica à esquerda e a barra da cota de saldo encostada à direita; sem barra (o Pronto), a matrícula fica no mesmo lugar */}
@@ -210,24 +243,18 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       <button
                         type="button"
                         data-abrir-ficha
-                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}`}
+                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
                         className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho/8 focus-visible:bg-vinho/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}
                       >
-                        <span className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 overflow-hidden whitespace-nowrap', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0')}>
-                          <span className="text-sm text-apagado">{l.posto}</span>
-                          <strong className={cn('text-[15px] leading-tight font-semibold', mesTodo && 'text-apagado')}>{l.nomeGuerra}</strong>
-                        </span>
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} className="overflow-hidden" />
                         <SegundaLinha linha={l} cheia={cheia} />
                         <IdCard aria-hidden data-icone-da-ficha className="col-start-2 row-start-1 size-4 justify-self-end text-vinho opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100" />
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </button>
                     ) : (
                       <div className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}>
-                        <span className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0')}>
-                          <span className="text-sm text-apagado">{l.posto}</span>
-                          <strong className={cn('text-[15px] leading-tight font-semibold', mesTodo && 'text-apagado')}>{l.nomeGuerra}</strong>
-                        </span>
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} />
                         <SegundaLinha linha={l} cheia={cheia} />
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </div>
@@ -253,15 +280,16 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                           blocos={l.dias[d.data] ?? []}
                           choque={l.choques.includes(d.data)}
                           ligacao={ligacaoDoChoque(l, d.data, diasDoMes)}
-                          escolhida={escolhida?.militarId === l.militarId && escolhida.dia === d.data}
+                          escolhida={linhaMarcada && escolhida?.dia === d.data}
                           aoEscolher={() => {
-                            if (!permutas) return aoEscolher(l.militarId, d.data);
+                            if (!permutas) return aoEscolher(l.militarId, d.data, l.unidadeId);
                             const doPar = (l.dias[d.data] ?? []).map((b) => permutas.mapa.get(b.alocacaoId)).find(Boolean);
                             if (doPar) permutas.aoAbrir(doPar.id);
                           }}
                           permutas={permutas}
                           escolha={escolha}
                           lote={lote}
+                          filtro={filtro}
                           afastado={afastamentoDoDia(l.afastamentos, d.data)}
                           foraDoVinculo={l.foraDoVinculo?.includes(d.data) ?? false}
                         />

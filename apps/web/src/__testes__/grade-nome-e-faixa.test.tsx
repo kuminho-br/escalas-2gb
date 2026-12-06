@@ -14,7 +14,7 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
 const af = (tipo: string, inicio: string, fim: string): AfastamentoNaGrade => ({ tipo, inicio, fim, inicioReal: inicio, fimReal: fim });
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const grupo = (chave: string, nome: string, linhas: LinhaDaGrade[]): GrupoDaGrade => ({ chave, nome, linhas });
 const gradeCom = (grupos: GrupoDaGrade[]): GradeDoMes => ({ mes: MES, dias: DIAS, grupos });

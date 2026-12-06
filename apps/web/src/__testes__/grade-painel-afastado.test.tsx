@@ -13,7 +13,7 @@ const DIA = `${MES}-10`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 1).padStart(2, '0')}`, diaDaSemana: (2 + i) % 7, feriado: null }));
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
-const CABO: LinhaDaGrade = { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 };
+const CABO: LinhaDaGrade = { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const opcao: OpcaoDeServico = {
   escalaId: 'e-ord', escala: 'Ordinário', inicio: '08:00', fim: '20:00', guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
@@ -21,7 +21,7 @@ const opcao: OpcaoDeServico = {
 };
 const painelCom = (afastamento: PainelDoDia['afastamento']): PainelDoDia => ({
   semLancar: null,
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioJes: false },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: DIA, afastamento, disponibilidade: [], servicos: [], choques: [], opcoes: [opcao],
 });
 const ESCALA: EscalaDoMes = { escalaId: 'e-ord', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false } as unknown as EscalaDoMes;
@@ -113,7 +113,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.');
     // de volta à lista: a linha do BRAVO tem o contorno de alerta; a do CHARLIE, não
     const linhaDoBravo = within(d).getByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' });
@@ -137,7 +137,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await within(d).findByRole('alert');
     await userEvent.click(within(d).getByRole('button', { name: /CHARLIE/ }));
     expect(within(d).getByText('Trocar CABO por CHARLIE?')).toBeInTheDocument();

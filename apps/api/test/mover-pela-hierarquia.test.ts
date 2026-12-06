@@ -181,7 +181,7 @@ describe('quem moveu fica registrado (6.23, Task 2)', () => {
   it('o cadastro do militar e a importação do Pecúlio também gravam o autor', async () => {
     const cadastro = await api.pedir('gestorGb', 'POST', `/api/unidades/${u.naDA}/militares`, {
       matricula: '100799-9', postoGradId: (await api.banco.query<{ id: string }>('select id from posto_grad order by ordem limit 1')).rows[0]!.id, nomeCompleto: 'Fulano de Tal da Silva', nomeGuerra: 'AUTORIA', antiguidade: 9001,
-      motorista: false, cnh: [], voluntarioJes: false, lotacao: { equipeId: null, jornada: 'adm', desde: hoje },
+      motorista: false, cnh: [], voluntarioPjes: false, lotacao: { equipeId: null, jornada: 'adm', desde: hoje },
     });
     expect(cadastro.status, JSON.stringify(await cadastro.clone().json())).toBe(201);
     const novoId = (await cadastro.json()).id as string;
@@ -220,12 +220,12 @@ describe('achados da revisão final da 6.23', () => {
     expect(porUnidade(u.naDA).alteradoPor.nomeGuerra).toBe(await nomeDe(b));
   });
 
-  it('na ficha, a sigla que se repete entre grupamentos leva o grupamento ("2ª SB (2º GB)"); a que não se repete fica só com a sigla', async () => {
+  it('na ficha, a lotação é o rótulo da 6.92: a sigla com o grupamento de cima ("2ª SB / 2º GB", "SB-DA-1 / 2º GB"), sem a divisão', async () => {
     const id = await militar(u.sb2);
     const f = await (await api.pedir('admin', 'GET', `/api/militares/${id}`)).json();
-    expect(f.rastreio[0].unidadeSigla).toBe('2ª SB (2º GB)');
+    expect(f.rastreio[0].lotacao).toBe('2ª SB / 2º GB');
     const outro = await militar(u.naDA);
-    expect((await (await api.pedir('admin', 'GET', `/api/militares/${outro}`)).json()).rastreio[0].unidadeSigla).toBe('SB-DA-1');
+    expect((await (await api.pedir('admin', 'GET', `/api/militares/${outro}`)).json()).rastreio[0].lotacao).toBe('SB-DA-1 / 2º GB');
   });
 
   it('"Alterar situação" aceita qualquer unidade, de qualquer tipo: um grupamento também (6.25)', async () => {

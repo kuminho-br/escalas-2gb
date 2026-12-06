@@ -15,7 +15,7 @@ const GESTOR_GB: EuDaApi = {
 const SO_DA_SECAO = SO_ESCALAS; // escalante só na seção, com o assunto Escalas: tem nível de acesso, mas não cuida do Pecúlio (6.93)
 const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [] };
 const linha = (id: string, nomeGuerra: string, matricula: string, extra: Partial<LinhaDaBusca> = {}): LinhaDaBusca => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula, lotacao: '1ª SB', quadro: 'QBMG', equipe: null, jornada: 'adm', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '2º GB / 1ª SB', podeAlterar: true, ...extra,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula, quadro: 'QBMG', equipe: null, jornada: 'adm', situacao: 'Ativa', unidadeId: 'u-1sb', lotacao: '2º GB / 1ª SB', podeAlterar: true, ...extra,
 });
 const ANDRADE = linha('m1', 'ANDRADE', '100801-1');
 const BARRETO = linha('m2', 'BARRETO', '100802-2');
@@ -43,7 +43,7 @@ describe('Importar e Exportar no alto (6.63)', () => {
   it('ficam ao lado do título e já estão lá antes da primeira busca: o Exportar desabilitado, com a dica', async () => {
     api(GESTOR_GB);
     abrir('/peculio/pesquisar');
-    const titulo = await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' });
+    const titulo = await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' });
     const cabecalho = titulo.closest('header')!;
     expect(within(cabecalho).getByRole('button', { name: /^Importar/ })).toBeEnabled();
     const exportar = within(cabecalho).getByRole('button', { name: 'Exportar' });
@@ -70,13 +70,13 @@ describe('Importar e Exportar no alto (6.63)', () => {
   it('o militar comum não vê nem Importar nem Exportar', async () => {
     api(COMUM);
     abrir('/peculio/pesquisar');
-    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' });
+    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' });
     expect(screen.queryByRole('button', { name: /^Importar/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Exportar' })).toBeNull();
   });
 
   it('Review Focus 5: ao concluir a importação, a busca é refeita e quem estava selecionado continua, com o dado novo', async () => {
-    const NOVO = linha('m1', 'ANDRADE', '100801-1', { lotacao: '2ª SB', lotacaoCaminho: '2º GB / 2ª SB', unidadeId: 'u-2sb' });
+    const NOVO = linha('m1', 'ANDRADE', '100801-1', { lotacao: '2º GB / 2ª SB', unidadeId: 'u-2sb' });
     let importou = false;
     const f = api(GESTOR_GB);
     const padrao = f.getMockImplementation()!;

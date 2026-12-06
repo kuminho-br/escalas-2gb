@@ -42,9 +42,9 @@ function comCache(c: Consulta): Consulta {
   };
 }
 
-type Mil = { id: string; posto: string; posto_grad_id: string; nome_guerra: string; matricula: string; voluntario_jes: boolean; funcao_militar_id: string | null; abono_permanencia: boolean; comportamento: string | null };
+type Mil = { id: string; posto: string; posto_grad_id: string; nome_guerra: string; matricula: string; voluntario_pjes: boolean; funcao_militar_id: string | null; abono_permanencia: boolean; comportamento: string | null };
 type Aberto = { militar_id: string; unidade_id: string; equipe_id: string | null; jornada: 'pronto' | 'adm'; quadro_id: string | null; situacao_id: string; desde: string };
-type Simples = { voluntarioJes?: boolean; funcao?: { id: string | null }; abonoPermanencia?: boolean; comportamento?: string };
+type Simples = { voluntarioPjes?: boolean; funcao?: { id: string | null }; abonoPermanencia?: boolean; comportamento?: string };
 type Item = { id: string; rastreio?: AlteracaoDeSituacao; /** a unidade do período aberto que o cálculo viu */ unidadeAberta?: string; simples?: Simples };
 type Calculo = { previa: PreviaDoLote; itens: Item[] };
 
@@ -86,7 +86,7 @@ async function calcular(c: Consulta, usuarioId: string, lote: LoteDeMilitares, h
 
   const ids = [...new Set(lote.militarIds)];
   const militares = (await c.query<Mil>(
-    `select m.id, p.sigla as posto, m.posto_grad_id, m.nome_guerra, m.matricula, m.voluntario_jes, m.funcao_militar_id, m.abono_permanencia, m.comportamento
+    `select m.id, p.sigla as posto, m.posto_grad_id, m.nome_guerra, m.matricula, m.voluntario_pjes, m.funcao_militar_id, m.abono_permanencia, m.comportamento
        from militar m join posto_grad p on p.id = m.posto_grad_id where m.id = any($1::uuid[]) order by m.nome_guerra, m.matricula`,
     [ids],
   )).rows;
@@ -160,7 +160,7 @@ async function calcular(c: Consulta, usuarioId: string, lote: LoteDeMilitares, h
 
     const simples: Simples = {};
     const sim = (b: boolean) => (b ? 'Sim' : 'Não');
-    if (k.voluntarioJes !== undefined && k.voluntarioJes !== m.voluntario_jes) { simples.voluntarioJes = k.voluntarioJes; de.push(`Voluntário JES: ${sim(m.voluntario_jes)}`); para.push(`Voluntário JES: ${sim(k.voluntarioJes)}`); }
+    if (k.voluntarioPjes !== undefined && k.voluntarioPjes !== m.voluntario_pjes) { simples.voluntarioPjes = k.voluntarioPjes; de.push(`Voluntário PJES: ${sim(m.voluntario_pjes)}`); para.push(`Voluntário PJES: ${sim(k.voluntarioPjes)}`); }
     if (k.funcaoMilitarId !== undefined && k.funcaoMilitarId !== m.funcao_militar_id) {
       simples.funcao = { id: k.funcaoMilitarId };
       de.push(`Função: ${m.funcao_militar_id ? nomes.funcoes.get(m.funcao_militar_id) : 'sem função'}`);
@@ -217,12 +217,15 @@ export function rotasDoLote(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
           if (it.simples) {
             const s = it.simples;
             await tx.query(
-              `update militar set voluntario_jes = case when $2::boolean is null then voluntario_jes else $2::boolean end,
+              `update militar set voluntario_pjes_conferido = case when $2::boolean is not null and $2::boolean is distinct from voluntario_pjes then false else voluntario_pjes_conferido end,
+                      voluntario_pjes_conferido_por = case when $2::boolean is not null and $2::boolean is distinct from voluntario_pjes then null else voluntario_pjes_conferido_por end,
+                      voluntario_pjes_conferido_em = case when $2::boolean is not null and $2::boolean is distinct from voluntario_pjes then null else voluntario_pjes_conferido_em end,
+                      voluntario_pjes = case when $2::boolean is null then voluntario_pjes else $2::boolean end,
                       funcao_militar_id = case when $3::boolean then $4::uuid else funcao_militar_id end,
                       abono_permanencia = case when $5::boolean is null then abono_permanencia else $5::boolean end,
                       comportamento = coalesce($6::text, comportamento)
                 where id = $1`,
-              [it.id, s.voluntarioJes ?? null, s.funcao !== undefined, s.funcao?.id ?? null, s.abonoPermanencia ?? null, s.comportamento ?? null],
+              [it.id, s.voluntarioPjes ?? null, s.funcao !== undefined, s.funcao?.id ?? null, s.abonoPermanencia ?? null, s.comportamento ?? null],
             );
           }
         }

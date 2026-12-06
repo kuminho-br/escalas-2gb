@@ -11,3 +11,6 @@ Situação: `rascunho` (registrada, com perguntas em aberto), `modelada` (esclar
 | [Módulo de instruções](instrucoes.md) | usuário, 25/11/2026 | modelada, com mockups aprovados (Instrução do dia); Acervo e Quiz a definir |
 | [Herança de configurações e travas por assunto](heranca-de-configuracoes.md) | usuário, via VALIDAÇÃO, 01/12/2026 | no roadmap (6.98) |
 | [Publicações e missões cadastradas](publicacoes-e-missoes.md) | tela inicial v4, via PLANEJAMENTO, 02/12/2026 | no roadmap (6.102.4 e 6.102.5) |
+| [Linha do tempo da escala, comparativo e busca de quem troca](linha-do-tempo-e-permutas.md) | usuário, 03/12/2026 | no roadmap (fase 9) |
+| [Quiz da instrução](quiz.md) | usuário, 29/11/2026 | no roadmap (6.118, no Laboratório) |
+| [Enquete dos destaques do 2º GB](enquete-destaques.md) | usuário, 05/12/2026 | modelada (urgente) |

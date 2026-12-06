@@ -1,5 +1,7 @@
 import type { LinhaDaGrade, PainelDoDia } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
+import { buscarNaGrade } from '../src/grade/busca.ts';
 import { inserir } from './banco-teste.ts';
 import { divisoesDoGb, montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -64,7 +66,7 @@ describe('a busca da Grade', () => {
     expect(outros).toEqual([]);
     expect(zulu).toMatchObject({ militarId: militar.ZÚLU, nomeGuerra: 'ZÚLU' });
     expect(zulu!.foraDoVinculo).toEqual(dezembro);
-    expect(zulu!.dias[`${MES}-07`]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB' });
+    expect(zulu!.dias[`${MES}-07`]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '2ª SB', emRascunho: true });
   });
 
   it('não acha quem já está na Grade; acha quem só teve lotação aqui antes; o oficial não entra', async () => {
@@ -106,14 +108,16 @@ describe('a busca da Grade', () => {
     expect(p.semLancar).not.toBeNull();
   });
 
-  // decisão 123: o que é público é a alocação; afastamento e voluntariado de quem não tem ligação com a unidade no mês ficam de fora
-  it('a linha achada e o painel dela não trazem afastamento nem voluntariado', async () => {
+  // 6.103 (decisão do usuário de 3/12): o painel e a linha de quem a busca acha mostram o afastamento e o voluntariado, como para qualquer outro
+  it('a linha achada e o painel dela trazem o afastamento, a disponibilidade e as horas pedidas', async () => {
     const [zulu] = await linhas('zulu');
-    expect(zulu).toMatchObject({ afastamentos: [], horasPedidas: 0 });
+    expect(zulu!.afastamentos).toEqual([expect.objectContaining({ tipo: 'LTS', inicioReal: `${MES}-07`, fimReal: `${MES}-09` })]);
+    expect(zulu!.horasPedidas).toBe(12 * 60);
+    expect(zulu!.foraDoVinculo).toEqual(dezembro);
     const r = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/${militar.ZÚLU}/dias/${MES}-07`);
     const p = (await r.json()) as PainelDoDia;
-    expect(p.afastamento).toBeNull();
-    expect(p.disponibilidade).toEqual([]);
+    expect(p.afastamento).toMatchObject({ tipo: 'LTS' });
+    expect(p.disponibilidade).toEqual([{ inicio: '08:00', fim: '20:00' }]);
     expect(p.servicos).toHaveLength(1);
   });
 
@@ -124,5 +128,22 @@ describe('a busca da Grade', () => {
 
   it('quem não lê a Grade não busca', async () => {
     expect((await buscar('zulu', 'semPapel')).status).toBe(403);
+  });
+});
+
+// 6.103: com o GB inteiro e um nome comum, quem já está na Grade não pode tomar o lugar de quem está fora dela na conferência
+describe('a busca da Grade com um nome comum (6.103)', () => {
+  it('acha o único fora da Grade entre mais de 200 de mesmo nome de guerra', async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    await api.banco.query(
+      `with novos as (insert into militar (matricula, posto_grad_id, nome_guerra)
+         select '102' || lpad(n::text, 3, '0') || '-1', $1, 'SILVA' from generate_series(1, 201) n returning id)
+       insert into rastreio (militar_id, unidade_id, jornada, desde) select id, $2, 'pronto', '2026-01-01' from novos`,
+      [sd, api.ids.secao],
+    );
+    // o de fora vem depois dos 201 na ordem do nome
+    await criar('SILVA ZULU', api.ids.secao, { matricula: '102999-9', desde: '2025-01-01', ate: '2025-06-30' });
+    const achados = await buscarNaGrade(api.banco, api.ids.secao, MES, 'silva', hojeRecife());
+    expect(achados.map((l) => l.militarId)).toEqual([militar['SILVA ZULU']]);
   });
 });

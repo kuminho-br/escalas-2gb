@@ -14,12 +14,12 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const CABO: LinhaDaGrade = {
-  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioPjes: true },
   data: DIA, afastamento: null, disponibilidade: [],
   servicos: [{ alocacaoId: 'a-1', escalaId: 'e-ord', escala: 'Ordinário', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: 'ABT', funcao: 'Combatente', acumulaCom: [] }],
   choques: [], opcoes: [],
@@ -92,14 +92,16 @@ describe('grade geral: trocar', () => {
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
   });
 
-  it('escolher o lugar de um escalado mostra onde ele está e "Permuta" quando os dois são ordinários; confirmar manda { comAlocacaoId }', async () => {
+  it('escolher o lugar de um escalado mostra onde ele está e "Trocar os serviços" quando os dois são ordinários; confirmar manda { comAlocacaoId }', async () => {
     const f = api();
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     expect(within(d).getByText('BRAVO está no Ordinário, 20h–08h, Motorista do ABT.')).toBeInTheDocument();
-    expect(within(d).getByText('Permuta')).toBeInTheDocument();
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    // a troca do painel do dia não é permuta (6.109)
+    expect(within(d).getByText('Trocar os serviços', { selector: 'span' })).toBeInTheDocument();
+    expect(within(d).queryByText(/Permuta/)).toBeNull();
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ comAlocacaoId: 'a-b1' }));
   });
 
@@ -109,7 +111,7 @@ describe('grade geral: trocar', () => {
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 08h–16h, sem guarnição' }));
     expect(within(d).getByText('BRAVO está no Ordinário, 08h–16h, sem guarnição.')).toBeInTheDocument();
-    expect(within(d).queryByText('Permuta')).toBeNull();
+    expect(within(d).queryByText('Trocar os serviços')).toBeNull();
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os dois' }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ comAlocacaoId: 'a-b2' }));
   });
@@ -154,7 +156,7 @@ describe('grade geral: trocar', () => {
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     expect(chamadasA(f, 'GET /api/alocacoes/a-1/trocas')).toBe(1);
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await waitFor(() => expect(chamadasA(f, POST)).toBe(1));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Trocar' })).toBeNull());
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
@@ -167,7 +169,7 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
     await waitFor(() => expect(chamadasA(f, 'GET /api/alocacoes/a-1/trocas')).toBe(2));
   });
@@ -177,7 +179,7 @@ describe('grade geral: trocar', () => {
     abrir(ABERTA);
     const d = await abrirTroca();
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
-    await userEvent.click(within(d).getByRole('button', { name: 'Fazer a permuta' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
     expect(screen.getByRole('dialog', { name: 'Trocar' })).toBeInTheDocument();
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));

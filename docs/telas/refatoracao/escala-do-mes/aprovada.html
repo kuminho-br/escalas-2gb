@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escala do mês: a versão aprovada</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="escala-do-mes.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Escala do mês: a versão aprovada</h1>
+  <p>A permuta, os indicadores, os removidos e a divisória, como vão ficar. Você aprovou em 06/12/2026: <b>1A</b> (quem saiu, em cima), <b>2B</b> (selos nos dois cantos), <b>3B</b> (removidos no cabeçalho do turno) e <b>4C</b> (sem linha tracejada: o cabeçalho de cada turno vira uma faixa). A escolha da divisória foi corrigida por você no mesmo dia, de 4A para 4C.</p>
+  <p class="menor">Prancha 2, item 140 do pool da VALIDAÇÃO. A comparação com as outras alternativas está na <a class="voltar" href="index.html">prancha 1</a>. Nomes e matrículas são fictícios; as cores dos serviços são as do cadastro do exemplo. O selo amarelo marca o que muda no comportamento, não só na aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#celular">No celular</a><a href="#permuta">1. Permuta</a><a href="#selos">2. Selos</a><a href="#removidos">3. Removidos</a><a href="#divisoria">4. Faixas dos turnos</a><a href="#muda">O que muda</a></nav>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>A tela, em tela larga</h2>
+    <p>Cada turno começa por uma faixa cinza com o horário, a letra, os serviços e os removidos. Na Ordinário, os dois turnos têm quatro guarnições e ocupam a linha inteira, um embaixo do outro. Na PE Seguro, os três ficam lado a lado, cada um com a sua faixa. Não há linha tracejada. Os três pontinhos, o "4 removidos" e o "Permitir de novo" respondem como no site.</p>
+  </div>
+  <figure class="em-cena"><figcaption><b>Escala Ordinário</b>, dia 1</figcaption><div data-cena="ord"></div></figure>
+  <figure class="em-cena"><figcaption><b>Escala PE Seguro</b>, dia 1</figcaption><div data-cena="pes"></div></figure>
+</section>
+
+<section class="bloco largo" id="celular">
+  <div class="regra">
+    <h2>No celular</h2>
+    <p>Com 400 px, tudo empilha, e a faixa de cada turno marca onde ele começa, do mesmo jeito que na tela larga. A lista dos removidos abre embaixo do cabeçalho, por cima dos cartões.</p>
+  </div>
+  <div class="em-dupla">
+    <figure class="em-cena"><figcaption><b>Ordinário</b></figcaption><div data-cena="ord" data-larg="celular"></div></figure>
+    <figure class="em-cena"><figcaption><b>PE Seguro</b></figcaption><div data-cena="pes" data-larg="celular"></div></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="permuta">
+  <div class="regra">
+    <h2>1. Permuta: quem saiu, em cima</h2>
+    <p>A placa começa por quem saiu: o selo "Saiu", com o ícone da troca, e o nome riscado. Uma linha tracejada fina separa essa parte. Embaixo vem quem assume, como numa placa comum: patente e selo do serviço, nome, matrícula.</p>
+  </div>
+  <div class="em-pertos" data-peca="permuta"></div>
+  <ul class="em-medidas regra">
+    <li><b>Linha de quem saiu:</b> 28 px de altura, texto de 13 px na cor apagada. O selo "Saiu" tem 12 px, peso 500, fundo da cor de passar o mouse e cantos de 4 px. O ícone da troca tem 12 px. O nome riscado usa traço de 1 px.</li>
+    <li><b>A divisória:</b> tracejado de 1 px na cor das linhas, da faixa colorida até a borda direita.</li>
+    <li><b>Quem assume:</b> a linha da patente baixa para 22 px. O resto da placa é igual ao de hoje.</li>
+    <li><b>A dica:</b> "Sd MOURA, 000207-7, Pronto, no lugar de Sd LIMA (permuta nº 12/2026)". O número da permuta fica só na dica.</li>
+  </ul>
+</section>
+
+<section class="bloco largo" id="selos">
+  <div class="regra">
+    <h2>2. Selos nos dois cantos</h2>
+    <p>No canto de cima fica sempre o serviço, com a cota quando há, e o Pronto também. No canto de baixo, na linha da matrícula, fica o acúmulo: a outra função e a guarnição. Os dois têm forma diferente e não se confundem, nem quando descem de linha.</p>
+  </div>
+  <div class="em-pertos" data-peca="selos"></div>
+  <ul class="em-medidas regra">
+    <li><b>Selo do serviço:</b> 20 px de altura, 6 px de folga dos lados, borda de 1 px e cantos de 4 px. O texto tem 12 px, peso 500, e a cota vai em negrito. O quadradinho tem 7 px e a cor do serviço no cadastro, como nas etiquetas do cabeçalho do turno.</li>
+    <li><b>Selo do acúmulo:</b> sem borda, fundo cinza-azulado (#E9EDF3), com o ícone de copiar (11 px) e o texto da outra função e da guarnição. Se faltar espaço, o texto quebra dentro do selo, que cresce para baixo.</li>
+    <li><b>Quem lê a tela com leitor de voz:</b> ouve "acumula com Combatente, Incêndio", e a dica da placa diz o mesmo.</li>
+  </ul>
+</section>
+
+<section class="bloco largo" id="removidos">
+  <div class="regra">
+    <h2>3. Removidos no cabeçalho do turno</h2>
+    <p>Ao lado das etiquetas dos serviços vem "4 removidos". O clique abre a lista daquele turno, por cima dos cartões. No fim do dia não há mais painel. Turno sem removido não mostra nada.</p>
+  </div>
+  <div class="em-pertos um" data-peca="removidos"></div>
+  <ul class="em-medidas regra">
+    <li><b>O botão:</b> 24 px de altura, sem borda, fundo da cor de passar o mouse e texto apagado. Leva o ícone do círculo com traço, o número e a seta para baixo. Aberto ou com o mouse em cima, ganha borda e texto escuro.</li>
+    <li><b>A lista:</b> abre 4 px abaixo do botão, alinhada à esquerda, com 220 a 280 px de largura e a sombra de "por cima". Tem o título "Removidos das 08h-20h", uma linha por militar com o "Permitir de novo" e, no pé, a ajuda: "Quem foi tirado deste turno não volta quando a pré-escala é gerada de novo."</li>
+    <li><b>Como fecha:</b> com Esc, que devolve o foco ao botão, com um clique fora ou ao abrir a lista de outro turno. Só uma fica aberta por vez. Ao voltar à tela, todas estão fechadas.</li>
+    <li><b>"Permitir de novo":</b> faz o mesmo de hoje e tira o militar da lista. Um aviso curto diz: "ALVES poderá ser escalado de novo nas 08h-20h pela pré-escala. Ele não volta para a vaga agora." O número no botão baixa; no último, o botão some.</li>
+  </ul>
+</section>
+
+<section class="bloco largo" id="divisoria">
+  <div class="regra">
+    <h2>4. Os turnos separados por faixas</h2>
+    <p>A linha tracejada entre os turnos sai. No lugar dela, o cabeçalho de cada turno (horário, letra, etiquetas dos serviços e o "N removidos") vira uma faixa cinza. A faixa marca o começo do turno do mesmo jeito empilhado ou lado a lado, então a tela não precisa conferir onde cada turno caiu.</p>
+  </div>
+  <div class="em-pertos um" data-peca="faixa"></div>
+  <ul class="em-medidas regra">
+    <li><b>A faixa:</b> fundo cinza (#E2E6EB), 6 px de folga em cima e embaixo e 8 px dos lados, cantos de 6 px (o raio dos controles). O texto é o de hoje: 14 px, peso 600, na letra condensada; a letra do turno na cor apagada.</li>
+    <li><b>Dentro da faixa:</b> as etiquetas dos serviços e o botão dos removidos ficam como estão, em linha, e descem para a linha de baixo se faltar espaço.</li>
+    <li><b>Entre os turnos:</b> nenhuma linha, nem horizontal nem vertical. O espaço entre eles é o de hoje (16 px).</li>
+    <li><b>O que sai do código:</b> a regra que põe a linha em cima de todo turno depois do primeiro e a linha vertical a partir de 1280 px.</li>
+  </ul>
+</section>
+
+<section class="bloco largo" id="muda">
+  <div class="regra">
+    <h2>O que muda no comportamento</h2>
+    <ul class="em-medidas">
+      <li><span class="em-muda">Muda</span> O Pronto passa a aparecer no selo do serviço, como os outros.</li>
+      <li><span class="em-muda">Muda</span> O acúmulo não esconde mais o serviço nem a cota: cada um tem o seu canto.</li>
+      <li><span class="em-muda">Muda</span> A lista dos removidos sai do fim do dia e abre por cima, a partir do cabeçalho de cada turno.</li>
+      <li>A permuta e as faixas dos turnos mudam só a aparência.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+<div class="em-aviso" data-aviso role="status" hidden></div>
+<script>window.EM_APROVADA = { p1: 'A', p2: 'B', p3: 'B', p4: 'C' };</script>
+<script src="escala-do-mes.js"></script>
+</body>
+</html>

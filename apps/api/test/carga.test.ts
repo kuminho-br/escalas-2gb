@@ -83,7 +83,7 @@ describe('carga de exemplo', () => {
     ]);
     expect(await n("select count(*)::int as n from equipe e join unidade u on u.id = e.unidade_id where u.mae_id is not null")).toBe(0);
     expect(await n('select count(*)::int as n from militar where motorista')).toBe(8);
-    expect(await n('select count(*)::int as n from militar where voluntario_jes')).toBe(10);
+    expect(await n('select count(*)::int as n from militar where voluntario_pjes')).toBe(10);
     expect(await n('select count(distinct nome_guerra)::int as n from militar')).toBe(53);
   });
 
@@ -107,5 +107,7 @@ describe('carga de exemplo', () => {
       { nome: 'Pronto', tipo: 'ordinario', operacao: null, cor: '#2F8F5B', turnos: 'A 08-20, B 20-08' },
       { nome: 'Saldo', tipo: 'ordinario', operacao: null, cor: '#2B7BB9', turnos: 'A 08-20, B 20-08' },
     ]);
+    // 6.106: o Expediente nasce marcado "Não usa escala nem guarnição"; os outros, não
+    expect((await banco.query<{ nome: string }>('select distinct nome from servico where sem_escala')).rows).toEqual([{ nome: 'Expediente' }]);
   });
 });

@@ -61,7 +61,7 @@ export function NovoMilitar({ eu, aoFechar }: { eu: Eu; aoFechar: () => void }) 
         antiguidade: antiguidade ? Number(antiguidade) : null,
         motorista: false,
         cnh: [],
-        voluntarioJes: false,
+        voluntarioPjes: false,
         lotacao: { equipeId: null, jornada: 'pronto', desde: String(f.get('desde')) },
       });
       atualizarMilitares(queryClient);

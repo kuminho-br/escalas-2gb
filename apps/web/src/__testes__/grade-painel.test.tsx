@@ -15,7 +15,7 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-1', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
 const CABO: LinhaDaGrade = {
-  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', jornada: 'pronto', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [CABO] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
@@ -24,7 +24,7 @@ const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
 });
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioJes: true },
+  militar: { militarId: 'm-CABO', posto: 'SD', nomeGuerra: 'CABO', matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: ['D'], voluntarioPjes: true },
   data: DIA,
   afastamento: null,
   disponibilidade: [{ inicio: '08:00', fim: '20:00' }],
@@ -96,7 +96,7 @@ describe('grade geral: o painel do dia', () => {
     expect(within(p).getByText(/100001-1/)).toBeInTheDocument();
     expect(within(p).getByText(/Alfa/)).toBeInTheDocument();
     expect(within(p).getByText('CNH D')).toBeInTheDocument();
-    expect(within(p).getByText('Voluntário JES')).toBeInTheDocument();
+    expect(within(p).getByText('Voluntário PJES')).toBeInTheDocument();
     expect(within(p).getByText('quinta, 10/12/2026')).toBeInTheDocument();
     expect(within(p).getByText('Marcou 08h–20h no voluntariado.')).toBeInTheDocument();
     const servico = within(p).getByRole('listitem', { name: 'Pronto A, 08h–20h' });

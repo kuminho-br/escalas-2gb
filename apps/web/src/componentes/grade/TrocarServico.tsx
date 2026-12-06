@@ -21,7 +21,7 @@ type Aba = 'militar' | 'funcao';
 
 /**
  * "Trocar" um serviço: "Por outro militar" (um militar livre ou de lugar com quem já está escalado no dia: o diálogo mostra onde ele está antes de confirmar;
- * entre dois serviços ordinários, é uma permuta) ou "Por outra função" (o mesmo militar vai para outra vaga livre do mesmo turno, 6.74). A recusa fica no diálogo.
+ * entre dois serviços ordinários o botão diz "Trocar os serviços": a troca do painel do dia não é permuta, 6.109) ou "Por outra função" (o mesmo militar vai para outra vaga livre do mesmo turno, 6.74). A recusa fica no diálogo.
  */
 export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: { alocacaoId: string; nomeAtual: string; acumulaCom: string[]; aoFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -103,7 +103,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
             ) : (
               <>
                 <p className="font-medium">{escolha.escalado.nomeGuerra} está no {escolha.onde}.</p>
-                {escolha.permuta && <span className="w-fit rounded border border-linha px-1.5 text-xs font-medium">Permuta</span>}
+                {escolha.permuta && <span className="w-fit rounded border border-linha px-1.5 text-xs font-medium">Trocar os serviços</span>}
                 <p className="text-sm text-apagado">
                   {escolha.permuta ? `${nomeAtual} e ${escolha.escalado.nomeGuerra} trocam de lugar nos dois serviços.` : `${nomeAtual} e ${escolha.escalado.nomeGuerra} trocam de serviço.`}
                 </p>
@@ -112,7 +112,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
             {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
             <div className="flex flex-wrap gap-2">
               <Button type="button" disabled={salvando} onClick={() => void confirmar()}>
-                {escolha.tipo === 'livre' ? 'Trocar' : escolha.tipo === 'vaga' ? 'Mudar de função' : escolha.permuta ? 'Fazer a permuta' : 'Trocar os dois'}
+                {escolha.tipo === 'livre' ? 'Trocar' : escolha.tipo === 'vaga' ? 'Mudar de função' : escolha.permuta ? 'Trocar os serviços' : 'Trocar os dois'}
               </Button>
               <Button type="button" variant="discreto" onClick={() => { setErro(null); setEscolha(null); }}>Voltar</Button>
             </div>

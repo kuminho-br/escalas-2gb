@@ -90,8 +90,8 @@ describe('a volta do módulo (6.102.2)', () => {
     const encolhe = chamadas.find((c) => c.alvo === camada())!;
     expect(encolhe.opcoes.duration).toBe(450);
     expect(encolhe.quadros[0]!.clipPath).toMatch(/^inset\(0px/);
-    // Minha ficha é a quinta carta da ordem padrão: o lugar dela começa em 400 px
-    expect(encolhe.quadros.at(-1)!.clipPath).toContain('400px');
+    // Minha ficha é a sexta carta da ordem padrão (o Meu voluntariado vem antes, 6.113): o lugar dela começa em 500 px
+    expect(encolhe.quadros.at(-1)!.clipPath).toContain('500px');
     await terminou();
     expect(camada()).toBeNull();
     expect(estadoDaEntrada().cartaAnterior).toBeNull();
@@ -104,8 +104,8 @@ describe('a volta do módulo (6.102.2)', () => {
     const { router } = montar();
     await irEVoltar(router);
     await screen.findByText('+1', undefined, { timeout: 2000 });
-    // Minha ficha, a quinta, está a 900 px do alto da página: vai para o meio da janela de 500 px
-    expect(rolagens()).toEqual([[0, 695]]);
+    // Minha ficha, a sexta (o Meu voluntariado vem antes, 6.113), está a 1100 px do alto da página: vai para o meio da janela de 500 px
+    expect(rolagens()).toEqual([[0, 895]]);
     const encolhe = chamadas.find((c) => c.alvo.matches('[data-volta-do-modulo]'))!;
     expect(encolhe.quadros.at(-1)!.clipPath).toMatch(/^inset\(205px /);
     await terminou();
@@ -159,16 +159,16 @@ describe('a volta do módulo (6.102.2)', () => {
     act(() => router.history.back());
     await screen.findByText('+1', undefined, { timeout: 2000 });
     const deslizes = chamadas.filter((c) => c.alvo.matches('li[data-carta]'));
-    expect(deslizes.map((c) => (c.alvo as HTMLElement).dataset.carta).sort()).toEqual(['escalas', 'estrutura', 'minha-ficha', 'peculio', 'visualizacao']);
+    expect(deslizes.map((c) => (c.alvo as HTMLElement).dataset.carta).sort()).toEqual(['escalas', 'estrutura', 'meu-voluntariado', 'minha-ficha', 'peculio', 'visualizacao']);
     const daFicha = deslizes.find((c) => (c.alvo as HTMLElement).dataset.carta === 'minha-ficha')!;
-    // estava no quinto lugar (400 px) e passou ao primeiro
-    expect(daFicha.quadros[0]!.transform).toContain('translate(400px, 0px)');
+    // estava no sexto lugar (500 px) e passou ao primeiro
+    expect(daFicha.quadros[0]!.transform).toContain('translate(500px, 0px)');
     expect(daFicha.quadros.at(-1)!.transform).toBe('none');
     // desliza em 0,3 s, depois que a camada encolheu
     expect(daFicha.opcoes).toMatchObject({ duration: 300, delay: 450, fill: 'backwards' });
     // a camada encolhe para onde a carta ainda é vista, e é dali que ela sai
     const encolhe = chamadas.find((c) => c.alvo.matches('[data-volta-do-modulo]'))!;
-    expect(encolhe.quadros.at(-1)!.clipPath).toContain('400px');
+    expect(encolhe.quadros.at(-1)!.clipPath).toContain('500px');
     await terminou();
   });
 

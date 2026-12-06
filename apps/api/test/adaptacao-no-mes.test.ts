@@ -62,7 +62,7 @@ beforeAll(async () => {
   abtSb = (await pedir<{ id: string }>('POST', `/api/guarnicoes/${abt}/adaptar`, { unidadeId: api.ids.secao, desde: prox, nome: 'ABT da SB' })).id;
 
   const posto = (await linha<{ id: string }>("select id from posto_grad where sigla = 'SD'"))[0]!.id;
-  militar = await inserir(api.banco, 'militar', { matricula: '100830-1', posto_grad_id: posto, nome_guerra: 'NOMES', voluntario_jes: true, antiguidade: 900 });
+  militar = await inserir(api.banco, 'militar', { matricula: '100830-1', posto_grad_id: posto, nome_guerra: 'NOMES', voluntario_pjes: true, antiguidade: 900 });
   await inserir(api.banco, 'rastreio', { militar_id: militar, unidade_id: api.ids.secao, equipe_id: await equipePadrao(api.banco, 'Alfa'), jornada: 'pronto', desde: `${atual}-01` });
 });
 afterAll(async () => {

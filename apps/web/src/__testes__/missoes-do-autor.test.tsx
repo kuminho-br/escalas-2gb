@@ -25,7 +25,7 @@ const ALCANCE: AlcanceDaMissao = {
   ],
   equipes: [{ id: 'eq-a', nome: 'Alfa' }, { id: 'eq-b', nome: 'Bravo' }],
 };
-const PESSOAS = [{ militarId: 'm-ana', posto: 'SD', nomeGuerra: 'ANA', unidadeSigla: '1ª SB' }, { militarId: 'm-beto', posto: 'CB', nomeGuerra: 'BETO', unidadeSigla: 'SUB' }];
+const PESSOAS = [{ militarId: 'm-ana', posto: 'SD', nomeGuerra: 'ANA', lotacao: '1ª SB / 2º GB' }, { militarId: 'm-beto', posto: 'CB', nomeGuerra: 'BETO', lotacao: 'SUB' }];
 const minhas = (extra: Partial<MinhasMissoes> = {}): MinhasMissoes => ({ abertas: [], cumpridas: [], podeCadastrar: true, cadastrei: false, ...extra });
 const M1: string = '11111111-1111-4111-8111-111111111111';
 const UUIDS = { 'm-ana': '22222222-2222-4222-8222-222222222222', 'm-beto': '33333333-3333-4333-8333-333333333333' };
@@ -101,6 +101,13 @@ describe('a janela "Nova missão" (6.102.4)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(corpoEnviado(fetchFalso, 'POST /api/missoes')).toEqual({ ...base, ...esperado });
     expect(await screen.findByText('Missão cadastrada para 12 militares.')).toBeInTheDocument();
+  });
+
+  it('"Escolher pessoas": a lotação de cada pessoa é o rótulo que a API manda (6.114)', async () => {
+    const { janela } = await abrirJanela();
+    await paraQuem(janela, 'Escolher pessoas');
+    await userEvent.type(within(janela).getByRole('searchbox', { name: 'Pessoas' }), 'ana');
+    expect(await within(janela).findByRole('button', { name: /^SD ANA/ })).toHaveTextContent('1ª SB / 2º GB');
   });
 
   it('um militar só no aviso; o padrão é cada um cumpre a sua', async () => {

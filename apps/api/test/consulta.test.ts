@@ -17,7 +17,7 @@ const dia1 = `${hoje.slice(0, 7)}-01`;
 const alvo: Record<string, string> = {};
 const quadro: Record<string, string> = {};
 const pessoa = {} as Record<'oficial' | 'auxiliarDoGb', Pessoa>;
-const SO_IDENTIFICACAO = ['id', 'postoGrad', 'nomeGuerra', 'nomeCompleto', 'matricula', 'lotacao', 'lotacaoCaminho', 'quadro', 'podeAbrirFichaCompleta'];
+const SO_IDENTIFICACAO = ['id', 'postoGrad', 'nomeGuerra', 'nomeCompleto', 'matricula', 'lotacao', 'quadro', 'podeAbrirFichaCompleta'];
 const PROIBIDAS = ['cpf', 'nascimento', 'endereco'];
 
 type Quem = 'admin' | 'gestorGb' | 'escalante' | 'semPapel' | Pessoa;
@@ -66,7 +66,7 @@ beforeAll(async () => {
     nome_completo: 'João da Silva Andrade', telefone: '(81) 99999-0001', email: 'andrade@bombeiros.pe.gov.br', sexo: 'M',
     cpf: '52998224725', nascimento_dia: 15, nascimento_mes: 3, nascimento_ano: 1985,
     cep: '50000000', logradouro: 'Rua Fictícia', numero: '10', bairro: 'Centro', cidade: 'Recife', uf: 'PE',
-    comportamento: 'Bom', comportamento_boletim: 'BG 12/2026', motorista: true, cnh: ['D'], voluntario_jes: true,
+    comportamento: 'Bom', comportamento_boletim: 'BG 12/2026', motorista: true, cnh: ['D'], voluntario_pjes: true,
   });
   const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: alvo.ANDRADE, tipo_afastamento_id: tipo, inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20), motivo: 'Tratamento de saúde', boletim: 'BG 99/2026' });
@@ -114,7 +114,7 @@ describe('a busca', () => {
   it('a linha traz só a identificação: posto, nomes, matrícula, lotação e quadro', async () => {
     const r = await buscar('semPapel', 'texto=andrade');
     expect(r).toEqual({
-      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '100821-1', lotacao: '2ª SB', lotacaoCaminho: '2ª SB / 2º GB', quadro: 'QBMG' }],
+      militares: [{ id: alvo.ANDRADE, postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'João da Silva Andrade', matricula: '100821-1', lotacao: '2ª SB / 2º GB', quadro: 'QBMG' }],
       haMais: false,
     });
   });
@@ -171,7 +171,7 @@ describe('a busca', () => {
 
   it('o militar sem lotação aparece na busca por texto, só com a identificação (Review Focus 3)', async () => {
     const r = await buscar('semPapel', 'texto=sem%20lotacao');
-    expect(r.militares).toEqual([{ id: alvo.SEMLOTACAO, postoGrad: 'SD', nomeGuerra: 'SEMLOTACAO', nomeCompleto: 'Pessoa Sem Lotação Hoje', matricula: '100823-3', lotacao: null, lotacaoCaminho: null, quadro: null }]);
+    expect(r.militares).toEqual([{ id: alvo.SEMLOTACAO, postoGrad: 'SD', nomeGuerra: 'SEMLOTACAO', nomeCompleto: 'Pessoa Sem Lotação Hoje', matricula: '100823-3', lotacao: null, quadro: null }]);
   });
 
   it('a unidade de escolha: a árvore da corporação inteira, na ordem da árvore, para qualquer pessoa com conta', async () => {
@@ -200,7 +200,7 @@ describe('a ficha de consulta', () => {
   it('o militar comum recebe só a identificação: as chaves dos outros blocos ficam ausentes (não vêm null)', async () => {
     const f = await ficha('semPapel', 'ANDRADE');
     expect(Object.keys(f).sort()).toEqual([...SO_IDENTIFICACAO].sort());
-    expect(f).toMatchObject({ nomeGuerra: 'ANDRADE', matricula: '100821-1', lotacao: '2ª SB', quadro: 'QBMG', podeAbrirFichaCompleta: false });
+    expect(f).toMatchObject({ nomeGuerra: 'ANDRADE', matricula: '100821-1', lotacao: '2ª SB / 2º GB', quadro: 'QBMG', podeAbrirFichaCompleta: false });
     for (const bloco of ['contato', 'situacao', 'afastamentos', 'dadosDaEscala', 'comportamento']) expect(bloco in f, bloco).toBe(false);
   });
 
@@ -211,7 +211,7 @@ describe('a ficha de consulta', () => {
     expect(f.situacao!.historico).toEqual([{ desde: dia1, ate: null, lotacao: '2ª SB / 2º GB', equipe: null, jornada: 'pronto', quadro: 'QBMG', situacaoDoMilitar: f.situacao!.situacaoDoMilitar }]);
     expect(f.afastamentos).toEqual([{ tipo: 'LTS', inicio: somarDias(hoje, 10), fim: somarDias(hoje, 20) }]);
     expect(Object.keys(f.afastamentos![0]!).sort()).toEqual(['fim', 'inicio', 'tipo']);
-    expect(f.dadosDaEscala).toEqual({ motorista: true, cnh: ['D'], voluntarioJes: true });
+    expect(f.dadosDaEscala).toEqual({ motorista: true, cnh: ['D'], voluntarioPjes: true });
     expect('comportamento' in f).toBe(false);
     expect(f.podeAbrirFichaCompleta).toBe(false);
   });

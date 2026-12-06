@@ -13,7 +13,7 @@ const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' }, { id: 'u-3gb', sigla: '3º GB', nivel: 3, maeId: 'u-cbmpe' },
 ];
 const linha = (id: string, nomeGuerra: string, extra: Partial<LinhaDaBusca> = {}): LinhaDaBusca => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '100001-1', lotacao: '1ª SB', quadro: 'QBMG', equipe: 'Alfa', jornada: 'pronto', situacao: 'Ativa', unidadeId: 'u-1sb', lotacaoCaminho: '1ª SB', podeAlterar: true, ...extra,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano ${nomeGuerra}`, matricula: '100001-1', quadro: 'QBMG', equipe: 'Alfa', jornada: 'pronto', situacao: 'Ativa', unidadeId: 'u-1sb', lotacao: '1ª SB', podeAlterar: true, ...extra,
 });
 const RESULTADO: ResultadoDaBusca = { militares: [linha('m1', 'ANDRADE'), linha('m2', 'BARRETO')], haMais: false, naoEncontradas: [] };
 const BUSCAR = 'POST /api/consulta/militares/buscar';
@@ -71,7 +71,7 @@ describe('os filtros na tela', () => {
     api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Outros filtros');
-    for (const rotulo of ['Posto ou graduação', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Voluntário JES', 'No quadro de motoristas', 'Função', 'Afastado hoje', 'Cadastro incompleto']) {
+    for (const rotulo of ['Posto ou graduação', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Voluntário PJES', 'No quadro de motoristas', 'Função', 'Afastado hoje', 'Cadastro incompleto']) {
       expect(screen.getByLabelText(rotulo), rotulo).toBeInTheDocument();
     }
     for (const c of ['A', 'B', 'C', 'D', 'E']) expect(screen.getByRole('checkbox', { name: `CNH ${c}` })).toBeInTheDocument();
@@ -110,12 +110,12 @@ describe('os filtros na tela', () => {
     await abrirCriterios('Outros filtros');
     await userEvent.selectOptions(await screen.findByLabelText('Posto ou graduação'), 'p-cb');
     await userEvent.selectOptions(screen.getByLabelText('Quadro'), 'q-bmg');
-    await userEvent.selectOptions(screen.getByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await userEvent.selectOptions(screen.getByLabelText('Cadastro incompleto'), 'nao');
     await userEvent.click(screen.getByRole('checkbox', { name: 'CNH D' }));
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(corpos(f)).toEqual([{ postoGradIds: ['p-cb'], quadroIds: ['q-bmg'], voluntarioJes: true, cadastroIncompleto: false, cnh: ['D'] }]);
+    expect(corpos(f)).toEqual([{ postoGradIds: ['p-cb'], quadroIds: ['q-bmg'], voluntarioPjes: true, cadastroIncompleto: false, cnh: ['D'] }]);
   });
 
   it('a marca âmbar do botão e a contagem da aba dizem quantos critérios; cada um vira uma etiqueta, e o x a tira e busca de novo', async () => {
@@ -149,7 +149,7 @@ describe('os filtros na tela', () => {
     await userEvent.type(await campoDoTexto(), 'andr');
     await abrirCriterios('Outros filtros');
     await userEvent.selectOptions(screen.getByLabelText('Jornada'), 'pronto');
-    await userEvent.selectOptions(screen.getByLabelText('Voluntário JES'), 'sim');
+    await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
     await userEvent.click(within(screen.getByRole('group', { name: 'Critérios em uso' })).getByRole('button', { name: 'Limpar critérios' }));

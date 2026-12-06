@@ -11,9 +11,9 @@ fixarHoje();
 const MES = '2026-12';
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
-const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: { id: 's-pronto-2', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '2ª SB' } };
+const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: { id: 's-pronto-2', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } };
 const linha = (nomeGuerra: string, matricula: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula, jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const GRADE: GradeDoMes = {
   mes: MES, dias: DIAS,
@@ -24,7 +24,7 @@ const GRADE: GradeDoMes = {
 };
 const ZULU = linha('ZULU', '100099-9', { foraDoVinculo: DIAS.map((d) => d.data), dias: { [dia(7)]: [DE_FORA] } });
 const PAINEL: PainelDoDia = {
-  semLancar: 'Fora do período em que este militar está nesta unidade.', militar: { militarId: 'm-ZULU', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', cnh: [], voluntarioJes: false },
+  semLancar: 'Fora do período em que este militar está nesta unidade.', militar: { militarId: 'm-ZULU', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: dia(7), unidadeDeOrigem: '2ª SB / 2º GB', afastamento: null, disponibilidade: [], servicos: [], choques: [], opcoes: [],
 };
 const ROTA_BUSCA = `GET /api/unidades/u-1sb/grade/${MES}/busca`;

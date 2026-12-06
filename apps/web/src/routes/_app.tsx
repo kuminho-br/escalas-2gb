@@ -101,6 +101,8 @@ function Casca() {
   }, [guardado]);
   // a tela cheia da Grade (6.70): sem menu e sem cabeçalho; a busca da Grade diz quando é
   const cheia = local.pathname.toLowerCase().startsWith('/grade') && (local.search as Record<string, unknown>).cheia === true;
+  // a votação e o acompanhamento dos destaques (6.122) têm o próprio topo e ocupam a tela toda
+  const imersiva = /^\/destaques(\/acompanhamento)?\/?$/i.test(local.pathname);
   const comMenu = comTrilho && !cheia;
   const escondido = comMenu && estado === 'escondido';
 
@@ -124,8 +126,8 @@ function Casca() {
         </button>
       )}
       <div className="flex min-w-0 flex-col">
-        {!cheia && <Topo eu={eu} aoAbrirMenu={() => setMenuAberto(true)} botaoDoMenu={botaoDoMenu} semTrilho={!comTrilho} menuEscondido={escondido} />}
-        <main className={cn('flex-1', cheia ? 'px-2 py-2 md:px-4 md:py-3' : 'px-4 py-6 md:px-8')}>
+        {!cheia && !imersiva && <Topo eu={eu} aoAbrirMenu={() => setMenuAberto(true)} botaoDoMenu={botaoDoMenu} semTrilho={!comTrilho} menuEscondido={escondido} />}
+        <main className={cn('flex-1', imersiva ? '' : cheia ? 'px-2 py-2 md:px-4 md:py-3' : 'px-4 py-6 md:px-8')}>
           {/* a faixa das telas de escala numa unidade só de consulta: a pessoa vê e não altera nada */}
           {eu.soConsulta && modulo?.id === 'escalas' && <FaixaSoConsulta unidade={eu.unidade.sigla} />}
           {/* a pesquisa do Pecúlio e a seleção vivem aqui, acima das rotas: abrir a ficha de um militar e voltar não as perde; sair do módulo as zera */}

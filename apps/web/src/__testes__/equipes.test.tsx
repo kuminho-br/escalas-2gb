@@ -1,5 +1,5 @@
-import { mesPorExtenso, somarMeses, type Equipe, type Parametro } from 'contratos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { mesPorExtenso, somarMeses, type AncoraDoCiclo, type Equipe, type Parametro } from 'contratos';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { mesAtual } from '@/lib/meses';
 import { esquecerUnidadeDaAba, guardarUnidade } from '@/lib/unidade-de-trabalho';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
-// 6.64, Task 5: a aba "Equipes" das Configurações (as equipes herdadas e as da unidade). Dados fictícios.
+// 6.64, Task 5: a aba "Equipes" (as equipes herdadas e as da unidade), nas Configurações da escala desde a 6.121. Dados fictícios.
 const GESTOR: EuDaApi = {
   ...EU_EXEMPLO,
   papeis: [{ papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB' }],
@@ -29,7 +29,7 @@ function api(eu: EuDaApi, equipes: Equipe[], extra: Parameters<typeof simularApi
   return simularApi({ '/api/eu': { status: 200, corpo: eu }, [ROTA]: { status: 200, corpo: equipes }, ...extra });
 }
 const abrirAba = async () => {
-  abrir('/configuracoes?aba=equipes');
+  abrir('/configuracoes-da-escala?aba=equipes');
   await screen.findByRole('region', { name: 'Pronto' });
 };
 const grupo = (nome: string) => within(screen.getByRole('region', { name: nome }));
@@ -38,7 +38,7 @@ const linha = (grupoNome: string, nome: string) => grupo(grupoNome).getAllByRole
 beforeEach(() => guardarUnidade('u-gb'));
 afterAll(() => esquecerUnidadeDaAba());
 
-describe('a aba Equipes das Configurações (6.64)', () => {
+describe('a aba Equipes das Configurações da escala (6.64; veio das Configurações na 6.121)', () => {
   it('lista as equipes que a unidade vê por tipo (Pronto, ADM e Externa), com a posição do ciclo e a marca "da corporação" nas herdadas', async () => {
     api(GESTOR, [...PADRAO, DO_GB]);
     await abrirAba();
@@ -317,6 +317,63 @@ describe('a equipe do Pronto a mais e o desligar (6.98.1)', () => {
   });
 });
 
+// 6.111: a âncora do ciclo, "a equipe da posição P trabalha no dia D"
+describe('em que dia cada equipe trabalha (6.111)', () => {
+  const ROTA_ANCORA = 'GET /api/unidades/u-gb/ancora-do-ciclo';
+  const PUT_ANCORA = 'PUT /api/unidades/u-gb/ancora-do-ciclo';
+  const CICLO = [{ posicao: 1, nome: 'Alfa' }, { posicao: 2, nome: 'Bravo' }, { posicao: 3, nome: 'Charlie' }, { posicao: 4, nome: 'Delta' }];
+  const ancora = (extra: Partial<AncoraDoCiclo> = {}): AncoraDoCiclo => ({ propria: null, vale: null, cicloDiferente: false, equipes: CICLO, ...extra });
+  const painel = async () => within(await screen.findByRole('group', { name: 'Em que dia cada equipe trabalha' }));
+
+  it('diz de onde vem quando a de cima vale', async () => {
+    api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora({ vale: { posicao: 1, data: '2026-12-01', unidadeId: 'u-divop', unidade: 'DivOp', equipe: 'Alfa' } }) } });
+    await abrirAba();
+    expect((await painel()).getByText('Vem da DivOp: Alfa trabalha em 01/12/2026.')).toBeInTheDocument();
+  });
+
+  it('a própria diz que foi marcada nesta unidade; sem nenhuma, diz o que a pré-escala faz', async () => {
+    api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora({ propria: { posicao: 2, data: '2026-12-02' }, vale: { posicao: 2, data: '2026-12-02', unidadeId: 'u-gb', unidade: '2º GB', equipe: 'Bravo' } }) } });
+    await abrirAba();
+    expect((await painel()).getByText('Marcado nesta unidade: Bravo trabalha em 02/12/2026.')).toBeInTheDocument();
+  });
+
+  it('sem dia marcado, a pré-escala segue pelo mês anterior', async () => {
+    api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora() } });
+    await abrirAba();
+    expect((await painel()).getByText('Sem dia marcado: a pré-escala acha a equipe do dia 1 pelo mês anterior.')).toBeInTheDocument();
+  });
+
+  it('a seção com ciclo diferente pede a sua; o gestor escolhe a equipe, o dia e marca', async () => {
+    const f = api(GESTOR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora({ cicloDiferente: true }) }, [PUT_ANCORA]: { status: 200, corpo: ancora() } });
+    await abrirAba();
+    const p = await painel();
+    expect(p.getByText('Esta seção tem um ciclo diferente: marque em que dia uma equipe trabalha.')).toBeInTheDocument();
+    await userEvent.selectOptions(p.getByRole('combobox', { name: 'Equipe' }), 'Bravo');
+    const marcar = p.getByRole('button', { name: 'Marcar' });
+    expect(marcar).toBeDisabled();
+    fireEvent.change(p.getByLabelText('Em que dia trabalha a equipe Bravo?'), { target: { value: '2026-12-02' } });
+    await userEvent.click(marcar);
+    await waitFor(() => expect(corpoEnviado(f, PUT_ANCORA)).toEqual({ posicao: 2, data: '2026-12-02' }));
+    expect(await p.findByRole('status')).toHaveTextContent('Marcado: Bravo trabalha em 02/12/2026.');
+  });
+
+  it('o auxiliar vê e não marca; travado por cima, nem o gestor', async () => {
+    api(AUXILIAR, PADRAO, { [ROTA_ANCORA]: { status: 200, corpo: ancora() } });
+    await abrirAba();
+    expect((await painel()).queryByRole('button', { name: 'Marcar' })).toBeNull();
+  });
+
+  it('travado por uma unidade de cima, o gestor não marca', async () => {
+    api(GESTOR, PADRAO, {
+      [ROTA_ANCORA]: { status: 200, corpo: ancora() },
+      'GET /api/unidades/u-gb/travas': { status: 200, corpo: [{ assunto: 'equipes', travadoPor: { unidadeId: 'u-x', rotulo: 'DInter/1' }, travaPropria: false, podeTravar: true }] },
+    });
+    await abrirAba();
+    const p = await painel();
+    await waitFor(() => expect(p.queryByRole('button', { name: 'Marcar' })).toBeNull());
+  });
+});
+
 describe('nenhuma tela escreve o nome de uma equipe (6.64)', () => {
   const RAIZ = join(process.cwd(), 'src');
   const arquivos = (pasta: string): string[] =>
@@ -329,8 +386,9 @@ describe('nenhuma tela escreve o nome de uma equipe (6.64)', () => {
   it('Alfa, Bravo, Charlie, Delta e Externa vêm do cadastro: não há esses nomes em texto de tela nem em exemplo', () => {
     const achados = arquivos(RAIZ)
       .flatMap((p) => readFileSync(p, 'utf8').split('\n').map((l, i) => ({ p, i: i + 1, l })))
-      // comentários, a etiqueta "Externo · {unidade}" (o militar de fora, e não a equipe) e o título do tipo "Externa" (os tipos são fixos no código) não contam
+      // comentários, a etiqueta "Externo · {unidade}" e a marca "Externo" da linha da Grade (6.121) (o militar de fora, e não a equipe) e o título do tipo "Externa" (os tipos são fixos no código) não contam
       .filter(({ l }) => !/^\s*(\/\/|\*|\/\*)/.test(l) && !/Externo · /.test(l) && !/titulo: '/.test(l))
+      .filter(({ p, l }) => !(p.endsWith('TabelaDaGrade.tsx') && l.includes('>Externo</span>')))
       .filter(({ l }) => /['"`>](Alfa|Bravo|Charlie|Delta|Externa|Externo)['"`<]|Ex\.: Alfa/.test(l));
     expect(achados.map(({ p, i }) => `${p.slice(RAIZ.length + 1)}:${i}`)).toEqual([]);
   });

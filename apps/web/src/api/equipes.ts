@@ -1,4 +1,5 @@
-import type { Equipe, ResultadoDaExclusaoDeEquipe } from 'contratos';
+import { queryOptions } from '@tanstack/react-query';
+import type { AncoraDoCiclo, Equipe, NovaAncora, ResultadoDaExclusaoDeEquipe } from 'contratos';
 import { pedir } from './cliente';
 
 // O cadastro das equipes (6.64): a unidade vê as da corporação, as de cima e as dela (`consultaEquipes`, em `militares.ts`); aqui o que o gestor muda.
@@ -12,3 +13,7 @@ export const renomearEquipe = (id: string, nome: string) => pedir<Equipe>('PATCH
 export const reativarEquipe = (id: string) => pedir<Equipe>('PATCH', `/api/equipes/${id}`, { ativa: true });
 /** A equipe usada em algum mês não se apaga: a API a desativa e diz isso em `aviso`. */
 export const excluirEquipe = (id: string) => pedir<ResultadoDaExclusaoDeEquipe>('DELETE', `/api/equipes/${id}`);
+
+/** A âncora do ciclo (6.111): a que vale para a unidade e as equipes do ciclo. Fica sob `['equipes']`: mudar uma equipe a refaz. */
+export const consultaAncora = (unidadeId: string) => queryOptions({ queryKey: ['equipes', 'ancora', unidadeId], queryFn: () => pedir<AncoraDoCiclo>('GET', `/api/unidades/${unidadeId}/ancora-do-ciclo`) });
+export const marcarAncora = (unidadeId: string, d: NovaAncora) => pedir<AncoraDoCiclo>('PUT', `/api/unidades/${unidadeId}/ancora-do-ciclo`, d);

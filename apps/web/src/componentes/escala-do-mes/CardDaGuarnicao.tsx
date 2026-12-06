@@ -20,7 +20,7 @@ export function PlacaDoOcupante({ o, vaga, acoes, dica }: { o: OcupanteDaVaga; v
       servico={{ nome: o.servico.nome, cor: o.servico.cor }}
       acumulaCom={o.acumulaCom.length > 0 ? listaComE(o.acumulaCom) : undefined}
       permuta={o.permuta ? { numero: o.permuta.numero, deixou: `${o.permuta.deixou.posto} ${o.permuta.deixou.nomeGuerra}` } : undefined}
-      depoisDoServico={o.saldos ? <NumeroDaCota feitos={o.saldos.feitos} total={o.saldos.total} /> : undefined}
+      depoisDoServico={o.saldos ? <NumeroDaCota feitos={o.saldos.feitos} total={o.saldos.total} noSelo /> : undefined}
       acoes={acoes}
       dica={dica}
       rotuloDasAcoes={`Ações de ${o.nomeGuerra} em ${vaga}`}

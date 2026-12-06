@@ -1,6 +1,8 @@
 // Militares: identificação, rastreio (alterar situação), CNH e afastamentos.
+import { rotuloDaLotacao } from './rotulo-da-lotacao.ts';
 import {
   AlteracaoDeSituacao,
+  ConferidoDoVoluntariado,
   ConfirmarExclusao,
   NovoPosto,
   EdicaoAfastamento,
@@ -12,6 +14,7 @@ import {
   type Assunto,
   NovoAfastamento,
   NovoMilitar,
+  PeriodoDoAfastamento,
   type Comportamento,
   type Equipe,
   type FichaMilitar,
@@ -19,6 +22,7 @@ import {
   type ListaDoPeculio,
   type Posto,
   type UnidadeDeLotacao,
+  type VoluntariadoDoMilitar,
 } from 'contratos';
 import { cnhHabilitadas, diasDoMes } from 'dominio';
 import { Hono, type Context } from 'hono';
@@ -27,25 +31,18 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
+import { faixasDoMes, unidadeDoMilitarNoMes, voluntariadoDoMilitar } from '../voluntariado/leitura.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { removerServicosDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
+import { temVotoDeVerdade } from '../enquete/quem.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
 import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
 import { cancelarPeriodo, editarPeriodo, periodosQueQuemPedePodeMexer } from './mudanca-do-rastreio.ts';
-import { mudarPeriodoAberto, periodoAberto } from './periodo-aberto.ts';
+import { aplicarEdicaoDaFicha, respostaDaEdicaoRecusada } from './edicao-da-ficha.ts';
 import { lerQuadros, quadroParaOPosto } from './quadros.ts';
 import { categoriaMaisAlta, pendenciasDoMilitar, repetidasPorAntiguidade, situacaoNoMes } from './militares-regras.ts';
 
 type Ctx = Context<AmbienteApi>;
-const MSG_EMAIL_REPETIDO = 'Este e-mail já é de outro militar.';
-const MSG_EMAIL_PESSOAL_INSTITUCIONAL = 'Este é um e-mail institucional: use outro, pessoal.';
-const MSG_29_FEV = 'Informe o ano: 29/02 só existe em ano bissexto.';
-/** Uma recusa de campo dentro da transação da ficha: vira 400 no campo, e a transação desfaz tudo. */
-class RecusaDeCampo extends Error {
-  constructor(mensagem: string, readonly campo: string) {
-    super(mensagem);
-  }
-}
-const MSG_EMAIL_COM_ACESSO = 'Desative o acesso antes de apagar o e-mail.';
 const MSG_MATRICULA = { '23505': 'Já existe um militar com essa matrícula.', '23503': 'Posto, unidade ou equipe não encontrado.' };
 
 const limitesDoMes = (mes: string) => {
@@ -83,7 +80,7 @@ type LinhaBanco = {
   antiguidade: number | null;
   motorista: boolean;
   cnh: string[];
-  voluntario_jes: boolean;
+  voluntario_pjes: boolean;
   funcao_militar_id: string | null;
   funcao_nome: string | null;
   abono_permanencia: boolean;
@@ -124,7 +121,7 @@ function linhaDe(m: LinhaBanco, afast: { tipo: string; inicio: string; fim: stri
     equipe: m.equipe,
     jornada: m.jornada,
     motorista: m.motorista ? categoriaMaisAlta(m.cnh) : null,
-    voluntarioJes: m.voluntario_jes,
+    voluntarioPjes: m.voluntario_pjes,
     ativo: m.ativo,
     situacao: situacaoNoMes(afast, mes),
     pendencias: pendenciasDoMilitar({ motorista: m.motorista, cnh: m.cnh, jornada: m.jornada, equipe: m.equipe, antiguidade: m.antiguidade, nomeCompleto: m.nome_completo, quadro: m.quadro_id, repetidaCom }),
@@ -164,7 +161,7 @@ const SELECT_MILITAR = `
   select m.id, m.matricula, p.sigla as posto, m.posto_grad_id, l.quadro_id, (select q.sigla from quadro q where q.id = l.quadro_id) as quadro_sigla, m.nome_guerra, m.nome_completo, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano,
          m.cpf, m.rg_funcional, m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf,
          m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.antiguidade, m.motorista, m.cnh,
-         m.voluntario_jes, m.funcao_militar_id, (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao_nome, m.abono_permanencia,
+         m.voluntario_pjes, m.funcao_militar_id, (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao_nome, m.abono_permanencia,
          coalesce(sm.escalavel, false) as ativo, l.situacao_id, sm.nome as situacao_nome, e.nome as equipe, l.jornada, to_char(l.desde, 'YYYY-MM-DD') as periodo_desde`;
 
 /** Ficha completa; a lotação "atual" é a que cobre o mês. null se o militar não existe. */
@@ -184,11 +181,9 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
   if (!m) return null;
   const rastreio = await c.query<{
     id: string; unidade_id: string; sigla: string; equipe: string | null; jornada: 'pronto' | 'adm'; quadro: string | null; situacao: string; desde: string; ate: string | null;
-    autor_nome: string | null; autor_posto: string | null; alterado_em: string | null; cima: string | null; sigla_repetida: boolean;
+    autor_nome: string | null; autor_posto: string | null; alterado_em: string | null;
   }>(
-    `select l.id, l.unidade_id, un.sigla, e.nome as equipe,
-            (select m.sigla from unidade m where m.id = un.mae_id) as cima,
-            exists (select 1 from unidade o where lower(o.sigla) = lower(un.sigla) and o.id <> un.id and (o.ate is null or o.ate >= $2::date)) as sigla_repetida, l.jornada, q.sigla as quadro, sm.nome as situacao, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate,
+    `select l.id, l.unidade_id, un.sigla, e.nome as equipe, l.jornada, q.sigla as quadro, sm.nome as situacao, to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate,
             mm.nome_guerra as autor_nome, pp.sigla as autor_posto, to_char(la.em at time zone 'America/Recife', 'YYYY-MM-DD"T"HH24:MI:SS') as alterado_em
        from rastreio l join unidade un on un.id = l.unidade_id left join equipe e on e.id = l.equipe_id left join quadro q on q.id = l.quadro_id
        join situacao_militar sm on sm.id = l.situacao_id
@@ -201,8 +196,10 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
        ) la on true
        left join usuario uu on uu.id = la.usuario_id left join militar mm on mm.id = uu.militar_id left join posto_grad pp on pp.id = mm.posto_grad_id
       where l.militar_id = $1 order by l.desde desc`,
-    [id, hojeRecife()],
+    [id],
   );
+  // a lotação de cada período pelo rótulo da 6.92, lido de uma vez (a unidade de um período antigo pode ter sido extinta)
+  const rotulos = await rotuloDaLotacao(c, rastreio.rows.map((l) => l.unidade_id), hojeRecife());
   const afastamentos = await c.query<{ id: string; tipo: string; tipo_afastamento_id: string; inicio: string; fim: string; motivo: string | null; boletim: string | null }>(
     `select a.id, t.nome as tipo, a.tipo_afastamento_id, to_char(a.inicio, 'YYYY-MM-DD') as inicio, to_char(a.fim, 'YYYY-MM-DD') as fim, a.motivo, a.boletim
        from afastamento a join tipo_afastamento t on t.id = a.tipo_afastamento_id
@@ -246,8 +243,17 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
   const mexe = await periodosQueQuemPedePodeMexer(c, usuarioId, rastreio.rows.map((l) => ({ id: l.id, unidadeId: l.unidade_id, desde: l.desde })), podeEditar.peculio, admin, hoje);
   // CPF, nascimento, endereço e abono de permanência: de quem cuida do Pecúlio e do administrador; para os outros as chaves nem saem
   const veDadosRestritos = podeEditar.peculio || admin;
+  // a seção Voluntariado (6.115): o processo e o "Conferido", com quem e quando (o dia de Recife); sem a conta de quem conferiu (apagada), só o dia
+  const vol = (await c.query<{ processo: string | null; conferido: boolean; em: string | null; posto: string | null; nome_guerra: string | null }>(
+    `select m.voluntario_pjes_processo as processo, m.voluntario_pjes_conferido as conferido, to_char(m.voluntario_pjes_conferido_em at time zone 'America/Recife', 'YYYY-MM-DD') as em,
+            p.sigla as posto, pm.nome_guerra
+       from militar m left join usuario u on u.id = m.voluntario_pjes_conferido_por left join militar pm on pm.id = u.militar_id left join posto_grad p on p.id = pm.posto_grad_id
+      where m.id = $1`,
+    [id],
+  )).rows[0]!;
   return {
     ...linhaDe(m, afastamentos.rows, mes, repetidaCom),
+    voluntariado: { pjes: m.voluntario_pjes, processo: vol.processo, conferido: vol.conferido, conferidoPor: vol.conferido && vol.posto && vol.nome_guerra ? `${postoCurto(vol.posto)} ${vol.nome_guerra}` : null, conferidoEm: vol.conferido ? vol.em : null },
     antiguidadeRepetidaCom: repetidaCom,
     podeEditar,
     postoGradId: m.posto_grad_id,
@@ -276,8 +282,7 @@ async function carregarFicha(c: Consulta, id: string, mes: string, usuarioId: st
     cnh,
     cnhPorHierarquia: cnhHabilitadas(cnh).filter((x) => !cnh.includes(x)),
     rastreio: rastreio.rows.map((l) => ({
-      // a sigla que se repete leva a unidade de cima ("2ª SB (2º GB)"), como na lista de destinos
-      id: l.id, unidadeId: l.unidade_id, unidadeSigla: l.sigla_repetida && l.cima ? `${l.sigla} (${l.cima})` : l.sigla, equipe: l.equipe, jornada: l.jornada, quadro: l.quadro, situacao: l.situacao, desde: l.desde, ate: l.ate,
+      id: l.id, unidadeId: l.unidade_id, lotacao: rotulos.get(l.unidade_id) ?? l.sigla, equipe: l.equipe, jornada: l.jornada, quadro: l.quadro, situacao: l.situacao, desde: l.desde, ate: l.ate,
       alteradoPor: l.autor_nome && l.autor_posto ? { patente: postoCurto(l.autor_posto), nomeGuerra: l.autor_nome } : null,
       alteradoEm: l.autor_nome && l.autor_posto ? l.alterado_em : null,
       podeMexer: mexe.has(l.id),
@@ -337,8 +342,8 @@ async function exigirDonoDoPeculio(c: Ctx, unidadeId: string): Promise<Response 
   return c.json({ erro: MSG_SEM_PECULIO }, 403);
 }
 
-/** Os campos da ficha que são do Pecúlio, de quem cuida dele. O resto do PATCH é da escala (a SB edita): as habilitações, motorista e CNH. O voluntário JES é da SP (6.32). */
-const CAMPOS_DO_PECULIO = ['postoGradId', 'nomeCompleto', 'nomeGuerra', 'antiguidade', 'sexo', 'nascimento', 'cpf', 'rgFuncional', 'endereco', 'telefone', 'email', 'emailPessoal', 'comportamento', 'comportamentoBoletim', 'funcaoMilitarId', 'abonoPermanencia', 'voluntarioJes'] as const;
+/** Os campos da ficha que são do Pecúlio, de quem cuida dele. O resto do PATCH é da escala (a SB edita): as habilitações, motorista e CNH. O voluntário PJES é da SP (6.32). */
+const CAMPOS_DO_PECULIO = ['postoGradId', 'nomeCompleto', 'nomeGuerra', 'antiguidade', 'sexo', 'nascimento', 'cpf', 'rgFuncional', 'endereco', 'telefone', 'email', 'emailPessoal', 'comportamento', 'comportamentoBoletim', 'funcaoMilitarId', 'abonoPermanencia', 'voluntarioPjes', 'voluntarioPjesProcesso'] as const;
 
 const militarDoAfastamento = async (c: Consulta, afastamentoId: string): Promise<string> =>
   (await c.query<{ militar_id: string }>('select militar_id from afastamento where id = $1', [afastamentoId])).rows[0]!.militar_id;
@@ -446,8 +451,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     );
     // os externos (6.33): militares de outra unidade trazidos para a escala daqui, vigentes no dia de referência; o resto da linha é a do período deles na lotação de origem
     const externos = (
-      await dep.banco.query<LinhaBanco & { lotacao_sigla: string | null }>(
-        `${SELECT_MILITAR}, un.sigla as lotacao_sigla
+      await dep.banco.query<LinhaBanco & { lotacao_sigla: string | null; lotacao_unidade: string | null }>(
+        `${SELECT_MILITAR}, un.sigla as lotacao_sigla, un.id as lotacao_unidade
            from vinculo_externo ve
            join militar m on m.id = ve.militar_id
            join posto_grad p on p.id = m.posto_grad_id
@@ -461,12 +466,14 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       )
     ).rows.filter((x) => !rows.some((m) => m.id === x.id));
     const afast = await afastamentosNoMes(dep.banco, [...rows, ...externos].map((m) => m.id), mes);
+    // 6.121 (item 105): a lotação do externo pelo rótulo, como na lista dos externos
+    const rotulos = await rotuloDaLotacao(dep.banco, externos.map((m) => m.lotacao_unidade), hojeRecife());
     const nomeDaExterna = externos.length ? ((await dep.banco.query<{ nome: string }>("select nome from equipe where tipo = 'externa' limit 1")).rows[0]?.nome ?? null) : null;
     const repetidas = repetidasPorAntiguidade(rows.filter((m) => m.ativo).map((m) => ({ id: m.id, nomeGuerra: m.nome_guerra, antiguidade: m.antiguidade })));
     return c.json([
       ...rows.map((m) => linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes, repetidas.get(m.id))),
       // o cadastro incompleto do externo é da unidade dele, e não daqui: sem pendências, com a equipe Externa do cadastro (6.64) e a unidade de origem
-      ...externos.map((m) => ({ ...linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes), equipe: nomeDaExterna, pendencias: [], externo: { lotacaoSigla: m.lotacao_sigla ?? '' } })),
+      ...externos.map((m) => ({ ...linhaDe(m, afast.filter((a) => a.militar_id === m.id), mes), equipe: nomeDaExterna, pendencias: [], externo: { lotacao: rotulos.get(m.lotacao_unidade ?? '') ?? m.lotacao_sigla ?? '' } })),
     ]);
   });
 
@@ -501,6 +508,9 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const veDaUnidade = new Map<string, boolean>();
     for (const un of new Set(todasAsLotacoes.map((m) => m.lotacao_id))) veDaUnidade.set(un, admin || (await podeNoAssunto(dep.banco, c.get('usuarioId'), 'peculio', { unidadeId: un }, hoje)));
     const rows = todasAsLotacoes.filter((m) => veDaUnidade.get(m.lotacao_id) === true);
+    // a lotação de cada linha pelo rótulo da 6.92, lido de uma vez para as unidades da lista (não por linha)
+    const rotulos = await rotuloDaLotacao(dep.banco, rows.map((m) => m.lotacao_id), hoje);
+    const rotuloDe = (m: { lotacao: string; lotacao_id: string }) => rotulos.get(m.lotacao_id) ?? m.lotacao;
     const repetidas = repetidasPorAntiguidade(rows.filter((m) => m.ativo).map((m) => ({ id: m.id, nomeGuerra: m.nome_guerra, antiguidade: m.antiguidade })));
     const numeroDoMes = Number(mes.slice(5, 7));
     const veNascimento = (m: { lotacao_id: string }) => veDaUnidade.get(m.lotacao_id) === true;
@@ -511,7 +521,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
         posto: m.posto,
         nomeGuerra: m.nome_guerra,
         nomeCompleto: m.nome_completo,
-        lotacao: m.lotacao,
+        lotacao: rotuloDe(m),
         lotacaoId: m.lotacao_id,
         telefone: m.telefone,
         email: m.email,
@@ -525,7 +535,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       ...(rows.some(veNascimento)
         ? {
             aniversariantes: rows
-              .flatMap((m) => (veNascimento(m) && m.ativo && m.nascimento_dia !== null && m.nascimento_mes === numeroDoMes ? [{ militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, dia: m.nascimento_dia, lotacao: m.lotacao }] : []))
+              .flatMap((m) => (veNascimento(m) && m.ativo && m.nascimento_dia !== null && m.nascimento_mes === numeroDoMes ? [{ militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, dia: m.nascimento_dia, lotacao: rotuloDe(m) }] : []))
               .sort((a, b) => a.dia - b.dia),
           }
         : {}),
@@ -549,9 +559,9 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
           await tx.query<{ id: string }>(
-            `insert into militar (matricula, posto_grad_id, nome_completo, nome_guerra, antiguidade, motorista, cnh, voluntario_jes)
+            `insert into militar (matricula, posto_grad_id, nome_completo, nome_guerra, antiguidade, motorista, cnh, voluntario_pjes)
              values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-            [d.matricula, d.postoGradId, d.nomeCompleto, d.nomeGuerra, d.antiguidade, d.motorista, d.cnh, d.voluntarioJes],
+            [d.matricula, d.postoGradId, d.nomeCompleto, d.nomeGuerra, d.antiguidade, d.motorista, d.cnh, d.voluntarioPjes],
           )
         ).rows[0]!.id;
         await tx.query('insert into rastreio (militar_id, unidade_id, equipe_id, jornada, desde, quadro_id) values ($1, $2, $3, $4, $5, $6)', [
@@ -597,12 +607,55 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (corpo.dados.matricula.trim() !== m.matricula) return c.json({ erro: 'Digite a matrícula para confirmar.', campos: { matricula: 'Digite a matrícula para confirmar.' } }, 400);
     const meu = (await dep.banco.query<{ militar_id: string | null }>('select militar_id from usuario where id = $1', [c.get('usuarioId')])).rows[0]?.militar_id;
     if (meu === id) return c.json({ erro: 'Você não pode apagar o seu próprio cadastro.' }, 409);
+    // 6.122: o voto da enquete não se apaga
+    if (await temVotoDeVerdade(dep.banco, id)) return c.json({ erro: 'Este militar tem voto na enquete dos destaques e não pode ser apagado.' }, 409);
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => apagarMilitar(tx, id));
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }
     return c.body(null, 204);
+  });
+
+  // 6.115: o "Conferido" do voluntariado PJES, o controle temporário de quem cuida do Pecúlio da unidade do militar (o poder ou a competência, também de cima). Marcar guarda quem e quando; marcar de novo
+  // o que já está marcado não troca quem conferiu; desmarcar limpa os dois. A ficha volta atualizada, como no PATCH.
+  r.put('/militares/:id/voluntariado/conferido', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
+    if (negado) return negado;
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
+    if (naoEDono) return naoEDono;
+    const mes = mesDaConsulta(c);
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const corpo = await lerCorpo(c, ConferidoDoVoluntariado);
+    if (!corpo.ok) return corpo.resposta;
+    const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+      await tx.query('select id from militar where id = $1 for update', [id]);
+      await tx.query(
+        `update militar set voluntario_pjes_conferido_por = case when not $2::boolean then null when voluntario_pjes_conferido then voluntario_pjes_conferido_por else $3::uuid end,
+                voluntario_pjes_conferido_em = case when not $2::boolean then null when voluntario_pjes_conferido then voluntario_pjes_conferido_em else now() end,
+                voluntario_pjes_conferido = $2::boolean
+          where id = $1`,
+        [id, corpo.dados.conferido, c.get('usuarioId')],
+      );
+      return carregarFicha(tx, id, mes, c.get('usuarioId'));
+    });
+    return c.json(ficha);
+  });
+
+  // 6.115: o voluntariado marcado do militar no mês, só para ler (o calendário da seção Voluntariado da ficha): as faixas do mês, as do mês anterior, os blocos da seção dele no mês e a folga.
+  // A mesma porta da ficha. Sem seção no mês, só as faixas.
+  r.get('/militares/:id/voluntariado', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
+    if (negado) return negado;
+    const mes = mesDaConsulta(c);
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    const unidadeId = await unidadeDoMilitarNoMes(dep.banco, id, mes);
+    const dados: VoluntariadoDoMilitar = unidadeId
+      ? await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes)
+      : { militarId: id, mes, faixas: await faixasDoMes(dep.banco, id, mes), doMesAnterior: [], blocos: [], folgas: null };
+    return c.json(dados);
   });
 
   r.patch('/militares/:id', async (c) => {
@@ -631,103 +684,12 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     }
     try {
       const ficha = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        // o estado atual é lido já dentro da transação, com a linha travada: duas edições ao mesmo tempo, em campos
-        // diferentes, não se atropelam (a segunda parte do que a primeira gravou)
-        const atual = (await tx.query<Pick<LinhaBanco, 'posto_grad_id' | 'nome_completo' | 'nome_guerra' | 'sexo' | 'nascimento_dia' | 'nascimento_mes' | 'nascimento_ano' | 'cpf' | 'rg_funcional' | 'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf' | 'telefone' | 'email' | 'email_pessoal' | 'comportamento' | 'comportamento_boletim' | 'antiguidade' | 'motorista' | 'cnh' | 'voluntario_jes' | 'funcao_militar_id' | 'abono_permanencia'>>(
-          `select posto_grad_id, nome_completo, nome_guerra, sexo, nascimento_dia, nascimento_mes, nascimento_ano, cpf, rg_funcional, cep, logradouro, numero, complemento, bairro, cidade, uf,
-                  telefone, email, email_pessoal, comportamento, comportamento_boletim, antiguidade, motorista, cnh, voluntario_jes, funcao_militar_id, abono_permanencia from militar where id = $1 for update`,
-          [id],
-        )).rows[0]!;
-        // `undefined` mantém o que está gravado; `null` limpa
-        const novo = <T,>(valor: T | undefined, gravado: T): T => (valor === undefined ? gravado : valor);
-        const nascimentoDia = d.nascimento === undefined ? atual.nascimento_dia : (d.nascimento?.dia ?? null);
-        const nascimentoMes = d.nascimento === undefined ? atual.nascimento_mes : (d.nascimento?.mes ?? null);
-        // 29/02 sem ano (e sem um ano bissexto já gravado) não tem como ser conferido: o pedido é recusado e o que está gravado, inclusive o ano, fica como está
-        if (d.nascimento && d.nascimento.dia === 29 && d.nascimento.mes === 2 && d.nascimento.ano == null) {
-          const gravado = d.nascimento.ano === undefined ? atual.nascimento_ano : null;
-          if (gravado === null || !((gravado % 4 === 0 && gravado % 100 !== 0) || gravado % 400 === 0)) throw new RecusaDeCampo(MSG_29_FEV, 'nascimento');
-        }
-        // sem o ano no pedido, o ano gravado continua (se a data ainda existe nele: 29/02 só em ano bissexto); `ano: null` limpa
-        const anoMantido = atual.nascimento_ano !== null && !(d.nascimento?.dia === 29 && d.nascimento.mes === 2 && !((atual.nascimento_ano % 4 === 0 && atual.nascimento_ano % 100 !== 0) || atual.nascimento_ano % 400 === 0)) ? atual.nascimento_ano : null;
-        const nascimentoAno = d.nascimento === undefined ? atual.nascimento_ano : d.nascimento === null ? null : d.nascimento.ano === undefined ? anoMantido : d.nascimento.ano;
-        // o e-mail pessoal não pode ser o institucional de ninguém (nem o do próprio militar), sem diferenciar a caixa
-        const emailPessoal = novo(d.emailPessoal, atual.email_pessoal);
-        if (d.emailPessoal && (await tx.query('select 1 from militar where lower(email) = lower($1)', [d.emailPessoal])).rows.length) throw new RecusaDeCampo(MSG_EMAIL_PESSOAL_INSTITUCIONAL, 'emailPessoal');
-        const endereco = d.endereco ?? {};
-        // desmarcar o quadro de motoristas não apaga a CNH: ela só deixa de valer para a escala
-        const motorista = d.motorista ?? atual.motorista;
-        const cnh = d.cnh ?? atual.cnh;
-        const postoGradId = d.postoGradId ?? atual.posto_grad_id;
-        await tx.query(
-          `update militar set posto_grad_id = $2, nome_guerra = $3, antiguidade = $4, motorista = $5, cnh = $6, voluntario_jes = $7,
-                  nome_completo = $8, sexo = $9, nascimento_dia = $10, nascimento_mes = $11, nascimento_ano = $12, telefone = $13, email = $14, comportamento = $15, comportamento_boletim = $16,
-                  cpf = $17, cep = $18, logradouro = $19, numero = $20, complemento = $21, bairro = $22, cidade = $23, uf = $24,
-                  funcao_militar_id = $25, abono_permanencia = $26, email_pessoal = $27, rg_funcional = $28
-            where id = $1`,
-          [
-            id,
-            postoGradId,
-            d.nomeGuerra ?? atual.nome_guerra,
-            d.antiguidade === undefined ? atual.antiguidade : d.antiguidade,
-            motorista,
-            cnh,
-            d.voluntarioJes ?? atual.voluntario_jes,
-            d.nomeCompleto ?? atual.nome_completo,
-            novo(d.sexo, atual.sexo),
-            nascimentoDia,
-            nascimentoMes,
-            nascimentoAno,
-            novo(d.telefone, atual.telefone),
-            novo(d.email, atual.email),
-            novo(d.comportamento, atual.comportamento),
-            novo(d.comportamentoBoletim, atual.comportamento_boletim),
-            novo(d.cpf, atual.cpf),
-            novo(endereco.cep, atual.cep),
-            novo(endereco.logradouro, atual.logradouro),
-            novo(endereco.numero, atual.numero),
-            novo(endereco.complemento, atual.complemento),
-            novo(endereco.bairro, atual.bairro),
-            novo(endereco.cidade, atual.cidade),
-            novo(endereco.uf, atual.uf),
-            novo(d.funcaoMilitarId, atual.funcao_militar_id),
-            d.abonoPermanencia ?? atual.abono_permanencia,
-            emailPessoal,
-            novo(d.rgFuncional, atual.rg_funcional),
-          ],
-        );
-        // o quadro vale por período e acompanha o posto: trocar o MAJ do QOA por CEL leva o período aberto ao QOC (um período novo, a partir de hoje)
-        if (d.postoGradId !== undefined && d.postoGradId !== atual.posto_grad_id) {
-          const aberto = await periodoAberto(tx, id);
-          if (aberto) {
-            const quadro = await quadroParaOPosto(tx, postoGradId, undefined, aberto.quadro_id);
-            if (!('erro' in quadro)) await mudarPeriodoAberto(tx, id, hojeRecife(), { quadroId: quadro.quadroId });
-          }
-        }
+        await aplicarEdicaoDaFicha(tx, id, d);
         return carregarFicha(tx, id, mes, c.get('usuarioId'));
       });
       return c.json(ficha);
     } catch (e) {
-      if (e instanceof RecusaDeCampo) return c.json({ erro: e.message, campos: { [e.campo]: e.message } }, 400);
-      // o e-mail é único sem distinção de maiúsculas (índice militar_email_unico): o 409 vai no campo
-      const doBanco = e as { code?: string; message?: string; constraint?: string } | null;
-      // quem tem acesso ativo entra pelo e-mail da ficha (gatilho militar_email_para_usuario): apagá-lo pede desativar o acesso antes
-      if (doBanco?.code === 'P0001' && /email_obrigatorio_com_acesso/.test(doBanco.message ?? '')) {
-        return c.json({ erro: MSG_EMAIL_COM_ACESSO, campos: { email: MSG_EMAIL_COM_ACESSO } }, 409);
-      }
-      if (doBanco?.code === '23505' && /militar_cpf_unico/.test(`${doBanco.constraint ?? ''} ${doBanco.message ?? ''}`) && d.cpf) {
-        const dono = (await dep.banco.query<{ nome_guerra: string }>('select nome_guerra from militar where cpf = $1 and id <> $2', [d.cpf, id])).rows[0];
-        const msg = `Este CPF já é de ${dono?.nome_guerra ?? 'outro militar'}.`;
-        return c.json({ erro: msg, campos: { cpf: msg } }, 409);
-      }
-      if (doBanco?.code === '23505' && /militar_rg_funcional_unico/.test(`${doBanco.constraint ?? ''} ${doBanco.message ?? ''}`) && d.rgFuncional) {
-        const dono = (await dep.banco.query<{ nome_guerra: string }>('select nome_guerra from militar where rg_funcional = $1 and id <> $2', [d.rgFuncional, id])).rows[0];
-        const msg = `Este RG funcional já é de ${dono?.nome_guerra ?? 'outro militar'}.`;
-        return c.json({ erro: msg, campos: { rgFuncional: msg } }, 409);
-      }
-      if (doBanco?.code === '23505' && /militar_email_unico|usuario_email/.test(`${doBanco.constraint ?? ''} ${doBanco.message ?? ''}`)) {
-        return c.json({ erro: MSG_EMAIL_REPETIDO, campos: { email: MSG_EMAIL_REPETIDO } }, 409);
-      }
-      return respostaDoErroDoBanco(c, e, MSG_MATRICULA);
+      return respostaDaEdicaoRecusada(c, dep.banco, e, id, d, MSG_MATRICULA);
     }
   });
 
@@ -789,6 +751,18 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     }
   });
 
+  /** 6.107: o que sairia se o afastamento fosse lançado no período, para a janela mostrar antes de gravar. A porta é a do lançar. */
+  r.get('/militares/:id/afastamentos/servicos', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
+    if (negado) return negado;
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
+    if (naoEDono) return naoEDono;
+    const periodo = PeriodoDoAfastamento.safeParse({ inicio: c.req.query('inicio'), fim: c.req.query('fim') });
+    if (!periodo.success) return c.json({ erro: 'Confira o período do afastamento.' }, 400);
+    return c.json(await servicosNoAfastamento(dep.banco, id, periodo.data.inicio, periodo.data.fim));
+  });
+
   r.post('/militares/:id/afastamentos', async (c) => {
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'militar', id, NA_FICHA);
@@ -801,12 +775,14 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const tipoRuim = await conferirTipo(c, d.tipoAfastamentoId);
     if (tipoRuim) return tipoRuim;
     try {
-      const novo = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) =>
-        (await tx.query<{ id: string }>(
+      // 6.107: o lançamento e a saída dos serviços do período são uma coisa só
+      const novo = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        const criado = (await tx.query<{ id: string }>(
           'insert into afastamento (militar_id, tipo_afastamento_id, inicio, fim, motivo, boletim) values ($1, $2, $3, $4, $5, $6) returning id',
           [id, d.tipoAfastamentoId, d.inicio, d.fim, d.motivo ?? null, d.boletim ?? null],
-        )).rows[0]!,
-      );
+        )).rows[0]!;
+        return { ...criado, removidos: await removerServicosDoAfastamento(tx, id, d.inicio, d.fim, c.get('usuarioId'), d.tipoAfastamentoId) };
+      });
       return c.json(novo, 201);
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
@@ -817,7 +793,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const id = c.req.param('id');
     const negado = await exigirPapelNoRegistro(c, 'afastamento', id, NA_FICHA);
     if (negado) return negado;
-    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, await militarDoAfastamento(dep.banco, id));
+    const militarId = await militarDoAfastamento(dep.banco, id);
+    const naoEDono = await exigirDonoDoPeculioDoMilitar(c, militarId);
     if (naoEDono) return naoEDono;
     const corpo = await lerCorpo(c, EdicaoAfastamento);
     if (!corpo.ok) return corpo.resposta;
@@ -839,10 +816,12 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       if (tipoRuim) return tipoRuim;
     }
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) =>
-        tx.query('update afastamento set tipo_afastamento_id = $2, inicio = $3, fim = $4, motivo = $5, boletim = $6 where id = $1', [id, novo.tipo, novo.inicio, novo.fim, novo.motivo, novo.boletim]),
-      );
-      return c.json({ id, tipoAfastamentoId: novo.tipo, inicio: novo.inicio, fim: novo.fim, motivo: novo.motivo, boletim: novo.boletim });
+      const removidos = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await tx.query('update afastamento set tipo_afastamento_id = $2, inicio = $3, fim = $4, motivo = $5, boletim = $6 where id = $1', [id, novo.tipo, novo.inicio, novo.fim, novo.motivo, novo.boletim]);
+        // 6.107: só os dias que o período ganhou; encurtar não devolve
+        return removerServicosDoAfastamento(tx, militarId, novo.inicio, novo.fim, c.get('usuarioId'), novo.tipo, { inicio: atual.inicio, fim: atual.fim });
+      });
+      return c.json({ id, tipoAfastamentoId: novo.tipo, inicio: novo.inicio, fim: novo.fim, motivo: novo.motivo, boletim: novo.boletim, removidos });
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }

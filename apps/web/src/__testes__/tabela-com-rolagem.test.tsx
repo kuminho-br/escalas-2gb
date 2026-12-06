@@ -69,7 +69,7 @@ describe('nas tabelas com partes presas', () => {
   const grade: GradeDoMes = {
     mes: '2026-12',
     dias: [{ data: '2026-12-01', diaDaSemana: 2, feriado: null }, { data: '2026-12-02', diaDaSemana: 3, feriado: null }],
-    grupos: [{ chave: 'a', nome: 'Alfa', linhas: [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 }] }],
+    grupos: [{ chave: 'a', nome: 'Alfa', linhas: [{ militarId: 'm1', posto: 'SD', nomeGuerra: 'CABO', matricula: '107001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0 }] }],
   };
 
   it('Review Focus 3: a Grade usa as constantes da peça: a coluna do militar e o cabeçalho, e o contêiner liga a sombra', () => {

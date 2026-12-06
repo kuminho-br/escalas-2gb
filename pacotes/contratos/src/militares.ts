@@ -1,5 +1,6 @@
 // Militares: identificação, dados do Pecúlio (nascimento, contato, comportamento), rastreio (lotação, equipe e jornada no tempo), CNH e afastamentos.
 import { z } from 'zod';
+import type { EstadoDaEscala } from './escala-do-mes.ts';
 import { Data, Id, Matricula, Mes, Nome } from './comum.ts';
 
 export const Jornada = z.enum(['pronto', 'adm']);
@@ -123,10 +124,17 @@ export const NovoMilitar = z.object({
   antiguidade: Antiguidade,
   motorista: z.boolean(),
   cnh: CnhSemRepetir,
-  voluntarioJes: z.boolean(),
+  voluntarioPjes: z.boolean(),
   lotacao: z.object({ equipeId: Id.nullable(), jornada: Jornada, desde: Data }),
 });
 export type NovoMilitar = z.infer<typeof NovoMilitar>;
+
+/** O número do processo (6.115): sem os espaços das pontas; só espaços viram nada. */
+export const ProcessoDoVoluntariado = z.string().trim().max(60, 'Use até 60 caracteres.').transform((v) => (v === '' ? null : v));
+
+/** Marcar ou desmarcar o "Conferido" do voluntariado PJES (6.115). */
+export const ConferidoDoVoluntariado = z.object({ conferido: z.boolean() }).strict();
+export type ConferidoDoVoluntariado = z.infer<typeof ConferidoDoVoluntariado>;
 
 export const EdicaoMilitar = z.object({
   postoGradId: Id.optional(),
@@ -145,7 +153,9 @@ export const EdicaoMilitar = z.object({
   antiguidade: Antiguidade.optional(),
   motorista: z.boolean().optional(),
   cnh: CnhSemRepetir.optional(),
-  voluntarioJes: z.boolean().optional(),
+  voluntarioPjes: z.boolean().optional(),
+  /** O número do processo do voluntariado PJES (6.115): texto livre, até 60 caracteres, sem os espaços das pontas; vazio ou `null` limpa. */
+  voluntarioPjesProcesso: ProcessoDoVoluntariado.nullable().optional(),
   // a função (do catálogo; null limpa) e o abono de permanência são do Pecúlio, como o e-mail
   funcaoMilitarId: Id.nullable().optional(),
   abonoPermanencia: z.boolean().optional(),
@@ -167,6 +177,13 @@ export const EdicaoAfastamento = z.object({
 });
 export type EdicaoAfastamento = z.infer<typeof EdicaoAfastamento>;
 export const MENSAGEM_FIM_ANTES_DO_INICIO = MSG_FIM;
+
+/** O período que a leitura dos serviços que saem recebe (6.107). */
+export const PeriodoDoAfastamento = z.object({ inicio: Data, fim: Data }).refine((a) => a.fim >= a.inicio, { path: ['fim'], message: MSG_FIM });
+export type PeriodoDoAfastamento = z.infer<typeof PeriodoDoAfastamento>;
+
+/** 6.107: um serviço que o afastamento tira (os do período, de hoje em diante). `unidade`: a sigla de quem o lançou; `estado`: o da escala no mês, nulo no serviço sem escala. */
+export type ServicoQueSai = { alocacaoId: string; data: string; servico: string; turno: string; unidade: string; escalaId: string | null; estado: EstadoDaEscala | null };
 
 export type Posto = { id: string; sigla: string; nome: string; ordem: number };
 /** A sigla e o nome de um posto ou graduação, que o administrador corrige nas Configurações (a ordem não muda). */
@@ -212,14 +229,14 @@ export type LinhaMilitar = {
   jornada: 'pronto' | 'adm' | null;
   /** Categoria mais alta da carteira, se está no quadro de motoristas. */
   motorista: string | null;
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   ativo: boolean;
   situacao: string;
   pendencias: string[];
   /** O dia em que a lotação que a lista mostra começa, quando ele ainda não chegou ('Lotação a partir de dd/mm/aaaa'); null (ou ausente) se já valia. */
   lotacaoAPartirDe?: string | null;
-  /** Militar externo (6.33): de outra unidade, trazido para a escala daqui; `lotacaoSigla` é a unidade de origem dele. Ausente para quem é da unidade. */
-  externo?: { lotacaoSigla: string };
+  /** Militar externo (6.33): de outra unidade, trazido para a escala daqui; `lotacao` é a unidade de origem dele. Ausente para quem é da unidade. */
+  externo?: { lotacao: string };
 };
 
 /** Uma linha do módulo Pecúlio: o militar lotado na unidade (ou numa de baixo) com os dados de contato e as pendências do cadastro. */
@@ -229,7 +246,7 @@ export type ItemDoPeculio = {
   posto: string;
   nomeGuerra: string;
   nomeCompleto: string | null;
-  /** a sigla da unidade em que ele está lotado no mês */
+  /** a lotação dele no mês, pelo rótulo da 6.92 ("1ª SB / 2º GB") */
   lotacao: string;
   /** o id dessa unidade: o filtro pela árvore pega a unidade escolhida e as de baixo (6.45) */
   lotacaoId: string;
@@ -239,6 +256,7 @@ export type ItemDoPeculio = {
   /** O dia em que esta lotação começa, quando ainda não chegou; null (ou ausente) se já valia. */
   lotacaoAPartirDe?: string | null;
 };
+/** `lotacao`: o rótulo da 6.92, como na lista. */
 export type AniversarianteDoMes = { militarId: string; posto: string; nomeGuerra: string; dia: number; lotacao: string };
 /**
  * GET /api/unidades/:u/peculio?mes=aaaa-mm: os militares lotados em :u e nas de baixo, e os que fazem aniversário no mês (em ordem de dia).
@@ -282,14 +300,20 @@ export type FichaMilitar = LinhaMilitar & {
   cnhPorHierarquia: string[];
   /**
    * O que quem pede pode editar: `peculio` (identificação, dados pessoais, contato, comportamento, afastamentos e a lotação) é de quem cuida do Pecúlio do militar (a competência
-   * Pecúlio, 6.93); `escala` (as habilitações: motorista e CNH) é de quem tem papel na lotação ou acima. Equipe, jornada e voluntário JES são do Pecúlio (6.32).
+   * Pecúlio, 6.93); `escala` (as habilitações: motorista e CNH) é de quem tem papel na lotação ou acima. Equipe, jornada e voluntário PJES são do Pecúlio (6.32).
    */
   podeEditar: { peculio: boolean; escala: boolean };
+  /**
+   * A seção Voluntariado da ficha (6.115): a caixa "Voluntariado PJES", o número do processo e o "Conferido" (controle temporário de quem cuida do Pecúlio). `conferidoPor` é "posto e nome de guerra"
+   * de quem marcou (null quando a conta dele foi apagada) e `conferidoEm`, o dia (aaaa-mm-dd, de Recife). Mudar a caixa ou o processo desmarca o "Conferido" e limpa os dois.
+   */
+  voluntariado: { pjes: boolean; processo: string | null; conferido: boolean; conferidoPor: string | null; conferidoEm: string | null };
   /** Os períodos de lotação + equipe + jornada, do mais novo para o mais velho. */
   rastreio: {
     id: string;
     unidadeId: string;
-    unidadeSigla: string;
+    /** A unidade deste período pelo rótulo da 6.92 ("1ª SB / 2º GB"); a de uma unidade extinta também leva o grupamento de cima. */
+    lotacao: string;
     equipe: string | null;
     jornada: 'pronto' | 'adm';
     quadro: string | null;

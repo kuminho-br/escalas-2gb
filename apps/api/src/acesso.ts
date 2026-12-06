@@ -78,11 +78,22 @@ const VIGENTE_K = 'k.desde <= $3::date and (k.ate is null or k.ate >= $3::date)'
 /**
  * A função de acesso por assunto (6.93.1): a SOMA de dois poderes. Diz sim ao administrador e a quem:
  *  - tem nível de acesso (`CADASTRO`) vigente na unidade do alvo ou numa acima dela (a hierarquia: vale em todos os assuntos, sem competência); ou
- *  - tem nível numa unidade N e existe uma competência vigente do assunto cuja unidade é N ou está acima de N e cujo alcance cobre o alvo: a própria unidade do alcance e, se a competência inclui
- *    as de baixo, as que estão abaixo dela.
+ *  - tem nível numa unidade N e existe uma competência vigente do assunto cuja unidade (a dona) é N ou está abaixo de N e cujo alcance cobre o alvo: a própria unidade do alcance e, se a
+ *    competência inclui as de baixo, as que estão abaixo dela. O poder da competência sobe e não desce (6.104): quem só tem nível abaixo da dona não a recebe. E sobe só até o teto
+ *    (6.121, `poderDaCompetenciaChega`).
  * O alvo é uma unidade ou um militar (vale a unidade da lotação dele hoje; sem lotação, só o administrador). Nenhum poder reduz o outro, e as competências também se somam entre si.
  * O que é da linha de comando (dar nível de acesso, mexer na estrutura e nas competências) segue com o papel (`temPapel`, `temPapelAcima`).
  */
+/**
+ * O trecho SQL que diz se o poder da competência chega à unidade `n` (6.121, item 137): ele sobe a partir da dona `uk` e para na unidade do alcance `al`, se ela é a dona ou está acima dela; na
+ * própria dona, se o alcance está abaixo; senão, no ancestral comum mais próximo das duas (o `lca` do ltree não conta o caminho inteiro de nenhuma: por isso os dois `when` vêm antes dele).
+ * Acima do teto, a posição já dá o poder. Os argumentos são os apelidos SQL das três unidades.
+ */
+export function poderDaCompetenciaChega(n: string, uk: string, al: string): string {
+  return `${n}.caminho @> ${uk}.caminho and (case when ${al}.caminho @> ${uk}.caminho then ${al}.caminho
+     when ${uk}.caminho @> ${al}.caminho then ${uk}.caminho else lca(${al}.caminho, ${uk}.caminho) end) @> ${n}.caminho`;
+}
+
 /** `papeis`: os níveis de acesso que valem na pergunta (os de cadastro, por padrão; a trava do tema pergunta só pela gestão). */
 export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Assunto, alvo: { militarId: string } | { unidadeId: string }, hoje: string, papeis: Papel[] = CADASTRO): Promise<boolean> {
   if (await ehAdministrador(c, usuarioId, hoje)) return true;
@@ -97,7 +108,7 @@ export async function podeNoAssunto(c: Consulta, usuarioId: string, assunto: Ass
             n.caminho @> t.caminho
             or exists (
               select 1 from competencia k join unidade uk on uk.id = k.unidade_id join unidade al on al.id = k.alcance_unidade_id
-               where k.assunto = $6 and ${VIGENTE_K} and uk.caminho @> n.caminho
+               where k.assunto = $6 and ${VIGENTE_K} and ${poderDaCompetenciaChega('n', 'uk', 'al')}
                  and (case when k.inclui_abaixo then al.caminho @> t.caminho else al.id = t.id end)
             )
           )
@@ -122,7 +133,7 @@ export async function alcancesDe(c: Consulta, usuarioId: string, assunto: Assunt
      union
      select distinct k.alcance_unidade_id, k.inclui_abaixo, 'competencia'
        from papel_usuario pu join unidade n on n.id = pu.unidade_id
-       join competencia k on k.assunto = $5 and ${VIGENTE_K} join unidade uk on uk.id = k.unidade_id and uk.caminho @> n.caminho
+       join competencia k on k.assunto = $5 and ${VIGENTE_K} join unidade uk on uk.id = k.unidade_id join unidade al on al.id = k.alcance_unidade_id and ${poderDaCompetenciaChega('n', 'uk', 'al')}
       where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($4)`,
     [usuarioId, hoje, hoje, CADASTRO, assunto],
   );

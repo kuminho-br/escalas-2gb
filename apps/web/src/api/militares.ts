@@ -1,9 +1,15 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDeSituacao, EdicaoAfastamento, EdicaoMilitar, Equipe, FichaMilitar, FuncaoDoMilitar, LinhaMilitar, NovoAfastamento, NovoMilitar, NovoPosto, Posto, OQueVaiJunto, Quadro, UnidadeDeLotacao, SituacaoDoMilitar } from 'contratos';
+import type { VoluntariadoDoMilitar, AlteracaoDeSituacao, EdicaoAfastamento, EdicaoMilitar, Equipe, FichaMilitar, FuncaoDoMilitar, LinhaMilitar, NovoAfastamento, NovoMilitar, NovoPosto, Posto, OQueVaiJunto, Quadro, UnidadeDeLotacao, SituacaoDoMilitar, ServicoQueSai } from 'contratos';
 import { pedir } from './cliente';
 
 export const consultaMilitares = (unidadeId: string, mes: string) =>
   queryOptions({ queryKey: ['militares', unidadeId, mes], queryFn: () => pedir<LinhaMilitar[]>('GET', `/api/unidades/${unidadeId}/militares?mes=${mes}`) });
+
+/** O voluntariado marcado do militar no mês, só para ver (a seção Voluntariado da ficha, 6.115). */
+export const consultaVoluntariadoDoMilitar = (id: string, mes: string) =>
+  queryOptions({ queryKey: ['militar', id, 'voluntariado', mes], queryFn: () => pedir<VoluntariadoDoMilitar>('GET', `/api/militares/${id}/voluntariado?mes=${mes}`) });
+/** Marca ou desmarca o "Conferido" do voluntariado PJES (quem cuida do Pecúlio); a ficha volta atualizada. */
+export const conferirVoluntariado = (id: string, conferido: boolean) => pedir<FichaMilitar>('PUT', `/api/militares/${id}/voluntariado/conferido`, { conferido });
 
 export const consultaFicha = (id: string) => queryOptions({ queryKey: ['militar', id], queryFn: () => pedir<FichaMilitar>('GET', `/api/militares/${id}`) });
 
@@ -28,8 +34,17 @@ export const alterarSituacao = (id: string, d: AlteracaoDeSituacao) => pedir<Fic
 /** Cancelar (apagar) e editar um período do histórico de rastreio: a mudança que ainda não vale e, na fase de testes, qualquer um para o administrador. */
 export const cancelarMudanca = (id: string, periodoId: string) => pedir<FichaMilitar>('DELETE', `/api/militares/${id}/rastreio/${periodoId}`);
 export const editarMudanca = (id: string, periodoId: string, d: AlteracaoDeSituacao) => pedir<FichaMilitar>('PUT', `/api/militares/${id}/rastreio/${periodoId}`, d);
-export const criarAfastamento = (militarId: string, d: NovoAfastamento) => pedir('POST', `/api/militares/${militarId}/afastamentos`, d);
-export const editarAfastamento = (id: string, d: EdicaoAfastamento) => pedir('PATCH', `/api/afastamentos/${id}`, d);
+export const criarAfastamento = (militarId: string, d: NovoAfastamento) => pedir<{ id: string; removidos: ServicoQueSai[] }>('POST', `/api/militares/${militarId}/afastamentos`, d);
+export const editarAfastamento = (id: string, d: EdicaoAfastamento) => pedir<{ removidos: ServicoQueSai[] }>('PATCH', `/api/afastamentos/${id}`, d);
+/** 6.107: os serviços que o afastamento tiraria nos períodos (os dias que a janela ainda não gravou); sempre busca de novo, porque a escala muda. */
+export const consultaServicosDoAfastamento = (militarId: string, periodos: { inicio: string; fim: string }[]) =>
+  queryOptions({
+    queryKey: ['servicos-do-afastamento', militarId, periodos],
+    queryFn: async () => (await Promise.all(periodos.map((p) => pedir<ServicoQueSai[]>('GET', `/api/militares/${militarId}/afastamentos/servicos?inicio=${p.inicio}&fim=${p.fim}`)))).flat(),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
 export const apagarAfastamento = (id: string) => pedir('DELETE', `/api/afastamentos/${id}`);
 
 /** Depois de gravar: lista, equipes (a importação cria) e fichas voltam a buscar. */

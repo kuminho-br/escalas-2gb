@@ -15,12 +15,12 @@ const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const };
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A'): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null });
 const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
-  militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
 const gradeCom = (a: LinhaDaGrade['dias'] = {}, b: LinhaDaGrade['dias'] = {}): GradeDoMes => ({ mes: MES, dias: DIAS, grupos: [{ chave: 'eq', nome: 'Alfa', linhas: [linha('ANDRADE', a), linha('BRAVO', b), linha('CORDEIRO')] }] });
 const ESCALAS: LinhaEscala[] = [{ id: 'e-1', nome: 'Ordinário', ativa: true, servicos: ['JES', 'Pronto'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' }];
 const turno = (id: string, letra: 'A' | 'B') => ({ id, letra, inicio: letra === 'A' ? '07:00' : '19:00', fim: letra === 'A' ? '19:00' : '07:00', duracaoMinutos: 720, turnosPadrao: [] });
-const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico => ({ ...s, operacao: null, rotuloImpressao: null, tiraDoExpediente: false, ativo: true, fixo: true, turnos: [turno(ids[0], 'A'), turno(ids[1], 'B')] });
+const servico = (s: typeof JES | typeof PRONTO, ids: [string, string]): Servico => ({ ...s, operacao: null, rotuloImpressao: null, tiraDoExpediente: false, semEscala: false, ativo: true, fixo: true, turnos: [turno(ids[0], 'A'), turno(ids[1], 'B')] });
 const SERVICOS = [servico(JES, ['t-jes-a', 't-jes-b']), servico(PRONTO, ['t-pronto-a', 't-pronto-b'])];
 const MILITARES = ['ANDRADE', 'BRAVO', 'CORDEIRO'];
 const mapa = (motivos: Record<string, string | null> = {}, cota: MapaDoLote['cota'] = { quantidade: 10, usadas: 2 }): MapaDoLote => ({
@@ -122,6 +122,21 @@ describe('o lote na Grade (6.84)', () => {
     await userEvent.click(c);
     expect(await screen.findByRole('alert')).toHaveTextContent('Fora do período em que este militar está nesta unidade.');
     expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
+  });
+
+  // 6.103: o externo sem vínculo no mês vem com todos os dias fora; o mapa não o traz, e o lote diz o mesmo motivo do painel
+  it('no lote, o externo sem vínculo nenhum fica travado com o motivo, também no dia em que já tem serviço aqui', async () => {
+    const externo: LinhaDaGrade = { ...linha('SOLTO', { [dia(6)]: [bloco('a-solto', PRONTO)] }), foraDoVinculo: DIAS.map((d) => d.data) };
+    const g = gradeCom();
+    api({}, { ...g, grupos: [...g.grupos, { chave: 'outras', nome: 'Externos', linhas: [externo] }] });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    await livre('ANDRADE', 6);
+    for (const n of [5, 6]) {
+      const c = await celula('SOLTO', n);
+      await waitFor(() => expect(c).toHaveAttribute('title', 'Fora do período em que este militar está nesta unidade.'));
+      expect(c).toHaveAttribute('data-lote-estado', 'travada');
+    }
   });
 
   it('na terceira escalada a cota acaba e as livres travam, sem recarregar', async () => {

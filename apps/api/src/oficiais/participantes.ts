@@ -3,6 +3,8 @@
 // gestor marcou (`marcadosDoMes`).
 import { diasPresentes } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
+import { hojeRecife } from '../datas.ts';
 
 export interface AfastamentoDoMes {
   inicio: string;
@@ -18,7 +20,7 @@ export interface Participante {
   postoOrdem: number;
   nomeGuerra: string;
   antiguidade: number | null;
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   quadro: 'QOC' | 'QOA';
   lotacao: string;
   afastamentos: AfastamentoDoMes[];
@@ -56,8 +58,8 @@ export async function afastamentosDoMes(c: Consulta, ids: string[], mes: string)
  */
 export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Participante[]> {
   const { inicio, fim } = limitesDoMes(mes);
-  const { rows: rastreios } = await c.query<{ militar_id: string; desde: string; ate: string | null; sigla: string; quadro: 'QOC' | 'QOA' }>(
-    `select r.militar_id, to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.sigla, q.sigla as quadro
+  const { rows: rastreios } = await c.query<{ militar_id: string; desde: string; ate: string | null; unidade_id: string; sigla: string; quadro: 'QOC' | 'QOA' }>(
+    `select r.militar_id, to_char(r.desde, 'YYYY-MM-DD') as desde, to_char(r.ate, 'YYYY-MM-DD') as ate, un.id as unidade_id, un.sigla, q.sigla as quadro
        from rastreio r
        join unidade un on un.id = r.unidade_id
        join unidade alvo on alvo.id = $1
@@ -69,12 +71,14 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
   );
   if (rastreios.length === 0) return [];
   const ids = [...new Set(rastreios.map((r) => r.militar_id))];
-  const { rows: militares } = await c.query<{ id: string; matricula: string; posto: string; posto_ordem: number; nome_guerra: string; antiguidade: number | null; voluntario_jes: boolean }>(
-    `select m.id, m.matricula, p.sigla as posto, -p.ordem as posto_ordem, m.nome_guerra, m.antiguidade, m.voluntario_jes
+  const { rows: militares } = await c.query<{ id: string; matricula: string; posto: string; posto_ordem: number; nome_guerra: string; antiguidade: number | null; voluntario_pjes: boolean }>(
+    `select m.id, m.matricula, p.sigla as posto, -p.ordem as posto_ordem, m.nome_guerra, m.antiguidade, m.voluntario_pjes
        from militar m join posto_grad p on p.id = m.posto_grad_id where m.id = any($1::uuid[])`,
     [ids],
   );
   const afast = await afastamentosDoMes(c, ids, mes);
+  // a lotação de cada oficial pelo rótulo da 6.92 (a do último período do mês), lida de uma vez
+  const rotulos = await rotuloDaLotacao(c, rastreios.map((r) => r.unidade_id), hojeRecife());
   return militares.map((m) => {
     const periodos = rastreios.filter((r) => r.militar_id === m.id);
     const afastamentos = afast.get(m.id) ?? [];
@@ -85,9 +89,9 @@ export async function elegiveisDoMes(c: Consulta, unidadeId: string, mes: string
       postoOrdem: m.posto_ordem,
       nomeGuerra: m.nome_guerra,
       antiguidade: m.antiguidade,
-      voluntarioJes: m.voluntario_jes,
+      voluntarioPjes: m.voluntario_pjes,
       quadro: periodos.at(-1)!.quadro,
-      lotacao: periodos.at(-1)?.sigla ?? '',
+      lotacao: rotulos.get(periodos.at(-1)!.unidade_id) ?? periodos.at(-1)!.sigla,
       afastamentos,
       dias: diasPresentes(mes, periodos.map((p) => ({ desde: p.desde, ate: p.ate })), afastamentos),
     };

@@ -167,16 +167,16 @@ describe('dar função na Escala do mês (6.76)', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('linha tracejada entre os turnos só quando o dia tem mais de uma faixa', async () => {
+  // 6.125 (escolha 4C): a linha tracejada entre os turnos (6.76) saiu; o cabeçalho de cada turno é uma faixa cinza (dia-da-escala-faixas.test.tsx)
+  it('não há linha tracejada entre os turnos, com um turno ou com mais de um no dia', async () => {
     api();
     abrir('/escala-do-mes');
     const d1 = await diaN(1);
-    const [primeira, segunda] = Array.from(d1.querySelectorAll('[data-faixa]')) as HTMLElement[];
-    expect(primeira!.className).not.toMatch(/border-dashed/);
-    expect(segunda!.className).toMatch(/border-dashed/);
-    expect(segunda!.className).toMatch(/border-encaixe/);
-    // o dia com uma faixa só não tem linha
+    const faixas = Array.from(d1.querySelectorAll('[data-faixa]')) as HTMLElement[];
+    expect(faixas.length).toBeGreaterThan(1);
+    for (const f of faixas) expect(f.className).not.toMatch(/border-dashed|border-encaixe/);
     const d2 = await diaN(2);
     expect((d2.querySelector('[data-faixa]') as HTMLElement).className).not.toMatch(/border-dashed/);
+    expect(d1.querySelectorAll('[data-cabecalho-do-turno]')).toHaveLength(faixas.length);
   });
 });

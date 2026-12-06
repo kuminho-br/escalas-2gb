@@ -3,7 +3,7 @@ import { textoFaixa, type OpcaoDeServico, type ServicoNoDia } from 'contratos';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
-import { escalar, removerAlocacao } from '@/api/escala-do-mes';
+import { escalar, lancarSemEscala, removerAlocacao } from '@/api/escala-do-mes';
 import { consultaPainelDoDia } from '@/api/grade';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useSoConsulta } from '@/componentes/FaixaSoConsulta';
@@ -21,11 +21,11 @@ import { Espera } from '@/componentes/resposta/Espera';
  * O painel do dia de um militar na Grade geral: como ele está naquele dia (afastamento, horários marcados, serviços, choques) e o que dá para
  * fazer: adicionar um serviço onde ele pode entrar e remover. No computador fica ao lado da grade; no celular ocupa a tela.
  */
-export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }: { unidadeId: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
+export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoPermutar }: { /** a unidade da linha: é nela que o militar é escalado */ unidadeId: string; /** a unidade da Grade, quando a linha é de uma de baixo (6.111) */ daGrade?: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
   const queryClient = useQueryClient();
   // numa unidade só de consulta o painel mostra o dia e nada mais: sem trocar, remover nem adicionar
   const soConsulta = useSoConsulta();
-  const painel = useQuery(consultaPainelDoDia(unidadeId, data.slice(0, 7), militarId, data));
+  const painel = useQuery(consultaPainelDoDia(unidadeId, data.slice(0, 7), militarId, data, daGrade));
   const [adicionando, setAdicionando] = useState(false);
   const [trocando, setTrocando] = useState<{ alocacaoId: string; acumulaCom: string[] } | null>(null);
   const raiz = useRef<HTMLElement>(null);
@@ -42,7 +42,12 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
   const adicionar = travar(async (o: OpcaoDeServico, turnoId: string) => {
     setErro(null);
     try {
-      await escalar(queryClient, o.escalaId, unidadeId, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...(p?.afastamento ? { mesmoAfastado: true } : {}) });
+      const aviso = p?.afastamento ? { mesmoAfastado: true } : {};
+      // 6.106: o serviço sem escala vai direto no dia, sem escala nem vaga
+      // a opção da Grade de cima (6.121) lança na unidade dela; as outras, na unidade da linha
+      const onde = o.unidadeId ?? unidadeId;
+      if (o.escalaId === null) await lancarSemEscala(queryClient, onde, { militarId, data, turnoId, ...aviso });
+      else await escalar(queryClient, o.escalaId, onde, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
       setAdicionando(false);
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));
@@ -80,7 +85,7 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                 {p.unidadeDeOrigem && <p className="text-sm text-apagado">Unidade de origem: {p.unidadeDeOrigem}</p>}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {p.militar.cnh.length > 0 && <span className="rounded border border-linha px-1.5 text-xs">CNH {[...p.militar.cnh].sort().at(-1)}</span>}
-                  <span className="rounded border border-linha px-1.5 text-xs">{p.militar.voluntarioJes ? 'Voluntário JES' : 'Não é voluntário JES'}</span>
+                  <span className="rounded border border-linha px-1.5 text-xs">{p.militar.voluntarioPjes ? 'Voluntário PJES' : 'Não é voluntário PJES'}</span>
                 </div>
               </>
             )}
@@ -128,9 +133,12 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                                 Permutar
                               </Button>
                             )}
-                            <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => setTrocando({ alocacaoId: s.alocacaoId, acumulaCom: s.acumulaCom })}>
-                              Trocar
-                            </Button>
+                            {/* 6.106: a troca é das escalas; no serviço sem escala (o Expediente inclusive) tira-se por "Remover" e lança-se o outro */}
+                            {s.escalaId !== null && (
+                              <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => setTrocando({ alocacaoId: s.alocacaoId, acumulaCom: s.acumulaCom })}>
+                                Trocar
+                              </Button>
+                            )}
                             <Button type="button" variant="secundario" size="sm" className="max-md:h-11" disabled={salvando} onClick={() => void remover(s.alocacaoId)}>
                               Remover
                             </Button>
@@ -138,9 +146,9 @@ export function PainelDoDia({ unidadeId, militarId, data, aoFechar, aoPermutar }
                         )}
                       </div>
                       {s.deOutraUnidade ? (
-                        <p className="text-sm font-medium text-apagado">Escalado em outra unidade ({s.deOutraUnidade.unidadeSigla})</p>
+                        <p className="text-sm font-medium text-apagado">{`Escalado em outra unidade (${s.deOutraUnidade.unidadeSigla})${s.deOutraUnidade.emRascunho ? ', em rascunho' : ''}`}</p>
                       ) : (
-                        <p className="text-sm">{s.escala} · {s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}</p>
+                        <p className="text-sm">{s.escalaId === null ? 'Sem escala' : `${s.escala} · ${s.guarnicao ? `${s.guarnicao}, ${s.funcao}` : 'sem guarnição'}`}</p>
                       )}
                       {/* a permuta autorizada (6.85.1): quem saiu, riscado; o novo (o militar do painel); e o número */}
                       {s.permuta && (

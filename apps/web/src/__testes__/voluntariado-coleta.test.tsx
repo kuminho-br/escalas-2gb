@@ -10,7 +10,7 @@ import { abrir, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } fro
 // o DANTAS (m4) foi lançado pelo escalante. O mês é o seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
-  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioJes: true, lancado: true, horas: 8, dias: 1, peloMilitar: false, correcoes: 0, ...extra,
+  militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 8, dias: 1, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
   mes: MES, coletaAberta: true,

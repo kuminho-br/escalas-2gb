@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./estilo-enquete.css";
 
 /* O site não tem modo escuro: as classes dark: só valem com a classe .dark, que não é usada. Sem isto, o tema escuro do Windows pintaria só parte das cores. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -22,6 +23,10 @@
   --color-passa: #F3F5F8;
   /* o fundo do erro e do choque (o texto de alerta, 5,6:1 sobre ele) */
   --color-alerta-fundo: #FBEAE8;
+  /* o fundo do selo do acúmulo na placa (6.125, escolha 2B do mockup aprovado): um cinza-azulado entre `passa` e `linha`, só para esse selo */
+  --color-selo-acumulo: #E9EDF3;
+  /* a faixa cinza do cabeçalho de cada turno na Escala do mês (6.125, escolha 4C do mockup aprovado): marca onde o turno começa, sem linha tracejada entre os turnos */
+  --color-faixa-do-turno: #E2E6EB;
 
   /* texto de apoio em 13 px (o padrão do Tailwind é 12) */
   --text-xs: 0.8125rem;
@@ -613,6 +618,15 @@
   background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.2), transparent);
   transform: skewX(-18deg);
 }
+/* 6.122 (mockup, inicio-v4.css `.d-tile`): o contorno ao passar o mouse. O filtro fica na carta, e não na arte recortada, para seguir o chanfro. A subida (a classe `translate` do Tailwind) segue
+   suave junto. O contorno não é movimento: vale também com menos movimento. */
+.carta-com-contorno {
+  transition: filter .2s, translate .2s, transform .2s;
+}
+.carta-com-contorno:hover,
+.carta-com-contorno:focus-visible {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.8)) drop-shadow(0 8px 18px rgb(226 72 58 / 0.35));
+}
 .saudacao-sobre-a-foto {
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
 }
@@ -704,6 +718,56 @@
   background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 22%, transparent) 0 2px, transparent 2px 6px);
   pointer-events: none;
 }
+/* 6.111: a escala de lá ainda não foi publicada: um ponto na cor de pendência no canto (o contorno do quadradinho já é tracejado) */
+.de-outra-unidade.em-rascunho::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-pendencia);
+  box-shadow: 0 0 0 1.5px var(--color-superficie);
+  pointer-events: none;
+}
 .escolha-sai {
   box-shadow: 0 0 0 2px var(--color-superficie), 0 0 0 4px var(--color-vinho);
+}
+
+/* O quiz da instrução (6.118). As alternativas levam texto branco; a tela projetada é sempre escura, e as letras dela são medidas na largura do palco (cqw), para ler do fundo da sala. */
+@theme static {
+  --color-quiz-a: #8E1B1B;
+  --color-quiz-b: #1F5F7A;
+  --color-quiz-c: #9A6712;
+  --color-quiz-d: #3B4757;
+  --color-quiz-certo: #1F7A4D;
+  --color-quiz-palco: #141A22;
+  --color-quiz-painel: #232B36;
+  --color-quiz-tinta: #F2F4F7;
+  --color-quiz-apagado: #A9B3C1;
+  --color-quiz-barra: #77828F;
+  /* o manômetro, como os do painel da bomba */
+  --color-quiz-aro: #6B7583;
+  --color-quiz-mostrador: #F6F4EE;
+  --color-quiz-escala: #D8D5CC;
+
+  --text-palco-mini: max(0.625rem, 1.15cqw);
+  --text-palco-mini--line-height: 1.3;
+  --text-palco-apoio: max(0.6875rem, 1.4cqw);
+  --text-palco-apoio--line-height: 1.35;
+  --text-palco-corpo: 1.75cqw;
+  --text-palco-corpo--line-height: 1.35;
+  --text-palco-nome: 2.05cqw;
+  --text-palco-nome--line-height: 1.2;
+  --text-palco-alternativa: 2.35cqw;
+  --text-palco-alternativa--line-height: 1.2;
+  --text-palco-subtitulo: 2.8cqw;
+  --text-palco-subtitulo--line-height: 1.15;
+  --text-palco-titulo: 3.8cqw;
+  --text-palco-titulo--line-height: 1.12;
+  --text-palco-numero: 4.5cqw;
+  --text-palco-numero--line-height: 1;
+  --text-palco-degrau: 6cqw;
+  --text-palco-degrau--line-height: 1;
 }

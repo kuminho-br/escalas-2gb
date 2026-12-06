@@ -76,19 +76,19 @@ async function lotacaoDeHoje(c: Consulta, usuarioId: string, hoje: string): Prom
 
 type LinhaDaFicha = {
   posto: string; nome_guerra: string; nome_completo: string | null; matricula: string; telefone: string | null; email: string | null; email_pessoal: string | null; sexo: 'M' | 'F' | null;
-  nascimento_dia: number | null; nascimento_mes: number | null; nascimento_ano: number | null; cpf: string | null;
+  nascimento_dia: number | null; nascimento_mes: number | null; nascimento_ano: number | null; cpf: string | null; rg_funcional: string | null;
   cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
   quadro: string | null; situacao_nome: string | null; comportamento: string | null; comportamento_boletim: string | null;
-  motorista: boolean; cnh: string[]; voluntario_jes: boolean; funcao: string | null; abono_permanencia: boolean;
+  motorista: boolean; cnh: string[]; voluntario_pjes: boolean; funcao: string | null; abono_permanencia: boolean;
   lotacao: string | null; unidade_id: string | null; equipe: string | null; jornada: 'pronto' | 'adm' | null;
 };
 
 /** A ficha do próprio militar (o da sessão), só com o que ele pode ver; a situação é a do período do rastreio que cobre hoje. */
 async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise<MinhaFicha | null> {
   const { rows } = await c.query<LinhaDaFicha>(
-    `select p.sigla as posto, m.nome_guerra, m.nome_completo, m.matricula, m.telefone, m.email, m.email_pessoal, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano, m.cpf,
+    `select p.sigla as posto, m.nome_guerra, m.nome_completo, m.matricula, m.telefone, m.email, m.email_pessoal, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano, m.cpf, m.rg_funcional,
             m.cep, m.logradouro, m.numero, m.complemento, m.bairro, m.cidade, m.uf, q.sigla as quadro, sm.nome as situacao_nome,
-            m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_jes,
+            m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes,
             (select f.nome from funcao_militar f where f.id = m.funcao_militar_id) as funcao, m.abono_permanencia,
             un.sigla as lotacao, un.id as unidade_id, e.nome as equipe, r.jornada
        from usuario u join militar m on m.id = u.militar_id join posto_grad p on p.id = m.posto_grad_id
@@ -116,6 +116,7 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
     sexo: m.sexo,
     nascimento: m.nascimento_dia !== null && m.nascimento_mes !== null ? { dia: m.nascimento_dia, mes: m.nascimento_mes, ...(m.nascimento_ano !== null ? { ano: m.nascimento_ano } : {}) } : null,
     cpf: m.cpf,
+    rgFuncional: m.rg_funcional,
     endereco: { cep: m.cep, logradouro: m.logradouro, numero: m.numero, complemento: m.complemento, bairro: m.bairro, cidade: m.cidade, uf: m.uf },
     comportamento: m.comportamento,
     comportamentoBoletim: m.comportamento_boletim,
@@ -123,7 +124,7 @@ async function minhaFicha(c: Consulta, usuarioId: string, hoje: string): Promise
     motorista: m.motorista,
     cnh,
     cnhPorHierarquia: cnhHabilitadas(cnh).filter((x) => !cnh.includes(x)),
-    voluntarioJes: m.voluntario_jes,
+    voluntarioPjes: m.voluntario_pjes,
     funcao: m.funcao,
     abonoPermanencia: m.abono_permanencia,
   };

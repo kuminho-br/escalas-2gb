@@ -19,6 +19,8 @@ export type AlocacaoNoTrecho = {
   fim: string;
   /** os avisos do "Remover", como na Escala do mês: no acúmulo, a vaga original; na vaga original, os acúmulos ("Função Guarnição") */
   acumulaCom: string[];
+  /** 6.106: o turno que começou no dia anterior ('aaaa-mm-dd') e passa da meia-noite: aqui é só o trecho que continua (`inicio` é 00:00); ativa, vagas, faltas e cotas contam só no dia dele */
+  vemDoDia?: string;
 };
 
 /** Por onde se escala uma vaga: a escala e a faixa (HH:MM) de um vínculo da guarnição que cobre a vaga. */
@@ -83,7 +85,19 @@ export type SemFuncaoNoEfetivo = {
   /** HH:MM */
   inicio: string;
   fim: string;
-  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[] }[];
+  /** `vemDoDia`: o turno que começou no dia anterior (6.106); o grupo dele vai das 00h ao fim */
+  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[]; vemDoDia?: string }[];
+};
+
+/** Um serviço sem escala (6.106) no dia, num turno: quem a unidade lançou nele, com a seção de cada um (o rótulo da lotação, 6.92). */
+export type SemEscalaNoEfetivo = {
+  servico: { id: string; nome: string; cor: string };
+  /** HH:MM */
+  inicio: string;
+  fim: string;
+  /** o turno que começou no dia anterior e passa da meia-noite ('aaaa-mm-dd'): o grupo vai das 00h ao fim e não conta no dia */
+  vemDoDia?: string;
+  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; lotacao: string; motorista: boolean; cnh: CategoriaCnh[] }[];
 };
 
 export type EfetivoDoDia = {
@@ -93,6 +107,8 @@ export type EfetivoDoDia = {
   /** as guarnições da meta padrão do dia que não estão na meta do dia ("Desativadas hoje"); vazio quando o dia segue o padrão */
   desativadas: { guarnicaoId: string; nome: string; viatura: string | null }[];
   cotas: CotaRestante[];
+  /** os serviços sem escala (6.106), um grupo por serviço e turno, em ordem de início */
+  semEscala: SemEscalaNoEfetivo[];
   /** quem está sem função no dia, por escala e faixa, em ordem de início; grupo sem militar não entra */
   semFuncao: SemFuncaoNoEfetivo[];
 };

@@ -152,12 +152,12 @@ describe('casca', () => {
     expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
   });
 
-  it('dentro do Pecúlio Geral, o trilho tem as três telas, e a ficha aberta por ele continua nesse trilho (Review Focus 4)', async () => {
+  it('dentro do Pecúlio Geral, o trilho tem as quatro telas, e a ficha aberta por ele continua nesse trilho (Review Focus 4)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/peculio/militar/m1');
     await screen.findByText('SD ANDRADE');
     const menu = screen.getByRole('navigation', { name: 'Navegação principal' });
-    expect(within(menu).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Digital', 'Aniversários']);
+    expect(within(menu).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários', 'Atualizações pedidas']);
     expect(within(menu).queryByText('Militares')).toBeNull();
   });
 
@@ -362,9 +362,9 @@ describe('unidade de trabalho (fase 6)', () => {
 
   it('com alteração pendente, trocar de unidade pergunta antes e, se a pessoa desiste, nada muda', async () => {
     const ficha = {
-      id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: null, jornada: 'adm', motorista: null, voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [],
+      id: 'm1', matricula: '100001-1', posto: 'SD', quadro: { id: 'q-qbmg', sigla: 'QBMG' }, nomeGuerra: 'ANDRADE', equipe: null, jornada: 'adm', motorista: null, voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [],
       podeEditar: { peculio: true, escala: true }, postoGradId: 'p', nomeCompleto: 'João', sexo: null, nascimento: null, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: null, telefone: '', email: null, comportamento: null,
-      comportamentoBoletim: null, antiguidade: 1, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [], rastreio: [], afastamentos: [],
+      comportamentoBoletim: null, antiguidade: 1, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [], voluntariado: { pjes: false, processo: null, conferido: false, conferidoPor: null, conferidoEm: null }, rastreio: [], afastamentos: [],
     };
     simularApi({
       '/api/eu': { status: 200, corpo: GESTOR },

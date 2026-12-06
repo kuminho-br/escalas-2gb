@@ -61,7 +61,7 @@ ${FIM}`,
 
 - O gestor abre a coleta do mês em Configurações da escala, na aba Voluntariado. Aberta a coleta, cada militar marca o próprio mês em Meu voluntariado.
 - O escalante pode lançar por quem não marcou. Corrigir o que o militar marcou também é possível, mas fica no registro.
-- Para ser escalado em JES ou PJES, o militar precisa ter o atributo "voluntário JES" no cadastro. Quem não marcou o horário aparece na lista com o motivo, e o escalante decide se combina direto com o militar.
+- Para ser escalado num serviço do tipo PJES (JES, CPRH, Defensoria…), o militar precisa ter o atributo "voluntário PJES" no cadastro. Quem não marcou o horário aparece na lista com o motivo, e o escalante decide se combina direto com o militar.
 
 ${FIM}`,
 
@@ -81,7 +81,7 @@ ${FIM}`,
 - Clique num militar para abrir a ficha da escala.
 - A seção edita só as Habilitações (o quadro de motoristas e a CNH). O resto da ficha vem do Pecúlio, e aqui só se vê.
 - Os afastamentos aparecem na ficha: quem está afastado no dia não é escalado.
-- O atributo "voluntário JES" também vem do cadastro. Sem ele, o militar não é escalado em JES nem em PJES.
+- O atributo "voluntário PJES" também vem do cadastro. Sem ele, o militar não é escalado em nenhum serviço do tipo PJES.
 - Na aba "De outras unidades", quem escala traz militares de outras unidades para a escala e tira. Eles aparecem na Grade, em "Externos".
 
 Quem sai da unidade ou muda de equipe deixa de aparecer nas escalas a partir do dia da mudança.
@@ -123,6 +123,7 @@ ${FIM}`,
   'configuracoes-da-escala': `As Configurações da escala valem para a unidade de trabalho e para as de baixo.
 
 - Regras do processo: os valores em vigor, com vigência por mês. Uma mudança vale a partir do mês escolhido, e os meses anteriores ficam como estavam. A unidade mais próxima vence.
+- Equipes: as equipes do Pronto e do ADM que a unidade usa, e o tamanho do ciclo do Pronto.
 - Voluntariado: o gestor abre e fecha a coleta do mês e escolhe quais escalas entram nos blocos do dia.
 - Modelos de guarnição: o que cada guarnição leva (funções, mínimo e máximo, CNH).
 - Meta de ativação: as guarnições que o dia precisa ter, na ordem.

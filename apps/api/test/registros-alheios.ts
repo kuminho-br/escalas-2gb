@@ -32,7 +32,7 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   const postos: Posto[] = await (await api.pedir('admin', 'GET', '/api/postos')).json();
   const equipe = await inserir(api.banco, 'equipe', { unidade_id: outra, nome: 'Alfa', tipo: 'pronto', posicao_ciclo: 1 });
   const militar = await pelaRaiz(api, 'POST', `${u}/militares`, {
-    matricula: '100980-1', postoGradId: postos[0]!.id, nomeCompleto: 'Fulano de Tal Alheio', nomeGuerra: 'ALHEIO', antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+    matricula: '100980-1', postoGradId: postos[0]!.id, nomeCompleto: 'Fulano de Tal Alheio', nomeGuerra: 'ALHEIO', antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
     lotacao: { equipeId: equipe, jornada: 'pronto', desde: `${atual}-01` },
   });
   ids.militares = militar.id;
@@ -75,6 +75,12 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // uma mudança de cima e o aviso dela na unidade alheia (6.98.7): forçar e ficar ciente são dela
   ids.mudancas = await inserir(api.banco, 'mudanca_de_cima', { assunto: 'servicos', item_id: ids.servicos, unidade_id: outra, o_que: '{os dados}', feita_por: api.usuarios.admin });
   ids['avisos-de-mudanca'] = await inserir(api.banco, 'aviso_de_mudanca', { mudanca_id: ids.mudancas, adaptacao_id: ids.servicos, unidade_id: outra });
+  // uma enquete aberta da unidade alheia (6.122): candidatos e voto são de quem vota nela, o acompanhamento é dos oficiais dela e o prazo é do administrador
+  ids.enquetes = await inserir(api.banco, 'enquete', { unidade_id: outra, titulo: 'Alheia', abre_em: new Date(Date.now() - 86_400_000).toISOString(), fecha_em: new Date(Date.now() + 7 * 86_400_000).toISOString(), criada_por: api.usuarios.admin });
+  await inserir(api.banco, 'enquete_categoria', { enquete_id: ids.enquetes, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
+  // um pedido de atualização da ficha do militar da unidade alheia (6.116): aprovar e recusar o campo é de quem cuida do Pecúlio dela
+  const pedido = await inserir(api.banco, 'pedido_de_atualizacao', { militar_id: militar.id });
+  ids['pedidos-da-ficha'] = await inserir(api.banco, 'pedido_campo', { pedido_id: pedido, secao: 'contato', campo: 'telefone', valor_atual: 'null', valor_pedido: '"(81) 90000-0000"' });
   return ids;
 }
 
@@ -103,7 +109,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
-    const recurso = /^\/api\/([a-z-]+)\/:id/.exec(r.path)?.[1];
+    // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
+    const recurso = /^\/api\/([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });

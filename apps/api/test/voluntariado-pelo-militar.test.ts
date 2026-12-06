@@ -109,7 +109,7 @@ describe('o militar marca o próprio voluntariado', () => {
   it('com a coleta fechada ele vê o mês, não marca, e a resposta traz o motivo em texto pronto (409 ao tentar)', async () => {
     await fechar();
     const v = await meu(marcador);
-    expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: false, motivo: fechada(mes), unidadeSigla: '1ª SB', voluntarioJes: false });
+    expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: false, motivo: fechada(mes), lotacao: '1ª SB / 2º GB', voluntarioPjes: false });
     const r = await marcar(marcador, mes, [{ data: dia(mes, 5), inicio: '08:00', fim: '16:00' }]);
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe(fechada(mes));
@@ -165,12 +165,12 @@ describe('o militar marca o próprio voluntariado', () => {
     await api.banco.query('delete from voluntariado_coleta where unidade_id = $1 and mes = $2::date', [api.ids.secao, `${passado}-01`]);
   });
 
-  it('o voluntário JES continua sendo um atributo do cadastro: marcar não exige, e a tela diz se ele tem', async () => {
+  it('o voluntário PJES continua sendo um atributo do cadastro: marcar não exige, e a tela diz se ele tem', async () => {
     await abrir();
-    expect((await meu(marcador)).voluntarioJes).toBe(false);
-    await api.banco.query('update militar set voluntario_jes = true where id = $1', [marcador.militarId]);
-    expect((await meu(marcador)).voluntarioJes).toBe(true);
-    await api.banco.query('update militar set voluntario_jes = false where id = $1', [marcador.militarId]);
+    expect((await meu(marcador)).voluntarioPjes).toBe(false);
+    await api.banco.query('update militar set voluntario_pjes = true where id = $1', [marcador.militarId]);
+    expect((await meu(marcador)).voluntarioPjes).toBe(true);
+    await api.banco.query('update militar set voluntario_pjes = false where id = $1', [marcador.militarId]);
   });
 
   it('sem lotação no mês ele não marca (409), nem vê o mês como marcável', async () => {
@@ -212,12 +212,12 @@ describe('o militar marca o próprio voluntariado', () => {
     await abrir(mes, api.ids.secao);
     await fechar(mes, outra);
     const fechadaLa = await mudou.pedir('GET', `/api/eu/voluntariado/${mes}`);
-    expect(await fechadaLa.json()).toMatchObject({ unidadeSigla: 'SEC-COLETA', coletaAberta: false, podeMarcar: false });
+    expect(await fechadaLa.json()).toMatchObject({ lotacao: 'SEC-COLETA / 2º GB', coletaAberta: false, podeMarcar: false });
     expect((await marcar(mudou, mes, [{ data: dia(mes, 20), inicio: '08:00', fim: '16:00' }])).status).toBe(409);
     await abrir(mes, outra);
     const aberta = await mudou.pedir('PUT', `/api/eu/voluntariado/${mes}`, { faixas: [{ data: dia(mes, 20), inicio: '08:00', fim: '16:00' }] });
     expect(aberta.status).toBe(200);
-    expect(((await aberta.json()) as MeuVoluntariado).unidadeSigla).toBe('SEC-COLETA');
+    expect(((await aberta.json()) as MeuVoluntariado).lotacao).toBe('SEC-COLETA / 2º GB');
     // o que ele marcou aparece na lista da seção em que ele está no mês, e não na da outra
     const lista = (await (await api.pedir('admin', 'GET', `/api/unidades/${outra}/voluntariado/${mes}`)).json()) as VoluntariadoDoMes;
     expect(lista.militares.find((m) => m.militarId === mudou.militarId)).toMatchObject({ lancado: true, peloMilitar: true });

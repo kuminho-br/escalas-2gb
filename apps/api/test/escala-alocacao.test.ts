@@ -30,10 +30,10 @@ const faixaA = (e: EscalaDoMes, d: number) => e.dias[d - 1]!.faixas.find((f) => 
 const alocacoes = async (nome: string) => (await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1', [militar[nome]])).rows;
 
 let seq = 0;
-async function criarMilitar(nome: string, cnh: string[] = [], voluntarioJes = false, foraDoQuadro = false) {
+async function criarMilitar(nome: string, cnh: string[] = [], voluntarioPjes = false, foraDoQuadro = false) {
   seq++;
   const id = await inserir(api.banco, 'militar', {
-    matricula: `10${String(4000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: !foraDoQuadro && cnh.length > 0, cnh, voluntario_jes: voluntarioJes,
+    matricula: `10${String(4000 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: !foraDoQuadro && cnh.length > 0, cnh, voluntario_pjes: voluntarioPjes,
   });
   militar[nome] = id;
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: equipe, jornada: 'pronto', desde: `${atual}-01` });
@@ -56,7 +56,7 @@ beforeAll(async () => {
   abt = await guarnicao('ABT', [{ funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: 'D' }, { funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }]);
   outra = await guarnicao('Outra', [{ funcaoId: combatente, minimo: 1, maximo: 1, cnhExigida: null }]);
   escalaId = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
-  // um PJES na mesma faixa do dia: pede voluntariado e o atributo "voluntário JES"
+  // um PJES na mesma faixa do dia: pede voluntariado e o atributo "voluntário PJES"
   jes = ((await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'JES', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#6E56A8' })).json()) as { id: string }).id;
   turnoJes = (await (await api.pedir('escalante', 'POST', `/api/servicos/${jes}/turnos`, { letra: 'A', ...FAIXA_A })).json()).turnos[0].id;
   await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [pronto, jes] });
@@ -78,17 +78,17 @@ afterAll(async () => {
 });
 
 describe('escalar quem não marcou voluntariado', () => {
-  it('o escalante pode: quem é voluntário JES e não marcou o horário é escalado no PJES (201), com o serviço certo', async () => {
+  it('o escalante pode: quem é voluntário PJES e não marcou o horário é escalado no PJES (201), com o serviço certo', async () => {
     const r = await escalar('JESSEM', dia(26), { turnoId: turnoJes });
     expect(r.status).toBe(201);
     const linha = (await api.banco.query<{ servico_id: string }>('select servico_id from alocacao where militar_id = $1', [militar.JESSEM])).rows;
     expect(linha).toEqual([{ servico_id: jes }]);
   });
 
-  it('as outras regras continuam: quem não é voluntário JES é recusado no PJES (409) e nada é gravado', async () => {
+  it('as outras regras continuam: quem não é voluntário PJES é recusado no PJES (409) e nada é gravado', async () => {
     const r = await escalar('NAOJES', dia(26), { turnoId: turnoJes });
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Não é voluntário JES');
+    expect((await r.json()).erro).toBe('Não é voluntário PJES');
     expect(await alocacoes('NAOJES')).toEqual([]);
   });
 });

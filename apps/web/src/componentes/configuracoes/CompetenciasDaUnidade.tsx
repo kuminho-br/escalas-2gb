@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ASSUNTOS, NOME_DO_ASSUNTO, type Assunto, type CompetenciaDaUnidade, type NoDaArvore, type TipoDeUnidadeComUso } from 'contratos';
+import { artigoDaSigla, ASSUNTOS, NOME_DO_ASSUNTO, type Assunto, type CompetenciaDaUnidade, type NoDaArvore, type TipoDeUnidadeComUso } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
 import { alterarCompetencia, consultaCompetencias, criarCompetencia, excluirCompetencia } from '@/api/estrutura';
@@ -74,7 +74,7 @@ function Linha({ k, podeMudar, aoEditar, aoEncerrar, aoExcluir, ocupado }: { k: 
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="font-medium">{NOME_DO_ASSUNTO[k.assunto]}</span>
       <span className="rounded border border-linha px-1.5 text-apoio text-apagado">{k.incluiAbaixo ? `${k.alcanceSigla} e as de baixo` : `só ${k.alcanceSigla}`}</span>
-      <span className="text-apoio text-apagado">{k.propria ? 'desta unidade' : `vem do ${k.daUnidadeSigla}`}</span>
+      <span className="text-apoio text-apagado">{k.propria ? 'desta unidade' : `vem ${artigoDaSigla(k.daUnidadeSigla)} ${k.daUnidadeSigla}`}</span>
       <span className="basis-full text-apoio text-apagado">
         {`Desde ${dataBr(k.desde)}`}{k.ate ? ` · Até ${dataBr(k.ate)}` : ''}
       </span>
@@ -91,7 +91,7 @@ function Linha({ k, podeMudar, aoEditar, aoEncerrar, aoExcluir, ocupado }: { k: 
 }
 
 /**
- * As competências de uma unidade (6.93, na Estrutura): o assunto de que ela cuida e sobre quem. A lista traz as próprias e as herdadas de cima; todas somam.
+ * As competências de uma unidade (6.93, na Estrutura): o assunto de que ela cuida e sobre quem. A lista traz as próprias e as das unidades de baixo; todas somam.
  * Só o administrador e o gestor de uma unidade acima mudam; quem só lê vê a lista sem os botões. "Nova competência" já vem com a unidade assessorada no alcance.
  */
 export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoDaArvore; arvore: NoDaArvore; tipos: TipoDeUnidadeComUso[]; aoFechar: () => void }) {
@@ -184,11 +184,11 @@ export function CompetenciasDaUnidade({ no, arvore, tipos, aoFechar }: { no: NoD
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Competências de {no.sigla}</DialogTitle>
-          <DialogDescription>O que esta unidade cuida e sobre quem. Vale para quem tem nível de acesso nesta unidade ou nas de baixo dela, além do que o nível já dá.</DialogDescription>
+          <DialogDescription>O que esta unidade cuida e sobre quem. Vale para quem tem nível de acesso nesta unidade ou numa acima dela, além do que o nível já dá.</DialogDescription>
         </DialogHeader>
         {dados.isPending && <Espera />}
         {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
-        {lista && lista.competencias.length === 0 && <p className="text-corpo text-apagado">Esta unidade não tem competência própria nem herdada.</p>}
+        {lista && lista.competencias.length === 0 && <p className="text-corpo text-apagado">Esta unidade não tem competência própria nem das unidades de baixo.</p>}
         {lista && lista.competencias.length > 0 && (
           <ul aria-label="Competências" className="divide-y divide-linha rounded-md border border-linha">
             {lista.competencias.map((k) => (

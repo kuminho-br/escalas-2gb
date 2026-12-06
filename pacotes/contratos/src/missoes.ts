@@ -98,4 +98,5 @@ export type AlcanceDaMissao = {
   equipes: { id: string; nome: string }[];
 };
 
-export type PessoaDoAlcance = PessoaDaMissao & { unidadeSigla: string };
+/** `lotacao`: a lotação de hoje pelo rótulo da 6.92 ("1ª SB / 2º GB"); vazio sem lotação. */
+export type PessoaDoAlcance = PessoaDaMissao & { lotacao: string };

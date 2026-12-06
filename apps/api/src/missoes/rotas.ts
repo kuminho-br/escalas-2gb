@@ -11,6 +11,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { missoesAutomaticas } from './automaticas.ts';
 import { militaresDoDestino, nomesFora } from './destinos.ts';
+import { gravarMissao } from './gravar.ts';
 import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes, missoesEnviadas } from './missoes.ts';
 
 const MSG_PESSOA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha de novo.';
@@ -57,18 +58,7 @@ export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date
       const erro = destino.tipo === 'nivel' ? `${MSG_FORA_DO_ALCANCE} Fora do seu alcance: ${await nomesFora(dep.banco, fora)}. Para mandar às outras, use "Escolher pessoas".` : MSG_FORA_DO_ALCANCE;
       return c.json({ erro }, 403);
     }
-    const daUnidade = destino.tipo === 'unidade' || destino.tipo === 'equipe' || destino.tipo === 'nivel';
-    const quando = agora();
-    const id = await comUsuario(dep.banco, usuarioId, async (tx) => {
-      const criada = (await tx.query<{ id: string }>(
-        `insert into missao (unidade_id, autor_id, texto, prazo, modo, destino, destino_unidade_id, destino_so_a_unidade, destino_equipe_id, destino_papel, criada_em)
-         values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11) returning id`,
-        [d.unidadeId, usuarioId, d.texto, d.prazo, d.modo, destino.tipo, daUnidade ? destino.unidadeId : null, daUnidade ? destino.soAUnidade : false,
-          destino.tipo === 'equipe' ? destino.equipeId : null, destino.tipo === 'nivel' ? destino.papel : null, quando],
-      )).rows[0]!.id;
-      await tx.query('insert into missao_destinatario (missao_id, militar_id, incluido_em) select $1, x, $3 from unnest($2::uuid[]) as x', [criada, militares, quando]);
-      return criada;
-    });
+    const id = await comUsuario(dep.banco, usuarioId, (tx) => gravarMissao(tx, { unidadeId: d.unidadeId, autorId: usuarioId, texto: d.texto, prazo: d.prazo, modo: d.modo, destino, militares, criadaEm: agora() }));
     return c.json({ id, destinatarios: militares.length }, 201);
   });
 

@@ -26,10 +26,10 @@ export function CotaDeSaldo({ feitos, total, className }: { feitos: number; tota
   );
 }
 
-/** O número da cota ao lado da etiqueta do Saldo ("2/6"); âmbar acima do total ("7/6"). */
-export function NumeroDaCota({ feitos, total, className }: { feitos: number; total: number; className?: string }) {
+/** O número da cota ao lado da etiqueta do Saldo ("2/6"); âmbar acima do total ("7/6"). `noSelo`: dentro do selo do serviço da placa (6.125), em negrito e na cor da tinta (acima do total continua âmbar). */
+export function NumeroDaCota({ feitos, total, className, noSelo }: { feitos: number; total: number; className?: string; noSelo?: boolean }) {
   return (
-    <span title={porExtenso(feitos, total)} className={cn('text-apoio font-medium', acima(feitos, total) ? 'text-pendencia' : 'text-apagado', className)}>
+    <span title={porExtenso(feitos, total)} className={cn('text-apoio font-medium', acima(feitos, total) ? 'text-pendencia' : noSelo ? 'text-tinta' : 'text-apagado', noSelo && 'leading-none font-bold', className)}>
       {feitos}/{total}
     </span>
   );

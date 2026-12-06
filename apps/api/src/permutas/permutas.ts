@@ -1,8 +1,9 @@
 // Permutas (6.85): dois militares trocam dois serviços do mesmo mês; o gestor da unidade autoriza no sistema. Autorizar troca o `militar_id` das duas alocações no lugar: a alocação, com a vaga,
 // continua a mesma. A conferência das regras de alocação roda DEPOIS da troca, na mesma transação, e uma recusa desfaz tudo; conferir antes de gravar é a mesma função num savepoint que volta atrás.
-import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
+import { MOTIVO_DA_RECUSA_DO_COLEGA, type ConferenciaDaPermuta, type ConferenciaDoDesfazer, type ItemDaPermuta, type MinhaPermuta, type NovaPermuta, type OpcoesDaPermuta, type OpcoesDoPedido, type Permuta, type ServicoDoColega, type SituacaoDaPermuta } from 'contratos';
 import { duracaoMinutos, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { hojeRecife } from '../datas.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
@@ -13,6 +14,9 @@ export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registr
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
 const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
+const MSG_SO_AUTORIZADA = 'Só se desfaz uma permuta autorizada.';
+const MSG_JA_DECIDIDA = 'Esta permuta já foi decidida.';
+const MSG_SERVICO_PASSADO = 'Este serviço já passou. Peça ao gestor, que registra pela Grade.';
 const MSG_SERVICO_NAO_EXISTE = 'Um dos serviços não existe mais. Atualize a tela.';
 const MSG_EXPEDIENTE = 'Expediente não entra em permuta.';
 const MOTIVO_NUMA_PERMUTA = 'Já está numa permuta.';
@@ -43,24 +47,33 @@ async function carregar(c: Consulta, ids: string[], travar: boolean): Promise<Ma
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/.$/, '');
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/\.$/, '');
 const horas = (minutos: number) => `${minutos / 60} h`.replace('.', ',');
 
-/** A frase da recusa: nomeia o militar e a regra (o voluntário JES, a uma diária por dia, o choque, o afastamento). */
-function fraseDaRecusa(verbo: string, nome: string, servico: string, motivo: string): string {
-  const inicio = `Não dá para ${verbo}: ${nome}`;
-  if (motivo === 'Não é voluntário JES') return `${inicio} não tem o cadastro de voluntário JES, que o serviço ${servico} exige.`;
-  if (motivo === 'Afastado') return `${inicio} está afastado nesse dia.`;
-  if (motivo === JA_ESCALADO) return `${inicio} já está escalado nesse horário.`;
-  return `${inicio} não pode assumir o serviço: ${minuscula(motivo)}.`;
+type Verbo = 'registrar' | 'autorizar' | 'pedir' | 'aceitar' | 'desfazer';
+
+/** A frase da recusa: nomeia o militar e a regra (o voluntário PJES, a uma diária por dia, o choque, o afastamento). Ao desfazer, ela diz que ele não pode voltar ao serviço (6.109). */
+function fraseDaRecusa(verbo: Verbo, nome: string, servico: string, motivo: string): string {
+  const dele = motivo === 'Não é voluntário PJES' ? `não tem o cadastro de voluntário PJES, que o serviço ${servico} exige` : motivo === 'Afastado' ? 'está afastado nesse dia' : motivo === JA_ESCALADO ? 'já está escalado nesse horário' : null;
+  if (verbo === 'desfazer') return `${nome} não pode voltar ao serviço: ${dele ?? minuscula(motivo)}.`;
+  return dele ? `Não dá para ${verbo}: ${nome} ${dele}.` : `Não dá para ${verbo}: ${nome} não pode assumir o serviço: ${minuscula(motivo)}.`;
 }
 
 type Par = { a: Aloc; b: Aloc; unidadeId: string; mes: string; resumo: string; funcoesDiferem: boolean };
 
+/** O que a unidade permite entre os dois serviços, conferido no registro e de novo no aceite e na autorização (6.109): serviço e função diferentes só com o parâmetro ligado. */
+export async function conferirParametros(tx: Consulta, a: Aloc, b: Aloc): Promise<{ funcoesDiferem: boolean }> {
+  const mes = a.data.slice(0, 7);
+  if (a.servico_id !== b.servico_id && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre serviços diferentes.');
+  const funcoesDiferem = a.funcao_id !== b.funcao_id;
+  if (funcoesDiferem && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre funções diferentes.');
+  return { funcoesDiferem };
+}
+
 /** As regras do par, antes de qualquer troca: existem, são de militares diferentes, da mesma unidade e mês, com a mesma duração; serviço e função iguais (ou o parâmetro ligado); sem acúmulo e fora de outra permuta. */
-async function regrasDoPar(tx: Consulta, idA: string, idB: string): Promise<Par> {
+async function regrasDoPar(tx: Consulta, idA: string, idB: string, travar = true): Promise<Par> {
   if (idA === idB) throw new Recusa('Escolha dois serviços diferentes.');
-  const achadas = await carregar(tx, [idA, idB], true);
+  const achadas = await carregar(tx, [idA, idB], travar);
   const a = achadas.get(idA);
   const b = achadas.get(idB);
   if (!a || !b) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
@@ -71,9 +84,7 @@ async function regrasDoPar(tx: Consulta, idA: string, idB: string): Promise<Par>
   const duracaoA = duracaoMinutos(a.inicio, a.fim);
   if (duracaoA !== duracaoMinutos(b.inicio, b.fim)) throw new Recusa('Os dois serviços precisam ter a mesma duração.');
   const servicoIgual = a.servico_id === b.servico_id;
-  if (!servicoIgual && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre serviços diferentes.');
-  const funcoesDiferem = a.funcao_id !== b.funcao_id;
-  if (funcoesDiferem && (await parametroEmVigor(tx, a.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) !== true) throw new Recusa('Esta unidade não permite permuta entre funções diferentes.');
+  const { funcoesDiferem } = await conferirParametros(tx, a, b);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [[idA, idB]])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
   if ((await tx.query('select 1 from permuta_item where alocacao_id = any($1::uuid[]) and vigente limit 1', [[idA, idB]])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
   const resumo = `Mesmo mês, ${servicoIgual ? `mesmo serviço (${a.servico})` : `serviços diferentes (${a.servico} e ${b.servico})`} e mesma duração (${horas(duracaoA)}).`;
@@ -92,11 +103,12 @@ async function cnhDaVaga(tx: Consulta, guarnicaoId: string, funcaoId: string, me
 /**
  * Troca o dono das duas alocações e confere as regras de alocação do novo dono, na mesma transação (quem chama desfaz se der recusa). Em ordem: trava e confere que cada uma continua como no registro;
  * troca o `militar_id`; com funções diferentes, quem não pode ocupar a vaga (CNH, quadro de motoristas) entra no turno sem função; confere (`motivoDeFora` com `ignorarAlocacoes` = as duas).
+ * Sem `gravar` (as opções do pedido, 6.109) nada é travado nem escrito: a troca fica só na conta, e o choque de chave (o mesmo serviço, dia e turno) é perguntado antes.
  */
-async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], funcoesDiferem: boolean, verbo: 'registrar' | 'autorizar' | 'pedir' | 'aceitar'): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
+async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], funcoesDiferem: boolean, verbo: Exclude<Verbo, 'desfazer'>, gravar = true): Promise<{ depois: [Depois, Depois]; avisos: string[] }> {
   const ids = itens.map((i) => i.alocacaoId);
   if (ids.some((i) => i === null)) throw new Recusa(MSG_ESCALA_MUDOU_DESDE_O_REGISTRO);
-  const achadas = await carregar(tx, ids as string[], true);
+  const achadas = await carregar(tx, ids as string[], gravar);
   const alocs = itens.map((i) => achadas.get(i.alocacaoId!));
   itens.forEach((i, k) => {
     const a = alocs[k];
@@ -104,13 +116,21 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
   });
   const [a, b] = alocs as [Aloc, Aloc];
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
+  // a unidade pode ter desligado o parâmetro depois do registro
+  if (verbo === 'autorizar' || verbo === 'aceitar') await conferirParametros(tx, a, b);
   // o novo dono de cada alocação é o dono da outra
   const dono: [Aloc, Aloc] = [b, a];
   for (const [k, aloc] of [a, b].entries()) {
+    const jaTem = new Recusa(`${dono[k]!.nome} já tem esse serviço neste turno.`);
+    if (!gravar) {
+      // o que a troca esbarraria na chave: as alocações já trocadas deixam de ser do dono de antes
+      if ((await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and turno_id = $3 and id <> all($4::uuid[]) limit 1', [dono[k]!.militar_id, aloc.data, aloc.turno_id, (ids as string[]).slice(0, k + 1)])).rows.length) throw jaTem;
+      continue;
+    }
     try {
       await tx.query('update alocacao set militar_id = $2 where id = $1', [aloc.id, dono[k]!.militar_id]);
     } catch (e) {
-      if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(`${dono[k]!.nome} já tem esse serviço neste turno.`);
+      if ((e as { code?: string } | null)?.code === '23505') throw jaTem;
       throw e;
     }
   }
@@ -122,7 +142,7 @@ async function aplicar(tx: Consulta, itens: [ItemParaAplicar, ItemParaAplicar], 
       const exigida = await cnhDaVaga(tx, aloc.guarnicao_id, aloc.funcao_id, aloc.data.slice(0, 7));
       const motivo = exigida ? motivoDaCnh(novo, exigida) : null;
       if (motivo) {
-        await tx.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [aloc.id]);
+        if (gravar) await tx.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [aloc.id]);
         vagas[k] = { g: null, f: null };
         avisos.push(`${novo.nome} entra no turno sem função: ${motivo}.`);
       }
@@ -159,11 +179,12 @@ async function semGravar<T>(tx: Consulta, fazer: () => Promise<T>): Promise<T> {
 const itensDoPar = ({ a, b }: Par): [ItemParaAplicar, ItemParaAplicar] =>
   [a, b].map((x) => ({ alocacaoId: x.id, militarOriginal: x.militar_id, data: x.data, turnoId: x.turno_id, guarnicaoOriginal: x.guarnicao_id, funcaoOriginal: x.funcao_id })) as [ItemParaAplicar, ItemParaAplicar];
 
-/** A conferência antes de gravar: o que vale e o que só avisa. Não grava nada. A recusa vem na resposta (`pode: false`), e não como erro. */
-export async function conferir(tx: Consulta, idA: string, idB: string): Promise<ConferenciaDaPermuta> {
+/** A conferência antes de gravar: o que vale e o que só avisa. Não grava nada. A recusa vem na resposta (`pode: false`), e não como erro. Sem `travar` (as opções do pedido), não trava nem escreve. */
+export async function conferir(tx: Consulta, idA: string, idB: string, travar = true): Promise<ConferenciaDaPermuta> {
   try {
-    const par = await regrasDoPar(tx, idA, idB);
-    const { avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, 'registrar'));
+    const par = await regrasDoPar(tx, idA, idB, travar);
+    const rodar = () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, 'registrar', travar);
+    const { avisos } = travar ? await semGravar(tx, rodar) : await rodar();
     return { pode: true, recusa: null, avisos, resumo: par.resumo };
   } catch (e) {
     if (e instanceof Recusa) return { pode: false, recusa: e.message, avisos: [], resumo: '' };
@@ -175,8 +196,10 @@ export async function conferir(tx: Consulta, idA: string, idB: string): Promise<
  * Registra a permuta (aguardando a aprovação); com `comoGestor: 'autorizar'` autoriza na mesma transação. A conferência roda já aqui, e uma recusa não grava nada.
  * O pedido do militar (`papel: 'militar'`, 6.86) começa esperando o colega quando a unidade exige o aceite (`PERMUTA_PRECISA_ACEITE`), e esperando o gestor quando não exige.
  */
-export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
+export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' | 'alocacaoB' | 'motivo' | 'comoGestor' | 'numeroSei'>, usuarioId: string, papel: 'escalante' | 'gestor' | 'militar'): Promise<Permuta> {
   const par = await regrasDoPar(tx, d.alocacaoA, d.alocacaoB);
+  // o serviço que já passou não entra no pedido do militar (6.109): quem precisar pede ao gestor
+  if (papel === 'militar' && [par.a.data, par.b.data].some((d) => d < hojeRecife())) throw new Recusa(MSG_SERVICO_PASSADO);
   // o militar só pede com escala que já saiu do rascunho (a Minha escala só mostra essas)
   if (papel === 'militar' && (await escalasAbertas(tx, [d.alocacaoA, d.alocacaoB])) !== 2) throw new Recusa(MSG_ESCALA_FECHADA);
   const { depois, avisos } = await semGravar(tx, () => aplicar(tx, itensDoPar(par), par.funcoesDiferem, papel === 'militar' ? 'pedir' : 'registrar'));
@@ -188,9 +211,9 @@ export async function registrar(tx: Consulta, d: Pick<NovaPermuta, 'alocacaoA' |
   const numero = (await tx.query<{ n: number }>('select coalesce(max(numero), 0)::int + 1 as n from permuta where unidade_id = $1 and ano = $2', [par.unidadeId, ano])).rows[0]!.n;
   const id = (
     await tx.query<{ id: string }>(
-      `insert into permuta (unidade_id, mes, numero, ano, motivo, situacao, registrada_como, registrada_por, aviso)
-       values ($1, ($2 || '-01')::date, $3, $4, $5, $9, $6, $7, $8) returning id`,
-      [par.unidadeId, par.mes, numero, ano, d.motivo, papel, usuarioId, avisos.join('\n') || null, situacao],
+      `insert into permuta (unidade_id, mes, numero, ano, motivo, situacao, registrada_como, registrada_por, aviso, numero_sei)
+       values ($1, ($2 || '-01')::date, $3, $4, $5, $9, $6, $7, $8, $10) returning id`,
+      [par.unidadeId, par.mes, numero, ano, d.motivo, papel, usuarioId, avisos.join('\n') || null, situacao, d.numeroSei?.trim() || null],
     )
   ).rows[0]!.id;
   const itens = itensDoPar(par);
@@ -244,8 +267,24 @@ export async function autorizar(tx: Consulta, permutaId: string, usuarioId: stri
 /** Recusa (o motivo é obrigatório): a Grade nunca mudou, e os dois serviços ficam livres para outra permuta. */
 export async function recusar(tx: Consulta, permutaId: string, usuarioId: string, motivo: string): Promise<Permuta> {
   const p = await travarPermuta(tx, permutaId);
-  if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa('Esta permuta já foi decidida.');
+  if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa(MSG_JA_DECIDIDA);
   await tx.query("update permuta set situacao = 'recusada', motivo_da_recusa = $3, decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId, motivo]);
+  await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
+  return (await lerPermuta(tx, permutaId))!;
+}
+
+/** Grava ou tira o número SEI do documento (6.109), em qualquer situação: ele costuma chegar depois. */
+export async function mudarNumeroSei(tx: Consulta, permutaId: string, numero: string | null): Promise<Permuta> {
+  await travarPermuta(tx, permutaId);
+  await tx.query('update permuta set numero_sei = $2 where id = $1', [permutaId, numero?.trim() || null]);
+  return (await lerPermuta(tx, permutaId))!;
+}
+
+/** Quem pediu cancela o pedido enquanto ele não é autorizado (6.109): a Grade nunca mudou, e os dois serviços ficam livres. */
+export async function cancelar(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
+  const p = await travarPermuta(tx, permutaId);
+  if (p.situacao !== 'aguardando_aprovacao' && p.situacao !== 'aguardando_aceite') throw new Recusa(MSG_JA_DECIDIDA);
+  await tx.query("update permuta set situacao = 'cancelada', decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId]);
   await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
   return (await lerPermuta(tx, permutaId))!;
 }
@@ -255,12 +294,25 @@ type ItemAutorizado = {
   data: string; turno_id: string;
 };
 
-/** Desfaz uma autorizada: só vale se os dois serviços estão exatamente como ficaram na autorização (mesmo dono e mesma vaga, sem acúmulo). Devolve os donos e as vagas de antes. */
-export async function desfazer(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
-  const p = await travarPermuta(tx, permutaId);
-  if (p.situacao !== 'autorizada') throw new Recusa('Só se desfaz uma permuta autorizada.');
+/** Quantos militares (a vaga própria ou o acúmulo) já ocupam a vaga neste turno, fora as alocações da permuta. */
+async function ocupantesDaVaga(tx: Consulta, a: Aloc, guarnicaoId: string, funcaoId: string, daPermuta: string[]): Promise<number> {
+  return (
+    await tx.query<{ n: number }>(
+      `select count(*)::int as n from alocacao x
+         where x.escala_id = $1 and x.unidade_id = $2 and x.data = $3::date and x.turno_id = $4 and x.id <> all($7::uuid[])
+           and ((x.guarnicao_id = $5 and x.funcao_id = $6) or exists (select 1 from alocacao_acumulo y where y.alocacao_id = x.id and y.guarnicao_id = $5 and y.funcao_id = $6))`,
+      [a.escala_id, a.unidade_id, a.data, a.turno_id, guarnicaoId, funcaoId, daPermuta],
+    )
+  ).rows[0]!.n;
+}
+
+/**
+ * Devolve os donos e as vagas de antes e confere o que impede cada um de voltar (6.109, item 49): alguém mexeu num dos serviços, a vaga de antes foi ocupada, ou uma regra de alocação (choque,
+ * afastamento, CNH…). Lança a recusa; quem chama desfaz (o desfazer pela transação, a conferência do painel por um savepoint).
+ */
+async function voltar(tx: Consulta, permutaId: string): Promise<void> {
   const { rows: itens } = await tx.query<ItemAutorizado>(
-    "select alocacao_id, militar_original_id, militar_novo_id, guarnicao_original_id, funcao_original_id, guarnicao_depois_id, funcao_depois_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from permuta_item where permuta_id = $1",
+    "select alocacao_id, militar_original_id, militar_novo_id, guarnicao_original_id, funcao_original_id, guarnicao_depois_id, funcao_depois_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from permuta_item where permuta_id = $1 order by data, id",
     [permutaId],
   );
   if (itens.some((i) => i.alocacao_id === null)) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
@@ -271,17 +323,61 @@ export async function desfazer(tx: Consulta, permutaId: string, usuarioId: strin
     return !!a && a.militar_id === i.militar_novo_id && a.guarnicao_id === i.guarnicao_depois_id && a.funcao_id === i.funcao_depois_id && a.data === i.data && a.turno_id === i.turno_id;
   });
   if (!comoFicou || (await tx.query('select 1 from alocacao_acumulo where alocacao_id = any($1::uuid[]) limit 1', [ids])).rows.length > 0) throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
-  try {
-    for (const i of itens) {
-      await tx.query('update alocacao set militar_id = $2, guarnicao_id = $3, funcao_id = $4 where id = $1', [i.alocacao_id, i.militar_original_id, i.guarnicao_original_id, i.funcao_original_id]);
-    }
-  } catch (e) {
-    if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(MSG_NAO_DA_PARA_DESFAZER);
-    throw e;
+  const alocs = itens.map((i) => achadas.get(i.alocacao_id!)!);
+  // quem volta é hoje o dono do outro serviço: o nome vem de lá
+  const nomeDe = (militarId: string) => alocs.find((a) => a.militar_id === militarId)!.nome;
+  // a vaga que a permuta deixou vazia (quem entrou não podia ocupá-la) pode ter sido ocupada por outro
+  for (const [k, i] of itens.entries()) {
+    const { guarnicao_original_id: g, funcao_original_id: f } = i;
+    if (!g || !f || (g === i.guarnicao_depois_id && f === i.funcao_depois_id)) continue;
+    const a = alocs[k]!;
+    const versao = versaoNoMes((await versoesDasGuarnicoes(tx, [g])).get(g) ?? [], a.data.slice(0, 7));
+    const maximo = versao?.composicao.find((x) => x.funcaoId === f)?.maximo;
+    if (maximo === undefined) continue;
+    const voltam = itens.filter((x, j) => x.guarnicao_original_id === g && x.funcao_original_id === f && alocs[j]!.data === a.data && alocs[j]!.turno_id === a.turno_id).length;
+    if ((await ocupantesDaVaga(tx, a, g, f, ids)) + voltam > maximo) throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: a vaga dele foi ocupada.`);
   }
+  for (const i of itens) {
+    try {
+      await tx.query('update alocacao set militar_id = $2, guarnicao_id = $3, funcao_id = $4 where id = $1', [i.alocacao_id, i.militar_original_id, i.guarnicao_original_id, i.funcao_original_id]);
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: já tem esse serviço neste turno.`);
+      throw e;
+    }
+  }
+  for (const [k, i] of itens.entries()) {
+    const a = alocs[k]!;
+    const motivo = await motivoDeFora(tx, {
+      escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: i.guarnicao_original_id, funcaoId: i.funcao_original_id, militarId: i.militar_original_id, turnoId: a.turno_id, ignorarAlocacoes: ids,
+    });
+    // o voluntariado só avisa, como no registro
+    if (motivo && motivo !== SEM_VOLUNTARIADO) throw new Recusa(fraseDaRecusa('desfazer', nomeDe(i.militar_original_id), a.servico, motivo));
+  }
+}
+
+async function travarAutorizada(tx: Consulta, permutaId: string): Promise<void> {
+  if ((await travarPermuta(tx, permutaId)).situacao !== 'autorizada') throw new Recusa(MSG_SO_AUTORIZADA);
+}
+
+/** Desfaz uma autorizada: devolve os donos e as vagas de antes, se nada impede. */
+export async function desfazer(tx: Consulta, permutaId: string, usuarioId: string): Promise<Permuta> {
+  await travarAutorizada(tx, permutaId);
+  await voltar(tx, permutaId);
   await tx.query("update permuta set situacao = 'desfeita', decidida_por = $2, decidida_em = now() where id = $1", [permutaId, usuarioId]);
   await tx.query('update permuta_item set vigente = false where permuta_id = $1', [permutaId]);
   return (await lerPermuta(tx, permutaId))!;
+}
+
+/** O que o painel confere ao abrir o "Desfazer": o mesmo que o desfazer faria, num savepoint que volta atrás. */
+export async function conferirDesfazer(tx: Consulta, permutaId: string): Promise<ConferenciaDoDesfazer> {
+  try {
+    await travarAutorizada(tx, permutaId);
+    await semGravar(tx, () => voltar(tx, permutaId));
+    return { pode: true, motivo: null };
+  } catch (e) {
+    if (e instanceof Recusa) return { pode: false, motivo: e.message };
+    throw e;
+  }
 }
 
 /** As alocações vivas de uma permuta (para o passado: os turnos que a autorização ou o desfazer tocam). */
@@ -306,7 +402,7 @@ export async function permutasAutorizadas(c: Consulta, alocacaoIds: string[]): P
 
 type LinhaDaPermuta = {
   id: string; numero: number; ano: number; situacao: SituacaoDaPermuta; motivo: string; aviso: string | null; motivo_da_recusa: string | null; registrada_em: string; decidida_em: string | null;
-  registrada_por: string | null; decidida_por: string | null;
+  registrada_por: string | null; decidida_por: string | null; numero_sei: string | null;
 };
 
 async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]> {
@@ -338,12 +434,12 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
     }) as [ItemDaPermuta, ItemDaPermuta];
     return {
       id: l.id, numero: `${l.numero}/${l.ano}`, situacao: l.situacao, motivo: l.motivo, itens, registradaPor: l.registrada_por ?? '', registradaEm: l.registrada_em, decididaPor: l.decidida_por, decididaEm: l.decidida_em,
-      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [],
+      motivoDaRecusa: l.motivo_da_recusa, avisos: l.aviso ? l.aviso.split('\n') : [], numeroSei: l.numero_sei,
     };
   });
 }
 
-const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
+const SELECT_PERMUTAS = `select p.id, p.numero, p.ano, p.situacao, p.motivo, p.aviso, p.numero_sei, p.motivo_da_recusa, p.registrada_em::text as registrada_em, p.decidida_em::text as decidida_em,
                                   coalesce(pr.sigla || ' ' || mr.nome_guerra, ur.nome) as registrada_por, coalesce(pd.sigla || ' ' || md.nome_guerra, ud.nome) as decidida_por
                            from permuta p left join usuario ur on ur.id = p.registrada_por left join militar mr on mr.id = ur.militar_id left join posto_grad pr on pr.id = mr.posto_grad_id
                            left join usuario ud on ud.id = p.decidida_por left join militar md on md.id = ud.militar_id left join posto_grad pd on pd.id = md.posto_grad_id`;
@@ -429,9 +525,10 @@ async function alocacoesDoMes(c: Consulta, unidadeId: string, mes: string): Prom
  * deixem), fora de permuta vigente e sem acúmulo. O Expediente sem escala não é uma alocação e não entra. Dos serviços de `colegaId` volta só o que a conferência das regras aceita (com os avisos dela);
  * a conferência roda um a um, por isso só para o colega escolhido.
  */
-export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: string | null): Promise<OpcoesDoPedido> {
+export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: string | null, hoje: string): Promise<OpcoesDoPedido> {
   const minha = (await carregar(tx, [minhaId], false)).get(minhaId);
   if (!minha) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
+  if (minha.data < hoje) throw new Recusa(MSG_SERVICO_PASSADO);
   if ((await tx.query('select 1 from permuta_item where alocacao_id = $1 and vigente limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
   if ((await escalasAbertas(tx, [minhaId])) !== 1) throw new Recusa(MSG_ESCALA_FECHADA);
@@ -439,13 +536,14 @@ export async function opcoesDoPedido(tx: Consulta, minhaId: string, colegaId: st
   const servicosDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
   const funcoesDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
-  const rows = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter((r) => r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta);
+  const rows = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter((r) => r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta && r.data >= hoje);
   const podem = rows.filter((r) => duracaoMinutos(r.inicio, r.fim) === duracao && (servicosDiferentes || r.servico_id === minha.servico_id) && (funcoesDiferentes || r.funcao_id === minha.funcao_id));
   const colegas = [...new Map(podem.map((r) => [r.militar_id, { militarId: r.militar_id, nome: r.nome }])).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!colegaId) return { colegas, servicos: null };
   const servicos: ServicoDoColega[] = [];
   for (const r of podem.filter((x) => x.militar_id === colegaId)) {
-    const conferencia = await conferir(tx, minhaId, r.id);
+    // só lê: duas pessoas vendo opções do mesmo serviço não esperam uma à outra (6.109)
+    const conferencia = await conferir(tx, minhaId, r.id, false);
     if (conferencia.pode) servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, vaga: r.vaga, avisos: conferencia.avisos });
   }
   return { colegas, servicos };
@@ -481,7 +579,7 @@ export async function comoMinha(c: Consulta, permutas: Permuta[], militarId: str
 
 /**
  * As opções de troca de um serviço para a Grade (6.85.1): cada serviço do mês na unidade, menos o escolhido, com o motivo de quem não pode (`null` pode). Só os motivos baratos (militar, duração, serviço e função
- * conforme os parâmetros, permuta e acúmulo); choque, voluntário JES e afastamento ficam na conferência da janela. Não trava nada. O serviço escolhido que não pode entrar em permuta
+ * conforme os parâmetros, permuta e acúmulo); choque, voluntário PJES e afastamento ficam na conferência da janela. Não trava nada. O serviço escolhido que não pode entrar em permuta
  * (Expediente sem escala, já numa permuta, com acúmulo) é recusa, com o motivo.
  */
 export async function opcoesDaPermuta(c: Consulta, alocacaoId: string): Promise<OpcoesDaPermuta> {

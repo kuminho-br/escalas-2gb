@@ -16,7 +16,7 @@ const atual = hojeRecife().slice(0, 7);
 const proximo = somarMeses(atual, 1);
 
 const novo = (matricula: string, extra: Record<string, unknown> = {}) => ({
-  matricula, postoGradId: sd, nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioJes: false,
+  matricula, postoGradId: sd, nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
   lotacao: { equipeId: alfa, jornada: 'pronto', desde: `${atual}-01` }, ...extra,
 });
 async function criar(matricula: string, extra: Record<string, unknown> = {}): Promise<FichaMilitar> {
@@ -57,7 +57,7 @@ describe('cadastro de militares', () => {
   it('cria militar com a primeira lotação', async () => {
     const f = await criar('100101-1', { motorista: true, cnh: ['B'] });
     expect(f).toMatchObject({ matricula: '100101-1', posto: 'SD', equipe: 'Alfa', jornada: 'pronto', motorista: 'B', pendencias: [] });
-    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, unidadeSigla: '1ª SB', equipe: 'Alfa', jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: 'GESTORGB' }), alteradoEm: expect.any(String), podeMexer: false }]);
+    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, lotacao: '1ª SB / 2º GB', equipe: 'Alfa', jornada: 'pronto', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: 'GESTORGB' }), alteradoEm: expect.any(String), podeMexer: false }]);
   });
 
   it('matrícula repetida é 409', async () => {
@@ -118,9 +118,9 @@ describe('alterar situação (rastreio)', () => {
     const r = await situacao(m.id, { unidadeId: api.ids.secao, equipeId: bravo, jornada: 'pronto', desde: `${proximo}-01` });
     expect(r.status).toBe(201);
     const f = (await r.json()) as FichaMilitar;
-    expect(f.rastreio.map((l) => [l.unidadeSigla, l.equipe, l.jornada, l.desde, l.ate])).toEqual([
-      ['1ª SB', 'Bravo', 'pronto', `${proximo}-01`, null],
-      ['1ª SB', 'Alfa', 'pronto', `${atual}-01`, ultimoDiaDoMes(atual)],
+    expect(f.rastreio.map((l) => [l.lotacao, l.equipe, l.jornada, l.desde, l.ate])).toEqual([
+      ['1ª SB / 2º GB', 'Bravo', 'pronto', `${proximo}-01`, null],
+      ['1ª SB / 2º GB', 'Alfa', 'pronto', `${atual}-01`, ultimoDiaDoMes(atual)],
     ]);
   });
 
@@ -130,7 +130,7 @@ describe('alterar situação (rastreio)', () => {
     const r = await situacao(m.id, { unidadeId: api.ids.secao, equipeId: null, jornada: 'adm', desde: `${atual}-01` });
     expect(r.status).toBe(200);
     const f = (await r.json()) as FichaMilitar;
-    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, unidadeSigla: '1ª SB', equipe: null, jornada: 'adm', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: expect.any(String) }), alteradoEm: expect.any(String), podeMexer: false }]);
+    expect(f.rastreio).toEqual([{ id: expect.any(String), unidadeId: api.ids.secao, lotacao: '1ª SB / 2º GB', equipe: null, jornada: 'adm', quadro: 'QBMG', situacao: 'Ativa', desde: `${atual}-01`, ate: null, alteradoPor: expect.objectContaining({ nomeGuerra: expect.any(String) }), alteradoEm: expect.any(String), podeMexer: false }]);
     expect(f).toMatchObject({ jornada: 'adm', equipe: null });
   });
 
@@ -209,9 +209,9 @@ describe('alterar situação (rastreio)', () => {
     const m = await criar('100118-8');
     const r = await api.pedir('admin', 'POST', `/api/militares/${m.id}/situacao`, { unidadeId: outraSecao, equipeId: equipeDeOutra, jornada: 'pronto', desde: `${proximo}-01` });
     expect(r.status).toBe(201);
-    expect(((await r.json()) as FichaMilitar).rastreio.map((l) => [l.unidadeSigla, l.equipe, l.desde])).toEqual([
-      ['2ª SB', 'Alfa', `${proximo}-01`],
-      ['1ª SB', 'Alfa', `${atual}-01`],
+    expect(((await r.json()) as FichaMilitar).rastreio.map((l) => [l.lotacao, l.equipe, l.desde])).toEqual([
+      ['2ª SB / 2º GB', 'Alfa', `${proximo}-01`],
+      ['1ª SB / 2º GB', 'Alfa', `${atual}-01`],
     ]);
   });
 
@@ -379,13 +379,13 @@ describe('antiguidade repetida', () => {
 
 describe('edição só do que mudou', () => {
   it('duas edições ao mesmo tempo em campos diferentes ficam as duas', async () => {
-    const m = await criar('100150-0', { nomeGuerra: 'ANTES', voluntarioJes: false });
+    const m = await criar('100150-0', { nomeGuerra: 'ANTES', voluntarioPjes: false });
     const [a, b] = await Promise.all([
       api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { nomeGuerra: 'NOVO' }),
-      api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true }),
+      api.pedir('gestorGb', 'PATCH', `/api/militares/${m.id}`, { voluntarioPjes: true }),
     ]);
     expect([a.status, b.status]).toEqual([200, 200]);
-    expect(await ficha(m.id)).toMatchObject({ nomeGuerra: 'NOVO', voluntarioJes: true });
+    expect(await ficha(m.id)).toMatchObject({ nomeGuerra: 'NOVO', voluntarioPjes: true });
   });
 
   it('a trava é de verdade: a leitura do militar para editar roda dentro da transação, com a linha travada (for update)', async () => {
@@ -441,7 +441,7 @@ describe('motorista e permissões', () => {
     const r = await api.pedir('admin', 'POST', `/api/unidades/${outraSecao}/militares`, novo('100112-2', { lotacao: { equipeId: null, jornada: 'adm', desde: `${atual}-01` } }));
     expect(r.status).toBe(201);
     const id = (await r.json()).id;
-    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${id}`, { voluntarioJes: true })).status).toBe(403);
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${id}`, { voluntarioPjes: true })).status).toBe(403);
     expect((await api.pedir('escalante', 'GET', `/api/militares/${id}`)).status).toBe(403);
     expect((await api.pedir('semPapel', 'GET', `/api/unidades/${api.ids.secao}/militares`)).status).toBe(403);
   });
@@ -500,12 +500,12 @@ describe('dono por bloco (Review Focus 1 e 2)', () => {
   it('escalante da 1ª SB: edita o Pecúlio da 1ª SB e os dados da escala (a hierarquia, 6.93.1); quem não tem nível recebe 403 e nada é gravado', async () => {
     const m = await criar('100180-0');
     expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { motorista: true, cnh: ['B'] })).status).toBe(200);
-    const doEscalante = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: 'Outro Nome Completo', voluntarioJes: true });
+    const doEscalante = await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: 'Outro Nome Completo', voluntarioPjes: true });
     expect(doEscalante.status).toBe(200);
     const depois = await ficha(m.id);
     expect(depois.nomeCompleto).toBe('Outro Nome Completo');
     expect(depois.motorista).toBe('B');
-    for (const campo of [{ voluntarioJes: false }, { postoGradId: cb }, { nomeGuerra: 'OUTRO' }, { antiguidade: 9 }, { sexo: 'F' }, { nascimento: { dia: 1, mes: 1 } }, { telefone: '(81) 9' }, { email: 'a@bombeiros.pe.gov.br' }]) {
+    for (const campo of [{ voluntarioPjes: false }, { postoGradId: cb }, { nomeGuerra: 'OUTRO' }, { antiguidade: 9 }, { sexo: 'F' }, { nascimento: { dia: 1, mes: 1 } }, { telefone: '(81) 9' }, { email: 'a@bombeiros.pe.gov.br' }]) {
       expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, campo)).status, JSON.stringify(campo)).toBe(403);
     }
     expect((await ficha(m.id)).nomeCompleto).toBe('Outro Nome Completo');
@@ -538,7 +538,7 @@ describe('dono por bloco (Review Focus 1 e 2)', () => {
   it('o gestor do 2º GB e o administrador alteram tudo, inclusive a lotação no "Alterar situação"', async () => {
     const m = await criar('100184-4');
     for (const quem of ['gestorGb', 'admin'] as const) {
-      const r = await api.pedir(quem, 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: `Nome de ${quem}`, voluntarioJes: true });
+      const r = await api.pedir(quem, 'PATCH', `/api/militares/${m.id}`, { nomeCompleto: `Nome de ${quem}`, voluntarioPjes: true });
       expect(r.status, quem).toBe(200);
     }
     expect((await ficha(m.id)).nomeCompleto).toBe('Nome de admin');
@@ -615,13 +615,13 @@ describe('lista do Pecúlio e aniversariantes (módulo)', () => {
     const gb = await doPeculio(api.ids.gb);
     const por = (matricula: string) => gb.militares.find((m) => m.matricula === matricula);
     expect(por('100501-1')).toEqual({
-      militarId: a1.id, matricula: '100501-1', posto: 'SD', nomeGuerra: 'ALFAUM', nomeCompleto: 'Fulano de Tal 100501-1', lotacao: '1ª SB', lotacaoId: api.ids.secao, telefone: null, email: null, pendencias: [],
+      militarId: a1.id, matricula: '100501-1', posto: 'SD', nomeGuerra: 'ALFAUM', nomeCompleto: 'Fulano de Tal 100501-1', lotacao: '1ª SB / 2º GB', lotacaoId: api.ids.secao, telefone: null, email: null, pendencias: [],
     });
-    expect(por('100502-2')).toMatchObject({ lotacao: '2ª SB', nomeGuerra: 'BRAVODOIS' });
+    expect(por('100502-2')).toMatchObject({ lotacao: '2ª SB / 2º GB', nomeGuerra: 'BRAVODOIS' });
     const daPrimeira = await doPeculio(api.ids.secao);
     expect(daPrimeira.militares.some((m) => m.matricula === '100501-1')).toBe(true);
     expect(daPrimeira.militares.some((m) => m.matricula === '100502-2')).toBe(false);
-    expect(daPrimeira.militares.every((m) => m.lotacao === '1ª SB')).toBe(true);
+    expect(daPrimeira.militares.every((m) => m.lotacao === '1ª SB / 2º GB')).toBe(true);
     // o administrador (papel na raiz) também vê
     expect(((await (await peculio(api.ids.gb, 'admin')).json()) as ListaDoPeculio).militares.length).toBe(gb.militares.length);
   });
@@ -634,8 +634,8 @@ describe('lista do Pecúlio e aniversariantes (módulo)', () => {
   it('os aniversariantes do mês vêm em ordem de dia; quem não tem nascimento ou faz em outro mês não aparece (Review Focus 5)', async () => {
     const gb = await doPeculio(api.ids.gb);
     expect(gb.aniversariantes).toEqual([
-      { militarId: b2.id, posto: 'SD', nomeGuerra: 'BRAVODOIS', dia: 5, lotacao: '2ª SB' },
-      { militarId: a1.id, posto: 'SD', nomeGuerra: 'ALFAUM', dia: 20, lotacao: '1ª SB' },
+      { militarId: b2.id, posto: 'SD', nomeGuerra: 'BRAVODOIS', dia: 5, lotacao: '2ª SB / 2º GB' },
+      { militarId: a1.id, posto: 'SD', nomeGuerra: 'ALFAUM', dia: 20, lotacao: '1ª SB / 2º GB' },
     ]);
     // quem é só da 1ª SB: só o A
     expect((await doPeculio(api.ids.secao)).aniversariantes!.map((x) => x.nomeGuerra)).toEqual(['ALFAUM']);
@@ -798,12 +798,12 @@ describe('a ficha da escala: o que a SB edita (6.32)', () => {
     bravo = await inserir(api.banco, 'equipe', { unidade_id: api.ids.secao, nome: 'Bravo-632', tipo: 'adm' });
   });
 
-  it('o voluntário JES é do Pecúlio: o escalante da lotação o muda (a hierarquia da seção, 6.93.1), e quem não tem nível, não', async () => {
+  it('o voluntário PJES é do Pecúlio: o escalante da lotação o muda (a hierarquia da seção, 6.93.1), e quem não tem nível, não', async () => {
     const m = await criar('100632-1');
-    expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true })).status).toBe(403);
-    expect((await ficha(m.id)).voluntarioJes).toBe(false);
-    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { voluntarioJes: true })).status).toBe(200);
-    expect((await ficha(m.id)).voluntarioJes).toBe(true);
+    expect((await api.pedir('semPapel', 'PATCH', `/api/militares/${m.id}`, { voluntarioPjes: true })).status).toBe(403);
+    expect((await ficha(m.id)).voluntarioPjes).toBe(false);
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${m.id}`, { voluntarioPjes: true })).status).toBe(200);
+    expect((await ficha(m.id)).voluntarioPjes).toBe(true);
   });
 
   it('as habilitações continuam da SB: o escalante da lotação edita Motorista e a CNH', async () => {

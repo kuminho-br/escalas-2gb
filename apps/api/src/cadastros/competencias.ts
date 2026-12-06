@@ -1,9 +1,10 @@
 // As competências da unidade (6.93.1): o assunto de que ela cuida (Pecúlio, Escalas ou Instrução) e o alcance, uma unidade, com a marca "inclui as unidades de baixo". Vale para quem tem nível de acesso
-// na unidade da competência ou numa de baixo, e SOMA com a hierarquia (o nível de acesso, em todos os assuntos) e com as outras competências (`podeNoAssunto`, em acesso.ts). Quem muda as competências de
-// uma unidade é o administrador ou quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade que ele mesmo alcança.
+// na unidade da competência ou numa de cima (o poder sobe e não desce, 6.104), até o teto do alcance (6.121, `poderDaCompetenciaChega`), e SOMA com a hierarquia (o nível de acesso, em todos os assuntos) e com as outras competências (`podeNoAssunto`, em
+// acesso.ts). Quem muda as competências de uma unidade é o administrador ou quem tem nível de gestão numa unidade ACIMA dela: ninguém se dá alcance a si mesmo, e o gestor só aponta uma unidade que ele
+// mesmo alcança.
 import { AlteracaoDeCompetencia, NOME_DO_ASSUNTO, NovaCompetencia, type Assunto, type CompetenciaDaUnidade, type ListaDeCompetencias } from 'contratos';
 import { Hono } from 'hono';
-import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
+import { CADASTRO, ehAdministrador, exigirPapel, exigirSessao, GESTAO, poderDaCompetenciaChega, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -25,18 +26,18 @@ type Linha = {
   da_unidade_id: string; da_unidade_sigla: string; propria: boolean; nivel: number;
 };
 
-/** As competências da unidade: todas as próprias e as de cima que estão em vigor (valem para quem tem nível nela e nas de baixo). Todas somam: nenhuma "vence" a outra. */
+/** As competências da unidade: todas as próprias e as das unidades de baixo que estão em vigor e cujo poder sobe até ela (6.121: só até o teto). Todas somam: nenhuma "vence" a outra. A de baixo mais próxima vem antes. */
 export async function competenciasDaUnidade(c: Consulta, unidadeId: string, hoje: string): Promise<CompetenciaDaUnidade[]> {
   const { rows } = await c.query<Linha>(
     `select k.id, k.assunto, k.alcance_unidade_id, al.sigla as alcance_sigla, k.inclui_abaixo, to_char(k.desde, 'YYYY-MM-DD') as desde, to_char(k.ate, 'YYYY-MM-DD') as ate,
             k.unidade_id as da_unidade_id, da.sigla as da_unidade_sigla, (k.unidade_id = u.id) as propria, nlevel(da.caminho)::int as nivel
        from competencia k join unidade da on da.id = k.unidade_id join unidade u on u.id = $1 join unidade al on al.id = k.alcance_unidade_id
-      where da.caminho @> u.caminho and (k.unidade_id = u.id or ${VIGENTE_EM('k', '$2')})`,
+      where ${poderDaCompetenciaChega('u', 'da', 'al')} and (k.unidade_id = u.id or ${VIGENTE_EM('k', '$2')})`,
     [unidadeId, hoje],
   );
   const ordem = ['peculio', 'escalas', 'instrucao'];
   return rows
-    .sort((a, b) => Number(b.propria) - Number(a.propria) || b.nivel - a.nivel || ordem.indexOf(a.assunto) - ordem.indexOf(b.assunto) || b.desde.localeCompare(a.desde))
+    .sort((a, b) => Number(b.propria) - Number(a.propria) || a.nivel - b.nivel || ordem.indexOf(a.assunto) - ordem.indexOf(b.assunto) || b.desde.localeCompare(a.desde))
     .map((r) => ({
       id: r.id, assunto: r.assunto, alcanceUnidadeId: r.alcance_unidade_id, alcanceSigla: r.alcance_sigla, incluiAbaixo: r.inclui_abaixo, desde: r.desde, ate: r.ate,
       daUnidadeId: r.da_unidade_id, daUnidadeSigla: r.da_unidade_sigla, propria: r.propria,

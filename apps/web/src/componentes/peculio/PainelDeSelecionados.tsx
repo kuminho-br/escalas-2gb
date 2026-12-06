@@ -43,7 +43,7 @@ function ConteudoDosSelecionados({ aoAtualizarEmLote, idDoTitulo, aoFechar }: { 
         <span className="shrink-0 font-cond text-apoio font-medium text-apagado">{s.postoGrad}</span>
         <b className="truncate font-cond text-base font-semibold">{s.nomeGuerra}</b>
         {/* o caminho longo corta com reticências; o nome não encolhe */}
-        {!porUnidade && <span title={s.lotacaoCaminho ?? s.lotacao ?? undefined} className="ml-auto min-w-0 truncate font-cond text-apoio font-medium text-apagado">{s.lotacao ?? 'Sem lotação'}</span>}
+        {!porUnidade && <span title={s.lotacao ?? undefined} className="ml-auto min-w-0 truncate font-cond text-apoio font-medium text-apagado">{s.lotacao ?? 'Sem lotação'}</span>}
       </span>
       <Button type="button" variant="discreto" size="icon-sm" aria-label={`Tirar ${s.postoGrad} ${s.nomeGuerra}`} onClick={() => tirar(s.id)}>
         <X aria-hidden />

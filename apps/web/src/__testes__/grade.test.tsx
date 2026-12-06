@@ -23,7 +23,7 @@ const bloco = (servico: typeof PRONTO | typeof JES | typeof EXPEDIENTE, letra: s
 });
 const EXPEDIENTE = { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' as const };
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade> = {}): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const GRADE: GradeDoMes = {
   mes: MES,
@@ -34,12 +34,12 @@ const GRADE: GradeDoMes = {
       linhas: [
         linha('CABO', {
           dias: { [dia(2)]: [bloco(PRONTO, 'A')], [dia(31)]: [bloco(PRONTO, 'B', '20:00', '08:00')] },
-          choques: [dia(31)], paresDeChoque: [], afastamentos: [], pjes: 4, diarias: 0, horasTiradas: 24 * 60, horasPedidas: 60 * 60,
+          choques: [dia(31)], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 4, diarias: 0, horasTiradas: 24 * 60, horasPedidas: 60 * 60,
         }),
-        linha('SD1', { dias: { [dia(5)]: [bloco(PRONTO, 'A'), bloco(JES, 'A', '20:00', '23:00')] }, pjes: 8, diarias: 2, horasTiradas: 90, horasPedidas: 180 }),
+        linha('SD1', { dias: { [dia(5)]: [bloco(PRONTO, 'A'), bloco(JES, 'A', '20:00', '23:00')] }, motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 8, diarias: 2, horasTiradas: 90, horasPedidas: 180 }),
       ],
     },
-    { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', { dias: { [dia(8)]: [bloco(JES, 'A')] }, pjes: 2, diarias: 1 })] },
+    { chave: 'eq-bravo', nome: 'Bravo', linhas: [linha('BRAVO', { dias: { [dia(8)]: [bloco(JES, 'A')] }, motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 2, diarias: 1 })] },
     { chave: 'adm', nome: 'Adm', linhas: [linha('ADM', { jornada: 'adm', dias: { [dia(2)]: [bloco(EXPEDIENTE, 'A', '08:00', '16:00')] } })] },
   ],
 };
@@ -275,7 +275,7 @@ describe('grade geral: a tabela', () => {
 
   it('uma grade sem linhas ou sem colunas não quebra com uma célula escolhida (Review Focus 5)', () => {
     const escolhida = { militarId: 'm-CABO', dia: dia(2) };
-    const maximos = { pjes: 0, diarias: 0 };
+    const maximos = { motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0 };
     const semLinhas = render(<TabelaDaGrade grade={{ ...GRADE, grupos: [] }} grupos={[]} maximos={maximos} escolhida={escolhida} aoEscolher={() => {}} aoAbrirFicha={() => {}} recolhidas={new Set()} aoAlternar={() => {}} />);
     expect(semLinhas.container.querySelector('[data-linha-marcada]')).toBeNull();
     // o dia escolhido não está nas colunas (a grade do mês não tem nenhum dia): nada é marcado e nada quebra
@@ -320,7 +320,7 @@ describe('grade geral: a legenda', () => {
     const legenda = await screen.findByRole('list', { name: 'Legenda' });
     expect(legenda.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // cada serviço leva o quadradinho liso, só com a cor (6.74), e no fim a dica de rolar para os lados
-    expect(within(legenda).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Expediente', 'JES', 'Pronto', 'Choque de horário', 'Para rolar para os lados, segure Shift e gire a roda do mouse.']);
+    expect(within(legenda).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Expediente', 'JES', 'Pronto', 'Choque de horário ou afastamento', 'Para rolar para os lados, segure Shift e gire a roda do mouse.']);
   });
 
   it('com o filtro, a legenda acompanha os grupos que aparecem', async () => {
@@ -716,7 +716,7 @@ describe('grade geral: o filtro de equipes e o clique', () => {
 
 describe('grade geral: as gravações invalidam a grade', () => {
   const ESCALA = { escalaId: 'e1', nome: 'Ordinário', mes: MES, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 } };
-  const EFETIVO: EfetivoDoDia = { data: dia(2), meta: { origem: 'dia', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semFuncao: [] };
+  const EFETIVO: EfetivoDoDia = { data: dia(2), meta: { origem: 'dia', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semEscala: [], semFuncao: [] };
 
   it('escalar e desativar uma guarnição marcam a grade como desatualizada', async () => {
     simularApi({

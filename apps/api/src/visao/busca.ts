@@ -1,6 +1,6 @@
 // A busca de "Pesquisar militares" com filtros (entrega 6.51): POST /api/consulta/militares/buscar. A Consulta é de toda conta; só `texto` e `unidades` (a lotação) valem para
 // todas. Os outros filtros existem para quem tem nível de acesso em alguma unidade (para os demais são ignorados, sem erro) e, quando revelam o que a Identificação não mostra
-// (jornada, equipe, situação, voluntário JES, motorista e CNH, função, afastamento, cadastro incompleto), só enxergam os militares lotados onde a pessoa tem nível de acesso
+// (jornada, equipe, situação, voluntário PJES, motorista e CNH, função, afastamento, cadastro incompleto), só enxergam os militares lotados onde a pessoa tem nível de acesso
 // (ou abaixo): assim ninguém descobre por um filtro o que a ficha não lhe mostra.
 import { categoriasQueHabilitam } from 'dominio';
 import { LIMITE_DA_BUSCA_COM_FILTROS, LIMITE_DA_BUSCA_SEM_CORTE, PROCURAR_EM_PADRAO, type FiltrosDaBusca, type LinhaDaBusca, type ResultadoDaBusca } from 'contratos';
@@ -40,7 +40,7 @@ export async function buscarComFiltros(c: Consulta, usuarioId: string, f: Filtro
         situacaoIds: f.situacaoIds?.length ? f.situacaoIds : undefined, cnh: f.cnh?.length ? f.cnh : undefined, funcaoIds: f.funcaoIds?.length ? f.funcaoIds : undefined }
     : {};
   const r = restritos as FiltrosDaBusca;
-  const dadosRestritos = [r.jornada, r.equipe, r.situacaoIds, r.voluntarioJes, r.motorista, r.cnh, r.funcaoIds, r.afastadoHoje, r.cadastroIncompleto].some((v) => v !== undefined);
+  const dadosRestritos = [r.jornada, r.equipe, r.situacaoIds, r.voluntarioPjes, r.motorista, r.cnh, r.funcaoIds, r.afastadoHoje, r.cadastroIncompleto].some((v) => v !== undefined);
   const algumRestrito = dadosRestritos || [r.matriculas, r.postoGradIds, r.quadroIds].some((v) => v !== undefined);
   if (!(unidades.length > 0 || texto.length >= 3 || algumRestrito)) return { ok: false, status: 400, erro: 'Escolha pelo menos um filtro.' };
 
@@ -86,7 +86,7 @@ export async function buscarComFiltros(c: Consulta, usuarioId: string, f: Filtro
   if (r.jornada) onde.push(`r.jornada = ${par(r.jornada)}`);
   if (r.equipe) onde.push(`upper(e.nome) = upper(${par(r.equipe)})`);
   if (r.situacaoIds) onde.push(`r.situacao_id = any(${par(r.situacaoIds, '::uuid[]')})`);
-  if (r.voluntarioJes !== undefined) onde.push(`m.voluntario_jes = ${par(r.voluntarioJes)}`);
+  if (r.voluntarioPjes !== undefined) onde.push(`m.voluntario_pjes = ${par(r.voluntarioPjes)}`);
   if (r.motorista !== undefined) onde.push(`m.motorista = ${par(r.motorista)}`);
   // a CNH pela hierarquia do CTB (decisão de 25/11/2026): pedir B traz quem tem B ou uma categoria que a habilite (C, D, E); A só A
   if (r.cnh) onde.push(`m.cnh && ${par(categoriasQueHabilitam(r.cnh), '::text[]')}`);
@@ -120,8 +120,8 @@ export async function buscarComFiltros(c: Consulta, usuarioId: string, f: Filtro
   // a unidade de cada militar pelo rótulo da lotação (as marcas do tipo); o cálculo é feito uma vez por busca, para as unidades da corporação
   const rotulos = await rotuloDaLotacao(c, rows.map((m) => m.unidade_id), hoje);
   const militares: LinhaDaBusca[] = rows.slice(0, limite).map((m) => ({
-    id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.lotacao, quadro: m.quadro,
-    equipe: m.equipe, jornada: m.jornada, situacao: m.situacao, unidadeId: m.unidade_id, lotacaoCaminho: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, podeAlterar: m.pode_alterar,
+    id: m.id, postoGrad: m.posto, nomeGuerra: m.nome_guerra, nomeCompleto: m.nome_completo, matricula: m.matricula, lotacao: m.unidade_id ? (rotulos.get(m.unidade_id) ?? m.lotacao) : null, quadro: m.quadro,
+    equipe: m.equipe, jornada: m.jornada, situacao: m.situacao, unidadeId: m.unidade_id, podeAlterar: m.pode_alterar,
   }));
 
   let naoEncontradas: string[] = [];

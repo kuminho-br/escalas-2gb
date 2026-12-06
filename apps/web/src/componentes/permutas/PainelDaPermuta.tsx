@@ -1,12 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ROTULO_DA_SITUACAO, type Permuta, type SituacaoDaPermuta } from 'contratos';
 import { CircleAlert, FileDown, X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
-import { autorizarPermuta, baixarDocumentoDaPermuta, desfazerPermuta, recusarPermuta } from '@/api/permutas';
+import { alterarPermuta, autorizarPermuta, baixarDocumentoDaPermuta, consultaDoDesfazer, desfazerPermuta, recusarPermuta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
+import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -38,8 +39,12 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
   const [recusando, setRecusando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [desfazendo, setDesfazendo] = useState(false);
   const raiz = useRef<HTMLElement>(null);
-  useEffect(() => raiz.current?.focus(), [permuta.id]);
+  useEffect(() => {
+    raiz.current?.focus();
+    setDesfazendo(false);
+  }, [permuta.id]);
   const teclar = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) aoFechar();
   };
@@ -50,17 +55,18 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
       avisar({ texto: aviso(await fazer()) });
       setRecusando(false);
       setMotivo('');
+      setDesfazendo(false);
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
   });
-  /** "Exportar .docx" (6.87): baixa o termo da permuta autorizada; o erro da API (a permuta mudou de situação) fica no painel. */
+  /** "Exportar .docx" (6.87, desde o registro na 6.109): baixa o termo; o erro da API (a permuta mudou de situação) fica no painel. */
   const exportar = travar(async () => {
     setErro(null);
     try {
       await baixarDocumentoDaPermuta(permuta.id, permuta.numero);
     } catch (e) {
-      // 409: a permuta deixou de estar autorizada (outro gestor desfez); o painel lê de novo, para a situação e os botões acompanharem
+      // 409: a permuta mudou de situação (outro gestor recusou ou desfez); o painel lê de novo, para a situação e os botões acompanharem
       if (e instanceof ErroApi && e.status === 409) void queryClient.invalidateQueries({ queryKey: ['permutas'] });
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     }
@@ -105,10 +111,13 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
           <dd>{permuta.registradaPor}, {instante(permuta.registradaEm)}</dd>
           {autorizada && permuta.decididaPor && (<><dt className="text-apagado">Autorizou</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
           {permuta.situacao === 'recusada' && permuta.decididaPor && (<><dt className="text-apagado">Recusou</dt><dd>{permuta.decididaPor}, {permuta.motivoDaRecusa}</dd></>)}
+          {permuta.situacao === 'cancelada' && permuta.decididaPor && (<><dt className="text-apagado">Cancelou</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
           {permuta.situacao === 'desfeita' && permuta.decididaPor && (<><dt className="text-apagado">Desfez</dt><dd>{permuta.decididaPor}, {permuta.decididaEm ? instante(permuta.decididaEm) : ''}</dd></>)}
         </dl>
 
-        {permuta.avisos.length > 0 && permuta.situacao !== 'recusada' && permuta.situacao !== 'desfeita' && (
+        <NumeroSei key={`${permuta.id}|${permuta.numeroSei ?? ''}`} permuta={permuta} />
+
+        {permuta.avisos.length > 0 && permuta.situacao !== 'recusada' && permuta.situacao !== 'desfeita' && permuta.situacao !== 'cancelada' && (
           <ul aria-label="Avisos" className="grid gap-1.5">
             {permuta.avisos.map((a) => (
               <li key={a} className="flex items-start gap-2 rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
@@ -121,7 +130,9 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
 
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
 
-        {recusando ? (
+        {desfazendo && autorizada ? (
+          <Desfazendo id={permuta.id} salvando={salvando} aoConfirmar={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)} aoVoltar={() => setDesfazendo(false)} />
+        ) : recusando ? (
           <div className="grid gap-2">
             <Label htmlFor="motivo-da-recusa">Motivo da recusa (obrigatório)</Label>
             <Textarea id="motivo-da-recusa" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} />
@@ -141,14 +152,14 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
             {gestor && permuta.situacao === 'aguardando_aceite' && (
               <Button type="button" variant="perigoso" disabled={salvando} onClick={() => setRecusando(true)}>Recusar</Button>
             )}
-            {autorizada && (
+            {(pendente || autorizada) && (
               <Button type="button" variant="secundario" disabled={salvando} onClick={() => void exportar()}>
                 <FileDown aria-hidden />
                 Exportar .docx
               </Button>
             )}
             {gestor && autorizada && (
-              <Button type="button" variant="secundario" disabled={salvando} onClick={() => void agir(() => desfazerPermuta(queryClient, permuta.id), (p) => `Permuta nº ${p.numero} desfeita.`)}>Desfazer</Button>
+              <Button type="button" variant="secundario" disabled={salvando} onClick={() => setDesfazendo(true)}>Desfazer</Button>
             )}
             {!gestor && (pendente || autorizada) && <p className="basis-full text-sm text-apagado">Quem autoriza ou desfaz é o gestor da unidade.</p>}
           </div>
@@ -158,3 +169,51 @@ export function PainelDaPermuta({ permuta, gestor, aoFechar }: { permuta: Permut
   );
 }
 
+
+/** O "Desfazer" (6.109): confere antes o que impede cada um de voltar; quando não dá, a frase fica no lugar do botão de confirmar. */
+function Desfazendo({ id, salvando, aoConfirmar, aoVoltar }: { id: string; salvando: boolean; aoConfirmar: () => void; aoVoltar: () => void }) {
+  const conferencia = useQuery(consultaDoDesfazer(id));
+  const c = conferencia.data;
+  return (
+    <div className="grid gap-2">
+      {conferencia.isPending && <p role="status" className="text-sm text-apagado">Conferindo…</p>}
+      {conferencia.error && <p role="alert" className="text-sm text-alerta">{mensagemDe(conferencia.error)}</p>}
+      {c?.pode && <p className="text-corpo">Cada militar volta ao serviço e à função de antes.</p>}
+      {c && !c.pode && <p role="alert" className="text-sm text-alerta">{c.motivo}</p>}
+      <div className="flex flex-wrap gap-2">
+        {c?.pode && <Button type="button" variant="perigoso" disabled={salvando} onClick={aoConfirmar}>Desfazer a permuta</Button>}
+        <Button type="button" variant="discreto" onClick={aoVoltar}>Voltar</Button>
+      </div>
+    </div>
+  );
+}
+
+/** O número SEI do documento (6.109): opcional e editável depois, porque muita permuta é lançada antes de o documento existir. */
+function NumeroSei({ permuta }: { permuta: Permuta }) {
+  const queryClient = useQueryClient();
+  const avisar = useAviso();
+  const { salvando, travar } = useTrava();
+  const [numero, setNumero] = useState(permuta.numeroSei ?? '');
+  const [erro, setErro] = useState<string | null>(null);
+  const mudou = numero.trim() !== (permuta.numeroSei ?? '');
+  const salvar = travar(async (e: FormEvent) => {
+    e.preventDefault();
+    setErro(null);
+    try {
+      await alterarPermuta(queryClient, permuta.id, { numeroSei: numero.trim() || null });
+      avisar({ texto: 'Número SEI salvo.' });
+    } catch (x) {
+      if (!foiCancelado(x)) setErro(mensagemDe(x));
+    }
+  });
+  return (
+    <form onSubmit={(e) => void salvar(e)} className="grid gap-1.5">
+      <Label htmlFor="numero-sei">Número SEI do documento</Label>
+      <div className="flex flex-wrap gap-2">
+        <Input id="numero-sei" className="min-w-0 flex-1 basis-48" value={numero} maxLength={60} placeholder="Quando houver" onChange={(e) => setNumero(e.target.value)} />
+        {mudou && <Button type="submit" variant="secundario" disabled={salvando}>Salvar o número</Button>}
+      </div>
+      {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
+    </form>
+  );
+}

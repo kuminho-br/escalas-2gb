@@ -16,7 +16,7 @@ const escala = (e: Partial<Escala>): Escala => ({
   servicos: [{ id: 's1', nome: 'Pronto', cor: '#2F8F5B', ativo: true }], faixas: [], comLetra: true, vinculos: [], ...e,
 });
 const BIOMA: Servico = {
-  id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, ativo: true, fixo: false,
+  id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false,
   turnos: [{ id: 't1', letra: 'A', inicio: '00:00', fim: '08:00', duracaoMinutos: 480, turnosPadrao: [] }],
 };
 
@@ -300,11 +300,12 @@ describe('Salvar que mostra o estado', () => {
   describe('fichas de militar e de guarnição', () => {
     const linhaM = (l: Partial<LinhaMilitar>): LinhaMilitar => ({
       id: 'm1', matricula: '100001-1', posto: 'SD', quadro: null, nomeGuerra: 'ANDRADE', equipe: 'Alfa', jornada: 'pronto', motorista: null,
-      voluntarioJes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
+      voluntarioPjes: false, ativo: true, situacao: 'Disponível', pendencias: [], ...l,
     });
     const FICHA_M: FichaMilitar = {
       ...linhaM({}), podeEditar: { peculio: true, escala: true }, postoGradId: 'p-sd', veDadosRestritos: true, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, situacaoDoMilitar: { id: 'sit-ativa', nome: 'Ativa', escalavel: true }, nomeCompleto: 'João da Silva Andrade', sexo: 'M', nascimento: { dia: 15, mes: 3 }, telefone: '(81) 99999-0000', email: 'andrade@bombeiros.pe.gov.br', comportamento: 'Bom', comportamentoBoletim: 'BG 01/2026', antiguidade: 3, antiguidadeRepetidaCom: [], funcao: null, funcaoMilitarId: null, abonoPermanencia: false, noQuadroDeMotoristas: false, cnh: [], cnhPorHierarquia: [],
-      rastreio: [{ id: 'l1', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }], afastamentos: [],
+      voluntariado: { pjes: false, processo: null, conferido: false, conferidoPor: null, conferidoEm: null },
+      rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }], afastamentos: [],
     };
     const rotasM = (): Parameters<typeof simularApi>[0] => ({
       '/api/eu': { status: 200, corpo: EU_EXEMPLO },

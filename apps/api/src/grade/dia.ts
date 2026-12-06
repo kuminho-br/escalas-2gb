@@ -13,8 +13,10 @@ import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
 import { ocupantesDaFuncao } from '../escala/alocacoes.ts';
-import { avaliarFaixa, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
+import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
+import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
+import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque } from '../escala/horarios.ts';
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -22,25 +24,23 @@ const diaMes = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
 /** `jornada`, `equipe`, `desde` e `ate`: a lotação nesta unidade no mês, se há; `jornada_real` e `equipe_real`: a lotação do dia (ou a mais recente), onde for. */
 type Dados = {
-  id: string; matricula: string; nome_guerra: string; posto: string; motorista: boolean; cnh: string[]; voluntario_jes: boolean;
+  id: string; matricula: string; nome_guerra: string; posto: string; motorista: boolean; cnh: string[]; voluntario_pjes: boolean;
   jornada: 'pronto' | 'adm' | null; equipe: string | null; desde: string | null; ate: string | null;
   jornada_real: 'pronto' | 'adm' | null; equipe_real: string | null;
   /** no dia, está lotado nesta unidade, no alcance dela ou trazido para ela (6.95) */
   pode_lancar: boolean;
-  /** sem ligação com a unidade no mês (só a busca o acharia): o painel mostra as alocações, e não o afastamento nem o voluntariado */
-  so_alocacoes: boolean;
 };
 
 /**
  * O militar que a Grade desta unidade mostra: lotado nela no mês da data, escalado nela no mês, no alcance da competência Escalas dela (6.95) ou que a busca da Grade acharia (lotação aqui ou vínculo em
- * qualquer data, ou lotação no alcance de hoje). Null se não é daqui.
+ * qualquer data, ou lotação no alcance de hoje; como a busca, só o QBMG e quem está sem quadro, 6.103). Null se não é daqui.
  */
 async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<Dados | null> {
   const mes = data.slice(0, 7);
   const cobre = (t: string) => `${t}.desde <= $3::date and (${t}.ate is null or ${t}.ate >= $3::date)`;
   const { rows } = await c.query<Dados>(
     // uma consulta só (o painel do dia tem teto de consultas)
-    `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, m.motorista, m.cnh, m.voluntario_jes, l.jornada, e.nome as equipe,
+    `select m.id, m.matricula, m.nome_guerra, p.sigla as posto, m.motorista, m.cnh, m.voluntario_pjes, l.jornada, e.nome as equipe,
             to_char(l.desde, 'YYYY-MM-DD') as desde, to_char(l.ate, 'YYYY-MM-DD') as ate, o.jornada as jornada_real, o.equipe as equipe_real,
             (exists (select 1 from rastreio r where r.militar_id = m.id and ${cobre('r')} and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 3)}))
              or exists (select 1 from vinculo_externo ve where ve.militar_id = m.id and ve.unidade_id = $2::uuid and ${cobre('ve')})) as pode_lancar
@@ -57,56 +57,59 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   );
   const d = rows[0];
   if (!d) return null;
-  if (d.jornada) return { ...d, so_alocacoes: false };
+  if (d.jornada) return d;
   const dias = diasDoMes(mes);
   const ligacao = (
     await c.query<{ no_mes: boolean; achavel: boolean }>(
       `select (exists (select 1 from alocacao a where a.militar_id = $1 and a.unidade_id = $2::uuid and to_char(a.data, 'YYYY-MM') = $3)
                or exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid and ve.desde <= $6::date and (ve.ate is null or ve.ate >= $5::date))
                or exists (select 1 from rastreio r where r.militar_id = $1 and r.desde <= $6::date and (r.ate is null or r.ate >= $5::date) and ${noAlcanceNoPeriodo('r.unidade_id', 2, 5, 6)})) as no_mes,
-              (exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid)
-               or exists (select 1 from rastreio r where r.militar_id = $1 and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)}))) as achavel`,
+              ((exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid)
+                or exists (select 1 from rastreio r where r.militar_id = $1 and (r.unidade_id = $2::uuid or ${noAlcanceNoDia('r.unidade_id', 2, 4)})))
+               and exists (select 1 from militar m left join lateral (select r.quadro_id from rastreio r where r.militar_id = m.id
+                                                   order by (r.desde <= $4::date and (r.ate is null or r.ate >= $4::date)) desc, r.desde desc limit 1) l on true
+                            where m.id = $1 and ${SO_QBMG_OU_SEM_QUADRO})) as achavel`,
       [militarId, unidadeId, mes, hojeRecife(), dias[0]!, dias.at(-1)!],
     )
   ).rows[0]!;
-  return ligacao.no_mes || ligacao.achavel ? { ...d, so_alocacoes: !ligacao.no_mes } : null;
+  return ligacao.no_mes || ligacao.achavel ? d : null;
 }
 
-export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<PainelDoDia | null> {
+/** `daGrade` (6.111): a unidade de cima de cuja Grade o painel foi aberto, para quem tem nível nela (a rota confere); o serviço lançado por ela também é daqui. */
+export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarId: string, data: string, daGrade: string = unidadeId): Promise<PainelDoDia | null> {
   const mes = data.slice(0, 7);
   const m = await dadosDoMilitar(c, unidadeId, militarId, data);
   if (!m) return null;
   const jornada = m.jornada ?? m.jornada_real ?? 'pronto';
 
-  // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Sem ligação no mês (6.95), nem ele nem o voluntariado
-  const afastamento = m.so_alocacoes ? null : (
+  // o afastamento que cobre o dia, com o período inteiro (o painel escreve "Afastado: Férias, de 10 a 19/12/2026"). Também para quem só a busca acha (decisão de 3/12, 6.103)
+  const afastamento =
     (
       await c.query<{ tipo: string; inicio: string; fim: string }>(
         "select ta.nome as tipo, to_char(a.inicio, 'YYYY-MM-DD') as inicio, to_char(a.fim, 'YYYY-MM-DD') as fim from afastamento a join tipo_afastamento ta on ta.id = a.tipo_afastamento_id where a.militar_id = $1 and a.inicio <= $2::date and a.fim >= $2::date limit 1",
         [militarId, data],
       )
-    ).rows[0] ?? null
-  );
+    ).rows[0] ?? null;
 
-  const marcadas = m.so_alocacoes
-    ? []
-    : (await c.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date', [militarId, data])).rows;
+  const marcadas = (await c.query<{ inicio_min: number; fim_min: number }>('select inicio_min, fim_min from disponibilidade where militar_id = $1 and data = $2::date', [militarId, data])).rows;
   const disponibilidade = unirFaixas(marcadas.map((r) => ({ inicio: r.inicio_min, fim: r.fim_min }))).map((f) => ({ inicio: hhmm(f.inicio), fim: hhmm(f.fim) }));
 
   // os serviços do dia
   const doDia = (
     await c.query<{
       id: string; escala_id: string | null; escala: string; servico_id: string; servico: string; cor: string; tipo: string; letra: string; inicio: string; fim: string;
-      guarnicao: string | null; funcao: string | null; outra: boolean; sigla: string;
+      guarnicao: string | null; funcao: string | null; outra: boolean; sigla: string; em_rascunho: boolean;
     }>(
       // 6.96: os serviços do dia em qualquer unidade; os de outra unidade vêm com a marca (só para ler)
       `select a.id, a.escala_id, coalesce(e.nome, '') as escala, s.id as servico_id, s.nome as servico, s.cor, s.tipo, t.letra,
-              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, a.unidade_id <> $3 as outra, un.sigla
+              to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, g.nome as guarnicao, f.nome as funcao, (a.unidade_id <> $3 and a.unidade_id <> $4) as outra, un.sigla,
+              (a.escala_id is not null and coalesce(k.estado, 'rascunho') in ('rascunho', 'previa')) as em_rascunho
          from alocacao a left join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join unidade un on un.id = a.unidade_id join turno t on t.id = a.turno_id
+         left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id
         where a.militar_id = $1 and a.data = $2::date
         order by t.inicio, s.nome`,
-      [militarId, data, unidadeId],
+      [militarId, data, unidadeId, daGrade],
     )
   ).rows;
   const acumulos = doDia.length
@@ -125,7 +128,7 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     servico: { id: a.servico_id, nome: a.servico, cor: a.cor, tipo: a.tipo },
     letra: a.letra, inicio: a.inicio, fim: a.fim, guarnicao: a.outra ? null : a.guarnicao, funcao: a.outra ? null : a.funcao,
     acumulaCom: a.outra ? [] : acumulos.filter((x) => x.alocacao_id === a.id).map((x) => `${x.funcao} ${x.guarnicao}`),
-    ...(a.outra ? { deOutraUnidade: { unidadeSigla: a.sigla } } : {}),
+    ...(a.outra ? { deOutraUnidade: { unidadeSigla: a.sigla, emRascunho: a.em_rascunho } } : {}),
     ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));
 
@@ -133,26 +136,63 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   // fora do vínculo no dia (6.95): o painel mostra os serviços e o motivo, sem opções
-  const opcoes = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento) : [];
+  const daLinha = m.pode_lancar ? await opcoesDoDia(c, unidadeId, militarId, data, mes, cnhParaEscala(m), !!afastamento) : [];
+  // 6.121: na linha de uma unidade de baixo, aberta da Grade de cima, também as escalas da unidade da Grade em que ele pode entrar
+  const opcoes = daGrade === unidadeId ? daLinha : await comAsDaGrade(c, daLinha, daGrade, militarId, data, mes, !!afastamento);
 
-  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele, a do dia ou a mais recente. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída
-  // (e antes da chegada): a lotação daqui não cobre o dia
+  // 6.96: quem não é lotado aqui (um trazido de outra unidade) leva o rótulo da lotação dele. 6.99: também quem saiu da unidade no meio do mês, nos dias depois da saída (e antes da chegada).
+  // 6.121: é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; se nenhuma de fora cobre o dia, não aparece
   let unidadeDeOrigem: string | null = null;
   const lotadoNoDia = !!m.jornada && !!m.desde && m.desde <= data && (m.ate === null || m.ate >= data);
   if (!lotadoNoDia) {
     const origem = (
       await c.query<{ unidade_id: string }>(
-        'select unidade_id from rastreio where militar_id = $1 order by (desde <= $2::date and (ate is null or ate >= $2::date)) desc, desde desc limit 1',
-        [militarId, data],
+        `select r.unidade_id from rastreio r join unidade un on un.id = r.unidade_id join unidade alvo on alvo.id = $3
+          where r.militar_id = $1 and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) and not un.caminho <@ alvo.caminho
+          order by r.desde desc limit 1`,
+        [militarId, data, unidadeId],
       )
     ).rows[0];
     if (origem) unidadeDeOrigem = (await rotuloDaLotacao(c, [origem.unidade_id], data)).get(origem.unidade_id) ?? null;
   }
 
   return {
-    militar: { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.jornada ? m.equipe : m.equipe_real, jornada, cnh: m.motorista ? m.cnh : [], voluntarioJes: m.voluntario_jes },
-    data, unidadeDeOrigem, afastamento, disponibilidade, servicos, choques, opcoes, semLancar: m.pode_lancar ? null : MSG_FORA_DO_VINCULO,
+    militar: { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.jornada ? m.equipe : m.equipe_real, jornada, cnh: m.motorista ? m.cnh : [], voluntarioPjes: m.voluntario_pjes },
+    // com opção da Grade de cima, há onde lançar mesmo fora do vínculo da linha (6.121)
+    data, unidadeDeOrigem, afastamento, disponibilidade, servicos, choques, opcoes, semLancar: m.pode_lancar || opcoes.length ? null : MSG_FORA_DO_VINCULO,
   };
+}
+
+type Servico = OpcaoDeServico['servicos'][number];
+
+/** As opções sem os serviços em que `fora` vale; a opção que fica sem serviço sai. */
+const semOsTurnos = (opcoes: OpcaoDeServico[], fora: (o: OpcaoDeServico, s: Servico) => boolean): OpcaoDeServico[] =>
+  opcoes.flatMap((o) => {
+    const servicos = o.servicos.filter((s) => !fora(o, s));
+    return servicos.length ? [{ ...o, servicos, semVoluntariado: servicos[0]!.semVoluntariado }] : [];
+  });
+
+/**
+ * As opções da linha de baixo com as da unidade da Grade (6.121), na elegibilidade de quando ela escala o militar sem o botão. As da unidade da Grade levam a sigla e lançam nela (`unidadeId`). Sem
+ * repetir o mesmo serviço e turno: a escala (ou o serviço sem escala) que é da própria unidade da Grade, lida também pela linha, fica a da Grade; nos outros casos, fica a da linha.
+ */
+async function comAsDaGrade(c: Consulta, daLinha: OpcaoDeServico[], daGrade: string, militarId: string, data: string, mes: string, afastado: boolean): Promise<OpcaoDeServico[]> {
+  const m = await dadosDoMilitar(c, daGrade, militarId, data);
+  if (!m?.pode_lancar) return daLinha;
+  const deCima = await opcoesDoDia(c, daGrade, militarId, data, mes, cnhParaEscala(m), afastado);
+  if (!deCima.length) return daLinha;
+  const donaDe = (o: OpcaoDeServico) => o.escalaId ?? o.servicos[0]!.servicoId;
+  const { rows } = await c.query<{ sigla: string; proprias: string[] }>(
+    `select sigla, array(select id from escala where unidade_id = $1 and id = any($2::uuid[]) union all select id from servico where unidade_id = $1 and id = any($2::uuid[])) as proprias
+       from unidade where id = $1`,
+    [daGrade, deCima.map(donaDe)],
+  );
+  const { sigla, proprias } = rows[0]!;
+  const chave = (o: OpcaoDeServico, s: Servico) => `${o.escalaId}|${s.turnoId}`;
+  const daPropria = new Set(deCima.filter((o) => proprias.includes(donaDe(o))).flatMap((o) => o.servicos.map((s) => chave(o, s))));
+  const linha = semOsTurnos(daLinha, (o, s) => daPropria.has(chave(o, s)));
+  const oferecidos = new Set(linha.flatMap((o) => o.servicos.map((s) => s.turnoId)));
+  return [...linha, ...semOsTurnos(deCima, (_, s) => oferecidos.has(s.turnoId)).map((o) => ({ ...o, unidadeId: daGrade, escala: `${o.escala} (${sigla})` }))];
 }
 
 /** Os choques que tocam o dia, como frases. Usa as alocações do dia anterior ao seguinte, em todas as unidades; o expediente é só o lançado pela pré-escala (6.71). */
@@ -182,8 +222,12 @@ async function cotaAceitaNoDia(c: Consulta, unidadeId: string, servicoId: string
   return (await recusaDaCota(c, { unidadeId, servicoId, nomeDoServico: nome, data })) === null;
 }
 
-/** "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"). */
-async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
+/**
+ * "Adicionar serviço neste dia": para cada escala ativa e cada faixa dos turnos dela, onde ele entra (vagas com função livre e CNH que vale para a escala, e "Sem guarnição"); depois, os serviços
+ * sem escala (6.106), um turno por opção. As leituras que se repetem entre as faixas (os candidatos, os horários, o que o militar tem) vão ao banco uma vez só.
+ */
+async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: string, data: string, mes: string, habilitadas: string[], ignorarAfastamento = false): Promise<OpcaoDeServico[]> {
+  const c = comMemoria(consulta);
   const escalas = await escalasParaLeitura(c, unidadeId, mes);
   const resultado: OpcaoDeServico[] = [];
   const cotaAceita = new Map<string, boolean>();
@@ -240,6 +284,18 @@ async function opcoesDoDia(c: Consulta, unidadeId: string, militarId: string, da
         resultado.push({ ...base, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null });
       }
     }
+  }
+  for (const t of await turnosSemEscala(c, unidadeId, mes)) {
+    const { avaliados } = await avaliarFaixa(c, { escalaId: null, turnos: [t], unidadeId, data, inicio: t.inicio, fim: t.fim, guarnicaoId: null, funcaoId: null, ignorarAfastamento }, militarId);
+    const a = avaliados[0];
+    const motivo = a?.porTurno[0]?.motivo;
+    if (!a || a.militarMotivo || (motivo !== null && motivo !== SEM_VOLUNTARIADO)) continue;
+    if (t.tipo !== 'ordinario' && !(await cotaAceitaNoDia(c, unidadeId, t.servicoId, t.nome, data))) continue;
+    const semVoluntariado = motivo === SEM_VOLUNTARIADO;
+    resultado.push({
+      escalaId: null, escala: 'Sem escala', semEscala: true, inicio: t.inicio, fim: t.fim, guarnicaoId: null, guarnicao: null, funcaoId: null, funcao: null,
+      servicos: [{ servicoId: t.servicoId, turnoId: t.turnoId, nome: t.nome, letra: t.letra, semVoluntariado }], semVoluntariado, ordinario: tipoDoServicoFixo(t.nome) !== null,
+    });
   }
   return resultado;
 }

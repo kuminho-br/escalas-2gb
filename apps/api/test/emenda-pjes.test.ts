@@ -22,7 +22,7 @@ const sabado = (sexta: string) => `${sexta.slice(0, 8)}${String(Number(sexta.sli
 
 const criarMilitar = async (nome: string, jornada: 'pronto' | 'adm', n: number) => {
   const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
-  militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${700 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_jes: true, de_teste: true });
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${700 + n}-${n}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, de_teste: true });
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada, desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 };
 const alocar = (nome: string, servicoNome: string, data: string) =>

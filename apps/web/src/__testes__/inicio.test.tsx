@@ -69,27 +69,27 @@ describe('tela inicial', () => {
     // a unidade não entra na frase: já está no Topo, e o artigo erraria o gênero ("da 2º GB")
     expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).toHaveTextContent('Escalas de novembro');
     expect(within(nav).getByRole('link', { name: /Confecção de escalas/ })).not.toHaveTextContent('1ª SB');
-    expect(within(nav).getByRole('link', { name: /Pecúlio Geral/ })).toHaveAttribute('href', '/peculio');
-    expect(within(nav).getByRole('link', { name: /Pecúlio Geral/ })).toHaveTextContent('Contatos e cadastros');
+    expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio');
+    expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveTextContent('Contatos e dados dos militares');
     expect(within(nav).getByRole('link', { name: /Árvore hierárquica/ })).toHaveAttribute('href', '/estrutura');
-    // a pesquisa ganhou a carta própria (6.102.1)
-    expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
+    // o Meu voluntariado é carta própria (6.113)
+    expect(within(nav).getByRole('link', { name: /Meu voluntariado/ })).toHaveAttribute('href', '/meu-voluntariado');
     expect(within(nav).getByRole('link', { name: /Minha ficha/ })).toHaveAttribute('href', '/minha-ficha');
     const visualizacao = screen.getByText('Visualização de escalas').closest('li')!;
     expect(within(visualizacao).getByRole('link')).toHaveAttribute('href', '/minha-escala');
-    expect(within(visualizacao).getByText('Sua escala e o seu voluntariado')).toBeInTheDocument();
+    expect(within(visualizacao).getByText('Sua escala e as da corporação')).toBeInTheDocument();
     // saíram os cartões grandes: nenhum h2 de módulo, nenhum "Abrir"
     expect(within(nav).queryByRole('heading')).toBeNull();
     expect(within(nav).queryByText('Abrir')).toBeNull();
   });
 
-  it('o militar comum vê quatro cartas de módulo, mais a do Laboratório: Visualização, Minha ficha, Pecúlio Digital e Configurações (Review Focus 5)', async () => {
+  it('o militar comum vê cinco cartas de módulo, mais a do Laboratório: Visualização, Meu voluntariado, Minha ficha, Pecúlio Digital e Configurações', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: comum } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
-    expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Visualização de escalas', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
+    expect(within(nav).getAllByRole('listitem').map((li) => li.querySelector('b')?.textContent)).toEqual(['Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Pecúlio Digital', 'Configurações', 'Laboratório']);
     expect(within(nav).getByRole('link', { name: /Pecúlio Digital/ })).toHaveAttribute('href', '/peculio/pesquisar');
     expect(screen.queryByText('Confecção de escalas')).toBeNull();
   });

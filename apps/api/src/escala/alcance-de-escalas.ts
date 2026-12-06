@@ -1,5 +1,8 @@
-// O alcance da competência Escalas (6.95): de que efetivo as escalas de uma unidade tiram gente além do dela. Vale a competência do assunto `escalas` da própria unidade ou de uma de cima; o alcance é a
-// unidade fixa da competência e, se ela inclui as de baixo, as que estão abaixo dela (a mesma leitura de `podeNoAssunto`). Só o cadastro decide: nada de sigla, nome ou tipo de unidade aqui.
+// O alcance da competência Escalas (6.95): de que efetivo as escalas de uma unidade tiram gente além do dela. Vale a competência do assunto `escalas` da própria unidade ou de uma de baixo (o poder
+// sobe na hierarquia e não desce, 6.104, e só até o teto, 6.121); o alcance é a unidade fixa da competência e, se ela inclui as de baixo, as que estão abaixo dela (a mesma leitura de `podeNoAssunto`). Só o cadastro decide:
+// nada de sigla, nome ou tipo de unidade aqui, a não ser no artigo do nome do grupo.
+import { artigoDaSigla } from 'contratos';
+import { poderDaCompetenciaChega } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 
 /** `desde` e `ate`: o período das competências deste alcance. */
@@ -10,7 +13,7 @@ export async function competenciasDeEscalas(c: Consulta, unidadeId: string, de: 
   const { rows } = await c.query<{ unidade_id: string; sigla: string; inclui_abaixo: boolean; desde: string; ate: string | null }>(
     `select a.id as unidade_id, a.sigla, k.inclui_abaixo, to_char(k.desde, 'YYYY-MM-DD') as desde, to_char(k.ate, 'YYYY-MM-DD') as ate
        from competencia k join unidade uk on uk.id = k.unidade_id join unidade u on u.id = $1 join unidade a on a.id = k.alcance_unidade_id
-      where k.assunto = 'escalas' and uk.caminho @> u.caminho and k.desde <= $3::date and (k.ate is null or k.ate >= $2::date)`,
+      where k.assunto = 'escalas' and ${poderDaCompetenciaChega('u', 'uk', 'a')} and k.desde <= $3::date and (k.ate is null or k.ate >= $2::date)`,
     [unidadeId, de, ate],
   );
   return rows
@@ -47,11 +50,14 @@ export const alcancesQueCobrem = (colunaUnidade: string, pIds: number, pAbaixo: 
  */
 export const noAlcanceNoDia = (colunaUnidade: string, pUnidade: number, pDia: number) => noAlcanceNoPeriodo(colunaUnidade, pUnidade, pDia, pDia);
 
-/** O mesmo, para uma competência que se sobrepõe a `[$pDe, $pAte]`. */
+/**
+ * O mesmo, para uma competência que se sobrepõe a `[$pDe, $pAte]`. Como lista (`= any(array(...))`), e não `in (select ...)`: o conjunto é calculado antes e filtra a lotação já na leitura dela, e não
+ * depois de juntar o rastreio inteiro com o militar (6.103: é o que sobra, por dia, no mapa do lote).
+ */
 export const noAlcanceNoPeriodo = (colunaUnidade: string, pUnidade: number, pDe: number, pAte: number) =>
-  `${colunaUnidade} in (select na_t.id from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
+  `${colunaUnidade} = any(array(select na_t.id from competencia na_k join unidade na_uk on na_uk.id = na_k.unidade_id join unidade na_u on na_u.id = $${pUnidade}::uuid
              join unidade na_n on na_n.id = na_k.alcance_unidade_id join unidade na_t on ${dentro('na_k.inclui_abaixo')}
-            where na_k.assunto = 'escalas' and na_uk.caminho @> na_u.caminho and na_k.desde <= $${pAte}::date and (na_k.ate is null or na_k.ate >= $${pDe}::date))`;
+            where na_k.assunto = 'escalas' and ${poderDaCompetenciaChega('na_u', 'na_uk', 'na_n')} and na_k.desde <= $${pAte}::date and (na_k.ate is null or na_k.ate >= $${pDe}::date)))`;
 
 /** O nome do grupo da Grade: "Efetivo do 2º GB", "Efetivo da DA". */
-export const nomeDoGrupoDoAlcance = (sigla: string) => `Efetivo ${/^\d+º/.test(sigla) ? 'do' : 'da'} ${sigla}`;
+export const nomeDoGrupoDoAlcance = (sigla: string) => `Efetivo ${artigoDaSigla(sigla)} ${sigla}`;

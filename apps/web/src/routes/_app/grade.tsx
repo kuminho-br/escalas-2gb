@@ -1,12 +1,13 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { GrupoDaGrade } from 'contratos';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Maximize2, Minimize2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Maximize2, Minimize2, Network } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { ehMilitarComum } from '@/api/eu';
 import { consultaBuscaNaGrade, consultaGrade } from '@/api/grade';
+import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { consultaOpcoesDaPermuta, consultaPermutas } from '@/api/permutas';
 import { FaixaDaGrade } from '@/componentes/grade/FaixaDaGrade';
@@ -23,6 +24,7 @@ import { papelNaUnidade } from '@/lib/papeis';
 import { LegendaDaGrade } from '@/componentes/grade/LegendaDaGrade';
 import { FichaNaGrade } from '@/componentes/grade/FichaNaGrade';
 import { PainelDoDia } from '@/componentes/grade/PainelDoDia';
+import { ResumoDoDia } from '@/componentes/grade/ResumoDoDia';
 import { TabelaDaGrade, maximosDaGrade, nomeDoGrupo } from '@/componentes/grade/TabelaDaGrade';
 import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
@@ -34,6 +36,8 @@ import { useEhCelular } from '@/lib/useEhCelular';
 import { somarMeses } from 'contratos';
 import { mesAtual, mesCurto } from '@/lib/meses';
 import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
+import { gruposAbertos, nomeDoFiltro, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
+import { guardarUnidadesDeBaixo, lerUnidadesDeBaixo, type UnidadesDeBaixo } from '@/lib/unidades-de-baixo';
 import { normalizarBusca } from '@/lib/texto';
 import { useAtrasado } from '@/lib/useAtrasado';
 import { cn } from '@/lib/utils';
@@ -61,7 +65,23 @@ function GradeGeral() {
   };
   // o militar comum não vê a grade (é dos auxiliares administrativos e gestores): sem consulta e sem alerta. Quem a vê só para consulta (as camadas de visão) a abre
   const comum = ehMilitarComum(eu) && !eu.soConsulta;
-  const dados = useQuery({ ...consultaGrade(eu.unidade.id, mes), enabled: !comum });
+  // 6.111: "Unidades subordinadas" (o nome, 6.121), lembrado por unidade; o botão só aparece onde há unidade abaixo
+  const [escolhaDeBaixo, setEscolhaDeBaixo] = useState(() => ({ unidade: eu.unidade.id, valor: lerUnidadesDeBaixo(eu.unidade.id) }));
+  const deBaixo = escolhaDeBaixo.unidade === eu.unidade.id ? escolhaDeBaixo.valor : lerUnidadesDeBaixo(eu.unidade.id);
+  const dados = useQuery({
+    ...consultaGrade(eu.unidade.id, mes, deBaixo.ligado ? deBaixo.agrupar : null),
+    enabled: !comum,
+    // ligar o botão ou trocar o agrupamento não apaga a Grade enquanto a nova chega; trocar de unidade ou de mês, sim
+    placeholderData: (antes, pedido) => (pedido?.queryKey[1] === eu.unidade.id && pedido.queryKey[2] === mes ? antes : undefined),
+  });
+  const arvore = useQuery({ ...consultaUnidadesDaBusca, enabled: !comum });
+  const temUnidadesAbaixo = Array.isArray(arvore.data) && arvore.data.some((u) => u.maeId === eu.unidade.id);
+  function mudarDeBaixo(valor: UnidadesDeBaixo) {
+    guardarUnidadesDeBaixo(eu.unidade.id, valor);
+    setEscolhaDeBaixo({ unidade: eu.unidade.id, valor });
+    // a linha escolhida pode sair da Grade
+    void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined, linha: undefined }) });
+  }
   const celular = useEhCelular();
   const grade = dados.data;
   // 6.85: o modo Permutas. Quem escala vê o botão; quem autoriza (gestão) vê também os botões do gestor no painel
@@ -76,8 +96,10 @@ function GradeGeral() {
   const [motivos, setMotivos] = useState<MotivosDaTroca | null>(null);
   const [avisoDaFaixa, setAvisoDaFaixa] = useState<string | null>(null);
   const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
-  // 6.89: o dia marcado no cabeçalho (um por vez; trocar de mês tira a marca)
+  // 6.89: o dia marcado no cabeçalho (um por vez; trocar de mês tira a marca). 6.110: com o dia marcado, o resumo dele fica aberto
   const [diaMarcado, setDiaMarcado] = useState<string | null>(null);
+  // 6.110: o item da legenda que filtra a Grade (um por vez; trocar de mês tira o filtro)
+  const [filtro, setFiltro] = useState<FiltroDaLegenda | null>(null);
   // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
   const pedidoDasOpcoes = useRef(0);
   const encerrarEscolha = () => {
@@ -114,13 +136,20 @@ function GradeGeral() {
   /** Esc e "Cancelar": do 2º passo volta ao 1º; do 1º desliga a faixa. Nada fica gravado. */
   const cancelarEscolha = () => (escolha?.etapa === 'colega' ? voltarAoPrimeiroPasso() : encerrarEscolha());
   const permutas = useQuery({ ...consultaPermutas(eu.unidade.id, mes), enabled: podePermutar });
-  const vigentes = (permutas.data ?? []).filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
+  // 6.111: as unidades das linhas, a da Grade primeiro: as de baixo trazem as escalas (no lote) e as permutas delas
+  const unidades = [...new Map([[eu.unidade.id, eu.unidade.sigla], ...(grade?.grupos.flatMap((g) => g.linhas.map((l) => [l.unidadeId, l.unidadeSigla] as const)) ?? [])]).entries()].map(([id, sigla]) => ({ id, sigla }));
+  // as de baixo só no modo Permutas (com dez seções, seriam dez pedidos a cada carga); a que aparece em duas listas entra uma vez
+  const permutasDeBaixo = useQueries({ queries: unidades.slice(1).map((u) => ({ ...consultaPermutas(u.id, mes), enabled: podePermutar && modoPermutas })) });
+  const todasAsPermutas = [...new Map([...(permutas.data ?? []), ...(modoPermutas ? permutasDeBaixo.flatMap((r) => r.data ?? []) : [])].map((p) => [p.id, p])).values()];
+  const vigentes = todasAsPermutas.filter((p) => p.situacao === 'autorizada' || p.situacao === 'aguardando_aprovacao' || p.situacao === 'aguardando_aceite');
   const mapaDePermutas: MapaDePermutas = new Map(vigentes.flatMap((p) => p.itens.filter((i) => i.alocacaoId).map((i) => [i.alocacaoId!, { id: p.id, numero: p.numero, pendente: p.situacao !== 'autorizada' }] as const)));
+  // o contador do botão é o da unidade da Grade, com o modo ligado ou não
   const pendentes = (permutas.data ?? []).filter((p) => p.situacao === 'aguardando_aprovacao').length;
-  const permutaDoPainel = (permutas.data ?? []).find((p) => p.id === permutaAberta) ?? null;
+  const permutaDoPainel = todasAsPermutas.find((p) => p.id === permutaAberta) ?? null;
   // 6.84: o lote. Ligar um desliga o outro: o lote fecha o modo Permutas (e o painel do dia) e o modo Permutas fecha o lote
   const lote = useLoteDaGrade({
     unidadeId: eu.unidade.id,
+    unidades,
     mes,
     aoLigar: () => {
       setModoPermutas(false);
@@ -152,6 +181,7 @@ function GradeGeral() {
   // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior
   useEffect(() => {
     setDiaMarcado(null);
+    setFiltro(null);
     pedidoDasOpcoes.current++;
     setEscolha(null);
     setMotivos(null);
@@ -198,7 +228,11 @@ function GradeGeral() {
       if (!novo.delete(chave)) novo.add(chave);
       return novo;
     });
-  const escolhida = busca.militar && busca.dia ? { militarId: busca.militar, dia: busca.dia } : null;
+  // com busca, tudo o que achou aparece aberto
+  const recolhidasNaTela = procura ? new Set<string>() : recolhidas;
+  const escolhida = busca.militar && busca.dia ? { militarId: busca.militar, dia: busca.dia, linha: busca.linha ?? eu.unidade.id } : null;
+  // a linha do externo de uma unidade de baixo mostra os serviços da Grade como os de outra unidade (6.121): o painel dela é o da própria unidade; a Grade o escala pela linha dele daqui
+  const externoDeBaixo = !!escolhida && escolhida.linha !== eu.unidade.id && !!grade?.grupos.some((g) => g.linhas.some((l) => l.militarId === escolhida.militarId && l.unidadeId === escolhida.linha && l.externo));
   // a tela cheia (6.70): a casca tira o menu e o cabeçalho; aqui saem o título e os filtros e fica a barra fina
   const cheia = busca.cheia === true;
   const alternarCheia = () => void navigate({ search: (s) => ({ ...s, cheia: cheia ? undefined : true }) });
@@ -259,10 +293,11 @@ function GradeGeral() {
   // ao escolher uma célula, a grade rola só o necessário para ela continuar à vista ao lado do painel
   const militarEscolhido = escolhida?.militarId;
   const diaEscolhido = escolhida?.dia;
+  const linhaEscolhida = escolhida?.linha;
   const gradeCarregada = !!grade;
   useEffect(() => {
-    if (!militarEscolhido || !diaEscolhido || !gradeCarregada) return;
-    const celula = document.querySelector<HTMLElement>(`tr[data-militar="${militarEscolhido}"] [data-data="${diaEscolhido}"]`);
+    if (!militarEscolhido || !diaEscolhido || !linhaEscolhida || !gradeCarregada) return;
+    const celula = celulaDaLinha(militarEscolhido, linhaEscolhida, diaEscolhido);
     // no celular o painel é uma folha que cobre quase dois terços da tela (6.70): a tabela sobe para o alto da tela e a linha escolhida rola para logo abaixo do cabeçalho dos dias
     const caixa = celula?.closest<HTMLElement>('[data-rolagem]');
     const linha = celula?.closest('tr');
@@ -272,7 +307,7 @@ function GradeGeral() {
       caixa.scrollTo?.({ top: caixa.scrollTop + linha.getBoundingClientRect().top - caixa.getBoundingClientRect().top - cabecalho });
     }
     celula?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
-  }, [militarEscolhido, diaEscolhido, gradeCarregada, celular]);
+  }, [militarEscolhido, diaEscolhido, linhaEscolhida, gradeCarregada, celular]);
 
   return (
     <Moldura
@@ -293,7 +328,7 @@ function GradeGeral() {
             </Button>
           </span>
           <span className="min-w-0 flex-1 truncate text-apoio font-medium text-apagado">
-            {grade && equipes.length ? grade.grupos.filter((g) => equipes.includes(g.chave)).map(nomeDoGrupo).join(', ') : 'Todas as equipes'}
+            {grade && equipes.length ? grade.grupos.filter((g) => equipes.includes(g.chave)).map(nomeDoGrupo).join(', ') : porUnidades(grade?.grupos) ? 'Todas as unidades' : 'Todas as equipes'}
             {[texto, texto2].map((t) => t.trim()).filter(Boolean).map((t) => `, "${t}"`).join('')}
           </span>
           <Button type="button" variant="secundario" className="shrink-0 max-md:px-2.5" onClick={alternarCheia}><Minimize2 aria-hidden />Recolher grade</Button>
@@ -328,6 +363,7 @@ function GradeGeral() {
             {modoPermutas && <BotaoDeAjuda chave="permutas" />}
           </div>
         )}
+        {grade && temUnidadesAbaixo && <BotaoDeBaixo valor={deBaixo} aoMudar={mudarDeBaixo} />}
         {grade && grade.grupos.length > 1 && <FiltroDeEquipes grupos={grade.grupos} ligadas={equipes} aoAlternar={alternar} />}
         {grade && grade.grupos.some((g) => g.linhas.some((l) => l.afastamentos.length > 0)) && (
           <label className="flex h-(--altura-controle) cursor-pointer items-center gap-2 text-corpo">
@@ -346,10 +382,10 @@ function GradeGeral() {
       {grade && grupos.length > 0 && semOsAfastados.length === 0 && <p className="text-apagado">Ninguém para mostrar: todos estão afastados o mês todo.</p>}
       {grade && semOsAfastados.length > 0 && (
         <div className={cn('grid items-start gap-4', (lote.historico || (modoPermutas ? permutaDoPainel : escolhida)) && 'lg:grid-cols-[minmax(0,1fr)_380px]')}>
-          {/* no celular o painel do dia cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
-          <div data-grade inert={celular && !!escolhida} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
+          {/* no celular o painel do dia (e o da permuta, 6.109) cobre a tela: a grade atrás fica inerte (nem o leitor de tela nem o teclado chegam nela) */}
+          <div data-grade inert={celular && (modoPermutas ? !!permutaDoPainel : !!escolhida)} className="min-w-0 overflow-hidden rounded-xl border border-linha bg-superficie">
             {/* a legenda fica numa linha acima da tabela, onde se olha (6.70) */}
-            <LegendaDaGrade grupos={semOsAfastados} />
+            <LegendaDaGrade grupos={semOsAfastados} filtro={filtro} aoFiltrar={setFiltro} />
             {podePermutar && lote.ligado && <FaixaDoLote campos={lote.campos} aoMudar={lote.mudar} aoAlternarHistorico={lote.alternarHistorico} aoConcluir={lote.concluir} />}
             {podePermutar && escolha && <FaixaDaGrade texto={escolha.etapa === 'sai' ? 'Clique no serviço que sai.' : 'Agora o serviço do colega.'} aviso={avisoDaFaixa} aoCancelar={cancelarEscolha} acoes={modoPermutas ? undefined : <BotaoDeAjuda chave="permutas" />} />}
             <TabelaDaGrade
@@ -362,26 +398,39 @@ function GradeGeral() {
               lote={lote.tabela}
               diaMarcado={diaMarcado}
               aoMarcarDia={(data) => setDiaMarcado((atual) => (atual === data ? null : data))}
-              aoEscolher={(militar, dia) => void navigate({ search: (s) => ({ ...s, militar, dia }) })}
+              filtro={filtro}
+              aoEscolher={(militar, dia, unidade) => void navigate({ search: (s) => ({ ...s, militar, dia, linha: unidade === eu.unidade.id ? undefined : unidade }) })}
               aoAbrirFicha={eu.soConsulta ? undefined : (militar) => void navigate({ search: (s) => ({ ...s, ficha: militar }) })}
-              recolhidas={procura ? new Set() : recolhidas}
+              recolhidas={recolhidasNaTela}
               aoAlternar={alternarRecolhida}
               cheia={cheia}
             />
           </div>
+          {diaMarcado && grade.dias.some((d) => d.data === diaMarcado) && (
+            <ResumoDoDia
+              data={diaMarcado}
+              dias={grade.dias.map((d) => d.data)}
+              grupos={gruposAbertos(semOsAfastados, recolhidasNaTela)}
+              filtro={filtro}
+              filtradoPor={filtro ? nomeDoFiltro(filtro) : undefined}
+              aoMudarDia={setDiaMarcado}
+              aoFechar={() => setDiaMarcado(null)}
+            />
+          )}
           {lote.historico && <HistoricoDoLote {...lote.historico} />}
           {modoPermutas && permutaDoPainel && <PainelDaPermuta key={permutaDoPainel.id} permuta={permutaDoPainel} gestor={ehGestor} aoFechar={() => setPermutaAberta(null)} />}
           {!modoPermutas && !lote.ligado && escolhida && (
             <PainelDoDia
-              key={`${escolhida.militarId}|${escolhida.dia}`}
-              unidadeId={eu.unidade.id}
+              key={`${escolhida.linha}|${escolhida.militarId}|${escolhida.dia}`}
+              unidadeId={escolhida.linha}
+              daGrade={escolhida.linha === eu.unidade.id || externoDeBaixo ? undefined : eu.unidade.id}
               aoPermutar={podePermutar ? (s) => { ligarEscolha(); void escolherSai(s.alocacaoId, escolhida.militarId); } : undefined}
               militarId={escolhida.militarId}
               data={escolhida.dia}
               aoFechar={() => {
                 void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
                 // o foco volta à célula que abriu o painel
-                setTimeout(() => document.querySelector<HTMLElement>(`tr[data-militar="${escolhida.militarId}"] [data-data="${escolhida.dia}"]`)?.focus(), 0);
+                setTimeout(() => celulaDaLinha(escolhida.militarId, escolhida.linha, escolhida.dia)?.focus(), 0);
               }}
             />
           )}
@@ -412,21 +461,50 @@ function GradeGeral() {
   );
 }
 
+/** A célula do dia na linha do militar na unidade (o mesmo militar pode ter mais de uma linha, 6.121); sem linha nessa unidade (um endereço antigo), a primeira dele. */
+const celulaDaLinha = (militarId: string, unidadeId: string, dia: string) =>
+  document.querySelector<HTMLElement>(`tr[data-militar="${militarId}"][data-unidade="${unidadeId}"] [data-data="${dia}"]`) ?? document.querySelector<HTMLElement>(`tr[data-militar="${militarId}"] [data-data="${dia}"]`);
+
+/** A Grade está agrupada por unidade (6.111)? O filtro se chama "Unidade". */
+const porUnidades = (grupos: GrupoDaGrade[] | undefined) => !!grupos?.some((g) => g.chave.startsWith('unidade:'));
+
+/** "Unidades subordinadas" (6.111; o nome, 6.121): liga e desliga; ligado, "Por unidade" ou "Por equipe". */
+function BotaoDeBaixo({ valor, aoMudar }: { valor: UnidadesDeBaixo; aoMudar: (v: UnidadesDeBaixo) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 self-end max-md:w-full">
+      <Button type="button" variant="secundario" aria-pressed={valor.ligado} onClick={() => aoMudar({ ...valor, ligado: !valor.ligado })} className="max-md:h-11 aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white aria-pressed:hover:bg-tinta">
+        <Network aria-hidden />
+        Unidades subordinadas
+      </Button>
+      {valor.ligado && (
+        <span role="group" aria-label="Agrupar" className="inline-flex overflow-hidden rounded-controle border border-encaixe">
+          {(['unidade', 'equipe'] as const).map((a) => (
+            <button key={a} type="button" aria-pressed={valor.agrupar === a} onClick={() => aoMudar({ ...valor, agrupar: a })} className="h-(--altura-controle) bg-superficie px-3 font-cond text-corpo font-semibold transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-white max-md:h-11">
+              {a === 'unidade' ? 'Por unidade' : 'Por equipe'}
+            </button>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /**
  * O grupo de filtro das equipes (6.46; Manual, "Grupo de filtro"): o rótulo em cima e os segmentos numa caixa só (quando não cabem numa linha, quebram dentro dela, 6.95). Mais de um pode ficar marcado; o
  * marcado tem fundo `tinta`, texto branco e um visto antes do nome, e não muda de largura (o lugar do visto é guardado, e no não marcado o mesmo espaço vale dos dois lados, para o nome
  * ficar no centro). "Todas" é o primeiro segmento, marcado quando nenhum outro está. Abaixo de 768 px (o corte do resto do site), três por linha, com 44 px, e a última linha estica até o fim.
  */
 function FiltroDeEquipes({ grupos, ligadas, aoAlternar }: { grupos: GrupoDaGrade[]; ligadas: string[]; aoAlternar: (chave: string | undefined) => void }) {
+  const rotulo = porUnidades(grupos) ? 'Unidade' : 'Equipe';
   // com sete ou mais equipes (6.70; prepara as equipes do cadastro, 6.64) os botões não cabem lado a lado: um botão "Equipes" abre a lista de marcação
-  if (grupos.length > 6) return <ListaDeEquipes grupos={grupos} ligadas={ligadas} aoAlternar={aoAlternar} />;
+  if (grupos.length > 6) return <ListaDeEquipes rotulo={rotulo} grupos={grupos} ligadas={ligadas} aoAlternar={aoAlternar} />;
   const segmentos: { chave: string | undefined; nome: string }[] = [{ chave: undefined, nome: 'Todas' }, ...grupos.map((g) => ({ chave: g.chave, nome: nomeDoGrupo(g) }))];
   // no celular (três por linha, numa grade de seis colunas): o que sobra na última linha estica até o fim
   const sobra = segmentos.length % 3;
   const estica = (i: number) => (sobra === 1 && i === segmentos.length - 1 ? 'max-md:col-span-6' : sobra === 2 && i >= segmentos.length - 2 ? 'max-md:col-span-3' : '');
   return (
     <div className="grid max-w-full min-w-0 gap-1.5 max-md:w-full">
-      <span id="gg-equipe" className="text-corpo font-medium">Equipe</span>
+      <span id="gg-equipe" className="text-corpo font-medium">{rotulo}</span>
       <div role="group" aria-labelledby="gg-equipe" className="grid grid-cols-6 gap-px overflow-hidden rounded-controle border border-encaixe bg-linha md:flex md:flex-wrap">
         {segmentos.map((s, i) => {
           const ligado = s.chave === undefined ? ligadas.length === 0 : ligadas.includes(s.chave);
@@ -454,20 +532,20 @@ function FiltroDeEquipes({ grupos, ligadas, aoAlternar }: { grupos: GrupoDaGrade
 }
 
 /** A lista de marcação das equipes (sete ou mais): o botão "Equipes" diz quantas valem; "Todas" fica marcada quando nenhuma está. */
-function ListaDeEquipes({ grupos, ligadas, aoAlternar }: { grupos: GrupoDaGrade[]; ligadas: string[]; aoAlternar: (chave: string | undefined) => void }) {
+function ListaDeEquipes({ rotulo, grupos, ligadas, aoAlternar }: { rotulo: 'Equipe' | 'Unidade'; grupos: GrupoDaGrade[]; ligadas: string[]; aoAlternar: (chave: string | undefined) => void }) {
   const itens: { chave: string | undefined; nome: string }[] = [{ chave: undefined, nome: 'Todas' }, ...grupos.map((g) => ({ chave: g.chave, nome: nomeDoGrupo(g) }))];
   return (
     <div className="grid gap-1.5 max-md:w-full">
-      <span className="text-corpo font-medium">Equipe</span>
+      <span className="text-corpo font-medium">{rotulo}</span>
       <Popover.Root>
         <Popover.Trigger className="inline-flex h-11 items-center justify-between gap-2 rounded-controle border border-encaixe bg-superficie px-3 font-cond text-corpo font-semibold hover:bg-passa md:h-(--altura-controle)">
-          Equipes
+          {`${rotulo}s`}
           {ligadas.length > 0 && <span className="rounded-full bg-tinta px-1.5 text-apoio text-white">{ligadas.length}</span>}
           <ChevronDown aria-hidden className="size-4 text-apagado" />
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="start" sideOffset={4} collisionPadding={16} className="z-50 max-h-72 w-64 overflow-auto rounded-lg border border-linha bg-superficie p-2 shadow-lg">
-            <div role="group" aria-label="Equipes" className="grid gap-0.5">
+            <div role="group" aria-label={`${rotulo}s`} className="grid gap-0.5">
               {itens.map((i) => {
                 const marcada = i.chave === undefined ? ligadas.length === 0 : ligadas.includes(i.chave);
                 return (

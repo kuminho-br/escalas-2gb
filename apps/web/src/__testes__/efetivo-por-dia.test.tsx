@@ -44,9 +44,10 @@ const EFETIVO: EfetivoDoDia = {
   ],
   desativadas: [],
   cotas: [{ servicoId: 's-jes', servico: 'JES', cor: '#6E56A8', quantidade: 40, usadas: 2 }],
+  semEscala: [],
   semFuncao: [],
 };
-const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semFuncao: [] };
+const VAZIO: EfetivoDoDia = { data: DIA, meta: { origem: 'padrao', total: 0, ativadas: 0 }, guarnicoes: [], desativadas: [], cotas: [], semEscala: [], semFuncao: [] };
 const MODELOS: LinhaGuarnicao[] = [
   { id: 'g1', nome: 'ABT', viatura: null, prioridade: null, ativa: true, minimo: 1, maximo: 1, aPartirDe: null },
   { id: 'g2', nome: 'ACO', viatura: null, prioridade: null, ativa: true, minimo: 1, maximo: 1, aPartirDe: null },
@@ -213,13 +214,14 @@ describe('efetivo por dia: a linha do tempo', () => {
     expect(grade).toHaveClass('items-start');
   });
 
-  it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço só aparece quando não é o Pronto', async () => {
+  // 6.125 (escolha 2B): o nome do serviço está no selo de toda placa, o Pronto também (o selo só se vê quando a placa é larga: ver o teste de baixo)
+  it('o trecho ocupado é a placa do militar, com a faixa na cor do serviço; o nome do serviço, o Pronto também, vai no selo', async () => {
     api();
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveAttribute('data-placa');
     expect((alfa.querySelector('[data-faixa-servico]') as HTMLElement).style.backgroundColor).toBe('rgb(47, 143, 91)');
-    expect(within(alfa).queryByText('Pronto')).toBeNull();
+    expect(within(alfa).getByText('Pronto').closest('[data-selo-servico]')).not.toBeNull();
   });
 
   it('o trecho de um serviço que não é o Pronto traz o nome dele, só quando cabe', async () => {
@@ -227,7 +229,7 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const charlie = (await screen.findByRole('group', { name: 'SD CHARLIE, Auxiliar da Bioma, matrícula 100001-1' })).querySelector('[data-placa]') as HTMLElement;
     expect(charlie).toHaveClass('@container');
-    expect(within(charlie).getByText('JES').parentElement).toHaveClass('hidden', '@min-[14rem]:flex');
+    expect(within(charlie).getByText('JES').closest('[data-linha]')).toHaveClass('hidden', '@min-[14rem]:flex');
     expect(within(charlie).getByText('CHARLIE')).not.toHaveClass('hidden');
   });
 
@@ -253,8 +255,9 @@ describe('efetivo por dia: a linha do tempo', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const alfa = await screen.findByRole('button', { name: 'Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1' });
     expect(alfa).toHaveClass('@container');
+    // 6.112: o nome quebra entre as palavras, na linha dele, e o serviço do trecho estreito não toma o lugar dele (só aparece com 14 rem)
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('truncate');
-    expect(within(alfa).getByText('ALFA')).toHaveClass('[overflow-wrap:anywhere]');
+    expect(within(alfa).getByText('ALFA')).toHaveClass('break-words', 'basis-full');
     expect(within(alfa).getByText('ALFA')).not.toHaveClass('hidden');
   });
 
@@ -337,11 +340,13 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     const placa = await placaDe('CLAYTON');
     const matricula = placa.querySelector('[data-matricula]') as HTMLElement;
     expect(matricula).toHaveTextContent('100001-1');
-    // o nome e a matrícula ficam em linhas diferentes (uma coluna), e o nome vem antes
-    const coluna = matricula.closest('.flex-col') as HTMLElement;
-    expect(coluna).not.toBeNull();
-    expect(coluna.firstElementChild).toContainElement(within(placa).getByText('CLAYTON'));
-    expect(coluna.firstElementChild).not.toContainElement(matricula);
+    // 6.112: o nome e a matrícula têm cada um a sua linha, o nome antes (na tela e na leitura)
+    const [linhaDoNome, linhaDaMatricula] = [within(placa).getByText('CLAYTON'), matricula.closest('[data-linha]') as HTMLElement];
+    expect(linhaDaMatricula).not.toContainElement(linhaDoNome);
+    expect(linhaDoNome).toHaveClass('order-4', 'basis-full');
+    expect(linhaDaMatricula).toHaveClass('order-5', 'basis-full');
+    // o serviço (JES) não ocupa linha no trecho estreito
+    expect(within(placa).getByText('JES').closest('[data-linha]')).toHaveClass('hidden');
   });
 
   // 6.97: nenhum dado fica escondido; a matrícula aparece em qualquer largura do trecho (antes sumia abaixo de 9rem e ficava só na dica)
@@ -371,7 +376,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     const nome = within(await placaDe('CLAYTON')).getByText('CLAYTON');
     expect(nome).not.toHaveClass('truncate');
-    expect(nome).toHaveClass('[overflow-wrap:anywhere]');
+    expect(nome).toHaveClass('break-words');
     expect(nome).not.toHaveClass('hidden');
   });
 
@@ -433,7 +438,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(permuta.querySelector('[data-matricula]')).toHaveTextContent('100001-1');
   });
 
-  // 6.97: a permuta aparece em qualquer largura: o ⇄, quem saiu riscado e quem entrou, na terceira linha da placa
+  // 6.97 e 6.112: a permuta aparece em qualquer largura, numa linha própria: o ⇄ e quem saiu, riscado; quem entrou é a linha do nome
   it('no Efetivo, a permuta aparece também no trecho estreito', async () => {
     comTrechos([[{ ...noite('MOURA', { permutaDe: { posto: 'CB', nomeGuerra: 'SOUZA' } }), inicio: 1200, fim: 1320 }]]);
     abrir(`/efetivo-por-dia?data=${DIA}`);
@@ -442,7 +447,7 @@ describe('efetivo por dia: a placa do trecho (6.90)', () => {
     expect(permuta.className).not.toMatch(/hidden|@min-/);
     expect(permuta.querySelector('svg')).not.toBeNull();
     expect(within(permuta).getByText('CB SOUZA').tagName).toBe('S');
-    expect(within(permuta).getByText('SD MOURA')).toBeInTheDocument();
+    expect(permuta).not.toHaveTextContent('MOURA');
   });
 
   it('a linha da régua tem no mínimo h-16 (nome, matrícula e a permuta) e cresce com o conteúdo, com ou sem ocupante', async () => {
@@ -880,5 +885,105 @@ describe('efetivo por dia: escalar e remover', () => {
     expect(within(dialogo).getByText('Ele continua em Motorista ABT.')).toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Tirar acúmulo 08h–20h' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/acumulos/ac-1')).toBe(1));
+  });
+});
+
+// 6.106: o bloco "Sem escala" e o trecho que vem do dia anterior
+describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
+  const ONTEM = '2026-12-11';
+  const vemDeOntem = ocupado('NOITE', 0, 420, [{ alocacaoId: 'a-noite', escalaId: 'e1', acumuloId: null, inicio: '00:00', fim: '07:00', acumulaCom: [], vemDoDia: ONTEM }]);
+  const COM: EfetivoDoDia = {
+    ...EFETIVO,
+    guarnicoes: [guarnicao({ guarnicaoId: 'g3', nome: 'Resgate', ordem: 1, funcoes: [{ funcaoId: 'f-Motorista', funcao: 'Motorista', minimo: 1, cnhExigida: null, linhas: [[vemDeOntem]] }] })],
+    semEscala: [
+      { servico: { id: 's-exp', nome: 'Expediente', cor: '#8A94A1' }, inicio: '08:00', fim: '16:00', militares: [{ alocacaoId: 'x-1', militarId: 'm-1', posto: 'SD', nomeGuerra: 'ARAUJO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] }] },
+    ],
+    semFuncao: [
+      { escalaId: 'e-ord', escala: 'Ordinário', inicio: '00:00', fim: '07:00', militares: [{ alocacaoId: 's-1', militarId: 'm-2', posto: 'CB', nomeGuerra: 'SOLTO', servico: PRONTO, motorista: false, cnh: [], vemDoDia: ONTEM }] },
+    ],
+  };
+  const dataNaTela = (router: ReturnType<typeof abrir>) => (router.state.location.search as { data?: string }).data;
+
+  it('o bloco "Sem escala" vem depois das guarnições, um grupo por serviço e turno, com a seção na linha', async () => {
+    api(COM);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const bloco = await screen.findByRole('region', { name: 'Sem escala' });
+    expect(bloco).toHaveTextContent('Expediente');
+    expect(bloco).toHaveTextContent('08h–16h');
+    const linha = within(bloco).getByRole('listitem');
+    expect(linha).toHaveTextContent('ARAUJO');
+    expect(linha).toHaveTextContent('DA / 2º GB');
+    // 6.112: a seção numa linha própria da placa, inteira
+    const secao = within(linha).getByText('DA / 2º GB');
+    expect(secao.closest('[data-linha]')).toHaveClass('basis-full', 'order-6');
+    expect(linha.querySelector('.truncate')).toBeNull();
+    expect(within(bloco).queryByRole('button')).toBeNull();
+    const cards = document.querySelector('[data-cards-do-efetivo]')!;
+    expect(cards.compareDocumentPosition(bloco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('sem nada sem escala, o bloco não aparece', async () => {
+    api();
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('region', { name: 'ACO' });
+    expect(screen.queryByRole('region', { name: 'Sem escala' })).toBeNull();
+  });
+
+  it('o trecho que vem de ontem diz "vem do dia 11" e o clique leva àquele dia, sem abrir as alocações', async () => {
+    const f = api(COM, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    const resgate = await screen.findByRole('region', { name: 'Resgate' });
+    const trecho = within(resgate).getByRole('button', { name: 'Motorista: SD NOITE, 00h–07h, Pronto, matrícula 100001-1, vem do dia 11' });
+    expect(trecho).toHaveTextContent('até 07h');
+    expect(trecho).toHaveTextContent('vem do dia 11');
+    await userEvent.click(trecho);
+    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-noite')).toBe(0);
+  });
+
+  it('em "Alocados sem função", quem vem de ontem não se arrasta: o clique leva ao dia em que começa', async () => {
+    api(COM, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    const faixa = await screen.findByRole('region', { name: 'Alocados sem função' });
+    const solto = within(faixa).getByRole('button', { name: 'CB SOLTO, vem do dia 11' });
+    // 6.112: "vem do dia 11" numa linha própria da placa
+    expect(within(solto).getByText('vem do dia 11').closest('[data-linha]')).toHaveClass('basis-full', 'order-6');
+    expect(within(solto).getByText('vem do dia 11')).not.toHaveClass('ml-auto');
+    await userEvent.click(solto);
+    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
+  });
+
+  it('o sem escala que vem de ontem diz "até 07h" e "vem do dia 11", o clique leva àquele dia e o número conta só quem é do dia', async () => {
+    const plantao = { alocacaoId: 'x-2', militarId: 'm-3', posto: 'SD', nomeGuerra: 'PLANTAO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] };
+    const comNoite: EfetivoDoDia = { ...COM, semFuncao: [], guarnicoes: [], semEscala: [{ servico: { id: 's-sob', nome: 'Sobreaviso', cor: '#555555' }, inicio: '00:00', fim: '07:00', vemDoDia: ONTEM, militares: [plantao] }, ...COM.semEscala] };
+    api(comNoite, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    const bloco = await screen.findByRole('region', { name: 'Sem escala' });
+    expect(bloco).toHaveTextContent('até 07h');
+    expect(bloco).toHaveTextContent('vem do dia 11');
+    expect(within(bloco).getByText('1')).toBeInTheDocument();
+    // só o de ontem se clica: o de hoje é só para ver
+    expect(within(bloco).getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(within(bloco).getByRole('button', { name: 'SD PLANTAO, até 07h, vem do dia 11' }));
+    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
+  });
+
+  it('só com quem vem de ontem, a faixa não conta ninguém nem pede para arrastar', async () => {
+    api(COM);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const faixa = await screen.findByRole('region', { name: 'Alocados sem função' });
+    expect(faixa).not.toHaveTextContent('Arraste');
+    expect(within(faixa).queryByText('1')).toBeNull();
+  });
+
+  it('numa unidade só de consulta, o trecho que vem de ontem também leva àquele dia', async () => {
+    api(COM, { ...EU_EXEMPLO, unidadesSoConsulta: EU_EXEMPLO.unidades }, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
+    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
+    await screen.findByRole('region', { name: 'Resgate' });
+    // é mesmo a tela só de consulta: sem "Adicionar guarnição"
+    expect(screen.queryByRole('button', { name: 'Adicionar guarnição' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Motorista: SD NOITE.*vem do dia 11$/ }));
+    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
   });
 });

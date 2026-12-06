@@ -106,6 +106,16 @@ describe('os trazidos na Grade', () => {
     expect((await painel(api.ids.secao, 'SAIU', dia(5))).unidadeDeOrigem).toBeNull();
   });
 
+  // 6.121 (sobra da 6.99): a unidade de origem é a lotação que cobre o dia, fora da unidade do painel e da árvore dela; sem nenhuma, ela não aparece
+  it('sem lotação antes do dia 15 e lotado aqui desde o dia 15: o painel do dia 5 não diz a própria unidade como origem', async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const novato = await inserir(api.banco, 'militar', { matricula: '100967-7', posto_grad_id: sd, nome_guerra: 'NOVATO', antiguidade: 7 });
+    await inserir(api.banco, 'rastreio', { militar_id: novato, unidade_id: api.ids.secao, equipe_id: null, jornada: 'pronto', desde: dia(15), ate: null });
+    const r = await api.pedir('admin', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}/militares/${novato}/dias/${dia(5)}`);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as PainelDoDia).unidadeDeOrigem).toBeNull();
+  });
+
   it('o militar da unidade não leva "unidade de origem"', async () => {
     const lotado = await inserir(api.banco, 'militar', { matricula: '100969-9', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'DAQUI', antiguidade: 9 });
     await inserir(api.banco, 'rastreio', { militar_id: lotado, unidade_id: api.ids.secao, equipe_id: null, jornada: 'pronto', desde: '2026-01-01', ate: null });
@@ -118,7 +128,7 @@ describe('o serviço de outra unidade na Grade', () => {
   it('na Grade que traz o militar, o serviço da outra unidade aparece com a marca, e o daqui não leva marca', async () => {
     const g = await grade(api.ids.secao);
     const duplo = linhaDe(g, 'DUPLO')!;
-    expect(duplo.dias[dia(5)]).toEqual([expect.objectContaining({ letra: 'A', inicio: '08:00', fim: '20:00', servico: expect.objectContaining({ nome: 'Pronto', tipo: 'ordinario' }), deOutraUnidade: { unidadeSigla: '3ª SB' } })]);
+    expect(duplo.dias[dia(5)]).toEqual([expect.objectContaining({ letra: 'A', inicio: '08:00', fim: '20:00', servico: expect.objectContaining({ nome: 'Pronto', tipo: 'ordinario' }), deOutraUnidade: { unidadeSigla: '3ª SB', emRascunho: true } })]);
     expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toBeUndefined();
   });
 
@@ -130,8 +140,8 @@ describe('o serviço de outra unidade na Grade', () => {
 
   it('na unidade de origem, os dois serviços (da 1ª SB e da 3ª SB) aparecem com a marca', async () => {
     const duplo = linhaDe(await grade(sb2), 'DUPLO')!;
-    expect(duplo.dias[dia(5)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '3ª SB' });
-    expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '1ª SB' });
+    expect(duplo.dias[dia(5)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '3ª SB', emRascunho: true });
+    expect(duplo.dias[dia(6)]![0]!.deOutraUnidade).toEqual({ unidadeSigla: '1ª SB', emRascunho: true });
   });
 
   // 6.95 (item 130): as colunas somam os serviços do militar no mês em todas as unidades
@@ -148,5 +158,38 @@ describe('o serviço de outra unidade na Grade', () => {
     // a escala, a guarnição e a função são da outra unidade (a escala dela pode estar em rascunho): o painel daqui não as mostra
     expect(p.servicos[0]).toMatchObject({ escalaId: null, escala: '', guarnicao: null, funcao: null, acumulaCom: [] });
     expect(p.unidadeDeOrigem).toMatch(/^2ª SB/);
+  });
+});
+
+// 6.103: quem foi escalado aqui sem vínculo nenhum no mês fica com todos os dias fora (o lote os trava com o motivo, como o painel)
+describe('o externo sem vínculo na Grade (6.103)', () => {
+  it('o externo escalado aqui sem vínculo no mês tem todos os dias em foraDoVinculo', async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    militar.SOLTO = await inserir(api.banco, 'militar', { matricula: '100968-8', posto_grad_id: sd, nome_guerra: 'SOLTO', antiguidade: 8 });
+    await inserir(api.banco, 'rastreio', { militar_id: militar.SOLTO, unidade_id: sb2, equipe_id: null, jornada: 'pronto', desde: '2026-01-01', ate: null });
+    await alocar('SOLTO', await servicoEm(api.ids.secao, 'Diária', '08:00', '20:00', 'diaria'), dia(9));
+    const outras = (await grade(api.ids.secao)).grupos.find((x) => x.chave === 'outras')!;
+    expect(outras.linhas.find((l) => l.nomeGuerra === 'SOLTO')!.foraDoVinculo).toEqual(Array.from({ length: 31 }, (_, i) => dia(i + 1)));
+  });
+});
+
+// 6.111 (item 118): o serviço de outra unidade diz "em rascunho" enquanto a escala de lá não está publicada. Fica por último: publica a escala da 3ª SB.
+describe('a escala de lá em rascunho (6.111)', () => {
+  const doDia5 = async () => {
+    const bloco = linhaDe(await grade(api.ids.secao), 'DUPLO')!.dias[dia(5)]![0]!;
+    const noPainel = (await painel(api.ids.secao, 'DUPLO', dia(5))).servicos[0]!;
+    return [bloco.deOutraUnidade?.emRascunho, noPainel.deOutraUnidade?.emRascunho];
+  };
+  const passar = async (passagem: 'previa' | 'publicar') => {
+    const a = (await api.banco.query<{ escala_id: string; unidade_id: string }>('select escala_id, unidade_id from alocacao where militar_id = $1 and data = $2::date', [militar.DUPLO, dia(5)])).rows[0]!;
+    expect((await api.pedir('admin', 'POST', `/api/escalas/${a.escala_id}/mes/${MES}/${passagem}?unidade=${a.unidade_id}`)).status).toBe(200);
+  };
+
+  it('sem nada lançado e na prévia, em rascunho; publicada, não (Review Focus 5)', async () => {
+    expect(await doDia5()).toEqual([true, true]);
+    await passar('previa');
+    expect(await doDia5()).toEqual([true, true]);
+    await passar('publicar');
+    expect(await doDia5()).toEqual([false, false]);
   });
 });

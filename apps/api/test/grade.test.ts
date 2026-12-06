@@ -1,5 +1,7 @@
 import type { GradeDoMes, GrupoDaGrade, LinhaDaGrade } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
+import { montarGradeDoMes } from '../src/grade/grade.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -13,6 +15,8 @@ let escala: string;
 const servico: Record<string, { id: string; cor: string; a: string; b?: string }> = {};
 const militar: Record<string, string> = {};
 const MES = '2026-12';
+// quantas consultas a Grade deste cenário faz: 16 medidas antes da 6.110, que não acrescenta nenhuma; a 6.121 acrescenta a dos rótulos das origens (item 105), só quando há linha com origem
+const CONSULTAS_DA_GRADE = 17;
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 
@@ -215,5 +219,21 @@ describe('acesso', () => {
     expect((await r.json()).erro).toBe('Mês inválido: use o formato aaaa-mm.');
     expect((await grade(MES, 'semPapel')).status).toBe(403);
     expect((await grade(MES, 'escalante', outraSecao)).status).toBe(403);
+  });
+});
+
+// 6.110 (item 131): o resumo do dia mostra os motoristas, com a CNH
+describe('o motorista na linha (6.110)', () => {
+  it('a linha traz a marca de motorista e as categorias da CNH, sem consulta a mais', async () => {
+    await api.banco.query("update militar set motorista = true, cnh = '{A,D}' where id = $1", [militar.CABO]);
+    // o motorista de fora do alcance (Externos) vem por outra consulta: também traz as duas
+    await api.banco.query("update militar set motorista = true, cnh = '{B}' where id = $1", [militar.FORA]);
+    let n = 0;
+    const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
+    const g = await montarGradeDoMes(contador, api.ids.secao, MES);
+    expect(n).toBe(CONSULTAS_DA_GRADE);
+    expect(linhaDe(g, 'CABO')).toMatchObject({ motorista: true, cnh: ['A', 'D'] });
+    expect(linhaDe(g, 'FORA')).toMatchObject({ motorista: true, cnh: ['B'] });
+    expect(linhaDe(g, 'SD1')).toMatchObject({ motorista: false, cnh: null });
   });
 });

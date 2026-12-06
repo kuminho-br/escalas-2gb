@@ -7,6 +7,7 @@ import { desligarEquipe, excluirEquipe, incluirEquipe, reativarEquipe, religarEq
 import { consultaEquipes } from '@/api/militares';
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
+import { AlinhamentoDoCiclo } from '@/componentes/configuracoes/AlinhamentoDoCiclo';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
@@ -84,7 +85,8 @@ export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin }
   const ocupadas = new Set(doProntoLigadas.map((e) => e.posicaoCiclo));
   const posicaoLivre = Array.from({ length: POSICOES_DO_CICLO }, (_, i) => i + 1).find((p) => !ocupadas.has(p)) ?? null;
   return (
-    <div className="grid max-w-2xl gap-4">
+    // a 768 px sobra pouco ao lado do menu: a coluna encolhe com o espaço, e os botões de texto comprido quebram em vez de empurrar a página (6.121)
+    <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-4">
       <AvisoDeTrava assunto="equipes" unidadeId={unidadeId} />
       <p className="text-corpo text-apagado">
         As equipes padrão são da corporação, e toda unidade as usa. {podeGerir ? 'Você pode criar equipes do ADM ou do Pronto na sua unidade.' : 'Quem cuida do cadastro cria as equipes de cada unidade.'}
@@ -97,6 +99,7 @@ export function EquipesDaUnidade({ unidadeId, podeGerir: podeGerirBruto, admin }
           <section key={tipo} aria-label={titulo} className="rounded-xl border border-linha bg-superficie">
             <h3 className="border-b border-linha px-4 py-2.5 font-cond text-lg font-semibold">{titulo}</h3>
             {tipo === 'pronto' && regraDoCiclo && <CicloDoPronto unidadeId={unidadeId} regra={regraDoCiclo} podeMudar={podeGerir} ligadas={doProntoLigadas.filter((e) => e.ativa).length} />}
+            {tipo === 'pronto' && <AlinhamentoDoCiclo unidadeId={unidadeId} podeMudar={podeGerir} />}
             <ul className="divide-y divide-linha">
               {doTipo.map((e) => (
                 <Item key={e.id} equipe={e} podeMudar={podeMudar(e)} podeLigar={podeGerir && e.tipo === 'pronto' && e.herdada && !e.desligadaDeCima}
@@ -184,9 +187,9 @@ function CicloDoPronto({ unidadeId, regra, podeMudar, ligadas }: { unidadeId: st
           </div>
           <div className="grid gap-1">
             <Label htmlFor="ciclo-mes" className="text-apoio">A partir de</Label>
-            <Input id="ciclo-mes" type="month" min={mesAtual()} value={vigencia} onChange={(e) => setVigencia(e.target.value)} className="w-44" />
+            <Input id="ciclo-mes" type="month" min={mesAtual()} value={vigencia} onChange={(e) => setVigencia(e.target.value)} className="w-44 max-w-full" />
           </div>
-          <Button type="submit" size="sm" disabled={salvando || !vigencia || !valor}>{`Salvar a partir de ${vigencia ? mesPorExtenso(vigencia) : '…'}`}</Button>
+          <Button type="submit" size="sm" disabled={salvando || !vigencia || !valor} className="h-auto min-h-8 max-w-full py-1 whitespace-normal">{`Salvar a partir de ${vigencia ? mesPorExtenso(vigencia) : '…'}`}</Button>
         </form>
       )}
       {salvo && <p role="status" className="text-corpo">{salvo}</p>}
@@ -243,14 +246,14 @@ function Item({ equipe, podeMudar, podeLigar, aoRenomear, aoReativar, aoDesligar
           <span>
             {equipe.desligadaDesde
               ? <Button size="sm" variant="discreto" aria-label={`Religar ${equipe.nome}`} onClick={() => setLigando('religar')}>Religar</Button>
-              : <Button size="sm" variant="discreto" aria-label={`Desligar ${equipe.nome} nesta unidade`} onClick={() => setLigando('desligar')}>Desligar nesta unidade</Button>}
+              : <Button size="sm" variant="discreto" aria-label={`Desligar ${equipe.nome} nesta unidade`} onClick={() => setLigando('desligar')} className="h-auto min-h-8 py-1 text-right whitespace-normal">Desligar nesta unidade</Button>}
           </span>
         )}
         {podeLigar && ligando && (
           <span className="flex flex-wrap items-end gap-2">
             <span className="grid gap-1">
               <Label htmlFor={idDoMes} className="text-apoio">{ligando === 'desligar' ? 'Desligar a partir de' : 'Religar a partir de'}</Label>
-              <Input id={idDoMes} type="month" min={mesAtual()} value={mesDoLigamento} onChange={(e) => setMesDoLigamento(e.target.value)} className="w-44" />
+              <Input id={idDoMes} type="month" min={mesAtual()} value={mesDoLigamento} onChange={(e) => setMesDoLigamento(e.target.value)} className="w-44 max-w-full" />
             </span>
             <Button size="sm" disabled={!mesDoLigamento} aria-label={ligando === 'desligar' ? `Confirmar o desligamento de ${equipe.nome}` : `Confirmar o religamento de ${equipe.nome}`}
               onClick={() => void (ligando === 'desligar' ? aoDesligar(mesDoLigamento) : aoReligar(mesDoLigamento)).then(() => setLigando(null))}>

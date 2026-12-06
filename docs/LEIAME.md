@@ -8,6 +8,7 @@
 - Cada documento tem **um lugar só** e **um dono** (coluna "Quem cuida").
 - Documento novo entra neste índice no mesmo PR que o cria.
 - **Sem adendos** (desde 20/11/2026): a mudança vai direto no texto do documento, que diz como as coisas estão hoje, e a decisão ganha uma linha em [decisoes.md](decisoes.md) no mesmo PR. O histórico fica no registro e no git.
+- **Página publicada** (artefato do claude.ai feito a partir de um documento) é só uma vista dele: vale o arquivo do repositório, e o rodapé da página diz isso. A página é gerada do arquivo da `main` por um script guardado em `docs/ferramentas/`, e quem cuida dela a gera de novo a cada mudança mesclada no arquivo. As páginas estão em [Páginas publicadas](#páginas-publicadas).
 - A situação diz se o documento vale: `vigente`, `em execução`, `concluído` (descreve algo já feito; serve de histórico), `superado` (não usar) ou `rascunho`.
 
 ## Para começar
@@ -23,8 +24,8 @@
 | Documento | Para que serve | Quem cuida | Situação |
 |---|---|---|---|
 | [negocio/regras/LEIAME.md](negocio/regras/LEIAME.md) | Catálogo de regras (RN-XX), dividido por assunto (o LEIAME da pasta lista os arquivos); segunda conferência em 25/11/2026 | DOCUMENTAÇÃO | vigente |
-| [negocio/glossario.md](negocio/glossario.md) | Termos do domínio na linguagem do sistema novo (reescrito em 25/11/2026) | DOCUMENTAÇÃO | vigente |
-| [negocio/glossario-pendencias.md](negocio/glossario-pendencias.md) | Perguntas em aberto do glossário (G1 a G9) e divergências | DOCUMENTAÇÃO | vigente |
+| [negocio/glossario.md](negocio/glossario.md) | Termos do domínio na linguagem do sistema novo (reescrito em 25/11/2026; atualizado em 05/12/2026) | DOCUMENTAÇÃO | vigente |
+| [negocio/glossario-pendencias.md](negocio/glossario-pendencias.md) | Perguntas em aberto do glossário (G2 a G9) e divergências | DOCUMENTAÇÃO | vigente |
 | [negocio/processo-do-mes.md](negocio/processo-do-mes.md) | Diagrama de atividades do mês, do formulário à escala executada | DOCUMENTAÇÃO | rascunho (E1 a E7 em aberto) |
 
 ## Sistema
@@ -67,6 +68,7 @@
 |---|---|---|---|
 | [relatorio-documentacao.md](relatorio-documentacao.md) | Último relatório da checagem, feita quando o usuário pede (sobrescrito a cada vez; o histórico está no git) | DOCUMENTAÇÃO | vigente |
 | [ferramentas/checar-documentacao.sh](ferramentas/checar-documentacao.sh) | Script que mede a régua abaixo e imprime o relatório | DOCUMENTAÇÃO | vigente |
+| [ferramentas/gerar-pagina-glossario.py](ferramentas/gerar-pagina-glossario.py) | Gera a página publicada do glossário a partir do `glossario.md` (modelo em `pagina-glossario.tpl.html`) | DOMÍNIO | vigente |
 
 ## Planos
 
@@ -115,6 +117,7 @@
 | [superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md](superpowers/specs/2026-11-25-unidade-pelo-caminho-de-siglas-design.md) | Desenho curto: a unidade pelo caminho de siglas nas planilhas | PLANEJAMENTO | aprovado |
 | [superpowers/specs/2026-11-30-estrutura-e-competencias-design.md](superpowers/specs/2026-11-30-estrutura-e-competencias-design.md) | Estrutura organizacional e competências: a árvore como linha de comando, a competência na unidade (assunto e alcance), o rótulo da lotação pelas marcas do tipo e os acoplamentos a eliminar | DOMÍNIO | aprovado |
 | [superpowers/specs/2026-12-02-tela-inicial-v4-design.md](superpowers/specs/2026-12-02-tela-inicial-v4-design.md) | Tela inicial, versão 4 (proposta F, aprovada em 02/12/2026): tema escuro, a foto do login com a saudação e a busca, avisos ao lado, links úteis, módulos pelo uso, missões, publicações, rodapé com o mapa das unidades e o game feel; mockup em `telas/refatoracao/inicio-v4/index.html` | DESIGN | aguardando plano |
+| [superpowers/specs/2026-12-05-enquete-destaques-design.md](superpowers/specs/2026-12-05-enquete-destaques-design.md) | Enquete dos destaques do 2º GB: a experiência (a votação em duas missões, o cartão com a chama em volta na tela inicial e o acompanhamento dos oficiais); regras em `ideias/enquete-destaques.md`; mockups em `telas/refatoracao/enquete/index.html` | DESIGN | aprovado; plano da 6.122 pronto |
 | [superpowers/plans/2026-11-25-fase6-57-caminho-de-siglas-e-planilha-de-erros.md](superpowers/plans/2026-11-25-fase6-57-caminho-de-siglas-e-planilha-de-erros.md) | Entrega 6.57: o caminho de siglas, a planilha das linhas com problema e o trilho sem Histórico e Ajuda | DESENVOLVIMENTO | mesclada (#267) |
 | [superpowers/plans/2026-11-26-fase6-55-proximos-servicos.md](superpowers/plans/2026-11-26-fase6-55-proximos-servicos.md) | Entrega 6.55: os próximos serviços em cartões na tela inicial, a cena mais alta, a barra e "Seu próximo serviço" | DESENVOLVIMENTO | mesclada (#275) |
 | [superpowers/plans/2026-11-26-fase6-56-quadro-de-avisos.md](superpowers/plans/2026-11-26-fase6-56-quadro-de-avisos.md) | Entrega 6.56: o quadro de avisos na tela inicial, com publicar, editar e retirar | DESENVOLVIMENTO | mesclada (#280) |
@@ -160,16 +163,28 @@
 | [telas/refatoracao/diretrizes-gerais/index.html](telas/refatoracao/diretrizes-gerais/index.html) | Área "Diretrizes gerais": identidade, cores, letra, ícones, placa e encaixe, componentes, resposta do sistema e moldura da tela (dados fictícios) | DESIGN | aprovado |
 | [telas/refatoracao/tela-inicial/index.html](telas/refatoracao/tela-inicial/index.html) | Área "Tela inicial": a cena de combate menor, com a saudação, os próximos serviços em cartões e os avisos; embaixo, os atalhos e o próximo serviço (dados fictícios). A tela em si está em `inicio.css` e `inicio.js`, que a área Entrada reaproveita | DESIGN | versão 3 aprovada em 26/11/2026 (entregas 6.55 e 6.61) |
 | [telas/refatoracao/inicio-v4/index.html](telas/refatoracao/inicio-v4/index.html) | Área "Tela inicial, versão 4": seis propostas no tema escuro (a F, a versão de produção aprovada em 02/12; a E e a D, que juntam as três primeiras: Sala de operações, Quadro de prontidão e Portal do quartel), no computador e no celular (dados de exemplo) | DESIGN | versão 4 em revisão |
+| [telas/refatoracao/minha-ficha/index.html](telas/refatoracao/minha-ficha/index.html) | Área "Minha ficha: consultar, pedir e decidir" (item 146): a ficha do militar, a fila "Atualizações pedidas" com o "Em análise" e o PDF da ficha, com alternativas para cada ponto (dados de exemplo) | DESIGN | aprovada em 06/12/2026 |
+| [telas/refatoracao/escala-do-mes/index.html](telas/refatoracao/escala-do-mes/index.html) | Área "Escala do mês: permuta, indicadores e removidos" (item 140): a tela de hoje e três alternativas para a permuta, os indicadores da placa, os removidos e a divisória entre os turnos, nas escalas Ordinário e PE Seguro (dados de exemplo) | DESIGN | prancha 1: a comparação |
+| [telas/refatoracao/escala-do-mes/aprovada.html](telas/refatoracao/escala-do-mes/aprovada.html) | A versão aprovada da Escala do mês (item 140: 1A, 2B, 3B, 4C), em tela larga e no celular, com as medidas e o comportamento | DESIGN | prancha 2: aprovada em 06/12/2026 |
+| [telas/refatoracao/enquete/index.html](telas/refatoracao/enquete/index.html) | Área "Enquete dos destaques": a votação em duas missões, o cartão com a chama em volta na tela inicial e o acompanhamento dos oficiais, no computador e no celular (dados de exemplo; imagens geradas, de pessoas que não existem) | DESIGN | versão 1 em revisão |
+| [telas/refatoracao/enquete/oficial.html](telas/refatoracao/enquete/oficial.html) | Área "Enquete: o oficial que vota" (item 145): a tela final do voto do oficial e a volta à tela inicial, com os quadros da animação | DESIGN | aprovada em 06/12/2026 (1A e 2A) |
 | [telas/refatoracao/entrada/index.html](telas/refatoracao/entrada/index.html) | Área "Entrada": o login com a foto nova do quartel e a animação das mangueiras, versão 2 (mais brasas, que viram cinza), pousando no quadro da tela inicial (dados fictícios) | DESIGN | versão 2 aprovada em 26/11/2026 pelo usuário |
 | [telas/refatoracao/historico-de-rastreio/index.html](telas/refatoracao/historico-de-rastreio/index.html) | Área "Histórico de rastreio", seção da ficha do militar: o quadro "Hoje" e a linha do tempo das mudanças, sem os afastamentos (dados fictícios) | DESIGN | em revisão pelo usuário |
 | [telas/refatoracao/grade-geral/index.html](telas/refatoracao/grade-geral/index.html) | Área "Grade geral e menu lateral": a Grade redesenhada (borda da rolagem, afastados, célula do nome, legenda, painel do dia, celular) e o menu largo com os itens de hoje (dados fictícios) | DESIGN | aprovado em 26/11/2026 (entrega B) |
 | [telas/refatoracao/pesquisar/index.html](telas/refatoracao/pesquisar/index.html) | Área "Pesquisar militares", versão 2: "Selecionados" em painel lateral com agrupamento, Importar e Exportar no alto, o botão "Critérios de pesquisa" com a marca âmbar (dados fictícios) | DESIGN | aprovado em 26/11/2026 (entrega 6.63) |
+| [telas/refatoracao/quiz/index.html](telas/refatoracao/quiz/index.html) | Área "Quiz da instrução" (módulo Instruções): a sessão ao vivo com três telas ligadas (quem conduz, o militar, a tela projetada), o acervo por tema, a carga da planilha e as deficiências por militar (dados de exemplo) | DESIGN | versão 1 em revisão |
 | [telas/refatoracao/instrucoes/index.html](telas/refatoracao/instrucoes/index.html) | Área "Instrução do dia" (módulo Instruções): o militar, o adjunto de dia, a SICT e o painel, no computador e no celular (dados fictícios) | DESIGN | aprovado em 28/11/2026 (versão 2) |
 | [telas/refatoracao/permutas/index.html](telas/refatoracao/permutas/index.html) | Área "Permutas": a marca na Grade, o modo Permutas e o painel, registrar e autorizar, o Efetivo do dia, o pedido do militar e o aceite, as configurações, o endereço da unidade e o documento para o SEI (dados fictícios) | DESIGN | versão 1 em revisão |
 | [telas/refatoracao/lote/index.html](telas/refatoracao/lote/index.html) | Área "Escalar e remover em lote": a faixa do lote na Grade geral, as células travadas com o motivo, a vaga a cada clique e o remover (usa a Grade da área Permutas; dados fictícios) | DESIGN | versão 1 em revisão |
 | [telas/refatoracao/escala-e-efetivo/index.html](telas/refatoracao/escala-e-efetivo/index.html) | Área "Escala do mês e Efetivo por dia": as duas telas com o dar função arrastando (ou tocando) e o "Escolher militar" em abas, entrega 6.76 (dados fictícios) | DESIGN | aprovado em 28/11/2026 (entrega 6.76) |
 
 As versões v5 a v11 dos esboços ficam só na pasta local `.superpowers/` (fora do git) e estão superadas pela v12.
+
+## Páginas publicadas
+
+| Página | Vista de | Para que serve | Quem cuida | Situação |
+|---|---|---|---|---|
+| [Glossário do 2º GB](https://claude.ai/artifact/G1Sshh5FDAZ4RpNRXPSu7g) | [negocio/glossario.md](negocio/glossario.md) | Consulta do glossário: busca sem acento, filtro pela situação do termo e link para cada verbete | DOMÍNIO | vigente (varredura da DOMÍNIO de 05/12/2026, na `main` desde o #449) |
 
 ## Fora do repositório
 

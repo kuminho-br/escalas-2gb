@@ -153,7 +153,7 @@ describe('antes de abrir o mês', () => {
     expect(e.oficiais.map((o) => o.dias)).toEqual([31, 31, 31, 31, 31, 16, 31, 31]);
     expect(e.oficiais.every((o) => o.cota === null && o.devido === null)).toBe(true);
     expect(e.turnos).toEqual([]);
-    expect(e.oficiais.find((o) => o.nomeGuerra === 'M2')!.lotacao).toBe('1ª SB');
+    expect(e.oficiais.find((o) => o.nomeGuerra === 'M2')!.lotacao).toBe('1ª SB / 2º GB');
     expect(e.oficiais[5]!.afastamentos).toEqual([{ inicio: '2027-01-17', fim: '2027-01-31', tipo: 'Férias' }]);
   });
 
@@ -396,7 +396,7 @@ describe('JES à mão e Saldo pela rodada (6.27)', () => {
   const voluntarios = ['a1', 'a2', 'f'];
 
   it('abrir o mês de maio: sem JES, a cota de saldo reparte os 62 lugares', async () => {
-    await api.banco.query('update militar set voluntario_jes = true where id = any($1::uuid[])', [voluntarios.map((n) => ids[n])]);
+    await api.banco.query('update militar set voluntario_pjes = true where id = any($1::uuid[])', [voluntarios.map((n) => ids[n])]);
     const e: EscalaDosOficiais = await (await abrir('2027-05')).json();
     expect(e.lugaresDeSaldo).toBe(62);
     expect(e.oficiais.reduce((s, o) => s + (o.cota ?? 0), 0)).toBe(62);
@@ -418,8 +418,8 @@ describe('JES à mão e Saldo pela rodada (6.27)', () => {
     expect(e.lugaresDeSaldo).toBe(61);
     expect(e.oficiais.reduce((s, o) => s + (o.cota ?? 0), 0)).toBe(61);
     expect(doLugar(e, '2027-05-03', 'A')).toMatchObject({ servico: 'jes', militarId: ids.a1, turnoId: rodada.saldoA });
-    expect(e.oficiais.find((o) => o.militarId === ids.a1)).toMatchObject({ jes: 1, escolhidos: 0, voluntarioJes: true });
-    expect(e.oficiais.find((o) => o.militarId === ids.a3)!.voluntarioJes).toBe(false);
+    expect(e.oficiais.find((o) => o.militarId === ids.a1)).toMatchObject({ jes: 1, escolhidos: 0, voluntarioPjes: true });
+    expect(e.oficiais.find((o) => o.militarId === ids.a3)!.voluntarioPjes).toBe(false);
   });
 
   it('Review Focus 1: JES num lugar já tomado por Saldo, e Saldo num lugar de JES, são recusados e nada muda', async () => {

@@ -15,9 +15,9 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const DA_3 = { id: 's-pronto-3', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
 const AQUI: BlocoDaGrade = { alocacaoId: 'a-aqui', servico: PRONTO, letra: 'A', inicio: '08:00', fim: '20:00' };
-const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: DA_3, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '3ª SB' } };
+const DE_FORA: BlocoDaGrade = { alocacaoId: 'a-fora', servico: DA_3, letra: 'A', inicio: '08:00', fim: '20:00', deOutraUnidade: { unidadeSigla: '3ª SB', emRascunho: false } };
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaGrade>): LinhaDaGrade => ({
-  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
+  militarId: `m-${nomeGuerra}`, posto: 'SD', nomeGuerra, matricula: '100001-1', jornada: 'pronto', dias: {}, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0, ...extra,
 });
 const DUPLO = linha('DUPLO', { dias: { [DIA]: [DE_FORA] } });
 const TRAZ = linha('TRAZ', { foraDoVinculo: DIAS.filter((d) => d.data > `${MES}-12`).map((d) => d.data) });
@@ -26,9 +26,9 @@ const MISTO = linha('MISTO', { dias: { [`${MES}-20`]: [DE_FORA], [`${MES}-21`]: 
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'outras', nome: 'Externos', linhas: [DUPLO, TRAZ, MISTO] }] };
 const painelDe = (extra: Partial<PainelDoDia> = {}): PainelDoDia => ({
   semLancar: null,
-  militar: { militarId: 'm-DUPLO', posto: 'SD', nomeGuerra: 'DUPLO', matricula: '100001-1', equipe: null, jornada: 'pronto', cnh: [], voluntarioJes: false },
+  militar: { militarId: 'm-DUPLO', posto: 'SD', nomeGuerra: 'DUPLO', matricula: '100001-1', equipe: null, jornada: 'pronto', cnh: [], voluntarioPjes: false },
   data: DIA, unidadeDeOrigem: '6ª SB / 2º GB', afastamento: null, disponibilidade: [],
-  servicos: [{ alocacaoId: 'a-fora', escalaId: 'e-3', escala: 'Ordinário', servico: DA_3, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: null, funcao: null, acumulaCom: [], deOutraUnidade: { unidadeSigla: '3ª SB' } }],
+  servicos: [{ alocacaoId: 'a-fora', escalaId: 'e-3', escala: 'Ordinário', servico: DA_3, letra: 'A', inicio: '08:00', fim: '20:00', guarnicao: null, funcao: null, acumulaCom: [], deOutraUnidade: { unidadeSigla: '3ª SB', emRascunho: false } }],
   choques: [], opcoes: [], ...extra,
 });
 const ABERTA = `/grade?mes=${MES}&militar=m-DUPLO&dia=${DIA}`;

@@ -13,9 +13,9 @@ export function textoDoAutor(p: Pick<Periodo, 'alteradoPor' | 'alteradoEm'>): st
   return `por ${p.alteradoPor.patente} ${p.alteradoPor.nomeGuerra} em ${ddmmaaaa(p.alteradoEm.slice(0, 10))} às ${p.alteradoEm.slice(11, 16)}`;
 }
 
-/** A situação inteira de um período numa frase: "1ª SB · Equipe Alfa · Pronto · QBMG · Ativa". */
-export const situacaoInteira = (p: Pick<Periodo, 'unidadeSigla' | 'equipe' | 'jornada' | 'quadro' | 'situacao'>): string =>
-  [p.unidadeSigla, p.equipe ? `Equipe ${p.equipe}` : null, NOME_JORNADA[p.jornada], p.quadro, p.situacao].filter(Boolean).join(' · ');
+/** A situação inteira de um período numa frase: "1ª SB / 2º GB · Equipe Alfa · Pronto · QBMG · Ativa". */
+export const situacaoInteira = (p: Pick<Periodo, 'lotacao' | 'equipe' | 'jornada' | 'quadro' | 'situacao'>): string =>
+  [p.lotacao, p.equipe ? `Equipe ${p.equipe}` : null, NOME_JORNADA[p.jornada], p.quadro, p.situacao].filter(Boolean).join(' · ');
 
 /** Os campos da situação de um período, na ordem em que a tela os mostra. */
 export type Campo = 'lotacao' | 'equipe' | 'jornada' | 'quadro' | 'situacao';
@@ -32,7 +32,7 @@ export function periodoAtual(rastreio: Periodo[], dia: string): Periodo | null {
 /** O valor de um campo no período; null quando falta (equipe e quadro). A jornada vem pelo nome ("Pronto", "ADM"). */
 export function valorDoCampo(p: Periodo, campo: Campo): string | null {
   switch (campo) {
-    case 'lotacao': return p.unidadeSigla;
+    case 'lotacao': return p.lotacao;
     case 'equipe': return p.equipe;
     case 'jornada': return NOME_JORNADA[p.jornada];
     case 'quadro': return p.quadro;

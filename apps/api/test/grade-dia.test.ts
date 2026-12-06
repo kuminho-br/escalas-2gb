@@ -77,7 +77,7 @@ beforeAll(async () => {
   const criar = async (nome: string, extra: { cnh?: string[]; jes?: boolean; jornada?: 'pronto' | 'adm'; unidade?: string; foraDoQuadro?: boolean } = {}) => {
     seq++;
     const id = await inserir(api.banco, 'militar', {
-      matricula: `10130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false,
+      matricula: `10130${seq}-${seq}`, posto_grad_id: sd, nome_guerra: nome, motorista: !extra.foraDoQuadro && (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_pjes: extra.jes ?? false,
     });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', {
@@ -114,7 +114,7 @@ describe('o dia do militar', () => {
   it('traz o militar, os serviços do dia com escala, horário, guarnição, função e acumulaCom, e os horários marcados', async () => {
     const p = await ler('ALFA');
     expect(p.data).toBe(DIA);
-    expect(p.militar).toMatchObject({ militarId: militar.ALFA, posto: 'SD', nomeGuerra: 'ALFA', equipe: 'Alfa', jornada: 'pronto', cnh: ['E'], voluntarioJes: false });
+    expect(p.militar).toMatchObject({ militarId: militar.ALFA, posto: 'SD', nomeGuerra: 'ALFA', equipe: 'Alfa', jornada: 'pronto', cnh: ['E'], voluntarioPjes: false });
     expect(p.afastamento).toBeNull();
     expect(p.disponibilidade).toEqual([{ inicio: '08:00', fim: '20:00' }]);
     expect(p.servicos).toEqual([
@@ -178,11 +178,12 @@ describe('Adicionar serviço neste dia', () => {
   it('as opções dizem se são do Ordinário: Pronto, JES e Saldo sim, uma diária não', async () => {
     const p = await ler('DRV2');
     const faixas = (ordinario: boolean) => [...new Set(p.opcoes.filter((o) => o.ordinario === ordinario).map((o) => `${o.inicio}-${o.fim}`))].sort();
-    expect(faixas(true)).toEqual(['08:00-20:00', '20:00-08:00']);
+    // o 08:00-16:00 do Ordinário é o Expediente, serviço sem escala (6.106)
+    expect(faixas(true)).toEqual(['08:00-16:00', '08:00-20:00', '20:00-08:00']);
     expect(faixas(false)).toEqual(['08:00-16:00']);
     // a opção da diária só tem o Bioma; as do Ordinário, só serviços fixos
     expect(p.opcoes.filter((o) => !o.ordinario).flatMap((o) => o.servicos.map((s) => s.nome))).toEqual(['Bioma']);
-    expect(p.opcoes.filter((o) => o.ordinario).flatMap((o) => o.servicos.map((s) => s.nome)).every((n) => ['Pronto', 'JES', 'Saldo'].includes(n))).toBe(true);
+    expect(p.opcoes.filter((o) => o.ordinario).flatMap((o) => o.servicos.map((s) => s.nome)).every((n) => ['Pronto', 'JES', 'Saldo', 'Expediente'].includes(n))).toBe(true);
   });
 
   it('afastado no dia mostra o afastamento com o período inteiro (6.70) e continua com as opções: dá para escalar mesmo assim', async () => {
@@ -207,7 +208,9 @@ describe('Adicionar serviço neste dia', () => {
       ['Combatente ABT', ['Pronto']],
       ['Sem guarnição', ['Pronto']],
     ]);
-    expect(p.opcoes.every((o) => o.escalaId === escala && o.escala === 'Ordinário')).toBe(true);
+    expect(p.opcoes.filter((o) => !o.semEscala).every((o) => o.escalaId === escala && o.escala === 'Ordinário')).toBe(true);
+    // 6.106: depois das escalas, o serviço sem escala (o Expediente), sem vaga
+    expect(p.opcoes.filter((o) => o.semEscala).map((o) => [o.escalaId, o.guarnicaoId, o.servicos[0]!.nome])).toEqual([[null, null, 'Expediente']]);
   });
 
   it('fora do quadro de motoristas, a CNH D não vale: o painel não oferece a vaga de motorista (Review Focus 2)', async () => {
@@ -280,7 +283,7 @@ describe('quanto custa abrir o painel', () => {
     const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const alfa = (await api.banco.query<{ id: string }>("select id from equipe where unidade_id = $1 and nome = 'Alfa'", [api.ids.secao])).rows[0]!.id;
     const criarCheio = async (nome: string, matricula: string, jornada: 'pronto' | 'adm') => {
-      militar[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome, motorista: true, cnh: ['E'], voluntario_jes: true });
+      militar[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome, motorista: true, cnh: ['E'], voluntario_pjes: true });
       await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: jornada === 'adm' ? null : alfa, jornada, desde: '2026-11-01' });
     };
     // dois serviços no dia, um na véspera e um no dia seguinte, em dia de feriado: o pronto (com guarnição) e o do Adm (que também lê feriados e afastamentos)
@@ -357,5 +360,138 @@ describe('o painel do dia com o alcance e fora do vínculo (6.95)', () => {
     } finally {
       await api.banco.query('update competencia set ate = null where id = $1', [competencia]);
     }
+  });
+});
+
+// 6.103 (decisão do usuário de 3/12): o painel de quem a busca acha mostra tudo; o oficial que a busca não acharia continua sem painel
+describe('o painel de quem a busca acha (6.103)', () => {
+  let achado: string;
+  let oficial: string;
+  beforeAll(async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const doOficial = (await api.banco.query<{ id: string }>('select id from quadro where oficial limit 1')).rows[0]!.id;
+    // os dois só tiveram lotação aqui no ano passado: nada no mês da Grade
+    const criar = async (nome: string, matricula: string, quadro?: string) => {
+      const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome });
+      await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2025-01-01', ate: '2025-06-30', ...(quadro ? { quadro_id: quadro } : {}) });
+      return id;
+    };
+    achado = await criar('ACHADOLTS', '101361-1');
+    oficial = await criar('ACHADOOF', '101362-2', doOficial);
+    const lts = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'LTS'")).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: achado, tipo_afastamento_id: lts, inicio: `${MES}-09`, fim: `${MES}-11` });
+    await inserir(api.banco, 'disponibilidade', { militar_id: achado, data: DIA, inicio_min: 480, fim_min: 1200, origem: 'manual' });
+  });
+
+  it('o painel de quem a busca acha mostra o afastamento, a disponibilidade e o voluntariado', async () => {
+    const p = await montarPainelDoDia(api.banco, api.ids.secao, achado, DIA);
+    expect(p!.afastamento).toEqual(expect.objectContaining({ tipo: 'LTS' }));
+    expect(p!.disponibilidade.length).toBeGreaterThan(0);
+    expect(p!.semLancar).toBe('Fora do período em que este militar está nesta unidade.');
+  });
+
+  it('o painel não abre para o oficial que só a busca acharia', async () => {
+    expect(await montarPainelDoDia(api.banco, api.ids.secao, oficial, DIA)).toBeNull();
+  });
+});
+
+// 6.106 (item 109): o serviço marcado "Não usa escala nem guarnição" é opção do painel do dia; o expediente tirado volta por aqui, com as conferências de sempre
+describe('o serviço sem escala no painel do dia (6.106)', () => {
+  const D = `${MES}-04`;
+  const MSG_USA_ESCALA = 'Este serviço usa escala: escolha a escala.';
+  const semEscala = (p: PainelDoDia) => p.opcoes.filter((o) => o.escalaId === null);
+  const nomesSemEscala = (p: PainelDoDia) => semEscala(p).map((o) => o.servicos[0]!.nome);
+  const lancar = (corpo: Record<string, unknown>, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'POST', `${secao()}/alocacoes-sem-escala`, corpo);
+  const erro = async (r: Response) => [r.status, ((await r.json()) as { erro?: string }).erro];
+  let sobreaviso: { servico: string; turno: string };
+
+  beforeAll(async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const adm = async (nome: string, matricula: string, voluntario = false) => {
+      militar[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: sd, nome_guerra: nome, voluntario_pjes: voluntario });
+      await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: 'adm', desde: '2026-11-01' });
+    };
+    await adm('VOLTA', '101381-1');
+    await adm('SOBRE1', '101382-2', true);
+    await adm('SOBRE2', '101383-3', true);
+    await adm('SEMVOL', '101384-4');
+    await adm('FERIAS', '101385-5');
+    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'pjes', cor: '#555555', sem_escala: true });
+    sobreaviso = { servico: s, turno: await inserir(api.banco, 'turno', { servico_id: s, letra: 'A', inicio: '18:00', fim: '23:00' }) };
+    await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: api.ids.secao, servico_id: s, quantidade: 1, prioridade: 2 });
+    const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: militar.FERIAS, tipo_afastamento_id: ferias, inicio: D, fim: D });
+  });
+
+  it('oferece o expediente que foi tirado, e lançar o põe de volta', async () => {
+    const antes = await lancarExpediente('VOLTA', D);
+    expect(nomesSemEscala(await ler('VOLTA', D))).not.toContain('Expediente');
+    expect((await api.pedir('escalante', 'DELETE', `/api/alocacoes/${antes}`)).status).toBe(200);
+    const opcao = semEscala(await ler('VOLTA', D)).find((o) => o.servicos[0]!.nome === 'Expediente')!;
+    expect(opcao).toMatchObject({ semEscala: true, escala: 'Sem escala', guarnicaoId: null, funcaoId: null, inicio: '08:00', fim: '16:00', ordinario: true });
+    expect(opcao.servicos).toEqual([{ servicoId: servico.Expediente!.id, turnoId: servico.Expediente!.a, nome: 'Expediente', letra: 'A', semVoluntariado: false }]);
+    const r = await lancar({ militarId: militar.VOLTA, data: D, turnoId: servico.Expediente!.a });
+    expect(r.status).toBe(201);
+    const { alocacaoId } = (await r.json()) as { alocacaoId: string };
+    expect((await api.banco.query('select escala_id, unidade_id, origem from alocacao where id = $1', [alocacaoId])).rows).toEqual([{ escala_id: null, unidade_id: api.ids.secao, origem: 'manual' }]);
+    const depois = await ler('VOLTA', D);
+    expect(depois.servicos.map((s) => [s.servico.nome, s.escalaId])).toEqual([['Expediente', null]]);
+    expect(nomesSemEscala(depois)).not.toContain('Expediente');
+  });
+
+  it('lançar sem escala um serviço sem a marca é 400, e nada é gravado', async () => {
+    expect(await erro(await lancar({ militarId: militar.VOLTA, data: `${MES}-02`, turnoId: servico.Bioma!.a }))).toEqual([400, MSG_USA_ESCALA]);
+    expect((await api.banco.query('select 1 from alocacao where militar_id = $1 and data = $2::date', [militar.VOLTA, `${MES}-02`])).rows).toHaveLength(0);
+  });
+
+  it('o choque vale como em toda parte: com um Saldo no mesmo horário, a recusa é a de choque', async () => {
+    await alocar('VOLTA', 'Saldo', 'a', `${MES}-03`);
+    expect(nomesSemEscala(await ler('VOLTA', `${MES}-03`))).not.toContain('Expediente');
+    expect(await erro(await lancar({ militarId: militar.VOLTA, data: `${MES}-03`, turnoId: servico.Expediente!.a }))).toEqual([409, 'Choque de horário']);
+  });
+
+  it('o serviço do tipo PJES pede o atributo e a cota, e a alocação sem escala conta nela', async () => {
+    expect(nomesSemEscala(await ler('SEMVOL', D))).not.toContain('Sobreaviso');
+    expect(await erro(await lancar({ militarId: militar.SEMVOL, data: D, turnoId: sobreaviso.turno }))).toEqual([409, 'Não é voluntário PJES']);
+    const um = semEscala(await ler('SOBRE1', D)).find((o) => o.servicos[0]!.nome === 'Sobreaviso')!;
+    expect(um).toMatchObject({ semVoluntariado: true, ordinario: false });
+    expect((await lancar({ militarId: militar.SOBRE1, data: D, turnoId: sobreaviso.turno })).status).toBe(201);
+    expect(nomesSemEscala(await ler('SOBRE2', D))).not.toContain('Sobreaviso');
+    expect(await erro(await lancar({ militarId: militar.SOBRE2, data: D, turnoId: sobreaviso.turno }))).toEqual([409, 'A cota de Sobreaviso em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.']);
+  });
+
+  it('o afastado só entra com o aviso aceito', async () => {
+    expect(await erro(await lancar({ militarId: militar.FERIAS, data: D, turnoId: servico.Expediente!.a }))).toEqual([409, 'Afastado']);
+    expect((await lancar({ militarId: militar.FERIAS, data: D, turnoId: servico.Expediente!.a, mesmoAfastado: true })).status).toBe(201);
+  });
+
+  it('quem não escala é 403', async () => {
+    expect((await lancar({ militarId: militar.VOLTA, data: `${MES}-02`, turnoId: servico.Expediente!.a }, 'semPapel')).status).toBe(403);
+  });
+
+  it('"Desfazer" a remoção de um serviço sem escala que não é o expediente confere de novo o choque e a cota, e ele volta lançado à mão', async () => {
+    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Plantão Extra', tipo: 'pjes', cor: '#444444', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '14:00' });
+    await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: api.ids.secao, servico_id: s, quantidade: 1, prioridade: 3 });
+    const dia = `${MES}-08`;
+    const lancado = async (militarId: string, data: string) => {
+      const r = await lancar({ militarId, data, turnoId: turno });
+      expect(r.status).toBe(201);
+      return ((await r.json()) as { alocacaoId: string }).alocacaoId;
+    };
+    const tirar = async (alocacaoId: string) => expect((await api.pedir('escalante', 'DELETE', `/api/alocacoes/${alocacaoId}`)).status).toBe(200);
+    await tirar(await lancado(militar.SOBRE1!, dia));
+    const remocao = (await api.banco.query<{ id: string }>('select id from remocao where militar_id = $1 and data = $2::date and servico_id = $3', [militar.SOBRE1, dia, s])).rows[0]!.id;
+    const desfazer = () => api.pedir('escalante', 'POST', `/api/remocoes/${remocao}/desfazer`);
+    // com um Saldo no mesmo horário, não volta
+    await alocar('SOBRE1', 'Saldo', 'a', dia);
+    expect(await erro(await desfazer())).toEqual([409, 'A escala mudou desde então. Não dá mais para desfazer.']);
+    await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.SOBRE1, dia]);
+    // outro ocupou a única vaga da cota
+    const outro = await lancado(militar.SOBRE2!, `${MES}-09`);
+    expect(await erro(await desfazer())).toEqual([409, 'Não dá para desfazer: a cota de Plantão Extra em dezembro de 2026 acabou.']);
+    await tirar(outro);
+    expect((await desfazer()).status).toBe(200);
+    expect((await api.banco.query('select escala_id, unidade_id, origem from alocacao where militar_id = $1 and data = $2::date and servico_id = $3', [militar.SOBRE1, dia, s])).rows).toEqual([{ escala_id: null, unidade_id: api.ids.secao, origem: 'manual' }]);
   });
 });

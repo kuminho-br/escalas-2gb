@@ -19,7 +19,7 @@ export function agruparSelecionados(linhas: LinhaDaBusca[], por: AgruparPor, ord
     return l.postoGrad;
   };
   const tituloDe = (l: LinhaDaBusca): string => {
-    if (por === 'unidade') return l.unidadeId ? (l.lotacaoCaminho ?? l.lotacao ?? 'Sem lotação') : 'Sem lotação';
+    if (por === 'unidade') return l.unidadeId ? (l.lotacao ?? 'Sem lotação') : 'Sem lotação';
     if (por === 'equipe') return l.equipe ? `Equipe ${l.equipe}` : 'Sem equipe';
     return l.postoGrad;
   };

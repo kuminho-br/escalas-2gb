@@ -75,15 +75,21 @@ describe('a soma da hierarquia e da competência', () => {
     }
   });
 
-  it('a competência vale para quem tem nível na unidade dela e nas de baixo; quem não tem nível nela, não', async () => {
-    const k = await competencia(sp, 'peculio', api.ids.gb);
+  it('a competência vale para quem tem nível na unidade dela e nas de cima; quem só tem nível numa de baixo, não', async () => {
+    const k = await competencia(spFilha, 'peculio', api.ids.gb);
     try {
       expect(await pode(p.escSpFilha.usuarioId, { militarId: militarSb2 })).toBe(true);
-      // quem tem nível acima da unidade da competência (o gestor do 2º GB) não precisa dela, e o auxiliar de outra unidade não a recebe
+      expect(await pode(p.escSp.usuarioId, { militarId: militarSb2 })).toBe(true);
       expect(await pode(p.escSb2.usuarioId, { militarId: militarSb1 })).toBe(false);
       expect(await pode(p.comum.usuarioId, { militarId: militarSb1 })).toBe(false);
     } finally {
       await sem(k);
+    }
+    const daDeCima = await competencia(sp, 'peculio', api.ids.gb);
+    try {
+      expect(await pode(p.escSpFilha.usuarioId, { militarId: militarSb2 })).toBe(false);
+    } finally {
+      await sem(daDeCima);
     }
   });
 
@@ -152,11 +158,19 @@ describe('a soma da hierarquia e da competência', () => {
       // o assunto sem competência só tem a hierarquia
       expect(await alcancesDe(api.banco, p.escSp.usuarioId, 'escalas', hoje)).toEqual([{ unidadeId: sp, incluiAbaixo: true, origem: 'hierarquia' }]);
       expect(await alcancesDe(api.banco, p.comum.usuarioId, 'peculio', hoje)).toEqual([]);
-      // quem tem nível nas duas pontas (na unidade da competência e na de baixo) recebe a competência uma vez só
-      const filha = await alcancesDe(api.banco, p.escSpFilha.usuarioId, 'peculio', hoje);
-      expect(filha.filter((a) => a.origem === 'competencia')).toHaveLength(1);
+      // a competência de baixo chega uma vez só a quem tem nível nas duas pontas (nela e na de cima); quem só está abaixo da dona não a recebe
+      expect((await alcancesDe(api.banco, p.escSpFilha.usuarioId, 'peculio', hoje)).filter((a) => a.origem === 'competencia')).toEqual([]);
     } finally {
       await sem(k);
+    }
+    const daFilha = await competencia(spFilha, 'peculio', api.ids.gb);
+    const segundo = await inserir(api.banco, 'papel_usuario', { usuario_id: p.escSpFilha.usuarioId, unidade_id: sp, papel: 'escalante', desde: '2026-01-01' });
+    try {
+      const alcances = await alcancesDe(api.banco, p.escSpFilha.usuarioId, 'peculio', hoje);
+      expect(alcances.filter((a) => a.origem === 'competencia')).toHaveLength(1);
+    } finally {
+      await api.banco.query('delete from papel_usuario where id = $1', [segundo]);
+      await sem(daFilha);
     }
   });
 
@@ -178,5 +192,50 @@ describe('a soma da hierarquia e da competência', () => {
         }
       }
     }
+  });
+});
+
+// 6.104: o poder da competência sobe na hierarquia e não desce. Árvore: 2º GB → DivOp → 1ª SB → (uma unidade abaixo) e DivOp → 2ª SB; a DA ao lado. A competência Escalas é da 1ª SB, sobre a DA.
+describe('o poder da competência sobe e não desce', () => {
+  let abaixo: string;
+  let k: string;
+  const q = {} as Record<'gestorDivOp' | 'escAbaixo', Pessoa>;
+  const daSb1 = (ate: string | null = null) => inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: da, inclui_abaixo: true, desde: '2026-01-01', ate });
+  const naDa = (usuarioId: string) => podeNoAssunto(api.banco, usuarioId, 'escalas', { unidadeId: da }, hoje);
+
+  beforeAll(async () => {
+    await api.banco.query('update unidade set mae_id = $2 where id = any($1::uuid[])', [[api.ids.secao, sb2], divOp]);
+    abaixo = await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPA', nome: 'Unidade abaixo da 1ª SB de teste', mae_id: api.ids.secao, desde: '2020-01-01' });
+    q.gestorDivOp = await entrarComo(api, { matricula: '100718-8', nome: 'GESTORDIVOP', nivel: { papel: 'gestor', unidadeId: divOp } });
+    q.escAbaixo = await entrarComo(api, { matricula: '100719-9', nome: 'ESCABAIXO', nivel: { papel: 'escalante', unidadeId: abaixo } });
+    k = await daSb1();
+  });
+  afterAll(async () => {
+    await sem(k);
+  });
+
+  it('o poder da competência sobe: quem tem nível na dona, na DivOp ou no 2º GB pode em Escalas sobre a DA', async () => {
+    for (const pessoa of [api.usuarios.escalante, q.gestorDivOp.usuarioId, api.usuarios.gestorGb]) expect(await naDa(pessoa), pessoa).toBe(true);
+  });
+
+  it('o poder não desce nem vai para a irmã: quem tem nível só abaixo da 1ª SB ou na 2ª SB não pode em Escalas sobre a DA', async () => {
+    for (const pessoa of [q.escAbaixo.usuarioId, p.escSb2.usuarioId]) expect(await naDa(pessoa), pessoa).toBe(false);
+  });
+
+  it('a competência encerrada não sobe', async () => {
+    await sem(k);
+    k = await daSb1('2026-01-02');
+    try {
+      expect(await naDa(q.gestorDivOp.usuarioId)).toBe(false);
+      expect(await naDa(api.usuarios.escalante)).toBe(false);
+    } finally {
+      await sem(k);
+      k = await daSb1();
+    }
+  });
+
+  it('alcancesDe traz a DA como competência para o gestor da DivOp e nada para o auxiliar abaixo da 1ª SB', async () => {
+    expect(await alcancesDe(api.banco, q.gestorDivOp.usuarioId, 'escalas', hoje)).toContainEqual({ unidadeId: da, incluiAbaixo: true, origem: 'competencia' });
+    expect((await alcancesDe(api.banco, q.escAbaixo.usuarioId, 'escalas', hoje)).some((a) => a.unidadeId === da)).toBe(false);
   });
 });

@@ -76,7 +76,7 @@ describe('a lista de Militares mostra quem está na unidade no dia de referênci
   it('Review Focus 5: o externo continua aparecendo pela regra dele, uma vez só', async () => {
     const externos = (await lista(api.ids.secao, PASSADO)).filter((m) => m.nomeGuerra === 'T48EXTERNO');
     expect(externos).toHaveLength(1);
-    expect(externos[0]).toMatchObject({ equipe: 'Externa', externo: { lotacaoSigla: '2ª SB' } });
+    expect(externos[0]).toMatchObject({ equipe: 'Externa', externo: { lotacao: '2ª SB / 2º GB' } });
   });
 
   it('a lista inteira da seção em março: só quem está lá no último dia, e o externo', async () => {
@@ -102,7 +102,7 @@ describe('a lista do Pecúlio segue a mesma regra (6.48)', () => {
     const doGb = (await peculio(api.ids.gb, PASSADO)).militares;
     expect(nomes(doGb)).toEqual(['T48EXTERNO', 'T48FICA', 'T48IRMA', 'T48SUBIU']);
     expect(doGb.find((m) => m.nomeGuerra === 'T48SUBIU')!.lotacao).toBe('2º GB');
-    expect(doGb.find((m) => m.nomeGuerra === 'T48IRMA')!.lotacao).toBe('2ª SB');
+    expect(doGb.find((m) => m.nomeGuerra === 'T48IRMA')!.lotacao).toBe('2ª SB / 2º GB');
   });
 
   it('quem chega depois do dia de referência, no mesmo mês, aparece no Pecúlio da seção com a data da chegada', async () => {

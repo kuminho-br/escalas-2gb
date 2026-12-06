@@ -6,7 +6,7 @@ const COMO_SE_LE: Record<string, [singular: string, plural: string]> = {
   'Fora do quadro de motoristas': ['fora do quadro de motoristas', 'fora do quadro de motoristas'],
   'Choque de horário': ['com choque de horário', 'com choque de horário'],
   'Já escalado neste horário': ['já escalado neste horário', 'já escalados neste horário'],
-  'Não é voluntário JES': ['sem ser voluntário JES', 'sem ser voluntários JES'],
+  'Não é voluntário PJES': ['sem ser voluntário PJES', 'sem ser voluntários PJES'],
   'Não marcou voluntariado neste horário': ['sem voluntariado neste horário', 'sem voluntariado neste horário'],
   'Não está lotado na seção neste dia': ['fora da seção neste dia', 'fora da seção neste dia'],
 };

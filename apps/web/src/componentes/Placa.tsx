@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CircleAlert, Ellipsis } from 'lucide-react';
+import { ArrowLeftRight, CircleAlert, Copy, Ellipsis } from 'lucide-react';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/componentes/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -10,9 +10,9 @@ export type PropsDaPlaca = {
   patente: string;
   nome: string;
   matricula?: string;
-  /** O serviço de quem ocupa o lugar: a faixa de 5 px na cor do cadastro e, quando a origem não é o Pronto, o nome à direita. */
+  /** O serviço de quem ocupa o lugar: a faixa de 5 px na cor do cadastro e o selo do serviço no canto de cima, à direita (o Pronto também, 6.125). */
   servico?: { nome: string; cor: string };
-  /** "Chefe ABT": ocupa o lugar do nome do serviço ("acumula com Chefe ABT"). */
+  /** "Chefe ABT": o selo cinza do acúmulo, no canto de baixo, na linha da matrícula ("acumula com Chefe ABT"). Não esconde o serviço nem a cota (6.125). */
   acumulaCom?: string;
   estado?: 'normal' | 'escolhida' | 'choque';
   /** A frase do choque, embaixo da placa (só com `estado="choque"`). */
@@ -25,117 +25,131 @@ export type PropsDaPlaca = {
   rotuloAcessivel?: string;
   /** A dica (o title): sem ela, patente, nome, matrícula e serviço. A linha do tempo põe o horário do trecho. */
   dica?: string;
-  /** O nome do serviço só aparece quando a própria placa é larga (14 rem): na linha do tempo, o trecho estreito não perde o nome do militar para ele. */
+  /** O nome do serviço só aparece quando a própria placa é larga (14 rem): no trecho estreito da linha do tempo ele não ocupa linha. */
   servicoSoSeAmplo?: boolean;
-  /**
-   * Empilhada (6.90, só o Efetivo por dia): o nome (patente e nome de guerra, sem reticências) e, embaixo, a matrícula. A altura é a do conteúdo, e o nome usa um passo menor de fonte.
-   * Sem espaço para a patente e o nome na mesma linha, a patente vai para cima do nome; o nome longo quebra no meio da palavra. Nenhum dado some (6.97): a matrícula aparece em qualquer largura.
-   */
-  empilhada?: boolean;
-  /** Na empilhada: o horário que aparece ao focar ou tocar. Fica na linha da matrícula, ao lado dela (a matrícula não sai do lugar). */
+  /** O horário que aparece ao focar ou tocar o trecho da linha do tempo. Fica na linha da matrícula, ao lado dela (a matrícula não sai do lugar). */
   horarioEmbaixo?: ReactNode;
-  /** Algo à direita do nome (o horário do trecho). */
+  /** Mais uma informação de quem usa (a CNH, a lotação, "acumula"): uma linha própria, depois da matrícula. */
   extra?: ReactNode;
+  /** Uma linha depois do `extra`, em qualquer largura (o "vem do dia 30" do turno que continua de ontem, 6.106). */
+  nota?: ReactNode;
+  /** Só a faixa na cor do serviço, sem o nome dele: onde o grupo já diz o serviço (o bloco "Sem escala", 6.106). */
+  semNomeDoServico?: boolean;
   /**
-   * O serviço está numa permuta autorizada (6.85, 6.97): a linha de baixo da placa, em qualquer largura: o ⇄, o nome de quem saiu riscado e, ao lado, o de quem entrou (o da placa).
-   * `numero` vai na dica ("Permuta nº 12/2026").
+   * O serviço está numa permuta autorizada (6.85, 6.97, 6.112, 6.125): quem saiu fica numa linha própria no alto da placa, em qualquer largura, com o selo "Saiu" e o nome riscado e claro, e uma
+   * linha tracejada o separa de quem assume (patente, nome e matrícula, embaixo). `numero` vai na dica ("Permuta nº 12/2026").
    */
   permuta?: { deixou: string; numero?: string };
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
   antesDaMatricula?: ReactNode;
-  /** Ao lado do nome do serviço, na ponta direita (o "2/6" da cota de saldo, 6.38). */
+  /** Dentro do selo do serviço, depois do nome (o "2/6" da cota de saldo, 6.38). */
   depoisDoServico?: ReactNode;
   role?: string;
   className?: string;
   style?: CSSProperties;
 };
 
-/** O serviço Pronto é o de todo dia: a placa só nomeia o serviço quando a origem é outra. */
+/** O serviço Pronto é o de todo dia. Desde a 6.125 a placa o nomeia como os outros (o selo do serviço aparece sempre); quem precisa distinguir o Pronto ainda usa esta função. */
 export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === 'pronto';
 
 /**
- * A placa do sistema de estilo: um militar num lugar. Altura de controle, borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
- * Patente em 13 px, nome em 17 px estreita pela linha de base; quem corta, com reticências, é o nome. Os três pontos das ações ficam sempre à mostra.
+ * A placa do sistema de estilo: um militar num lugar, uma informação por linha (6.112). Borda de 1 px `linha`, raio de controle, sombra apoiada e a faixa do serviço de 5 px à esquerda.
+ * De cima para baixo: na permuta, quem saiu (o selo "Saiu" e o nome riscado, com os três pontinhos na ponta) e a linha tracejada; a patente (com o serviço à direita, que desce uma linha se não couber,
+ * e os três pontinhos na ponta, quando não há permuta); o nome de guerra; a matrícula.
+ * Nada é cortado com reticências: o nome comprido quebra entre as palavras (no meio, só se a palavra sozinha não couber) e a placa cresce para baixo. A ordem no documento é a que o leitor de
+ * tela lê (patente, nome, permuta, matrícula e serviço); a ordem na tela vem de `order`.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, empilhada = false, horarioEmbaixo, extra, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
-  const dica = dicaDeFora ?? [`${patente} ${nome}`, matricula, servico?.nome].filter(Boolean).join(', ');
-  const aoLado = acumulaCom ? `acumula com ${acumulaCom}` : servico && !ehServicoPronto(servico.nome) ? servico.nome : null;
+  const semQuemAssume = !patente && !nome;
+  const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, acumulaCom && `acumula com ${acumulaCom}`, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
+  // o selo do serviço aparece sempre que a placa tem o serviço e não o dispensa (6.125: o Pronto também, e o acúmulo não toma mais o lugar dele)
+  const comSeloDoServico = !!servico && !semNomeDoServico;
   const com = estado === 'choque' && choque;
+  const temAcoes = !aoClicar && !!acoes && acoes.length > 0;
   const classe = cn(
     servicoSoSeAmplo && '@container',
-    'relative flex min-w-0 items-center gap-1.5 overflow-hidden rounded-controle border bg-superficie pr-1 pl-[15px] text-left shadow-apoiada',
-    empilhada ? 'min-h-(--altura-controle) py-0.5' : permuta ? 'min-h-(--altura-controle) flex-wrap py-0.5' : 'h-(--altura-controle)',
+    'relative flex min-h-(--altura-controle) min-w-0 items-center overflow-hidden rounded-controle border bg-superficie py-0.5 pr-1 pl-[15px] text-left shadow-apoiada',
     estado === 'normal' && 'border-linha hover:border-encaixe hover:bg-passa has-[[data-state=open]]:border-tinta has-[[data-state=open]]:ring-1 has-[[data-state=open]]:ring-tinta',
     estado === 'escolhida' && 'border-tinta ring-1 ring-tinta',
     estado === 'choque' && 'border-alerta ring-1 ring-alerta',
     className,
   );
-  const linhaDaPermuta = permuta && (
-    <span data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('flex min-w-0 flex-wrap items-baseline gap-x-1 text-apoio leading-tight text-apagado', !empilhada && 'basis-full')}>
-      <ArrowLeftRight aria-hidden className="size-3 shrink-0 self-center" strokeWidth={2} />
-      <span className="sr-only">Permuta:</span>
-      <s>{permuta.deixou}</s>
-      <b className="font-semibold text-tinta">{`${patente} ${nome}`}</b>
-    </span>
-  );
   const corpo = (
     <>
       <i aria-hidden data-faixa-servico className="absolute inset-y-0 left-0 w-[5px] bg-linha" style={servico ? { backgroundColor: servico.cor } : undefined} />
-      {empilhada ? (
-        <span className="flex min-w-0 flex-1 flex-col justify-center">
-          <span className="flex min-w-0 flex-col items-start @min-[9rem]:flex-row @min-[9rem]:flex-wrap @min-[9rem]:items-baseline @min-[9rem]:gap-x-1.5">
-            <span className="shrink-0 text-apoio leading-tight font-medium text-apagado">{patente}</span>
-            <span className="min-w-0 font-cond text-corpo leading-tight font-semibold tracking-[0.01em] [overflow-wrap:anywhere]">{nome}</span>
-          </span>
-          {/* a segunda linha é a matrícula, sempre inteira; ao focar ou tocar, o horário vem ao lado dela (e quebra para baixo quando não cabe) */}
-          {(matricula || horarioEmbaixo) && (
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-apoio leading-tight text-apagado">
-              {matricula && <span data-matricula>{matricula}</span>}
-              {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
+      <span data-linhas className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 leading-tight">
+        {/* com as ações, a primeira linha tem a altura do botão delas, que fica na ponta direita */}
+        {/* a linha da patente tem 28 px com os pontinhos; com a permuta, os pontinhos sobem para a linha de quem saiu e ela baixa para 22 px (mockup aprovado, 6.125) */}
+        {!semQuemAssume && <span data-linha className={cn('order-1 text-apoio font-medium text-apagado', permuta ? 'flex min-h-5.5 items-center' : temAcoes && 'flex min-h-7 items-center')}>{patente}</span>}
+        {!semQuemAssume && <span data-linha className="order-4 min-w-0 basis-full break-words font-cond text-corpo font-semibold tracking-[0.01em]">{nome}</span>}
+        {permuta && (
+          <>
+            <span data-linha data-permuta-de title={permuta.numero ? `Permuta nº ${permuta.numero}` : 'Permuta'} className={cn('order-first flex min-h-7 min-w-0 basis-full flex-wrap items-center gap-x-2 text-apoio text-apagado', temAcoes && 'pr-7')}>
+              <span className="sr-only">Permuta:</span>
+              <span data-selo-saiu className="inline-flex items-center gap-1 rounded-sm bg-passa py-px pr-1.5 pl-1 leading-3.75 font-medium">
+                <ArrowLeftRight aria-hidden className="size-3 shrink-0" strokeWidth={2} />
+                {/* no trecho estreito da linha do tempo (55 px a 390 px) a palavra não cabe e a placa a cortaria: abaixo de 14 rem fica só o ⇄ (o leitor de tela ouve "Permuta: Saiu") */}
+                <span className={cn(servicoSoSeAmplo && 'hidden @min-[14rem]:inline')}>Saiu</span>
+              </span>
+              <s className="min-w-0 break-words decoration-1">{permuta.deixou}</s>
             </span>
-          )}
-          {linhaDaPermuta}
-        </span>
-      ) : (
-        <span className="flex min-w-0 items-baseline gap-1.5">
-          <span className="shrink-0 text-apoio font-medium text-apagado">{patente}</span>
-          <span className="min-w-0 truncate font-cond text-nome font-semibold tracking-[0.01em]">{nome}</span>
-        </span>
-      )}
-      {antesDaMatricula}
-      {!empilhada && matricula && <span className="shrink-0 text-apoio text-apagado">{matricula}</span>}
-      {extra}
-      {/* o nome do serviço encolhe e corta com reticências (6.99): a placa não passa da largura do cartão no celular; o número da cota, ao lado, não encolhe */}
-      {aoLado && (
-        <span className={cn('ml-auto flex min-w-0 items-baseline pl-1 text-apoio text-apagado', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
-          <span className="min-w-0 truncate text-apoio text-apagado">{aoLado}</span>
-          {depoisDoServico && <span className="ml-1.5 shrink-0">{depoisDoServico}</span>}
-        </span>
-      )}
+            {/* a linha tracejada de 1 px: começa onde a faixa do serviço acaba (11 px antes do texto) e vai até o fim da linha; só há quem separar se alguém assume */}
+            {!semQuemAssume && <span aria-hidden data-divisoria className="order-[-9998] mt-[3px] mb-0.5 -ml-[11px] block h-0 grow basis-full border-t border-dashed border-linha" />}
+          </>
+        )}
+        {(matricula || horarioEmbaixo || antesDaMatricula || acumulaCom) && (
+          <span data-linha className="order-5 flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-apoio text-apagado">
+            {antesDaMatricula}
+            {matricula && <span data-matricula>{matricula}</span>}
+            {horarioEmbaixo && <span data-horario>{horarioEmbaixo}</span>}
+            {/* o selo cinza do acúmulo, no canto de baixo: a outra vaga; o texto quebra dentro do selo, que cresce para baixo */}
+            {acumulaCom && (
+              <span data-selo-acumulo className={cn('mr-0.5 mb-0.5 ml-auto inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-transparent bg-selo-acumulo px-1.5 py-0.5 text-apoio leading-3.5 text-tinta', servicoSoSeAmplo && 'hidden @min-[14rem]:inline-flex')}>
+                <Copy aria-hidden className="mt-[3px] size-[11px] shrink-0 text-apagado" strokeWidth={2} />
+                <span className="min-w-0 break-words">
+                  <span className="sr-only">acumula com </span>
+                  {acumulaCom}
+                </span>
+              </span>
+            )}
+          </span>
+        )}
+        {extra && <span data-linha className="order-6 min-w-0 basis-full break-words text-apoio text-apagado">{extra}</span>}
+        {nota && <span data-linha data-nota className="order-7 min-w-0 basis-full break-words text-apoio font-medium text-tinta">{nota}</span>}
+        {/* o selo do serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). A cota de saldo fica dentro dele, depois do nome */}
+        {comSeloDoServico && (
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', permuta && temAcoes ? 'mr-0' : temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+            <span data-selo-servico className="inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-linha bg-superficie px-1.5 py-px text-apoio leading-3.5 font-medium text-tinta">
+              <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor }} />
+              <span className="min-w-0 break-words">{servico.nome}</span>
+              {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
+            </span>
+          </span>
+        )}
+      </span>
     </>
   );
   const placa = aoClicar ? (
     <button type="button" data-placa title={dica} aria-label={rotuloAcessivel} onClick={aoClicar} className={cn(classe, 'w-full focus-visible:z-10')} style={style}>
       {corpo}
-      {!empilhada && linhaDaPermuta}
     </button>
   ) : (
     <div data-placa role={role} title={dica} aria-label={rotuloAcessivel} aria-describedby={com ? idDoChoque : undefined} className={classe} style={style}>
       {corpo}
-      {acoes && acoes.length > 0 && (
+      {temAcoes && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label={rotuloDasAcoes ?? `Ações de ${nome}`}
-              className={cn('ml-auto grid size-7 shrink-0 place-items-center rounded-controle text-apagado hover:text-tinta focus-visible:text-tinta data-[state=open]:text-tinta', aoLado && 'ml-0')}
+              className="absolute top-0.5 right-0.5 grid size-7 place-items-center rounded-controle text-apagado hover:text-tinta focus-visible:text-tinta focus-visible:-outline-offset-2 data-[state=open]:text-tinta"
             >
               <Ellipsis aria-hidden className="size-4" strokeWidth={1.75} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {acoes.map((a) => (
+            {acoes!.map((a) => (
               <DropdownMenuItem key={a.rotulo} onSelect={a.aoEscolher}>
                 {a.rotulo}
               </DropdownMenuItem>
@@ -143,8 +157,6 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {/* 6.99: na placa da Escala do mês a linha da permuta vem depois das ações: os três pontinhos ficam na primeira linha, ao lado do nome */}
-      {!empilhada && linhaDaPermuta}
     </div>
   );
   if (!com) return placa;

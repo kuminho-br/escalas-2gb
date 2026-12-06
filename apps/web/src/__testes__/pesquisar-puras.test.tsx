@@ -5,7 +5,7 @@ import { marcarTrecho } from '@/lib/marcar-trecho';
 
 // 6.63: as duas funções puras da tela. Dados fictícios.
 const linha = (nomeGuerra: string, extra: Partial<LinhaDaBusca> = {}): LinhaDaBusca => ({
-  id: nomeGuerra, postoGrad: 'SD', nomeGuerra, nomeCompleto: null, matricula: `1007${nomeGuerra.length}-1`, lotacao: '1ª SB', quadro: null, lotacaoCaminho: '2º GB / 1ª SB',
+  id: nomeGuerra, postoGrad: 'SD', nomeGuerra, nomeCompleto: null, matricula: `1007${nomeGuerra.length}-1`, quadro: null, lotacao: '2º GB / 1ª SB',
   equipe: 'ALFA', jornada: 'pronto', situacao: null, unidadeId: 'u1', podeAlterar: true, ...extra,
 });
 
@@ -35,10 +35,10 @@ describe('marcarTrecho', () => {
 
 describe('agruparSelecionados', () => {
   const linhas = [
-    linha('ZE', { unidadeId: 'u2', lotacaoCaminho: '2º GB / 2ª SB', equipe: 'BRAVO', postoGrad: 'CB' }),
+    linha('ZE', { unidadeId: 'u2', lotacao: '2º GB / 2ª SB', equipe: 'BRAVO', postoGrad: 'CB' }),
     linha('ANA', { unidadeId: 'u1', equipe: 'ALFA', postoGrad: '1º SGT' }),
     linha('BIA', { unidadeId: 'u1', equipe: null, postoGrad: 'SD' }),
-    linha('CAIO', { unidadeId: null, lotacaoCaminho: null, lotacao: null, equipe: 'ALFA', postoGrad: 'CB' }),
+    linha('CAIO', { unidadeId: null, lotacao: null, equipe: 'ALFA', postoGrad: 'CB' }),
   ];
   const ordem = { unidades: ['u1', 'u2'], postos: ['1º SGT', 'CB', 'SD'] };
   const resumo = (g: ReturnType<typeof agruparSelecionados>) => g.map((x) => [x.titulo, x.linhas.map((l) => l.nomeGuerra)]);

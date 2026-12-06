@@ -74,7 +74,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('o auxiliar vê as preferências e os catálogos só para leitura', async () => {
     api(AUXILIAR);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Equipes', 'Travas']);
+    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
     await userEvent.click(screen.getByRole('tab', { name: 'Postos e graduações' }));
     expect(await screen.findByRole('list', { name: 'Postos e graduações' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Corrigir/ })).toBeNull();
@@ -87,14 +87,14 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('o gestor vê as mesmas seções do auxiliar; os catálogos continuam só para leitura, e a Estrutura não está mais aqui', async () => {
     api(GESTOR);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Equipes', 'Travas']);
+    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
     expect(screen.queryByRole('tab', { name: 'Estrutura' })).toBeNull();
   });
 
   it('o administrador vê também Quem vê o quê, e edita os catálogos', async () => {
     api(ADMIN);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Equipes', 'Travas', 'Quem vê o quê']);
+    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
     await userEvent.click(screen.getByRole('tab', { name: 'Postos e graduações' }));
     expect(await screen.findByRole('button', { name: 'Corrigir SD' })).toBeInTheDocument();
   });
@@ -109,7 +109,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect(menu.className).toMatch(/\bhidden\b/);
     const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
     expect(lista.parentElement!.className).toMatch(/md:hidden/);
-    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Equipes', 'Travas', 'Quem vê o quê']);
+    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
     await userEvent.selectOptions(lista, 'funcoes');
     expect(await screen.findByText('Chefe de seção')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Funções do militar' })).toHaveAttribute('aria-selected', 'true');
@@ -126,7 +126,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('a Minha ficha não tem mais a preferência da animação', async () => {
     simularApi({
       '/api/eu': { status: 200, corpo: COMUM },
-      'GET /api/eu/ficha': { status: 200, corpo: { postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '100001-1', telefone: null, email: null, sexo: null, nascimento: null, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, comportamento: null, comportamentoBoletim: null, situacao: null, motorista: false, cnh: [], cnhPorHierarquia: [], voluntarioJes: false, funcao: null, abonoPermanencia: false } },
+      'GET /api/eu/ficha': { status: 200, corpo: { postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: null, matricula: '100001-1', telefone: null, email: null, sexo: null, nascimento: null, cpf: null, endereco: { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: null, uf: null }, comportamento: null, comportamentoBoletim: null, situacao: null, motorista: false, cnh: [], cnhPorHierarquia: [], voluntarioPjes: false, funcao: null, abonoPermanencia: false } },
     });
     abrir('/minha-ficha');
     await screen.findByRole('heading', { level: 1, name: 'Minha ficha' });
@@ -138,12 +138,12 @@ describe('as configurações da escala ficam no módulo de escalas (6.26)', () =
   const PARAMS = '/api/unidades/u-1sb/parametros';
   const escala = (eu: typeof EU_EXEMPLO) => api(eu, { [`GET ${PARAMS}`]: { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: [] }, 'GET /api/unidades/u-1sb/meta-padrao': { status: 200, corpo: [] } });
 
-  it('o trilho de escalas tem "Configurações da escala", e a tela tem as cinco abas (6.91: com a Ajuda)', async () => {
+  it('o trilho de escalas tem "Configurações da escala", e a tela tem as seis abas (6.91: com a Ajuda; 6.121: com a Equipes)', async () => {
     escala(AUXILIAR);
     abrir('/grade');
     const trilho = await screen.findByRole('navigation', { name: 'Navegação principal' });
     await userEvent.click(await within(trilho).findByRole('link', { name: 'Configurações da escala' }));
-    expect(await abas()).toEqual(['Regras do processo', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
+    expect(await abas()).toEqual(['Regras do processo', 'Equipes', 'Voluntariado', 'Modelos de guarnição', 'Meta de ativação', 'Ajuda']);
     expect(screen.getByRole('tablist', { name: 'Seção das configurações da escala' })).toHaveAttribute('aria-orientation', 'vertical');
     expect(await screen.findByRole('heading', { level: 1, name: 'Configurações da escala' })).toBeInTheDocument();
     // o item do trilho não é mais "Configurações" (esse é o cartão da tela inicial)

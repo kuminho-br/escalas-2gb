@@ -68,6 +68,7 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
   const b = colega ? todos.get(colega) : undefined;
 
   const [motivo, setMotivo] = useState('');
+  const [sei, setSei] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [procurando, setProcurando] = useState(colega === null);
   const [texto, setTexto] = useState('');
@@ -81,7 +82,7 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
   const gravar = travar(async (comoGestor: NovaPermuta['comoGestor']) => {
     setErro(null);
     try {
-      const p = await registrarPermuta(queryClient, { alocacaoA: sai, alocacaoB: colega!, motivo: motivo.trim(), ...(comoGestor ? { comoGestor } : {}) });
+      const p = await registrarPermuta(queryClient, { alocacaoA: sai, alocacaoB: colega!, motivo: motivo.trim(), ...(sei.trim() ? { numeroSei: sei.trim() } : {}), ...(comoGestor ? { comoGestor } : {}) });
       avisar({ texto: p.situacao === 'autorizada' ? `Permuta nº ${p.numero} autorizada.` : `Permuta nº ${p.numero} registrada.` });
       aoRegistrada();
     } catch (e) {
@@ -200,6 +201,10 @@ export function RegistrarPermuta({ mes, linhas, gestor, sai, colega, motivos, ao
         <div className="grid gap-1.5">
           <Label htmlFor="motivo-da-permuta">Motivo (obrigatório)</Label>
           <Textarea id="motivo-da-permuta" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} placeholder="Ex.: consulta médica, curso, compromisso de família." />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="sei-da-permuta">Número SEI do documento (opcional)</Label>
+          <Input id="sei-da-permuta" value={sei} maxLength={60} onChange={(e) => setSei(e.target.value)} />
         </div>
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         <DialogFooter className="gap-2 sm:justify-end">

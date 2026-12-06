@@ -10,7 +10,7 @@ const MENSAGEM_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade em “
 const AVISO_MAIS = 'Há mais militares. Refine a busca.';
 
 const linha = (id: string, nomeGuerra: string, extra: Partial<LinhaDaConsulta> = {}): LinhaDaConsulta => ({
-  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano de Tal ${nomeGuerra}`, matricula: '100001-1', lotacao: '1ª SB', lotacaoCaminho: '1ª SB', quadro: 'QBMG', ...extra,
+  id, postoGrad: 'SD', nomeGuerra, nomeCompleto: `Fulano de Tal ${nomeGuerra}`, matricula: '100001-1', lotacao: '1ª SB', quadro: 'QBMG', ...extra,
 });
 const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-cbmpe', sigla: 'CBMPE', nivel: 0, maeId: null }, { id: 'u-gb', sigla: '2º GB', nivel: 3, maeId: 'u-cbmpe' }, { id: 'u-divop', sigla: 'DivOp', nivel: 4, maeId: 'u-gb' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' },
@@ -24,7 +24,7 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
     // quem não tem nível de acesso sobre o militar recebe 403 na ficha completa, e a tela mostra a de consulta (6.50)
     'GET /api/militares/m1': { status: 403, corpo: { erro: 'Você não tem permissão nesta seção.' } },
     'GET /api/militares/m9': { status: 403, corpo: { erro: 'Você não tem permissão nesta seção.' } },
-    [BUSCA]: { status: 200, corpo: { militares: [linha('m1', 'ANDRADE'), linha('m2', 'BARRETO', { postoGrad: '3º SGT', lotacao: null, lotacaoCaminho: null, quadro: null, nomeCompleto: null })], haMais: false, naoEncontradas: [] } },
+    [BUSCA]: { status: 200, corpo: { militares: [linha('m1', 'ANDRADE'), linha('m2', 'BARRETO', { postoGrad: '3º SGT', lotacao: null, quadro: null, nomeCompleto: null })], haMais: false, naoEncontradas: [] } },
     ...extra,
   });
 }
@@ -39,7 +39,7 @@ describe('a consulta de militares', () => {
   it('o militar comum abre a consulta; antes de buscar, a tela orienta e nada é pedido', async () => {
     const f = api();
     abrir('/peculio/pesquisar');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' })).toBeInTheDocument();
     expect(screen.getByText(/Busque pela matrícula ou pelo nome de guerra/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buscar' })).toBeInTheDocument();
     await waitFor(() => expect(chamadasA(f, 'GET /api/consulta/unidades')).toBe(1));
@@ -58,8 +58,8 @@ describe('a consulta de militares', () => {
   it('(pool 52 g) a lista da pesquisa e a ficha de consulta dizem a unidade pelo caminho, e o caminho longo corta com reticências sem espremer o nome (h)', async () => {
     const longo = '2º GB / 1ª SB / 1ª Seção de Operações Aéreas e de Salvamento';
     api({
-      [BUSCA]: { status: 200, corpo: { militares: [linha('m1', 'ANDRADE', { lotacaoCaminho: longo })], haMais: false, naoEncontradas: [] } },
-      'GET /api/consulta/militares/m1': { status: 200, corpo: { ...linha('m1', 'ANDRADE', { lotacaoCaminho: '2º GB / 1ª SB' }), podeAbrirFichaCompleta: false } },
+      [BUSCA]: { status: 200, corpo: { militares: [linha('m1', 'ANDRADE', { lotacao: longo })], haMais: false, naoEncontradas: [] } },
+      'GET /api/consulta/militares/m1': { status: 200, corpo: { ...linha('m1', 'ANDRADE', { lotacao: '2º GB / 1ª SB' }), podeAbrirFichaCompleta: false } },
     });
     abrir('/peculio/pesquisar');
     await userEvent.type(await campoDaBusca(), 'andr');
@@ -162,7 +162,7 @@ describe('a consulta de militares', () => {
   it('um endereço com texto curto e sem unidade não pede nada', async () => {
     const f = api();
     abrir('/peculio/pesquisar?texto=ab');
-    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Digital' });
+    await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' });
     expect(screen.getByText(/Busque pela matrícula/)).toBeInTheDocument();
     expect(pedidos(f)).toHaveLength(0);
   });
@@ -196,7 +196,7 @@ describe('a ficha de consulta', () => {
       ],
     },
     afastamentos: [{ tipo: 'LTS', inicio: '2026-12-10', fim: '2026-12-20', motivo: 'Tratamento de saúde', boletim: 'BG 99/2026' }],
-    dadosDaEscala: { motorista: true, cnh: ['D'], voluntarioJes: true },
+    dadosDaEscala: { motorista: true, cnh: ['D'], voluntarioPjes: true },
     comportamento: { comportamento: 'Bom', boletim: 'BG 12/2026' },
     podeAbrirFichaCompleta: true,
   };
@@ -241,7 +241,7 @@ describe('a ficha de consulta', () => {
     expect(afastamentos[0]).toHaveTextContent('de 10/12/2026 a 20/12/2026');
     expect(afastamentos[0]).toHaveTextContent('Tratamento de saúde');
     expect(afastamentos[0]).toHaveTextContent('BG 99/2026');
-    expect(screen.getByText('Voluntário JES').nextElementSibling).toHaveTextContent('Sim');
+    expect(screen.getByText('Voluntário PJES').nextElementSibling).toHaveTextContent('Sim');
     expect(screen.getByText('CNH').nextElementSibling).toHaveTextContent('D');
     expect(screen.getByText('Comportamento', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Bom');
     expect(screen.getByText('BG 12/2026')).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('a ficha de consulta', () => {
   });
 
   it('o militar sem lotação hoje: o resumo diz isso e só a identificação aparece', async () => {
-    ficha({ ...FICHA_MINIMA, lotacao: null, lotacaoCaminho: null, quadro: null });
+    ficha({ ...FICHA_MINIMA, lotacao: null, quadro: null });
     abrir('/peculio/militar/m1');
     expect(await screen.findByText('Sem lotação hoje')).toBeInTheDocument();
     expect(blocos()).toEqual(['Identificação']);
@@ -281,7 +281,7 @@ describe('a ficha de consulta', () => {
   it('6.50: a ficha completa responde 404 (quem nunca foi lotado não aparece para ela), e a ficha de consulta abre mesmo assim', async () => {
     api({
       'GET /api/militares/m1': { status: 404, corpo: { erro: 'Militar não encontrado.' } },
-      'GET /api/consulta/militares/m1': { status: 200, corpo: { ...FICHA_MINIMA, lotacao: null, lotacaoCaminho: null, quadro: null } },
+      'GET /api/consulta/militares/m1': { status: 200, corpo: { ...FICHA_MINIMA, lotacao: null, quadro: null } },
     });
     abrir('/peculio/militar/m1?de=pesquisa&texto=andr');
     expect(await screen.findByText('Sem lotação hoje')).toBeInTheDocument();

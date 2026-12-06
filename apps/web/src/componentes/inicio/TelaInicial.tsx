@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
-import type { AcessosDaPessoa, CartaContada } from 'contratos';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import type { AcessosDaPessoa, CartaContada, MinhaEnquete } from 'contratos';
+import { consultaMinhaEnquete, estadoDaCarta, type EstadoDaCartaDaEnquete } from '@/api/enquete';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
 import { consultaAcessos } from '@/api/inicio';
+import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
 import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
@@ -18,6 +20,7 @@ import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoe
 import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
 import { JanelaDaPublicacao } from '@/componentes/publicacoes/JanelaDaPublicacao';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
+import { AvisoDeSalaAberta } from '@/componentes/quiz/AvisoDeSalaAberta';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
@@ -27,6 +30,8 @@ import { MODULOS } from '@/lib/modulos';
 import type { MissaoAutomatica } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
+import { CartaDaEnquete } from '@/componentes/enquete/CartaDaEnquete';
+import { usarDeslizeDaEnquete } from '@/componentes/enquete/deslize';
 import { usarTemaDaInicial } from '@/lib/tema-da-inicial';
 import { useTransicao } from '@/lib/transicao-login/armazem';
 import { cn } from '@/lib/utils';
@@ -54,7 +59,15 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const [publicado, setPublicado] = useState<string | null>(null);
   const emLaboratorio = useModoLaboratorio();
   const uso = usarUsoCongelado();
-  const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos);
+  // a enquete dos destaques (6.122): só no real; sem resposta, sem carta
+  const enquete = useQuery({ ...consultaMinhaEnquete, enabled: !emLaboratorio }).data ?? null;
+  const estadoDaEnquete = emLaboratorio ? null : estadoDaCarta(enquete);
+  // o pedido de atualização da própria ficha (6.116): analisado e ainda não visto, um aviso até a pessoa abrir "Minha ficha"; sem resposta (conta sem militar, Laboratório), nada aparece
+  const fichaAnalisada = useQuery({ ...consultaMeuPedido, enabled: !emLaboratorio, retry: false }).data?.analisadoNaoVisto === true;
+  const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos, estadoDaEnquete);
+  // depois do voto, as cartas deslizam para o lugar novo e o brasão acende
+  const mosaico = useRef<HTMLUListElement>(null);
+  const acabouDeVotar = usarDeslizeDaEnquete(mosaico, eu.usuario.id, estadoDaEnquete, uso !== null, enquete?.meuVoto != null);
   // a volta de um módulo (6.102.2): a camada encolhe para a carta de onde a pessoa veio, que ganha o "+1"
   const maisUm = useVoltaDoModulo(uso !== null, desenhoDa);
   usarTemaDaInicial();
@@ -81,7 +94,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       <div aria-hidden="true" data-lugar-das-missoes className="chanfrado h-56 bg-casco/60" />
     ) : null;
   return (
-    <div className="-mt-3">
+    // com a carta pegando fogo, as pontas das chamas passam um pouco da carta: nada rola para o lado
+    <div className={cn('-mt-3', estadoDaEnquete === 'pendente' && '-mx-4 overflow-x-clip px-4 md:-mx-8 md:px-8')}>
       <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
       {aviso === 'laboratorio-encerrado' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">O Laboratório foi encerrado.</p>
@@ -89,6 +103,14 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       {aviso === 'outro-papel' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
       )}
+      {fichaAnalisada && (
+        <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
+          Sua atualização da ficha foi analisada.{' '}
+          <Link to="/minha-ficha" className="font-medium underline underline-offset-2">Ver em Minha ficha</Link>
+        </p>
+      )}
+      {/* a sala do quiz aberta (6.118), só no Laboratório */}
+      {emLaboratorio && <AvisoDeSalaAberta />}
       {proximos && (
         <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada pt-5">
           <ProximosServicos servicos={proximos} agora={agora} />
@@ -107,7 +129,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
           <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
         </div>
         <nav aria-labelledby="titulo-dos-modulos">
-          <ul className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comColuna ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
+          <ul ref={mosaico} className={cn('grid grid-flow-row-dense auto-rows-[104px] grid-cols-2 gap-2 md:auto-rows-[132px] md:gap-3', !emLaboratorio && (comColuna ? 'md:grid-cols-3 xl:grid-cols-4' : 'md:grid-cols-3 lg:grid-cols-4'))}>
             {cartas.map((c, i) =>
               // até a ordem ser conhecida, o lugar das cartas fica reservado, para a tela não pular
               uso === null ? (
@@ -116,7 +138,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
                 </li>
               ) : (
                 <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada relative min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
-                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} pendentes={pendentesDaCarta(chaveDaCarta(c), missoes.automaticas)} />
+                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} pendentes={pendentesDaCarta(chaveDaCarta(c), missoes.automaticas)} enquete={enquete && estadoDaEnquete ? { minha: enquete, estado: estadoDaEnquete, recem: acabouDeVotar } : null} />
                   {maisUm === chaveDaCarta(c) && <span aria-hidden="true" className="mais-um pointer-events-none absolute top-1 right-5 z-10 font-numero text-placa text-limao">+1</span>}
                 </li>
               ),
@@ -199,7 +221,8 @@ const CLASSE_DO_TAMANHO: Record<TamanhoDaCarta, string> = { grande: 'col-span-2 
 /** As cartas com a foto do quartel, e o ponto dela que cada uma mostra. */
 const CORTE_DA_FOTO: Partial<Record<string, string>> = { escalas: '78% 62%', peculio: '22% 45%' };
 
-function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDica, pendentes }: { carta: Carta; eu: Eu; agora: Date; comDica: boolean; pendentes: number }) {
+function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDica, pendentes, enquete }: { carta: Carta; eu: Eu; agora: Date; comDica: boolean; pendentes: number; enquete: { minha: NonNullable<MinhaEnquete>; estado: EstadoDaCartaDaEnquete; recem: boolean } | null }) {
+  if (modulo === 'enquete') return enquete && <CartaDaEnquete {...enquete} />;
   // o Laboratório (6.59): para todo militar com conta
   if (modulo === 'laboratorio') return <CartaoLaboratorio tamanho={tamanho} />;
   // o administrador lê o que as pessoas acharam das ferramentas em teste (6.60)
@@ -208,5 +231,5 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos }, eu, agora, comDic
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} />;
   const corte = CORTE_DA_FOTO[modulo.id];
-  return <CartaDoModulo chave={modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={modulo.id === 'quiz' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={corte ? 'quartel' : null} corte={corte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

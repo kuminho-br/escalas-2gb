@@ -16,7 +16,7 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { EtiquetaDoEstado } from '@/componentes/visualizacao/EtiquetaDoEstado';
-import { mesAtual } from '@/lib/meses';
+import { hoje, mesAtual } from '@/lib/meses';
 import { rotuloDaUnidade } from '@/lib/rotulo-da-unidade';
 
 export const Route = createFileRoute('/_app/minha-escala')({
@@ -115,7 +115,7 @@ function Servico({ s, unidade, emPermuta, aoPedir }: { s: MeuServico; unidade: s
       )}
       {emPermuta ? (
         <p className="text-apoio text-apagado">Em permuta, nº {emPermuta}.</p>
-      ) : (
+      ) : s.data < hoje() ? null : (
         <div>
           <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" aria-label={`Pedir permuta do serviço do dia ${Number(s.data.slice(8))}, ${horarioDe(s)}`} onClick={aoPedir}>
             <ArrowLeftRight aria-hidden />

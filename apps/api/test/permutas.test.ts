@@ -60,7 +60,7 @@ beforeAll(async () => {
   let seq = 0;
   const criar = async (nome: string, extra: { cnh?: string[]; jes?: boolean } = {}) => {
     seq++;
-    const id = await inserir(api.banco, 'militar', { matricula: `100${800 + seq}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_jes: extra.jes ?? false });
+    const id = await inserir(api.banco, 'militar', { matricula: `100${800 + seq}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome, motorista: (extra.cnh ?? []).length > 0, cnh: extra.cnh ?? [], voluntario_pjes: extra.jes ?? false });
     militar[nome] = id;
     await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
   };
@@ -188,13 +188,13 @@ describe('as regras do par', () => {
     expect(await posicao(a1)).toEqual({ militar_id: militar.MOT, guarnicao_id: abt, funcao_id: combatente });
   });
 
-  it('voluntário JES faltando: 409 com o nome e a regra', async () => {
+  it('voluntário PJES faltando: 409 com o nome e a regra', async () => {
     const a1 = await alocar('JES1', 'JES', 'a', dia(25), null);
-    // o B não é voluntário JES (gravado direto, como veio de antes do cadastro)
+    // o B não é voluntário PJES (gravado direto, como veio de antes do cadastro)
     const a2 = await alocar('E', 'JES', 'a', dia(26), null);
     const r = await registrar(a1, a2);
     expect(r.status).toBe(409);
-    expect(await erro(r)).toBe('Não dá para registrar: SD E não tem o cadastro de voluntário JES, que o serviço JES exige.');
+    expect(await erro(r)).toBe('Não dá para registrar: SD E não tem o cadastro de voluntário PJES, que o serviço JES exige.');
     expect(await donoDe(a1)).toBe(militar.JES1);
   });
 
@@ -243,7 +243,7 @@ describe('as regras do par', () => {
     const y = await alocar('D', 'JES', 'a', dia(2), null);
     const c2 = (await (await api.pedir('escalante', 'POST', '/api/permutas/conferir', { alocacaoA: x, alocacaoB: y })).json()) as ConferenciaDaPermuta;
     expect(c2.pode).toBe(false);
-    expect(c2.recusa).toMatch(/voluntário JES/);
+    expect(c2.recusa).toMatch(/voluntário PJES/);
   });
 });
 
@@ -254,7 +254,7 @@ describe('o nome de quem registrou e de quem autorizou (6.85.1)', () => {
     // dois militares só deste teste, para não disputar dia com os outros
     const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     for (const [k, n] of ['N1', 'N2'].entries()) {
-      militar[n] = await inserir(api.banco, 'militar', { matricula: `10097${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_jes: false });
+      militar[n] = await inserir(api.banco, 'militar', { matricula: `10097${k}-${k + 1}`, posto_grad_id: sd, nome_guerra: n, motorista: false, cnh: [], voluntario_pjes: false });
       await inserir(api.banco, 'rastreio', { militar_id: militar[n], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
     }
     const a1 = await alocar('N1', 'Pronto', 'a', dia(2));
@@ -399,5 +399,100 @@ describe('a marca na Grade e no Efetivo do dia', () => {
     const e = (await (await api.pedir('escalante', 'GET', `${secao()}/efetivo-do-dia/2026-12-15`)).json()) as EfetivoDoDia;
     const trecho = e.guarnicoes.flatMap((g) => g.funcoes.flatMap((f) => f.linhas.flat())).find((t) => t.ocupante?.alocacoes.some((a) => a.alocacaoId === a1))!;
     expect(trecho.ocupante).toMatchObject({ nomeGuerra: 'F', permutaDe: { posto: 'SD', nomeGuerra: 'E' } });
+  });
+});
+
+// 6.109 (itens 50 e 62): o que a unidade permite é conferido de novo na autorização
+describe('os parâmetros conferidos de novo na autorização (6.109)', () => {
+  const parametro = async (chave: string, valor: 'true' | 'false') => expect((await api.pedir('admin', 'POST', `${secao()}/parametros`, { chave, valor, vigencia: '2026-12' })).status).toBe(201);
+  const situacao = async (id: string) => (await api.banco.query<{ situacao: string }>('select situacao from permuta where id = $1', [id])).rows[0]!.situacao;
+
+  it.each([
+    ['PERMUTA_SERVICOS_DIFERENTES', ['JES1', 'Pronto', null, '2027-01-20'], ['JES2', 'JES', null, '2027-01-21'], 'Esta unidade não permite permuta entre serviços diferentes.'],
+    ['PERMUTA_FUNCOES_DIFERENTES', ['D', 'Pronto', 'combatente', '2027-01-22'], ['MOT', 'Pronto', 'motorista', '2027-01-23'], 'Esta unidade não permite permuta entre funções diferentes.'],
+  ] as const)('%s desligado depois do registro: a autorização recusa com a frase, e a permuta continua aguardando', async (chave, um, outro, frase) => {
+    await parametro(chave, 'true');
+    const funcao = (f: string | null) => (f === null ? null : f === 'motorista' ? motorista : combatente);
+    const a1 = await alocar(um[0], um[1], 'a', um[3], funcao(um[2]));
+    const a2 = await alocar(outro[0], outro[1], 'a', outro[3], funcao(outro[2]));
+    const registrada = await registrar(a1, a2, { comoGestor: 'so-registrar' });
+    expect(registrada.status, await registrada.clone().text()).toBe(201);
+    const p = (await registrada.json()) as Permuta;
+    await parametro(chave, 'false');
+    const r = await decidir(p.id, 'autorizar');
+    expect([r.status, await erro(r)]).toEqual([409, frase]);
+    expect(await situacao(p.id)).toBe('aguardando_aprovacao');
+    expect(await donoDe(a1)).toBe(militar[um[0]]);
+  });
+});
+
+// 6.109 (item 49): o desfazer confere antes o que impede cada um de voltar, e a frase da recusa sai inteira
+describe('desfazer seguro (6.109)', () => {
+  const parametro = async (chave: string, valor: 'true' | 'false') => expect((await api.pedir('admin', 'POST', `${secao()}/parametros`, { chave, valor, vigencia: '2026-12' })).status).toBe(201);
+  const conferirDesfazer = async (id: string, quem: Quem = 'gestorGb') => api.pedir(quem, 'POST', `/api/permutas/${id}/desfazer/conferir`, {});
+  const autorizar = async (a: string, b: string) => {
+    const r = await registrar(a, b, { comoGestor: 'autorizar' });
+    expect(r.status, await r.clone().text()).toBe(201);
+    return (await r.json()) as Permuta;
+  };
+
+  it('a frase da recusa traz o motivo inteiro', async () => {
+    const a1 = await alocar('MOT', 'Pronto', 'a', '2027-02-01', motorista);
+    // o E não tem a CNH do motorista (gravado direto, como veio de antes do cadastro)
+    const a2 = await alocar('E', 'Pronto', 'a', '2027-02-02', motorista);
+    expect(await erro(await registrar(a1, a2))).toBe('Não dá para registrar: SD E não pode assumir o serviço: sem a CNH exigida.');
+  });
+
+  it('com o militar de antes ocupado no horário, o conferir diz a frase e o desfazer recusa; nada muda', async () => {
+    const a1 = await alocar('A', 'Pronto', 'a', '2027-02-10');
+    const a2 = await alocar('B', 'Pronto', 'a', '2027-02-11');
+    const p = await autorizar(a1, a2);
+    await alocar('A', 'Bioma', 'a', '2027-02-10', null);
+    const frase = 'SD A não pode voltar ao serviço: choque de horário.';
+    expect(await (await conferirDesfazer(p.id)).json()).toEqual({ pode: false, motivo: frase });
+    const r = await decidir(p.id, 'desfazer');
+    expect([r.status, await erro(r)]).toEqual([409, frase]);
+    expect([await donoDe(a1), await donoDe(a2)]).toEqual([militar.B, militar.A]);
+    expect((await api.banco.query<{ situacao: string }>('select situacao from permuta where id = $1', [p.id])).rows[0]!.situacao).toBe('autorizada');
+  });
+
+  it('sem problema, o conferir deixa e não grava; o desfazer devolve cada um à função de antes', async () => {
+    await parametro('PERMUTA_FUNCOES_DIFERENTES', 'true');
+    const a1 = await alocar('D', 'Pronto', 'a', '2027-02-14', combatente);
+    const a2 = await alocar('MOT', 'Pronto', 'a', '2027-02-15', motorista);
+    const p = await autorizar(a1, a2);
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
+    const r = await conferirDesfazer(p.id);
+    expect([r.status, await r.json()]).toEqual([200, { pode: true, motivo: null }]);
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
+    expect((await decidir(p.id, 'desfazer')).status).toBe(200);
+    expect(await posicao(a1)).toEqual({ militar_id: militar.D, guarnicao_id: abt, funcao_id: combatente });
+    expect(await posicao(a2)).toEqual({ militar_id: militar.MOT, guarnicao_id: abt, funcao_id: motorista });
+  });
+
+  // Review Focus 1
+  it('com a vaga de antes ocupada por um terceiro, o desfazer recusa e nada muda', async () => {
+    await parametro('PERMUTA_FUNCOES_DIFERENTES', 'true');
+    const a1 = await alocar('D', 'Pronto', 'a', '2027-02-18', combatente);
+    const a2 = await alocar('MOT', 'Pronto', 'a', '2027-02-19', motorista);
+    const p = await autorizar(a1, a2);
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    militar.MOT2 = await inserir(api.banco, 'militar', { matricula: '100899-9', posto_grad_id: sd, nome_guerra: 'MOT2', motorista: true, cnh: ['D'] });
+    await inserir(api.banco, 'rastreio', { militar_id: militar.MOT2, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2026-10-01' });
+    await alocar('MOT2', 'Pronto', 'a', '2027-02-19', motorista);
+    const frase = 'SD MOT não pode voltar ao serviço: a vaga dele foi ocupada.';
+    expect(await (await conferirDesfazer(p.id)).json()).toEqual({ pode: false, motivo: frase });
+    expect(await erro(await decidir(p.id, 'desfazer'))).toBe(frase);
+    expect(await posicao(a2)).toEqual({ militar_id: militar.D, guarnicao_id: null, funcao_id: null });
+    expect(await donoDe(a1)).toBe(militar.MOT);
+  });
+
+  it('quem mexeu nos serviços depois: o conferir diz; só o gestor confere', async () => {
+    const a1 = await alocar('F', 'Pronto', 'a', '2027-02-22');
+    const a2 = await alocar('G', 'Pronto', 'a', '2027-02-23');
+    const p = await autorizar(a1, a2);
+    expect((await conferirDesfazer(p.id, 'escalante')).status).toBe(403);
+    await api.banco.query('update alocacao set guarnicao_id = null, funcao_id = null where id = $1', [a1]);
+    expect(await (await conferirDesfazer(p.id)).json()).toEqual({ pode: false, motivo: 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.' });
   });
 });

@@ -26,7 +26,7 @@ export const consultaEnderecoDaUnidade = (id: string) => queryOptions({ queryKey
 export const gravarEnderecoDaUnidade = (id: string, d: EnderecoDaUnidade) => pedir<EnderecoDaUnidadeNaTela>('PUT', `/api/unidades/${id}/endereco`, d);
 export const tirarEnderecoDaUnidade = (id: string) => pedir<EnderecoDaUnidadeNaTela>('DELETE', `/api/unidades/${id}/endereco`);
 
-/** As competências da unidade (6.93): as próprias e as herdadas de cima, e se quem olha pode mudá-las. */
+/** As competências da unidade (6.93): as próprias e as das unidades de baixo, e se quem olha pode mudá-las. */
 export const consultaCompetencias = (unidadeId: string) =>
   queryOptions({ queryKey: ['estrutura', 'competencias', unidadeId], queryFn: () => pedir<ListaDeCompetencias>('GET', `/api/unidades/${unidadeId}/competencias`), staleTime: 0 });
 export const criarCompetencia = (unidadeId: string, d: NovaCompetencia) => pedir<CompetenciaDaUnidade>('POST', `/api/unidades/${unidadeId}/competencias`, d);

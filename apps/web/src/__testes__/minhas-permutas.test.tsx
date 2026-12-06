@@ -1,11 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ItemDaPermuta, MeuServico, MinhaEscala, MinhaPermuta, OpcoesDoPedido } from 'contratos';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.86, Task 6: "Pedir permuta" e "Minhas permutas" na Minha escala. O militar comum (sem nível de acesso). Dados fictícios (D7).
+// hoje fixo no dia 1: os serviços dos testes (dias 1 a 9) não passaram
+fixarHoje('2026-11-01');
 const MES = mesAtual();
 const COMUM = { ...EU_EXEMPLO, papeis: [] };
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
@@ -27,7 +30,7 @@ const PEIXOTO: [string, string] = ['m-eu', 'SD PEIXOTO'];
 const RAMALHO: [string, string] = ['m-ramalho', '2º SGT RAMALHO'];
 const permuta = (id: string, numero: string, situacao: MinhaPermuta['situacao'], extra: Partial<MinhaPermuta> = {}): MinhaPermuta => ({
   id, numero, situacao, motivo: 'Compromisso de família no dia 3.', itens: [lado('x-1', PEIXOTO, RAMALHO, 3, '19:00', '07:00'), lado('x-2', RAMALHO, PEIXOTO, 1, '07:00', '19:00')], registradaPor: 'SD PEIXOTO', registradaEm: '2026-11-28T12:00:00Z',
-  decididaPor: null, decididaEm: null, motivoDaRecusa: null, avisos: [], euId: 'm-eu', pediu: { militarId: 'm-eu', nome: 'SD PEIXOTO' }, esperaVoce: false, ...extra,
+  decididaPor: null, decididaEm: null, motivoDaRecusa: null, numeroSei: null, avisos: [], euId: 'm-eu', pediu: { militarId: 'm-eu', nome: 'SD PEIXOTO' }, esperaVoce: false, ...extra,
 });
 const PEDIDO_PARA_MIM = permuta('p-1', '14/2026', 'aguardando_aceite', {
   euId: 'm-ramalho', pediu: { militarId: 'm-eu', nome: 'SD PEIXOTO' }, esperaVoce: true,
@@ -65,9 +68,10 @@ describe('Pedir permuta na Minha escala (6.86)', () => {
     const ultima = f.mock.calls.map(([e]) => String(e)).filter((u) => u.includes('/api/minhas-permutas/opcoes')).at(-1)!;
     expect(ultima).toContain('alocacaoId=s-3');
     expect(ultima).toContain('colegaId=m-ramalho');
-    // o aviso da conferência aparece ao escolher o serviço
+    // o aviso da conferência vem resumido ao escolher o serviço (6.109): o detalhe fica com o gestor
     await userEvent.click(lista.getAllByRole('button')[1]!);
-    expect(await d.findByText(/entra no turno sem função/)).toBeInTheDocument();
+    expect(await d.findByText('Há uma observação neste serviço; o gestor vai conferir.')).toBeInTheDocument();
+    expect(d.queryByText(/entra no turno sem função/)).toBeNull();
   });
 
   it('sem motivo, não envia; com o serviço e o motivo, envia o pedido e avisa', async () => {
@@ -126,25 +130,25 @@ describe('Minhas permutas na Minha escala (6.86)', () => {
     expect(espera.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
     expect(espera.getByRole('button', { name: 'Aceitar' })).toBeInTheDocument();
     expect(espera.getAllByRole('cell', { name: /3, 19h às 7h/ })).toHaveLength(2);
-    // as outras: situação e número, sem botões
+    // as outras: situação e número; quem pediu pode cancelar o que ainda não foi autorizado (6.109)
     const aprovacao = within(secao.getByRole('article', { name: 'Permuta 13/2026' }));
     expect(aprovacao.getByText('Com CB LIMA')).toBeInTheDocument();
     expect(aprovacao.getByText('Aguardando aprovação')).toBeInTheDocument();
     expect(aprovacao.getByText(/Nº 13\/2026\./)).toBeInTheDocument();
-    expect(aprovacao.queryByRole('button')).toBeNull();
+    expect(aprovacao.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancelar pedido']);
     expect(within(secao.getByRole('article', { name: 'Permuta 9/2026' })).getByText('Autorizada')).toBeInTheDocument();
-    expect(within(secao.getByRole('article', { name: 'Permuta 8/2026' })).getByText('Motivo da recusa: Falta gente nesse dia')).toBeInTheDocument();
+    expect(within(secao.getByRole('article', { name: 'Permuta 8/2026' })).getByText('Recusada pelo gestor: Falta gente nesse dia')).toBeInTheDocument();
     expect(within(secao.getByRole('article', { name: 'Permuta 7/2026' })).getByText('Recusada pelo colega.')).toBeInTheDocument();
     // a que espera por mim vem primeiro
     expect(secao.getAllByRole('article')[0]).toHaveAccessibleName('Permuta 14/2026');
   });
 
-  it('quem pediu vê "Esperando o colega", sem botões', async () => {
+  it('quem pediu vê "Esperando o colega", só com "Cancelar pedido"', async () => {
     entrar([servico('s-7', 7)], [permuta('p-6', '12/2026', 'aguardando_aceite')]);
     const a = within(await screen.findByRole('article', { name: 'Permuta 12/2026' }));
     expect(a.getByText('Com 2º SGT RAMALHO')).toBeInTheDocument();
     expect(a.getByText('Esperando o colega')).toBeInTheDocument();
-    expect(a.queryByRole('button')).toBeNull();
+    expect(a.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancelar pedido']);
   });
 
   it('aceitar avisa que o pedido foi ao gestor', async () => {
@@ -172,5 +176,45 @@ describe('Minhas permutas na Minha escala (6.86)', () => {
     entrar([servico('s-3', 3)], [], {});
     expect(await screen.findByRole('region', { name: 'Dia 3' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Minhas permutas' })).toBeNull();
+  });
+});
+
+// 6.109 (item 63)
+describe('a observação resumida para o militar (6.109)', () => {
+  it('o pedido que espera o aceite mostra só a frase, uma vez, no lugar dos avisos', async () => {
+    entrar([], [{ ...PEDIDO_PARA_MIM, avisos: ['SD PEIXOTO não marcou o voluntariado deste horário.', '2º SGT RAMALHO entra no turno sem função: Sem a CNH exigida.'] }]);
+    const a = within(await screen.findByRole('article', { name: 'Permuta 14/2026' }));
+    expect(a.getAllByText('Há uma observação neste serviço; o gestor vai conferir.')).toHaveLength(1);
+    expect(a.queryByText(/voluntariado|CNH/)).toBeNull();
+  });
+});
+
+// 6.109 (itens 60 e 61)
+describe('cancelar o pedido e o serviço passado (6.109)', () => {
+  it('quem pediu ganha "Cancelar pedido" enquanto não é autorizado; o colega e a autorizada não', async () => {
+    const f = entrar([], [permuta('p-1', '14/2026', 'aguardando_aceite'), permuta('p-2', '15/2026', 'autorizada'), permuta('p-3', '16/2026', 'aguardando_aprovacao', { pediu: { militarId: 'm-ramalho', nome: '2º SGT RAMALHO' } })], { 'POST /api/minhas-permutas/p-1/cancelar': { status: 200, corpo: permuta('p-1', '14/2026', 'cancelada') } });
+    const meu = within(await screen.findByRole('article', { name: 'Permuta 14/2026' }));
+    expect(within(screen.getByRole('article', { name: 'Permuta 15/2026' })).queryByRole('button', { name: 'Cancelar pedido' })).toBeNull();
+    expect(within(screen.getByRole('article', { name: 'Permuta 16/2026' })).queryByRole('button', { name: 'Cancelar pedido' })).toBeNull();
+    await userEvent.click(meu.getByRole('button', { name: 'Cancelar pedido' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/minhas-permutas/p-1/cancelar')).toBe(1));
+    expect(await screen.findByText('Pedido cancelado.')).toBeInTheDocument();
+  });
+
+  it('a cancelada diz quem cancelou, para cada lado', async () => {
+    entrar([], [permuta('p-1', '14/2026', 'cancelada'), permuta('p-2', '15/2026', 'cancelada', { euId: 'm-eu', pediu: { militarId: 'm-ramalho', nome: '2º SGT RAMALHO' } })]);
+    expect(within(await screen.findByRole('article', { name: 'Permuta 14/2026' })).getByText('Cancelada por você')).toBeInTheDocument();
+    const dele = within(screen.getByRole('article', { name: 'Permuta 15/2026' }));
+    expect(dele.getByText('Cancelada por quem pediu')).toBeInTheDocument();
+    expect(dele.getByText(/Você deixaria/)).toBeInTheDocument();
+  });
+
+  it('o serviço que já passou não oferece "Pedir permuta"', async () => {
+    vi.setSystemTime(new Date(`${MES}-05T15:00:00Z`));
+    entrar([servico('s-3', 3), servico('s-5', 5), servico('s-7', 7)]);
+    expect(await screen.findByRole('button', { name: /^Pedir permuta do serviço do dia 7/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Pedir permuta do serviço do dia 5/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Pedir permuta do serviço do dia 3/ })).toBeNull();
+    vi.setSystemTime(new Date(`${MES}-01T15:00:00Z`));
   });
 });

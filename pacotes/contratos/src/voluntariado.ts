@@ -24,7 +24,7 @@ export type MilitarDoVoluntariado = {
   /** nome da equipe do Pronto; null para o Adm ou sem equipe */
   equipe: string | null;
   jornada: 'pronto' | 'adm';
-  voluntarioJes: boolean;
+  voluntarioPjes: boolean;
   /** já houve lançamento no mês (mesmo com zero horas) */
   lancado: boolean;
   /** soma das faixas do mês, em horas, depois de unir as que se tocam */
@@ -59,8 +59,9 @@ export type MeuVoluntariado = VoluntariadoDoMilitar & {
   coletaAberta: boolean;
   podeMarcar: boolean;
   motivo: string | null;
-  voluntarioJes: boolean;
-  unidadeSigla: string;
+  voluntarioPjes: boolean;
+  /** A seção em que o militar fica no mês, pelo rótulo da 6.92 ("1ª SB / 2º GB"). */
+  lotacao: string;
 };
 
 /** Uma linha do registro das exceções (correção do voluntariado; alteração no passado da escala, na fase 7.3). `texto` é a frase pronta para a tela. */

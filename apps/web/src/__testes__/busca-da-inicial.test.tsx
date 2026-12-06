@@ -9,7 +9,7 @@ import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 const ROTA = 'GET /api/consulta/militares';
 const MSG_429 = 'Muitas buscas em pouco tempo. Espere um minuto e tente de novo.';
 const militar = (n: number): LinhaDaConsulta => ({
-  id: `m-${n}`, postoGrad: 'SD', nomeGuerra: `FALCÃO ${n}`, nomeCompleto: `Falcão Fictício ${n}`, matricula: `10000${n}-${n}`, lotacao: '1ª SB', quadro: null, lotacaoCaminho: n === 2 ? null : '2º GB / 1ª SB',
+  id: `m-${n}`, postoGrad: 'SD', nomeGuerra: `FALCÃO ${n}`, nomeCompleto: `Falcão Fictício ${n}`, matricula: `10000${n}-${n}`, quadro: null, lotacao: n === 2 ? null : '2º GB / 1ª SB',
 });
 const abrirBusca = async (rotas: Parameters<typeof simularApi>[0] = {}, eu: EuDaApi = EU_EXEMPLO) => {
   const fetchFalso = simularApi({ '/api/eu': { status: 200, corpo: eu }, ...rotas });
@@ -59,10 +59,10 @@ describe('a busca da tela inicial (6.102.1)', () => {
     expect(new URL(url, 'http://localhost').searchParams.get('texto')).toBe('falca');
   });
 
-  it('mostra até 5 militares e "Ver todos no Pecúlio Digital"', async () => {
+  it('mostra até 5 militares e "Ver todos no Pecúlio Geral"', async () => {
     const { caixa } = await abrirBusca(comMilitares(7));
     await userEvent.type(caixa, 'falca');
-    const todos = await screen.findByRole('option', { name: 'Ver todos no Pecúlio Digital' });
+    const todos = await screen.findByRole('option', { name: 'Ver todos no Pecúlio Geral' });
     expect(todos).toHaveAttribute('href', '/peculio/pesquisar?texto=falca');
     const opcoes = within(grupo('Militares')!).getAllByRole('option');
     expect(opcoes).toHaveLength(6);
@@ -78,7 +78,7 @@ describe('a busca da tela inicial (6.102.1)', () => {
     const { caixa } = await abrirBusca(comMilitares(0));
     await userEvent.type(caixa, 'zzz');
     expect(await screen.findByText('Nenhum militar com esse nome.')).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Ver todos no Pecúlio Digital' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Ver todos no Pecúlio Geral' })).toBeNull();
   });
 
   it('mostra a frase do 429', async () => {

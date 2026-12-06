@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_app/meu-voluntariado')({
   component: MeuVoluntariadoDaConta,
 });
 
-const AVISO_JES = 'Você não tem o atributo de voluntário JES: o que marcar vale para diárias. Para JES e PJES, fale com quem cuida do seu cadastro.';
+const AVISO_PJES = 'Você não tem o atributo de voluntário PJES: o que marcar vale para diárias. Para os serviços do tipo PJES, fale com quem cuida do seu cadastro.';
 
 /** O militar marca o próprio voluntariado: o mesmo calendário do escalante, sobre o mês da própria conta. Abre no primeiro mês com a coleta aberta. */
 function MeuVoluntariadoDaConta() {
@@ -57,11 +57,11 @@ function MeuVoluntariadoDaConta() {
             <CalendarioDoVoluntariado
               key={mes}
               proprio
-              militar={{ posto: eu.militar.postoGrad, nomeGuerra: eu.militar.nomeGuerra, equipe: null, jornada: 'pronto', voluntarioJes: dados.data.voluntarioJes }}
+              militar={{ posto: eu.militar.postoGrad, nomeGuerra: eu.militar.nomeGuerra, equipe: null, jornada: 'pronto', voluntarioPjes: dados.data.voluntarioPjes }}
               avisoDoCabecalho={
                 <>
-                  <span>{`${dados.data.unidadeSigla}.`}</span>
-                  {!dados.data.voluntarioJes && <span>{` ${AVISO_JES}`}</span>}
+                  <span>{`${dados.data.lotacao}.`}</span>
+                  {!dados.data.voluntarioPjes && <span>{` ${AVISO_PJES}`}</span>}
                 </>
               }
               mes={mes}

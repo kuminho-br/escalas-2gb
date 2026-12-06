@@ -10,14 +10,14 @@ export type LinhaDaConsulta = {
   nomeGuerra: string;
   nomeCompleto: string | null;
   matricula: string;
-  /** A sigla da unidade do período de hoje; null sem lotação hoje. */
+  /** A lotação de hoje, pelo rótulo da 6.92 ("1ª SB / 2º GB"; nunca a DivOp); null sem lotação hoje. A planilha tem outro rótulo (o caminho da importação e da exportação). */
   lotacao: string | null;
   /** A sigla do quadro do período de hoje; null sem quadro. */
   quadro: string | null;
-  /** A unidade de hoje pelo menor caminho que a identifica na corporação inteira ("2º GB / 1ª SB"; "CBMPE" na raiz), como na exportação; null sem lotação (6.62, 6.65). */
-  lotacaoCaminho: string | null;
   /** Só vem quando a busca é pedida com a unidade de trabalho: o militar já é dela (lotado nela ou numa de baixo), então não há o que trazer. */
   daUnidade?: boolean;
+  /** Só vem com a unidade de trabalho: o militar está, hoje, no alcance da competência Escalas dela, então já pode ser escalado lá sem ser trazido. */
+  noAlcance?: boolean;
 };
 
 /** No máximo 50 linhas; `haMais` diz que há mais (a pessoa refina a busca). */
@@ -36,12 +36,13 @@ export type FichaDeConsulta = LinhaDaConsulta & {
   /** A função do militar entra aqui, no bloco "Situação"; o abono de permanência nunca vem. */
   situacao?: { equipe: string | null; jornada: 'pronto' | 'adm'; situacaoDoMilitar: string; funcao: string | null; historico: PeriodoDaConsulta[] };
   afastamentos?: { tipo: string; inicio: string; fim: string; motivo?: string | null; boletim?: string | null }[];
-  dadosDaEscala?: { motorista: boolean; cnh: string[]; voluntarioJes: boolean };
+  dadosDaEscala?: { motorista: boolean; cnh: string[]; voluntarioPjes: boolean };
   comportamento?: { comportamento: string | null; boletim: string | null };
   podeAbrirFichaCompleta: boolean;
   /**
    * O botão do militar externo (6.33): só vem quando a ficha é pedida com a unidade de trabalho (`?unidade=`), quem pede é gestor nela ou acima e o militar não é
-   * da unidade (nem de uma de baixo). `vinculoId` nulo = pode trazer para a escala de `unidadeSigla`; com id = já está, e o gestor pode tirar.
+   * da unidade (nem de uma de baixo) nem do alcance de hoje da competência Escalas dela (6.103: esse já pode ser escalado lá). `vinculoId` nulo = pode trazer para a escala de `unidadeSigla`; com id =
+   * já está, e o gestor pode tirar.
    */
   externo?: { unidadeSigla: string; vinculoId: string | null };
 };
@@ -78,7 +79,7 @@ export const FiltrosDaBusca = z.object({
   jornada: Jornada.optional(),
   equipe: z.string().trim().min(1).max(40).optional(),
   situacaoIds: z.array(z.string().uuid()).max(50).optional(),
-  voluntarioJes: z.boolean().optional(),
+  voluntarioPjes: z.boolean().optional(),
   motorista: z.boolean().optional(),
   cnh: z.array(CategoriaCnh).max(5).optional(),
   funcaoIds: z.array(z.string().uuid()).max(100).optional(),

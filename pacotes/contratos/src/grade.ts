@@ -1,4 +1,6 @@
 // Grade geral: o mês de todo o efetivo da seção, agrupado em equipes (uma linha por militar, uma coluna por dia).
+import { z } from 'zod';
+import { Data, Id } from './comum.ts';
 import type { SaldosDoMes } from './escala-do-mes.ts';
 
 /** Um bloco de um dia: um serviço escalado, com a letra do turno. O expediente do Adm é o serviço "Expediente" lançado pela pré-escala e vem como qualquer outro (6.71). */
@@ -11,8 +13,8 @@ export type BlocoDaGrade = {
   fim: string;
   /** o serviço está numa permuta autorizada (6.85): a Grade põe as duas setas no canto do quadradinho */
   permuta?: { id: string; numero: string } | null;
-  /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote) */
-  deOutraUnidade?: { unidadeSigla: string };
+  /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote). `emRascunho` (6.111): a escala de lá não está publicada no mês */
+  deOutraUnidade?: { unidadeSigla: string; emRascunho: boolean };
 };
 
 /**
@@ -27,6 +29,12 @@ export type LinhaDaGrade = {
   nomeGuerra: string;
   matricula: string;
   jornada: 'pronto' | 'adm';
+  /** a marca de motorista do cadastro e as categorias da CNH dele (6.110, o resumo do dia); `cnh` é nulo para quem não é motorista */
+  motorista: boolean;
+  cnh: string[] | null;
+  /** a unidade em que a linha vale (6.111): a de baixo, na linha do militar dela (é nela que ele é escalado); nas outras, a própria unidade da Grade */
+  unidadeId: string;
+  unidadeSigla: string;
   /** só os dias do mês com bloco; os blocos de cada dia vêm em ordem de início */
   dias: Record<string, BlocoDaGrade[]>;
   /** os dias do mês com choque de horário */
@@ -45,15 +53,20 @@ export type LinhaDaGrade = {
   saldos?: SaldosDoMes;
   /** só nas linhas de fora da unidade (o alcance, "Externos" e a busca): os dias do mês em que ele não está lotado no alcance nem trazido para cá (6.96, 6.95); a célula abre, mas não aceita serviço novo */
   foraDoVinculo?: string[];
-  /** só nas linhas do grupo do alcance e de "Externos" (6.95): de onde ele é, "DA · ADM", "DA · Alfa" ou "DA · Sem equipe" (a lotação do dia 1 do mês ou a mais recente) */
+  /** só nas linhas do grupo do alcance e nas de externo (6.95, 6.121): de onde ele é, "DA · ADM", "DA · Alfa" ou "DA · Sem equipe" (a lotação do dia 1 do mês ou a mais recente) */
   origem?: string;
+  /** linha de militar externo (6.121): trazido ou escalado por uma unidade fora da lotação dele; no grupo "Externos" ou, agrupando por unidade com as subordinadas, no grupo de quem o trouxe */
+  externo?: true;
 };
 
 /**
- * `chave`: o id da equipe, 'sem-equipe', 'adm', 'alcance:{unidadeId}' (o efetivo recebido pela competência Escalas, "Efetivo da DA"), 'outras' ("Externos": de fora do alcance, escalados ou
- * trazidos para cá) ou 'busca' ("Achados pela busca": quem não está no mês).
+ * `chave`: o id da equipe, 'sem-equipe', 'adm', 'unidade:{id}' (com as unidades de baixo, agrupadas por unidade, 6.111), 'alcance:{unidadeId}' (o efetivo recebido pela competência Escalas,
+ * "Efetivo da DA"), 'outras' ("Externos": de fora do alcance, escalados ou trazidos para cá) ou 'busca' ("Achados pela busca": quem não está no mês).
  */
 export type GrupoDaGrade = { chave: string; nome: string; linhas: LinhaDaGrade[] };
+
+/** Como a Grade agrupa com as unidades de baixo (6.111): um grupo por unidade, na ordem da árvore, ou os grupos de equipe juntando as unidades. */
+export type AgrupamentoDaGrade = 'unidade' | 'equipe';
 
 export type GradeDoMes = {
   mes: string;
@@ -76,8 +89,8 @@ export type ServicoNoDia = {
   acumulaCom: string[];
   /** o serviço está numa permuta autorizada (6.85); `deixou` é quem tinha o serviço e o deixou (o dono original, 6.85.1) */
   permuta?: { id: string; numero: string; deixou: { posto: string; nomeGuerra: string } } | null;
-  /** o serviço é de outra unidade (6.96): só para ler */
-  deOutraUnidade?: { unidadeSigla: string };
+  /** o serviço é de outra unidade (6.96): só para ler. `emRascunho` (6.111): a escala de lá não está publicada no mês */
+  deOutraUnidade?: { unidadeSigla: string; emRascunho: boolean };
 };
 
 /**
@@ -87,7 +100,8 @@ export type ServicoNoDia = {
  * todos os serviços da opção são fixos (Pronto, Saldo, Expediente, JES, reconhecidos pelo nome): é o que separa a aba Ordinário da Operações.
  */
 export type OpcaoDeServico = {
-  escalaId: string;
+  /** nulo: o serviço sem escala (6.106), com `semEscala` */
+  escalaId: string | null;
   escala: string;
   inicio: string;
   fim: string;
@@ -95,16 +109,25 @@ export type OpcaoDeServico = {
   guarnicao: string | null;
   funcaoId: string | null;
   funcao: string | null;
-  servicos: { servicoId: string; turnoId: string; nome: string; semVoluntariado: boolean }[];
+  /** `letra`: só no serviço sem escala (6.106), em que a opção é um turno ("Expediente A") */
+  servicos: { servicoId: string; turnoId: string; nome: string; letra?: 'A' | 'B' | 'C'; semVoluntariado: boolean }[];
   semVoluntariado: boolean;
   ordinario: boolean;
+  /** 6.106: o serviço marcado "Não usa escala nem guarnição": lança sem escala nem vaga */
+  semEscala?: boolean;
+  /** 6.121: a unidade em que a opção lança, quando não é a da linha: a da Grade de cima (a escala vem com a sigla dela) */
+  unidadeId?: string;
 };
+
+/** 6.106: lançar um serviço sem escala (a rota `POST /api/unidades/:u/alocacoes-sem-escala`). `mesmoAfastado`: o painel mostrou o aviso do afastamento. */
+export const NovaAlocacaoSemEscala = z.object({ militarId: Id, data: Data, turnoId: Id, mesmoAfastado: z.boolean().optional() });
+export type NovaAlocacaoSemEscala = z.infer<typeof NovaAlocacaoSemEscala>;
 
 /** O motivo de não lançar serviço novo num dia em que o militar não está nem lotado na unidade, nem no alcance dela, nem trazido para ela (6.95). */
 export const MSG_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';
 
 export type PainelDoDia = {
-  militar: { militarId: string; posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[]; voluntarioJes: boolean };
+  militar: { militarId: string; posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[]; voluntarioPjes: boolean };
   data: string;
   /** o rótulo da lotação do militar (6.92) quando ele não é desta unidade (um trazido de outra, 6.96); nulo para quem é daqui */
   unidadeDeOrigem?: string | null;

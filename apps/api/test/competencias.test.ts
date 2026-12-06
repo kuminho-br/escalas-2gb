@@ -1,5 +1,7 @@
 import type { CompetenciaDaUnidade, ListaDeCompetencias } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { competenciasDaUnidade } from '../src/cadastros/competencias.ts';
+import { hojeRecife } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
@@ -46,18 +48,25 @@ describe('as rotas das competências', () => {
     expect((await repetida.json()).erro).toBe('Esta unidade já tem uma competência de Instrução com o mesmo alcance nesse período.');
   });
 
-  it('a lista traz as próprias e as herdadas, todas somando (sem "vale a mais próxima")', async () => {
+  it('a lista traz as próprias e as das unidades de baixo, todas somando (sem "vale a mais próxima")', async () => {
     const r = await lista('admin', u.spt);
     expect(r.status).toBe(200);
     const itens = ((await r.json()) as ListaDeCompetencias).competencias;
     expect(itens.every((c) => c.propria)).toBe(true);
     expect(itens.map((c) => c.assunto).sort()).toEqual(['instrucao', 'instrucao', 'peculio']);
     expect(itens[0]).not.toHaveProperty('valeAqui');
-    // a de cima vem na lista da filha: a SPT dá uma competência a uma unidade de baixo dela
+    // a de baixo vem na lista da de cima: a DA mostra as da SPT; a filha da SPT não recebe nada dela
     const filha = await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPTF', nome: 'Filha da SPT', mae_id: u.spt, desde: '2020-01-01' });
     const daFilha = ((await (await lista('admin', filha)).json()) as ListaDeCompetencias).competencias;
-    expect(daFilha.filter((c: CompetenciaDaUnidade) => !c.propria)).toHaveLength(3);
-    expect(daFilha.find((c: CompetenciaDaUnidade) => !c.propria)).toMatchObject({ daUnidadeId: u.spt, daUnidadeSigla: 'SPT' });
+    expect(daFilha).toEqual([]);
+    const daDa = ((await (await lista('admin', u.da)).json()) as ListaDeCompetencias).competencias;
+    expect(daDa.filter((c: CompetenciaDaUnidade) => !c.propria)).toHaveLength(3);
+    expect(daDa.find((c: CompetenciaDaUnidade) => !c.propria)).toMatchObject({ daUnidadeId: u.spt, daUnidadeSigla: 'SPT' });
+    // a de baixo mais próxima vem antes
+    const neta = await inserir(api.banco, 'competencia', { unidade_id: filha, assunto: 'peculio', alcance_unidade_id: u.sb2, desde: '2026-01-01' });
+    const comNeta = ((await (await lista('admin', u.da)).json()) as ListaDeCompetencias).competencias;
+    expect(comNeta.map((c) => c.daUnidadeSigla)).toEqual(['SPT', 'SPT', 'SPT', 'SPTF']);
+    await api.banco.query('delete from competencia where id = $1', [neta]);
   });
 
   it('só quem edita a estrutura cria competência: o administrador e o gestor ACIMA da unidade', async () => {
@@ -108,5 +117,21 @@ describe('as rotas das competências', () => {
     expect((await api.pedir('escalante', 'DELETE', `/api/competencias/${criada.id}`)).status).toBe(403);
     expect((await api.pedir('gestorGb', 'DELETE', `/api/competencias/${criada.id}`)).status).toBe(204);
     expect((await api.pedir('admin', 'DELETE', `/api/competencias/${criada.id}`)).status).toBe(404);
+  });
+
+  it('a lista da DivOp traz a competência da 1ª SB (de baixo, não própria) e a lista da unidade abaixo da 1ª SB não traz', async () => {
+    const divOp = await idDe('DivOp');
+    const maeAntes = (await api.banco.query<{ mae_id: string }>('select mae_id from unidade where id = $1', [api.ids.secao])).rows[0]!.mae_id;
+    await api.banco.query('update unidade set mae_id = $2 where id = $1', [api.ids.secao, divOp]);
+    const abaixo = await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPA', nome: 'Unidade abaixo da 1ª SB de teste', mae_id: api.ids.secao, desde: '2020-01-01' });
+    const k = await inserir(api.banco, 'competencia', { unidade_id: api.ids.secao, assunto: 'escalas', alcance_unidade_id: u.da, desde: '2026-01-01' });
+    try {
+      const hoje = hojeRecife();
+      expect(await competenciasDaUnidade(api.banco, divOp, hoje)).toContainEqual(expect.objectContaining({ daUnidadeId: api.ids.secao, daUnidadeSigla: '1ª SB', propria: false, alcanceUnidadeId: u.da }));
+      expect((await competenciasDaUnidade(api.banco, abaixo, hoje)).some((c) => c.daUnidadeId === api.ids.secao)).toBe(false);
+    } finally {
+      await api.banco.query('delete from competencia where id = $1', [k]);
+      await api.banco.query('update unidade set mae_id = $2 where id = $1', [api.ids.secao, maeAntes]);
+    }
   });
 });

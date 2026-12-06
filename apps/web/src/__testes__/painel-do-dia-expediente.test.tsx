@@ -16,7 +16,7 @@ const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: `${MES}-${String(i + 
 const EXPEDIENTE = { id: 's-exp', nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' as const };
 const BLOCO: BlocoDaGrade = { alocacaoId: 'a-exp', servico: EXPEDIENTE, letra: 'A', inicio: '08:00', fim: '16:00' };
 const ADM: LinhaDaGrade = {
-  militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', jornada: 'adm', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
+  militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', jornada: 'adm', dias: { [DIA]: [BLOCO] }, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 };
 const GRADE: GradeDoMes = { mes: MES, dias: DIAS, grupos: [{ chave: 'adm', nome: 'ADM', linhas: [ADM] }] };
 const opcao = (o: Partial<OpcaoDeServico>): OpcaoDeServico => ({
@@ -28,7 +28,7 @@ const jes = { servicoId: 's-jes', turnoId: 't-jes', nome: 'JES', semVoluntariado
 const saldo = { servicoId: 's-saldo', turnoId: 't-saldo', nome: 'Saldo', semVoluntariado: false };
 const PAINEL: PainelDoDia = {
   semLancar: null,
-  militar: { militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', equipe: null, jornada: 'adm', cnh: [], voluntarioJes: true },
+  militar: { militarId: 'm-ADM', posto: 'SD', nomeGuerra: 'ADM', matricula: '100801-1', equipe: null, jornada: 'adm', cnh: [], voluntarioPjes: true },
   data: DIA,
   afastamento: null,
   disponibilidade: [],
@@ -120,5 +120,44 @@ describe('o defeito do JES que virava Saldo (6.71)', () => {
     await userEvent.selectOptions(within(p).getByLabelText('Serviço de 08h–20h'), 't-jes');
     await userEvent.click(within(p).getByRole('button', { name: /^Escalar/ }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-ADM', data: DIA, turnoId: 't-jes', guarnicaoId: null, funcaoId: null }));
+  });
+});
+
+// 6.106 (item 109): o serviço sem escala é opção do painel do dia, sem escala nem guarnição para escolher
+describe('o serviço sem escala no painel do dia (6.106)', () => {
+  const semEscala = (turnoId: string, nome: string) => opcao({ escalaId: null, escala: 'Sem escala', semEscala: true, inicio: '08:00', fim: '16:00', servicos: [{ servicoId: `s-${turnoId}`, turnoId, nome, letra: 'A', semVoluntariado: false }] });
+
+  it('o lançado aparece como "Sem escala"', async () => {
+    api(PAINEL);
+    abrir(ABERTA);
+    expect(within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' })).toHaveTextContent('Sem escala');
+  });
+
+  // a troca é das escalas: num serviço sem escala a janela abriria vazia
+  it('o serviço sem escala, o Expediente inclusive, não tem "Trocar"; "Remover" fica', async () => {
+    api(PAINEL);
+    abrir(ABERTA);
+    const servico = within(await painel()).getByRole('listitem', { name: 'Expediente A, 08h–16h' });
+    expect(within(servico).queryByRole('button', { name: 'Trocar' })).toBeNull();
+    expect(within(servico).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
+  });
+
+  it('oferece "Expediente A" sem pedir vaga, e escalar manda só o militar, o dia e o turno', async () => {
+    const POST = 'POST /api/unidades/u-1sb/alocacoes-sem-escala';
+    const f = api({ ...PAINEL, servicos: [], opcoes: [semEscala('t-exp', 'Expediente')] }, { [POST]: { status: 201, corpo: { alocacaoId: 'a-nova' } } });
+    abrir(ABERTA);
+    const p = await painel();
+    await userEvent.click(within(p).getByRole('button', { name: 'Adicionar serviço neste dia' }));
+    const linha = within(p).getByRole('listitem', { name: '08h–16h' });
+    expect(linha).toHaveTextContent('Expediente A');
+    expect(within(p).queryByLabelText('Vaga de 08h–16h')).toBeNull();
+    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-ADM', data: DIA, turnoId: 't-exp' }));
+  });
+
+  it('dois serviços sem escala no mesmo horário são duas linhas', () => {
+    render(<AdicionarServico opcoes={[semEscala('t-exp', 'Expediente'), semEscala('t-plantao', 'Plantão')]} salvando={false} aoEscolher={() => {}} />);
+    const linhas = screen.getAllByRole('listitem', { name: '08h–16h' });
+    expect(linhas.map((l) => l.querySelector('[data-nome-do-servico]')!.textContent)).toEqual(['Expediente A', 'Plantão A']);
   });
 });
