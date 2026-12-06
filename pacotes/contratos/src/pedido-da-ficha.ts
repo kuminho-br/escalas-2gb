@@ -87,6 +87,10 @@ export type CampoDoPedido = {
   motivo: string | null;
   /** O dia da decisão (aaaa-mm-dd, de Recife); null enquanto pendente. */
   decididoEm: string | null;
+  /** A pessoa que cuida do Pecúlio e está analisando o campo, e desde que dia (6.127): `por` é o posto sem " BM" e o nome de guerra ("2º SGT FULANO"). Só um sinal: não trava nem decide. Null sem ninguém analisando. */
+  emAnalise: { por: string; desde: string } | null;
+  /** O dia em que o militar deu "Ciente" no campo decidido (aaaa-mm-dd, de Recife); null enquanto não deu (e sempre null no campo pendente). */
+  cienteEm: string | null;
 };
 
 /** Um pedido: aguardando (ainda há campo pendente) ou concluído (todos decididos). As datas são dias de Recife (aaaa-mm-dd). */
@@ -98,7 +102,7 @@ export type PedidoDaFicha = {
   campos: CampoDoPedido[];
 };
 
-/** O que "Minha ficha" e a tela inicial sabem do pedido do próprio militar. `analisadoNaoVisto`: o último pedido foi concluído e ele ainda não abriu "Minha ficha" depois. */
+/** O que "Minha ficha" e a tela inicial sabem do pedido do próprio militar. `analisadoNaoVisto`: há campo decidido (aprovado ou recusado) em que ele ainda não deu "Ciente" (6.127). */
 export type MeuPedidoDaFicha = {
   secoesEditaveis: SecaoDoPedido[];
   aguardando: PedidoDaFicha | null;

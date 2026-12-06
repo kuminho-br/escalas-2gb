@@ -18,16 +18,20 @@ const DIA = (coluna: string) => `to_char(${coluna} at time zone 'America/Recife'
 type LinhaDoPedido = { id: string; militar_id: string; situacao: 'aguardando' | 'concluido'; pedido_em: string; concluido_em: string | null };
 type LinhaDoCampo = {
   id: string; pedido_id: string; secao: SecaoDoPedido; campo: string; valor_atual: Json; valor_pedido: Json; situacao: 'pendente' | 'aprovado' | 'recusado'; motivo: string | null; decidido_em: string | null;
+  analisando_nome: string | null; analisando_desde: string | null; ciente_em: string | null;
 };
 
 const COLUNAS_DO_PEDIDO = `p.id, p.militar_id, p.situacao, ${DIA('p.pedido_em')} as pedido_em, ${DIA('p.concluido_em')} as concluido_em`;
-const COLUNAS_DO_CAMPO = `pc.id, pc.pedido_id, pc.secao, pc.campo, pc.valor_atual, pc.valor_pedido, pc.situacao, pc.motivo, ${DIA('pc.decidido_em')} as decidido_em`;
+/** Quem analisa o campo (6.127): o posto sem " BM" e o nome de guerra de quem assumiu; sem conta (apagada) ou sem ninguém, vazio. */
+const COLUNAS_DO_CAMPO = `pc.id, pc.pedido_id, pc.secao, pc.campo, pc.valor_atual, pc.valor_pedido, pc.situacao, pc.motivo, ${DIA('pc.decidido_em')} as decidido_em,
+  regexp_replace(pa.sigla, ' BM$', '') || ' ' || ma.nome_guerra as analisando_nome, ${DIA('pc.analisando_desde')} as analisando_desde, ${DIA('pc.ciente_em')} as ciente_em`;
+const QUEM_ANALISA = `left join usuario ua on ua.id = pc.analisando_por left join militar ma on ma.id = ua.militar_id left join posto_grad pa on pa.id = ma.posto_grad_id`;
 
 /** Os pedidos dados, com os campos (o valor que a ficha tem AGORA ao lado do pedido: lido na hora, pode ser outro que o do dia do pedido). */
 async function comCampos(c: Consulta, linhas: LinhaDoPedido[]): Promise<PedidoDaFicha[]> {
   if (!linhas.length) return [];
   const { rows } = await c.query<LinhaDoCampo>(
-    `select ${COLUNAS_DO_CAMPO} from pedido_campo pc where pc.pedido_id = any($1::uuid[]) order by pc.campo`,
+    `select ${COLUNAS_DO_CAMPO} from pedido_campo pc ${QUEM_ANALISA} where pc.pedido_id = any($1::uuid[]) order by pc.campo`,
     [linhas.map((l) => l.id)],
   );
   const atuais = new Map<string, Record<string, Json>>();
@@ -42,6 +46,8 @@ async function comCampos(c: Consulta, linhas: LinhaDoPedido[]): Promise<PedidoDa
       .map((r): CampoDoPedido => ({
         id: r.id, secao: r.secao, campo: r.campo, pedido: r.valor_pedido, atual: atuais.get(l.militar_id)![r.campo] ?? null, noPedido: r.valor_atual,
         situacao: r.situacao, motivo: r.motivo, decididoEm: r.decidido_em,
+        emAnalise: r.analisando_nome && r.analisando_desde ? { por: r.analisando_nome, desde: r.analisando_desde } : null,
+        cienteEm: r.ciente_em,
       })),
   }));
 }
@@ -142,7 +148,7 @@ export async function pedirAtualizacao(tx: Consulta, militarId: string, campos: 
     await tx.query(
       `insert into pedido_campo (pedido_id, secao, campo, valor_atual, valor_pedido) values ($1, $2, $3, $4::jsonb, $5::jsonb)
          on conflict (pedido_id, campo) do update set valor_atual = excluded.valor_atual, valor_pedido = excluded.valor_pedido, secao = excluded.secao,
-           situacao = 'pendente', motivo = null, decidido_por = null, decidido_em = null`,
+           situacao = 'pendente', motivo = null, decidido_por = null, decidido_em = null, ciente_em = null`,
       [pedidoId, x.secao, x.campo, JSON.stringify(atual[x.campo] ?? null), JSON.stringify(x.valor)],
     );
     mudou++;
@@ -162,26 +168,38 @@ export async function pedirAtualizacao(tx: Consulta, militarId: string, campos: 
   return { pedido: pedido ? { id: pedido.id, situacao: pedido.situacao, pedidoEm: pedido.pedidoEm, concluidoEm: pedido.concluidoEm, campos: pedido.campos } : null, criado };
 }
 
-/** O que o militar vê: as seções que edita, o pedido que espera, o último concluído e se há resultado que ele ainda não viu. */
+/**
+ * O que o militar vê: as seções que edita, o pedido que espera, o último concluído e se há campo decidido em que ele ainda não deu "Ciente" (6.127: o aviso da tela inicial fica até o último "Ciente"
+ * e não some mais só por abrir a ficha). Só contam os pedidos que a ficha mostra (o que espera e o último concluído).
+ */
 export async function meuPedido(c: Consulta, militarId: string, hoje: string): Promise<MeuPedidoDaFicha> {
-  const { rows } = await c.query<LinhaDoPedido & { visto: boolean }>(
-    `select ${COLUNAS_DO_PEDIDO}, p.visto_em is not null as visto from pedido_de_atualizacao p
+  const { rows } = await c.query<LinhaDoPedido>(
+    `select ${COLUNAS_DO_PEDIDO} from pedido_de_atualizacao p
       where p.militar_id = $1 and (p.situacao = 'aguardando' or p.id = (select x.id from pedido_de_atualizacao x where x.militar_id = $1 and x.situacao = 'concluido' order by x.concluido_em desc, x.pedido_em desc limit 1))`,
     [militarId],
   );
   const pedidos = await comCampos(c, rows);
-  const ultimoLinha = rows.find((r) => r.situacao === 'concluido');
   return {
     secoesEditaveis: await secoesEditaveis(c, militarId, hoje),
     aguardando: pedidos.find((p) => p.situacao === 'aguardando') ?? null,
     ultimo: pedidos.find((p) => p.situacao === 'concluido') ?? null,
-    analisadoNaoVisto: Boolean(ultimoLinha && !ultimoLinha.visto),
+    analisadoNaoVisto: pedidos.some((p) => p.campos.some((k) => k.situacao !== 'pendente' && k.cienteEm === null)),
   };
 }
 
-/** O militar abriu "Minha ficha": o resultado dos pedidos concluídos passa a visto. */
-export async function marcarVisto(tx: Consulta, militarId: string): Promise<void> {
-  await tx.query("update pedido_de_atualizacao set visto_em = now() where militar_id = $1 and situacao = 'concluido' and visto_em is null", [militarId]);
+/** A pessoa que cuida do Pecúlio assumiu a análise do campo `campoId` (que ainda espera): troca quem analisa, se outra pessoa já tinha assumido. Na transação de quem chama, com o campo travado. */
+export async function assumirAnalise(tx: Consulta, campoId: string, usuarioId: string): Promise<void> {
+  await tx.query('update pedido_campo set analisando_por = $2, analisando_desde = now() where id = $1', [campoId, usuarioId]);
+}
+
+/** Largar a análise: só tira o "em análise" se ele é de quem larga (se outra pessoa assumiu depois, a análise continua dela). Na transação de quem chama, com o campo travado. */
+export async function largarAnalise(tx: Consulta, campoId: string, usuarioId: string): Promise<void> {
+  await tx.query('update pedido_campo set analisando_por = null, analisando_desde = null where id = $1 and analisando_por = $2', [campoId, usuarioId]);
+}
+
+/** O "Ciente" do militar no campo decidido: guarda o dia (o primeiro ciente vale; o seguinte não muda nada). Na transação de quem chama. */
+export async function darCiente(tx: Consulta, campoId: string): Promise<void> {
+  await tx.query('update pedido_campo set ciente_em = coalesce(ciente_em, now()) where id = $1', [campoId]);
 }
 
 /** Quem pode decidir os campos do militar: quem cuida do Pecúlio da lotação atual dele (o poder ou a competência, também de cima); sem lotação, só o administrador. */
@@ -190,9 +208,18 @@ export async function podeDecidirDe(c: Consulta, usuarioId: string, militarId: s
   return unidade ? podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: unidade }, hoje) : ehAdministrador(c, usuarioId, hoje);
 }
 
+type LinhaDoPedidoDeUm = LinhaDoPedido & { posto: string; nome_guerra: string; matricula: string; unidade_id: string | null };
+
+/** Os pedidos com quem pediu (posto, nome de guerra, matrícula e a lotação pelo rótulo da 6.92). */
+async function comMilitar(c: Consulta, linhas: LinhaDoPedidoDeUm[], hoje: string): Promise<PedidoNaFila[]> {
+  const pedidos = await comCampos(c, linhas);
+  const rotulos = await rotuloDaLotacao(c, linhas.map((r) => r.unidade_id), hoje);
+  return linhas.map((r, i) => ({ ...pedidos[i]!, militar: { id: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, lotacao: (r.unidade_id && rotulos.get(r.unidade_id)) || null } }));
+}
+
 /** A fila de uma unidade: os pedidos aguardando dos militares lotados nela ou abaixo, que a pessoa cuida do Pecúlio, do mais antigo para o mais novo. */
 export async function filaDaUnidade(c: Consulta, usuarioId: string, unidadeId: string, hoje: string): Promise<PedidoNaFila[]> {
-  const { rows } = await c.query<LinhaDoPedido & { posto: string; nome_guerra: string; matricula: string; unidade_id: string }>(
+  const { rows } = await c.query<LinhaDoPedidoDeUm>(
     `select ${COLUNAS_DO_PEDIDO}, po.sigla as posto, m.nome_guerra, m.matricula, un.id as unidade_id
        from pedido_de_atualizacao p
        join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
@@ -205,9 +232,19 @@ export async function filaDaUnidade(c: Consulta, usuarioId: string, unidadeId: s
   );
   // só os militares que a pessoa cuida (uma pergunta por unidade de lotação, não por pedido)
   const podePorUnidade = new Map<string, boolean>();
-  for (const u of new Set(rows.map((r) => r.unidade_id))) podePorUnidade.set(u, await podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: u }, hoje));
-  const visiveis = rows.filter((r) => podePorUnidade.get(r.unidade_id));
-  const pedidos = await comCampos(c, visiveis);
-  const rotulos = await rotuloDaLotacao(c, visiveis.map((r) => r.unidade_id), hoje);
-  return visiveis.map((r, i) => ({ ...pedidos[i]!, militar: { id: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, matricula: r.matricula, lotacao: rotulos.get(r.unidade_id) ?? null } }));
+  for (const u of new Set(rows.map((r) => r.unidade_id!))) podePorUnidade.set(u, await podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: u }, hoje));
+  return comMilitar(c, rows.filter((r) => podePorUnidade.get(r.unidade_id!)), hoje);
+}
+
+/** O pedido `id` na forma da fila (com quem pediu), para devolver depois de assumir ou largar uma análise; null se ele não existe. */
+export async function lerPedidoNaFila(c: Consulta, id: string, hoje: string): Promise<PedidoNaFila | null> {
+  const { rows } = await c.query<LinhaDoPedidoDeUm>(
+    `select ${COLUNAS_DO_PEDIDO}, po.sigla as posto, m.nome_guerra, m.matricula,
+            (select r.unidade_id from rastreio r where r.militar_id = m.id and r.desde <= $2::date and (r.ate is null or r.ate >= $2::date) order by r.desde desc limit 1) as unidade_id
+       from pedido_de_atualizacao p
+       join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
+      where p.id = $1`,
+    [id, hoje],
+  );
+  return (await comMilitar(c, rows, hoje))[0] ?? null;
 }
