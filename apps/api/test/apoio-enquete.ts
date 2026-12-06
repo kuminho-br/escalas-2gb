@@ -43,9 +43,9 @@ export async function militarSemConta(api: ApiDeTeste, c: CenarioDaEnquete, nome
   return id;
 }
 
-export async function novaEnqueteDeTeste(api: ApiDeTeste, c: CenarioDaEnquete, titulo: string, extra: { deTeste?: boolean; abre?: string; fecha?: string } = {}) {
+export async function novaEnqueteDeTeste(api: ApiDeTeste, c: CenarioDaEnquete, titulo: string, extra: { deTeste?: boolean; oficiaisVotam?: boolean; abre?: string; fecha?: string } = {}) {
   const id = await inserir(api.banco, 'enquete', {
-    titulo, unidade_id: c.ids.GB, abre_em: extra.abre ?? '2027-03-10T08:00:00-03:00', fecha_em: extra.fecha ?? '2027-03-17T18:00:00-03:00', de_teste: extra.deTeste ?? false, criada_por: api.usuarios.admin,
+    titulo, unidade_id: c.ids.GB, abre_em: extra.abre ?? '2027-03-10T08:00:00-03:00', fecha_em: extra.fecha ?? '2027-03-17T18:00:00-03:00', de_teste: extra.deTeste ?? false, oficiais_votam: extra.oficiaisVotam ?? false, criada_por: api.usuarios.admin,
   });
   const op = await inserir(api.banco, 'enquete_categoria', { enquete_id: id, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
   const adm = await inserir(api.banco, 'enquete_categoria', { enquete_id: id, nome: 'Destaque administrativo', ordem: 2, jornada: 'adm', arte: 'administrativo' });

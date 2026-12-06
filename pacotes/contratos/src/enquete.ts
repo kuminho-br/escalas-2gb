@@ -22,15 +22,21 @@ export const NovaEnquete = z
     unidadeId: Id,
     abreEm: Instante,
     fechaEm: Instante,
-    deTeste: z.boolean(),
+    /** Os oficiais (QOC e QOA) também votam; quem pode ser votado continua só o QBMG (6.123). */
+    oficiaisVotam: z.boolean(),
     categorias: z.array(CategoriaNova).length(2, 'A enquete tem duas categorias.'),
   })
   .strict()
   .refine(depois, DEPOIS);
 export type NovaEnquete = z.infer<typeof NovaEnquete>;
 
-export const MudarPrazo = z.object({ abreEm: Instante, fechaEm: Instante }).strict().refine(depois, DEPOIS);
-export type MudarPrazo = z.infer<typeof MudarPrazo>;
+/**
+ * A edição (6.123): o mesmo formato do cadastro. Sem voto, tudo muda; com algum voto, só o título e o prazo (a unidade, as categorias e `oficiaisVotam` têm de vir como estão, ou o servidor
+ * responde 409). A enquete terminada não se edita.
+ */
+export const EditarEnquete = NovaEnquete;
+export type EditarEnquete = NovaEnquete;
+export const MSG_SO_TITULO_E_PRAZO = 'Já há votos: só o título e o prazo mudam.';
 
 /** O voto: de uma vez, as escolhas das categorias que têm candidato. */
 export const NovoVoto = z.object({ votos: z.array(z.object({ categoriaId: Id, votadoId: Id }).strict()).min(1).max(2) }).strict();
@@ -81,5 +87,17 @@ export type Acompanhamento = {
   antes: { ultimaOrdem: number; participacao: Participacao; grupos: GrupoDaParticipacao[]; apuracao: ApuracaoDaCategoria[] } | null;
 };
 
-/** Uma enquete na lista do cadastro (administrador). */
-export type EnqueteNaLista = { id: string; titulo: string; unidadeSigla: string; abreEm: string; fechaEm: string; deTeste: boolean; votaram: number; total: number };
+/** Uma enquete na lista do cadastro (administrador). `unidadeId` e `categorias` abrem a edição já preenchida (6.123). */
+export type EnqueteNaLista = {
+  id: string;
+  titulo: string;
+  unidadeId: string;
+  unidadeSigla: string;
+  abreEm: string;
+  fechaEm: string;
+  deTeste: boolean;
+  oficiaisVotam: boolean;
+  categorias: CategoriaDaEnquete[];
+  votaram: number;
+  total: number;
+};
