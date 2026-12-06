@@ -3,7 +3,7 @@ import { MudarPrazo, NovaEnquete, type EnqueteNaLista } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
-import { atualizarEnquetes, consultaEnquetes, criarEnquete, mudarPrazo } from '@/api/enquete';
+import { atualizarEnquetes, consultaEnquetes, criarEnquete, excluirEnquete, mudarPrazo } from '@/api/enquete';
 import type { Eu } from '@/api/eu';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
@@ -32,7 +32,7 @@ const CATEGORIAS = [
   { rotulo: 'Nome da segunda categoria', padrao: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo', ajuda: `Candidatos do ${NOME_JORNADA.adm}, com a imagem administrativa.` },
 ] as const;
 
-/** O cadastro das enquetes dos destaques (6.122): a lista, com "Mudar prazo" nas que não terminaram, e o formulário de uma nova. */
+/** O cadastro das enquetes dos destaques (6.122): a lista, com "Mudar prazo" nas que não terminaram e "Excluir" em todas (6.123), e o formulário de uma nova. */
 export function CadastroDeEnquete({ eu }: { eu: Eu }) {
   const lista = useQuery(consultaEnquetes);
   return (
@@ -52,8 +52,40 @@ export function CadastroDeEnquete({ eu }: { eu: Eu }) {
   );
 }
 
+/** A confirmação de excluir, na própria linha (6.123): diz quantos votos vão junto e que não dá para desfazer. */
+function ConfirmarExclusao({ enquete: e, aoCancelar }: { enquete: EnqueteNaLista; aoCancelar: () => void }) {
+  const queryClient = useQueryClient();
+  const [erro, setErro] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  async function excluir() {
+    setErro(null);
+    setExcluindo(true);
+    try {
+      await excluirEnquete(e.id);
+      atualizarEnquetes(queryClient);
+    } catch (err) {
+      setErro(mensagemDe(err));
+      setExcluindo(false);
+    }
+  }
+  return (
+    <div role="group" aria-label={`Excluir ${e.titulo}`} className="grid gap-2 rounded-controle border border-alerta bg-alerta-fundo px-3 py-2">
+      <p className="font-medium">{`Excluir a enquete "${e.titulo}"?`}</p>
+      <p className="text-corpo">
+        {e.votaram > 0 ? `Os votos de ${e.votaram} ${e.votaram === 1 ? 'militar' : 'militares'} serão apagados.` : 'Ninguém votou ainda.'} Não dá para desfazer.
+      </p>
+      {erro && <p role="alert" className="text-corpo text-alerta">{erro}</p>}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="perigoso-cheio" disabled={excluindo} onClick={() => void excluir()}>Excluir</Button>
+        <Button type="button" size="sm" variant="secundario" disabled={excluindo} onClick={aoCancelar}>Cancelar</Button>
+      </div>
+    </div>
+  );
+}
+
 function Item({ enquete: e }: { enquete: EnqueteNaLista }) {
   const [mudando, setMudando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
   const terminada = new Date(e.fechaEm) <= new Date();
   return (
     <li className="grid gap-2 px-4 py-3">
@@ -63,13 +95,20 @@ function Item({ enquete: e }: { enquete: EnqueteNaLista }) {
             <b className="font-cond text-nome font-semibold">{e.titulo}</b>
             <span className="text-corpo text-apagado">{e.unidadeSigla}</span>
             {e.deTeste && <Etiqueta tipo="neutra">De teste</Etiqueta>}
+            {e.oficiaisVotam && <Etiqueta tipo="neutra">Oficiais votam</Etiqueta>}
           </p>
           <p className="text-apoio text-apagado">De {diaEHora(e.abreEm)}, a {diaEHora(e.fechaEm)}</p>
           <p className="text-apoio">{e.votaram} de {e.total} {e.votaram === 1 ? 'votou' : 'votaram'}{terminada ? '. Terminada.' : ''}</p>
         </div>
-        {!terminada && !mudando && <Button type="button" size="sm" variant="secundario" onClick={() => setMudando(true)}>Mudar prazo</Button>}
+        {!mudando && !excluindo && (
+          <div className="flex gap-2">
+            {!terminada && <Button type="button" size="sm" variant="secundario" onClick={() => setMudando(true)}>Mudar prazo</Button>}
+            <Button type="button" size="sm" variant="perigoso" onClick={() => setExcluindo(true)}>Excluir</Button>
+          </div>
+        )}
       </div>
       {mudando && <FormDoPrazo enquete={e} aoFechar={() => setMudando(false)} />}
+      {excluindo && <ConfirmarExclusao enquete={e} aoCancelar={() => setExcluindo(false)} />}
     </li>
   );
 }
@@ -126,7 +165,7 @@ function NovaEnqueteForm({ eu }: { eu: Eu }) {
   const [unidade, setUnidade] = useState('');
   const [abre, setAbre] = useState('');
   const [fecha, setFecha] = useState('');
-  const [deTeste, setDeTeste] = useState(false);
+  const [oficiaisVotam, setOficiaisVotam] = useState(false);
   const [nomes, setNomes] = useState<string[]>(CATEGORIAS.map((c) => c.padrao));
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
@@ -137,7 +176,7 @@ function NovaEnqueteForm({ eu }: { eu: Eu }) {
     ev.preventDefault();
     setErro(null);
     setFeito('');
-    const dados = { titulo, unidadeId: unidade, abreEm: doCampo(abre), fechaEm: doCampo(fecha), deTeste, categorias: CATEGORIAS.map((c, i) => ({ nome: nomes[i]!, jornada: c.jornada, arte: c.arte })) };
+    const dados = { titulo, unidadeId: unidade, abreEm: doCampo(abre), fechaEm: doCampo(fecha), oficiaisVotam, categorias: CATEGORIAS.map((c, i) => ({ nome: nomes[i]!, jornada: c.jornada, arte: c.arte })) };
     const conferido = NovaEnquete.safeParse(dados);
     if (!conferido.success) {
       const recusados = camposDoEsquema(conferido.error.issues);
@@ -154,7 +193,7 @@ function NovaEnqueteForm({ eu }: { eu: Eu }) {
       setFeito('Enquete criada.');
       setAbre('');
       setFecha('');
-      setDeTeste(false);
+      setOficiaisVotam(false);
     } catch (err) {
       setErro(mensagemDe(err));
       setCampos(camposDe(err));
@@ -172,7 +211,7 @@ function NovaEnqueteForm({ eu }: { eu: Eu }) {
         </Campo>
       </div>
       <div className="sm:col-span-2">
-        <Campo id="enq-unidade" rotulo="Unidade" ajuda="Votam os militares do QBMG lotados nela e nas de baixo; os oficiais dela acompanham." erro={campos.unidadeId}>
+        <Campo id="enq-unidade" rotulo="Unidade" ajuda="Votam os militares do QBMG lotados nela e nas de baixo (e os oficiais, se a opção abaixo estiver marcada); os oficiais dela acompanham." erro={campos.unidadeId}>
           <EscolherUnidade id="enq-unidade" rotulo="Unidade" unidades={eu.unidades} todas={todas.data} valor={unidade} aoEscolher={setUnidade} />
         </Campo>
       </div>
@@ -188,8 +227,8 @@ function NovaEnqueteForm({ eu }: { eu: Eu }) {
         </Campo>
       ))}
       <label className="flex min-h-(--altura-controle) items-center gap-2 text-corpo sm:col-span-2">
-        <Checkbox checked={deTeste} onChange={(ev) => setDeTeste(ev.target.checked)} />
-        Enquete de teste (só militares de teste)
+        <Checkbox checked={oficiaisVotam} onChange={(ev) => setOficiaisVotam(ev.target.checked)} />
+        Os oficiais (QOC e QOA) também votam
       </label>
       {erro && <p role="alert" className="text-corpo text-alerta sm:col-span-2">{erro}</p>}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

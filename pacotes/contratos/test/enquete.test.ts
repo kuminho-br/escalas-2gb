@@ -7,7 +7,7 @@ const nova = {
   unidadeId: ID,
   abreEm: '2027-03-10T08:00:00-03:00',
   fechaEm: '2027-03-17T18:00:00-03:00',
-  deTeste: false,
+  oficiaisVotam: false,
   categorias: [
     { nome: 'Destaque operacional', jornada: 'pronto', arte: 'operacional' },
     { nome: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo' },
@@ -23,6 +23,12 @@ describe('a enquete', () => {
     const r = NovaEnquete.safeParse({ ...nova, fechaEm: nova.abreEm });
     expect(r.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([['fechaEm', 'O encerramento precisa ser depois da abertura.']]);
     expect(MudarPrazo.safeParse({ abreEm: nova.fechaEm, fechaEm: nova.abreEm }).error?.issues[0]?.message).toBe('O encerramento precisa ser depois da abertura.');
+  });
+
+  it('6.123: `oficiaisVotam` é obrigatório e o campo antigo `deTeste` é recusado', () => {
+    expect(NovaEnquete.safeParse({ ...nova, oficiaisVotam: true }).success).toBe(true);
+    expect(NovaEnquete.safeParse({ ...nova, oficiaisVotam: undefined }).success).toBe(false);
+    expect(NovaEnquete.safeParse({ ...nova, deTeste: false }).success).toBe(false);
   });
 
   it('são sempre duas categorias', () => {

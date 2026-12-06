@@ -40,6 +40,8 @@ export function marcarVisto(enqueteId: string, ateOrdem: number): void {
 export const consultaEnquetes = queryOptions({ queryKey: ['enquetes'], queryFn: () => pedir<EnqueteNaLista[]>('GET', '/api/enquetes'), retry: false });
 export const criarEnquete = (corpo: NovaEnquete) => pedir<{ id: string }>('POST', '/api/enquetes', corpo);
 export const mudarPrazo = (id: string, corpo: MudarPrazo) => pedir<EnqueteNaLista>('PATCH', `/api/enquetes/${id}/prazo`, corpo);
+/** Exclui a enquete com tudo (só o administrador; 6.123): as categorias e os votos, inclusive os confirmados, vão junto. */
+export const excluirEnquete = (id: string) => pedir<null>('DELETE', `/api/enquetes/${id}`);
 
 /** Depois de criar ou de mudar o prazo: a lista e a carta da tela inicial voltam a buscar. */
 export function atualizarEnquetes(queryClient: QueryClient): void {

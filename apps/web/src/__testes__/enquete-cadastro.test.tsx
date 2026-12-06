@@ -14,7 +14,7 @@ const ADMIN = {
   unidades: [{ id: 'raiz', sigla: 'CBMPE', caminho: ['CBMPE'], nivel: 0, tipo: 'corporacao', maeId: null }, GB],
 };
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: ID_DO_GB, unidadeSigla: '2º GB' }], unidades: [GB] };
-const ABERTA: EnqueteNaLista = { id: 'e1', titulo: 'Destaques do 2º GB', unidadeSigla: '2º GB', abreEm: '2099-03-10T11:00:00.000Z', fechaEm: '2099-03-17T21:00:00.000Z', deTeste: true, votaram: 3, total: 40 };
+const ABERTA: EnqueteNaLista = { id: 'e1', titulo: 'Destaques do 2º GB', unidadeSigla: '2º GB', abreEm: '2099-03-10T11:00:00.000Z', fechaEm: '2099-03-17T21:00:00.000Z', deTeste: true, oficiaisVotam: false, votaram: 3, total: 40 };
 const TERMINADA: EnqueteNaLista = { ...ABERTA, id: 'e0', titulo: 'Anterior', abreEm: '2020-01-01T11:00:00.000Z', fechaEm: '2020-01-08T21:00:00.000Z', deTeste: false };
 
 const api = (eu: typeof EU_EXEMPLO, lista: EnqueteNaLista[] = [], extra: Parameters<typeof simularApi>[0] = {}) =>
@@ -24,6 +24,7 @@ const api = (eu: typeof EU_EXEMPLO, lista: EnqueteNaLista[] = [], extra: Paramet
     'GET /api/consulta/unidades': { status: 200, corpo: [] },
     'POST /api/enquetes': { status: 201, corpo: { id: 'e2' } },
     'PATCH /api/enquetes/e1/prazo': { status: 200, corpo: ABERTA },
+    'DELETE /api/enquetes/e1': { status: 204 },
     ...extra,
   });
 const campo = (rotulo: string | RegExp) => screen.getByLabelText(rotulo);
@@ -37,6 +38,72 @@ async function formulario() {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('excluir a enquete (6.123)', () => {
+  const item = async (indice = 0) => within(within(await screen.findByRole('list', { name: 'Enquetes cadastradas' })).getAllByRole('listitem')[indice]!);
+
+  it('toda linha tem "Excluir", ao lado de "Mudar prazo": também a da enquete terminada', async () => {
+    api(ADMIN, [ABERTA, TERMINADA]);
+    abrir('/destaques/enquetes');
+    expect((await item(0)).getByRole('button', { name: 'Excluir' })).toBeInTheDocument();
+    expect((await item(1)).getByRole('button', { name: 'Excluir' })).toBeInTheDocument();
+    expect((await item(1)).queryByRole('button', { name: 'Mudar prazo' })).toBeNull();
+  });
+
+  it('"Excluir" pede a confirmação na própria linha, com o número de votos e "Não dá para desfazer."; "Cancelar" fecha sem chamar a API', async () => {
+    const fetchFalso = api(ADMIN, [ABERTA]);
+    abrir('/destaques/enquetes');
+    const linha = await item();
+    await userEvent.click(linha.getByRole('button', { name: 'Excluir' }));
+    expect(linha.getByText('Excluir a enquete "Destaques do 2º GB"?')).toBeInTheDocument();
+    expect(linha.getByText(/Os votos de 3 militares serão apagados\./)).toBeInTheDocument();
+    expect(linha.getByText(/Não dá para desfazer\./)).toBeInTheDocument();
+    // a confirmação toma o lugar dos botões da linha
+    expect(linha.queryByRole('button', { name: 'Mudar prazo' })).toBeNull();
+    await userEvent.click(linha.getByRole('button', { name: 'Cancelar' }));
+    expect(linha.queryByText(/Não dá para desfazer/)).toBeNull();
+    expect(linha.getByRole('button', { name: 'Excluir' })).toBeInTheDocument();
+    expect(chamadasA(fetchFalso, 'DELETE /api/enquetes/e1')).toBe(0);
+  });
+
+  it('confirmar chama DELETE /api/enquetes/:id e a lista é lida de novo (a enquete some)', async () => {
+    const fetchFalso = api(ADMIN, [ABERTA]);
+    const padrao = fetchFalso.getMockImplementation()!;
+    let excluiu = false;
+    fetchFalso.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if ((init?.method ?? 'GET') === 'DELETE') excluiu = true;
+      if (excluiu && (init?.method ?? 'GET') === 'GET' && new URL(url, 'http://localhost').pathname === '/api/enquetes') return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return padrao(entrada, init);
+    });
+    abrir('/destaques/enquetes');
+    const linha = await item();
+    await userEvent.click(linha.getByRole('button', { name: 'Excluir' }));
+    await userEvent.click(linha.getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(chamadasA(fetchFalso, 'DELETE /api/enquetes/e1')).toBe(1));
+    expect(await screen.findByText('Nenhuma enquete cadastrada.')).toBeInTheDocument();
+  });
+
+  it('o voto único diz "militar" no singular, e sem voto a frase é "Ninguém votou ainda."', async () => {
+    api(ADMIN, [{ ...ABERTA, votaram: 1 }, { ...TERMINADA, votaram: 0 }]);
+    abrir('/destaques/enquetes');
+    await userEvent.click((await item(0)).getByRole('button', { name: 'Excluir' }));
+    expect((await item(0)).getByText(/Os votos de 1 militar serão apagados\./)).toBeInTheDocument();
+    await userEvent.click((await item(1)).getByRole('button', { name: 'Excluir' }));
+    expect((await item(1)).getByText(/Ninguém votou ainda\./)).toBeInTheDocument();
+    expect((await item(1)).getByText(/Não dá para desfazer\./)).toBeInTheDocument();
+  });
+
+  it('o erro do servidor aparece na confirmação, que continua aberta', async () => {
+    api(ADMIN, [ABERTA], { 'DELETE /api/enquetes/e1': { status: 403, corpo: { erro: 'Só o administrador cadastra enquetes.' } } });
+    abrir('/destaques/enquetes');
+    const linha = await item();
+    await userEvent.click(linha.getByRole('button', { name: 'Excluir' }));
+    await userEvent.click(linha.getByRole('button', { name: 'Excluir' }));
+    expect(await linha.findByRole('alert')).toHaveTextContent('Só o administrador cadastra enquetes.');
+    expect(linha.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});
 
 describe('o cadastro da enquete', () => {
   it('só o administrador vê o item e a tela', async () => {
@@ -93,7 +160,7 @@ describe('o cadastro da enquete', () => {
       unidadeId: ID_DO_GB,
       abreEm: '2027-03-10T08:00:00-03:00',
       fechaEm: '2027-03-17T18:00:00-03:00',
-      deTeste: false,
+      oficiaisVotam: false,
       categorias: [
         { nome: 'Destaque operacional', jornada: 'pronto', arte: 'operacional' },
         { nome: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo' },
@@ -101,14 +168,18 @@ describe('o cadastro da enquete', () => {
     });
   });
 
-  it('a enquete de teste vai marcada', async () => {
+  it('o formulário não oferece mais "Enquete de teste"; tem "Os oficiais (QOC e QOA) também votam", desmarcada, e o envio leva a escolha (6.123)', async () => {
     const fetchFalso = api(ADMIN);
     abrir('/destaques/enquetes');
     const f = await formulario();
-    await userEvent.click(within(f).getByRole('checkbox', { name: 'Enquete de teste (só militares de teste)' }));
+    expect(within(f).queryByRole('checkbox', { name: /Enquete de teste/ })).toBeNull();
+    const caixa = within(f).getByRole('checkbox', { name: 'Os oficiais (QOC e QOA) também votam' });
+    expect(caixa).not.toBeChecked();
+    await userEvent.click(caixa);
     await userEvent.click(within(f).getByRole('button', { name: 'Criar a enquete' }));
     await screen.findByText('Enquete criada.');
-    expect(corpoEnviado(fetchFalso, 'POST /api/enquetes')).toMatchObject({ deTeste: true });
+    expect(corpoEnviado(fetchFalso, 'POST /api/enquetes')).toMatchObject({ oficiaisVotam: true });
+    expect(corpoEnviado(fetchFalso, 'POST /api/enquetes')).not.toHaveProperty('deTeste');
   });
 
   it('mostra o erro do encerramento antes da abertura no campo', async () => {
@@ -141,6 +212,14 @@ describe('o cadastro da enquete', () => {
     await userEvent.click(within(prazo).getByRole('button', { name: 'Salvar prazo' }));
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Prazo de Destaques do 2º GB' })).toBeNull());
     expect(corpoEnviado(fetchFalso, 'PATCH /api/enquetes/e1/prazo')).toEqual({ abreEm: '2099-03-10T08:00:00-03:00', fechaEm: '2099-03-20T18:30:00-03:00' });
+  });
+
+  it('a enquete com a opção ligada leva a etiqueta "Oficiais votam"; a outra, não (6.123)', async () => {
+    api(ADMIN, [{ ...ABERTA, oficiaisVotam: true }, TERMINADA]);
+    abrir('/destaques/enquetes');
+    const itens = within(await screen.findByRole('list', { name: 'Enquetes cadastradas' })).getAllByRole('listitem');
+    expect(itens[0]).toHaveTextContent('Oficiais votam');
+    expect(itens[1]).not.toHaveTextContent('Oficiais votam');
   });
 
   it('os títulos da aba', () => {
