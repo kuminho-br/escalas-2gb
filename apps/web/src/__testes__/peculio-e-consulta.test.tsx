@@ -42,11 +42,11 @@ describe('o Pecúlio e a Consulta de militares (6.26)', () => {
     }
   });
 
-  it('quem tem nível de acesso vê as três telas no mesmo trilho, e o endereço antigo da consulta continua valendo', async () => {
+  it('quem tem nível de acesso vê as quatro telas no mesmo trilho, e o endereço antigo da consulta continua valendo', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/consulta': { status: 200, corpo: [] } });
     abrir('/consulta');
     const menu = await trilho();
-    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários']);
+    expect(menu.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários', 'Atualizações pedidas']);
     await waitFor(() => expect(menu.getByRole('link', { name: 'Pecúlio Geral' })).toHaveAttribute('aria-current', 'page'));
   });
 });

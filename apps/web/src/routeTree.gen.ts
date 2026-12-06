@@ -55,6 +55,7 @@ import { Route as AppLaboratorioRetornosRouteImport } from './routes/_app/labora
 import { Route as AppMilitaresIndexRouteImport } from './routes/_app/militares/index'
 import { Route as AppMilitaresIdRouteImport } from './routes/_app/militares/$id'
 import { Route as AppPeculioAniversariosRouteImport } from './routes/_app/peculio_.aniversarios'
+import { Route as AppPeculioAtualizacoesRouteImport } from './routes/_app/peculio_.atualizacoes'
 import { Route as AppPeculioPesquisarRouteImport } from './routes/_app/peculio_.pesquisar'
 import { Route as AppPublicacoesIndexRouteImport } from './routes/_app/publicacoes.index'
 import { Route as AppQuizIndexRouteImport } from './routes/_app/quiz/index'
@@ -301,6 +302,11 @@ const AppPeculioAniversariosRoute = AppPeculioAniversariosRouteImport.update({
   path: '/peculio/aniversarios',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPeculioAtualizacoesRoute = AppPeculioAtualizacoesRouteImport.update({
+  id: '/peculio_/atualizacoes',
+  path: '/peculio/atualizacoes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPeculioPesquisarRoute = AppPeculioPesquisarRouteImport.update({
   id: '/peculio_/pesquisar',
   path: '/peculio/pesquisar',
@@ -416,6 +422,7 @@ export interface FileRoutesByFullPath {
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
   '/peculio/aniversarios': typeof AppPeculioAniversariosRoute
+  '/peculio/atualizacoes': typeof AppPeculioAtualizacoesRoute
   '/peculio/pesquisar': typeof AppPeculioPesquisarRoute
   '/quiz/acervo': typeof AppQuizAcervoRoute
   '/quiz/deficiencias': typeof AppQuizDeficienciasRoute
@@ -473,6 +480,7 @@ export interface FileRoutesByTo {
   '/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/militares/$id': typeof AppMilitaresIdRoute
   '/peculio/aniversarios': typeof AppPeculioAniversariosRoute
+  '/peculio/atualizacoes': typeof AppPeculioAtualizacoesRoute
   '/peculio/pesquisar': typeof AppPeculioPesquisarRoute
   '/quiz/acervo': typeof AppQuizAcervoRoute
   '/quiz/deficiencias': typeof AppQuizDeficienciasRoute
@@ -535,6 +543,7 @@ export interface FileRoutesById {
   '/_app/laboratorio/retornos': typeof AppLaboratorioRetornosRoute
   '/_app/militares/$id': typeof AppMilitaresIdRoute
   '/_app/peculio_/aniversarios': typeof AppPeculioAniversariosRoute
+  '/_app/peculio_/atualizacoes': typeof AppPeculioAtualizacoesRoute
   '/_app/peculio_/pesquisar': typeof AppPeculioPesquisarRoute
   '/_app/quiz/acervo': typeof AppQuizAcervoRoute
   '/_app/quiz/deficiencias': typeof AppQuizDeficienciasRoute
@@ -598,6 +607,7 @@ export interface FileRouteTypes {
     | '/laboratorio/retornos'
     | '/militares/$id'
     | '/peculio/aniversarios'
+    | '/peculio/atualizacoes'
     | '/peculio/pesquisar'
     | '/quiz/acervo'
     | '/quiz/deficiencias'
@@ -655,6 +665,7 @@ export interface FileRouteTypes {
     | '/laboratorio/retornos'
     | '/militares/$id'
     | '/peculio/aniversarios'
+    | '/peculio/atualizacoes'
     | '/peculio/pesquisar'
     | '/quiz/acervo'
     | '/quiz/deficiencias'
@@ -716,6 +727,7 @@ export interface FileRouteTypes {
     | '/_app/laboratorio/retornos'
     | '/_app/militares/$id'
     | '/_app/peculio_/aniversarios'
+    | '/_app/peculio_/atualizacoes'
     | '/_app/peculio_/pesquisar'
     | '/_app/quiz/acervo'
     | '/_app/quiz/deficiencias'
@@ -1069,6 +1081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeculioAniversariosRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/peculio_/atualizacoes': {
+      id: '/_app/peculio_/atualizacoes'
+      path: '/peculio/atualizacoes'
+      fullPath: '/peculio/atualizacoes'
+      preLoaderRoute: typeof AppPeculioAtualizacoesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/peculio_/pesquisar': {
       id: '/_app/peculio_/pesquisar'
       path: '/peculio/pesquisar'
@@ -1261,6 +1280,7 @@ interface AppRouteChildren {
   AppInstrucoesRegistrarRoute: typeof AppInstrucoesRegistrarRoute
   AppLaboratorioRetornosRoute: typeof AppLaboratorioRetornosRoute
   AppPeculioAniversariosRoute: typeof AppPeculioAniversariosRoute
+  AppPeculioAtualizacoesRoute: typeof AppPeculioAtualizacoesRoute
   AppPeculioPesquisarRoute: typeof AppPeculioPesquisarRoute
   AppQuizAcervoRoute: typeof AppQuizAcervoRoute
   AppQuizDeficienciasRoute: typeof AppQuizDeficienciasRoute
@@ -1310,6 +1330,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppInstrucoesRegistrarRoute: AppInstrucoesRegistrarRoute,
   AppLaboratorioRetornosRoute: AppLaboratorioRetornosRoute,
   AppPeculioAniversariosRoute: AppPeculioAniversariosRoute,
+  AppPeculioAtualizacoesRoute: AppPeculioAtualizacoesRoute,
   AppPeculioPesquisarRoute: AppPeculioPesquisarRoute,
   AppQuizAcervoRoute: AppQuizAcervoRoute,
   AppQuizDeficienciasRoute: AppQuizDeficienciasRoute,

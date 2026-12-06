@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { MessageSquareText } from 'lucide-react';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { AcessosDaPessoa, CartaContada, MinhaEnquete } from 'contratos';
 import { consultaMinhaEnquete, estadoDaCarta, type EstadoDaCartaDaEnquete } from '@/api/enquete';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
 import { consultaAcessos } from '@/api/inicio';
+import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
 import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
@@ -61,6 +62,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   // a enquete dos destaques (6.122): só no real; sem resposta, sem carta
   const enquete = useQuery({ ...consultaMinhaEnquete, enabled: !emLaboratorio }).data ?? null;
   const estadoDaEnquete = emLaboratorio ? null : estadoDaCarta(enquete);
+  // o pedido de atualização da própria ficha (6.116): analisado e ainda não visto, um aviso até a pessoa abrir "Minha ficha"; sem resposta (conta sem militar, Laboratório), nada aparece
+  const fichaAnalisada = useQuery({ ...consultaMeuPedido, enabled: !emLaboratorio, retry: false }).data?.analisadoNaoVisto === true;
   const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos, estadoDaEnquete);
   // depois do voto, as cartas deslizam para o lugar novo e o brasão acende
   const mosaico = useRef<HTMLUListElement>(null);
@@ -99,6 +102,12 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       )}
       {aviso === 'outro-papel' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
+      )}
+      {fichaAnalisada && (
+        <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
+          Sua atualização da ficha foi analisada.{' '}
+          <Link to="/minha-ficha" className="font-medium underline underline-offset-2">Ver em Minha ficha</Link>
+        </p>
       )}
       {/* a sala do quiz aberta (6.118), só no Laboratório */}
       {emLaboratorio && <AvisoDeSalaAberta />}

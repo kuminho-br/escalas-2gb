@@ -105,6 +105,8 @@ export type MinhaFicha = {
   nascimento: Nascimento | null;
   /** Só os 11 dígitos; a tela põe a máscara. */
   cpf: string | null;
+  /** O RG funcional, como escrito (6.116: o militar pode pedir a atualização dele). */
+  rgFuncional: string | null;
   endereco: Endereco;
   comportamento: string | null;
   comportamentoBoletim: string | null;
