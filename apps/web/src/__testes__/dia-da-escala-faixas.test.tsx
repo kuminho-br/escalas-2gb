@@ -57,6 +57,12 @@ describe('os turnos separados por faixas (6.125, escolha 4C)', () => {
     expect(document.querySelector('[data-faixa]')!.getAttribute('class')).not.toMatch(ESTILO_DE_LINHA);
   });
 
+  // visto na conferência com o mockup: com três turnos lado a lado, o turno mais baixo esticava (a grade dos itens estica todos à altura do mais alto) e a faixa cinza do cabeçalho crescia junto
+  it('a faixa não estica com o turno vizinho mais alto: o conteúdo do turno começa no alto (content-start), como o `align-content:start` do mockup', () => {
+    render(<DiaDaEscalaVista dia={dia([faixa('00:00', '08:00', 'A', []), faixa('08:00', '16:00', 'B', [card('2'), card('3')]), faixa('16:00', '00:00', 'C', [card('4')])])} soVazias={false} />);
+    for (const c of cabecalhos()) expect(c.parentElement).toHaveClass('grid', 'content-start', 'gap-2');
+  });
+
   it('o espaço entre os turnos é o de antes (16 px): a grade do dia mantém o intervalo', () => {
     render(<DiaDaEscalaVista dia={dia([faixa('08:00', '20:00', 'A', [card('1')]), faixa('20:00', '08:00', 'B', [card('2')])])} soVazias={false} />);
     expect(document.querySelector('[data-faixas-do-dia]')).toHaveClass('gap-4');
