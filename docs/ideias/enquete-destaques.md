@@ -11,7 +11,7 @@ A tela de votar deve ser especial: moderna e cheia de game feel. O desenho é da
 ## Decisões do usuário (05/12/2026)
 
 1. **Alcance:** só o 2º GB.
-2. **Quem vota:** os militares do quadro **QBMG** lotados no 2º GB. Os oficiais (QOC e QOA) votam só se a enquete deixar (opção do cadastro, decisão de 06/12/2026): então o oficial vota como o QBMG e só acompanha depois de votar.
+2. **Quem vota:** os militares do quadro **QBMG** lotados no 2º GB. Os oficiais (QOC e QOA) votam só se a enquete deixar (opção do cadastro, decisão de 06/12/2026): então o oficial vota como o QBMG e só acompanha depois de votar. Vota e pode ser votado só quem está hoje numa situação que pode ser escalada: reserva, desativado, agregado e adido ficam de fora, mesmo com lotação (06/12/2026).
 3. **Quem pode ser votado:** os militares do QBMG lotados no 2º GB.
    - Destaque **operacional**: os da jornada **Pronto**.
    - Destaque **administrativo**: os da jornada **Adm**.
@@ -26,7 +26,7 @@ A tela de votar deve ser especial: moderna e cheia de game feel. O desenho é da
 8. **O que o QBMG vê:** só o próprio voto, depois de votar, com "Voto registrado". Não vê a apuração.
 9. **Obrigatório sem bloquear:** ninguém é impedido de usar o resto do sistema. Enquanto a pessoa não vota, o cartão do módulo na tela inicial fica **pegando fogo**, com uma animação de chamas, para chamar atenção e dizer que o voto é obrigatório.
 10. **Prazo:** a enquete tem abertura e encerramento. Depois do encerramento, o cartão some para o QBMG e fica para os oficiais, com o resultado.
-11. **Quem cria:** o administrador cadastra a enquete (título, as duas categorias, quem vota e o prazo). O modelo serve para outras votações, sem código novo a cada uma. O administrador também exclui a enquete, e a exclusão apaga tudo, inclusive os votos (06/12/2026). Não há mais "enquete de teste": o teste se faz com uma enquete de verdade, excluída depois.
+11. **Quem cria:** o administrador cadastra a enquete (título, as duas categorias, quem vota e o prazo). O modelo serve para outras votações, sem código novo a cada uma. Enquanto não há voto, o administrador edita tudo; depois do primeiro voto, só o título e o prazo. Ele também exclui a enquete, e a exclusão apaga tudo, inclusive os votos (06/12/2026). Não há mais "enquete de teste": o teste se faz com uma enquete de verdade, excluída depois.
 12. **No sistema real,** e não no Laboratório: a votação é de verdade.
 13. **Conta:** para votar, o militar precisa ter conta. Quem não tem aparece para os oficiais em "ainda não votaram", com a marca "sem conta" ou "conta não ativada", para a cobrança ser feita fora do sistema.
 
