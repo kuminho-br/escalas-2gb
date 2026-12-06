@@ -29,3 +29,12 @@ export const prazo = (iso: string) => {
   const p = partes(iso);
   return `${p.dia}/${p.mes}, às ${p.hora}h${p.minuto === '00' ? '' : p.minuto}`;
 };
+
+/** O instante como o campo de data e hora o escreve: "2027-03-10T08:00". */
+export const paraOCampo = (iso: string) => {
+  const p = partes(iso);
+  return `${p.ano}-${p.mes}-${p.dia}T${p.hora}:${p.minuto}`;
+};
+
+/** O campo de data e hora, lido como horário de Recife (sem horário de verão). Vazio continua vazio. */
+export const doCampo = (valor: string) => (valor ? `${valor}:00-03:00` : '');

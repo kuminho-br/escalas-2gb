@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CandidatosDaEnquete, MinhaEnquete } from 'contratos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -161,7 +161,7 @@ describe('a votação em duas missões', () => {
       await screen.findByRole('button', { name: 'Começar a votação' });
       expect(lado('Destaque operacional').querySelector<HTMLElement>('.foto')!.style.backgroundImage).toContain(`/enquete/enquete-operacional-${sufixo}.jpg`);
       expect(lado('Destaque administrativo').querySelector<HTMLElement>('.foto')!.style.backgroundImage).toContain(`/enquete/enquete-administrativo-${sufixo}.jpg`);
-      document.body.innerHTML = '';
+      cleanup();
     }
   });
 
@@ -277,7 +277,7 @@ describe('a votação em duas missões', () => {
     abrir('/destaques');
     expect(await screen.findByText('A votação terminou em 17/03.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).toBeNull();
-    document.body.innerHTML = '';
+    cleanup();
     simularApi(rotas({}, null));
     abrir('/destaques');
     expect(await screen.findByText('Não há votação aberta para você.')).toBeInTheDocument();

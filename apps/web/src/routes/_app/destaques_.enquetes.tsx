@@ -1,0 +1,29 @@
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { ehAdministrador } from '@/api/eu';
+import { CadastroDeEnquete } from '@/componentes/enquete/CadastroDeEnquete';
+import { Moldura } from '@/componentes/Moldura';
+import { PainelComMenu } from '@/componentes/PainelComMenu';
+import { TabsContent } from '@/componentes/ui/tabs';
+import { ABAS_GERAIS, secoesDasConfiguracoes } from '@/lib/configuracoes';
+
+/** O cadastro das enquetes (6.122): uma seção das configurações gerais, só do administrador, com o endereço próprio. */
+export const Route = createFileRoute('/_app/destaques_/enquetes')({
+  beforeLoad: ({ context }) => {
+    if (!ehAdministrador(context.eu)) throw redirect({ to: '/', search: { aviso: 'outro-papel' } });
+  },
+  component: Enquetes,
+});
+
+function Enquetes() {
+  const { eu } = Route.useRouteContext();
+  const navigate = useNavigate();
+  return (
+    <Moldura titulo="Configurações">
+      <PainelComMenu secoes={secoesDasConfiguracoes(eu)} valor="enquetes" rotulo="Seção das configurações" aoEscolher={(v) => { if (v !== 'enquetes') void navigate({ to: '/configuracoes', search: { aba: ABAS_GERAIS.find((a) => a === v) } }); }}>
+        <TabsContent value="enquetes">
+          <CadastroDeEnquete eu={eu} />
+        </TabsContent>
+      </PainelComMenu>
+    </Moldura>
+  );
+}

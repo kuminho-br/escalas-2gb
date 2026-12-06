@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import type { MinhaEnquete } from 'contratos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,7 +93,7 @@ describe('a carta da enquete na tela inicial', () => {
       await abrirInicial(minha);
       await waitFor(() => expect(nomes()).not.toContain('Destaques do 2º GB'));
       expect(tamanho(itens()[0]!)).toBe('grande');
-      document.body.innerHTML = '';
+      cleanup();
     }
   });
 
