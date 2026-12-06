@@ -1,0 +1,113 @@
+// O pedido de atualização da própria ficha (6.116): o militar edita, em "Minha ficha", as seções que a unidade liberou e envia "Pedir atualização"; quem cuida do Pecúlio aprova ou recusa campo a
+// campo na tela "Atualizações pedidas". O campo aprovado vale na hora. A matrícula, a lotação, a situação e o voluntariado PJES nunca entram no pedido.
+import { z } from 'zod';
+
+/** As seções da ficha que podem ser liberadas para o militar pedir. */
+export const SECOES_DO_PEDIDO = ['identificacao', 'contato', 'dados_pessoais', 'habilitacoes'] as const;
+export const SecaoDoPedido = z.enum(SECOES_DO_PEDIDO);
+export type SecaoDoPedido = z.infer<typeof SecaoDoPedido>;
+export const NOME_DA_SECAO: Record<SecaoDoPedido, string> = {
+  identificacao: 'Identificação',
+  contato: 'Contato',
+  dados_pessoais: 'Dados pessoais',
+  habilitacoes: 'Habilitações',
+};
+/** As seções que vêm liberadas quando nenhuma unidade (nem a de cima) configurou. */
+export const SECOES_LIBERADAS_POR_PADRAO: readonly SecaoDoPedido[] = SECOES_DO_PEDIDO;
+
+/**
+ * Os campos de cada seção: os que o militar pode pedir (nome completo, nome de guerra e sexo; telefone e e-mails; nascimento, CPF, RG funcional e o endereço inteiro; motorista e CNH). O posto, a
+ * antiguidade, a função e o abono de permanência são do Pecúlio (vêm de boletim), e o comportamento também: não entram.
+ */
+export const CAMPOS_DA_SECAO: Record<SecaoDoPedido, readonly string[]> = {
+  identificacao: ['nomeCompleto', 'nomeGuerra', 'sexo'],
+  contato: ['telefone', 'email', 'emailPessoal'],
+  dados_pessoais: ['nascimento', 'cpf', 'rgFuncional', 'endereco'],
+  habilitacoes: ['motorista', 'cnh'],
+};
+/** O nome de cada campo nas telas. */
+export const NOME_DO_CAMPO: Record<string, string> = {
+  nomeCompleto: 'Nome completo',
+  nomeGuerra: 'Nome de guerra',
+  sexo: 'Sexo',
+  telefone: 'Telefone',
+  email: 'E-mail institucional',
+  emailPessoal: 'E-mail pessoal',
+  nascimento: 'Nascimento',
+  cpf: 'CPF',
+  rgFuncional: 'RG funcional',
+  endereco: 'Endereço',
+  motorista: 'No quadro de motoristas',
+  cnh: 'CNH',
+};
+
+export const MSG_SECAO_NAO_EDITAVEL = 'Esta parte da ficha não pode ser pedida.';
+export const MSG_CAMPO_NAO_PEDE = 'Este campo não pode ser pedido.';
+export const MSG_SEM_MUDANCA = 'Nenhuma mudança para pedir.';
+
+/** O pedido do militar: só os campos que mudaram, cada um com o valor novo (`null` limpa). O valor é conferido pelas mesmas regras da edição da ficha. */
+export const PedidoDeAtualizacao = z
+  .object({
+    campos: z
+      .array(z.object({ secao: SecaoDoPedido, campo: z.string().min(1).max(40), valor: z.json() }).strict())
+      .min(1, 'Escolha pelo menos um campo.')
+      .max(20, 'Peça até 20 campos de cada vez.'),
+  })
+  .strict();
+export type PedidoDeAtualizacao = z.infer<typeof PedidoDeAtualizacao>;
+
+/** A recusa de um campo: o motivo é obrigatório. */
+export const RecusaDeCampoDoPedido = z.object({ motivo: z.string().trim().min(1, 'Diga o motivo da recusa.').max(300, 'Use no máximo 300 caracteres.') }).strict();
+export type RecusaDeCampoDoPedido = z.infer<typeof RecusaDeCampoDoPedido>;
+
+/** Marcar ou desmarcar uma seção como editável pelo militar, numa unidade. */
+export const NovaSecaoEditavel = z.object({ secao: SecaoDoPedido, editavel: z.boolean() }).strict();
+export type NovaSecaoEditavel = z.infer<typeof NovaSecaoEditavel>;
+
+/**
+ * Um campo do pedido. `pedido` é o valor pedido; `atual` é o valor que a ficha tem agora (lido na hora, pode ser outro que o do dia do pedido); `noPedido` é o que a ficha tinha quando o pedido foi
+ * feito. Os valores têm o formato do campo: texto, `null`, `{ dia, mes, ano? }` (nascimento), o endereço inteiro, `true` ou `false` (motorista) e a lista de categorias (CNH).
+ */
+export type CampoDoPedido = {
+  id: string;
+  secao: SecaoDoPedido;
+  campo: string;
+  pedido: unknown;
+  atual: unknown;
+  noPedido: unknown;
+  situacao: 'pendente' | 'aprovado' | 'recusado';
+  motivo: string | null;
+  /** O dia da decisão (aaaa-mm-dd, de Recife); null enquanto pendente. */
+  decididoEm: string | null;
+};
+
+/** Um pedido: aguardando (ainda há campo pendente) ou concluído (todos decididos). As datas são dias de Recife (aaaa-mm-dd). */
+export type PedidoDaFicha = {
+  id: string;
+  situacao: 'aguardando' | 'concluido';
+  pedidoEm: string;
+  concluidoEm: string | null;
+  campos: CampoDoPedido[];
+};
+
+/** O que "Minha ficha" e a tela inicial sabem do pedido do próprio militar. `analisadoNaoVisto`: o último pedido foi concluído e ele ainda não abriu "Minha ficha" depois. */
+export type MeuPedidoDaFicha = {
+  secoesEditaveis: SecaoDoPedido[];
+  aguardando: PedidoDaFicha | null;
+  ultimo: PedidoDaFicha | null;
+  analisadoNaoVisto: boolean;
+};
+
+/** Um pedido na fila de quem cuida do Pecúlio, com quem pediu (a lotação pelo rótulo da 6.92). */
+export type PedidoNaFila = PedidoDaFicha & {
+  militar: { id: string; posto: string; nomeGuerra: string; matricula: string; lotacao: string | null };
+};
+
+/** Uma seção na configuração de uma unidade: se o militar a edita ali, e de onde vem a regra (a própria unidade, uma de cima ou o padrão). */
+export type SecaoEditavelNaUnidade = {
+  secao: SecaoDoPedido;
+  editavel: boolean;
+  origem: 'propria' | 'herdada' | 'padrao';
+  /** A sigla da unidade que definiu (quando `origem` é `herdada`); null nos outros casos. */
+  deUnidade: string | null;
+};
