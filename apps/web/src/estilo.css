@@ -613,6 +613,15 @@
   background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.2), transparent);
   transform: skewX(-18deg);
 }
+/* 6.122 (mockup, inicio-v4.css `.d-tile`): o contorno ao passar o mouse. O filtro fica na carta, e não na arte recortada, para seguir o chanfro. A subida (a classe `translate` do Tailwind) segue
+   suave junto. O contorno não é movimento: vale também com menos movimento. */
+.carta-com-contorno {
+  transition: filter .2s, translate .2s, transform .2s;
+}
+.carta-com-contorno:hover,
+.carta-com-contorno:focus-visible {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.8)) drop-shadow(0 8px 18px rgb(226 72 58 / 0.35));
+}
 .saudacao-sobre-a-foto {
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
 }
