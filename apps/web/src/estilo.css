@@ -25,6 +25,8 @@
   --color-alerta-fundo: #FBEAE8;
   /* o fundo do selo do acúmulo na placa (6.125, escolha 2B do mockup aprovado): um cinza-azulado entre `passa` e `linha`, só para esse selo */
   --color-selo-acumulo: #E9EDF3;
+  /* a faixa cinza do cabeçalho de cada turno na Escala do mês (6.125, escolha 4C do mockup aprovado): marca onde o turno começa, sem linha tracejada entre os turnos */
+  --color-faixa-do-turno: #E2E6EB;
 
   /* texto de apoio em 13 px (o padrão do Tailwind é 12) */
   --text-xs: 0.8125rem;

@@ -37,8 +37,8 @@ function Faixa({ faixa, dia, escalaId, soVazias, aoEscolher, aoRemover, aoTrocar
       className={cn('flex min-w-0', faixa.guarnicoes.length > 1 && 'col-span-full')}
     >
       <div className="min-w-0 flex-1 grid gap-2">
-        {/* o cabeçalho do turno: o horário, a letra, os serviços e, se há, os removidos (6.125). Tem foco próprio para a lista dos removidos devolver o foco quando fecha por mudança dos dados */}
-        <div ref={cabecalho} tabIndex={-1} data-cabecalho-do-turno className="flex flex-wrap items-center gap-x-2 gap-y-1 font-cond text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-tinta">
+        {/* o cabeçalho do turno, uma faixa cinza igual empilhado ou lado a lado (6.125, escolha 4C): o horário, a letra, os serviços e, se há, os removidos. Tem foco próprio para a lista dos removidos devolver o foco quando fecha por mudança dos dados */}
+        <div ref={cabecalho} tabIndex={-1} data-cabecalho-do-turno className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-controle bg-faixa-do-turno px-2 py-1.5 font-cond text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-tinta">
           <span>{textoFaixa(faixa.inicio, faixa.fim)}</span>
           <span className="font-normal text-apagado">{letras}</span>
           {servicos.map((t) => <Etiqueta key={t.servicoId} tipo="servico" cor={t.cor}>{t.servico}</Etiqueta>)}
