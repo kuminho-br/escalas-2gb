@@ -144,7 +144,18 @@ export async function marcarVisto(c: Consulta, enqueteId: string, usuarioId: str
 export async function listaDoCadastro(c: Consulta, hoje: string, id: string | null = null): Promise<EnqueteNaLista[]> {
   const out: EnqueteNaLista[] = [];
   for (const e of await todasAsEnquetes(c, id)) {
-    out.push({ id: e.id, titulo: e.titulo, unidadeSigla: e.unidadeSigla, abreEm: e.abreEm.toISOString(), fechaEm: e.fechaEm.toISOString(), deTeste: e.deTeste, oficiaisVotam: e.oficiaisVotam, ...(await participacao(c, e, hoje)) });
+    out.push({
+      id: e.id,
+      titulo: e.titulo,
+      unidadeId: e.unidadeId,
+      unidadeSigla: e.unidadeSigla,
+      abreEm: e.abreEm.toISOString(),
+      fechaEm: e.fechaEm.toISOString(),
+      deTeste: e.deTeste,
+      oficiaisVotam: e.oficiaisVotam,
+      categorias: await categoriasDa(c, e.id),
+      ...(await participacao(c, e, hoje)),
+    });
   }
   return out;
 }

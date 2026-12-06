@@ -1,6 +1,7 @@
 // A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa), POST /enquetes/:id/voto (as escolhas,
-// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PATCH /enquetes/:id/prazo). Montadas só no sistema real (`comContas`): no Laboratório não existem.
-import { MarcarVisto, MudarPrazo, NovaEnquete, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
+// de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PUT /enquetes/:id para editar e DELETE
+// /enquetes/:id para excluir). Montadas só no sistema real (`comContas`): no Laboratório não existem.
+import { EditarEnquete, MarcarVisto, MSG_SO_TITULO_E_PRAZO, NovaEnquete, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { ehAdministrador, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -122,16 +123,43 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     return c.body(null, 204);
   });
 
-  r.patch('/enquetes/:id/prazo', async (c) => {
+  // a edição geral (6.123): sem voto, tudo muda (as duas categorias são trocadas no lugar, pela ordem, e mantêm os ids); com algum voto, só o título e o prazo, e a unidade, as categorias e
+  // `oficiaisVotam` têm de vir como estão (409). A linha da enquete fica travada (`for update`) até o fim: o voto que chega no meio espera (a chave estrangeira do voto pede a mesma linha)
+  // e depois vê a enquete já mudada. A terminada não se edita (só se exclui).
+  r.put('/enquetes/:id', async (c) => {
     const recusa = await soAdmin(c);
     if (recusa) return recusa;
     const id = c.req.param('id');
     const enquete = UUID.test(id) ? await enquetePorId(dep.banco, id) : null;
     if (!enquete) return c.json({ erro: NAO_ACHADA }, 404);
     if (agora() >= enquete.fechaEm) return c.json({ erro: TERMINOU }, 409);
-    const corpo = await lerCorpo(c, MudarPrazo);
+    const corpo = await lerCorpo(c, EditarEnquete);
     if (!corpo.ok) return corpo.resposta;
-    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => tx.query('update enquete set abre_em = $2::timestamptz, fecha_em = $3::timestamptz where id = $1', [id, corpo.dados.abreEm, corpo.dados.fechaEm]));
+    const d = corpo.dados;
+    if (d.unidadeId !== enquete.unidadeId) {
+      const unidade = (await dep.banco.query<{ extinta: boolean }>('select (ate is not null and ate < $2::date) as extinta from unidade where id = $1', [d.unidadeId, hoje()])).rows[0];
+      if (!unidade) return c.json({ erro: 'Unidade não encontrada.' }, 404);
+      if (unidade.extinta) return c.json({ erro: 'Esta unidade não existe mais.' }, 400);
+    }
+    const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<'ok' | 'sumiu' | 'terminou' | 'com-votos'> => {
+      const atual = (await tx.query<{ unidade_id: string; oficiais_votam: boolean; fecha_em: string }>('select unidade_id, oficiais_votam, fecha_em from enquete where id = $1 for update', [id])).rows[0];
+      if (!atual) return 'sumiu';
+      if (agora() >= new Date(atual.fecha_em)) return 'terminou';
+      const comVotos = (await tx.query('select 1 from enquete_voto where enquete_id = $1 limit 1', [id])).rows.length > 0;
+      if (comVotos) {
+        const guardadas = (await tx.query<{ nome: string; jornada: string; arte: string }>('select nome, jornada, arte from enquete_categoria where enquete_id = $1 order by ordem', [id])).rows;
+        const igual = atual.unidade_id === d.unidadeId && atual.oficiais_votam === d.oficiaisVotam && guardadas.length === d.categorias.length && guardadas.every((k, i) => k.nome === d.categorias[i]!.nome && k.jornada === d.categorias[i]!.jornada && k.arte === d.categorias[i]!.arte);
+        if (!igual) return 'com-votos';
+        await tx.query('update enquete set titulo = $2, abre_em = $3::timestamptz, fecha_em = $4::timestamptz where id = $1', [id, d.titulo, d.abreEm, d.fechaEm]);
+        return 'ok';
+      }
+      await tx.query('update enquete set titulo = $2, unidade_id = $3, abre_em = $4::timestamptz, fecha_em = $5::timestamptz, oficiais_votam = $6 where id = $1', [id, d.titulo, d.unidadeId, d.abreEm, d.fechaEm, d.oficiaisVotam]);
+      for (const [i, k] of d.categorias.entries()) await tx.query('update enquete_categoria set nome = $3, jornada = $4, arte = $5 where enquete_id = $1 and ordem = $2', [id, i + 1, k.nome, k.jornada, k.arte]);
+      return 'ok';
+    });
+    if (resultado === 'sumiu') return c.json({ erro: NAO_ACHADA }, 404);
+    if (resultado === 'terminou') return c.json({ erro: TERMINOU }, 409);
+    if (resultado === 'com-votos') return c.json({ erro: MSG_SO_TITULO_E_PRAZO }, 409);
     return c.json((await listaDoCadastro(dep.banco, hoje(), id))[0]);
   });
 
