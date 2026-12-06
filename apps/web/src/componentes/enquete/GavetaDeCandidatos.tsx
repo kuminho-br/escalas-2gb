@@ -1,6 +1,7 @@
 import type { CandidatosDaEnquete, CategoriaDaEnquete, PessoaDaEnquete } from 'contratos';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Espera } from '@/componentes/resposta/Espera';
+import { NOME_JORNADA } from '@/lib/militares';
 import { normalizarBusca } from '@/lib/texto';
 
 type Props = {
@@ -24,8 +25,8 @@ const LUPA = (
 export function GavetaDeCandidatos({ categoria, lista, erro, aoEscolher, aoSeguir }: Props) {
   const [busca, setBusca] = useState('');
   const ul = useRef<HTMLUListElement>(null);
-  const pronto = categoria.jornada === 'pronto';
-  const de = pronto ? 'do Pronto' : 'do Adm';
+  const nome = NOME_JORNADA[categoria.jornada];
+  const de = `do ${nome}`;
 
   if (lista && !lista.candidatos.length) {
     return (
@@ -75,7 +76,7 @@ export function GavetaDeCandidatos({ categoria, lista, erro, aoEscolher, aoSegui
               </li>
             ))
           ) : (
-            <li className="vazio">Ninguém com esse nome {pronto ? 'no Pronto' : 'no Adm'}. Confira como se escreve o nome de guerra.</li>
+            <li className="vazio">Ninguém com esse nome no {nome}. Confira como se escreve o nome de guerra.</li>
           )}
         </ul>
       )}

@@ -85,7 +85,7 @@ describe('o cadastro da enquete', () => {
     expect(campo('Nome da primeira categoria')).toHaveValue('Destaque operacional');
     expect(campo('Nome da segunda categoria')).toHaveValue('Destaque administrativo');
     expect(f).toHaveTextContent('Candidatos do Pronto, com a imagem operacional.');
-    expect(f).toHaveTextContent('Candidatos do Adm, com a imagem administrativa.');
+    expect(f).toHaveTextContent('Candidatos do ADM, com a imagem administrativa.');
     await userEvent.click(within(f).getByRole('button', { name: 'Criar a enquete' }));
     expect(await screen.findByText('Enquete criada.')).toBeInTheDocument();
     expect(corpoEnviado(fetchFalso, 'POST /api/enquetes')).toEqual({

@@ -13,6 +13,7 @@ import { Button } from '@/componentes/ui/button';
 import { Checkbox } from '@/componentes/ui/checkbox';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
 import { Input } from '@/componentes/ui/input';
+import { NOME_JORNADA } from '@/lib/militares';
 
 const SEM_DATA = 'Informe a data e a hora.';
 
@@ -28,7 +29,7 @@ function camposDoEsquema(erros: { path: PropertyKey[]; message: string }[]): Rec
 
 const CATEGORIAS = [
   { rotulo: 'Nome da primeira categoria', padrao: 'Destaque operacional', jornada: 'pronto', arte: 'operacional', ajuda: 'Candidatos do Pronto, com a imagem operacional.' },
-  { rotulo: 'Nome da segunda categoria', padrao: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo', ajuda: 'Candidatos do Adm, com a imagem administrativa.' },
+  { rotulo: 'Nome da segunda categoria', padrao: 'Destaque administrativo', jornada: 'adm', arte: 'administrativo', ajuda: `Candidatos do ${NOME_JORNADA.adm}, com a imagem administrativa.` },
 ] as const;
 
 /** O cadastro das enquetes dos destaques (6.122): a lista, com "Mudar prazo" nas que não terminaram, e o formulário de uma nova. */

@@ -59,7 +59,7 @@ describe('a votação em duas missões', () => {
     simularApi(rotas());
     abrir('/destaques');
     expect(await screen.findByRole('heading', { name: 'Escolha os destaques do 2º GB' })).toBeInTheDocument();
-    expect(screen.getByText('Um militar do Pronto e um do Adm. Você vota uma vez só.')).toBeInTheDocument();
+    expect(screen.getByText('Um militar do Pronto e um do ADM. Você vota uma vez só.')).toBeInTheDocument();
     expect(screen.getByText('Faltam 98 votos, e um deles é o seu.')).toBeInTheDocument();
     expect(tela().querySelector('.enq-tropa')).toHaveTextContent('214 de 312 militares já votaram');
     expect(screen.getByRole('heading', { level: 1, name: 'Destaques do 2º GB' })).toBeInTheDocument();
@@ -87,8 +87,8 @@ describe('a votação em duas missões', () => {
     expect(lado('Destaque operacional')).toHaveClass('treme');
     await passar(1050);
     expect(fase()).toBe('m2');
-    expect(screen.getByText('Quem mais se destacou no trabalho do Adm.')).toBeInTheDocument();
-    expect(screen.getByText('1 militar do Adm.')).toBeInTheDocument();
+    expect(screen.getByText('Quem mais se destacou no trabalho do ADM.')).toBeInTheDocument();
+    expect(screen.getByText('1 militar do ADM.')).toBeInTheDocument();
     await escolher('Destaque administrativo', /GAMA/);
     await passar(1050);
     expect(fase()).toBe('revisao');

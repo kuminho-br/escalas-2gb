@@ -206,7 +206,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Missão | Pendência da pessoa. A automática o sistema junta e some quando resolvida. A cadastrada é do gestor ou do auxiliar, com destino, prazo opcional e o modo "cada um cumpre a sua" ou "uma vez basta". | Em uso |
 | Link útil | Atalho para outro sistema que cada pessoa cadastra na tela inicial. Não há lista pronta. | Em uso |
 | Enquete | Votação que o administrador cadastra numa unidade, com abertura, encerramento e duas categorias. Votam os militares do QBMG lotados nela e nas de baixo, uma vez só, um nome por categoria, nunca em si mesmo, e o voto não muda; o cartão da tela inicial chama quem ainda não votou, sem bloquear nada. Os oficiais (QOC e QOA) da árvore acompanham a apuração, quem falta e os votos. Só no sistema real. | Entrega 6.122 |
-| Destaque do 2º GB | Quem a enquete escolhe: o destaque operacional, entre os da jornada Pronto, e o destaque administrativo, entre os da jornada Adm. | Entrega 6.122 |
+| Destaque do 2º GB | Quem a enquete escolhe: o destaque operacional, entre os da jornada Pronto, e o destaque administrativo, entre os da jornada ADM. | Entrega 6.122 |
 
 ## Instrução
 

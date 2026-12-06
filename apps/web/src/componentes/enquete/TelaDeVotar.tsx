@@ -7,12 +7,13 @@ import { consultaCandidatos, consultaMinhaEnquete, votar } from '@/api/enquete';
 import { GavetaDeCandidatos } from '@/componentes/enquete/GavetaDeCandidatos';
 import { TopoDaEnquete } from '@/componentes/enquete/TopoDaEnquete';
 import { diaEHora } from '@/componentes/enquete/datas';
+import { NOME_JORNADA } from '@/lib/militares';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
 
 type Passo = 'abertura' | 'm1' | 'm2' | 'revisao';
 
-const FRASE_DA_JORNADA = { pronto: 'Quem mais se destacou no serviço do Pronto.', adm: 'Quem mais se destacou no trabalho do Adm.' } as const;
+const FRASE_DA_JORNADA = { pronto: 'Quem mais se destacou no serviço do Pronto.', adm: `Quem mais se destacou no trabalho do ${NOME_JORNADA.adm}.` } as const;
 /** Quanto o carimbo fica à vista antes de o painel passar para o outro lado. */
 const PASSA_EM = 1050;
 /** Quando o voto da pessoa entra na barra da tropa, depois de confirmar. */
@@ -189,7 +190,7 @@ export function TelaDeVotar({ minha }: { minha: NonNullable<MinhaEnquete> }) {
         {fase === 'abertura' && (
           <div className="enq-centro">
             <h2>Escolha os destaques do 2º GB</h2>
-            <p>Um militar do Pronto e um do Adm. Você vota uma vez só.</p>
+            <p>Um militar do Pronto e um do {NOME_JORNADA.adm}. Você vota uma vez só.</p>
             <button type="button" className="enq-botao" onClick={() => missao(0)}>Começar a votação</button>
             <small>{faltam === 1 ? 'Falta 1 voto, e é o seu.' : `Faltam ${faltam} votos, e um deles é o seu.`}</small>
           </div>
