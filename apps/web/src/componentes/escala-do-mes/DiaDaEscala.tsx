@@ -85,12 +85,12 @@ function RemovidosDoTurno({ dia, horario, removidos, cabecalho, aoDesfazer }: { 
   useEffect(() => {
     if (aberto && n === 0) {
       setAberto(false);
-      cabecalho.current?.focus();
+      cabecalho.current?.focus({ preventScroll: true });
     }
   }, [aberto, n, cabecalho]);
   // o turno sai da tela com a lista aberta: o foco vai para o dia
   useEffect(() => () => {
-    if (abertoAgora.current) document.getElementById(`dia-${dia}`)?.focus();
+    if (abertoAgora.current) document.getElementById(`dia-${dia}`)?.focus({ preventScroll: true });
   }, [dia]);
   if (n === 0) return null;
   return (
@@ -123,7 +123,12 @@ function RemovidosDoTurno({ dia, horario, removidos, cabecalho, aoDesfazer }: { 
                     type="button"
                     aria-label={`Permitir de novo ${r.nomeGuerra} neste turno`}
                     title="Tira a marca de remoção: a pré-escala poderá escalar este militar neste turno de novo. Ele não volta para a vaga agora."
-                    onClick={() => aoDesfazer(r.remocaoId, { nomeGuerra: r.nomeGuerra, horario })}
+                    onClick={(ev) => {
+                      // o botão clicado sai da lista: o foco vai para o "Permitir de novo" de quem sobrou (o último cai no cabeçalho do turno, pelo efeito acima)
+                      const linha = ev.currentTarget.closest('li');
+                      (linha?.nextElementSibling ?? linha?.previousElementSibling)?.querySelector('button')?.focus({ preventScroll: true });
+                      aoDesfazer(r.remocaoId, { nomeGuerra: r.nomeGuerra, horario });
+                    }}
                     className="font-medium text-vinho underline underline-offset-2"
                   >
                     Permitir de novo
@@ -145,7 +150,7 @@ export function DiaDaEscalaVista({ dia, escalaId, soVazias, aoEscolher, aoRemove
   const n = Number(dia.data.slice(8));
   const fimDeSemana = dia.diaDaSemana === 0 || dia.diaDaSemana === 6;
   return (
-    <section id={`dia-${dia.data}`} aria-label={`Dia ${n}`} tabIndex={-1} className={cn('focus:outline-none scroll-mt-[calc(var(--faixa)+5rem)] grid grid-cols-[4.5rem_0.375rem_1fr] gap-3 rounded-xl border border-linha p-3 sm:grid-cols-[6rem_0.375rem_1fr]', fimDeSemana ? 'bg-black/[0.03]' : 'bg-fundo/40')}>
+    <section id={`dia-${dia.data}`} aria-label={`Dia ${n}`} tabIndex={-1} className={cn('focus:outline-none focus-visible:outline-2 focus-visible:outline-tinta scroll-mt-[calc(var(--faixa)+5rem)] grid grid-cols-[4.5rem_0.375rem_1fr] gap-3 rounded-xl border border-linha p-3 sm:grid-cols-[6rem_0.375rem_1fr]', fimDeSemana ? 'bg-black/[0.03]' : 'bg-fundo/40')}>
       <div className="self-start sticky top-[calc(var(--faixa)+4.5rem)]">
         <span className={cn('block font-cond text-4xl leading-none font-semibold', dia.feriado && 'text-alerta')}>{n}</span>
         <span className="block text-xs text-apagado">{DIA_DA_SEMANA[dia.diaDaSemana]}</span>

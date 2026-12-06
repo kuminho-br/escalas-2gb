@@ -29,6 +29,9 @@ describe('os indicadores da placa (6.125, escolha 2B)', () => {
     render(<PlacaDoOcupante o={ocupante({ servico: SALDO, saldos: { feitos: 2, total: 6 } })} vaga="Combatente da ABT" />);
     const selo = seloDoServico();
     expect(selo).toHaveClass('min-h-5', 'rounded-sm', 'border', 'border-linha', 'bg-superficie', 'text-tinta', 'font-medium');
+    // o nome pode quebrar em duas linhas (nada é cortado): entrelinha de 14 px, como no selo do acúmulo, e não coladas
+    expect(selo).toHaveClass('leading-3.5');
+    expect(selo).not.toHaveClass('leading-none');
     const quadradinho = selo.querySelector('[data-quadradinho]') as HTMLElement;
     expect(quadradinho).toHaveClass('size-[7px]', 'rounded-xs');
     expect(quadradinho.style.backgroundColor).toBe('rgb(201, 122, 0)');
@@ -66,13 +69,14 @@ describe('os indicadores da placa (6.125, escolha 2B)', () => {
     const selo = seloDoAcumulo();
     // 4 px até a borda de baixo da placa (2 px da placa e mais 2 px do selo), como no mockup
     expect(selo).toHaveClass('bg-selo-acumulo', 'text-tinta', 'rounded-sm', 'ml-auto', 'mb-0.5', 'min-h-5', 'px-1.5');
-    expect(selo).not.toHaveClass('border');
+    // a borda de 1 px é transparente (o selo tem 1 px de cada lado, como o do serviço, e o texto quebra dentro dele)
+    expect(selo).toHaveClass('border', 'border-transparent');
     // a mesma linha da matrícula, à direita dela
     const matricula = linhaDe('000207-7');
     expect(matricula.contains(selo)).toBe(true);
     expect(matricula).toHaveClass('order-5');
     const icone = selo.querySelector('svg') as SVGElement;
-    expect(icone).toHaveClass('size-[11px]', 'text-apagado');
+    expect(icone).toHaveClass('size-[11px]', 'text-apagado', 'mt-[3px]');
     expect(icone.getAttribute('aria-hidden')).toBe('true');
     // o leitor de tela ouve "acumula com Chefe ABT"; a dica da placa diz o mesmo
     expect(selo.textContent).toBe('acumula com Chefe ABT');

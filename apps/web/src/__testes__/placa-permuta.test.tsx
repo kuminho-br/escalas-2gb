@@ -91,6 +91,22 @@ describe('a permuta na placa (6.125, escolha 1A)', () => {
 
   // Review Focus 1: a vaga ficou vazia depois da troca. A API manda a permuta junto de quem ocupa o lugar, então a placa sem ninguém não chega pela tela; a placa, porém, não pode quebrar nem
   // desenhar uma linha tracejada para nada.
+  // revisão final: no trecho de 2 horas da linha do tempo (55 px a 390 px) o selo "Saiu" (uns 53 px) era cortado pela placa ("⇄ Sa"); abaixo de 14 rem fica só o ⇄ (a palavra continua para o leitor de tela)
+  it('na placa estreita (servicoSoSeAmplo) o selo "Saiu" mostra só o ⇄ abaixo de 14 rem, e a palavra volta quando a placa é larga', () => {
+    render(<Placa {...MOURA} permuta={PERMUTA} servicoSoSeAmplo />);
+    const selo = saiuDe().querySelector('[data-selo-saiu]') as HTMLElement;
+    expect(selo.querySelector('svg')).not.toBeNull();
+    expect(within(selo).getByText('Saiu')).toHaveClass('hidden', '@min-[14rem]:inline');
+    // o leitor de tela continua ouvindo a permuta e quem saiu
+    expect(saiuDe().textContent).toBe('Permuta:SaiuSD LIMA');
+    expect(within(saiuDe()).getByText('SD LIMA').tagName).toBe('S');
+  });
+
+  it('na placa de sempre a palavra "Saiu" não depende da largura', () => {
+    render(<Placa {...MOURA} permuta={PERMUTA} />);
+    expect(within(saiuDe()).getByText('Saiu')).not.toHaveClass('hidden');
+  });
+
   it('Review Focus 1: a permuta sem quem assume mostra só quem saiu, sem linha tracejada e sem erro', () => {
     render(<Placa patente="" nome="" permuta={PERMUTA} />);
     const saiu = saiuDe();

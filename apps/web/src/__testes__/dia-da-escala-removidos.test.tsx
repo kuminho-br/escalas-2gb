@@ -3,6 +3,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+// o Radix devolve o foco num setTimeout(0) quando a lista desmonta: espera uma volta do relógio para provar que ninguém o rouba
+const volta = () => new Promise<void>((r) => setTimeout(r, 0));
 import { DiaDaEscalaVista } from '@/componentes/escala-do-mes/DiaDaEscala';
 
 // 6.125, Task 3 (escolha 3B do mockup aprovado): os removidos saem do fim do dia. Cada turno com removidos mostra "N removidos" no cabeçalho; ao tocar, a lista abre por cima da tela, sem empurrar os turnos.
@@ -133,7 +135,35 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Permitir de novo CAMPOS neste turno' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /removido/ })).toBeNull();
+    await volta();
     expect(cabecalhoDe('A')).toHaveFocus();
+  });
+
+  // revisão final: com quem sobrou na lista, o botão clicado sai da tela e o foco ia para o corpo da página; vai para o "Permitir de novo" do vizinho (Review Focus 4: o foco não se perde)
+  it('depois do "Permitir de novo" com gente ainda na lista, o foco vai para o "Permitir de novo" do vizinho', async () => {
+    render(<ComRelida aoDesfazer={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: '2 removidos' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Permitir de novo ALVES neste turno' }));
+    await volta();
+    expect(await screen.findByRole('button', { name: 'Permitir de novo CAMPOS neste turno' })).toHaveFocus();
+  });
+
+  it('o foco que o componente devolve não rola a página (preventScroll)', async () => {
+    const foco = vi.spyOn(HTMLElement.prototype, 'focus');
+    const { rerender } = render(<DiaDaEscalaVista dia={dia(DUAS)} soVazias={false} aoDesfazer={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: '2 removidos' }));
+    await screen.findByRole('dialog');
+    foco.mockClear();
+    rerender(<DiaDaEscalaVista dia={dia([faixa('08:00', '20:00', 'A', []), faixa('20:00', '08:00', 'B', [])])} soVazias={false} aoDesfazer={vi.fn()} />);
+    const doCabecalho = foco.mock.calls.filter((_, i) => foco.mock.contexts[i] === cabecalhoDe('A'));
+    expect(doCabecalho.length).toBeGreaterThan(0);
+    for (const chamada of doCabecalho) expect(chamada[0]).toEqual({ preventScroll: true });
+    foco.mockRestore();
+  });
+
+  it('o dia que recebe o foco por código mostra o contorno só para quem usa o teclado (focus-visible)', () => {
+    render(<DiaDaEscalaVista dia={dia(DUAS)} soVazias={false} />);
+    expect(screen.getByRole('region', { name: 'Dia 1' })).toHaveClass('focus:outline-none', 'focus-visible:outline-2', 'focus-visible:outline-tinta');
   });
 
   // Review Focus 4: a lista está aberta e a tela se mexe (a pré-escala é gerada de novo e o turno fica sem removidos, ou o turno muda): a lista fecha e o foco não se perde
@@ -143,6 +173,7 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     await screen.findByRole('dialog');
     rerender(<DiaDaEscalaVista dia={dia([faixa('08:00', '20:00', 'A', []), faixa('20:00', '08:00', 'B', [])])} soVazias={false} aoDesfazer={vi.fn()} />);
     expect(screen.queryByRole('dialog')).toBeNull();
+    await volta();
     expect(cabecalhoDe('A')).toHaveFocus();
   });
 
@@ -152,6 +183,7 @@ describe('os removidos no cabeçalho do turno (6.125, escolha 3B)', () => {
     await screen.findByRole('dialog');
     rerender(<DiaDaEscalaVista dia={dia([faixa('07:00', '19:00', 'A', [removido('r1', 'ALVES')]), faixa('19:00', '07:00', 'B', [])])} soVazias={false} aoDesfazer={vi.fn()} />);
     expect(screen.queryByRole('dialog')).toBeNull();
+    await volta();
     expect(document.body).not.toHaveFocus();
     expect(screen.getByRole('region', { name: 'Dia 1' })).toHaveFocus();
   });
