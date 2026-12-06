@@ -27,7 +27,7 @@ Decisões do usuário, copiadas do envio:
 6. **Tipos de seção fixos no código** (Seção de Bombeiros e Seção administrativa, ordem 5, como hoje). A DivOp pode ter as duas. Nenhuma marca ou propriedade nova no tipo agora.
 7. **Débito técnico aceito:** o agrupamento das seções administrativas em `quem.ts` (por `codigo = 'secao_administrativa'`) fica como está. A refatoração não se estende a isso.
 8. **Mover vale para todo o tempo** (a unidade guarda só a posição atual). Reorganizar a partir de uma data = extinguir e criar outra. Na planilha, uma linha que muda o CAMINHO MÍNIMO de unidade existente é um **"mover"**, e a prévia mostra o efeito: quem passa a alcançar e deixa de alcançar, competências, herança e rótulo.
-9. **O código interno do tipo de unidade fica** (recomendação da VALIDAÇÃO, aceita pelo usuário). Revoga a parte da decisão de 6/12 com a DOMÍNIO que tirava esse código. **Pendente de confirmação do usuário:** essa decisão não está no `main` (só na branch da DOMÍNIO, não mesclada). A planilha e as telas mostram o tipo pelo nome.
+9. **O código interno do tipo de unidade fica** (recomendação da VALIDAÇÃO, aceita pelo usuário). Revoga a parte da decisão de 6/12 com a DOMÍNIO que tirava esse código. **Confirmada pelo usuário em 06/12: o código fica, por enquanto.** A planilha e as telas mostram o tipo pelo nome.
 
 **Integridade:** nenhum dado pessoal nos testes; sigla e nome fictícios; nada de unidade real no banco de teste.
 
