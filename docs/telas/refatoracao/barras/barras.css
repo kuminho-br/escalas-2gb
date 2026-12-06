@@ -38,8 +38,29 @@
 .seg.sal i{flex:none;width:3.4px}
 .br-amplia,.br-grade,.br-caso{color:var(--tinta)}
 
+/* D. Marcas finas: traços verticais finos, como uma régua ou um contador de munição */
+.seg.D{--gap:1.5px}
+.seg.D i{flex:none;width:2px;border-radius:1px}
+.seg.D i.ch::after,.seg.D i.ac::after{display:none}
+/* E. Cápsula dividida: uma barra arredondada, como a de hoje, cortada em segmentos por frestas finas */
+.seg.E{--gap:1px;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 .5px var(--borda)}
+.seg.E i{box-shadow:none}
+.seg.E.mais{overflow:visible}
+/* F. Degraus: cada segmento um pouco mais alto que o anterior, como as barras de sinal */
+.seg.F{--gap:1.5px;align-items:flex-end}
+.seg.F i{align-self:flex-end;height:calc(40% + 60% * var(--k,1));border-radius:1px}
+/* G. Ponta de seta: retos, e o último cheio termina em ponta, no ângulo dos chanfros do sistema */
+.seg.G{--gap:1.5px}
+.seg.G i{border-radius:1px}
+.seg.G i.ult{clip-path:polygon(0 0,calc(100% - 2.5px) 0,100% 50%,calc(100% - 2.5px) 100%,0 100%);border-radius:0}
+
 /* ---------------- 1. ampliadas ---------------- */
-.br-amplia{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.br-amplia{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.br-amplia .seg.D i{width:7px}
+.br-amplia .seg.D{--gap:6px;width:auto}
+.br-amplia .seg.G i.ult{clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
+.br-amplia .seg.E{--gap:3px}
+.br-amplia .seg.F{--gap:4px}
 .br-amplia section{display:grid;gap:14px;align-content:start;padding:16px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
 .br-amplia section[data-escolhida]{border-color:var(--vinho);box-shadow:0 0 0 1px var(--vinho)}
 .br-amplia h3{font:600 var(--t17)/22px var(--cond)}
@@ -67,6 +88,9 @@
 .br-nb .l1 strong{font:600 var(--t15)/1.2 var(--cond)}
 .br-nb .mat{grid-column:1;grid-row:2;font:400 12px/1.2 var(--cond);color:var(--apagado)}
 .br-nb .seg{grid-column:2;grid-row:2;justify-self:end;align-self:center}
+.br-nb .seg.D i{width:2px}
+.br-nb .seg.F{height:8px}
+.br-cel .seg.F{height:12px}
 /* a coluna de 64 px: a barra e o número ao lado */
 .br-cel{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;gap:5px}
 .br-cel .seg{height:10px;width:100%}

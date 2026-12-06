@@ -25,7 +25,7 @@
         var cls = i < valor ? (tipo === 'saldo' && i >= total ? 'ac' : 'ch') : '';
         if (i === valor - 1) cls += ' ult';
         if (novo && i === valor - 1) cls += ' novo';
-        segs.push('<i class="' + cls.trim() + '"></i>');
+        segs.push('<i class="' + cls.trim() + '" style="--k:' + ((i + 1) / n).toFixed(3) + '"></i>');
       }
     }
     var t = dica(tipo, valor, total);
@@ -35,8 +35,8 @@
   // ---------------- 1. as três ampliadas
   function ampliadas(raiz) {
     var linhas = [['Saldo', 4, 6, 'saldo'], ['Acima', 8, 6, 'saldo'], ['PJES', 5, 9, 'pjes'], ['Diárias', 2, 4, 'dia']];
-    var nomes = { A: 'A. Escudo', B: 'B. Lâminas inclinadas', C: 'C. Pílulas com brilho' };
-    raiz.innerHTML = ['A', 'B', 'C'].map(function (e) {
+    var nomes = { A: 'A. Escudo', B: 'B. Lâminas inclinadas', C: 'C. Pílulas com brilho', D: 'D. Marcas finas', E: 'E. Cápsula dividida', F: 'F. Degraus', G: 'G. Ponta de seta' };
+    raiz.innerHTML = ['E', 'D', 'G', 'F', 'A', 'B', 'C'].map(function (e) {
       return '<section data-estilo="' + e + '"><h3>' + nomes[e] + '</h3>' + linhas.map(function (l) {
         return '<div class="lin"><span>' + l[0] + '</span>' + barra(l[1], l[2], e, l[3]) + '<b>' + l[1] + (l[3] === 'saldo' ? ' de ' + l[2] : '') + '</b></div>';
       }).join('') + '</section>';

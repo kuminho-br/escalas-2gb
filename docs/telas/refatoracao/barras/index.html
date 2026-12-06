@@ -14,18 +14,22 @@
 <header class="abre">
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Barras de contagem</h1>
-  <p>O saldo do Adm, o PJES e as Diárias como barras de jogo atuais: cada serviço é um segmento separado. Três estilos para você escolher, ampliados, na Grade em tamanho real e nos casos difíceis.</p>
-  <p class="menor">Prancha de 05/12/2026, item 30 do pool da VALIDAÇÃO. Já decidido por você: o saldo enche até a cota do mês (parâmetro, padrão 6); o PJES e as Diárias têm como régua o maior número do mês em cada coluna; os segmentos são separados, num estilo atual, sem cara de 16 bits. Nomes e números são de exemplo; as cores seguem o site (vinho, e âmbar para o que passa da cota).</p>
+  <p>O saldo do Adm, o PJES e as Diárias como barras de jogo atuais: cada serviço é um segmento separado. Sete estilos para você escolher, ampliados, na Grade em tamanho real e nos casos difíceis.</p>
+  <p class="menor">Prancha 2, de 05/12/2026, item 30 do pool da VALIDAÇÃO. Na prancha 1 você gostou um pouco das lâminas inclinadas (B), mas achou que destoam da Grade; a prancha 2 traz quatro estilos novos (D a G), mais perto do desenho da Grade: cantos pouco arredondados, fios finos e o vinho. Já decidido por você: o saldo enche até a cota do mês (parâmetro, padrão 6); o PJES e as Diárias têm como régua o maior número do mês em cada coluna; os segmentos são separados, num estilo atual, sem cara de 16 bits. Nomes e números são de exemplo; as cores seguem o site (vinho, e âmbar para o que passa da cota).</p>
   <div class="br-estilos" role="group" aria-label="Estilo">
-    <button type="button" data-estilo="B" aria-pressed="true"><b>B. Lâminas inclinadas</b><small>O corte dos cantos chanfrados do sistema. Recomendada</small></button>
+    <button type="button" data-estilo="E" aria-pressed="true"><b>E. Cápsula dividida</b><small>A barra arredondada de hoje, cortada em segmentos. Recomendada</small></button>
+    <button type="button" data-estilo="D" aria-pressed="false"><b>D. Marcas finas</b><small>Traços verticais, como um contador</small></button>
+    <button type="button" data-estilo="G" aria-pressed="false"><b>G. Ponta de seta</b><small>Retos; o último cheio termina em ponta</small></button>
+    <button type="button" data-estilo="F" aria-pressed="false"><b>F. Degraus</b><small>Cada um mais alto, como as barras de sinal</small></button>
     <button type="button" data-estilo="A" aria-pressed="false"><b>A. Escudo</b><small>Retos e finos, com um brilho em cima</small></button>
+    <button type="button" data-estilo="B" aria-pressed="false"><b>B. Lâminas inclinadas</b><small>O corte dos cantos chanfrados</small></button>
     <button type="button" data-estilo="C" aria-pressed="false"><b>C. Pílulas com brilho</b><small>Arredondadas; a última cheia brilha</small></button>
   </div>
 </header>
 
 <section class="bloco largo" id="ampliadas">
   <div class="regra">
-    <h2>1. As três, ampliadas</h2>
+    <h2>1. Os sete, ampliados</h2>
     <p>Quatro vezes o tamanho real, para ver o desenho de cada segmento: o cheio tem um degradê vinho e um brilho fino em cima; o vazio é só um contorno claro. A escolhida no alto fica marcada.</p>
   </div>
   <div class="br-amplia" data-ampliadas></div>
@@ -58,7 +62,7 @@
 <section class="fecho" id="decidir">
   <h2>O que falta você decidir</h2>
   <ul>
-    <li><b>O estilo:</b> A, B ou C. Recomendo a B: traz o corte chanfrado do sistema, e o corte some sozinho quando o espaço aperta.</li>
+    <li><b>O estilo:</b> um dos sete. Recomendo a E, a cápsula dividida: é a barra arredondada que a Grade já tem, só que cortada em segmentos por frestas finas, então não destoa e passa a contar serviço por serviço. Se quiser mais cara de jogo, a G, com a ponta de seta no último segmento, traz o ângulo dos chanfros sem a hachura da B.</li>
     <li><b>Os casos difíceis:</b> o âmbar depois da cota, os blocos de 5 acima de 12 segmentos e a coluna vazia.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
@@ -69,7 +73,7 @@
 <script>
 (function () {
   'use strict';
-  var B = window.Barras, estilo = 'B', g = B.gente, inicial = JSON.stringify(g);
+  var B = window.Barras, estilo = 'E', g = B.gente, inicial = JSON.stringify(g);
   var amp = document.querySelector('[data-ampliadas]'), grade = document.querySelector('[data-grade]'), casos = document.querySelector('[data-casos]');
   function tudo(novo) {
     B.ampliadas(amp);
