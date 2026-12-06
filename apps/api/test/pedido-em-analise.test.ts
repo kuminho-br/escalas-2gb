@@ -207,4 +207,19 @@ describe('o "Ciente" de cada campo decidido', () => {
     expect(r.status).toBe(200);
     expect(campoDe((await r.json()) as PedidoDaFicha, 'telefone')).toMatchObject({ situacao: 'pendente', cienteEm: null, emAnalise: null });
   });
+
+  it('Final (Importante 1): pedir de novo um campo decidido que ainda pedia ciente, num pedido novo, vale como ter visto: o aviso não fica preso sem nenhum "Ciente" à vista', async () => {
+    const { p, tel, sexo } = await comDoisCampos();
+    await decidir(tel.id, 'recusar');
+    await decidir(sexo.id, 'aprovar');
+    await ciente(p, sexo.id);
+    // o telefone recusado segue sem ciente; o militar pede o telefone de novo: nasce o pedido novo, e o do telefone recusado passa a ver-se como visto
+    expect((await meu(p)).analisadoNaoVisto).toBe(true);
+    const r = await pedir(p, [{ secao: 'contato', campo: 'telefone', valor: '(81) 97777-2222' }]);
+    expect(r.status).toBe(201);
+    const depois = await meu(p);
+    expect(depois.aguardando?.campos.map((c) => c.campo)).toEqual(['telefone']);
+    expect(campoDe(depois.ultimo!, 'telefone').cienteEm).toBe(hoje);
+    expect(depois.analisadoNaoVisto).toBe(false);
+  });
 });

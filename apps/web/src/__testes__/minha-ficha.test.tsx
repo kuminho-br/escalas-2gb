@@ -2,6 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import type { MeuPedidoDaFicha, MinhaFicha, PedidoDaFicha, SecaoDoPedido } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { navegador, pedir } from '@/api/cliente';
+import { descartarPendencias, haAlteracoesPendentes, MENSAGEM_PENDENTE } from '@/componentes/AlteracoesPendentes';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.127: a Minha ficha para consulta (1A: "Editar" libera uma seção por vez), em duas colunas (2B), com o valor pedido no lugar e o selo do estado (3C), o "Em análise por…" e o "Ciente" por campo. Nomes fictícios.
@@ -181,6 +183,44 @@ describe('Minha ficha: a ficha para consulta (6.127, 1A e 2B)', () => {
     expect(confirmar).not.toHaveBeenCalled();
   });
 
+  it('Final (Importante 2): o "Sair" do topo, com a seção alterada e não enviada, pergunta antes de encerrar a sessão (o que foi digitado entra nas pendências do sistema)', async () => {
+    const f = api({ '/api/eu/acessos': { status: 200, corpo: { acessos: {} } }, '/api/auth/sign-out': { status: 200, corpo: { success: true } } });
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    abrir('/minha-ficha');
+    expect(haAlteracoesPendentes()).toBe(false);
+    const contato = await editar('Contato');
+    await userEvent.type(contato.getByLabelText('E-mail pessoal'), 'x');
+    expect(haAlteracoesPendentes()).toBe(true);
+    await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE));
+    expect(f.mock.calls.some(([e]) => String(typeof e === 'string' ? e : e instanceof URL ? e.href : (e as Request).url).includes('sign-out'))).toBe(false);
+    expect(contato.getByLabelText('E-mail pessoal')).toHaveValue('andrade.pessoal@exemplo.testx');
+    // cancelar a edição (descartar) tira a pendência
+    await userEvent.click(contato.getByRole('button', { name: 'Cancelar' }));
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Descartar o que você mudou?' })).getByRole('button', { name: 'Descartar' }));
+    await waitFor(() => expect(haAlteracoesPendentes()).toBe(false));
+  });
+
+  it('Final (Importante 2): a sessão que termina com a seção alterada leva para entrar sem deixar pendência (nem o aviso "Sair do site?" do navegador)', async () => {
+    let pendenteAoTrocar: boolean | null = null;
+    const ir = vi.spyOn(navegador, 'ir').mockImplementation(() => {
+      pendenteAoTrocar = haAlteracoesPendentes();
+    });
+    const f = api({ '/api/eu/acessos': { status: 200, corpo: { acessos: {} } } });
+    abrir('/minha-ficha');
+    await userEvent.type((await editar('Contato')).getByLabelText('E-mail pessoal'), 'x');
+    expect(haAlteracoesPendentes()).toBe(true);
+    f.mockImplementation(async () => new Response(JSON.stringify({ erro: 'Sessão inválida.' }), { status: 401, headers: { 'Content-Type': 'application/json' } }));
+    await expect(pedir('GET', '/api/qualquer')).rejects.toMatchObject({ status: 401 });
+    expect(ir).toHaveBeenCalledTimes(1);
+    expect(pendenteAoTrocar).toBe(false);
+    // o que o sistema descartou à força não segura mais a aba: o aviso do navegador ao fechar lê esse mesmo conjunto
+    expect(haAlteracoesPendentes()).toBe(false);
+    descartarPendencias();
+    ir.mockRestore();
+  });
+
   it('sair da página sem alteração não pergunta nada', async () => {
     api({ '/api/eu/acessos': { status: 200, corpo: { acessos: {} } } });
     const roteador = abrir('/minha-ficha');
@@ -343,6 +383,18 @@ describe('Minha ficha: o valor pedido no lugar, com o selo (6.127, 3C)', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Valor atual: (81) 99999-0001.')).toBeNull());
     expect(selo).toHaveFocus();
+  });
+
+  it('Final (Importante 3): ao abrir o selo, o foco vai para a janelinha (o leitor de tela lê o valor atual e o motivo da recusa); Esc devolve o foco ao selo', async () => {
+    api({}, concluido(campo('sexo', 'F', 'identificacao', { situacao: 'recusado', decididoEm: '2026-12-05', motivo: 'Confira no boletim.' })));
+    abrir('/minha-ficha');
+    const selo = (await secao('Identificação')).getByRole('button', { name: /Recusado em 05\/12/ });
+    await userEvent.click(selo);
+    const janelinha = await screen.findByRole('dialog', { name: 'Detalhes de Sexo' });
+    expect(janelinha).toHaveTextContent('Você pediu Feminino. Motivo: Confira no boletim.');
+    await waitFor(() => expect(janelinha).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(selo).toHaveFocus());
   });
 
   it('sem registro: o "Valor atual" diz "sem registro"', async () => {

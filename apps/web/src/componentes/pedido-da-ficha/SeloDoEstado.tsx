@@ -30,7 +30,7 @@ export function SeloDoEstado({ estado, className, children }: { estado: EstadoDo
 
 /**
  * O selo que abre os detalhes ao tocar (3C do mockup aprovado): o valor atual, as datas e o motivo da recusa ficam atrás do selo, para a ficha mostrar só o valor que importa. A setinha diz que o selo abre;
- * o foco fica nele ao abrir, e Esc ou um toque fora fecham e devolvem o foco a ele. `rotulo` é o que o leitor de tela diz da janelinha ("Detalhes de Telefone").
+ * o foco vai para a janelinha ao abrir (o leitor de tela a lê: o texto mora num portal no fim da página), e Esc ou um toque fora fecham e devolvem o foco ao selo. `rotulo` é o que o leitor de tela diz da janelinha ("Detalhes de Telefone").
  */
 export function SeloQueAbre({ estado, rotulo, texto, detalhes }: { estado: EstadoDoCampo; rotulo: string; texto: ReactNode; detalhes: ReactNode }) {
   const Icone = ICONE[estado];
@@ -48,8 +48,7 @@ export function SeloQueAbre({ estado, rotulo, texto, detalhes }: { estado: Estad
           align="start"
           sideOffset={4}
           collisionPadding={8}
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          className="z-50 w-max max-w-[min(280px,70vw)] rounded-controle border border-linha bg-superficie px-3 py-2.5 text-apoio text-tinta shadow-por-cima"
+          className="z-50 w-max max-w-[min(280px,70vw)] rounded-controle border border-linha bg-superficie px-3 py-2.5 text-apoio text-tinta shadow-por-cima outline-hidden"
         >
           {detalhes}
         </Popover.Content>

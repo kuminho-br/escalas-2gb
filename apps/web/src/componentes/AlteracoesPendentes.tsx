@@ -24,6 +24,15 @@ export function descartarPendencias(): void {
   sujas.clear();
 }
 
+/**
+ * Registra (ou retira) uma alteração pendente de uma tela que não usa o provedor (a Minha ficha, 6.127, que pergunta por conta própria ao sair da página): o "Sair" do topo pergunta e a sessão que termina a limpa
+ * (`descartarPendencias`), como nas outras telas com formulário.
+ */
+export function registrarPendencia(chave: string, sujo: boolean): void {
+  if (sujo) sujas.add(chave);
+  else sujas.delete(chave);
+}
+
 /** Pergunta se pode descartar as alterações pendentes; sem pendência, deixa passar. */
 export function podeDescartar(chave?: string): boolean {
   return !haAlteracoesPendentes(chave) || window.confirm(MENSAGEM_PENDENTE);

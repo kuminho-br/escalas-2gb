@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { mensagemDe } from '@/api/cliente';
 import { consultaMinhaFicha } from '@/api/minha-ficha';
 import { consultaMeuPedido, darCiente } from '@/api/pedidos-da-ficha';
+import { haAlteracoesPendentes, registrarPendencia } from '@/componentes/AlteracoesPendentes';
 import { Moldura } from '@/componentes/Moldura';
 import { BotaoEditar, CartaoDaSecao, MarcaEditando, SoConsulta } from '@/componentes/minha-ficha/CartaoDaSecao';
 import { CabecalhoDoMilitar, SecaoDaSenha, SituacaoFuncional } from '@/componentes/minha-ficha/ConsultaDaFicha';
@@ -25,6 +26,8 @@ import { cn } from '@/lib/utils';
 export const Route = createFileRoute('/_app/minha-ficha')({
   component: MinhaFichaTela,
 });
+
+const CHAVE_DA_PENDENCIA = 'minha-ficha';
 
 /** As quatro seções que o militar pode pedir, com os campos de cada uma (na ordem da tela) e o formulário que abre no "Editar". */
 const SECOES: { secao: SecaoDoPedido; campos: { campo: string; largo?: boolean }[]; Editor: (p: PropsDoEditor) => ReactNode }[] = [
@@ -58,15 +61,15 @@ function MinhaFichaTela() {
   const { data: f, error, isPending } = useQuery(consultaMinhaFicha);
   const pedido = useQuery(consultaMeuPedido).data;
   const [editando, setEditando] = useState<SecaoDoPedido | null>(null);
-  // há o que perder na seção aberta? (um ref: o bloqueio da navegação não é refeito a cada renderização)
-  const sujo = useRef(false);
-  const aoMudar = useCallback((v: boolean) => { sujo.current = v; }, []);
+  // há o que perder na seção aberta? Entra nas pendências do sistema (o "Sair" do topo pergunta e a sessão que termina as limpa); a pergunta de sair da página é daqui, na página
+  const aoMudar = useCallback((v: boolean) => registrarPendencia(CHAVE_DA_PENDENCIA, v), []);
+  useEffect(() => () => registrarPendencia(CHAVE_DA_PENDENCIA, false), []);
   // sair da página com o que foi digitado e não enviado: a pergunta aparece na própria página (e o navegador avisa ao fechar a aba)
   const bloquear = useCallback(
-    async () => (sujo.current ? !(await confirmar({ titulo: 'Sair sem pedir a atualização?', texto: 'O que você mudou nesta seção não foi enviado.', verbo: 'Sair mesmo assim' })) : false),
+    async () => (haAlteracoesPendentes(CHAVE_DA_PENDENCIA) ? !(await confirmar({ titulo: 'Sair sem pedir a atualização?', texto: 'O que você mudou nesta seção não foi enviado.', verbo: 'Sair mesmo assim' })) : false),
     [confirmar],
   );
-  useBlocker({ shouldBlockFn: bloquear, enableBeforeUnload: () => sujo.current });
+  useBlocker({ shouldBlockFn: bloquear, enableBeforeUnload: () => haAlteracoesPendentes(CHAVE_DA_PENDENCIA) });
   // ao abrir uma seção, o foco vai ao primeiro campo; ao fechar, volta ao "Editar" dela
   const voltarA = useRef<SecaoDoPedido | null>(null);
   useEffect(() => {
@@ -96,7 +99,7 @@ function MinhaFichaTela() {
   const pendentes: Pendentes = Object.fromEntries(esperando.map((c) => [c.campo, c.pedido]));
   const esperam = Object.fromEntries(esperando.map((c) => [c.campo, c.emAnalise ? 'analise' : 'aguarda'])) as PropsDoEditor['esperam'];
   const fechar = (s: SecaoDoPedido) => {
-    sujo.current = false;
+    registrarPendencia(CHAVE_DA_PENDENCIA, false);
     voltarA.current = s;
     setEditando(null);
   };

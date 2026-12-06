@@ -151,6 +151,12 @@ export async function pedirAtualizacao(tx: Consulta, militarId: string, campos: 
            situacao = 'pendente', motivo = null, decidido_por = null, decidido_em = null, ciente_em = null`,
       [pedidoId, x.secao, x.campo, JSON.stringify(atual[x.campo] ?? null), JSON.stringify(x.valor)],
     );
+    // pedir de novo um campo é ter visto a decisão dele no pedido anterior (6.127): o aviso da tela inicial não fica preso num "Ciente" que a ficha já não mostra (ela mostra o campo do pedido novo)
+    await tx.query(
+      `update pedido_campo set ciente_em = coalesce(ciente_em, now())
+        where campo = $2 and situacao <> 'pendente' and pedido_id <> $3 and pedido_id in (select id from pedido_de_atualizacao where militar_id = $1)`,
+      [militarId, x.campo, pedidoId],
+    );
     mudou++;
   }
   if (!mudou || !pedidoId) throw new RecusaDoPedido(400, { erro: MSG_SEM_MUDANCA });
