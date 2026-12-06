@@ -59,8 +59,8 @@
   };
 
   // ---------------- as escolhas
-  var REC = { p1: 'A', p2: 'B', p3: 'A', q: 'A', pdf: 'A' };
-  var E = { p1: 'A', p2: 'B', p3: 'A', q: 'A', pdf: 'A', momento: 'andamento', larg: 'larga' };
+  var REC = { p1: 'A', p2: 'B', p3: 'C', q: 'B', pdf: 'A' };   // a versão aprovada pelo usuário em 06/12
+  var E = { p1: 'A', p2: 'B', p3: 'C', q: 'B', pdf: 'A', momento: 'andamento', larg: 'larga' };
   var NOMES = {
     p1: { A: 'A. Editar em cada seção', B: 'B. A ficha inteira', C: 'C. Campo a campo' },
     p2: { A: 'A. Uma coluna', B: 'B. Duas colunas' },
@@ -279,14 +279,14 @@
   // ---------------- as escolhas no alto
   function grupo(k, chaves, ativo, rec, attr) {
     return '<div class="mf-grupo" role="radiogroup" aria-label="' + ROT[k] + '"><span class="rot">' + ROT[k] + '</span>' + chaves.map(function (x) {
-      return '<button type="button" role="radio" aria-checked="' + (ativo === x) + '" ' + (attr || 'data-op') + '="' + k + ':' + x + '"' + (rec === x ? ' class="rec" title="Minha recomendação"' : '') + '>' + NOMES[k][x] + '</button>';
+      return '<button type="button" role="radio" aria-checked="' + (ativo === x) + '" ' + (attr || 'data-op') + '="' + k + ':' + x + '"' + (rec === x ? ' class="rec" title="Aprovada por você"' : '') + '>' + NOMES[k][x] + '</button>';
     }).join('') + '</div>';
   }
   function escolhas() {
     return grupo('p1', ['A', 'B', 'C'], E.p1, REC.p1) + grupo('p2', ['A', 'B'], E.p2, REC.p2) + grupo('momento', ['sem', 'aguardando', 'andamento', 'analisado'], E.momento) +
       grupo('p3', ['A', 'B', 'C'], E.p3, REC.p3) + grupo('q', ['A', 'B'], E.q, REC.q) + grupo('pdf', ['A', 'B'], E.pdf, REC.pdf) +
       '<div class="mf-grupo" role="radiogroup" aria-label="Largura"><span class="rot">Largura</span><button type="button" role="radio" aria-checked="' + (E.larg === 'larga') + '" data-larg="larga">Tela larga</button><button type="button" role="radio" aria-checked="' + (E.larg === 'celular') + '" data-larg="celular">Celular (390 px)</button></div>' +
-      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec>Minha recomendação</button><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
+      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec>A versão aprovada</button><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
   }
 
   // ---------------- os cinco estados de perto (seção 3)
@@ -416,7 +416,7 @@
   function filaEscolhas() {
     function g(rot, k, ops, rec) {
       return '<div class="mf-grupo" role="radiogroup" aria-label="' + rot + '"><span class="rot">' + rot + '</span>' + ops.map(function (o) {
-        return '<button type="button" role="radio" aria-checked="' + (F[k] === o[0]) + '" data-fop="' + k + ':' + o[0] + '"' + (rec === o[0] ? ' class="rec" title="Minha recomendação"' : '') + '>' + o[1] + '</button>';
+        return '<button type="button" role="radio" aria-checked="' + (F[k] === o[0]) + '" data-fop="' + k + ':' + o[0] + '"' + (rec === o[0] ? ' class="rec" title="Aprovada por você"' : '') + '>' + o[1] + '</button>';
       }).join('') + '</div>';
     }
     return g('Você é', 'eu', [['QUIRINO', '2º Sgt QUIRINO'], ['SOUZA', 'Cb SOUZA']]) +
