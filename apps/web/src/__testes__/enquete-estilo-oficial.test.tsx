@@ -31,4 +31,19 @@ describe('o estilo da saída do oficial que votou (6.126)', () => {
   it('com o mouse em cima, "Voltar à tela inicial" fica branco', () => {
     expect(regra('.ti.enq .of-saidas .of-volta:hover')).toContain('color:#fff');
   });
+
+  // revisão final: o jsdom não roda animação, e o teste da carta só vê a classe `of-recem`; aqui se fixa o que ela liga (conferido no navegador: a barra fica em zero até ~0,5 s e chega ao número de agora
+  // por volta de 1,4 s; o ícone sai de 0,4, passa de 1,3 e assenta em 1)
+  it('a carta do oficial recém-chegada: a barra enche do zero (0,9 s, depois de 0,5 s) e o ícone acende (0,9 s, depois de 0,4 s)', () => {
+    expect(regra('.enq-tile.oficial.of-recem .enq-barra i')).toContain('animation:of-enche .9s .5s cubic-bezier(.2,.8,.2,1) both');
+    expect(css).toContain('@keyframes of-enche{from{width:0}}');
+    expect(regra('.enq-tile.oficial.of-recem .ic')).toContain('animation:enq-acende .9s .4s cubic-bezier(.3,1.6,.5,1) both');
+  });
+
+  it('com menos movimento a saída, a barra e o ícone do oficial não animam', () => {
+    const menos = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'));
+    const desliga = menos.slice(menos.indexOf('.enq-tile.oficial.of-recem .ic'), menos.indexOf('{animation:none}', menos.indexOf('.enq-tile.oficial.of-recem .ic')));
+    expect(menos).toContain('.enq.vivo .of-saidas');
+    expect(desliga).toContain('.enq-tile.oficial.of-recem .enq-barra i');
+  });
 });
