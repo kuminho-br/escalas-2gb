@@ -13,6 +13,7 @@ import { Label } from '@/componentes/ui/label';
 import { CalendarioDoVoluntariado } from '@/componentes/voluntariado/CalendarioDoVoluntariado';
 import { mesAtual } from '@/lib/meses';
 import { alteracoesDoVoluntariado, processoNormalizado, type ValoresVoluntariado } from './alteracoes';
+import { CadeadoDaSecao } from '@/componentes/ficha-do-militar/CadeadoDaSecao';
 import { dataBr, DonoDoBloco, Secao } from './Secao';
 
 /** O limite do número do processo (o mesmo da API). */
@@ -83,7 +84,7 @@ export function Voluntariado({ ficha }: { ficha: FichaMilitar }) {
   const calendario = useQuery(consultaVoluntariadoDoMilitar(ficha.id, mes));
 
   return (
-    <Secao titulo="Voluntariado">
+    <Secao titulo="Voluntariado" acoes={!peculio ? <CadeadoDaSecao quem="o Pecúlio" /> : undefined}>
       {!peculio && <DonoDoBloco />}
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="grid gap-3">
         <label className="flex items-center gap-2 text-sm">

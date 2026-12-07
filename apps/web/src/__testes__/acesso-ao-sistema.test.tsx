@@ -33,7 +33,7 @@ describe('Acesso ao sistema: quem não pode dar nível', () => {
   it('com 403 na consulta do acesso, o bloco Acesso ao sistema não aparece', async () => {
     const f = api({}, { 'GET /api/militares/m1/acesso': { status: 403, corpo: { erro: 'Você não tem permissão nos cadastros de 1ª SB.' } } });
     abrir('/militares/m1');
-    await screen.findByRole('heading', { level: 2, name: /ANDRADE/ });
+    await screen.findByRole('heading', { level: 2, name: 'Ficha do militar' });
     await waitFor(() => expect(chamadasA(f, 'GET /api/militares/m1/acesso')).toBeGreaterThan(0));
     // o sinal positivo: com a consulta pedida, o bloco só sai da tela (a espera some) quando a resposta 403 chega; sem tempo fixo
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Acesso ao sistema' })).toBeNull());

@@ -67,6 +67,10 @@ describe('a ficha pela Grade (pool 35)', () => {
     expect(within(janela).getByText('100002-2')).toBeInTheDocument();
     // a ficha da escala (a enxuta): sem Dados pessoais nem Comportamento
     expect(within(janela).queryByRole('heading', { name: 'Comportamento' })).toBeNull();
+    // 6.130: a janela da Grade fica como está (os blocos em sequência, cada um com o seu "Salvar"): sem o sumário nem o "Editar" da ficha refeita
+    expect(within(janela).queryByRole('navigation', { name: 'Seções da ficha' })).toBeNull();
+    expect(within(janela).queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(await within(janela).findByRole('button', { name: 'Salvar alterações' })).toBeInTheDocument();
     expect(router.state.location.search).toMatchObject({ ficha: 'm-SOLDADO' });
     // dentro da janela a seta de voltar não existe: a janela fecha
     expect(within(janela).queryByRole('link', { name: /Voltar/ })).toBeNull();

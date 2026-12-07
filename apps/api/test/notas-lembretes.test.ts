@@ -85,7 +85,7 @@ describe('lembrar vira Missão (6.130)', () => {
     expect(missao).toEqual([{ modo: 'cada_um', destino: 'lista', unidade_id: sb, autor_id: api.usuarios.escalante, texto: 'Ligar para o militar sobre o atestado' }]);
     // a nota diz quem foi lembrado e que ainda não cumpriu
     const n = await nota(id);
-    expect(n.lembretes).toEqual([{ tipo: 'pessoa', missaoId: expect.any(String), militarId: m('ZECA'), nome: 'SD ZECA', cumpriu: false }]);
+    expect(n.lembretes).toEqual([{ tipo: 'pessoa', missaoId: expect.any(String), militarId: m('ZECA'), nome: 'SD ZECA', cumpriu: false, cumpridaEm: null }]);
     // quem não foi lembrado não recebe nada
     expect(await abertas('ANA')).toEqual([]);
   });
@@ -143,6 +143,8 @@ describe('lembrar vira Missão (6.130)', () => {
     const n = await nota(id);
     expect(n.encerrada).toBeNull();
     expect(n.lembretes.map((l) => (l.tipo === 'pessoa' ? l.cumpriu : l.cumpriram))).toEqual([true, 0, 0]);
+    // a pessoa que cumpriu tem o dia do cumprimento (hoje, de Recife)
+    expect(n.lembretes[0]).toMatchObject({ cumpridaEm: '2027-03-10' });
     // CLEO está nas duas unidades: recebe as duas missões (a de Pecúlio da 1ª SB e a de Escalante da 2ª SB), e a cumprida de ZECA não tirou nada dela
     expect(await abertas('CLEO')).toHaveLength(2);
     expect(await abertas('ANA')).toHaveLength(1);

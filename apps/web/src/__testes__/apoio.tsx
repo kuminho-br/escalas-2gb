@@ -127,3 +127,11 @@ export async function abrirCriterios(aba: string | RegExp) {
 export async function clicarBuscar() {
   await userEvent.click((await screen.findAllByRole('button', { name: 'Buscar' }))[0]!);
 }
+
+/**
+ * A ficha do militar abre para leitura (6.130): "Editar" abre o formulário da seção. Espera o cartão da seção e clica no "Editar" dele; só uma seção abre por vez, e o formulário fecha ao gravar ou cancelar.
+ */
+export async function editarSecao(secao: string) {
+  const cartao = await screen.findByRole('region', { name: secao });
+  await userEvent.click(within(cartao).getByRole('button', { name: 'Editar' }));
+}

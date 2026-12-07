@@ -60,6 +60,13 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
     ...extra,
   });
 }
+/**
+ * A ficha abre para leitura (6.130): "Editar" abre o formulário da seção, que é o de sempre. Espera o cartão da seção e clica no "Editar" dele; o formulário fecha ao gravar ou cancelar, e só uma seção abre por vez.
+ */
+async function editar(secao: string) {
+  const cartao = await screen.findByRole('region', { name: secao });
+  await userEvent.click(within(cartao).getByRole('button', { name: 'Editar' }));
+}
 /** "Lançar" o afastamento: o botão espera a conferência do período (6.107). */
 async function lancarAfastamento() {
   const botao = screen.getByRole('button', { name: 'Lançar' });
@@ -70,13 +77,13 @@ async function lancarAfastamento() {
 describe('lista de militares', () => {
   const EXTERNO = linha({ id: 'm9', matricula: '100009-9', nomeGuerra: 'FORASTEIRO', equipe: 'Externo', jornada: 'pronto', pendencias: [], externo: { lotacao: '2ª SB' } });
 
-  it('6.33: o militar externo aparece com a etiqueta "Externo · 2ª SB", a equipe "Externo" no filtro, e leva à ficha da Consulta (a ficha da escala é da lotação dele)', async () => {
+  it('6.33: o militar externo aparece com a etiqueta "Externo · 2ª SB" e a equipe "Externo" no filtro, e leva à ficha das Escalas (6.130: a ficha não troca de módulo)', async () => {
     api({ 'GET /api/unidades/u-1sb/militares': { status: 200, corpo: [...LISTA, EXTERNO] } });
     abrir('/militares');
     const item = (await screen.findByText('FORASTEIRO')).closest('li')!;
     expect(within(item).getByText('Externo · 2ª SB')).toBeInTheDocument();
     expect(within(item).queryByText(/EXTERNO/)).toBeNull();
-    expect(within(item).getByRole('link')).toHaveAttribute('href', '/peculio/militar/m9');
+    expect(within(item).getByRole('link')).toHaveAttribute('href', '/militares/m9');
     expect(within(item).queryByLabelText(/Cadastro incompleto/)).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText('Equipe'), 'Externo');
     expect(screen.getByText('FORASTEIRO')).toBeInTheDocument();
@@ -147,6 +154,7 @@ describe('o quadro e a situação no rastreio', () => {
   it('a Identificação não tem mais "Quadro" nem "Ativo"', async () => {
     api();
     abrir('/militares/m1');
+    await editar('Identificação');
     expect(await screen.findByLabelText('Posto-graduação')).toBeInTheDocument();
     expect(screen.queryByLabelText('Quadro')).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Ativo' })).toBeNull();
@@ -189,6 +197,7 @@ describe('dados pessoais: CPF, nascimento e endereço', () => {
   it('o CPF e o CEP aparecem com a máscara, e a UF é uma lista com as 27 siglas', async () => {
     api({ 'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, cpf: '52998224725', endereco: { ...FICHA.endereco, cep: '50030230', uf: 'PE' } } } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     expect(await screen.findByLabelText('CPF')).toHaveValue('529.982.247-25');
     expect(screen.getByLabelText('CEP')).toHaveValue('50030-230');
     const uf = screen.getByLabelText('UF');
@@ -199,18 +208,20 @@ describe('dados pessoais: CPF, nascimento e endereço', () => {
   it('grava só o que mudou, com o CPF em dígitos e o endereço agrupado', async () => {
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     await userEvent.type(await screen.findByLabelText('CPF'), '52998224725');
     await userEvent.type(screen.getByLabelText('Logradouro'), 'Rua Fictícia');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ cpf: '52998224725', endereco: { logradouro: 'Rua Fictícia' } }));
-    // depois de gravar, o bloco não fica com alteração pendente (o CPF com a máscara é o mesmo que foi gravado)
-    expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Salvar dados pessoais' })).toBeDisabled();
+    // gravado, a seção volta para leitura e o aviso diz que já vale
+    expect(await screen.findByText('Dados pessoais: salvo. Já vale na ficha.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar dados pessoais' })).toBeNull();
   });
 
   it('dígitos a mais no CPF e no CEP não entram', async () => {
     api();
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     const cpf = await screen.findByLabelText('CPF');
     await userEvent.type(cpf, '5299822472599');
     expect(cpf).toHaveValue('529.982.247-25');
@@ -223,6 +234,7 @@ describe('dados pessoais: CPF, nascimento e endereço', () => {
   it('CPF inválido é recusado no campo, sem ir ao servidor', async () => {
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     await userEvent.type(await screen.findByLabelText('CPF'), '11111111111');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     expect(await screen.findByText('CPF inválido: confira os 11 dígitos.')).toBeInTheDocument();
@@ -232,6 +244,7 @@ describe('dados pessoais: CPF, nascimento e endereço', () => {
   it('o erro da API (CPF repetido) aparece no campo', async () => {
     api({ 'PATCH /api/militares/m1': { status: 409, corpo: { erro: 'Este CPF já é de BARRETO.', campos: { cpf: 'Este CPF já é de BARRETO.' } } } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     await userEvent.type(await screen.findByLabelText('CPF'), '39053344705');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     expect((await screen.findAllByText('Este CPF já é de BARRETO.')).length).toBeGreaterThan(0);
@@ -244,6 +257,7 @@ describe('RG funcional nos dados pessoais (6.36)', () => {
   it('o campo aparece com o rótulo e a ajuda, mostra o que está gravado e grava só ele quando muda', async () => {
     const f = api({ 'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rgFuncional: '12345-6' } }, 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     const campo = await screen.findByLabelText('RG funcional');
     expect(campo).toHaveValue('12345-6');
     expect(screen.getByText(AJUDA)).toBeInTheDocument();
@@ -256,6 +270,7 @@ describe('RG funcional nos dados pessoais (6.36)', () => {
   it('apagar o campo limpa (manda null)', async () => {
     const f = api({ 'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, rgFuncional: '12345-6' } }, 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     await userEvent.clear(await screen.findByLabelText('RG funcional'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ rgFuncional: null }));
@@ -264,6 +279,7 @@ describe('RG funcional nos dados pessoais (6.36)', () => {
   it('caractere que o contrato recusa aparece no campo, sem ir ao servidor', async () => {
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     await userEvent.type(await screen.findByLabelText('RG funcional'), '12 34');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     expect(await screen.findByText('O RG funcional tem de 1 a 20 caracteres: letras, números, ponto e hífen, sem espaços.')).toBeInTheDocument();
@@ -273,6 +289,7 @@ describe('RG funcional nos dados pessoais (6.36)', () => {
   it('o erro da API (RG funcional repetido) aparece no campo', async () => {
     api({ 'PATCH /api/militares/m1': { status: 409, corpo: { erro: 'Este RG funcional já é de BARRETO.', campos: { rgFuncional: 'Este RG funcional já é de BARRETO.' } } } });
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     await userEvent.type(await screen.findByLabelText('RG funcional'), '555');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     expect((await screen.findAllByText('Este RG funcional já é de BARRETO.')).length).toBeGreaterThan(0);
@@ -285,6 +302,7 @@ describe('listas que não carregam explicam o botão apagado', () => {
   it('postos em 500: a Identificação diz que a lista não carregou, perto do campo Posto', async () => {
     api({ 'GET /api/postos': { status: 500, corpo: { erro: 'Falha.' } } });
     abrir('/militares/m1');
+    await editar('Identificação');
     const campo = await screen.findByLabelText('Posto-graduação');
     expect(await screen.findByText(MSG)).toBeInTheDocument();
     expect(campo).toHaveAccessibleDescription(MSG);
@@ -301,6 +319,7 @@ describe('listas que não carregam explicam o botão apagado', () => {
   it('com as listas carregadas, nada disso aparece', async () => {
     api();
     abrir('/militares/m1');
+    await editar('Identificação');
     await screen.findByLabelText('Posto-graduação');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     expect(screen.queryByText(MSG)).toBeNull();
@@ -326,6 +345,7 @@ describe('lista já carregada cuja nova busca falha (Review Focus 3)', () => {
     const postos: Rota = { status: 200, corpo: POSTOS };
     api({ 'GET /api/postos': postos });
     const router = abrir('/militares/m1');
+    await editar('Identificação');
     const campo = await screen.findByLabelText('Posto-graduação');
     await within(campo).findByRole('option', { name: 'SD' });
     await buscarDeNovoEFalhar(router, postos, ['postos']);
@@ -356,6 +376,7 @@ describe('Motorista: dado novo do servidor (revisão final da revisão 3)', () =
     const ficha: Rota = { status: 200, corpo: fichaCom(['D']) };
     api({ 'GET /api/militares/m1': ficha });
     const router = abrir('/militares/m1');
+    await editar('Habilitações');
     expect(await screen.findByRole('button', { name: /^D\b/ })).toHaveAttribute('aria-pressed', 'true');
     ficha.corpo = fichaCom(['A']);
     await act(async () => {
@@ -371,6 +392,7 @@ describe('Motorista: dado novo do servidor (revisão final da revisão 3)', () =
     const ficha: Rota = { status: 200, corpo: fichaCom(['D']) };
     api({ 'GET /api/militares/m1': ficha });
     const router = abrir('/militares/m1');
+    await editar('Habilitações');
     await userEvent.click(await screen.findByRole('button', { name: /^A\b/ }));
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
     // chega dado novo enquanto a edição está pendente: a edição fica
@@ -395,6 +417,7 @@ describe('ficha do militar', () => {
       'PATCH /api/militares/m1': { status: 200, corpo: FICHA },
     });
     abrir('/militares/m1');
+    await editar('Habilitações');
     const c = await screen.findByRole('button', { name: /^C\b/ });
     for (const letra of ['D', 'C', 'B']) {
       const botao = screen.getByRole('button', { name: new RegExp(`^${letra}\\b`) });
@@ -428,17 +451,18 @@ describe('ficha do militar', () => {
     const apagado = (letra: string) => expect(quadrado(letra)).toHaveAttribute('data-origem', 'nenhuma');
     const daCarteira = (letra: string) => expect(quadrado(letra)).toHaveAttribute('data-origem', 'carteira');
     const pelaHierarquia = (letra: string) => expect(quadrado(letra)).toHaveAttribute('data-origem', 'hierarquia');
-    const abrirCom = (cnh: string[]) => {
+    const abrirCom = async (cnh: string[]) => {
       const f = api({
         'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, noQuadroDeMotoristas: true, cnh, cnhPorHierarquia: [] } },
         'PATCH /api/militares/m1': { status: 200, corpo: FICHA },
       });
       abrir('/militares/m1');
+      await editar('Habilitações');
       return f;
     };
 
     it('com a E na carteira, clicar na C (acesa só pela hierarquia) não muda nada, e a dica diz "Vale pela categoria E." (6.17, item 13)', async () => {
-      abrirCom(['E']);
+      await abrirCom(['E']);
       await screen.findByRole('button', { name: /^Salvar habilitações/ });
       pelaHierarquia('C');
       expect(quadrado('C')).toHaveAttribute('title', 'Vale pela categoria E.');
@@ -450,7 +474,7 @@ describe('ficha do militar', () => {
       expect(screen.queryByText('Alterações não salvas')).toBeNull();
     });
     it('clicar na categoria que está na carteira (E) apaga ela e as que ela acendeu, e a moto fica como estava', async () => {
-      abrirCom(['A', 'E']);
+      await abrirCom(['A', 'E']);
       await screen.findByRole('button', { name: /^E\b/ });
       await userEvent.click(quadrado('E'));
       for (const letra of ['E', 'D', 'C', 'B']) apagado(letra);
@@ -458,7 +482,7 @@ describe('ficha do militar', () => {
     });
 
     it('a moto é separada: apagar a E com a moto e a E na carteira mexe só nas categorias de B a E; clicar na C (só pela hierarquia) não muda nada', async () => {
-      abrirCom(['A', 'E']);
+      await abrirCom(['A', 'E']);
       await screen.findByRole('button', { name: /^C\b/ });
       await userEvent.click(quadrado('C'));
       daCarteira('A');
@@ -467,7 +491,7 @@ describe('ficha do militar', () => {
     });
 
     it('com a E e a D juntas na carteira, clicar na C (só pela hierarquia) não muda nada', async () => {
-      abrirCom(['D', 'E']);
+      await abrirCom(['D', 'E']);
       await screen.findByRole('button', { name: /^C\b/ });
       await userEvent.click(quadrado('C'));
       pelaHierarquia('C');
@@ -475,7 +499,7 @@ describe('ficha do militar', () => {
       expect(screen.queryByText('Alterações não salvas')).toBeNull();
     });
     it('carteira que veio com a C e a E juntas: clicar na C deixa só a C (a E sai)', async () => {
-      const f = abrirCom(['C', 'E']);
+      const f = await abrirCom(['C', 'E']);
       await screen.findByRole('button', { name: /^C\b/ });
       await userEvent.click(quadrado('C'));
       daCarteira('C');
@@ -486,7 +510,7 @@ describe('ficha do militar', () => {
     });
 
     it('carteira que veio com a C e a E juntas: clicar na E apaga a E e tudo o que ela acendia, inclusive a C', async () => {
-      const f = abrirCom(['A', 'C', 'E']);
+      const f = await abrirCom(['A', 'C', 'E']);
       await screen.findByRole('button', { name: /^E\b/ });
       await userEvent.click(quadrado('E'));
       for (const letra of ['E', 'D', 'C', 'B']) apagado(letra);
@@ -496,7 +520,7 @@ describe('ficha do militar', () => {
     });
 
     it('clicar numa categoria apagada acende ela; a menor que a carteira já tinha passa a vir dela, e nenhum quadrado escreve "pela X"', async () => {
-      const f = abrirCom(['C']);
+      const f = await abrirCom(['C']);
       await screen.findByRole('button', { name: /^C\b/ });
       await userEvent.click(quadrado('E'));
       daCarteira('E');
@@ -504,10 +528,10 @@ describe('ficha do militar', () => {
       pelaHierarquia('C');
       pelaHierarquia('B');
       expect(screen.queryByText(/pela [A-E]/)).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: 'Salvar habilitações' }));
-      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ cnh: ['E'] }));
       // a frase de ajuda não muda
       expect(screen.getByText('Marque as categorias da carteira. As que ela habilita acendem sozinhas (a E acende D, C e B). A moto (A) é separada.')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar habilitações' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ cnh: ['E'] }));
     });
   });
 
@@ -517,6 +541,7 @@ describe('ficha do militar', () => {
     it('a ficha mostra as categorias da CNH com o quadro desmarcado, e o texto de ajuda diz que a CNH só vale para a escala no quadro', async () => {
       api({ 'GET /api/militares/m1': { status: 200, corpo: { ...FICHA, noQuadroDeMotoristas: false, motorista: null, cnh: ['D'], cnhPorHierarquia: ['C', 'B'] } } });
       abrir('/militares/m1');
+      await editar('Habilitações');
       const d = await screen.findByRole('button', { name: /^D\b/ });
       expect(d).toHaveAttribute('aria-pressed', 'true');
       expect(d).toHaveAttribute('data-origem', 'carteira');
@@ -531,6 +556,7 @@ describe('ficha do militar', () => {
         'PATCH /api/militares/m1': { status: 200, corpo: FICHA },
       });
       abrir('/militares/m1');
+      await editar('Habilitações');
       await screen.findByRole('button', { name: /^D\b/ });
       await userEvent.click(quadro().getByRole('radio', { name: 'Não' }));
       expect(screen.getByRole('button', { name: /^D\b/ })).toHaveAttribute('aria-pressed', 'true');
@@ -590,24 +616,24 @@ describe('ficha do militar', () => {
     expect(screen.queryByLabelText('Início')).toBeNull();
   });
 
-  it('o histórico de rastreio vem antes do acesso ao sistema, que é o último bloco, e recolhido, com a situação atual; o bloco de lotação antigo não existe mais', async () => {
+  it('a situação de hoje vem antes dos afastamentos, e o acesso ao sistema é o último bloco; o histórico de rastreio fica atrás do botão dele; o bloco de lotação antigo não existe mais', async () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
     const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent ?? '');
     const pos = (t: string) => titulos.findIndex((x) => x.startsWith(t));
-    expect(pos('Motorista')).toBeLessThan(pos('Afastamentos'));
-    expect(pos('Afastamentos')).toBeLessThan(pos('Histórico de rastreio'));
-    expect(pos('Histórico de rastreio')).toBeLessThan(pos('Acesso ao sistema'));
+    expect(pos('Habilitações')).toBeLessThan(pos('Situação de hoje'));
+    expect(pos('Situação de hoje')).toBeLessThan(pos('Afastamentos'));
+    expect(pos('Afastamentos')).toBeLessThan(pos('Acesso ao sistema'));
     expect(pos('Acesso ao sistema')).toBe(titulos.length - 1);
     expect(titulos.some((t) => t.startsWith('Lotação'))).toBe(false);
+    // a situação de hoje está na seção; o histórico abre e fecha pelo botão dele
     const botao = screen.getByRole('button', { name: /Histórico de rastreio/ });
     expect(botao).toHaveAttribute('aria-expanded', 'false');
-    expect(within(botao).getByText('1ª SB · Pronto')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Alterar situação' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
+    expect(screen.getByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
     await userEvent.click(botao);
     expect(botao).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
     expect(screen.queryByText('Registrar transferência')).toBeNull();
   });
 });
@@ -670,8 +696,8 @@ describe('alterar situação', () => {
     rotas({ 'GET /api/militares/m1': { status: 200, corpo: ficha } });
     abrir('/militares/m1');
     await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
-    expect(screen.getByRole('region', { name: 'Situação de hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
-    expect(within(screen.getByRole('region', { name: 'Situação de hoje' })).getByText('Equipe', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Alfa');
+    expect(screen.getByRole('region', { name: 'Hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
+    expect(within(screen.getByRole('region', { name: 'Hoje' })).getByText('Equipe', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Alfa');
     // a linha do tempo mostra o dia da mudança
     const dia = `${amanha.slice(8)}/${amanha.slice(5, 7)}/${amanha.slice(0, 4)}`;
     expect(screen.getByText(dia)).toBeInTheDocument();
@@ -716,13 +742,16 @@ describe('ficha ampliada (fase 5)', () => {
   it('Identificação: o nome completo e o sexo aparecem e gravam só o que mudou', async () => {
     const f = comFicha();
     abrir('/militares/m1');
+    await editar('Identificação');
     const nome = await screen.findByLabelText('Nome completo');
     expect(nome).toHaveValue('João da Silva Andrade');
     expect(screen.getByLabelText('Sexo')).toHaveValue('M');
     fireEvent.change(nome, { target: { value: 'João Carlos da Silva Andrade' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ nomeCompleto: 'João Carlos da Silva Andrade' }));
-    fireEvent.change(screen.getByLabelText('Sexo'), { target: { value: 'F' } });
+    // salvo, a seção volta para leitura; "Editar" abre de novo
+    await editar('Identificação');
+    fireEvent.change(await screen.findByLabelText('Sexo'), { target: { value: 'F' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ sexo: 'F' }));
   });
@@ -730,6 +759,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Identificação: a Função (só as ativas) e o abono de permanência gravam só o que mudou (6.15)', async () => {
     const f = comFicha();
     abrir('/militares/m1');
+    await editar('Identificação');
     const funcao = await screen.findByLabelText('Função');
     await within(funcao).findByRole('option', { name: 'Chefe de seção' });
     expect(funcao).toHaveDisplayValue('Sem função');
@@ -739,9 +769,18 @@ describe('ficha ampliada (fase 5)', () => {
     fireEvent.change(funcao, { target: { value: 'fun-motorista' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ funcaoMilitarId: 'fun-motorista' }));
-    await userEvent.click(abono);
+    await editar('Identificação');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Abono de permanência' }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ abonoPermanencia: true }));
+  });
+
+  it('Identificação: "Sem função" limpa a função (manda null)', async () => {
+    const f = comFicha({ funcao: 'Chefe de seção', funcaoMilitarId: 'fun-chefe' });
+    abrir('/militares/m1');
+    await editar('Identificação');
+    const funcao = await screen.findByLabelText('Função');
+    await within(funcao).findByRole('option', { name: 'Chefe de seção' });
     fireEvent.change(funcao, { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ funcaoMilitarId: null }));
@@ -750,6 +789,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Identificação: a função desativada que o militar já tem continua escolhida e na lista, e as outras desativadas não (6.15)', async () => {
     comFicha({ funcao: 'Função antiga', funcaoMilitarId: 'fun-antiga', abonoPermanencia: true });
     abrir('/militares/m1');
+    await editar('Identificação');
     const funcao = await screen.findByLabelText('Função');
     await within(funcao).findByRole('option', { name: 'Chefe de seção' });
     expect(funcao).toHaveDisplayValue('Função antiga (desativada)');
@@ -760,14 +800,19 @@ describe('ficha ampliada (fase 5)', () => {
   it('Identificação: sem nível de acesso no Pecúlio, a Função e o abono ficam só para leitura (6.15)', async () => {
     comFicha({ ...SEM_PECULIO, funcao: 'Chefe de seção', funcaoMilitarId: 'fun-chefe', abonoPermanencia: undefined });
     abrir('/militares/m1');
-    expect(await screen.findByLabelText('Função')).toBeDisabled();
-    // o abono nem vem da API para quem não cuida do Pecúlio: a caixa não aparece
-    expect(screen.queryByRole('checkbox', { name: 'Abono de permanência' })).toBeNull();
+    // a seção é do Pecúlio: sem poder, não há "Editar", só o cadeado, e a função aparece para leitura
+    const cartao = within(await screen.findByRole('region', { name: 'Identificação' }));
+    expect(cartao.getByText('Quem muda: o Pecúlio')).toBeInTheDocument();
+    expect(cartao.queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(cartao.getByText('Função', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Chefe de seção');
+    // o abono nem vem da API para quem não cuida do Pecúlio: a linha não aparece
+    expect(cartao.queryByText('Abono de permanência')).toBeNull();
   });
 
   it('Dados pessoais: o nascimento é dia e mês, com o ano opcional, grava junto e limpar manda null; 31 de fevereiro mostra a mensagem sem chamar a API (Review Focus 4)', async () => {
     const f = comFicha();
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     const dia = await screen.findByLabelText('Dia');
     const mes = screen.getByLabelText('Mês');
     expect(dia).toHaveValue(15);
@@ -782,18 +827,22 @@ describe('ficha ampliada (fase 5)', () => {
     fireEvent.change(dia, { target: { value: '29' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ nascimento: { dia: 29, mes: 2 } }));
-    // com o ano, 29 de fevereiro só vale em ano bissexto
+    // com o ano, 29 de fevereiro só vale em ano bissexto (a seção fechou ao gravar: "Editar" abre de novo, com o servidor ainda mandando 15/03)
+    await editar('Dados pessoais');
+    fireEvent.change(await screen.findByLabelText('Dia'), { target: { value: '29' } });
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2' } });
     const antes = chamadasA(f, PATCH);
-    fireEvent.change(ano, { target: { value: '2023' } });
+    fireEvent.change(screen.getByLabelText('Ano'), { target: { value: '2023' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     expect(await screen.findByText('Esse dia não existe nesse mês.')).toBeInTheDocument();
     expect(chamadasA(f, PATCH)).toBe(antes);
-    fireEvent.change(ano, { target: { value: '2024' } });
+    fireEvent.change(screen.getByLabelText('Ano'), { target: { value: '2024' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ nascimento: { dia: 29, mes: 2, ano: 2024 } }));
-    fireEvent.change(ano, { target: { value: '' } });
-    fireEvent.change(dia, { target: { value: '' } });
-    fireEvent.change(mes, { target: { value: '' } });
+    await editar('Dados pessoais');
+    fireEvent.change(await screen.findByLabelText('Ano'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Dia'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar dados pessoais' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ nascimento: null }));
   });
@@ -801,6 +850,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Contato: telefone e e-mail gravam só o que mudou; o e-mail só recebe o usuário, e o de outro domínio mostra a frase no campo, sem chamar a API (6.18, item 22)', async () => {
     const f = comFicha();
     abrir('/militares/m1');
+    await editar('Contato');
     const telefone = await screen.findByLabelText('Telefone');
     const email = screen.getByLabelText('E-mail institucional');
     expect(telefone).toHaveValue('(81) 99999-0000');
@@ -811,9 +861,11 @@ describe('ficha ampliada (fase 5)', () => {
     expect(telefone).toHaveValue('(81) 98888-1111');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ telefone: '(81) 98888-1111' }));
-    fireEvent.change(email, { target: { value: 'andrade@gmail.com' } });
+    await editar('Contato');
+    const email2 = await screen.findByLabelText('E-mail institucional');
+    fireEvent.change(email2, { target: { value: 'andrade@gmail.com' } });
     expect(await screen.findByText('Use só o usuário do e-mail institucional.')).toBeInTheDocument();
-    expect(email).toHaveAccessibleDescription(/Use só o usuário do e-mail institucional\./);
+    expect(email2).toHaveAccessibleDescription(/Use só o usuário do e-mail institucional\./);
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
     expect(chamadasA(f, PATCH)).toBe(1);
   });
@@ -821,6 +873,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Contato: o e-mail pessoal aparece e grava de qualquer domínio; o institucional segue com o seu nome (6.18, item 23)', async () => {
     const f = comFicha({ emailPessoal: 'andrade.pessoal@exemplo.test' });
     abrir('/militares/m1');
+    await editar('Contato');
     const pessoal = await screen.findByLabelText('E-mail pessoal');
     expect(pessoal).toHaveValue('andrade.pessoal@exemplo.test');
     expect(screen.getByLabelText('E-mail institucional')).toHaveValue('andrade');
@@ -828,7 +881,8 @@ describe('ficha ampliada (fase 5)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ emailPessoal: 'novo.pessoal@gmail.com' }));
     // vazio limpa
-    fireEvent.change(pessoal, { target: { value: '' } });
+    await editar('Contato');
+    fireEvent.change(await screen.findByLabelText('E-mail pessoal'), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ emailPessoal: null }));
   });
@@ -836,6 +890,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Contato: o e-mail pessoal malformado mostra a frase no campo sem chamar a API, e o da API (institucional de alguém) também aparece no campo (6.18, item 23)', async () => {
     const f = comFicha({}, { [PATCH]: { status: 400, corpo: { erro: 'Este é um e-mail institucional: use outro, pessoal.', campos: { emailPessoal: 'Este é um e-mail institucional: use outro, pessoal.' } } } });
     abrir('/militares/m1');
+    await editar('Contato');
     const pessoal = await screen.findByLabelText('E-mail pessoal');
     fireEvent.change(pessoal, { target: { value: 'sem-arroba' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
@@ -849,6 +904,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Contato: colar o e-mail inteiro do domínio fica só com o usuário, e o e-mail gravado vai com o domínio (6.18, item 22)', async () => {
     const f = comFicha();
     abrir('/militares/m1');
+    await editar('Contato');
     const email = await screen.findByLabelText('E-mail institucional');
     await userEvent.clear(email);
     await userEvent.click(email);
@@ -861,6 +917,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Contato: telefone com outra quantidade de dígitos mostra "Use o DDD e o número: 10 ou 11 dígitos." e não chama a API (6.18, item 22)', async () => {
     const f = comFicha();
     abrir('/militares/m1');
+    await editar('Contato');
     const telefone = await screen.findByLabelText('Telefone');
     fireEvent.change(telefone, { target: { value: '8199668' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
@@ -871,6 +928,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('Contato: o e-mail de outro militar volta da API como erro no campo', async () => {
     comFicha({}, { [PATCH]: { status: 409, corpo: { erro: 'Este e-mail já é de outro militar.', campos: { email: 'Este e-mail já é de outro militar.' } } } });
     abrir('/militares/m1');
+    await editar('Contato');
     fireEvent.change(await screen.findByLabelText('E-mail institucional'), { target: { value: 'outro' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
     expect(await screen.findByText('Este e-mail já é de outro militar.')).toBeInTheDocument();
@@ -881,14 +939,16 @@ describe('ficha ampliada (fase 5)', () => {
   it('Comportamento: grava o comportamento e o boletim; "Sem informação" limpa', async () => {
     const f = comFicha();
     abrir('/militares/m1?de=peculio');
-    const comportamento = await screen.findByLabelText('Comportamento');
+    await editar('Comportamento');
+    const comportamento = await screen.findByRole('combobox', { name: 'Comportamento' });
     expect(comportamento).toHaveValue('Bom');
     expect(screen.getByLabelText('Boletim')).toHaveValue('BG 01/2026');
     fireEvent.change(comportamento, { target: { value: 'Ótimo' } });
     fireEvent.change(screen.getByLabelText('Boletim'), { target: { value: 'BG 09/2026' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar comportamento' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ comportamento: 'Ótimo', comportamentoBoletim: 'BG 09/2026' }));
-    fireEvent.change(comportamento, { target: { value: '' } });
+    await editar('Comportamento');
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Comportamento' }), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar comportamento' }));
     await waitFor(() => expect(corpoEnviado(f, PATCH)).toEqual({ comportamento: null }));
   });
@@ -897,23 +957,27 @@ describe('ficha ampliada (fase 5)', () => {
   it('sem papel acima da lotação, os blocos do Pecúlio ficam só para leitura com a frase e as habilitações seguem editáveis', async () => {
     comFicha(SEM_PECULIO);
     abrir('/militares/m1?de=peculio');
-    await screen.findByLabelText('Nome completo');
-    for (const rotulo of ['Posto-graduação', 'Nome completo', 'Nome de guerra', 'Antiguidade', 'Sexo', 'Telefone', 'E-mail institucional', 'Comportamento', 'Boletim']) {
-      expect(screen.getByLabelText(rotulo), rotulo).toBeDisabled();
+    // Identificação, Contato, Comportamento e Voluntariado são do Pecúlio (o voluntariado PJES é da SP, 6.32 e 6.115): sem poder, só o cadeado, sem "Editar" (os Dados pessoais nem aparecem: ver abaixo)
+    for (const secao of ['Identificação', 'Contato', 'Comportamento', 'Voluntariado']) {
+      const cartao = within(await screen.findByRole('region', { name: secao }));
+      expect(cartao.getByText('Quem muda: o Pecúlio'), secao).toBeInTheDocument();
+      expect(cartao.queryByRole('button', { name: 'Editar' }), secao).toBeNull();
     }
-    // Identificação, Contato, Comportamento, Voluntariado e Afastamentos (os Dados pessoais nem aparecem: ver abaixo)
-    expect(screen.getAllByText(FRASE)).toHaveLength(5);
+    // o voluntariado é um cartão aberto, com o formulário só para leitura
+    expect(screen.getByLabelText('Voluntariado PJES')).toBeDisabled();
+    // o Voluntariado e os Afastamentos seguem com a frase de quem altera
+    expect(screen.getAllByText(FRASE)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Incluir afastamento' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remover' })).toBeNull();
-    // o voluntariado PJES é da SP (6.32, e a seção própria desde a 6.115); o que é da escala (as habilitações: motorista e CNH) continua com quem tem papel na seção
-    expect(screen.getByLabelText('Voluntariado PJES')).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^D\b/ })).toBeEnabled();
+    // o que é da escala (as habilitações: motorista e CNH) continua com quem tem papel na seção
+    await editar('Habilitações');
+    expect(await screen.findByRole('button', { name: /^D\b/ })).toBeEnabled();
   });
 
   it('sem os dados restritos, o bloco Dados pessoais nem aparece: nada de CPF, nascimento e endereço, e a tela não diz que falta acesso', async () => {
     comFicha(SEM_PECULIO);
     abrir('/militares/m1');
-    await screen.findByLabelText('Nome completo');
+    await screen.findByRole('region', { name: 'Identificação' });
     expect(screen.queryByRole('heading', { name: 'Dados pessoais' })).toBeNull();
     for (const rotulo of ['CPF', 'Dia', 'Mês', 'Ano', 'CEP', 'Logradouro', 'Cidade']) expect(screen.queryByLabelText(rotulo), rotulo).toBeNull();
     expect(screen.queryByText('Endereço')).toBeNull();
@@ -923,6 +987,7 @@ describe('ficha ampliada (fase 5)', () => {
   it('com os dados restritos, o bloco Dados pessoais aparece com o CPF, o nascimento e o endereço', async () => {
     comFicha();
     abrir('/militares/m1?de=peculio');
+    await editar('Dados pessoais');
     expect(await screen.findByRole('heading', { name: 'Dados pessoais' })).toBeInTheDocument();
     for (const rotulo of ['CPF', 'Dia', 'Mês', 'Ano', 'CEP', 'Logradouro']) expect(screen.getByLabelText(rotulo), rotulo).toBeInTheDocument();
   });
@@ -930,9 +995,13 @@ describe('ficha ampliada (fase 5)', () => {
   it('com papel acima da lotação, nenhum bloco mostra a frase e todos os campos são editáveis', async () => {
     comFicha();
     abrir('/militares/m1');
-    await screen.findByLabelText('Nome completo');
+    await screen.findByRole('region', { name: 'Identificação' });
     expect(screen.queryByText(FRASE)).toBeNull();
-    expect(screen.getByLabelText('Telefone')).toBeEnabled();
+    expect(screen.queryByText(/Quem muda:/)).toBeNull();
+    // cada seção de campos tem o seu "Editar" (a das Escalas não traz Dados pessoais nem Comportamento); o Voluntariado é um cartão aberto, com o "Salvar voluntariado" dele
+    for (const secao of ['Identificação', 'Contato', 'Habilitações']) {
+      expect(within(screen.getByRole('region', { name: secao })).getByRole('button', { name: 'Editar' }), secao).toBeEnabled();
+    }
     expect(screen.getByRole('button', { name: 'Incluir afastamento' })).toBeInTheDocument();
   });
 
@@ -1013,13 +1082,15 @@ describe('ficha em painel único', () => {
     const antiga = { ...FICHA, rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, equipe: 'Alfa', jornada: 'pronto' as const, desde: '2020-01-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }] };
     api({ 'GET /api/militares/m1': { status: 200, corpo: antiga } });
     abrir('/militares/m1');
-    const ficha = (await screen.findByRole('heading', { level: 2, name: /ANDRADE/ })).closest('[data-ficha]') as HTMLElement;
-    expect(ficha).not.toBeNull();
-    expect(ficha.tagName).toBe('ARTICLE');
-    expect(within(ficha).getByText('1ª SB, Pronto (Alfa) desde 01/01/2020', { selector: 'p' })).toBeInTheDocument();
-    // os blocos não têm moldura própria: a ficha é um painel só, com linhas entre eles
-    expect(ficha.className).toContain('divide-y');
-    for (const s of ficha.querySelectorAll('section')) expect(s.className).not.toContain('border');
+    // o alto (6.130): o módulo onde a pessoa está, o "Voltar" para a lista de onde veio, o título e o resumo do militar com a lotação
+    const alto = within(await screen.findByRole('navigation', { name: 'Onde você está' }));
+    expect(alto.getByText('Escalas')).toBeInTheDocument();
+    expect(alto.getByRole('link', { name: 'Militares' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ficha do militar' })).toBeInTheDocument();
+    const resumo = within(screen.getByRole('banner', { name: 'Resumo do militar' }));
+    expect(resumo.getByText('ANDRADE')).toBeInTheDocument();
+    expect(resumo.getByText('1ª SB')).toBeInTheDocument();
+    expect(resumo.getByText('Pronto, equipe Alfa')).toBeInTheDocument();
   });
 
   it('o item aberto na lista fica marcado', async () => {
@@ -1034,11 +1105,12 @@ describe('ficha em painel único', () => {
     api();
     abrir('/militares/m1');
     const botao = await screen.findByRole('button', { name: /Histórico de rastreio/ });
+    // a situação de hoje já está na seção; a linha do tempo fica atrás do botão
+    expect(within(screen.getByRole('region', { name: 'Situação de hoje' })).getByRole('region', { name: 'Hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
     const id = botao.getAttribute('aria-controls');
     expect(id).toBeTruthy();
     await userEvent.click(botao);
     const bloco = within(document.getElementById(id!)!);
-    expect(bloco.getByRole('region', { name: 'Situação de hoje' })).toHaveTextContent('Hoje, desde 01/11/2026');
     // só o rastreio (o afastamento fica na seção dele): o primeiro registro, com a situação inteira
     const itens = bloco.getAllByRole('listitem').map((li) => li.textContent ?? '');
     expect(itens).toHaveLength(1);
@@ -1075,6 +1147,7 @@ describe('remover, nomes das ações e erros por campo', () => {
   it('erro do nome de guerra aparece embaixo do campo', async () => {
     api({ 'PATCH /api/militares/m1': { status: 400, corpo: { erro: 'Confira os campos destacados.', campos: { nomeGuerra: 'Use até 30 letras.', antiguidade: 'Use um número a partir de 1.' } } } });
     abrir('/militares/m1');
+    await editar('Identificação');
     const campo = await screen.findByLabelText('Nome de guerra');
     fireEvent.change(campo, { target: { value: 'ANDRADE JR' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
@@ -1142,7 +1215,7 @@ describe('aviso de cadastro incompleto', () => {
     abrir('/militares/m1');
     expect(await screen.findByText(/Antiguidade repetida com 5 militares/)).toBeInTheDocument();
     expect(screen.queryByText(nomes.join(', ') + '.')).toBeNull();
-    const ficha = screen.getByRole('heading', { level: 2, name: /ANDRADE/ }).closest('[data-ficha]') as HTMLElement;
+    const ficha = document.querySelector('[data-ficha-nova]') as HTMLElement;
     await userEvent.click(within(ficha).getByRole('button', { name: 'Ver quais' }));
     expect(screen.getByText(nomes.join(', ') + '.')).toBeInTheDocument();
   });
@@ -1175,6 +1248,7 @@ describe('revisão 3: menores da tela de militares', () => {
   it('campo com erro da API fica marcado como inválido e ligado ao texto do erro', async () => {
     api({ 'PATCH /api/militares/m1': { status: 400, corpo: { erro: 'Confira os campos destacados.', campos: { nomeGuerra: 'Use até 30 letras.' } } } });
     abrir('/militares/m1');
+    await editar('Identificação');
     const campo = await screen.findByLabelText('Nome de guerra');
     expect(campo).not.toHaveAttribute('aria-invalid');
     fireEvent.change(campo, { target: { value: 'ANDRADE JR' } });
@@ -1189,6 +1263,7 @@ describe('revisão 3: menores da tela de militares', () => {
     const { espera, soltar } = trava();
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: FICHA, espera } });
     abrir('/militares/m1');
+    await editar('Identificação');
     fireEvent.change(await screen.findByLabelText('Nome de guerra'), { target: { value: 'ANDRADE JR' } });
     const salvar = screen.getByRole('button', { name: 'Salvar alterações' });
     fireEvent.click(salvar);
@@ -1203,6 +1278,7 @@ describe('identificação grava só o que mudou', () => {
   it('salvar a identificação manda só o campo alterado', async () => {
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1');
+    await editar('Identificação');
     fireEvent.change(await screen.findByLabelText('Nome de guerra'), { target: { value: 'silva' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ nomeGuerra: 'SILVA' }));
@@ -1211,11 +1287,13 @@ describe('identificação grava só o que mudou', () => {
   it('a segunda gravação manda só o que mudou depois da primeira', async () => {
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: FICHA } });
     abrir('/militares/m1');
+    await editar('Identificação');
     fireEvent.change(await screen.findByLabelText('Nome de guerra'), { target: { value: 'silva' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/militares/m1')).toBe(1));
-    expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Nome completo'), { target: { value: 'Outro Nome Completo' } });
+    expect(await screen.findByText('Identificação: salvo. Já vale na ficha.')).toBeInTheDocument();
+    await editar('Identificação');
+    fireEvent.change(await screen.findByLabelText('Nome completo'), { target: { value: 'Outro Nome Completo' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(chamadasA(f, 'PATCH /api/militares/m1')).toBe(2));
     expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ nomeCompleto: 'Outro Nome Completo' });
@@ -1224,6 +1302,7 @@ describe('identificação grava só o que mudou', () => {
   it('mudar e voltar ao original não deixa nada para salvar', async () => {
     const f = api();
     abrir('/militares/m1');
+    await editar('Identificação');
     const campo = await screen.findByLabelText('Nome de guerra');
     const original = (campo as HTMLInputElement).value;
     fireEvent.change(campo, { target: { value: 'OUTRO' } });
@@ -1239,6 +1318,7 @@ describe('identificação grava só o que mudou', () => {
       'PATCH /api/militares/m1': { status: 200, corpo: { ...FICHA, antiguidade: null } },
     });
     abrir('/militares/m1');
+    await editar('Identificação');
     fireEvent.change(await screen.findByLabelText('Antiguidade'), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/militares/m1')).toEqual({ antiguidade: null }));
@@ -1246,10 +1326,11 @@ describe('identificação grava só o que mudou', () => {
 });
 
 describe('revisão 3: o aviso de salvo e o afastamento', () => {
-  it('"Alterações salvas." continua na tela depois que a ficha volta do servidor com o valor novo', async () => {
+  it('o aviso de salvo continua na tela depois que a ficha volta do servidor com o valor novo, e a seção mostra o valor novo', async () => {
     const novo = { ...FICHA, nomeGuerra: 'ANDRADE JR' };
     const f = api({ 'PATCH /api/militares/m1': { status: 200, corpo: novo } });
     abrir('/militares/m1');
+    await editar('Identificação');
     fireEvent.change(await screen.findByLabelText('Nome de guerra'), { target: { value: 'ANDRADE JR' } });
     // a ficha que o servidor devolve depois de gravar já traz o nome novo
     const original = f.getMockImplementation()!;
@@ -1259,9 +1340,11 @@ describe('revisão 3: o aviso de salvo e o afastamento', () => {
       return original(entrada, init);
     });
     await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
-    expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
+    expect(await screen.findByText('Identificação: salvo. Já vale na ficha.')).toBeInTheDocument();
     await new Promise((ok) => setTimeout(ok, 150));
-    expect(screen.getByText('Alterações salvas.')).toBeInTheDocument();
+    expect(screen.getByText('Identificação: salvo. Já vale na ficha.')).toBeInTheDocument();
+    // a seção voltou para leitura, já com o nome novo
+    expect(within(screen.getByRole('region', { name: 'Identificação' })).getByText('ANDRADE JR')).toBeInTheDocument();
   });
 
   it('Lançar o afastamento com dois cliques manda um pedido só', async () => {
@@ -1289,6 +1372,7 @@ describe('apagar um militar (6.13)', () => {
   it('"Apagar militar" só aparece para o administrador, no fim da ficha', async () => {
     api();
     abrir('/militares/m1');
+    await editar('Identificação');
     await screen.findByLabelText('Posto-graduação');
     expect(screen.queryByRole('button', { name: 'Apagar militar' })).toBeNull();
     cleanup();
@@ -1375,7 +1459,7 @@ describe('o rastreio da ficha: acabamento (6.16, Task 4)', () => {
     const futuro = somarDias(hoje(), 20);
     comRastreio([periodo('r1', futuro, null, 'QBMG', 'Ativa')]);
     abrir('/militares/m1');
-    expect((await screen.findAllByText(`Lotação a partir de ${br(futuro)}`)).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('region', { name: 'Hoje' })).toHaveTextContent(`Hoje, sem lotação · lotação a partir de ${br(futuro)}`);
     expect(screen.queryByText('Sem lotação')).toBeNull();
   });
 
@@ -1482,7 +1566,7 @@ describe('mover pela hierarquia e quem moveu (6.23)', () => {
 });
 
 describe('a ficha da escala (6.32)', () => {
-  const NOMES = ['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema'];
+  const NOMES = ['Identificação', 'Contato', 'Dados pessoais', 'Habilitações', 'Voluntariado', 'Situação de hoje', 'Comportamento', 'Afastamentos', 'Acesso ao sistema'];
   const secoes = () => screen.getAllByRole('heading', { level: 3 }).map((h) => NOMES.find((n) => (h.textContent ?? '').startsWith(n))).filter(Boolean);
   const SEM_PECULIO: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: true } };
   const SO_LEITURA: FichaMilitar = { ...FICHA, podeEditar: { peculio: false, escala: false } };
@@ -1491,7 +1575,7 @@ describe('a ficha da escala (6.32)', () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
-    expect(secoes()).toEqual(['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema']);
+    expect(secoes()).toEqual(['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Situação de hoje', 'Afastamentos', 'Acesso ao sistema']);
     expect(screen.queryByRole('heading', { name: 'Dados pessoais' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Comportamento' })).toBeNull();
   });
@@ -1500,12 +1584,13 @@ describe('a ficha da escala (6.32)', () => {
     api();
     abrir('/militares/m1?de=peculio');
     await screen.findByText('Férias');
-    expect(secoes()).toEqual(['Identificação', 'Contato', 'Dados pessoais', 'Comportamento', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Histórico de rastreio', 'Acesso ao sistema']);
+    expect(secoes()).toEqual(['Identificação', 'Contato', 'Dados pessoais', 'Habilitações', 'Voluntariado', 'Situação de hoje', 'Comportamento', 'Afastamentos', 'Acesso ao sistema']);
   });
 
   it('"Motorista" vira "Habilitações", com o quadro de motoristas, as categorias da CNH e o botão "Salvar habilitações"', async () => {
     api();
     abrir('/militares/m1');
+    await editar('Habilitações');
     const bloco = (await screen.findByRole('heading', { name: 'Habilitações' })).closest('section')!;
     expect(screen.queryByRole('heading', { name: 'Motorista' })).toBeNull();
     expect(within(bloco).getByText('Está no quadro de motoristas?')).toBeInTheDocument();
@@ -1517,95 +1602,48 @@ describe('a ficha da escala (6.32)', () => {
   it('sem poder sobre a escala, as habilitações aparecem só para leitura, com a frase de quem altera (bloquear não é esconder)', async () => {
     api({ 'GET /api/militares/m1': { status: 200, corpo: SO_LEITURA } });
     abrir('/militares/m1');
-    const bloco = within((await screen.findByRole('heading', { name: 'Habilitações' })).closest('section')!);
-    expect(bloco.getByText('Você não tem nível de acesso sobre este militar.')).toBeInTheDocument();
-    for (const radio of bloco.getAllByRole('radio')) expect(radio).toBeDisabled();
-    for (const categoria of within(bloco.getByRole('group', { name: 'Categorias da CNH' })).getAllByRole('button')) expect(categoria).toBeDisabled();
-    expect(bloco.queryByRole('button', { name: 'Salvar habilitações' })).toBeNull();
+    // a seção aparece para leitura, com o cadeado e quem muda; sem "Editar" (bloquear não é esconder)
+    const bloco = within(await screen.findByRole('region', { name: 'Habilitações' }));
+    expect(bloco.getByText('Quem muda: as Escalas e o Pecúlio')).toBeInTheDocument();
+    expect(bloco.getByText('No quadro de motoristas')).toBeInTheDocument();
+    expect(bloco.queryByRole('button', { name: 'Editar' })).toBeNull();
   });
 
   it('a SB (sem nível de acesso acima da lotação): o voluntário PJES é só para leitura e não há "Alterar situação"; quem tem nível acima edita o voluntário e altera a situação', async () => {
     api({ 'GET /api/militares/m1': { status: 200, corpo: SEM_PECULIO } });
     abrir('/militares/m1');
-    expect(await screen.findByLabelText('Voluntariado PJES')).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: /Histórico de rastreio/ }));
+    const voluntariado = within(await screen.findByRole('region', { name: 'Voluntariado' }));
+    expect(voluntariado.getByText('Quem muda: o Pecúlio')).toBeInTheDocument();
+    expect(voluntariado.queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(voluntariado.getByLabelText('Voluntariado PJES')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Alterar situação' })).toBeNull();
     cleanup();
     api();
     abrir('/militares/m1');
     expect(await screen.findByLabelText('Voluntariado PJES')).toBeEnabled();
-    // a seção lembra que a pessoa a abriu acima: só abre se ainda estiver recolhida
-    const historico = screen.getByRole('button', { name: /Histórico de rastreio/ });
-    if (historico.getAttribute('aria-expanded') === 'false') await userEvent.click(historico);
     expect(await screen.findByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
   });
 });
 
-describe('toda seção da ficha recolhe, e a tela lembra (6.32)', () => {
-  const FICHA2: FichaMilitar = { ...FICHA, id: 'm2', matricula: '100002-2', nomeGuerra: 'BARRETO' };
-  const botaoDa = (titulo: string) => screen.getByRole('button', { name: new RegExp(`^${titulo}`) });
-
-  it('o título de cada seção é um botão (aria-expanded) que fecha e abre; todas começam abertas, menos o histórico de rastreio', async () => {
+// 6.130: as seções da ficha são cartões sempre abertos (o recolher e abrir de cada seção, da 6.32, ficou só na janela da ficha pela Grade); só o histórico de rastreio abre e fecha, por um botão dele
+describe('a ficha refeita não recolhe as seções (6.130)', () => {
+  it('nenhum título de seção é botão; o histórico de rastreio abre e fecha pelo botão dele', async () => {
     api();
     abrir('/militares/m1');
     await screen.findByText('Férias');
-    for (const t of ['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Afastamentos', 'Acesso ao sistema']) expect(botaoDa(t), t).toHaveAttribute('aria-expanded', 'true');
-    expect(botaoDa('Histórico de rastreio')).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(botaoDa('Afastamentos'));
-    expect(botaoDa('Afastamentos')).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Incluir afastamento' })).toBeNull();
-    await userEvent.click(botaoDa('Afastamentos'));
-    expect(botaoDa('Afastamentos')).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('button', { name: 'Incluir afastamento' })).toBeInTheDocument();
-  });
-
-  it('com a seção recolhida, o resumo aparece no título', async () => {
-    api();
-    abrir('/militares/m1');
-    await screen.findByText('Férias');
-    expect(within(botaoDa('Histórico de rastreio')).getByText('1ª SB · Pronto')).toBeInTheDocument();
-  });
-
-  it('o que a pessoa recolheu fica recolhido ao abrir a ficha de outro militar, e o que ela abriu (o histórico) fica aberto', async () => {
-    api({ 'GET /api/militares/m2': { status: 200, corpo: FICHA2 } });
-    const router = abrir('/militares/m1');
-    await screen.findByText('Férias');
-    await userEvent.click(botaoDa('Contato'));
-    await userEvent.click(botaoDa('Histórico de rastreio'));
-    await act(() => router.navigate({ to: '/militares/$id', params: { id: 'm2' } }));
-    await screen.findByText('BARRETO');
-    await waitFor(() => expect(botaoDa('Contato')).toHaveAttribute('aria-expanded', 'false'));
-    expect(botaoDa('Histórico de rastreio')).toHaveAttribute('aria-expanded', 'true');
-    expect(botaoDa('Identificação')).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('Review Focus 4: sem armazenamento (o localStorage lança erro), a ficha abre com tudo aberto, sem quebrar', async () => {
-    const ler = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('sem armazenamento');
-    });
-    const gravar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('sem armazenamento');
-    });
-    try {
-      api();
-      abrir('/militares/m1');
-      await screen.findByText('Férias');
-      expect(botaoDa('Contato')).toHaveAttribute('aria-expanded', 'true');
-      await userEvent.click(botaoDa('Contato'));
-      expect(botaoDa('Contato')).toHaveAttribute('aria-expanded', 'false');
-    } finally {
-      ler.mockRestore();
-      gravar.mockRestore();
+    for (const t of ['Identificação', 'Contato', 'Habilitações', 'Voluntariado', 'Situação de hoje', 'Afastamentos', 'Acesso ao sistema']) {
+      expect(screen.getByRole('heading', { level: 3, name: t }), t).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: new RegExp(`^${t}`) }), t).toBeNull();
     }
-  });
-
-  it('as ações da seção só aparecem com ela aberta', async () => {
-    api();
-    abrir('/militares/m1');
-    await userEvent.click(await screen.findByRole('button', { name: /Histórico de rastreio/ }));
-    expect(await screen.findByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
-    await userEvent.click(botaoDa('Histórico de rastreio'));
-    expect(screen.queryByRole('button', { name: 'Alterar situação' })).toBeNull();
+    // as ações da seção ficam sempre à vista, e o histórico de rastreio abre e fecha
+    expect(screen.getByRole('button', { name: 'Alterar situação' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Incluir afastamento' })).toBeInTheDocument();
+    const historico = screen.getByRole('button', { name: /Histórico de rastreio/ });
+    expect(historico).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(historico);
+    expect(historico).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(historico);
+    expect(historico).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

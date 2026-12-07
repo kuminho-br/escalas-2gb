@@ -59,7 +59,7 @@ export type NotaGravada = { id: string; semDestinatarios: string[] };
 
 /** Um lembrete da nota, com a situação da Missão dele. Na pessoa, se ela já cumpriu; na unidade, quantas pessoas receberam e quantas já cumpriram. */
 export type LembreteDaNota =
-  | { tipo: 'pessoa'; missaoId: string; militarId: string; nome: string; cumpriu: boolean }
+  | { tipo: 'pessoa'; missaoId: string; militarId: string; nome: string; cumpriu: boolean; /** o dia em que cumpriu (aaaa-mm-dd, de Recife); null enquanto não cumpriu */ cumpridaEm: string | null }
   | { tipo: 'unidade'; missaoId: string; unidadeId: string; sigla: string; assunto: ModuloDaNota; rotulo: string; destinatarios: number; cumpriram: number };
 
 /** Uma nota do militar, como a ficha a mostra. As datas são dias de Recife (aaaa-mm-dd). */

@@ -33,5 +33,5 @@ function FichaNoPeculio() {
   // 403: sem nível de acesso sobre ele; 404: a ficha completa só enxerga quem tem lotação (quem nunca foi lotado aparece na pesquisa, e a consulta o mostra)
   if (completa.error instanceof ErroApi && (completa.error.status === 403 || completa.error.status === 404)) return <FichaDeConsulta id={id} voltarPara={voltarPara} voltarBusca={voltarBusca} />;
   if (completa.error) return <p role="alert" className="p-4 text-alerta">{mensagemDe(completa.error)}</p>;
-  return <FichaCompleta ficha={completa.data} eu={eu} completa voltarPara={voltarPara} voltarBusca={voltarBusca} />;
+  return <FichaCompleta ficha={completa.data} eu={eu} completa voltarPara={voltarPara} voltarBusca={voltarBusca} voltarRotulo={daPesquisa ? 'Pesquisa' : undefined} />;
 }

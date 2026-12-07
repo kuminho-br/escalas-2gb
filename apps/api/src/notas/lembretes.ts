@@ -84,7 +84,7 @@ export async function criarLembretes(tx: Consulta, nota: NotaParaLembrar, lembra
 
 type LinhaDoLembrete = {
   nota_id: string; tipo: 'pessoa' | 'unidade'; missao_id: string; militar_id: string | null; nome: string | null; unidade_id: string | null; sigla: string | null; assunto: ModuloDaNota | null;
-  destinatarios: number; cumpriram: number;
+  destinatarios: number; cumpriram: number; cumprida_em: string | null;
 };
 
 /** Os lembretes de cada nota, na ordem em que foram escolhidos, com a situação das Missões (as canceladas também: a nota encerrada continua contando quem cumpriu). */
@@ -94,7 +94,8 @@ export async function lembretesDasNotas(c: Consulta, notaIds: string[]): Promise
   const { rows } = await c.query<LinhaDoLembrete>(
     `select l.nota_id, l.tipo, l.missao_id, l.militar_id, regexp_replace(p.sigla, ' BM$', '') || ' ' || m.nome_guerra as nome, l.unidade_id, u.sigla, l.assunto,
             (select count(*)::int from missao_destinatario d where d.missao_id = l.missao_id and d.tirado_em is null) as destinatarios,
-            (select count(*)::int from missao_destinatario d where d.missao_id = l.missao_id and d.tirado_em is null and d.cumprida_em is not null) as cumpriram
+            (select count(*)::int from missao_destinatario d where d.missao_id = l.missao_id and d.tirado_em is null and d.cumprida_em is not null) as cumpriram,
+            (select to_char(min(d.cumprida_em) at time zone 'America/Recife', 'YYYY-MM-DD') from missao_destinatario d where d.missao_id = l.missao_id and d.tirado_em is null and d.cumprida_em is not null) as cumprida_em
        from nota_lembrete l
        left join militar m on m.id = l.militar_id left join posto_grad p on p.id = m.posto_grad_id left join unidade u on u.id = l.unidade_id
       where l.nota_id = any($1::uuid[]) order by l.nota_id, l.ordem, l.id`,
@@ -102,7 +103,7 @@ export async function lembretesDasNotas(c: Consulta, notaIds: string[]): Promise
   );
   for (const r of rows) {
     const lembrete: LembreteDaNota = r.tipo === 'pessoa'
-      ? { tipo: 'pessoa', missaoId: r.missao_id, militarId: r.militar_id!, nome: r.nome!, cumpriu: r.cumpriram > 0 }
+      ? { tipo: 'pessoa', missaoId: r.missao_id, militarId: r.militar_id!, nome: r.nome!, cumpriu: r.cumpriram > 0, cumpridaEm: r.cumprida_em }
       : { tipo: 'unidade', missaoId: r.missao_id, unidadeId: r.unidade_id!, sigla: r.sigla!, assunto: r.assunto!, rotulo: rotuloDoLembrete(r.assunto!, r.sigla!), destinatarios: r.destinatarios, cumpriram: r.cumpriram };
     porNota.set(r.nota_id, [...(porNota.get(r.nota_id) ?? []), lembrete]);
   }
