@@ -88,4 +88,4 @@ export const MudarLinkDaUnidade = z.object({ nome: NomeDoLink, endereco: Enderec
 export type MudarLinkDaUnidade = z.infer<typeof MudarLinkDaUnidade>;
 
 /** Uma unidade em que a conta pode cadastrar link da unidade (o alcance dela), para a escolha no formulário. */
-export type UnidadeParaLink = { unidadeId: string; sigla: string; nome: string };
+export type UnidadeParaLink = { unidadeId: string; sigla: string; nome: string; maeId: string | null };

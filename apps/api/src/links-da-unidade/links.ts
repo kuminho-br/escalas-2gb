@@ -70,9 +70,9 @@ export async function imagemVisivel(c: Consulta, usuarioId: string, hoje: string
 export async function unidadesDoAlcance(c: Consulta, usuarioId: string, hoje: string): Promise<UnidadeParaLink[]> {
   const { unidades, abaixo } = await alcanceEmListas(c, usuarioId, hoje);
   if (!unidades.length) return [];
-  const { rows } = await c.query<{ id: string; sigla: string; nome: string }>(
-    `select u.id, u.sigla, u.nome from unidade u where (u.ate is null or u.ate >= $1::date) and ${NO_ALCANCE('u', '$2', '$3')} order by u.caminho`,
+  const { rows } = await c.query<{ id: string; sigla: string; nome: string; mae_id: string | null }>(
+    `select u.id, u.sigla, u.nome, u.mae_id from unidade u where (u.ate is null or u.ate >= $1::date) and ${NO_ALCANCE('u', '$2', '$3')} order by u.caminho`,
     [hoje, unidades, abaixo],
   );
-  return rows.map((u) => ({ unidadeId: u.id, sigla: u.sigla, nome: u.nome }));
+  return rows.map((u) => ({ unidadeId: u.id, sigla: u.sigla, nome: u.nome, maeId: u.mae_id }));
 }

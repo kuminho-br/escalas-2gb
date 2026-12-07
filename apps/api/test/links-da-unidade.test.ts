@@ -28,7 +28,7 @@ const novo = async (quem: string, unidade: string, corpo?: Record<string, unknow
 };
 const ver = async (quem: string) => (await (await gente[quem]!.pedir('GET', '/api/links-da-unidade')).json()) as LinkDaUnidade[];
 const nomes = async (quem: string) => (await ver(quem)).map((l) => l.nome);
-const unidades = async (quem: string) => (await (await gente[quem]!.pedir('GET', '/api/links-da-unidade/unidades')).json()) as { unidadeId: string; sigla: string; nome: string }[];
+const unidades = async (quem: string) => (await (await gente[quem]!.pedir('GET', '/api/links-da-unidade/unidades')).json()) as { unidadeId: string; sigla: string; nome: string; maeId: string | null }[];
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
 
 /** Um PNG só com o que o servidor confere: a assinatura, o IHDR com as medidas e o IEND. */
@@ -260,7 +260,9 @@ describe('quem cadastra (o alcance de cadastro)', () => {
     expect(todas).not.toContain('SEC-EXTINTA');
     // cada item leva o que a escolha mostra
     const gb = (await unidades('GESTORDOGB')).find((u) => u.sigla === '2º GB')!;
-    expect(gb).toMatchObject({ unidadeId: ids.GB, nome: expect.any(String) });
+    const maeDoGb = (await api.banco.query<{ mae_id: string }>('select mae_id from unidade where id = $1', [ids.GB])).rows[0]!.mae_id;
+    expect(gb).toMatchObject({ unidadeId: ids.GB, nome: expect.any(String), maeId: maeDoGb });
+    expect((await unidades('GESTORSB')).map((u) => u.maeId)).toEqual([ids.GB, ids.SB]);
   });
 });
 

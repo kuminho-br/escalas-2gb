@@ -19,7 +19,7 @@ async function abrirJanela(post: Rotas[string] = { status: 201, corpo: NOVO }) {
   };
   const fetchFalso = simularApi(rotas);
   abrir('/');
-  const painel = await screen.findByRole('region', { name: 'Links úteis' });
+  const painel = await screen.findByRole('region', { name: 'Meus links' });
   await userEvent.click(within(painel).getByRole('button', { name: 'Adicionar' }));
   const janela = await screen.findByRole('dialog', { name: 'Novo link' });
   return { rotas, fetchFalso, painel, janela };

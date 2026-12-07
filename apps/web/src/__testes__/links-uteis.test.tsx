@@ -24,7 +24,7 @@ const montar = (links: LinkUtil[] | Rotas[string], extra: Rotas = {}) => {
   const router = abrir('/');
   return { rotas, fetchFalso, router };
 };
-const painel = () => screen.findByRole('region', { name: 'Links úteis' });
+const painel = () => screen.findByRole('region', { name: 'Meus links' });
 const trilho = (p: HTMLElement) => within(p).getByRole('list');
 const nomes = (p: HTMLElement) => within(trilho(p)).getAllByRole('listitem').map((li) => li.querySelector('[data-nome-do-link]')?.textContent);
 const menosMovimento = (sim: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: sim && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
@@ -159,7 +159,7 @@ describe('os links úteis na tela inicial (6.102.3)', () => {
     await screen.findByRole('heading', { name: 'Módulos' });
     await waitFor(() => expect(chamadasA(fetchFalso, GET)).toBe(1));
     await waitFor(() => expect(document.querySelector('[data-lugar-dos-links]')).toBeNull());
-    expect(screen.queryByRole('region', { name: 'Links úteis' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Meus links' })).toBeNull();
     expect(screen.queryByText('Falhou.')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
