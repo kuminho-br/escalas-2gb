@@ -114,6 +114,23 @@ describe('cadastrar, editar e retirar', () => {
     expect(recusa.status).toBe(400);
   });
 
+  it('editar com PNG novo troca o ícone pelo formulário; a unidade e a ordem ficam, e a imagem tem resumo para o navegador conferir', async () => {
+    const a = await novo('GESTORSB', 'SB', galeria('Antes'));
+    await novo('GESTORSB', 'SB', galeria('Depois'));
+    const f = new FormData();
+    f.append('nome', 'Com imagem');
+    f.append('endereco', 'https://imagem.exemplo.test/');
+    f.append('imagem', new File([png(64) as BlobPart], 'icone.png', { type: 'image/png' }));
+    const r = await api.pedir('escalante', 'PUT', `/api/links-da-unidade/${a.id}`, f);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(await r.json()).toMatchObject({ id: a.id, nome: 'Com imagem', icone: { tipo: 'imagem' }, unidadeId: ids.SB });
+    expect(await nomes('NASB')).toEqual(['Com imagem', 'Depois']);
+    const img = await gente.NASB!.pedir('GET', `/api/links-da-unidade/${a.id}/imagem`);
+    expect(img.status).toBe(200);
+    expect(img.headers.get('etag')).toBeTruthy();
+    expect(img.headers.get('cache-control')).toBe('private, no-cache');
+  });
+
   it('a conta de baixo vê, sem poder alterar', async () => {
     const a = await novo('GESTORSB', 'SB');
     for (const quem of ['NASB', 'NASUB']) {

@@ -143,32 +143,35 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, tirar: tira
 
   return (
     <section ref={raiz} aria-labelledby={titulo} className="chanfrado grid min-w-0 gap-1 bg-casco px-3 pt-3 pb-2">
-      <header className="flex items-center gap-2">
+      {/* nos aparelhos estreitos, os botões descem para uma segunda linha em vez de sair da tela (o painel da unidade tem mais botões que o dos pessoais) */}
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h2 id={titulo} className="font-cond text-nome font-semibold whitespace-nowrap">{textoDoTitulo}</h2>
         <p className="truncate text-apoio text-apagado max-md:hidden">{apoio}</p>
         <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
-        {sobra && (
-          <>
-            <Seta rotulo="Links anteriores" Icone={ChevronLeft} aoClicar={() => andar(-1)} />
-            <Seta rotulo="Mais links" Icone={ChevronRight} aoClicar={() => andar(1)} />
-          </>
-        )}
-        {adicionar?.noCabecalho && (
-          <button type="button" data-adicionar aria-label={adicionar.nome} onClick={() => abrirJanela()} className={cn(CLASSE_DO_BOTAO_DO_CABECALHO, 'inline-flex items-center gap-1.5 hover:text-tinta')}>
-            <Plus aria-hidden className="size-4" />
-            {adicionar.rotulo.replace(/^\+\s*/, '')}
-          </button>
-        )}
-        {dosMeus.length > 0 && (
-          <button
-            type="button"
-            aria-pressed={editando}
-            onClick={() => { setErro(null); setEditando((v) => !v); }}
-            className={cn(CLASSE_DO_BOTAO_DO_CABECALHO, 'hover:text-tinta aria-pressed:border-limao aria-pressed:text-limao')}
-          >
-            {editando ? 'Concluir' : 'Editar'}
-          </button>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          {sobra && (
+            <>
+              <Seta rotulo="Links anteriores" Icone={ChevronLeft} aoClicar={() => andar(-1)} />
+              <Seta rotulo="Mais links" Icone={ChevronRight} aoClicar={() => andar(1)} />
+            </>
+          )}
+          {adicionar?.noCabecalho && (
+            <button type="button" data-adicionar aria-label={adicionar.nome} onClick={() => abrirJanela()} className={cn(CLASSE_DO_BOTAO_DO_CABECALHO, 'inline-flex items-center gap-1.5 hover:text-tinta')}>
+              <Plus aria-hidden className="size-4" />
+              {adicionar.rotulo.replace(/^\+\s*/, '')}
+            </button>
+          )}
+          {dosMeus.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={editando}
+              onClick={() => { setErro(null); setEditando((v) => !v); }}
+              className={cn(CLASSE_DO_BOTAO_DO_CABECALHO, 'hover:text-tinta aria-pressed:border-limao aria-pressed:text-limao')}
+            >
+              {editando ? 'Concluir' : 'Editar'}
+            </button>
+          )}
+        </div>
       </header>
       {semLinks ? (
         <p className="px-1 pt-1 pb-2 text-apoio text-apagado">{vazio}</p>
@@ -191,7 +194,7 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, tirar: tira
                   </button>
                   {l.podeAlterar !== undefined && (
                     <button type="button" data-editar-link aria-label={`Editar ${l.nome}`} onClick={() => abrirJanela(l)} className="absolute top-0 right-1/2 mr-1.5 size-11 rounded-full">
-                      <span aria-hidden className="absolute top-0.5 right-2.5 grid size-5 place-items-center rounded-full bg-tinta text-white">
+                      <span aria-hidden className="absolute top-0.5 right-2.5 grid size-5 place-items-center rounded-full border border-encaixe bg-casco3 text-tinta">
                         <Pencil className="size-3" />
                       </span>
                     </button>
