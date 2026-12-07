@@ -37,8 +37,8 @@ const lerPrevia = async (r: Response) => {
   return (await r.json()) as PreviaDaEstrutura;
 };
 /** A planilha que o sistema baixa hoje (admin), como linhas de texto: o ponto de partida de cada teste. */
-const baixada = async (): Promise<Celulas[]> => {
-  const r = await api.pedir('admin', 'GET', '/api/estrutura/planilha');
+const baixada = async (quem: Quem = 'admin'): Promise<Celulas[]> => {
+  const r = await api.pedir(quem, 'GET', '/api/estrutura/planilha');
   const aba = (await lerPlanilha(await r.arrayBuffer())).ESTRUTURA!;
   return aba.linhas.map((l) => l.celulas.slice(0, COLUNAS.length));
 };
@@ -256,8 +256,10 @@ describe('extinguir pela planilha (Review Focus 5)', () => {
 
 describe('o poder de cada linha é o da tela', () => {
   it('o escalante da 1ª SB (sem poder de gestão) vê a prévia, mas toda linha que cria ou move recebe o erro de poder da tela, e nada é gravado', async () => {
-    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPV', nome: 'Seção para mover sem poder', mae_id: da, desde: '2026-02-01' });
-    const linhas = [...poe(await baixada(), 'SPV', { 'CAMINHO MÍNIMO': 'SPV / DivOp' }), linha('FORA', 'Fora do poder', 'Seção administrativa', 'FORA / DA')];
+    const sb = api.ids.secao;
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPV', nome: 'Seção para mover sem poder', mae_id: sb, desde: '2026-02-01' });
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPV2', nome: 'Seção de destino', mae_id: sb, desde: '2026-02-01' });
+    const linhas = [...poe(await baixada('escalante'), 'SPV', { 'CAMINHO MÍNIMO': 'SPV / SPV2' }), linha('FORA', 'Fora do poder', 'Seção administrativa', 'FORA / SPV2')];
     const p = await previa(linhas, 'escalante');
     expect(p.status).toBe(200);
     const prev = (await p.json()) as PreviaDaEstrutura;
@@ -288,5 +290,85 @@ describe('o arquivo', () => {
     const lixo = await api.pedir('admin', 'POST', '/api/estrutura/planilha/previa', corpo(new File(['isto não é uma planilha'], 'x.xlsx')));
     expect(lixo.status).toBe(400);
     expect(((await lixo.json()) as { erro: string }).erro).toMatch(/^Não foi possível ler o arquivo/);
+  });
+});
+
+describe('Final (revisão): a planilha só enxerga a árvore de quem carrega, e não mostra o que a tela esconderia', () => {
+  /** A planilha que o gestor do 2º GB baixa: só a árvore dele. */
+  const baixadaDoGestor = async (): Promise<Celulas[]> => {
+    const r = await api.pedir('gestorGb', 'GET', '/api/estrutura/planilha');
+    const aba = (await lerPlanilha(await r.arrayBuffer())).ESTRUTURA!;
+    return aba.linhas.map((l) => l.celulas.slice(0, COLUNAS.length));
+  };
+  const comOutroGrupamento = async () => {
+    const mae = (await api.banco.query<{ mae_id: string }>('select mae_id from unidade where id = $1', [api.ids.gb])).rows[0]!.mae_id;
+    const ja = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '7º GB'")).rows[0]?.id;
+    const gb7 = ja ?? (await inserir(api.banco, 'unidade', { tipo: 'grupamento', sigla: '7º GB', nome: '7º Grupamento', mae_id: mae, desde: '2020-01-01' }));
+    return { gb7 };
+  };
+
+  it('Importante 1 (mover): a sigla repetida em outra árvore não faz a linha virar "nova": a unidade da árvore da pessoa é a que muda de posição', async () => {
+    const { gb7 } = await comOutroGrupamento();
+    const minha = await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'DUPL', nome: 'DUPL do 2º GB', mae_id: da, desde: '2026-02-01' });
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'DUPL', nome: 'DUPL do 7º GB', mae_id: gb7, desde: '2026-02-01' });
+    const base = await baixadaDoGestor();
+    const doGestor = base.find((l) => l[0] === 'DUPL')!;
+    expect(doGestor[1]).toBe('DUPL do 2º GB');
+    const linhas = poe(base, 'DUPL', { 'CAMINHO MÍNIMO': 'DUPL / DivOp' });
+    const p = await lerPrevia(await previa(linhas, 'gestorGb'));
+    const l = p.linhas.find((x) => x.sigla === 'DUPL')!;
+    expect(l.erro).toBeNull();
+    expect(l.acoes).toEqual(['mover']);
+    expect((await gravar(linhas, 'gestorGb')).status).toBe(200);
+    expect(await maeDe(minha)).toBe(divOp);
+    expect((await api.banco.query("select 1 from unidade where sigla = 'DUPL'")).rows).toHaveLength(2);
+  });
+
+  it('Importante 1 (criar): uma sigla que só existe em outra árvore não faz a linha virar "mover" da unidade dos outros: é unidade nova', async () => {
+    const { gb7 } = await comOutroGrupamento();
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SOLTA7', nome: 'Só existe no 7º GB', mae_id: gb7, desde: '2026-02-01' });
+    const linhas = [...(await baixadaDoGestor()), linha('SOLTA7', 'Criada pelo gestor do 2º GB', 'Seção administrativa', 'SOLTA7 / DA')];
+    const p = await lerPrevia(await previa(linhas, 'gestorGb'));
+    const l = p.linhas.find((x) => x.sigla === 'SOLTA7')!;
+    expect(l.erro).toBeNull();
+    expect(l.acoes).toEqual(['nova']);
+    expect((await gravar(linhas, 'gestorGb')).status).toBe(200);
+    expect((await api.banco.query("select 1 from unidade where sigla = 'SOLTA7'")).rows).toHaveLength(2);
+  });
+
+  it('Importante 2: a linha que a tela recusaria (sem poder de gestão) não mostra o efeito de mover: ninguém vê quem alcança a unidade', async () => {
+    const sb = api.ids.secao;
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPEF', nome: 'Seção do efeito', mae_id: sb, desde: '2026-02-01' });
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPEF2', nome: 'Destino do efeito', mae_id: sb, desde: '2026-02-01' });
+    const mudar = (base: Celulas[]) => poe(base, 'SPEF', { 'CAMINHO MÍNIMO': 'SPEF / SPEF2' });
+    const p = await lerPrevia(await previa(mudar(await baixada('escalante')), 'escalante'));
+    const l = p.linhas.find((x) => x.sigla === 'SPEF')!;
+    expect(l.erro).toMatch(/^Você não tem (nível de acesso|permissão)/);
+    expect(l.efeito).toBeNull();
+    // e quem tem poder (o gestor do 2º GB, de cima) vê o mesmo efeito da tela
+    const ok = await lerPrevia(await previa(mudar(await baixada('gestorGb')), 'gestorGb'));
+    expect(ok.linhas.find((x) => x.sigla === 'SPEF')!.efeito).not.toBeNull();
+  });
+
+  it('Importante 3: a ajuda do modelo avisa que a sigla nova cria outra unidade (renomear a sigla é da tela)', async () => {
+    const r = await api.pedir('admin', 'GET', '/api/estrutura/planilha/modelo');
+    const ajuda = (await lerPlanilha(await r.arrayBuffer())).AJUDA!;
+    const sigla = ajuda.linhas.find((l) => l.celulas[0] === 'SIGLA')!;
+    expect(sigla.celulas[2]).toMatch(/Renomear/);
+    expect(sigla.celulas[2]).toMatch(/cria outra unidade/);
+  });
+
+  it('Importante 4: o nome e a sigla de uma unidade que já existe passam pelos limites da tela (até 80 e 20 caracteres)', async () => {
+    await inserir(api.banco, 'unidade', { tipo: 'secao_administrativa', sigla: 'SPLIM', nome: 'Seção do limite', mae_id: da, desde: '2026-02-01' });
+    const longo = await lerPrevia(await previa(poe(await baixada(), 'SPLIM', { NOME: 'x'.repeat(200) })));
+    expect(longo.linhas.find((l) => l.sigla === 'SPLIM')!.erro).toBe('Use no máximo 80 caracteres.');
+    expect(longo.podeGravar).toBe(false);
+  });
+
+  it('Importante 5: os erros de linha falam em "posição", e não em "caminho mínimo" (só o nome da coluna do arquivo aparece)', async () => {
+    const p = await lerPrevia(await previa([...(await baixada()), linha('NP1', 'Sem pai', 'Seção administrativa', 'NP1 / Lugar nenhum'), linha('NP2', 'Sigla errada', 'Seção administrativa', 'OUTRA / DA'), linha('NP3', 'Sem lugar', 'Seção administrativa', 'NP3')]));
+    const erros = p.linhas.filter((l) => l.erro).map((l) => l.erro!);
+    expect(erros).toHaveLength(3);
+    for (const e of erros) expect(e.replace('(coluna CAMINHO MÍNIMO)', '')).not.toMatch(/caminho mínimo/i);
   });
 });

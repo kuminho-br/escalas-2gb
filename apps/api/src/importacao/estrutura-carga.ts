@@ -5,10 +5,11 @@
 // Como uma linha aponta uma unidade: pelo CAMINHO MÍNIMO igual ao que o sistema escreve (a mesma unidade, sem mudança). Se nenhuma unidade tem esse caminho, a linha é da unidade de mesma sigla que a planilha
 // não menciona por inteiro (uma só, em vigor): a linha MUDA o caminho mínimo dela, e isso é um "mover". Sem nenhuma, é unidade nova. Em qualquer caso, a unidade de cima vem do caminho: o que vem depois da sigla é o
 // caminho mínimo dela ("SPW / DX": a unidade fica debaixo da DX). O que o caminho mínimo esconde (a divisão entre a seção e o grupamento) a planilha não escolhe: a unidade nova entra DIRETO debaixo da nomeada.
-import { EnderecoDaUnidade, NovaUnidade, type AcaoDaLinhaDaEstrutura, type EfeitoDeMover, type LinhaDaPreviaDaEstrutura, type PreviaDaEstrutura } from 'contratos';
+import { AlteracaoDeUnidade, EnderecoDaUnidade, NovaUnidade, type AcaoDaLinhaDaEstrutura, type EfeitoDeMover, type LinhaDaPreviaDaEstrutura, type PreviaDaEstrutura } from 'contratos';
 import { normalizar } from 'dominio';
+import { CADASTRO } from '../acesso.ts';
 import { caminhoMinimoDas } from '../cadastros/caminho-minimo.ts';
-import { alterarUnidade, criarUnidade, extinguirUnidade, gravarEnderecoDaUnidade, unidadePorId, type Falha } from '../cadastros/estrutura-nucleo.ts';
+import { alterarUnidade, conferirMovimento, criarUnidade, extinguirUnidade, gravarEnderecoDaUnidade, unidadePorId, type Falha } from '../cadastros/estrutura-nucleo.ts';
 import { efeitoDeMover } from '../cadastros/estrutura.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { normalizarSigla, separarCaminho } from './caminho-da-unidade.ts';
@@ -50,8 +51,12 @@ const para = (a: string, b: string) => `${a || '(vazio)'} → ${b || '(vazio)'}`
 const lista = (nomes: string[]) => nomes.join(', ');
 const textoDoEndereco = (e: Endereco) => (vazioDoEndereco(e) ? '' : [[e.logradouro, e.numero, e.complemento].filter(Boolean).join(', '), e.bairro, [e.cidade, e.uf].filter(Boolean).join(' / '), e.cep].filter(Boolean).join(' — '));
 
-/** As unidades em vigor com o que a carga compara, cada uma com o caminho mínimo. */
-async function lerExistentes(c: Consulta, hoje: string): Promise<Existente[]> {
+/**
+ * As unidades em vigor da árvore de quem carrega (as que ele alcança pelo nível de cadastro, a de cima e as de baixo) com o que a carga compara, cada uma com o caminho mínimo. O caminho mínimo de cada uma é o de toda a
+ * corporação (ele só vale se for único nela), mas a planilha só enxerga a árvore da pessoa: a sigla repetida em outra árvore não muda o que a linha é (a que está na planilha baixada), e a que só existe em outra árvore
+ * não vira "mover" a unidade dos outros.
+ */
+async function lerExistentes(c: Consulta, hoje: string, usuarioId: string): Promise<Existente[]> {
   const { rows } = await c.query<{
     id: string; sigla: string; nome: string; tipo_codigo: string; tipo_nome: string; mae_id: string | null; desde: string; ate: string | null;
     cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
@@ -62,7 +67,17 @@ async function lerExistentes(c: Consulta, hoje: string): Promise<Existente[]> {
     [hoje],
   );
   const caminhos = await caminhoMinimoDas(c, rows.map((r) => r.id), hoje);
-  return rows.map((r) => ({
+  const doEscopo = new Set(
+    (
+      await c.query<{ id: string }>(
+        `select u.id from unidade u
+          where exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id
+                         where pu.usuario_id = $1 and pu.desde <= $2::date and (pu.ate is null or pu.ate >= $2::date) and pu.papel = any($3) and a.caminho @> u.caminho)`,
+        [usuarioId, hoje, CADASTRO],
+      )
+    ).rows.map((r) => r.id),
+  );
+  return rows.filter((r) => doEscopo.has(r.id)).map((r) => ({
     id: r.id, sigla: r.sigla, nome: r.nome, tipoCodigo: r.tipo_codigo, tipoNome: r.tipo_nome, maeId: r.mae_id, desde: r.desde, ate: r.ate, caminhoMinimo: caminhos.get(r.id) ?? r.sigla,
     endereco: { cep: r.cep ?? '', logradouro: r.logradouro ?? '', numero: r.numero ?? '', complemento: r.complemento ?? '', bairro: r.bairro ?? '', cidade: r.cidade ?? '', uf: r.uf ?? '' },
   }));
@@ -96,8 +111,8 @@ export function lerLinhas(abas: Record<string, Aba>): Lida[] {
  * O que cada linha pede, sem gravar: quem é a unidade da linha (a que já existe ou uma nova), o tipo, a unidade de cima, as datas, o endereço e o que muda. Os erros que só a gravação acha (poder, sigla repetida entre irmãs,
  * extinguir com gente ainda lá) vêm da aplicação, pelas mesmas operações da tela.
  */
-export async function planejar(c: Consulta, linhas: Lida[], hoje: string): Promise<Planejada[]> {
-  const existentes = await lerExistentes(c, hoje);
+export async function planejar(c: Consulta, linhas: Lida[], hoje: string, usuarioId: string): Promise<Planejada[]> {
+  const existentes = await lerExistentes(c, hoje, usuarioId);
   const tipos = new Map((await c.query<{ codigo: string; nome: string }>('select codigo, nome from tipo_unidade order by ordem, nome')).rows.map((t) => [normalizar(t.nome), t] as const));
   const nomesDosTipos = [...tipos.values()].map((t) => t.nome);
   const porCaminho = new Map(existentes.map((u) => [chaveDoCaminho(u.caminhoMinimo), u] as const));
@@ -144,7 +159,7 @@ export async function planejar(c: Consulta, linhas: Lida[], hoje: string): Promi
     const novasParecidas = [...novasPorCaminho].filter(([k]) => k.startsWith(`${chave} / `));
     if (parecidas.length + novasParecidas.length === 1) return parecidas.length ? { de: 'existente', id: parecidas[0]!.id } : { de: 'nova', indice: novasParecidas[0]![1] };
     if (parecidas.length > 1) return `"${texto}" existe em mais de um lugar. Escreva o caminho que a separa das outras (${lista(parecidas.slice(0, 3).map((u) => `"${u.caminhoMinimo}"`))}).`;
-    return `Não achei a unidade de cima "${texto}". Escreva o caminho mínimo dela, como na planilha baixada.`;
+    return `Não achei a unidade de cima "${texto}". Escreva a posição dela, como na planilha baixada.`;
   };
 
   for (const p of planejadas) {
@@ -181,7 +196,12 @@ export async function planejar(c: Consulta, linhas: Lida[], hoje: string): Promi
       if (l.sigla !== u.sigla) { p.campos.sigla = l.sigla; p.mudancas.push(`Sigla: ${para(u.sigla, l.sigla)}`); }
       if (l.nome !== u.nome) { p.campos.nome = l.nome; p.mudancas.push(`Nome: ${para(u.nome, l.nome)}`); }
       if (tipo.codigo !== u.tipoCodigo) { p.campos.tipo = tipo.codigo; p.mudancas.push(`Tipo: ${para(u.tipoNome, tipo.nome)}`); }
-      if (Object.keys(p.campos).length) p.acoes.push('mudar');
+      if (Object.keys(p.campos).length) {
+        // os mesmos limites da tela (sigla até 20 caracteres, nome até 80)
+        const conferido = AlteracaoDeUnidade.safeParse(p.campos);
+        if (!conferido.success) { marcar(p, conferido.error.issues[0]!.message); continue; }
+        p.acoes.push('mudar');
+      }
       const dele = u.endereco;
       const pedido = p.endereco;
       const igual = pedido
@@ -195,7 +215,7 @@ export async function planejar(c: Consulta, linhas: Lida[], hoje: string): Promi
       // onde fica: só se o caminho mínimo da linha não é o do sistema (a linha foi achada pela sigla)
       if (chaveDoCaminho(l.caminho) !== chaveDoCaminho(u.caminhoMinimo)) {
         const partes = separarCaminho(l.caminho);
-        if (normalizarSigla(partes[0] ?? '') !== normalizarSigla(l.sigla)) { marcar(p, `O caminho mínimo começa pela sigla da unidade (${l.sigla}), seguida da unidade de cima.`); continue; }
+        if (normalizarSigla(partes[0] ?? '') !== normalizarSigla(l.sigla)) { marcar(p, `A posição (coluna CAMINHO MÍNIMO) começa pela sigla da unidade (${l.sigla}), seguida da unidade de cima.`); continue; }
         if (partes.length < 2) { marcar(p, `Diga onde a unidade fica: ${l.sigla} / unidade de cima.`); continue; }
         const alvo = acharMae(partes.slice(1).join(' / '));
         if (typeof alvo === 'string') { marcar(p, alvo); continue; }
@@ -208,7 +228,7 @@ export async function planejar(c: Consulta, linhas: Lida[], hoje: string): Promi
     }
     // unidade nova
     const partes = separarCaminho(l.caminho);
-    if (normalizarSigla(partes[0] ?? '') !== normalizarSigla(l.sigla)) { marcar(p, `O caminho mínimo começa pela sigla da unidade (${l.sigla}), seguida da unidade de cima.`); continue; }
+    if (normalizarSigla(partes[0] ?? '') !== normalizarSigla(l.sigla)) { marcar(p, `A posição (coluna CAMINHO MÍNIMO) começa pela sigla da unidade (${l.sigla}), seguida da unidade de cima.`); continue; }
     if (partes.length < 2) { marcar(p, `Diga onde a unidade fica: ${l.sigla} / unidade de cima.`); continue; }
     const alvo = acharMae(partes.slice(1).join(' / '));
     if (typeof alvo === 'string') { marcar(p, alvo); continue; }
@@ -306,8 +326,10 @@ export async function aplicar(tx: Consulta, usuarioId: string, hoje: string, pla
         const destino = await unidadePorId(tx, maeId, hoje);
         if (!destino) return 'A unidade de cima não foi achada.';
         d.maeId = maeId;
-        // o efeito é o de antes de mover (a tela mostra o mesmo, antes de salvar)
-        const efeito: EfeitoDeMover | null = await efeitoDeMover(tx, atual, destino, hoje).catch(() => null);
+        // o efeito é o de antes de mover, e só se mostra a quem a tela deixaria ver (a rota do efeito confere o movimento antes): quem não tem poder recebe o erro, sem o efeito
+        const portao = await conferirMovimento(tx, usuarioId, atual, maeId, hoje);
+        if (!portao.ok) return portao;
+        const efeito: EfeitoDeMover = await efeitoDeMover(tx, atual, destino, hoje);
         linhas[i]!.efeito = efeito;
       }
       if (Object.keys(d).length) {

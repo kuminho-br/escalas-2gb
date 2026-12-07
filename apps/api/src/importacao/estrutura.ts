@@ -9,10 +9,10 @@ import { cabecalho } from './modelo.ts';
 export const ABA_DA_ESTRUTURA = 'ESTRUTURA';
 /** As colunas, na ordem; o `rotulo` é o que a leitura procura. */
 export const COLUNAS_DA_ESTRUTURA = [
-  { rotulo: 'SIGLA', ajuda: 'A sigla da unidade (ex.: 1ª SB). Não se repete entre unidades irmãs.', obrigatoria: true },
+  { rotulo: 'SIGLA', ajuda: 'A sigla da unidade (ex.: 1ª SB). Não se repete entre unidades irmãs. Uma sigla nova cria outra unidade: para mudar a sigla de uma que já existe, use Renomear na árvore.', obrigatoria: true },
   { rotulo: 'NOME', ajuda: 'O nome por extenso (ex.: 1ª Seção de Bombeiros).', obrigatoria: true },
   { rotulo: 'TIPO', ajuda: 'O nome do tipo de unidade, como está em Tipos de unidade (ex.: Seção de Bombeiros).', obrigatoria: true },
-  { rotulo: 'CAMINHO MÍNIMO', ajuda: 'Onde a unidade fica: a sigla dela, uma barra e a unidade em que ela fica (ex.: 1ª SB / 2º GB). Para mudar uma unidade de lugar, mude esta coluna.', obrigatoria: true },
+  { rotulo: 'CAMINHO MÍNIMO', ajuda: 'A posição da unidade: a sigla dela, uma barra e a unidade em que ela fica (ex.: 1ª SB / 2º GB). Para mudar uma unidade de posição, mude esta coluna.', obrigatoria: true },
   { rotulo: 'DESDE', ajuda: 'O mês em que a unidade passa a valer (mm/aaaa). Só vale para unidade nova.', obrigatoria: false },
   { rotulo: 'ATÉ', ajuda: 'O último dia da unidade (dd/mm/aaaa). Preenchido, a unidade é extinta nesse dia. Vazio, ela continua.', obrigatoria: false },
   { rotulo: 'CEP', ajuda: 'O endereço próprio da unidade. Vazio: vale o da unidade de cima.', obrigatoria: false },

@@ -68,7 +68,7 @@ export function rotasPlanilhaDaEstrutura(dep: { banco: Banco; auth: Auth }): Hon
     if (linhas instanceof Response) return linhas;
     const previa = await banco
       .transacao(async (tx) => {
-        const feito = await aplicar(tx, c.get('usuarioId'), hoje, await planejar(tx, linhas, hoje));
+        const feito = await aplicar(tx, c.get('usuarioId'), hoje, await planejar(tx, linhas, hoje, c.get('usuarioId')));
         throw new CargaDesfeita(resumir(feito.linhas));
       })
       .catch((e: unknown) => {
@@ -87,7 +87,7 @@ export function rotasPlanilhaDaEstrutura(dep: { banco: Banco; auth: Auth }): Hon
     if (linhas instanceof Response) return linhas;
     try {
       const resultado: ResultadoDaCargaDaEstrutura = await comUsuario(banco, usuarioId, async (tx) => {
-        const feito = await aplicar(tx, usuarioId, hoje, await planejar(tx, linhas, hoje));
+        const feito = await aplicar(tx, usuarioId, hoje, await planejar(tx, linhas, hoje, c.get('usuarioId')));
         const previa = resumir(feito.linhas);
         // uma linha com erro e nada é gravado: a transação volta inteira
         if (!previa.podeGravar) throw new CargaDesfeita(previa);
