@@ -11,7 +11,7 @@ let alfa: string;
 const posto: Record<string, string> = {};
 const quadro: Record<string, string> = {};
 const atual = hojeRecife().slice(0, 7);
-const MSG_FORA = 'Este posto-graduação não existe nesse quadro.';
+const MSG_FORA = 'Esta patente não existe nesse quadro.';
 
 const novo = (matricula: string, postoSigla: string, extra: Record<string, unknown> = {}) => ({
   matricula, postoGradId: posto[postoSigla], nomeCompleto: `Fulano de Tal ${matricula}`, nomeGuerra: `TESTE${matricula.slice(3, 6)}`, antiguidade: 1, motorista: false, cnh: [], voluntarioPjes: false,
@@ -112,6 +112,12 @@ describe('o quadro na ficha', () => {
     expect(r.status).toBe(400);
     expect((await r.json()).campos.quadroId).toBe(MSG_FORA);
     expect((await ficha(f.id)).quadro).toMatchObject({ sigla: 'QOA' });
+  });
+
+  it('criar com uma patente que não existe: o erro que a tela mostra diz "patente" (6.135, item 35)', async () => {
+    const r = await criar('100608-8', 'SD', { postoGradId: '00000000-0000-4000-8000-000000000001' });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Patente, unidade ou equipe não encontrada.');
   });
 
   it('criar com quadro que não contém o posto: 400 no campo', async () => {

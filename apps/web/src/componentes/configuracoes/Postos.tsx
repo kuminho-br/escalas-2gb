@@ -10,7 +10,7 @@ import { Input } from '@/componentes/ui/input';
 import { Espera } from '@/componentes/resposta/Espera';
 
 /**
- * Os postos e graduações (entrega 6.13): o administrador corrige a sigla e o nome, uma linha por vez. A ordem não muda (a antiguidade nas escalas
+ * As patentes, o posto ou a graduação (entrega 6.13; "Patente" na tela desde a 6.135): o administrador corrige a sigla e o nome, uma linha por vez. A ordem não muda (a antiguidade nas escalas
  * vem dela), e não se cria nem se apaga posto aqui.
  */
 export function Postos({ podeEditar = true }: { podeEditar?: boolean }) {
@@ -21,9 +21,9 @@ export function Postos({ podeEditar = true }: { podeEditar?: boolean }) {
   return (
     <div className="max-w-xl rounded-xl border border-linha bg-superficie">
       <p className="border-b border-linha px-4 py-3 text-sm text-apagado">
-        Lista do sistema todo, do posto mais moderno para o mais antigo. Corrigir a sigla não muda a ordem de antiguidade, e a importação do Pecúlio passa a aceitar a sigla nova.{podeEditar ? '' : ' Só o administrador altera.'}
+        Lista do sistema todo, da patente mais moderna para a mais antiga. Corrigir a sigla não muda a ordem de antiguidade, e a importação do Pecúlio passa a aceitar a sigla nova.{podeEditar ? '' : ' Só o administrador altera.'}
       </p>
-      <ul aria-label="Postos e graduações" className="divide-y divide-linha">
+      <ul aria-label="Patentes" className="divide-y divide-linha">
         {data.map((p) =>
           editando === p.id ? (
             <EdicaoDoPosto key={p.id} posto={p} aoFechar={() => setEditando(null)} />

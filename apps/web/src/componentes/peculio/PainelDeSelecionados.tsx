@@ -10,17 +10,18 @@ import { Selecao as Lista } from '@/componentes/Selecao';
 import { agruparSelecionados, type AgruparPor } from '@/lib/agrupar-selecionados';
 import { montarArvore, todosOsNos } from '@/lib/arvore-de-unidades';
 import { useEhCelular } from '@/lib/useEhCelular';
+import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { AtualizarEmLote } from './AtualizarEmLote';
 import { useSelecao } from './Selecao';
 
-const AGRUPAR: [AgruparPor, string][] = [['nenhum', 'Sem grupo'], ['unidade', 'Unidade'], ['equipe', 'Equipe'], ['posto', 'Posto']];
+const AGRUPAR: [AgruparPor, string][] = [['nenhum', 'Sem grupo'], ['unidade', 'Unidade'], ['equipe', 'Equipe'], ['posto', 'Por patente']];
 const VAZIO_DE_UNIDADES: never[] = [];
 
 /** A orientação do painel vazio (o painel fica à vista para quem tem nível de acesso, mesmo sem ninguém dentro). */
 export const ORIENTACAO_DOS_SELECIONADOS = 'Marque militares na lista para juntá-los aqui. A seleção fica mesmo quando você muda a busca.';
 
 /**
- * O conteúdo do painel "Selecionados" (6.63): o título com a quantidade, "Agrupar por", a lista (a matrícula na frente do nome, em coluna) e "Atualizar em lote" embaixo.
+ * O conteúdo do painel "Selecionados" (6.63, desenho novo na 6.135): o número grande, "Atualizar em lote" logo abaixo dele, "Agrupar por" e a lista (a matrícula na frente do nome, em coluna).
  * O agrupamento vale só para o painel. Na lista agrupada por unidade, a lotação sai da linha: ela já está no título do grupo.
  */
 function ConteudoDosSelecionados({ aoAtualizarEmLote, idDoTitulo, aoFechar }: { aoAtualizarEmLote: () => void; idDoTitulo: string; aoFechar?: () => void }) {
@@ -52,12 +53,19 @@ function ConteudoDosSelecionados({ aoAtualizarEmLote, idDoTitulo, aoFechar }: { 
   );
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-linha py-2.5 pr-2 pl-4">
-        <h2 id={idDoTitulo} className="mr-auto font-cond text-xl font-semibold">{`Selecionados (${selecionados.length})`}</h2>
-        {selecionados.length > 0 && <Button type="button" variant="discreto" onClick={limpar}>Limpar</Button>}
-        {aoFechar && <Button type="button" variant="discreto" size="icon" aria-label="Fechar" onClick={aoFechar}><X aria-hidden /></Button>}
+      <div className="flex items-baseline gap-2 py-3.5 pr-2 pl-4">
+        {/* o número é grande; o nome do título para o leitor de tela continua "Selecionados (n)" */}
+        <h2 id={idDoTitulo} aria-label={`Selecionados (${selecionados.length})`} className="mr-auto flex items-baseline gap-2">
+          <b className="font-cond text-placa leading-none font-bold">{selecionados.length}</b>
+          <span className="font-cond text-corpo font-semibold">{selecionados.length === 1 ? 'selecionado' : 'selecionados'}</span>
+        </h2>
+        {selecionados.length > 0 && <Button type="button" variant="link" size="sm" onClick={limpar} className="font-normal">Limpar</Button>}
+        {aoFechar && <Button type="button" variant="discreto" size="icon" aria-label="Fechar" onClick={aoFechar} className="self-center"><X aria-hidden /></Button>}
       </div>
-      <label className="flex items-center gap-2 border-b border-linha px-4 py-2 text-apoio text-apagado">
+      <div className="px-4 pb-3">
+        <Button type="button" className="w-full" disabled={selecionados.length === 0 || passouDoLote} onClick={aoAtualizarEmLote}>Atualizar em lote</Button>
+      </div>
+      <label className="flex items-center gap-2 px-4 pb-2.5 text-apoio text-apagado">
         Agrupar por
         <Lista value={agrupar} onChange={(e) => setAgrupar(e.target.value as AgruparPor)} className="h-8 w-auto text-apoio">
           {AGRUPAR.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
@@ -66,9 +74,9 @@ function ConteudoDosSelecionados({ aoAtualizarEmLote, idDoTitulo, aoFechar }: { 
       {aviso && <p role="status" className="border-b border-linha px-4 py-2 text-apoio text-pendencia">{aviso}</p>}
       {passouDoLote && <p className="border-b border-linha px-4 py-2 text-apoio text-apagado">{`A atualização em lote vai até ${LIMITE_DO_LOTE} militares. Tire alguns da seleção.`}</p>}
       {selecionados.length === 0 ? (
-        <p className="p-4 text-apagado">{ORIENTACAO_DOS_SELECIONADOS}</p>
+        <p className="border-t border-linha p-4 text-apagado">{ORIENTACAO_DOS_SELECIONADOS}</p>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto py-1">
+        <div className="min-h-0 flex-1 overflow-y-auto border-t border-linha py-1">
           {grupos.map((g) => (
             <section key={g.titulo ?? 'todos'} aria-label={g.titulo ?? 'Selecionados'}>
               {g.titulo && (
@@ -82,20 +90,20 @@ function ConteudoDosSelecionados({ aoAtualizarEmLote, idDoTitulo, aoFechar }: { 
           ))}
         </div>
       )}
-      <div className="border-t border-linha px-4 py-3">
-        <Button type="button" className="w-full" disabled={selecionados.length === 0 || passouDoLote} onClick={aoAtualizarEmLote}>Atualizar em lote</Button>
-      </div>
     </>
   );
 }
 
 /**
- * O painel lateral "Selecionados" (6.63): sempre à vista para quem tem nível de acesso, mesmo vazio, parado enquanto a lista rola. No celular vira uma barra embaixo
+ * O painel lateral "Selecionados" (6.63): sempre à vista para quem tem nível de acesso, mesmo vazio, parado enquanto a lista rola. No celular e no tablet (até 1023 px) vira uma barra embaixo
  * ("{n} selecionados" e "Ver") que abre o painel numa folha. É a entrada da atualização em lote (6.52).
  */
 export function PainelDeSelecionados() {
   const { selecionados, reler, releituraFalhou, aviso: avisoDoLimite } = useSelecao();
-  const celular = useEhCelular();
+  // no celular e no tablet (até 1023 px) a lista não tem largura para o painel ao lado: ele vira a barra de baixo
+  const ehCelular = useEhCelular();
+  const telaLarga = useEhTelaLarga(1024);
+  const celular = ehCelular || !telaLarga;
   const titulo = useId();
   const [lote, setLote] = useState(false);
   const [folha, setFolha] = useState(false);

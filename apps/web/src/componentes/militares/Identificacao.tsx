@@ -93,7 +93,7 @@ export function Identificacao({ ficha }: { ficha: FichaMilitar }) {
           </Campo>
         </div>
         <div className="grid gap-3 sm:grid-cols-[10rem_7rem_9rem]">
-          <Campo id="id-posto" rotulo="Posto-graduação" erro={campos.postoGradId ?? avisoDaLista(postos)}>
+          <Campo id="id-posto" rotulo="Patente" erro={campos.postoGradId ?? avisoDaLista(postos)}>
             <Selecao id="id-posto" value={posto} disabled={!peculio} onChange={(e) => setPosto(e.target.value)}>
               {postos.data?.map((p) => <option key={p.id} value={p.id}>{p.sigla}</option>)}
             </Selecao>

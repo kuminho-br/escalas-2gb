@@ -64,6 +64,10 @@ export const LIMITE_DA_BUSCA_COM_FILTROS = 500;
 /** A busca sem corte (a lista inteira do filtro, para selecionar e exportar, 6.54) vai até isto; com mais, a pessoa afina a busca. */
 export const LIMITE_DA_BUSCA_SEM_CORTE = 5000;
 
+/** Os filtros de valor que têm "Possui / Não possui" (6.135, item 23): os de sim ou não (voluntário PJES, motorista, afastado hoje, cadastro incompleto) ficam como estão. */
+export const FiltroNegavel = z.enum(['postoGrad', 'quadro', 'jornada', 'equipe', 'situacao', 'funcao', 'cnh']);
+export type FiltroNegavel = z.infer<typeof FiltroNegavel>;
+
 /**
  * Os filtros da busca de "Pesquisar militares" (6.51); somam-se. Só `texto` e `unidades` (a lotação, cada uma com ou sem as de baixo) valem para toda conta:
  * os outros só existem para quem tem nível de acesso em alguma unidade (para os demais a API os ignora, sem erro). `matriculas` vem do arquivo da tela.
@@ -85,6 +89,8 @@ export const FiltrosDaBusca = z.object({
   funcaoIds: z.array(z.string().uuid()).max(100).optional(),
   afastadoHoje: z.boolean().optional(),
   cadastroIncompleto: z.boolean().optional(),
+  /** Os filtros de valor que valem ao contrário ("Não possui", 6.135): o critério vira "não tem", e quem está sem o dado vem junto. Um nome sem o filtro preenchido não faz nada. */
+  negados: z.array(FiltroNegavel).max(7).optional(),
 });
 export type FiltrosDaBusca = z.infer<typeof FiltrosDaBusca>;
 /** Onde o texto procura quando a busca não diz (6.63): o nome completo fica de fora. */

@@ -457,7 +457,7 @@ describe('o Novo militar, no Pecúlio', () => {
     rotas();
     abrir('/peculio');
     const dialogo = await abrirODialogo();
-    for (const campo of ['Matrícula', 'Posto-graduação', 'Quadro', 'Nome completo', 'Nome de guerra', 'Antiguidade', 'Unidade', 'Lotado desde']) expect(dialogo.getByLabelText(campo)).toBeInTheDocument();
+    for (const campo of ['Matrícula', 'Patente', 'Quadro', 'Nome completo', 'Nome de guerra', 'Antiguidade', 'Unidade', 'Lotado desde']) expect(dialogo.getByLabelText(campo)).toBeInTheDocument();
     for (const campo of ['Equipe', 'Jornada', 'Motorista', 'CNH', 'Voluntário PJES']) expect(dialogo.queryByLabelText(campo)).toBeNull();
     expect(dialogo.getByLabelText('Lotado desde')).toHaveAttribute('type', 'date');
     expect(dialogo.getByLabelText('Lotado desde')).toHaveValue(hoje());
@@ -468,7 +468,7 @@ describe('o Novo militar, no Pecúlio', () => {
     const router = abrir('/peculio');
     const dialogo = await abrirODialogo();
     await userEvent.type(dialogo.getByLabelText('Matrícula'), '100010-0');
-    await userEvent.selectOptions(dialogo.getByLabelText('Posto-graduação'), 'CB');
+    await userEvent.selectOptions(dialogo.getByLabelText('Patente'), 'CB');
     await userEvent.type(dialogo.getByLabelText('Nome completo'), 'Novo da Silva');
     await userEvent.type(dialogo.getByLabelText('Nome de guerra'), 'novo');
     // 6.45: a unidade é escolhida pela árvore, e nenhuma vem escolhida por acaso
@@ -490,7 +490,7 @@ describe('o Novo militar, no Pecúlio', () => {
     rotas();
     abrir('/peculio');
     const dialogo = await abrirODialogo();
-    await userEvent.selectOptions(dialogo.getByLabelText('Posto-graduação'), 'MAJ');
+    await userEvent.selectOptions(dialogo.getByLabelText('Patente'), 'MAJ');
     const quadro = within(dialogo.getByLabelText('Quadro'));
     expect(quadro.getByRole('option', { name: 'Escolher depois' })).toBeInTheDocument();
     expect(quadro.getByRole('option', { name: 'QOC' })).toBeInTheDocument();
@@ -521,7 +521,7 @@ describe('o Novo militar, no Pecúlio', () => {
     const desde = dialogo.getByLabelText('Lotado desde');
     expect(await dialogo.findByText('Use uma data que exista no calendário.')).toBeInTheDocument();
     expect(desde.parentElement).toContainElement(dialogo.getByText('Use uma data que exista no calendário.'));
-    expect(dialogo.getByLabelText('Posto-graduação').parentElement).toContainElement(dialogo.getByText('Escolha o posto.'));
+    expect(dialogo.getByLabelText('Patente').parentElement).toContainElement(dialogo.getByText('Escolha o posto.'));
   });
 
   it('postos em 500: o diálogo mostra o aviso no campo', async () => {

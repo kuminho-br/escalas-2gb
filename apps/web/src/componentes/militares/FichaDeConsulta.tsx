@@ -55,7 +55,7 @@ function Blocos({ f }: { f: FichaDeConsultaDados }) {
     <>
       <Secao titulo="Identificação">
         <Dados>
-          <Dado rotulo="Posto ou graduação">{f.postoGrad}</Dado>
+          <Dado rotulo="Patente">{f.postoGrad}</Dado>
           <Dado rotulo="Nome de guerra">{f.nomeGuerra}</Dado>
           <Dado rotulo="Nome completo">{f.nomeCompleto}</Dado>
           <Dado rotulo="Matrícula">{f.matricula}</Dado>

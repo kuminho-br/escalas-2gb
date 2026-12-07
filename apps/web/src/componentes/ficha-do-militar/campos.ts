@@ -48,7 +48,7 @@ export function camposDaSecao(secao: SecaoDeCampos): { campo: string; largo?: bo
 
 /** O rótulo dos campos que não são do pedido. */
 export const ROTULO_DO_CAMPO_DA_FICHA: Record<string, string> = {
-  posto: 'Posto-graduação',
+  posto: 'Patente',
   funcao: 'Função',
   antiguidade: 'Antiguidade',
   abonoPermanencia: 'Abono de permanência',

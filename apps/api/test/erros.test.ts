@@ -29,8 +29,8 @@ describe('mensagens dos erros do banco', () => {
   });
 
   it('o texto próprio da rota continua valendo', async () => {
-    const r = await resposta(erro('23503', 'insert or update on table "militar" violates foreign key constraint "x"'), { '23503': 'Posto, unidade ou equipe não encontrado.' });
-    expect(r.corpo.erro).toBe('Posto, unidade ou equipe não encontrado.');
+    const r = await resposta(erro('23503', 'insert or update on table "militar" violates foreign key constraint "x"'), { '23503': 'Patente, unidade ou equipe não encontrada.' });
+    expect(r.corpo.erro).toBe('Patente, unidade ou equipe não encontrada.');
   });
 
   it('os outros códigos continuam como eram', async () => {

@@ -1,10 +1,10 @@
 import type { UnidadeDaConsulta } from 'contratos';
-import { ListFilter, Search, X } from 'lucide-react';
+import { ListFilter, X } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/componentes/ui/button';
-import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
+import { cn } from '@/lib/utils';
 import { ArquivoDeMatriculas } from './ArquivoDeMatriculas';
 import { ArvoreDeMarcar } from './ArvoreDeMarcar';
 import { CRITERIOS_VAZIOS, PROCURAR_EM_INICIAL, type Criterios, type ProcurarEm } from './EstadoDaPesquisa';
@@ -28,14 +28,17 @@ export function rotuloDoCampo(p: ProcurarEm): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** O botão "Critérios de pesquisa", com a marca âmbar da quantidade em uso (a das etiquetas). */
+/**
+ * O botão "Critérios de pesquisa", ao lado da busca grande (6.135), com a marca vinho da quantidade em uso. Aberto, fica cinza com a borda escura. No celular e no tablet (até 1023 px) só o ícone aparece
+ * (o texto fica para o leitor de tela).
+ */
 export function BotaoDosCriterios({ emUso, aberto, aoAlternar, idDoPainel }: { emUso: number; aberto: boolean; aoAlternar: () => void; idDoPainel: string }) {
   return (
-    <Button type="button" variant="secundario" aria-expanded={aberto} aria-controls={idDoPainel} onClick={aoAlternar} className="relative">
+    <Button type="button" variant="secundario" aria-expanded={aberto} aria-controls={idDoPainel} onClick={aoAlternar} className="relative h-auto rounded-superficie px-4 font-semibold aria-expanded:border-tinta aria-expanded:bg-passa">
       <ListFilter aria-hidden />
-      Critérios de pesquisa
+      <span className="max-lg:sr-only">Critérios de pesquisa</span>
       {emUso > 0 && (
-        <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-pendencia-fundo px-1.5 text-apoio leading-none font-semibold text-pendencia">
+        <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-vinho px-1.5 text-apoio leading-none font-semibold text-white">
           <span aria-hidden>{emUso}</span>
           <span className="sr-only">{`, ${emUso} em uso`}</span>
         </span>
@@ -46,34 +49,38 @@ export function BotaoDosCriterios({ emUso, aberto, aoAlternar, idDoPainel }: { e
 
 function Contagem({ n }: { n: number }) {
   if (n === 0) return null;
-  return <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-pendencia-fundo px-1 text-xs leading-none font-semibold text-pendencia">{n}</span>;
+  return <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-vinho px-1.5 text-xs leading-none font-semibold text-white">{n}</span>;
 }
 
 /**
- * A linha "Pesquisar por" (6.63.1), logo acima da caixa de busca: onde o texto procura. Pelo menos um lugar fica ligado, e "Voltar ao padrão" só aparece fora do padrão.
- * É rascunho, como era na aba: só vale no "Buscar".
+ * "Pesquisar por" (6.63.1, em pílulas desde a 6.135): onde o texto procura. Cada pílula liga e desliga; pelo menos uma fica ligada, e "Voltar ao padrão" só aparece fora do padrão.
+ * No computador mora dentro da busca grande (`noCampo`), à direita do texto; no celular desce para uma linha própria. É rascunho, como era na aba: só vale no "Buscar".
  */
-export function PesquisarPor({ valor, aoMudar }: { valor: ProcurarEm; aoMudar: (p: ProcurarEm) => void }) {
-  const rotulo = useId();
+export function PesquisarPor({ valor, aoMudar, noCampo = false }: { valor: ProcurarEm; aoMudar: (p: ProcurarEm) => void; noCampo?: boolean }) {
   const ligados = [valor.matricula, valor.nomeDeGuerra, valor.nomeCompleto].filter(Boolean).length;
   // pelo menos um lugar fica ligado: o último não se desliga
-  const campo = (chave: keyof ProcurarEm, nome: string, dica?: string) => (
-    <label key={chave} title={dica} className="flex items-center gap-2 text-corpo">
-      <Checkbox checked={valor[chave]} disabled={valor[chave] && ligados === 1} onChange={(e) => aoMudar({ ...valor, [chave]: e.target.checked })} />
+  const pilula = (chave: keyof ProcurarEm, nome: string, dica?: string) => (
+    <button
+      key={chave}
+      type="button"
+      title={dica}
+      aria-pressed={valor[chave]}
+      disabled={valor[chave] && ligados === 1}
+      onClick={() => aoMudar({ ...valor, [chave]: !valor[chave] })}
+      className="h-7.5 shrink-0 rounded-full border border-linha bg-superficie px-2.5 text-apoio whitespace-nowrap text-apagado transition-colors hover:text-tinta aria-pressed:border-tinta aria-pressed:bg-tinta aria-pressed:text-white disabled:cursor-default"
+    >
       {nome}
-    </label>
+    </button>
   );
   const foraDoPadrao = valor.matricula !== PROCURAR_EM_INICIAL.matricula || valor.nomeDeGuerra !== PROCURAR_EM_INICIAL.nomeDeGuerra || valor.nomeCompleto !== PROCURAR_EM_INICIAL.nomeCompleto;
   return (
-    <fieldset aria-labelledby={rotulo} className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-      <span id={rotulo} className="text-apagado">
-        Pesquisar por<span aria-hidden>:</span>
-      </span>
-      {campo('matricula', 'Matrícula')}
-      {campo('nomeDeGuerra', 'Nome de guerra')}
-      {campo('nomeCompleto', 'Nome completo', 'Vem desligado: com ele, um sobrenome comum traz muita gente.')}
-      {foraDoPadrao && <Button type="button" variant="discreto" size="sm" onClick={() => aoMudar({ ...PROCURAR_EM_INICIAL })}>Voltar ao padrão</Button>}
-    </fieldset>
+    <div role="group" aria-label="Pesquisar por" className={noCampo ? 'flex shrink-0 items-center gap-1 border-l border-linha pl-2.5' : 'flex min-w-0 items-center gap-1.5 overflow-x-auto'}>
+      {noCampo && <small aria-hidden className="mr-0.5 text-apoio whitespace-nowrap text-apagado">Por</small>}
+      {pilula('matricula', 'Matrícula')}
+      {pilula('nomeDeGuerra', 'Nome de guerra')}
+      {pilula('nomeCompleto', 'Nome completo', 'Vem desligado: com ele, um sobrenome comum traz muita gente.')}
+      {foraDoPadrao && <Button type="button" variant="link" size="xs" onClick={() => aoMudar({ ...PROCURAR_EM_INICIAL })} className="font-normal text-apagado">Voltar ao padrão</Button>}
+    </div>
   );
 }
 
@@ -101,32 +108,36 @@ function ConteudoDosCriterios({
   const algumCriterio = JSON.stringify({ ...criterios, procurarEm: null }) !== JSON.stringify({ ...CRITERIOS_VAZIOS, procurarEm: null });
   return (
     <Tabs value={aba} onValueChange={(v) => aoMudarAba(v as Aba)} className="min-h-0 flex-1 gap-0">
-      <TabsList aria-label="Critérios de pesquisa" className="px-2 pt-1.5">
+      {/* as abas de pasta (6.135): a aberta é a folha em branco; as fechadas, cinza. No computador a aberta cobre a borda de cima da folha; no celular a faixa rola */}
+      <TabsList aria-label="Critérios de pesquisa" className="gap-1 border-b-0 px-3.5 max-md:px-0 md:overflow-visible">
         {abas.map(([chave, rotulo]) => (
-          <TabsTrigger key={chave} value={chave} className="gap-1.5">
+          <TabsTrigger
+            key={chave}
+            value={chave}
+            className="h-9.5 gap-1.5 rounded-t-superficie border border-b-0 border-linha bg-faixa-do-turno px-4.5 font-cond font-semibold max-md:px-3 max-md:text-apoio data-[state=active]:relative data-[state=active]:z-10 data-[state=active]:border-linha data-[state=active]:bg-superficie md:data-[state=active]:-mb-px"
+          >
             {rotulo}
             <Contagem n={contas[chave]} />
           </TabsTrigger>
         ))}
       </TabsList>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <TabsContent value="arvore">
-          <div className="grid gap-3">
-            <p className="max-w-[60ch] text-apagado">Marque várias unidades.</p>
-            <ArvoreDeMarcar unidades={unidades} marcas={criterios.marcas} aoMudar={(marcas) => aoMudar({ marcas })} />
-          </div>
-        </TabsContent>
-        {nivel && <TabsContent value="arquivo"><ArquivoDeMatriculas matriculas={criterios.matriculas} aoLer={(matriculas) => aoMudar({ matriculas })} /></TabsContent>}
-        {nivel && <TabsContent value="outros"><FiltrosDaPesquisa valor={criterios.extras} aoMudar={(extras) => aoMudar({ extras })} /></TabsContent>}
-      </div>
-      {erro && <p role="alert" className="border-t border-linha px-4 py-2 text-sm text-alerta">{erro}</p>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-linha px-4 py-3">
-        <Button type="button" variant="discreto" disabled={!algumCriterio} onClick={aoLimpar}>Limpar critérios</Button>
-        <Button type="button" variant="secundario" onClick={aoFechar}>Fechar</Button>
-        <Button type="button" className="ml-auto" onClick={aoBuscar}>
-          <Search aria-hidden />
-          Buscar
-        </Button>
+      <div className="flex min-h-0 flex-1 flex-col rounded-b-superficie border border-linha bg-superficie shadow-apoiada md:rounded-tr-superficie">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4.5">
+          <TabsContent value="arvore">
+            <div className="grid gap-3">
+              <p className="max-w-[60ch] text-apagado">Marque várias unidades.</p>
+              <ArvoreDeMarcar unidades={unidades} marcas={criterios.marcas} aoMudar={(marcas) => aoMudar({ marcas })} />
+            </div>
+          </TabsContent>
+          {nivel && <TabsContent value="arquivo"><ArquivoDeMatriculas matriculas={criterios.matriculas} aoLer={(matriculas) => aoMudar({ matriculas })} /></TabsContent>}
+          {nivel && <TabsContent value="outros"><FiltrosDaPesquisa valor={criterios.extras} aoMudar={(extras) => aoMudar({ extras })} /></TabsContent>}
+        </div>
+        {erro && <p role="alert" className="border-t border-linha px-4.5 py-2 text-sm text-alerta">{erro}</p>}
+        <div className="flex flex-wrap items-center gap-2 border-t border-linha px-4.5 py-3">
+          <Button type="button" variant="discreto" disabled={!algumCriterio} onClick={aoLimpar}>Limpar critérios</Button>
+          <Button type="button" variant="secundario" onClick={aoFechar}>Fechar</Button>
+          <Button type="button" className="ml-auto" onClick={aoBuscar}>Buscar</Button>
+        </div>
       </div>
     </Tabs>
   );
@@ -147,13 +158,13 @@ export function PainelDosCriterios({ id, aberto, celular, aoFechar, erro, ...res
             <DialogDescription className="sr-only">Escolha onde o texto procura e os filtros da busca.</DialogDescription>
             <Button type="button" variant="discreto" size="icon" aria-label="Fechar os critérios" onClick={aoFechar}><X aria-hidden /></Button>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col"><ConteudoDosCriterios {...resto} erro={erro} aoFechar={aoFechar} /></div>
+          <div className="flex min-h-0 flex-1 flex-col px-3 pb-3"><ConteudoDosCriterios {...resto} erro={erro} aoFechar={aoFechar} /></div>
         </DialogContent>
       </Dialog>
     );
   }
   return (
-    <section id={id} role="region" aria-labelledby={titulo} className="rounded-xl border border-linha bg-superficie shadow-apoiada">
+    <section id={id} role="region" aria-labelledby={titulo}>
       <h2 id={titulo} className="sr-only">Critérios de pesquisa</h2>
       <ConteudoDosCriterios {...resto} aoFechar={aoFechar} />
     </section>

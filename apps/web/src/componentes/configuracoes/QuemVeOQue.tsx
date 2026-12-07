@@ -12,7 +12,7 @@ import { Espera } from '@/componentes/resposta/Espera';
 
 /** O nome de cada bloco e o que ele tem (o texto da spec, "Os blocos e a borda inicial"). */
 const BLOCOS: Record<Bloco, { nome: string; tem: string }> = {
-  identificacao: { nome: 'Identificação', tem: 'Posto, nome de guerra, nome completo, matrícula, lotação e quadro' },
+  identificacao: { nome: 'Identificação', tem: 'Patente, nome de guerra, nome completo, matrícula, lotação e quadro' },
   contato: { nome: 'Contato', tem: 'Telefone e e-mail' },
   situacao: { nome: 'Situação', tem: 'Equipe, jornada, situação do militar e o histórico de lotação' },
   afastamentos: { nome: 'Afastamentos', tem: 'Tipo e período, sem motivo e sem boletim' },
