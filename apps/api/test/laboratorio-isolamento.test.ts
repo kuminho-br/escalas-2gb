@@ -41,7 +41,7 @@ async function instantaneo(schema: string): Promise<Record<string, string>> {
 
 beforeAll(async () => {
   api = await montarApi(({ banco, auth }) => (hono = criarApp({ banco, auth, limiteDeBuscas: Infinity })), { espelho: true });
-  for (const p of (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[]) perfil[p.nivel] = p.perfilId;
+  for (const p of (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[]) perfil[p.nivel] ??= p.perfilId;
   const un = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from laboratorio.unidade where sigla = $1', [sigla])).rows[0]!.id;
   labGb = await un('2º GB');
   labSecao = await un('1ª SB');

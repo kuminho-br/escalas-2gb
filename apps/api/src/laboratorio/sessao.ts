@@ -9,6 +9,8 @@ export interface PerfilEmUso {
   perfilId: string;
   nome: string;
   nivel: string;
+  /** a sigla da unidade do perfil (6.137): a faixa a mostra ao lado do nome */
+  unidade: string;
 }
 
 /** O espelho existe neste banco (o schema `laboratorio` foi criado pelo executor de migrações)? */
@@ -16,9 +18,9 @@ export async function espelhoExiste(c: Consulta): Promise<boolean> {
   return (await c.query<{ ok: boolean }>("select to_regclass('laboratorio.usuario') is not null as ok")).rows[0]!.ok;
 }
 
-/** Os perfis de teste, com o nome e o nível (a lista que a pessoa vê ao escolher). */
+/** Os perfis de teste, com o nome, o nível e a unidade (a lista que a pessoa vê ao escolher). */
 export async function listarPerfis(c: Consulta): Promise<PerfilEmUso[]> {
-  return (await perfisDeTeste(c)).map((p) => ({ perfilId: p.usuarioId, nome: p.nome, nivel: p.nivel }));
+  return (await perfisDeTeste(c)).map((p) => ({ perfilId: p.usuarioId, nome: p.nome, nivel: p.nivel, unidade: p.unidade }));
 }
 
 /** Grava (ou troca) o perfil da conta. Devolve `null` se `perfilId` não é um dos perfis de teste do espelho. */

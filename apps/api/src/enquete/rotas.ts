@@ -1,7 +1,7 @@
 // A enquete dos destaques (6.122): GET /enquetes/minha (a da conta, com o próprio voto e a participação), GET /enquetes/:id/candidatos (sem a própria pessoa), POST /enquetes/:id/voto (as escolhas,
 // de uma vez), e para os oficiais GET /enquetes/:id/acompanhamento e POST /enquetes/:id/visto, e para o administrador o cadastro (GET e POST /enquetes, PUT /enquetes/:id para editar e DELETE
 // /enquetes/:id para excluir). Montadas só no sistema real (`comContas`): no Laboratório não existem.
-import { EditarEnquete, MarcarVisto, MSG_SO_TITULO_E_PRAZO, NovaEnquete, NovoVoto, type CandidatosDaEnquete, type PessoaDaEnquete } from 'contratos';
+import { EditarEnquete, MarcarVisto, MSG_SO_TITULO_E_PRAZO, NovaEnquete, NovoVoto, type CandidatosDaEnquete } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { ehAdministrador, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -9,7 +9,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { acompanhamento, listaDoCadastro, marcarVisto, minhaEnquete } from './apuracao.ts';
-import { candidatos, categoriasDa, ehOficialDa, enquetePorId, militarDaConta, pessoas, votantes, type LinhaDaEnquete } from './quem.ts';
+import { antiguidadeDe, candidatos, categoriasDa, ehOficialDa, enquetePorId, militarDaConta, pessoas, porAntiguidade, votantes, type LinhaDaEnquete } from './quem.ts';
 
 const NAO_ACHADA = 'Enquete não encontrada.';
 const DE_OUTRA = 'Esta votação não é da sua unidade.';
@@ -176,8 +176,9 @@ export function rotasEnquete(dep: { banco: Banco; auth: Auth; agora?: () => Date
     if (!aberta(acesso.enquete, acesso.quando)) return c.json({ erro: FECHADA }, 409);
     const das = await listas(acesso.enquete, acesso.militarId, acesso.dia);
     const quem = await pessoas(dep.banco, das.flatMap((x) => x.ids), acesso.dia);
-    const porNome = (a: PessoaDaEnquete, b: PessoaDaEnquete) => a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt') || a.lotacao.localeCompare(b.lotacao, 'pt');
-    const resposta: CandidatosDaEnquete = das.map((x) => ({ categoriaId: x.categoriaId, candidatos: x.ids.map((id) => quem.get(id)!).sort(porNome), foraDaLista: x.foraDaLista }));
+    // 6.137 (item 151): em ordem de antiguidade, e não alfabética; a apuração não muda (a ordem dos votos não conta)
+    const ordem = porAntiguidade(await antiguidadeDe(dep.banco, das.flatMap((x) => x.ids)));
+    const resposta: CandidatosDaEnquete = das.map((x) => ({ categoriaId: x.categoriaId, candidatos: x.ids.map((id) => quem.get(id)!).sort(ordem), foraDaLista: x.foraDaLista }));
     return c.json(resposta);
   });
 

@@ -3,26 +3,37 @@ import { useRouter } from '@tanstack/react-router';
 import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { podeDescartar } from '@/componentes/AlteracoesPendentes';
-import { buscarPerfilEmUso, consultaFerramentas, encerrarSessaoNoLaboratorio } from '@/api/laboratorio';
+import { buscarPerfilEmUso, consultaFerramentas, consultaPerfisDeTeste, encerrarSessaoNoLaboratorio } from '@/api/laboratorio';
+import { Selecao } from '@/componentes/Selecao';
+import { nomeDoNivelDeTeste } from '@/lib/papeis';
 import { DeixarRetorno } from './DeixarRetorno';
-import { EscolherPerfil } from './EscolherPerfil';
 import { trocarDeMundo } from './trocar-de-mundo';
+import { useTrocarDePerfil } from './trocar-de-perfil';
+
+/** Os seletores da faixa: pequenos, com o foco em branco (o contorno escuro do site some no roxo) e por dentro do controle (a faixa de uma linha corta o que passa dela). */
+const SELETOR = 'h-8 px-2 text-apoio text-tinta focus-visible:-outline-offset-2 focus-visible:outline-white';
 
 /** O aviso que a tela inicial mostra quando a sessão no Laboratório acabou (expirou, ou foi encerrada em outra aba). */
 export const AVISO_LABORATORIO_ENCERRADO = 'laboratorio-encerrado';
 
 /**
- * A faixa do Laboratório (6.59): fixa no alto de toda tela do modo, com cor e listras só dela. Diz onde a pessoa está, com que perfil, e deixa trocar de perfil
- * ou sair. Confere a sessão ao abrir e a cada volta à aba: se ela acabou (outra aba saiu ou trocou), o modo desliga e a pessoa volta ao real com um aviso.
+ * A faixa do Laboratório (6.59): fixa no alto de toda tela do modo, com cor e listras só dela. Diz onde a pessoa está e deixa trocar de perfil ou sair. O perfil é escolhido por dois seletores (6.137):
+ * o nível de acesso e o usuário daquele nível, cada um com a sigla da unidade; trocar o nível escolhe o primeiro usuário dele, e trocar o usuário troca o perfil na hora. No celular e na tela
+ * média a faixa tem três linhas (o aviso, os dois seletores lado a lado, e "Deixar retorno" e "Sair do Laboratório"); de 1024 px em diante é uma linha só. Confere a sessão ao abrir e a cada volta à aba: se ela acabou (outra aba saiu ou trocou), o modo desliga e a pessoa volta ao real com um aviso.
  */
 export function Faixa() {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [trocando, setTrocando] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [retornando, setRetornando] = useState(false);
   const emTeste = (useQuery(consultaFerramentas()).data ?? []).filter((x) => x.situacao === 'em_teste');
   const emUso = useQuery({ queryKey: ['laboratorio', 'em-uso'], queryFn: buscarPerfilEmUso, refetchOnWindowFocus: true, retry: false, staleTime: 0 });
+  const perfis = useQuery({ ...consultaPerfisDeTeste(), enabled: !!emUso.data }).data ?? [];
+  const { trocar, trocando, erro } = useTrocarDePerfil();
+  const atual = emUso.data;
+  // os níveis que têm perfil de teste (do mais alto ao militar comum, como a API os manda) e os usuários do nível de agora; enquanto a lista não chega, o perfil em uso basta para as duas caixas
+  const niveis = atual ? [...new Set([...perfis.map((x) => x.nivel), atual.nivel])] : [];
+  const usuarios = atual ? (perfis.some((x) => x.perfilId === atual.perfilId) ? perfis.filter((x) => x.nivel === atual.nivel) : [atual]) : [];
 
   useEffect(() => {
     // `null` é a resposta "não há sessão no Laboratório"; erro ou carregando não desligam nada
@@ -47,26 +58,33 @@ export function Faixa() {
   }
 
   return (
-    <div role="region" aria-label="Laboratório" data-faixa-do-laboratorio className="faixa-do-laboratorio sticky top-0 z-45 flex h-[var(--faixa)] flex-wrap content-center items-center gap-x-4 gap-y-0.5 overflow-hidden px-3 text-apoio leading-5 font-medium text-white md:px-6">
-      <FlaskConical aria-hidden className="size-4 shrink-0" />
-      <span className="font-semibold">Laboratório: dados de teste. Nada aqui vale.</span>
-      <span className="ml-auto flex min-w-0 items-center gap-3 max-md:w-full max-md:justify-between">
+    <div role="region" aria-label="Laboratório" data-faixa-do-laboratorio className="faixa-do-laboratorio sticky top-0 z-45 grid h-[var(--faixa)] content-center gap-y-1 overflow-hidden px-3 text-apoio leading-5 font-medium text-white md:px-6 lg:flex lg:items-center lg:gap-x-4">
+      <p className="flex min-w-0 items-center gap-2 lg:shrink-0">
+        <FlaskConical aria-hidden className="size-4 shrink-0" />
+        {/* a troca que falha diz o motivo no lugar do aviso, até a próxima tentativa (o diálogo de antes mostrava o erro) */}
+        {erro ? <span role="alert" className="min-w-0 truncate font-semibold" title={erro}>{erro}</span> : <span className="font-semibold">Laboratório: dados de teste. Nada aqui vale.</span>}
+      </p>
+      {atual && (
+        <div data-seletores-da-faixa className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 lg:ml-auto lg:flex lg:min-w-0 lg:items-center">
+          <Selecao aria-label="Nível de acesso" value={atual.nivel} disabled={trocando} onChange={(e) => { const primeiro = perfis.find((x) => x.nivel === e.target.value); if (primeiro) void trocar(primeiro.perfilId); }} className={SELETOR + ' lg:w-44'}>
+            {niveis.map((n) => <option key={n} value={n}>{nomeDoNivelDeTeste(n)}</option>)}
+          </Selecao>
+          <Selecao aria-label="Usuário de teste" value={atual.perfilId} disabled={trocando} onChange={(e) => void trocar(e.target.value)} className={SELETOR + ' lg:w-80'}>
+            {usuarios.map((x) => <option key={x.perfilId} value={x.perfilId}>{`${x.nome} · ${x.unidade}`}</option>)}
+          </Selecao>
+        </div>
+      )}
+      <div className="flex min-w-0 items-center justify-between gap-3 lg:shrink-0 lg:justify-end">
         {emTeste.length > 0 && (
           <button type="button" onClick={() => setRetornando(true)} className="shrink-0 underline decoration-white/60 underline-offset-2 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             Deixar retorno
           </button>
         )}
-        {emUso.data && (
-          <button type="button" onClick={() => setTrocando(true)} className="min-w-0 truncate underline decoration-white/60 underline-offset-2 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-            {`Testando como: ${emUso.data.nome}`}
-          </button>
-        )}
-        <button type="button" disabled={saindo} onClick={() => void sair()} className="shrink-0 rounded-controle border border-white/70 px-2 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <button type="button" disabled={saindo} onClick={() => void sair()} className="shrink-0 rounded-controle border border-white/70 px-2 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-lg:ml-auto">
           Sair do Laboratório
         </button>
-      </span>
+      </div>
       {retornando && <DeixarRetorno ferramentas={emTeste} aoFechar={() => setRetornando(false)} />}
-      <EscolherPerfil aberto={trocando} aoFechar={() => setTrocando(false)} atual={emUso.data?.perfilId} />
     </div>
   );
 }

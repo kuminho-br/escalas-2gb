@@ -7,7 +7,8 @@ export const EscolherPerfil = z.object({ perfilId: Id }).strict();
 export type EscolherPerfil = z.infer<typeof EscolherPerfil>;
 
 /** Um perfil de teste: o nome ("Gestor de teste") e o nível de acesso dele. */
-export type PerfilDeTesteDto = { perfilId: string; nome: string; nivel: string };
+/** `unidade`: a sigla da unidade do perfil (6.137), para a faixa mostrar "Auxiliar administrativo de teste · 1ª SB" */
+export type PerfilDeTesteDto = { perfilId: string; nome: string; nivel: string; unidade: string };
 
 // As ferramentas em teste e o retorno (6.60). As frases dos erros são as que a pessoa lê.
 export const LIMITE_DO_RETORNO = 2000;

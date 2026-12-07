@@ -22,7 +22,7 @@ const retorno = (quem: 'semPapel' | 'escalante' | 'gestorGb' | 'admin', corpo: R
 
 beforeAll(async () => {
   api = await montarApi(undefined, { espelho: true });
-  for (const p of (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[]) perfil[p.nivel] = p.perfilId;
+  for (const p of (await (await api.pedir('semPapel', 'GET', '/api/laboratorio/perfis')).json()) as { perfilId: string; nivel: string }[]) perfil[p.nivel] ??= p.perfilId;
   adm = api.usuarios.admin;
 }, 600000);
 afterAll(async () => {
