@@ -2,11 +2,11 @@
 
 Avisos, publicações e leituras, arquivos e links, missões, instruções com aplicação e participação, o quiz e a enquete dos destaques.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0082_enquete_ajustes.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0084_link_da_unidade.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (24):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`.
+- **Tabelas do bloco (25):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`.
 - **De outros blocos, só como caixa:** `equipe`, `funcao`, `militar`, `unidade`, `usuario`.
-- **Relações:** 69. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 71. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -58,6 +58,20 @@ erDiagram
     link_util {
         uuid id PK
         uuid usuario_id FK
+        int4 ordem
+        text nome
+        text endereco
+        text icone
+        text galeria
+        text iniciais
+        text cor
+        bytea imagem
+        timestamptz criado_em
+    }
+    link_da_unidade {
+        uuid id PK
+        uuid unidade_id FK
+        uuid autor_id FK
         int4 ordem
         text nome
         text endereco
@@ -294,6 +308,8 @@ erDiagram
     instrucao ||--o{ instrucao_material : "instrucao_id"
     instrucao_aplicacao ||--o{ instrucao_participacao : "aplicacao_id"
     militar ||--o{ instrucao_participacao : "militar_id"
+    usuario |o--o{ link_da_unidade : "autor_id"
+    unidade ||--o{ link_da_unidade : "unidade_id"
     usuario ||--o{ link_util : "usuario_id"
     usuario ||--o{ missao : "autor_id"
     usuario |o--o{ missao : "cancelada_por"

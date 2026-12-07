@@ -2,11 +2,11 @@
 
 O cadastro do militar e tudo o que muda com o tempo: o rastreio guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha também moram aqui.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0082_enquete_ajustes.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0084_link_da_unidade.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (17):** `militar`, `posto_grad`, `quadro`, `quadro_posto_grad`, `funcao_militar`, `situacao_militar`, `rastreio`, `equipe`, `equipe_desligada`, `ancora_do_ciclo`, `afastamento`, `tipo_afastamento`, `disponibilidade`, `vinculo_externo`, `secao_editavel`, `pedido_de_atualizacao`, `pedido_campo`.
 - **De outros blocos, só como caixa:** `unidade`, `usuario`.
-- **Relações:** 25. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 26. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -167,6 +167,9 @@ erDiagram
         text motivo
         uuid decidido_por FK
         timestamptz decidido_em
+        uuid analisando_por FK
+        timestamptz analisando_desde
+        timestamptz ciente_em
     }
     unidade
     usuario
@@ -181,6 +184,7 @@ erDiagram
     funcao_militar |o--o{ militar : "funcao_militar_id"
     posto_grad ||--o{ militar : "posto_grad_id"
     usuario |o--o{ militar : "voluntario_pjes_conferido_por"
+    usuario |o--o{ pedido_campo : "analisando_por"
     usuario |o--o{ pedido_campo : "decidido_por"
     pedido_de_atualizacao ||--o{ pedido_campo : "pedido_id"
     militar ||--o{ pedido_de_atualizacao : "militar_id"
