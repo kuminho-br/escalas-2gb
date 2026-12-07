@@ -10,6 +10,7 @@ import { Selecao as Lista } from '@/componentes/Selecao';
 import { agruparSelecionados, type AgruparPor } from '@/lib/agrupar-selecionados';
 import { montarArvore, todosOsNos } from '@/lib/arvore-de-unidades';
 import { useEhCelular } from '@/lib/useEhCelular';
+import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { AtualizarEmLote } from './AtualizarEmLote';
 import { useSelecao } from './Selecao';
 
@@ -94,12 +95,15 @@ function ConteudoDosSelecionados({ aoAtualizarEmLote, idDoTitulo, aoFechar }: { 
 }
 
 /**
- * O painel lateral "Selecionados" (6.63): sempre à vista para quem tem nível de acesso, mesmo vazio, parado enquanto a lista rola. No celular vira uma barra embaixo
+ * O painel lateral "Selecionados" (6.63): sempre à vista para quem tem nível de acesso, mesmo vazio, parado enquanto a lista rola. No celular e no tablet (até 1023 px) vira uma barra embaixo
  * ("{n} selecionados" e "Ver") que abre o painel numa folha. É a entrada da atualização em lote (6.52).
  */
 export function PainelDeSelecionados() {
   const { selecionados, reler, releituraFalhou, aviso: avisoDoLimite } = useSelecao();
-  const celular = useEhCelular();
+  // no celular e no tablet (até 1023 px) a lista não tem largura para o painel ao lado: ele vira a barra de baixo
+  const ehCelular = useEhCelular();
+  const telaLarga = useEhTelaLarga(1024);
+  const celular = ehCelular || !telaLarga;
   const titulo = useId();
   const [lote, setLote] = useState(false);
   const [folha, setFolha] = useState(false);

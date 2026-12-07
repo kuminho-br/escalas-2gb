@@ -20,6 +20,7 @@ import { useSelecao } from '@/componentes/peculio/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { palavrasDoCampo } from '@/lib/marcar-trecho';
 import { useEhCelular } from '@/lib/useEhCelular';
+import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { cn } from '@/lib/utils';
 
 export const MSG_BUSCA_CURTA = 'Digite pelo menos 3 letras ou escolha uma unidade em “Critérios de pesquisa”.';
@@ -136,7 +137,7 @@ function Consulta() {
         aoTirar={(chave) => aplicarCriterios((c) => semOCriterio(c, chave), texto)}
         aoLimpar={() => aplicarCriterios(() => CRITERIOS_VAZIOS, texto)}
       />
-      <div className={cn('grid gap-4.5', nivel && 'md:grid-cols-[minmax(0,1fr)_20.625rem] md:items-start')}>
+      <div className={cn('grid gap-4.5', nivel && 'lg:grid-cols-[minmax(0,1fr)_20.625rem] lg:items-start')}>
         <Resultado filtros={vigentes} nivel={nivel} endereco={{ texto, nao }} />
         {nivel && <PainelDeSelecionados />}
       </div>
@@ -162,6 +163,8 @@ function Formulario({
   const [aberto, setAberto] = useState(false);
   const [aba, setAba] = useState<Aba>('arvore');
   const celular = useEhCelular();
+  // as pílulas de "Pesquisar por" só cabem dentro da busca em tela larga; no celular e no tablet descem para uma linha própria (o campo de texto não pode ser espremido)
+  const pilulasNoCampo = useEhTelaLarga() && !celular;
   const idDoPainel = useId();
   const caixa = useRef<HTMLInputElement>(null);
   const etiquetas = useEtiquetasDosCriterios(valendo, unidades.data ?? SEM_UNIDADES);
@@ -177,7 +180,7 @@ function Formulario({
     aoMudar({ ...CRITERIOS_VAZIOS, procurarEm: criterios.procurarEm });
     setErro(null);
   };
-  const pesquisarPor = <PesquisarPor valor={criterios.procurarEm} aoMudar={(procurarEm) => aoMudar({ procurarEm })} noCampo={!celular} />;
+  const pesquisarPor = <PesquisarPor valor={criterios.procurarEm} aoMudar={(procurarEm) => aoMudar({ procurarEm })} noCampo={pilulasNoCampo} />;
   return (
     <div className="grid gap-3">
       {/* a busca grande (6.135): o texto e, dentro dela, "Pesquisar por" em pílulas; "Critérios de pesquisa" e "Buscar" ao lado. No celular as pílulas descem para uma linha própria */}
@@ -201,11 +204,11 @@ function Formulario({
             aria-describedby={erro ? 'consulta-erro' : undefined}
             autoComplete="off"
           />
-          {!celular && pesquisarPor}
+          {pilulasNoCampo && pesquisarPor}
         </div>
         <BotaoDosCriterios emUso={etiquetas.length} aberto={aberto} aoAlternar={() => setAberto((a) => !a)} idDoPainel={idDoPainel} />
         <Button type="submit" className="h-auto min-h-11.5 rounded-superficie px-5.5 font-cond text-nome font-semibold max-md:col-span-full">Buscar</Button>
-        {celular && <div className="col-span-full">{pesquisarPor}</div>}
+        {!pilulasNoCampo && <div className="col-span-full">{pesquisarPor}</div>}
       </form>
       {erro && <p id="consulta-erro" role="alert" className="text-sm text-alerta">{erro}</p>}
       <EtiquetasDosCriterios

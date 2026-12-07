@@ -29,14 +29,14 @@ export function rotuloDoCampo(p: ProcurarEm): string {
 }
 
 /**
- * O botão "Critérios de pesquisa", ao lado da busca grande (6.135), com a marca vinho da quantidade em uso. Aberto, fica cinza com a borda escura. No celular só o ícone aparece
+ * O botão "Critérios de pesquisa", ao lado da busca grande (6.135), com a marca vinho da quantidade em uso. Aberto, fica cinza com a borda escura. No celular e no tablet (até 1023 px) só o ícone aparece
  * (o texto fica para o leitor de tela).
  */
 export function BotaoDosCriterios({ emUso, aberto, aoAlternar, idDoPainel }: { emUso: number; aberto: boolean; aoAlternar: () => void; idDoPainel: string }) {
   return (
     <Button type="button" variant="secundario" aria-expanded={aberto} aria-controls={idDoPainel} onClick={aoAlternar} className="relative h-auto rounded-superficie px-4 font-semibold aria-expanded:border-tinta aria-expanded:bg-passa">
       <ListFilter aria-hidden />
-      <span className="max-md:sr-only">Critérios de pesquisa</span>
+      <span className="max-lg:sr-only">Critérios de pesquisa</span>
       {emUso > 0 && (
         <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-vinho px-1.5 text-apoio leading-none font-semibold text-white">
           <span aria-hidden>{emUso}</span>

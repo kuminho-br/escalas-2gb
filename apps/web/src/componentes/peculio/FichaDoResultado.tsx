@@ -64,8 +64,9 @@ export function FichaDoResultado({ m, texto, nao, palavras, em, selecionavel = f
         </p>
       </div>
       {/* a lotação: a placa de sempre, no canto de cima; embaixo dela, a equipe (no celular, as duas descem para a linha de baixo) */}
-      <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1.5 md:col-start-3 md:row-start-1 md:grid md:justify-items-end md:gap-1.5">
-        <span title={m.lotacao ?? undefined} className="min-w-0 max-w-full truncate rounded-sm border border-linha bg-superficie px-1.5 font-cond text-apoio leading-5 font-medium whitespace-nowrap text-tinta">{m.lotacao ?? 'Sem lotação'}</span>
+      <div className={cn('row-start-2 flex min-w-0 flex-wrap items-center gap-1.5 md:row-start-1 md:grid md:justify-items-end md:gap-1.5', selecionavel ? 'col-start-2 md:col-start-3' : 'col-start-1 md:col-start-2')}>
+        {/* acima da área de toque da ficha (o link cobre a ficha toda): a dica com o caminho inteiro aparece ao passar o mouse */}
+        <span title={m.lotacao ?? undefined} className="relative z-10 min-w-0 max-w-full truncate rounded-sm border border-linha bg-superficie px-1.5 font-cond text-apoio leading-5 font-medium whitespace-nowrap text-tinta">{m.lotacao ?? 'Sem lotação'}</span>
         {veEscala && (
           <span className="flex flex-wrap gap-1 md:justify-end">
             {m.equipe ? (

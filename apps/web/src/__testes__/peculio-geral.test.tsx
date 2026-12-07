@@ -1,7 +1,7 @@
 import type { FichaDeConsulta, LinhaDaBusca, ResultadoDaBusca, UnidadeDaConsulta } from 'contratos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { abrir, abrirCriterios, clicarBuscar, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.135, Task 2: o Pecúlio Geral novo (a antiga "Pesquisar militares") e o "Possui / Não possui" nos filtros de valor. Dados fictícios.
@@ -33,6 +33,20 @@ function api(extra: Parameters<typeof simularApi>[0] = {}) {
     ...extra,
   });
 }
+const original = window.matchMedia;
+afterEach(() => {
+  window.matchMedia = original;
+});
+/** Uma largura de tela: cada consulta de mídia responde pela largura dada (a do site: celular até 767 px; tela larga a partir de 1280 px). */
+const largura = (px: number) => {
+  window.matchMedia = vi.fn().mockImplementation((consulta: string) => {
+    const max = /max-width:\s*(\d+)px/.exec(consulta);
+    const min = /min-width:\s*(\d+)px/.exec(consulta);
+    const vale = max ? px <= Number(max[1]) : min ? px >= Number(min[1]) : false;
+    return { matches: vale, media: consulta, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  }) as never;
+};
+
 const corpos = (f: ReturnType<typeof simularApi>) =>
   f.mock.calls.filter(([e, i]) => String(e).endsWith('/api/consulta/militares/buscar') && i?.method === 'POST').map(([, i]) => JSON.parse(String(i!.body)));
 const lista = () => screen.findByRole('list', { name: 'Militares encontrados' });
@@ -235,6 +249,33 @@ describe('a ficha de cada militar', () => {
     expect(itens[0]).toHaveTextContent('Ativa');
   });
 
+  it('a ficha de quem não tem nível de acesso tem uma coluna a menos (sem a marca de selecionar): a placa não abre uma coluna a mais', async () => {
+    api({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
+    abrir('/peculio/pesquisar?texto=abc');
+    const lado = within(await lista()).getAllByText('1ª SB / 2º GB')[0]!.parentElement!;
+    // celular: embaixo do nome, na primeira coluna; computador: no canto, na segunda
+    expect(lado).toHaveClass('col-start-1');
+    expect(lado).toHaveClass('md:col-start-2');
+    expect(lado).not.toHaveClass('col-start-2');
+    expect(lado).not.toHaveClass('md:col-start-3');
+  });
+
+  it('a ficha de quem tem nível de acesso deixa a primeira coluna para a marca de selecionar', async () => {
+    api();
+    abrir('/peculio/pesquisar?texto=abc');
+    const lado = within(await lista()).getAllByText('1ª SB / 2º GB')[0]!.parentElement!;
+    expect(lado).toHaveClass('col-start-2');
+    expect(lado).toHaveClass('md:col-start-3');
+  });
+
+  it('a placa da lotação fica acima da área de toque da ficha, para a dica com o caminho inteiro aparecer ao passar o mouse', async () => {
+    api();
+    abrir('/peculio/pesquisar?texto=abc');
+    const placa = within(await lista()).getAllByText('1ª SB / 2º GB')[0]!;
+    expect(placa).toHaveClass('relative', 'z-10');
+    expect(placa).toHaveAttribute('title', '1ª SB / 2º GB');
+  });
+
   it('o militar sem lotação mostra "Sem lotação" na placa', async () => {
     api({ [BUSCAR]: { status: 200, corpo: { ...RESULTADO, militares: [linha('m3', 'CAMPOS', { lotacao: null, unidadeId: null })] } } });
     abrir('/peculio/pesquisar?texto=abc');
@@ -243,6 +284,21 @@ describe('a ficha de cada militar', () => {
 });
 
 describe('o painel dos selecionados', () => {
+  it('em tablet (768 a 1023 px) os selecionados viram a barra de baixo, para a lista não ser espremida; a partir de 1024 px ficam ao lado', async () => {
+    for (const [px, ao_lado] of [[800, false], [1100, true]] as const) {
+      largura(px);
+      api();
+      abrir('/peculio/pesquisar?texto=abc');
+      await userEvent.click(await screen.findByRole('button', { name: 'Selecionar estes 2' }));
+      if (ao_lado) expect(await screen.findByRole('complementary', { name: 'Selecionados (2)' }), `${px} px`).toBeInTheDocument();
+      else {
+        expect(await screen.findByText('2 selecionados'), `${px} px`).toBeInTheDocument();
+        expect(screen.queryByRole('complementary', { name: /^Selecionados/ }), `${px} px`).toBeNull();
+      }
+      cleanup();
+    }
+  });
+
   it('"Atualizar em lote" fica no alto do painel, logo abaixo do número, antes do "Agrupar por" e da lista', async () => {
     api();
     abrir('/peculio/pesquisar?texto=abc');
@@ -314,6 +370,18 @@ describe('"Patente" no lugar de "Posto" (item 35, opção B)', () => {
 });
 
 describe('a barra de busca grande', () => {
+  it('em tela larga (1440 px), as pílulas ficam dentro da barra; em tablet (768 e 1024 px), descem para uma linha própria, e o campo de texto não é espremido', async () => {
+    for (const [px, dentro] of [[1440, true], [1280, true], [1024, false], [768, false]] as const) {
+      largura(px);
+      api();
+      abrir('/peculio/pesquisar');
+      const caixa = await screen.findByRole('searchbox', { name: 'Matrícula ou nome de guerra' });
+      const grupo = screen.getByRole('group', { name: 'Pesquisar por' });
+      expect(caixa.parentElement!.contains(grupo), `${px} px`).toBe(dentro);
+      cleanup();
+    }
+  });
+
   it('"Pesquisar por" são pílulas dentro da barra, ligadas e desligadas; pelo menos uma fica ligada', async () => {
     api();
     abrir('/peculio/pesquisar');
