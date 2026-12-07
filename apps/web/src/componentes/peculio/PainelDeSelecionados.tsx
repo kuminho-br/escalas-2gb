@@ -14,7 +14,7 @@ import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 import { AtualizarEmLote } from './AtualizarEmLote';
 import { useSelecao } from './Selecao';
 
-const AGRUPAR: [AgruparPor, string][] = [['nenhum', 'Sem grupo'], ['unidade', 'Unidade'], ['equipe', 'Equipe'], ['posto', 'Patente']];
+const AGRUPAR: [AgruparPor, string][] = [['nenhum', 'Sem grupo'], ['unidade', 'Unidade'], ['equipe', 'Equipe'], ['posto', 'Por patente']];
 const VAZIO_DE_UNIDADES: never[] = [];
 
 /** A orientação do painel vazio (o painel fica à vista para quem tem nível de acesso, mesmo sem ninguém dentro). */

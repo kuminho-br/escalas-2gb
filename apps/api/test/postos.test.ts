@@ -56,12 +56,15 @@ describe('postos e graduações nas Configurações', () => {
   it('sigla repetida, sem diferenciar maiúsculas, é 409 no campo', async () => {
     const r = await mudar(de('CB').id, { sigla: 'sd', nome: 'Cabo' });
     expect(r.status).toBe(409);
-    expect(await r.json()).toEqual({ erro: 'Já existe um posto com esta sigla.', campos: { sigla: 'Já existe um posto com esta sigla.' } });
+    expect(await r.json()).toEqual({ erro: 'Já existe uma patente com esta sigla.', campos: { sigla: 'Já existe uma patente com esta sigla.' } });
   });
 
   it('sigla ou nome vazios são 400; posto que não existe é 404', async () => {
     expect((await mudar(de('CB').id, { sigla: ' ', nome: 'Cabo' })).status).toBe(400);
-    expect((await mudar('00000000-0000-4000-8000-000000000000', { sigla: 'X', nome: 'Y' })).status).toBe(404);
+    const inexistente = await mudar('00000000-0000-4000-8000-000000000000', { sigla: 'X', nome: 'Y' });
+    expect(inexistente.status).toBe(404);
+    // o texto que a tela mostra diz "patente" (6.135, item 35)
+    expect(await inexistente.json()).toEqual({ erro: 'Patente não encontrada.' });
   });
 
   it('não há rota para criar nem para apagar posto', async () => {

@@ -354,12 +354,12 @@ describe('voltar da ficha (Review Focus 4)', () => {
 });
 
 describe('"Patente" no lugar de "Posto" (item 35, opção B)', () => {
-  it('"Agrupar por" oferece "Patente", e o filtro e a etiqueta também dizem patente', async () => {
+  it('"Agrupar por" oferece "Por patente", e o filtro e a etiqueta também dizem patente', async () => {
     api();
     abrir('/peculio/pesquisar?texto=abc');
     await userEvent.click(await screen.findByRole('button', { name: 'Selecionar estes 2' }));
     const agrupar = await screen.findByRole('combobox', { name: 'Agrupar por' });
-    expect(within(agrupar).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sem grupo', 'Unidade', 'Equipe', 'Patente']);
+    expect(within(agrupar).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sem grupo', 'Unidade', 'Equipe', 'Por patente']);
     await abrirCriterios('Outros filtros');
     await userEvent.selectOptions(await screen.findByLabelText('Patente'), 'p-sd');
     await clicarBuscar();

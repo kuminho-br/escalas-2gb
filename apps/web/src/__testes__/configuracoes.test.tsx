@@ -358,15 +358,15 @@ describe('configurações: postos e graduações (6.13)', () => {
   });
 
   it('a sigla repetida mostra o erro no campo', async () => {
-    comPostos({ 'PATCH /api/postos/p-cb': { status: 409, corpo: { erro: 'Já existe um posto com esta sigla.', campos: { sigla: 'Já existe um posto com esta sigla.' } } } });
+    comPostos({ 'PATCH /api/postos/p-cb': { status: 409, corpo: { erro: 'Já existe uma patente com esta sigla.', campos: { sigla: 'Já existe uma patente com esta sigla.' } } } });
     abrir('/configuracoes?aba=postos');
     await userEvent.click(await screen.findByRole('button', { name: 'Corrigir CB' }));
     const sigla = screen.getByLabelText('Sigla');
     await userEvent.clear(sigla);
     await userEvent.type(sigla, 'SD');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByText('Já existe um posto com esta sigla.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Sigla')).toHaveAccessibleDescription('Já existe um posto com esta sigla.');
+    expect(await screen.findByText('Já existe uma patente com esta sigla.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sigla')).toHaveAccessibleDescription('Já existe uma patente com esta sigla.');
   });
 });
 
