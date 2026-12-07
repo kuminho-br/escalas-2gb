@@ -661,15 +661,26 @@
 @theme {
   --color-laboratorio: #3A2A7A;
   --color-laboratorio-escuro: #2D2062;
+  /* o fundo da página no Laboratório (6.137, item 31, opção A): um lilás claro, que separa o teste do real de relance; os cartões seguem brancos (`superficie`). O texto `tinta` tem 12:1 sobre ele e o
+     `apagado` passa de 4,5:1. No tema escuro é um lilás escuro, com o mesmo papel. */
+  --color-laboratorio-fundo: #EBE6F7;
+}
+:root[data-tema='escuro'][data-laboratorio] {
+  --color-laboratorio-fundo: #1B1630;
+}
+/* só a página muda de fundo (html e body); o que usa `--color-fundo` dentro dos cartões (trilhas, selos) continua cinza */
+:root[data-laboratorio],
+:root[data-laboratorio] body {
+  background: var(--color-laboratorio-fundo);
 }
 /* o que gruda no alto (cabeçalho, menu, painéis) desce a altura da faixa; sem Laboratório a variável vale zero */
 :root {
   --faixa: 0px;
 }
 :root[data-laboratorio] {
-  --faixa: 3.5rem;
+  --faixa: 5.5rem;
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   :root[data-laboratorio] {
     --faixa: 2.25rem;
   }

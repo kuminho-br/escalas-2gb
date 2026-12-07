@@ -50,12 +50,20 @@ export async function prepararPapelDoEspelho(c: Consulta): Promise<void> {
 
 type Nivel = 'administrador' | 'gestor' | 'escalante' | 'militar';
 
-/** Os usuários de teste, um por nível de acesso. Nomes e matrículas fictícios; ninguém entra com eles, a 6.59 injeta a sessão. Também fazem parte da carga que o `separar-teste` reconhece. */
-export const PERFIS_DE_TESTE: { id: string; nome: string; nivel: Nivel; unidade: string | null; posto: string; matricula: string; guerra: string; email: string }[] = [
+/**
+ * Os usuários de teste: dois por nível de acesso, em unidades diferentes (6.137, item 31). Nomes e matrículas fictícios; ninguém entra com eles, a 6.59 injeta a sessão. Também fazem parte da carga que o
+ * `separar-teste` reconhece. `unidade` é onde o nível vale (null: a raiz, o administrador; o militar comum não tem nível); `lotacao` é onde o militar está lotado (sem ela, a 1ª SB). O primeiro de cada nível é
+ * o de sempre: a faixa do Laboratório o escolhe ao trocar de nível.
+ */
+export const PERFIS_DE_TESTE: { id: string; nome: string; nivel: Nivel; unidade: string | null; lotacao?: string; posto: string; matricula: string; guerra: string; email: string }[] = [
   { id: '00000000-0000-4000-8000-0000000000a1', nome: 'Administrador de teste', nivel: 'administrador', unidade: null, posto: 'CAP', matricula: '100101-1', guerra: 'TESTE ADM', email: 'administrador@laboratorio.invalid' },
   { id: '00000000-0000-4000-8000-0000000000a2', nome: 'Gestor de teste', nivel: 'gestor', unidade: '2º GB', posto: 'MAJ', matricula: '100102-2', guerra: 'TESTE GESTOR', email: 'gestor@laboratorio.invalid' },
   { id: '00000000-0000-4000-8000-0000000000a4', nome: 'Auxiliar administrativo de teste', nivel: 'escalante', unidade: '1ª SB', posto: 'ST', matricula: '100104-4', guerra: 'TESTE AUX', email: 'auxiliar@laboratorio.invalid' },
   { id: '00000000-0000-4000-8000-0000000000a5', nome: 'Militar de teste', nivel: 'militar', unidade: null, posto: 'SD', matricula: '100105-5', guerra: 'TESTE MILITAR', email: 'militar@laboratorio.invalid' },
+  { id: '00000000-0000-4000-8000-0000000000a6', nome: 'Administrador da 2ª SB de teste', nivel: 'administrador', unidade: null, lotacao: '2ª SB', posto: 'CAP', matricula: '100106-6', guerra: 'TESTE ADM 2', email: 'administrador2@laboratorio.invalid' },
+  { id: '00000000-0000-4000-8000-0000000000a7', nome: 'Gestor da 1ª SB de teste', nivel: 'gestor', unidade: '1ª SB', posto: 'MAJ', matricula: '100107-7', guerra: 'TESTE GESTOR 2', email: 'gestor2@laboratorio.invalid' },
+  { id: '00000000-0000-4000-8000-0000000000a8', nome: 'Auxiliar administrativo da 2ª SB de teste', nivel: 'escalante', unidade: '2ª SB', lotacao: '2ª SB', posto: 'ST', matricula: '100108-8', guerra: 'TESTE AUX 2', email: 'auxiliar2@laboratorio.invalid' },
+  { id: '00000000-0000-4000-8000-0000000000a9', nome: 'Militar da 2ª SB de teste', nivel: 'militar', unidade: null, lotacao: '2ª SB', posto: 'SD', matricula: '100109-9', guerra: 'TESTE MILITAR 2', email: 'militar2@laboratorio.invalid' },
 ];
 
 /**
@@ -63,12 +71,13 @@ export const PERFIS_DE_TESTE: { id: string; nome: string; nivel: Nivel; unidade:
  */
 export const PERFIS_APOSENTADOS: { matricula: string; guerra: string }[] = [{ matricula: '100103-3', guerra: 'TESTE QUINTO' }];
 
-/** Cria os quatro usuários de teste que ainda faltam, lotados na 1ª SB e com o nível dado. Devolve quantos existem. */
+/** Cria os usuários de teste que ainda faltam, lotados onde dizem (sem `lotacao`, na 1ª SB) e com o nível dado. Devolve quantos existem. */
 async function criarPerfisDeTeste(tx: Consulta, mes: string): Promise<number> {
-  const secao = (await tx.query<{ id: string }>("select id from unidade where sigla = '1ª SB'")).rows[0]?.id;
-  if (!secao) throw new Error('Unidade 1ª SB não encontrada no espelho.');
   for (const p of PERFIS_DE_TESTE) {
     if ((await tx.query('select 1 from usuario where email = $1', [p.email])).rows.length) continue;
+    const lotacao = p.lotacao ?? '1ª SB';
+    const secao = (await tx.query<{ id: string }>('select id from unidade where sigla = $1', [lotacao])).rows[0]?.id;
+    if (!secao) throw new Error(`Unidade ${lotacao} não encontrada no espelho.`);
     const posto = (await tx.query<{ id: string }>('select id from posto_grad where sigla = $1', [p.posto])).rows[0]?.id;
     if (!posto) throw new Error(`Posto não encontrado no espelho: ${p.posto}`);
     const militar = (
@@ -123,16 +132,25 @@ export interface PerfilDeTeste {
   nome: string;
   /** o nível de acesso: `administrador`, `gestor`, `escalante` ou `militar` (militar comum, sem nível) */
   nivel: string;
+  /** a sigla da unidade do perfil (6.137): onde o nível dele vale; o administrador (na raiz) e o militar comum, a unidade onde estão lotados */
+  unidade: string;
 }
 
-/** Os usuários de teste do espelho, com o nível de cada um, na ordem do mais alto ao militar comum (o seletor de perfil da 6.59). */
+/**
+ * Os usuários de teste do espelho, com o nível e a unidade de cada um, na ordem do mais alto ao militar comum e, dentro do nível, na ordem da carga (o seletor de perfil da 6.59, a faixa da 6.137).
+ * A unidade é a do nível dele (fora da raiz); o administrador, que só existe na raiz, e o militar comum mostram a unidade onde estão lotados.
+ */
 export async function perfisDeTeste(c: Consulta): Promise<PerfilDeTeste[]> {
   const { rows } = await c.query<PerfilDeTeste>(
-    `select u.id as "usuarioId", u.nome, coalesce(p.papel, 'militar') as nivel
-       from ${SCHEMA_ESPELHO}.usuario u left join ${SCHEMA_ESPELHO}.papel_usuario p on p.usuario_id = u.id
+    `select u.id as "usuarioId", u.nome, coalesce(p.papel, 'militar') as nivel,
+            coalesce(case when un.mae_id is not null then un.sigla::text end, lot.sigla) as unidade
+       from ${SCHEMA_ESPELHO}.usuario u
+       left join ${SCHEMA_ESPELHO}.papel_usuario p on p.usuario_id = u.id
+       left join ${SCHEMA_ESPELHO}.unidade un on un.id = p.unidade_id
+       left join lateral (select ul.sigla::text as sigla from ${SCHEMA_ESPELHO}.rastreio r join ${SCHEMA_ESPELHO}.unidade ul on ul.id = r.unidade_id where r.militar_id = u.militar_id order by r.desde desc limit 1) lot on true
       where u.id = any($1::uuid[])
-      order by array_position(array['administrador', 'gestor', 'escalante', 'militar']::text[], coalesce(p.papel, 'militar')), u.nome`,
-    // só os quatro perfis (os ids são fixos): um usuário a mais no espelho não vira perfil
+      order by array_position(array['administrador', 'gestor', 'escalante', 'militar']::text[], coalesce(p.papel, 'militar')), array_position($1::uuid[], u.id)`,
+    // só os perfis da carga (os ids são fixos): um usuário a mais no espelho não vira perfil
     [PERFIS_DE_TESTE.map((p) => p.id)],
   );
   return rows;

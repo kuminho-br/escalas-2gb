@@ -1,16 +1,29 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MENSAGEM_PENDENTE, registrarPendencia } from '@/componentes/AlteracoesPendentes';
 import { baixarArquivo, enviarArquivo, pedir } from '@/api/cliente';
 import { emLaboratorio, entrarNoModo, sairDoModo } from '@/laboratorio/modo';
-import { abrir, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
+import { abrir, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
 
 // 6.59, Task 4: o cartão, a escolha do perfil de teste, a faixa e o prefixo dos pedidos. Dados fictícios (D7).
 const PERFIS = [
-  { perfilId: 'p-adm', nome: 'Administrador de teste', nivel: 'administrador' },
-  { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor' },
-  { perfilId: 'p-aux', nome: 'Auxiliar administrativo de teste', nivel: 'escalante' },
-  { perfilId: 'p-mil', nome: 'Militar de teste', nivel: 'militar' },
+  { perfilId: 'p-adm', nome: 'Administrador de teste', nivel: 'administrador', unidade: '1ª SB' },
+  { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor', unidade: '2º GB' },
+  { perfilId: 'p-aux', nome: 'Auxiliar administrativo de teste', nivel: 'escalante', unidade: '1ª SB' },
+  { perfilId: 'p-mil', nome: 'Militar de teste', nivel: 'militar', unidade: '1ª SB' },
+];
+// 6.137: dois usuários por nível (o militar só um, para o nível com um usuário só), em unidades diferentes
+const PERFIS_DOIS = [
+  PERFIS[0]!,
+  { perfilId: 'p-adm2', nome: 'Administrador da 2ª SB de teste', nivel: 'administrador', unidade: '2ª SB' },
+  PERFIS[1]!,
+  { perfilId: 'p-gestor2', nome: 'Gestor da 1ª SB de teste', nivel: 'gestor', unidade: '1ª SB' },
+  PERFIS[2]!,
+  { perfilId: 'p-aux2', nome: 'Auxiliar administrativo da 2ª SB de teste', nivel: 'escalante', unidade: '2ª SB' },
+  PERFIS[3]!,
 ];
 const urlDe = (e: RequestInfo | URL) => (typeof e === 'string' ? e : e instanceof URL ? e.href : e.url);
 const chamadas = (f: ReturnType<typeof simularApi>) => f.mock.calls.map(([e, init]) => ({ caminho: new URL(urlDe(e), 'http://localhost').pathname, metodo: (init?.method ?? 'GET').toUpperCase(), cabecalhos: (init?.headers ?? {}) as Record<string, string> }));
@@ -120,7 +133,8 @@ describe('o cartão, a escolha do perfil e a faixa', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Gestor de teste' }));
     const faixa = await screen.findByRole('region', { name: 'Laboratório' });
     expect(faixa).toHaveTextContent('Laboratório: dados de teste. Nada aqui vale.');
-    expect(await within(faixa).findByRole('button', { name: 'Testando como: Gestor de teste' })).toBeInTheDocument();
+    expect(await within(faixa).findByRole('combobox', { name: 'Usuário de teste' })).toHaveDisplayValue('Gestor de teste · 2º GB');
+    expect(within(faixa).getByRole('combobox', { name: 'Nível de acesso' })).toHaveDisplayValue('Gestor');
     expect(within(faixa).getByRole('button', { name: 'Sair do Laboratório' })).toBeInTheDocument();
     expect(emLaboratorio()).toBe(true);
     expect(chamadas(f).some((c) => c.metodo === 'PUT' && c.caminho === '/api/laboratorio/perfil')).toBe(true);
@@ -129,18 +143,6 @@ describe('o cartão, a escolha do perfil e a faixa', () => {
     // e o cartão não aparece dentro do Laboratório
     await cartasProntas();
     expect(screen.queryByRole('button', { name: /^Laboratório/ })).not.toBeInTheDocument();
-  });
-
-  it('trocar de perfil pela faixa mantém o modo', async () => {
-    const f = simularApi({ ...rotasDoReal, 'PUT /api/laboratorio/perfil': { status: 200, corpo: { perfilId: 'p-aux', nome: 'Auxiliar administrativo de teste' } } });
-    entrarNoModo();
-    abrir('/');
-    const faixa = await screen.findByRole('region', { name: 'Laboratório' });
-    await userEvent.click(await within(faixa).findByRole('button', { name: /Testando como/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Auxiliar administrativo de teste' }));
-    await waitFor(() => expect(chamadas(f).filter((c) => c.metodo === 'PUT')).toHaveLength(1));
-    expect(emLaboratorio()).toBe(true);
-    expect(await screen.findByRole('region', { name: 'Laboratório' })).toBeInTheDocument();
   });
 
   it('sair do Laboratório desliga o modo, tira a faixa, busca tudo de novo no real e volta ao cartão', async () => {
@@ -235,5 +237,155 @@ describe('a aba nunca fica presa num Laboratório que o servidor já encerrou', 
     entrarNoModo();
     await pedir('POST', '/api/acesso/codigo', { email: 'a@exemplo.test' });
     expect(chamadas(f).filter((c) => c.caminho === '/api/acesso/codigo').every((c) => !c.cabecalhos['x-laboratorio'])).toBe(true);
+  });
+});
+
+// 6.137 (item 31, opção A): a faixa tem o nível de acesso e o usuário, no lugar de "Testando como", e o Laboratório ganha o fundo lilás
+describe('a faixa com o nível e o usuário, e o fundo lilás (6.137)', () => {
+  const rotas = (perfilEmUso = PERFIS_DOIS[3]!, perfis = PERFIS_DOIS, extra: Parameters<typeof simularApi>[0] = {}) => ({
+    '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+    '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO },
+    '/api/laboratorio/perfis': { status: 200, corpo: perfis },
+    'GET /api/laboratorio/eu': { status: 200, corpo: perfilEmUso },
+    'PUT /api/laboratorio/perfil': { status: 200, corpo: { perfilId: 'p-x', nome: 'x' } },
+    ...extra,
+  });
+  const faixaPronta = async () => {
+    const faixa = await screen.findByRole('region', { name: 'Laboratório' });
+    // a lista dos perfis chega depois do perfil em uso: com ela, o nível tem as quatro opções
+    const nivel = await within(faixa).findByRole('combobox', { name: 'Nível de acesso' });
+    await waitFor(() => expect(within(nivel).getAllByRole('option')).toHaveLength(4));
+    await within(faixa).findByRole('combobox', { name: 'Usuário de teste' });
+    return faixa;
+  };
+  const puts = (f: ReturnType<typeof simularApi>) => chamadas(f).filter((c) => c.metodo === 'PUT' && c.caminho === '/api/laboratorio/perfil');
+
+  it('a faixa mostra o nível e o usuário, sem "Testando como"', async () => {
+    simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    expect(within(faixa).getByRole('combobox', { name: 'Nível de acesso' })).toHaveDisplayValue('Gestor');
+    expect(within(faixa).getByRole('combobox', { name: 'Usuário de teste' })).toHaveDisplayValue('Gestor da 1ª SB de teste · 1ª SB');
+    expect(faixa).not.toHaveTextContent('Testando como');
+    expect(within(faixa).queryByRole('button', { name: /Testando como/ })).toBeNull();
+    // o "Deixar retorno" e o "Sair do Laboratório" seguem na faixa
+    expect(within(faixa).getByRole('button', { name: 'Sair do Laboratório' })).toBeInTheDocument();
+  });
+
+  it('os níveis são os que têm perfil de teste, do mais alto ao militar comum, com o nome das telas', async () => {
+    simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const nivel = within(await faixaPronta()).getByRole('combobox', { name: 'Nível de acesso' });
+    expect(within(nivel).getAllByRole('option').map((o) => o.textContent)).toEqual(['Administrador', 'Gestor', 'Auxiliar administrativo', 'Militar']);
+  });
+
+  it('os usuários de um nível vêm com a sigla da unidade, na ordem da carga', async () => {
+    simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const usuario = within(await faixaPronta()).getByRole('combobox', { name: 'Usuário de teste' });
+    expect(within(usuario).getAllByRole('option').map((o) => o.textContent)).toEqual(['Gestor de teste · 2º GB', 'Gestor da 1ª SB de teste · 1ª SB']);
+  });
+
+  it('trocar o usuário troca o perfil na hora e mantém o modo', async () => {
+    const f = simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Usuário de teste' }), 'Gestor de teste · 2º GB');
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    expect(corpoEnviado(f, 'PUT /api/laboratorio/perfil')).toEqual({ perfilId: 'p-gestor' });
+    expect(emLaboratorio()).toBe(true);
+  });
+
+  it('trocar o nível escolhe o primeiro usuário dele', async () => {
+    const f = simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Nível de acesso' }), 'Auxiliar administrativo');
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    // o primeiro do nível, na ordem da carga (não o da segunda unidade)
+    expect(corpoEnviado(f, 'PUT /api/laboratorio/perfil')).toEqual({ perfilId: 'p-aux' });
+  });
+
+  // Review Focus 4: o nível com um usuário só mostra esse único, sem quebrar
+  it('o nível com um usuário só mostra esse único', async () => {
+    simularApi(rotas(PERFIS_DOIS[6]!));
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    expect(within(faixa).getByRole('combobox', { name: 'Nível de acesso' })).toHaveDisplayValue('Militar');
+    const usuario = within(faixa).getByRole('combobox', { name: 'Usuário de teste' });
+    expect(within(usuario).getAllByRole('option').map((o) => o.textContent)).toEqual(['Militar de teste · 1ª SB']);
+    expect(usuario).toHaveDisplayValue('Militar de teste · 1ª SB');
+  });
+
+  // Review Focus 3: com alteração pendente, a pessoa é avisada; ao desistir, nada muda
+  it('trocar o usuário com alteração pendente avisa; ao desistir, nada muda e nada é pedido', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const f = simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    registrarPendencia('ficha-de-teste', true);
+    try {
+      const usuario = within(faixa).getByRole('combobox', { name: 'Usuário de teste' });
+      await userEvent.selectOptions(usuario, 'Gestor de teste · 2º GB');
+      expect(confirmar).toHaveBeenCalledWith(MENSAGEM_PENDENTE);
+      expect(puts(f)).toHaveLength(0);
+      expect(usuario).toHaveDisplayValue('Gestor da 1ª SB de teste · 1ª SB');
+      // o mesmo cuidado ao trocar o nível
+      await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Nível de acesso' }), 'Administrador');
+      expect(confirmar).toHaveBeenCalledTimes(2);
+      expect(puts(f)).toHaveLength(0);
+      expect(within(faixa).getByRole('combobox', { name: 'Nível de acesso' })).toHaveDisplayValue('Gestor');
+      expect(emLaboratorio()).toBe(true);
+    } finally {
+      registrarPendencia('ficha-de-teste', false);
+    }
+  });
+
+  it('os dois seletores vão lado a lado numa segunda linha da faixa no celular', async () => {
+    simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    const nivel = within(faixa).getByRole('combobox', { name: 'Nível de acesso' });
+    const usuario = within(faixa).getByRole('combobox', { name: 'Usuário de teste' });
+    const grupo = nivel.closest('[data-seletores-da-faixa]') as HTMLElement;
+    expect(grupo).toContainElement(usuario);
+    // duas colunas no celular; no computador a faixa é uma linha só
+    expect(grupo).toHaveClass('grid', 'grid-cols-2');
+  });
+
+  // Review Focus 5: fora do Laboratório, nem o fundo lilás nem os seletores
+  it('fora do Laboratório não há faixa, seletores nem a marca do fundo lilás; dentro, a marca está na página', async () => {
+    simularApi(rotas());
+    abrir('/');
+    await screen.findByRole('button', { name: /Laboratório/ });
+    expect(screen.queryByRole('region', { name: 'Laboratório' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Nível de acesso' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Usuário de teste' })).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute('data-laboratorio');
+    cleanup();
+    entrarNoModo();
+    abrir('/');
+    await faixaPronta();
+    expect(document.documentElement).toHaveAttribute('data-laboratorio');
+  });
+
+  it('o fundo lilás é um token do site, só do Laboratório, com o valor da noite no tema escuro, e os cartões seguem brancos', () => {
+    const css = readFileSync(resolve(__dirname, '../estilo.css'), 'utf8');
+    // o token existe (claro) e tem o valor da noite no tema escuro
+    expect(css).toMatch(/--color-laboratorio-fundo:\s*#[0-9A-Fa-f]{6};/);
+    expect(css).toMatch(/:root\[data-tema='escuro'\]\[data-laboratorio\][^{]*\{[^}]*--color-laboratorio-fundo:\s*#[0-9A-Fa-f]{6}/);
+    // só a página muda de fundo no Laboratório (html e body), e só com a marca do modo; o `--color-superficie` dos cartões não é tocado
+    const regra = css.match(/:root\[data-laboratorio\],\s*:root\[data-laboratorio\] body\s*\{([^}]*)\}/);
+    expect(regra, 'a regra do fundo do modo').not.toBeNull();
+    expect(regra![1]).toContain('background: var(--color-laboratorio-fundo)');
+    expect(regra![1]).not.toContain('superficie');
   });
 });

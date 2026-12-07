@@ -25,7 +25,7 @@ const pode = async (tabela: string, privilegio = 'select') =>
   (await banco.query<{ ok: boolean }>('select has_table_privilege($1, $2, $3) as ok', [ESPELHO_PAPEL, tabela, privilegio])).rows[0]!.ok;
 
 describe('a carga de teste do espelho', () => {
-  it('põe os 53 militares 990… e os 4 perfis no espelho e nenhum registro novo no real', async () => {
+  it('põe os 53 militares 990… e os 8 perfis no espelho e nenhum registro novo no real', async () => {
     const realAntes = {
       militares: await n('select count(*)::int as n from public.militar'),
       usuarios: await n('select count(*)::int as n from public.usuario'),
@@ -34,10 +34,10 @@ describe('a carga de teste do espelho', () => {
       servicos: await n('select count(*)::int as n from public.servico'),
       auditoria: await n('select count(*)::int as n from public.auditoria'),
     };
-    expect(await cargaDoEspelho(banco, MES)).toEqual({ militares: 53, perfis: 4 });
+    expect(await cargaDoEspelho(banco, MES)).toEqual({ militares: 53, perfis: 8 });
 
-    expect(await n("select count(*)::int as n from laboratorio.militar where matricula like '100%'")).toBe(57);
-    expect(await n('select count(*)::int as n from laboratorio.usuario')).toBe(4);
+    expect(await n("select count(*)::int as n from laboratorio.militar where matricula like '100%'")).toBe(61);
+    expect(await n('select count(*)::int as n from laboratorio.usuario')).toBe(8);
     expect(await n('select count(*)::int as n from laboratorio.servico')).toBeGreaterThan(5);
     // as seis padrão da corporação (6.64): as quatro do Pronto, a ADM e a Externa
     expect(await n('select count(*)::int as n from laboratorio.equipe')).toBe(6);
@@ -53,9 +53,9 @@ describe('a carga de teste do espelho', () => {
     expect(await n("select count(*)::int as n from public.militar where matricula like '100%'")).toBe(0);
   });
 
-  it('a carga do espelho marca como teste os 53 militares e os 4 perfis; a carga de exemplo comum não marca ninguém', async () => {
+  it('a carga do espelho marca como teste os 53 militares e os 8 perfis; a carga de exemplo comum não marca ninguém', async () => {
     await cargaDoEspelho(banco, MES);
-    expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(57);
+    expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(61);
     expect(await n('select count(*)::int as n from laboratorio.militar where not de_teste')).toBe(0);
     const solto = await bancoPglite();
     try {
@@ -71,8 +71,8 @@ describe('a carga de teste do espelho', () => {
   it('um espelho carregado antes da marca existir (ou com militar sem ela) é marcado inteiro na próxima carga: no espelho tudo é de teste', async () => {
     await cargaDoEspelho(banco, MES);
     await banco.exec('update laboratorio.militar set de_teste = false');
-    expect(await cargaDoEspelho(banco, MES)).toEqual({ militares: 53, perfis: 4 });
-    expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(57);
+    expect(await cargaDoEspelho(banco, MES)).toEqual({ militares: 53, perfis: 8 });
+    expect(await n('select count(*)::int as n from laboratorio.militar where de_teste')).toBe(61);
     expect(await n('select count(*)::int as n from laboratorio.militar where not de_teste')).toBe(0);
   });
 
@@ -84,35 +84,54 @@ describe('a carga de teste do espelho', () => {
     await banco.exec(`grant all on laboratorio.zz_quem to ${ESPELHO_PAPEL}`);
     await cargaDoEspelho(banco, MES);
     const { rows } = await banco.query<{ quem: string; n: number }>('select quem, count(*)::int as n from laboratorio.zz_quem group by quem');
-    expect(rows).toEqual([{ quem: ESPELHO_PAPEL, n: 57 }]);
+    expect(rows).toEqual([{ quem: ESPELHO_PAPEL, n: 61 }]);
   });
 
-  it('um usuário por nível de acesso, lotado e sem senha; o administrador de teste é administrador na raiz do espelho', async () => {
+  // 6.137 (item 31): cada nível de acesso tem dois usuários de teste, em unidades diferentes; o primeiro de cada nível é o de sempre (a faixa o escolhe ao trocar de nível)
+  it('dois usuários por nível de acesso, em unidades diferentes, lotados e sem senha; os administradores de teste são administradores na raiz do espelho', async () => {
     await cargaDoEspelho(banco, MES);
     const perfis = await perfisDeTeste(banco);
-    expect(perfis.map((p) => [p.nome, p.nivel])).toEqual([
-      ['Administrador de teste', 'administrador'],
-      ['Gestor de teste', 'gestor'],
-      ['Auxiliar administrativo de teste', 'escalante'],
-      ['Militar de teste', 'militar'],
+    expect(perfis.map((p) => [p.nome, p.nivel, p.unidade])).toEqual([
+      ['Administrador de teste', 'administrador', '1ª SB'],
+      ['Administrador da 2ª SB de teste', 'administrador', '2ª SB'],
+      ['Gestor de teste', 'gestor', '2º GB'],
+      ['Gestor da 1ª SB de teste', 'gestor', '1ª SB'],
+      ['Auxiliar administrativo de teste', 'escalante', '1ª SB'],
+      ['Auxiliar administrativo da 2ª SB de teste', 'escalante', '2ª SB'],
+      ['Militar de teste', 'militar', '1ª SB'],
+      ['Militar da 2ª SB de teste', 'militar', '2ª SB'],
     ]);
-    const admin = perfis[0]!;
-    const naRaiz = await n(
-      `select count(*)::int as n from laboratorio.papel_usuario p join laboratorio.unidade u on u.id = p.unidade_id
-        where p.usuario_id = $1 and p.papel = 'administrador' and u.mae_id is null`,
-      [admin.usuarioId],
-    );
-    expect(naRaiz).toBe(1);
+    for (const admin of perfis.filter((p) => p.nivel === 'administrador')) {
+      const naRaiz = await n(
+        `select count(*)::int as n from laboratorio.papel_usuario p join laboratorio.unidade u on u.id = p.unidade_id
+          where p.usuario_id = $1 and p.papel = 'administrador' and u.mae_id is null`,
+        [admin.usuarioId],
+      );
+      expect(naRaiz, admin.nome).toBe(1);
+    }
     // todos lotados (um rastreio vigente), com matrícula fictícia, e ninguém entra por senha
     for (const p of perfis) {
-      expect(await n('select count(*)::int as n from laboratorio.rastreio r join laboratorio.usuario u on u.militar_id = r.militar_id where u.id = $1', [p.usuarioId])).toBe(1);
+      expect(await n('select count(*)::int as n from laboratorio.rastreio r join laboratorio.usuario u on u.militar_id = r.militar_id where u.id = $1', [p.usuarioId]), p.nome).toBe(1);
     }
     expect(await n("select count(*)::int as n from laboratorio.usuario u join laboratorio.militar m on m.id = u.militar_id where m.matricula !~ '^100[0-9]{3}-[0-9]$'")).toBe(0);
     expect(await n('select count(*)::int as n from laboratorio.conta')).toBe(0);
-    // o militar comum não tem nível nenhum; os outros têm exatamente um
-    expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(3);
+    // o militar comum não tem nível nenhum; os outros têm exatamente um cada
+    expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(6);
     // os perfis não existem no real
     expect(await n('select count(*)::int as n from public.usuario')).toBe(0);
+  });
+
+  it('cada nível tem ao menos dois perfis de teste, em unidades diferentes, todos com de_teste', async () => {
+    await cargaDoEspelho(banco, MES);
+    const perfis = await perfisDeTeste(banco);
+    for (const nivel of ['administrador', 'gestor', 'escalante', 'militar']) {
+      const doNivel = perfis.filter((p) => p.nivel === nivel);
+      expect(doNivel.length, nivel).toBeGreaterThanOrEqual(2);
+      expect(new Set(doNivel.map((p) => p.unidade)).size, nivel).toBe(doNivel.length);
+    }
+    // os militares dos perfis (e só eles, entre os 100xxx-x) são todos de teste, e as matrículas não se repetem
+    expect(await n("select count(*)::int as n from laboratorio.militar m join laboratorio.usuario u on u.militar_id = m.id where not m.de_teste")).toBe(0);
+    expect(await n('select count(distinct m.matricula)::int as n from laboratorio.militar m join laboratorio.usuario u on u.militar_id = m.id')).toBe(perfis.length);
   });
 
   it('recusa rodar quando o espelho não existe: nada vai para o real', async () => {
@@ -131,9 +150,9 @@ describe('a carga de teste do espelho', () => {
     const primeira = await cargaDoEspelho(banco, MES);
     const segunda = await cargaDoEspelho(banco, MES);
     expect(segunda).toEqual(primeira);
-    expect(await n('select count(*)::int as n from laboratorio.militar where matricula like $1', ['100%'])).toBe(57);
-    expect(await n('select count(*)::int as n from laboratorio.usuario')).toBe(4);
-    expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(3);
+    expect(await n('select count(*)::int as n from laboratorio.militar where matricula like $1', ['100%'])).toBe(61);
+    expect(await n('select count(*)::int as n from laboratorio.usuario')).toBe(8);
+    expect(await n('select count(*)::int as n from laboratorio.papel_usuario')).toBe(6);
   });
 });
 
