@@ -1,9 +1,8 @@
 // As notas do militar (6.130): ler e escrever (as rotas encerram). A nota é um recado sobre o militar, escrito no Pecúlio ou nas Escalas; a lista é uma só para as duas fichas.
 // Os lembretes e as Missões deles vêm em `lembretes.ts`.
 import type { ModuloDaNota, NotaDoMilitar } from 'contratos';
-import { CADASTRO, ehAdministrador, podeNoAssunto, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { unidadeAtualDoMilitar, unidadesDoAcesso } from '../cadastros/alterar-situacao.ts';
+import { poderNoModulo } from '../cadastros/poder-no-militar.ts';
 import { lembretesDasNotas } from './lembretes.ts';
 
 const DIA = (coluna: string) => `to_char(${coluna} at time zone 'America/Recife', 'YYYY-MM-DD')`;
@@ -14,18 +13,6 @@ const NOME_DA_CONTA = (usuario: string) =>
 /** A conta é a do próprio militar da nota: ele não vê as notas sobre ele. */
 export async function eAContaDoMilitar(c: Consulta, usuarioId: string, militarId: string): Promise<boolean> {
   return (await c.query('select 1 from usuario where id = $1 and militar_id::text = $2', [usuarioId, militarId])).rows.length > 0;
-}
-
-/**
- * Quem tem poder sobre o módulo no militar: no Pecúlio, quem cuida do Pecúlio da lotação dele (o nível na unidade ou acima, ou a competência); nas Escalas, quem escala o militar (o nível em
- * alguma unidade em que ele está, ou a competência de Escalas). Sem lotação, só o administrador.
- */
-export async function poderNoModulo(c: Consulta, usuarioId: string, militarId: string, modulo: ModuloDaNota, hoje: string): Promise<boolean> {
-  const lotacao = await unidadeAtualDoMilitar(c, militarId, hoje);
-  if (!lotacao) return ehAdministrador(c, usuarioId, hoje);
-  if (modulo === 'peculio') return podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: lotacao }, hoje);
-  for (const u of await unidadesDoAcesso(c, militarId)) if (await temPapel(c, usuarioId, u, CADASTRO, hoje)) return true;
-  return podeNoAssunto(c, usuarioId, 'escalas', { unidadeId: lotacao }, hoje);
 }
 
 type LinhaDaNota = {

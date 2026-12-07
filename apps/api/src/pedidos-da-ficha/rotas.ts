@@ -1,14 +1,15 @@
 // As rotas do pedido de atualização da ficha (6.116): o pedido do militar (`/eu/ficha/pedido`), a fila e as decisões de quem cuida do Pecúlio e as seções que o militar edita (por unidade).
-import { AprovacaoDeCampoDoPedido, MSG_PEDIDO_MUDOU, MSG_SEM_PECULIO, NovaSecaoEditavel, PedidoDeAtualizacao, RecusaDeCampoDoPedido, type EdicaoMilitar } from 'contratos';
+import { AprovacaoDeCampoDoPedido, MSG_PEDIDO_MUDOU, MSG_SEM_PECULIO, NovaSecaoEditavel, PedidoDeAtualizacao, RecusaDeCampoDoPedido, type EdicaoMilitar, type SecaoDoPedido } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { exigirSessao, podeNoAssunto, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { aplicarEdicaoDaFicha, respostaDaEdicaoRecusada } from '../cadastros/edicao-da-ficha.ts';
+import { exigirPapelNoRegistro } from '../cadastros/militares.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { iguais, type Json } from './campos.ts';
-import { assumirAnalise, darCiente, definirSecaoEditavel, filaDaUnidade, largarAnalise, lerPedido, lerPedidoNaFila, meuPedido, militarDaConta, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
+import { assumirAnalise, darCiente, definirSecaoEditavel, filaDaUnidade, largarAnalise, lerPedido, lerPedidoNaFila, meuPedido, militarDaConta, pedidoNaFicha, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MSG_SEM_MILITAR = 'Esta conta não é de um militar.';
@@ -25,7 +26,7 @@ type Ctx = Context<AmbienteApi>;
 export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/eu/ficha/pedido', '/eu/ficha/pedido/*', '/unidades/:u/pedidos-da-ficha', '/unidades/:u/secoes-editaveis', '/pedidos-da-ficha/*']) r.use(caminho, sessao);
+  for (const caminho of ['/eu/ficha/pedido', '/eu/ficha/pedido/*', '/unidades/:u/pedidos-da-ficha', '/unidades/:u/secoes-editaveis', '/pedidos-da-ficha/*', '/militares/:id/pedido-da-ficha']) r.use(caminho, sessao);
 
   /** O 403 de quem não cuida do Pecúlio da unidade (404 se a unidade não existe). */
   async function exigirPeculioNaUnidade(c: Ctx, unidadeId: string): Promise<Response | null> {
@@ -82,10 +83,10 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     return c.json(await filaDaUnidade(dep.banco, c.get('usuarioId'), u, hojeRecife()));
   });
 
-  /** O militar dono do campo `id` (undefined se o campo não existe). */
-  async function donoDoCampo(id: string): Promise<{ militar_id: string } | undefined> {
+  /** O militar dono do campo `id` e a seção dele (undefined se o campo não existe). */
+  async function donoDoCampo(id: string): Promise<{ militar_id: string; secao: SecaoDoPedido } | undefined> {
     return UUID.test(id)
-      ? (await dep.banco.query<{ militar_id: string }>('select p.militar_id from pedido_campo pc join pedido_de_atualizacao p on p.id = pc.pedido_id where pc.id = $1', [id])).rows[0]
+      ? (await dep.banco.query<{ militar_id: string; secao: SecaoDoPedido }>('select p.militar_id, pc.secao from pedido_campo pc join pedido_de_atualizacao p on p.id = pc.pedido_id where pc.id = $1', [id])).rows[0]
       : undefined;
   }
 
@@ -98,7 +99,7 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     const achado = await donoDoCampo(id);
     if (!achado) return c.json({ erro: MSG_CAMPO_NAO_ACHADO }, 404);
     const hoje = hojeRecife();
-    if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
+    if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje, achado.secao))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
     // a decisão leva o valor que a tela mostrava: se o militar mudou o pedido enquanto a pessoa olhava a fila, ela não decide o que não viu
     let valorVisto: Json;
     let motivo: string | null = null;
@@ -156,7 +157,7 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     const achado = await donoDoCampo(id);
     if (!achado) return c.json({ erro: MSG_CAMPO_NAO_ACHADO }, 404);
     const hoje = hojeRecife();
-    if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
+    if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje, achado.secao))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
     try {
       const pedido = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('select id from militar where id = $1 for update', [achado.militar_id]);
@@ -177,6 +178,14 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
   }
   r.post('/pedidos-da-ficha/campos/:id/assumir', (c) => analisar(c, 'assumir'));
   r.post('/pedidos-da-ficha/campos/:id/largar', (c) => analisar(c, 'largar'));
+
+  // o pedido do militar na ficha (6.130): o que espera e, por seção, se a pessoa decide; a porta é a da ficha. As Escalas veem o pedido e decidem só as habilitações (item 144)
+  r.get('/militares/:id/pedido-da-ficha', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id, ['peculio', 'escalas']);
+    if (negado) return negado;
+    return c.json(await pedidoNaFicha(dep.banco, c.get('usuarioId'), id, hojeRecife()));
+  });
 
   // as seções que o militar edita, por unidade (a mais próxima na hierarquia vale): ler e marcar é de quem cuida do Pecúlio da unidade
   r.get('/unidades/:u/secoes-editaveis', async (c) => {

@@ -13,7 +13,8 @@ import { exigirPapelNoRegistro } from '../cadastros/militares.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { cancelarMissoesDaNota, criarLembretes, RecusaDoLembrete, sugestoesDeLembrete } from './lembretes.ts';
-import { eAContaDoMilitar, gravarNota, notasDoMilitar, poderNoModulo } from './notas.ts';
+import { poderNoModulo } from '../cadastros/poder-no-militar.ts';
+import { eAContaDoMilitar, gravarNota, notasDoMilitar } from './notas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const NAS_DUAS_FICHAS = ['peculio', 'escalas'] as const;
