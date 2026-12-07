@@ -80,6 +80,17 @@ describe('o cadastro: a caixa "Sem limite" em cada função', () => {
     expect(screen.getByLabelText('Mínimo de Auxiliar')).toHaveTextContent('4');
   });
 
+  // achado da foto (1440 e 390 px): com a caixa "Sem limite" a linha da função ficava mais larga que o cartão (rolagem para o lado); ela passa a quebrar
+  it('a linha da função quebra em vez de passar do cartão, com o Remover na ponta', async () => {
+    apiDoCadastro();
+    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    const linha = (await screen.findByRole('button', { name: 'Remover Auxiliar' })).parentElement!;
+    expect(linha).toHaveClass('flex', 'flex-wrap');
+    expect(linha).not.toHaveClass('grid');
+    expect(screen.getByRole('button', { name: 'Remover Auxiliar' })).toHaveClass('ml-auto');
+    expect(screen.getByLabelText('Sem limite para Auxiliar').closest('span')).toHaveClass('flex-wrap');
+  });
+
   it('a lista de modelos diz "3 militares ou mais" para a guarnição com função sem limite', async () => {
     apiDoCadastro();
     abrir('/configuracoes?aba=modelos');

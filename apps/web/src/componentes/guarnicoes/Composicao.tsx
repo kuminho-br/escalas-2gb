@@ -92,8 +92,9 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
           return (
             <li key={l.chave} className="grid gap-2 rounded-lg border border-linha px-3 py-2">
               {/* no computador, cada função cabe numa linha: função, mínimo e máximo, CNH (largura reservada) e Remover */}
-              <div className="grid items-center gap-x-3 gap-y-2 text-sm sm:grid-cols-[minmax(12rem,1fr)_auto_10.5rem_auto]">
-                <span className="flex items-center gap-1">
+              {/* a linha quebra quando não cabe (6.134: com a caixa "Sem limite" ela passa do cartão): a função e o Remover nas pontas, o resto desce para a linha de baixo */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <span className="flex min-w-[12rem] flex-1 items-center gap-1">
                   <Selecao
                     aria-label={`Função ${i + 1}`}
                     value={l.funcaoId}
@@ -117,7 +118,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     </Button>
                   )}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
                   de
                   {/* sem máximo (função sem limite) o mínimo sobe até o limite do contrato, 99 */}
                   <Contador rotulo={`Mínimo de ${nome}`} valor={l.minimo} minimo={0} maximo={l.maximo ?? LIMITE_DE_MILITARES} aoMudar={(v) => mudar(l.chave, { minimo: v })} />
@@ -140,7 +141,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     Sem limite
                   </label>
                 </span>
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex min-w-[10.5rem] items-center gap-2">
                   <label className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <Checkbox
                       aria-label={`Exige CNH para ${nome}`}
@@ -155,7 +156,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     </Selecao>
                   )}
                 </span>
-                <Button type="button" variant="discreto" size="xs" aria-label={`Remover ${nome}`} className="justify-self-end" onClick={() => remover(l.chave)}>
+                <Button type="button" variant="discreto" size="xs" aria-label={`Remover ${nome}`} className="ml-auto" onClick={() => remover(l.chave)}>
                   Remover
                 </Button>
               </div>
