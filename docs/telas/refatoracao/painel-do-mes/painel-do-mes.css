@@ -1,0 +1,222 @@
+/* Painel do mês das escalas (ideia de 07/12/2026): a primeira peça, o gráfico de horas por dia de serviço.
+   Tema claro do site (pecas.css). As cores dos serviços são as do cadastro; o que o desenho acrescenta é só a leitura:
+   a frase do mês, a linha da média, o fim de semana e o feriado no eixo, e o detalhe do dia. */
+.pm{--fds:#F3F5F8;--sombra-col:rgba(28,36,48,.08)}
+.pm-moldura{overflow:hidden;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--fundo);color:var(--tinta);color-scheme:light}
+.pm-pc{width:1440px;transform-origin:0 0}
+.pm-escala{overflow:hidden;min-width:0}
+.pm-app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:860px}
+.pm-cel .pm-app{grid-template-columns:minmax(0,1fr);min-height:820px}
+.pm-lado{display:grid;align-content:start;gap:2px;padding:12px 0;background:var(--vinho);color:#fff}
+.pm-lado .pm-casa{display:flex;gap:8px;align-items:center;padding:0 14px 12px;border-bottom:1px solid rgba(255,255,255,.18);margin-bottom:8px}
+.pm-lado .pm-casa img{width:30px;height:30px}
+.pm-lado .pm-casa b{display:block;font:600 var(--t15)/1.1 var(--cond)}
+.pm-lado .pm-casa small{font-size:12px;opacity:.8}
+.pm-lado a{display:flex;align-items:center;gap:8px;margin:0 8px;padding:7px 10px;border-radius:var(--raio);color:#fff;text-decoration:none;font-size:var(--t13)}
+.pm-lado a.on{background:#fff;color:var(--vinho);font-weight:600}
+.pm-cel .pm-lado{display:none}
+.pm-topo{display:flex;align-items:center;gap:6px;padding:8px 20px;border-bottom:1px solid var(--linha);background:var(--superficie);font-size:12px}
+.pm-topo span.n{padding:3px 8px;border:1px solid var(--linha);border-radius:var(--raio)}
+.pm-topo span.n.on{border-color:var(--tinta);font-weight:600}
+.pm-topo .quem{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pm-topo .quem i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--vinho);color:#fff;font-style:normal;font-weight:600}
+.pm-cel .pm-topo .n:not(.on){display:none}
+.pm-cel .pm-topo .pm-menu{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--linha);border-radius:var(--raio)}
+.pm-main{display:grid;align-content:start;gap:16px;padding:22px 28px 40px;min-width:0}
+.pm-cel .pm-main{padding:16px 12px 24px;gap:12px}
+
+/* o alto: título, mês e alcance */
+.pm-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.pm-cab h1{font:700 34px/1 var(--cond);letter-spacing:-.01em;margin-right:auto}
+.pm-mes{display:inline-flex;align-items:center;height:var(--h);border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);overflow:hidden}
+.pm-mes button{display:grid;place-items:center;width:var(--h);height:100%;border:0;background:transparent;cursor:pointer;color:var(--tinta)}
+.pm-mes button:hover{background:var(--passa)}
+.pm-mes b{min-width:170px;padding:0 10px;text-align:center;font:600 var(--t17)/1 var(--cond)}
+.pm-cel .pm-mes b{min-width:0}
+.pm-debaixo{display:inline-flex;align-items:center;gap:8px;height:var(--h);padding:0 12px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font:500 var(--t15)/1 var(--texto);color:var(--tinta);cursor:pointer}
+.pm-debaixo:hover{background:var(--passa);border-color:var(--tinta)}
+.pm-debaixo[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.pm-cel .pm-cab h1{font-size:28px;flex:1 1 100%}
+.pm-cel .pm-cab .pm-debaixo .t{display:none}
+
+/* a frase do mês: a resposta, em palavras, antes do gráfico */
+.pm-leitura{font:400 var(--t17)/26px var(--texto);color:var(--tinta);max-width:92ch}
+.pm-leitura b{font:600 var(--t20)/1 var(--cond);letter-spacing:.005em}
+.pm-leitura button{border:0;padding:0 2px;margin:0 -2px;background:transparent;font:600 var(--t20)/1 var(--cond);color:var(--tinta);text-decoration:underline;text-decoration-color:var(--encaixe);text-decoration-thickness:2px;text-underline-offset:4px;border-radius:3px;cursor:pointer}
+.pm-leitura button:hover{text-decoration-color:var(--vinho);background:var(--passa)}
+.pm-leitura button[aria-pressed="true"]{text-decoration-color:var(--vinho);color:var(--vinho)}
+.pm-leitura .vazio{color:var(--apagado)}
+.pm-cel .pm-leitura{font-size:var(--t15);line-height:22px}
+.pm-cel .pm-leitura b,.pm-cel .pm-leitura button{font-size:var(--t17)}
+
+/* o corpo: o gráfico e, ao lado, o detalhe do dia */
+.pm-corpo{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.pm-corpo.com-dia{grid-template-columns:minmax(0,1fr) 340px}
+.pm-cel .pm-corpo,.pm-cel .pm-corpo.com-dia{grid-template-columns:minmax(0,1fr)}
+.pm-cartao{min-width:0;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup);overflow:hidden}
+
+/* os filtros, no alto do cartão: os serviços como a legenda da Grade, que liga e desliga; o estado da escala num grupo de filtro */
+.pm-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px;border-bottom:1px solid var(--linha)}
+.pm-servs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;flex:1 1 420px}
+.pm-serv{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 9px 0 7px;border:1px solid transparent;border-radius:var(--raio);background:transparent;font:500 var(--t13)/1 var(--texto);color:var(--tinta);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.pm-serv:hover{background:var(--passa)}
+.pm-serv i{width:18px;height:16px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);transition:background .25s,box-shadow .25s,transform .25s}
+.pm-serv small{color:var(--apagado);font-weight:400}
+.pm-serv[aria-pressed="false"]{color:var(--apagado)}
+.pm-serv[aria-pressed="false"] i{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+.pm-serv[aria-pressed="false"] small{text-decoration:line-through;text-decoration-color:var(--encaixe)}
+.pm-serv.fora{opacity:.55}
+.pm-serv:active i{transform:scale(.86)}
+.pm-sep{width:1px;height:18px;margin:0 4px;background:var(--linha)}
+.pm-grupo{display:inline-flex;align-items:center;gap:8px;font-size:var(--t13);color:var(--apagado)}
+.pm-seg{display:inline-flex;overflow:hidden;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--linha);gap:1px}
+.pm-seg button{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:0;background:var(--superficie);font:600 var(--t13)/1 var(--cond);letter-spacing:.02em;color:var(--tinta);cursor:pointer;text-transform:uppercase}
+.pm-seg button:hover{background:var(--passa)}
+.pm-seg button svg{width:12px;height:12px;stroke-width:2.5}
+.pm-seg button[aria-pressed="false"] svg{visibility:hidden}
+.pm-seg button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.pm-cel .pm-filtros{padding:8px 10px;gap:8px}
+.pm-cel .pm-servs{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pm-cel .pm-serv{flex:none;height:32px}
+.pm-cel .pm-grupo{flex:1 1 100%}
+.pm-cel .pm-grupo > span:first-child{display:none}
+.pm-cel .pm-seg{flex:1}
+.pm-cel .pm-seg button{flex:1;justify-content:center;gap:3px;height:34px;padding:0 3px;font-size:11px;letter-spacing:0}
+
+/* o gráfico: 31 colunas, uma por dia de serviço; o eixo das horas à esquerda */
+/* a terceira coluna da grade é a calha do rótulo da média, para ele não cobrir o último dia */
+.pm-graf{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 72px;padding:22px 8px 10px 8px}
+.pm-eixo-y{position:relative;height:var(--alt);font:500 var(--t13)/1 var(--texto);color:var(--apagado)}
+.pm-eixo-y span{position:absolute;right:8px;transform:translateY(50%);transition:bottom .45s cubic-bezier(.2,.8,.2,1)}
+.pm-plano{position:relative;height:var(--alt);border-bottom:1px solid var(--linha);min-width:0}
+.pm-grade{position:absolute;left:0;right:0;border-top:1px solid var(--linha);opacity:.7;transition:bottom .45s cubic-bezier(.2,.8,.2,1)}
+.pm-cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:5px}
+.pm-col{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:100%;padding:0;margin:0;border:0;background:transparent;cursor:pointer;border-radius:4px 4px 0 0;min-width:0}
+.pm-col.fds{background:var(--fds)}
+.pm-col:hover,.pm-col:focus-visible{background:color-mix(in srgb,var(--tinta) 7%,transparent)}
+.pm-col:focus-visible{outline:2px solid var(--tinta);outline-offset:-2px}
+.pm-barra{position:relative;display:flex;flex-direction:column-reverse;height:100%;width:100%;align-items:stretch}
+.pm-fatia{flex:none;width:100%;background:var(--c);transform-origin:50% 100%;transition:height .45s cubic-bezier(.2,.8,.2,1),filter .15s;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.pm-fatia:last-child{border-radius:3px 3px 0 0}
+.pm-col:hover .pm-fatia{filter:saturate(1.15) brightness(1.04)}
+.pm-col.on .pm-fatia{filter:saturate(1.2) brightness(1.06)}
+.pm-col.on::after{content:"";position:absolute;left:-3px;right:-3px;top:calc(100% - var(--h-barra) - 3px);height:calc(var(--h-barra) + 3px);border:2px solid var(--tinta);border-bottom:0;border-radius:5px 5px 0 0;pointer-events:none;animation:pm-quica .32s cubic-bezier(.2,1.4,.4,1)}
+.pm-topo-h{position:absolute;left:50%;bottom:calc(var(--h-barra) + 4px);transform:translateX(-50%);font:600 var(--t13)/1 var(--cond);color:var(--tinta);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s,bottom .45s cubic-bezier(.2,.8,.2,1)}
+.pm-col:hover .pm-topo-h,.pm-col.on .pm-topo-h,.pm-col.pico .pm-topo-h,.pm-col.vale .pm-topo-h{opacity:1}
+.pm-col.pico .pm-topo-h,.pm-col.vale .pm-topo-h{color:var(--vinho)}
+.pm-col.vale .pm-topo-h{color:var(--apagado)}
+/* a linha da média atravessa o gráfico; o rótulo dela fica à direita */
+.pm-media{position:absolute;left:0;right:-72px;border-top:2px dashed var(--tinta);pointer-events:none;transition:bottom .45s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.pm-media span{position:absolute;right:0;top:-9px;padding:1px 6px;border-radius:3px;background:var(--tinta);color:#fff;font:600 12px/16px var(--cond);white-space:nowrap}
+.pm-media.off{opacity:0}
+/* o eixo dos dias: número e dia da semana; sábado e domingo em vinho e o feriado com o ponto, como na Grade */
+.pm-eixo-x{grid-column:2;display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:5px;padding-top:6px}
+.pm-dia{display:grid;justify-items:center;gap:1px;font:600 var(--t15)/18px var(--cond);color:var(--tinta);min-width:0}
+.pm-dia small{font:500 11px/12px var(--texto);color:var(--apagado);text-transform:lowercase}
+.pm-dia.fds,.pm-dia.fds small{color:var(--vinho)}
+.pm-dia.fer::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--vinho)}
+.pm-dia .fer-nome{display:none}
+.pm-graf.liso .pm-dia.fds,.pm-graf.liso .pm-dia.fds small{color:var(--tinta)}
+.pm-graf.liso .pm-dia.fds small{color:var(--apagado)}
+.pm-graf.liso .pm-dia.fer::after{display:none}
+.pm-graf.liso .pm-col.fds{background:transparent}
+/* a dica flutuante, no passar do mouse */
+.pm-dica{position:absolute;z-index:3;min-width:190px;padding:10px 12px;border-radius:8px;background:var(--tinta);color:#fff;font:400 var(--t13)/18px var(--texto);box-shadow:var(--por-cima);pointer-events:none;transform:translate(-50%,calc(-100% - 12px));opacity:0;transition:opacity .12s}
+.pm-dica.ver{opacity:1}
+.pm-dica::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;background:var(--tinta);transform:rotate(45deg)}
+.pm-dica b{display:block;font:600 var(--t15)/20px var(--cond)}
+.pm-dica ul{display:grid;gap:2px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}
+.pm-dica li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center}
+.pm-dica li i{width:10px;height:10px;border-radius:2px;background:var(--c)}
+.pm-dica li span:last-child{font-variant-numeric:tabular-nums}
+.pm-dica .mil{margin-top:6px;color:rgba(255,255,255,.75)}
+/* o rodapé do gráfico: a legenda do que foi desenhado */
+.pm-pe{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 16px 12px;font-size:var(--t13);color:var(--apagado)}
+.pm-pe span{display:inline-flex;align-items:center;gap:6px}
+.pm-pe .tr{width:18px;border-top:2px dashed var(--tinta)}
+.pm-pe .q{width:14px;height:14px;border-radius:3px;background:var(--fds);box-shadow:inset 0 0 0 1px var(--linha)}
+.pm-pe .p{width:4px;height:4px;border-radius:50%;background:var(--vinho)}
+.pm-vazio{display:grid;place-items:center;gap:8px;padding:60px 20px;text-align:center;color:var(--apagado)}
+.pm-vazio b{font:600 var(--t20)/1.2 var(--cond);color:var(--tinta)}
+
+/* o detalhe do dia: o mesmo cálculo do Resumo do dia da Grade */
+.pm-painel{display:grid;gap:12px;align-content:start;padding:16px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup);animation:pm-entra .28s cubic-bezier(.2,.8,.2,1)}
+.pm-painel .cab{display:flex;align-items:center;gap:4px}
+.pm-painel .cab h2{flex:1;font:600 var(--t17)/22px var(--cond)}
+.pm-painel .cab h2 small{display:block;font:500 var(--t13)/16px var(--texto);color:var(--apagado)}
+.pm-painel .cab small.fer{color:var(--vinho)}
+.pm-painel .cab button{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:var(--raio);background:transparent;color:var(--apagado);cursor:pointer}
+.pm-painel .cab button:hover{background:var(--passa);color:var(--tinta)}
+.pm-painel .num{display:flex;align-items:baseline;gap:14px}
+.pm-painel .num b{font:700 40px/1 var(--cond);letter-spacing:-.01em}
+.pm-painel .num span{font-size:var(--t15);color:var(--apagado)}
+.pm-painel .num .dif{margin-left:auto;font:600 var(--t13)/18px var(--texto);padding:0 8px;border-radius:999px;background:var(--passa);color:var(--apagado)}
+.pm-painel .num .dif.mais{background:var(--pendencia-fundo);color:var(--pendencia)}
+.pm-painel ul{display:grid;gap:8px}
+.pm-painel li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:var(--t15)}
+.pm-painel li i{width:18px;height:16px;border-radius:3px;background:var(--c)}
+.pm-painel li .h{font:600 var(--t15)/1 var(--texto);font-variant-numeric:tabular-nums}
+.pm-painel li .h small{font-weight:400;color:var(--apagado)}
+.pm-painel li .faixa{grid-column:2 / -1;height:6px;border-radius:3px;background:var(--passa);overflow:hidden}
+.pm-painel li .faixa i{display:block;height:100%;width:var(--w);border-radius:3px;transform-origin:0 50%;animation:pm-cresce .45s cubic-bezier(.2,.8,.2,1)}
+.pm-painel .nota{font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.pm-painel .acoes{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px solid var(--linha);padding-top:12px}
+.pm-painel .acoes a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--encaixe);border-radius:var(--raio);color:var(--tinta);font:500 var(--t13)/1 var(--texto);text-decoration:none}
+.pm-painel .acoes a:hover{background:var(--passa);border-color:var(--tinta)}
+
+/* celular: as barras deitadas (uma linha por dia, rola para baixo) ou o gráfico que rola de lado */
+.pm-lista{display:grid;padding:8px 10px 6px}
+.pm-linha{display:grid;grid-template-columns:52px minmax(0,1fr) 46px;gap:8px;align-items:center;height:30px;padding:0 4px;margin:0;border:0;border-radius:var(--raio);background:transparent;text-align:left;cursor:pointer;color:var(--tinta)}
+.pm-linha.fds{background:var(--fds)}
+.pm-linha.on{box-shadow:inset 0 0 0 2px var(--tinta);animation:pm-quica-x .32s cubic-bezier(.2,1.4,.4,1)}
+.pm-linha .d{display:flex;align-items:baseline;gap:4px;font:600 var(--t15)/1 var(--cond)}
+.pm-linha .d small{font:500 11px/1 var(--texto);color:var(--apagado);text-transform:lowercase}
+.pm-linha.fds .d,.pm-linha.fds .d small{color:var(--vinho)}
+.pm-linha .d .pt{width:4px;height:4px;border-radius:50%;background:var(--vinho);align-self:center}
+.pm-linha .trilho{position:relative;display:flex;height:18px;border-radius:3px;overflow:visible}
+.pm-linha .trilho i{display:block;height:100%;width:var(--w);background:var(--c);transition:width .45s cubic-bezier(.2,.8,.2,1);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.pm-linha .trilho i:last-of-type{border-radius:0 3px 3px 0}
+.pm-linha .trilho .med{position:absolute;top:-6px;bottom:-6px;left:var(--x);border-left:2px dashed var(--tinta);opacity:.8;transition:left .45s cubic-bezier(.2,.8,.2,1)}
+.pm-linha .h{font:600 var(--t13)/1 var(--cond);text-align:right;font-variant-numeric:tabular-nums}
+.pm-linha.pico .h{color:var(--vinho)}
+.pm-linha.vale .h{color:var(--apagado)}
+.pm-lista.liso .pm-linha.fds{background:transparent}
+.pm-lista.liso .pm-linha.fds .d,.pm-lista.liso .pm-linha.fds .d small{color:inherit}
+.pm-lista.liso .pm-linha .d .pt{display:none}
+.pm-lista.liso .pm-linha.fds .d small{color:var(--apagado)}
+.pm-rola{overflow-x:auto;scrollbar-width:thin}
+.pm-rola .pm-graf{width:1200px;grid-template-columns:40px minmax(0,1fr);padding:18px 12px 8px 4px}
+.pm-cel .pm-graf,.pm-cel .pm-eixo-y,.pm-cel .pm-plano{--alt:260px}
+/* a folha do detalhe, no celular */
+.pm-cel .pm-folha{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:78%;overflow:auto;border-radius:16px 16px 0 0;box-shadow:var(--por-cima);animation:pm-sobe .3s cubic-bezier(.2,.8,.2,1)}
+.pm-cel .pm-folha .pm-painel{border:0;border-radius:16px 16px 0 0;padding-top:10px}
+.pm-cel .pm-folha .pm-painel::before{content:"";display:block;width:40px;height:4px;margin:0 auto 6px;border-radius:2px;background:var(--linha)}
+.pm-cel .pm-veu{position:absolute;inset:0;z-index:4;background:var(--veu);border:0;cursor:pointer}
+.pm-cel{position:relative;width:390px;max-width:100%;height:820px;overflow:hidden;border:8px solid #1C2430;border-radius:28px}
+.pm-cel .pm-app{height:804px;overflow:auto;align-content:start}
+.pm-cel .pm-eixo-y{display:none}
+.pm-cel .pm-rola .pm-graf{grid-template-columns:minmax(0,1fr) 72px}
+.pm-cel .pm-rola .pm-eixo-x{grid-column:1}
+
+/* a entrada: as barras crescem uma vez, do chão, da esquerda para a direita */
+.pm-nasce .pm-fatia{transform:scaleY(0)}
+.pm-vivo .pm-fatia{transform:scaleY(1);transition:transform .5s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 16ms),height .45s cubic-bezier(.2,.8,.2,1),filter .15s}
+.pm-nasce .pm-linha .trilho i{transform:scaleX(0);transform-origin:0 50%}
+.pm-vivo .pm-linha .trilho i{transform:scaleX(1);transition:transform .5s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 14ms),width .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes pm-quica{0%{transform:scaleY(.985)}55%{transform:scaleY(1.03)}100%{transform:none}}
+@keyframes pm-quica-x{0%{transform:scaleX(.995)}55%{transform:scaleX(1.008)}100%{transform:none}}
+@keyframes pm-entra{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+@keyframes pm-sobe{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pm-cresce{from{transform:scaleX(0)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .pm *,.pm *::before,.pm *::after{animation:none!important;transition:none!important}
+}
+
+/* a página em volta */
+.pm-quadros{display:grid;gap:24px}
+.pm-quadros figure{display:grid;gap:8px}
+.pm-quadros figcaption{font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.pm-lado-a-lado{display:grid;gap:24px 40px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:900px){.pm-lado-a-lado{grid-template-columns:auto minmax(0,1fr)}}
+.pm-selo{display:inline-block;padding:1px 8px;border-radius:4px;background:#FCF1D6;color:#8A5A00;font:600 12px/18px var(--texto);white-space:nowrap}
+.pm-prop{display:inline-block;padding:1px 8px;border-radius:4px;background:var(--pg);border:1px solid var(--pg-linha);color:var(--pg-apagado);font:600 12px/18px var(--texto);white-space:nowrap}
