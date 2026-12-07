@@ -42,11 +42,11 @@ describe('item 3: o 403 vem antes do 400 do contrato', () => {
     expect((await api.pedir('gestorGb', 'POST', '/api/unidades', { sigla: '' })).status).toBe(400);
   });
 
-  it('o telefone da Minha ficha com a senha provisória pendente e um corpo malformado: 403 "Crie a sua senha…" (não 400)', async () => {
+  it('o pedido da Minha ficha com a senha provisória pendente e um corpo malformado: 403 "Crie a sua senha…" (não 400; a rota do telefone saiu na 6.131)', async () => {
     const m = await novoMilitar();
     const { senha } = await (await api.pedir('escalante', 'POST', `/api/militares/${m.id}/senha-provisoria`)).json();
     const cookie = cookieDe(await entrar(m.email, senha));
-    const r = await como(cookie, 'PATCH', '/api/eu/telefone', { telefone: '' });
+    const r = await como(cookie, 'POST', '/api/eu/ficha/pedido', { telefone: '' });
     expect(r.status).toBe(403);
     expect((await r.json()).erro).toBe('Crie a sua senha antes de continuar.');
   });
