@@ -1,11 +1,11 @@
 // O detalhe do próximo serviço (item 150): a placa de "Seus próximos serviços" abre o serviço, com onde vai ser, a sua função e quem compõe a guarnição.
 // A: a janela por cima da tela (no celular, a folha que sobe ou a janela no meio). B: o painel que desce sob as placas.
-// Os dados seguem o MeuServico (pacotes/contratos/src/visualizacao.ts). O endereço da unidade e a viatura existem no banco, mas não vêm nesta resposta.
-// Nomes, escalas e o endereço são de exemplo; o dia é terça, 1º/12/2026, às 21h14. As cores dos serviços vêm do cadastro.
+// Os dados seguem o MeuServico (pacotes/contratos/src/visualizacao.ts). A viatura existe no banco, mas não vem nesta resposta.
+// Versão 2 (06/12): sem a linha "Você" e sem o local; a escala acima da guarnição, numa coluna só; "Guarnição" no lugar de "Quem compõe".
+// Nomes e escalas são de exemplo; o dia é terça, 1º/12/2026, às 21h14. As cores dos serviços vêm do cadastro.
 (function () {
   'use strict';
   var COR = { pronto: '#2F8F5B', jes: '#6E56A8', bioma: '#C08A1E' };
-  var ENDERECO = 'Av. Exemplo, 1000, Bairro Exemplo, Recife';
   var SERV = [
     { sem: 'ter', semL: 'terça-feira', d: 1, serv: 'Pronto', cor: COR.pronto, ini: '19h', fim: '7h', turno: 'B', escala: 'Escala ordinária', uni: '1ª SB', estado: 'Publicada', agora: true, pct: 18.6,
       guar: 'ABT', viat: 'ABT-009', funcao: 'Motorista', comp: [['2º SGT', 'VIEIRA', 'Chefe'], ['CB', 'ALMEIDA', 'Motorista', true], ['SD', 'DUARTE', 'Auxiliar']] },
@@ -85,13 +85,11 @@
       '<div class="ps-turno-r" aria-hidden="true"><span>' + s.ini + '</span><span>' + s.fim + '</span></div></div>' : '';
     p.aviso = (s.previa ? '<p class="ps-aviso">' + ICO.at + '<span><b>Em prévia.</b> Pode mudar até o dia do serviço.</span></p>' : '') +
       (s.retif ? '<p class="ps-aviso">' + ICO.at + '<span><b>Escala em retificação.</b> O escalante está corrigindo a escala. Confira de novo perto do dia.</span></p>' : '');
-    p.dl = '<dl class="ps-dl"><div><dt>Onde</dt><dd><b>' + s.uni + '</b><small>' + ENDERECO + '</small><a href="#tela">Ver no mapa</a></dd></div>' +
-      '<div><dt>Escala</dt><dd>' + s.escala + '</dd></div>' +
-      '<div><dt>Você</dt><dd>' + (s.guar ? (s.funcao ? '<b>' + s.funcao + '</b> na ' + s.guar : s.guar) + vi : 'Guarnição a definir') + '</dd></div></dl>';
+    p.dl = '<dl class="ps-dl"><div><dt>Escala</dt><dd>' + s.escala + ' · ' + s.uni + '</dd></div></dl>';
     p.guar = s.guar
-      ? '<section class="ps-guar" aria-labelledby="' + id + 'g"><h4 id="' + id + 'g">Quem compõe a ' + s.guar + '</h4><ol class="ps-banco">' + s.comp.map(function (c, k) {
+      ? '<section class="ps-guar" aria-labelledby="' + id + 'g"><h4 id="' + id + 'g">Guarnição <span class="nome">' + s.guar + '</span>' + vi + '</h4><ol class="ps-banco">' + s.comp.map(function (c, k) {
           return '<li class="ps-lugar' + (c[3] ? ' eu' : '') + '" style="--i:' + k + '"><span class="fn">' + c[2] + '</span><span class="pat">' + c[0] + '</span><b>' + (c[3] ? 'Você' : c[1]) + '</b>' + (c[3] ? '<span class="ps-losango" aria-hidden="true"></span>' : '<span></span>') + '</li>'; }).join('') + '</ol></section>'
-      : '<section class="ps-guar ps-vazia" aria-labelledby="' + id + 'g"><h4 id="' + id + 'g">Guarnição a definir</h4><p>O escalante ainda não pôs você numa guarnição. Quando puser, a sua função e quem vai com você aparecem aqui.</p>' +
+      : '<section class="ps-guar ps-vazia" aria-labelledby="' + id + 'g"><h4 id="' + id + 'g">Guarnição <span class="nome">A definir</span></h4><p>O escalante ainda não pôs você numa guarnição. Quando puser, a sua função e quem vai com você aparecem aqui.</p>' +
           '<ol class="ps-banco" aria-hidden="true">' + [0, 1, 2].map(function (k) { return '<li class="ps-lugar fantasma" style="--i:' + k + '"><span class="fn">Função</span><span class="pat"></span><b>A definir</b><span></span></li>'; }).join('') + '</ol></section>';
     p.pe = '<footer class="ps-pe">' + (o.nav ? '<span class="dica"><kbd>←</kbd> <kbd>→</kbd> outros serviços. <kbd>Esc</kbd> fecha.</span>' : '<span class="dica"><kbd>Esc</kbd> fecha.</span>') + '<a class="ps-ir" href="#tela">Ver a minha escala</a></footer>';
     return p;
@@ -195,7 +193,7 @@
     fr.quadro.querySelectorAll('[data-abre]').forEach(function (b) { var sim = Number(b.dataset.abre) === i; b.classList.toggle('aberta', sim); b.setAttribute('aria-expanded', String(sim)); });
     var p = partes(s, i, { nav: false });
     pn.style.setProperty('--cor', s.cor); casca.setAttribute('aria-labelledby', p.id);
-    casca.innerHTML = '<div class="ps-rolar">' + p.alto + p.agora + p.aviso + '<div class="ps-lado"><div class="ps-miolo">' + p.dl + '</div><div class="ps-miolo">' + p.guar + '</div></div></div>' + p.pe;
+    casca.innerHTML = '<div class="ps-rolar">' + p.alto + p.agora + p.aviso + '<div class="ps-miolo">' + p.dl + p.guar + '</div></div>' + p.pe;
     pn.classList.toggle('estreito', fr.modo === 'cel');
     casca.classList.remove('embarca', 'vai-d', 'vai-e'); void casca.offsetWidth; casca.classList.add('embarca');
     if (antes != null && !calmo() && casca.animate) casca.animate([{ opacity: .2, transform: 'translateX(' + (i > antes ? 26 : -26) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });

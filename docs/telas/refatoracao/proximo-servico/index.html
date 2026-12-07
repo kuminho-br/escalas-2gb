@@ -15,8 +15,8 @@
 <header class="abre">
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>O detalhe do próximo serviço</h1>
-  <p>Na tela inicial, a placa de "Seus próximos serviços" passa a abrir o serviço: onde vai ser, a escala, a sua função e quem vai com você na guarnição. A placa continua a mesma; o que é novo é o toque nela e o que se abre.</p>
-  <p class="menor">Prancha 1, de 06/12/2026, item 150 do pool da VALIDAÇÃO. A réplica parte do código de hoje: a placa de ProximosServicos.tsx, os dados do serviço que já chegam à tela (MeuServico) e o jeito de mostrar a guarnição da Minha escala. Tema escuro da tela inicial. Nomes, escalas e o endereço são de exemplo; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <p>Na tela inicial, a placa de "Seus próximos serviços" passa a abrir o serviço: o dia e o horário, a escala e a guarnição, com a sua função e quem vai com você. A placa continua a mesma; o que é novo é o toque nela e o que se abre.</p>
+  <p class="menor">Prancha 2, de 06/12/2026, item 150 do pool da VALIDAÇÃO, com as suas mudanças do mesmo dia: sem a linha "Você", que repetia a guarnição; sem o local, porque em alguns serviços o militar se apresenta fora do quartel e isso ainda não está modelado; a escala acima da guarnição, numa coluna só; "Guarnição" no lugar de "Quem compõe". A réplica parte do código de hoje: a placa de ProximosServicos.tsx, os dados do serviço que já chegam à tela (MeuServico) e o jeito de mostrar a guarnição da Minha escala. Tema escuro da tela inicial. Nomes e escalas são de exemplo; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
   <nav class="indice" aria-label="Nesta página"><a href="#tela">Experimente</a><a href="#estados">Os estados</a><a href="#juice">O game feel</a><a href="#teclado">Teclado e leitura de tela</a><a href="#dados">De onde vem cada coisa</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
 </header>
 
@@ -90,7 +90,7 @@
 <section class="bloco" id="dados">
   <div class="regra">
     <h2>De onde vem cada coisa</h2>
-    <p>Quase tudo já chega à tela inicial hoje, sem mudar a API. O endereço e a viatura existem no banco, mas não vêm na resposta dos próximos serviços.</p>
+    <p>Tudo já chega à tela inicial hoje, sem mudar a API. Só a viatura, que é opcional, existe no banco e não vem na resposta dos próximos serviços.</p>
   </div>
   <div class="prancha">
     <div class="sup rolagem" style="padding:0">
@@ -102,8 +102,7 @@
           <tr><td>Escala e unidade</td><td class="quebra">Já vem (escala e a sigla da unidade).</td></tr>
           <tr><td>Publicada, Prévia, Escala em retificação</td><td class="quebra">Já vem, com os mesmos nomes da Minha escala.</td></tr>
           <tr><td>A sua função, a guarnição e quem compõe</td><td class="quebra">Já vem (guarnição, função e composição, com "Você"). Sem guarnição, a janela diz "Guarnição a definir", como a Minha escala.</td></tr>
-          <tr><td>O endereço e "Ver no mapa"</td><td class="quebra">O endereço está no cadastro da unidade, na Árvore hierárquica (é o do rodapé), mas não vem nesta resposta: a resposta precisa trazer o endereço da unidade da escala. "Ver no mapa" abre o mapa do rodapé, na unidade. Unidade sem endereço: só a sigla, sem o mapa.</td></tr>
-          <tr><td>A viatura (opcional)</td><td class="quebra">Está na versão da guarnição, só como informação, e não vem nesta resposta. Aparece só se você escolher "Com a viatura".</td></tr>
+          <tr><td>A viatura (opcional)</td><td class="quebra">Está na versão da guarnição, só como informação, e não vem nesta resposta. Aparece ao lado do nome da guarnição, só se você escolher "Com a viatura".</td></tr>
         </tbody>
       </table>
     </div>
@@ -116,7 +115,6 @@
     <ul class="mf-lista">
       <li><b>Forma A, a janela por cima.</b> Foi o que você pediu ("uma janela flutuante"), é o mesmo jeito da ficha flutuante da Grade e das publicações, e deixa folhear os serviços sem voltar às placas. A B é boa para comparar dois dias, mas empurra a tela para baixo e, no celular, o painel fica longe da placa.</li>
       <li><b>No celular, a folha que sobe de baixo.</b> Fica ao alcance do polegar, mostra mais da guarnição e fecha com um arrasto, que é o que as pessoas já fazem no celular.</li>
-      <li><b>Onde: a unidade e o endereço.</b> O dado já existe no cadastro da unidade; só precisa vir na resposta.</li>
       <li><b>Sem a viatura, por ora.</b> Ela é só informativa na guarnição e muda sem a escala mudar (o aviso "ABT-014 em manutenção" é um exemplo). Mostrar uma viatura errada confunde mais do que ajuda.</li>
       <li><b>Fica de fora:</b> pedir permuta pela janela. Continua na Minha escala, um toque adiante pelo "Ver a minha escala".</li>
     </ul>

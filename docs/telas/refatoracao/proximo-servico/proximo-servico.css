@@ -114,7 +114,7 @@
 
 .ps-miolo{display:grid;gap:16px;padding:16px 24px 10px}
 .ps-dl{display:grid;gap:10px}
-.ps-dl > div{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:baseline}
+.ps-dl > div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline}
 .ps-dl dt{font:600 var(--t13)/1 var(--cond);color:var(--fraco)}
 .ps-dl dd{margin:0;font-size:var(--t15);line-height:21px}
 .ps-dl dd small{display:block;color:var(--apagado);font-size:var(--t13);line-height:18px}
@@ -124,6 +124,8 @@
 .ps-novo{display:inline-block;margin-left:6px;padding:1px 6px;border:1px dashed var(--falta);color:var(--falta);font:600 11px/16px var(--texto);vertical-align:1px}
 
 .ps-guar h4{display:flex;align-items:center;gap:10px;margin-bottom:8px;font:600 var(--t15)/1.3 var(--cond)}
+.ps-guar h4 .nome{font:600 var(--t15)/1.3 var(--cond);color:var(--apagado)}
+.ps-guar h4 .ps-viat,.ps-guar h4 .ps-novo{margin-left:0}
 .ps-guar h4::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--linha),transparent)}
 .ps-banco{display:grid;gap:6px}
 .ps-lugar{position:relative;display:grid;grid-template-columns:92px auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:42px;padding:6px 12px 6px 14px;background:var(--casco2);
@@ -182,7 +184,6 @@
 .cel .ps-miolo,.cel .ps-pe{padding-left:16px;padding-right:16px}
 .cel .ps-agora,.cel .ps-aviso{padding-left:16px;padding-right:16px}
 .cel .ps-lugar{grid-template-columns:76px auto minmax(0,1fr) auto}
-.cel .ps-dl > div{grid-template-columns:58px minmax(0,1fr)}
 .cel .ps-pe .dica{display:none}
 .cel .ps-pe{justify-content:stretch}
 .cel .ps-pe .ps-ir{flex:1;justify-content:center;min-height:44px}
