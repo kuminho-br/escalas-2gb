@@ -541,6 +541,37 @@ describe('a madrugada: o que vem de ontem não gera vaga nem sem função de hoj
     expect(g.ativada).toBe(true);
   });
 
+  // a revisão final: com a hora de ontem vazia e a de hoje também, só sobra o que é de hoje (a falta das 20h às 08h), e nada das 00h às 08h
+  it('com o turno das 20h às 08h vazio ontem e hoje, só a vaga e a falta de hoje (20h às 08h) existem', async () => {
+    const [ontemVazio, hojeVazio] = [dia(604), dia(605)];
+    await definirMeta(hojeVazio, [salvamento]);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, ontemVazio, salvamento, motorista);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, hojeVazio, salvamento, motorista);
+    const g = card(await ler(hojeVazio), 'Salvamento');
+    expect(resumo(g)).toEqual([['Motorista', 'MOT-A', 480, 1200, 'Pronto', false]]);
+    expect(vagas(g)).toEqual([['Motorista', 1200, 1920, ['Ordinário 20:00–08:00']]]);
+    expect(g.faltas).toEqual([{ funcao: 'Motorista', faltam: 1, inicio: '20:00', fim: '08:00' }]);
+    expect(g.ativada).toBe(false);
+  });
+
+  // a revisão final (Review Focus 4, na API): o mesmo militar no turno de ontem à noite e no de hoje às 08h, na mesma função, são dois trechos, e o de ontem só se desenha
+  it('o mesmo militar ontem das 20h às 08h e hoje das 08h às 20h são dois trechos, e o de ontem continua sendo o que vem do dia anterior', async () => {
+    const [ontemDele, hojeDele] = [dia(602), dia(603)];
+    await definirMeta(hojeDele, [salvamento]);
+    const idOntem = await alocar('MOT-A', ordinario, pronto.id, pronto.b, ontemDele, salvamento, motorista);
+    const idHoje = await alocar('MOT-A', ordinario, pronto.id, pronto.a, hojeDele, salvamento, motorista);
+    const g = card(await ler(hojeDele), 'Salvamento');
+    expect(resumo(g)).toEqual([['Motorista', 'MOT-A', 0, 480, 'Pronto', false], ['Motorista', 'MOT-A', 480, 1200, 'Pronto', false]]);
+    const trechos = g.funcoes[0]!.linhas.flat().filter((t) => t.ocupante);
+    expect(trechos.map((t) => t.ocupante!.alocacoes)).toEqual([
+      [{ alocacaoId: idOntem, escalaId: ordinario, acumuloId: null, inicio: '00:00', fim: '08:00', acumulaCom: [], vemDoDia: ontemDele }],
+      [{ alocacaoId: idHoje, escalaId: ordinario, acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }],
+    ]);
+    // o de ontem não fecha a vaga da noite de hoje nem vira alocado do dia
+    expect(vagas(g)).toEqual([['Motorista', 1200, 1920, ['Ordinário 20:00–08:00']]]);
+    expect(g.alocados).toBe(1);
+  });
+
   // Review Focus 2: quem entra às 00h hoje (serviço de hoje) segue com a vaga de 00h às 08h, tendo ou não alguém vindo de ontem
   it('a guarnição que entra às 00h hoje segue com a vaga das 00h às 08h, mesmo com gente vinda de ontem', async () => {
     await definirMeta(hoje, [doZero]);
