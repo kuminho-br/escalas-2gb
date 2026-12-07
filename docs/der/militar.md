@@ -2,7 +2,7 @@
 
 O cadastro do militar e tudo o que muda com o tempo: o rastreio guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha também moram aqui.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0084_link_da_unidade.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0085_maximo_aberto.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (17):** `militar`, `posto_grad`, `quadro`, `quadro_posto_grad`, `funcao_militar`, `situacao_militar`, `rastreio`, `equipe`, `equipe_desligada`, `ancora_do_ciclo`, `afastamento`, `tipo_afastamento`, `disponibilidade`, `vinculo_externo`, `secao_editavel`, `pedido_de_atualizacao`, `pedido_campo`.
 - **De outros blocos, só como caixa:** `unidade`, `usuario`.
