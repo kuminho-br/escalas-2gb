@@ -372,8 +372,10 @@ describe('quem está sem função e o que a tela precisa para dar função (6.76
     expect(e.semFuncao[0]!.militares[0]).toHaveProperty('militarId');
   });
 
-  it('no dia seguinte só sobra o que continua da véspera (6.106), e um dia sem ninguém não tem grupo vazio', async () => {
-    expect((await ler(dia(7))).semFuncao.map((g) => [g.inicio, g.fim, g.militares.map((m) => [m.nomeGuerra, m.vemDoDia])])).toEqual([['00:00', '08:00', [['AUX-NOITE', d]]]]);
+  // 6.133, item 153: o sem função de ontem é de ontem. O dia seguinte não o traz (o desenho apagado de quem vem de ontem é só dos trechos de uma função e de "Sem escala")
+  it('no dia seguinte, quem ficou sem função no turno de ontem não aparece, e um dia sem ninguém não tem grupo vazio', async () => {
+    expect((await ler(d)).semFuncao.map((g) => [g.inicio, g.fim, g.militares.map((m) => m.nomeGuerra)])).toEqual([['08:00', '20:00', ['AUX-DIA']], ['20:00', '08:00', ['AUX-NOITE']]]);
+    expect((await ler(dia(7))).semFuncao).toEqual([]);
     expect((await ler(dia(399))).semFuncao).toEqual([]);
   });
 
@@ -483,12 +485,13 @@ describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () =>
     expect(resumo(g).some((t) => t[1] === 'VEM-TARDE')).toBe(false);
   });
 
-  it('em "Alocados sem função", o que vem de ontem tem o grupo dele, das 00h ao fim, com o dia de onde vem', async () => {
+  it('em "Alocados sem função", o que vem de ontem não tem grupo no dia seguinte (153), e o de ontem continua lá', async () => {
     const alocacaoId = await alocar('VEM-SOLTO', ordinario, noite.id, noite.b, ultimo, null, null);
-    const e = await ler(primeiro);
-    const vem = e.semFuncao.find((g) => g.militares.some((m) => m.nomeGuerra === 'VEM-SOLTO'))!;
-    expect(vem).toMatchObject({ escalaId: ordinario, inicio: '00:00', fim: '07:00' });
-    expect(vem.militares).toEqual([expect.objectContaining({ alocacaoId, vemDoDia: ultimo })]);
+    expect((await ler(primeiro)).semFuncao.some((g) => g.militares.some((m) => m.nomeGuerra === 'VEM-SOLTO'))).toBe(false);
+    const naVespera = (await ler(ultimo)).semFuncao.find((g) => g.militares.some((m) => m.nomeGuerra === 'VEM-SOLTO'))!;
+    expect(naVespera).toMatchObject({ escalaId: ordinario, inicio: '19:00', fim: '07:00' });
+    expect(naVespera.militares).toEqual([expect.objectContaining({ alocacaoId })]);
+    expect(naVespera.militares[0]).not.toHaveProperty('vemDoDia');
   });
 
   it('o painel não faz mais que duas consultas a mais que antes', async () => {
@@ -510,5 +513,91 @@ describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () =>
     const noDia = (await ler(ontem)).semEscala;
     expect(noDia).toEqual([expect.objectContaining({ inicio: '19:00', fim: '07:00' })]);
     expect(noDia[0]).not.toHaveProperty('vemDoDia');
+  });
+});
+
+// 6.133 (itens 139 e 153): a faixa das 00h às 08h do Efetivo por dia. Só o serviço de hoje gera vaga, falta e "sem função"; o que vem de ontem só se desenha. Ao fim do arquivo, para as guarnições novas não entrarem nos painéis dos outros cenários.
+describe('a madrugada: o que vem de ontem não gera vaga nem sem função de hoje (6.133)', () => {
+  const ontem = dia(600);
+  const hoje = dia(601);
+  let madrugada: { id: string; a: string };
+  let doZero: string;
+
+  beforeAll(async () => {
+    madrugada = (await servicoComTurnos('Madrugada', 'ordinario', '#555566', [['A', '00:00', '08:00']])) as typeof madrugada;
+    doZero = await criarModelo('Do Zero', [{ funcaoId: auxiliar, minimo: 1, maximo: 1 }]);
+    await criarEscala('Madrugada', [madrugada.id], [{ guarnicaoId: doZero, inicio: '00:00', fim: '08:00' }]);
+  });
+
+  // Review Focus 1: o turno das 20h às 08h ficou com a vaga vazia ontem; hoje a guarnição está cheia, e nada das 00h às 08h aparece como vaga ou falta
+  it('a vaga que ficou vazia ontem à noite não aparece como vaga nem como falta de hoje', async () => {
+    await definirMeta(hoje, [salvamento]);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, hoje, salvamento, motorista);
+    await alocar('MOT-B', ordinario, pronto.id, pronto.b, hoje, salvamento, motorista);
+    const g = card(await ler(hoje), 'Salvamento');
+    expect(resumo(g)).toEqual([['Motorista', 'MOT-A', 480, 1200, 'Pronto', false], ['Motorista', 'MOT-B', 1200, 1920, 'Pronto', false]]);
+    expect(vagas(g)).toEqual([]);
+    expect(g.faltas).toEqual([]);
+    expect(g.ativada).toBe(true);
+  });
+
+  // a revisão final: com a hora de ontem vazia e a de hoje também, só sobra o que é de hoje (a falta das 20h às 08h), e nada das 00h às 08h
+  it('com o turno das 20h às 08h vazio ontem e hoje, só a vaga e a falta de hoje (20h às 08h) existem', async () => {
+    const [ontemVazio, hojeVazio] = [dia(604), dia(605)];
+    await definirMeta(hojeVazio, [salvamento]);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, ontemVazio, salvamento, motorista);
+    await alocar('MOT-A', ordinario, pronto.id, pronto.a, hojeVazio, salvamento, motorista);
+    const g = card(await ler(hojeVazio), 'Salvamento');
+    expect(resumo(g)).toEqual([['Motorista', 'MOT-A', 480, 1200, 'Pronto', false]]);
+    expect(vagas(g)).toEqual([['Motorista', 1200, 1920, ['Ordinário 20:00–08:00']]]);
+    expect(g.faltas).toEqual([{ funcao: 'Motorista', faltam: 1, inicio: '20:00', fim: '08:00' }]);
+    expect(g.ativada).toBe(false);
+  });
+
+  // a revisão final (Review Focus 4, na API): o mesmo militar no turno de ontem à noite e no de hoje às 08h, na mesma função, são dois trechos, e o de ontem só se desenha
+  it('o mesmo militar ontem das 20h às 08h e hoje das 08h às 20h são dois trechos, e o de ontem continua sendo o que vem do dia anterior', async () => {
+    const [ontemDele, hojeDele] = [dia(602), dia(603)];
+    await definirMeta(hojeDele, [salvamento]);
+    const idOntem = await alocar('MOT-A', ordinario, pronto.id, pronto.b, ontemDele, salvamento, motorista);
+    const idHoje = await alocar('MOT-A', ordinario, pronto.id, pronto.a, hojeDele, salvamento, motorista);
+    const g = card(await ler(hojeDele), 'Salvamento');
+    expect(resumo(g)).toEqual([['Motorista', 'MOT-A', 0, 480, 'Pronto', false], ['Motorista', 'MOT-A', 480, 1200, 'Pronto', false]]);
+    const trechos = g.funcoes[0]!.linhas.flat().filter((t) => t.ocupante);
+    expect(trechos.map((t) => t.ocupante!.alocacoes)).toEqual([
+      [{ alocacaoId: idOntem, escalaId: ordinario, acumuloId: null, inicio: '00:00', fim: '08:00', acumulaCom: [], vemDoDia: ontemDele }],
+      [{ alocacaoId: idHoje, escalaId: ordinario, acumuloId: null, inicio: '08:00', fim: '20:00', acumulaCom: [] }],
+    ]);
+    // o de ontem não fecha a vaga da noite de hoje nem vira alocado do dia
+    expect(vagas(g)).toEqual([['Motorista', 1200, 1920, ['Ordinário 20:00–08:00']]]);
+    expect(g.alocados).toBe(1);
+  });
+
+  // Review Focus 2: quem entra às 00h hoje (serviço de hoje) segue com a vaga de 00h às 08h, tendo ou não alguém vindo de ontem
+  it('a guarnição que entra às 00h hoje segue com a vaga das 00h às 08h, mesmo com gente vinda de ontem', async () => {
+    await definirMeta(hoje, [doZero]);
+    expect(vagas(card(await ler(hoje), 'Do Zero'))).toEqual([['Auxiliar', 0, 480, ['Madrugada 00:00–08:00']]]);
+    await alocar('AUX-NOITE', ordinario, pronto.id, pronto.b, ontem, doZero, auxiliar);
+    const g = card(await ler(hoje), 'Do Zero');
+    expect(resumo(g)).toEqual([['Auxiliar', 'AUX-NOITE', 0, 480, 'Pronto', false]]);
+    expect(vagas(g)).toEqual([['Auxiliar', 0, 480, ['Madrugada 00:00–08:00']]]);
+    expect(g.faltas).toEqual([{ funcao: 'Auxiliar', faltam: 1, inicio: '00:00', fim: '08:00' }]);
+    expect(g.ativada).toBe(false);
+  });
+
+  // Review Focus 3: o sem função de ontem é de ontem
+  it('quem ficou sem função no turno das 20h às 08h aparece em "Alocados sem função" de ontem e não no de hoje', async () => {
+    await alocar('COTA-1', ordinario, pronto.id, pronto.b, ontem, null, null);
+    expect((await ler(ontem)).semFuncao.map((s) => [s.inicio, s.fim, s.militares.map((m) => m.nomeGuerra)])).toEqual([['20:00', '08:00', ['COTA-1']]]);
+    expect((await ler(hoje)).semFuncao).toEqual([]);
+  });
+
+  it('"Sem escala" ainda traz quem vem de ontem, com vemDoDia', async () => {
+    const noturno = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Plantão Noturno', tipo: 'ordinario', cor: '#778899', sem_escala: true });
+    const turno = await inserir(api.banco, 'turno', { servico_id: noturno, letra: 'A', inicio: '22:00', fim: '06:00' });
+    await inserir(api.banco, 'alocacao', { militar_id: militares['COTA-2'], escala_id: null, unidade_id: api.ids.secao, servico_id: noturno, turno_id: turno, data: ontem, origem: 'manual' });
+    expect((await ler(hoje)).semEscala).toEqual([
+      { servico: { id: noturno, nome: 'Plantão Noturno', cor: '#778899' }, inicio: '00:00', fim: '06:00', vemDoDia: ontem, militares: [expect.objectContaining({ nomeGuerra: 'COTA-2' })] },
+    ]);
+    expect((await ler(hoje)).semFuncao).toEqual([]);
   });
 });
