@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 100 tabelas e as 218 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 101 tabelas e as 221 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0082_enquete_ajustes.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0084_link_da_unidade.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -51,6 +51,7 @@ erDiagram
     instrucao_material
     instrucao_participacao
     laboratorio_sessao
+    link_da_unidade
     link_util
     meta_dia
     meta_dia_item
@@ -195,6 +196,8 @@ erDiagram
     instrucao_aplicacao ||--o{ instrucao_participacao : "aplicacao_id"
     militar ||--o{ instrucao_participacao : "militar_id"
     usuario ||--o{ laboratorio_sessao : "usuario_id"
+    usuario |o--o{ link_da_unidade : "autor_id"
+    unidade ||--o{ link_da_unidade : "unidade_id"
     usuario ||--o{ link_util : "usuario_id"
     unidade ||--o{ meta_dia : "unidade_id"
     guarnicao ||--o{ meta_dia_item : "guarnicao_id"
@@ -242,6 +245,7 @@ erDiagram
     unidade ||--o{ papel_usuario : "unidade_id"
     usuario ||--o{ papel_usuario : "usuario_id"
     unidade ||--o{ parametro : "unidade_id"
+    usuario |o--o{ pedido_campo : "analisando_por"
     usuario |o--o{ pedido_campo : "decidido_por"
     pedido_de_atualizacao ||--o{ pedido_campo : "pedido_id"
     militar ||--o{ pedido_de_atualizacao : "militar_id"
