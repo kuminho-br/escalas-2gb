@@ -1,4 +1,4 @@
-import { MSG_SENHA_ATUAL_ERRADA, MSG_SENHA_TROCADA } from 'contratos';
+import { MSG_SENHA_ATUAL_ERRADA } from 'contratos';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { authCliente } from '@/auth-cliente';
 import { Campo } from '@/componentes/Campo';
@@ -9,21 +9,8 @@ import { Input } from '@/componentes/ui/input';
 
 const MSG_FALHOU = 'Não foi possível trocar a senha. Tente de novo.';
 
-/** O bloco "Senha" da Minha ficha: o botão que abre a janela de trocar a senha estando logado (a rota `change-password` do better-auth) e, depois da troca, o aviso. */
-export function TrocarSenha() {
-  const [aberta, setAberta] = useState(false);
-  const [trocada, setTrocada] = useState(false);
-  return (
-    <div className="grid justify-items-start gap-3">
-      <p className="text-sm text-apagado">A senha que você usa para entrar no sistema.</p>
-      <Button type="button" variant="secundario" onClick={() => { setTrocada(false); setAberta(true); }}>Trocar senha</Button>
-      {trocada && <p role="status" className="text-sm text-tinta">{MSG_SENHA_TROCADA}</p>}
-      {aberta && <JanelaDeTroca aoFechar={() => setAberta(false)} aoTrocar={() => { setAberta(false); setTrocada(true); }} />}
-    </div>
-  );
-}
-
-function JanelaDeTroca({ aoFechar, aoTrocar }: { aoFechar: () => void; aoTrocar: () => void }) {
+/** A janela de trocar a senha estando logado (a rota `change-password` do better-auth): a senha atual, a nova e a repetição, com os requisitos. O bloco "Senha" da Minha ficha a abre (`SecaoDaSenha`). */
+export function JanelaDeTroca({ aoFechar, aoTrocar }: { aoFechar: () => void; aoTrocar: () => void }) {
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
   const [repita, setRepita] = useState('');

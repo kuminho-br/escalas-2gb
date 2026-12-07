@@ -277,12 +277,13 @@ describe('as decisões de quem cuida do Pecúlio', () => {
     expect(campoDe(junto, 'endereco').noPedido).toMatchObject({ logradouro: 'Rua A', bairro: 'Centro' });
   });
 
-  it('o militar marca que viu o resultado (e a marca some); um pedido novo depois do concluído abre outro', async () => {
+  it('o militar dá ciente no campo decidido (e a marca some); um pedido novo depois do concluído abre outro (6.127: o ciente é por campo)', async () => {
     const p = await novoMilitar();
     await pedir(p, [{ secao: 'identificacao', campo: 'sexo', valor: 'F' }]);
-    await decidir('gestorGb', campoDe((await filaDe(p))!, 'sexo').id, 'aprovar');
+    const sexo = campoDe((await filaDe(p))!, 'sexo');
+    await decidir('gestorGb', sexo.id, 'aprovar');
     expect((await meu(p)).analisadoNaoVisto).toBe(true);
-    expect((await p.pedir('POST', '/api/eu/ficha/pedido/visto')).status).toBe(204);
+    expect((await p.pedir('POST', `/api/eu/ficha/pedido/campos/${sexo.id}/ciente`)).status).toBe(204);
     const visto = await meu(p);
     expect(visto.analisadoNaoVisto).toBe(false);
     expect(visto.ultimo?.situacao).toBe('concluido');

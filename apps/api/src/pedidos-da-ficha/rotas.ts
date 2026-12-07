@@ -8,12 +8,14 @@ import { aplicarEdicaoDaFicha, respostaDaEdicaoRecusada } from '../cadastros/edi
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { iguais, type Json } from './campos.ts';
-import { definirSecaoEditavel, filaDaUnidade, lerPedido, marcarVisto, meuPedido, militarDaConta, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
+import { assumirAnalise, darCiente, definirSecaoEditavel, filaDaUnidade, largarAnalise, lerPedido, lerPedidoNaFila, meuPedido, militarDaConta, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MSG_SEM_MILITAR = 'Esta conta não é de um militar.';
 const MSG_JA_DECIDIDO = 'Este campo já foi decidido.';
 const MSG_CAMPO_NAO_ACHADO = 'Campo do pedido não encontrado.';
+const MSG_CAMPO_NAO_E_SEU = 'Este campo não é do seu pedido.';
+const MSG_AINDA_NAO_DECIDIDO = 'Este campo ainda não foi decidido.';
 const MSG_UNIDADE = 'Unidade não encontrada.';
 /** As mensagens do banco para a gravação de um campo aprovado (a matrícula não entra: ela nunca é pedida). */
 const MSG_DO_BANCO = { '23505': 'Já existe um cadastro com esse valor.', '23503': 'Não dá para gravar: o cadastro já está em uso.' };
@@ -57,11 +59,18 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     }
   });
 
-  // o militar abriu "Minha ficha": o resultado do que foi analisado passa a visto (o aviso da tela inicial some)
-  r.post('/eu/ficha/pedido/visto', async (c) => {
+  // "Ciente" (6.127): o militar viu a decisão de um campo (aprovado ou recusado) e tira a marca daquele campo; o aviso da tela inicial fica até o último ciente
+  r.post('/eu/ficha/pedido/campos/:id/ciente', async (c) => {
     const militarId = await militarDaConta(dep.banco, c.get('usuarioId'));
     if (!militarId) return c.json({ erro: MSG_SEM_MILITAR }, 404);
-    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => marcarVisto(tx, militarId));
+    const id = c.req.param('id') ?? '';
+    const achado = UUID.test(id)
+      ? (await dep.banco.query<{ militar_id: string; situacao: string }>('select p.militar_id, pc.situacao from pedido_campo pc join pedido_de_atualizacao p on p.id = pc.pedido_id where pc.id = $1', [id])).rows[0]
+      : undefined;
+    if (!achado) return c.json({ erro: MSG_CAMPO_NAO_ACHADO }, 404);
+    if (achado.militar_id !== militarId) return c.json({ erro: MSG_CAMPO_NAO_E_SEU }, 403);
+    if (achado.situacao === 'pendente') return c.json({ erro: MSG_AINDA_NAO_DECIDIDO }, 409);
+    await comUsuario(dep.banco, c.get('usuarioId'), (tx) => darCiente(tx, id));
     return c.body(null, 204);
   });
 
@@ -73,15 +82,20 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
     return c.json(await filaDaUnidade(dep.banco, c.get('usuarioId'), u, hojeRecife()));
   });
 
+  /** O militar dono do campo `id` (undefined se o campo não existe). */
+  async function donoDoCampo(id: string): Promise<{ militar_id: string } | undefined> {
+    return UUID.test(id)
+      ? (await dep.banco.query<{ militar_id: string }>('select p.militar_id from pedido_campo pc join pedido_de_atualizacao p on p.id = pc.pedido_id where pc.id = $1', [id])).rows[0]
+      : undefined;
+  }
+
   /**
    * Decide um campo (aprovar grava na ficha pela mesma função da edição do Pecúlio, com a mesma auditoria; recusar guarda o motivo). Quando todos os campos do pedido estão decididos, o pedido conclui.
    * Devolve o pedido com a situação nova. Um valor que a ficha já não aceita (CPF que passou a ser de outro, e-mail repetido) volta como na edição da ficha, e o campo segue pendente.
    */
   async function decidir(c: Ctx, acao: 'aprovar' | 'recusar') {
     const id = c.req.param('id') ?? '';
-    const achado = UUID.test(id)
-      ? (await dep.banco.query<{ militar_id: string }>('select p.militar_id from pedido_campo pc join pedido_de_atualizacao p on p.id = pc.pedido_id where pc.id = $1', [id])).rows[0]
-      : undefined;
+    const achado = await donoDoCampo(id);
     if (!achado) return c.json({ erro: MSG_CAMPO_NAO_ACHADO }, 404);
     const hoje = hojeRecife();
     if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
@@ -116,7 +130,7 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
           await aplicarEdicaoDaFicha(tx, achado.militar_id, edicao);
         }
         await tx.query(
-          `update pedido_campo set situacao = $2, motivo = $3, decidido_por = $4, decidido_em = now() where id = $1`,
+          `update pedido_campo set situacao = $2, motivo = $3, decidido_por = $4, decidido_em = now(), analisando_por = null, analisando_desde = null where id = $1`,
           [id, acao === 'aprovar' ? 'aprovado' : 'recusado', motivo, c.get('usuarioId')],
         );
         const { rows } = await tx.query<{ pendentes: number }>("select count(*) filter (where situacao = 'pendente')::int as pendentes from pedido_campo where pedido_id = $1", [linha.pedido_id]);
@@ -131,6 +145,38 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
   }
   r.post('/pedidos-da-ficha/campos/:id/aprovar', (c) => decidir(c, 'aprovar'));
   r.post('/pedidos-da-ficha/campos/:id/recusar', (c) => decidir(c, 'recusar'));
+
+  /**
+   * "Assumir" e "Largar" a análise de um campo (6.127): só um sinal para o setor ("Em análise por … desde …"); não trava os outros nem decide nada, e quem tem o Pecúlio do militar pode assumir o que outra
+   * pessoa assumiu (troca quem analisa; com duas pessoas ao mesmo tempo, fica a última). Largar só tira o que é de quem larga. Só vale no campo que ainda espera (409 no decidido). Devolve o pedido na forma da fila.
+   * A mesma ordem de trava da decisão (militar, pedido, campo).
+   */
+  async function analisar(c: Ctx, acao: 'assumir' | 'largar') {
+    const id = c.req.param('id') ?? '';
+    const achado = await donoDoCampo(id);
+    if (!achado) return c.json({ erro: MSG_CAMPO_NAO_ACHADO }, 404);
+    const hoje = hojeRecife();
+    if (!(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje))) return c.json({ erro: MSG_SEM_PECULIO }, 403);
+    try {
+      const pedido = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await tx.query('select id from militar where id = $1 for update', [achado.militar_id]);
+        const pai = (await tx.query<{ pedido_id: string }>('select pedido_id from pedido_campo where id = $1', [id])).rows[0];
+        if (!pai) throw new RecusaDoPedido(404, { erro: MSG_CAMPO_NAO_ACHADO });
+        await tx.query('select id from pedido_de_atualizacao where id = $1 for update', [pai.pedido_id]);
+        const linha = (await tx.query<{ situacao: string }>('select situacao from pedido_campo where id = $1 for update', [id])).rows[0];
+        if (!linha) throw new RecusaDoPedido(404, { erro: MSG_CAMPO_NAO_ACHADO });
+        if (linha.situacao !== 'pendente') throw new RecusaDoPedido(409, { erro: MSG_JA_DECIDIDO });
+        await (acao === 'assumir' ? assumirAnalise : largarAnalise)(tx, id, c.get('usuarioId'));
+        return lerPedidoNaFila(tx, pai.pedido_id, hoje);
+      });
+      return c.json(pedido);
+    } catch (e) {
+      if (e instanceof RecusaDoPedido) return c.json(e.corpo, e.status);
+      throw e;
+    }
+  }
+  r.post('/pedidos-da-ficha/campos/:id/assumir', (c) => analisar(c, 'assumir'));
+  r.post('/pedidos-da-ficha/campos/:id/largar', (c) => analisar(c, 'largar'));
 
   // as seções que o militar edita, por unidade (a mais próxima na hierarquia vale): ler e marcar é de quem cuida do Pecúlio da unidade
   r.get('/unidades/:u/secoes-editaveis', async (c) => {
