@@ -16,8 +16,8 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Pecúlio Geral</h1>
   <p>A busca de qualquer militar da corporação, a antiga "Pesquisar militares", com um desenho novo e o "não" nos filtros. As funções são as de hoje; o que muda é o desenho e, nos filtros, poder trazer quem não tem um valor, como "todos que não são da Alfa".</p>
-  <p class="menor">Prancha 2, de 07/12/2026, item 23 do pool da VALIDAÇÃO, com os seus ajustes: saem o bege e as iniciais; a pasta dos critérios fica só com as cores do site; a lotação volta a ser a placa de sempre ("1ª SB / 2º GB"); e "Atualizar em lote" sobe para o alto do painel dos selecionados. O resto você aprovou. A réplica parte do código de hoje (peculio_.pesquisar.tsx, CriteriosDePesquisa, EtiquetasDosCriterios, ListaDeMilitares, PainelDeSelecionados) e do mockup aprovado em 26/11 (versão 2, entrega 6.63). A busca funciona de verdade sobre 16 militares fictícios do 2º GB. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho novo</a><a href="#item23">Item 23: as três propostas</a><a href="#sutis">Os dois pontos sutis</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
+  <p class="menor">Prancha 2, de 07/12/2026, item 23 do pool da VALIDAÇÃO, com os seus ajustes: saem o bege e as iniciais; a pasta dos critérios fica só com as cores do site; a lotação volta a ser a placa de sempre ("1ª SB / 2º GB"); e "Atualizar em lote" sobe para o alto do painel dos selecionados. Aprovada por você em 07/12/2026, com a proposta A. A réplica parte do código de hoje (peculio_.pesquisar.tsx, CriteriosDePesquisa, EtiquetasDosCriterios, ListaDeMilitares, PainelDeSelecionados) e do mockup aprovado em 26/11 (versão 2, entrega 6.63). A busca funciona de verdade sobre 16 militares fictícios do 2º GB. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho novo</a><a href="#item23">Item 23: as três propostas</a><a href="#sutis">Os dois pontos sutis</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que você decidiu</a></nav>
 </header>
 
 <section class="bloco largo" id="tela">
@@ -27,7 +27,7 @@
     <p class="nota">Computador em 1440 px, reduzido para caber aqui. No celular (390 px), o painel dos selecionados vira uma barra embaixo, que abre a lista.</p>
   </div>
   <div class="mf-escolhas" data-escolhas></div>
-  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <p class="mf-legenda"><i></i>aprovada por você</p>
   <div class="pg pg-quadros">
     <figure><div class="pg-escala" data-escala><div class="pg-moldura pg-pc" data-tela="pc"></div></div><figcaption>Computador, 1440 px.</figcaption></figure>
     <div class="pg-lado-a-lado">
@@ -100,10 +100,12 @@
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>O que preciso de você</h2>
+  <h2>O que você decidiu (07/12/2026)</h2>
   <ul>
-    <li><b>Item 23:</b> A, B ou C.</li>
-    <li><b>O desenho novo:</b> se os ajustes de 07/12 ficaram como você queria (as cores da pasta, a placa da lotação, sem as iniciais, "Atualizar em lote" no alto).</li>
+    <li><b>Item 23, a proposta A:</b> "Possui / Não possui" em cada filtro de valor (posto ou graduação, quadro, jornada, equipe, situação do militar, função e categoria de CNH), marcado em "Possui". "Não possui" deixa a borda do filtro vermelha e escreve embaixo o que ele inclui. A etiqueta mostra "Equipe: não Alfa". Os filtros de sim ou não ficam como estão.</li>
+    <li><b>Os dois pontos sutis, na tela:</b> "não" inclui quem está sem o dado ("Inclui quem está sem equipe cadastrada"); na CNH, "não possui D" tira também quem tem E ("Tira também quem tem uma categoria que habilita a escolhida: E habilita D").</li>
+    <li><b>O desenho novo:</b> a busca grande, com "Pesquisar por" em pílulas dentro dela; os critérios como pasta, nas cores do site; cada militar numa ficha, sem iniciais, com a placa da lotação de sempre no canto de cima; o painel dos selecionados com "Atualizar em lote" no alto; as etiquetas com o "não" em vermelho e "Tirar todos"; no celular, o painel dos selecionados vira uma barra embaixo.</li>
+    <li><b>Fica de fora:</b> as propostas B e C, só para comparar.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
