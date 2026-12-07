@@ -139,7 +139,7 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
         return lerPedido(tx, linha.pedido_id);
       });
       // quem só decide as Habilitações (as Escalas) não recebe os Dados pessoais do pedido, nem pela resposta
-      return c.json((await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje, 'dados_pessoais')) ? pedido : semDadosPessoais(pedido));
+      return c.json(pedido && !(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje, 'dados_pessoais')) ? semDadosPessoais(pedido) : pedido);
     } catch (e) {
       if (e instanceof RecusaDoPedido) return c.json(e.corpo, e.status);
       return respostaDaEdicaoRecusada(c, dep.banco, e, achado.militar_id, edicao, MSG_DO_BANCO);
