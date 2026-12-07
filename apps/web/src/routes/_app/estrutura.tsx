@@ -30,7 +30,7 @@ function EstruturaDoSistema() {
     <Moldura titulo="Árvore hierárquica">
       <PainelComMenu secoes={secoes} valor={aba} rotulo="Seção da estrutura" aoEscolher={(v) => void navigate({ search: { aba: ABAS.find((a) => a === v) }, replace: true })}>
         <TabsContent value="arvore">
-          <Estrutura raizes={raizes} />
+          <Estrutura raizes={raizes} unidadeDoCabecalho={eu.unidade.id} />
         </TabsContent>
         {admin && (
           <TabsContent value="tipos-de-unidade">
