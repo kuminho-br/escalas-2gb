@@ -55,7 +55,7 @@ export function FuncaoDoCartao({ nome, cnh, conta, emColunas = false, children }
         {cnh && <span className="block text-apoio text-apagado">CNH {cnh}</span>}
         {conta && <span data-conta className="mt-0.5 inline-flex rounded-full border border-linha bg-superficie px-1.5 text-apoio font-normal text-apagado">{conta}</span>}
       </p>
-      <div data-lugares className={cn('grid gap-1.5', emColunas ? 'grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))]' : 'grid-cols-[minmax(0,1fr)]')}>
+      <div data-lugares className={cn('grid gap-1.5', emColunas ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,9.25rem),1fr))]' : 'grid-cols-[minmax(0,1fr)]')}>
         {children}
       </div>
     </div>

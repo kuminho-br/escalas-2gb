@@ -1,4 +1,4 @@
-import type { LinhaGuarnicao, OpcoesDeTroca, Permuta, VersaoSalva } from 'contratos';
+import type { EscalaDoMes, LinhaGuarnicao, OpcoesDeTroca, Permuta, VersaoSalva } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { diferencasDeVersao } from '../src/cadastros/guarnicoes-regras.ts';
 import { cabeMaisUm } from '../src/escala/alocacoes.ts';
@@ -168,5 +168,22 @@ describe('a função sem limite aceita o 9º militar; a de máximo 8 recusa', ()
     const conferir = await api.pedir('gestorGb', 'POST', `/api/permutas/${p.id}/desfazer/conferir`, {});
     expect([conferir.status, await conferir.json()]).toEqual([200, { pode: true, motivo: null }]);
     expect((await api.pedir('gestorGb', 'POST', `/api/permutas/${p.id}/desfazer`, {})).status).toBe(200);
+  });
+});
+
+// a revisão final: a conta da leitura da Escala do mês com a função sem limite (Review Focus 1 do lado da API)
+describe('a leitura da Escala do mês com a função sem limite', () => {
+  it('a guarnição está completa pelo mínimo, a função traz o máximo nulo e o resumo conta todos os ocupantes', async () => {
+    const r = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/2026-12`);
+    expect(r.status).toBe(200);
+    const e = (await r.json()) as EscalaDoMes;
+    const cards = e.dias.flatMap((d) => d.faixas.flatMap((f) => f.guarnicoes));
+    // o dia 10 tem o chefe e nove auxiliares no Expediente (a gravação, acima): o mínimo está cumprido, e o resto é o escalante quem acrescentou
+    const doDia = e.dias.find((d) => d.data === dia(10))!.faixas.flatMap((f) => f.guarnicoes).find((g) => g.guarnicaoId === expediente)!;
+    const aux = doDia.funcoes.find((f) => f.funcao === 'Auxiliar')!;
+    expect([aux.maximo, aux.ocupantes.length, doDia.completa, doDia.faltam]).toEqual([null, 9, true, []]);
+    // a função sem limite preenche tudo o que tem: o resumo é a soma dos ocupantes, com ou sem teto
+    const ocupantes = cards.reduce((n, g) => n + g.funcoes.reduce((m, f) => m + f.ocupantes.length, 0), 0);
+    expect(e.resumo.preenchidas).toBe(ocupantes);
   });
 });

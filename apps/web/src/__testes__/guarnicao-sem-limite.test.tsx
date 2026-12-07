@@ -185,7 +185,7 @@ describe('a Escala do mês: a função sem limite', () => {
     apiDaEscala(escala(cartao(nomes(10))));
     abrir('/escala-do-mes');
     const um = await diaN(1);
-    expect(funcaoDe(um, 'Auxiliar').querySelector('[data-lugares]')).toHaveClass('grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))]');
+    expect(funcaoDe(um, 'Auxiliar').querySelector('[data-lugares]')).toHaveClass('grid-cols-[repeat(auto-fill,minmax(min(100%,9.25rem),1fr))]');
     expect(funcaoDe(um, 'Chefe').querySelector('[data-lugares]')).toHaveClass('grid-cols-[minmax(0,1fr)]');
     expect(funcaoDe(um, 'Auxiliar').querySelectorAll('[data-placa]')).toHaveLength(10);
   });
