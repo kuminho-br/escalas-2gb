@@ -17,8 +17,9 @@
       guar: 'APH', viat: 'UR-03', funcao: 'Socorrista', comp: [['CB', 'SANTANA', 'Motorista'], ['CB', 'ALMEIDA', 'Socorrista', true], ['SD', 'LIMA', 'Socorrista']] },
     { sem: 'ter', semL: 'terça-feira', d: 8, serv: 'Bioma', cor: COR.bioma, ini: '8h', fim: '16h', turno: 'A', escala: 'Operação Bioma', uni: '1ª SB', estado: 'Publicada', guar: null, comp: [] }
   ];
-  var REC = { forma: 'A', cel: 'folha', viatura: 'sem' };
-  var E = { forma: 'A', cel: 'folha', viatura: 'sem' };
+  // aprovada em 06/12/2026: a forma B (o painel sob as placas), sem a viatura, com o som desligado de início
+  var REC = { forma: 'B', cel: 'folha', viatura: 'sem' };
+  var E = { forma: 'B', cel: 'folha', viatura: 'sem' };
   var ICO = {
     e: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
     d: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
@@ -253,8 +254,8 @@
       [0, 'Em serviço agora', 'O alto fica em brasa, com a lâmpada da placa e a linha do turno. Sem contagem regressiva.'],
       [4, 'Sem guarnição', 'O serviço ainda não tem guarnição: sem função e sem composição.']];
     raiz.innerHTML = casos.map(function (k) {
-      var s = SERV[k[0]], c = corpoDaJanela(s, k[0]);
-      return '<figure><figcaption>' + k[1] + '<small>' + k[2] + '</small></figcaption><div inert><article class="ps-janela" style="--cor:' + s.cor + '" aria-labelledby="' + c.id + '"><div class="ps-casca">' + c.html + '</div></article></div></figure>';
+      var s = SERV[k[0]], p = partes(s, k[0], { nav: false });   // como no painel (B), a forma aprovada
+      return '<figure><figcaption>' + k[1] + '<small>' + k[2] + '</small></figcaption><div inert><article class="ps-janela" style="--cor:' + s.cor + '" aria-labelledby="' + p.id + '"><div class="ps-casca"><div class="ps-rolar">' + p.alto + p.agora + p.aviso + '<div class="ps-miolo">' + p.dl + p.guar + '</div></div>' + p.pe + '</div></article></div></figure>';
     }).join('');
   }
 
@@ -268,7 +269,7 @@
       grupo('cel', 'No celular (com A)', [['folha', 'Folha que sobe de baixo'], ['janela', 'Janela no meio']]) +
       grupo('viatura', 'Viatura', [['sem', 'Sem a viatura'], ['com', 'Com a viatura (pede dado novo)']]) +
       '<div class="mf-grupo" role="radiogroup" aria-label="Som e vibração"><span class="rot">Som e vibração</span><button type="button" role="radio" aria-checked="' + !SOM.ligado + '" data-som="0">Desligado</button><button type="button" role="radio" aria-checked="' + SOM.ligado + '" data-som="1">Ligado</button></div>' +
-      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec>A minha recomendação</button></div>';
+      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec>A versão aprovada</button></div>';
   }
 
   window.ProximoServico = {

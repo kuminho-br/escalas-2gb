@@ -16,18 +16,19 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>O detalhe do próximo serviço</h1>
   <p>Na tela inicial, a placa de "Seus próximos serviços" passa a abrir o serviço: o dia e o horário, a escala e a guarnição, com a sua função e quem vai com você. A placa continua a mesma; o que é novo é o toque nela e o que se abre.</p>
-  <p class="menor">Prancha 2, de 06/12/2026, item 150 do pool da VALIDAÇÃO, com as suas mudanças do mesmo dia: sem a linha "Você", que repetia a guarnição; sem o local, porque em alguns serviços o militar se apresenta fora do quartel e isso ainda não está modelado; a escala acima da guarnição, numa coluna só; "Guarnição" no lugar de "Quem compõe". A réplica parte do código de hoje: a placa de ProximosServicos.tsx, os dados do serviço que já chegam à tela (MeuServico) e o jeito de mostrar a guarnição da Minha escala. Tema escuro da tela inicial. Nomes e escalas são de exemplo; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#tela">Experimente</a><a href="#estados">Os estados</a><a href="#juice">O game feel</a><a href="#teclado">Teclado e leitura de tela</a><a href="#dados">De onde vem cada coisa</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
+  <p class="menor">Prancha 2, de 06/12/2026, item 150 do pool da VALIDAÇÃO, com as suas mudanças do mesmo dia: sem a linha "Você", que repetia a guarnição; sem o local, porque em alguns serviços o militar se apresenta fora do quartel e isso ainda não está modelado; a escala acima da guarnição, numa coluna só; "Guarnição" no lugar de "Quem compõe". Aprovada por você no mesmo dia: a forma B, o painel sob as placas, sem a viatura e com o som desligado de início. A réplica parte do código de hoje: a placa de ProximosServicos.tsx, os dados do serviço que já chegam à tela (MeuServico) e o jeito de mostrar a guarnição da Minha escala. Tema escuro da tela inicial. Nomes e escalas são de exemplo; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">Experimente</a><a href="#estados">Os estados</a><a href="#juice">O game feel</a><a href="#teclado">Teclado e leitura de tela</a><a href="#dados">De onde vem cada coisa</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que você decidiu</a></nav>
 </header>
 
 <section class="bloco largo" id="tela">
   <div class="regra">
     <h2>Toque numa placa</h2>
+    <p>A tela abre na versão aprovada: a forma B, sem a viatura. A forma A continua aqui para comparar.</p>
     <p>As duas formas estão aqui, no computador e no celular. Na A, o serviço abre numa janela por cima da tela, que nasce da placa e volta para ela ao fechar; as setas passam para o serviço anterior e o seguinte sem fechar. Na B, o serviço abre num painel logo abaixo das placas, e tocar noutra placa troca o que o painel mostra.</p>
     <p class="nota">No celular, com a A, experimente arrastar a folha para baixo para fechar. Ligue "Som e vibração" para ouvir a abertura, o encaixe do seu lugar na guarnição e a volta.</p>
   </div>
   <div class="mf-escolhas" data-escolhas></div>
-  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <p class="mf-legenda"><i></i>aprovada por você</p>
   <div class="ps ps-quadros">
     <figure><div class="ps-quadro" data-quadro="pc"><div class="ps-rola"></div></div><figcaption>Computador.</figcaption></figure>
     <figure class="cel"><div class="ps-quadro" data-quadro="cel"><div class="ps-rola"></div></div><figcaption>Celular, 390 px.</figcaption></figure>
@@ -122,13 +123,15 @@
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>O que preciso de você</h2>
+  <h2>O que você decidiu (06/12/2026)</h2>
   <ul>
-    <li><b>A forma:</b> A (janela por cima) ou B (painel sob as placas).</li>
-    <li><b>No celular, com a A:</b> a folha que sobe de baixo ou a janela no meio.</li>
-    <li><b>A viatura:</b> com ou sem.</li>
-    <li><b>Folhear com as setas:</b> fica ou sai.</li>
-    <li><b>O game feel:</b> o que fica e o que sai da tabela acima.</li>
+    <li><b>A forma B:</b> o serviço abre num painel logo abaixo das placas, com o bico apontando para a placa aberta. Tocar noutra placa troca o que o painel mostra; tocar de novo na placa aberta, ou Esc, fecha e devolve o foco à placa. No celular, o painel é o mesmo, numa coluna.</li>
+    <li><b>Sem a viatura.</b></li>
+    <li><b>O som e a vibração desligados de início,</b> como na tela inicial.</li>
+    <li><b>O que aparece:</b> o dia, o horário e o turno, o serviço com a cor, o estado (Publicada, Prévia, Escala em retificação), a escala com a unidade e a guarnição, com "Você" no seu lugar. Sem a linha "Você" e sem o local, que ainda não está modelado.</li>
+    <li><b>Ficam de fora, porque são só da forma A:</b> a janela que nasce da placa, as setas para folhear e a folha do celular.</li>
+    <li><b>O game feel que vale na B:</b> a placa com peso, o painel que desce, o bico que desliza até a placa e o conteúdo que desliza ao trocar de placa, o fio na cor do serviço, a guarnição que embarca com o losango em "Você", a linha do turno no serviço em andamento (sem contagem regressiva) e o som opcional. Tudo some para quem pede menos movimento.</li>
+    <li><b>Muda o comportamento:</b> a placa, que hoje não é clicável, vira um botão que abre e fecha o painel.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
