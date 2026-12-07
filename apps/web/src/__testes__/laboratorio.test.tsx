@@ -357,8 +357,8 @@ describe('a faixa com o nível e o usuário, e o fundo lilás (6.137)', () => {
     const usuario = within(faixa).getByRole('combobox', { name: 'Usuário de teste' });
     const grupo = nivel.closest('[data-seletores-da-faixa]') as HTMLElement;
     expect(grupo).toContainElement(usuario);
-    // duas colunas no celular; no computador a faixa é uma linha só
-    expect(grupo).toHaveClass('grid', 'grid-cols-2');
+    // duas colunas no celular (o usuário, com o nome e a sigla, leva a maior); no computador a faixa é uma linha só
+    expect(grupo).toHaveClass('grid', 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
   });
 
   // Review Focus 5: fora do Laboratório, nem o fundo lilás nem os seletores

@@ -61,7 +61,7 @@ export function Faixa() {
         <span className="font-semibold">Laboratório: dados de teste. Nada aqui vale.</span>
       </p>
       {atual && (
-        <div data-seletores-da-faixa className="grid grid-cols-2 gap-2 lg:ml-auto lg:flex lg:min-w-0 lg:items-center">
+        <div data-seletores-da-faixa className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 lg:ml-auto lg:flex lg:min-w-0 lg:items-center">
           <Selecao aria-label="Nível de acesso" value={atual.nivel} onChange={(e) => { const primeiro = perfis.find((x) => x.nivel === e.target.value); if (primeiro) void trocar(primeiro.perfilId); }} className="h-8 px-2 text-apoio text-tinta lg:w-44">
             {niveis.map((n) => <option key={n} value={n}>{nomeDoNivelDeTeste(n)}</option>)}
           </Selecao>
