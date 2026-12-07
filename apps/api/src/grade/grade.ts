@@ -7,6 +7,7 @@ import {
   diaDaSemana,
   diasDoMes,
   intervaloDoTurno,
+  violacoesProntoAdm,
   type AlocChoque,
   type Militar,
 } from 'dominio';
@@ -314,6 +315,12 @@ export async function montarGradeDoMes(
     }
     // 6.107: o serviço num dia de afastamento também leva o contorno (o dia que já passou, que o afastamento lançado depois não tira; e o lançado aceitando o aviso de afastado)
     for (const data of Object.keys(blocos)) if (afastamentos.some((a) => a.militar_id === p.id && a.inicio <= data && a.fim >= data)) marcados.add(data);
+
+    // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) leva o mesmo contorno; a jornada é a da linha, que vale só nos dias do período dela
+    if (jornada === 'adm') {
+      const noPronto = Object.entries(blocos).flatMap(([data, lista]) => lista.map((b) => ({ mat: p.id, dia: data, servico: b.servico.nome, turno: b.letra })));
+      for (const v of violacoesProntoAdm(noPronto, { adm: { [p.id]: true } })) marcados.add(v.dia);
+    }
 
     // os afastamentos da linha: cada período só com os dias do mês em que a linha vale; as datas reais vêm do afastamento inteiro
     const daLinha: AfastamentoNaGrade[] = periodosDeAfastamento(dias.filter(dentro), (d) => afastamentos.find((a) => a.militar_id === p.id && a.inicio <= d && a.fim >= d)?.tipo ?? null).map((per) => {

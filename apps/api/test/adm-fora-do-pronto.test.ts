@@ -1,4 +1,4 @@
-import type { PainelDoDia, Permuta } from 'contratos';
+import type { GradeDoMes, PainelDoDia, Permuta } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { avaliarCandidatos, motivoDeFora } from '../src/escala/elegibilidade.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
@@ -208,5 +208,48 @@ describe('a pré-escala nunca lança o Adm no Pronto (Review Focus 4)', () => {
     // quem mudou para o Adm no dia 11 sai da pré-escala dali em diante, e entra antes
     const doMudou = novas.filter((n) => n.militarId === militar.MUDOU).map((n) => n.data);
     expect(doMudou.every((d) => d <= dia(10))).toBe(true);
+  });
+});
+
+describe('o Adm já lançado no Pronto fica marcado, sem apagar (Review Focus 5)', () => {
+  // o que já está no banco (a pré-escala de antes da regra lançou o Adm no Pronto A e B de um domingo): a regra trava a alocação nova, não apaga a antiga
+  const domingo = dia(20);
+  const grade = async () => (await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}`)).json()) as GradeDoMes;
+  const linhaDe = (g: GradeDoMes, nome: string) => g.grupos.flatMap((x) => x.linhas).find((l) => l.militarId === militar[nome])!;
+
+  it('a Grade marca o dia do Adm no Pronto (A e B) com o contorno vermelho, e o dia dele no Saldo não', async () => {
+    await alocar('ADM1', 'Pronto', 'a', domingo, false, 'pre_escala');
+    await alocar('ADM1', 'Pronto', 'b', domingo, false, 'pre_escala');
+    await alocar('ADM1', 'Saldo', 'a', dia(22));
+    const l = linhaDe(await grade(), 'ADM1');
+    expect(l.choques).toContain(domingo);
+    expect(l.choques).not.toContain(dia(22));
+    expect(l.dias[domingo]!.map((b) => b.servico.nome).sort()).toEqual(['Pronto', 'Pronto']);
+  });
+
+  it('o militar do Pronto no Pronto não é marcado, e quem mudou de jornada só é marcado nos dias em que é do Adm', async () => {
+    await alocar('P1', 'Pronto', 'a', domingo);
+    await alocar('MUDOU', 'Pronto', 'a', dia(9));
+    await alocar('MUDOU', 'Pronto', 'a', dia(23));
+    const g = await grade();
+    expect(linhaDe(g, 'P1').choques).not.toContain(domingo);
+    const mudou = g.grupos.flatMap((x) => x.linhas).filter((x) => x.militarId === militar.MUDOU);
+    const marcados = mudou.flatMap((x) => x.choques);
+    expect(marcados).toContain(dia(23));
+    expect(marcados).not.toContain(dia(9));
+  });
+
+  it('o painel do dia mostra a frase da regra; nada é apagado', async () => {
+    const p = (await montarPainelDoDia(api.banco, api.ids.secao, militar.ADM1!, domingo)) as PainelDoDia;
+    expect(p.choques).toContain('Pronto não é para militar do ADM (RN-03)');
+    expect(p.servicos.map((s) => s.servico.nome)).toEqual(['Pronto', 'Pronto']);
+    const limpo = (await montarPainelDoDia(api.banco, api.ids.secao, militar.P1!, domingo)) as PainelDoDia;
+    expect(limpo.choques).toEqual([]);
+    expect(await qtde('ADM1', domingo)).toBe(2);
+  });
+
+  it('fechar a escala não é bloqueado: o gestor publica o mês com o Adm no Pronto, e o Adm continua lançado', async () => {
+    expect((await api.pedir('gestorGb', 'POST', `/api/escalas/${escala}/mes/${MES}/publicar`)).status).toBe(200);
+    expect(await qtde('ADM1', domingo)).toBe(2);
   });
 });

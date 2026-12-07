@@ -3,7 +3,7 @@
 import { MSG_FORA_DO_VINCULO, type OpcaoDeServico, type PainelDoDia, type ServicoNoDia } from 'contratos';
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { textoFaixa, tipoDoServicoFixo } from 'contratos';
-import { cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, type AlocChoque, type Choque } from 'dominio';
+import { cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, violacoesProntoAdm, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -132,7 +132,9 @@ export async function montarPainelDoDia(c: Consulta, unidadeId: string, militarI
     ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero, deixou: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } } : {}),
   }));
 
-  const choques = await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)));
+  // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) aparece com a frase da regra, junto dos choques
+  const doPronto = violacoesProntoAdm(servicos.map((s) => ({ mat: militarId, dia: data, servico: s.servico.nome, turno: s.letra })), { adm: jornada === 'adm' ? { [militarId]: true } : {} });
+  const choques = [...(await frasesDeChoque(c, unidadeId, militarId, data, await horariosDaUnidade(c, unidadeId, data.slice(0, 7)))), ...new Set(doPronto.map((v) => v.texto))];
 
   // o afastado também tem opções: dá para escalar mesmo assim (o painel mostra o aviso e manda `mesmoAfastado`); nada é bloqueado
   // fora do vínculo no dia (6.95): o painel mostra os serviços e o motivo, sem opções

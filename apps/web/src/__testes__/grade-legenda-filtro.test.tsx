@@ -63,7 +63,7 @@ describe('a legenda filtra a Grade (6.110)', () => {
     const l = await legenda();
     expect(within(l).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pronto', 'Saldo', 'Afastado', 'Permuta']);
     for (const b of within(l).getAllByRole('button')) expect(b).toHaveAttribute('aria-pressed', 'false');
-    expect(within(l).getByText('Choque de horário ou afastamento').closest('button')).toBeNull();
+    expect(within(l).getByText('Choque de horário, afastamento ou ADM no Pronto').closest('button')).toBeNull();
     expect(within(l).getByText('Escalado em outra unidade').closest('button')).toBeNull();
   });
 
