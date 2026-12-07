@@ -1,6 +1,7 @@
 import { MAX_MOVIMENTOS, type FuncaoNoEfetivo, type GuarnicaoNoEfetivo, type TrechoNoEfetivo } from 'contratos';
 import { useState } from 'react';
 import { AlvoDaVaga, PlacaPegavel, useDarFuncao } from '@/componentes/dar-funcao/DarFuncao';
+import { Plus } from 'lucide-react';
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
 import { MSG_TIRE_O_ACUMULO, MSG_TURNOS_DEMAIS, type Alvo, type Pegavel } from '@/lib/dar-funcao';
@@ -24,8 +25,13 @@ export type AcoesDaLinha = {
 const hora = (m: number) => (m === 1440 ? '24h' : textoMinutos(m));
 const faixa = (t: TrechoNoEfetivo) => `${hora(t.inicio)}–${hora(t.fim)}`;
 
-/** O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1" ou "Motorista: vaga 00h–24h". */
+/**
+ * O nome acessível do trecho: "Motorista: SD ALFA, 08h–08h, Pronto, matrícula 100001-1" ou "Motorista: vaga 00h–24h". A vaga opcional (6.134) é "Auxiliar: vaga opcional 08h–17h", e a linha fina da função
+ * sem limite, "Auxiliar: solte aqui para pôr mais um".
+ */
 export function nomeDoTrecho(funcao: string, t: TrechoNoEfetivo): string {
+  if (!t.ocupante && t.opcional === 'linha') return `${funcao}: solte aqui para pôr mais um`;
+  if (!t.ocupante && t.opcional === 'vaga') return `${funcao}: vaga opcional ${faixa(t)}`;
   return t.ocupante ? `${funcao}: ${t.ocupante.posto} ${t.ocupante.nomeGuerra}, ${faixa(t)}, ${t.ocupante.servico.nome}${t.ocupante.permutaDe ? `, permuta de ${t.ocupante.permutaDe.posto} ${t.ocupante.permutaDe.nomeGuerra}` : ''}, matrícula ${t.ocupante.matricula}` : `${funcao}: vaga ${faixa(t)}`;
 }
 
@@ -55,17 +61,14 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
   const estilo = { gridColumn: String(coluna) };
   // o trecho mede a própria largura (container query): o horário e a etiqueta só aparecem quando cabem ao lado do nome, que nunca cede lugar a eles
   const base = '@container flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-controle px-1.5 text-left focus-visible:z-20';
+  // 6.134: a vaga opcional (do mínimo ao máximo) é tracejada e nunca é obrigatória; a linha fina da função sem limite só existe para quem solta ou clica (a unidade só de consulta nem a vê)
+  const opcional = t.opcional;
+  const obrigatoria = !opcional;
+  const marca = { 'data-vaga': '', 'data-obrigatoria': obrigatoria ? '' : undefined, 'data-opcional': opcional ? '' : undefined, 'data-linha-fina': opcional === 'linha' ? '' : undefined };
   if (!t.ocupante && acoes.soLeitura) {
     return (
-      <div
-        role="group"
-        aria-label={nomeDoTrecho(funcao.funcao, t)}
-        data-vaga
-        data-obrigatoria
-        className={cn(base, classeDoEncaixe(true), 'pl-2 text-apoio hover:border-dashed')}
-        style={estilo}
-      >
-        <span className="truncate">vaga</span>
+      <div role="group" aria-label={nomeDoTrecho(funcao.funcao, t)} {...marca} className={cn(base, classeDoEncaixe(obrigatoria), 'pl-2 text-apoio hover:border-dashed')} style={estilo}>
+        <span className="truncate">{opcional ? 'Vaga opcional' : 'vaga'}</span>
         <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
       </div>
     );
@@ -80,15 +83,23 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
         type="button"
         aria-label={nomeDoTrecho(funcao.funcao, t)}
         onClick={() => acoes.aoClicarVaga?.(funcao, t)}
-        data-vaga
-        // a faixa só traz vagas até o mínimo da função: toda vaga aqui é obrigatória (a extra só existe na Escala do mês)
-        data-obrigatoria
+        {...marca}
+        // a vaga obrigatória é a falta (até o mínimo); a opcional (6.134) e a linha fina da função sem limite não são falta
         // o mesmo desenho das vagas vazias da Escala do mês; sem estilo de cor: a cor de serviço é de quem já está escalado
-        className={cn(base, classeDoEncaixe(true), 'pl-2 text-apoio')}
+        className={cn(base, classeDoEncaixe(obrigatoria), 'pl-2 text-apoio')}
         style={comoAlvo ? undefined : estilo}
       >
-        <span className="truncate">vaga</span>
-        <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
+        {opcional === 'linha' ? (
+          <>
+            <Plus aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">solte aqui para pôr mais um</span>
+          </>
+        ) : (
+          <>
+            <span className="truncate">{opcional ? 'Vaga opcional' : 'vaga'}</span>
+            <span className="hidden shrink-0 text-apoio opacity-80 @min-[8rem]:inline">{faixa(t)}</span>
+          </>
+        )}
       </button>
     );
     if (!comoAlvo) return botao;
@@ -183,11 +194,19 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
 /** Uma linha da régua: uma grade de colunas proporcionais ao tempo (`colunasDaLinha`), com no mínimo h-16. */
 function LinhaDaRegua({ linha, janela, children }: { linha: TrechoNoEfetivo[]; janela: Janela; children: (coluna: Map<TrechoNoEfetivo, number>) => ReactNode }) {
   const { template, coluna } = colunasDaLinha(linha, janela);
+  // a linha só com a linha fina da função sem limite (6.134) é fina; as outras têm a altura da placa
+  const fina = linha.every((t) => t.opcional === 'linha');
   return (
-    <div className="grid min-h-16 rounded-controle bg-tinta/5" style={{ gridTemplateColumns: template }}>
+    <div data-linha-da-regua className={cn('grid rounded-controle bg-tinta/5', fina ? 'min-h-8' : 'min-h-16')} style={{ gridTemplateColumns: template }}>
       {children(coluna)}
     </div>
   );
+}
+
+/** "3 militares": quantos militares a função sem limite tem hoje (quem vem de ontem é só o trecho que continua e não conta; quem emenda turnos conta uma vez). */
+function contaDeMilitares(f: FuncaoNoEfetivo): string {
+  const quem = new Set(f.linhas.flat().filter((t) => t.ocupante && !t.ocupante.alocacoes[0]?.vemDoDia).map((t) => t.ocupante!.militarId));
+  return `${quem.size} ${quem.size === 1 ? 'militar' : 'militares'}`;
 }
 
 /**
@@ -198,11 +217,18 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
   if (!g.funcoes.length) return null;
   return (
     <div className="grid gap-1">
-      {g.funcoes.map((f) =>
-        f.linhas.map((linha, i) => (
+      {g.funcoes.map((f) => {
+        // a função sem limite (6.134) diz quantos militares tem hoje
+        const conta = f.semLimite ? contaDeMilitares(f) : null;
+        // a linha fina é só de quem solta ou clica: a unidade só de consulta não a vê
+        const linhas = f.linhas.filter((linha) => !(acoes.soLeitura && linha.every((t) => t.opcional === 'linha')));
+        return linhas.map((linha, i) => (
           <div key={`${f.funcaoId}|${i}`} className="grid gap-x-3 sm:grid-cols-[6rem_1fr] sm:items-center">
             {i === 0 ? (
-              <span data-funcao className="truncate text-sm text-apagado">{f.funcao}</span>
+              <div className="min-w-0 text-sm text-apagado">
+                <span data-funcao className="block truncate">{f.funcao}</span>
+                {conta && <span data-conta className="block text-apoio">{conta}</span>}
+              </div>
             ) : (
               <span aria-hidden className="hidden sm:block" />
             )}
@@ -212,8 +238,8 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
               {(coluna) => linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} coluna={coluna.get(t)!} acoes={acoes} />)}
             </LinhaDaRegua>
           </div>
-        )),
-      )}
+        ));
+      })}
     </div>
   );
 }

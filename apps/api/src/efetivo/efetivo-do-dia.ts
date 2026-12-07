@@ -3,7 +3,7 @@
 // que falta. Mais as cotas restantes do mês.
 import type { AlocacaoNoTrecho, CotaRestante, EfetivoDoDia, FaltaNoEfetivo, FuncaoNoEfetivo, GuarnicaoNoEfetivo, OpcaoDaVaga, SemEscalaNoEfetivo, SemFuncaoNoEfetivo } from 'contratos';
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
-import { avaliarAtivacao, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
+import { avaliarAtivacao, avaliarOpcionais, intervaloDoTurno, linhasDaGuarnicao, unirIntervalos, type Intervalo, type Ocupacao, type OcupacaoNaLinha } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
@@ -216,6 +216,8 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
     const doDia = dela.filter((e) => !e.vemDoDia);
     const ocupacoes: Ocupacao[] = doDia.map((e) => ({ ...e.intervalo, funcaoId: e.funcaoId }));
     const { ativada, faltas } = avaliarAtivacao(horarios.map((h) => h.intervalo), composicao.map((f) => ({ funcaoId: f.funcaoId, funcao: f.funcao, minimo: f.minimo })), ocupacoes);
+    // as vagas opcionais (6.134, item 154): do mínimo ao máximo da função, só desenho e alvo de soltar; a ativação e as faltas não mudam
+    const opcionais = avaliarOpcionais(horarios.map((h) => h.intervalo), composicao.map((f) => ({ funcaoId: f.funcaoId, funcao: f.funcao, minimo: f.minimo, maximo: f.maximo })), ocupacoes);
     const faltasNoPainel: FaltaNoEfetivo[] = faltas.map((f) => ({ funcao: f.funcao, faltam: f.faltam, inicio: horaDoRelogio(f.inicio), fim: horaDoRelogio(f.fim) }));
     // as linhas do tempo: quem emenda turnos na mesma função e no mesmo serviço vira um trecho só; o acúmulo não se junta com a vaga original
     const naLinha: OcupacaoNaLinha[] = dela.map((e, indice) => ({
@@ -224,14 +226,16 @@ export async function montarEfetivoDoDia(c: Consulta, unidadeId: string, data: s
     }));
     const opcoesDa = (x: Intervalo): OpcaoDaVaga[] =>
       horarios.filter((h) => h.intervalo.inicio < x.fim && x.inicio < h.intervalo.fim).map((h) => ({ escalaId: h.escalaId, escala: h.escala, inicio: h.inicio, fim: h.fim }));
-    const funcoesNoPainel: FuncaoNoEfetivo[] = linhasDaGuarnicao(composicao, naLinha, faltas).map((f) => ({
+    const funcoesNoPainel: FuncaoNoEfetivo[] = linhasDaGuarnicao(composicao, naLinha, faltas, opcionais).map((f) => ({
       funcaoId: f.funcaoId,
       funcao: f.funcao,
       minimo: f.minimo,
       cnhExigida: composicao.find((x) => x.funcaoId === f.funcaoId)?.cnhExigida ?? null,
+      ...(composicao.find((x) => x.funcaoId === f.funcaoId)?.maximo === null ? { semLimite: true as const } : {}),
       linhas: f.linhas.map((linha) =>
         linha.map((t) => {
           if (t.tipo === 'vaga') return { inicio: t.inicio, fim: t.fim, ocupante: null, opcoes: opcoesDa(t) };
+          if (t.tipo === 'opcional') return { inicio: t.inicio, fim: t.fim, ocupante: null, opcoes: opcoesDa(t), opcional: t.aberta ? ('linha' as const) : ('vaga' as const) };
           const primeira = dela[t.indices[0]!]!;
           const alocacoes: AlocacaoNoTrecho[] = t.indices
             .map((i) => dela[i]!)
