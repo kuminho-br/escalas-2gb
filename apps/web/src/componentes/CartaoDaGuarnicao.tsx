@@ -44,16 +44,18 @@ export function CartaoDaGuarnicao({ nome, viatura, faltam, frases, rotulo, nivel
 
 /**
  * Uma função dentro do cartão: o rótulo numa coluna de 72 px (nome em 13 px, peso 500; a CNH embaixo, `apagado`) e os lugares em coluna, com 6 px entre eles.
- * Em cartão com menos de 340 px o rótulo vai para cima dos lugares, numa linha.
+ * Em cartão com menos de 340 px o rótulo vai para cima dos lugares, numa linha. A função sem limite (6.134) diz quantos militares tem (`conta`, "6 militares") e arruma os lugares em quantas
+ * colunas couberem (`emColunas`, de 148 px no mínimo), descendo para a linha de baixo dentro do cartão, sem rolar para o lado.
  */
-export function FuncaoDoCartao({ nome, cnh, children }: { nome: string; cnh?: string | null; children: ReactNode }) {
+export function FuncaoDoCartao({ nome, cnh, conta, emColunas = false, children }: { nome: string; cnh?: string | null; conta?: string; emColunas?: boolean; children: ReactNode }) {
   return (
     <div data-funcao-do-cartao className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 @max-[21.25rem]:grid-cols-[minmax(0,1fr)]">
       <p data-cabecalho-funcao className="min-w-0 break-words">
         <span className="block text-apoio font-medium">{nome}</span>
         {cnh && <span className="block text-apoio text-apagado">CNH {cnh}</span>}
+        {conta && <span data-conta className="mt-0.5 inline-flex rounded-full border border-linha bg-superficie px-1.5 text-apoio font-normal text-apagado">{conta}</span>}
       </p>
-      <div data-lugares className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+      <div data-lugares className={cn('grid gap-1.5', emColunas ? 'grid-cols-[repeat(auto-fill,minmax(9.25rem,1fr))]' : 'grid-cols-[minmax(0,1fr)]')}>
         {children}
       </div>
     </div>
