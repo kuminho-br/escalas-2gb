@@ -60,7 +60,6 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.120 | Cabeçalho da Grade no tablet (retorno da DESENVOLVIMENTO na 6.111, 5/12): a 768 px, numa unidade com unidades abaixo, o cabeçalho da Grade transborda 82 px para o lado; ele passa a caber na largura, quebrando em duas linhas se preciso. Já acontecia antes da 6.111. E no Escolher militar o choque com um serviço sem escala sai "(, 1ª SB)", com a escala vazia (vem da 6.106, visto na 6.112): a frase passa a sair sem a escala. E a 768 px as migalhas do alto passam por cima do menu da conta (visto na 6.121) | plano `2026-12-05-fase6-120-grade-no-tablet.md`, só site, sem migração; a medida é a página não rolar para o lado em 390, 768, 1024 e 1440 px; as migalhas encolhem e o menu da conta fica inteiro; na fila depois da 6.117 |
 | 6.130 | Notas do militar e a ficha do Pecúlio no estilo da Minha ficha (item 48, escolhas 1B, 2A e 3B aprovadas com a DESIGN em 6/12): a nota sobre o militar, com prazo, lembra pessoas e unidades, e o lembrete vira Missão ("Cumprida" por pessoa; encerrar a nota cancela as missões); uma lista só para o Pecúlio e as Escalas; o militar não vê; a ficha ganha sumário lateral, "Editar" por seção, cadeado e os pedidos decididos no campo; a ficha das Escalas no mesmo estilo e sem trocar de módulo | plano `2026-12-06-fase6-130-notas-e-ficha-do-peculio.md`, migração 0085; depois da 6.127; mockup `docs/telas/refatoracao/ficha-do-peculio/index.html`, quase gabarito; na fila |
 | 6.131 | Primeiro acesso (pool da VALIDAÇÃO, item 149; decisão do usuário de 6/12 trazida pela SAC): ao gerar a senha provisória, o "Copiar" leva a mensagem pronta para o WhatsApp (link do sistema, e-mail de entrada, senha, validade e instruções), mostrada na janela antes de copiar; o código do primeiro acesso por e-mail passa a valer 24 horas (era 15 minutos; o Brevo chega ao e-mail institucional com 1 a 2 horas de atraso), de uso único, com as tentativas e os limites de hoje; e sai a rota antiga `PATCH /eu/telefone`, que grava sem aprovação (retorno da 6.116, decisão do usuário de 6/12) | plano `2026-12-06-fase6-131-primeiro-acesso.md`, sem migração; na fila |
-| 6.133 | A madrugada no Efetivo por dia e os sem função de ontem (itens 139, forma B, e 153, defeito, do pool da VALIDAÇÃO, 07/12): quem continua de madrugada o serviço de ontem fica numa linha fina e bem apagada; a vaga de ontem não aparece como vaga de hoje; os sem função de ontem saem de "Alocados sem função" do dia seguinte (choque entre 139 e 153 resolvido pela recomendação da VALIDAÇÃO, a confirmar com o usuário) | plano `2026-12-07-fase6-133-madrugada-no-efetivo.md`, sem migração; mockup `docs/telas/refatoracao/guarnicao/index.html` |
 | 6.134 | A guarnição sem limite e a vaga opcional (itens 138 e 154, 06 e 07/12): "sem limite" em cada função (máximo em branco); "+ Acrescentar" na Escala do mês; completa pelo mínimo; no Efetivo por dia, a vaga opcional tracejada e o "solte aqui"; a planilha aceita `sem limite` no MÁXIMO | plano `2026-12-07-fase6-134-guarnicao-sem-limite.md`, sem migração; mockup `docs/telas/refatoracao/guarnicao/index.html` |
 | 6.135 | O Pecúlio Geral novo e "Patente" (itens 23, proposta A, e 35, opção B): "Possui / Não possui" nos filtros de valor, o desenho novo da busca, e "Patente" no lugar de "Posto" na tela (a planilha de importação fica com POSTO/GRAD, a confirmar) | plano `2026-12-07-fase6-135-peculio-geral-e-patente.md`, sem migração; mockup `docs/telas/refatoracao/peculio-geral/index.html` |
 | 6.136 | O detalhe do próximo serviço e o encaixe ao arrastar (itens 150, forma B, e 155): o painel abaixo das placas da tela inicial; o quique, o anel verde e o tremor na Confecção de escalas; a chave "Som e vibração" nas Preferências, desligada de início | plano `2026-12-07-fase6-136-proximo-servico-e-encaixe.md`, sem migração; mockups `proximo-servico` e `inicio-v4` |
@@ -69,16 +68,15 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 
 **A fila** (07/12/2026; cada entrega só começa quando o usuário mandar):
 
-1. **6.127**, **6.129**, **6.128** e **6.124**: em produção (#490, #494, #499 e #501), já no histórico.
-2. **6.133** A madrugada no Efetivo por dia e o defeito dos sem função (pesa no piloto): com a DESENVOLVIMENTO desde 7/12.
-3. **6.134** A guarnição sem limite e a vaga opcional (pesa no piloto).
-4. **6.137** Ajustes rápidos: a enquete por antiguidade e o Laboratório.
-5. **6.130** Notas do militar e a ficha do Pecúlio, agora com o item 144 (motorista e CNH pelas Escalas e pelo Pecúlio).
-6. **6.135** O Pecúlio Geral novo e "Patente" (abre a ficha da 6.130).
-7. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar.
-8. **6.131** Primeiro acesso: a mensagem para o WhatsApp e o código de 24 horas.
-9. **6.117**, **6.120** e **6.119**.
-10. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
+1. **6.127**, **6.129**, **6.128**, **6.124** e **6.133**: em produção (#490, #494, #499, #501 e #503), já no histórico.
+2. **6.134** A guarnição sem limite e a vaga opcional (pesa no piloto): com a DESENVOLVIMENTO desde 7/12.
+3. **6.137** Ajustes rápidos: a enquete por antiguidade e o Laboratório.
+4. **6.130** Notas do militar e a ficha do Pecúlio, agora com o item 144 (motorista e CNH pelas Escalas e pelo Pecúlio).
+5. **6.135** O Pecúlio Geral novo e "Patente" (abre a ficha da 6.130).
+6. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar.
+7. **6.131** Primeiro acesso: a mensagem para o WhatsApp e o código de 24 horas.
+8. **6.117**, **6.120** e **6.119**.
+9. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
 
 Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDAÇÃO (138, 139, 153, 154, 23, 144, 35, 150, 155, 151 e 31) viraram as entregas 6.133 a 6.137 e entraram depois da 6.124, pelo peso no piloto de dezembro. O item 30 (barra de saldo do Adm) e os itens 147, 148 e 152 ainda não foram decididos.
 
