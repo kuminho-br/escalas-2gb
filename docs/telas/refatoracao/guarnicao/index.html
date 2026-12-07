@@ -16,8 +16,8 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>A guarnição sem limite e a madrugada</h1>
   <p>Duas mudanças no jeito de compor a guarnição. A primeira é uma guarnição em que o escalante põe quantos militares precisar, como a equipe do expediente. A segunda é o jeito de mostrar, no Efetivo por dia, quem continua de madrugada o serviço que começou ontem.</p>
-  <p class="menor">Prancha 1, de 06/12/2026, itens 138 e 139 do pool da VALIDAÇÃO. A réplica parte do código de hoje: a composição da guarnição (Composicao.tsx), o cartão da Escala do mês (CardDaGuarnicao.tsx) e a linha do tempo do Efetivo por dia (LinhaDoTempoDaGuarnicao.tsx, com o "vem do dia N" da 6.106). Nomes e matrículas são fictícios; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#sem-limite">138. Sem limite</a><a href="#regras">As regras da guarnição sem limite</a><a href="#madrugada">139. A faixa das 00h às 08h</a><a href="#comparar">As formas, lado a lado</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
+  <p class="menor">Prancha 2, de 06/12/2026, itens 138 e 139 do pool da VALIDAÇÃO, aprovada por você no mesmo dia: no 138, "sem limite" em cada função e a vaga a mais no fim; no 139, a B (apagados), ainda mais apagada. A réplica parte do código de hoje: a composição da guarnição (Composicao.tsx), o cartão da Escala do mês (CardDaGuarnicao.tsx) e a linha do tempo do Efetivo por dia (LinhaDoTempoDaGuarnicao.tsx, com o "vem do dia N" da 6.106). Nomes e matrículas são fictícios; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#sem-limite">138. Sem limite</a><a href="#regras">As regras da guarnição sem limite</a><a href="#madrugada">139. A faixa das 00h às 08h</a><a href="#comparar">As formas, lado a lado</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que você decidiu</a></nav>
 </header>
 
 <section class="bloco largo" id="sem-limite">
@@ -27,7 +27,7 @@
     <p class="nota">Experimente: marque e desmarque "Sem limite" no cadastro e toque em "+ Acrescentar" na Escala do mês. O exemplo é o Expediente Administrativo, de onde veio o pedido.</p>
   </div>
   <div class="mf-escolhas" data-escolhas="138"></div>
-  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <p class="mf-legenda"><i></i>aprovada por você</p>
   <div class="gu gu-quadros">
     <figure><div class="gu-pilha" data-q138="pc" style="display:grid;gap:16px"></div><figcaption>Computador.</figcaption></figure>
     <figure class="cel"><div class="gu-pilha" data-q138="cel" style="display:grid;gap:16px"></div><figcaption>Celular, 390 px.</figcaption></figure>
@@ -64,7 +64,7 @@
     <p class="nota" data-texto-mad></p>
   </div>
   <div class="mf-escolhas" data-escolhas="139"></div>
-  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <p class="mf-legenda"><i></i>aprovada por você</p>
   <div class="gu gu-quadros">
     <figure><div data-q139="pc"></div><figcaption>Computador.</figcaption></figure>
     <figure class="cel"><div data-q139="cel"></div><figcaption>Celular, 390 px. A linha do tempo rola para o lado, como hoje.</figcaption></figure>
@@ -106,11 +106,14 @@
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>O que preciso de você</h2>
+  <h2>O que você decidiu (06/12/2026)</h2>
   <ul>
-    <li><b>138:</b> "sem limite" em cada função ou na guarnição inteira; na Escala do mês, a vaga a mais no fim ou o botão na função.</li>
-    <li><b>138:</b> se as regras da tabela (completa, ocultar, meta, contagem) estão certas.</li>
-    <li><b>139:</b> a forma para a faixa das 00h às 08h: A, B, C ou D.</li>
+    <li><b>138, aprovadas as recomendações:</b> "sem limite" em cada função (o máximo fica em branco); na Escala do mês, uma vaga a mais no fim, "+ Acrescentar", que não conta como vaga vazia; a função diz quantos militares tem; no Efetivo por dia, a linha fina para soltar mais um. Valem as regras da tabela (completa pelo mínimo, ocultar, meta, contagem).</li>
+    <li><b>138, os militares da mesma função se ajeitam dentro do cartão:</b> as placas se arrumam em quantas colunas couberem e descem para a linha de baixo, no computador e no celular, sem sair do cartão nem criar rolagem para o lado.</li>
+    <li><b>139, a B, por padronização:</b> a faixa das 00h às 08h continua, e quem vem do dia anterior fica numa linha fina, só com a patente e o nome, sem matrícula, sem "até 08h" e sem "vem do dia N". A vaga que ficou ontem não aparece como vaga de hoje.</li>
+    <li><b>139, ainda mais apagados:</b> o nome em cinza claro (#A7B0BC) e sem negrito, a patente mais clara ainda, a hachura quase sumindo, e o rótulo "do dia 6, até 08h" no mesmo cinza. A régua do serviço de hoje e as placas de hoje ficam como estão.</li>
+    <li><b>139, aprovados:</b> a guarnição que entra às 00h no próprio dia (o PE-Seguro do exemplo) aparece como qualquer serviço do dia, e o pontilhado marca o começo do serviço de hoje, às 08h.</li>
+    <li><b>Sem escolha:</b> as formas A, C e D e a opção "Na guarnição inteira" ficam na prancha só para comparar.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>

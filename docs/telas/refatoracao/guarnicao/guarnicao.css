@@ -87,10 +87,12 @@
 .gu-tl .gu-placa .nota{font-weight:500;color:var(--tinta)}
 .gu-tl .vg{display:flex;align-items:center;gap:6px;height:100%;padding:0 8px;border:1px dashed #B88A2E;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font-size:12px}
 /* B: quem vem de ontem, apagado */
-.gu-tl .ontem{display:flex;align-items:center;height:100%;padding:0 8px;border-radius:var(--raio);font:600 12px/1.2 var(--cond);color:var(--apagado);
-  background:repeating-linear-gradient(135deg,rgba(91,102,117,.09) 0 6px,transparent 6px 12px);border:1px solid transparent}
-.gu-tl .ontem small{font:400 11px/1 var(--texto);margin-right:4px}
-.gu-tl .ontem.vazio{background:repeating-linear-gradient(135deg,rgba(91,102,117,.06) 0 6px,transparent 6px 12px)}
+/* B, aprovada (06/12): quem vem de ontem, bem apagado: o nome em cinza claro, sem negrito, e a hachura quase sumindo */
+.gu-tl .ontem{display:flex;align-items:center;height:100%;padding:0 8px;border-radius:var(--raio);font:500 12px/1.2 var(--cond);color:#A7B0BC;
+  background:repeating-linear-gradient(135deg,rgba(91,102,117,.035) 0 6px,transparent 6px 12px)}
+.gu-tl .ontem small{font:400 11px/1 var(--texto);margin-right:4px;color:#B9C0CA}
+.gu-tl .ontem.vazio{background:repeating-linear-gradient(135deg,rgba(91,102,117,.025) 0 6px,transparent 6px 12px)}
+.gu-regua .h span.ontem-rot{color:#A7B0BC}
 .gu-faixa-ontem{position:absolute;top:-17px;left:2px;font-size:11px;color:var(--apagado);white-space:nowrap}
 .gu-sep{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--encaixe);pointer-events:none}
 /* C: a dobra */

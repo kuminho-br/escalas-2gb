@@ -4,8 +4,9 @@
 // A réplica parte do código de hoje: Composicao.tsx, CardDaGuarnicao.tsx, LinhaDoTempoDaGuarnicao.tsx (6.106: "vem do dia N"). Nomes e matrículas são fictícios.
 (function () {
   'use strict';
-  var REC = { cad: 'funcao', esc: 'vaga', mad: 'C' };
-  var E = { cad: 'funcao', esc: 'vaga', semLimite: true, aux: 5, mad: 'C', zero: false, chave: false, aberta: {} , nova: -1 };
+  // aprovada em 06/12/2026: 138, "sem limite" em cada função e a vaga a mais no fim; 139, a B (apagados), mais apagada
+  var REC = { cad: 'funcao', esc: 'vaga', mad: 'B' };
+  var E = { cad: 'funcao', esc: 'vaga', semLimite: true, aux: 5, mad: 'B', zero: true, chave: false, aberta: {} , nova: -1 };
   var COR = { exp: '#8A94A1', pronto: '#2F8F5B', pe: '#2BA6C4', jes: '#6E56A8' };
   var AUX = [['Cb', 'BARRETO', '104211-3'], ['Sd', 'MACEDO', '105377-0'], ['Sd', 'TEIXEIRA', '105902-6'], ['Cb', 'CAMPOS', '103118-4'], ['Sd', 'QUIRINO', '106045-2'],
     ['Sd', 'SOUZA', '106233-1'], ['Cb', 'LIMA', '103876-9'], ['Sd', 'DUARTE', '106510-7'], ['3º Sgt', 'PEIXOTO', '102764-5'], ['Sd', 'SANTANA', '106688-0']];
@@ -72,7 +73,7 @@
     if (hs.indexOf(8) < 0 && j.w0 < 8) hs.push(8);
     hs.sort(function (a, b) { return a - b; });
     return '<div class="gu-regua"><span></span><div class="h">' + hs.map(function (h) { return '<span style="left:' + ((h - j.w0) / n * 100) + '%">' + hh(h) + '</span>'; }).join('') + '</div></div>' +
-      (rotOntem ? '<div class="gu-regua"><span></span><div class="h"><span style="left:0;color:var(--tinta)">do dia 6, até 08h</span><span style="left:' + ((8 - j.w0) / n * 100) + '%;transform:none;padding-left:6px;color:var(--tinta)">o serviço de hoje</span></div></div>' : '');
+      (rotOntem ? '<div class="gu-regua"><span></span><div class="h"><span class="ontem-rot" style="left:0">do dia 6, até 08h</span><span style="left:' + ((8 - j.w0) / n * 100) + '%;transform:none;padding-left:6px;color:var(--tinta)">o serviço de hoje</span></div></div>' : '');
   }
   function tl(j, trechos) {
     var n = j.w1 - j.w0;
@@ -128,10 +129,10 @@
     seq++;
     document.querySelector('[data-escolhas="138"]').innerHTML = grupo('cad', 'Onde marcar "sem limite"', [['funcao', 'Em cada função'], ['guarnicao', 'Na guarnição inteira']]) +
       grupo('esc', 'Na Escala do mês', [['vaga', 'Uma vaga a mais no fim'], ['botao', 'Um botão na função']]) +
-      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec="138">A minha recomendação</button><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
+      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec="138">A versão aprovada</button><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
     document.querySelector('[data-escolhas="139"]').innerHTML = grupo('mad', 'A faixa das 00h às 08h', [['hoje', 'Como está hoje'], ['A', 'A · Só o dia'], ['B', 'B · Apagados'], ['C', 'C · A dobra'], ['D', 'D · Só o dia, com a chave']]) +
       '<div class="mf-grupo" role="radiogroup" aria-label="Exemplo"><span class="rot">Exemplo</span><button type="button" role="radio" aria-checked="' + !E.zero + '" data-zero="0">Ninguém começa às 00h hoje</button><button type="button" role="radio" aria-checked="' + E.zero + '" data-zero="1">O PE-Seguro começa às 00h hoje</button></div>' +
-      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec="139">A minha recomendação</button></div>';
+      '<div class="mf-atalhos"><button type="button" class="botao secundario pequeno" data-rec="139">A versão aprovada</button></div>';
     document.querySelector('[data-texto-mad]').textContent = TXT[E.mad];
     ['pc', 'cel'].forEach(function (f) {
       document.querySelector('[data-q138="' + f + '"]').innerHTML = cadastro() + escalaDoMes() + efetivo138();
