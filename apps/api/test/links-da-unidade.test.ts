@@ -53,6 +53,8 @@ beforeAll(async () => {
   await pessoa('NOGB', 'GB');
   await pessoa('NARAIZ', 'RAIZ');
   await pessoa('SEMLOTACAO', null);
+  await pessoa('EXLOTADO', 'SB');
+  await api.banco.query("update rastreio set ate = '2021-12-31' where militar_id = $1", [gente.EXLOTADO!.militarId]);
   await pessoa('GESTORSB', 'SB', { papel: 'gestor', unidade: 'SB' });
   await pessoa('GESTORDOGB', 'GB', { papel: 'gestor', unidade: 'GB' });
   await pessoa('EXAUTOR', 'SB', { papel: 'gestor', unidade: 'SB' });
@@ -259,5 +261,30 @@ describe('quem cadastra (o alcance de cadastro)', () => {
     // cada item leva o que a escolha mostra
     const gb = (await unidades('GESTORDOGB')).find((u) => u.sigla === '2º GB')!;
     expect(gb).toMatchObject({ unidadeId: ids.GB, nome: expect.any(String) });
+  });
+});
+
+describe('a conta sem lotação hoje (Review Focus 4)', () => {
+  it('não vê nenhum link da unidade e continua vendo os pessoais', async () => {
+    await novo('GESTORSB', 'SB', galeria('Da SB'));
+    await novo('GESTORDOGB', 'GB', galeria('Do GB'));
+    await novo('RAIZADM', 'RAIZ', galeria('Da raiz'));
+    for (const quem of ['SEMLOTACAO', 'EXLOTADO']) {
+      expect(await ver(quem), quem).toEqual([]);
+      const criou = await gente[quem]!.pedir('POST', '/api/eu/links', galeria('Meu portal', 'https://meu.exemplo.test/'));
+      expect(criou.status, quem).toBe(201);
+      const meus = (await (await gente[quem]!.pedir('GET', '/api/eu/links')).json()) as { nome: string }[];
+      expect(meus.map((l) => l.nome), quem).toEqual(['Meu portal']);
+      expect(await ver(quem), quem).toEqual([]);
+      // e não tem onde cadastrar
+      expect(await unidades(quem), quem).toEqual([]);
+    }
+  });
+
+  it('o link pessoal de quem está lotado continua só dele, e a lista da unidade não o mistura', async () => {
+    await novo('GESTORSB', 'SB', galeria('Da SB'));
+    expect((await gente.NASB!.pedir('POST', '/api/eu/links', galeria('Pessoal da NASB', 'https://pessoal.exemplo.test/'))).status).toBe(201);
+    expect(await nomes('NASB')).toEqual(['Da SB']);
+    expect((await (await gente.NASUB!.pedir('GET', '/api/eu/links')).json()) as unknown[]).toEqual([]);
   });
 });
