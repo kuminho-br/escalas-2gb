@@ -65,7 +65,7 @@
     - a seção que a pessoa não pode mudar mostra um cadeado com "Quem muda: …";
     - os pedidos de mudança são decididos no próprio campo: Aprovar, Recusar (motivo de até 300 caracteres), Analisar, Assumir e Largar. Quem não pode decidir vê "Quem cuida do Pecúlio decide.";
     - a ficha das Escalas ganha o mesmo estilo;
-    - as Habilitações continuam sendo das Escalas.
+    - **as Habilitações (motorista e CNH) são decididas tanto pelas Escalas como pelo Pecúlio** (item 144, decisão do usuário de 06/12): nos dois caminhos, o pedido do militar (6.116) e a edição direta da ficha (6.93.1). Hoje, na edição direta, o Pecúlio sozinho não muda motorista e CNH; passa a mudar. Isso substitui o que a prancha dizia (Habilitações só das Escalas).
 11. **Mudança de comportamento:** a ficha aberta por Escalas › Militares não troca de módulo. Hoje o `ItemMilitar` (`routes/_app/militares.tsx`) leva o militar externo a `/peculio/militar/$id`, e isso deixa de acontecer. O alto da ficha mostra o módulo ("Pecúlio" ou "Escalas") e o "Voltar" para a lista de origem.
 12. **A ficha aberta pela Grade** fica como está, em janela flutuante.
 
@@ -145,7 +145,7 @@
   - `a seção sem poder mostra o cadeado com "Quem muda: …"`;
   - `o pedido do militar aparece no próprio campo, com Aprovar, Recusar, Analisar, Assumir e Largar`;
   - `quem não decide vê "Quem cuida do Pecúlio decide."`;
-  - `Habilitações só para quem cuida das Escalas`.
+  - `Habilitações: quem cuida das Escalas e quem cuida do Pecúlio editam e decidem o pedido` (item 144), com o teste da API na edição direta (`apps/api/src/cadastros/edicao-da-ficha.ts`) e na decisão do pedido.
 - [ ] **Step 2:** Rode. Esperado: FALHA.
 - [ ] **Step 3: Implemente,** pela prancha. Reaproveite os componentes da Minha ficha (6.127) e as rotas de decisão do pedido (6.116 e 6.127).
 - [ ] **Step 4:** Rode e rode `pnpm --filter web test`. Esperado: PASSA.
