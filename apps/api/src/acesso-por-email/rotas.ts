@@ -11,8 +11,8 @@ import { EmailEmUso, garantirUsuario, MSG_EMAIL_EM_USO } from '../usuarios/rotas
 import { mensagemDoCodigo, resumir, sortearCodigo } from './codigo.ts';
 import { aposResponder, type EnviarEmail } from './enviar-email.ts';
 
-/** O código vale 15 minutos. */
-export const VALIDADE_DO_CODIGO_MS = 15 * 60_000;
+/** O código vale 24 horas (6.131, decisão do usuário de 06/12): o Brevo chega ao e-mail institucional com 1 a 2 horas de atraso. Continua de uso único, com as 5 tentativas e os limites de pedidos. */
+export const VALIDADE_DO_CODIGO_MS = 24 * 60 * 60_000;
 const LIMITE_DO_ENDERECO_POR_HORA = 3;
 const LIMITE_DO_ENDERECO_POR_DIA = 6;
 const LIMITE_DA_ORIGEM_POR_HORA = 10;

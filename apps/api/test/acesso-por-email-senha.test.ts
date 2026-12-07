@@ -115,19 +115,19 @@ describe('criar a senha com o código', () => {
     expect((await entrar(email, SENHA_NOVA)).status).toBe(200);
   });
 
-  it('vale até 15 minutos; aos 15 min e 1 s está vencido', async () => {
+  it('Review Focus 1 (6.131): o código pedido há 23 horas ainda entra; o de 25 horas não entra', async () => {
     const { email } = await militar('ativo');
     relogio = new Date('2026-12-03T12:00:00Z');
     const codigo = await pedirEObter(email);
-    relogio = new Date('2026-12-03T12:15:01Z');
+    relogio = new Date('2026-12-04T13:00:00Z');
     const r = await criarSenha(email, codigo);
     expect(r.status).toBe(400);
     expect(await r.json()).toMatchObject({ erro: MSG_CODIGO_INVALIDO });
     const outro = await (async () => {
-      relogio = new Date('2026-12-03T14:00:00Z');
+      relogio = new Date('2026-12-04T14:00:00Z');
       return pedirEObter(email);
     })();
-    relogio = new Date('2026-12-03T14:14:59Z');
+    relogio = new Date('2026-12-05T13:00:00Z');
     expect((await criarSenha(email, outro)).status).toBe(200);
     relogio = new Date();
   });

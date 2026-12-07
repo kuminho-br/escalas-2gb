@@ -161,13 +161,13 @@ describe('pedir o código', () => {
     expect(vivos[0]!.codigo_resumo).toBe(resumir(/\d{6}/.exec(para(email)[1]!.texto)![0], SEGREDO));
   });
 
-  it('o código vale 15 minutos a partir do pedido', async () => {
+  it('o código vale 24 horas a partir do pedido (6.131)', async () => {
     const { id, email } = await militarCom('ativo');
     relogio = new Date('2026-12-02T15:00:00Z');
     await pedirCodigo(api, email, novaOrigem());
     await esperar(() => para(email).length === 1);
     const ate = (await api.banco.query<{ vale_ate: Date }>('select vale_ate from codigo_de_acesso where militar_id = $1', [id])).rows[0]!.vale_ate;
-    expect(new Date(ate).toISOString()).toBe('2026-12-02T15:15:00.000Z');
+    expect(new Date(ate).toISOString()).toBe('2026-12-03T15:00:00.000Z');
   });
 });
 
