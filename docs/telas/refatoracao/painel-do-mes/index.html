@@ -15,72 +15,58 @@
 <header class="abre">
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Painel do mês das escalas</h1>
-  <p>Uma tela nova no módulo de escalas, que responde a uma pergunta de relance: em que dias de serviço há muito trabalho lançado e em que dias há pouco. A primeira peça é o gráfico de horas por dia, uma coluna por dia de serviço (das 08h às 08h), com uma fatia por serviço na cor do cadastro.</p>
-  <p class="menor">Prancha 1, de 07/12/2026, da ideia "Painel do mês" (CONCEPÇÃO, docs/ideias/painel-do-mes.md). O mockup funciona de verdade sobre um dezembro inventado do 2º GB: ligue e desligue serviços e estados, troque o mês, ligue as unidades subordinadas e toque num dia. As quatro escolhas no alto são as propostas em aberto da CONCEPÇÃO (a média, o detalhe e o eixo) e a minha para o celular; a marca vinho é a recomendada. Nenhuma cor de serviço foi redesenhada.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho</a><a href="#feel">O que responde ao toque</a><a href="#propostas">As propostas em aberto</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que falta você decidir</a></nav>
+  <p>Uma tela nova no módulo de escalas, que responde a uma pergunta de relance: em que dias de serviço há muito trabalho lançado e em que dias há pouco. A primeira peça é o gráfico por dia de serviço (das 08h às 08h), em três modos: por serviço, por guarnição e por cota.</p>
+  <p class="menor">Prancha 2, de 07/12/2026. A prancha 1 (ideia "Painel do mês", CONCEPÇÃO, docs/ideias/painel-do-mes.md) foi aprovada por você em 07/12 com a linha da média, o detalhe num painel ao lado, o fim de semana e os feriados marcados e, no celular, as barras deitadas; as escolhas continuam no alto, já na forma aprovada. O que a prancha 2 acrescenta, a seu pedido: os modos Guarnições e Cotas, com uma paleta própria cada um; o seletor Cotas | Horas no modo Cotas; o lugar no menu, no grupo de Voluntariado e Cotas; e mais resposta ao toque. O mockup funciona de verdade sobre um dezembro inventado do 2º GB. Nenhuma cor de serviço foi redesenhada.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#modos">Os três modos</a><a href="#paletas">As três paletas</a><a href="#feel">O que responde ao toque</a><a href="#muda">O que muda</a><a href="#decidido">O que você decidiu</a><a href="#decidir">O que falta decidir</a></nav>
 </header>
 
 <section class="bloco largo" id="tela">
   <div class="regra">
     <h2>A tela</h2>
-    <p>Dezembro de 2026 no 2º GB. A frase do alto já traz a resposta: o total do mês, a média por dia, o dia mais cheio e o mais vazio; os dois dias são links que marcam a coluna. Passe o mouse numa coluna para ver as horas por serviço; clique para abrir o detalhe do dia. Na linha de cima do cartão, os serviços ligam e desligam como a legenda da Grade, e "Escala" filtra pelo estado. "Unidades subordinadas" soma o que as unidades de baixo lançaram.</p>
-    <p class="nota">Computador em 1440 px, reduzido para caber aqui. No celular (390 px), o gráfico vira o que a escolha "Celular" disser. O Expediente e o Sobreaviso (os serviços que não usam escala nem guarnição) vêm desligados; ligue o Expediente para ver por que: ele é maior que todo o resto.</p>
+    <p>Dezembro de 2026 no 2º GB. A frase do alto já traz a resposta e muda com o modo. Troque o modo no cartão (Serviços, Guarnições, Cotas); passe o mouse num item da legenda para acendê-lo o mês inteiro; clique para ligar e desligar; passe o mouse numa coluna para ver a dica; clique para abrir o detalhe do dia. "Escala" filtra pelo estado em qualquer modo. "Unidades subordinadas" soma o que as unidades de baixo lançaram. As setas do mês fazem o gráfico entrar pelo lado.</p>
+    <p class="nota">Computador em 1440 px, reduzido para caber aqui; celular em 390 px. No modo Serviços, ligue o Expediente para ver por que ele vem desligado: é maior que todo o resto.</p>
   </div>
   <div class="mf-escolhas" data-escolhas></div>
-  <p class="mf-legenda"><i></i>a que eu recomendo</p>
+  <p class="mf-legenda"><i></i>aprovada por você em 07/12</p>
   <div class="pm pm-quadros">
-    <figure><div class="pm-escala" data-escala><div class="pm-moldura pm-pc" data-tela="pc"></div></div><figcaption>Computador, 1440 px. O menu ganha o item "Painel do mês", logo abaixo da Grade geral.</figcaption></figure>
+    <figure><div class="pm-escala" data-escala><div class="pm-moldura pm-pc" data-tela="pc"></div></div><figcaption>Computador, 1440 px. No menu, "Painel do mês" abre o segundo grupo, antes de Voluntariado e Cotas.</figcaption></figure>
     <div class="pm-lado-a-lado">
-      <figure><div class="pm-moldura pm-cel" data-tela="cel"></div><figcaption>Celular, 390 px. Toque num dia: o detalhe sobe numa folha.</figcaption></figure>
-      <div class="regra" id="desenho">
-        <h2>O desenho</h2>
+      <figure><div class="pm-moldura pm-cel" data-tela="cel"></div><figcaption>Celular, 390 px. O modo ocupa uma linha inteira; os itens da legenda rolam de lado. Toque num dia: o detalhe sobe numa folha.</figcaption></figure>
+      <div class="regra" id="modos">
+        <h2>Os três modos</h2>
         <ul class="mf-lista">
-          <li><b>A frase do mês, antes do gráfico.</b> O painel existe para uma pergunta; a resposta vem em palavras, no alto, com os números em letra estreita: "Dezembro tem 5.324 h lançadas, 172 h por dia em média. O dia mais cheio é sáb 12; o mais vazio, qui 24." Os dois dias são botões que marcam a coluna. Quem só quer a resposta nem precisa ler o gráfico.</li>
-          <li><b>O gráfico ocupa a tela.</b> Trinta e uma colunas, uma por dia de serviço, com as fatias empilhadas na cor de cada serviço. O eixo das horas à esquerda, em passos redondos. Sábado e domingo ganham o chão cinza e o número em vinho, e o feriado o ponto vinho, exatamente como no cabeçalho da Grade. O dia mais cheio e o mais vazio mostram as horas em cima da coluna; os outros, só ao passar o mouse.</li>
-          <li><b>A linha da média</b> atravessa o gráfico, tracejada, com o rótulo à direita. Ela separa os dias acima e abaixo sem que ninguém leia números, e desliza quando os filtros mudam.</li>
-          <li><b>Os serviços são a legenda,</b> na linha de cima do cartão, como na Grade: o quadradinho na cor do cadastro, o nome e as horas do mês. Desligado, o quadradinho fica só com o contorno e as horas riscadas. O Expediente e o Sobreaviso ficam depois de um traço fino, por não usarem escala; o estado da escala não vale para eles.</li>
-          <li><b>"Escala" filtra pelo estado,</b> num grupo de filtro de quatro: Rascunho, Prévia, Publicada e Retificada. Desligar um estado tira do gráfico as escalas que estão nele; o serviço delas fica esmaecido na legenda, ainda ligado, para voltar quando o estado voltar.</li>
-          <li><b>O detalhe do dia</b> abre ao lado, com o mesmo cálculo do Resumo do dia da Grade: as horas grandes, quantos militares distintos, a diferença para a média, e cada serviço com horas, militares e uma faixa de proporção. Setas para o dia anterior e o próximo, e dois atalhos: "Ver na Grade" (abre a Grade com o dia marcado) e "Efetivo do dia".</li>
-          <li><b>No celular</b>, as barras deitam: uma linha por dia, o dia à esquerda, as horas à direita, e a tela rola para baixo como qualquer lista. A linha da média vira um traço vertical. Os serviços rolam de lado na linha de cima; os estados cabem numa linha. O detalhe sobe numa folha.</li>
-          <li><b>O mês acompanha a Grade</b>, com o mesmo campo de mês. As escolhas de serviços e estados ficam lembradas no aparelho, por pessoa, e trocar de mês não as zera.</li>
+          <li><b>Trocar de modo não muda a tela.</b> Mesmas colunas, mesma frase, mesmo detalhe do dia, mesmo filtro de estado. O que troca é o que a fatia representa e a legenda. Ao trocar, as colunas crescem de novo do chão, já divididas do jeito novo.</li>
+          <li><b>Serviços.</b> A fatia é o serviço, na cor do cadastro. O seletor de serviços é a legenda; Expediente e Sobreaviso vêm desligados, depois de um traço.</li>
+          <li><b>Guarnições.</b> A fatia é o modelo de guarnição: ABT, APH, ACO, ABS, o posto do PE Seguro, a equipe do Bioma. Quem está no turno sem vaga aparece em <b>"Sem função"</b>, listrado, por último. Expediente e Sobreaviso ficam de fora, porque não usam guarnição; a legenda avisa. As horas do Pronto, do Saldo e do JES se dividem pelas guarnições que esses militares ocupam.</li>
+          <li><b>Cotas.</b> A fatia é cada cota do mês (JES, PE Seguro, Bioma: os serviços PJES e diária). O seletor <b>Cotas | Horas</b> escolhe a medida da coluna: cotas usadas no dia (uma vaga preenchida, uma cota) ou as horas delas. A linha de referência vira o <b>ritmo</b>: a quantidade do mês dividida pelos dias, para ver se a cota está sendo gasta rápido ou devagar. Os dias com meta da cota ganham um tracinho escuro na coluna, na altura da meta. A frase diz quanto do mês já foi: "usou 87 das 100 cotas ligadas (87%): JES 41 de 48…". O detalhe do dia ganha o atalho "Cotas do mês".</li>
+          <li><b>A frase do mês</b> muda com o modo: no de Guarnições, qual recebeu mais e quanto ficou sem função; no de Cotas, o usado contra o total.</li>
         </ul>
       </div>
     </div>
   </div>
 </section>
 
+<section class="bloco" id="paletas">
+  <div class="regra">
+    <h2>As três paletas</h2>
+    <p>A dos serviços é o cadastro e não muda. As outras duas são próprias, fixas no código, e não são identidade de nada: a cor de uma guarnição é dada pela posição dela na meta padrão (e depois por nome), e a de uma cota pela prioridade. Mudou a ordem, mudou a cor. Por isso não viram cadastro. As duas paletas fogem dos verdes, roxos e azuis dos serviços, para o olho não confundir um modo com o outro.</p>
+  </div>
+  <div class="prancha"><div class="sup pm-paletas" data-paletas></div></div>
+</section>
+
 <section class="bloco" id="feel">
   <div class="regra">
     <h2>O que responde ao toque</h2>
-    <p>Pouco, e sempre em resposta ao que a pessoa fez. Tudo dura menos de meio segundo e some para quem pede menos movimento no aparelho. Sem som.</p>
+    <p>Sempre em resposta ao que a pessoa fez, em menos de meio segundo, e nada disso aparece para quem pede menos movimento no aparelho. Sem som e sem número que rola.</p>
     <ul class="mf-lista">
-      <li><b>A entrada.</b> Uma vez só, quando a tela abre, as colunas crescem do chão, da esquerda para a direita, em meio segundo. É o único movimento que ninguém pediu.</li>
-      <li><b>Ligar e desligar um serviço.</b> As fatias dele encolhem até sumir e as de cima descem para o lugar; a linha da média e o eixo deslizam junto. O quadradinho da legenda encolhe no clique.</li>
-      <li><b>Passar o mouse.</b> A coluna acende um pouco, as horas aparecem em cima e a dica escura mostra o dia e as horas por serviço.</li>
-      <li><b>Marcar um dia.</b> Um anel escuro abraça a coluna com um quique curto, e o painel do detalhe entra da direita; dentro dele, as faixas de proporção crescem. No celular, a folha sobe.</li>
-      <li><b>Os dias da frase.</b> Clicar em "sáb 12" marca a coluna; o nome fica em vinho enquanto ela está marcada.</li>
+      <li><b>A entrada e a troca de modo.</b> As colunas crescem do chão, da esquerda para a direita. Acontece uma vez ao abrir e de novo a cada troca de modo, porque as fatias passam a ser outra coisa.</li>
+      <li><b>Ligar e desligar um item.</b> As fatias dele deslizam até sumir e as de cima descem para o lugar; a linha da média (ou do ritmo) desliza junto e <b>pulsa uma vez</b> ao parar na altura nova. O quadradinho da legenda encolhe no clique.</li>
+      <li><b>Acender um item.</b> Passar o mouse num item da legenda deixa só as fatias dele acesas o mês inteiro; as outras esmaecem. Serve para seguir o ABT dia a dia sem desligar nada.</li>
+      <li><b>Trocar de mês.</b> O gráfico entra deslizando pelo lado da seta que a pessoa apertou.</li>
+      <li><b>Passar o mouse numa coluna.</b> A coluna acende, as horas aparecem em cima e a dica escura mostra o dia e os itens.</li>
+      <li><b>Marcar um dia.</b> Um anel escuro abraça a coluna com um quique curto e o painel entra da direita; as faixas de proporção crescem dentro dele. No celular, a folha sobe.</li>
+      <li><b>O dia mais cheio e o mais vazio</b> têm um marcador fixo em cima da coluna ("mais cheio", "mais vazio"), além das horas; os dois também são os links da frase.</li>
     </ul>
-    <p class="nota">Fica de fora, por decisão sua na Tela inicial v4: números que rolam. Os números mudam de uma vez.</p>
-  </div>
-</section>
-
-<section class="bloco" id="propostas">
-  <div class="regra">
-    <h2>As propostas em aberto</h2>
-    <p>Três são da CONCEPÇÃO, para você confirmar; a quarta é minha, sobre o celular. Troque no alto da página para comparar.</p>
-  </div>
-  <div class="prancha">
-    <div class="sup rolagem" style="padding:0">
-      <table class="tabela">
-        <thead><tr><th scope="col">Proposta</th><th scope="col" class="quebra">Com</th><th scope="col" class="quebra">Sem</th><th scope="col" class="quebra">O que pesa</th></tr></thead>
-        <tbody>
-          <tr><td>Linha da média</td><td class="quebra">Uma linha tracejada na altura da média de horas por dia do mês, com o rótulo "média 172 h" à direita, numa calha própria, para não cobrir o último dia.</td><td class="quebra">Só as colunas e o eixo. A média fica só na frase do alto.</td><td class="quebra">A linha é o que faz o olho separar "acima" de "abaixo" sem ler número nenhum. Custa uma linha no gráfico.</td></tr>
-          <tr><td>Detalhe do dia</td><td class="quebra">Tocar na coluna abre um painel ao lado (no celular, uma folha), com as horas por serviço, os militares distintos e os atalhos para a Grade e o Efetivo do dia.</td><td class="quebra">Só a dica flutuante do mouse, que no celular aparece ao tocar e some ao tocar fora.</td><td class="quebra">O painel é o mesmo cálculo do Resumo do dia e dá o caminho para agir. A dica é mais leve, mas não anda com as setas nem leva a lugar nenhum.</td></tr>
-          <tr><td>Fim de semana e feriados</td><td class="quebra">Sábado e domingo com o chão cinza e o número em vinho; o feriado com o ponto vinho e o nome na dica, como na Grade.</td><td class="quebra">Eixo liso: todos os dias iguais.</td><td class="quebra">É no fim de semana que a leitura muda (o PE Seguro e o JES entram). Marcar custa nada e repete a convenção que a Grade já ensinou.</td></tr>
-          <tr><td>Celular (minha)</td><td class="quebra"><b>Barras deitadas:</b> uma linha por dia, a tela rola para baixo. Comparar comprimentos é fácil e nenhum dia fica escondido.</td><td class="quebra"><b>O gráfico rola de lado:</b> as mesmas colunas do computador, numa faixa de 1200 px que rola; a coluna marcada vem para a vista.</td><td class="quebra">Deitado é a forma honesta de 31 itens num celular. Rolar de lado guarda a forma do computador, mas esconde dois terços do mês e exige a rolagem com o dedo.</td></tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </section>
 
@@ -88,36 +74,30 @@
   <div class="regra">
     <h2>O que muda</h2>
     <ul class="mf-lista">
-      <li><span class="pm-selo">Tela nova</span> <b>"Painel do mês"</b> no menu do módulo de escalas, logo abaixo da Grade geral, para quem lê a Grade (pelo nível de acesso ou pela competência Escalas). O mês acompanha o da Grade.</li>
-      <li><span class="pm-selo">Tela nova</span> <b>O gráfico de horas por dia</b>, com o seletor de serviços (Expediente e os "Não usa escala nem guarnição" desligados por padrão), o filtro de estado da escala (todos os que a pessoa pode ver ligados por padrão) e "Unidades subordinadas", como na Grade.</li>
-      <li><span class="pm-selo">Tela nova</span> <b>As preferências lembradas no aparelho</b>, por pessoa: serviços e estados. Trocar de mês não zera.</li>
-      <li><b>Fica igual:</b> as cores dos serviços (cadastro); a regra do que conta (a do Resumo do dia: o removido não conta, a permuta conta para quem faz, o afastado com serviço conta nas horas, as horas vêm do turno); o dia de serviço das 08h às 08h, com o turno que passa da meia-noite no dia em que começa.</li>
-      <li><b>Para o plano:</b> nenhuma tabela nova nem migração. O gráfico em SVG ou em caixas próprias, sem biblioteca (31 colunas empilhadas são simples). A consulta do mês devolve, por dia e por serviço, as horas e os militares distintos.</li>
-      <li><b>Próximas peças</b>, já levantadas com você e fora desta prancha: horas por militar no mês, vagas lançadas contra as pedidas, cotas usadas contra as disponíveis, afastados por dia sobre o gráfico, permutas do mês e o mês anterior atrás das barras.</li>
+      <li><span class="pm-selo">Tela nova</span> <b>"Painel do mês"</b> no menu do módulo de escalas, no segundo grupo, antes de Voluntariado e Cotas, para quem lê a Grade (pelo nível de acesso ou pela competência Escalas). O mês acompanha o da Grade.</li>
+      <li><span class="pm-selo">Tela nova</span> <b>O gráfico por dia, em três modos</b> (Serviços, Guarnições, Cotas), com o filtro de estado da escala (todos os que a pessoa pode ver ligados por padrão) e "Unidades subordinadas", como na Grade. No modo Serviços, Expediente e os "Não usa escala nem guarnição" desligados por padrão. No modo Cotas, o seletor Cotas | Horas, começando em cotas.</li>
+      <li><span class="pm-selo">Tela nova</span> <b>As preferências lembradas no aparelho</b>, por pessoa: o modo, a medida do modo Cotas, os itens ligados em cada modo e os estados. Trocar de mês não zera.</li>
+      <li><b>Fica igual:</b> as cores dos serviços (cadastro); a regra do que conta (a do Resumo do dia: o removido não conta, a permuta conta para quem faz, o afastado com serviço conta nas horas, as horas vêm do turno); uma vaga preenchida consome uma cota (RN-33); o dia de serviço das 08h às 08h.</li>
+      <li><b>Para o plano:</b> nenhuma tabela nova nem migração. A consulta do mês devolve, por dia, as horas e os militares distintos por serviço, por modelo de guarnição (com "sem função") e por cota, com a quantidade e os dias com meta de cada cota. O gráfico em caixas próprias ou SVG, sem biblioteca. As duas paletas próprias ficam numa constante do site.</li>
+      <li><b>Próximas peças</b>, fora desta prancha: o modo Metas (toda meta é guarnição, mas nem toda guarnição está na meta), horas por militar no mês, vagas lançadas contra as pedidas, afastados por dia sobre o gráfico, permutas do mês e o mês anterior atrás das barras.</li>
     </ul>
   </div>
 </section>
 
-<section class="bloco" id="recomendo">
-  <div class="regra">
-    <h2>Minha recomendação</h2>
-    <ul class="mf-lista">
-      <li><b>Com a linha da média.</b> É a peça que faz o gráfico responder sozinho; sem ela, a pessoa compara colunas de olho.</li>
-      <li><b>O detalhe num painel ao lado.</b> Repete o Resumo do dia, que você já aprovou, e dá o caminho para agir ("Ver na Grade"). A dica flutuante fica também, para o mouse.</li>
-      <li><b>Fim de semana e feriados marcados,</b> na convenção da Grade.</li>
-      <li><b>No celular, as barras deitadas.</b> Trinta e um dias numa lista que rola para baixo, com o mesmo detalhe numa folha.</li>
-    </ul>
-  </div>
+<section class="fecho" id="decidido">
+  <h2>O que você decidiu (07/12/2026)</h2>
+  <ul>
+    <li><b>Prancha 1:</b> com a linha da média; o detalhe do dia num painel ao lado (no celular, uma folha); fim de semana e feriados marcados no eixo; no celular, as barras deitadas.</li>
+    <li><b>Prancha 2:</b> os modos Serviços, Guarnições e Cotas, com uma paleta própria para guarnições e outra para cotas (três paletas); no modo Cotas, um seletor entre horas e cotas; a tela no segundo grupo do menu, com Voluntariado e Cotas; mais resposta ao toque. O modo Metas fica para depois.</li>
+  </ul>
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>O que falta você decidir</h2>
+  <h2>O que falta decidir</h2>
   <ul>
-    <li>A linha da média: com ou sem.</li>
-    <li>O detalhe do dia: painel ao lado ou só a dica flutuante.</li>
-    <li>O eixo dos dias: fim de semana e feriados marcados, ou liso.</li>
-    <li>O celular: barras deitadas ou o gráfico que rola de lado.</li>
-    <li>E o que mais quiser mudar na frase do mês, no lugar do item no menu e no que responde ao toque.</li>
+    <li>A posição dentro do grupo do menu: desenhei "Painel do mês" primeiro, antes de Voluntariado e Cotas, por ser a leitura geral das outras duas.</li>
+    <li>A medida inicial do modo Cotas: desenhei começando em cotas, a unidade da tela de Cotas; a escolha fica lembrada no aparelho.</li>
+    <li>O resto da prancha 2: as paletas, a frase de cada modo e o que responde ao toque.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>

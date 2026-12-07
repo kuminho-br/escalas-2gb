@@ -220,3 +220,54 @@
 @media (min-width:900px){.pm-lado-a-lado{grid-template-columns:auto minmax(0,1fr)}}
 .pm-selo{display:inline-block;padding:1px 8px;border-radius:4px;background:#FCF1D6;color:#8A5A00;font:600 12px/18px var(--texto);white-space:nowrap}
 .pm-prop{display:inline-block;padding:1px 8px;border-radius:4px;background:var(--pg);border:1px solid var(--pg-linha);color:var(--pg-apagado);font:600 12px/18px var(--texto);white-space:nowrap}
+
+/* ---------- prancha 2: os três modos, as paletas e o que responde ao toque ---------- */
+.pm-lado hr{margin:6px 14px;border:0;border-top:1px solid rgba(255,255,255,.18)}
+.pm-modos{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px;border-bottom:1px solid var(--linha)}
+.pm-modos .pm-grupo{margin-left:auto}
+.pm-seg.pm-modo button{height:34px;padding:0 14px;font-size:var(--t15);text-transform:none;letter-spacing:0}
+.pm-seg.pm-unidade button{text-transform:none;letter-spacing:0}
+.pm-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 16px;border-bottom:1px solid var(--linha)}
+.pm-legenda .pm-servs{flex:1 1 420px}
+.pm-aviso{font-size:var(--t13);color:var(--apagado)}
+.pm-serv[data-item="sem"][aria-pressed="false"] i{background:var(--c);opacity:.35;box-shadow:none}
+.pm-fatia,.pm-linha .trilho i{transition:height .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),opacity .2s,filter .15s}
+.pm-fatia.apagada,.pm-linha .trilho i.apagada{opacity:.18}
+/* o marcador do dia mais cheio e do mais vazio, acima das horas */
+.pm-topo-h em{display:none;font:600 10px/12px var(--texto);font-style:normal;letter-spacing:.01em;text-transform:lowercase}
+.pm-col.pico .pm-topo-h em,.pm-col.vale .pm-topo-h em{display:block}
+.pm-col.pico .pm-topo-h em::before{content:"mais cheio"}
+.pm-col.vale .pm-topo-h em::before{content:"mais vazio"}
+.pm-col.pico .pm-topo-h,.pm-col.vale .pm-topo-h{display:grid;justify-items:center;gap:1px;width:max-content}
+/* o rótulo tem um fundo branco leve, para ler mesmo entre colunas mais altas */
+.pm-topo-h{padding:1px 4px;border-radius:3px;background:rgba(255,255,255,.88)}
+/* o rótulo fica por cima do chão cinza da coluna seguinte */
+.pm-col.pico,.pm-col.vale,.pm-col.on,.pm-col:hover,.pm-col:focus-visible{z-index:1}
+.pm-topo-h em{white-space:nowrap}
+/* a meta do dia da cota: um tracinho escuro na altura da meta */
+.pm-meta{position:absolute;left:-2px;right:-2px;bottom:0;border-top:2px solid var(--tinta);pointer-events:none;transition:bottom .45s cubic-bezier(.2,.8,.2,1)}
+.pm-meta::after{content:"";position:absolute;right:-3px;top:-4px;width:6px;height:6px;border-radius:50%;background:var(--tinta)}
+.pm-pe .mt{width:14px;border-top:2px solid var(--tinta)}
+/* a linha da média pulsa uma vez quando muda de altura */
+.pm-media.pulsa{animation:pm-pulsa .6s ease-out}
+@keyframes pm-pulsa{0%{filter:drop-shadow(0 0 0 rgba(28,36,48,0))}35%{filter:drop-shadow(0 0 6px rgba(28,36,48,.55))}100%{filter:drop-shadow(0 0 0 rgba(28,36,48,0))}}
+/* trocar de mês: o gráfico entra pelo lado da seta */
+.pm-desliza-esq{animation:pm-desliza-esq .4s cubic-bezier(.2,.8,.2,1)}
+.pm-desliza-dir{animation:pm-desliza-dir .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes pm-desliza-esq{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pm-desliza-dir{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+.pm-cel .pm-modos{padding:8px 10px}
+.pm-cel .pm-modos .pm-grupo{margin-left:0}
+.pm-cel .pm-seg.pm-modo{flex:1 1 100%}
+.pm-cel .pm-seg.pm-modo button{flex:1;justify-content:center;font-size:var(--t13)}
+.pm-cel .pm-seg.pm-unidade{flex:0 0 auto}
+.pm-cel .pm-seg.pm-unidade button{flex:none;height:30px;padding:0 10px;font-size:11px}
+.pm-cel .pm-legenda{padding:8px 10px}
+.pm-cel .pm-aviso{flex:1 1 100%}
+/* as paletas, na página */
+.pm-paletas{display:grid;gap:14px}
+.pm-paleta{display:grid;gap:6px}
+.pm-paleta b{font:600 var(--t15)/20px var(--cond)}
+.pm-paleta > div{display:flex;flex-wrap:wrap;gap:6px 14px}
+.pm-paleta span{display:inline-flex;align-items:center;gap:6px;font-size:var(--t13)}
+.pm-paleta i{width:22px;height:16px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
