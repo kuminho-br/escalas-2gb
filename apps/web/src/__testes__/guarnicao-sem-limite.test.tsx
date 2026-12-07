@@ -80,15 +80,17 @@ describe('o cadastro: a caixa "Sem limite" em cada função', () => {
     expect(screen.getByLabelText('Mínimo de Auxiliar')).toHaveTextContent('4');
   });
 
-  // achado da foto (1440 e 390 px): com a caixa "Sem limite" a linha da função ficava mais larga que o cartão (rolagem para o lado); ela passa a quebrar
-  it('a linha da função quebra em vez de passar do cartão, com o Remover na ponta', async () => {
+  // achado da foto (1440 e 390 px): com a caixa "Sem limite" ao lado do máximo, a linha da função ficava mais larga que o cartão (rolagem para o lado). A caixa desce para baixo do mínimo e do máximo,
+  // e a linha segue como era: uma grade no computador (o teste "a linha da composição é uma grade que não quebra no computador" continua valendo)
+  it('a caixa "Sem limite" fica embaixo do mínimo e do máximo, na mesma célula, e a linha segue numa grade', async () => {
     apiDoCadastro();
     abrir('/configuracoes/modelos-de-guarnicao/g1');
     const linha = (await screen.findByRole('button', { name: 'Remover Auxiliar' })).parentElement!;
-    expect(linha).toHaveClass('flex', 'flex-wrap');
-    expect(linha).not.toHaveClass('grid');
-    expect(screen.getByRole('button', { name: 'Remover Auxiliar' })).toHaveClass('ml-auto');
-    expect(screen.getByLabelText('Sem limite para Auxiliar').closest('span')).toHaveClass('flex-wrap');
+    expect(linha.className).toContain('sm:grid-cols-[');
+    expect(linha).not.toHaveClass('flex-wrap');
+    const celula = screen.getByLabelText('Sem limite para Auxiliar').closest('label')!.parentElement!;
+    expect(celula).toHaveClass('flex-col');
+    expect(within(celula).getByLabelText('Mínimo de Auxiliar')).toBeInTheDocument();
   });
 
   it('a lista de modelos diz "3 militares ou mais" para a guarnição com função sem limite', async () => {
