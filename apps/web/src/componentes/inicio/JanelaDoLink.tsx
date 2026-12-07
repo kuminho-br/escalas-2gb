@@ -134,7 +134,7 @@ export function JanelaDoLink({ aoFechar, aoAdicionar, unidade }: { aoFechar: () 
 
   const png = conferido && 'arquivo' in conferido ? conferido : null;
   const erroDaImagem = campos.imagem ?? (conferido && 'recusa' in conferido ? conferido.recusa : undefined);
-  const doServidor = editando && modo === 'imagem' && editando.icone.tipo === 'imagem' && !arquivo ? `/api/links-da-unidade/${editando.id}/imagem` : null;
+  const doServidor = editando && modo === 'imagem' && editando.icone.tipo === 'imagem' && !arquivo ? `/api/links-da-unidade/${editando.id}/imagem${editando.versaoDaImagem ? `?v=${editando.versaoDaImagem}` : ''}` : null;
   const previa: IconeDoLinkUtil = modo === 'galeria' ? { tipo: 'galeria', galeria } : modo === 'iniciais' ? { tipo: 'iniciais', iniciais: nome.trim() ? iniciaisDoNome(nome) : '?', cor } : { tipo: 'imagem' };
 
   return (

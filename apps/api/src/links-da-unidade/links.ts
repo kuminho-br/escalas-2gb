@@ -4,7 +4,7 @@ import { alcanceDeCadastro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { paraLink, type Linha } from '../rotas/links-uteis.ts';
 
-export type LinhaDaUnidade = Linha & { unidade_id: string; sigla: string };
+export type LinhaDaUnidade = Linha & { unidade_id: string; sigla: string; versao: string | null };
 
 /** O alcance de cadastro da conta nas duas listas paralelas que o SQL recebe: as unidades e, para cada uma, se vale também para as de baixo. */
 export async function alcanceEmListas(c: Consulta, usuarioId: string, hoje: string): Promise<{ unidades: string[]; abaixo: boolean[] }> {
@@ -24,9 +24,10 @@ export async function podeAlterarEm(c: Consulta, usuarioId: string, hoje: string
   return rows[0]?.ok ?? false;
 }
 
-const COLUNAS = 'l.id, l.nome, l.endereco, l.icone, l.galeria, l.iniciais, l.cor, l.unidade_id, u.sigla';
+/** As colunas de um link com a unidade dele; `versao`: um resumo curto do PNG (nulo nos outros ícones), que muda quando a imagem é trocada. */
+export const COLUNAS_DO_LINK = 'l.id, l.nome, l.endereco, l.icone, l.galeria, l.iniciais, l.cor, l.unidade_id, u.sigla, left(md5(l.imagem), 12) as versao';
 
-const paraLinkDaUnidade = (l: LinhaDaUnidade, podeAlterar: boolean): LinkDaUnidade => ({ ...paraLink(l), unidadeId: l.unidade_id, unidadeSigla: l.sigla, podeAlterar });
+const paraLinkDaUnidade = (l: LinhaDaUnidade, podeAlterar: boolean): LinkDaUnidade => ({ ...paraLink(l), unidadeId: l.unidade_id, unidadeSigla: l.sigla, podeAlterar, ...(l.versao ? { versaoDaImagem: l.versao } : {}) });
 
 /** A unidade em que a conta está lotada hoje: o caminho dela, de onde se sobe (sem lotação hoje, nenhuma). */
 const CAMINHO_DA_LOTACAO = `(select lu.caminho from rastreio r join usuario x on x.militar_id = r.militar_id join unidade lu on lu.id = r.unidade_id
@@ -39,7 +40,7 @@ const CAMINHO_DA_LOTACAO = `(select lu.caminho from rastreio r join usuario x on
 export async function linksVisiveis(c: Consulta, usuarioId: string, hoje: string): Promise<LinkDaUnidade[]> {
   const { unidades, abaixo } = await alcanceEmListas(c, usuarioId, hoje);
   const { rows } = await c.query<LinhaDaUnidade & { pode_alterar: boolean }>(
-    `select ${COLUNAS}, ${NO_ALCANCE('u', '$3', '$4')} as pode_alterar
+    `select ${COLUNAS_DO_LINK}, ${NO_ALCANCE('u', '$3', '$4')} as pode_alterar
        from link_da_unidade l join unidade u on u.id = l.unidade_id
       where u.caminho @> ${CAMINHO_DA_LOTACAO}
       order by nlevel(u.caminho), l.ordem, l.criado_em, l.id`,
@@ -50,7 +51,7 @@ export async function linksVisiveis(c: Consulta, usuarioId: string, hoje: string
 
 /** Um link pelo id, esteja a conta vendo-o ou não (para editar e retirar vale o alcance, e não a lotação); null se não existe. */
 export async function umLink(c: Consulta, id: string): Promise<LinhaDaUnidade | null> {
-  const { rows } = await c.query<LinhaDaUnidade>(`select ${COLUNAS} from link_da_unidade l join unidade u on u.id = l.unidade_id where l.id = $1`, [id]);
+  const { rows } = await c.query<LinhaDaUnidade>(`select ${COLUNAS_DO_LINK} from link_da_unidade l join unidade u on u.id = l.unidade_id where l.id = $1`, [id]);
   return rows[0] ?? null;
 }
 

@@ -42,16 +42,26 @@ export function LinksUteis({ chegada }: { chegada?: string }) {
 /** Os links da unidade: a sigla de origem em cada um e, para quem cadastra, "+ Link da unidade" e a edição dos que alcança. */
 function PainelDaUnidade({ links, unidades }: { links: LinkDaUnidade[]; unidades: UnidadeParaLink[] }) {
   const queryClient = useQueryClient();
+  // o link cadastrado numa unidade de baixo, que a conta não vê (a faixa mostra a lotação e as de cima), não aparece na lista: a frase diz onde ele aparece
+  const [aviso, setAviso] = useState<string | null>(null);
+  const aoCadastrar = (l: LinkUtil) => {
+    const novo = l as LinkDaUnidade;
+    const lista = queryClient.getQueryData(consultaLinksDaUnidade.queryKey);
+    setAviso(Array.isArray(lista) && lista.some((x) => x.id === novo.id) ? null : `Link cadastrado na ${novo.unidadeSigla}. Ele aparece para quem está lotado nela ou abaixo dela.`);
+  };
   return (
     <PainelDeLinks
       titulo="Links da unidade"
       apoio="Da sua unidade e das de cima"
       links={links}
-      vazio={unidades.length > 0 ? 'Nenhum link da unidade ainda.' : undefined}
+      vazio={unidades.length > 0 ? 'Nenhum link da sua unidade ou das de cima ainda.' : undefined}
+      aviso={aviso}
       tirar={(l) => tirarLinkDaUnidade(queryClient, l.id)}
-      imagemDe={(l) => `/api/links-da-unidade/${l.id}/imagem`}
+      imagemDe={(l) => `/api/links-da-unidade/${l.id}/imagem${l.versaoDaImagem ? `?v=${l.versaoDaImagem}` : ''}`}
       adicionar={unidades.length > 0 ? { rotulo: '+ Link da unidade', nome: 'Adicionar link da unidade', noCabecalho: true } : undefined}
-      janela={({ aoFechar, aoConcluir, link }) => <JanelaDoLink aoFechar={aoFechar} aoAdicionar={(l) => aoConcluir(l.id)} unidade={{ unidades, link: link as LinkDaUnidade | undefined }} />}
+      janela={({ aoFechar, aoConcluir, link }) => (
+        <JanelaDoLink aoFechar={aoFechar} aoAdicionar={(l) => { aoCadastrar(l); aoConcluir(l.id); }} unidade={{ unidades, link: link as LinkDaUnidade | undefined }} />
+      )}
     />
   );
 }
@@ -72,15 +82,17 @@ function PainelDosMeus({ links }: { links: LinkUtil[] }) {
 }
 
 /** O link de uma das duas listas: os da unidade levam a sigla de origem e dizem se a conta os altera; os pessoais são sempre da conta. */
-type ItemDoPainel = LinkUtil & { unidadeSigla?: string; podeAlterar?: boolean };
+type ItemDoPainel = LinkUtil & { unidadeSigla?: string; podeAlterar?: boolean; versaoDaImagem?: string };
 const alteravel = (l: ItemDoPainel) => l.podeAlterar !== false;
 
-function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, tirar: tirarNoServidor, imagemDe, adicionar, janela }: {
+function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, aviso, tirar: tirarNoServidor, imagemDe, adicionar, janela }: {
   titulo: string;
   apoio: string;
   links: ItemDoPainel[];
   /** O que se diz quando não há link nenhum (sem ele, a lista fica só com o "Adicionar"). */
   vazio?: string;
+  /** Uma frase de informação sob a lista (o que acabou de acontecer e a pessoa não vê na lista). */
+  aviso?: string | null;
   tirar: (link: ItemDoPainel) => Promise<void>;
   /** O endereço da imagem do ícone, para os links de PNG que não são da conta (os da unidade). */
   imagemDe?: (link: ItemDoPainel) => string;
@@ -149,7 +161,7 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, tirar: tira
         <p className="truncate text-apoio text-apagado max-md:hidden">{apoio}</p>
         <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
         <div className="ml-auto flex items-center gap-2">
-          {sobra && (
+          {sobra && !semLinks && (
             <>
               <Seta rotulo="Links anteriores" Icone={ChevronLeft} aoClicar={() => andar(-1)} />
               <Seta rotulo="Mais links" Icone={ChevronRight} aoClicar={() => andar(1)} />
@@ -227,6 +239,7 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, tirar: tira
         </ul>
       )}
       {erro && <p role="alert" className="px-1 pb-1 text-apoio text-alerta">{erro}</p>}
+      {aviso && <p role="status" className="px-1 pb-1 text-apoio text-apagado">{aviso}</p>}
       {aberta && janela({ aoFechar: () => setAberta(null), aoConcluir: setNovoLink, link: aberta.link })}
     </section>
   );

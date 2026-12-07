@@ -8,11 +8,10 @@ import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
-import { lerCorpo } from '../erros.ts';
-import { doFormulario, doJson, type Novo } from '../rotas/links-uteis.ts';
-import { imagemVisivel, linksVisiveis, paraLinkDaUnidade, podeAlterarEm, umLink, unidadesDoAlcance, type LinhaDaUnidade } from './links.ts';
+import { lerCorpo, recusaDoEsquema } from '../erros.ts';
+import { CamposDoEnvio, doFormulario, doJson, type Novo } from '../rotas/links-uteis.ts';
+import { COLUNAS_DO_LINK, imagemVisivel, linksVisiveis, paraLinkDaUnidade, podeAlterarEm, umLink, unidadesDoAlcance, type LinhaDaUnidade } from './links.ts';
 
-const COLUNAS = 'l.id, l.nome, l.endereco, l.icone, l.galeria, l.iniciais, l.cor, l.unidade_id, u.sigla';
 const SEM_UNIDADE = { erro: 'Informe a unidade.', campos: { unidadeId: 'Informe a unidade.' } };
 const ehFormulario = (c: Context) => (c.req.header('content-type') ?? '').startsWith('multipart/form-data');
 
@@ -57,7 +56,7 @@ export function rotasLinksDaUnidade(dep: { banco: Banco; auth: Auth; agora?: () 
           [unidadeId, usuarioId, ultima + 1, novo.nome, novo.endereco, novo.icone, novo.galeria, novo.iniciais, novo.cor, novo.imagem],
         )
       ).rows[0]!.id;
-      return (await tx.query<LinhaDaUnidade>(`select ${COLUNAS} from link_da_unidade l join unidade u on u.id = l.unidade_id where l.id = $1`, [id])).rows[0]!;
+      return (await tx.query<LinhaDaUnidade>(`select ${COLUNAS_DO_LINK} from link_da_unidade l join unidade u on u.id = l.unidade_id where l.id = $1`, [id])).rows[0]!;
     });
     return gravado ? c.json(paraLinkDaUnidade(gravado, true), 201) : c.json({ erro: msgLimiteDeLinksDaUnidade(unidade.sigla) }, 409);
   });
@@ -80,10 +79,18 @@ export function rotasLinksDaUnidade(dep: { banco: Banco; auth: Auth; agora?: () 
     let nome: string;
     let endereco: string;
     if (ehFormulario(c)) {
-      const novo = await doFormulario(c);
-      if (novo instanceof Response) return novo;
-      troca = novo;
-      ({ nome, endereco } = novo);
+      // o formulário traz o PNG novo; sem ele, só o nome e o endereço mudam e o ícone fica
+      const form = await c.req.parseBody().catch(() => null);
+      if (form && !(form.imagem instanceof File)) {
+        const campos = CamposDoEnvio.safeParse({ nome: typeof form.nome === 'string' ? form.nome : '', endereco: typeof form.endereco === 'string' ? form.endereco : '' });
+        if (!campos.success) return recusaDoEsquema(c, campos.error);
+        ({ nome, endereco } = campos.data);
+      } else {
+        const novo = await doFormulario(c);
+        if (novo instanceof Response) return novo;
+        troca = novo;
+        ({ nome, endereco } = novo);
+      }
     } else {
       const corpo = await lerCorpo(c, MudarLinkDaUnidade);
       if (!corpo.ok) return corpo.resposta;
@@ -92,15 +99,17 @@ export function rotasLinksDaUnidade(dep: { banco: Banco; auth: Auth; agora?: () 
       if (icone) troca = icone.tipo === 'galeria' ? { nome, endereco, icone: 'galeria', galeria: icone.galeria, iniciais: null, cor: null, imagem: null } : { nome, endereco, icone: 'iniciais', galeria: null, iniciais: iniciaisDoNome(nome), cor: icone.cor, imagem: null };
     }
     const usuarioId = c.get('usuarioId');
-    await comUsuario(dep.banco, usuarioId, async (tx) => {
-      const gravar = (extra: string, valores: unknown[]) => tx.query(`update link_da_unidade set nome = $2, endereco = $3${extra} where id = $1`, [atual.id, nome, endereco, ...valores]);
-      if (troca) await gravar(', icone = $4, galeria = $5, iniciais = $6, cor = $7, imagem = $8', [troca.icone, troca.galeria, troca.iniciais, troca.cor, troca.imagem]);
+    const gravou = await comUsuario(dep.banco, usuarioId, async (tx) => {
+      const gravar = (extra: string, valores: unknown[]) => tx.query(`update link_da_unidade set nome = $2, endereco = $3${extra} where id = $1 returning id`, [atual.id, nome, endereco, ...valores]);
+      if (troca) return gravar(', icone = $4, galeria = $5, iniciais = $6, cor = $7, imagem = $8', [troca.icone, troca.galeria, troca.iniciais, troca.cor, troca.imagem]);
       // o ícone fica; só as iniciais acompanham o nome (a cor é a mesma)
-      else if (atual.icone === 'iniciais') await gravar(', iniciais = $4', [iniciaisDoNome(nome)]);
-      else await gravar('', []);
+      if (atual.icone === 'iniciais') return gravar(', iniciais = $4', [iniciaisDoNome(nome)]);
+      return gravar('', []);
     });
-    const [link] = (await dep.banco.query<LinhaDaUnidade>(`select ${COLUNAS} from link_da_unidade l join unidade u on u.id = l.unidade_id where l.id = $1`, [atual.id])).rows;
-    return c.json(paraLinkDaUnidade(link!, true));
+    // a retirada que chegou entre a conferência e a gravação: o link já não existe
+    if (!gravou.rows.length) return c.json({ erro: MSG_LINK_NAO_ENCONTRADO }, 404);
+    const [link] = (await dep.banco.query<LinhaDaUnidade>(`select ${COLUNAS_DO_LINK} from link_da_unidade l join unidade u on u.id = l.unidade_id where l.id = $1`, [atual.id])).rows;
+    return link ? c.json(paraLinkDaUnidade(link, true)) : c.json({ erro: MSG_LINK_NAO_ENCONTRADO }, 404);
   });
 
   r.delete('/links-da-unidade/:id', async (c) => {

@@ -131,6 +131,51 @@ describe('cadastrar, editar e retirar', () => {
     expect(img.headers.get('cache-control')).toBe('private, no-cache');
   });
 
+  it('Final (revisão): PUT por formulário sem imagem muda só o nome e o endereço e mantém o ícone', async () => {
+    const a = await novo('GESTORSB', 'SB', galeria('Antes'));
+    const f = new FormData();
+    f.append('nome', 'Só o nome');
+    f.append('endereco', 'https://novo.exemplo.test/');
+    const r = await api.pedir('escalante', 'PUT', `/api/links-da-unidade/${a.id}`, f);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(await r.json()).toMatchObject({ id: a.id, nome: 'Só o nome', endereco: 'https://novo.exemplo.test/', icone: { tipo: 'galeria', galeria: 'portal' } });
+  });
+
+  it('Final (revisão): o ícone PNG leva uma versão que muda quando a imagem muda (o navegador não reaproveita a antiga)', async () => {
+    const mandar = (lado: number) => {
+      const f = new FormData();
+      f.append('nome', 'Com imagem');
+      f.append('endereco', 'https://imagem.exemplo.test/');
+      f.append('imagem', new File([png(lado) as BlobPart], 'icone.png', { type: 'image/png' }));
+      return f;
+    };
+    const f = mandar(64);
+    f.append('unidadeId', ids.SB!);
+    const criado = (await (await api.pedir('escalante', 'POST', '/api/links-da-unidade', f)).json()) as LinkDaUnidade;
+    expect(criado.versaoDaImagem).toMatch(/^[0-9a-f]{12}$/);
+    expect((await ver('NASB'))[0]!.versaoDaImagem).toBe(criado.versaoDaImagem);
+    const trocado = (await (await api.pedir('escalante', 'PUT', `/api/links-da-unidade/${criado.id}`, mandar(128))).json()) as LinkDaUnidade;
+    expect(trocado.versaoDaImagem).toMatch(/^[0-9a-f]{12}$/);
+    expect(trocado.versaoDaImagem).not.toBe(criado.versaoDaImagem);
+    // o link sem imagem não tem versão
+    const galeriaNova = await novo('GESTORSB', 'SB', galeria('Sem imagem'));
+    expect(galeriaNova.versaoDaImagem).toBeUndefined();
+  });
+
+  it('Final (revisão): editar um link que foi retirado no meio do pedido é 404, e não 500', async () => {
+    const a = await novo('GESTORSB', 'SB', galeria('Some no meio'));
+    // o gatilho tira o link e cancela a gravação: é o que sobra de uma retirada que chega entre a conferência e a gravação
+    await api.banco.exec(`create function tira_antes_de_gravar() returns trigger language plpgsql as $$ begin delete from link_da_unidade where id = old.id; return null; end $$;
+      create trigger tira_antes_de_gravar before update on link_da_unidade for each row execute function tira_antes_de_gravar();`);
+    try {
+      const r = await gente.GESTORSB!.pedir('PUT', `/api/links-da-unidade/${a.id}`, galeria('Novo nome'));
+      expect(r.status, await r.clone().text()).toBe(404);
+      expect(await erro(r)).toBe('Link não encontrado.');
+    } finally {
+      await api.banco.exec('drop trigger if exists tira_antes_de_gravar on link_da_unidade; drop function if exists tira_antes_de_gravar();');
+    }
+  });
+
   it('a conta de baixo vê, sem poder alterar', async () => {
     const a = await novo('GESTORSB', 'SB');
     for (const quem of ['NASB', 'NASUB']) {

@@ -77,7 +77,8 @@ export const MSG_UNIDADE_NAO_ENCONTRADA = 'Unidade não encontrada.';
 export const msgLimiteDeLinksDaUnidade = (sigla: string) => `A ${sigla} já tem ${LIMITE_DE_LINKS_DA_UNIDADE} links. Tire um para adicionar outro.`;
 
 /** O link da unidade, como o vê quem está nela ou abaixo: de que unidade veio (a sigla) e se a conta pode editá-lo e retirá-lo (só quem tem alcance sobre a unidade dele). */
-export type LinkDaUnidade = LinkUtil & { unidadeId: string; unidadeSigla: string; podeAlterar: boolean };
+/** `versaoDaImagem`: só nos links de PNG, um resumo da imagem que muda quando ela é trocada (a tela o põe no endereço da imagem, para o navegador não reaproveitar a antiga). */
+export type LinkDaUnidade = LinkUtil & { unidadeId: string; unidadeSigla: string; podeAlterar: boolean; versaoDaImagem?: string };
 
 /** Um link da unidade novo com ícone da galeria ou iniciais (JSON): os campos de `NovoLink` e a unidade. Com PNG, vai por multipart, com os campos `unidadeId`, `nome`, `endereco` e `imagem`. */
 export const NovoLinkDaUnidade = NovoLink.extend({ unidadeId: z.uuid('Identificador inválido.') });
