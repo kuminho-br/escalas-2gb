@@ -91,7 +91,11 @@ export type SemFuncaoNoEfetivo = {
   inicio: string;
   fim: string;
   /** só quem tem alocação com data no dia: o sem função de ontem é de ontem (6.133, item 153) */
-  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[] }[];
+  militares: {
+    alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[];
+    /** quem ficou com este serviço por uma permuta autorizada (6.138, item 152): o militar que o tinha antes, como na placa da guarnição; ausente sem permuta */
+    permutaDe?: { posto: string; nomeGuerra: string } | null;
+  }[];
 };
 
 /** Um serviço sem escala (6.106) no dia, num turno: quem a unidade lançou nele, com a seção de cada um (o rótulo da lotação, 6.92). */

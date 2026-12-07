@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { montarEfetivoDoDia } from '../src/efetivo/efetivo-do-dia.ts';
-import { inserir } from './banco-teste.ts';
+import { equipePadrao, inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // Cenário fictício (D7). Escala Ordinário: Pronto A (08–20) e B (20–08), Saldo C (16–20) e JES A (08–20). Escala PE Seguro: diária A (08–16).
@@ -685,5 +685,60 @@ describe('a madrugada: o que vem de ontem não gera vaga nem sem função de hoj
       { servico: { id: noturno, nome: 'Plantão Noturno', cor: '#778899' }, inicio: '00:00', fim: '06:00', vemDoDia: ontem, militares: [expect.objectContaining({ nomeGuerra: 'COTA-2' })] },
     ]);
     expect((await ler(hoje)).semFuncao).toEqual([]);
+  });
+});
+
+// 6.138 (item 152): quem entrou por permuta autorizada aparece em "Alocados sem função" com o original, como a placa da guarnição (6.125). Cenário fictício; cada teste usa dias próprios.
+describe('a permuta de quem está sem função (6.138)', () => {
+  const permutar = async (a: string, b: string) => {
+    const r = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: a, alocacaoB: b, motivo: 'Troca combinada entre os dois', comoGestor: 'autorizar' });
+    expect(r.status, await r.clone().text()).toBe(201);
+  };
+  const semFuncaoDe = async (data: string) => (await ler(data)).semFuncao.flatMap((g) => g.militares);
+  beforeAll(async () => {
+    const posto = (await api.banco.query<{ posto_grad_id: string }>('select posto_grad_id from militar where id = $1', [militares['AUX-DIA']])).rows[0]!.posto_grad_id;
+    const alfa = await equipePadrao(api.banco, 'Alfa');
+    for (const [i, nome] of ['PERM-A', 'PERM-B', 'PERM-C', 'SEM-PERM'].entries()) {
+      militares[nome] = await inserir(api.banco, 'militar', { matricula: `10084${i}-${i}`, posto_grad_id: posto, nome_guerra: nome });
+      // a permuta só vale entre militares lotados na seção, no Pronto, numa equipe do ciclo
+      await inserir(api.banco, 'rastreio', { militar_id: militares[nome], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2020-01-01' });
+    }
+  });
+
+  it('o militar sem função de uma permuta autorizada traz permutaDe com o original', async () => {
+    const a1 = await alocar('PERM-A', ordinario, pronto.id, pronto.a, dia(8), null, null);
+    const a2 = await alocar('PERM-B', ordinario, pronto.id, pronto.a, dia(9), null, null);
+    await permutar(a1, a2);
+    // o serviço do dia 8 era do PERM-A e passou ao PERM-B; o do dia 9, ao contrário
+    expect((await semFuncaoDe(dia(8))).find((m) => m.alocacaoId === a1)).toMatchObject({ nomeGuerra: 'PERM-B', permutaDe: { posto: 'SD-E', nomeGuerra: 'PERM-A' } });
+    expect((await semFuncaoDe(dia(9))).find((m) => m.alocacaoId === a2)).toMatchObject({ nomeGuerra: 'PERM-A', permutaDe: { posto: 'SD-E', nomeGuerra: 'PERM-B' } });
+  });
+
+  it('o militar sem função sem permuta não traz permutaDe', async () => {
+    const a1 = await alocar('PERM-A', ordinario, pronto.id, pronto.a, dia(10), null, null);
+    const a2 = await alocar('PERM-B', ordinario, pronto.id, pronto.a, dia(11), null, null);
+    await alocar('SEM-PERM', ordinario, pronto.id, pronto.a, dia(10), null, null);
+    await permutar(a1, a2);
+    const doDia = await semFuncaoDe(dia(10));
+    expect(doDia.map((m) => m.nomeGuerra).sort()).toEqual(['PERM-B', 'SEM-PERM']);
+    expect(doDia.find((m) => m.nomeGuerra === 'SEM-PERM')).not.toHaveProperty('permutaDe');
+    // a permuta pendente também não conta: antes de autorizada, nada muda
+    const p1 = await alocar('PERM-C', ordinario, pronto.id, pronto.a, dia(12), null, null);
+    const p2 = await alocar('SEM-PERM', ordinario, pronto.id, pronto.a, dia(13), null, null);
+    const pendente = await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA: p1, alocacaoB: p2, motivo: 'Troca combinada entre os dois' });
+    expect(pendente.status, await pendente.clone().text()).toBe(201);
+    expect((await semFuncaoDe(dia(12))).find((m) => m.alocacaoId === p1)).not.toHaveProperty('permutaDe');
+  });
+
+  it('a permuta de ontem não aparece na lista de hoje', async () => {
+    const ontem = await alocar('PERM-A', ordinario, pronto.id, pronto.a, dia(14), null, null);
+    const longe = await alocar('PERM-B', ordinario, pronto.id, pronto.a, dia(18), null, null);
+    await permutar(ontem, longe);
+    expect((await semFuncaoDe(dia(14))).find((m) => m.alocacaoId === ontem)).toHaveProperty('permutaDe');
+    // no dia seguinte a lista é só de quem tem alocação nele: nem o militar da permuta de ontem, nem o selo dele
+    await alocar('SEM-PERM', ordinario, pronto.id, pronto.a, dia(15), null, null);
+    const hoje = await semFuncaoDe(dia(15));
+    expect(hoje.map((m) => m.nomeGuerra)).toEqual(['SEM-PERM']);
+    expect(hoje[0]).not.toHaveProperty('permutaDe');
   });
 });

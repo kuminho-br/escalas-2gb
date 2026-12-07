@@ -16,6 +16,7 @@ const pegavelDe = (m: Militar, g: Pick<SemFuncaoNoEfetivo, 'escalaId' | 'inicio'
  * porque é ela que decide onde ele cabe. A faixa encolhe a cada militar que recebe função e some quando não há ninguém; se alguém foi pego de uma vaga e o turno dele não tem
  * ninguém sem função, o grupo aparece só com a área de soltar ("Solte aqui para tirar a função. Ele continua no turno.").
  * Só entra quem tem o turno no próprio dia (6.133, item 153): quem ficou sem função no turno de ontem que passa da meia-noite é de ontem, e a função se dá lá.
+ * Quem entrou por uma permuta autorizada leva na placa quem saiu, como a placa da guarnição (6.138, item 152); a permuta não muda a alocação nem a contagem.
  */
 export function AlocadosSemFuncao({ grupos, data }: { grupos: SemFuncaoNoEfetivo[]; /** o dia do efetivo */ data: string }) {
   const titulo = useId();
@@ -52,6 +53,8 @@ export function AlocadosSemFuncao({ grupos, data }: { grupos: SemFuncaoNoEfetivo
                     nome={m.nomeGuerra}
                     servico={{ nome: m.servico.nome, cor: m.servico.cor }}
                     extra={m.cnh.length > 0 ? <span className="font-medium">{`CNH ${m.cnh.join(', ')}`}</span> : undefined}
+                    // 6.138 (item 152): a permuta autorizada, com o desenho da 6.125 (o selo "Saiu", o nome de quem saiu riscado e a linha tracejada), como na placa da guarnição
+                    permuta={m.permutaDe ? { deixou: `${m.permutaDe.posto} ${m.permutaDe.nomeGuerra}` } : undefined}
                     className="w-full"
                   />
                 </PlacaPegavel>
