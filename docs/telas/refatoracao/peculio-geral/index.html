@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pecúlio Geral</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="peculio-geral.css">
+</head>
+<body>
+<div class="pagina" data-pg>
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Pecúlio Geral</h1>
+  <p>A busca de qualquer militar da corporação, a antiga "Pesquisar militares", com um desenho novo e o "não" nos filtros. As funções são as de hoje; o que muda é o desenho e, nos filtros, poder trazer quem não tem um valor, como "todos que não são da Alfa".</p>
+  <p class="menor">Prancha 2, de 07/12/2026, item 23 do pool da VALIDAÇÃO, com os seus ajustes: saem o bege e as iniciais; a pasta dos critérios fica só com as cores do site; a lotação volta a ser a placa de sempre ("1ª SB / 2º GB"); e "Atualizar em lote" sobe para o alto do painel dos selecionados. Aprovada por você em 07/12/2026, com a proposta A. A réplica parte do código de hoje (peculio_.pesquisar.tsx, CriteriosDePesquisa, EtiquetasDosCriterios, ListaDeMilitares, PainelDeSelecionados) e do mockup aprovado em 26/11 (versão 2, entrega 6.63). A busca funciona de verdade sobre 16 militares fictícios do 2º GB. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho novo</a><a href="#item23">Item 23: as três propostas</a><a href="#sutis">Os dois pontos sutis</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que você decidiu</a></nav>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>A tela</h2>
+    <p>A tela abre com uma busca feita: lotação no 2º GB e "Equipe: não Alfa". Veja que vêm também os que estão sem equipe. Troque a proposta do item 23 no alto, mexa nos filtros de "Outros filtros", busque, tire etiquetas, marque militares e veja o painel dos selecionados à direita.</p>
+    <p class="nota">Computador em 1440 px, reduzido para caber aqui. No celular (390 px), o painel dos selecionados vira uma barra embaixo, que abre a lista.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas></div>
+  <p class="mf-legenda"><i></i>aprovada por você</p>
+  <div class="pg pg-quadros">
+    <figure><div class="pg-escala" data-escala><div class="pg-moldura pg-pc" data-tela="pc"></div></div><figcaption>Computador, 1440 px.</figcaption></figure>
+    <div class="pg-lado-a-lado">
+      <figure><div class="pg-moldura pg-cel" data-tela="cel" style="position:relative"></div><figcaption>Celular, 390 px.</figcaption></figure>
+      <div class="regra" id="desenho">
+        <h2>O desenho novo</h2>
+        <ul class="mf-lista">
+          <li><b>A busca grande.</b> Um campo só, alto, com "Pesquisar por" dentro dele, em pílulas que ligam e desligam. "Buscar" ao lado, em vinho. No celular, as pílulas descem para uma linha própria.</li>
+          <li><b>Os critérios como pasta.</b> As três abas ("Pela árvore", "Arquivo de matrículas", "Outros filtros") viram abas de pasta, com o número de critérios em cada uma. As cores são as do site: a aba aberta e a folha em branco, as abas fechadas em cinza. O filtro em uso fica branco, com a borda escura; o filtro com "não" ganha a borda vermelha.</li>
+          <li><b>Cada militar é uma ficha.</b> A patente e o nome de guerra grandes; o nome completo, a matrícula, o quadro, a jornada e a situação numa linha; a equipe e a CNH em etiquetas. A lotação é a placa de sempre, "1ª SB / 2º GB", no canto de cima, à direita, igual à da lista de hoje e à das fichas.</li>
+          <li><b>O painel dos selecionados.</b> O número grande no alto, "Atualizar em lote" logo abaixo dele, e depois os grupos por unidade (ou por posto).</li>
+          <li><b>As etiquetas.</b> Uma por critério em uso, com o "não" numa marca vermelha. "Tirar todos" aparece quando há mais de uma.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="item23">
+  <div class="regra">
+    <h2>Item 23: as três propostas</h2>
+    <p>Valem para os filtros de valor de "Outros filtros": posto ou graduação, quadro, jornada, equipe, situação do militar, função e categoria de CNH. Os de sim ou não (voluntário PJES, motorista, afastado hoje, cadastro incompleto) já têm o "Não" e ficam como estão.</p>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Proposta</th><th scope="col" class="quebra">Como é</th><th scope="col" class="quebra">A etiqueta</th><th scope="col" class="quebra">O que ganha e o que perde</th></tr></thead>
+        <tbody>
+          <tr><td>A · Possui / Não possui</td><td class="quebra">Em cada filtro, um par "Possui | Não possui" ao lado do nome, marcado em "Possui". "Não possui" deixa a borda do filtro vermelha e escreve embaixo o que ele inclui.</td><td class="quebra">"Equipe: não Alfa"</td><td class="quebra">Mistura à vontade ("Pronto" e "não Alfa"). Um valor por filtro, como hoje; a CNH continua com várias categorias.</td></tr>
+          <tr><td>B · Uma chave que inverte</td><td class="quebra">Uma chave no alto de "Outros filtros": "Trazer quem NÃO atende a estes filtros". Ligada, vêm todos menos quem atende a todos os filtros.</td><td class="quebra">"não atende Equipe Alfa e Jornada Pronto", numa etiqueta só</td><td class="quebra">A mais simples. Não mistura: não dá para pedir "Pronto" e "não Alfa"; e, com dois filtros, fica difícil saber quem o "não atende" traz.</td></tr>
+          <tr><td>C · É / não é, com vários</td><td class="quebra">Cada filtro vira uma frase: "Equipe [é / não é] [Alfa] [Bravo] [+ ou…]", com vários valores.</td><td class="quebra">"Equipe: não é Alfa ou Bravo"</td><td class="quebra">A mais poderosa ("não é Alfa nem Bravo"). Pesa na tela, no celular principalmente, e no código: a busca e o endereço passam a guardar listas.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="sutis">
+  <div class="regra">
+    <h2>Os dois pontos sutis</h2>
+    <ul class="mf-lista">
+      <li><b>"Não Alfa" inclui quem está sem equipe.</b> A tela diz isso embaixo do filtro, em vermelho, assim que o "não" é escolhido, e a ficha do resultado mostra "Sem equipe" numa etiqueta tracejada. O mesmo vale para quadro, função e os outros: quem não tem o dado vem no "não".</li>
+      <li><b>Na CNH, "não possui D" tira também quem tem E,</b> porque E habilita D (hierarquia do CTB, fixa no código). O aviso aparece embaixo das categorias: "Tira também quem tem uma categoria que habilita a escolhida: E habilita D." No exemplo, "não possui D" tira o 2º Sgt VIEIRA, que tem E.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="muda">
+  <div class="regra">
+    <h2>O que muda</h2>
+    <ul class="mf-lista">
+      <li><span class="pg-selo">Muda o comportamento</span> <b>O "não" nos filtros de valor</b>, na forma escolhida. É só tela e consulta: nenhum dado muda.</li>
+      <li><span class="pg-selo">Muda o comportamento</span> <b>"Tirar todos"</b> nas etiquetas, quando há mais de uma. Tirar a última continua deixando a busca sem critério, e a tela pede um.</li>
+      <li><span class="pg-selo">Muda o comportamento</span> <b>No celular, o painel dos selecionados vira uma barra</b> embaixo da tela, com o número de selecionados e "Ver", que abre a lista por cima.</li>
+      <li><span class="pg-selo">Muda o comportamento</span> <b>"Atualizar em lote" sobe</b> para o alto do painel dos selecionados; hoje fica embaixo da lista.</li>
+      <li><b>Fica igual:</b> todo militar com conta busca qualquer militar; "Pesquisar por" com pelo menos um ligado; as três abas, duas só para quem tem nível de acesso; a busca só sai no "Buscar" e fica no endereço, e voltar da ficha traz o mesmo resultado e a mesma seleção; "Selecionar estes N"; agrupar por unidade; Importar, Exportar e "Atualizar em lote"; abrir leva à ficha completa (nível de acesso) ou de consulta, sem sair do Pecúlio.</li>
+      <li><b>A ficha que abre</b> é a do item 48 (Ficha do Pecúlio no estilo da Minha ficha), já aprovada.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="recomendo">
+  <div class="regra">
+    <h2>Minha recomendação</h2>
+    <ul class="mf-lista">
+      <li><b>A, Possui / Não possui.</b> Resolve o pedido ("todos que não são da Alfa") e deixa misturar com os outros filtros, sem mudar o jeito de escolher um valor. A B é simples demais: com dois filtros, ninguém sabe o que "não atende" traz. A C faz mais do que o pedido e pesa na tela; se um dia vier o pedido de vários valores, a A cresce para ela sem refazer o desenho.</li>
+      <li><b>O desenho novo,</b> com os seus ajustes de 07/12: a busca grande, a pasta dos critérios nas cores do site, a ficha com a placa da lotação e o painel dos selecionados com "Atualizar em lote" no alto.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que você decidiu (07/12/2026)</h2>
+  <ul>
+    <li><b>Item 23, a proposta A:</b> "Possui / Não possui" em cada filtro de valor (posto ou graduação, quadro, jornada, equipe, situação do militar, função e categoria de CNH), marcado em "Possui". "Não possui" deixa a borda do filtro vermelha e escreve embaixo o que ele inclui. A etiqueta mostra "Equipe: não Alfa". Os filtros de sim ou não ficam como estão.</li>
+    <li><b>Os dois pontos sutis, na tela:</b> "não" inclui quem está sem o dado ("Inclui quem está sem equipe cadastrada"); na CNH, "não possui D" tira também quem tem E ("Tira também quem tem uma categoria que habilita a escolhida: E habilita D").</li>
+    <li><b>O desenho novo:</b> a busca grande, com "Pesquisar por" em pílulas dentro dela; os critérios como pasta, nas cores do site; cada militar numa ficha, sem iniciais, com a placa da lotação de sempre no canto de cima; o painel dos selecionados com "Atualizar em lote" no alto; as etiquetas com o "não" em vermelho e "Tirar todos"; no celular, o painel dos selecionados vira uma barra embaixo.</li>
+    <li><b>Fica de fora:</b> as propostas B e C, só para comparar.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="peculio-geral.js"></script>
+</body>
+</html>
