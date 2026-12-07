@@ -64,13 +64,13 @@ describe('Adm sem o expediente lançado (6.71)', () => {
     expect(painel.choques).toEqual([]);
   });
 
-  it('o Saldo e o Pronto aparecem como candidatos livres, sem "De expediente neste dia", na ordem de escala do cadastro', async () => {
+  it('o Saldo aparece como candidato livre, sem "De expediente neste dia"; o Pronto não aparece para o Adm (6.129)', async () => {
     await criar('ADMCANDIDATO');
     const lista = await candidatos(dia(4));
     expect(lista.emChoque.find((e) => e.nomeGuerra === 'ADMCANDIDATO')).toBeUndefined();
     const c = lista.aptos.find((e) => e.nomeGuerra === 'ADMCANDIDATO')!;
     expect(c).toBeDefined();
-    expect(c.servicos.map((s) => s.nome)).toEqual(['Pronto', 'Saldo']);
+    expect(c.servicos.map((s) => s.nome)).toEqual(['Saldo']);
   });
 
   it('o defeito do JES que virava Saldo: depois de tirar o expediente lançado, o JES escolhido na lista do turno grava JES', async () => {
@@ -81,7 +81,7 @@ describe('Adm sem o expediente lançado (6.71)', () => {
     expect((await api.pedir('escalante', 'DELETE', `/api/alocacoes/${lancado}`)).status).toBe(200);
     const painel = (await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${atual}/militares/${adm}/dias/${dia(9)}`)).json()) as { opcoes: { inicio: string; fim: string; servicos: { turnoId: string; nome: string }[] }[] };
     const opcao = painel.opcoes.find((o) => o.inicio === '08:00' && o.fim === '20:00')!;
-    expect(opcao.servicos.map((s) => s.nome)).toEqual(['Pronto', 'JES', 'Saldo']);
+    expect(opcao.servicos.map((s) => s.nome)).toEqual(['JES', 'Saldo']);
     const jes = opcao.servicos.find((s) => s.nome === 'JES')!;
     const r = await escalarAqui(adm, 'JES', dia(9));
     expect(r.status).toBe(201);
@@ -102,7 +102,7 @@ describe('Adm com o expediente lançado pela pré-escala (6.71)', () => {
     const adm = await criar('ADMLANCADO');
     const lancado = await lancarExpediente(adm, dia(6));
     const c = (await candidatos(dia(6))).emChoque.find((e) => e.nomeGuerra === 'ADMLANCADO')!;
-    expect(c.servicos.map((s) => [s.nome, s.choque.tipo, s.choque.podeResolver])).toEqual([['Pronto', 'expediente', false], ['JES', 'expediente', false], ['Saldo', 'expediente', true]]);
+    expect(c.servicos.map((s) => [s.nome, s.choque.tipo, s.choque.podeResolver])).toEqual([['JES', 'expediente', false], ['Saldo', 'expediente', true]]);
     const sem = await escalarAqui(adm, 'Saldo', dia(6));
     expect(sem.status).toBe(409);
     expect((await sem.json()).erro).toBe('De expediente neste dia');
@@ -113,13 +113,13 @@ describe('Adm com o expediente lançado pela pré-escala (6.71)', () => {
     expect((await api.banco.query('select 1 from remocao where militar_id = $1 and data = $2::date', [adm, dia(6)])).rows).toHaveLength(1);
   });
 
-  it('o Pronto e o JES continuam recusando: 409 "De expediente neste dia" e o expediente fica', async () => {
+  it('o JES continua recusando com "De expediente neste dia" e o Pronto, com "ADM não tira Pronto" (6.129): 409 nos dois, e o expediente fica', async () => {
     const adm = await criar('ADMLANCADO2');
     const lancado = await lancarExpediente(adm, dia(7));
     for (const nome of ['Pronto', 'JES']) {
       const r = await escalarAqui(adm, nome, dia(7), { expediente: true });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe('De expediente neste dia');
+      expect((await r.json()).erro).toBe(nome === 'Pronto' ? 'ADM não tira Pronto' : 'De expediente neste dia');
     }
     expect((await api.banco.query('select 1 from alocacao where id = $1', [lancado])).rows).toHaveLength(1);
   });

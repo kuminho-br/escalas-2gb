@@ -191,7 +191,7 @@ describe('o expediente do Adm (6.38)', () => {
     await lancarExpediente(adm, dia(9));
     const lista = await candidatos('escalante', unidades.secao, dia(9));
     const c = lista.emChoque.find((e) => e.nomeGuerra === 'ADMSALDO')!;
-    expect(c.servicos.map((s) => [s.nome, s.choque])).toEqual([['Pronto', { tipo: 'expediente', data: dia(9), podeResolver: false }], ['Saldo', { tipo: 'expediente', data: dia(9), podeResolver: true }]]);
+    expect(c.servicos.map((s) => [s.nome, s.choque])).toEqual([['Saldo', { tipo: 'expediente', data: dia(9), podeResolver: true }]]);
     const sem = await escalarAqui('escalante', unidades.secao, adm, 'Saldo', dia(9));
     expect(sem.status).toBe(409);
     expect((await sem.json()).erro).toBe('De expediente neste dia');
@@ -203,13 +203,13 @@ describe('o expediente do Adm (6.38)', () => {
     expect(await remocoes(adm, dia(9))).toBe(1);
   });
 
-  it('o JES e o Pronto não tiram do expediente: pedir a resolução é 409 e nada é gravado', async () => {
+  it('o JES não tira do expediente ("De expediente neste dia") e o Pronto é recusado pela RN-03 ("ADM não tira Pronto", 6.129): pedir a resolução é 409 e nada é gravado', async () => {
     const adm = await criar('ADMJES2', { unidade: api.ids.secao, jornada: 'adm' });
     await lancarExpediente(adm, dia(10));
     for (const servico of ['JES', 'Pronto']) {
       const r = await escalarAqui('escalante', unidades.secao, adm, servico, dia(10), { expediente: true });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe('De expediente neste dia');
+      expect((await r.json()).erro).toBe(servico === 'Pronto' ? 'ADM não tira Pronto' : 'De expediente neste dia');
     }
     expect(await doMilitar(adm, dia(10))).toEqual(['Expediente']);
   });
@@ -279,7 +279,7 @@ describe('o expediente lançado pela pré-escala (6.40)', () => {
     const lancado = await lancarExpediente(adm, dia(11));
     const lista = await candidatos('escalante', unidades.secao, dia(11));
     const c = lista.emChoque.find((e) => e.nomeGuerra === 'ADMLANC')!;
-    expect(c.servicos.map((s) => [s.nome, s.choque.tipo, s.choque.podeResolver])).toEqual([['Pronto', 'expediente', false], ['Saldo', 'expediente', true]]);
+    expect(c.servicos.map((s) => [s.nome, s.choque.tipo, s.choque.podeResolver])).toEqual([['Saldo', 'expediente', true]]);
     // sem pedir a resolução, o Saldo continua sendo choque
     expect((await escalarAqui('escalante', unidades.secao, adm, 'Saldo', dia(11))).status).toBe(409);
     const r = await escalarAqui('escalante', unidades.secao, adm, 'Saldo', dia(11), { expediente: true });
@@ -294,13 +294,13 @@ describe('o expediente lançado pela pré-escala (6.40)', () => {
     expect(await remocoes(adm, dia(11))).toBe(0);
   });
 
-  it('o JES e o Pronto não tiram o expediente lançado: 409 "De expediente neste dia" e o expediente continua', async () => {
+  it('o JES e o Pronto não tiram o expediente lançado: 409 ("De expediente neste dia" para o JES, "ADM não tira Pronto" para o Pronto, 6.129) e o expediente continua', async () => {
     const adm = await criar('ADMLANC2', { unidade: api.ids.secao, jornada: 'adm' });
     const lancado = await lancarExpediente(adm, dia(12));
     for (const servico of ['JES', 'Pronto']) {
       const r = await escalarAqui('escalante', unidades.secao, adm, servico, dia(12), { expediente: true });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe('De expediente neste dia');
+      expect((await r.json()).erro).toBe(servico === 'Pronto' ? 'ADM não tira Pronto' : 'De expediente neste dia');
     }
     expect(await existe(lancado)).toBe(true);
   });

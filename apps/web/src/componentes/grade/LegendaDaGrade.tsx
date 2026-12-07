@@ -87,7 +87,7 @@ export function LegendaDaGrade({ grupos, filtro = null, aoFiltrar }: {
       {temChoque && (
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-4 w-5 rounded-[3px] bg-alerta/10 ring-2 ring-alerta ring-inset" />
-          Choque de horário ou afastamento
+          Choque de horário, afastamento ou ADM no Pronto
         </li>
       )}
       <li className="ml-auto max-md:hidden">Para rolar para os lados, segure Shift e gire a roda do mouse.</li>

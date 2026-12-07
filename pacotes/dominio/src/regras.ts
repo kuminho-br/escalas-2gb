@@ -1,6 +1,7 @@
 // Regras da escala (porte de prototipo/regras_escala.js, sem as funções da planilha).
 // Cada regra olha a lista de alocações e devolve as que a violam:
-//   RN-03  Saldo só para militar do Adm;
+//   RN-03  Saldo só para militar do Adm, e Pronto nunca para militar do Adm (esta metade é só do sistema novo: o protótipo não a tem
+//          e ela fica fora de VERIFICACOES_ESCALA, a lista que o protótipo e os casos gravados conferem);
 //   RN-36  no máximo uma diária por militar por dia, contada pelo dia em que o turno começa
 //          (RN-37: a dobradinha 16h–00h + 00h–08h começa em dias diferentes e é permitida);
 //   RN-46  JES só para militar voluntário JES.
@@ -9,6 +10,7 @@
 import { chaveAloc, normalizar, TIPO_DIARIA } from './nucleo.ts';
 
 export const SERVICO_SALDO = 'SALDO';
+export const SERVICO_PRONTO = 'PRONTO';
 
 export interface AlocRegra { mat: string; dia: string; servico: string; turno: string; implicito?: boolean }
 export interface ContextoRegras {
@@ -22,6 +24,11 @@ export function ehSaldo(servico: unknown): boolean {
   return normalizar(servico) === SERVICO_SALDO;
 }
 
+/** O Pronto se reconhece pelo nome, como o Saldo: ele é serviço fixo, e o banco recusa mudar o nome de um fixo. */
+export function ehPronto(servico: unknown): boolean {
+  return normalizar(servico) === SERVICO_PRONTO;
+}
+
 const violacao = (a: AlocRegra, rn: string, texto: string, chave = chaveAloc(a)): Violacao => ({
   chave, mat: a.mat, dia: a.dia, servico: a.servico, turno: a.turno, rn, texto,
 });
@@ -33,6 +40,20 @@ export function violacoesSaldo(alocs: AlocRegra[], ctx: ContextoRegras): Violaca
   alocs.forEach((a) => {
     if (!ehSaldo(a.servico) || adm[a.mat]) return;
     res.push(violacao(a, 'RN-03', 'Saldo só para militar do Adm (RN-03)'));
+  });
+  return res;
+}
+
+/**
+ * RN-03 (a outra metade, 6.129): o militar do Adm não tira Pronto; ele entra no turno do Pronto só pelo Saldo. Fica fora de VERIFICACOES_ESCALA de propósito:
+ * é regra só do sistema novo, e os casos do protótipo não a conhecem. Quem a aplica (a elegibilidade e a marca da Grade) chama esta função direto.
+ */
+export function violacoesProntoAdm(alocs: AlocRegra[], ctx: ContextoRegras): Violacao[] {
+  const adm = ctx.adm || {};
+  const res: Violacao[] = [];
+  alocs.forEach((a) => {
+    if (!ehPronto(a.servico) || !adm[a.mat]) return;
+    res.push(violacao(a, 'RN-03', 'Pronto não é para militar do ADM (RN-03)'));
   });
   return res;
 }

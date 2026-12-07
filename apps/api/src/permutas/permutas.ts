@@ -47,7 +47,8 @@ async function carregar(c: Consulta, ids: string[], travar: boolean): Promise<Ma
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1).replace(/\.$/, '');
+// o motivo vira meio de frase: a primeira letra baixa, menos a da sigla ("ADM não tira Pronto" não vira "aDM não tira Pronto")
+const minuscula = (t: string) => (/^[A-ZÀ-Ý]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1)).replace(/\.$/, '');
 const horas = (minutos: number) => `${minutos / 60} h`.replace('.', ',');
 
 type Verbo = 'registrar' | 'autorizar' | 'pedir' | 'aceitar' | 'desfazer';

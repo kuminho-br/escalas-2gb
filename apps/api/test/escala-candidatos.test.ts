@@ -192,7 +192,7 @@ describe('quem pode ocupar a vaga', () => {
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
   });
 
-  it('6.37 e 6.71: o expediente lançado do Adm choca com qualquer serviço (Diária, Pronto, JES); o dia sem expediente lançado, útil ou não, não choca', async () => {
+  it('6.37 e 6.71: o expediente lançado do Adm choca com qualquer serviço (Diária, JES; o Pronto é recusado antes, pela RN-03); o dia sem expediente lançado, útil ou não, não choca', async () => {
     const util = diasDoMes(atual).find((d) => d > dia(16) && diaDaSemana(d) >= 1 && diaDaSemana(d) <= 5)!;
     const semLancado = diasDoMes(atual).find((d) => d > util && diaDaSemana(d) >= 1 && diaDaSemana(d) <= 5)!;
     const fim = diasDoMes(atual).find((d) => d > dia(16) && (diaDaSemana(d) === 0 || diaDaSemana(d) === 6))!;
@@ -207,8 +207,8 @@ describe('quem pode ocupar a vaga', () => {
     // um dia útil sem o expediente lançado e um fim de semana: nada choca com expediente
     expect(await motivo('ADMIN', semLancado, FAIXA.MADRUGADA, T('Madrugada A'))).toBeNull();
     expect(await motivo('ADMIN', fim, FAIXA.MADRUGADA, T('Madrugada A'))).toBeNull();
-    // o Pronto e o JES também esbarram no expediente lançado
-    expect(await motivo('ADMIN', util, FAIXA.A, T('Pronto A'))).toBe('De expediente neste dia');
+    // 6.129: o Pronto nem chega ao choque: o Adm não tira Pronto (RN-03); o JES também esbarra no expediente lançado
+    expect(await motivo('ADMIN', util, FAIXA.A, T('Pronto A'))).toBe('ADM não tira Pronto');
     expect(await motivo('ADMJES', util, FAIXA.JES, T('JES A'))).toBe('De expediente neste dia');
     expect(await motivo('ADMJES', semLancado, FAIXA.JES, T('JES A'))).toBeNull();
     expect(await motivo('ADMJES', fim, FAIXA.JES, T('JES A'))).toBeNull();
@@ -270,10 +270,10 @@ describe('regras do motor que a lista aplica: Saldo só para o Adm (RN-03) e uma
     expect(await motivo('ADMIN', fim, FAIXA.A, T('Saldo A'))).toBeNull();
   });
 
-  it('na lista, o Adm vem com os serviços na ordem de escala do cadastro (Pronto, Saldo) e o do Pronto só com o Pronto (6.71: o Saldo não vem mais primeiro)', async () => {
+  it('na lista, o Adm vem só com o Saldo (6.129: o Adm não tira Pronto) e o do Pronto só com o Pronto', async () => {
     const fim = diasDoMes(atual).find((d) => d > dia(16) && (diaDaSemana(d) === 0 || diaDaSemana(d) === 6))!;
     const r = await avaliarCandidatos(api.banco, vaga(fim, FAIXA.A));
-    expect(r.aptos.find((a) => a.nomeGuerra === 'ADMIN')!.servicos.map((s) => s.nome)).toEqual(['Pronto', 'Saldo']);
+    expect(r.aptos.find((a) => a.nomeGuerra === 'ADMIN')!.servicos.map((s) => s.nome)).toEqual(['Saldo']);
     expect(r.aptos.find((a) => a.nomeGuerra === 'APTO')!.servicos.map((s) => s.nome)).toEqual(['Pronto']);
   });
 
