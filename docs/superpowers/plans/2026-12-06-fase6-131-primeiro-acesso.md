@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Duas melhorias do primeiro acesso, numa entrega só (item 149 do pool da VALIDAÇÃO e decisão do usuário de 06/12 trazida pela SAC):
+**Goal:** Duas melhorias do primeiro acesso, e a retirada da rota antiga do telefone (decisão do usuário de 6/12, retorno da 6.116), numa entrega só (item 149 do pool da VALIDAÇÃO e decisão do usuário de 06/12 trazida pela SAC):
 1. **A mensagem pronta para o WhatsApp.** Ao gerar a senha provisória, o "Copiar" leva uma mensagem pronta para colar no WhatsApp: o link do sistema, o e-mail de entrada, a senha provisória, a validade e as instruções.
 2. **O código de 24 horas.** O código do primeiro acesso por e-mail passa a valer 24 horas, e não mais 15 minutos. O Brevo chega ao e-mail institucional com 1 a 2 horas de atraso.
 
@@ -91,7 +91,21 @@ Se a senha vencer, use "Primeiro acesso" na tela de entrada: o código chega ao 
 - [ ] **Step 4:** Rode `pnpm --filter api test -- acesso-por-email`. Esperado: PASSA.
 - [ ] **Step 5: Commit.** `6.131: o código do primeiro acesso vale 24 horas`.
 
-### Task 3: Fechamento
+### Task 3: O telefone só pelo pedido (decisão do usuário de 6/12)
+
+A rota antiga `PATCH /api/eu/telefone` grava o telefone na hora, sem aprovação, mesmo com a seção Contato fechada pela unidade. Desde a 6.116, Minha ficha pede o telefone como os outros campos, e nenhuma tela usa a rota. Ela sai.
+
+**Files:**
+- Modify: o arquivo que monta a rota (ache com `git grep -n "eu/telefone" apps/api/src`) e o contrato, se houver um só dela
+- Test: o teste que usava a rota; troque-o por um que confirma a resposta 404
+
+- [ ] **Step 1: O teste que falha.** `PATCH /api/eu/telefone dá 404`; e o pedido do telefone pela Minha ficha continua funcionando.
+- [ ] **Step 2:** Rode. Esperado: FALHA.
+- [ ] **Step 3:** Tire a rota e o que só ela usava. Confira com `git grep` que nada no site a chama.
+- [ ] **Step 4:** Rode e rode `pnpm --filter api test`. Esperado: PASSA.
+- [ ] **Step 5: Commit.** `6.131: o telefone só pelo pedido`.
+
+### Task 4: Fechamento
 
 - [ ] **Step 1:** Rode `pnpm test && pnpm typecheck && pnpm build:vercel`. Esperado: tudo verde.
 - [ ] **Step 2:** No site local com dados fictícios, em 1440 e 390 px: gere a senha provisória, confira o texto na janela, copie e cole num editor. Fotografe.
