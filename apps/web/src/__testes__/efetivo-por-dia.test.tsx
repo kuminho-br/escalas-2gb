@@ -888,7 +888,7 @@ describe('efetivo por dia: escalar e remover', () => {
   });
 });
 
-// 6.106: o bloco "Sem escala" e o trecho que vem do dia anterior
+// 6.106: o bloco "Sem escala" e o trecho que vem do dia anterior (o desenho apagado de quem vem de ontem, da 6.133, está em efetivo-madrugada.test.tsx)
 describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
   const ONTEM = '2026-12-11';
   const vemDeOntem = ocupado('NOITE', 0, 420, [{ alocacaoId: 'a-noite', escalaId: 'e1', acumuloId: null, inicio: '00:00', fim: '07:00', acumulaCom: [], vemDoDia: ONTEM }]);
@@ -898,11 +898,7 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     semEscala: [
       { servico: { id: 's-exp', nome: 'Expediente', cor: '#8A94A1' }, inicio: '08:00', fim: '16:00', militares: [{ alocacaoId: 'x-1', militarId: 'm-1', posto: 'SD', nomeGuerra: 'ARAUJO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] }] },
     ],
-    semFuncao: [
-      { escalaId: 'e-ord', escala: 'Ordinário', inicio: '00:00', fim: '07:00', militares: [{ alocacaoId: 's-1', militarId: 'm-2', posto: 'CB', nomeGuerra: 'SOLTO', servico: PRONTO, motorista: false, cnh: [], vemDoDia: ONTEM }] },
-    ],
   };
-  const dataNaTela = (router: ReturnType<typeof abrir>) => (router.state.location.search as { data?: string }).data;
 
   it('o bloco "Sem escala" vem depois das guarnições, um grupo por serviço e turno, com a seção na linha', async () => {
     api(COM);
@@ -927,63 +923,5 @@ describe('efetivo por dia: sem escala e o que vem de ontem (6.106)', () => {
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await screen.findByRole('region', { name: 'ACO' });
     expect(screen.queryByRole('region', { name: 'Sem escala' })).toBeNull();
-  });
-
-  it('o trecho que vem de ontem diz "vem do dia 11" e o clique leva àquele dia, sem abrir as alocações', async () => {
-    const f = api(COM, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
-    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    const resgate = await screen.findByRole('region', { name: 'Resgate' });
-    const trecho = within(resgate).getByRole('button', { name: 'Motorista: SD NOITE, 00h–07h, Pronto, matrícula 100001-1, vem do dia 11' });
-    expect(trecho).toHaveTextContent('até 07h');
-    expect(trecho).toHaveTextContent('vem do dia 11');
-    await userEvent.click(trecho);
-    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(chamadasA(f, 'DELETE /api/alocacoes/a-noite')).toBe(0);
-  });
-
-  it('em "Alocados sem função", quem vem de ontem não se arrasta: o clique leva ao dia em que começa', async () => {
-    api(COM, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
-    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    const faixa = await screen.findByRole('region', { name: 'Alocados sem função' });
-    const solto = within(faixa).getByRole('button', { name: 'CB SOLTO, vem do dia 11' });
-    // 6.112: "vem do dia 11" numa linha própria da placa
-    expect(within(solto).getByText('vem do dia 11').closest('[data-linha]')).toHaveClass('basis-full', 'order-6');
-    expect(within(solto).getByText('vem do dia 11')).not.toHaveClass('ml-auto');
-    await userEvent.click(solto);
-    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
-  });
-
-  it('o sem escala que vem de ontem diz "até 07h" e "vem do dia 11", o clique leva àquele dia e o número conta só quem é do dia', async () => {
-    const plantao = { alocacaoId: 'x-2', militarId: 'm-3', posto: 'SD', nomeGuerra: 'PLANTAO', lotacao: 'DA / 2º GB', motorista: false, cnh: [] };
-    const comNoite: EfetivoDoDia = { ...COM, semFuncao: [], guarnicoes: [], semEscala: [{ servico: { id: 's-sob', nome: 'Sobreaviso', cor: '#555555' }, inicio: '00:00', fim: '07:00', vemDoDia: ONTEM, militares: [plantao] }, ...COM.semEscala] };
-    api(comNoite, EU_EXEMPLO, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
-    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    const bloco = await screen.findByRole('region', { name: 'Sem escala' });
-    expect(bloco).toHaveTextContent('até 07h');
-    expect(bloco).toHaveTextContent('vem do dia 11');
-    expect(within(bloco).getByText('1')).toBeInTheDocument();
-    // só o de ontem se clica: o de hoje é só para ver
-    expect(within(bloco).getAllByRole('button')).toHaveLength(1);
-    await userEvent.click(within(bloco).getByRole('button', { name: 'SD PLANTAO, até 07h, vem do dia 11' }));
-    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
-  });
-
-  it('só com quem vem de ontem, a faixa não conta ninguém nem pede para arrastar', async () => {
-    api(COM);
-    abrir(`/efetivo-por-dia?data=${DIA}`);
-    const faixa = await screen.findByRole('region', { name: 'Alocados sem função' });
-    expect(faixa).not.toHaveTextContent('Arraste');
-    expect(within(faixa).queryByText('1')).toBeNull();
-  });
-
-  it('numa unidade só de consulta, o trecho que vem de ontem também leva àquele dia', async () => {
-    api(COM, { ...EU_EXEMPLO, unidadesSoConsulta: EU_EXEMPLO.unidades }, { [`GET /api/unidades/u-1sb/efetivo-do-dia/${ONTEM}`]: { status: 200, corpo: { ...VAZIO, data: ONTEM } } });
-    const router = abrir(`/efetivo-por-dia?data=${DIA}`);
-    await screen.findByRole('region', { name: 'Resgate' });
-    // é mesmo a tela só de consulta: sem "Adicionar guarnição"
-    expect(screen.queryByRole('button', { name: 'Adicionar guarnição' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /^Motorista: SD NOITE.*vem do dia 11$/ }));
-    await waitFor(() => expect(dataNaTela(router)).toBe(ONTEM));
   });
 });

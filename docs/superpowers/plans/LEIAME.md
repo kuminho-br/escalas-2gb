@@ -117,7 +117,7 @@
 | [2026-12-05-fase6-121-militares-externos.md](2026-12-05-fase6-121-militares-externos.md) | 6.121: os militares trazidos como externos, numa entrega só | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-122-enquete-dos-destaques.md](2026-12-05-fase6-122-enquete-dos-destaques.md) | 6.122: Enquete dos destaques do 2º GB | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-123-enquete-ajustes.md](2026-12-06-fase6-123-enquete-ajustes.md) | 6.123: a enquete dos destaques, cinco ajustes (excluir, os oficiais votam, sem "Enquete de teste", a edição geral, só quem pode ser escalado) | PLANEJAMENTO | concluído |
-| [2026-12-06-fase6-124-refatoracao-da-estrutura.md](2026-12-06-fase6-124-refatoracao-da-estrutura.md) | 6.124: refatoração do módulo Estrutura (árvore recolhida, planilha única, caminho mínimo) | PLANEJAMENTO | planejada |
+| [2026-12-06-fase6-124-refatoracao-da-estrutura.md](2026-12-06-fase6-124-refatoracao-da-estrutura.md) | 6.124: refatoração do módulo Estrutura (árvore recolhida, planilha única, caminho mínimo) | PLANEJAMENTO | em produção (#501) |
 | [2026-12-06-fase6-125-escala-do-mes-ui.md](2026-12-06-fase6-125-escala-do-mes-ui.md) | 6.125: a Escala do mês, revisão de UI/UX (permuta, indicadores, removidos e divisória) | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-126-enquete-oficial-que-vota.md](2026-12-06-fase6-126-enquete-oficial-que-vota.md) | 6.126: a enquete, o oficial que vota (a tela final e o deslize) | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-127-minha-ficha-refatoracao.md](2026-12-06-fase6-127-minha-ficha-refatoracao.md) | 6.127: a Minha ficha e as "Atualizações pedidas", refatoração | PLANEJAMENTO | planejada |
@@ -126,8 +126,8 @@
 | [2026-12-06-fase6-130-notas-e-ficha-do-peculio.md](2026-12-06-fase6-130-notas-e-ficha-do-peculio.md) | 6.130: as notas do militar e a ficha do Pecúlio no estilo da Minha ficha | DESENVOLVIMENTO | na fila |
 | [2026-12-06-fase6-131-primeiro-acesso.md](2026-12-06-fase6-131-primeiro-acesso.md) | 6.131: a mensagem do primeiro acesso para o WhatsApp e o código de 24 horas | DESENVOLVIMENTO | na fila |
 | [2026-12-06-fase6-132-esquema-do-banco.md](2026-12-06-fase6-132-esquema-do-banco.md) | 6.132: o esquema do banco explicado até a migração atual | DESENVOLVIMENTO | na fila |
-| [2026-12-07-fase6-133-madrugada-no-efetivo.md](2026-12-07-fase6-133-madrugada-no-efetivo.md) | 6.133: a madrugada apagada no Efetivo por dia e os sem função do dia anterior (itens 139 e 153) | DESENVOLVIMENTO | na fila |
-| [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | na fila |
+| [2026-12-07-fase6-133-madrugada-no-efetivo.md](2026-12-07-fase6-133-madrugada-no-efetivo.md) | 6.133: a madrugada apagada no Efetivo por dia e os sem função do dia anterior (itens 139 e 153) | DESENVOLVIMENTO | em produção (#503) |
+| [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em execução |
 | [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | na fila |
 | [2026-12-07-fase6-136-proximo-servico-e-encaixe.md](2026-12-07-fase6-136-proximo-servico-e-encaixe.md) | 6.136: o detalhe do próximo serviço e o encaixe ao arrastar, com som e vibração (itens 150 e 155) | DESENVOLVIMENTO | na fila |
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | na fila |

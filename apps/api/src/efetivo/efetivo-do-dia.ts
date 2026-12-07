@@ -107,15 +107,16 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
 }
 
 /**
- * Quem está alocado no turno sem função no dia (6.76): as alocações do dia, das escalas ativas da seção que se montam pela pré-escala (a rodada dos oficiais fica de fora),
- * sem guarnição, agrupadas por escala e faixa, em ordem de início. Grupo sem militar não existe.
+ * Quem está alocado no turno sem função no dia (6.76): as alocações com data no dia, das escalas ativas da seção que se montam pela pré-escala (a rodada dos oficiais fica de fora),
+ * sem guarnição, agrupadas por escala e faixa, em ordem de início. Grupo sem militar não existe. Só o que começa no dia (6.133, item 153): quem ficou sem função no turno de ontem que passa da
+ * meia-noite é de ontem, e o dia seguinte não o traz (a função se dá no dia em que o turno começa).
  */
 async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Promise<SemFuncaoNoEfetivo[]> {
   const { rows } = await c.query<{
     id: string; militar_id: string; escala_id: string; escala: string; inicio: string; fim: string; servico_id: string; servico: string; cor: string;
-    nome_guerra: string; posto: string; motorista: boolean; cnh: Entrada['cnh']; vem: string | null;
+    nome_guerra: string; posto: string; motorista: boolean; cnh: Entrada['cnh'];
   }>(
-    `select a.id, a.militar_id, a.escala_id, e.nome as escala, ${INICIO_NO_DIA} as inicio, to_char(t.fim, 'HH24:MI') as fim, ${VEM_DO_DIA} as vem,
+    `select a.id, a.militar_id, a.escala_id, e.nome as escala, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
             s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.motorista, m.cnh, p.sigla as posto
        from alocacao a
        join escala e on e.id = a.escala_id
@@ -123,16 +124,15 @@ async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Pro
        join servico s on s.id = a.servico_id
        join militar m on m.id = a.militar_id
        join posto_grad p on p.id = m.posto_grad_id
-      where a.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and ${DO_DIA_OU_VEM_DE_ONTEM} and a.guarnicao_id is null
+      where a.unidade_id = $1 and e.ativa and e.distribuicao = 'pre_escala' and a.data = $2::date and a.guarnicao_id is null
       order by inicio, e.nome, m.nome_guerra`,
     [unidadeId, data],
   );
   const grupos = new Map<string, SemFuncaoNoEfetivo>();
   for (const r of rows) {
-    // o que continua de ontem tem o grupo dele: nele não se solta ninguém
-    const chave = `${r.vem ?? ''}|${r.escala_id}|${r.inicio}|${r.fim}`;
+    const chave = `${r.escala_id}|${r.inicio}|${r.fim}`;
     const g = grupos.get(chave) ?? { escalaId: r.escala_id, escala: r.escala, inicio: r.inicio, fim: r.fim, militares: [] };
-    g.militares.push({ alocacaoId: r.id, militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, motorista: r.motorista, cnh: r.cnh, ...(r.vem ? { vemDoDia: r.vem } : {}) });
+    g.militares.push({ alocacaoId: r.id, militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, motorista: r.motorista, cnh: r.cnh });
     grupos.set(chave, g);
   }
   return [...grupos.values()];

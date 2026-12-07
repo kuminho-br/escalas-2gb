@@ -5,7 +5,8 @@ import { Plus } from 'lucide-react';
 import { classeDoEncaixe } from '@/componentes/Encaixe';
 import { Placa } from '@/componentes/Placa';
 import { MSG_TIRE_O_ACUMULO, MSG_TURNOS_DEMAIS, type Alvo, type Pegavel } from '@/lib/dar-funcao';
-import { textoDaVinda, type Janela } from '@/lib/efetivo';
+import { madrugadaDoCartao, posicao, textoDaVinda, vemDeOntem, type Janela, type Madrugada } from '@/lib/efetivo';
+import { ApagadoDeOntem } from './ApagadoDeOntem';
 import type { CSSProperties, ReactNode } from 'react';
 import { textoMinutos } from '@/lib/turnos';
 import { cn } from '@/lib/utils';
@@ -17,7 +18,7 @@ export type AcoesDaLinha = {
   dar?: { data: string };
   aoClicarVaga?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
   aoClicarOcupado?: (funcao: FuncaoNoEfetivo, trecho: TrechoNoEfetivo) => void;
-  /** 6.106: o trecho que vem do dia anterior não se pega nem abre as alocações: o clique leva ao dia em que o turno começa (também numa unidade só de consulta). */
+  /** 6.106 e 6.133: a linha apagada de quem vem do dia anterior não se pega nem abre as alocações: o clique leva ao dia em que o turno começa (também numa unidade só de consulta). */
   aoIrParaODia?: (data: string) => void;
 };
 
@@ -55,6 +56,9 @@ export function colunasDaLinha(linha: TrechoNoEfetivo[], janela: Janela): { temp
   if (cursor < janela.fim) colunas.push(`minmax(0, ${janela.fim - cursor}fr)`);
   return { template: colunas.join(' '), coluna };
 }
+
+/** O nome acessível e a dica da linha apagada de quem vem de ontem: o que ela não escreve, a função e "vem do dia 6, até 08h" (a matrícula fica na ficha). */
+const vindaDe = (vem: string, t: TrechoNoEfetivo) => `${textoDaVinda(vem)}, até ${hora(t.fim)}`;
 
 function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; coluna: number; acoes: AcoesDaLinha }) {
   const { pego } = useDarFuncao();
@@ -110,8 +114,23 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
     );
   }
   const o = t.ocupante;
-  // o que vem de ontem não se pega nem é alvo: se muda no dia em que começa
-  if (o.alocacoes[0]!.vemDoDia || !acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
+  // 6.133: quem vem de ontem é a linha apagada (só a patente e o nome); não se pega nem é alvo: se muda no dia em que o turno começa. O clique, quando há para onde ir, leva até lá (6.106).
+  const vem = vemDeOntem(t);
+  if (vem) {
+    const vinda = vindaDe(vem, t);
+    const irParaODia = acoes.aoIrParaODia;
+    return (
+      <ApagadoDeOntem
+        patente={o.posto}
+        nome={o.nomeGuerra}
+        rotuloAcessivel={`${funcao.funcao}: ${o.posto} ${o.nomeGuerra}, ${vinda}`}
+        dica={`${o.posto} ${o.nomeGuerra}, ${vinda}${irParaODia ? '. Toque para ver aquele dia.' : ''}`}
+        aoClicar={irParaODia && (() => irParaODia(vem))}
+        style={estilo}
+      />
+    );
+  }
+  if (!acoes.dar || acoes.soLeitura) return <TrechoOcupado funcao={funcao} t={t} o={o} base={base} estilo={estilo} acoes={acoes} />;
   const a = o.alocacoes[0]!;
   const emenda = o.alocacoes.length > 1;
   const ultima = o.alocacoes.at(-1)!;
@@ -154,12 +173,7 @@ function Trecho({ g, funcao, t, coluna, acoes }: { g: GuarnicaoNoEfetivo; funcao
  */
 function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pegavel = false, dica }: { funcao: FuncaoNoEfetivo; t: TrechoNoEfetivo; o: NonNullable<TrechoNoEfetivo['ocupante']>; base: string; estilo?: CSSProperties; acoes: AcoesDaLinha; /** dentro de um alvo ou de uma placa que se pega (6.76) */ dentro?: boolean; /** o trecho que se pega: o clique é do dar função, e o nome acessível é o da placa que se pega */ pegavel?: boolean; dica?: string }) {
   const [mostrarHorario, setMostrarHorario] = useState(false);
-  const vem = o.alocacoes[0]!.vemDoDia;
-  const irParaODia = vem ? acoes.aoIrParaODia : undefined;
-  const soVer = vem ? !irParaODia : acoes.soLeitura;
-  const aoClicar = vem ? irParaODia && (() => irParaODia(vem)) : acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t);
-  const nome = vem ? `${nomeDoTrecho(funcao.funcao, t)}, ${textoDaVinda(vem)}` : nomeDoTrecho(funcao.funcao, t);
-  const dicaPadrao = vem ? `${dicaDoTrecho(t)}, ${textoDaVinda(vem)}${irParaODia ? '. Toque para ver aquele dia.' : ''}` : dicaDoTrecho(t);
+  const aoClicar = acoes.soLeitura || pegavel ? undefined : () => acoes.aoClicarOcupado?.(funcao, t);
   return (
     // o trecho é a placa do militar, no lugar e na largura do horário dele; sem o menu das ações: clicar abre as alocações do trecho
     <div
@@ -177,11 +191,9 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
         horarioEmbaixo={mostrarHorario ? dicaDoTrecho(t) : undefined}
         servicoSoSeAmplo
         aoClicar={aoClicar}
-        role={soVer ? 'group' : undefined}
-        rotuloAcessivel={pegavel ? undefined : nome}
-        dica={dica ?? dicaPadrao}
-        // 6.106: o trecho que continua diz até que horas vai e de que dia vem, à vista
-        nota={vem ? (<><span className="block">{`até ${hora(t.fim)}`}</span><span className="block">{textoDaVinda(vem)}</span></>) : undefined}
+        role={acoes.soLeitura ? 'group' : undefined}
+        rotuloAcessivel={pegavel ? undefined : nomeDoTrecho(funcao.funcao, t)}
+        dica={dica ?? dicaDoTrecho(t)}
         extra={o.acumulo ? 'acumula' : undefined}
         // 6.85, 6.97 e 6.112: a permuta autorizada, numa linha da placa e em qualquer largura: o ⇄ e quem saiu, riscado
         permuta={o.permutaDe ? { deixou: `${o.permutaDe.posto} ${o.permutaDe.nomeGuerra}` } : undefined}
@@ -191,32 +203,63 @@ function TrechoOcupado({ funcao, t, o, base, estilo, acoes, dentro = false, pega
   );
 }
 
-/** Uma linha da régua: uma grade de colunas proporcionais ao tempo (`colunasDaLinha`), com no mínimo h-16. */
-function LinhaDaRegua({ linha, janela, children }: { linha: TrechoNoEfetivo[]; janela: Janela; children: (coluna: Map<TrechoNoEfetivo, number>) => ReactNode }) {
+/**
+ * Uma linha da régua: uma grade de colunas proporcionais ao tempo (`colunasDaLinha`), com no mínimo h-16. Num cartão com gente vinda de ontem (6.133), o pontilhado marca onde o serviço de hoje
+ * começa, e a função sem ninguém de ontem tem a faixa vazia, ainda mais leve, até onde o serviço de hoje começa (a vaga de ontem não vira vaga de hoje).
+ */
+function LinhaDaRegua({ linha, janela, madrugada, children }: { linha: TrechoNoEfetivo[]; janela: Janela; madrugada: Madrugada | null; children: (coluna: Map<TrechoNoEfetivo, number>) => ReactNode }) {
   const { template, coluna } = colunasDaLinha(linha, janela);
   // a linha só com a linha fina da função sem limite (6.134) é fina; as outras têm a altura da placa
   const fina = linha.every((t) => t.opcional === 'linha');
+  // a vaga opcional e a linha fina (6.134) são lugares a mais, não "a função de ontem": nelas não há faixa vazia
+  const soOpcionais = linha.length > 0 && linha.every((t) => t.opcional);
+  // a faixa vazia vai do começo da janela até onde começa o que há na linha (ou o serviço de hoje, o que vier antes); só onde ninguém veio de ontem
+  const primeiro = linha.length ? Math.min(...linha.map((t) => t.inicio)) : janela.inicio;
+  const ate = Math.min(primeiro, madrugada?.hojeComeca ?? primeiro);
+  const faixaVazia = madrugada && !soOpcionais && !linha.some((t) => vemDeOntem(t)) && ate > janela.inicio;
   return (
-    <div data-linha-da-regua className={cn('grid rounded-controle bg-tinta/5', fina ? 'min-h-8' : 'min-h-16')} style={{ gridTemplateColumns: template }}>
+    <div data-linha-da-regua className={cn('relative grid rounded-controle bg-tinta/5', fina ? 'min-h-8' : 'min-h-16')} style={{ gridTemplateColumns: template }}>
+      {faixaVazia && <span data-ninguem-de-ontem title={madrugada.semNinguem} className="hachura-ontem-vazia absolute inset-y-0 left-0 rounded-controle" style={{ width: posicao(janela, ate) }} />}
       {children(coluna)}
+      {madrugada?.hojeComeca != null && <span aria-hidden data-comeca-hoje className="pointer-events-none absolute inset-y-0 -ml-px border-l-2 border-dotted border-encaixe" style={{ left: posicao(janela, madrugada.hojeComeca) }} />}
+    </div>
+  );
+}
+
+/**
+ * A linha do rótulo da madrugada (6.133, mockup aprovado): acima das funções, "do dia 6, até 08h" em cinza claro sobre a faixa de quem vem de ontem e "o serviço de hoje" onde ele começa. As colunas
+ * são as mesmas das linhas (proporcionais ao tempo), e o texto quebra em vez de ficar sobre o vizinho no celular. A tela não tem régua de horas: este rótulo fica sozinho em cima das funções.
+ */
+function RotuloDaMadrugada({ madrugada, janela }: { madrugada: Madrugada; janela: Janela }) {
+  const { hojeComeca } = madrugada;
+  const colunas = hojeComeca != null ? `minmax(0, ${hojeComeca - janela.inicio}fr) minmax(0, ${janela.fim - hojeComeca}fr)` : undefined;
+  return (
+    <div className="grid gap-x-3 sm:grid-cols-[6rem_1fr]">
+      <span aria-hidden className="hidden sm:block" />
+      <div className="grid text-apoio leading-tight" style={{ gridTemplateColumns: colunas }}>
+        <span className="min-w-0 break-words pr-1.5 text-ontem">{madrugada.rotulo}</span>
+        {hojeComeca != null && <span className="min-w-0 break-words pl-1.5 text-tinta">o serviço de hoje</span>}
+      </div>
     </div>
   );
 }
 
 /** "3 militares": quantos militares a função sem limite tem hoje (quem vem de ontem é só o trecho que continua e não conta; quem emenda turnos conta uma vez). */
 function contaDeMilitares(f: FuncaoNoEfetivo): string {
-  const quem = new Set(f.linhas.flat().filter((t) => t.ocupante && !t.ocupante.alocacoes[0]?.vemDoDia).map((t) => t.ocupante!.militarId));
+  const quem = new Set(f.linhas.flat().filter((t) => t.ocupante && !vemDeOntem(t)).map((t) => t.ocupante!.militarId));
   return `${quem.size} ${quem.size === 1 ? 'militar' : 'militares'}`;
 }
 
 /**
  * As funções da guarnição ao longo do dia: uma linha por vaga ocupada ou aberta, na régua comum da página. O nome da função fica só na
- * primeira linha dela; no celular, acima da barra.
+ * primeira linha dela; no celular, acima da barra. Com gente vinda de ontem, o rótulo da madrugada vem antes das funções (6.133).
  */
 export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: GuarnicaoNoEfetivo; janela: Janela; acoes?: AcoesDaLinha }) {
   if (!g.funcoes.length) return null;
+  const madrugada = madrugadaDoCartao(g);
   return (
     <div className="grid gap-1">
+      {madrugada && <RotuloDaMadrugada madrugada={madrugada} janela={janela} />}
       {g.funcoes.map((f) => {
         // a função sem limite (6.134) diz quantos militares tem hoje
         const conta = f.semLimite ? contaDeMilitares(f) : null;
@@ -234,7 +277,7 @@ export function LinhaDoTempoDaGuarnicao({ g, janela, acoes = {} }: { g: Guarnica
             )}
             {/* a placa tem três linhas (o nome, a matrícula e a permuta): a linha da régua tem, no mínimo, a altura delas em todas as linhas da guarnição, com ou sem ocupante, e cresce quando o nome
                 longo quebra num trecho estreito (6.97: patente, nome e matrícula sempre inteiros) */}
-            <LinhaDaRegua linha={linha} janela={janela}>
+            <LinhaDaRegua linha={linha} janela={janela} madrugada={madrugada}>
               {(coluna) => linha.map((t) => <Trecho key={`${t.inicio}|${t.fim}|${t.ocupante?.militarId ?? 'vaga'}`} g={g} funcao={f} t={t} coluna={coluna.get(t)!} acoes={acoes} />)}
             </LinhaDaRegua>
           </div>

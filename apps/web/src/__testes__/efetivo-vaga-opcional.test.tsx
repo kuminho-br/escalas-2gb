@@ -114,3 +114,52 @@ describe('a função sem limite no Efetivo por dia (6.134, item 138)', () => {
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-ord/alocacoes')).toMatchObject({ militarId: 'm-zulu', guarnicaoId: 'g-exp', funcaoId: 'f-aux' }));
   });
 });
+
+// 6.133 + 6.134, depois da mesclagem: a faixa vazia "Ninguém veio do dia N nesta função" é da função sem ninguém de ontem; a vaga opcional e a linha fina são lugares a mais e não a levam
+describe('a madrugada e as vagas opcionais juntas (6.133 e 6.134)', () => {
+  const ONTEM = '2026-12-06';
+  const deOntem = (nomeGuerra: string): TrechoNoEfetivo => ({
+    inicio: 0, fim: 480, opcoes: [],
+    ocupante: { militarId: `m-${nomeGuerra}`, posto: '2º SGT', nomeGuerra, matricula: '102330-1', servico: EXP, motorista: false, cnh: [], acumulo: false, alocacoes: [{ ...aloc(`o-${nomeGuerra}`), inicio: '00:00', fim: '08:00', vemDoDia: ONTEM }] },
+  });
+  const comMadrugada = efetivo(guarnicao({
+    funcoes: [
+      { funcaoId: 'f-chefe', funcao: 'Chefe', minimo: 1, cnhExigida: null, linhas: [[deOntem('VIEIRA'), ocupado('TEIXEIRA')]] },
+      { funcaoId: 'f-aux', funcao: 'Auxiliar', minimo: 1, cnhExigida: null, linhas: [[ocupado('ALFA')], [opcional('vaga')], [opcional('vaga')]] },
+      { funcaoId: 'f-apoio', funcao: 'Apoio', minimo: 1, cnhExigida: null, semLimite: true, linhas: [[ocupado('BRAVO')], [opcional('linha')]] },
+    ],
+  }));
+
+  it('a faixa vazia só aparece na linha de quem ocupa a função sem ninguém de ontem, nunca nas linhas só de opcional nem na linha fina', async () => {
+    api(comMadrugada);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const card = await screen.findByRole('region', { name: 'Expediente' });
+    const linhasDe = (nome: string) => {
+      const botao = within(card).getAllByRole('button').find((b) => b.getAttribute('aria-label')?.startsWith(`${nome}: `) && b.hasAttribute('data-opcional'));
+      return botao?.closest('[data-linha-da-regua]') as HTMLElement | undefined;
+    };
+    // o Chefe tem gente de ontem: nenhuma faixa vazia; a Auxiliar e o Apoio têm, uma cada, na linha de quem ocupa
+    const faixas = [...card.querySelectorAll('[data-ninguem-de-ontem]')];
+    expect(faixas).toHaveLength(2);
+    expect(faixas.every((f) => f.closest('[data-linha-da-regua]')!.querySelector('[data-placa]') !== null)).toBe(true);
+    // as linhas só de opcional (a vaga opcional e a linha fina) não levam a faixa
+    for (const nome of ['Auxiliar', 'Apoio']) expect(linhasDe(nome)!.querySelector('[data-ninguem-de-ontem]')).toBeNull();
+    expect(card.querySelectorAll('[data-linha-da-regua] [data-opcional]')).toHaveLength(3);
+  });
+
+  it('o pontilhado do começo do serviço de hoje corta todas as linhas do cartão, as de opcional também, e o rótulo da madrugada continua', async () => {
+    api(comMadrugada);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const card = await screen.findByRole('region', { name: 'Expediente' });
+    expect(within(card).getByText('do dia 6, até 08h')).toBeInTheDocument();
+    expect(card.querySelectorAll('[data-linha-da-regua]')).toHaveLength(6);
+    expect(card.querySelectorAll('[data-comeca-hoje]')).toHaveLength(6);
+  });
+
+  it('a conta "N militares" da função sem limite não conta quem vem de ontem', async () => {
+    api(efetivo(guarnicao({ funcoes: [{ funcaoId: 'f-apoio', funcao: 'Apoio', minimo: 1, cnhExigida: null, semLimite: true, linhas: [[deOntem('VIEIRA'), ocupado('TEIXEIRA')], [ocupado('BRAVO')], [opcional('linha')]] }] })));
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const card = await screen.findByRole('region', { name: 'Expediente' });
+    expect(within(card).getByText('2 militares')).toBeInTheDocument();
+  });
+});

@@ -34,6 +34,10 @@
   --color-ambar: #C98A12;
   --color-fechada: #F8F9FB;
   --color-decidida: #FBFCFD;
+  /* quem vem do dia anterior no Efetivo por dia (6.133, forma B do mockup aprovado): o nome e o rótulo "do dia 6, até 08h" em cinza bem claro, e a patente ainda mais clara. De propósito pouco contrastados: é
+     o que continua de ontem, só para ler de relance; o que a linha não escreve (a função, de que dia vem, até que horas) vai no nome acessível e na dica. */
+  --color-ontem: #A7B0BC;
+  --color-ontem-patente: #B9C0CA;
   /* a seção aberta para edição na Minha ficha: o fio vinho à esquerda e uma sombra baixa */
   --shadow-secao-aberta: inset 4px 0 0 var(--color-vinho), 0 6px 18px rgba(28, 36, 48, 0.08);
 
@@ -726,6 +730,13 @@
   border-radius: inherit;
   background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-tinta) 22%, transparent) 0 2px, transparent 2px 6px);
   pointer-events: none;
+}
+/* 6.133: a hachura de quem vem do dia anterior no Efetivo por dia, quase sumindo (mockup aprovado: 3,5% do cinza `apagado`); a faixa de quem não tem ninguém de ontem é ainda mais leve (2,5%) */
+.hachura-ontem {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-apagado) 3.5%, transparent) 0 6px, transparent 6px 12px);
+}
+.hachura-ontem-vazia {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-apagado) 2.5%, transparent) 0 6px, transparent 6px 12px);
 }
 /* 6.111: a escala de lá ainda não foi publicada: um ponto na cor de pendência no canto (o contorno do quadradinho já é tracejado) */
 .de-outra-unidade.em-rascunho::after {
