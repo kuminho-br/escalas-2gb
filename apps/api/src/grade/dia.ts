@@ -12,7 +12,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from '../escala/alcance-de-escalas.ts';
-import { ocupantesDaFuncao } from '../escala/alocacoes.ts';
+import { cabeMaisUm, ocupantesDaFuncao } from '../escala/alocacoes.ts';
 import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
@@ -271,7 +271,7 @@ async function opcoesDoDia(consulta: Consulta, unidadeId: string, militarId: str
           if (!versao?.ativa) continue;
           for (const fn of versao.composicao) {
             if (fn.cnhExigida && !habilitadas.includes(fn.cnhExigida as never)) continue;
-            if ((await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId, unidadeId)) >= fn.maximo) continue;
+            if (!cabeMaisUm(await ocupantesDaFuncao(c, e.id, data, f, gid, fn.funcaoId, unidadeId), fn.maximo)) continue;
             vagas.push({ guarnicaoId: gid, guarnicao: nomes.get(gid) ?? '', funcaoId: fn.funcaoId, funcao: fn.funcao });
           }
         }

@@ -39,7 +39,10 @@ export class UsaEscala extends Error {
   }
 }
 
-type VagaConferida = { funcao: string; maximo: number; cnhExigida: string | null };
+type VagaConferida = { funcao: string; maximo: number | null; cnhExigida: string | null };
+
+/** Cabe mais um militar na função: a função sem limite (`maximo` nulo, 6.134) sempre cabe; com número, só enquanto há lugar. */
+export const cabeMaisUm = (ocupantes: number, maximo: number | null): boolean => maximo === null || ocupantes < maximo;
 
 /** A vaga existe nesta faixa neste mês: guarnição vinculada à faixa (vínculo vigente), ativa, e função da composição dela. */
 async function conferirVaga(tx: Consulta, escalaId: string, mes: string, faixa: { inicio: string; fim: string }, guarnicaoId: string, funcaoId: string, unidadeId: string): Promise<VagaConferida> {
@@ -77,7 +80,7 @@ export async function vagaTemLugar(tx: Consulta, escalaId: string, data: string,
     if (motivo) throw new Recusa(motivo);
   }
   await travaDaFaixa(tx, escalaId, data, faixa);
-  return (await ocupantesDaFuncao(tx, escalaId, data, faixa, guarnicaoId, funcaoId, unidadeId)) < vaga.maximo;
+  return cabeMaisUm(await ocupantesDaFuncao(tx, escalaId, data, faixa, guarnicaoId, funcaoId, unidadeId), vaga.maximo);
 }
 
 const travaDaFaixa = (tx: Consulta, escalaId: string, data: string, faixa: { inicio: string; fim: string }) =>
@@ -103,7 +106,7 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   await travaDaFaixa(tx, escalaId, d.data, turno);
   if (funcaoDaVaga && d.guarnicaoId && d.funcaoId) {
     const n = await ocupantesDaFuncao(tx, escalaId, d.data, turno, d.guarnicaoId, d.funcaoId, unidadeId);
-    if (n >= funcaoDaVaga.maximo) throw new Recusa(`A função ${funcaoDaVaga.funcao} já está completa nesta guarnição.`);
+    if (!cabeMaisUm(n, funcaoDaVaga.maximo)) throw new Recusa(`A função ${funcaoDaVaga.funcao} já está completa nesta guarnição.`);
   }
   const igual = (
     await tx.query<{ id: string; escala_id: string | null; unidade_id: string; guarnicao_id: string | null }>('select id, escala_id, unidade_id, guarnicao_id from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [d.militarId, d.data, turno.servico_id, d.turnoId])
@@ -298,7 +301,7 @@ export async function acumular(tx: Consulta, alocacaoId: string, d: NovoAcumulo)
     const motivo = motivoDaCnh(a, vaga.cnhExigida);
     if (motivo) throw new Recusa(motivo);
   }
-  if ((await ocupantesDaFuncao(tx, a.escala_id, a.data, a, d.guarnicaoId, d.funcaoId, a.unidade_id)) >= vaga.maximo) {
+  if (!cabeMaisUm(await ocupantesDaFuncao(tx, a.escala_id, a.data, a, d.guarnicaoId, d.funcaoId, a.unidade_id), vaga.maximo)) {
     throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
   }
   try {
@@ -335,7 +338,7 @@ export async function mudarDeVaga(tx: Consulta, alocacaoId: string, vaga: { guar
     if (motivo) throw new Recusa(motivo);
   }
   await travaDaFaixa(tx, a.escala_id, a.data, a);
-  if ((await ocupantesDaFuncao(tx, a.escala_id, a.data, a, vaga.guarnicaoId, vaga.funcaoId, a.unidade_id)) >= alvo.maximo) throw new Recusa(`A função ${alvo.funcao} já está completa nesta guarnição.`);
+  if (!cabeMaisUm(await ocupantesDaFuncao(tx, a.escala_id, a.data, a, vaga.guarnicaoId, vaga.funcaoId, a.unidade_id), alvo.maximo)) throw new Recusa(`A função ${alvo.funcao} já está completa nesta guarnição.`);
   await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [alocacaoId, vaga.guarnicaoId, vaga.funcaoId]);
   return { escalaId: a.escala_id, mes };
 }
@@ -391,7 +394,8 @@ export async function moverNoTurno(tx: Consulta, movimentos: Movimento[]): Promi
     await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [m.alocacaoId, m.para?.guarnicaoId ?? null, m.para?.funcaoId ?? null]);
   }
   for (const { vaga, turno, guarnicaoId, funcaoId } of vagas.values()) {
-    if ((await ocupantesDaFuncao(tx, turno.escala_id!, turno.data, turno, guarnicaoId, funcaoId, turno.unidade_id)) > vaga.maximo) throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
+    // depois de gravar, quem passa do máximo não cabia (a função sem limite não passa nunca)
+    if (!cabeMaisUm((await ocupantesDaFuncao(tx, turno.escala_id!, turno.data, turno, guarnicaoId, funcaoId, turno.unidade_id)) - 1, vaga.maximo)) throw new Recusa(`A função ${vaga.funcao} já está completa nesta guarnição.`);
   }
   // 6.99: o que volta é a escala e o mês da alocação de data mais cedo (e não da de menor id)
   const maisCedo = [...lidas].sort((x, y) => x.data.localeCompare(y.data) || x.inicio.localeCompare(y.inicio))[0]!;

@@ -170,9 +170,13 @@ describe('guarnições', () => {
     expect((await lista()).find((g) => g.id === f.id)).toMatchObject({ minimo: 0, maximo: 0 });
   });
 
-  it('máximo nulo é 400 no campo', async () => {
+  // 6.134 (item 138): o máximo nulo é a função sem limite; o que continua 400 é o máximo que falta no corpo
+  it('máximo nulo é a função sem limite (200); máximo ausente é 400 no campo', async () => {
     const f = await criar('Máximo nulo');
-    const r = await api.pedir('escalante', 'PUT', `/api/guarnicoes/${f.id}/versoes/${atual}`, versao([{ funcaoId: funcaoSb, minimo: 1, maximo: null, cnhExigida: null }]));
+    const url = `/api/guarnicoes/${f.id}/versoes/${atual}`;
+    expect((await api.pedir('escalante', 'PUT', url, versao([{ funcaoId: funcaoSb, minimo: 1, maximo: null, cnhExigida: null }]))).status).toBe(200);
+    expect((await ficha(f.id)).versoes[0]!.composicao[0]).toMatchObject({ minimo: 1, maximo: null });
+    const r = await api.pedir('escalante', 'PUT', url, versao([{ funcaoId: funcaoSb, minimo: 1, cnhExigida: null }]));
     expect(r.status).toBe(400);
     expect((await r.json()).campos['composicao.0.maximo']).toBeDefined();
   });

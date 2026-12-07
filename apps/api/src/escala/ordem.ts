@@ -5,7 +5,7 @@ export type ModeloDaGuarnicao = {
   guarnicaoId: string;
   guarnicao: string;
   prioridade: number | null;
-  composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number }[];
+  composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number | null }[];
 };
 export type VagaDoMes = Omit<VagaNaTela, 'posicao'>;
 
@@ -13,7 +13,7 @@ const chave = (guarnicaoId: string, funcaoId: string, vaga: number) => `${guarni
 
 /**
  * As vagas da escala no mês: cada guarnição uma vez (mesmo em várias faixas), cada função vira `maximo` vagas e as até o mínimo
- * são obrigatórias. Ordem de exibição: prioridade (sem prioridade por último), depois nome; dentro da guarnição, a composição.
+ * são obrigatórias. A função sem limite (`maximo` nulo, 6.134) gera só as vagas do mínimo: quem passa disso é o escalante quem acrescenta. Ordem de exibição: prioridade (sem prioridade por último), depois nome; dentro da guarnição, a composição.
  */
 export function vagasDoMes(modelos: ModeloDaGuarnicao[]): VagaDoMes[] {
   const unicos = new Map<string, ModeloDaGuarnicao>();
@@ -23,7 +23,7 @@ export function vagasDoMes(modelos: ModeloDaGuarnicao[]): VagaDoMes[] {
     .sort((a, b) => (a.prioridade ?? semPrioridade) - (b.prioridade ?? semPrioridade) || a.guarnicao.localeCompare(b.guarnicao, 'pt-BR'))
     .flatMap((g) =>
       g.composicao.flatMap((f) =>
-        Array.from({ length: f.maximo }, (_, i): VagaDoMes => ({
+        Array.from({ length: f.maximo ?? f.minimo }, (_, i): VagaDoMes => ({
           guarnicaoId: g.guarnicaoId, guarnicao: g.guarnicao, funcaoId: f.funcaoId, funcao: f.funcao, vaga: i + 1, obrigatoria: i + 1 <= f.minimo,
         })),
       ),
