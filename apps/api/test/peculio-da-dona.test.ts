@@ -103,14 +103,11 @@ describe('a Seção de Pessoal (a dona) com o Pecúlio sobre o 2º GB', () => {
     expect((await api.pedir('escalante', 'PATCH', `/api/militares/${militarSb2}`, { nomeCompleto: 'Nome Alheio' })).status).toBe(403);
   });
 
-  it('quem só tem o Pecúlio não muda motorista e CNH (são da escala)', async () => {
+  // 6.130, item 144: as Habilitações (motorista e CNH) são de quem cuida das Escalas e também de quem cuida do Pecúlio
+  it('quem só tem o Pecúlio também muda motorista e CNH (6.130, item 144)', async () => {
     const r = await doSp.pedir('PATCH', `/api/militares/${militarSb2}`, { motorista: true, cnh: ['B'] });
-    expect(r.status).toBe(403);
-    // junto com um campo do Pecúlio, nada é gravado
-    const junto = await doSp.pedir('PATCH', `/api/militares/${militarSb2}`, { nomeCompleto: 'Outro Nome Completo', motorista: true });
-    expect(junto.status).toBe(403);
-    const depois = await (await api.pedir('gestorGb', 'GET', `/api/militares/${militarSb2}`)).json();
-    expect(depois.nomeCompleto).toBe('Nome Pela Seção de Pessoal');
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(await r.json()).toMatchObject({ noQuadroDeMotoristas: true, cnh: ['B'] });
   });
 });
 

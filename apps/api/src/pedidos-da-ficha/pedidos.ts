@@ -1,8 +1,9 @@
 // O pedido de atualização da própria ficha (6.116): criar ou juntar o pedido do militar, ler o pedido (o dele e a fila de quem cuida do Pecúlio) e as seções que ele pode editar.
-import { MSG_SECAO_NAO_EDITAVEL, MSG_SEM_MUDANCA, SECOES_DO_PEDIDO, SECOES_LIBERADAS_POR_PADRAO, type CampoDoPedido, type MeuPedidoDaFicha, type PedidoDaFicha, type PedidoNaFila, type SecaoDoPedido, type SecaoEditavelNaUnidade } from 'contratos';
+import { MSG_SECAO_NAO_EDITAVEL, MSG_SEM_MUDANCA, SECOES_DO_PEDIDO, SECOES_LIBERADAS_POR_PADRAO, type CampoDoPedido, type MeuPedidoDaFicha, type PedidoDaFicha, type PedidoNaFicha, type PedidoNaFila, type SecaoDoPedido, type SecaoEditavelNaUnidade } from 'contratos';
 import { ehAdministrador, podeNoAssunto } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { unidadeAtualDoMilitar } from '../cadastros/alterar-situacao.ts';
+import { poderNoModulo } from '../cadastros/poder-no-militar.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { conferirCampo, iguais, valoresDaFicha, type Json } from './campos.ts';
 
@@ -208,10 +209,30 @@ export async function darCiente(tx: Consulta, campoId: string): Promise<void> {
   await tx.query('update pedido_campo set ciente_em = coalesce(ciente_em, now()) where id = $1', [campoId]);
 }
 
-/** Quem pode decidir os campos do militar: quem cuida do Pecúlio da lotação atual dele (o poder ou a competência, também de cima); sem lotação, só o administrador. */
-export async function podeDecidirDe(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<boolean> {
+/**
+ * Quem pode decidir os campos do militar: quem cuida do Pecúlio da lotação atual dele (o poder ou a competência, também de cima); sem lotação, só o administrador. Os campos da seção Habilitações
+ * (motorista e CNH) também são decididos por quem escala o militar (6.130, item 144): `secao` diz de que seção é o campo; sem ela, vale só o Pecúlio.
+ */
+export async function podeDecidirDe(c: Consulta, usuarioId: string, militarId: string, hoje: string, secao?: SecaoDoPedido): Promise<boolean> {
   const unidade = await unidadeAtualDoMilitar(c, militarId, hoje);
-  return unidade ? podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: unidade }, hoje) : ehAdministrador(c, usuarioId, hoje);
+  const peculio = unidade ? await podeNoAssunto(c, usuarioId, 'peculio', { unidadeId: unidade }, hoje) : await ehAdministrador(c, usuarioId, hoje);
+  return peculio || (secao === 'habilitacoes' && (await poderNoModulo(c, usuarioId, militarId, 'escalas', hoje)));
+}
+
+/**
+ * O pedido sem os campos de Dados pessoais (CPF, nascimento, RG e endereço, com o valor pedido e o de hoje): quem só escala decide as Habilitações (6.130, item 144) e não vê esses dados, nem na resposta da decisão.
+ */
+export function semDadosPessoais<T extends PedidoDaFicha>(pedido: T): T {
+  return { ...pedido, campos: pedido.campos.filter((c) => c.secao !== 'dados_pessoais') };
+}
+
+/** O que a ficha mostra do pedido do militar: o que espera e, por seção, se a pessoa decide. */
+export async function pedidoNaFicha(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<PedidoNaFicha> {
+  const podeDecidir = Object.fromEntries(await Promise.all(SECOES_DO_PEDIDO.map(async (s) => [s, await podeDecidirDe(c, usuarioId, militarId, hoje, s)]))) as Record<SecaoDoPedido, boolean>;
+  const { aguardando } = await meuPedido(c, militarId, hoje);
+  // os dados pessoais pedidos (CPF, nascimento, endereço) só aparecem para quem cuida do Pecúlio, como na ficha
+  const pedido = aguardando ? { ...aguardando, campos: aguardando.campos.filter((x) => x.secao !== 'dados_pessoais' || podeDecidir.dados_pessoais) } : null;
+  return { pedido: pedido && pedido.campos.length ? pedido : null, podeDecidir };
 }
 
 type LinhaDoPedidoDeUm = LinhaDoPedido & { posto: string; nome_guerra: string; matricula: string; unidade_id: string | null };

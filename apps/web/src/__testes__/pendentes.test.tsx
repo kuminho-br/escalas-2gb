@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atualizarMilitares } from '@/api/militares';
 import { MENSAGEM_PENDENTE } from '@/componentes/AlteracoesPendentes';
 import { mesAtual } from '@/lib/meses';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, chamadasA, corpoEnviado, editarSecao, EU_EXEMPLO, simularApi } from './apoio';
 
 const LISTA: LinhaEscala[] = [
   { id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' },
@@ -321,6 +321,7 @@ describe('Salvar que mostra o estado', () => {
       simularApi(rotasM());
       const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
       abrir('/militares/m1');
+      await editarSecao('Identificação');
       const campo = await screen.findByLabelText('Nome de guerra');
       fireEvent.change(campo, { target: { value: 'ANDRADE JR' } });
       await userEvent.click(screen.getByRole('link', { name: /BARRETO/ }));
@@ -333,6 +334,7 @@ describe('Salvar que mostra o estado', () => {
       simularApi(r);
       const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
       const router = abrir('/militares/m1');
+      await editarSecao('Identificação');
       expect(await screen.findByLabelText('Nome de guerra')).toHaveValue('ANDRADE');
       r['GET /api/militares/m1'] = { status: 200, corpo: { ...FICHA_M, nomeGuerra: 'ANDRADE NOVO' } };
       await act(async () => {
@@ -347,6 +349,7 @@ describe('Salvar que mostra o estado', () => {
       const f = simularApi(r);
       const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
       const router = abrir('/militares/m1');
+      await editarSecao('Identificação');
       const campo = await screen.findByLabelText('Nome de guerra');
       fireEvent.change(campo, { target: { value: 'ANDRADE JR' } });
       const antes = chamadasA(f, 'GET /api/militares/m1');

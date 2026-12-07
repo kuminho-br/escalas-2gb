@@ -36,6 +36,8 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
     lotacao: { equipeId: equipe, jornada: 'pronto', desde: `${atual}-01` },
   });
   ids.militares = militar.id;
+  // uma nota sobre o militar alheio (6.130): ler, escrever e encerrar são de quem tem poder sobre ele
+  ids.notas = await inserir(api.banco, 'nota_do_militar', { militar_id: militar.id, texto: 'Nota alheia', modulo: 'peculio' });
   const tipo = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where ativo limit 1')).rows[0]!.id;
   const afastamento = await pelaRaiz(api, 'POST', `/api/militares/${militar.id}/afastamentos`, { tipoAfastamentoId: tipo, inicio: `${atual}-03`, fim: `${atual}-05` });
   ids.afastamentos = afastamento.id;

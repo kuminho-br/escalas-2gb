@@ -1,5 +1,6 @@
 import { useBlocker } from '@tanstack/react-router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { EdicaoAberta } from '@/componentes/ficha-do-militar/contexto';
 import { Button } from '@/componentes/ui/button';
 
 export const MENSAGEM_PENDENTE = 'Há alterações não salvas nesta ficha. Sair mesmo assim?';
@@ -130,11 +131,20 @@ export function AcoesDoBloco({
   tipo?: 'submit' | 'button';
   aoSalvar?: () => void;
 }) {
+  // na seção aberta para edição da ficha (6.130): "Cancelar" ao lado, e a edição fecha quando a gravação dá certo
+  const edicao = useContext(EdicaoAberta);
+  const gravou = Boolean(aviso && !aviso.erro && !sujo);
+  useEffect(() => {
+    if (edicao && gravou) edicao.salvou();
+    // só a gravação nova fecha (o aviso é um objeto novo a cada tentativa)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aviso]);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button type={tipo} variant={sujo || forcar ? 'principal' : 'secundario'} disabled={(!sujo && !forcar) || salvando || desabilitado} onClick={aoSalvar}>
         {rotulo}
       </Button>
+      {edicao && <Button type="button" variant="discreto" onClick={edicao.cancelar}>Cancelar</Button>}
       <EtiquetaPendente sujo={sujo} />
       {aviso && (aviso.erro || !sujo) && (
         <p role={aviso.erro ? 'alert' : 'status'} className={aviso.erro ? 'text-sm text-alerta' : 'text-sm text-apagado'}>

@@ -356,7 +356,7 @@ async function exigirDonoDoPeculioDoMilitar(c: Ctx, militarId: string): Promise<
   return (await ehAdministrador(c.get('banco'), c.get('usuarioId'), hojeRecife())) ? null : c.json({ erro: 'Este militar ainda não tem lotação.' }, 409);
 }
 
-/** Motorista e CNH: quem tem nível na lotação do militar (a linha) ou cuida das Escalas dele (a soma). */
+/** Motorista e CNH: quem tem nível na lotação do militar (a linha) ou cuida das Escalas dele (a soma); o Pecúlio também muda (6.130, item 144), conferido à parte. */
 async function podeMexerNaEscalaDoMilitar(c: Ctx, militarId: string): Promise<boolean> {
   const banco = c.get('banco');
   const hoje = hojeRecife();
@@ -673,8 +673,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
       if (naoEDono) return naoEDono;
     }
-    // os dados da escala (motorista e CNH) são de quem cuida das Escalas do militar ou tem nível na lotação dele; só o Pecúlio não basta (6.93.1)
-    if ((d.motorista !== undefined || d.cnh !== undefined) && !(await podeMexerNaEscalaDoMilitar(c, id))) return c.json({ erro: 'Você não tem nível de acesso sobre este militar.' }, 403);
+    // as Habilitações (motorista e CNH) são de quem cuida das Escalas do militar ou tem nível na lotação dele, e também de quem cuida do Pecúlio (6.130, item 144)
+    if ((d.motorista !== undefined || d.cnh !== undefined) && !(await podeMexerNaEscalaDoMilitar(c, id)) && (await exigirDonoDoPeculioDoMilitar(c, id)) !== null) return c.json({ erro: 'Você não tem nível de acesso sobre este militar.' }, 403);
     // a função é do catálogo: precisa existir e estar ativa (a que o militar já tem pode ser regravada, mesmo desativada)
     if (d.funcaoMilitarId) {
       const f = (await dep.banco.query<{ ativo: boolean; dele: boolean }>(

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { navegador, pedir, saida } from '@/api/cliente';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, editarSecao, EU_EXEMPLO, simularApi } from './apoio';
 import type { EuDaApi } from '@/api/eu';
 import { guardarUnidade } from '@/lib/unidade-de-trabalho';
 
@@ -377,6 +377,7 @@ describe('unidade de trabalho (fase 6)', () => {
     });
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const router = abrir('/militares/m1');
+    await editarSecao('Contato');
     await userEvent.type(await screen.findByLabelText('Telefone'), '(81) 9');
     await userEvent.click(await screen.findByRole('button', { name: 'Seção' }));
     await userEvent.click(await screen.findByRole('option', { name: /^1ª SB/ }));

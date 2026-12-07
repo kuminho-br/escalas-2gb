@@ -1,6 +1,8 @@
 import { MSG_SEM_PECULIO } from 'contratos';
 import { ChevronRight } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useContext, useId, useState, type ReactNode } from 'react';
+import { DentroDaFichaNova, EdicaoAberta } from '@/componentes/ficha-do-militar/contexto';
+import { CartaoDaSecao } from '@/componentes/minha-ficha/CartaoDaSecao';
 import { cn } from '@/lib/utils';
 
 const CHAVE_DA_MEMORIA = 'ficha:recolhidas';
@@ -27,14 +29,19 @@ function guardarNaMemoria(titulo: string, recolhida: boolean) {
  * Bloco da ficha (dentro do FichaPainel, que desenha a moldura e as linhas entre os blocos): título, conteúdo e, opcionalmente, ações à direita do título.
  * Toda seção recolhe e abre pelo botão do título, que mostra o `resumo` só com a seção recolhida (aberta, o conteúdo logo abaixo já diz o mesmo). Começa aberta (ou recolhida, com `recolhidaDeInicio`), a menos que a pessoa já tenha escolhido:
  * a escolha de cada seção fica guardada no navegador (`localStorage['ficha:recolhidas']`, por título) e vale nas fichas de todos os militares. As `acoes` só aparecem com a seção aberta.
+ * Na ficha refeita (6.130) ela é um cartão sempre aberto, com as `acoes` à direita do título; e, com a seção aberta para edição ali, só o conteúdo (o cartão de fora já tem o título).
  */
 export function Secao({ titulo, acoes, resumo, recolhidaDeInicio = false, children }: { titulo: string; acoes?: ReactNode; resumo?: string; recolhidaDeInicio?: boolean; children: ReactNode }) {
   const [aberta, setAberta] = useState(() => !(lerMemoria()[titulo] ?? recolhidaDeInicio));
   const idConteudo = useId();
+  const naFichaNova = useContext(DentroDaFichaNova);
+  const emEdicao = useContext(EdicaoAberta);
   const alternar = () => {
     guardarNaMemoria(titulo, aberta);
     setAberta(!aberta);
   };
+  if (emEdicao) return <>{children}</>;
+  if (naFichaNova) return <CartaoDaSecao titulo={titulo} lateral={acoes}>{children}</CartaoDaSecao>;
   return (
     <section className="p-4">
       <header className={cn('flex items-center justify-between gap-2', aberta && 'mb-3')}>

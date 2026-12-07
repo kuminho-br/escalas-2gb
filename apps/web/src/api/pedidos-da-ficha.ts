@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { MeuPedidoDaFicha, PedidoDaFicha, PedidoNaFila, SecaoDoPedido, SecaoEditavelNaUnidade } from 'contratos';
+import type { MeuPedidoDaFicha, PedidoDaFicha, PedidoNaFicha, PedidoNaFila, SecaoDoPedido, SecaoEditavelNaUnidade } from 'contratos';
 import { pedir } from './cliente';
 
 /** O que "Minha ficha" e a tela inicial sabem do pedido do próprio militar (6.116). */
@@ -27,3 +27,7 @@ export const consultaSecoesEditaveis = (unidadeId: string) =>
   queryOptions({ queryKey: ['secoes-editaveis', unidadeId], queryFn: () => pedir<SecaoEditavelNaUnidade[]>('GET', `/api/unidades/${unidadeId}/secoes-editaveis`) });
 export const marcarSecaoEditavel = (unidadeId: string, secao: SecaoDoPedido, editavel: boolean) =>
   pedir<SecaoEditavelNaUnidade[]>('PUT', `/api/unidades/${unidadeId}/secoes-editaveis`, { secao, editavel });
+
+/** O pedido do militar, para a ficha dele (6.130): o que espera e, por seção, se quem olha decide. A ficha do Pecúlio e a das Escalas leem a mesma rota. */
+export const consultaPedidoDaFicha = (militarId: string) =>
+  queryOptions({ queryKey: ['pedido-da-ficha', militarId], queryFn: () => pedir<PedidoNaFicha>('GET', `/api/militares/${militarId}/pedido-da-ficha`), retry: false });

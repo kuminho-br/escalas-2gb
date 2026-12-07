@@ -13,6 +13,7 @@ import { Label } from '@/componentes/ui/label';
 import { diasNovos } from '@/lib/afastamentos';
 import { hoje } from '@/lib/meses';
 import { useAtrasado } from '@/lib/useAtrasado';
+import { CadeadoDaSecao } from '@/componentes/ficha-do-militar/CadeadoDaSecao';
 import { avisoDaLista, DonoDoBloco, dataBr, Secao } from './Secao';
 import { ServicosQueSaem } from './ServicosQueSaem';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -129,7 +130,7 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
   }
 
   return (
-    <Secao titulo="Afastamentos">
+    <Secao titulo="Afastamentos" acoes={!peculio ? <CadeadoDaSecao quem="o Pecúlio" /> : undefined}>
       {!peculio && <DonoDoBloco />}
       <ul className="mb-4 grid gap-1.5">
         {ficha.afastamentos.map((a) => (
