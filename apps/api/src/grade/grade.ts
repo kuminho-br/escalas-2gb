@@ -358,7 +358,7 @@ export async function montarGradeDoMes(
   };
   // quem volta à mesma equipe (ou fica no Adm) no mês tem uma linha só nela, valendo nos dias de todos os períodos dela; agrupando por unidade, a linha é uma por unidade
   const chaveDoGrupo = (l: Lotado) => (porUnidade ? `unidade:${l.unidadeId}` : l.jornada === 'adm' ? 'adm' : (l.equipeId ?? 'sem-equipe'));
-  const porLinha = new Map<string, { l: Lotado; periodos: { desde: string; ate: string | null; ativo: boolean }[] }>();
+  const porLinha = new Map<string, { l: Lotado; periodos: { desde: string; ate: string | null; ativo: boolean; jornada: Jornada }[] }>();
   for (const l of lotados) {
     const k = `${l.id}|${l.unidadeId}|${chaveDoGrupo(l)}`;
     const e = porLinha.get(k) ?? { l, periodos: [] };
