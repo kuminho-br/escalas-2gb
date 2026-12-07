@@ -53,7 +53,7 @@ export function violacoesProntoAdm(alocs: AlocRegra[], ctx: ContextoRegras): Vio
   const res: Violacao[] = [];
   alocs.forEach((a) => {
     if (!ehPronto(a.servico) || !adm[a.mat]) return;
-    res.push(violacao(a, 'RN-03', 'Pronto não é para militar do Adm (RN-03)'));
+    res.push(violacao(a, 'RN-03', 'Pronto não é para militar do ADM (RN-03)'));
   });
   return res;
 }

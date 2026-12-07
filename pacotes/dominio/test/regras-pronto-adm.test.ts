@@ -10,7 +10,7 @@ describe('RN-03: o Adm não tira Pronto (6.129)', () => {
   it('o Adm no Pronto é violação RN-03, com a frase', () => {
     const v = violacoesProntoAdm([no('100001-1', 'Pronto')], { adm });
     expect(v).toHaveLength(1);
-    expect(v[0]).toMatchObject({ rn: 'RN-03', mat: '100001-1', dia: '2026-12-05', servico: 'Pronto', turno: 'A', texto: 'Pronto não é para militar do Adm (RN-03)' });
+    expect(v[0]).toMatchObject({ rn: 'RN-03', mat: '100001-1', dia: '2026-12-05', servico: 'Pronto', turno: 'A', texto: 'Pronto não é para militar do ADM (RN-03)' });
   });
 
   it('o militar do Pronto no Pronto não é violação', () => {
