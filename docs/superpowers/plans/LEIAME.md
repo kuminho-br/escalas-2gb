@@ -124,12 +124,12 @@
 | [2026-12-06-fase6-128-links-da-unidade.md](2026-12-06-fase6-128-links-da-unidade.md) | 6.128: os Links da unidade na tela inicial | DESENVOLVIMENTO | em produção |
 | [2026-12-06-fase6-129-adm-fora-do-pronto.md](2026-12-06-fase6-129-adm-fora-do-pronto.md) | 6.129: RN-03 nos dois sentidos, o Adm não tira Pronto | DESENVOLVIMENTO | em produção |
 | [2026-12-06-fase6-130-notas-e-ficha-do-peculio.md](2026-12-06-fase6-130-notas-e-ficha-do-peculio.md) | 6.130: as notas do militar e a ficha do Pecúlio no estilo da Minha ficha | DESENVOLVIMENTO | em produção (#511) |
-| [2026-12-06-fase6-131-primeiro-acesso.md](2026-12-06-fase6-131-primeiro-acesso.md) | 6.131: a mensagem do primeiro acesso para o WhatsApp e o código de 24 horas | DESENVOLVIMENTO | na fila |
+| [2026-12-06-fase6-131-primeiro-acesso.md](2026-12-06-fase6-131-primeiro-acesso.md) | 6.131: a mensagem do primeiro acesso para o WhatsApp e o código de 24 horas | DESENVOLVIMENTO | em execução |
 | [2026-12-06-fase6-132-esquema-do-banco.md](2026-12-06-fase6-132-esquema-do-banco.md) | 6.132: o esquema do banco explicado até a migração atual | DESENVOLVIMENTO | na fila |
 | [2026-12-07-fase6-133-madrugada-no-efetivo.md](2026-12-07-fase6-133-madrugada-no-efetivo.md) | 6.133: a madrugada apagada no Efetivo por dia e os sem função do dia anterior (itens 139 e 153) | DESENVOLVIMENTO | em produção (#503) |
 | [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em produção (#505) |
 | [2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md](2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md) | 6.138: a permuta na placa de "Alocados sem função" (item 152) | PLANEJAMENTO | em produção (#513) |
-| [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | na fila |
+| [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | em produção (#515) |
 | [2026-12-07-fase6-136-proximo-servico-e-encaixe.md](2026-12-07-fase6-136-proximo-servico-e-encaixe.md) | 6.136: o detalhe do próximo serviço e o encaixe ao arrastar, com som e vibração (itens 150 e 155) | DESENVOLVIMENTO | na fila |
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | em produção (#507) |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |
