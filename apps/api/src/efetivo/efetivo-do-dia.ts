@@ -128,11 +128,17 @@ async function semFuncaoDoDia(c: Consulta, unidadeId: string, data: string): Pro
       order by inicio, e.nome, m.nome_guerra`,
     [unidadeId, data],
   );
+  // a permuta autorizada de quem está sem função (6.138): a placa mostra quem saiu, como a da guarnição
+  const permutas = await permutasAutorizadas(c, rows.map((r) => r.id));
   const grupos = new Map<string, SemFuncaoNoEfetivo>();
   for (const r of rows) {
     const chave = `${r.escala_id}|${r.inicio}|${r.fim}`;
     const g = grupos.get(chave) ?? { escalaId: r.escala_id, escala: r.escala, inicio: r.inicio, fim: r.fim, militares: [] };
-    g.militares.push({ alocacaoId: r.id, militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, motorista: r.motorista, cnh: r.cnh });
+    const original = permutas.get(r.id)?.original;
+    g.militares.push({
+      alocacaoId: r.id, militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, servico: { id: r.servico_id, nome: r.servico, cor: r.cor }, motorista: r.motorista, cnh: r.cnh,
+      ...(original ? { permutaDe: { posto: original.posto, nomeGuerra: original.nomeGuerra } } : {}),
+    });
     grupos.set(chave, g);
   }
   return [...grupos.values()];
