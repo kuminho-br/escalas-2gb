@@ -270,7 +270,7 @@ export async function montarGradeDoMes(
    * `soDoPeriodo`: o militar tem mais de um período no mês (mudou de equipe, de jornada ou de unidade); cada linha vale só nos dias do seu período. `unidade`: a unidade da linha. `externoDeBaixo`
    * (6.121): a linha do externo de uma unidade de baixo tem como serviço daqui só o dela; o da unidade da Grade, que está na linha dele daqui, vem como o de outra unidade.
    */
-  function montarLinha(p: Pessoa, jornada: 'pronto' | 'adm', lotacao: { desde: string; ate: string | null; ativo: boolean }[] | null, soDoPeriodo = false, unidade: UnidadeDaLinha = aDaGrade, externoDeBaixo = false): LinhaDaGrade {
+  function montarLinha(p: Pessoa, jornada: 'pronto' | 'adm', lotacao: { desde: string; ate: string | null; ativo: boolean; jornada?: Jornada }[] | null, soDoPeriodo = false, unidade: UnidadeDaLinha = aDaGrade, externoDeBaixo = false): LinhaDaGrade {
     const cobre = (d: string) => !!lotacao?.some((x) => x.desde <= d && (x.ate === null || x.ate >= d));
     const dentro = (d: string) => !soDoPeriodo || !lotacao || cobre(d);
     const dele = alocacoes.filter((a) => a.militarId === p.id && dentro(a.data));
@@ -316,11 +316,11 @@ export async function montarGradeDoMes(
     // 6.107: o serviço num dia de afastamento também leva o contorno (o dia que já passou, que o afastamento lançado depois não tira; e o lançado aceitando o aviso de afastado)
     for (const data of Object.keys(blocos)) if (afastamentos.some((a) => a.militar_id === p.id && a.inicio <= data && a.fim >= data)) marcados.add(data);
 
-    // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) leva o mesmo contorno; a jornada é a da linha, que vale só nos dias do período dela
-    if (jornada === 'adm') {
-      const noPronto = Object.entries(blocos).flatMap(([data, lista]) => lista.map((b) => ({ mat: p.id, dia: data, servico: b.servico.nome, turno: b.letra })));
-      for (const v of violacoesProntoAdm(noPronto, { adm: { [p.id]: true } })) marcados.add(v.dia);
-    }
+    // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) leva o mesmo contorno. Vale a jornada do dia: a do período de lotação que cobre aquele dia (a linha de quem mudou de jornada
+    // junta os períodos); o dia que nenhum período daqui cobre (o serviço de outra unidade de quem já saiu daqui) não é marcado. Sem períodos (externo, busca), vale a jornada da linha
+    const jornadaNoDia = (d: string) => (lotacao ? lotacao.find((x) => x.desde <= d && (x.ate === null || x.ate >= d))?.jornada : jornada);
+    const noPronto = Object.entries(blocos).filter(([data]) => jornadaNoDia(data) === 'adm').flatMap(([data, lista]) => lista.map((b) => ({ mat: p.id, dia: data, servico: b.servico.nome, turno: b.letra })));
+    for (const v of violacoesProntoAdm(noPronto, { adm: { [p.id]: true } })) marcados.add(v.dia);
 
     // os afastamentos da linha: cada período só com os dias do mês em que a linha vale; as datas reais vêm do afastamento inteiro
     const daLinha: AfastamentoNaGrade[] = periodosDeAfastamento(dias.filter(dentro), (d) => afastamentos.find((a) => a.militar_id === p.id && a.inicio <= d && a.fim >= d)?.tipo ?? null).map((per) => {
@@ -364,7 +364,7 @@ export async function montarGradeDoMes(
     const e = porLinha.get(k) ?? { l, periodos: [] };
     // a jornada da linha é a do período que cobre o dia 1 ou a do mais recente
     if (noDia(l, primeiro) || (!noDia(e.l, primeiro) && l.desde > e.l.desde)) e.l = l;
-    e.periodos.push({ desde: l.desde, ate: l.ate, ativo: l.ativo });
+    e.periodos.push({ desde: l.desde, ate: l.ate, ativo: l.ativo, jornada: l.jornada });
     porLinha.set(k, e);
   }
   // 6.111: as unidades de quem é daqui (e, 6.121, as que trouxeram os externos), na ordem da árvore (a da Grade primeiro), e o rótulo de cada uma

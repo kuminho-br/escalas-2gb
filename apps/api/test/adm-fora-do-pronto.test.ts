@@ -239,6 +239,41 @@ describe('o Adm já lançado no Pronto fica marcado, sem apagar (Review Focus 5)
     expect(marcados).not.toContain(dia(9));
   });
 
+  it('Final (Importante 1): na Grade agrupada por unidade, quem mudou de jornada tem uma linha só, e a marca vale pela jornada de cada dia', async () => {
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const id = await inserir(api.banco, 'militar', { matricula: '101588-8', posto_grad_id: sd, nome_guerra: 'MISTO' });
+    militar.MISTO = id;
+    const ativa = await situacaoDoMilitar(api.banco, 'Ativa');
+    await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: null, jornada: 'adm', desde: '2026-11-01', ate: dia(10), situacao_id: ativa });
+    await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: dia(11), situacao_id: ativa });
+    await alocar('MISTO', 'Pronto', 'a', dia(8)); // do Adm no Pronto (dado antigo): marcado
+    await alocar('MISTO', 'Pronto', 'a', dia(25)); // do Pronto no Pronto: certo, sem marca
+    const g = (await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/grade/${MES}?abaixo=1`)).json()) as GradeDoMes;
+    const linhas = g.grupos.flatMap((x) => x.linhas).filter((x) => x.militarId === id);
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]!.choques).toContain(dia(8));
+    expect(linhas[0]!.choques).not.toContain(dia(25));
+  });
+
+  it('Final (Importante 2): quem saiu da unidade para o Pronto de outra não é marcado nos dias dele lá, nem na Grade nem no painel', async () => {
+    const outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const id = await inserir(api.banco, 'militar', { matricula: '101589-9', posto_grad_id: sd, nome_guerra: 'SAIU' });
+    militar.SAIU = id;
+    const ativa = await situacaoDoMilitar(api.banco, 'Ativa');
+    await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.secao, equipe_id: null, jornada: 'adm', desde: '2026-11-01', ate: dia(10), situacao_id: ativa });
+    await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: outra, equipe_id: null, jornada: 'pronto', desde: dia(11), situacao_id: ativa });
+    const servicoDeLa = await inserir(api.banco, 'servico', { unidade_id: outra, nome: 'Pronto', tipo: 'ordinario', cor: '#2F8F5B', sem_escala: true });
+    const turnoDeLa = await inserir(api.banco, 'turno', { servico_id: servicoDeLa, letra: 'A', inicio: '08:00', fim: '20:00' });
+    await inserir(api.banco, 'alocacao', { militar_id: id, escala_id: null, unidade_id: outra, servico_id: servicoDeLa, turno_id: turnoDeLa, data: dia(20), origem: 'manual' });
+    const g = await grade();
+    const linha = linhaDe(g, 'SAIU');
+    expect(linha.dias[dia(20)]).toBeDefined();
+    expect(linha.choques).not.toContain(dia(20));
+    const p = (await montarPainelDoDia(api.banco, api.ids.secao, id, dia(20))) as PainelDoDia;
+    expect(p.choques).not.toContain('Pronto não é para militar do ADM (RN-03)');
+  });
+
   it('o painel do dia mostra a frase da regra; nada é apagado', async () => {
     const p = (await montarPainelDoDia(api.banco, api.ids.secao, militar.ADM1!, domingo)) as PainelDoDia;
     expect(p.choques).toContain('Pronto não é para militar do ADM (RN-03)');
