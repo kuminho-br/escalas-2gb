@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { PROCURAR_EM_PADRAO, type FiltrosDaBusca, type LinhaDaBusca, type LinhaDaConsulta, type UnidadeDaConsulta } from 'contratos';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { FiltroNegavel, PROCURAR_EM_PADRAO, type FiltrosDaBusca, type LinhaDaBusca, type UnidadeDaConsulta } from 'contratos';
 import { Search } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { mensagemDe } from '@/api/cliente';
@@ -13,14 +13,12 @@ import { BotaoDosCriterios, PainelDosCriterios, PesquisarPor, rotuloDoCampo, typ
 import { CRITERIOS_VAZIOS, usePesquisaDoPeculio, type Criterios, type ProcurarEm } from '@/componentes/peculio/EstadoDaPesquisa';
 import { EtiquetasDosCriterios, semOCriterio, useEtiquetasDosCriterios } from '@/componentes/peculio/EtiquetasDosCriterios';
 import { ExportarMilitares } from '@/componentes/peculio/ExportarMilitares';
+import { FichaDoResultado } from '@/componentes/peculio/FichaDoResultado';
 import { contarExtras, extrasParaFiltros } from '@/componentes/peculio/FiltrosDaPesquisa';
-import { classeDaLinhaDeMilitar, ListaDeMilitares } from '@/componentes/peculio/ListaDeMilitares';
 import { PainelDeSelecionados } from '@/componentes/peculio/PainelDeSelecionados';
 import { useSelecao } from '@/componentes/peculio/Selecao';
 import { Button } from '@/componentes/ui/button';
-import { Checkbox } from '@/componentes/ui/checkbox';
-import { Input } from '@/componentes/ui/input';
-import { marcarTrecho, palavrasDoCampo } from '@/lib/marcar-trecho';
+import { palavrasDoCampo } from '@/lib/marcar-trecho';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { cn } from '@/lib/utils';
 
@@ -31,13 +29,19 @@ export const MSG_ESCOLHA_UM_FILTRO = 'Escolha pelo menos um filtro.';
 const DICA_DA_BUSCA = 'Busque pela matrícula ou pelo nome de guerra. Para ver quem está lotado numa unidade, abra “Critérios de pesquisa” e marque a unidade na aba “Pela árvore”.';
 const SEM_UNIDADES: UnidadeDaConsulta[] = [];
 
-type Busca = { texto?: string };
+type Busca = { texto?: string; nao?: string };
+
+/** Os filtros em "Não possui" que valem na busca, como o endereço os guarda (`?nao=equipe,cnh`): só os filtros que existem, na ordem de sempre; vazio quando não há. */
+const naoDoEndereco = (v: unknown): string => (typeof v === 'string' ? FiltroNegavel.options.filter((f) => v.split(',').includes(f)).join(',') : '');
+/** A chave da busca no estado: o texto e o "não" que o endereço diz. Mudou por fora (voltar e avançar no navegador): o estado recomeça nela. */
+const chaveDe = (texto: string, nao: string) => (nao ? `${texto}?nao=${nao}` : texto);
 
 export const Route = createFileRoute('/_app/peculio_/pesquisar')({
   // a busca fica no endereço: voltar da ficha de consulta traz o mesmo resultado
   validateSearch: (s: Record<string, unknown>): Busca => ({
     // um endereço antigo com `?unidade=` abre igual, sem erro e sem filtro de unidade (a lotação é da aba "Pela árvore")
     texto: typeof s.texto === 'string' && s.texto.trim() ? s.texto.trim() : undefined,
+    nao: naoDoEndereco(s.nao) || undefined,
   }),
   component: Consulta,
 });
@@ -67,9 +71,9 @@ const temBusca = (f: FiltrosDaBusca): boolean => (f.texto ?? '').length >= 3 || 
 function Consulta() {
   const { eu } = Route.useRouteContext();
   const nivel = !ehMilitarComum(eu);
-  const { texto = '' } = Route.useSearch();
+  const { texto = '', nao = '' } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const chaveDoEndereco = texto;
+  const chaveDoEndereco = chaveDe(texto, nao);
   const { reler } = useSelecao();
   // o que a pessoa montou (os critérios das abas, a busca em vigor) vive acima das rotas (6.52): abrir a ficha e voltar não o perde
   const { estado, mudar, reiniciar } = usePesquisaDoPeculio();
@@ -89,10 +93,11 @@ function Consulta() {
     if (campo.trim().length < 3 && !f.unidades?.length && !f.matriculas?.length && contarExtras(c.extras) === 0) {
       return semFiltro;
     }
-    // o endereço guarda só o texto (os critérios das abas ficam no estado, que o acompanha pela chave)
+    // o endereço guarda o texto e os filtros em "Não possui" (os outros critérios ficam no estado, que o acompanha pela chave)
     const novoTexto = campo.trim();
-    mudar({ ...rascunho, aplicados: f, valendo: c, chave: novoTexto });
-    void navigate({ search: { texto: novoTexto || undefined } });
+    const novoNao = (f.negados ?? []).join(',');
+    mudar({ ...rascunho, aplicados: f, valendo: c, chave: chaveDe(novoTexto, novoNao) });
+    void navigate({ search: { texto: novoTexto || undefined, nao: novoNao || undefined } });
     return null;
   };
   /** O x de uma etiqueta (ou "Limpar critérios"): tira o critério dos que valem e busca de novo; sem nada que buscar, o resultado some e a tela pede um critério. */
@@ -110,6 +115,7 @@ function Consulta() {
   return (
     <Moldura
       titulo="Pecúlio Geral"
+      subtitulo="Qualquer militar da corporação, pela matrícula, pelo nome ou pelos critérios."
       acaoPrincipal={
         // Importar e Exportar ficam sempre no mesmo lugar, ao lado do título (6.63). O Importar é o do Pecúlio, na unidade do Pecúlio, de quem cuida do pessoal
         <div className="flex flex-wrap gap-2">
@@ -118,9 +124,9 @@ function Consulta() {
         </div>
       }
     >
-      {/* key: voltar ou avançar no navegador põe os campos no que a busca do endereço diz */}
+      {/* key: voltar ou avançar no navegador põe os campos no que o texto do endereço diz */}
       <Formulario
-        key={chaveDoEndereco}
+        key={texto}
         texto={texto}
         nivel={nivel}
         criterios={criterios}
@@ -130,8 +136,8 @@ function Consulta() {
         aoTirar={(chave) => aplicarCriterios((c) => semOCriterio(c, chave), texto)}
         aoLimpar={() => aplicarCriterios(() => CRITERIOS_VAZIOS, texto)}
       />
-      <div className={cn('grid gap-5', nivel && 'md:grid-cols-[minmax(0,1fr)_20rem] md:items-start')}>
-        <Resultado filtros={vigentes} nivel={nivel} endereco={{ texto }} />
+      <div className={cn('grid gap-4.5', nivel && 'md:grid-cols-[minmax(0,1fr)_20.625rem] md:items-start')}>
+        <Resultado filtros={vigentes} nivel={nivel} endereco={{ texto, nao }} />
         {nivel && <PainelDeSelecionados />}
       </div>
     </Moldura>
@@ -157,6 +163,7 @@ function Formulario({
   const [aba, setAba] = useState<Aba>('arvore');
   const celular = useEhCelular();
   const idDoPainel = useId();
+  const caixa = useRef<HTMLInputElement>(null);
   const etiquetas = useEtiquetasDosCriterios(valendo, unidades.data ?? SEM_UNIDADES);
   const buscar = (e?: FormEvent) => {
     e?.preventDefault();
@@ -166,30 +173,39 @@ function Formulario({
     if (!problema) setAberto(false);
   };
   const limparRascunho = () => {
-    // a linha "Pesquisar por" é da barra, e não do painel: o "Limpar" do painel não a mexe
+    // "Pesquisar por" é da barra, e não do painel: o "Limpar" do painel não o mexe
     aoMudar({ ...CRITERIOS_VAZIOS, procurarEm: criterios.procurarEm });
     setErro(null);
   };
+  const pesquisarPor = <PesquisarPor valor={criterios.procurarEm} aoMudar={(procurarEm) => aoMudar({ procurarEm })} noCampo={!celular} />;
   return (
     <div className="grid gap-3">
-      <form onSubmit={buscar} role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
-        <PesquisarPor valor={criterios.procurarEm} aoMudar={(procurarEm) => aoMudar({ procurarEm })} />
-        <Input
-          id="consulta-texto"
-          type="search"
-          aria-label={rotuloDoCampo(criterios.procurarEm)}
-          value={campo}
-          onChange={(e) => setCampo(e.target.value)}
-          className="min-w-0 bg-superficie"
-          aria-invalid={erro ? true : undefined}
-          aria-describedby={erro ? 'consulta-erro' : undefined}
-          autoComplete="off"
-        />
+      {/* a busca grande (6.135): o texto e, dentro dela, "Pesquisar por" em pílulas; "Critérios de pesquisa" e "Buscar" ao lado. No celular as pílulas descem para uma linha própria */}
+      <form onSubmit={buscar} role="search" className="grid grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2.5 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+        {/* o campo todo leva o toque ao texto; as pílulas são botões e não o recebem */}
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) caixa.current?.focus(); }}
+          className="flex min-h-14 min-w-0 items-center gap-2.5 rounded-superficie border-2 border-tinta bg-superficie py-1.5 pr-2 pl-4 focus-within:ring-4 focus-within:ring-tinta/12"
+        >
+          <Search aria-hidden className="size-5 shrink-0 text-apagado" />
+          <input
+            ref={caixa}
+            id="consulta-texto"
+            type="search"
+            aria-label={rotuloDoCampo(criterios.procurarEm)}
+            placeholder="Matrícula ou nome"
+            value={campo}
+            onChange={(e) => setCampo(e.target.value)}
+            className="h-10 min-w-0 flex-1 bg-transparent text-nome font-medium outline-none placeholder:text-apagado"
+            aria-invalid={erro ? true : undefined}
+            aria-describedby={erro ? 'consulta-erro' : undefined}
+            autoComplete="off"
+          />
+          {!celular && pesquisarPor}
+        </div>
         <BotaoDosCriterios emUso={etiquetas.length} aberto={aberto} aoAlternar={() => setAberto((a) => !a)} idDoPainel={idDoPainel} />
-        <Button type="submit">
-          <Search aria-hidden />
-          Buscar
-        </Button>
+        <Button type="submit" className="h-auto min-h-11.5 rounded-superficie px-5.5 font-cond text-nome font-semibold max-md:col-span-full">Buscar</Button>
+        {celular && <div className="col-span-full">{pesquisarPor}</div>}
       </form>
       {erro && <p id="consulta-erro" role="alert" className="text-sm text-alerta">{erro}</p>}
       <EtiquetasDosCriterios
@@ -216,7 +232,7 @@ function Formulario({
   );
 }
 
-function Resultado({ filtros, nivel, endereco }: { filtros: FiltrosDaBusca; nivel: boolean; endereco: { texto: string } }) {
+function Resultado({ filtros, nivel, endereco }: { filtros: FiltrosDaBusca; nivel: boolean; endereco: { texto: string; nao: string } }) {
   const tem = temBusca(filtros);
   const busca = useQuery({ ...consultaDaBuscaComFiltros(filtros), enabled: tem });
   if (!tem) return <p className="max-w-xl text-apagado">{DICA_DA_BUSCA}</p>;
@@ -236,14 +252,25 @@ function Resultado({ filtros, nivel, endereco }: { filtros: FiltrosDaBusca; nive
         </p>
       ) : (
         <>
-          {/* a seleção é de quem tem nível de acesso: o militar comum vê só a lista */}
-          {nivel && <SelecionarEstes key={JSON.stringify(filtros)} militares={militares} haMais={haMais} filtros={filtros} />}
-          <ListaDeMilitares rotulo="Militares encontrados">
-            {militares.map((m) => <LinhaDaPesquisa key={m.id} m={m} selecionavel={nivel} texto={endereco.texto} palavras={palavras} em={em} />)}
-          </ListaDeMilitares>
+          {/* a seleção é de quem tem nível de acesso: o militar comum vê só a lista e a contagem */}
+          {nivel ? <SelecionarEstes key={JSON.stringify(filtros)} militares={militares} haMais={haMais} filtros={filtros} /> : !haMais && <Contagem n={militares.length} />}
+          <ul aria-label="Militares encontrados" className="grid gap-1.5">
+            {militares.map((m) => <FichaDoResultado key={m.id} m={m} selecionavel={nivel} texto={endereco.texto} nao={endereco.nao} palavras={palavras} em={em} />)}
+          </ul>
         </>
       )}
     </div>
+  );
+}
+
+/** "34 militares", à direita, acima da lista. */
+function Contagem({ n }: { n: number }) {
+  return (
+    <p className="mb-2 flex justify-end font-cond text-corpo font-semibold">
+      <span>
+        {n} <small className="font-sans text-apoio font-normal text-apagado">{n === 1 ? 'militar' : 'militares'}</small>
+      </span>
+    </p>
   );
 }
 
@@ -274,15 +301,19 @@ function SelecionarEstes({ militares, haMais, filtros }: { militares: LinhaDaBus
   };
   if (alteraveis.length === 0 && !fora && !haMais) return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       {haMais ? (
-        <Button type="button" variant="secundario" disabled={buscando} onClick={() => void selecionarTodos()}>{buscando ? 'Buscando…' : 'Selecionar todos'}</Button>
+        <Button type="button" variant="secundario" size="sm" disabled={buscando} onClick={() => void selecionarTodos()}>{buscando ? 'Buscando…' : 'Selecionar todos'}</Button>
       ) : (
-        alteraveis.length > 0 && <Button type="button" variant="secundario" onClick={() => incluir(alteraveis)}>{`Selecionar estes ${alteraveis.length}`}</Button>
+        alteraveis.length > 0 && <Button type="button" variant="secundario" size="sm" onClick={() => incluir(alteraveis)}>{`Selecionar estes ${alteraveis.length}`}</Button>
       )}
       {erro && <span role="alert" className="text-apoio text-alerta">{erro}</span>}
       {fora !== null && fora > 0 && <span className="text-apoio text-apagado">{fora === 1 ? '1 militar fica de fora: você não tem nível de acesso sobre ele.' : `${fora} militares ficam de fora: você não tem nível de acesso sobre eles.`}</span>}
-      {!haMais && <span className="ml-auto text-apoio text-apagado">{militares.length === 1 ? '1 militar' : `${militares.length} militares`}</span>}
+      {!haMais && (
+        <span className="ml-auto font-cond text-corpo font-semibold">
+          {militares.length} <small className="font-sans text-apoio font-normal text-apagado">{militares.length === 1 ? 'militar' : 'militares'}</small>
+        </span>
+      )}
     </div>
   );
 }
@@ -293,55 +324,5 @@ function NaoEncontradas({ matriculas }: { matriculas: string[] }) {
       <summary className="cursor-pointer">{matriculas.length === 1 ? '1 matrícula não encontrada' : `${matriculas.length} matrículas não encontradas`}</summary>
       <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">{matriculas.map((m) => <li key={m}>{m}</li>)}</ul>
     </details>
-  );
-}
-
-/** O texto com o trecho achado marcado (6.63): só nos campos em que a busca procurou. */
-function Marcado({ texto, palavras, ligado }: { texto: string; palavras: string[]; ligado: boolean }) {
-  if (!ligado || palavras.length === 0) return <>{texto}</>;
-  return (
-    <>
-      {marcarTrecho(texto, palavras).map((p, i) => (p.marcado ? <mark key={i} className="rounded-xs bg-pendencia-fundo text-inherit">{p.texto}</mark> : <span key={i}>{p.texto}</span>))}
-    </>
-  );
-}
-
-/**
- * A linha do resultado: posto e nome de guerra, a lotação no canto, e embaixo o nome completo, a matrícula e o quadro; com a situação, mostra-a também. O trecho que a busca achou
- * fica marcado, nos campos em que ela procurou. Para quem tem nível de acesso (`selecionavel`), a marca de selecionar fica ao lado, fora do link: marcar não abre a ficha.
- * Quem a pessoa não pode alterar tem a marca desligada.
- */
-function LinhaDaPesquisa({ m, texto, palavras, em, selecionavel = false }: { m: LinhaDaConsulta & Partial<LinhaDaBusca>; texto: string; palavras: string[]; em: ProcurarEm; selecionavel?: boolean }) {
-  const selecao = useSelecao();
-  const situacao = [m.equipe, m.jornada === 'pronto' ? 'Pronto' : m.jornada === 'adm' ? 'ADM' : null, m.situacao].filter(Boolean);
-  const alteravel = m.podeAlterar === true;
-  return (
-    <li className="flex items-stretch">
-      {selecionavel && (
-        <span className="grid w-12 shrink-0 place-items-center">
-          <Checkbox
-            aria-label={`Selecionar ${m.postoGrad} ${m.nomeGuerra}`}
-            checked={selecao.tem(m.id)}
-            disabled={!alteravel}
-            title={alteravel ? undefined : 'Você não tem nível de acesso sobre este militar.'}
-            onChange={() => alteravel && selecao.alternar(m as LinhaDaBusca)}
-          />
-        </span>
-      )}
-      <Link to="/peculio/militar/$id" params={{ id: m.id }} search={{ de: 'pesquisa', texto: texto || undefined }} className={`${classeDaLinhaDeMilitar} min-w-0 flex-1`}>
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 font-cond text-apoio text-apagado">{m.postoGrad}</span>
-          <span className="shrink-0 font-cond text-base font-semibold"><Marcado texto={m.nomeGuerra} palavras={palavras} ligado={em.nomeDeGuerra} /></span>
-          {/* o caminho longo corta com reticências; o nome não encolhe (em 360 px) */}
-          <span title={m.lotacao ?? undefined} className="ml-auto min-w-0 truncate rounded border border-linha px-1.5 font-cond text-xs">{m.lotacao ?? 'Sem lotação'}</span>
-        </span>
-        <span className="flex flex-wrap gap-x-3 text-xs text-apagado">
-          {m.nomeCompleto && <span><Marcado texto={m.nomeCompleto} palavras={palavras} ligado={em.nomeCompleto} /></span>}
-          <span><Marcado texto={m.matricula} palavras={palavras} ligado={em.matricula} /></span>
-          {m.quadro && <span>{m.quadro}</span>}
-          {situacao.length > 0 && <span>{situacao.join(' · ')}</span>}
-        </span>
-      </Link>
-    </li>
   );
 }

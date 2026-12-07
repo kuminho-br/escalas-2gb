@@ -34,17 +34,17 @@ const campo = (rotulo = 'Matrícula ou nome de guerra') => screen.findByRole('se
 const lista = () => screen.findByRole('list', { name: 'Militares encontrados' });
 
 describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', () => {
-  it('a linha "Pesquisar por" fica acima da busca, com Matrícula e Nome de guerra ligados e Nome completo desligado', async () => {
+  it('"Pesquisar por" são as pílulas dentro da busca, com Matrícula e Nome de guerra ligados e Nome completo desligado', async () => {
     api();
     abrir('/peculio/pesquisar');
     const caixa = await campo();
     const grupo = screen.getByRole('group', { name: 'Pesquisar por' });
-    expect(within(grupo).getAllByRole('checkbox').map((c) => [c.closest('label')!.textContent, (c as HTMLInputElement).checked])).toEqual([['Matrícula', true], ['Nome de guerra', true], ['Nome completo', false]]);
-    // a linha vem antes da caixa de busca, no mesmo formulário
-    expect(grupo.compareDocumentPosition(caixa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(grupo).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Matrícula', 'true'], ['Nome de guerra', 'true'], ['Nome completo', 'false']]);
+    // as pílulas ficam depois da caixa de texto, dentro da mesma busca e do mesmo formulário
+    expect(caixa.compareDocumentPosition(grupo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(grupo.closest('form')).toBe(caixa.closest('form'));
     // a nota do nome completo é dica de passar o mouse, e não texto da tela
-    expect(screen.getByRole('checkbox', { name: /^Nome completo/ }).closest('label')).toHaveAttribute('title', 'Vem desligado: com ele, um sobrenome comum traz muita gente.');
+    expect(screen.getByRole('button', { name: /^Nome completo/ })).toHaveAttribute('title', 'Vem desligado: com ele, um sobrenome comum traz muita gente.');
     expect(screen.queryByText('Vem desligado: com ele, um sobrenome comum traz muita gente.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Voltar ao padrão' })).toBeNull();
   });
@@ -53,12 +53,12 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     api();
     abrir('/peculio/pesquisar');
     await campo();
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Matrícula' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Matrícula' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Voltar ao padrão' }));
-    expect(screen.getByRole('checkbox', { name: 'Matrícula' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /^Nome completo/ })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Matrícula' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Nome de guerra' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Nome completo/ })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('button', { name: 'Voltar ao padrão' })).toBeNull();
   });
 
@@ -66,7 +66,7 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     const f = api();
     abrir('/peculio/pesquisar');
     await userEvent.type(await campo(), 'julio');
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
     // rascunho: nada foi buscado ainda
     expect(corpos(f)).toHaveLength(0);
     await clicarBuscar();
@@ -79,14 +79,14 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     api();
     abrir('/peculio/pesquisar');
     expect(await campo()).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Matrícula' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /^Nome completo/ })).not.toBeChecked();
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
+    expect(screen.getByRole('button', { name: 'Matrícula' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Nome de guerra' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Nome completo/ })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
     expect(await campo('Matrícula, nome de guerra ou nome completo')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Matrícula' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Matrícula' }));
     expect(await campo('Nome de guerra ou nome completo')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Nome de guerra' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nome de guerra' }));
     expect(await campo('Nome completo')).toBeInTheDocument();
   });
 
@@ -94,11 +94,11 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     api();
     abrir('/peculio/pesquisar');
     await campo();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Matrícula' }));
-    expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeChecked();
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
-    expect(screen.getByRole('checkbox', { name: 'Nome de guerra' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Matrícula' }));
+    expect(screen.getByRole('button', { name: 'Nome de guerra' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nome de guerra' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
+    expect(screen.getByRole('button', { name: 'Nome de guerra' })).toBeEnabled();
   });
 
   it('Review Focus 1: com o padrão a busca não leva "procurarEm"; ligando o nome completo, ela leva, a etiqueta aparece e conta como critério', async () => {
@@ -111,7 +111,7 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     // o padrão não é critério: nada em uso
     expect(screen.queryByRole('group', { name: 'Critérios em uso' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Critérios de pesquisa' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
     await clicarBuscar();
     await waitFor(() => expect(corpos(f)).toHaveLength(2));
     expect(corpos(f)[1]).toEqual({ texto: 'julio', procurarEm: { matricula: true, nomeDeGuerra: true, nomeCompleto: true } });
@@ -135,7 +135,7 @@ describe('onde o texto procura (6.63, linha "Pesquisar por" desde a 6.63.1)', ()
     expect(within(itens[0]!).getByText('JÚLIO', { selector: 'mark' })).toBeInTheDocument();
     expect(itens[1]!.querySelector('mark')).toBeNull();
     // ligando o nome completo e buscando de novo, o "Júlio" do nome completo também é marcado
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Nome completo/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Nome completo/ }));
     await clicarBuscar();
     await screen.findByRole('group', { name: 'Critérios em uso' });
     itens = within(await lista()).getAllByRole('listitem');

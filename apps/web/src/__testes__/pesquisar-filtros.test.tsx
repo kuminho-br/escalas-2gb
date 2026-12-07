@@ -139,11 +139,11 @@ describe('os filtros na tela', () => {
     await waitFor(() => expect(corpos(f)).toHaveLength(2));
     expect(corpos(f)[1]).toEqual({ texto: 'andr', jornada: 'pronto' });
     expect(screen.getByRole('button', { name: /^Critérios de pesquisa.*1 em uso/ })).toBeInTheDocument();
-    // com um critério só, não há "Limpar critérios"
-    expect(screen.queryByRole('button', { name: 'Limpar critérios' })).toBeNull();
+    // com um critério só, não há "Tirar todos"
+    expect(screen.queryByRole('button', { name: 'Tirar todos' })).toBeNull();
   });
 
-  it('"Limpar critérios" (com dois ou mais) tira todos, mantém o texto da barra e busca de novo', async () => {
+  it('"Tirar todos" (com dois ou mais) tira todos, mantém o texto da barra e busca de novo', async () => {
     const f = api();
     abrir('/peculio/pesquisar');
     await userEvent.type(await campoDoTexto(), 'andr');
@@ -152,7 +152,7 @@ describe('os filtros na tela', () => {
     await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await clicarBuscar();
     await screen.findByRole('list', { name: 'Militares encontrados' });
-    await userEvent.click(within(screen.getByRole('group', { name: 'Critérios em uso' })).getByRole('button', { name: 'Limpar critérios' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Critérios em uso' })).getByRole('button', { name: 'Tirar todos' }));
     await waitFor(() => expect(corpos(f)).toHaveLength(2));
     expect(corpos(f)[1]).toEqual({ texto: 'andr' });
     expect(screen.getByLabelText('Matrícula ou nome de guerra')).toHaveValue('andr');
