@@ -85,8 +85,8 @@ export type SemFuncaoNoEfetivo = {
   /** HH:MM */
   inicio: string;
   fim: string;
-  /** `vemDoDia`: o turno que começou no dia anterior (6.106); o grupo dele vai das 00h ao fim */
-  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[]; vemDoDia?: string }[];
+  /** só quem tem alocação com data no dia: o sem função de ontem é de ontem (6.133, item 153) */
+  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[] }[];
 };
 
 /** Um serviço sem escala (6.106) no dia, num turno: quem a unidade lançou nele, com a seção de cada um (o rótulo da lotação, 6.92). */
