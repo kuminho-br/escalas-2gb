@@ -117,7 +117,7 @@
 | [2026-12-05-fase6-121-militares-externos.md](2026-12-05-fase6-121-militares-externos.md) | 6.121: os militares trazidos como externos, numa entrega só | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-122-enquete-dos-destaques.md](2026-12-05-fase6-122-enquete-dos-destaques.md) | 6.122: Enquete dos destaques do 2º GB | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-123-enquete-ajustes.md](2026-12-06-fase6-123-enquete-ajustes.md) | 6.123: a enquete dos destaques, cinco ajustes (excluir, os oficiais votam, sem "Enquete de teste", a edição geral, só quem pode ser escalado) | PLANEJAMENTO | concluído |
-| [2026-12-06-fase6-124-refatoracao-da-estrutura.md](2026-12-06-fase6-124-refatoracao-da-estrutura.md) | 6.124: refatoração do módulo Estrutura (árvore recolhida, planilha única, caminho mínimo) | PLANEJAMENTO | planejada |
+| [2026-12-06-fase6-124-refatoracao-da-estrutura.md](2026-12-06-fase6-124-refatoracao-da-estrutura.md) | 6.124: refatoração do módulo Estrutura (árvore recolhida, planilha única, caminho mínimo) | PLANEJAMENTO | em produção (#501) |
 | [2026-12-06-fase6-125-escala-do-mes-ui.md](2026-12-06-fase6-125-escala-do-mes-ui.md) | 6.125: a Escala do mês, revisão de UI/UX (permuta, indicadores, removidos e divisória) | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-126-enquete-oficial-que-vota.md](2026-12-06-fase6-126-enquete-oficial-que-vota.md) | 6.126: a enquete, o oficial que vota (a tela final e o deslize) | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-127-minha-ficha-refatoracao.md](2026-12-06-fase6-127-minha-ficha-refatoracao.md) | 6.127: a Minha ficha e as "Atualizações pedidas", refatoração | PLANEJAMENTO | planejada |
