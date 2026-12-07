@@ -19,10 +19,11 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
 
 let seq = 0;
-const militar = async (nome: string, unidadeId = api.ids.secao) => {
+// 6.129: o Adm não tira Pronto; quem volta ao Pronto pela permuta ou pelo Desfazer é do Pronto (a conferência de sempre recusaria o Adm)
+const militar = async (nome: string, unidadeId = api.ids.secao, jornada: 'adm' | 'pronto' = 'adm') => {
   seq++;
   const id = await inserir(api.banco, 'militar', { matricula: `1070${String(seq).padStart(2, '0')}-${seq % 10}`, posto_grad_id: sd, nome_guerra: nome });
-  await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: unidadeId, jornada: 'adm', desde: '2026-01-01' });
+  await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: unidadeId, jornada, desde: '2026-01-01' });
   return id;
 };
 const escalaNova = async (nome: string, servicos: string[], unidadeId = api.ids.secao) => {
@@ -208,7 +209,7 @@ describe('a pendência do escalante (6.107)', () => {
 describe('o que mais acompanha a remoção (6.107)', () => {
   // Review Focus 5
   it('a alocação com permuta autorizada sai como qualquer outra, e a permuta continua no histórico', async () => {
-    const [a, b] = [await militar('PERM1'), await militar('PERM2')];
+    const [a, b] = [await militar('PERM1', api.ids.secao, 'pronto'), await militar('PERM2', api.ids.secao, 'pronto')];
     const e = await escalaNova('Permuta 6.107', ['Pronto']);
     const a1 = await alocar(a, e, 'Pronto', dia(17));
     const a2 = await alocar(b, e, 'Pronto', dia(18));
@@ -238,7 +239,7 @@ describe('o que mais acompanha a remoção (6.107)', () => {
   });
 
   it('o "Desfazer" da remoção segue as regras de sempre: com o afastamento no dia recusa; apagado o afastamento, devolve', async () => {
-    const m = await militar('VOLTA');
+    const m = await militar('VOLTA', api.ids.secao, 'pronto');
     const e = await escalaNova('Desfazer 6.107', ['Pronto']);
     await alocar(m, e, 'Pronto', dia(5));
     const { id } = await afastar(m, dia(5), dia(5));

@@ -209,18 +209,19 @@ describe('"Adicionar serviço" e a cota (6.72)', () => {
   it('só mostra serviço PJES ou diária com cota no mês que aceita o dia; Pronto e Saldo continuam, sem cota nenhuma (Review Focus 5)', async () => {
     const adm = await criar('OPCOES');
     await api.banco.query("update rastreio set jornada = 'adm' where militar_id = $1", [adm]);
-    // sem cota nenhuma: só os ordinários
-    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['Pronto', 'Saldo']);
+    // sem cota nenhuma: só os ordinários (6.129: o Adm vem só com o Saldo; o Pronto é do militar do Pronto)
+    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['Saldo']);
+    expect(nomesDasOpcoes(await painel(await criar('OPCOESPRONTO'), dia(2)))).toEqual(['Pronto']);
     const cota = await criarCota('JES', 1);
     const bioma = await criarCota('Bioma', 5);
-    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['Bioma', 'JES', 'Pronto', 'Saldo']);
+    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['Bioma', 'JES', 'Saldo']);
     // o dia do máximo batido esconde só o serviço dele
     await trocarDias(bioma.id, [{ data: dia(2), minimo: 1, maximo: 1 }]);
     await escalarNo(await criar('OCUPA'), 'Bioma', dia(2));
-    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['JES', 'Pronto', 'Saldo']);
+    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['JES', 'Saldo']);
     // a cota esgotada some da lista
     await escalarNo(await criar('GASTA'), 'JES', dia(4));
-    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['Pronto', 'Saldo']);
+    expect(nomesDasOpcoes(await painel(adm, dia(2)))).toEqual(['Saldo']);
     await api.pedir('escalante', 'DELETE', `/api/cotas/${cota.id}`);
     await api.pedir('escalante', 'DELETE', `/api/cotas/${bioma.id}`);
   });

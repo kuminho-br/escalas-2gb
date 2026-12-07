@@ -12,6 +12,7 @@ import {
   unirFaixas,
   type Faixa,
   violacoesDiariaUnica,
+  violacoesProntoAdm,
   violacoesSaldo,
   type AlocChoque,
   type Militar,
@@ -62,6 +63,8 @@ export const DE_EXPEDIENTE = 'De expediente neste dia';
 // sufixo do nome da candidata no motor (ver mais abaixo): nunca é igual ao nome de um serviço cadastrado
 const NOVA = ' (nova)';
 export const JA_ESCALADO = 'Já escalado neste horário';
+/** RN-03 (6.129): o motivo da recusa do Adm no Pronto, sem o código da regra, como o do Saldo. */
+export const MOTIVO_ADM_NAO_TIRA_PRONTO = 'ADM não tira Pronto';
 /** O motivo "só falta marcar o horário": é a última conferência de cada turno, então ele quer dizer que todas as outras regras passaram. */
 export const SEM_VOLUNTARIADO = 'Não marcou voluntariado neste horário';
 
@@ -267,6 +270,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         if (externo && turno.tipo === 'ordinario') motivo = MSG_EXTERNO_SO_EM_OPERACOES;
         // RN-03: o Saldo é do Adm (a regra e a frase são do motor; aqui sem o código da regra)
         else if (violacoesSaldo([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = 'Saldo só para militar do ADM';
+        // RN-03, a outra metade (6.129): o Adm não tira Pronto, em dia útil ou não e em qualquer turno dele; entra no turno do Pronto só pelo Saldo. Trava a alocação, não o fechamento da escala
+        else if (violacoesProntoAdm([{ mat: m.id, dia: v.data, servico: turno.nome, turno: turno.letra }], { adm: m.jornada === 'adm' ? { [m.id]: true } : {} }).length) motivo = MOTIVO_ADM_NAO_TIRA_PRONTO;
         // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige
         else if (turno.tipo === 'pjes' && !m.voluntario_pjes) motivo = 'Não é voluntário PJES';
         else {

@@ -236,21 +236,21 @@ describe('Adicionar serviço neste dia', () => {
     expect(o.servicos[0]).toMatchObject({ servicoId: servico.Pronto!.id, turnoId: servico.Pronto!.a });
   });
 
-  it('o Saldo só aparece para o Adm, na ordem de escala do cadastro (Pronto antes do Saldo: o Saldo não vem mais primeiro, 6.71)', async () => {
+  it('o Saldo só aparece para o Adm, e o Adm não recebe o Pronto (6.129)', async () => {
     const sabado = `${MES}-12`;
     const adm = await ler('ADM', sabado);
-    expect(opcoes(adm, '08:00-20:00')[0]![1]).toEqual(['Pronto', 'Saldo']);
+    expect(opcoes(adm, '08:00-20:00')[0]![1]).toEqual(['Saldo']);
     const outro = await ler('CNHB');
     expect(outro.opcoes.flatMap((o) => o.servicos.map((s) => s.nome))).not.toContain('Saldo');
   });
 
-  it('6.71: num dia útil sem expediente lançado o Adm recebe o Pronto e o Saldo; com o expediente lançado, não recebe o das 08h às 20h (o Saldo se resolve na 6.38) e o turno da noite continua', async () => {
+  it('6.71 e 6.129: num dia útil sem expediente lançado o Adm recebe só o Saldo; com o expediente lançado, não recebe o das 08h às 20h (o Saldo se resolve na 6.38); o turno da noite é só do Pronto, e o Adm não o recebe', async () => {
     const sem = await ler('ADM', `${MES}-16`);
-    expect(opcoes(sem, '08:00-20:00').map((o) => o[1])).toEqual([['Pronto', 'Saldo'], ['Pronto', 'Saldo']]);
+    expect(opcoes(sem, '08:00-20:00').map((o) => o[1])).toEqual([['Saldo'], ['Saldo']]);
     await lancarExpediente('ADM', `${MES}-17`);
     const com = await ler('ADM', `${MES}-17`);
     expect(opcoes(com, '08:00-20:00')).toEqual([]);
-    expect(com.opcoes.some((o) => `${o.inicio}-${o.fim}` === '20:00-08:00')).toBe(true);
+    expect(com.opcoes.some((o) => `${o.inicio}-${o.fim}` === '20:00-08:00')).toBe(false);
   });
 });
 
