@@ -10,6 +10,9 @@ import { DeixarRetorno } from './DeixarRetorno';
 import { trocarDeMundo } from './trocar-de-mundo';
 import { useTrocarDePerfil } from './trocar-de-perfil';
 
+/** Os seletores da faixa: pequenos, com o foco em branco (o contorno escuro do site some no roxo) e por dentro do controle (a faixa de uma linha corta o que passa dela). */
+const SELETOR = 'h-8 px-2 text-apoio text-tinta focus-visible:-outline-offset-2 focus-visible:outline-white';
+
 /** O aviso que a tela inicial mostra quando a sessão no Laboratório acabou (expirou, ou foi encerrada em outra aba). */
 export const AVISO_LABORATORIO_ENCERRADO = 'laboratorio-encerrado';
 
@@ -26,7 +29,7 @@ export function Faixa() {
   const emTeste = (useQuery(consultaFerramentas()).data ?? []).filter((x) => x.situacao === 'em_teste');
   const emUso = useQuery({ queryKey: ['laboratorio', 'em-uso'], queryFn: buscarPerfilEmUso, refetchOnWindowFocus: true, retry: false, staleTime: 0 });
   const perfis = useQuery({ ...consultaPerfisDeTeste(), enabled: !!emUso.data }).data ?? [];
-  const { trocar } = useTrocarDePerfil();
+  const { trocar, trocando, erro } = useTrocarDePerfil();
   const atual = emUso.data;
   // os níveis que têm perfil de teste (do mais alto ao militar comum, como a API os manda) e os usuários do nível de agora; enquanto a lista não chega, o perfil em uso basta para as duas caixas
   const niveis = atual ? [...new Set([...perfis.map((x) => x.nivel), atual.nivel])] : [];
@@ -58,14 +61,15 @@ export function Faixa() {
     <div role="region" aria-label="Laboratório" data-faixa-do-laboratorio className="faixa-do-laboratorio sticky top-0 z-45 grid h-[var(--faixa)] content-center gap-y-1 overflow-hidden px-3 text-apoio leading-5 font-medium text-white md:px-6 lg:flex lg:items-center lg:gap-x-4">
       <p className="flex min-w-0 items-center gap-2 lg:shrink-0">
         <FlaskConical aria-hidden className="size-4 shrink-0" />
-        <span className="font-semibold">Laboratório: dados de teste. Nada aqui vale.</span>
+        {/* a troca que falha diz o motivo no lugar do aviso, até a próxima tentativa (o diálogo de antes mostrava o erro) */}
+        {erro ? <span role="alert" className="min-w-0 truncate font-semibold" title={erro}>{erro}</span> : <span className="font-semibold">Laboratório: dados de teste. Nada aqui vale.</span>}
       </p>
       {atual && (
         <div data-seletores-da-faixa className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 lg:ml-auto lg:flex lg:min-w-0 lg:items-center">
-          <Selecao aria-label="Nível de acesso" value={atual.nivel} onChange={(e) => { const primeiro = perfis.find((x) => x.nivel === e.target.value); if (primeiro) void trocar(primeiro.perfilId); }} className="h-8 px-2 text-apoio text-tinta lg:w-44">
+          <Selecao aria-label="Nível de acesso" value={atual.nivel} disabled={trocando} onChange={(e) => { const primeiro = perfis.find((x) => x.nivel === e.target.value); if (primeiro) void trocar(primeiro.perfilId); }} className={SELETOR + ' lg:w-44'}>
             {niveis.map((n) => <option key={n} value={n}>{nomeDoNivelDeTeste(n)}</option>)}
           </Selecao>
-          <Selecao aria-label="Usuário de teste" value={atual.perfilId} onChange={(e) => void trocar(e.target.value)} className="h-8 px-2 text-apoio text-tinta lg:w-80">
+          <Selecao aria-label="Usuário de teste" value={atual.perfilId} disabled={trocando} onChange={(e) => void trocar(e.target.value)} className={SELETOR + ' lg:w-80'}>
             {usuarios.map((x) => <option key={x.perfilId} value={x.perfilId}>{`${x.nome} · ${x.unidade}`}</option>)}
           </Selecao>
         </div>

@@ -348,6 +348,32 @@ describe('a faixa com o nível e o usuário, e o fundo lilás (6.137)', () => {
     }
   });
 
+  // a revisão final: o que o diálogo mostrava (o erro da troca) a faixa também mostra, e o seletor volta ao valor de antes
+  it('se a troca falha, a faixa diz o motivo, o seletor volta ao valor de antes e o modo continua', async () => {
+    const f = simularApi(rotas(PERFIS_DOIS[3]!, PERFIS_DOIS, { 'PUT /api/laboratorio/perfil': { status: 400, corpo: { erro: 'Perfil de teste não encontrado.' } } }));
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    const usuario = within(faixa).getByRole('combobox', { name: 'Usuário de teste' });
+    await userEvent.selectOptions(usuario, 'Gestor de teste · 2º GB');
+    expect(await within(faixa).findByRole('alert')).toHaveTextContent('Perfil de teste não encontrado.');
+    expect(puts(f)).toHaveLength(1);
+    expect(usuario).toHaveDisplayValue('Gestor da 1ª SB de teste · 1ª SB');
+    expect(usuario).toBeEnabled();
+    expect(emLaboratorio()).toBe(true);
+    // o aviso do Laboratório volta quando a troca seguinte dá certo
+    await userEvent.selectOptions(usuario, 'Gestor de teste · 2º GB');
+    await waitFor(() => expect(puts(f)).toHaveLength(2));
+  });
+
+  it('os seletores têm o foco visível em branco sobre o roxo, dentro do controle (a faixa de uma linha corta o que passa dela)', async () => {
+    simularApi(rotas());
+    entrarNoModo();
+    abrir('/');
+    const faixa = await faixaPronta();
+    for (const nome of ['Nível de acesso', 'Usuário de teste']) expect(within(faixa).getByRole('combobox', { name: nome }), nome).toHaveClass('focus-visible:outline-white', 'focus-visible:-outline-offset-2');
+  });
+
   it('os dois seletores vão lado a lado numa segunda linha da faixa no celular', async () => {
     simularApi(rotas());
     entrarNoModo();
