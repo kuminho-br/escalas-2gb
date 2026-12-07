@@ -1,0 +1,193 @@
+# DER: Cadastros da escala
+
+Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos.
+
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0082_enquete_ajustes.sql`. Não edite à mão: rode o script de novo.
+
+- **Tabelas do bloco (20):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`.
+- **De outros blocos, só como caixa:** `unidade`.
+- **Relações:** 32. A legenda está no [índice do DER](LEIAME.md).
+
+```mermaid
+erDiagram
+    servico {
+        uuid id PK
+        uuid unidade_id FK
+        text nome
+        text tipo
+        text operacao
+        text rotulo_impressao
+        text cor
+        bool ativo
+        bool fixo
+        bool tira_do_expediente
+        uuid adapta_id FK
+        date adaptacao_desde
+        date adaptacao_ate
+        bool sem_escala
+    }
+    turno {
+        uuid id PK
+        uuid servico_id FK
+        text letra
+        time inicio
+        time fim
+    }
+    funcao {
+        uuid id PK
+        uuid unidade_id FK
+        text nome
+    }
+    atividade {
+        uuid id PK
+        text nome
+        bool ativo
+    }
+    guarnicao {
+        uuid id PK
+        uuid unidade_id FK
+        text nome
+        uuid atividade_id FK
+        uuid adapta_id FK
+        date adaptacao_desde
+        date adaptacao_ate
+    }
+    guarnicao_versao {
+        uuid id PK
+        uuid guarnicao_id FK
+        date vigencia_desde
+        text viatura
+        text tipo_viatura
+        int4 prioridade
+        bool ativa
+    }
+    composicao {
+        uuid id PK
+        uuid guarnicao_versao_id FK
+        uuid funcao_id FK
+        int4 minimo
+        int4 maximo
+        text cnh_exigida
+        int4 ordem
+    }
+    escala {
+        uuid id PK
+        uuid unidade_id FK
+        text nome
+        text titulo
+        text militares_doc
+        text dias_doc
+        bool ativa
+        bool monta_blocos_voluntariado
+        text distribuicao
+        uuid adapta_id FK
+        date adaptacao_desde
+        date adaptacao_ate
+    }
+    escala_servico {
+        uuid escala_id PK,FK
+        uuid servico_id PK,FK
+        int4 ordem
+    }
+    escala_vinculo_versao {
+        uuid id PK
+        uuid escala_id FK
+        date vigencia_desde
+    }
+    escala_guarnicao {
+        uuid id PK
+        uuid versao_id FK
+        uuid guarnicao_id FK
+        time inicio
+        time fim
+    }
+    meta_padrao_versao {
+        uuid id PK
+        uuid unidade_id FK
+        date desde
+    }
+    meta_padrao_item {
+        uuid id PK
+        uuid versao_id FK
+        uuid guarnicao_id FK
+        int4 ordem
+    }
+    meta_dia {
+        uuid id PK
+        uuid unidade_id FK
+        date data
+    }
+    meta_dia_item {
+        uuid id PK
+        uuid meta_dia_id FK
+        uuid guarnicao_id FK
+        int4 ordem
+    }
+    ordem_escala_versao {
+        uuid id PK
+        uuid escala_id FK
+        date vigencia_desde
+    }
+    ordem_escala_item {
+        uuid id UK
+        uuid versao_id PK,FK
+        int4 posicao PK
+        uuid guarnicao_id FK
+        uuid funcao_id FK
+        int4 vaga
+    }
+    cota {
+        uuid id PK
+        date mes
+        uuid unidade_id FK
+        uuid servico_id FK
+        int4 quantidade
+        int4 prioridade
+    }
+    cota_dia {
+        uuid id UK
+        uuid cota_id PK,FK
+        date data PK
+        int4 minimo
+        int4 maximo
+    }
+    dia_vermelho {
+        uuid id UK
+        uuid escala_id PK,FK
+        date dia PK
+        uuid unidade_id PK,FK
+    }
+    unidade
+    funcao ||--o{ composicao : "funcao_id"
+    guarnicao_versao ||--o{ composicao : "guarnicao_versao_id"
+    servico ||--o{ cota : "servico_id"
+    unidade ||--o{ cota : "unidade_id"
+    cota ||--o{ cota_dia : "cota_id"
+    escala ||--o{ dia_vermelho : "escala_id"
+    unidade ||--o{ dia_vermelho : "unidade_id"
+    escala |o--o{ escala : "adapta_id"
+    unidade ||--o{ escala : "unidade_id"
+    guarnicao ||--o{ escala_guarnicao : "guarnicao_id"
+    escala_vinculo_versao ||--o{ escala_guarnicao : "versao_id"
+    escala ||--o{ escala_servico : "escala_id"
+    servico ||--o{ escala_servico : "servico_id"
+    escala ||--o{ escala_vinculo_versao : "escala_id"
+    unidade ||--o{ funcao : "unidade_id"
+    guarnicao |o--o{ guarnicao : "adapta_id"
+    atividade |o--o{ guarnicao : "atividade_id"
+    unidade ||--o{ guarnicao : "unidade_id"
+    guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
+    unidade ||--o{ meta_dia : "unidade_id"
+    guarnicao ||--o{ meta_dia_item : "guarnicao_id"
+    meta_dia ||--o{ meta_dia_item : "meta_dia_id"
+    guarnicao ||--o{ meta_padrao_item : "guarnicao_id"
+    meta_padrao_versao ||--o{ meta_padrao_item : "versao_id"
+    unidade ||--o{ meta_padrao_versao : "unidade_id"
+    funcao ||--o{ ordem_escala_item : "funcao_id"
+    guarnicao ||--o{ ordem_escala_item : "guarnicao_id"
+    ordem_escala_versao ||--o{ ordem_escala_item : "versao_id"
+    escala ||--o{ ordem_escala_versao : "escala_id"
+    servico |o--o{ servico : "adapta_id"
+    unidade ||--o{ servico : "unidade_id"
+    servico ||--o{ turno : "servico_id"
+```

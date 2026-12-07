@@ -320,7 +320,7 @@ O que muda:
 
 ### Tarefa 6: "Escolher militar" em abas
 
-Hoje [EscolherMilitar.tsx](apps/web/src/componentes/escala-do-mes/EscolherMilitar.tsx) mostra os grupos um embaixo do outro. A janela continua flutuante (`Dialog`): no celular, sobe de baixo e ocupa quase a tela toda.
+Hoje [EscolherMilitar.tsx](../../../apps/web/src/componentes/escala-do-mes/EscolherMilitar.tsx) mostra os grupos um embaixo do outro. A janela continua flutuante (`Dialog`): no celular, sobe de baixo e ocupa quase a tela toda.
 
 **Arquivos:**
 - Modificar: `apps/web/src/componentes/escala-do-mes/EscolherMilitar.tsx`

@@ -1,0 +1,200 @@
+# DER: Montagem da escala
+
+O que o escalante lança no mês: alocações, acúmulos e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
+
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0082_enquete_ajustes.sql`. Não edite à mão: rode o script de novo.
+
+- **Tabelas do bloco (11):** `alocacao`, `alocacao_acumulo`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_coleta`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `modelo_impressao`, `documento_gerado`.
+- **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
+- **Relações:** 49. A legenda está no [índice do DER](LEIAME.md).
+
+```mermaid
+erDiagram
+    alocacao {
+        uuid id PK
+        uuid militar_id FK
+        uuid escala_id FK
+        uuid servico_id FK
+        uuid turno_id FK
+        date data
+        uuid guarnicao_id FK
+        uuid funcao_id FK
+        text origem
+        bool presente
+        uuid presenca_por FK
+        timestamptz presenca_em
+        uuid unidade_id FK
+    }
+    alocacao_acumulo {
+        uuid id PK
+        uuid alocacao_id FK
+        uuid guarnicao_id FK
+        uuid funcao_id FK
+    }
+    remocao {
+        uuid id PK
+        uuid militar_id FK
+        uuid escala_id FK
+        uuid servico_id FK
+        uuid turno_id FK
+        date data
+        uuid removida_por FK
+        timestamptz removida_em
+        uuid guarnicao_id FK
+        uuid funcao_id FK
+        jsonb acumulos
+        bool devolvivel
+        uuid unidade_id FK
+    }
+    escala_estado {
+        uuid id UK
+        uuid escala_id PK,FK
+        date mes PK
+        text estado
+        bool em_retificacao
+        uuid mudou_por FK
+        timestamptz mudou_em
+        uuid unidade_id PK,FK
+    }
+    registro_de_alteracao {
+        uuid id PK
+        timestamptz em
+        uuid usuario_id FK
+        uuid unidade_id FK
+        text tipo
+        uuid militar_id FK
+        uuid escala_id FK
+        date mes
+        date data
+        jsonb antes
+        jsonb depois
+        text justificativa
+    }
+    voluntariado_coleta {
+        uuid id UK
+        uuid unidade_id PK,FK
+        date mes PK
+        uuid aberta_por FK
+        timestamptz aberta_em
+    }
+    voluntariado_lancamento {
+        uuid id PK
+        uuid militar_id FK
+        date mes
+        uuid lancado_por FK
+        timestamptz lancado_em
+        bool pelo_militar
+    }
+    permuta {
+        uuid id PK
+        date mes
+        uuid registrada_por FK
+        timestamptz registrada_em
+        text observacao
+        uuid unidade_id FK
+        int4 numero
+        int4 ano
+        text motivo
+        text situacao
+        text registrada_como
+        uuid decidida_por FK
+        timestamptz decidida_em
+        text motivo_da_recusa
+        text aviso
+        text numero_sei
+    }
+    permuta_item {
+        uuid id PK
+        uuid permuta_id FK
+        uuid alocacao_id FK
+        uuid militar_original_id FK
+        bool vigente
+        date data
+        uuid servico_id FK
+        uuid turno_id FK
+        uuid guarnicao_original_id FK
+        uuid funcao_original_id FK
+        uuid militar_novo_id FK
+        uuid guarnicao_depois_id FK
+        uuid funcao_depois_id FK
+    }
+    modelo_impressao {
+        uuid id PK
+        uuid unidade_id FK
+        text documento
+        int4 versao
+        bytea arquivo
+        jsonb marcadores
+        uuid enviado_por FK
+        timestamptz enviado_em
+    }
+    documento_gerado {
+        uuid id PK
+        text documento
+        uuid unidade_id FK
+        uuid escala_id FK
+        date referencia
+        uuid modelo_id FK
+        bytea xlsx
+        bytea pdf
+        uuid gerado_por FK
+        timestamptz gerado_em
+    }
+    escala
+    funcao
+    guarnicao
+    militar
+    servico
+    turno
+    unidade
+    usuario
+    escala |o--o{ alocacao : "escala_id"
+    funcao |o--o{ alocacao : "funcao_id"
+    guarnicao |o--o{ alocacao : "guarnicao_id"
+    militar ||--o{ alocacao : "militar_id"
+    usuario |o--o{ alocacao : "presenca_por"
+    servico ||--o{ alocacao : "servico_id"
+    turno ||--o{ alocacao : "turno_id"
+    unidade ||--o{ alocacao : "unidade_id"
+    alocacao ||--o{ alocacao_acumulo : "alocacao_id"
+    funcao ||--o{ alocacao_acumulo : "funcao_id"
+    guarnicao ||--o{ alocacao_acumulo : "guarnicao_id"
+    escala |o--o{ documento_gerado : "escala_id"
+    usuario |o--o{ documento_gerado : "gerado_por"
+    modelo_impressao ||--o{ documento_gerado : "modelo_id"
+    unidade ||--o{ documento_gerado : "unidade_id"
+    escala ||--o{ escala_estado : "escala_id"
+    usuario |o--o{ escala_estado : "mudou_por"
+    unidade ||--o{ escala_estado : "unidade_id"
+    usuario |o--o{ modelo_impressao : "enviado_por"
+    unidade ||--o{ modelo_impressao : "unidade_id"
+    usuario |o--o{ permuta : "decidida_por"
+    usuario |o--o{ permuta : "registrada_por"
+    unidade ||--o{ permuta : "unidade_id"
+    alocacao |o--o{ permuta_item : "alocacao_id"
+    funcao |o--o{ permuta_item : "funcao_depois_id"
+    funcao |o--o{ permuta_item : "funcao_original_id"
+    guarnicao |o--o{ permuta_item : "guarnicao_depois_id"
+    guarnicao |o--o{ permuta_item : "guarnicao_original_id"
+    militar ||--o{ permuta_item : "militar_novo_id"
+    militar ||--o{ permuta_item : "militar_original_id"
+    permuta ||--o{ permuta_item : "permuta_id"
+    servico ||--o{ permuta_item : "servico_id"
+    turno ||--o{ permuta_item : "turno_id"
+    escala |o--o{ registro_de_alteracao : "escala_id"
+    militar |o--o{ registro_de_alteracao : "militar_id"
+    unidade ||--o{ registro_de_alteracao : "unidade_id"
+    usuario ||--o{ registro_de_alteracao : "usuario_id"
+    escala |o--o{ remocao : "escala_id"
+    funcao |o--o{ remocao : "funcao_id"
+    guarnicao |o--o{ remocao : "guarnicao_id"
+    militar ||--o{ remocao : "militar_id"
+    usuario |o--o{ remocao : "removida_por"
+    servico ||--o{ remocao : "servico_id"
+    turno ||--o{ remocao : "turno_id"
+    unidade ||--o{ remocao : "unidade_id"
+    usuario |o--o{ voluntariado_coleta : "aberta_por"
+    unidade ||--o{ voluntariado_coleta : "unidade_id"
+    usuario |o--o{ voluntariado_lancamento : "lancado_por"
+    militar ||--o{ voluntariado_lancamento : "militar_id"
+```

@@ -19,68 +19,7 @@ Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas
 
 ## Diagrama
 
-```mermaid
-erDiagram
-  tipo_unidade ||--o{ unidade : classifica
-  unidade ||--o{ unidade : "mae de"
-  unidade ||--o{ equipe : tem
-  unidade ||--o{ rastreio : lota
-  militar ||--o{ rastreio : "lotado em"
-  equipe |o--o{ rastreio : agrupa
-  quadro |o--o{ rastreio : "quadro em"
-  situacao_militar ||--o{ rastreio : "situacao em"
-  militar ||--o{ vinculo_externo : "externo em"
-  unidade ||--o{ vinculo_externo : aceita
-  posto_grad ||--o{ militar : classifica
-  militar ||--o{ afastamento : tem
-  tipo_afastamento ||--o{ afastamento : classifica
-  atividade |o--o{ guarnicao : "feita por"
-  militar ||--|| usuario : "e"
-  usuario ||--o{ papel_usuario : tem
-  unidade ||--o{ papel_usuario : "no ambito de"
-  unidade ||--o{ servico : "dona de"
-  servico ||--|{ turno : tem
-  unidade ||--o{ funcao : cataloga
-  unidade ||--o{ guarnicao : "dona de"
-  guarnicao ||--|{ guarnicao_versao : versiona
-  guarnicao_versao ||--o{ composicao : tem
-  funcao ||--o{ composicao : "exigida em"
-  unidade ||--o{ escala : "dona de"
-  escala ||--|{ escala_servico : reune
-  servico ||--o{ escala_servico : "entra em"
-  escala ||--o{ escala_vinculo_versao : versiona
-  escala_vinculo_versao ||--o{ escala_guarnicao : liga
-  guarnicao ||--o{ escala_guarnicao : serve
-  unidade ||--o{ cota : recebe
-  servico ||--o{ cota : "cotado em"
-  militar ||--o{ alocacao : tem
-  militar ||--o{ remocao : "tirado de"
-  escala ||--o{ alocacao : contem
-  turno ||--o{ alocacao : "horario de"
-  guarnicao |o--o{ alocacao : "vaga em"
-  funcao |o--o{ alocacao : "funcao em"
-  permuta ||--|{ permuta_item : troca
-  alocacao ||--o| permuta_item : "trocada em"
-  unidade ||--o{ parametro : define
-  unidade ||--o{ feriado : define
-  unidade ||--o{ modelo_impressao : usa
-  modelo_impressao ||--o{ documento_gerado : gera
-  alocacao ||--o{ alocacao_acumulo : acumula
-  guarnicao ||--o{ alocacao_acumulo : "vaga extra em"
-  funcao ||--o{ alocacao_acumulo : "funcao extra"
-  militar ||--o{ voluntariado_lancamento : "lancado"
-  militar ||--o{ disponibilidade : "pode em"
-  escala ||--o{ ordem_escala_versao : versiona
-  ordem_escala_versao ||--|{ ordem_escala_item : ordena
-  guarnicao ||--o{ ordem_escala_item : "vez de"
-  funcao ||--o{ ordem_escala_item : "vez de"
-  unidade ||--o{ meta_padrao_versao : "meta padrao"
-  meta_padrao_versao ||--o{ meta_padrao_item : lista
-  unidade ||--o{ meta_dia : "dia diferente"
-  meta_dia ||--o{ meta_dia_item : lista
-  guarnicao ||--o{ meta_padrao_item : "ativada em"
-  guarnicao ||--o{ meta_dia_item : "ativada em"
-```
+O diagrama entidade-relacionamento fica em [docs/der/](../../der/LEIAME.md), gerado das migrações por `docs/ferramentas/der/gerar-der.mjs` e sempre em dia com a última delas: um desenho por bloco (estrutura, militar, cadastros, montagem, oficiais, comunicação e laboratório) e a visão geral. Este documento guarda o sentido de cada tabela.
 
 ## 1. Estrutura e pessoas
 
