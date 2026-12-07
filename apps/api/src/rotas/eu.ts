@@ -225,6 +225,8 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       await tx.query('update usuario set senha_provisoria_ate = null, atualizado_em = now() where id = $1', [sessao.user.id]);
       // quem entrou com a senha provisória e guardou a sessão não fica com o acesso de quem criou a senha: só esta sessão continua
       await tx.query('delete from sessao where usuario_id = $1 and token <> $2', [sessao.user.id, sessao.session.token]);
+      // quem criou a senha não fica com um código por e-mail esquecido, ainda valendo (ele vive 24 horas desde a 6.131): a mesma regra da troca pelo better-auth
+      await tx.query('delete from codigo_de_acesso where militar_id = (select militar_id from usuario where id = $1)', [sessao.user.id]);
       return 'ok' as const;
     });
     if (resultado === 'sem-sessao') return c.json({ erro: 'Não autenticado' }, 401);
