@@ -135,9 +135,9 @@ export function RenomearUnidade({ no, tipos, aoFechar }: Comum & { tipos: TipoDe
   );
 }
 
-const quem = (p: PessoaNoEfeito) => `${p.nome}, ${nomeDoPapel(p.papel)} em ${p.unidadeSigla}`;
+export const quem = (p: PessoaNoEfeito) => `${p.nome}, ${nomeDoPapel(p.papel)} em ${p.unidadeSigla}`;
 
-function Lista({ titulo, itens }: { titulo: string; itens: string[] }) {
+export function Lista({ titulo, itens }: { titulo: string; itens: string[] }) {
   if (itens.length === 0) return null;
   return (
     <div>
@@ -154,7 +154,7 @@ function achatar(no: NoDaArvore, maeId: string | null = null): { no: NoDaArvore;
 const dentroDe = (no: NoDaArvore): Set<string> => new Set(achatar(no).map((x) => x.no.id));
 
 /** O que uma unidade passa a herdar (ou deixa de herdar), em uma linha: "DivOp: 1 feriados, 2 serviços". */
-function fraseDaHeranca(h: HerancaDaUnidade): string {
+export function fraseDaHeranca(h: HerancaDaUnidade): string {
   const partes = [[h.parametros, 'parâmetros'], [h.feriados, 'feriados'], [h.funcoes, 'funções'], [h.servicos, 'serviços'], [h.guarnicoes, 'guarnições'], [h.escalas, 'escalas']] as const;
   return `${h.unidadeSigla}: ${partes.filter(([n]) => n).map(([n, nome]) => `${n} ${nome}`).join(', ')}`;
 }

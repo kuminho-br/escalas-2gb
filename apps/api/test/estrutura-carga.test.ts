@@ -130,7 +130,7 @@ describe('mover (Review Focus 3)', () => {
     const mover = p.linhas.find((l) => l.sigla === 'SPZ')!;
     expect(mover.acoes).toEqual(['mover']);
     expect(mover.erro).toBeNull();
-    expect(mover.mudancas[0]).toMatch(/^Lugar: SPZ → SPZ \/ DivOp$/);
+    expect(mover.mudancas[0]).toMatch(/^Posição: SPZ → SPZ \/ DivOp$/);
     // o efeito é o da tela: quem passa a alcançar, quem deixa de alcançar, a herança e as irmãs
     expect(mover.efeito).toEqual(expect.objectContaining({ passamAAlcancar: expect.any(Array), deixamDeAlcancar: expect.any(Array), deixaDeHerdar: expect.any(Array), passaAHerdar: expect.any(Array), irmasNovas: expect.any(Array) }));
     expect(p.resumo.movidas).toBe(1);

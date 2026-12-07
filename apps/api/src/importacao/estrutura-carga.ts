@@ -199,8 +199,8 @@ export async function planejar(c: Consulta, linhas: Lida[], hoje: string): Promi
         if (partes.length < 2) { marcar(p, `Diga onde a unidade fica: ${l.sigla} / unidade de cima.`); continue; }
         const alvo = acharMae(partes.slice(1).join(' / '));
         if (typeof alvo === 'string') { marcar(p, alvo); continue; }
-        if (alvo.de === 'existente' && alvo.id !== u.maeId) { p.mae = alvo; p.acoes.push('mover'); p.mudancas.push(`Lugar: ${para(u.caminhoMinimo, l.caminho)}`); }
-        if (alvo.de === 'nova') { p.mae = alvo; p.acoes.push('mover'); p.mudancas.push(`Lugar: ${para(u.caminhoMinimo, l.caminho)}`); }
+        if (alvo.de === 'existente' && alvo.id !== u.maeId) { p.mae = alvo; p.acoes.push('mover'); p.mudancas.push(`Posição: ${para(u.caminhoMinimo, l.caminho)}`); }
+        if (alvo.de === 'nova') { p.mae = alvo; p.acoes.push('mover'); p.mudancas.push(`Posição: ${para(u.caminhoMinimo, l.caminho)}`); }
       }
       if (p.ate && p.ate !== u.ate) { p.acoes.push('extinguir'); p.mudancas.push(`Extinta no dia ${p.ate.split('-').reverse().join('/')}`); }
       else if (!p.ate && u.ate) { marcar(p, 'Tirar a data de extinção (ATÉ) de uma unidade não se faz pela planilha.'); continue; }
