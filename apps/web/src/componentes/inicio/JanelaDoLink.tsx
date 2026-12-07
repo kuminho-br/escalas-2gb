@@ -1,10 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { CORES_DAS_INICIAIS, EnderecoDoLink, GALERIA, MSG_ESCOLHA_UM_PNG, MSG_PRECISA_SER_PNG, NomeDoLink, iniciaisDoNome, recusaDasMedidas, recusaDoPeso, type CorDasIniciais, type IconeDaGaleria, type IconeDoLinkUtil, type LinkUtil, type NovoLink } from 'contratos';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CORES_DAS_INICIAIS, EnderecoDoLink, GALERIA, MSG_ESCOLHA_UM_PNG, MSG_PRECISA_SER_PNG, NomeDoLink, iniciaisDoNome, recusaDasMedidas, recusaDoPeso, type CorDasIniciais, type IconeDaGaleria, type IconeDoLinkUtil, type LinkDaUnidade, type LinkUtil, type MudarLinkDaUnidade, type NovoLink, type NovoLinkDaUnidade, type UnidadeParaLink } from 'contratos';
 import { Plus } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
+import { consultaUnidadesDaBusca } from '@/api/consulta';
+import { criarLinkDaUnidade, mudarLinkDaUnidade } from '@/api/links-da-unidade';
 import { criarLink } from '@/api/links-uteis';
 import { Campo } from '@/componentes/Campo';
+import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
@@ -46,19 +49,22 @@ async function conferirPng(arquivo: File): Promise<Conferido> {
 }
 
 /**
- * A janela "Novo link" (6.102.3): o nome, o endereço e o ícone (um da galeria, as iniciais do nome sobre uma cor, ou um PNG), com a prévia ao lado do título. A recusa da API fica na janela, no campo
+ * A janela "Novo link" (6.102.3; 6.128: também o "Novo link da unidade", com a escolha da unidade entre as do alcance, e o "Editar link da unidade", já preenchido e com a unidade travada): o nome, o endereço e o ícone (um da galeria, as iniciais do nome sobre uma cor, ou um PNG), com a prévia ao lado do título. A recusa da API fica na janela, no campo
  * certo quando ela diz qual. Ao concluir, quem abriu recebe o link novo.
  */
-export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; aoAdicionar?: (link: LinkUtil) => void }) {
+export function JanelaDoLink({ aoFechar, aoAdicionar, unidade }: { aoFechar: () => void; aoAdicionar?: (link: LinkUtil) => void; unidade?: { unidades: UnidadeParaLink[]; link?: LinkDaUnidade } }) {
   const queryClient = useQueryClient();
+  const todas = useQuery({ ...consultaUnidadesDaBusca, enabled: Boolean(unidade) });
+  const editando = unidade?.link;
   const ids = useId();
   // de onde a janela foi aberta: o foco volta para lá ao fechar
   const [origem] = useState(() => document.activeElement as HTMLElement | null);
-  const [nome, setNome] = useState('');
-  const [endereco, setEndereco] = useState('');
-  const [modo, setModo] = useState<Modo>('galeria');
-  const [galeria, setGaleria] = useState<IconeDaGaleria>(GALERIA[0]);
-  const [cor, setCor] = useState<CorDasIniciais>(CORES_DAS_INICIAIS[0]);
+  const [nome, setNome] = useState(editando?.nome ?? '');
+  const [endereco, setEndereco] = useState(editando?.endereco ?? '');
+  const [modo, setModo] = useState<Modo>(editando?.icone.tipo ?? 'galeria');
+  const [galeria, setGaleria] = useState<IconeDaGaleria>(editando?.icone.tipo === 'galeria' ? editando.icone.galeria : GALERIA[0]);
+  const [cor, setCor] = useState<CorDasIniciais>(editando?.icone.tipo === 'iniciais' ? (editando.icone.cor as CorDasIniciais) : CORES_DAS_INICIAIS[0]);
+  const [unidadeId, setUnidadeId] = useState(editando?.unidadeId ?? (unidade?.unidades.length === 1 ? unidade.unidades[0]!.unidadeId : ''));
   const [arquivo, setArquivo] = useState<string | null>(null);
   const [conferido, setConferido] = useState<Conferido>(null);
   const conferencia = useRef<Promise<Conferido>>(Promise.resolve(null));
@@ -88,15 +94,19 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
       const oNome = NomeDoLink.safeParse(nome);
       const oEndereco = EnderecoDoLink.safeParse(endereco);
       const png = modo === 'imagem' ? await conferencia.current : null;
+      // editando um link de PNG sem escolher outro: o PNG que está lá fica
+      const mantemOPng = Boolean(editando && modo === 'imagem' && editando.icone.tipo === 'imagem' && !arquivo);
       const recusados: Record<string, string> = {};
+      if (unidade && !unidadeId) recusados.unidade = 'Escolha a unidade.';
       if (!oNome.success) recusados.nome = oNome.error.issues[0]!.message;
       if (!oEndereco.success) recusados.endereco = endereco.trim() ? oEndereco.error.issues[0]!.message : 'Informe o endereço.';
-      if (modo === 'imagem' && (!png || 'recusa' in png)) recusados.imagem = png ? png.recusa : MSG_ESCOLHA_UM_PNG;
+      if (modo === 'imagem' && !mantemOPng && (!png || 'recusa' in png)) recusados.imagem = png ? png.recusa : MSG_ESCOLHA_UM_PNG;
       setCampos(recusados);
-      if (!oNome.success || !oEndereco.success || recusados.imagem) return;
+      if (!oNome.success || !oEndereco.success || recusados.imagem || recusados.unidade) return;
       let dados: NovoLink | FormData;
       if (png && 'arquivo' in png) {
         dados = new FormData();
+        if (unidade && !editando) dados.append('unidadeId', unidadeId);
         dados.append('nome', oNome.data);
         dados.append('endereco', oEndereco.data);
         dados.append('imagem', png.arquivo);
@@ -104,7 +114,10 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
         dados = { nome: oNome.data, endereco: oEndereco.data, icone: modo === 'iniciais' ? { tipo: 'iniciais', cor } : { tipo: 'galeria', galeria } };
       }
       setGravando(true);
-      const novo = await criarLink(queryClient, dados);
+      let novo: LinkUtil;
+      if (!unidade) novo = await criarLink(queryClient, dados);
+      else if (editando) novo = await mudarLinkDaUnidade(queryClient, editando.id, mantemOPng ? ({ nome: oNome.data, endereco: oEndereco.data } satisfies MudarLinkDaUnidade) : dados instanceof FormData ? dados : (dados satisfies MudarLinkDaUnidade));
+      else novo = await criarLinkDaUnidade(queryClient, dados instanceof FormData ? dados : ({ unidadeId, ...dados } satisfies NovoLinkDaUnidade));
       aoAdicionar?.(novo);
       aoFechar();
     } catch (err) {
@@ -121,6 +134,7 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
 
   const png = conferido && 'arquivo' in conferido ? conferido : null;
   const erroDaImagem = campos.imagem ?? (conferido && 'recusa' in conferido ? conferido.recusa : undefined);
+  const doServidor = editando && modo === 'imagem' && editando.icone.tipo === 'imagem' && !arquivo ? `/api/links-da-unidade/${editando.id}/imagem${editando.versaoDaImagem ? `?v=${editando.versaoDaImagem}` : ''}` : null;
   const previa: IconeDoLinkUtil = modo === 'galeria' ? { tipo: 'galeria', galeria } : modo === 'iniciais' ? { tipo: 'iniciais', iniciais: nome.trim() ? iniciaisDoNome(nome) : '?', cor } : { tipo: 'imagem' };
 
   return (
@@ -132,11 +146,25 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
       >
         <div className="flex items-center gap-3 pr-8">
           <span data-previa className="flex-none">
-            <IconeDoLink link={{ id: 'previa', icone: previa }} src={png?.src ?? null} />
+            <IconeDoLink link={{ id: 'previa', icone: previa }} src={png?.src ?? doServidor} />
           </span>
-          <DialogTitle>Novo link</DialogTitle>
+          <DialogTitle>{!unidade ? 'Novo link' : editando ? 'Editar link da unidade' : 'Novo link da unidade'}</DialogTitle>
         </div>
         <form noValidate onSubmit={(e) => void gravar(e)} className="grid gap-3">
+          {unidade && (
+            <Campo id={`${ids}-unidade`} rotulo="Unidade" erro={campos.unidade}>
+              <EscolherUnidade
+                id={`${ids}-unidade`}
+                rotulo="Unidade"
+                unidades={unidade.unidades.map((u) => ({ id: u.unidadeId, sigla: u.sigla, maeId: u.maeId, nome: u.nome }))}
+                todas={todas.data}
+                valor={unidadeId}
+                aoEscolher={setUnidadeId}
+                disabled={Boolean(editando)}
+                textoDoValor={editando?.unidadeSigla}
+              />
+            </Campo>
+          )}
           <Campo id={`${ids}-nome`} rotulo="Nome" erro={campos.nome}>
             <Input id={`${ids}-nome`} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} placeholder="Ex.: Diário Oficial" autoComplete="off" />
           </Campo>
@@ -191,9 +219,9 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
                       }}
                     />
                     <Plus aria-hidden className="size-4" />
-                    {arquivo ? 'Trocar o PNG' : 'Escolher um PNG'}
+                    {arquivo || doServidor ? 'Trocar o PNG' : 'Escolher um PNG'}
                   </label>
-                  {arquivo && <span className="min-w-0 truncate text-apoio text-apagado" title={arquivo}>{arquivo}</span>}
+                  {(arquivo || doServidor) && <span className="min-w-0 truncate text-apoio text-apagado" title={arquivo ?? undefined}>{arquivo ?? 'Imagem atual'}</span>}
                 </div>
                 <p id={`${ids}-apoio`} className="text-apoio text-apagado">Quadrado, de 32 a 256 px, até 100 KB. O sistema ajusta ao tamanho do ícone.</p>
                 {erroDaImagem && <p role="alert" className="text-apoio font-medium text-alerta">{erroDaImagem}</p>}
@@ -203,7 +231,7 @@ export function JanelaDoLink({ aoFechar, aoAdicionar }: { aoFechar: () => void; 
           {erro && <p role="alert" className="text-corpo text-alerta">{erro}</p>}
           <DialogFooter>
             <Button type="button" variant="secundario" onClick={aoFechar} disabled={gravando}>Cancelar</Button>
-            <Button type="submit" ocupado={gravando ? 'Adicionando…' : undefined}>Adicionar link</Button>
+            <Button type="submit" ocupado={gravando ? (editando ? 'Salvando…' : 'Adicionando…') : undefined}>{editando ? 'Salvar link' : 'Adicionar link'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

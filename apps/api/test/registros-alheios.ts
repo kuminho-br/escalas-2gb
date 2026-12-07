@@ -50,6 +50,8 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   ids.unidades = outra;
   // um aviso da unidade alheia (6.56): editar e retirar é de quem tem nível de acesso nela (ou acima) ou do autor
   ids.avisos = (await pelaRaiz(api, 'POST', '/api/avisos', { unidadeId: outra, titulo: 'Alheio', texto: 'Aviso da unidade alheia.', fixado: false })).id;
+  // um link da unidade alheia (6.128): editar e retirar é de quem tem alcance de cadastro sobre ela; a imagem é de quem vê o link
+  ids['links-da-unidade'] = await inserir(api.banco, 'link_da_unidade', { unidade_id: outra, ordem: 1, nome: 'Alheio', endereco: 'https://alheio.exemplo.test/', icone: 'galeria', galeria: 'portal' });
   // acúmulo da alocação alheia (Fase 4.1.1)
   ids.acumulos = await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: ids.alocacoes, guarnicao_id: ids.guarnicoes, funcao_id: ids.funcoes });
   // uma permuta da unidade alheia (6.85): autorizar, recusar e desfazer são da gestão dela
@@ -108,6 +110,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.path === '/api/publicacoes/:id/aberta' || (r.method === 'GET' && (r.path === '/api/publicacoes/:id/capa' || r.path === '/api/publicacoes/:id/anexo'))) continue;
     // o "Ciente" do militar no campo decidido do próprio pedido (6.127) é da conta: o campo de outro militar responde 403 (testes em pedido-em-analise.test.ts)
     if (r.path.startsWith('/api/eu/ficha/pedido/campos/')) continue;
+    // a imagem do ícone de um link da unidade (6.128) é de quem vê o link (a lotação de hoje e as unidades de cima); para os outros, 404 (testes em links-da-unidade.test.ts)
+    if (r.method === 'GET' && r.path === '/api/links-da-unidade/:id/imagem') continue;
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;

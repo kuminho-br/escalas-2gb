@@ -131,11 +131,11 @@ export async function enviarArquivo<T>(caminho: string, arquivo: File, campos: R
   return enviarFormulario<T>(caminho, corpo);
 }
 
-/** Um POST de formulário (com arquivo), para quem monta os campos. */
-export async function enviarFormulario<T>(caminho: string, corpo: FormData): Promise<T> {
+/** Um POST de formulário (com arquivo), para quem monta os campos; `metodo` troca o POST (editar um link da unidade com PNG novo é um PUT). */
+export async function enviarFormulario<T>(caminho: string, corpo: FormData, metodo: 'POST' | 'PUT' = 'POST'): Promise<T> {
   let r: Response;
   try {
-    r = await buscar(caminho, { method: 'POST', credentials: 'include', body: corpo });
+    r = await buscar(caminho, { method: metodo, credentials: 'include', body: corpo });
   } catch {
     throw new ErroApi(SEM_CONEXAO, 0);
   }

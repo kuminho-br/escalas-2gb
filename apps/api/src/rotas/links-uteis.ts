@@ -9,23 +9,23 @@ import { lerCorpo, recusaDoEsquema } from '../erros.ts';
 import { medidasDoPng } from './png.ts';
 
 type Conta = { Variables: { usuarioId: string } };
-type Linha = { id: string; nome: string; endereco: string; icone: 'galeria' | 'iniciais' | 'imagem'; galeria: IconeDaGaleria | null; iniciais: string | null; cor: string | null };
-type Novo = { nome: string; endereco: string; icone: Linha['icone']; galeria: string | null; iniciais: string | null; cor: string | null; imagem: Uint8Array | null };
+export type Linha = { id: string; nome: string; endereco: string; icone: 'galeria' | 'iniciais' | 'imagem'; galeria: IconeDaGaleria | null; iniciais: string | null; cor: string | null };
+export type Novo = { nome: string; endereco: string; icone: Linha['icone']; galeria: string | null; iniciais: string | null; cor: string | null; imagem: Uint8Array | null };
 
 // a imagem fica fora das listas: só a rota dela a lê
-const COLUNAS = 'id, nome, endereco, icone, galeria, iniciais, cor';
-const paraLink = (l: Linha): LinkUtil => ({
+export const COLUNAS = 'id, nome, endereco, icone, galeria, iniciais, cor';
+export const paraLink = (l: Linha): LinkUtil => ({
   id: l.id,
   nome: l.nome,
   endereco: l.endereco,
   icone: l.icone === 'galeria' ? { tipo: 'galeria', galeria: l.galeria! } : l.icone === 'iniciais' ? { tipo: 'iniciais', iniciais: l.iniciais!, cor: l.cor! } : { tipo: 'imagem' },
 });
 
-const CamposDoEnvio = z.object({ nome: NomeDoLink, endereco: EnderecoDoLink });
-const recusaDaImagem = (c: Context, frase: string) => c.json({ erro: frase, campos: { imagem: frase } }, 400);
+export const CamposDoEnvio = z.object({ nome: NomeDoLink, endereco: EnderecoDoLink });
+export const recusaDaImagem = (c: Context, frase: string) => c.json({ erro: frase, campos: { imagem: frase } }, 400);
 
 /** O link do formulário com o PNG: os campos pelo contrato e a imagem conferida de novo aqui (o que a tela deixar passar não entra). */
-async function doFormulario(c: Context): Promise<Novo | Response> {
+export async function doFormulario(c: Context): Promise<Novo | Response> {
   const form = await c.req.parseBody().catch(() => null);
   if (!form) return c.json({ erro: 'Não foi possível ler os dados enviados.' }, 400);
   const campos = CamposDoEnvio.safeParse({ nome: typeof form.nome === 'string' ? form.nome : '', endereco: typeof form.endereco === 'string' ? form.endereco : '' });
@@ -42,7 +42,7 @@ async function doFormulario(c: Context): Promise<Novo | Response> {
   return { ...campos.data, icone: 'imagem', galeria: null, iniciais: null, cor: null, imagem: bytes };
 }
 
-async function doJson(c: Context): Promise<Novo | Response> {
+export async function doJson(c: Context): Promise<Novo | Response> {
   const corpo = await lerCorpo(c, NovoLink);
   if (!corpo.ok) return corpo.resposta;
   const { nome, endereco, icone } = corpo.dados;

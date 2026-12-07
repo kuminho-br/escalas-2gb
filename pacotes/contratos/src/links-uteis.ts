@@ -65,3 +65,28 @@ export function iniciaisDoNome(nome: string): string {
   const iniciais = usadas.length === 0 ? letras(nome.trim(), 2) : usadas.length === 1 ? letras(usadas[0]!, 2) : letras(usadas[0]!, 1) + letras(usadas.at(-1)!, 1);
   return Array.from(iniciais.toLocaleUpperCase('pt-BR')).slice(0, 2).join('');
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// Os links da unidade (6.128): públicos, descem na hierarquia como os avisos; quem cadastra é quem tem alcance de cadastro (hierarquia e competência). O ícone, as validações e o PNG são os dos pessoais.
+
+export const LIMITE_DE_LINKS_DA_UNIDADE = 20;
+export const MSG_LINK_FORA_DO_ALCANCE = 'Você não tem nível de acesso nesta unidade.';
+export const MSG_UNIDADE_EXTINTA = 'Esta unidade não existe mais.';
+export const MSG_UNIDADE_NAO_ENCONTRADA = 'Unidade não encontrada.';
+/** "A 1ª SB já tem 20 links. Tire um para adicionar outro." */
+export const msgLimiteDeLinksDaUnidade = (sigla: string) => `A ${sigla} já tem ${LIMITE_DE_LINKS_DA_UNIDADE} links. Tire um para adicionar outro.`;
+
+/** O link da unidade, como o vê quem está nela ou abaixo: de que unidade veio (a sigla) e se a conta pode editá-lo e retirá-lo (só quem tem alcance sobre a unidade dele). */
+/** `versaoDaImagem`: só nos links de PNG, um resumo da imagem que muda quando ela é trocada (a tela o põe no endereço da imagem, para o navegador não reaproveitar a antiga). */
+export type LinkDaUnidade = LinkUtil & { unidadeId: string; unidadeSigla: string; podeAlterar: boolean; versaoDaImagem?: string };
+
+/** Um link da unidade novo com ícone da galeria ou iniciais (JSON): os campos de `NovoLink` e a unidade. Com PNG, vai por multipart, com os campos `unidadeId`, `nome`, `endereco` e `imagem`. */
+export const NovoLinkDaUnidade = NovoLink.extend({ unidadeId: z.uuid('Identificador inválido.') });
+export type NovoLinkDaUnidade = z.infer<typeof NovoLinkDaUnidade>;
+
+/** Editar: o nome e o endereço, e o ícone se mudar (sem `icone`, o atual fica; as iniciais se refazem pelo nome novo). A unidade não muda. Com PNG novo, vai por multipart (`nome`, `endereco`, `imagem`). */
+export const MudarLinkDaUnidade = z.object({ nome: NomeDoLink, endereco: EnderecoDoLink, icone: NovoLink.shape.icone.optional() });
+export type MudarLinkDaUnidade = z.infer<typeof MudarLinkDaUnidade>;
+
+/** Uma unidade em que a conta pode cadastrar link da unidade (o alcance dela), para a escolha no formulário. */
+export type UnidadeParaLink = { unidadeId: string; sigla: string; nome: string; maeId: string | null };
