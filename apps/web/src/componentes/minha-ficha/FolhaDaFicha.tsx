@@ -66,7 +66,7 @@ export function FolhaDaFicha({ ficha: f, emitidaEm }: { ficha: MinhaFicha; emiti
           <Campo ficha={f} campo="sexo" />
         </Bloco>
         <Bloco titulo="Situação funcional">
-          <Linha rotulo="Posto-graduação" valor={f.postoGrad} />
+          <Linha rotulo="Patente" valor={f.postoGrad} />
           <Linha rotulo="Função" valor={f.funcao} />
           <Linha rotulo="Abono de permanência" valor={f.abonoPermanencia ? 'Sim' : 'Não'} />
           <Linha rotulo="Comportamento" valor={f.comportamento ? `${f.comportamento}${f.comportamentoBoletim ? ` (${f.comportamentoBoletim})` : ''}` : null} />

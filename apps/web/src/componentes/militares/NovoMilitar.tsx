@@ -88,7 +88,7 @@ export function NovoMilitar({ eu, aoFechar }: { eu: Eu; aoFechar: () => void }) 
             <Campo id="nm-matricula" rotulo="Matrícula" erro={campos.matricula}>
               <Input id="nm-matricula" name="matricula" placeholder="123456-7" required />
             </Campo>
-            <Campo id="nm-posto" rotulo="Posto-graduação" erro={campos.postoGradId ?? avisoDaLista(postos)}>
+            <Campo id="nm-posto" rotulo="Patente" erro={campos.postoGradId ?? avisoDaLista(postos)}>
               <Selecao id="nm-posto" name="posto" value={postoEscolhido} onChange={(e) => setPosto(e.target.value)} required>
                 {postos.data?.map((p) => <option key={p.id} value={p.id}>{p.sigla}</option>)}
               </Selecao>

@@ -329,7 +329,7 @@ describe('configurações: postos e graduações (6.13)', () => {
   it('quem tem nível de acesso vê a lista, mas só o administrador corrige', async () => {
     comPostos({}, EU_EXEMPLO);
     abrir('/configuracoes?aba=postos');
-    await screen.findByRole('list', { name: 'Postos e graduações' });
+    await screen.findByRole('list', { name: 'Patentes' });
     expect(screen.queryByRole('button', { name: /Corrigir/ })).toBeNull();
     cleanup();
     comPostos();
@@ -340,7 +340,7 @@ describe('configurações: postos e graduações (6.13)', () => {
   it('lista os postos na ordem, do mais moderno para o mais antigo, como o cadastro', async () => {
     comPostos();
     abrir('/configuracoes?aba=postos');
-    const lista = await screen.findByRole('list', { name: 'Postos e graduações' });
+    const lista = await screen.findByRole('list', { name: 'Patentes' });
     expect(within(lista).getAllByRole('listitem').map((l) => l.querySelector('[data-sigla]')?.textContent)).toEqual(['SD', 'CB', '3º SGT']);
   });
 

@@ -46,7 +46,7 @@ describe('"Possui / Não possui" nos filtros de valor (item 23, proposta A)', ()
     api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Outros filtros');
-    for (const nome of ['Posto ou graduação', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Função', 'Categoria de CNH']) {
+    for (const nome of ['Patente', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Função', 'Categoria de CNH']) {
       const par = within(screen.getByRole('group', { name: `${nome}: possui ou não possui` }));
       expect(par.getByRole('button', { name: 'Possui' }), nome).toHaveAttribute('aria-pressed', 'true');
       expect(par.getByRole('button', { name: 'Não possui' }), nome).toHaveAttribute('aria-pressed', 'false');
@@ -80,13 +80,13 @@ describe('"Possui / Não possui" nos filtros de valor (item 23, proposta A)', ()
     api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Outros filtros');
-    await userEvent.selectOptions(await screen.findByLabelText('Posto ou graduação'), 'p-sd');
+    await userEvent.selectOptions(await screen.findByLabelText('Patente'), 'p-sd');
     await userEvent.selectOptions(screen.getByLabelText('Quadro'), 'q-bmg');
     await userEvent.selectOptions(screen.getByLabelText('Jornada'), 'adm');
     await userEvent.selectOptions(screen.getByLabelText('Situação do militar'), 's-ativa');
     await userEvent.selectOptions(screen.getByLabelText('Função'), 'f-chefe');
-    for (const nome of ['Posto ou graduação', 'Quadro', 'Jornada', 'Situação do militar', 'Função']) await naoPossui(nome);
-    expect(screen.getByText('Inclui quem está sem posto ou graduação cadastrada.')).toBeInTheDocument();
+    for (const nome of ['Patente', 'Quadro', 'Jornada', 'Situação do militar', 'Função']) await naoPossui(nome);
+    expect(screen.getByText('Inclui quem está sem patente cadastrada.')).toBeInTheDocument();
     expect(screen.getByText('Inclui quem está sem quadro cadastrado.')).toBeInTheDocument();
     expect(screen.getByText('Inclui quem está sem jornada cadastrada.')).toBeInTheDocument();
     expect(screen.getByText('Inclui quem está sem situação cadastrada.')).toBeInTheDocument();
@@ -294,6 +294,22 @@ describe('voltar da ficha (Review Focus 4)', () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ nao: 'equipe' }));
     // o mesmo pedido de antes, com o "não" (a lista veio do que já estava guardado)
     expect(corpos(f).every((c) => c.equipe === 'Alfa' && c.negados?.[0] === 'equipe')).toBe(true);
+  });
+});
+
+describe('"Patente" no lugar de "Posto" (item 35, opção B)', () => {
+  it('"Agrupar por" oferece "Patente", e o filtro e a etiqueta também dizem patente', async () => {
+    api();
+    abrir('/peculio/pesquisar?texto=abc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Selecionar estes 2' }));
+    const agrupar = await screen.findByRole('combobox', { name: 'Agrupar por' });
+    expect(within(agrupar).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sem grupo', 'Unidade', 'Equipe', 'Patente']);
+    await abrirCriterios('Outros filtros');
+    await userEvent.selectOptions(await screen.findByLabelText('Patente'), 'p-sd');
+    await clicarBuscar();
+    const etiquetas = await screen.findByRole('group', { name: 'Critérios em uso' });
+    expect(etiquetas).toHaveTextContent('Patente: SD');
+    expect(etiquetas).not.toHaveTextContent(/posto/i);
   });
 });
 

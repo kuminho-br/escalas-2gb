@@ -14,7 +14,7 @@ export function secoesDasConfiguracoes(eu: EuDaApi): (SecaoDoMenu & { valor: Aba
   return [
     { valor: 'preferencias', nome: 'Minhas preferências' },
     ...(ehMilitarComum(eu) ? [] : ([
-      { valor: 'postos', nome: 'Postos e graduações' }, { valor: 'funcoes', nome: 'Funções do militar' },
+      { valor: 'postos', nome: 'Patentes' }, { valor: 'funcoes', nome: 'Funções do militar' },
       { valor: 'situacoes', nome: 'Situações do militar' }, { valor: 'tipos', nome: 'Tipos de afastamento' },
       { valor: 'travas', nome: 'Travas' },
     ] as const)),

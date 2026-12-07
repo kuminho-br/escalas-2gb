@@ -47,7 +47,7 @@ export function useEtiquetasDosCriterios(c: Criterios, unidades: UnidadeDaConsul
   if (c.matriculas.length > 0) lista.push({ chave: 'arquivo', texto: 'Arquivo: ', destaque: c.matriculas.length === 1 ? '1 matrícula' : `${c.matriculas.length} matrículas` });
   const nome = <T extends { id: string }>(lista: T[] | undefined, id: string, de: (x: T) => string) => { const x = lista?.find((i) => i.id === id); return x ? de(x) : '…'; };
   const nao = (f: FiltroNegavel) => extras.negados.includes(f);
-  if (extras.postoGradId) lista.push({ chave: 'extra:postoGradId', texto: 'Posto ou graduação: ', destaque: nome(postos.data, extras.postoGradId, (p) => p.sigla), nao: nao('postoGrad') });
+  if (extras.postoGradId) lista.push({ chave: 'extra:postoGradId', texto: 'Patente: ', destaque: nome(postos.data, extras.postoGradId, (p) => p.sigla), nao: nao('postoGrad') });
   if (extras.quadroId) lista.push({ chave: 'extra:quadroId', texto: 'Quadro: ', destaque: nome(quadros.data, extras.quadroId, (q) => q.sigla), nao: nao('quadro') });
   if (extras.jornada) lista.push({ chave: 'extra:jornada', texto: 'Jornada: ', destaque: JORNADA[extras.jornada], nao: nao('jornada') });
   if (extras.equipe.trim()) lista.push({ chave: 'extra:equipe', texto: 'Equipe: ', destaque: extras.equipe.trim().toUpperCase(), nao: nao('equipe') });

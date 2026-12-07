@@ -71,7 +71,7 @@ describe('os filtros na tela', () => {
     api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Outros filtros');
-    for (const rotulo of ['Posto ou graduação', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Voluntário PJES', 'No quadro de motoristas', 'Função', 'Afastado hoje', 'Cadastro incompleto']) {
+    for (const rotulo of ['Patente', 'Quadro', 'Jornada', 'Equipe', 'Situação do militar', 'Voluntário PJES', 'No quadro de motoristas', 'Função', 'Afastado hoje', 'Cadastro incompleto']) {
       expect(screen.getByLabelText(rotulo), rotulo).toBeInTheDocument();
     }
     for (const c of ['A', 'B', 'C', 'D', 'E']) expect(screen.getByRole('checkbox', { name: `CNH ${c}` })).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe('os filtros na tela', () => {
     const f = api();
     abrir('/peculio/pesquisar');
     await abrirCriterios('Outros filtros');
-    await userEvent.selectOptions(await screen.findByLabelText('Posto ou graduação'), 'p-cb');
+    await userEvent.selectOptions(await screen.findByLabelText('Patente'), 'p-cb');
     await userEvent.selectOptions(screen.getByLabelText('Quadro'), 'q-bmg');
     await userEvent.selectOptions(screen.getByLabelText('Voluntário PJES'), 'sim');
     await userEvent.selectOptions(screen.getByLabelText('Cadastro incompleto'), 'nao');

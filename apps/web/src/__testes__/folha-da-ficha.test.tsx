@@ -71,7 +71,7 @@ describe('Exportar PDF: a folha da ficha (6.127)', () => {
     expect(valor('Nome completo')).toBe('João da Silva Andrade');
     expect(valor('Nome de guerra')).toBe('ANDRADE');
     expect(valor('Sexo')).toBe('Masculino');
-    expect(valor('Posto-graduação')).toBe('SD');
+    expect(valor('Patente')).toBe('SD');
     expect(valor('Função')).toBe('Chefe de seção');
     expect(valor('Comportamento')).toBe('Bom (BG 12/2026)');
     expect(valor('Lotação')).toBe('1ª SB');

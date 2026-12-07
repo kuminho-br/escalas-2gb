@@ -102,7 +102,7 @@ describe('Minha ficha: a ficha para consulta (6.127, 1A e 2B)', () => {
     const consulta = within(screen.getByRole('group', { name: 'Só consulta' }));
     const funcional = within(consulta.getByRole('region', { name: 'Situação funcional' }));
     expect(funcional.getByText(/Vem do Pecúlio e da unidade/)).toBeInTheDocument();
-    for (const [rotulo, valor] of [['Posto-graduação', 'SD'], ['Função', 'Chefe de seção'], ['Abono de permanência', 'Não'], ['Comportamento', 'Bom (BG 12/2026)'], ['Lotação', '1ª SB'], ['Equipe', 'Alfa'], ['Jornada', 'Pronto'], ['Quadro', 'QBMG'], ['Situação', 'Ativa'], ['Voluntário PJES', 'Sim']]) {
+    for (const [rotulo, valor] of [['Patente', 'SD'], ['Função', 'Chefe de seção'], ['Abono de permanência', 'Não'], ['Comportamento', 'Bom (BG 12/2026)'], ['Lotação', '1ª SB'], ['Equipe', 'Alfa'], ['Jornada', 'Pronto'], ['Quadro', 'QBMG'], ['Situação', 'Ativa'], ['Voluntário PJES', 'Sim']]) {
       expect(funcional.getByText(rotulo!).nextSibling, rotulo).toHaveTextContent(valor!);
     }
     expect(consulta.getByRole('region', { name: 'Senha' })).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('Minha ficha: a ficha para consulta (6.127, 1A e 2B)', () => {
     abrir('/minha-ficha');
     const funcional = within(await screen.findByRole('region', { name: 'Situação funcional' }));
     expect(funcional.getByText('Sem lotação neste momento.')).toBeInTheDocument();
-    expect(funcional.getByText('Posto-graduação').nextSibling).toHaveTextContent('SD');
+    expect(funcional.getByText('Patente').nextSibling).toHaveTextContent('SD');
   });
 
   it('"Editar" libera só aquela seção, com "Pedir atualização" e "Cancelar"; "Cancelar" volta sem pedir nada', async () => {

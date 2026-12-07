@@ -69,7 +69,7 @@ export function extrasParaFiltros(e: Extras): Partial<FiltrosDaBusca> {
 
 /** O que "Não possui" inclui, dito pelo dado que falta: "Inclui quem está sem equipe cadastrada." */
 const SEM_O_DADO: Record<Exclude<FiltroNegavel, 'cnh'>, string> = {
-  postoGrad: 'posto ou graduação cadastrada',
+  postoGrad: 'patente cadastrada',
   quadro: 'quadro cadastrado',
   jornada: 'jornada cadastrada',
   equipe: 'equipe cadastrada',
@@ -171,7 +171,7 @@ export function FiltrosDaPesquisa({ valor, aoMudar }: { valor: Extras; aoMudar: 
   return (
     <div className="grid gap-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cartao('postoGrad', 'Posto ou graduação', 'f-posto', (
+        {cartao('postoGrad', 'Patente', 'f-posto', (
           <Selecao id="f-posto" value={valor.postoGradId} onChange={(e) => mudar({ postoGradId: e.target.value })}>
             <option value="">Todos</option>
             {(postos.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.sigla}</option>)}

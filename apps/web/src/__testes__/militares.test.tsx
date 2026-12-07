@@ -155,7 +155,7 @@ describe('o quadro e a situação no rastreio', () => {
     api();
     abrir('/militares/m1');
     await editar('Identificação');
-    expect(await screen.findByLabelText('Posto-graduação')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Patente')).toBeInTheDocument();
     expect(screen.queryByLabelText('Quadro')).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Ativo' })).toBeNull();
   });
@@ -303,7 +303,7 @@ describe('listas que não carregam explicam o botão apagado', () => {
     api({ 'GET /api/postos': { status: 500, corpo: { erro: 'Falha.' } } });
     abrir('/militares/m1');
     await editar('Identificação');
-    const campo = await screen.findByLabelText('Posto-graduação');
+    const campo = await screen.findByLabelText('Patente');
     expect(await screen.findByText(MSG)).toBeInTheDocument();
     expect(campo).toHaveAccessibleDescription(MSG);
   });
@@ -320,7 +320,7 @@ describe('listas que não carregam explicam o botão apagado', () => {
     api();
     abrir('/militares/m1');
     await editar('Identificação');
-    await screen.findByLabelText('Posto-graduação');
+    await screen.findByLabelText('Patente');
     await userEvent.click(await screen.findByRole('button', { name: 'Incluir afastamento' }));
     expect(screen.queryByText(MSG)).toBeNull();
   });
@@ -346,7 +346,7 @@ describe('lista já carregada cuja nova busca falha (Review Focus 3)', () => {
     api({ 'GET /api/postos': postos });
     const router = abrir('/militares/m1');
     await editar('Identificação');
-    const campo = await screen.findByLabelText('Posto-graduação');
+    const campo = await screen.findByLabelText('Patente');
     await within(campo).findByRole('option', { name: 'SD' });
     await buscarDeNovoEFalhar(router, postos, ['postos']);
     expect(within(campo).getByRole('option', { name: 'SD' })).toBeInTheDocument();
@@ -1373,7 +1373,7 @@ describe('apagar um militar (6.13)', () => {
     api();
     abrir('/militares/m1');
     await editar('Identificação');
-    await screen.findByLabelText('Posto-graduação');
+    await screen.findByLabelText('Patente');
     expect(screen.queryByRole('button', { name: 'Apagar militar' })).toBeNull();
     cleanup();
     comAdmin();
