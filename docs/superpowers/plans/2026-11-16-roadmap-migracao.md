@@ -70,8 +70,8 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 A fila, com a DESENVOLVIMENTO na 6.135:
 
 1. **6.135** O Pecúlio Geral novo e "Patente" (abre a ficha da 6.130). Com a DESENVOLVIMENTO desde 7/12.
-2. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar.
-3. **6.131** Primeiro acesso: a mensagem para o WhatsApp e o código de 24 horas.
+2. **6.131** Primeiro acesso: a mensagem para o WhatsApp e o código de 24 horas (a próxima, por ordem do usuário em 7/12).
+3. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar.
 4. **6.117**, **6.120** e **6.119**.
 5. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
 
