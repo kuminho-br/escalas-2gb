@@ -229,6 +229,16 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
   };
 }
 
+/** A unidade mais alta em que a pessoa tem nível de acesso (a raiz, para o administrador): de onde a árvore dela começa. Sem nível nenhum, null. */
+export async function raizDaPessoa(c: Consulta, usuarioId: string, hoje: string): Promise<string | null> {
+  return (await c.query<{ id: string }>(
+    `select a.id from papel_usuario pu join unidade a on a.id = pu.unidade_id
+      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($3)
+      order by nlevel(a.caminho), a.caminho limit 1`,
+    [usuarioId, hoje, CADASTRO],
+  )).rows[0]?.id ?? null;
+}
+
 export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
@@ -243,12 +253,7 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const negado = await exigirPapel(c, raiz, CADASTRO);
       if (negado) return negado;
     } else {
-      raiz = (await banco.query<{ id: string }>(
-        `select a.id from papel_usuario pu join unidade a on a.id = pu.unidade_id
-          where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($3)
-          order by nlevel(a.caminho), a.caminho limit 1`,
-        [c.get('usuarioId'), hoje, CADASTRO],
-      )).rows[0]?.id;
+      raiz = (await raizDaPessoa(banco, c.get('usuarioId'), hoje)) ?? undefined;
       if (!raiz) return c.json({ erro: 'Esta tela é dos auxiliares administrativos e gestores.' }, 403);
     }
     return c.json((await arvoreDaUnidade(banco, raiz, c.get('usuarioId'), hoje))!);

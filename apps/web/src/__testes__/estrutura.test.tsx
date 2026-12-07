@@ -1,7 +1,7 @@
 import type { EfeitoDeMover, NoDaArvore, TipoDeUnidadeComUso } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, nosDaArvore, simularApi, cartasProntas } from './apoio';
 
 // Entrega 6.25, Task 4: a árvore de unidades, editável. Dados fictícios.
@@ -513,5 +513,38 @@ describe('a árvore abre recolhida (6.124)', () => {
     const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
     expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', 'DivOp']);
     expect(screen.getByRole('button', { name: 'Abrir DA' })).toBeInTheDocument();
+  });
+});
+
+describe('a planilha da Estrutura: baixar (6.124)', () => {
+  const baixados = (f: ReturnType<typeof simularApi>) => f.mock.calls.map(([e]) => (typeof e === 'string' ? e : e instanceof URL ? e.href : e.url)).filter((u) => u.includes('/api/estrutura/planilha'));
+  const comDownload = () => vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() }));
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('"Baixar planilha" pede a planilha da árvore que está na tela, e "Baixar modelo" pede o modelo', async () => {
+    comDownload();
+    const f = comEstrutura({ 'GET /api/estrutura/planilha': { status: 200, corpo: {} }, 'GET /api/estrutura/planilha/modelo': { status: 200, corpo: {} } });
+    abrir('/estrutura');
+    await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar planilha' }));
+    await waitFor(() => expect(baixados(f)).toEqual(['/api/estrutura/planilha?raiz=u-gb']));
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar modelo' }));
+    await waitFor(() => expect(baixados(f)).toEqual(['/api/estrutura/planilha?raiz=u-gb', '/api/estrutura/planilha/modelo']));
+  });
+
+  it('a recusa da API aparece na tela, no lugar dos botões', async () => {
+    comDownload();
+    comEstrutura({ 'GET /api/estrutura/planilha': { status: 403, corpo: { erro: 'Esta tela é dos auxiliares administrativos e gestores.' } } });
+    abrir('/estrutura');
+    await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar planilha' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta tela é dos auxiliares administrativos e gestores.');
+  });
+
+  it('quem só consulta também baixa (a planilha é a árvore que a pessoa já vê)', async () => {
+    comEstrutura({}, { ...GESTOR_GB }, { ...ARVORE, podeEditar: false });
+    abrir('/estrutura');
+    await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    expect(screen.getByRole('button', { name: 'Baixar planilha' })).toBeInTheDocument();
   });
 });

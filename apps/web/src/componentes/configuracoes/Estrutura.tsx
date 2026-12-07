@@ -7,6 +7,7 @@ import { consultaEstrutura, consultaTiposDeUnidade } from '@/api/estrutura';
 import { CompetenciasDaUnidade } from '@/componentes/configuracoes/CompetenciasDaUnidade';
 import { ExcluirUnidade, ExtinguirUnidade, MoverUnidade, NovaUnidadeAbaixo, RenomearUnidade } from '@/componentes/configuracoes/AcoesDaEstrutura';
 import { EnderecoDaUnidade } from '@/componentes/configuracoes/EnderecoDaUnidade';
+import { PlanilhaDaEstrutura } from '@/componentes/configuracoes/PlanilhaDaEstrutura';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
@@ -125,6 +126,7 @@ export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTra
         <p className="border-b border-linha px-4 py-3 text-sm text-apagado">
           As unidades de <strong className="text-tinta">{arvore.sigla}</strong> para baixo. {arvore.podeEditar ? 'O menu de cada linha mostra o que você pode fazer nela.' : 'Você só consulta: quem muda a estrutura é o gestor.'}
         </p>
+        <div className="border-b border-linha px-4 py-3"><PlanilhaDaEstrutura arvore={arvore} /></div>
         <ul aria-label={`Estrutura de ${arvore.sigla}`} className="p-2">{linha(arvore, 0)}</ul>
       </div>
       {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}
