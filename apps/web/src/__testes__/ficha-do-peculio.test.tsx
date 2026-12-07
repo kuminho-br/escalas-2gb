@@ -125,10 +125,10 @@ describe('o pedido do militar no próprio campo (6.130)', () => {
     expect(nome.getByText('Aguardando')).toBeInTheDocument();
     for (const acao of ['Aprovar o pedido de Nome completo', 'Recusar o pedido de Nome completo', 'Analisar o pedido de Nome completo']) expect(nome.getByRole('button', { name: acao })).toBeInTheDocument();
     const tel = within(document.querySelector('[data-pedido-no-campo="telefone"]') as HTMLElement);
-    expect(tel.getByText('Em análise por SD OUTRO desde 04/12/2026.')).toBeInTheDocument();
+    expect(tel.getByText('Em análise por SD OUTRO desde 04/12')).toBeInTheDocument();
     expect(tel.getByRole('button', { name: 'Assumir a análise de Telefone' })).toBeInTheDocument();
     const mot = within(document.querySelector('[data-pedido-no-campo="motorista"]') as HTMLElement);
-    expect(mot.getByText('Em análise por você desde 05/12/2026.')).toBeInTheDocument();
+    expect(mot.getByText('Em análise por você desde 05/12')).toBeInTheDocument();
     expect(mot.getByRole('button', { name: 'Largar a análise de No quadro de motoristas' })).toBeInTheDocument();
     // Aprovar: a decisão leva o valor que a tela mostrava
     await userEvent.click(nome.getByRole('button', { name: 'Aprovar o pedido de Nome completo' }));

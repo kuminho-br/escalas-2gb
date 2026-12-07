@@ -10,7 +10,7 @@ import { SeloDoEstado } from '@/componentes/pedido-da-ficha/SeloDoEstado';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
 import { Textarea } from '@/componentes/ui/textarea';
-import { diaMesEAno, estaVazio, estadoDoCampo, nomeDoCampo, textoDoValor } from '@/lib/pedido-da-ficha';
+import { diaEMes, estaVazio, estadoDoCampo, nomeDoCampo, textoDoValor } from '@/lib/pedido-da-ficha';
 import { cn } from '@/lib/utils';
 
 /** Um botão pequeno do pedido (32 px, 13 px), como os da fila. */
@@ -73,7 +73,7 @@ export function PedidoNoCampo({ campo, militarId, podeDecidir, souEu }: { campo:
         <span className={cn('font-semibold [overflow-wrap:anywhere]', vazio && 'font-normal text-apagado')}>{textoDoValor(campo.campo, campo.pedido)}</span>
       </p>
       <SeloDoEstado estado={estadoDoCampo(campo)}>
-        {campo.emAnalise ? `Em análise por ${meu ? 'você' : campo.emAnalise.por} desde ${diaMesEAno(campo.emAnalise.desde)}.` : 'Aguardando'}
+        {campo.emAnalise ? `Em análise por ${meu ? 'você' : campo.emAnalise.por} desde ${diaEMes(campo.emAnalise.desde)}` : 'Aguardando'}
       </SeloDoEstado>
       {!podeDecidir ? (
         <p className="text-apoio text-apagado">Quem cuida do Pecúlio decide.</p>

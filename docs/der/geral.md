@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 101 tabelas e as 221 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 103 tabelas e as 228 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0085_maximo_aberto.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0086_notas_do_militar.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -62,6 +62,8 @@ erDiagram
     missao_destinatario
     modelo_impressao
     mudanca_de_cima
+    nota_do_militar
+    nota_lembrete
     oficiais_cobertura
     oficiais_cota
     oficiais_memorial
@@ -224,6 +226,13 @@ erDiagram
     usuario ||--o{ mudanca_de_cima : "feita_por"
     usuario |o--o{ mudanca_de_cima : "forcada_por"
     unidade ||--o{ mudanca_de_cima : "unidade_id"
+    usuario |o--o{ nota_do_militar : "autor_id"
+    usuario |o--o{ nota_do_militar : "encerrada_por"
+    militar ||--o{ nota_do_militar : "militar_id"
+    militar |o--o{ nota_lembrete : "militar_id"
+    missao ||--o{ nota_lembrete : "missao_id"
+    nota_do_militar ||--o{ nota_lembrete : "nota_id"
+    unidade |o--o{ nota_lembrete : "unidade_id"
     alocacao ||--o{ oficiais_cobertura : "alocacao_id"
     militar ||--o{ oficiais_cobertura : "saiu_militar_id"
     oficiais_mes ||--o{ oficiais_cota : "mes_id"

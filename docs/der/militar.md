@@ -1,12 +1,12 @@
 # DER: Militar (Pecúlio)
 
-O cadastro do militar e tudo o que muda com o tempo: o rastreio guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha também moram aqui.
+O cadastro do militar e tudo o que muda com o tempo: o rastreio guarda, por período, lotação, equipe, quadro e situação. Os pedidos de atualização da ficha e as notas sobre o militar (com os lembretes que viram Missão) também moram aqui.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0085_maximo_aberto.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0086_notas_do_militar.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (17):** `militar`, `posto_grad`, `quadro`, `quadro_posto_grad`, `funcao_militar`, `situacao_militar`, `rastreio`, `equipe`, `equipe_desligada`, `ancora_do_ciclo`, `afastamento`, `tipo_afastamento`, `disponibilidade`, `vinculo_externo`, `secao_editavel`, `pedido_de_atualizacao`, `pedido_campo`.
-- **De outros blocos, só como caixa:** `unidade`, `usuario`.
-- **Relações:** 26. A legenda está no [índice do DER](LEIAME.md).
+- **Tabelas do bloco (19):** `militar`, `posto_grad`, `quadro`, `quadro_posto_grad`, `funcao_militar`, `situacao_militar`, `rastreio`, `equipe`, `equipe_desligada`, `ancora_do_ciclo`, `afastamento`, `tipo_afastamento`, `disponibilidade`, `vinculo_externo`, `secao_editavel`, `pedido_de_atualizacao`, `pedido_campo`, `nota_do_militar`, `nota_lembrete`.
+- **De outros blocos, só como caixa:** `missao`, `unidade`, `usuario`.
+- **Relações:** 33. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -171,6 +171,29 @@ erDiagram
         timestamptz analisando_desde
         timestamptz ciente_em
     }
+    nota_do_militar {
+        uuid id PK
+        uuid militar_id FK
+        text texto
+        date prazo
+        text modulo
+        uuid autor_id FK
+        timestamptz criada_em
+        timestamptz encerrada_em
+        uuid encerrada_por FK
+        text encerrada_como
+    }
+    nota_lembrete {
+        uuid id PK
+        uuid nota_id FK
+        text tipo
+        uuid militar_id FK
+        uuid unidade_id FK
+        text assunto
+        uuid missao_id FK
+        int2 ordem
+    }
+    missao
     unidade
     usuario
     militar ||--o{ afastamento : "militar_id"
@@ -184,6 +207,13 @@ erDiagram
     funcao_militar |o--o{ militar : "funcao_militar_id"
     posto_grad ||--o{ militar : "posto_grad_id"
     usuario |o--o{ militar : "voluntario_pjes_conferido_por"
+    usuario |o--o{ nota_do_militar : "autor_id"
+    usuario |o--o{ nota_do_militar : "encerrada_por"
+    militar ||--o{ nota_do_militar : "militar_id"
+    militar |o--o{ nota_lembrete : "militar_id"
+    missao ||--o{ nota_lembrete : "missao_id"
+    nota_do_militar ||--o{ nota_lembrete : "nota_id"
+    unidade |o--o{ nota_lembrete : "unidade_id"
     usuario |o--o{ pedido_campo : "analisando_por"
     usuario |o--o{ pedido_campo : "decidido_por"
     pedido_de_atualizacao ||--o{ pedido_campo : "pedido_id"
