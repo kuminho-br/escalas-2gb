@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A guarnição sem limite e a madrugada</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="guarnicao.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>A guarnição sem limite e a madrugada</h1>
+  <p>Duas mudanças no jeito de compor a guarnição. A primeira é uma guarnição em que o escalante põe quantos militares precisar, como a equipe do expediente. A segunda é o jeito de mostrar, no Efetivo por dia, quem continua de madrugada o serviço que começou ontem.</p>
+  <p class="menor">Prancha 1, de 06/12/2026, itens 138 e 139 do pool da VALIDAÇÃO. A réplica parte do código de hoje: a composição da guarnição (Composicao.tsx), o cartão da Escala do mês (CardDaGuarnicao.tsx) e a linha do tempo do Efetivo por dia (LinhaDoTempoDaGuarnicao.tsx, com o "vem do dia N" da 6.106). Nomes e matrículas são fictícios; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#sem-limite">138. Sem limite</a><a href="#regras">As regras da guarnição sem limite</a><a href="#madrugada">139. A faixa das 00h às 08h</a><a href="#comparar">As formas, lado a lado</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
+</header>
+
+<section class="bloco largo" id="sem-limite">
+  <div class="regra">
+    <h2>138. A guarnição sem limite</h2>
+    <p>No cadastro, a função ganha "Sem limite" no lugar do número máximo. Na Escala do mês, sempre sobra um lugar para acrescentar mais um, sem parecer que falta gente, e a função diz quantos militares tem. No Efetivo por dia, cada militar fica na sua linha.</p>
+    <p class="nota">Experimente: marque e desmarque "Sem limite" no cadastro e toque em "+ Acrescentar" na Escala do mês. O exemplo é o Expediente Administrativo, de onde veio o pedido.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas="138"></div>
+  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <div class="gu gu-quadros">
+    <figure><div class="gu-pilha" data-q138="pc" style="display:grid;gap:16px"></div><figcaption>Computador.</figcaption></figure>
+    <figure class="cel"><div class="gu-pilha" data-q138="cel" style="display:grid;gap:16px"></div><figcaption>Celular, 390 px.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras da guarnição sem limite</h2>
+    <p>O que muda nas contas da escala. Nada aqui é regra nova de negócio: é como o "sem máximo" conversa com o que já existe.</p>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Onde</th><th scope="col" class="quebra">Como fica</th></tr></thead>
+        <tbody>
+          <tr><td>Completa ou "Falta 1"</td><td class="quebra">Conta só o mínimo, como hoje. Cumprido o mínimo de cada função, a guarnição está completa, e o "+ Acrescentar" não conta como vaga vazia.</td></tr>
+          <tr><td>Ocultar guarnições completas</td><td class="quebra">Esconde a guarnição sem limite assim que o mínimo está cumprido, como qualquer outra. Para acrescentar mais um, desliga-se o filtro.</td></tr>
+          <tr><td>A meta (a ordem de ativação)</td><td class="quebra">A guarnição sem limite fica "ativada" quando o mínimo está cumprido e não segura as próximas da meta. Quem é acrescentado depois não muda a ordem.</td></tr>
+          <tr><td>A contagem</td><td class="quebra">"5 militares", ao lado da função, sem "5 de 8". Com máximo, nada muda.</td></tr>
+          <tr><td>Efetivo por dia</td><td class="quebra">Como hoje, só mostra vaga até o mínimo. A função sem limite ganha uma linha fina, "solte aqui para pôr mais um", para quem arrasta de "Alocados sem função". <span class="gu-selo">Muda o comportamento</span></td></tr>
+          <tr><td>O cadastro</td><td class="quebra">"Sem limite" guarda o máximo em branco, o que o banco já aceita. A tela e o contrato passam a aceitar. <span class="gu-selo">Muda o comportamento</span></td></tr>
+          <tr><td>A importação da planilha</td><td class="quebra">A planilha de guarnições precisa de um jeito de dizer "sem limite" (o máximo em branco). Fica para quem planejar, com o contrato da importação.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="bloco largo" id="madrugada">
+  <div class="regra">
+    <h2>139. A faixa das 00h às 08h</h2>
+    <p>Hoje o Efetivo por dia começa às 00h e traz, inteiro, quem continua o serviço que começou ontem, com "até 08h" e "vem do dia N". A placa cresce, a vaga que sobrou de ontem aparece como vaga de hoje, e o cartão fica poluído. Quem começa o serviço no próprio dia, de madrugada (o PE-Seguro das 00h às 08h, por exemplo), continua como está em todas as formas.</p>
+    <p class="nota" data-texto-mad></p>
+  </div>
+  <div class="mf-escolhas" data-escolhas="139"></div>
+  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <div class="gu gu-quadros">
+    <figure><div data-q139="pc"></div><figcaption>Computador.</figcaption></figure>
+    <figure class="cel"><div data-q139="cel"></div><figcaption>Celular, 390 px. A linha do tempo rola para o lado, como hoje.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco" id="comparar">
+  <div class="regra">
+    <h2>As formas, lado a lado</h2>
+    <p>Na Escala do mês e na Grade, quem vem de ontem já não aparece no dia seguinte: cada serviço fica no dia em que começa. A mudança é só no Efetivo por dia, nos cartões das guarnições, em "Sem escala" e em "Alocados sem função".</p>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Forma</th><th scope="col" class="quebra">O cartão</th><th scope="col" class="quebra">"Sem escala" e "Alocados sem função"</th><th scope="col" class="quebra">O que se perde</th></tr></thead>
+        <tbody>
+          <tr><td>A · Só o dia</td><td class="quebra">A régua começa no serviço de hoje. Mais limpo de todos.</td><td class="quebra">Quem vem de ontem sai das duas listas.</td><td class="quebra">De madrugada, quem olha o dia não vê quem está de serviço naquela hora; precisa ir ao dia anterior.</td></tr>
+          <tr><td>B · Apagados</td><td class="quebra">A faixa das 00h às 08h fica, numa linha fina e em hachura, só com a patente e o nome. A vaga de ontem some.</td><td class="quebra">Ficam, apagados, no fim da lista.</td><td class="quebra">Ainda ocupa um quarto da largura do cartão.</td></tr>
+          <tr><td>C · A dobra</td><td class="quebra">A régua começa no serviço de hoje; à esquerda, uma faixa estreita diz quantos vêm do dia anterior. Tocar nela mostra quem é, por função, e leva àquele dia.</td><td class="quebra">Um "4 vêm do dia 6" no alto de cada lista, que abre do mesmo jeito.</td><td class="quebra">Ver os nomes pede um toque.</td></tr>
+          <tr><td>D · Só o dia, com a chave</td><td class="quebra">Como a A; a chave "Mostrar quem vem do dia 6", no alto da tela, desligada de início, mostra como a B.</td><td class="quebra">Seguem a chave.</td><td class="quebra">Mais um controle na tela, e quem não liga a chave não sabe que há gente de ontem.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="regra">
+    <p class="nota"><span class="gu-selo">Muda o comportamento</span> Em todas as formas, a vaga que ficou vazia ontem deixa de aparecer como vaga de hoje: ela é do serviço do dia anterior e se preenche lá. Na A, na C e na D, a régua do dia deixa de começar às 00h quando ninguém começa às 00h naquele dia.</p>
+  </div>
+</section>
+
+<section class="bloco" id="recomendo">
+  <div class="regra">
+    <h2>Minha recomendação</h2>
+    <ul class="mf-lista">
+      <li><b>138, o "sem limite" em cada função.</b> É onde o banco já guarda o máximo, e deixa uma guarnição misturar função fixa e função aberta: o Expediente tem um chefe e quantos auxiliares precisar. Marcar na guarnição inteira obrigaria todas as funções a ficarem abertas.</li>
+      <li><b>138, uma vaga a mais no fim.</b> É o mesmo lugar onde o escalante já clica e onde solta quem arrasta. O botão na função é mais discreto, mas não recebe o arraste.</li>
+      <li><b>139, a C, a dobra.</b> O cartão fica limpo, a vaga de ontem para de parecer falta de hoje, e a continuidade não some: o número diz que há gente de ontem, e um toque mostra quem. A A perde essa informação de madrugada; a B ainda gasta um quarto do cartão; a D esconde a informação atrás de uma chave que pouca gente vai ligar.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que preciso de você</h2>
+  <ul>
+    <li><b>138:</b> "sem limite" em cada função ou na guarnição inteira; na Escala do mês, a vaga a mais no fim ou o botão na função.</li>
+    <li><b>138:</b> se as regras da tabela (completa, ocultar, meta, contagem) estão certas.</li>
+    <li><b>139:</b> a forma para a faixa das 00h às 08h: A, B, C ou D.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="guarnicao.js"></script>
+</body>
+</html>

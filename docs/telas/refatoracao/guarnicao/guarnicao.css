@@ -1,0 +1,115 @@
+/* Itens 138 e 139: a guarnição sem limite de militares e a faixa das 00h às 08h. Tema claro do site (pecas.css). */
+.gu{--expediente:#8A94A1;--pronto:#2F8F5B;--jes:#6E56A8;--pe:#2BA6C4;--saldo:#8DBF6B}
+.gu-quadros{display:grid;gap:24px;grid-template-columns:minmax(0,1fr) 390px;align-items:start}
+@media (max-width:1100px){.gu-quadros{grid-template-columns:minmax(0,1fr)}.gu-quadros figure.cel{justify-self:center;width:min(390px,100%)}}
+.gu-quadros figure{display:grid;gap:8px;min-width:0}
+.gu-quadros figcaption{font-size:var(--t13);color:var(--pg-apagado)}
+.gu-tela{background:var(--fundo);color:var(--tinta);color-scheme:light;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);padding:16px;display:grid;gap:14px;min-width:0}
+.cel .gu-tela{border:8px solid #1C2430;border-radius:28px;padding:14px 10px}
+.gu-tela .gu-titulo{font:600 var(--t20)/26px var(--cond)}
+.gu-tela .sub{font-size:var(--t13);color:var(--apagado)}
+
+/* ---------- 138: o cadastro ---------- */
+.gu-cad{display:grid;gap:14px;padding:16px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup)}
+.gu-cad h4{font:600 var(--t17)/22px var(--cond)}
+.gu-cad .rot{font:600 var(--t15)/20px var(--texto)}
+.gu-modo{display:grid;gap:6px}
+.gu-modo label{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.gu-modo label small{display:block;color:var(--apagado);font-size:var(--t13)}
+.gu-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--linha);border-radius:var(--raio)}
+.gu-sel{flex:1 1 200px;min-width:0;height:34px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie)}
+.gu-sel::after{content:"";width:8px;height:8px;border-right:2px solid var(--tinta);border-bottom:2px solid var(--tinta);transform:rotate(45deg) translateY(-3px)}
+.gu-cont{display:inline-flex;align-items:center;height:34px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie)}
+.gu-cont button{width:30px;height:100%;border:0;background:transparent;font-size:16px;color:var(--apagado);cursor:pointer}
+.gu-cont b{min-width:26px;text-align:center;font-weight:600}
+.gu-sem{display:inline-flex;align-items:center;height:34px;padding:0 12px;border:1px dashed var(--encaixe);border-radius:var(--raio);color:var(--tinta);font-weight:600;font-size:var(--t13)}
+.gu-linha .txt{font-size:var(--t15)}
+.gu-linha .fim{margin-left:auto;font-size:var(--t13);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.gu-frase{font-size:var(--t13);color:var(--apagado)}
+.gu-lista{display:grid;gap:2px;padding:6px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup)}
+.gu-lista div{padding:8px 10px;border-radius:var(--raio)}
+.gu-lista div.on{background:var(--passa);box-shadow:inset 3px 0 0 var(--tinta)}
+.gu-lista b{display:block;font-weight:600}
+.gu-lista small{font-size:var(--t13);color:var(--apagado)}
+.gu-cad .marcar input{flex:none}
+
+/* ---------- o cartão da guarnição (Escala do mês) ---------- */
+.gu-cartao{display:grid;gap:8px;padding:12px 12px 14px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup);min-width:0}
+.gu-cartao header{display:flex;align-items:flex-start;gap:8px}
+.gu-cartao header > div{flex:1;min-width:0}
+.gu-cartao h4{font:600 var(--t17)/1.2 var(--cond)}
+.gu-cartao header small{font-size:var(--t13);color:var(--apagado)}
+.gu-ok{color:var(--encaixe);font-size:16px;line-height:1}
+.gu-falta{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font:600 var(--t13)/1 var(--texto)}
+.gu-fn{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;align-items:start;padding:6px;background:var(--passa);border-radius:var(--raio)}
+.cel .gu-fn{grid-template-columns:minmax(0,1fr)}
+.gu-fn > .nome{padding-top:6px;font-size:var(--t13);color:var(--apagado)}
+.gu-fn > .nome b{display:block;color:var(--tinta);font-weight:500}
+.gu-fn > .nome .conta{display:inline-flex;align-items:center;gap:6px;margin-top:2px;font-size:12px;color:var(--apagado)}
+.gu-fn > .nome .conta i{font-style:normal;padding:0 6px;border:1px solid var(--linha);border-radius:999px;background:var(--superficie)}
+.gu-placas{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
+.gu-placa{position:relative;display:grid;align-content:center;min-height:52px;padding:4px 8px 4px 13px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio);box-shadow:var(--apoiada);font-size:12px;line-height:15px}
+.gu-placa::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;border-radius:var(--raio) 0 0 var(--raio);background:var(--cor,var(--linha))}
+.gu-placa .pat{color:var(--apagado)}
+.gu-placa b{font:600 var(--t15)/18px var(--cond)}
+.gu-placa .mat{color:var(--apagado)}
+.gu-placa .srv{position:absolute;top:4px;right:8px;color:var(--apagado)}
+.gu-placa.nova{animation:gu-entra .32s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes gu-entra{from{opacity:0;transform:scale(.9)}}
+.gu-vaga{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border:1px dashed var(--encaixe);border-radius:var(--raio);background:transparent;color:var(--apagado);font:500 var(--t13)/1 var(--texto);cursor:pointer}
+.gu-vaga.obrig{border-color:#B88A2E;background:var(--pendencia-fundo);color:var(--pendencia)}
+.gu-vaga.mais{border-style:dashed;border-color:var(--linha);color:var(--apagado)}
+.gu-vaga.mais:hover,.gu-vaga:hover{border-color:var(--tinta);color:var(--tinta)}
+.gu-mais-bt{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:2px 8px;border:1px solid var(--linha);border-radius:999px;background:var(--superficie);font:500 12px/18px var(--texto);color:var(--tinta);cursor:pointer}
+
+/* ---------- a linha do tempo (Efetivo por dia) ---------- */
+.gu-dia{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.gu-dia .data{font:600 var(--t17)/1 var(--cond)}
+.gu-rolar{overflow-x:auto;min-width:0}
+.gu-ef{display:grid;gap:8px;min-width:640px;padding:12px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup)}
+.gu-ef header{display:flex;align-items:flex-start;gap:8px}
+.gu-ef header .num{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--linha);border-radius:50%;background:var(--fundo);font:600 12px/1 var(--cond)}
+.gu-ef header > div{flex:1;min-width:0}
+.gu-ef h4{font:600 var(--t17)/1.2 var(--cond)}
+.gu-ef header small{font-size:var(--t13);color:var(--apagado)}
+.gu-ef .etq{height:20px;padding:0 6px;border-radius:var(--raio);background:var(--passa);color:var(--apagado);font-size:12px;line-height:20px}
+.gu-corpo{display:grid;grid-template-columns:var(--dobra,0px) minmax(0,1fr);gap:0 6px}
+.gu-regua,.gu-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:6px;align-items:stretch}
+.gu-regua .h{position:relative;height:16px;font-size:11px;color:var(--apagado)}
+.gu-regua .h span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.gu-regua .h span:first-child{transform:none}
+.gu-regua .h span:last-child{transform:translateX(-100%)}
+.gu-rows{display:grid;gap:4px}
+.gu-row > .fn{display:flex;align-items:center;font-size:var(--t13);color:var(--apagado)}
+.gu-tl{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0;min-height:52px;padding:2px;background:var(--passa);border-radius:var(--raio)}
+.gu-tl .t{grid-row:1;min-width:0;margin:0 2px}
+.gu-tl .gu-placa{height:100%;min-height:46px}
+.gu-tl .gu-placa .nota{font-weight:500;color:var(--tinta)}
+.gu-tl .vg{display:flex;align-items:center;gap:6px;height:100%;padding:0 8px;border:1px dashed #B88A2E;border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--pendencia);font-size:12px}
+/* B: quem vem de ontem, apagado */
+.gu-tl .ontem{display:flex;align-items:center;height:100%;padding:0 8px;border-radius:var(--raio);font:600 12px/1.2 var(--cond);color:var(--apagado);
+  background:repeating-linear-gradient(135deg,rgba(91,102,117,.09) 0 6px,transparent 6px 12px);border:1px solid transparent}
+.gu-tl .ontem small{font:400 11px/1 var(--texto);margin-right:4px}
+.gu-tl .ontem.vazio{background:repeating-linear-gradient(135deg,rgba(91,102,117,.06) 0 6px,transparent 6px 12px)}
+.gu-faixa-ontem{position:absolute;top:-17px;left:2px;font-size:11px;color:var(--apagado);white-space:nowrap}
+.gu-sep{position:absolute;top:0;bottom:0;width:0;border-left:2px dotted var(--encaixe);pointer-events:none}
+/* C: a dobra */
+.gu-dobra-w{position:relative;display:grid}
+.gu-dobra{position:relative;display:flex;width:100%;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 0;border:1px solid var(--linha);border-radius:var(--raio);cursor:pointer;color:var(--apagado);
+  background:repeating-linear-gradient(135deg,rgba(91,102,117,.10) 0 5px,transparent 5px 10px)}
+.gu-dobra:hover,.gu-dobra[aria-expanded="true"]{border-color:var(--tinta);color:var(--tinta)}
+.gu-dobra b{font:700 var(--t17)/1 var(--cond);color:var(--tinta)}
+.gu-dobra span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 12px/1 var(--cond);white-space:nowrap}
+.gu-pop{position:absolute;z-index:5;top:0;left:calc(100% + 8px);width:250px;padding:12px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-sup);box-shadow:var(--por-cima);color:var(--tinta);cursor:default;text-align:left;animation:gu-entra .2s ease-out}
+.gu-pop h5{font:600 var(--t15)/1.2 var(--cond);margin-bottom:6px}
+.gu-pop li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;padding:3px 0;font-size:var(--t13);border-top:1px solid var(--linha)}
+.gu-pop li:first-child{border-top:0}
+.gu-pop li span{color:var(--apagado)}
+.gu-pop li.vazia b{color:var(--pendencia);font-weight:500}
+.gu-pop a{display:inline-block;margin-top:8px;font-size:var(--t13);color:var(--tinta);text-decoration:underline;text-underline-offset:3px}
+.gu-chave{display:inline-flex;align-items:center;gap:8px;font-size:var(--t13)}
+
+.gu-selo{display:inline-block;padding:1px 8px;border-radius:4px;background:#FCF1D6;color:#8A5A00;font:600 12px/18px var(--texto);white-space:nowrap}
+.gu-hoje{display:grid;gap:8px}
+.gu-hoje img{border:1px solid var(--pg-linha);border-radius:var(--raio-sup)}
+@media (prefers-reduced-motion:reduce){.gu *{animation:none!important;transition:none!important}}
