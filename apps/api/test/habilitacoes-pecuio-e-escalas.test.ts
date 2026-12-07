@@ -108,6 +108,49 @@ describe('Habilitações: Pecúlio e Escalas decidem o pedido do militar (item 1
   });
 });
 
+// Review final: quem só escala decide só as Habilitações, e a resposta da decisão não leva o CPF, o nascimento nem o endereço (nem o pedido nem o valor de hoje)
+describe('a resposta da decisão não leva dados pessoais a quem só escala (revisão final)', () => {
+  const CPF_ATUAL = '52998224725';
+  const CPF_PEDIDO = '11144477735';
+  const comCpf = async (cpfAtual = CPF_ATUAL) => {
+    const p = await novoMilitar();
+    await api.banco.query('update militar set cpf = $2 where id = $1', [p.militarId, cpfAtual]);
+    await pedirAtualizacao(p, [{ secao: 'dados_pessoais', campo: 'cpf', valor: CPF_PEDIDO }, { secao: 'habilitacoes', campo: 'motorista', valor: true }, { secao: 'habilitacoes', campo: 'cnh', valor: ['B'] }]);
+    const pedido = (await doMilitar(cleo, p.militarId)).corpo.pedido!;
+    return { p, motorista: campoDe(pedido, 'motorista'), cnh: campoDe(pedido, 'cnh'), cpf: campoDe(pedido, 'cpf') };
+  };
+
+  it('aprovar, recusar, assumir e largar devolvem só o que a pessoa vê', async () => {
+    const { motorista, cnh } = await comCpf();
+    const respostas: string[] = [];
+    const assumir = await dina.pedir('POST', `/api/pedidos-da-ficha/campos/${motorista.id}/assumir`);
+    expect(assumir.status).toBe(200);
+    respostas.push(await assumir.text());
+    const largar = await dina.pedir('POST', `/api/pedidos-da-ficha/campos/${motorista.id}/largar`);
+    expect(largar.status).toBe(200);
+    respostas.push(await largar.text());
+    const aprovar = await decidir(dina, motorista.id, 'aprovar');
+    expect(aprovar.status, await aprovar.clone().text()).toBe(200);
+    respostas.push(await aprovar.text());
+    const recusar = await decidir(dina, cnh.id, 'recusar');
+    expect(recusar.status, await recusar.clone().text()).toBe(200);
+    respostas.push(await recusar.text());
+    for (const corpo of respostas) {
+      expect(corpo).not.toContain(CPF_ATUAL);
+      expect(corpo).not.toContain(CPF_PEDIDO);
+      expect(JSON.parse(corpo).campos.map((c: { campo: string }) => c.campo).sort()).toEqual(['cnh', 'motorista']);
+    }
+  });
+
+  it('quem cuida do Pecúlio segue vendo o pedido inteiro na resposta', async () => {
+    const { motorista } = await comCpf('39053344705');
+    const r = await decidir(cleo, motorista.id, 'aprovar');
+    expect(r.status, await r.clone().text()).toBe(200);
+    const pedido = (await r.json()) as PedidoDaFicha;
+    expect(pedido.campos.map((c) => c.campo).sort()).toEqual(['cnh', 'cpf', 'motorista']);
+  });
+});
+
 describe('o pedido do militar na ficha (GET /militares/:id/pedido-da-ficha)', () => {
   it('traz o pedido que espera e o que cada seção deixa a pessoa decidir', async () => {
     const p = await novoMilitar();

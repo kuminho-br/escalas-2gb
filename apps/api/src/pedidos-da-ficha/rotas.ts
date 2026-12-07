@@ -9,7 +9,7 @@ import { exigirPapelNoRegistro } from '../cadastros/militares.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { iguais, type Json } from './campos.ts';
-import { assumirAnalise, darCiente, definirSecaoEditavel, filaDaUnidade, largarAnalise, lerPedido, lerPedidoNaFila, meuPedido, militarDaConta, pedidoNaFicha, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade } from './pedidos.ts';
+import { assumirAnalise, darCiente, definirSecaoEditavel, filaDaUnidade, largarAnalise, lerPedido, lerPedidoNaFila, meuPedido, militarDaConta, pedidoNaFicha, pedirAtualizacao, podeDecidirDe, RecusaDoPedido, secoesDaUnidade, semDadosPessoais } from './pedidos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MSG_SEM_MILITAR = 'Esta conta não é de um militar.';
@@ -138,7 +138,8 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
         if (rows[0]!.pendentes === 0) await tx.query("update pedido_de_atualizacao set situacao = 'concluido', concluido_em = now() where id = $1", [linha.pedido_id]);
         return lerPedido(tx, linha.pedido_id);
       });
-      return c.json(pedido);
+      // quem só decide as Habilitações (as Escalas) não recebe os Dados pessoais do pedido, nem pela resposta
+      return c.json((await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje, 'dados_pessoais')) ? pedido : semDadosPessoais(pedido));
     } catch (e) {
       if (e instanceof RecusaDoPedido) return c.json(e.corpo, e.status);
       return respostaDaEdicaoRecusada(c, dep.banco, e, achado.militar_id, edicao, MSG_DO_BANCO);
@@ -170,7 +171,7 @@ export function rotasPedidosDaFicha(dep: { banco: Banco; auth: Auth }): Hono<Amb
         await (acao === 'assumir' ? assumirAnalise : largarAnalise)(tx, id, c.get('usuarioId'));
         return lerPedidoNaFila(tx, pai.pedido_id, hoje);
       });
-      return c.json(pedido);
+      return c.json(pedido && !(await podeDecidirDe(dep.banco, c.get('usuarioId'), achado.militar_id, hoje, 'dados_pessoais')) ? semDadosPessoais(pedido) : pedido);
     } catch (e) {
       if (e instanceof RecusaDoPedido) return c.json(e.corpo, e.status);
       throw e;

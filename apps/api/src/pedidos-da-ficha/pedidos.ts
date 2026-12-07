@@ -219,6 +219,13 @@ export async function podeDecidirDe(c: Consulta, usuarioId: string, militarId: s
   return peculio || (secao === 'habilitacoes' && (await poderNoModulo(c, usuarioId, militarId, 'escalas', hoje)));
 }
 
+/**
+ * O pedido sem os campos de Dados pessoais (CPF, nascimento, RG e endereço, com o valor pedido e o de hoje): quem só escala decide as Habilitações (6.130, item 144) e não vê esses dados, nem na resposta da decisão.
+ */
+export function semDadosPessoais<T extends PedidoDaFicha>(pedido: T): T {
+  return { ...pedido, campos: pedido.campos.filter((c) => c.secao !== 'dados_pessoais') };
+}
+
 /** O que a ficha mostra do pedido do militar: o que espera e, por seção, se a pessoa decide. */
 export async function pedidoNaFicha(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<PedidoNaFicha> {
   const podeDecidir = Object.fromEntries(await Promise.all(SECOES_DO_PEDIDO.map(async (s) => [s, await podeDecidirDe(c, usuarioId, militarId, hoje, s)]))) as Record<SecaoDoPedido, boolean>;
