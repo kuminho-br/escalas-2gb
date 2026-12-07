@@ -2,6 +2,7 @@
 // O militar não vê as notas sobre ele: as rotas recusam a conta dele.
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
+import { artigoDaSigla } from './estrutura.ts';
 import { LIMITE_DA_MISSAO } from './missoes.ts';
 
 /** O texto da nota vira o texto da Missão, que tem este limite. */
@@ -18,12 +19,21 @@ export const MSG_SEM_PODER_PARA_ESCREVER: Record<'peculio' | 'escalas', string> 
   peculio: 'Você não cuida do Pecúlio deste militar.',
   escalas: 'Você não escala este militar.',
 };
+export const MSG_NAO_LEMBRAR_O_PROPRIO = 'Não lembre o próprio militar: ele não vê as notas sobre ele.';
 export const MSG_PESSOA_LEMBRADA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha de novo.';
 export const MSG_UNIDADE_LEMBRADA_SUMIU = 'Uma das unidades escolhidas não existe mais. Escolha de novo.';
 
 /** O módulo em que a nota foi escrita: o Pecúlio ou as Escalas. */
 export const ModuloDaNota = z.enum(['peculio', 'escalas']);
 export type ModuloDaNota = z.infer<typeof ModuloDaNota>;
+
+/** "Pecúlio da 1ª SB" e "Escalante do 2º GB": como o "Lembrar" chama a unidade por assunto. */
+export const rotuloDoLembrete = (assunto: ModuloDaNota, sigla: string): string => `${assunto === 'peculio' ? 'Pecúlio' : 'Escalante'} ${artigoDaSigla(sigla)} ${sigla}`;
+/** O subtexto: "Quem cuida do Pecúlio na 1ª SB" e "Quem escala no 2º GB". */
+export const detalheDoLembrete = (assunto: ModuloDaNota, sigla: string): string => {
+  const em = artigoDaSigla(sigla) === 'do' ? 'no' : 'na';
+  return assunto === 'peculio' ? `Quem cuida do Pecúlio ${em} ${sigla}` : `Quem escala ${em} ${sigla}`;
+};
 
 /** Quem a nota lembra: uma pessoa, ou uma unidade por um assunto ("Pecúlio da 1ª SB" lembra quem cuida do Pecúlio nela; "Escalante da 1ª SB", quem escala nela). */
 export const LembreteNovo = z.union([z.object({ pessoa: Id }).strict(), z.object({ unidade: Id, assunto: ModuloDaNota }).strict()]);
@@ -43,6 +53,9 @@ export type NovaNota = z.infer<typeof NovaNota>;
 /** Encerrar: o que foi feito, se a pessoa quiser dizer. */
 export const EncerramentoDaNota = z.object({ como: z.string().trim().max(LIMITE_DA_NOTA, `Use no máximo ${LIMITE_DA_NOTA} caracteres.`).nullable().optional() }).strict();
 export type EncerramentoDaNota = z.infer<typeof EncerramentoDaNota>;
+
+/** A nota gravada: o id e as unidades (pelo nome do "Lembrar") em que ninguém recebia o lembrete hoje, que ficaram sem lembrete. */
+export type NotaGravada = { id: string; semDestinatarios: string[] };
 
 /** Um lembrete da nota, com a situação da Missão dele. Na pessoa, se ela já cumpriu; na unidade, quantas pessoas receberam e quantas já cumpriram. */
 export type LembreteDaNota =

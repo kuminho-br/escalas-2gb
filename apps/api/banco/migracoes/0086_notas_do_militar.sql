@@ -24,6 +24,8 @@ create table if not exists nota_lembrete (
   unidade_id uuid references unidade (id),
   assunto text check (assunto in ('peculio', 'escalas')),
   missao_id uuid not null references missao (id),
+  -- a posição na lista de quem a nota lembra: a ordem em que a pessoa escolheu
+  ordem smallint not null default 0,
   constraint nota_lembrete_da_pessoa check ((tipo = 'pessoa') = (militar_id is not null)),
   constraint nota_lembrete_da_unidade check ((tipo = 'unidade') = (unidade_id is not null and assunto is not null))
 );

@@ -1,14 +1,15 @@
-// As notas do militar (6.130): ler, escrever e (nas rotas) encerrar. A nota é um recado sobre o militar, escrito no Pecúlio ou nas Escalas; a lista é uma só para as duas fichas.
+// As notas do militar (6.130): ler e escrever (as rotas encerram). A nota é um recado sobre o militar, escrito no Pecúlio ou nas Escalas; a lista é uma só para as duas fichas.
 // Os lembretes e as Missões deles vêm em `lembretes.ts`.
 import type { ModuloDaNota, NotaDoMilitar } from 'contratos';
 import { CADASTRO, ehAdministrador, podeNoAssunto, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { unidadeAtualDoMilitar, unidadesDoAcesso } from '../cadastros/alterar-situacao.ts';
+import { lembretesDasNotas } from './lembretes.ts';
 
 const DIA = (coluna: string) => `to_char(${coluna} at time zone 'America/Recife', 'YYYY-MM-DD')`;
-/** O posto e o nome de guerra de uma conta: "2º SGT QUIRINO". */
-export const NOME_DA_CONTA = (usuario: string) =>
-  `(select p.sigla || ' ' || m.nome_guerra from usuario x join militar m on m.id = x.militar_id join posto_grad p on p.id = m.posto_grad_id where x.id = ${usuario})`;
+/** O posto (sem " BM") e o nome de guerra de uma conta: "2º SGT QUIRINO". */
+const NOME_DA_CONTA = (usuario: string) =>
+  `(select regexp_replace(p.sigla, ' BM$', '') || ' ' || m.nome_guerra from usuario x join militar m on m.id = x.militar_id join posto_grad p on p.id = m.posto_grad_id where x.id = ${usuario})`;
 
 /** A conta é a do próprio militar da nota: ele não vê as notas sobre ele. */
 export async function eAContaDoMilitar(c: Consulta, usuarioId: string, militarId: string): Promise<boolean> {
@@ -44,10 +45,11 @@ export async function notasDoMilitar(c: Consulta, militarId: string, usuarioId: 
       order by (n.encerrada_em is not null), n.encerrada_em desc, n.prazo nulls last, n.criada_em desc, n.id`,
     [militarId],
   );
+  const lembretes = await lembretesDasNotas(c, rows.map((r) => r.id));
   const poder = new Map<ModuloDaNota, boolean>();
   for (const modulo of new Set(rows.map((r) => r.modulo))) poder.set(modulo, await poderNoModulo(c, usuarioId, militarId, modulo, hoje));
   return rows.map((r): NotaDoMilitar => ({
-    id: r.id, texto: r.texto, prazo: r.prazo, modulo: r.modulo, autor: r.autor, autorId: r.autor_id, criadaEm: r.criada_em, lembretes: [],
+    id: r.id, texto: r.texto, prazo: r.prazo, modulo: r.modulo, autor: r.autor, autorId: r.autor_id, criadaEm: r.criada_em, lembretes: lembretes.get(r.id) ?? [],
     podeEncerrar: r.encerrada_em === null && poder.get(r.modulo)!,
     encerrada: r.encerrada_em === null ? null : { em: r.encerrada_em, por: r.encerrada_por, como: r.encerrada_como },
   }));
