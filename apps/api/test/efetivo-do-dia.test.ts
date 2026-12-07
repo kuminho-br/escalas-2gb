@@ -48,9 +48,9 @@ const definirMeta = async (data: string, guarnicoes: string[]) => expect((await 
 /** Os trechos ocupados, por função, linha e início: [função, nome, início, fim (minutos), serviço, acúmulo]. */
 const resumo = (g: GuarnicaoNoEfetivo) =>
   g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => t.ocupante).map((t) => [f.funcao, t.ocupante!.nomeGuerra, t.inicio, t.fim, t.ocupante!.servico.nome, t.ocupante!.acumulo])));
-/** As vagas: [função, início, fim, opções "Escala HH:MM–HH:MM"]. */
+/** As vagas (as faltas; a vaga opcional e a linha fina, de 6.134, têm `opcionais`): [função, início, fim, opções "Escala HH:MM–HH:MM"]. */
 const vagas = (g: GuarnicaoNoEfetivo) =>
-  g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => !t.ocupante).map((t) => [f.funcao, t.inicio, t.fim, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])))
+  g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => !t.ocupante && !t.opcional).map((t) => [f.funcao, t.inicio, t.fim, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])))
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || Number(a[1]) - Number(b[1]));
 
 const servicoComTurnos = async (nome: string, tipo: string, cor: string, turnos: [string, string, string][]) => {
@@ -61,7 +61,7 @@ const servicoComTurnos = async (nome: string, tipo: string, cor: string, turnos:
 };
 const alocar = (militar: string, escala: string, servico: string, turno: string, data: string, guarnicao: string | null, funcao: string | null) =>
   inserir(api.banco, 'alocacao', { militar_id: militares[militar], escala_id: escala, servico_id: servico, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
-const criarModelo = async (nome: string, composicao: { funcaoId: string; minimo: number; maximo: number }[]): Promise<string> => {
+const criarModelo = async (nome: string, composicao: { funcaoId: string; minimo: number; maximo: number | null }[]): Promise<string> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
     nome, vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: composicao.map((f) => ({ ...f, cnhExigida: null })) },
   });
@@ -155,8 +155,9 @@ describe('o mesmo modelo em duas escalas, e a ordem do painel (Review Focus 2)',
       ['Auxiliar', 'AUX-SALDO', 960, 1200, 'Saldo', false],
       ['Auxiliar', 'AUX-NOITE', 1200, 1920, 'Pronto', false],
     ]);
-    // diária e Saldo se encostam: a mesma linha
-    expect(g.funcoes[1]!.linhas).toHaveLength(1);
+    // diária e Saldo se encostam: a mesma linha; depois dela, só a vaga opcional do máximo 2 (6.134), que não é falta
+    expect(g.funcoes[1]!.linhas.filter((l) => !l[0]!.opcional)).toHaveLength(1);
+    expect(g.funcoes[1]!.linhas.filter((l) => l[0]!.opcional)).toEqual([[expect.objectContaining({ inicio: 480, fim: 1920, ocupante: null, opcional: 'vaga' })]]);
     expect(g.funcoes[1]!.linhas[0]![0]!.ocupante!.servico).toMatchObject({ id: diaria.id, nome: 'PE Seguro', cor: '#3C5F9C' });
     expect(g.funcoes[0]!.linhas[0]![0]!.ocupante).toMatchObject({ posto: 'SD-E', militarId: militares['MOT-A'], acumulo: false });
     expect(g.funcoes[0]).toMatchObject({ funcaoId: motorista, funcao: 'Motorista', minimo: 1, cnhExigida: null });
@@ -242,7 +243,7 @@ describe('faltas de uma guarnição em duas escalas', () => {
     expect(vagas(card(e, 'Resgate')).filter((v) => v[0] === 'Auxiliar')).toEqual([
       ['Auxiliar', 480, 1920, ['Ordinário 08:00–20:00', 'Ordinário 20:00–08:00', 'PE Seguro 08:00–16:00']],
     ]);
-    expect(card(e, 'Resgate').funcoes[1]!.linhas).toHaveLength(1);
+    expect(card(e, 'Resgate').funcoes[1]!.linhas.filter((l) => !l[0]!.opcional)).toHaveLength(1);
     expect(card(e, 'Resgate').funcoes[1]!.linhas[0]![0]!.opcoes[0]).toMatchObject({ escalaId: ordinario, escala: 'Ordinário' });
   });
 });
@@ -513,6 +514,91 @@ describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () =>
     const noDia = (await ler(ontem)).semEscala;
     expect(noDia).toEqual([expect.objectContaining({ inicio: '19:00', fim: '07:00' })]);
     expect(noDia[0]).not.toHaveProperty('vemDoDia');
+  });
+});
+
+// 6.134 (item 154): a vaga opcional, do mínimo ao máximo, e a linha fina da função sem limite. Só desenho e alvo de soltar: a ativação e as faltas não mudam. Ao fim do arquivo, para as guarnições novas não
+// entrarem nos painéis dos outros cenários.
+describe('a vaga opcional e a linha da função sem limite (6.134)', () => {
+  const hoje = dia(700);
+  let opcionais: { id: string; a: string };
+  let quatro: string;
+  let aberta: string;
+  /** As opcionais: [função, início, fim, tipo, opções]. */
+  const opcionaisDe = (g: GuarnicaoNoEfetivo) =>
+    g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => t.opcional).map((t) => [f.funcao, t.inicio, t.fim, t.opcional, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])));
+  const mover = (alocacaoId: string, guarnicaoId: string, funcaoId: string) => api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId, de: null, para: { guarnicaoId, funcaoId } }] });
+  let escalaDe: string;
+
+  beforeAll(async () => {
+    opcionais = (await servicoComTurnos('Opcionais', 'ordinario', '#556677', [['A', '08:00', '20:00']])) as typeof opcionais;
+    quatro = await criarModelo('Quatro', [{ funcaoId: auxiliar, minimo: 2, maximo: 4 }]);
+    aberta = await criarModelo('Aberta', [{ funcaoId: motorista, minimo: 1, maximo: 1 }, { funcaoId: auxiliar, minimo: 1, maximo: null }]);
+    escalaDe = await criarEscala('Opcionais', [opcionais.id], [{ guarnicaoId: quatro, inicio: '08:00', fim: '20:00' }, { guarnicaoId: aberta, inicio: '08:00', fim: '20:00' }]);
+    await definirMeta(hoje, [quatro, aberta]);
+  });
+
+  it('mínimo 2 e máximo 4 com 2 ocupados: duas vagas opcionais, nenhuma falta, e a guarnição ativada', async () => {
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, hoje, quatro, auxiliar);
+    await alocar('MOT-B', escalaDe, opcionais.id, opcionais.a, hoje, quatro, auxiliar);
+    const g = card(await ler(hoje), 'Quatro');
+    expect([g.ativada, g.faltas]).toEqual([true, []]);
+    expect(vagas(g)).toEqual([]);
+    expect(opcionaisDe(g)).toEqual([
+      ['Auxiliar', 480, 1200, 'vaga', ['Opcionais 08:00–20:00']],
+      ['Auxiliar', 480, 1200, 'vaga', ['Opcionais 08:00–20:00']],
+    ]);
+    expect(g.funcoes[0]).not.toHaveProperty('semLimite');
+  });
+
+  it('com 1 ocupado (abaixo do mínimo 2), a falta é só a do mínimo e as opcionais vêm depois, até o máximo', async () => {
+    const outro = dia(701);
+    await definirMeta(outro, [quatro]);
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, outro, quatro, auxiliar);
+    const g = card(await ler(outro), 'Quatro');
+    expect(g.ativada).toBe(false);
+    expect(g.faltas).toEqual([{ funcao: 'Auxiliar', faltam: 1, inicio: '08:00', fim: '20:00' }]);
+    expect(vagas(g)).toEqual([['Auxiliar', 480, 1200, ['Opcionais 08:00–20:00']]]);
+    // mínimo 2 e máximo 4 com 1 ocupado: 4 - max(1, 2) = 2 opcionais
+    expect(opcionaisDe(g).map((o) => o[3])).toEqual(['vaga', 'vaga']);
+  });
+
+  it('a função sem limite tem uma linha "solte aqui para pôr mais um", com a marca de função aberta', async () => {
+    const d = dia(702);
+    await definirMeta(d, [aberta]);
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, d, aberta, motorista);
+    for (const nome of ['MOT-B', 'AUX-DIA', 'AUX-SALDO']) await alocar(nome, escalaDe, opcionais.id, opcionais.a, d, aberta, auxiliar);
+    const g = card(await ler(d), 'Aberta');
+    expect([g.ativada, g.faltas]).toEqual([true, []]);
+    const aux = g.funcoes.find((f) => f.funcao === 'Auxiliar')!;
+    expect(aux.semLimite).toBe(true);
+    expect(g.funcoes.find((f) => f.funcao === 'Motorista')).not.toHaveProperty('semLimite');
+    // uma linha por militar e, por fim, a linha fina
+    expect(aux.linhas).toHaveLength(4);
+    expect(opcionaisDe(g)).toEqual([['Auxiliar', 480, 1200, 'linha', ['Opcionais 08:00–20:00']]]);
+  });
+
+  // Review Focus 4: soltar na vaga opcional grava a alocação na função; a guarnição não muda de "ativada", e a vaga opcional livre nunca vira "Falta"
+  it('quem é solto na vaga opcional fica na função, a guarnição segue ativada e a opcional livre diminui', async () => {
+    const d = dia(703);
+    await definirMeta(d, [quatro]);
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, d, quatro, auxiliar);
+    await alocar('MOT-B', escalaDe, opcionais.id, opcionais.a, d, quatro, auxiliar);
+    const solto = await alocar('COTA-1', escalaDe, opcionais.id, opcionais.a, d, null, null);
+    const antes = card(await ler(d), 'Quatro');
+    expect([antes.ativada, antes.faltas]).toEqual([true, []]);
+    expect(opcionaisDe(antes)).toHaveLength(2);
+    // o alvo é a opcional (a opção diz a escala e a faixa): o mesmo movimento do dar função
+    const r = await mover(solto, quatro, auxiliar);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await api.banco.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao where id = $1', [solto])).rows[0]).toEqual({ guarnicao_id: quatro, funcao_id: auxiliar });
+    const depois = card(await ler(d), 'Quatro');
+    expect([depois.ativada, depois.faltas]).toEqual([true, []]);
+    expect(opcionaisDe(depois)).toHaveLength(1);
+    expect(resumo(depois).map((t) => t[1])).toEqual(['MOT-A', 'MOT-B', 'COTA-1']);
+    // chegando ao máximo (4), a última opcional some
+    await alocar('COTA-2', escalaDe, opcionais.id, opcionais.a, d, quatro, auxiliar);
+    expect(opcionaisDe(card(await ler(d), 'Quatro'))).toHaveLength(0);
   });
 });
 

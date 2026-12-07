@@ -7,7 +7,7 @@ import { hojeRecife } from '../datas.ts';
 import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
-import { Recusa } from '../escala/alocacoes.ts';
+import { Recusa, cabeMaisUm } from '../escala/alocacoes.ts';
 import { JA_ESCALADO, motivoDeFora, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 
 export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registro. Registre a permuta de novo.';
@@ -336,7 +336,8 @@ async function voltar(tx: Consulta, permutaId: string): Promise<void> {
     const maximo = versao?.composicao.find((x) => x.funcaoId === f)?.maximo;
     if (maximo === undefined) continue;
     const voltam = itens.filter((x, j) => x.guarnicao_original_id === g && x.funcao_original_id === f && alocs[j]!.data === a.data && alocs[j]!.turno_id === a.turno_id).length;
-    if ((await ocupantesDaVaga(tx, a, g, f, ids)) + voltam > maximo) throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: a vaga dele foi ocupada.`);
+    // quem volta cabe se, com eles, a função não passa do máximo (a função sem limite, de máximo nulo, sempre comporta)
+    if (!cabeMaisUm((await ocupantesDaVaga(tx, a, g, f, ids)) + voltam - 1, maximo)) throw new Recusa(`${nomeDe(i.militar_original_id)} não pode voltar ao serviço: a vaga dele foi ocupada.`);
   }
   for (const i of itens) {
     try {

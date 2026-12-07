@@ -77,7 +77,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
   // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês
   const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
   const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))]);
-  const modeloPorFaixa = new Map<string, { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number; cnhExigida: string | null }[] }[]>();
+  const modeloPorFaixa = new Map<string, { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] }[]>();
   for (const it of vinculo?.itens ?? []) {
     const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
     if (!v?.ativa) continue;
@@ -212,7 +212,8 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
         }));
         for (const fn of funcoes) {
           obrigatorias += fn.minimo;
-          preenchidas += Math.min(fn.ocupantes.length, fn.maximo);
+          // a função sem limite (6.134) preenche tudo o que tem: o escalante acrescenta quantos precisar
+          preenchidas += fn.maximo === null ? fn.ocupantes.length : Math.min(fn.ocupantes.length, fn.maximo);
           vaziasDoDia += Math.max(0, fn.minimo - fn.ocupantes.length);
         }
         const faltam = frasesDoQueFalta(funcoes);

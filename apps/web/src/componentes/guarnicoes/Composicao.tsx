@@ -12,14 +12,16 @@ import { Contador } from '@/componentes/ui/contador';
 import { Input } from '@/componentes/ui/input';
 import { Checkbox } from '@/componentes/ui/checkbox';
 
-/** `cnh` vazia = não exige CNH. */
-export type LinhaEdicao = { chave: number; funcaoId: string; minimo: number; maximo: number; cnh: string };
+/** `cnh` vazia = não exige CNH. `maximo` nulo = a função sem limite (6.134): o escalante põe quantos militares precisar. */
+export type LinhaEdicao = { chave: number; funcaoId: string; minimo: number; maximo: number | null; cnh: string };
 
 const NOVA = '__nova';
+/** o contrato limita a quantidade de militares de uma função (QuantidadeDeMilitares): 99 */
+const LIMITE_DE_MILITARES = 99;
 // as categorias da carteira vêm do contrato (uma fonte só)
 const CATEGORIAS = CategoriaCnh.options;
 
-/** Uma linha por função, lida como frase: "Chefe de 1 a 2 militares, exige CNH D". */
+/** Uma linha por função, lida como frase: "Chefe de 1 a 2 militares, exige CNH D"; com a caixa "Sem limite", "de 1 a sem limite" vira só "sem limite" no lugar do máximo. */
 export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao }: {
   linhas: LinhaEdicao[];
   aoMudar: (l: LinhaEdicao[]) => void;
@@ -115,13 +117,31 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     </Button>
                   )}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  de
-                  <Contador rotulo={`Mínimo de ${nome}`} valor={l.minimo} minimo={0} maximo={l.maximo} aoMudar={(v) => mudar(l.chave, { minimo: v })} />
-                  a
-                  {/* o contrato limita a quantidade (99): o botão para ali, em vez de a API recusar ao salvar */}
-                  <Contador rotulo={`Máximo de ${nome}`} valor={l.maximo} minimo={l.minimo} maximo={QuantidadeDeMilitares.safeParse(l.maximo + 1).success ? l.maximo + 1 : l.maximo} aoMudar={(v) => mudar(l.chave, { maximo: v })} />
-                  militares
+                {/* 6.134: a caixa "Sem limite" fica embaixo do mínimo e do máximo, na mesma célula: ao lado deles a linha passava do cartão (achado da foto, a 1440 e a 390 px) */}
+                <span className="inline-flex flex-col items-start gap-1.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    de
+                    {/* sem máximo (função sem limite) o mínimo sobe até o limite do contrato, 99 */}
+                    <Contador rotulo={`Mínimo de ${nome}`} valor={l.minimo} minimo={0} maximo={l.maximo ?? LIMITE_DE_MILITARES} aoMudar={(v) => mudar(l.chave, { minimo: v })} />
+                    a
+                    {l.maximo === null ? (
+                      // o lugar do máximo diz o que a função é: "sem limite" (mockup aprovado, 6.134)
+                      <span data-sem-limite className="inline-flex h-(--altura-controle) items-center rounded-controle border border-dashed border-encaixe px-3 text-apoio font-semibold">sem limite</span>
+                    ) : (
+                      // o contrato limita a quantidade (99): o botão para ali, em vez de a API recusar ao salvar
+                      <Contador rotulo={`Máximo de ${nome}`} valor={l.maximo} minimo={l.minimo} maximo={QuantidadeDeMilitares.safeParse(l.maximo + 1).success ? l.maximo + 1 : l.maximo} aoMudar={(v) => mudar(l.chave, { maximo: v })} />
+                    )}
+                    militares
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <Checkbox
+                      aria-label={`Sem limite para ${nome}`}
+                      checked={l.maximo === null}
+                      // desmarcar volta a um máximo que não fica abaixo do mínimo
+                      onChange={(e) => mudar(l.chave, { maximo: e.target.checked ? null : Math.max(l.minimo, 1) })}
+                    />
+                    Sem limite
+                  </label>
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <label className="inline-flex items-center gap-1.5 whitespace-nowrap">

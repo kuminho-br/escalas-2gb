@@ -57,8 +57,11 @@ export function CardDaGuarnicao({
         {card.funcoes.map((f) => {
           const daVaga = { guarnicaoId: card.guarnicaoId, guarnicao: card.nome, funcaoId: f.funcaoId, funcao: f.funcao, cnhExigida: f.cnhExigida };
           const vaga = nomeDaVaga(card.nome, f.funcao, card.funcoes.length);
+          // a função sem limite (6.134): só as vagas do mínimo são vagas; o resto é o "Acrescentar" no fim
+          const semLimite = f.maximo === null;
+          const lugar = { guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, cnhExigida: f.cnhExigida };
           return (
-            <FuncaoDoCartao key={f.funcaoId} nome={f.funcao} cnh={f.cnhExigida}>
+            <FuncaoDoCartao key={f.funcaoId} nome={f.funcao} cnh={f.cnhExigida} conta={semLimite ? `${f.ocupantes.length} ${f.ocupantes.length === 1 ? 'militar' : 'militares'}` : undefined} emColunas={semLimite}>
               {f.ocupantes.map((o) => {
                 const acoes: AcaoDaPlaca[] = [];
                 if (aoTrocar) acoes.push({ rotulo: 'Trocar militar', aoEscolher: () => aoTrocar(o, card.nome, vaga, daVaga) });
@@ -77,7 +80,7 @@ export function CardDaGuarnicao({
                   </AlvoDaVaga>
                 );
               })}
-              {Array.from({ length: Math.max(0, f.maximo - f.ocupantes.length) }, (_, i) => {
+              {Array.from({ length: Math.max(0, (f.maximo ?? f.minimo) - f.ocupantes.length) }, (_, i) => {
                 const encaixe = (
                   <Encaixe
                     key={`v${i}`}
@@ -88,11 +91,21 @@ export function CardDaGuarnicao({
                 );
                 if (!dar) return encaixe;
                 return (
-                  <AlvoDaVaga key={`v${i}`} alvo={{ guarnicaoId: card.guarnicaoId, funcaoId: f.funcaoId, lugar: `${f.funcao} da ${card.nome}`, cnhExigida: f.cnhExigida, ...dar, ocupante: null }}>
+                  <AlvoDaVaga key={`v${i}`} alvo={{ ...lugar, ...dar, ocupante: null }}>
                     {encaixe}
                   </AlvoDaVaga>
                 );
               })}
+              {/* o "Acrescentar" no fim da função sem limite: abre "Escolher militar" e recebe o arraste, como uma vaga, e não conta como vaga vazia (só há quem clicar, então a unidade só de consulta não o vê) */}
+              {semLimite && aoEscolher && (
+                dar ? (
+                  <AlvoDaVaga key="mais" alvo={{ ...lugar, ...dar, ocupante: null }}>
+                    <Encaixe obrigatorio={false} rotulo="Acrescentar" rotuloAcessivel={`Acrescentar um militar em ${f.funcao} de ${card.nome}`} aoEscolher={() => aoEscolher(daVaga)} />
+                  </AlvoDaVaga>
+                ) : (
+                  <Encaixe key="mais" obrigatorio={false} rotulo="Acrescentar" rotuloAcessivel={`Acrescentar um militar em ${f.funcao} de ${card.nome}`} aoEscolher={() => aoEscolher(daVaga)} />
+                )
+              )}
             </FuncaoDoCartao>
           );
         })}

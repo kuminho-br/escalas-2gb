@@ -56,7 +56,7 @@ export async function versoesDasGuarnicoes(c: Consulta, ids: string[]): Promise<
   );
   const cs = vs.rows.length
     ? (
-        await c.query<{ guarnicao_versao_id: string; funcao_id: string; funcao: string; minimo: number; maximo: number; cnh_exigida: string | null }>(
+        await c.query<{ guarnicao_versao_id: string; funcao_id: string; funcao: string; minimo: number; maximo: number | null; cnh_exigida: string | null }>(
           `select co.guarnicao_versao_id, co.funcao_id, f.nome as funcao, co.minimo, co.maximo, co.cnh_exigida
              from composicao co join funcao f on f.id = co.funcao_id
             where co.guarnicao_versao_id = any($1) order by co.ordem`,
@@ -239,7 +239,8 @@ export function rotasGuarnicoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
         prioridade: v?.prioridade ?? null,
         ativa: v?.ativa ?? true,
         minimo: v ? v.composicao.reduce((s, x) => s + x.minimo, 0) : 0,
-        maximo: v ? v.composicao.reduce((s, x) => s + x.maximo, 0) : 0,
+        // a guarnição com função sem limite (6.134) não tem soma: o máximo nulo diz "sem limite"
+        maximo: v ? (v.composicao.some((x) => x.maximo === null) ? null : v.composicao.reduce((s, x) => s + x.maximo!, 0)) : 0,
         aPartirDe: !vigente && v ? v.vigencia : null,
         herdadoDe: g.herdado_de,
         ...marcasDaAdaptacao(g, guardados.get(g.id), { mes, vale: valem.get(g.id) }),

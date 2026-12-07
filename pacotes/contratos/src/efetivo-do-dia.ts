@@ -48,10 +48,15 @@ export type TrechoNoEfetivo = {
   } | null;
   /** só na vaga: os vínculos da guarnição que a cobrem, com as escalas pelo nome */
   opcoes: OpcaoDaVaga[];
+  /**
+   * 6.134 (item 154): a vaga que não é falta. `vaga` é a opcional, do mínimo ao máximo da função (tracejada, "Vaga opcional"); `linha` é a linha fina da função sem limite ("solte aqui para pôr mais um").
+   * As duas aceitam soltar e clicar como a vaga de sempre, e nenhuma conta como falta nem muda a ativação.
+   */
+  opcional?: 'vaga' | 'linha';
 };
 
-/** Uma função da guarnição no dia: uma linha por vaga ocupada ou aberta. */
-export type FuncaoNoEfetivo = { funcaoId: string; funcao: string; minimo: number; cnhExigida: string | null; linhas: TrechoNoEfetivo[][] };
+/** Uma função da guarnição no dia: uma linha por vaga ocupada ou aberta. `semLimite`: a função aberta (6.134), que tem a linha fina "solte aqui para pôr mais um". */
+export type FuncaoNoEfetivo = { funcaoId: string; funcao: string; minimo: number; cnhExigida: string | null; semLimite?: true; linhas: TrechoNoEfetivo[][] };
 
 export type FaltaNoEfetivo = {
   funcao: string;
