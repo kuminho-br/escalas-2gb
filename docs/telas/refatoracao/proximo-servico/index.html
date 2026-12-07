@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O detalhe do próximo serviço</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="proximo-servico.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>O detalhe do próximo serviço</h1>
+  <p>Na tela inicial, a placa de "Seus próximos serviços" passa a abrir o serviço: onde vai ser, a escala, a sua função e quem vai com você na guarnição. A placa continua a mesma; o que é novo é o toque nela e o que se abre.</p>
+  <p class="menor">Prancha 1, de 06/12/2026, item 150 do pool da VALIDAÇÃO. A réplica parte do código de hoje: a placa de ProximosServicos.tsx, os dados do serviço que já chegam à tela (MeuServico) e o jeito de mostrar a guarnição da Minha escala. Tema escuro da tela inicial. Nomes, escalas e o endereço são de exemplo; as cores dos serviços vêm do cadastro. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">Experimente</a><a href="#estados">Os estados</a><a href="#juice">O game feel</a><a href="#teclado">Teclado e leitura de tela</a><a href="#dados">De onde vem cada coisa</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>Toque numa placa</h2>
+    <p>As duas formas estão aqui, no computador e no celular. Na A, o serviço abre numa janela por cima da tela, que nasce da placa e volta para ela ao fechar; as setas passam para o serviço anterior e o seguinte sem fechar. Na B, o serviço abre num painel logo abaixo das placas, e tocar noutra placa troca o que o painel mostra.</p>
+    <p class="nota">No celular, com a A, experimente arrastar a folha para baixo para fechar. Ligue "Som e vibração" para ouvir a abertura, o encaixe do seu lugar na guarnição e a volta.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas></div>
+  <p class="mf-legenda"><i></i>minha recomendação</p>
+  <div class="ps ps-quadros">
+    <figure><div class="ps-quadro" data-quadro="pc"><div class="ps-rola"></div></div><figcaption>Computador.</figcaption></figure>
+    <figure class="cel"><div class="ps-quadro" data-quadro="cel"><div class="ps-rola"></div></div><figcaption>Celular, 390 px.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="estados">
+  <div class="regra">
+    <h2>Os estados do serviço</h2>
+    <p>A mesma janela, nos quatro casos que você pediu para ver. O serviço publicado e sem nada de especial é o "sábado, 5", na tela acima.</p>
+  </div>
+  <div class="ps ps-estados" data-estados></div>
+</section>
+
+<section class="bloco" id="juice">
+  <div class="regra">
+    <h2>O game feel</h2>
+    <p>Na mesma linha do que você aprovou para a tela inicial em 02/12: toda animação responde a um toque, dura menos de meio segundo, não atrasa ninguém e some para quem pede menos movimento no aparelho.</p>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Elemento</th><th scope="col" class="quebra">Como fica</th><th scope="col" class="quebra">De onde vem</th></tr></thead>
+        <tbody>
+          <tr><td>A placa com peso</td><td class="quebra">Ao passar o mouse, a placa sobe um pouco e o fio na cor do serviço engrossa. Ao apertar, ela afunda; ao soltar, volta com uma pequena mola.</td><td class="quebra">O botão com peso, aprovado em 02/12.</td></tr>
+          <tr><td>A janela nasce da placa</td><td class="quebra">A janela cresce do lugar da placa até o meio da tela. Ao fechar, encolhe de volta para a placa, que dá um pequeno salto e fica com o foco.</td><td class="quebra">A entrada e a volta do módulo, aprovadas em 02/12.</td></tr>
+          <tr><td>O fio do serviço</td><td class="quebra">O fio na cor do serviço corre de ponta a ponta no alto da janela, e o fundo do alto ganha um pouco da cor. As quinas cortadas levam um filete na mesma cor.</td><td class="quebra">As quinas vermelhas do painel de Missões, com a cor do serviço.</td></tr>
+          <tr><td>A guarnição embarca</td><td class="quebra">Cada um entra no seu lugar, um depois do outro, em ordem de função. No seu lugar, que diz "Você", o losango em brasa estala.</td><td class="quebra">O losango das Missões.</td></tr>
+          <tr><td>Folhear os serviços</td><td class="quebra">As setas, ou ← e → no teclado, passam para o serviço anterior e o seguinte. A janela desliza como uma carta, a guarnição embarca de novo e, por trás, a placa acesa acompanha.</td><td class="quebra">Novo. <span class="ps-selo">Muda o comportamento</span></td></tr>
+          <tr><td>Em serviço agora</td><td class="quebra">O alto da janela fica em brasa, com a lâmpada que pulsa, e a linha do turno mostra onde está o "agora". Não há contagem regressiva, que você negou em 02/12.</td><td class="quebra">A placa acesa e a linha do dia da proposta B.</td></tr>
+          <tr><td>A folha do celular</td><td class="quebra">Sobe de baixo com uma mola. Arrastada para baixo, ela acompanha o dedo; passando de um ponto, fecha; antes disso, volta.</td><td class="quebra">O jeito comum de fechar no celular.</td></tr>
+          <tr><td>Som e vibração</td><td class="quebra">A abertura, o encaixe quando o seu lugar chega, o clique ao folhear e a volta. Só com a chave ligada, que vem desligada.</td><td class="quebra">Os sons da tela inicial.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="teclado">
+  <div class="regra">
+    <h2>Teclado e leitura de tela</h2>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Tecla ou caso</th><th scope="col" class="quebra">O que acontece</th></tr></thead>
+        <tbody>
+          <tr><td>Enter ou espaço na placa</td><td class="quebra">Abre o serviço. Hoje a placa não é clicável; ela vira um botão. <span class="ps-selo">Muda o comportamento</span></td></tr>
+          <tr><td>Esc</td><td class="quebra">Fecha e devolve o foco à placa do serviço que estava aberto, mesmo depois de folhear.</td></tr>
+          <tr><td>← e →</td><td class="quebra">Na janela (A), o serviço anterior e o seguinte. No primeiro e no último, a seta fica apagada.</td></tr>
+          <tr><td>Tab</td><td class="quebra">Na janela (A), circula dentro dela, até fechar. No painel (B), segue para o resto da tela.</td></tr>
+          <tr><td>Clique fora</td><td class="quebra">Na janela, fecha. No painel, tocar de novo na placa aberta fecha.</td></tr>
+          <tr><td>Leitura de tela</td><td class="quebra">A placa diz "terça, 1º, Pronto, das 19h às 7h, em serviço agora. Abrir o serviço". A janela tem como título o serviço e o horário; a linha do turno diz "O turno começou às 19h e termina às 7h".</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="dados">
+  <div class="regra">
+    <h2>De onde vem cada coisa</h2>
+    <p>Quase tudo já chega à tela inicial hoje, sem mudar a API. O endereço e a viatura existem no banco, mas não vêm na resposta dos próximos serviços.</p>
+  </div>
+  <div class="prancha">
+    <div class="sup rolagem" style="padding:0">
+      <table class="tabela">
+        <thead><tr><th scope="col">Na janela</th><th scope="col" class="quebra">De onde vem</th></tr></thead>
+        <tbody>
+          <tr><td>Data, horário e turno</td><td class="quebra">Já vem (data, início, fim, turno).</td></tr>
+          <tr><td>Serviço e a cor</td><td class="quebra">Já vem; a cor é a do cadastro.</td></tr>
+          <tr><td>Escala e unidade</td><td class="quebra">Já vem (escala e a sigla da unidade).</td></tr>
+          <tr><td>Publicada, Prévia, Escala em retificação</td><td class="quebra">Já vem, com os mesmos nomes da Minha escala.</td></tr>
+          <tr><td>A sua função, a guarnição e quem compõe</td><td class="quebra">Já vem (guarnição, função e composição, com "Você"). Sem guarnição, a janela diz "Guarnição a definir", como a Minha escala.</td></tr>
+          <tr><td>O endereço e "Ver no mapa"</td><td class="quebra">O endereço está no cadastro da unidade, na Árvore hierárquica (é o do rodapé), mas não vem nesta resposta: a resposta precisa trazer o endereço da unidade da escala. "Ver no mapa" abre o mapa do rodapé, na unidade. Unidade sem endereço: só a sigla, sem o mapa.</td></tr>
+          <tr><td>A viatura (opcional)</td><td class="quebra">Está na versão da guarnição, só como informação, e não vem nesta resposta. Aparece só se você escolher "Com a viatura".</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="recomendo">
+  <div class="regra">
+    <h2>Minha recomendação</h2>
+    <ul class="mf-lista">
+      <li><b>Forma A, a janela por cima.</b> Foi o que você pediu ("uma janela flutuante"), é o mesmo jeito da ficha flutuante da Grade e das publicações, e deixa folhear os serviços sem voltar às placas. A B é boa para comparar dois dias, mas empurra a tela para baixo e, no celular, o painel fica longe da placa.</li>
+      <li><b>No celular, a folha que sobe de baixo.</b> Fica ao alcance do polegar, mostra mais da guarnição e fecha com um arrasto, que é o que as pessoas já fazem no celular.</li>
+      <li><b>Onde: a unidade e o endereço.</b> O dado já existe no cadastro da unidade; só precisa vir na resposta.</li>
+      <li><b>Sem a viatura, por ora.</b> Ela é só informativa na guarnição e muda sem a escala mudar (o aviso "ABT-014 em manutenção" é um exemplo). Mostrar uma viatura errada confunde mais do que ajuda.</li>
+      <li><b>Fica de fora:</b> pedir permuta pela janela. Continua na Minha escala, um toque adiante pelo "Ver a minha escala".</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que preciso de você</h2>
+  <ul>
+    <li><b>A forma:</b> A (janela por cima) ou B (painel sob as placas).</li>
+    <li><b>No celular, com a A:</b> a folha que sobe de baixo ou a janela no meio.</li>
+    <li><b>A viatura:</b> com ou sem.</li>
+    <li><b>Folhear com as setas:</b> fica ou sai.</li>
+    <li><b>O game feel:</b> o que fica e o que sai da tabela acima.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="proximo-servico.js"></script>
+<script>window.ProximoServico.iniciar();</script>
+</body>
+</html>
