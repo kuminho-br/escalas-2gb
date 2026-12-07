@@ -24,7 +24,7 @@
 - O nome da lista nas duas telas é "Alocados sem função", no lugar de "Sem guarnição" e "Alocado no dia, sem função".
 - Só se move dentro do mesmo dia, da mesma escala e do mesmo turno: a faixa (início e fim) de quem é arrastado. A CNH segue a hierarquia do CTB (`motivoDaCnh` do motor).
 - O militar com acúmulo não se pega. A dica é "Tire o acúmulo antes de mudar de função." (a frase da 6.74).
-- O mínimo de vagas no Efetivo por dia não muda: só as vagas até o mínimo, como hoje.
+- O mínimo de vagas no Efetivo por dia não muda: só as vagas até o mínimo. Desde a 6.134 (item 154, decisão do usuário de 07/12), aparecem também as vagas opcionais, do mínimo ao máximo, tracejadas; elas aceitam soltar e não viram falta.
 - Textos fixos, copiados como estão:
   - na barra: "Escolha a vaga para {nome} ({faixa}). As vagas onde ele cabe estão acesas." e o botão "Cancelar";
   - na lista: "Solte aqui para tirar a função. Ele continua no turno.";
