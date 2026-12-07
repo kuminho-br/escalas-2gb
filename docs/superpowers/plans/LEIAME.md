@@ -123,7 +123,7 @@
 | [2026-12-06-fase6-127-minha-ficha-refatoracao.md](2026-12-06-fase6-127-minha-ficha-refatoracao.md) | 6.127: a Minha ficha e as "Atualizações pedidas", refatoração | PLANEJAMENTO | planejada |
 | [2026-12-06-fase6-128-links-da-unidade.md](2026-12-06-fase6-128-links-da-unidade.md) | 6.128: os Links da unidade na tela inicial | DESENVOLVIMENTO | em produção |
 | [2026-12-06-fase6-129-adm-fora-do-pronto.md](2026-12-06-fase6-129-adm-fora-do-pronto.md) | 6.129: RN-03 nos dois sentidos, o Adm não tira Pronto | DESENVOLVIMENTO | em produção |
-| [2026-12-06-fase6-130-notas-e-ficha-do-peculio.md](2026-12-06-fase6-130-notas-e-ficha-do-peculio.md) | 6.130: as notas do militar e a ficha do Pecúlio no estilo da Minha ficha | DESENVOLVIMENTO | em execução |
+| [2026-12-06-fase6-130-notas-e-ficha-do-peculio.md](2026-12-06-fase6-130-notas-e-ficha-do-peculio.md) | 6.130: as notas do militar e a ficha do Pecúlio no estilo da Minha ficha | DESENVOLVIMENTO | em produção (#511) |
 | [2026-12-06-fase6-131-primeiro-acesso.md](2026-12-06-fase6-131-primeiro-acesso.md) | 6.131: a mensagem do primeiro acesso para o WhatsApp e o código de 24 horas | DESENVOLVIMENTO | na fila |
 | [2026-12-06-fase6-132-esquema-do-banco.md](2026-12-06-fase6-132-esquema-do-banco.md) | 6.132: o esquema do banco explicado até a migração atual | DESENVOLVIMENTO | na fila |
 | [2026-12-07-fase6-133-madrugada-no-efetivo.md](2026-12-07-fase6-133-madrugada-no-efetivo.md) | 6.133: a madrugada apagada no Efetivo por dia e os sem função do dia anterior (itens 139 e 153) | DESENVOLVIMENTO | em produção (#503) |
