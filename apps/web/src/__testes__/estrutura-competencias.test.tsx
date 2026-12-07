@@ -40,6 +40,8 @@ function api(lista: ListaDeCompetencias = LISTA, extra: Parameters<typeof simula
 }
 const abrirJanela = async () => {
   abrir('/estrutura');
+  // 6.124: a árvore abre recolhida; a 3ª SB está dentro da DA
+  await userEvent.click(await screen.findByRole('button', { name: 'Abrir DA' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Ações de 3ª SB' }));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Competências' }));
   return within(await screen.findByRole('dialog', { name: 'Competências de 3ª SB' }));

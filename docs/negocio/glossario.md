@@ -15,7 +15,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Árvore de unidades | A estrutura da corporação, da raiz (CBMPE) às seções: a linha de comando. Editável na tela Árvore hierárquica. Toda unidade se comporta igual, qualquer que seja o tipo (RN-134). | Em uso |
+| Árvore de unidades | A estrutura da corporação, da raiz (CBMPE) às seções: a linha de comando. Editável na tela Árvore hierárquica. A posição, não o tipo, decide o acesso, a herança e as travas; tipos diferentes podem ter comportamentos próprios onde o negócio pedir (RN-134). Também se baixa e se carrega numa planilha só, com a posição de cada unidade escrita como o rótulo da lotação. | Em uso |
 | Pai, filho e irmã | O pai é a unidade logo acima; os filhos, as logo abaixo; irmãs são as que têm o mesmo pai. | Em uso |
 | Árvore de uma unidade | A unidade mais todas as de baixo (filhos, netos e assim por diante). É onde vale o nível de acesso dado nela. | Em uso |
 | Unidade subordinada | Unidade abaixo daquela em que se está (as SBs em relação à DivOp): relação entre unidades, não a do militar com o gestor. A Grade de cima mostra o efetivo e os externos das subordinadas. | Em uso; os externos, Entrega 6.121 |

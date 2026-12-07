@@ -1,7 +1,7 @@
 import type { EfeitoDeMover, NoDaArvore, TipoDeUnidadeComUso } from 'contratos';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, nosDaArvore, simularApi, cartasProntas } from './apoio';
 
 // Entrega 6.25, Task 4: a árvore de unidades, editável. Dados fictícios.
@@ -50,6 +50,9 @@ describe('a árvore de unidades (6.25)', () => {
     comEstrutura();
     abrir('/estrutura');
     const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    // 6.124: a árvore abre recolhida (só o 2º GB, que é a unidade do cabeçalho); a DA abre a pedido
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', 'DivOp']);
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir DA' }));
     expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', '3ª SB', 'DivOp']);
     // o recuo: a 3ª SB está numa lista dentro da DA, que está numa lista dentro do 2º GB
     expect(within(screen.getByRole('list', { name: 'Dentro de DA' })).getByText('3ª SB')).toBeInTheDocument();
@@ -72,11 +75,13 @@ describe('a árvore de unidades (6.25)', () => {
     comEstrutura();
     abrir('/estrutura');
     const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
-    await userEvent.click(screen.getByRole('button', { name: 'Recolher DA' }));
+    // abre recolhida (6.124): a DA começa fechada
     expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', 'DivOp']);
     expect(screen.getByRole('button', { name: 'Abrir DA' })).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(screen.getByRole('button', { name: 'Abrir DA' }));
     expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', '3ª SB', 'DivOp']);
+    await userEvent.click(screen.getByRole('button', { name: 'Recolher DA' }));
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', 'DivOp']);
     // a unidade sem filhas não tem o botão
     expect(screen.queryByRole('button', { name: /(Recolher|Abrir) DivOp/ })).toBeNull();
   });
@@ -446,5 +451,100 @@ describe('o endereço da unidade (6.87)', () => {
     abrir('/estrutura');
     await abrirMenu('1ª SB');
     expect(screen.queryByRole('menuitem', { name: 'Endereço' })).toBeNull();
+  });
+});
+
+describe('a árvore abre recolhida (6.124)', () => {
+  // o 2º GB com três ramos de dois níveis: o cabeçalho decide qual caminho vem aberto
+  const GRANDE: NoDaArvore = no('u-gb', '2º GB', '2º Grupamento de Bombeiros', 'grupamento', {
+    podeReorganizar: false,
+    filhas: [
+      no('u-1sb', '1ª SB', '1ª Seção de Bombeiros', 'secao', { filhas: [no('u-sub1', 'SUB1', 'Subseção 1', 'secao')] }),
+      no('u-da', 'DA', 'Divisão Administrativa', 'divisao', { filhas: [no('u-3sb', '3ª SB', '3ª Seção de Bombeiros', 'secao', { filhas: [no('u-sub3', 'SUB3', 'Subseção 3', 'secao')] })] }),
+      no('u-divop', 'DivOp', 'Divisão Operacional', 'divisao', { filhas: [no('u-4sb', '4ª SB', '4ª Seção de Bombeiros', 'secao')] }),
+    ],
+  });
+  const unidade = (id: string, sigla: string, nivel: number) => ({ id, sigla, caminho: ['CBMPE', '2º GB', sigla], nivel, tipo: 'secao', maeId: null });
+  const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-gb', unidadeSigla: '2º GB' }], unidades: [GB, unidade('u-3sb', '3ª SB', 4), unidade('u-4sb', '4ª SB', 4)] };
+
+  it('ao entrar, só a raiz e o caminho até a unidade do cabeçalho estão abertos (e a própria unidade do cabeçalho)', async () => {
+    localStorage.setItem('unidade-de-trabalho', 'u-3sb');
+    comEstrutura({}, GESTOR, GRANDE);
+    abrir('/estrutura');
+    const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', '3ª SB', 'SUB3', 'DivOp']);
+    for (const sigla of ['2º GB', 'DA', '3ª SB']) expect(screen.getByRole('button', { name: `Recolher ${sigla}` })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('as unidades irmãs do caminho continuam recolhidas, e abrem quando a pessoa pede', async () => {
+    localStorage.setItem('unidade-de-trabalho', 'u-3sb');
+    comEstrutura({}, GESTOR, GRANDE);
+    abrir('/estrutura');
+    const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    for (const sigla of ['1ª SB', 'DivOp']) expect(screen.getByRole('button', { name: `Abrir ${sigla}` })).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir DivOp' }));
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', '3ª SB', 'SUB3', 'DivOp', '4ª SB']);
+  });
+
+  it('Review Focus 1: com a unidade do cabeçalho na raiz, abre só a raiz, sem erro', async () => {
+    localStorage.setItem('unidade-de-trabalho', 'u-gb');
+    comEstrutura({}, GESTOR, GRANDE);
+    abrir('/estrutura');
+    const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', 'DivOp']);
+    for (const sigla of ['1ª SB', 'DA', 'DivOp']) expect(screen.getByRole('button', { name: `Abrir ${sigla}` })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a unidade do cabeçalho que não está nesta árvore: abre só a raiz, sem erro', async () => {
+    localStorage.setItem('unidade-de-trabalho', 'u-4sb');
+    const so = { ...GESTOR, unidades: [GB, unidade('u-4sb', '4ª SB', 4)] };
+    // a árvore devolvida não tem a 4ª SB (ela é de outra árvore)
+    const semAQuarta: NoDaArvore = { ...GRANDE, filhas: GRANDE.filhas.filter((f) => f.id !== 'u-divop') };
+    comEstrutura({}, so, semAQuarta);
+    abrir('/estrutura');
+    const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA']);
+  });
+
+  it('uma árvore pequena também abre recolhida (o tamanho não decide mais)', async () => {
+    localStorage.setItem('unidade-de-trabalho', 'u-gb');
+    comEstrutura({}, GESTOR, ARVORE);
+    abrir('/estrutura');
+    const arvore = await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    expect(siglas(arvore)).toEqual(['2º GB', '1ª SB', 'DA', 'DivOp']);
+    expect(screen.getByRole('button', { name: 'Abrir DA' })).toBeInTheDocument();
+  });
+});
+
+describe('a planilha da Estrutura: baixar (6.124)', () => {
+  const baixados = (f: ReturnType<typeof simularApi>) => f.mock.calls.map(([e]) => (typeof e === 'string' ? e : e instanceof URL ? e.href : e.url)).filter((u) => u.includes('/api/estrutura/planilha'));
+  const comDownload = () => vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() }));
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('"Baixar planilha" pede a planilha da árvore que está na tela, e "Baixar modelo" pede o modelo', async () => {
+    comDownload();
+    const f = comEstrutura({ 'GET /api/estrutura/planilha': { status: 200, corpo: {} }, 'GET /api/estrutura/planilha/modelo': { status: 200, corpo: {} } });
+    abrir('/estrutura');
+    await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar planilha' }));
+    await waitFor(() => expect(baixados(f)).toEqual(['/api/estrutura/planilha?raiz=u-gb']));
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar modelo' }));
+    await waitFor(() => expect(baixados(f)).toEqual(['/api/estrutura/planilha?raiz=u-gb', '/api/estrutura/planilha/modelo']));
+  });
+
+  it('a recusa da API aparece na tela, no lugar dos botões', async () => {
+    comDownload();
+    comEstrutura({ 'GET /api/estrutura/planilha': { status: 403, corpo: { erro: 'Esta tela é dos auxiliares administrativos e gestores.' } } });
+    abrir('/estrutura');
+    await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar planilha' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta tela é dos auxiliares administrativos e gestores.');
+  });
+
+  it('quem só consulta também baixa (a planilha é a árvore que a pessoa já vê)', async () => {
+    comEstrutura({}, { ...GESTOR_GB }, { ...ARVORE, podeEditar: false });
+    abrir('/estrutura');
+    await screen.findByRole('list', { name: 'Estrutura de 2º GB' });
+    expect(screen.getByRole('button', { name: 'Baixar planilha' })).toBeInTheDocument();
   });
 });

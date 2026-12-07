@@ -11,29 +11,19 @@ import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, papeisVigentes, temPapel, temPapelAcima, type AmbienteApi, type Papel } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
-import { hojeRecife, inicioDoMes } from '../datas.ts';
+import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { enderecoEmVigor, enderecoProprio } from './endereco-da-unidade.ts';
+import {
+  alterarUnidade, conferirMovimento, criarUnidade, extinguirUnidade, gravarEnderecoDaUnidade, MSG_NAO_ENCONTRADA, MSG_RAIZ_NAO_EXCLUI, MSG_SEM_ACIMA, unidadePorId, type UnidadeBasica,
+} from './estrutura-nucleo.ts';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORDEM = new Intl.Collator('pt-BR', { numeric: true });
 const vigente = (p: string) => `pu.desde <= ${p}::date and (pu.ate is null or pu.ate >= ${p}::date)`;
 const VIGENTE = vigente('$2');
 
-const MSG_SEM_ACIMA = 'Você não tem nível de acesso de gestor acima desta unidade.';
-const MSG_SEM_DESTINO = 'Você não tem nível de acesso de gestor no destino.';
-const MSG_CICLO = 'Uma unidade não pode ficar abaixo de si mesma.';
-const MSG_RAIZ_NAO_MUDA = 'A unidade raiz não muda de lugar.';
-const MSG_RAIZ_NAO_EXTINGUE = 'A unidade raiz não é extinta.';
-const MSG_RAIZ_NAO_EXCLUI = 'A unidade raiz não é excluída.';
-const MSG_EXTINTA = 'Esta unidade foi extinta: escolha uma em vigor.';
-const MSG_TIPO = 'Escolha o tipo.';
-const MSG_NAO_ENCONTRADA = 'Unidade não encontrada.';
-const MSG_FIM_ANTES = 'A unidade não pode terminar antes de começar.';
-const msgSiglaRepetida = (sigla: string, cima: string) => `Já existe ${sigla} abaixo de ${cima}.`;
 const msgComHistorico = (itens: string[]) => `Esta unidade tem histórico (${itens.join(', ')}). Extinga em vez de excluir.`;
 
-type UnidadeBasica = { id: string; sigla: string; mae_id: string | null; desde: string; ate: string | null; extinta: boolean };
 
 /** O que está ligado a cada unidade, em palavras: o texto no singular e no plural, por tabela do banco que aponta para `unidade`. */
 const ROTULOS: Record<string, [string, string]> = {
@@ -132,43 +122,6 @@ export async function arvoreDaUnidade(c: Consulta, raizId: string, usuarioId: st
   return raiz ? no(raiz) : null;
 }
 
-async function unidadePorId(c: Consulta, id: string, hoje: string): Promise<UnidadeBasica | undefined> {
-  if (!UUID.test(id)) return undefined;
-  return (await c.query<UnidadeBasica>(
-    `select id, sigla, mae_id, to_char(desde, 'YYYY-MM-DD') as desde, to_char(ate, 'YYYY-MM-DD') as ate, (ate is not null and ate < $2::date) as extinta from unidade where id = $1`,
-    [id, hoje],
-  )).rows[0];
-}
-
-/** Outra unidade em vigor, com a mesma sigla (sem diferenciar maiúsculas), debaixo da mesma unidade de cima? Devolve o aviso, ou null. */
-async function avisoDeSiglaRepetida(c: Consulta, maeId: string, sigla: string, menosId: string | null, hoje: string): Promise<string | null> {
-  const { rows } = await c.query<{ sigla: string; cima: string }>(
-    `select u.sigla, m.sigla as cima from unidade u join unidade m on m.id = u.mae_id
-      where u.mae_id = $1 and lower(u.sigla) = lower($2) and u.id::text is distinct from $3 and (u.ate is null or u.ate >= $4::date) limit 1`,
-    [maeId, sigla, menosId, hoje],
-  );
-  return rows[0] ? msgSiglaRepetida(rows[0].sigla, rows[0].cima) : null;
-}
-
-const tipoExiste = async (c: Consulta, codigo: string) => (await c.query('select 1 from tipo_unidade where codigo = $1', [codigo])).rows.length > 0;
-
-/**
- * O "mover" pede nível de gestão ACIMA da unidade e no destino, e o destino não pode ser ela nem uma de baixo. Devolve a resposta de erro, ou o destino.
- */
-async function conferirMovimento(c: Context<AmbienteApi>, un: UnidadeBasica, destinoId: string, hoje: string): Promise<Response | UnidadeBasica> {
-  const banco = c.get('banco');
-  const uid = c.get('usuarioId');
-  if (un.mae_id === null) return c.json({ erro: MSG_RAIZ_NAO_MUDA }, 400);
-  if (!(await temPapelAcima(banco, uid, un.id, GESTAO, hoje))) return c.json({ erro: MSG_SEM_ACIMA }, 403);
-  const destino = await unidadePorId(banco, destinoId, hoje);
-  if (!destino) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
-  const ciclo = (await banco.query<{ ok: boolean }>('select d.caminho <@ u.caminho as ok from unidade u, unidade d where u.id = $1 and d.id = $2', [un.id, destino.id])).rows[0]!.ok;
-  if (ciclo) return c.json({ erro: MSG_CICLO, campos: { maeId: MSG_CICLO } }, 400);
-  if (destino.extinta) return c.json({ erro: MSG_EXTINTA, campos: { maeId: MSG_EXTINTA } }, 400);
-  if (!(await temPapel(banco, uid, destino.id, GESTAO, hoje))) return c.json({ erro: MSG_SEM_DESTINO }, 403);
-  return destino;
-}
-
 type Entrada = { usuario: string; nome: string; papel: Papel; sigla: string; nivel: number };
 const PRECEDENCIA: Papel[] = ['administrador', 'gestor', 'escalante'];
 
@@ -206,7 +159,7 @@ async function herancaDe(c: Consulta, filtro: string, params: unknown[]): Promis
 }
 
 /** O que muda quando a unidade troca de unidade de cima (o aviso da tela, antes de salvar). */
-async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBasica, hoje: string): Promise<EfeitoDeMover> {
+export async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBasica, hoje: string): Promise<EfeitoDeMover> {
   // quem alcança: nível de acesso numa unidade acima dela (hoje) ou, depois, na nova unidade de cima ou acima dela
   const acimaDelaHoje = 'a.caminho @> (select caminho from unidade where id = $3) and a.id <> $3::uuid';
   const acimaDepois = 'a.caminho @> (select caminho from unidade where id = $3)';
@@ -229,6 +182,16 @@ async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBas
   };
 }
 
+/** A unidade mais alta em que a pessoa tem nível de acesso (a raiz, para o administrador): de onde a árvore dela começa. Sem nível nenhum, null. */
+export async function raizDaPessoa(c: Consulta, usuarioId: string, hoje: string): Promise<string | null> {
+  return (await c.query<{ id: string }>(
+    `select a.id from papel_usuario pu join unidade a on a.id = pu.unidade_id
+      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($3)
+      order by nlevel(a.caminho), a.caminho limit 1`,
+    [usuarioId, hoje, CADASTRO],
+  )).rows[0]?.id ?? null;
+}
+
 export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
   const sessao = exigirSessao(dep.banco, dep.auth);
@@ -243,12 +206,7 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const negado = await exigirPapel(c, raiz, CADASTRO);
       if (negado) return negado;
     } else {
-      raiz = (await banco.query<{ id: string }>(
-        `select a.id from papel_usuario pu join unidade a on a.id = pu.unidade_id
-          where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($3)
-          order by nlevel(a.caminho), a.caminho limit 1`,
-        [c.get('usuarioId'), hoje, CADASTRO],
-      )).rows[0]?.id;
+      raiz = (await raizDaPessoa(banco, c.get('usuarioId'), hoje)) ?? undefined;
       if (!raiz) return c.json({ erro: 'Esta tela é dos auxiliares administrativos e gestores.' }, 403);
     }
     return c.json((await arvoreDaUnidade(banco, raiz, c.get('usuarioId'), hoje))!);
@@ -262,20 +220,9 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!corpo.ok) return corpo.resposta;
     const d = corpo.dados;
     const hoje = hojeRecife();
-    const negado = await exigirPapel(c, d.maeId, GESTAO);
-    if (negado) return negado;
-    const mae = (await unidadePorId(banco, d.maeId, hoje))!;
-    if (mae.extinta) return c.json({ erro: MSG_EXTINTA, campos: { maeId: MSG_EXTINTA } }, 400);
-    if (!(await tipoExiste(banco, d.tipo))) return c.json({ erro: MSG_TIPO, campos: { tipo: MSG_TIPO } }, 400);
-    const id = await comUsuario(banco, c.get('usuarioId'), async (tx) => {
-      // a trava na unidade de cima põe em fila dois pedidos com a mesma sigla
-      await tx.query('select 1 from unidade where id = $1 for update', [d.maeId]);
-      const aviso = await avisoDeSiglaRepetida(tx, d.maeId, d.sigla, null, hoje);
-      if (aviso) return aviso;
-      return (await tx.query<{ id: string }>('insert into unidade (tipo, sigla, nome, mae_id, desde) values ($1, $2, $3, $4, $5) returning id', [d.tipo, d.sigla, d.nome, d.maeId, inicioDoMes(d.desde)])).rows[0]!.id;
-    });
-    if (!UUID.test(id)) return c.json({ erro: id, campos: { sigla: id } }, 409);
-    return c.json((await arvoreDaUnidade(banco, id, c.get('usuarioId'), hoje))!, 201);
+    const criada = await comUsuario(banco, c.get('usuarioId'), (tx) => criarUnidade(tx, c.get('usuarioId'), hoje, d));
+    if (!criada.ok) return c.json(criada.corpo, criada.status);
+    return c.json((await arvoreDaUnidade(banco, criada.valor, c.get('usuarioId'), hoje))!, 201);
   });
 
   r.patch('/unidades/:id', async (c) => {
@@ -288,33 +235,8 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (un.extinta) return c.json({ erro: 'Esta unidade foi extinta.' }, 409);
     const corpo = await lerCorpo(c, AlteracaoDeUnidade);
     if (!corpo.ok) return corpo.resposta;
-    const d = corpo.dados;
-    const muda = d.maeId !== undefined && d.maeId !== un.mae_id;
-    let maeId = un.mae_id;
-    if (muda) {
-      const destino = await conferirMovimento(c, un, d.maeId!, hoje);
-      if (destino instanceof Response) return destino;
-      maeId = destino.id;
-    }
-    if (d.tipo !== undefined && !(await tipoExiste(banco, d.tipo))) return c.json({ erro: MSG_TIPO, campos: { tipo: MSG_TIPO } }, 400);
-    const aviso = await comUsuario(banco, c.get('usuarioId'), async (tx) => {
-      // a unidade é lida de novo, já travada: renomear não desfaz um "mover" que outra pessoa fez entre a leitura de cima e esta gravação
-      const atual = (await tx.query<{ mae_id: string | null; sigla: string }>('select mae_id, sigla from unidade where id = $1 for update', [un.id])).rows[0]!;
-      const maeEfetiva = muda ? maeId : atual.mae_id;
-      if (maeEfetiva) {
-        await tx.query('select 1 from unidade where id = $1 for update', [maeEfetiva]);
-        const repetida = (muda || d.sigla !== undefined) && (await avisoDeSiglaRepetida(tx, maeEfetiva, d.sigla ?? atual.sigla, un.id, hoje));
-        if (repetida) return repetida;
-      }
-      // só o que o pedido manda é gravado: o lugar (`mae_id`) só muda quando o pedido é de mover
-      await tx.query(
-        `update unidade set sigla = coalesce($2, sigla), nome = coalesce($3, nome), tipo = coalesce($4, tipo), mae_id = case when $6::boolean then $5::uuid else mae_id end
-          where id = $1 and (sigla, nome, tipo, mae_id) is distinct from (coalesce($2, sigla), coalesce($3, nome), coalesce($4, tipo), case when $6::boolean then $5::uuid else mae_id end)`,
-        [un.id, d.sigla ?? null, d.nome ?? null, d.tipo ?? null, maeId, muda],
-      );
-      return null;
-    });
-    if (aviso) return c.json({ erro: aviso, campos: { sigla: aviso } }, 409);
+    const alterada = await comUsuario(banco, c.get('usuarioId'), (tx) => alterarUnidade(tx, c.get('usuarioId'), hoje, un, corpo.dados));
+    if (!alterada.ok) return c.json(alterada.corpo, alterada.status);
     return c.json((await arvoreDaUnidade(banco, un.id, c.get('usuarioId'), hoje))!);
   });
 
@@ -343,18 +265,11 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
 
   const gravarEndereco = async (c: Context<AmbienteApi>, endereco: EnderecoDaUnidade | null) => {
     const banco = c.get('banco');
-    const un = await unidadePorId(banco, c.req.param('id') ?? '', hojeRecife());
+    const hoje = hojeRecife();
+    const un = await unidadePorId(banco, c.req.param('id') ?? '', hoje);
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
-    const negado = await exigirPapel(c, un.id, GESTAO);
-    if (negado) return negado;
-    const travado = await exigirSemTrava(c, un.id, 'endereco');
-    if (travado) return travado;
-    if (un.extinta) return c.json({ erro: 'Esta unidade foi extinta.' }, 409);
-    await comUsuario(banco, c.get('usuarioId'), (tx) =>
-      tx.query('update unidade set cep = $2, logradouro = $3, numero = $4, complemento = $5, bairro = $6, cidade = $7, uf = $8 where id = $1', [
-        un.id, endereco?.cep ?? null, endereco?.logradouro ?? null, endereco?.numero ?? null, endereco?.complemento ?? null, endereco?.bairro ?? null, endereco?.cidade ?? null, endereco?.uf ?? null,
-      ]),
-    );
+    const gravado = await comUsuario(banco, c.get('usuarioId'), (tx) => gravarEnderecoDaUnidade(tx, c.get('usuarioId'), hoje, un, endereco));
+    if (!gravado.ok) return c.json(gravado.corpo, gravado.status);
     const { endereco: emVigor, daUnidade } = await enderecoEmVigor(banco, un.id);
     const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor, daUnidade };
     return c.json(resposta);
@@ -378,9 +293,9 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const hoje = hojeRecife();
     const un = await unidadePorId(c.get('banco'), c.req.param('id'), hoje);
     if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
-    const destino = await conferirMovimento(c, un, c.req.query('maeId') ?? '', hoje);
-    if (destino instanceof Response) return destino;
-    return c.json(await efeitoDeMover(c.get('banco'), un, destino, hoje));
+    const destino = await conferirMovimento(c.get('banco'), c.get('usuarioId'), un, c.req.query('maeId') ?? '', hoje);
+    if (!destino.ok) return c.json(destino.corpo, destino.status);
+    return c.json(await efeitoDeMover(c.get('banco'), un, destino.valor, hoje));
   });
 
   r.post('/unidades/:id/extinguir', async (c) => {
@@ -392,21 +307,8 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const corpo = await lerCorpo(c, ExtinguirUnidade);
     if (!corpo.ok) return corpo.resposta;
     const { ate } = corpo.dados;
-    if (un.mae_id === null) return c.json({ erro: MSG_RAIZ_NAO_EXTINGUE }, 400);
-    if (!(await temPapelAcima(banco, c.get('usuarioId'), un.id, GESTAO, hoje))) return c.json({ erro: MSG_SEM_ACIMA }, 403);
-    if (ate < un.desde) return c.json({ erro: MSG_FIM_ANTES, campos: { ate: MSG_FIM_ANTES } }, 400);
-    const { rows } = await banco.query<{ unidades: number; militares: number }>(
-      `select (select count(*)::int from unidade d where d.caminho <@ u.caminho and d.id <> u.id and (d.ate is null or d.ate > $2::date)) as unidades,
-              (select count(distinct r.militar_id)::int from rastreio r where r.unidade_id = u.id and (r.ate is null or r.ate > $2::date)) as militares
-         from unidade u where u.id = $1`,
-      [un.id, ate],
-    );
-    const { unidades, militares } = rows[0]!;
-    if (unidades || militares) {
-      const erro = `Antes de extinguir, mova ${unidades} unidades e ${militares} militares lotados.`;
-      return c.json({ erro, unidades, militares }, 409);
-    }
-    await comUsuario(banco, c.get('usuarioId'), (tx) => tx.query('update unidade set ate = $2 where id = $1', [un.id, ate]));
+    const extinta = await comUsuario(banco, c.get('usuarioId'), (tx) => extinguirUnidade(tx, c.get('usuarioId'), hoje, un, ate));
+    if (!extinta.ok) return c.json(extinta.corpo, extinta.status);
     return c.json({ id: un.id, ate });
   });
 

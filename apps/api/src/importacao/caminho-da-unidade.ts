@@ -26,7 +26,7 @@ export const separarCaminho = (texto: string): string[] => texto.split(SEPARADOR
 /**
  * A sigla como se compara: sem maiúsculas, acentos nem espaços, mas com o "º" e o "ª" (duas irmãs "1º SB" e "1ª SB" são unidades diferentes, e o banco as aceita).
  */
-const normalizarSigla = (s: string): string => s.replace(/°/g, 'º').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9ºª]/g, '');
+export const normalizarSigla = (s: string): string => s.replace(/°/g, 'º').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9ºª]/g, '');
 const mesmas = (a: string, b: string) => normalizarSigla(a) === normalizarSigla(b);
 /** O caminho da unidade termina com estes pedaços (sem diferenciar maiúsculas nem acentos)? */
 const terminaCom = (u: UnidadeDoCaminho, pedacos: string[]) => pedacos.length <= u.siglas.length && pedacos.every((p, i) => mesmas(p, u.siglas[u.siglas.length - pedacos.length + i]!));

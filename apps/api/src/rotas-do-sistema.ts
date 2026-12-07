@@ -24,6 +24,7 @@ import { rotasServicos } from './cadastros/servicos.ts';
 import { rotasSituacoes } from './cadastros/situacoes.ts';
 import { IMPORTADORES } from './importacao/registro.ts';
 import { rotasImportacao } from './importacao/rotas.ts';
+import { rotasPlanilhaDaEstrutura } from './importacao/estrutura-rotas.ts';
 import { rotasEfetivo } from './efetivo/rotas.ts';
 import { rotasOficiais } from './oficiais/rotas.ts';
 import { rotasInstrucoes } from './instrucoes/rotas.ts';
@@ -69,6 +70,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasMudancas(comAuth));
   app.route(prefixo, rotasExternos(comAuth));
   app.route(prefixo, rotasEstrutura(comAuth));
+  app.route(prefixo, rotasPlanilhaDaEstrutura(comAuth));
   app.route(prefixo, rotasTiposDeUnidade(comAuth));
   app.route(prefixo, rotasCompetencias(comAuth));
   app.route(prefixo, rotasEscalas(comAuth));

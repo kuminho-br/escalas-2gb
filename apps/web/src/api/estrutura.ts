@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { AlteracaoDeCompetencia, AlteracaoDeTipoDeUnidade, CompetenciaDaUnidade, ListaDeCompetencias, NovaCompetencia, AlteracaoDeUnidade, EfeitoDeMover, EnderecoDaUnidade, EnderecoDaUnidadeNaTela, NoDaArvore, NovaUnidade, NovoTipoDeUnidade, TipoDeUnidadeComUso } from 'contratos';
-import { pedir } from './cliente';
+import { enviarFormulario, pedir } from './cliente';
 
 /** A árvore de unidades a partir de `raiz`; sem ela, a API devolve a mais alta em que a pessoa tem nível de acesso. */
 export const consultaEstrutura = (raiz?: string) =>
@@ -32,3 +32,10 @@ export const consultaCompetencias = (unidadeId: string) =>
 export const criarCompetencia = (unidadeId: string, d: NovaCompetencia) => pedir<CompetenciaDaUnidade>('POST', `/api/unidades/${unidadeId}/competencias`, d);
 export const alterarCompetencia = (id: string, d: AlteracaoDeCompetencia) => pedir<CompetenciaDaUnidade>('PATCH', `/api/competencias/${id}`, d);
 export const excluirCompetencia = (id: string) => pedir<null>('DELETE', `/api/competencias/${id}`);
+
+/** A planilha da Estrutura (6.124): a prévia (sem gravar) ou a carga (tudo ou nada); o arquivo vai no formulário. */
+export function enviarPlanilhaDaEstrutura<T>(arquivo: File, gravar: boolean): Promise<T> {
+  const corpo = new FormData();
+  corpo.append('arquivo', arquivo);
+  return enviarFormulario<T>(gravar ? '/api/estrutura/planilha' : '/api/estrutura/planilha/previa', corpo);
+}

@@ -7,6 +7,7 @@ import { consultaEstrutura, consultaTiposDeUnidade } from '@/api/estrutura';
 import { CompetenciasDaUnidade } from '@/componentes/configuracoes/CompetenciasDaUnidade';
 import { ExcluirUnidade, ExtinguirUnidade, MoverUnidade, NovaUnidadeAbaixo, RenomearUnidade } from '@/componentes/configuracoes/AcoesDaEstrutura';
 import { EnderecoDaUnidade } from '@/componentes/configuracoes/EnderecoDaUnidade';
+import { PlanilhaDaEstrutura } from '@/componentes/configuracoes/PlanilhaDaEstrutura';
 import { Campo } from '@/componentes/Campo';
 import { EscolherUnidade } from '@/componentes/EscolherUnidade';
 import { Button } from '@/componentes/ui/button';
@@ -15,16 +16,27 @@ import { Espera } from '@/componentes/resposta/Espera';
 
 type Acao = { qual: 'nova' | 'renomear' | 'endereco' | 'competencias' | 'mover' | 'extinguir' | 'excluir'; no: NoDaArvore };
 
-const total = (no: NoDaArvore): number => 1 + no.filhas.reduce((n, f) => n + total(f), 0);
-/** Uma árvore grande abre só até a segunda linha de baixo; uma pequena abre inteira. */
-function recolhidasNoComeco(raiz: NoDaArvore): Set<string> {
+/** Os ids do caminho da raiz até a unidade `alvo` (as duas pontas incluídas); null se a unidade não está nesta árvore. */
+function caminhoAte(no: NoDaArvore, alvo: string | undefined): string[] | null {
+  if (no.id === alvo) return [no.id];
+  for (const f of no.filhas) {
+    const sub = caminhoAte(f, alvo);
+    if (sub) return [no.id, ...sub];
+  }
+  return null;
+}
+/**
+ * A árvore abre recolhida (6.124): só a raiz e o caminho até a unidade do cabeçalho (a em que a pessoa está, ela também aberta) vêm abertos; o resto, recolhido, qualquer que seja o tamanho da árvore.
+ * Se a unidade do cabeçalho não está nesta árvore (a pessoa escolheu outra árvore), abre só a raiz.
+ */
+function recolhidasNoComeco(raiz: NoDaArvore, unidadeDoCabecalho: string | undefined): Set<string> {
+  const abertas = new Set([raiz.id, ...(caminhoAte(raiz, unidadeDoCabecalho) ?? [])]);
   const fechadas = new Set<string>();
-  if (total(raiz) <= 40) return fechadas;
-  const percorrer = (no: NoDaArvore, profundidade: number) => {
-    if (profundidade >= 2 && no.filhas.length) fechadas.add(no.id);
-    no.filhas.forEach((f) => percorrer(f, profundidade + 1));
+  const percorrer = (no: NoDaArvore) => {
+    if (no.filhas.length && !abertas.has(no.id)) fechadas.add(no.id);
+    no.filhas.forEach(percorrer);
   };
-  percorrer(raiz, 0);
+  percorrer(raiz);
   return fechadas;
 }
 
@@ -36,12 +48,12 @@ const semNadaLigado = (no: NoDaArvore) => no.ligados.unidades === 0 && no.ligado
  * A árvore de unidades (entrega 6.25), editável: cada unidade mostra sigla, nome, tipo e quantos militares estão lotados nela hoje, e o menu da linha
  * traz só o que a pessoa pode fazer. O administrador edita tudo; o gestor, da sua unidade para baixo; quem só tem nível de auxiliar vê.
  */
-export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
+export function Estrutura({ raizes, unidadeDoCabecalho }: { raizes: UnidadeDeTrabalho[]; unidadeDoCabecalho?: string }) {
   const [raizId, setRaizId] = useState(raizes[0]?.id);
   const { data: arvore, error, isPending } = useQuery(consultaEstrutura(raizId));
   const tipos = useQuery(consultaTiposDeUnidade);
   const [acao, setAcao] = useState<Acao | null>(null);
-  // as unidades recolhidas pela pessoa; o começo depende do tamanho da árvore
+  // as unidades recolhidas pela pessoa; o começo é a árvore recolhida, menos o caminho até a unidade do cabeçalho
   const [fechadas, setFechadas] = useState<{ raiz: string; ids: Set<string> } | null>(null);
 
   const seletor = raizes.length > 1 && (
@@ -56,7 +68,7 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
   if (isPending) return <div className="max-w-3xl">{seletor}<Espera className="py-6" /></div>;
   if (error) return <div className="max-w-3xl">{seletor}<p role="alert" className="py-6 text-alerta">{mensagemDe(error)}</p></div>;
 
-  const recolhidas = fechadas?.raiz === arvore.id ? fechadas.ids : recolhidasNoComeco(arvore);
+  const recolhidas = fechadas?.raiz === arvore.id ? fechadas.ids : recolhidasNoComeco(arvore, unidadeDoCabecalho);
   const alternar = (id: string) => {
     const novas = new Set(recolhidas);
     if (!novas.delete(id)) novas.add(id);
@@ -114,6 +126,7 @@ export function Estrutura({ raizes }: { raizes: UnidadeDeTrabalho[] }) {
         <p className="border-b border-linha px-4 py-3 text-sm text-apagado">
           As unidades de <strong className="text-tinta">{arvore.sigla}</strong> para baixo. {arvore.podeEditar ? 'O menu de cada linha mostra o que você pode fazer nela.' : 'Você só consulta: quem muda a estrutura é o gestor.'}
         </p>
+        <div className="border-b border-linha px-4 py-3"><PlanilhaDaEstrutura arvore={arvore} /></div>
         <ul aria-label={`Estrutura de ${arvore.sigla}`} className="p-2">{linha(arvore, 0)}</ul>
       </div>
       {acao?.qual === 'nova' && <NovaUnidadeAbaixo no={acao.no} tipos={tipos.data ?? []} aoFechar={() => setAcao(null)} />}

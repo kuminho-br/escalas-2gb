@@ -215,19 +215,21 @@ export function exigirSessao(banco: Banco, auth: Auth): MiddlewareHandler<Ambien
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * null se pode; senão o que recusar: 404 (a unidade não existe) ou 403 (sem papel nela), com a frase. Uma regra só, para a rota (`exigirPapel`) e para quem não é rota (a carga da planilha da Estrutura, 6.124).
+ */
+export async function recusaDePapel(c: Consulta, usuarioId: string, unidadeId: string, papeis: Papel[], hoje: string): Promise<{ status: 403 | 404; erro: string } | null> {
+  const unidade = UUID.test(unidadeId) ? (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0] : undefined;
+  if (!unidade) return { status: 404, erro: 'Unidade não encontrada.' };
+  if (await temPapel(c, usuarioId, unidadeId, papeis, hoje)) return null;
+  const algum = await papeisVigentes(c, usuarioId, hoje);
+  return { status: 403, erro: algum.length ? `Você não tem permissão nos cadastros de ${unidade.sigla}.` : 'Esta tela é dos auxiliares administrativos e gestores.' };
+}
+
 /** null se pode; senão a resposta de erro (404 unidade inexistente, 403 sem papel). */
 export async function exigirPapel(c: Context<AmbienteApi>, unidadeId: string, papeis: Papel[]): Promise<Response | null> {
-  const banco = c.get('banco');
-  const usuarioId = c.get('usuarioId');
-  const unidade = UUID.test(unidadeId)
-    ? (await banco.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0]
-    : undefined;
-  if (!unidade) return c.json({ erro: 'Unidade não encontrada.' }, 404);
-  const hoje = hojeRecife();
-  if (await temPapel(banco, usuarioId, unidadeId, papeis, hoje)) return null;
-  const algum = await papeisVigentes(banco, usuarioId, hoje);
-  const erro = algum.length ? `Você não tem permissão nos cadastros de ${unidade.sigla}.` : 'Esta tela é dos auxiliares administrativos e gestores.';
-  return c.json({ erro }, 403);
+  const recusa = await recusaDePapel(c.get('banco'), c.get('usuarioId'), unidadeId, papeis, hojeRecife());
+  return recusa ? c.json({ erro: recusa.erro }, recusa.status) : null;
 }
 
 /** Qualquer papel vigente (escalante, gestor ou administrador); o militar comum recebe 403. */
