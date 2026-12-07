@@ -1,5 +1,5 @@
 import type { UnidadeDaConsulta } from 'contratos';
-import { ListFilter, Search, X } from 'lucide-react';
+import { ListFilter, X } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/componentes/ui/dialog';
@@ -122,25 +122,22 @@ function ConteudoDosCriterios({
         ))}
       </TabsList>
       <div className="flex min-h-0 flex-1 flex-col rounded-b-superficie border border-linha bg-superficie shadow-apoiada md:rounded-tr-superficie">
-      <div className="min-h-0 flex-1 overflow-y-auto p-4.5">
-        <TabsContent value="arvore">
-          <div className="grid gap-3">
-            <p className="max-w-[60ch] text-apagado">Marque várias unidades.</p>
-            <ArvoreDeMarcar unidades={unidades} marcas={criterios.marcas} aoMudar={(marcas) => aoMudar({ marcas })} />
-          </div>
-        </TabsContent>
-        {nivel && <TabsContent value="arquivo"><ArquivoDeMatriculas matriculas={criterios.matriculas} aoLer={(matriculas) => aoMudar({ matriculas })} /></TabsContent>}
-        {nivel && <TabsContent value="outros"><FiltrosDaPesquisa valor={criterios.extras} aoMudar={(extras) => aoMudar({ extras })} /></TabsContent>}
-      </div>
-      {erro && <p role="alert" className="border-t border-linha px-4.5 py-2 text-sm text-alerta">{erro}</p>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-linha px-4.5 py-3">
-        <Button type="button" variant="discreto" disabled={!algumCriterio} onClick={aoLimpar}>Limpar critérios</Button>
-        <Button type="button" variant="secundario" onClick={aoFechar}>Fechar</Button>
-        <Button type="button" className="ml-auto" onClick={aoBuscar}>
-          <Search aria-hidden />
-          Buscar
-        </Button>
-      </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4.5">
+          <TabsContent value="arvore">
+            <div className="grid gap-3">
+              <p className="max-w-[60ch] text-apagado">Marque várias unidades.</p>
+              <ArvoreDeMarcar unidades={unidades} marcas={criterios.marcas} aoMudar={(marcas) => aoMudar({ marcas })} />
+            </div>
+          </TabsContent>
+          {nivel && <TabsContent value="arquivo"><ArquivoDeMatriculas matriculas={criterios.matriculas} aoLer={(matriculas) => aoMudar({ matriculas })} /></TabsContent>}
+          {nivel && <TabsContent value="outros"><FiltrosDaPesquisa valor={criterios.extras} aoMudar={(extras) => aoMudar({ extras })} /></TabsContent>}
+        </div>
+        {erro && <p role="alert" className="border-t border-linha px-4.5 py-2 text-sm text-alerta">{erro}</p>}
+        <div className="flex flex-wrap items-center gap-2 border-t border-linha px-4.5 py-3">
+          <Button type="button" variant="discreto" disabled={!algumCriterio} onClick={aoLimpar}>Limpar critérios</Button>
+          <Button type="button" variant="secundario" onClick={aoFechar}>Fechar</Button>
+          <Button type="button" className="ml-auto" onClick={aoBuscar}>Buscar</Button>
+        </div>
       </div>
     </Tabs>
   );
