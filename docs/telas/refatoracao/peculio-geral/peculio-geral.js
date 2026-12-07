@@ -130,14 +130,13 @@
   }
 
   // ---------------- o resultado e a prancheta
-  function iniciais(m) { return m.guerra.slice(0, 2); }
   function ficha(m) {
     var sel = E.sel.indexOf(m.id) >= 0;
     return '<li class="pg-ficha' + (sel ? ' sel' : '') + '">' + (E.nivel ? '<input type="checkbox" class="pg-marca" data-sel="' + m.id + '"' + (sel ? ' checked' : '') + ' aria-label="Selecionar ' + m.posto + ' ' + m.guerra + '">' : '<span></span>') +
-      '<span class="ini" aria-hidden="true">' + iniciais(m) + '</span><div class="q"><div class="l1"><span class="pat">' + m.posto + '</span><a href="#tela" data-abre="' + m.id + '">' + m.guerra + '</a></div>' +
+      '<div class="q"><div class="l1"><span class="pat">' + m.posto + '</span><a href="#tela" data-abre="' + m.id + '">' + m.guerra + '</a></div>' +
       '<div class="l2"><span class="nc">' + m.nome + ', </span>' + m.mat + ', ' + m.quadro + ', ' + m.jornada + ', ' + m.situacao + '</div></div>' +
-      '<div class="tags">' + (m.equipe ? '<span class="eq">Equipe ' + m.equipe + '</span>' : '<span class="sem">Sem equipe</span>') + (m.cnh.length ? '<span>CNH ' + m.cnh.join(', ') + '</span>' : '') + '</div>' +
-      '<span class="pg-orelha" title="Lotação: ' + UNI[m.uni] + '"><b>' + UNI[m.uni].split(' / ')[0] + '</b><small>' + UNI[m.uni].split(' / ')[1] + '</small></span></li>';
+      '<div class="lado"><span class="pg-lot" title="Lotação: ' + UNI[m.uni] + '">' + UNI[m.uni] + '</span><div class="tags">' + (m.equipe ? '<span class="eq">Equipe ' + m.equipe + '</span>' : '<span class="sem">Sem equipe</span>') + (m.cnh.length ? '<span>CNH ' + m.cnh.join(', ') + '</span>' : '') + '</div>' +
+      '</div></li>';
   }
   function prancheta(dentro) {
     var sel = MIL.filter(function (m) { return E.sel.indexOf(m.id) >= 0; });
@@ -147,9 +146,9 @@
       return (E.agrupar === 'nada' ? '' : '<h5>' + g + ' · ' + grupos[g].length + '</h5>') + '<ul>' + grupos[g].map(function (m) {
         return '<li' + (m.id === E.novo ? ' class="novo"' : '') + '><small>' + m.mat + '</small><span>' + m.posto + ' <b>' + m.guerra + '</b></span><button type="button" data-sel-x="' + m.id + '" aria-label="Tirar ' + m.guerra + ' da seleção">×</button></li>'; }).join('') + '</ul>'; }).join('') + '</div>'
       : '<p class="vazia">Marque militares na lista para juntá-los aqui. A seleção fica mesmo quando você muda a busca.</p>';
-    return '<aside class="pg-prancheta"' + (dentro ? ' style="display:grid"' : '') + ' aria-label="Selecionados"><header><b>' + sel.length + '</b><span>' + (sel.length === 1 ? 'selecionado' : 'selecionados') + '</span>' + (sel.length ? '<button type="button" data-sel-limpa>Limpar</button>' : '') + '</header>' +
+    return '<aside class="pg-prancheta"' + (dentro ? ' style="display:grid"' : '') + ' aria-label="Selecionados"><header><b>' + sel.length + '</b><span>' + (sel.length === 1 ? 'selecionado' : 'selecionados') + '</span>' + (sel.length ? '<button type="button" data-sel-limpa>Limpar</button>' : '') + '</header>' + '<button type="button" class="lote"' + (sel.length ? '' : ' disabled') + '>Atualizar em lote</button>' +
       '<div class="agr">Agrupar por <select data-agrupar><option value="uni"' + (E.agrupar === 'uni' ? ' selected' : '') + '>Unidade</option><option value="posto"' + (E.agrupar === 'posto' ? ' selected' : '') + '>Posto ou graduação</option><option value="nada"' + (E.agrupar === 'nada' ? ' selected' : '') + '>Não agrupar</option></select></div>' +
-      lista + '<button type="button" class="lote"' + (sel.length ? '' : ' disabled') + '>Atualizar em lote</button></aside>';
+      lista + '</aside>';
   }
   function corpo(fr) {
     var res = resultado(), ui = E.ui[fr];

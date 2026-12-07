@@ -16,15 +16,15 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Pecúlio Geral</h1>
   <p>A busca de qualquer militar da corporação, a antiga "Pesquisar militares", com um desenho novo e o "não" nos filtros. As funções são as de hoje; o que muda é o desenho e, nos filtros, poder trazer quem não tem um valor, como "todos que não são da Alfa".</p>
-  <p class="menor">Prancha 1, de 06/12/2026, item 23 do pool da VALIDAÇÃO. A réplica parte do código de hoje (peculio_.pesquisar.tsx, CriteriosDePesquisa, EtiquetasDosCriterios, ListaDeMilitares, PainelDeSelecionados) e do mockup aprovado em 26/11 (versão 2, entrega 6.63). A busca funciona de verdade sobre 16 militares fictícios do 2º GB. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
+  <p class="menor">Prancha 2, de 07/12/2026, item 23 do pool da VALIDAÇÃO, com os seus ajustes: saem o bege e as iniciais; a pasta dos critérios fica só com as cores do site; a lotação volta a ser a placa de sempre ("1ª SB / 2º GB"); e "Atualizar em lote" sobe para o alto do painel dos selecionados. O resto você aprovou. A réplica parte do código de hoje (peculio_.pesquisar.tsx, CriteriosDePesquisa, EtiquetasDosCriterios, ListaDeMilitares, PainelDeSelecionados) e do mockup aprovado em 26/11 (versão 2, entrega 6.63). A busca funciona de verdade sobre 16 militares fictícios do 2º GB. O selo amarelo "Muda o comportamento" marca o que não é só aparência.</p>
   <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho novo</a><a href="#item23">Item 23: as três propostas</a><a href="#sutis">Os dois pontos sutis</a><a href="#muda">O que muda</a><a href="#recomendo">Minha recomendação</a><a href="#decidir">O que preciso de você</a></nav>
 </header>
 
 <section class="bloco largo" id="tela">
   <div class="regra">
     <h2>A tela</h2>
-    <p>A tela abre com uma busca feita: lotação no 2º GB e "Equipe: não Alfa". Veja que vêm também os que estão sem equipe. Troque a proposta do item 23 no alto, mexa nos filtros de "Outros filtros", busque, tire etiquetas, marque militares e veja a prancheta à direita.</p>
-    <p class="nota">Computador em 1440 px, reduzido para caber aqui. No celular (390 px), a prancheta vira uma barra embaixo, que abre a lista.</p>
+    <p>A tela abre com uma busca feita: lotação no 2º GB e "Equipe: não Alfa". Veja que vêm também os que estão sem equipe. Troque a proposta do item 23 no alto, mexa nos filtros de "Outros filtros", busque, tire etiquetas, marque militares e veja o painel dos selecionados à direita.</p>
+    <p class="nota">Computador em 1440 px, reduzido para caber aqui. No celular (390 px), o painel dos selecionados vira uma barra embaixo, que abre a lista.</p>
   </div>
   <div class="mf-escolhas" data-escolhas></div>
   <p class="mf-legenda"><i></i>minha recomendação</p>
@@ -36,9 +36,9 @@
         <h2>O desenho novo</h2>
         <ul class="mf-lista">
           <li><b>A busca grande.</b> Um campo só, alto, com "Pesquisar por" dentro dele, em pílulas que ligam e desligam. "Buscar" ao lado, em vinho. No celular, as pílulas descem para uma linha própria.</li>
-          <li><b>Os critérios como pasta.</b> As três abas ("Pela árvore", "Arquivo de matrículas", "Outros filtros") viram abas de pasta suspensa, com o número de critérios em cada uma; a folha da pasta tem o fundo de papel do fichário. O filtro em uso fica com a borda escura; o filtro com "não" ganha a borda vermelha.</li>
-          <li><b>Cada militar é uma ficha.</b> As iniciais, a patente e o nome de guerra grandes, o nome completo, a matrícula, o quadro, a jornada e a situação numa linha; a equipe e a CNH em etiquetas; e a lotação numa orelha, na borda direita, como a aba da ficha num arquivo de aço.</li>
-          <li><b>A prancheta dos selecionados.</b> O painel ao lado vira uma prancheta, com o número grande no alto, os grupos por unidade (ou por posto) e "Atualizar em lote" embaixo.</li>
+          <li><b>Os critérios como pasta.</b> As três abas ("Pela árvore", "Arquivo de matrículas", "Outros filtros") viram abas de pasta, com o número de critérios em cada uma. As cores são as do site: a aba aberta e a folha em branco, as abas fechadas em cinza. O filtro em uso fica branco, com a borda escura; o filtro com "não" ganha a borda vermelha.</li>
+          <li><b>Cada militar é uma ficha.</b> A patente e o nome de guerra grandes; o nome completo, a matrícula, o quadro, a jornada e a situação numa linha; a equipe e a CNH em etiquetas. A lotação é a placa de sempre, "1ª SB / 2º GB", no canto de cima, à direita, igual à da lista de hoje e à das fichas.</li>
+          <li><b>O painel dos selecionados.</b> O número grande no alto, "Atualizar em lote" logo abaixo dele, e depois os grupos por unidade (ou por posto).</li>
           <li><b>As etiquetas.</b> Uma por critério em uso, com o "não" numa marca vermelha. "Tirar todos" aparece quando há mais de uma.</li>
         </ul>
       </div>
@@ -81,7 +81,8 @@
     <ul class="mf-lista">
       <li><span class="pg-selo">Muda o comportamento</span> <b>O "não" nos filtros de valor</b>, na forma escolhida. É só tela e consulta: nenhum dado muda.</li>
       <li><span class="pg-selo">Muda o comportamento</span> <b>"Tirar todos"</b> nas etiquetas, quando há mais de uma. Tirar a última continua deixando a busca sem critério, e a tela pede um.</li>
-      <li><span class="pg-selo">Muda o comportamento</span> <b>No celular, a prancheta vira uma barra</b> embaixo da tela, com o número de selecionados e "Ver", que abre a lista por cima.</li>
+      <li><span class="pg-selo">Muda o comportamento</span> <b>No celular, o painel dos selecionados vira uma barra</b> embaixo da tela, com o número de selecionados e "Ver", que abre a lista por cima.</li>
+      <li><span class="pg-selo">Muda o comportamento</span> <b>"Atualizar em lote" sobe</b> para o alto do painel dos selecionados; hoje fica embaixo da lista.</li>
       <li><b>Fica igual:</b> todo militar com conta busca qualquer militar; "Pesquisar por" com pelo menos um ligado; as três abas, duas só para quem tem nível de acesso; a busca só sai no "Buscar" e fica no endereço, e voltar da ficha traz o mesmo resultado e a mesma seleção; "Selecionar estes N"; agrupar por unidade; Importar, Exportar e "Atualizar em lote"; abrir leva à ficha completa (nível de acesso) ou de consulta, sem sair do Pecúlio.</li>
       <li><b>A ficha que abre</b> é a do item 48 (Ficha do Pecúlio no estilo da Minha ficha), já aprovada.</li>
     </ul>
@@ -93,7 +94,7 @@
     <h2>Minha recomendação</h2>
     <ul class="mf-lista">
       <li><b>A, Possui / Não possui.</b> Resolve o pedido ("todos que não são da Alfa") e deixa misturar com os outros filtros, sem mudar o jeito de escolher um valor. A B é simples demais: com dois filtros, ninguém sabe o que "não atende" traz. A C faz mais do que o pedido e pesa na tela; se um dia vier o pedido de vários valores, a A cresce para ela sem refazer o desenho.</li>
-      <li><b>O desenho novo como está:</b> a busca grande, a pasta dos critérios, a ficha com a orelha da lotação e a prancheta.</li>
+      <li><b>O desenho novo,</b> com os seus ajustes de 07/12: a busca grande, a pasta dos critérios nas cores do site, a ficha com a placa da lotação e o painel dos selecionados com "Atualizar em lote" no alto.</li>
     </ul>
   </div>
 </section>
@@ -102,7 +103,7 @@
   <h2>O que preciso de você</h2>
   <ul>
     <li><b>Item 23:</b> A, B ou C.</li>
-    <li><b>O desenho novo:</b> o que fica e o que sai (a busca grande, a pasta, a ficha com a orelha, a prancheta, a barra no celular).</li>
+    <li><b>O desenho novo:</b> se os ajustes de 07/12 ficaram como você queria (as cores da pasta, a placa da lotação, sem as iniciais, "Atualizar em lote" no alto).</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>
