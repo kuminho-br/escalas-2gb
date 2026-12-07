@@ -169,3 +169,30 @@ export type EnderecoDaUnidadeNaTela = { proprio: Endereco | null; emVigor: Ender
 
 /** O que o rodapé da tela inicial mostra (6.102.1), para qualquer conta com sessão: a unidade, o endereço que vale para ela e, quando ele vem de cima, a sigla de quem o tem. */
 export type RodapeDaUnidade = { sigla: string; nome: string; endereco: Endereco | null; daUnidade: string | null };
+
+// ---- A planilha da Estrutura (6.124): a prévia e a carga ----
+/** O que uma linha da planilha faz com a unidade: cria (`nova`), muda o nome, a sigla, o tipo ou o endereço (`mudar`), muda de lugar (`mover`) ou extingue (`extinguir`). Sem nenhuma, a linha está igual ao que o sistema já tem. */
+export type AcaoDaLinhaDaEstrutura = 'nova' | 'mudar' | 'mover' | 'extinguir';
+
+/** Uma linha da prévia: o que a planilha pede para a unidade, o efeito de mover (quem passa a alcançar e deixa de alcançar, a herança e as irmãs) e o erro dela, se houver. */
+export type LinhaDaPreviaDaEstrutura = {
+  /** A linha na planilha (o cabeçalho é a 1). */
+  linha: number;
+  sigla: string;
+  /** O caminho mínimo como está na planilha. */
+  caminhoMinimo: string;
+  acoes: AcaoDaLinhaDaEstrutura[];
+  /** O que muda, em frases curtas ("Nome: 1ª Seção → Primeira Seção"). */
+  mudancas: string[];
+  /** Só nas linhas que movem uma unidade. */
+  efeito: EfeitoDeMover | null;
+  avisos: string[];
+  erro: string | null;
+};
+
+export type ResumoDaPreviaDaEstrutura = { novas: number; iguais: number; mudadas: number; movidas: number; extintas: number; comErro: number };
+
+/** A prévia da carga: linha a linha, sem gravar nada. `podeGravar` só com nenhuma linha com erro (tudo ou nada). */
+export type PreviaDaEstrutura = { linhas: LinhaDaPreviaDaEstrutura[]; resumo: ResumoDaPreviaDaEstrutura; podeGravar: boolean };
+/** A carga gravada: a prévia que valeu e quantas unidades foram criadas ou mudadas. */
+export type ResultadoDaCargaDaEstrutura = PreviaDaEstrutura & { gravadas: number };

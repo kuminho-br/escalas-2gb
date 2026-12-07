@@ -159,7 +159,7 @@ async function herancaDe(c: Consulta, filtro: string, params: unknown[]): Promis
 }
 
 /** O que muda quando a unidade troca de unidade de cima (o aviso da tela, antes de salvar). */
-async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBasica, hoje: string): Promise<EfeitoDeMover> {
+export async function efeitoDeMover(c: Consulta, un: UnidadeBasica, destino: UnidadeBasica, hoje: string): Promise<EfeitoDeMover> {
   // quem alcança: nível de acesso numa unidade acima dela (hoje) ou, depois, na nova unidade de cima ou acima dela
   const acimaDelaHoje = 'a.caminho @> (select caminho from unidade where id = $3) and a.id <> $3::uuid';
   const acimaDepois = 'a.caminho @> (select caminho from unidade where id = $3)';
