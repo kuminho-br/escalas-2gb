@@ -62,19 +62,17 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.131 | Primeiro acesso (pool da VALIDAÇÃO, item 149; decisão do usuário de 6/12 trazida pela SAC): ao gerar a senha provisória, o "Copiar" leva a mensagem pronta para o WhatsApp (link do sistema, e-mail de entrada, senha, validade e instruções), mostrada na janela antes de copiar; o código do primeiro acesso por e-mail passa a valer 24 horas (era 15 minutos; o Brevo chega ao e-mail institucional com 1 a 2 horas de atraso), de uso único, com as tentativas e os limites de hoje; e sai a rota antiga `PATCH /eu/telefone`, que grava sem aprovação (retorno da 6.116, decisão do usuário de 6/12) | plano `2026-12-06-fase6-131-primeiro-acesso.md`, sem migração; na fila |
 | 6.135 | O Pecúlio Geral novo e "Patente" (itens 23, proposta A, e 35, opção B): "Possui / Não possui" nos filtros de valor, o desenho novo da busca, e "Patente" no lugar de "Posto" na tela (a planilha de importação fica com POSTO/GRAD, a confirmar) | plano `2026-12-07-fase6-135-peculio-geral-e-patente.md`, sem migração; mockup `docs/telas/refatoracao/peculio-geral/index.html` |
 | 6.136 | O detalhe do próximo serviço e o encaixe ao arrastar (itens 150, forma B, e 155): o painel abaixo das placas da tela inicial; o quique, o anel verde e o tremor na Confecção de escalas; a chave "Som e vibração" nas Preferências, desligada de início | plano `2026-12-07-fase6-136-proximo-servico-e-encaixe.md`, sem migração; mockups `proximo-servico` e `inicio-v4` |
-| 6.137 | Ajustes rápidos (itens 151 e 31): os candidatos da enquete por antiguidade; o Laboratório com fundo lilás e os seletores de nível e usuário na faixa | plano `2026-12-07-fase6-137-enquete-e-laboratorio.md`, sem migração |
 | 6.132 | O esquema do banco explicado (pedido 2 da DOCUMENTAÇÃO, aceito pelo usuário em 6/12): as 52 tabelas sem seção ganham o sentido em `docs/superpowers/specs/2026-11-16-esquema-banco.md`; o diagrama fica em `docs/der/`, gerado | plano `2026-12-06-fase6-132-esquema-do-banco.md`, só documentação; fim da fila |
 
 **A fila** (07/12/2026; cada entrega só começa quando o usuário mandar):
 
-1. **6.127**, **6.129**, **6.128**, **6.124**, **6.133** e **6.134**: em produção (#490, #494, #499, #501, #503 e #505), já no histórico.
-2. **6.137** Ajustes rápidos: a enquete por antiguidade e o Laboratório.
-3. **6.130** Notas do militar e a ficha do Pecúlio, agora com o item 144 (motorista e CNH pelas Escalas e pelo Pecúlio).
-4. **6.135** O Pecúlio Geral novo e "Patente" (abre a ficha da 6.130).
-5. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar.
-6. **6.131** Primeiro acesso: a mensagem para o WhatsApp e o código de 24 horas.
-7. **6.117**, **6.120** e **6.119**.
-8. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
+1. **6.127**, **6.129**, **6.128**, **6.124**, **6.133**, **6.134** e **6.137**: em produção (#490, #494, #499, #501, #503, #505 e #507), já no histórico.
+2. **6.130** Notas do militar e a ficha do Pecúlio, agora com o item 144 (motorista e CNH pelas Escalas e pelo Pecúlio). (com a DESENVOLVIMENTO desde 7/12)
+3. **6.135** O Pecúlio Geral novo e "Patente" (abre a ficha da 6.130).
+4. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar.
+5. **6.131** Primeiro acesso: a mensagem para o WhatsApp e o código de 24 horas.
+6. **6.117**, **6.120** e **6.119**.
+7. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
 
 Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDAÇÃO (138, 139, 153, 154, 23, 144, 35, 150, 155, 151 e 31) viraram as entregas 6.133 a 6.137 e entraram depois da 6.124, pelo peso no piloto de dezembro. O item 30 (barra de saldo do Adm) e os itens 147, 148 e 152 ainda não foram decididos.
 
