@@ -2,11 +2,11 @@
 
 O que o escalante lança no mês: alocações, acúmulos e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0086_notas_do_militar.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0087_mural_de_permutas.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (11):** `alocacao`, `alocacao_acumulo`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_coleta`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `modelo_impressao`, `documento_gerado`.
+- **Tabelas do bloco (13):** `alocacao`, `alocacao_acumulo`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_coleta`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 49. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 55. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -118,6 +118,24 @@ erDiagram
         uuid guarnicao_depois_id FK
         uuid funcao_depois_id FK
     }
+    oferta_de_permuta {
+        uuid id PK
+        uuid alocacao_id FK
+        text motivo
+        uuid publicada_por FK
+        timestamptz publicada_em
+        text situacao
+        timestamptz fechada_em
+        uuid permuta_id FK
+    }
+    resposta_a_oferta {
+        uuid id PK
+        uuid oferta_id FK
+        uuid militar_id FK
+        uuid alocacao_id FK
+        timestamptz respondida_em
+        bool escolhida
+    }
     modelo_impressao {
         uuid id PK
         uuid unidade_id FK
@@ -168,6 +186,9 @@ erDiagram
     unidade ||--o{ escala_estado : "unidade_id"
     usuario |o--o{ modelo_impressao : "enviado_por"
     unidade ||--o{ modelo_impressao : "unidade_id"
+    alocacao ||--o{ oferta_de_permuta : "alocacao_id"
+    permuta |o--o{ oferta_de_permuta : "permuta_id"
+    militar ||--o{ oferta_de_permuta : "publicada_por"
     usuario |o--o{ permuta : "decidida_por"
     usuario |o--o{ permuta : "registrada_por"
     unidade ||--o{ permuta : "unidade_id"
@@ -193,6 +214,9 @@ erDiagram
     servico ||--o{ remocao : "servico_id"
     turno ||--o{ remocao : "turno_id"
     unidade ||--o{ remocao : "unidade_id"
+    alocacao ||--o{ resposta_a_oferta : "alocacao_id"
+    militar ||--o{ resposta_a_oferta : "militar_id"
+    oferta_de_permuta ||--o{ resposta_a_oferta : "oferta_id"
     usuario |o--o{ voluntariado_coleta : "aberta_por"
     unidade ||--o{ voluntariado_coleta : "unidade_id"
     usuario |o--o{ voluntariado_lancamento : "lancado_por"

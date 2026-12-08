@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 103 tabelas e as 228 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 105 tabelas e as 234 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0086_notas_do_militar.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0087_mural_de_permutas.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -64,6 +64,7 @@ erDiagram
     mudanca_de_cima
     nota_do_militar
     nota_lembrete
+    oferta_de_permuta
     oficiais_cobertura
     oficiais_cota
     oficiais_memorial
@@ -93,6 +94,7 @@ erDiagram
     rastreio
     registro_de_alteracao
     remocao
+    resposta_a_oferta
     retorno_laboratorio
     secao_editavel
     servico
@@ -233,6 +235,9 @@ erDiagram
     missao ||--o{ nota_lembrete : "missao_id"
     nota_do_militar ||--o{ nota_lembrete : "nota_id"
     unidade |o--o{ nota_lembrete : "unidade_id"
+    alocacao ||--o{ oferta_de_permuta : "alocacao_id"
+    permuta |o--o{ oferta_de_permuta : "permuta_id"
+    militar ||--o{ oferta_de_permuta : "publicada_por"
     alocacao ||--o{ oficiais_cobertura : "alocacao_id"
     militar ||--o{ oficiais_cobertura : "saiu_militar_id"
     oficiais_mes ||--o{ oficiais_cota : "mes_id"
@@ -317,6 +322,9 @@ erDiagram
     servico ||--o{ remocao : "servico_id"
     turno ||--o{ remocao : "turno_id"
     unidade ||--o{ remocao : "unidade_id"
+    alocacao ||--o{ resposta_a_oferta : "alocacao_id"
+    militar ||--o{ resposta_a_oferta : "militar_id"
+    oferta_de_permuta ||--o{ resposta_a_oferta : "oferta_id"
     ferramenta_teste ||--o{ retorno_laboratorio : "ferramenta_id"
     usuario |o--o{ retorno_laboratorio : "usuario_id"
     usuario |o--o{ secao_editavel : "definida_por"
