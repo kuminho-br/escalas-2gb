@@ -135,14 +135,22 @@ describe('aceitar e recusar', () => {
     expect(particulas()).toBe(0);
   });
 
-  it('cancelar o pedido: o cartão encolhe e apaga enquanto vai', async () => {
-    const { espera, soltar } = comEspera();
-    await abrirTela([permuta('p-2', '14/2026', 'aguardando_aceite', ['s3', 9], ['d10', 10])], { 'POST /api/minhas-permutas/p-2/cancelar': { status: 200, corpo: {}, espera } });
+  it('cancelar o pedido: o cartão encolhe e só volta ao tamanho quando a mudança chega', async () => {
+    const pedidoAoServidor = comEspera();
+    const releitura = comEspera();
+    const lista = { status: 200, corpo: [permuta('p-2', '14/2026', 'aguardando_aceite', ['s3', 9], ['d10', 10])] as unknown, espera: undefined as Promise<void> | undefined };
+    await abrirTela([], { 'GET /api/minhas-permutas': lista, 'POST /api/minhas-permutas/p-2/cancelar': { status: 200, corpo: {}, espera: pedidoAoServidor.espera } });
     const c = await screen.findByRole('article', { name: 'Permuta 14/2026' });
     await userEvent.click(within(c).getByRole('button', { name: 'Cancelar pedido' }));
     expect(c).toHaveClass('some');
-    soltar();
-    await waitFor(() => expect(c).not.toHaveClass('some'));
+    lista.corpo = [permuta('p-2', '14/2026', 'cancelada', ['s3', 9], ['d10', 10])];
+    lista.espera = releitura.espera;
+    pedidoAoServidor.soltar();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(c).toHaveClass('some');
+    releitura.soltar();
+    await within(c).findByText('Cancelada por você');
+    expect(c).not.toHaveClass('some');
   });
 });
 
@@ -182,15 +190,36 @@ describe('a minha oferta', () => {
     expect(document.querySelector('.me-ponta.chegando')).toBeNull();
   });
 
-  it('retirar: o cartão encolhe e apaga enquanto vai', async () => {
+  it('retirar: o cartão encolhe e só volta ao tamanho quando a mudança chega', async () => {
     const { espera, soltar } = comEspera();
-    await abrirTela([], { ...mural, 'POST /api/minhas-permutas/mural/o-eu/retirar': { status: 200, corpo: { ok: true }, espera } });
+    const resposta = { status: 200, corpo: { ...MURAL_VAZIO, minhas: [MINHA_OFERTA] } as unknown };
+    await abrirTela([], { [ROTA_DO_MURAL]: resposta, 'POST /api/minhas-permutas/mural/o-eu/retirar': { status: 200, corpo: { ok: true }, espera } });
     const c = await screen.findByRole('article', { name: 'Sua oferta de sáb 12' });
     await userEvent.click(within(c).getByRole('button', { name: 'Retirar oferta' }));
     expect(c).toHaveClass('some');
+    resposta.corpo = { ...MURAL_VAZIO, minhas: [{ ...MINHA_OFERTA, situacao: 'retirada', respostas: [] }] };
     soltar();
-    await waitFor(() => expect(c).not.toHaveClass('some'));
+    await within(c).findByText('Retirada');
+    expect(c).not.toHaveClass('some');
   });
+
+  it('escolher com o mural relido na hora: o cartão fica, a permuta nova não pisca na lista e a resposta voa', async () => {
+    const feitas = comAnimacao();
+    const resposta = { status: 200, corpo: { ...MURAL_VAZIO, minhas: [MINHA_OFERTA] } as unknown };
+    const lista = { status: 200, corpo: [] as unknown };
+    await abrirTela([], { [ROTA_DO_MURAL]: resposta, 'GET /api/minhas-permutas': lista, [ESCOLHER]: mural[ESCOLHER]! });
+    const c = await screen.findByRole('article', { name: 'Sua oferta de sáb 12' });
+    await userEvent.click(within(c).getByRole('button', { name: 'Escolher CB MORAES' }));
+    resposta.corpo = { ...MURAL_VAZIO, minhas: [{ ...MINHA_OFERTA, situacao: 'fechada', respostas: [], escolhida: MINHA_OFERTA.respostas[1] }] };
+    lista.corpo = [permuta('p-9', '15/2026', 'aguardando_aprovacao', ['s4', 12], ['m26', 26])];
+    await userEvent.click(within(c).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(document.querySelector('.me-voo')).not.toBeNull());
+    expect(c.isConnected).toBe(true);
+    expect(screen.queryByRole('article', { name: 'Permuta 15/2026' })).toBeNull();
+    feitas.find((a) => a.em.classList.contains('me-voo'))!.onfinish!();
+    await waitFor(() => expect(particulas()).toBe(14));
+  });
+
 });
 
 describe('enviar', () => {
@@ -240,6 +269,18 @@ describe('o estilo dos movimentos', () => {
   it('ao passar o mouse, a barra de cor engrossa, a seta do "Permuta" gira e o ícone do caminho pula; o seu lugar acende', () => {
     for (const regra of ['.me-item:hover::before', '.me-prox:hover::before', '.me-permutar:hover svg', '.me-caminho:hover svg']) expect(css, regra).toContain(regra);
     expect(css).toMatch(/\.me-lugar\.eu \{[^}]*me-brilho/);
+  });
+
+  it('com "menos movimento" não sobra nada parado: o anel do selo e a luz verde começam invisíveis', () => {
+    expect(css).toMatch(/\.me-ok \.selo::after \{[^}]*opacity: 0;/);
+    expect(css).toMatch(/\.me-card\.trocou::after \{[^}]*opacity: 0;/);
+  });
+
+  it('no celular o painel desliza menos que a margem, e o carimbo não cobre o texto', () => {
+    const celular = css.slice(css.indexOf('@media (max-width: 639px)'));
+    expect(css).toContain('translateX(var(--me-desliza))');
+    expect(celular).toContain('.me { --me-desliza: 14px; }');
+    expect(celular).toContain('.me-carimbo ~ .cab, .me-carimbo ~ .me-oferta .quem { padding-right: 116px; }');
   });
 
   it('com "menos movimento", nada se mexe: nem a janela, nem as partículas, nem o voo', () => {

@@ -56,15 +56,19 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
   const { salvando, travar } = useTrava();
   const [marcada, setMarcada] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  // o movimento em curso: as outras respostas saindo, ou o cartão encolhendo antes de ser retirado
-  const [movimento, setMovimento] = useState<'saindo' | 'retirando' | null>(null);
+  // enquanto as outras respostas saem, o cartão continua como estava (a tela já releu o mural, mas o carimbo espera a saída)
+  const [saindo, setSaindo] = useState<RespostaRecebida[] | null>(null);
+  // retirando: o cartão fica encolhido até a oferta mudar de situação na tela
+  const [mudando, setMudando] = useState<MinhaOferta['situacao'] | null>(null);
+  const fechada = saindo ? null : fechadaCom;
+  const encolhido = mudando === o.situacao;
   const cartao = useRef<HTMLElement>(null);
   const voo = useRef<{ de: DOMRect; conteudo: Node; cor: string } | null>(null);
   // a escolhida voa até "Você assume"; lá as pontas cruzam e saem as partículas
   useLayoutEffect(() => {
     const de = voo.current;
     const alvo = cartao.current?.querySelectorAll<HTMLElement>('.me-ponta')[1];
-    if (!fechadaCom || !de || !alvo) return;
+    if (!fechada || !de || !alvo) return;
     voo.current = null;
     let t: ReturnType<typeof setTimeout> | undefined;
     alvo.classList.add('chegando');
@@ -78,11 +82,11 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
       clearTimeout(t);
       alvo.classList.remove('chegando');
     };
-  }, [fechadaCom]);
-  const par = fechadaCom ?? o.escolhida;
-  const situacao = fechadaCom ? 'fechada' : o.situacao;
+  }, [fechada]);
+  const par = fechada ?? o.escolhida;
+  const situacao = fechada ? 'fechada' : saindo ? 'aberta' : o.situacao;
   const [rotulo, tom] = SITUACAO_DA_OFERTA[situacao];
-  const respostas = situacao === 'aberta' ? o.respostas : [];
+  const respostas = saindo ?? (situacao === 'aberta' ? o.respostas : []);
   const aEscolher = respostas.find((r) => r.id === marcada);
   const agir = travar(async (fazer: () => Promise<void>) => {
     setErro(null);
@@ -99,27 +103,29 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
       const permuta = await escolherResposta(queryClient, o.id, r.id);
       const linha = cartao.current?.querySelector('.me-resp.marcada');
       if (linha?.firstElementChild) voo.current = { de: linha.getBoundingClientRect(), conteudo: linha.firstElementChild.cloneNode(true), cor: r.servico.cor };
-      setMovimento('saindo');
-      await pausa(220);
-      setMovimento(null);
+      // quem manda na lista já sabe da escolha: o cartão não some quando o mural é relido, e a permuta nova não pisca ao lado
+      setSaindo(o.respostas);
       aoFechar(r, permuta);
+      await pausa(220);
+      setSaindo(null);
     });
   const retirar = () =>
     agir(async () => {
-      setMovimento('retirando');
+      setMudando(o.situacao);
       try {
         await retirarOferta(queryClient, o.id);
-      } finally {
-        setMovimento(null);
+      } catch (e) {
+        setMudando(null);
+        throw e;
       }
     });
 
   return (
-    <article ref={cartao} className={cn('me-card', movimento === 'retirando' && 'some', fechadaCom && 'trocou')} aria-label={`Sua oferta de ${diaCurto(o.servico.data)}`}>
-      {fechadaCom && <span className="me-carimbo" aria-hidden>Fechada</span>}
+    <article ref={cartao} className={cn('me-card', encolhido && 'some', fechada && 'trocou')} aria-label={`Sua oferta de ${diaCurto(o.servico.data)}`}>
+      {fechada && <span className="me-carimbo" aria-hidden>Fechada</span>}
       <div className="cab">
         <b>Sua oferta no mural</b>
-        {!fechadaCom && <span className={cn('me-sit', tom)}>{rotulo}</span>}
+        {!fechada && <span className={cn('me-sit', tom)}>{rotulo}</span>}
       </div>
       <Troca
         meu={o.servico}
@@ -139,11 +145,11 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
         <span>Seu motivo:</span> {o.motivo}
       </p>
       {erro && <p role="alert" className="text-corpo text-alerta">{erro}</p>}
-      {fechadaCom && (
+      {fechada && (
         <>
           <p className="me-feito" role="status">
             <Check aria-hidden />
-            {`Você escolheu ${fechadaCom.militar.nome}. O pedido foi ao gestor da unidade.`}
+            {`Você escolheu ${fechada.militar.nome}. O pedido foi ao gestor da unidade.`}
           </p>
           <p className="me-nota">Os outros militares recebem: "A oferta foi fechada com outro militar."</p>
         </>
@@ -153,7 +159,7 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
         <div className="me-respostas">
           <span className="me-nota">{respostas.length === 1 ? '1 militar respondeu. Você escolhe.' : `${respostas.length} militares responderam. Você escolhe um.`}</span>
           {respostas.map((r) => (
-            <div key={r.id} className={cn('me-resp', r.id === marcada && 'marcada', movimento === 'saindo' && r.id !== marcada && 'sai')} style={cor(r.servico.cor)}>
+            <div key={r.id} className={cn('me-resp', r.id === marcada && 'marcada', saindo && r.id !== marcada && 'sai')} style={cor(r.servico.cor)}>
               <div>
                 <b>{r.militar.nome}</b>
                 {` · ${quando(r.servico)}`}
@@ -184,7 +190,7 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
       )}
       {situacao === 'aberta' && (
         <div className="me-acoes">
-          <Button type="button" variant="discreto" className="max-sm:h-11" disabled={salvando} onClick={() => void retirar()}>
+          <Button type="button" variant="discreto" className="max-sm:h-11" disabled={salvando || encolhido} onClick={() => void retirar()}>
             Retirar oferta
           </Button>
         </div>

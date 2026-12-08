@@ -167,6 +167,9 @@ function situacaoEm(p: MinhaPermuta, euPedi: boolean, outro: string): { texto: s
 
 function Minha({ p }: { p: MinhaPermuta }) {
   const { salvando, erro, agir } = useResposta();
+  // cancelando: o cartão fica encolhido até a permuta mudar de situação na tela
+  const [mudando, setMudando] = useState<MinhaPermuta['situacao'] | null>(null);
+  const encolhido = mudando === p.situacao;
   const { meu, dele } = lados(p);
   const outro = dele.deixa.nome;
   const euPedi = p.pediu?.militarId === p.euId;
@@ -175,7 +178,7 @@ function Minha({ p }: { p: MinhaPermuta }) {
   const cancelavel = euPedi && (p.situacao === 'aguardando_aceite' || p.situacao === 'aguardando_aprovacao');
   const recusa = p.situacao === 'recusada' && p.motivoDaRecusa;
   return (
-    <article className={cn('me-card', salvando && 'some')} aria-label={`Permuta ${p.numero}`}>
+    <article className={cn('me-card', encolhido && 'some')} aria-label={`Permuta ${p.numero}`}>
       <div className="cab">
         <b>{`Com ${outro}`}</b>
         <span className="num">{`nº ${p.numero}`}</span>
@@ -189,7 +192,7 @@ function Minha({ p }: { p: MinhaPermuta }) {
       {erro && <p role="alert" className="text-corpo text-alerta">{erro}</p>}
       {cancelavel && (
         <div className="me-acoes">
-          <Button type="button" variant="discreto" className="max-sm:h-11" disabled={salvando} onClick={() => void agir(cancelarPedido, p.id)}>Cancelar pedido</Button>
+          <Button type="button" variant="discreto" className="max-sm:h-11" disabled={salvando || encolhido} onClick={() => { setMudando(p.situacao); void agir(cancelarPedido, p.id, (deu) => !deu && setMudando(null)); }}>Cancelar pedido</Button>
         </div>
       )}
     </article>
