@@ -23,7 +23,7 @@ Hoje os serviços dos oficiais não aparecem na tela inicial, na Minha escala ne
 ## Global Constraints
 
 **O ciclo, igual às outras escalas:**
-- O escalante lança a prévia; só o gestor (ou o administrador) publica e republica.
+- **Só o gestor (ou o administrador) monta a escala dos oficiais, como hoje (decisão do usuário de 08/12).** Por isso, nela, lançar a prévia também é do gestor; publicar e republicar, como em toda escala. O escalante sem gestão recebe 403 nas três passagens desta escala.
 - As frases e os 409 são os de `estado.ts`.
 - **A decisão 17 continua:** na prévia, só os oficiais da unidade e das de baixo a veem. Confirme que a leitura da prévia já trata a escala dos oficiais assim. Se não tratar, corrija na Task 1.
 
@@ -35,10 +35,7 @@ Hoje os serviços dos oficiais não aparecem na tela inicial, na Minha escala ne
 
 **A frase da spec muda.** "a rodada dos oficiais […] ficam fora da trava do passado nesta fase" passa a dizer que a rodada dos oficiais entra na trava desde a 6.141. O expediente sem escala continua fora.
 
-**Decisão leve minha (o usuário confirma):** o fechamento e o encerramento do mês dos oficiais (as cotas e o saldo) não dependem do estado da escala, e o estado não depende deles.
-- Fechar ou encerrar não publica.
-- Publicar não exige fechar.
-- A DEPURAÇÃO deixou esse ponto para a spec, e ele fica registrado aqui e na linha de `decisoes.md`.
+**O fechamento e o encerramento do mês** mudam na 6.142, pela decisão do usuário de 08/12: a publicação passa a fazer o papel deles. Nesta entrega, "Fechar" e "Encerrar" continuam como estão.
 
 **Documentos no mesmo PR:**
 - a frase da spec da fase 7 (linhas 76 e 90);
@@ -50,10 +47,10 @@ Hoje os serviços dos oficiais não aparecem na tela inicial, na Minha escala ne
 ## Review Focus
 
 1. **O oficial escalado pela tela dos oficiais:** depois de "Lançar prévia", ele vê o serviço na Minha escala e nos próximos serviços. Um militar de uma unidade acima, sem nível de acesso, não vê a prévia. O teste fica na Task 1.
-2. **O escalante (sem gestão) tenta publicar:** recebe a frase de sempre ("Só o gestor publica a escala."). O teste fica na Task 1.
+2. **O escalante (sem gestão) tenta lançar a prévia ou publicar a escala dos oficiais:** recebe 403. Numa escala comum, o escalante continua lançando a prévia. O teste fica na Task 1.
 3. **Escala publicada, um lançamento novo pela tela dos oficiais:** a escala fica "em retificação"; republicar apaga a marca. O teste fica na Task 1.
 4. **O escalante retira o lançamento de um turno que já começou:** recebe a recusa da trava. O gestor consegue, com justificativa, e fica o registro. O teste fica na Task 1.
-5. **"Fechar" e "Encerrar" com a escala em prévia ou publicada** funcionam como hoje, e o estado não muda. O teste fica na Task 1.
+5. **"Fechar" e "Encerrar"** funcionam como hoje nesta entrega (a 6.142 os substitui). O teste fica na Task 1.
 
 ---
 
