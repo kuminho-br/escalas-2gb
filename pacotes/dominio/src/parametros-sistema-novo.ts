@@ -21,6 +21,7 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
     chave: 'PERMUTA_FUNCOES_DIFERENTES', grupo: 'Permutas', rotulo: 'Permitir permutas entre funções diferentes da guarnição?', tipo: 'simnao', padrao: false,
     descricao: 'Desligado, só se troca a mesma função (motorista por motorista). Ligado, quem não puder ocupar a vaga do colega entra no turno sem função.',
   },
+  // 6.140.1: não é mais oferecido nem lido (o aceite é sempre exigido); fica a definição para os valores já gravados
   {
     chave: 'PERMUTA_PRECISA_ACEITE', grupo: 'Permutas', rotulo: 'Pedidos de permuta precisam do aceite de ambas as partes', tipo: 'simnao', padrao: true,
     descricao: 'Ligado, o pedido feito pelo militar espera o aceite do colega antes de ir para o gestor. Vale para os pedidos feitos pelo próprio militar.',

@@ -30,7 +30,7 @@ export function PedirPermuta({ servico, aoFechar }: { servico: MeuServico; aoFec
   const [erro, setErro] = useState<string | null>(null);
   const colegas = useQuery(consultaOpcoesDoPedido(servico.alocacaoId, null));
   const doColega = useQuery({ ...consultaOpcoesDoPedido(servico.alocacaoId, colegaId), enabled: colegaId !== '' });
-  const colega = colegas.data?.colegas.find((c) => c.militarId === colegaId);
+  const colega = colegas.data?.militares.find((c) => c.militarId === colegaId);
   const servicos = doColega.data?.servicos ?? [];
   const pronto = escolhida !== '' && motivo.trim().length >= 3 && !salvando;
   // em que passo a pessoa está: o serviço dela já veio escolhido; falta o colega, depois o motivo
@@ -76,14 +76,14 @@ export function PedirPermuta({ servico, aoFechar }: { servico: MeuServico; aoFec
         </ol>
 
         <div className="grid gap-1.5">
-          {colegas.data && colegas.data.colegas.length > 0 ? <Label htmlFor="pedido-colega">Colega</Label> : <span className="text-sm leading-none font-medium">Colega</span>}
+          {colegas.data && colegas.data.militares.length > 0 ? <Label htmlFor="pedido-colega">Colega</Label> : <span className="text-sm leading-none font-medium">Colega</span>}
           {colegas.isPending && <p className="text-apagado">Procurando quem pode trocar…</p>}
           {colegas.error && <p role="alert" className="text-alerta">{mensagemDe(colegas.error)}</p>}
-          {colegas.data && colegas.data.colegas.length === 0 && <p className="text-apagado">Ninguém tem, neste mês, um serviço que possa trocar com este.</p>}
-          {colegas.data && colegas.data.colegas.length > 0 && (
+          {colegas.data && colegas.data.militares.length === 0 && <p className="text-apagado">Ninguém tem, neste mês, um serviço que possa trocar com este.</p>}
+          {colegas.data && colegas.data.militares.length > 0 && (
             <Selecao id="pedido-colega" value={colegaId} onChange={(e) => escolherColega(e.target.value)}>
               <option value="">Escolha o colega</option>
-              {colegas.data.colegas.map((c) => <option key={c.militarId} value={c.militarId}>{c.nome}</option>)}
+              {colegas.data.militares.map((c) => <option key={c.militarId} value={c.militarId}>{c.nome}</option>)}
             </Selecao>
           )}
         </div>

@@ -17,7 +17,7 @@ const servico = (id: string, d: number, extra: Partial<MeuServico> = {}): MeuSer
   composicao: [{ patente: 'SD', nomeGuerra: 'PEIXOTO', funcao: 'Auxiliar', eu: true }], ...extra,
 });
 const OPCOES: OpcoesDoPedido = {
-  colegas: [{ militarId: 'm-ramalho', nome: '2º SGT RAMALHO' }, { militarId: 'm-lima', nome: 'CB LIMA' }],
+  militares: [{ militarId: 'm-ramalho', nome: '2º SGT RAMALHO' }, { militarId: 'm-lima', nome: 'CB LIMA' }],
   servicos: [
     { alocacaoId: 'r-1', data: dia(1), letra: 'A', inicio: '07:00', fim: '19:00', servico: 'Pronto', vaga: 'Chefe da ABT', avisos: [] },
     { alocacaoId: 'r-9', data: dia(9), letra: 'A', inicio: '07:00', fim: '19:00', servico: 'Pronto', vaga: 'Chefe da ABT', avisos: ['2º SGT RAMALHO entra no turno sem função: sem a CNH exigida.'] },
@@ -67,7 +67,7 @@ describe('Pedir permuta na Minha escala (6.86)', () => {
     // as opções do colega foram pedidas com o serviço do militar e o colega escolhido
     const ultima = f.mock.calls.map(([e]) => String(e)).filter((u) => u.includes('/api/minhas-permutas/opcoes')).at(-1)!;
     expect(ultima).toContain('alocacaoId=s-3');
-    expect(ultima).toContain('colegaId=m-ramalho');
+    expect(ultima).toContain('militarId=m-ramalho');
     // o aviso da conferência vem resumido ao escolher o serviço (6.109): o detalhe fica com o gestor
     await userEvent.click(lista.getAllByRole('button')[1]!);
     expect(await d.findByText('Há uma observação neste serviço; o gestor vai conferir.')).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('Pedir permuta na Minha escala (6.86)', () => {
   });
 
   it('o colega sem serviço que possa trocar diz isso; o serviço que já está numa permuta não tem o botão', async () => {
-    entrar([servico('x-1', 3), servico('s-7', 7)], [permuta('p-2', '9/2026', 'aguardando_aprovacao')], { 'GET /api/minhas-permutas/opcoes': { status: 200, corpo: { colegas: OPCOES.colegas, servicos: [] } } });
+    entrar([servico('x-1', 3), servico('s-7', 7)], [permuta('p-2', '9/2026', 'aguardando_aprovacao')], { 'GET /api/minhas-permutas/opcoes': { status: 200, corpo: { militares: OPCOES.militares, servicos: [] } } });
     expect(await screen.findByText('Em permuta, nº 9/2026.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Pedir permuta do serviço do dia 3/ })).toBeNull();
     await userEvent.click(await screen.findByRole('button', { name: /^Pedir permuta do serviço do dia 7/ }));
@@ -121,7 +121,7 @@ describe('Minhas permutas na Minha escala (6.86)', () => {
       permuta('p-2', '13/2026', 'aguardando_aprovacao', { itens: [lado('y-1', PEIXOTO, ['m-lima', 'CB LIMA'], 11, '07:00', '19:00'), lado('y-2', ['m-lima', 'CB LIMA'], PEIXOTO, 9, '07:00', '19:00')] }),
       permuta('p-3', '9/2026', 'autorizada'),
       permuta('p-4', '8/2026', 'recusada', { motivoDaRecusa: 'Falta gente nesse dia' }),
-      permuta('p-5', '7/2026', 'recusada', { motivoDaRecusa: 'Recusada pelo colega.' }),
+      permuta('p-5', '7/2026', 'recusada', { motivoDaRecusa: 'Recusada pelo militar.' }),
     ]);
     const secao = within(await screen.findByRole('region', { name: 'Minhas permutas' }));
     const espera = within(secao.getByRole('article', { name: 'Permuta 14/2026' }));
@@ -138,7 +138,7 @@ describe('Minhas permutas na Minha escala (6.86)', () => {
     expect(aprovacao.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancelar pedido']);
     expect(within(secao.getByRole('article', { name: 'Permuta 9/2026' })).getByText('Autorizada')).toBeInTheDocument();
     expect(within(secao.getByRole('article', { name: 'Permuta 8/2026' })).getByText('Recusada pelo gestor: Falta gente nesse dia')).toBeInTheDocument();
-    expect(within(secao.getByRole('article', { name: 'Permuta 7/2026' })).getByText('Recusada pelo colega.')).toBeInTheDocument();
+    expect(within(secao.getByRole('article', { name: 'Permuta 7/2026' })).getByText('Recusada pelo militar.')).toBeInTheDocument();
     // a que espera por mim vem primeiro
     expect(secao.getAllByRole('article')[0]).toHaveAccessibleName('Permuta 14/2026');
   });

@@ -34,11 +34,11 @@ export const desfazerPermuta = (queryClient: QueryClient, id: string) => gravand
 /** As permutas do militar da conta no mês, nas duas pontas (6.86). */
 export const consultaMinhasPermutas = (mes: string) => queryOptions({ queryKey: ['permutas', 'minhas', mes], queryFn: () => pedir<MinhaPermuta[]>('GET', `/api/minhas-permutas?mes=${mes}`), retry: false });
 
-/** Os colegas que podem trocar com um serviço do militar; com `colegaId`, os serviços dele, já conferidos. Sempre busca de novo (a escala muda). */
+/** Os militares que podem trocar com um serviço do militar; com `militarId`, os serviços dele, já conferidos. Sempre busca de novo (a escala muda). */
 export const consultaOpcoesDoPedido = (alocacaoId: string, colegaId: string | null) =>
   queryOptions({
     queryKey: ['permutas', 'opcoes', alocacaoId, colegaId],
-    queryFn: () => pedir<OpcoesDoPedido>('GET', `/api/minhas-permutas/opcoes?alocacaoId=${alocacaoId}${colegaId ? `&colegaId=${colegaId}` : ''}`),
+    queryFn: () => pedir<OpcoesDoPedido>('GET', `/api/minhas-permutas/opcoes?alocacaoId=${alocacaoId}${colegaId ? `&militarId=${colegaId}` : ''}`),
     gcTime: 0,
     staleTime: 0,
     retry: false,
