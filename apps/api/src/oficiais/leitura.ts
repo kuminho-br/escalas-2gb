@@ -273,6 +273,9 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
     }
   }
 
+  // fechado pelo botão antigo, antes da 6.142: sem saldo gravado e sem que a publicação o calcule
+  const semSaldo = etapa === 'fechada' && (await c.query("select 1 from oficiais_saldo where mes_id = $1 and tipo = 'mes' limit 1", [linha!.id])).rows.length === 0;
+
   return {
     mes,
     etapa,
@@ -290,6 +293,7 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
     jes: await jesDoMes(c, unidadeId, servicos.jes?.id ?? null, mes),
     diasVermelhos,
     avisos,
+    ...(semSaldo ? { fechadaSemSaldo: true as const } : {}),
   };
 }
 

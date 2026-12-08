@@ -163,6 +163,26 @@ describe('remessada e o caminho antigo (Review Focus 4)', () => {
     expect((await ler('2027-01')).etapa).toBe('encerrada');
   });
 
+  it('o mês só fechado pelo botão antigo continua como está: publicar e republicar não calculam o saldo, e a leitura avisa a tela', async () => {
+    await abrir('2027-01', ['ALVES', 'BRITO']);
+    await lancar('2027-01', 5, 'A', 'ALVES');
+    expect((await ler('2027-01')).fechadaSemSaldo).toBeUndefined();
+    await api.banco.query('update oficiais_mes set fechada_em = now() where escala_id = $1', [rodada.escalaId]);
+    const antes = await motivos('2027-01');
+    await publicar('2027-01');
+    await lancar('2027-01', 6, 'A', 'BRITO');
+    expect((await estado('2027-01', 'republicar')).status).toBe(200);
+    expect(await saldos('mes')).toEqual([]);
+    expect(await motivos('2027-01')).toEqual(antes);
+    expect(await ler('2027-01')).toMatchObject({ etapa: 'fechada', fechadaSemSaldo: true });
+  });
+
+  it('o mês fechado pela publicação não leva o aviso de fechado sem saldo', async () => {
+    await abrir('2027-01', ['ALVES', 'BRITO']);
+    await publicar('2027-01');
+    expect(await ler('2027-01')).not.toHaveProperty('fechadaSemSaldo');
+  });
+
   it('as rotas "fechar" e "encerrar" não existem mais', async () => {
     await abrir('2027-01', ['ALVES', 'BRITO']);
     expect((await doGestor('POST', rota('2027-01', '/fechar'))).status).toBe(404);

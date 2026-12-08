@@ -55,7 +55,7 @@ export async function gravarSaldoDoMes(tx: Consulta, rodada: Rodada, opcoes: { e
 }
 
 /**
- * O mês dos oficiais acompanha o estado da escala. A prévia não muda nada. O mês que nunca foi aberto não tem o que calcular, e o encerrado (pelo caminho antigo, ou já remessado) não é recalculado.
+ * O mês dos oficiais acompanha o estado da escala. A prévia não muda nada. O mês que nunca foi aberto não tem o que calcular; o fechado ou encerrado pelo caminho antigo, e o já remessado, ficam como estão.
  * A publicação nunca é impedida: se as cotas não puderem ser refeitas (a escala perdeu o serviço de Saldo), valem as gravadas.
  */
 export async function aoMudarEstadoDosOficiais(tx: Consulta, escalaId: string, mes: string, para: 'previa' | 'publicada' | 'republicar' | 'remessada', usuarioId: string): Promise<void> {
@@ -69,6 +69,8 @@ export async function aoMudarEstadoDosOficiais(tx: Consulta, escalaId: string, m
   const { unidade_id: unidadeId } = (await tx.query<{ unidade_id: string }>('select unidade_id from oficiais_mes where id = $1', [linha.id])).rows[0]!;
   const rodada: Rodada = { unidadeId, escalaId, mes };
   const primeira = (await tx.query("select 1 from oficiais_saldo where mes_id = $1 and tipo = 'mes' limit 1", [linha.id])).rows.length === 0;
+  // fechado pelo botão antigo e não encerrado (cotas congeladas, nenhum saldo): continua como está (decisão de 8/12)
+  if (linha.fechada_em && primeira) return;
   if (!linha.fechada_em) {
     // a última refeita das cotas antes de congelar: a presença pode ter mudado desde a última leitura (sem mexer em nenhum lançamento)
     try {
