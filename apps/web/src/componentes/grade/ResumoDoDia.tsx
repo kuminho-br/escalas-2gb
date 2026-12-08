@@ -206,7 +206,7 @@ function Corpo({ data, grupos, filtro, filtradoPor }: { data: string; grupos: Gr
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-linha pt-3">
         <p className="text-corpo text-apagado">{plural(r.afastados, 'afastado no dia', 'afastados no dia')}</p>
         <Link to="/efetivo-por-dia" search={{ data }} className="text-corpo font-semibold text-vinho underline underline-offset-2">
-          Abrir o Efetivo por dia
+          Abrir o Efetivo do dia
         </Link>
       </div>
     </div>

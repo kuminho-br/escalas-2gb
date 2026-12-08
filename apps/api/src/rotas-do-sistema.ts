@@ -34,6 +34,7 @@ import { rotasPermutas } from './permutas/rotas.ts';
 import { rotasEscalaDoMes } from './escala/rotas.ts';
 import { rotasEnquete } from './enquete/rotas.ts';
 import { rotasGrade } from './grade/rotas.ts';
+import { rotasPainelDoMes } from './painel-do-mes/rotas.ts';
 import { rotasAvisos } from './avisos/rotas.ts';
 import { rotasLinksDaUnidade } from './links-da-unidade/rotas.ts';
 import { rotasMissoes } from './missoes/rotas.ts';
@@ -87,6 +88,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasPublicacoes({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasEfetivo(comAuth));
   app.route(prefixo, rotasGrade(comAuth));
+  app.route(prefixo, rotasPainelDoMes(comAuth));
   app.route(prefixo, rotasOficiais(comAuth));
   app.route(prefixo, rotasVoluntariado(comAuth));
   app.route(prefixo, rotasVisao({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));

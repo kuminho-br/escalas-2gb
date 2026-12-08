@@ -46,7 +46,7 @@ describe('o item Oficiais e a rota', () => {
     abrir('/grade');
     const nav = await screen.findByRole('navigation', { name: 'Navegação principal' });
     const nomes = within(nav).getAllByRole('link').map((l) => l.textContent);
-    expect(nomes.indexOf('Escala dos oficiais')).toBe(nomes.indexOf('Efetivo por dia') + 1);
+    expect(nomes.indexOf('Escala dos oficiais')).toBe(nomes.indexOf('Efetivo do dia') + 1);
     cleanup();
     simularApi(rotas(comPapel('escalante')));
     abrir('/grade');

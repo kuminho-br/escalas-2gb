@@ -75,7 +75,7 @@ describe('o módulo de cada endereço', () => {
 
   it('o trilho da Confecção tem os blocos de hoje e o do Pecúlio, as quatro telas (6.50, 6.116)', () => {
     const nomes = (m: string) => MODULOS.find((x) => x.id === m)!.itens.flat().map((i) => i.nome);
-    expect(nomes('escalas')).toEqual(['Grade geral', 'Escala do mês', 'Efetivo por dia', 'Escala dos oficiais', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
+    expect(nomes('escalas')).toEqual(['Grade geral', 'Escala do mês', 'Efetivo do dia', 'Escala dos oficiais', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados']);
     expect(nomes('peculio')).toEqual(['Pecúlio da unidade', 'Pecúlio Geral', 'Aniversários', 'Atualizações pedidas']);
   });
 });

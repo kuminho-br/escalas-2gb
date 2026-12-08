@@ -18,7 +18,7 @@ const BLOCOS: Record<Bloco, { nome: string; tem: string }> = {
   afastamentos: { nome: 'Afastamentos', tem: 'Tipo e período, sem motivo e sem boletim' },
   dados_da_escala: { nome: 'Dados da escala', tem: 'Motorista, CNH e voluntário PJES' },
   comportamento: { nome: 'Comportamento', tem: 'Comportamento e boletim; motivo e boletim dos afastamentos' },
-  escala_em_montagem: { nome: 'Escala em montagem', tem: 'Grade geral, escala do mês, efetivo por dia, cotas e voluntariado da unidade, só para leitura' },
+  escala_em_montagem: { nome: 'Escala em montagem', tem: 'Grade geral, escala do mês, efetivo do dia, painel do mês, cotas e voluntariado da unidade, só para leitura' },
 };
 type Camada = 'todos' | 'oficial';
 const CAMADAS: { camada: Camada; nome: string; quem: string }[] = [

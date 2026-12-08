@@ -43,7 +43,7 @@ describe('o menu largo (o estado de quem nunca escolheu)', () => {
   it('traz os itens da lista fixa, na ordem e nos grupos dela; sem Estrutura, Histórico nem Ajuda', async () => {
     await entrar();
     const grupos = within(menu()).getAllByRole('list').map((l) => within(l).getAllByRole('listitem').map((i) => i.textContent));
-    expect(grupos).toEqual([['Grade geral', 'Escala do mês', 'Efetivo por dia'], ['Voluntariado', 'Cotas'], ['Militares', 'Turnos', 'Escalas', 'Feriados'], ['Configurações da escala']]);
+    expect(grupos).toEqual([['Grade geral', 'Escala do mês', 'Efetivo do dia'], ['Painel do mês', 'Voluntariado', 'Cotas'], ['Militares', 'Turnos', 'Escalas', 'Feriados'], ['Configurações da escala']]);
     for (const fora of ['Estrutura', 'Histórico', 'Ajuda']) expect(within(menu()).queryByText(fora)).toBeNull();
   });
 
@@ -192,7 +192,7 @@ describe('o celular', () => {
     expect(menu().className).toContain('-translate-x-full');
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
     expect(menu().className).not.toContain('-translate-x-full');
-    expect(within(menu()).getAllByRole('link').map((l) => l.textContent)).toEqual(expect.arrayContaining(['Grade geral', 'Escala do mês', 'Efetivo por dia', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala']));
+    expect(within(menu()).getAllByRole('link').map((l) => l.textContent)).toEqual(expect.arrayContaining(['Grade geral', 'Escala do mês', 'Efetivo do dia', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala']));
     await userEvent.click(screen.getByRole('button', { name: 'Fechar menu' }));
     expect(menu().className).toContain('-translate-x-full');
   });

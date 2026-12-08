@@ -2,7 +2,7 @@ import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { mesPorExtenso, somarMeses, type Cota } from 'contratos';
+import { mesPorExtenso, somarMeses, type Cota, Mes } from 'contratos';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
@@ -27,6 +27,8 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
 
 export const Route = createFileRoute('/_app/cotas')({
+  // o "Cotas do mês" do Painel do mês abre no mês que se estava vendo (6.139)
+  validateSearch: (s: Record<string, unknown>): { mes?: string } => ({ mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined }),
   component: Cotas,
 });
 
@@ -37,7 +39,7 @@ function Cotas() {
   const travado = useTravadoPor(eu.unidade.id, 'cotas');
   const soConsulta = eu.soConsulta || travado !== null;
   const queryClient = useQueryClient();
-  const [mes, setMes] = useState(mesAtual());
+  const [mes, setMes] = useState(Route.useSearch().mes ?? mesAtual());
   const cotas = useQuery(consultaCotas(eu.unidade.id, mes));
   const [dialogo, setDialogo] = useState<{ cota?: Cota } | null>(null);
   const avisar = useAviso();

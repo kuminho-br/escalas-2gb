@@ -74,7 +74,7 @@ describe('o resumo do dia na Grade (6.110)', () => {
     expect(motoristas).toHaveLength(1);
     for (const t of ['CB CABO', 'CNH A, D', 'Pronto A', '08:00']) expect(motoristas[0]).toHaveTextContent(t);
     expect(d.getByText('1 afastado no dia')).toBeInTheDocument();
-    expect(d.getByRole('link', { name: 'Abrir o Efetivo por dia' })).toHaveAttribute('href', `/efetivo-por-dia?data=${dia(3)}`);
+    expect(d.getByRole('link', { name: 'Abrir o Efetivo do dia' })).toHaveAttribute('href', `/efetivo-por-dia?data=${dia(3)}`);
   });
 
   it('clicar de novo no dia fecha e desmarca', async () => {
@@ -160,9 +160,16 @@ describe('o resumo do dia na Grade (6.110)', () => {
 
   it('o link leva ao Efetivo por dia na data', async () => {
     const { router, r } = await abrirNoDia();
-    await userEvent.click(within(r).getByRole('link', { name: 'Abrir o Efetivo por dia' }));
+    await userEvent.click(within(r).getByRole('link', { name: 'Abrir o Efetivo do dia' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/efetivo-por-dia'));
     expect(router.state.location.search).toMatchObject({ data: dia(3) });
+  });
+
+  it('o endereço com o dia, sem militar, abre a Grade com o dia marcado (o "Ver na Grade" do Painel do mês, 6.139)', async () => {
+    api();
+    abrir('/grade?mes=2026-12&dia=2026-12-03');
+    await resumo();
+    expect(marcados()).toEqual(new Set([dia(3)]));
   });
 
   it('no celular, abre como folha de baixo, com "Fechar"', async () => {
