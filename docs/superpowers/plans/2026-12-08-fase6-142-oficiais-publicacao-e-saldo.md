@@ -40,7 +40,7 @@ O mês dos oficiais deixa os passos próprios ("Abrir", "Fechar" e "Encerrar") e
 - **Remessada:** o saldo do mês não muda mais. Correções, só por ajuste no painel de saldo, com a frase de hoje para o mês encerrado.
 - **"Fechar" e "Encerrar" saem** da tela e da API.
 
-**Decisões leves minhas (o usuário confirma):**
+**Decisões leves, confirmadas pelo usuário em 08/12:**
 - **O saldo é recalculado ao republicar,** e não a cada mudança. Enquanto a escala está em retificação, ela ainda não é a versão oficial, e o saldo é o da última publicação.
 - **"Remessada" fecha o saldo,** no lugar do antigo "Encerrar".
 - **Os meses já fechados ou encerrados pelo caminho antigo** continuam como estão. Ao chegar a um desses meses, a tela mostra o estado e o saldo gravado, sem recalcular.
