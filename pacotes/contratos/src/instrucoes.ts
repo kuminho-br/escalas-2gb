@@ -66,6 +66,8 @@ export type MinhasInstrucoes = {
   naoLidas: number;
   /** Hoje ele é o adjunto de dia escalado na unidade dele e há instrução vigente: o cartão leva a "Registrar a instrução de hoje" (`enviado`: o registro de hoje já foi enviado, e o cartão volta ao normal). */
   registrarHoje: { unidadeId: string; data: string; enviado: boolean } | null;
+  /** Hoje ele está de serviço na unidade da lotação (6.117): o menu das Instruções leva a "Registrar a instrução de hoje". */
+  deServicoHoje: { unidadeId: string } | null;
 };
 
 /** A função do adjunto de dia, por unidade; herdada da unidade de cima mais próxima que tenha escolhido. */

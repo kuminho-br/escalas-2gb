@@ -167,8 +167,9 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
         <p className="flex items-center gap-2 rounded-controle border border-dashed border-encaixe px-3 py-2 text-corpo text-apagado"><Camera aria-hidden className="size-4 shrink-0" />Fotos: em breve.</p>
         {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-apoio text-apagado">Você pode corrigir o registro até o fim do dia.</p>
-          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !horario || d.lista.length === 0 || dados.isPlaceholderData} onClick={() => void enviar()}>Enviar o registro</Button>
+          {/* fora da gestão, só no próprio dia (6.117): a API é quem diz */}
+          <p className="text-apoio text-apagado">{d.podeCorrigir ? 'Você pode corrigir o registro até o fim do dia.' : 'Fora da gestão, a instrução só é registrada no próprio dia.'}</p>
+          <Button type="button" className="max-sm:min-h-11 max-sm:w-full" disabled={salvando || !d.podeCorrigir || !horario || d.lista.length === 0 || dados.isPlaceholderData} onClick={() => void enviar()}>Enviar o registro</Button>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana } from 'contratos';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { somarDiasDe } from '@/lib/instrucoes';
@@ -20,7 +20,7 @@ const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
   lidaPorMim: false, avisos: [], ...extra,
 });
 const minhas = (extra: Partial<MinhasInstrucoes> = {}): MinhasInstrucoes => ({
-  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, ...extra,
+  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, deServicoHoje: null, ...extra,
 });
 const LAB = (rota: string) => rota.replace(/(^| )\/api\//, '$1/api/lab/');
 function api(rotas: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = COMUM) {
@@ -301,5 +301,84 @@ describe('o painel (6.88)', () => {
     api({}, COMUM);
     abrir('/instrucoes/painel');
     expect(await screen.findByText('O painel é de quem cuida da Instrução da unidade.')).toBeInTheDocument();
+  });
+});
+
+describe('a segunda volta (6.117)', () => {
+  const menu = () => screen.findByRole('navigation', { name: 'Navegação principal' });
+  const REGISTRAR = 'Registrar a instrução de hoje';
+
+  it('quem está de serviço hoje acha "Registrar a instrução de hoje" no menu, mesmo sem o assunto Instrução', async () => {
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-1sb' } }) } });
+    abrir('/instrucoes');
+    expect(await within(await menu()).findByRole('link', { name: REGISTRAR })).toHaveAttribute('href', '/instrucoes/registrar');
+  });
+
+  it('quem não está de serviço na unidade da lotação não vê o item (Review Focus 4)', async () => {
+    api();
+    abrir('/instrucoes');
+    await screen.findByText('Salvamento aquático');
+    expect(within(await menu()).queryByRole('link', { name: REGISTRAR })).toBeNull();
+  });
+
+  it('o substituto registra na unidade da lotação, em que está de serviço', async () => {
+    const f = api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } });
+    abrir('/instrucoes/registrar');
+    await waitFor(() => expect(chamadasA(f, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(f, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+  });
+
+  // quem não é gestor só registra onde está de serviço (a API recusa o resto): o nível de escalante na unidade de trabalho não muda isso
+  it('o escalante de serviço registra na unidade da lotação; o gestor da unidade de trabalho continua nela', async () => {
+    const rotas = { '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } };
+    const escalante = api(rotas, EU_EXEMPLO);
+    abrir('/instrucoes/registrar');
+    await waitFor(() => expect(chamadasA(escalante, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(escalante, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+    cleanup();
+    const gestor = api(rotas, GESTOR);
+    abrir('/instrucoes/registrar');
+    await waitFor(() => expect(chamadasA(gestor, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(gestor, 'GET /api/lab/unidades/u-lot/aplicacao')).toBe(0);
+  });
+
+  it('fora do próprio dia a tela diz o porquê e desliga o envio', async () => {
+    const aplicacao: AplicacaoDoDia = {
+      data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null,
+      lista: [{ militarId: 'm-alm', nome: 'SD ALMEIDA', servico: 'Pronto A', presente: true, motivo: null }],
+    };
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao } });
+    abrir('/instrucoes/registrar');
+    expect(await screen.findByText('Fora da gestão, a instrução só é registrada no próprio dia.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Horário da instrução'), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    expect(screen.getByRole('button', { name: 'Enviar o registro' })).toBeDisabled();
+  });
+
+  const painelCom = (n: number): PainelDaSemana => ({
+    semana: { de: somarDiasDe(HOJE, -3), ate: somarDiasDe(HOJE, 3) },
+    instrucoes: [{
+      id: 'i-1', titulo: 'Salvamento aquático', inicio: somarDiasDe(HOJE, -2), fim: somarDiasDe(HOJE, 2), leitura: { leram: 0, total: n }, dias: [],
+      pendentes: { naoLeram: Array.from({ length: n }, (_, i) => ({ militarId: `m-${i}`, nome: `SD PENDENTE ${i + 1}`, semAcesso: false })), ausentes: [] },
+    }],
+  });
+  const naoLeram = async (n: number) => {
+    api({ 'GET /api/unidades/u-1sb/instrucoes/painel': { status: 200, corpo: painelCom(n) } }, GESTOR);
+    abrir('/instrucoes/painel');
+    return within(await screen.findByRole('region', { name: /Ainda não leram/ }));
+  };
+
+  it('"Ainda não leram" mostra os 10 primeiros, e "Ver todos" abre a lista inteira', async () => {
+    const r = await naoLeram(13);
+    expect(r.getAllByRole('listitem')).toHaveLength(10);
+    await userEvent.click(r.getByRole('button', { name: 'Ver todos (13)' }));
+    expect(r.getAllByRole('listitem')).toHaveLength(13);
+    expect(r.queryByRole('button', { name: /Ver todos/ })).toBeNull();
+  });
+
+  it('com exatamente 10 não há "Ver todos" (Review Focus 5)', async () => {
+    const r = await naoLeram(10);
+    expect(r.getAllByRole('listitem')).toHaveLength(10);
+    expect(r.queryByRole('button', { name: /Ver todos/ })).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import { Recusa } from '../escala/alocacoes.ts';
 import { cadeiaDaUnidade, configDoAdjunto, vigentesNaUnidade } from './cronograma.ts';
 
 export const MSG_CORRIGIR_ATE_O_FIM_DO_DIA = 'O registro só pode ser corrigido até o fim do dia.';
+export const MSG_SO_NO_PROPRIO_DIA = 'Fora da gestão, a instrução só é registrada no próprio dia.';
 export const MSG_ADJUNTO_DE_SERVICO = 'O adjunto precisa estar de serviço neste dia.';
 export const MSG_FORA_DA_LISTA = 'Alguém da lista não estava de serviço nesse horário. Atualize a lista.';
 
@@ -54,17 +55,24 @@ export async function deServicoNoDia(c: Consulta, unidadeId: string, data: strin
   return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade).map(({ militarId, nome }) => ({ militarId, nome }));
 }
 
-/** O escalado na função do adjunto de dia (a escolhida na unidade, ou herdada) naquele dia; o primeiro, se houver mais de um. É o valor pré-marcado do campo. */
+/**
+ * O escalado na função do adjunto de dia (a escolhida na unidade, ou herdada) naquele dia: o titular da vaga ou, sem ele, quem cobre a função por acúmulo; em cada grupo, o primeiro por antiguidade.
+ * É o valor pré-marcado do campo.
+ */
 export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: string): Promise<PessoaDeServico | null> {
   const funcaoId = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
   if (!funcaoId) return null;
-  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
-    `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra
-       from alocacao a join servico s on s.id = a.servico_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where a.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}`,
+  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string; por_acumulo: number }>(
+    `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra, q.por_acumulo
+       from (select a.militar_id, 0 as por_acumulo from alocacao a where a.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}
+             union all
+             select a.militar_id, 1 from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.unidade_id = $1 and a.data = $2::date and x.funcao_id = $3 and ${SEM_AFASTADO}) q
+       join militar m on m.id = q.militar_id join posto_grad po on po.id = m.posto_grad_id`,
     [unidadeId, data, funcaoId],
   );
-  const primeiro = rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade)[0];
+  const primeiro = rows
+    .map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r }))
+    .sort((x, y) => x.ordem.por_acumulo - y.ordem.por_acumulo || porAntiguidade(x, y))[0];
   return primeiro ? { militarId: primeiro.militarId, nome: primeiro.nome } : null;
 }
 
@@ -112,18 +120,20 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
     });
   }
   return {
-    data: d.data, instrucoes, instrucaoId, podeCorrigir: !guardado || gestor || hojeRecife() <= d.data,
+    // fora da gestão, só no próprio dia (6.117), com registro ou sem ele
+    data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || hojeRecife() === d.data,
     adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
   };
 }
 
-/** Grava (ou substitui) o registro e a lista inteira, numa transação. Quem não é gestor só corrige até o fim do dia da aplicação (hora de Recife). Recusa com a frase: adjunto que não estava de serviço, participante fora da lista, correção atrasada. */
+/** Grava (ou substitui) o registro e a lista inteira, numa transação. Quem não é gestor só registra e corrige no próprio dia da aplicação (hora de Recife). Recusa com a frase: adjunto que não estava de serviço, participante fora da lista, outro dia, correção atrasada. */
 export async function gravarAplicacao(tx: Consulta, unidadeId: string, usuarioId: string, d: NovoRegistroDoAdjunto, gestor: boolean): Promise<void> {
   const instrucao = (await tx.query<{ unidade_id: string; inicio: string; fim: string }>("select unidade_id, to_char(inicio, 'YYYY-MM-DD') as inicio, to_char(fim, 'YYYY-MM-DD') as fim from instrucao where id = $1", [d.instrucaoId])).rows[0];
   if (!instrucao || !(await cadeiaDaUnidade(tx, unidadeId)).some((u) => u.id === instrucao.unidade_id)) throw new Recusa('Instrução não encontrada.');
   if (d.data < instrucao.inicio || d.data > instrucao.fim) throw new Recusa('Esta instrução não está vigente neste dia.');
   const existente = await registroGuardado(tx, unidadeId, d.instrucaoId, d.data);
   if (existente && !gestor && hojeRecife() > d.data) throw new Recusa(MSG_CORRIGIR_ATE_O_FIM_DO_DIA);
+  if (!gestor && hojeRecife() !== d.data) throw new Recusa(MSG_SO_NO_PROPRIO_DIA);
   if (d.adjuntoId && !(await deServicoNoDia(tx, unidadeId, d.data)).some((p) => p.militarId === d.adjuntoId)) throw new Recusa(MSG_ADJUNTO_DE_SERVICO);
   const naLista = new Set((await deServicoNoHorario(tx, unidadeId, d.data, d.horario)).map((p) => p.militarId));
   if (d.participacao.some((p) => !naLista.has(p.militarId))) throw new Recusa(MSG_FORA_DA_LISTA);
