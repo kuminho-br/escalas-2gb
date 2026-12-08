@@ -1,4 +1,6 @@
 // 6.139: o Painel do mês no modo Serviços, pelo mockup aprovado (docs/telas/refatoracao/painel-do-mes). Dados fictícios.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -143,6 +145,10 @@ describe('o gráfico do modo Serviços', () => {
     expect(eixo[6]).not.toHaveClass('fds');
     expect(eixo[7]).toHaveClass('fer');
     expect(eixo[7]).toHaveAttribute('title', 'Nossa Senhora da Conceição');
+    // o dia da semana tem a forma curta, para o gráfico estreito (com o detalhe aberto ou no tablet)
+    expect(eixo[4]!.querySelector('.longo')).toHaveTextContent('sáb');
+    expect(eixo[4]!.querySelector('.curto')).toHaveTextContent(/^s$/);
+    expect(readFileSync(join(__dirname, '..', 'estilo-painel-do-mes.css'), 'utf8')).toContain('@container (max-width: 899px)');
     const rodape = document.querySelector('.pm-pe')!;
     expect(rodape).toHaveTextContent('média do mês');
     expect(rodape).toHaveTextContent('sábado e domingo');

@@ -13,7 +13,9 @@
 
 /* o corpo: o gráfico e, ao lado, o detalhe do dia */
 .pm-corpo { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); align-items: start; }
-@media (min-width: 1024px) { .pm-corpo.com-dia { grid-template-columns: minmax(0,1fr) 340px; } }
+/* ao lado só quando há largura para os dois (a do conteúdo, e não a da janela, que tem o menu); senão, embaixo */
+.pm-largura { container-type: inline-size; min-width: 0; }
+@container (min-width: 940px) { .pm-corpo.com-dia { grid-template-columns: minmax(0,1fr) 340px; } }
 .pm-cartao { min-width: 0; overflow: hidden; background: var(--color-superficie); border: 1px solid var(--color-linha); border-radius: var(--radius-superficie); }
 
 /* os filtros, no alto do cartão: o modo e o estado numa linha; embaixo, a legenda que liga e desliga */
@@ -44,7 +46,7 @@
 .pm-aviso { font-size: var(--text-apoio); color: var(--color-apagado); }
 
 /* o gráfico: uma coluna por dia de serviço; o eixo à esquerda; a terceira coluna é a calha do rótulo da média */
-.pm-graf { --alt: 360px; position: relative; display: grid; grid-template-columns: 44px minmax(0,1fr) 72px; padding: 22px 8px 10px; }
+.pm-graf { --alt: 360px; container-type: inline-size; position: relative; display: grid; grid-template-columns: 44px minmax(0,1fr) 72px; padding: 22px 8px 10px; }
 .pm-eixo-y { position: relative; height: var(--alt); font: 500 var(--text-apoio)/1 var(--font-sans); color: var(--color-apagado); }
 .pm-eixo-y span { position: absolute; right: 8px; transform: translateY(50%); transition: bottom .45s var(--pm-curva); }
 .pm-plano { position: relative; height: var(--alt); border-bottom: 1px solid var(--color-linha); min-width: 0; }
@@ -82,6 +84,13 @@
 .pm-dia small { font: 500 var(--text-apoio)/14px var(--font-sans); color: var(--color-apagado); }
 .pm-dia.fds, .pm-dia.fds small { color: var(--color-vinho); }
 .pm-dia.fer::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--color-vinho); }
+.pm-dia .curto { display: none; }
+/* gráfico estreito (com o detalhe aberto ou no tablet): o dia da semana vira a letra e as colunas se juntam, para os rótulos não se atropelarem */
+@container (max-width: 899px) {
+  .pm-cols, .pm-eixo-x { gap: 3px; }
+  .pm-dia .longo { display: none; }
+  .pm-dia .curto { display: inline; }
+}
 /* a dica escura, no passar do mouse */
 .pm-dica { position: absolute; z-index: 3; min-width: 190px; padding: 10px 12px; border-radius: 8px; background: var(--color-tinta); color: white; font: 400 var(--text-apoio)/18px var(--font-sans); box-shadow: var(--shadow-por-cima); pointer-events: none; transform: translate(var(--lado, -50%), calc(-100% - 12px)); }
 .pm-dica b { display: block; font: 600 var(--text-corpo)/20px var(--font-cond); }

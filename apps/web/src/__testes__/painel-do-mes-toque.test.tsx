@@ -62,6 +62,18 @@ describe('no celular', () => {
   });
 });
 
+describe('no tablet (de 768 a 1023 px)', () => {
+  it('o gráfico de colunas não cabe: valem as barras deitadas e a folha', async () => {
+    // nem celular (max-width: 767px) nem largura para as colunas (min-width: 1024px)
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
+    await abrirPainel();
+    expect(document.querySelectorAll('button.pm-col')).toHaveLength(0);
+    expect(linhas()).toHaveLength(31);
+    await userEvent.click(linhas()[11]!);
+    expect(screen.getByRole('dialog', { name: 'Detalhe do dia' })).toHaveTextContent('144 h');
+  });
+});
+
 describe('o que responde ao toque', () => {
   it('passar o mouse num item da legenda esmaece os outros o mês inteiro', async () => {
     await abrirPainel();

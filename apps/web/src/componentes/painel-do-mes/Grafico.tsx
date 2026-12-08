@@ -140,7 +140,10 @@ export function Grafico({ modo, colunas, referencia, emCotas, dia, aoEscolher, a
           {colunas.map((c) => (
             <div key={c.data} className={cn('pm-dia', c.fimDeSemana && 'fds', c.feriado && 'fer')} title={c.feriado ?? undefined}>
               {c.dia}
-              <small>{SEMANA[c.semana]}</small>
+              <small>
+                <span className="longo">{SEMANA[c.semana]}</span>
+                <span className="curto">{SEMANA[c.semana]!.charAt(0)}</span>
+              </small>
             </div>
           ))}
         </div>

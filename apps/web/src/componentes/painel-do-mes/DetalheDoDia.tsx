@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, PieChart, X } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { comUnidade, cotasPorExtenso, diaDaSemana, emHoras, maiuscula, militaresPorExtenso, nomeDoMes, porCento, type Coluna, type Fatia, type Modo } from '@/lib/painel-do-mes';
 import { cn } from '@/lib/utils';
 
@@ -40,10 +40,15 @@ export function DetalheDoDia({ folha, modo, mes, coluna, referencia, emCotas, ab
   aoFechar: () => void;
 }) {
   const diferenca = coluna.valor - referencia;
+  // sem largura para os dois, o detalhe fica embaixo do gráfico: ao abrir, ele vem à vista
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!folha) caixa.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [folha]);
   const itens = coluna.fatias.filter((f) => f.ligada && f.valor > 0);
   const conta = `Conta o que a unidade lançou nas escalas dela${abaixo ? ' e nas das unidades subordinadas' : ''}`;
   return (
-    <div className="pm-painel" {...(folha ? {} : { role: 'region', 'aria-label': 'Detalhe do dia' })}>
+    <div ref={caixa} className="pm-painel" {...(folha ? {} : { role: 'region', 'aria-label': 'Detalhe do dia' })}>
       <div className="cab">
         <h2>
           {maiuscula(diaDaSemana(coluna))}, {coluna.dia} de {nomeDoMes(mes)}

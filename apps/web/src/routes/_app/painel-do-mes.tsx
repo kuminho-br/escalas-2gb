@@ -26,7 +26,7 @@ import {
   type ItemDoPainel, type PreferenciasDoPainel,
 } from '@/lib/painel-do-mes';
 import { guardarUnidadesDeBaixo, lerUnidadesDeBaixo } from '@/lib/unidades-de-baixo';
-import { useEhCelular } from '@/lib/useEhCelular';
+import { useEhTelaLarga } from '@/lib/useEhTelaLarga';
 
 export const Route = createFileRoute('/_app/painel-do-mes')({
   validateSearch: (s: Record<string, unknown>): { mes?: string } => ({ mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined }),
@@ -42,7 +42,8 @@ function TelaDoPainelDoMes() {
   const [lembradoAoAbrir] = useState(mesLembrado);
   const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
   const comum = ehMilitarComum(eu) && !eu.soConsulta;
-  const celular = useEhCelular();
+  // abaixo de 1024 px (celular e tablet, com o menu ao lado) as colunas não cabem: barras deitadas e o detalhe numa folha
+  const deitado = !useEhTelaLarga(1024);
 
   const [preferencias, setPreferencias] = useState(() => lerPreferencias(eu.usuario.id));
   const mudar = (muda: (p: PreferenciasDoPainel) => PreferenciasDoPainel) => {
@@ -130,7 +131,8 @@ function TelaDoPainelDoMes() {
       {p && (
         <div className="pm">
           <Frase frase={fraseDoMes({ p, modo, ligados, medida, colunas })} marcado={dia} aoEscolher={marcar} />
-          <div className={detalhe && !celular ? 'pm-corpo com-dia' : 'pm-corpo'}>
+          <div className="pm-largura">
+          <div className={detalhe && !deitado ? 'pm-corpo com-dia' : 'pm-corpo'}>
             <div className="pm-cartao">
               <Filtros
                 modo={modo}
@@ -148,8 +150,8 @@ function TelaDoPainelDoMes() {
                 aoAcender={setAceso}
               />
               {temOQueDesenhar ? (
-                // trocar de modo ou de mês desenha de novo: as barras crescem do chão. No celular, deitadas, uma linha por dia
-                celular ? <Lista key={`${mes}|${modo}`} {...desenho} /> : <Grafico key={`${mes}|${modo}`} {...desenho} />
+                // trocar de modo ou de mês desenha de novo: as barras crescem do chão
+                deitado ? <Lista key={`${mes}|${modo}`} {...desenho} /> : <Grafico key={`${mes}|${modo}`} {...desenho} />
               ) : (
                 <div className="pm-vazio">
                   <b>{nenhumLigado ? 'Ligue um item na legenda' : 'Nada lançado neste mês'}</b>
@@ -157,9 +159,10 @@ function TelaDoPainelDoMes() {
                 </div>
               )}
             </div>
-            {detalhe && !celular && <DetalheDoDia {...detalhe} />}
+            {detalhe && !deitado && <DetalheDoDia {...detalhe} />}
           </div>
-          {celular && (
+          </div>
+          {deitado && (
             // sem portal: a folha fica dentro de `.pm`, que a regra de menos movimento cobre
             <Dialog.Root open={!!detalhe} onOpenChange={(aberto) => !aberto && setDia(null)}>
               <Dialog.Overlay className="pm-veu" />
