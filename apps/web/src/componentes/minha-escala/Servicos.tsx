@@ -97,24 +97,35 @@ function Linha({ s, passado, comUnidade, permutas, unidadeDe, aoPermutar }: Comu
   const [aberto, setAberto] = useState(false);
   const permuta = permutas.get(s.alocacaoId) ?? null;
   const guarnicao = s.guarnicao ? ['Guarnição ' + s.guarnicao, s.funcao].filter(Boolean).join(' · ') : semGuarnicoes(s) ? null : 'Guarnição a definir';
+  // sem nada para abrir (o serviço sem escala e o dos oficiais já publicado), a linha não é botão nem tem seta
+  const temCorpo = !semGuarnicoes(s) || Boolean(s.guarnicao) || s.estado === 'previa' || s.emRetificacao;
+  const resumo = (
+    <>
+      <span className={cn('dia', ehFimDeSemana(s.data) && 'fds')}>
+        {dia(s)}
+        <small>{diaDaSemanaCurto(s.data)}</small>
+      </span>
+      <span className="que">
+        <span className="s">
+          {s.servico}
+          <span className="hora">{horarioDoServico(s)}</span>
+          <Etiquetas s={s} permuta={permuta} />
+        </span>
+        <span className="g">{[guarnicao, nomeDaEscala(s), comUnidade ? unidadeDe(s) : null].filter(Boolean).join(' · ')}</span>
+      </span>
+    </>
+  );
   return (
     <div className={cn('me-item', passado && 'passado')} style={cor(s)} data-aberto={aberto}>
-      <button type="button" className="linha" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
-        <span className={cn('dia', ehFimDeSemana(s.data) && 'fds')}>
-          {dia(s)}
-          <small>{diaDaSemanaCurto(s.data)}</small>
-        </span>
-        <span className="que">
-          <span className="s">
-            {s.servico}
-            <span className="hora">{horarioDoServico(s)}</span>
-            <Etiquetas s={s} permuta={permuta} />
-          </span>
-          <span className="g">{[guarnicao, nomeDaEscala(s), comUnidade ? unidadeDe(s) : null].filter(Boolean).join(' · ')}</span>
-        </span>
-        <ChevronRight className="seta" aria-hidden />
-      </button>
-      {aberto && (
+      {temCorpo ? (
+        <button type="button" className="linha" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
+          {resumo}
+          <ChevronRight className="seta" aria-hidden />
+        </button>
+      ) : (
+        <div className="linha">{resumo}</div>
+      )}
+      {temCorpo && aberto && (
         <div className="corpo">
           <Avisos s={s} curto />
           <Guarnicao s={s} />

@@ -168,6 +168,10 @@ describe('a aba Serviços', () => {
     await abrirTela();
     expect(linha(12).querySelector('.g')!.textContent).toBe('Sem escala');
     expect(linha(12).querySelector('.me-etq')).toBeNull();
+    // sem nada para abrir, a linha não é botão nem tem seta
+    expect(linha(12).tagName).toBe('DIV');
+    expect(linha(12).querySelector('.seta')).toBeNull();
+    expect(linha(12).querySelector('.dia')).not.toBeNull();
     await userEvent.click(linha(12));
     expect(linha(12).closest('.me-item')).not.toHaveTextContent(/guarnição|prévia|publicada/i);
     expect(permutarDe(12)).toBeNull();
