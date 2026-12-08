@@ -224,7 +224,7 @@
 /* a troca feita: a seta gira e uma luz verde varre o cartão; recusada, o cartão balança e apaga */
 .me-troca .seta svg { transition: transform .5s cubic-bezier(.2,1.2,.4,1); }
 .me-card.trocou .seta svg { transform: rotate(180deg); }
-.me-card.trocou::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-aprovado) 16%, transparent) 50%, transparent 70%); background-size: 300% 100%; background-repeat: no-repeat; background-position: 0 0; animation: me-varre .7s ease-out; pointer-events: none; }
+.me-card.trocou::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-aprovado) 16%, transparent) 50%, transparent 70%); background-size: 300% 100%; background-repeat: no-repeat; animation: me-varre .7s ease-out forwards; pointer-events: none; }
 .me-card.recusou { animation: me-balanca .5s ease-out; }
 .me-card.recusou::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--color-apagado) 8%, transparent); animation: me-aparece .3s; pointer-events: none; }
 /* retirar e cancelar: o cartão encolhe e apaga antes de mudar; as respostas não escolhidas saem para o lado */
@@ -244,7 +244,7 @@
 @keyframes me-sino { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 35% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
 @keyframes me-halo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-vinho) 45%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 @keyframes me-brilho { 0% { background: var(--color-aprovado-fundo); box-shadow: inset 0 0 0 1px var(--color-aprovado); } 100% { background: var(--color-passa); box-shadow: none; } }
-@keyframes me-varre { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes me-varre { from { background-position: 100% 0; } 80% { opacity: 1; } to { background-position: 0 0; opacity: 0; } }
 @keyframes me-balanca { 0%, 100% { transform: none; } 20% { transform: translateX(-5px) rotate(-.4deg); } 40% { transform: translateX(5px) rotate(.4deg); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
 @keyframes me-onda { from { transform: scale(1); opacity: .8; } to { transform: scale(1.9); opacity: 0; } }
 
@@ -264,7 +264,6 @@
   .me-troca .seta svg { transform: rotate(90deg); }
   .me-card.trocou .seta svg { transform: rotate(270deg); }
   .me-caminhos { grid-template-columns: minmax(0,1fr); }
-  .me-carimbo { top: auto; bottom: 10px; right: auto; left: 14px; position: static; justify-self: start; }
 }
 
 @keyframes me-aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
