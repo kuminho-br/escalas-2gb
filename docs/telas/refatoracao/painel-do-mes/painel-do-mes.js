@@ -9,7 +9,7 @@
   var E = {
     media: REC.media, detalhe: REC.detalhe, eixo: REC.eixo, cel: REC.cel,
     modo: 'servicos', // servicos | guarnicoes | cotas
-    unidade: 'cotas', // no modo Cotas: cotas | horas
+    unidade: 'horas', // no modo Cotas: horas | cotas (começa em horas, decisão de 07/12)
     mes: 11, // dezembro (0 a 11)
     deBaixo: false,
     // o Expediente e o Sobreaviso ("Não usa escala nem guarnição") vêm desligados por padrão
@@ -195,7 +195,7 @@
   }
   function filtros(c) {
     var modos = MODOS.map(function (m) { return '<button type="button" aria-pressed="' + (E.modo === m[0]) + '" data-modo="' + m[0] + '">' + m[1] + '</button>'; }).join('');
-    var unidade = E.modo === 'cotas' ? '<span class="pm-seg pm-unidade" role="group" aria-label="Medir em"><button type="button" aria-pressed="' + (E.unidade === 'cotas') + '" data-unidade="cotas">' + icone('visto') + 'Cotas</button><button type="button" aria-pressed="' + (E.unidade === 'horas') + '" data-unidade="horas">' + icone('visto') + 'Horas</button></span>' : '';
+    var unidade = E.modo === 'cotas' ? '<span class="pm-seg pm-unidade" role="group" aria-label="Medir em"><button type="button" aria-pressed="' + (E.unidade === 'horas') + '" data-unidade="horas">' + icone('visto') + 'Horas</button><button type="button" aria-pressed="' + (E.unidade === 'cotas') + '" data-unidade="cotas">' + icone('visto') + 'Cotas</button></span>' : '';
     var est = ESTADOS.map(function (e) { return '<button type="button" aria-pressed="' + E.estados[e[0]] + '" data-estado="' + e[0] + '">' + icone('visto') + e[1] + '</button>'; }).join('');
     var itens = c.itens.map(function (it, i) {
       var on = ligados()[it.id], fora = on && !itemEntra(it), sep = E.modo === 'servicos' && i === 5 ? '<span class="pm-sep" aria-hidden="true"></span>' : '';
@@ -356,7 +356,7 @@
   document.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-escolha]'))) { E[b.dataset.escolha] = b.dataset.valor; montar(); return; }
-    if (e.target.closest('[data-recomeca]')) { E.mes = 11; E.deBaixo = false; E.dia = null; E.modo = 'servicos'; E.unidade = 'cotas'; E.ligados = { servicos: { pronto: true, saldo: true, jes: true, pes: true, bioma: true, exp: false, sob: false }, guarnicoes: { abt: true, aph: true, aco: true, abs: true, gpes: true, gbioma: true, sem: true }, cotas: { cjes: true, cpes: true, cbioma: true } }; E.estados = { rascunho: true, previa: true, publicada: true, retificada: true }; montar(); return; }
+    if (e.target.closest('[data-recomeca]')) { E.mes = 11; E.deBaixo = false; E.dia = null; E.modo = 'servicos'; E.unidade = 'horas'; E.ligados = { servicos: { pronto: true, saldo: true, jes: true, pes: true, bioma: true, exp: false, sob: false }, guarnicoes: { abt: true, aph: true, aco: true, abs: true, gpes: true, gbioma: true, sem: true }, cotas: { cjes: true, cpes: true, cbioma: true } }; E.estados = { rascunho: true, previa: true, publicada: true, retificada: true }; montar(); return; }
     if (!e.target.closest('[data-tela]')) return;
     if ((b = e.target.closest('[data-mes]'))) { E.dir = +b.dataset.mes; E.mes = (E.mes + 12 + E.dir) % 12; E.dia = null; montar(); return; }
     if ((b = e.target.closest('[data-modo]'))) { if (E.modo !== b.dataset.modo) { E.modo = b.dataset.modo; montar(); } return; }
