@@ -77,10 +77,12 @@ describe('resumir', () => {
 });
 
 describe('mensagemDoCodigo', () => {
-  it('tem o assunto e o texto fixos, sem link nem imagem', () => {
+  it('tem o assunto e o texto fixos, sem link nem imagem; o e-mail diz "24 horas" (6.131)', () => {
     const m = mensagemDoCodigo('048213');
     expect(m.assunto).toBe('Seu código de acesso ao Sistema de Gestão - 2º GB');
-    expect(m.texto).toBe('Seu código é 048213. Ele vale por 15 minutos e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.');
+    expect(m.texto).toBe('Seu código é 048213. Ele vale por 24 horas e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.');
+    expect(m.html).toContain('vale por 24 horas');
+    expect(m.html).not.toContain('15 minutos');
     expect(m.html).toContain('048213');
     for (const parte of [m.texto, m.html]) expect(parte).not.toMatch(/https?:|<a |<img/i);
   });

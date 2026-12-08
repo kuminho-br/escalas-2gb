@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto';
-import { ASSUNTOS, NovaSenha, NovoAcesso, NovoTelefone, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, NovaSenha, NovoAcesso, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
 import { alcancesDe, papeisVigentes, type Papel } from '../acesso.ts';
@@ -203,27 +203,7 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
   // os links úteis da própria conta (6.102.3): listar, criar, tirar e a imagem do ícone
   r.route('/links', rotasLinksUteis(banco, auth));
 
-  // só o telefone se altera por aqui; quem ainda tem a senha provisória não chega (o /api/eu manda para a troca)
-  r.patch('/telefone', async (c) => {
-    const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
-    if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
-    // com a senha provisória pendente, a resposta é a mesma das outras rotas: crie a senha (e não "não autenticado"); vem antes do 400 do contrato
-    const u = (await banco.query<{ ativo: boolean; provisoria: boolean; vencida: boolean }>(
-      'select ativo, senha_provisoria_ate is not null as provisoria, coalesce(senha_provisoria_ate < now(), false) as vencida from usuario where id = $1',
-      [sessao.user.id],
-    )).rows[0];
-    if (u?.ativo && u.provisoria) return c.json({ erro: u.vencida ? MSG_SENHA_VENCIDA : MSG_CRIE_A_SENHA }, 403);
-    const corpo = await lerCorpo(c, NovoTelefone);
-    if (!corpo.ok) return corpo.resposta;
-    const ficha = await comUsuario(banco, sessao.user.id, async (tx) => {
-      const { rows } = await tx.query(
-        'update militar set telefone = $2 where id = (select militar_id from usuario where id = $1 and ativo and senha_provisoria_ate is null) returning id',
-        [sessao.user.id, corpo.dados.telefone],
-      );
-      return rows.length ? minhaFicha(tx, sessao.user.id, hojeRecife()) : null;
-    });
-    return ficha ? c.json(ficha) : c.json({ erro: 'Não autenticado' }, 401);
-  });
+  // o telefone não se altera mais por aqui (6.131, decisão de 6/12): a Minha ficha pede a mudança como os outros campos (POST /api/eu/ficha/pedido, 6.116), e quem cuida do Pecúlio aprova
 
   // a troca da senha provisória pela definitiva. Fica fora do `exigirSessao` (que barra quem ainda não trocou), então confere a sessão aqui
   r.post('/senha', async (c) => {
@@ -245,6 +225,8 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       await tx.query('update usuario set senha_provisoria_ate = null, atualizado_em = now() where id = $1', [sessao.user.id]);
       // quem entrou com a senha provisória e guardou a sessão não fica com o acesso de quem criou a senha: só esta sessão continua
       await tx.query('delete from sessao where usuario_id = $1 and token <> $2', [sessao.user.id, sessao.session.token]);
+      // quem criou a senha não fica com um código por e-mail esquecido, ainda valendo (ele vive 24 horas desde a 6.131): a mesma regra da troca pelo better-auth
+      await tx.query('delete from codigo_de_acesso where militar_id = (select militar_id from usuario where id = $1)', [sessao.user.id]);
       return 'ok' as const;
     });
     if (resultado === 'sem-sessao') return c.json({ erro: 'Não autenticado' }, 401);

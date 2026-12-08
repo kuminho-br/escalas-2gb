@@ -71,7 +71,7 @@ describe('GET /api/eu: unidades de trabalho e lotação', () => {
   });
 });
 
-describe('a própria ficha: GET /api/eu/ficha e PATCH /api/eu/telefone', () => {
+describe('a própria ficha: GET /api/eu/ficha (o PATCH /api/eu/telefone saiu na 6.131)', () => {
   const ficha = async (quem: Quem) => (await api.pedir(quem, 'GET', '/api/eu/ficha')).json();
   const telefoneDe = async (matricula: string) => (await api.banco.query<{ t: string | null }>('select telefone as t from militar where matricula = $1', [matricula])).rows[0]!.t;
 
@@ -113,40 +113,19 @@ describe('a própria ficha: GET /api/eu/ficha e PATCH /api/eu/telefone', () => {
     expect(emHoje.situacao).toHaveProperty('quadro');
   });
 
-  it('altera o próprio telefone e fica na auditoria', async () => {
+  it('PATCH /api/eu/telefone dá 404 (6.131, decisão de 6/12): o telefone só muda pelo pedido da Minha ficha, que continua funcionando', async () => {
     const r = await api.pedir('semPapel', 'PATCH', '/api/eu/telefone', { telefone: '(81) 99999-0000' });
-    expect(r.status).toBe(200);
-    expect((await r.json()).telefone).toBe('(81) 99999-0000');
-    expect(await telefoneDe('100903-3')).toBe('(81) 99999-0000');
-    const { rows } = await api.banco.query<{ n: number }>(
-      "select count(*)::int as n from auditoria where tabela = 'militar' and usuario_id = $1",
-      [api.usuarios.semPapel],
-    );
-    expect(rows[0]!.n).toBeGreaterThan(0);
-    // null limpa
-    expect((await api.pedir('semPapel', 'PATCH', '/api/eu/telefone', { telefone: null })).status).toBe(200);
+    expect(r.status).toBe(404);
     expect(await telefoneDe('100903-3')).toBeNull();
-  });
-
-  it('telefone inválido é 400 no campo e não grava', async () => {
-    for (const telefone of ['', '   ', '1'.repeat(21)]) {
-      const r = await api.pedir('semPapel', 'PATCH', '/api/eu/telefone', { telefone });
-      expect(r.status).toBe(400);
-      expect(Object.keys((await r.json()).campos)).toEqual(['telefone']);
-    }
-    expect(await telefoneDe('100903-3')).toBeNull();
-  });
-
-  it('o corpo com outro campo além do telefone é 400', async () => {
-    const r = await api.pedir('semPapel', 'PATCH', '/api/eu/telefone', { telefone: '123', nomeGuerra: 'OUTRO' });
-    expect(r.status).toBe(400);
-    expect((await api.banco.query<{ n: string }>("select nome_guerra as n from militar where matricula = '100903-3'")).rows[0]!.n).toBe('COMUM');
+    // o caminho que ficou: o pedido de atualização (6.116), que quem cuida do Pecúlio aprova
+    const pedido = await api.pedir('semPapel', 'POST', '/api/eu/ficha/pedido', { campos: [{ secao: 'contato', campo: 'telefone', valor: '(81) 99999-0000' }] });
+    expect(pedido.status).toBeLessThan(300);
+    // o pedido não grava na ficha: espera a decisão
     expect(await telefoneDe('100903-3')).toBeNull();
   });
 
   it('sem sessão é 401', async () => {
     expect((await api.app.request('http://localhost:8787/api/eu/ficha')).status).toBe(401);
-    expect((await api.app.request('http://localhost:8787/api/eu/telefone', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8787' }, body: '{"telefone":"1"}' })).status).toBe(401);
   });
 });
 

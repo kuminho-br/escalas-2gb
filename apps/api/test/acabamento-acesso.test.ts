@@ -62,11 +62,11 @@ describe('contas e níveis de acesso: o que o servidor recusa ou aceita (6.16, T
     expect((await api.banco.query('select 1 from papel_usuario pu join usuario u on u.id = pu.usuario_id where u.militar_id = $1', [m.id])).rows).toHaveLength(0);
   });
 
-  it('item 5: com a senha provisória pendente, PATCH /api/eu/telefone é 403 "Crie a sua senha antes de continuar.", e não 401', async () => {
+  it('item 5: com a senha provisória pendente, o pedido do telefone pela Minha ficha é 403 "Crie a sua senha antes de continuar.", e não 401 (a rota PATCH /api/eu/telefone saiu na 6.131)', async () => {
     const m = await novoMilitar();
     const { senha } = await (await api.pedir('escalante', 'POST', `/api/militares/${m.id}/senha-provisoria`)).json();
     const cookie = cookieDe(await entrar(m.email, senha));
-    const r = await como(cookie, 'PATCH', '/api/eu/telefone', { telefone: '(81) 90000-0001' });
+    const r = await como(cookie, 'POST', '/api/eu/ficha/pedido', { campos: [{ secao: 'contato', campo: 'telefone', valor: '(81) 90000-0001' }] });
     expect(r.status).toBe(403);
     expect((await r.json()).erro).toBe('Crie a sua senha antes de continuar.');
     expect((await api.banco.query<{ telefone: string | null }>('select telefone from militar where id = $1', [m.id])).rows[0]!.telefone).toBeNull();
