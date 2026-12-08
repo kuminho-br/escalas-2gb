@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { LIMITE_DE_PROXIMOS, type MeuServico } from 'contratos';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { DetalheDoServico } from '@/componentes/inicio/DetalheDoServico';
+import { sentir } from '@/lib/sensacao';
 import { diaDaSemanaCurto, diaDoMes, emServicoAgora, horarioCurto, rotuloDoCartao } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
 
@@ -46,6 +47,7 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
     const depois = visiveis.findIndex((x) => x.alocacaoId === s.alocacaoId);
     setTroca((t) => ({ dir: antes >= 0 && depois < antes ? -1 : 1, n: t.n + 1 }));
     setAbertoId(s.alocacaoId);
+    sentir('abrir');
   };
 
   // o bico desliza até o meio da placa aberta (e acompanha a rolagem do trilho)

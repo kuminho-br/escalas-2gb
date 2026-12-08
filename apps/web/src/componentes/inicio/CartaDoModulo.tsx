@@ -70,7 +70,7 @@ export function CartaDoModulo({ chave, nome, situacao, Icone, foto, corte, arte,
     </>
   );
   if (!para && !aoClicar) return <div title={dica} className="relative block size-full min-w-0 rounded-controle border border-dashed border-encaixe text-apagado">{corpo}</div>;
-  const classe = 'carta-com-contorno group relative block size-full min-w-0 text-left text-white focus-visible:outline-hidden motion-safe:hover:-translate-y-0.5';
+  const classe = 'carta-com-contorno com-peso com-peso-leve group relative block size-full min-w-0 text-left text-white focus-visible:outline-hidden motion-safe:hover:-translate-y-0.5';
   if (!para) return <button type="button" title={dica} onClick={aoClicar} className={cn(classe, 'cursor-pointer')}>{corpo}</button>;
   // só o clique simples (e o Enter): com Ctrl, ⌘, Shift, Alt ou o botão do meio, o navegador age como sempre. A navegação não espera a animação
   const aoEntrar = (e: MouseEvent<HTMLAnchorElement>) => {
