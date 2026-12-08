@@ -42,17 +42,20 @@ function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
 const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 
 type LinhaDoServico = {
-  id: string; data: string; inicio: string; fim: string; servico: string; cor: string; turno: MeuServico['turno']; escala: string; sigla: string; unidade_id: string; escala_id: string; turno_id: string;
+  id: string; data: string; inicio: string; fim: string; servico: string; cor: string; turno: MeuServico['turno']; escala: string | null; sigla: string; unidade_id: string; escala_id: string | null; turno_id: string;
   guarnicao_id: string | null; guarnicao: string | null; funcao: string | null; estado: MeuServico['estado']; em_retificacao: boolean; oficiais: boolean;
 };
 
-/** As colunas dos serviços do militar e o que se junta a elas (as mesmas para a escala do mês e para os próximos serviços); quem chama põe o `where` e a ordem. */
+/** As colunas dos serviços do militar e o que se junta a elas (as mesmas para a escala do mês e para os próximos serviços); quem chama põe o `where`, com `VISIVEL`, e a ordem. */
 const SERVICOS_DO_MILITAR = `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor, t.letra as turno, e.nome as escala, u.sigla, u.id as unidade_id,
-              a.escala_id, a.turno_id, a.guarnicao_id, g.nome as guarnicao, f.nome as funcao, k.estado, k.em_retificacao, (e.distribuicao = 'rodada_de_cotas') as oficiais
-         from alocacao a join escala e on e.id = a.escala_id
-         join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
+              a.escala_id, a.turno_id, a.guarnicao_id, g.nome as guarnicao, f.nome as funcao, k.estado, coalesce(k.em_retificacao, false) as em_retificacao, coalesce(e.distribuicao = 'rodada_de_cotas', false) as oficiais
+         from alocacao a left join escala e on e.id = a.escala_id
+         left join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
          join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join unidade u on u.id = a.unidade_id
          left join guarnicao g on g.id = a.guarnicao_id left join funcao f on f.id = a.funcao_id`;
+
+// o que o militar vê: o serviço de uma escala que já saiu do rascunho (a linha do estado só existe fora dele) e o lançado sem escala, menos o Expediente (6.119)
+const VISIVEL = "((a.escala_id is not null and k.escala_id is not null) or (a.escala_id is null and not (s.fixo and lower(btrim(s.nome)) = 'expediente')))";
 
 const minutosDe = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
@@ -145,7 +148,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     return c.json(await lerRegistro(dep.banco, { escalaId: id, mes, tipo: 'escala_no_passado', unidadeId }));
   });
 
-  /** Os serviços do militar da conta nas escalas do mês que não são rascunho, em ordem de dia e hora, com quem compõe a guarnição de cada um. */
+  /** Os serviços do militar da conta no mês (os das escalas que não são rascunho e os lançados sem escala), em ordem de dia e hora, com quem compõe a guarnição de cada um. */
   r.get('/eu/escala/:mes', async (c) => {
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
@@ -153,7 +156,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
     const { rows } = await dep.banco.query<LinhaDoServico>(
       `${SERVICOS_DO_MILITAR}
-        where a.militar_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month')
+        where a.militar_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month') and ${VISIVEL}
         order by a.data, t.inicio, s.nome`,
       [militarId, mesParaData(mes)],
     );
@@ -169,7 +172,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     // o que já acabou só pode estar entre ontem (o turno que vira o dia) e hoje: o limite do SQL sobra para os dois dias, e o corte final é feito aqui
     const { rows } = await dep.banco.query<LinhaDoServico>(
       `${SERVICOS_DO_MILITAR}
-        where a.militar_id = $1 and a.data >= $2::date
+        where a.militar_id = $1 and a.data >= $2::date and ${VISIVEL}
         order by a.data, t.inicio, s.nome
         limit 40`,
       [militarId, somarDias(agora.dia, -1)],

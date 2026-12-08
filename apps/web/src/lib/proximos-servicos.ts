@@ -63,7 +63,7 @@ export function linhaDoDia(s: Pick<MeuServico, 'data' | 'turno'>): string {
 }
 
 /** O nome do estado da escala, como a Minha escala o diz. */
-export const nomeDoEstado = (estado: MeuServico['estado']): string => NOMES_DO_ESTADO[estado];
+export const nomeDoEstado = (estado: NonNullable<MeuServico['estado']>): string => NOMES_DO_ESTADO[estado];
 
 /** Quanto do turno já passou, de 0 a 100 (para a linha do turno do serviço em andamento). */
 export function progressoDoTurno(s: Pick<MeuServico, 'data' | 'inicio' | 'fim'>, agora: Date): number {

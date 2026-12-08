@@ -110,3 +110,39 @@ describe('os próximos serviços (6.55)', () => {
     expect((await api.app.request('http://localhost:8787/api/eu/proximos-servicos', { headers: { Origin: 'http://localhost:8787' } })).status).toBe(401);
   });
 });
+
+describe('o serviço lançado sem escala (6.119)', () => {
+  let sobre: Pessoa;
+  beforeAll(async () => {
+    const sobreaviso = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'ordinario', cor: '#555555', sem_escala: true });
+    const expediente = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' });
+    const deNoite = await inserir(api.banco, 'turno', { servico_id: sobreaviso, letra: 'A', inicio: '20:00', fim: '08:00' });
+    const deDia = await inserir(api.banco, 'turno', { servico_id: expediente, letra: 'A', inicio: '08:00', fim: '16:00' });
+    sobre = await entrarComo(api, { matricula: '100983-3', nome: 'SOBRE' });
+    const semEscala = (servicoId: string, turnoId: string, data: string) =>
+      inserir(api.banco, 'alocacao', { militar_id: sobre.militarId, escala_id: null, unidade_id: api.ids.secao, servico_id: servicoId, turno_id: turnoId, data, origem: 'manual' });
+    await semEscala(sobreaviso, deNoite, '2027-01-10');
+    await semEscala(expediente, deDia, '2027-01-10');
+    await semEscala(expediente, deDia, '2027-01-11');
+    await lancar(rascunho, '2027-01', 'J', '2027-01-10', sobre, 'JES');
+  });
+  const doMes = async (): Promise<MinhaEscala['servicos']> => ((await (await sobre.pedir('GET', '/api/eu/escala/2027-01')).json()) as MinhaEscala).servicos;
+
+  it('a Minha escala o traz, sem escala, sem estado e sem guarnição', async () => {
+    const servicos = await doMes();
+    expect(servicos.filter((s) => s.data === '2027-01-10')).toHaveLength(1);
+    expect(servicos[0]).toMatchObject({ servico: 'Sobreaviso', data: '2027-01-10', escala: null, estado: null, emRetificacao: false, dosOficiais: false, guarnicao: null, funcao: null, composicao: [], unidadeSigla: '1ª SB' });
+  });
+
+  it('o Expediente não entra, e a escala em rascunho continua fora', async () => {
+    const servicos = await doMes();
+    expect(servicos.map((s) => s.servico)).toEqual(['Sobreaviso']);
+  });
+
+  it('o que vira o dia aparece nos próximos serviços até acabar', async () => {
+    relogio = em('2027-01-11', '07:30');
+    expect((await proximos(sobre)).servicos.map((s) => [s.data, s.servico, s.escala])).toEqual([['2027-01-10', 'Sobreaviso', null]]);
+    relogio = em('2027-01-11', '08:00');
+    expect((await proximos(sobre)).servicos).toEqual([]);
+  });
+});
