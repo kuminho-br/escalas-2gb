@@ -1,10 +1,11 @@
 // As peças comuns às permutas e ao mural (6.140.1 e 6.140.2): o serviço em palavras, a ponta da troca, a seção e as opções de serviço das janelas.
 import type { ServicoDoMilitar } from 'contratos';
-import { ArrowLeftRight, CircleAlert } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { ArrowLeftRight, Check, CircleAlert } from 'lucide-react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { diaCurto, OBSERVACAO_PARA_O_MILITAR } from '@/componentes/permutas/situacao';
 import { diaDaSemanaCurto, horarioCurto } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
+import { confete, coresDaFesta } from './efeitos';
 
 export type DoServico = { data: string; servico: string; inicio: string; fim: string; cor: string; vaga: string | null };
 
@@ -46,6 +47,20 @@ export function Secao({ titulo, n, pende, nada, children }: { titulo: string; n:
       </h3>
       {children.length > 0 ? children : <p className="nada">{nada}</p>}
     </section>
+  );
+}
+
+/** O selo verde da confirmação: cresce, solta uma onda e as partículas. */
+export function Selo() {
+  const selo = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const t = setTimeout(() => confete(selo.current, coresDaFesta('var(--color-aprovado)')), 120);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <span ref={selo} className="selo" aria-hidden>
+      <Check />
+    </span>
   );
 }
 
