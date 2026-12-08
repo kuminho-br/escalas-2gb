@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, ListaDeTroca, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
+import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, ListaDeTroca, MinhaPermuta, Mural, NovaPermuta, OpcoesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
 import { baixarPorGet, pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
@@ -42,6 +42,13 @@ export const pedirPermuta = (queryClient: QueryClient, d: PedidoDePermuta) => gr
 export const cancelarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/cancelar`, {}));
 export const aceitarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/aceitar`, {}));
 export const recusarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/recusar`, {}));
+
+/** O mural de ofertas (6.140.2): o que o militar pode atender, o que ele publicou e as respostas que deu. */
+export const consultaMural = queryOptions({ queryKey: ['permutas', 'mural'], queryFn: () => pedir<Mural>('GET', '/api/minhas-permutas/mural'), retry: false });
+export const publicarOferta = (queryClient: QueryClient, d: { alocacaoId: string; motivo: string }) => gravando(queryClient, pedir<{ id: string }>('POST', '/api/minhas-permutas/mural', d));
+export const responderOferta = (queryClient: QueryClient, ofertaId: string, alocacaoId: string) => gravando(queryClient, pedir<{ id: string }>('POST', `/api/minhas-permutas/mural/${ofertaId}/responder`, { alocacaoId }));
+export const escolherResposta = (queryClient: QueryClient, ofertaId: string, respostaId: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/mural/${ofertaId}/escolher`, { respostaId }));
+export const retirarOferta = (queryClient: QueryClient, ofertaId: string) => gravando(queryClient, pedir<{ ok: true }>('POST', `/api/minhas-permutas/mural/${ofertaId}/retirar`, {}));
 
 /** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês, com o motivo de quem não pode. Sempre busca de novo. */
 export const consultaOpcoesDaPermuta = (alocacaoId: string) =>

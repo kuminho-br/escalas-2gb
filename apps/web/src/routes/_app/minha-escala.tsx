@@ -4,7 +4,7 @@ import { Mes, type MeuServico } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
-import { consultaMinhasPermutas } from '@/api/permutas';
+import { consultaMinhasPermutas, consultaMural } from '@/api/permutas';
 import { consultaMinhaEscala } from '@/api/visualizacao';
 import { Abas, type Aba, Faixa, MesDaTela } from '@/componentes/minha-escala/Alto';
 import { JanelaPermuta } from '@/componentes/minha-escala/JanelaPermuta';
@@ -45,6 +45,12 @@ function MinhaEscala() {
   const todas = permutas.data ?? [];
   const esperando = todas.filter((p) => p.esperaVoce);
   const permutasDoMes = todas.filter((p) => p.itens.some((i) => i.data.startsWith(mes)));
+  const doMural = useQuery(consultaMural);
+  const mural = doMural.data;
+  const ofertas = mural?.ofertas ?? [];
+  // sem nada a resolver, a aba conta o que é do militar no mês: permutas, ofertas dele e respostas que ainda não viraram permuta
+  const doMilitarNoMes = permutasDoMes.length + [...(mural?.minhas ?? []).filter((o) => o.situacao !== 'fechada'), ...(mural?.respostas ?? []).filter((r) => r.situacao !== 'escolhida')].filter((x) => x.servico.data.startsWith(mes)).length;
+  const pendentes = esperando.length + ofertas.length;
   const irPara = (para: Aba) => void navigate({ search: (antes) => ({ ...antes, aba: para === 'permutas' ? 'permutas' : undefined }) });
 
   return (
@@ -54,25 +60,25 @@ function MinhaEscala() {
           <Espera />
         ) : (
           <>
-            {aba === 'servicos' && esperando.length > 0 && <Faixa esperando={esperando.length} aoVer={() => irPara('permutas')} />}
+            {aba === 'servicos' && pendentes > 0 && <Faixa aceites={esperando.length} ofertas={ofertas.length} aoVer={() => irPara('permutas')} />}
             <Abas
               atual={aba}
               aoMudar={irPara}
               abas={[
                 { aba: 'servicos', nome: 'Serviços', n: dados.data ? servicos.filter((s) => s.data >= hoje()).length : null, pende: false },
-                { aba: 'permutas', nome: 'Permutas', n: permutas.data ? esperando.length || permutasDoMes.length : null, pende: esperando.length > 0 },
+                { aba: 'permutas', nome: 'Permutas', n: permutas.data ? pendentes || doMilitarNoMes : null, pende: pendentes > 0 },
               ]}
             />
             <div className="me-painel" role="tabpanel" id="me-painel" aria-labelledby={`me-aba-${aba}`} key={`${aba}-${mes}`}>
               {aba === 'servicos' ? (
                 <>
                   {dados.error && <p role="alert" className="text-alerta">{mensagemDe(dados.error)}</p>}
-                  {dados.data && <Servicos mes={mes} servicos={servicos} permutas={permutasPorAlocacao(todas)} unidadeDe={unidadeDe} aoPermutar={setPedindo} />}
+                  {dados.data && <Servicos mes={mes} servicos={servicos} permutas={permutasPorAlocacao(todas, mural?.minhas)} unidadeDe={unidadeDe} aoPermutar={setPedindo} />}
                 </>
               ) : (
                 <>
-                  {permutas.isPending && <Espera />}
-                  {permutas.data && <Permutas mes={mes} permutas={permutas.data} />}
+                  {(permutas.isPending || doMural.isPending) && <Espera />}
+                  {permutas.data && !doMural.isPending && <Permutas mes={mes} permutas={permutas.data} mural={mural} />}
                 </>
               )}
               {permutas.error && <p className="me-nota">Não deu para carregar as suas permutas agora.</p>}

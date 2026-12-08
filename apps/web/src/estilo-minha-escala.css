@@ -113,6 +113,7 @@
 .me-sit.ok { background: var(--color-passa); color: var(--color-tinta); }
 .me-sit.nao { background: var(--color-alerta-fundo); color: var(--color-alerta); }
 .me-sit.fim { background: var(--color-passa); color: var(--color-apagado); }
+.me-sit.aberta { background: var(--color-aprovado-fundo); color: var(--color-aprovado); }
 .me-troca { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 10px; align-items: stretch; }
 .me-ponta { position: relative; display: grid; gap: 2px; align-content: start; overflow: hidden; padding: 8px 10px 8px 14px; border: 1px solid var(--color-linha); border-radius: var(--radius-controle); background: var(--color-passa); }
 .me-ponta::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
@@ -131,6 +132,18 @@
 .me-confirma { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-pendencia); border-radius: var(--radius-controle); background: var(--color-pendencia-fundo); color: var(--color-tinta); animation: me-aparece .3s cubic-bezier(.2,.8,.2,1); }
 .me-confirma b { font: 600 var(--text-nome)/22px var(--font-cond); }
 .me-confirma p { font-size: var(--text-corpo); line-height: 22px; }
+
+/* o mural: a oferta de outro militar e as respostas à minha */
+.me-oferta { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 14px; align-items: center; }
+.me-oferta .quem { display: grid; gap: 2px; min-width: 0; }
+.me-oferta .quem b { font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-oferta .quem span { max-width: 32ch; font-size: var(--text-apoio); color: var(--color-apagado); overflow-wrap: anywhere; }
+.me-respostas { display: grid; gap: 6px; }
+.me-resp { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; overflow: hidden; padding: 8px 10px 8px 14px; border: 1px solid var(--color-linha); border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out both; }
+.me-resp::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
+.me-resp b { font: 600 var(--text-corpo)/20px var(--font-cond); }
+.me-resp span { font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-resp.marcada { border-color: var(--color-tinta); background: var(--color-passa); box-shadow: 0 0 0 1px var(--color-tinta); }
 
 /* a janela "Permuta": o serviço que se deixa, os caminhos, os passos e as opções */
 .me-deixa { position: relative; display: flex; align-items: center; gap: 10px; overflow: hidden; padding: 8px 10px 8px 14px; border-radius: var(--radius-controle); background: var(--color-passa); font-size: var(--text-corpo); }
@@ -188,7 +201,7 @@
   .me-item .linha { grid-template-columns: 48px minmax(0,1fr) auto; padding: 10px 12px 10px 14px; }
   .me-item .corpo { padding: 0 12px 14px 14px; }
   .me-item .que .s { font-size: var(--text-corpo); }
-  .me-troca { grid-template-columns: minmax(0,1fr); }
+  .me-troca, .me-oferta { grid-template-columns: minmax(0,1fr); }
   .me-troca .seta svg { transform: rotate(90deg); }
   .me-caminhos { grid-template-columns: minmax(0,1fr); }
   .me-carimbo { top: auto; bottom: 10px; right: auto; left: 14px; position: static; justify-self: start; }
