@@ -44,7 +44,7 @@ O texto do "?" de cada tela que uma unidade escreveu no lugar do texto inicial d
 ## Enquete
 
 ### enquete
-Uma votação numa unidade, com abertura e encerramento (`fecha_em` depois de `abre_em`). `de_teste` marca a de teste. Votam os do QBMG lotados na unidade e abaixo; a `0082_enquete_oficiais_votam` acrescentou a opção de os oficiais votarem. Migração `0078_enquete`.
+Uma votação numa unidade, com abertura e encerramento (`fecha_em` depois de `abre_em`). `de_teste` marca a de teste. Votam os do QBMG lotados na unidade e abaixo; a `0082_enquete_ajustes` acrescentou a opção de os oficiais votarem. Migração `0078_enquete`.
 
 ### enquete_categoria
 Cada categoria da enquete: nome, ordem, a jornada de quem pode ser votado (`pronto` ou `adm`) e a arte do cartão. Migração `0078_enquete`.

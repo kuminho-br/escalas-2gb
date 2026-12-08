@@ -27,7 +27,7 @@ Parte do [esquema do banco](../2026-11-16-esquema-banco.md). O que se cadastra a
 
 Regra de exibição: o turno aparece no dia em que começa. O dia de serviço vai das 08h de D às 08h de D+1 (efetivo do dia).
 
-Regra (domínio, adendo de 17/11/2026): o turno não tem ligação cadastrada com o turno padrão do voluntariado. Vale o **horário**: o militar precisa ter marcado **todo** turno padrão que o turno do serviço toca. A de D = 08h às 20h de D; B de D = 20h de D às 08h de D+1. Exemplos: 08h às 16h pede A de D; 16h às 00h pede A e B de D; 00h às 08h pede B de D−1; 07h às 19h pede B de D−1 e A de D; 24h a partir das 08h pede A e B de D. Desde a migração 0018 o militar marca faixas de horário (`disponibilidade`, seção 9), não o turno padrão A/B.
+Regra (domínio, adendo de 17/11/2026): o turno não tem ligação cadastrada com o turno padrão do voluntariado. Vale o **horário**: o militar precisa ter marcado **todo** turno padrão que o turno do serviço toca. A de D = 08h às 20h de D; B de D = 20h de D às 08h de D+1. Exemplos: 08h às 16h pede A de D; 16h às 00h pede A e B de D; 00h às 08h pede B de D−1; 07h às 19h pede B de D−1 e A de D; 24h a partir das 08h pede A e B de D. Desde a migração 0018 o militar marca faixas de horário (`disponibilidade`, em [a montagem do mês](mes.md)), não o turno padrão A/B.
 
 ### atividade
 O que a guarnição faz (Incêndio, APH, Salvamento, Incêndio em vegetação, Apoio operacional…). Não confundir com **serviço**, que é de onde vem a hora (Pronto, PJES, Saldo, Diária). Catálogo do sistema todo, editado pelo administrador na tela de Configurações.
@@ -139,7 +139,7 @@ A âncora do ciclo do Pronto: "a equipe da posição P trabalha no dia D". A uni
 Uma equipe que uma unidade tirou do rodízio, de um mês em diante (`desde`, dia 1), até voltar (`ate`, opcional). No máximo um período em aberto por equipe e unidade. Migração `0064_ciclo_do_pronto`.
 
 ### trava
-A marca que a unidade de cima põe num assunto da configuração ou num item, valendo para as de baixo, nunca para ela mesma. `assunto` é um dos temas (serviços, guarnições, funções, equipes, regras, ajuda, endereço, escalas, feriados, cotas, voluntariado, cronograma); `item_id` só em serviços, guarnições e escalas (`0067_trava_por_item`).
+A marca que a unidade de cima põe num assunto da configuração ou num item, valendo para as de baixo, nunca para ela mesma. `assunto` é um dos temas (serviços, guarnições, funções, equipes, regras, ajuda, endereço, escalas, feriados, cotas, voluntariado, cronograma); `item_id` só em serviços, guarnições e escalas (`0067_adaptacao`).
 
 Retirar não apaga: preenche `retirada_por` e `retirada_em`. No máximo uma trava ativa por tema e unidade, e uma por item. Migração `0065_trava`.
 

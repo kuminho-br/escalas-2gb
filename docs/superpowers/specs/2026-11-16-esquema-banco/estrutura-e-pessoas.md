@@ -49,12 +49,12 @@ Fixo na migração (0026), como a hierarquia de CNH: QOC (ordem 1), QOA (2) e QB
 | oficial | boolean not null default false | quem está hoje neste quadro tem a camada de visão do oficial; QOC e QOA nascem `true` (migração 0032). O administrador marca e desmarca nas Configurações, e a mudança entra na auditoria |
 
 ### visao_bloco
-A borda das camadas de visão (entrega 6.11, migração 0032): quais blocos de dados cada camada vê de um militar. Quem EDITA continua pela hierarquia (`papel_usuario`); aqui é só quem VÊ, e as camadas se somam. Vinte e uma linhas (sete blocos por três camadas), com a borda inicial da spec das camadas de visão; o administrador ajusta nas Configurações ("Quem vê o quê").
+A borda das camadas de visão (entrega 6.11, migração 0032): quais blocos de dados cada camada vê de um militar. Quem EDITA continua pela hierarquia (`papel_usuario`); aqui é só quem VÊ, e as camadas se somam. Uma linha por bloco e camada, com a borda inicial da spec das camadas de visão (a `0062_sem_coordenador` tirou a camada do coordenador); o administrador ajusta nas Configurações ("Quem vê o quê").
 | Coluna | Tipo | Regra |
 |---|---|---|
 | id | uuid único | só serve à auditoria (a chave é a natural) |
 | bloco | text | `identificacao`, `contato`, `situacao`, `afastamentos`, `dados_da_escala`, `comportamento`, `escala_em_montagem` |
-| camada | text | `todos`, `oficial`, `gestor_lateral` |
+| camada | text | `todos` ou `oficial` |
 | ve | boolean not null | a camada vê o bloco? |
 
 PK `(bloco, camada)`. O banco recusa `identificacao`/`todos` com `ve = false` (sem a identificação a consulta não mostra nada). CPF, nascimento e endereço não são bloco: ficam de fora da borda, com regra fixa (quem tem nível de acesso acima da lotação do militar, o administrador e o próprio militar).
@@ -96,7 +96,9 @@ A hierarquia de CNH (decisão de 18/11/2026, regra do CTB): A é uma categoria i
 | id | uuid PK | |
 | unidade_id | uuid FK | em geral uma seção |
 | nome | text | "Alfa"; único por unidade |
-| ordem_ciclo | int | posição no ciclo do Pronto; única por unidade |
+| tipo | text | `pronto`, `adm` ou `externa` (`0054_equipes_como_cadastro`) |
+| posicao_ciclo | int null | a posição no ciclo do Pronto, de 1 a 8; só as do Pronto a têm (`0064_ciclo_do_pronto`) |
+| ativa | boolean | a equipe desativada sai da escolha |
 
 ### rastreio
 O rastreio do militar: a lotação (a unidade), a equipe, a jornada, o quadro e a situação em cada período. A escala de março continua mostrando a situação de março. "Lotação" é só a unidade; o conjunto no tempo é o rastreio. A tabela se chamava `lotacao` até a 0022 (renomeada na 0023, com as mesmas colunas, índices e regras).
@@ -180,10 +182,10 @@ O e-mail do `usuario` é o da ficha do militar: o gatilho `militar_email_para_us
 | id | uuid PK | |
 | usuario_id | uuid FK | |
 | unidade_id | uuid FK | o papel vale para a unidade e as de baixo |
-| papel | text | `administrador` (só na unidade raiz; superusuário), `gestor` (antigo `chefe`), `gestor_lateral` (o quinto nível; em qualquer unidade menos a raiz; antes `chefe_divisao`, só numa divisão — migração 0035), `escalante` |
+| papel | text | `administrador` (só na unidade raiz; superusuário), `gestor` (antigo `chefe`) ou `escalante` (na tela, "auxiliar") |
 | desde / ate | date | |
 
-O gatilho `papel_gestor_lateral` (0035) recusa o `gestor_lateral` na unidade raiz, com "O nível não existe na unidade raiz.", como o `papel_administrador` faz com o administrador fora da raiz. O quinto nível edita como o gestor na sua unidade e abaixo, e vê, sem editar, as unidades irmãs (mesma unidade de cima) e o que há abaixo delas, pela camada própria da borda de "Quem vê o quê"; quem dá o nível é o gestor de uma unidade acima ou o administrador. O nome na tela fica só em `apps/web/src/lib/papeis.ts` (provisório: "Coordenador").
+O quinto nível ("coordenador") deixou de existir na `0062_sem_coordenador`: quem o tinha virou gestor.
 
 O **militar comum** não tem linha nesta tabela: é o usuário sem papel vigente. Ele vê os próprios serviços (com quem compõe cada guarnição) e as escalas publicadas da unidade da lotação dele, e não vê cadastros (adendo de 17/11/2026).
 
@@ -194,7 +196,7 @@ Não existe cadastro aberto. O primeiro administrador é criado por um comando d
 ## Competência, função e acesso
 
 ### competencia
-O encargo de uma unidade (a **dona**, `unidade_id`) sobre um assunto de outra unidade (`alcance_unidade_id`), com vigência. Quem tem a competência age sobre aquela unidade naquele assunto, como se estivesse acima dela. Criada na `0061_competencias`; a `0063_competencias_so_outro_ramo` tirou o alcance "a própria árvore" (isso já vem da hierarquia) e criou `inclui_abaixo`.
+O encargo de uma unidade (a **dona**, `unidade_id`) sobre um assunto de outra unidade (`alcance_unidade_id`), com vigência. Quem tem a competência age sobre aquela unidade naquele assunto, como se estivesse acima dela. Criada na `0061_competencias`; a `0063_acesso_somado` tirou o alcance "a própria árvore" (isso já vem da hierarquia) e criou `inclui_abaixo`.
 
 | Coluna | Tipo | Regra |
 |---|---|---|
@@ -214,16 +216,16 @@ O código mandado ao e-mail institucional da ficha, no primeiro acesso e no "Esq
 Cada vez que alguém pede um código, para limitar abusos: por e-mail, por origem e por dia. O e-mail e a origem ficam só como resumo. `situacao`: `enviado`, `nao_enviado`, `falhou` ou `concluido`; `concluido_em` só existe na situação `concluido`. Migração `0051_codigo_de_acesso`.
 
 ### acesso_a_modulo
-Quantas vezes cada conta abriu cada cartão da tela inicial, por dia, para ordenar os cartões pelo uso. Chave: conta, `carta` e `dia`; `vezes` soma. A lista de cartas aceitas está no check (a `0079_meu_voluntariado_na_inicial` a atualizou). Migração `0069_acesso_a_modulo`.
+Quantas vezes cada conta abriu cada cartão da tela inicial, por dia, para ordenar os cartões pelo uso. Chave: conta, `carta` e `dia`; `vezes` soma. A lista de cartas aceitas está no check (a `0079_cartas_da_inicial` a atualizou). Migração `0069_acesso_a_modulo`.
 
 ### secao_editavel
-Que seções da própria ficha o militar pode pedir para mudar, por unidade: `identificacao`, `contato`, `dados_pessoais` e `habilitacoes`. Uma linha por unidade e seção, com quem definiu e quando. Sem linha na unidade, vale o que vem de cima. Migração `0081_pedido_de_atualizacao`.
+Que seções da própria ficha o militar pode pedir para mudar, por unidade: `identificacao`, `contato`, `dados_pessoais` e `habilitacoes`. Cada linha diz em `editavel` se a seção está liberada (sim ou não), com quem definiu e quando; uma por unidade e seção. Vale a linha da unidade mais próxima, subindo a árvore. Migração `0081_pedido_de_atualizacao`.
 
 ### pedido_de_atualizacao
 O pedido do militar para corrigir a própria ficha. Só há um `aguardando` por militar. `concluido_em` marca quando todos os campos foram decididos, e `visto_em`, quando o militar viu o resultado. Migração `0081_pedido_de_atualizacao`.
 
 ### pedido_campo
-Cada campo de um pedido: a seção, o campo, o valor de hoje e o pedido (`jsonb`), a situação (`pendente`, `aprovado`, `recusado`), o motivo da recusa e quem decidiu. Um campo por pedido. A `0083_analisar_e_ciente` acrescentou quem está analisando (`analisando_por`, `analisando_desde`) e o "ciente" do militar (`ciente_em`). Migração `0081_pedido_de_atualizacao`.
+Cada campo de um pedido: a seção, o campo, o valor de hoje e o pedido (`jsonb`), a situação (`pendente`, `aprovado`, `recusado`), o motivo da recusa e quem decidiu. Um campo por pedido. A `0083_pedido_em_analise` acrescentou quem está analisando (`analisando_por`, `analisando_desde`) e o "ciente" do militar (`ciente_em`). Migração `0081_pedido_de_atualizacao`.
 
 ## Mudanças por entrega
 

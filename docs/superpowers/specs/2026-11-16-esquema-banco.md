@@ -2,7 +2,7 @@
 
 16/11/2026 · v0.1 · parte do design (`2026-11-16-migracao-design.md`)
 
-Toda tabela criada até a `0087_mural_de_permutas.sql` tem seção (08/12/2026). Colunas acrescentadas depois a tabelas antigas podem não estar descritas aqui; o diagrama gerado as mostra todas.
+Toda tabela criada até a `0087_mural_de_permutas.sql` tem seção (08/12/2026). Nas seções antigas, colunas acrescentadas, mudadas ou tiradas depois podem não estar descritas; o diagrama gerado mostra o que vale.
 
 Ponto de partida: o "ER proposto" do documento *Modelo ER — Sistema de Escalas 2º GB* (v0.8). Acréscimos: unidades em árvore, rastreio (lotação, equipe e jornada com vigência), vínculo de militar externo, usuários e papéis, modelos de impressão, documentos gerados e auditoria. Também entram as mudanças vindas dos esboços de tela (versão 12), que ainda podem mudar.
 
@@ -100,7 +100,7 @@ Cada publicação e cada retificação ficam guardadas.
 | acao | text | `insert`, `update`, `delete` |
 | antes / depois | jsonb null | |
 
-- **Gravada pelo banco:** um gatilho genérico nas tabelas do domínio (menos as de sessão do Better Auth e o registro das exceções).
+- **Gravada pelo banco:** um gatilho genérico nas tabelas que guardam o que alguém decidiu. Ficam de fora as de sessão do Better Auth, o registro das exceções e as de uso e de passagem (arquivos, atalhos pessoais, leituras, contagens de acesso, códigos de acesso, Laboratório).
 - **Só acréscimos:** o papel da aplicação não tem `update` nem `delete` na tabela, e um gatilho recusa as duas operações mesmo para quem tiver.
 - **Usuário:** a API abre cada transação com `set local app.usuario_id = '<id>'`.
 - **Índices:** (unidade_id, em) e (tabela, registro_id).

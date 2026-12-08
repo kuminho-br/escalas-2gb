@@ -12,14 +12,13 @@ Parte do [esquema do banco](../2026-11-16-esquema-banco.md). Cotas, voluntariado
 | unidade_id | uuid FK | quem recebe |
 | servico_id | uuid FK | serviço de tipo `pjes` ou `diaria` (não há cota de ordinário) |
 | quantidade | int | `> 0` |
-| origem | text | `interna` ou `externa` (RN-35) |
 | prioridade | int | 1 é preenchida primeiro |
 
-A operação deixa de existir na cota (resolve Q14): ela é atributo do serviço do tipo diária.
+A operação deixa de existir na cota (resolve Q14): ela é atributo do serviço do tipo diária. A origem (interna ou externa) saiu na `0053_cota_com_dias`: há uma cota por unidade, mês e serviço, com os dias em `cota_dia`.
 
 ### voluntariado (removida)
 
-A tabela `voluntariado` (dia e turno padrão A/B) foi apagada pela migração 0018. A disponibilidade passou para faixas de horário em `disponibilidade`, e o registro de que o mês foi lançado está em `voluntariado_lancamento` (seção 9). As "pedidas" da grade geral contam, por tipo (PJES, Diária), os horários marcados; um voluntário JES conta nos dois tipos, os demais só em Diária.
+A tabela `voluntariado` (dia e turno padrão A/B) foi apagada pela migração 0018. A disponibilidade passou para faixas de horário em `disponibilidade`, e o registro de que o mês foi lançado está em `voluntariado_lancamento` (abaixo). As "pedidas" da grade geral contam, por tipo (PJES, Diária), os horários marcados; um voluntário JES conta nos dois tipos, os demais só em Diária.
 
 ### alocacao
 Fonte da verdade da escala.
@@ -28,7 +27,8 @@ Fonte da verdade da escala.
 |---|---|---|
 | id | uuid PK | |
 | militar_id | uuid FK | |
-| escala_id | uuid FK | |
+| escala_id | uuid FK null | vazia no serviço marcado "não usa escala nem guarnição" (o Expediente desde a `0043_expediente_sem_escala`; os outros desde a 0074) |
+| unidade_id | uuid FK | a unidade que escalou (`0066_unidade_nas_tabelas_do_mes`) |
 | servico_id | uuid FK | serviço da escala (gatilho: está em `escala_servico`) |
 | turno_id | uuid FK | turno do serviço (gatilho) |
 | data | date | dia em que o turno começa |
@@ -47,7 +47,8 @@ Militar tirado pelo escalante de um dia, serviço e turno (adendo de 17/11/2026)
 |---|---|---|
 | id | uuid PK | |
 | militar_id | uuid FK | |
-| escala_id | uuid FK | escala de onde foi tirado |
+| escala_id | uuid FK null | escala de onde foi tirado; vazia no serviço sem escala |
+| unidade_id | uuid FK | a unidade que escalou (0066) |
 | servico_id | uuid FK | |
 | turno_id | uuid FK | |
 | data | date | dia em que o turno começa |
