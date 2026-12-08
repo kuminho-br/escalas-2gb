@@ -71,7 +71,7 @@ describe('parâmetros', () => {
     const r = await parametros(api.ids.secao);
     expect(r.status).toBe(200);
     const lista = await r.json();
-    expect(lista.map((p: { chave: string }) => p.chave)).toEqual(['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMITIR_PJES_ANTES_DO_PRONTO', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'PERMUTA_PRECISA_ACEITE', 'CICLO_DO_PRONTO_EQUIPES']);
+    expect(lista.map((p: { chave: string }) => p.chave)).toEqual(['CARGA_MENSAL_HORAS', 'SALDOS_ADM_POR_MILITAR', 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', 'PERMITIR_PJES_ANTES_DO_PRONTO', 'PERMUTA_SERVICOS_DIFERENTES', 'PERMUTA_FUNCOES_DIFERENTES', 'CICLO_DO_PRONTO_EQUIPES']);
     expect(doCatalogo(lista, 'CARGA_MENSAL_HORAS')).toMatchObject({ valor: 160, origem: 'padrao', unidadeSigla: null, rotulo: 'Carga mensal (horas)' });
   });
 

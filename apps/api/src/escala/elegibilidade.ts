@@ -490,8 +490,8 @@ export async function podeTirarDe(c: Consulta, quem: { usuarioId: string; hoje: 
 }
 
 /** Por que o militar não pode ocupar a vaga neste turno (a frase que a tela mostra); null se pode. */
-export async function motivoDeFora(c: Consulta, v: VagaConsultada & { militarId: string; turnoId: string }): Promise<string | null> {
-  const { avaliados } = await avaliarFaixa(c, v, v.militarId);
+export async function motivoDeFora(c: Consulta, v: VagaConsultada & { militarId: string; turnoId: string }, opcoes: { doMes?: LeiturasDoMes } = {}): Promise<string | null> {
+  const { avaliados } = await avaliarFaixa(c, v, v.militarId, opcoes);
   const a = avaliados[0];
   if (!a) return NAO_LOTADO;
   if (a.militarMotivo) return a.militarMotivo;
