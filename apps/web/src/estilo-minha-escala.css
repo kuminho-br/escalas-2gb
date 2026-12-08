@@ -1,7 +1,7 @@
 /* 6.140.1: a Minha escala (item 157), portada do mockup aprovado (docs/telas/refatoracao/minha-escala/minha-escala.css), com os mesmos nomes de classe e os tokens de estilo.css.
-   A cor de cada serviço é a do cadastro (--cor). O "mais game feel" do mockup fica para a 6.140.3. Importado por estilo.css. */
+   A cor de cada serviço é a do cadastro (--cor). O que responde ao toque (6.140.3) está no fim, com as durações do mockup. Importado por estilo.css. */
 
-.me { width: 100%; max-width: 980px; font-variant-numeric: tabular-nums; }
+.me { width: 100%; max-width: 980px; font-variant-numeric: tabular-nums; --me-desliza: 28px; }
 
 /* o alto: o mês com as setas */
 .me-mes { display: inline-flex; align-items: center; height: var(--altura-controle); overflow: hidden; border: 1px solid var(--color-encaixe); border-radius: var(--radius-controle); background: var(--color-superficie); }
@@ -29,7 +29,7 @@
 .me-abas button[aria-selected="true"] .n { background: var(--color-tinta); color: white; }
 .me-abas .n.pende, .me-sec > h3 .n.pende { background: var(--color-pendencia-fundo); color: var(--color-pendencia); }
 .me-abas button[aria-selected="true"] .n.pende { background: var(--color-pendencia); color: white; }
-.me-painel { display: grid; gap: 14px; min-width: 0; animation: me-aparece .25s ease-out; }
+.me-painel { display: grid; gap: 14px; min-width: 0; }
 
 /* o próximo serviço, em destaque */
 .me-prox { position: relative; display: grid; gap: 10px; overflow: hidden; padding: 16px 18px 14px 22px; border: 1px solid var(--color-linha); border-radius: var(--radius-superficie); background: var(--color-superficie); box-shadow: var(--shadow-apoiada); }
@@ -64,7 +64,7 @@
 .me-guar b { font: 600 var(--text-nome)/20px var(--font-cond); }
 .me-guar small { font-size: inherit; color: var(--color-apagado); }
 .me-banco { display: grid; gap: 4px; margin-left: 12px; padding: 2px 0 2px 6px; border-left: 2px solid var(--color-linha); }
-.me-lugar { display: grid; grid-template-columns: 118px auto minmax(0,1fr); gap: 0 8px; align-items: baseline; padding: 4px 8px; border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out both; animation-delay: calc(var(--i) * 40ms); }
+.me-lugar { display: grid; grid-template-columns: 118px auto minmax(0,1fr); gap: 0 8px; align-items: baseline; padding: 4px 8px; border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out backwards; animation-delay: calc(var(--i) * 40ms); }
 .me-lugar .fn { font: 500 var(--text-apoio)/18px var(--font-sans); color: var(--color-apagado); }
 .me-lugar .pat { font: 500 var(--text-apoio)/18px var(--font-cond); color: var(--color-apagado); }
 .me-lugar b { font: 600 var(--text-corpo)/20px var(--font-cond); }
@@ -139,7 +139,7 @@
 .me-oferta .quem b { font: 600 var(--text-nome)/22px var(--font-cond); }
 .me-oferta .quem span { max-width: 32ch; font-size: var(--text-apoio); color: var(--color-apagado); overflow-wrap: anywhere; }
 .me-respostas { display: grid; gap: 6px; }
-.me-resp { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; overflow: hidden; padding: 8px 10px 8px 14px; border: 1px solid var(--color-linha); border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out both; }
+.me-resp { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; overflow: hidden; padding: 8px 10px 8px 14px; border: 1px solid var(--color-linha); border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out backwards; }
 .me-resp::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
 .me-resp b { font: 600 var(--text-corpo)/20px var(--font-cond); }
 .me-resp span { font-size: var(--text-apoio); color: var(--color-apagado); }
@@ -189,6 +189,65 @@
 .me-ok b { font: 700 var(--text-bloco)/1.2 var(--font-cond); }
 .me-ok p { max-width: 40ch; font-size: var(--text-corpo); line-height: 22px; color: var(--color-apagado); }
 
+/* ---------- o que responde ao toque (6.140.3, mockup: "mais game feel") ---------- */
+/* a entrada: o que está no painel chega em cascata, de cima para baixo; na troca de aba, entra pelo lado dela */
+.me-painel > * { animation: me-chega .4s cubic-bezier(.2,.8,.2,1) backwards; }
+.me-painel > :nth-child(2) { animation-delay: 55ms; }
+.me-painel > :nth-child(3) { animation-delay: 110ms; }
+.me-painel > :nth-child(n+4) { animation-delay: 165ms; }
+.me-lista .me-item { animation: me-chega .35s cubic-bezier(.2,.8,.2,1) 90ms backwards; }
+.me-lista .me-item:nth-of-type(2) { animation-delay: 130ms; }
+.me-lista .me-item:nth-of-type(3) { animation-delay: 170ms; }
+.me-lista .me-item:nth-of-type(4) { animation-delay: 210ms; }
+.me-lista .me-item:nth-of-type(n+5) { animation-delay: 250ms; }
+.me-painel.desliza-esq { animation: me-desliza-esq .3s cubic-bezier(.2,.8,.2,1); }
+.me-painel.desliza-dir { animation: me-desliza-dir .3s cubic-bezier(.2,.8,.2,1); }
+/* o cursor das abas desliza de uma para a outra */
+.me-abas { position: relative; }
+.me-abas button[aria-selected="true"] { border-bottom-color: transparent; }
+.me-abas .cursor { position: absolute; bottom: -2px; height: 3px; border-radius: 2px 2px 0 0; background: var(--color-tinta); pointer-events: none; transition: left .32s cubic-bezier(.2,.9,.25,1), width .32s cubic-bezier(.2,.9,.25,1); }
+.me-abas .n.pulou { animation: me-pop .4s cubic-bezier(.2,1.6,.4,1), me-flash .6s ease-out; }
+/* o sino toca uma vez quando a faixa aparece */
+.me-faixa.toca svg { animation: me-sino .9s ease .25s; transform-origin: 50% 0; }
+/* passar o mouse: a barra de cor engrossa, a seta do "Permuta" gira, o ícone do caminho pula */
+.me-item::before, .me-prox::before { transition: width .18s; }
+.me-item:hover::before { width: 7px; }
+.me-prox:hover::before { width: 8px; }
+.me-permutar svg { transition: transform .35s cubic-bezier(.2,1.4,.4,1); }
+.me-permutar:hover svg { transform: rotate(180deg); }
+.me-caminho svg { transition: transform .3s cubic-bezier(.2,1.6,.4,1); }
+.me-caminho:hover svg { transform: translateY(-2px) scale(1.12); }
+/* o seu lugar na guarnição acende ao abrir */
+.me-lugar.eu { animation: me-aparece .3s ease-out backwards, me-brilho 1.1s ease-out backwards; animation-delay: calc(var(--i) * 40ms), calc(var(--i) * 40ms + 250ms); }
+/* o "Aceitar" pulsa enquanto espera a pessoa */
+.me-card .chama { animation: me-halo 2.4s ease-out infinite; }
+/* a troca feita: a seta gira e uma luz verde varre o cartão; recusada, o cartão balança e apaga */
+.me-troca .seta svg { transition: transform .5s cubic-bezier(.2,1.2,.4,1); }
+.me-card.trocou .seta svg { transform: rotate(180deg); }
+.me-card.trocou::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-aprovado) 16%, transparent) 50%, transparent 70%); background-size: 300% 100%; background-repeat: no-repeat; opacity: 0; animation: me-varre .7s ease-out forwards; pointer-events: none; }
+.me-card.recusou { animation: me-balanca .5s ease-out; }
+.me-card.recusou::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--color-apagado) 8%, transparent); animation: me-aparece .3s; pointer-events: none; }
+/* retirar e cancelar: o cartão encolhe e apaga antes de mudar; as respostas não escolhidas saem para o lado */
+.me-card.some { transition: transform .18s ease-in, opacity .18s ease-in; transform: scaleY(.96); opacity: .35; }
+.me-resp.sai { transition: transform .22s ease-in, opacity .22s ease-in; transform: translateX(12px); opacity: 0; }
+.me-ponta.chegando { opacity: 0; }
+.me-voo { position: fixed; z-index: 60; overflow: hidden; box-sizing: border-box; padding: 8px 10px 8px 14px; border-radius: var(--radius-controle); background: var(--color-superficie); box-shadow: var(--shadow-por-cima); font-size: var(--text-corpo); white-space: nowrap; pointer-events: none; }
+/* as partículas e a onda do selo */
+.me-part { position: fixed; z-index: 70; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; }
+.me-ok .selo { position: relative; }
+.me-ok .selo::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--color-aprovado); border-radius: 50%; opacity: 0; animation: me-onda .8s ease-out .1s both; pointer-events: none; }
+
+@keyframes me-chega { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes me-desliza-esq { from { transform: translateX(var(--me-desliza)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes me-desliza-dir { from { transform: translateX(calc(var(--me-desliza) * -1)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes me-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-pendencia) 50%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes me-sino { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 35% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
+@keyframes me-halo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-vinho) 45%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes me-brilho { 0% { background: var(--color-aprovado-fundo); box-shadow: inset 0 0 0 1px var(--color-aprovado); } 100% { background: var(--color-passa); box-shadow: none; } }
+@keyframes me-varre { from { background-position: 100% 0; opacity: 1; } 80% { opacity: 1; } to { background-position: 0 0; opacity: 0; } }
+@keyframes me-balanca { 0%, 100% { transform: none; } 20% { transform: translateX(-5px) rotate(-.4deg); } 40% { transform: translateX(5px) rotate(.4deg); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes me-onda { from { transform: scale(1); opacity: .8; } to { transform: scale(1.9); opacity: 0; } }
+
 /* o celular, como o quadro de 390 px do mockup */
 @media (max-width: 639px) {
   .me-mes b { min-width: 0; }
@@ -203,8 +262,11 @@
   .me-item .que .s { font-size: var(--text-corpo); }
   .me-troca, .me-oferta { grid-template-columns: minmax(0,1fr); }
   .me-troca .seta svg { transform: rotate(90deg); }
+  .me-card.trocou .seta svg { transform: rotate(270deg); }
+  /* o painel desliza menos que a margem da tela, e o texto não passa por baixo do carimbo */
+  .me { --me-desliza: 14px; }
+  .me-carimbo ~ .cab, .me-carimbo ~ .me-oferta .quem { padding-right: 116px; }
   .me-caminhos { grid-template-columns: minmax(0,1fr); }
-  .me-carimbo { top: auto; bottom: 10px; right: auto; left: 14px; position: static; justify-self: start; }
 }
 
 @keyframes me-aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -212,5 +274,6 @@
 @keyframes me-carimba { 0% { transform: rotate(-8deg) scale(1.6); opacity: 0; } 60% { transform: rotate(-8deg) scale(.95); opacity: 1; } 100% { transform: rotate(-8deg) scale(1); } }
 @keyframes me-desce { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .me *, .me *::before, .me *::after, .me-janela *, .me-janela *::before, .me-janela *::after { animation: none !important; transition: none !important; }
+  .me *, .me *::before, .me *::after, .me-janela, .me-janela *, .me-janela *::before, .me-janela *::after { animation: none !important; transition: none !important; }
+  .me-part, .me-voo { display: none !important; }
 }

@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { OfertaNoMural, ServicoDoMilitar } from 'contratos';
-import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { responderOferta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
-import { Opcoes, quando } from './Pecas';
+import { comPeso } from './efeitos';
+import { Opcoes, quando, Selo } from './Pecas';
 import { JANELA } from './janela';
 
 /** Responder a uma oferta do mural (6.140.2): o militar escolhe qual serviço dele deixa no lugar. Não pede motivo: vale o de quem publicou. */
@@ -23,7 +23,7 @@ export function JanelaOferecer({ oferta, aoFechar, aoOferecer }: { oferta: Ofert
   const enviar = travar(async () => {
     setErro(null);
     try {
-      await responderOferta(queryClient, oferta.id, escolhida);
+      await comPeso(responderOferta(queryClient, oferta.id, escolhida));
       setEnviado(true);
       aoOferecer(marcada!);
     } catch (e) {
@@ -41,9 +41,7 @@ export function JanelaOferecer({ oferta, aoFechar, aoOferecer }: { oferta: Ofert
         {enviado ? (
           <>
             <div className="me-ok" role="status">
-              <span className="selo" aria-hidden>
-                <Check />
-              </span>
+              <Selo />
               <b>{`Oferta enviada a ${nome}`}</b>
               <p>Ele escolhe entre as respostas que receber. Se escolher a sua, o pedido vai direto ao gestor, sem outro aceite.</p>
             </div>
