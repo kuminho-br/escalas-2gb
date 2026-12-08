@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
+import { COM_PESO } from "@/lib/com-peso"
 import { FaixaRefletiva } from "@/componentes/FaixaRefletiva"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
@@ -7,7 +8,7 @@ import { Slot } from "radix-ui"
 // O botão do sistema de estilo (6.20): altura de controle (36 px; 44 px no toque e no celular), raio de controle, 15 px peso 500. Principal (vinho) é um por tela;
 // secundário tem contorno; discreto não tem caixa; perigoso tem o contorno de alerta e só vira cheio dentro da confirmação de apagar. Apagado é cinza sem borda.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-controle text-corpo font-medium whitespace-nowrap transition-colors disabled:pointer-events-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  `inline-flex shrink-0 items-center justify-center gap-2 rounded-controle text-corpo font-medium whitespace-nowrap ${COM_PESO} disabled:pointer-events-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
   {
     variants: {
       variant: {
