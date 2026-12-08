@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PainelDaInstrucao } from 'contratos';
 import { ChevronLeft, ChevronRight, CircleAlert, Check } from 'lucide-react';
+import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaPainel, registrarLeituraDe } from '@/api/instrucoes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
@@ -39,6 +40,8 @@ function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; 
   const avisar = useAviso();
   const { salvando, travar } = useTrava();
   const dia = hoje();
+  // os 10 primeiros que ainda não leram; o resto, a pedido (6.117)
+  const [todos, setTodos] = useState(false);
   const registrar = travar(async (militarId: string) => {
     try {
       await registrarLeituraDe(queryClient, i.id, militarId);
@@ -83,7 +86,7 @@ function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; 
           <h3 id={`nl-${i.id}`} className="font-cond text-nome font-semibold">Ainda não leram <span className="rounded-controle bg-pendencia-fundo px-2 text-apoio text-pendencia">{i.pendentes.naoLeram.length}</span></h3>
           {i.pendentes.naoLeram.length === 0 ? <p className="text-corpo text-apagado">Todos leram.</p> : (
             <ul className="grid gap-1.5">
-              {i.pendentes.naoLeram.map((m) => (
+              {i.pendentes.naoLeram.slice(0, todos ? undefined : 10).map((m) => (
                 <li key={m.militarId} className="flex min-h-11 items-center justify-between gap-2">
                   <span className="text-corpo">{m.nome}{m.semAcesso && <small className="block text-apoio text-apagado">ainda não criou o acesso</small>}</span>
                   {m.semAcesso && podeRegistrarLeitura && <Button type="button" variant="secundario" size="sm" className="max-sm:h-11" disabled={salvando} aria-label={`Registrar a leitura de ${m.nome}`} onClick={() => void registrar(m.militarId)}>Registrar a leitura</Button>}
@@ -91,6 +94,7 @@ function InstrucaoNoPainel({ i, podeRegistrarLeitura }: { i: PainelDaInstrucao; 
               ))}
             </ul>
           )}
+          {!todos && i.pendentes.naoLeram.length > 10 && <Button type="button" variant="secundario" size="sm" className="justify-self-start max-sm:h-11" onClick={() => setTodos(true)}>Ver todos ({i.pendentes.naoLeram.length})</Button>}
         </section>
         <section aria-labelledby={`au-${i.id}`} className="grid content-start gap-2 rounded-xl border border-linha bg-superficie p-4">
           <h3 id={`au-${i.id}`} className="font-cond text-nome font-semibold">Estiveram de serviço e não participaram <span className="rounded-controle bg-pendencia-fundo px-2 text-apoio text-pendencia">{i.pendentes.ausentes.length}</span></h3>

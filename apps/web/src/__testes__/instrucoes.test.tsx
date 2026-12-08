@@ -303,3 +303,68 @@ describe('o painel (6.88)', () => {
     expect(await screen.findByText('O painel é de quem cuida da Instrução da unidade.')).toBeInTheDocument();
   });
 });
+
+describe('a segunda volta (6.117)', () => {
+  const menu = () => screen.findByRole('navigation', { name: 'Navegação principal' });
+  const REGISTRAR = 'Registrar a instrução de hoje';
+
+  it('quem está de serviço hoje acha "Registrar a instrução de hoje" no menu, mesmo sem o assunto Instrução', async () => {
+    api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-1sb' } }) } });
+    abrir('/instrucoes');
+    expect(await within(await menu()).findByRole('link', { name: REGISTRAR })).toHaveAttribute('href', '/instrucoes/registrar');
+  });
+
+  it('quem não está de serviço na unidade da lotação não vê o item (Review Focus 4)', async () => {
+    api();
+    abrir('/instrucoes');
+    await screen.findByText('Salvamento aquático');
+    expect(within(await menu()).queryByRole('link', { name: REGISTRAR })).toBeNull();
+  });
+
+  it('o substituto registra na unidade da lotação, em que está de serviço', async () => {
+    const f = api({ '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } });
+    abrir('/instrucoes/registrar');
+    await waitFor(() => expect(chamadasA(f, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(f, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+  });
+
+  it('fora do próprio dia a tela diz o porquê e desliga o envio', async () => {
+    const aplicacao: AplicacaoDoDia = {
+      data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null,
+      lista: [{ militarId: 'm-alm', nome: 'SD ALMEIDA', servico: 'Pronto A', presente: true, motivo: null }],
+    };
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao } });
+    abrir('/instrucoes/registrar');
+    expect(await screen.findByText('Fora da gestão, a instrução só é registrada no próprio dia.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Horário da instrução'), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    expect(screen.getByRole('button', { name: 'Enviar o registro' })).toBeDisabled();
+  });
+
+  const painelCom = (n: number): PainelDaSemana => ({
+    semana: { de: somarDiasDe(HOJE, -3), ate: somarDiasDe(HOJE, 3) },
+    instrucoes: [{
+      id: 'i-1', titulo: 'Salvamento aquático', inicio: somarDiasDe(HOJE, -2), fim: somarDiasDe(HOJE, 2), leitura: { leram: 0, total: n }, dias: [],
+      pendentes: { naoLeram: Array.from({ length: n }, (_, i) => ({ militarId: `m-${i}`, nome: `SD PENDENTE ${i + 1}`, semAcesso: false })), ausentes: [] },
+    }],
+  });
+  const naoLeram = async (n: number) => {
+    api({ 'GET /api/unidades/u-1sb/instrucoes/painel': { status: 200, corpo: painelCom(n) } }, GESTOR);
+    abrir('/instrucoes/painel');
+    return within(await screen.findByRole('region', { name: /Ainda não leram/ }));
+  };
+
+  it('"Ainda não leram" mostra os 10 primeiros, e "Ver todos" abre a lista inteira', async () => {
+    const r = await naoLeram(13);
+    expect(r.getAllByRole('listitem')).toHaveLength(10);
+    await userEvent.click(r.getByRole('button', { name: 'Ver todos (13)' }));
+    expect(r.getAllByRole('listitem')).toHaveLength(13);
+    expect(r.queryByRole('button', { name: /Ver todos/ })).toBeNull();
+  });
+
+  it('com exatamente 10 não há "Ver todos" (Review Focus 5)', async () => {
+    const r = await naoLeram(10);
+    expect(r.getAllByRole('listitem')).toHaveLength(10);
+    expect(r.queryByRole('button', { name: /Ver todos/ })).toBeNull();
+  });
+});
