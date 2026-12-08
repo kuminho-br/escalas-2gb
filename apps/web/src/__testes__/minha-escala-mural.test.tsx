@@ -160,9 +160,10 @@ describe('a faixa e a tela inicial', () => {
     expect(aba()).toHaveTextContent('Permutas3');
   });
 
-  it('a tela inicial avisa também das ofertas, mesmo sem pedido esperando', async () => {
-    simularApi({ '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/minhas-permutas': { status: 200, corpo: [] }, ...mural({ ofertas: [OFERTA_DO_LIMA] }) });
+  it('a tela inicial avisa também das ofertas, mesmo sem pedido esperando, e pede só as ofertas', async () => {
+    const f = simularApi({ '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/minhas-permutas': { status: 200, corpo: [] }, ...mural({ ofertas: [OFERTA_DO_LIMA] }) });
     abrir('/');
     expect(await screen.findByText('1 oferta no mural')).toBeInTheDocument();
+    expect(f.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('/mural'))).toEqual(['/api/minhas-permutas/mural?so=ofertas']);
   });
 });

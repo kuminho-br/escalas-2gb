@@ -1,8 +1,9 @@
 // O mural de ofertas de permuta (6.140.2): o militar publica um serviço com o motivo, quem pode trocar responde com um serviço seu e quem publicou escolhe. A escolha cria a permuta de sempre, já com o
 // aceite das duas partes, esperando o gestor. Quem vê e o que se pode oferecer saem da mesma conferência das listas da 6.140.1.
-import type { MinhaOferta, MinhaResposta, OfertaNoMural, Permuta, RespostaRecebida, ServicoDoMilitar, SituacaoDaOferta, SituacaoDaResposta } from 'contratos';
+import type { MinhaOferta, MinhaResposta, Mural, OfertaNoMural, Permuta, RespostaRecebida, ServicoDoMilitar, SituacaoDaOferta, SituacaoDaResposta } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { Recusa } from '../escala/alocacoes.ts';
+import { comMemoria } from '../escala/elegibilidade.ts';
 import { aceitar, registrar, servicoQuePodeSair, servicosQuePodemTrocar } from './permutas.ts';
 
 export const MSG_JA_TEM_OFERTA = 'Este serviço já tem uma oferta no mural.';
@@ -64,8 +65,22 @@ export async function publicar(tx: Consulta, alocacaoId: string, motivo: string,
   }
 }
 
+/**
+ * O mural como o militar o vê. Só lê, e várias ofertas perguntam as mesmas coisas (o mês da unidade, os parâmetros, quem está de férias): cada pergunta igual vai ao banco uma vez só. Com `soOfertas`
+ * (a tela inicial, que só conta o que ele pode atender), as ofertas e as respostas dele não são calculadas.
+ */
+export async function lerMural(c: Consulta, militarId: string, hoje: string, soOfertas = false): Promise<Mural> {
+  const lida = comMemoria(c);
+  return {
+    ofertas: await muralDoMilitar(lida, militarId, hoje),
+    minhas: soOfertas ? [] : await minhasOfertas(lida, militarId, hoje),
+    respostas: soOfertas ? [] : await minhasRespostas(lida, militarId, hoje),
+  };
+}
+
 /** As ofertas abertas de outros militares que o militar pode atender e ainda não respondeu, com os serviços dele que servem. */
-export async function muralDoMilitar(c: Consulta, militarId: string, hoje: string): Promise<OfertaNoMural[]> {
+export async function muralDoMilitar(banco: Consulta, militarId: string, hoje: string): Promise<OfertaNoMural[]> {
+  const c = comMemoria(banco);
   const { rows } = await c.query<{ id: string; motivo: string; alocacao_id: string; publicada_por: string }>(
     `select o.id, o.motivo, o.alocacao_id, o.publicada_por
        from oferta_de_permuta o join alocacao a on a.id = o.alocacao_id
@@ -199,6 +214,8 @@ export async function escolher(tx: Consulta, ofertaId: string, respostaId: strin
   ).rows[0];
   if (!r || r.dono !== r.militar_id) throw new Recusa(MSG_RESPOSTA_MUDOU);
   const registrada = await registrar(tx, { alocacaoA: o.alocacao_id, alocacaoB: r.alocacao_id, motivo: o.motivo }, usuarioId, 'militar');
+  // o registro trava os dois serviços: se um deles mudou de dono nesse meio tempo, a permuta seria de quem nunca aceitou
+  if (registrada.itens.map((i) => i.deixa.militarId).sort().join() !== [o.publicada_por, r.militar_id].sort().join()) throw new Recusa(MSG_RESPOSTA_MUDOU);
   const permuta = await aceitar(tx, registrada.id);
   await tx.query("update oferta_de_permuta set situacao = 'fechada', fechada_em = now(), permuta_id = $2 where id = $1", [ofertaId, permuta.id]);
   await tx.query('update resposta_a_oferta set escolhida = true where id = $1', [respostaId]);

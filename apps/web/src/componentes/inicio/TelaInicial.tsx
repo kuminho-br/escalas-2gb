@@ -8,7 +8,7 @@ import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
 import { consultaAcessos } from '@/api/inicio';
 import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
-import { consultaMinhasPermutas, consultaMural } from '@/api/permutas';
+import { consultaMinhasPermutas, consultaMuralDaInicial } from '@/api/permutas';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
 import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
@@ -69,7 +69,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   // o pedido de permuta que espera o aceite da pessoa (6.140.1) e as ofertas do mural que ela pode atender (6.140.2): sem resposta (conta sem militar, Laboratório), nada aparece
   const dasPermutas = useQuery({ ...consultaMinhasPermutas(null), enabled: !emLaboratorio }).data;
   const aceites = Array.isArray(dasPermutas) ? dasPermutas.filter((p) => p.esperaVoce).length : 0;
-  const noMural = useQuery({ ...consultaMural, enabled: !emLaboratorio }).data?.ofertas;
+  const noMural = useQuery({ ...consultaMuralDaInicial, enabled: !emLaboratorio }).data?.ofertas;
   const ofertas = Array.isArray(noMural) ? noMural.length : 0;
   const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos, estadoDaEnquete);
   // depois do voto, as cartas deslizam para o lugar novo e o brasão acende

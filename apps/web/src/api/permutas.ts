@@ -44,7 +44,10 @@ export const aceitarPedido = (queryClient: QueryClient, id: string) => gravando(
 export const recusarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/recusar`, {}));
 
 /** O mural de ofertas (6.140.2): o que o militar pode atender, o que ele publicou e as respostas que deu. */
-export const consultaMural = queryOptions({ queryKey: ['permutas', 'mural'], queryFn: () => pedir<Mural>('GET', '/api/minhas-permutas/mural'), retry: false });
+// o mural confere cada oferta no servidor: não se pede de novo a cada volta à janela (o que o próprio militar faz invalida na hora)
+export const consultaMural = queryOptions({ queryKey: ['permutas', 'mural'], queryFn: () => pedir<Mural>('GET', '/api/minhas-permutas/mural'), retry: false, staleTime: 60_000 });
+/** A tela inicial só conta o que o militar pode atender. */
+export const consultaMuralDaInicial = queryOptions({ queryKey: ['permutas', 'mural', 'inicial'], queryFn: () => pedir<Mural>('GET', '/api/minhas-permutas/mural?so=ofertas'), retry: false, staleTime: 60_000 });
 export const publicarOferta = (queryClient: QueryClient, d: { alocacaoId: string; motivo: string }) => gravando(queryClient, pedir<{ id: string }>('POST', '/api/minhas-permutas/mural', d));
 export const responderOferta = (queryClient: QueryClient, ofertaId: string, alocacaoId: string) => gravando(queryClient, pedir<{ id: string }>('POST', `/api/minhas-permutas/mural/${ofertaId}/responder`, { alocacaoId }));
 export const escolherResposta = (queryClient: QueryClient, ofertaId: string, respostaId: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/mural/${ofertaId}/escolher`, { respostaId }));

@@ -10,7 +10,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoDaPermuta } from './documento.ts';
-import { escolher, minhasOfertas, minhasRespostas, muralDoMilitar, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
+import { escolher, lerMural, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
 import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosQuePodemTrocar } from './permutas.ts';
 
@@ -290,15 +290,13 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
 
   // ---- O mural de ofertas (6.140.2): também rotas da própria pessoa ----
 
-  /** As ofertas que o militar da conta pode atender, as que ele publicou e as respostas que ele deu. */
+  /** As ofertas que o militar da conta pode atender, as que ele publicou e as respostas que ele deu (com `so=ofertas`, só as primeiras). */
   r.get('/minhas-permutas/mural', async (c) => {
     const militarId = await militarDaConta(c);
     if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
     const hoje = hojeRecife();
     try {
-      return c.json(
-        await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => ({ ofertas: await muralDoMilitar(tx, militarId, hoje), minhas: await minhasOfertas(tx, militarId, hoje), respostas: await minhasRespostas(tx, militarId, hoje) })),
-      );
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => lerMural(tx, militarId, hoje, c.req.query('so') === 'ofertas')));
     } catch (e) {
       return resposta(c, e);
     }

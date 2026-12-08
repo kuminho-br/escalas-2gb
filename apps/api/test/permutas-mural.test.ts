@@ -1,6 +1,8 @@
 // 6.140.2: o mural de ofertas de permuta. Quem publica escolhe entre as respostas, e o aceite dele já está dado. Cenário fictício, dezembro de 2026 (o relógio fica em 8/12).
 import type { Mural, Permuta } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
+import { escolher as escolherNoMural, muralDoMilitar } from '../src/permutas/mural.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -186,6 +188,25 @@ describe('escolher', () => {
     expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(1);
   });
 
+  it('o serviço de quem publicou muda de dono no meio da escolha: nada é gravado (ninguém entra numa permuta sem ter aceitado)', async () => {
+    const { o, minha } = await cenario();
+    const resposta = await respostaDe(peixoto, ramalho);
+    const feita = api.banco.transacao(async (tx) => {
+      // o 'Trocar' da Grade entre a leitura da resposta e o registro
+      const comTroca: Consulta = {
+        exec: (sql) => tx.exec(sql),
+        query: async <T>(sql: string, params?: unknown[]) => {
+          const r = await tx.query<T>(sql, params);
+          if (sql.includes('from resposta_a_oferta r join alocacao')) await tx.query('update alocacao set militar_id = $2 where id = $1', [minha, lima.militarId]);
+          return r;
+        },
+      };
+      return escolherNoMural(comTroca, o, resposta, peixoto.militarId, '2026-12-08', api.usuarios.admin);
+    });
+    await expect(feita).rejects.toThrow('A escala mudou desde a resposta. Escolha outra.');
+    expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(0);
+  });
+
   it('a resposta que deixou de passar some da lista, e escolhê-la não grava nada', async () => {
     const { o } = await cenario();
     const idDoRamalho = await respostaDe(peixoto, ramalho);
@@ -194,6 +215,32 @@ describe('escolher', () => {
     expect((await escolher(peixoto, o, idDoRamalho)).status).toBe(409);
     expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(0);
     expect((await mural(peixoto)).minhas[0]!.situacao).toBe('aberta');
+  });
+});
+
+describe('o que cada ida ao banco custa', () => {
+  it('com várias ofertas da mesma unidade e mês, o que é igual vai ao banco uma vez só (no Postgres de verdade cada ida custa)', async () => {
+    for (const d of [20, 21, 22]) await alocar(ramalho, 'Pronto', dia(d));
+    const sd = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    for (let i = 0; i < 6; i++) {
+      const militarId = await inserir(api.banco, 'militar', { matricula: `10185${i}-${i}`, posto_grad_id: sd, nome_guerra: `MURAL${i}`, motorista: false, cnh: [] });
+      await inserir(api.banco, 'rastreio', { militar_id: militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-10-01' });
+      const a = await inserir(api.banco, 'alocacao', { militar_id: militarId, escala_id: escala, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.a, data: dia(10 + i), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+      await inserir(api.banco, 'oferta_de_permuta', { alocacao_id: a, motivo: 'Consulta', publicada_por: militarId });
+    }
+    let idas = 0;
+    const contando: Consulta = { exec: (sql) => api.banco.exec(sql), query: <T>(sql: string, params?: unknown[]) => (idas++, api.banco.query<T>(sql, params)) };
+    expect(await muralDoMilitar(contando, ramalho.militarId, '2026-12-08')).toHaveLength(6);
+    console.log(`mural com 6 ofertas: ${idas} idas ao banco`);
+    expect(idas).toBeLessThan(90);
+    await api.banco.exec("delete from oferta_de_permuta; delete from alocacao");
+  });
+
+  it('com so=ofertas (a tela inicial), não calcula as ofertas nem as respostas do militar', async () => {
+    await oferta(peixoto, await alocar(peixoto, 'Pronto', dia(10)));
+    const r = (await (await peixoto.pedir('GET', '/api/minhas-permutas/mural?so=ofertas')).json()) as Mural;
+    expect(r).toEqual({ ofertas: [], minhas: [], respostas: [] });
+    expect((await mural(peixoto)).minhas).toHaveLength(1);
   });
 });
 
