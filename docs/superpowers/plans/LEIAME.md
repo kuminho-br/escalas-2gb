@@ -112,8 +112,8 @@
 | [2026-12-03-fase6-117-instrucao-segunda-volta.md](2026-12-03-fase6-117-instrucao-segunda-volta.md) | 6.117: Instrução do dia, segunda volta (no Laboratório) | PLANEJAMENTO | em produção (#527) |
 | [2026-12-03-fase6-118-quiz.md](2026-12-03-fase6-118-quiz.md) | 6.118: Quiz da instrução, no Laboratório | PLANEJAMENTO | concluído |
 | [2026-12-03-fase6-95-efetivo-pelo-alcance.md](2026-12-03-fase6-95-efetivo-pelo-alcance.md) | 6.95: o efetivo pelo alcance e a Grade geral (grupo H) | PLANEJAMENTO | concluído |
-| [2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md](2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md) | 6.119: o serviço sem escala em Minha escala e nos próximos serviços | PLANEJAMENTO | planejada |
-| [2026-12-05-fase6-120-grade-no-tablet.md](2026-12-05-fase6-120-grade-no-tablet.md) | 6.120: a Grade e o topo no tablet, e a frase do choque sem escala | PLANEJAMENTO | em execução (retomada em 8/12) |
+| [2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md](2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md) | 6.119: o serviço sem escala em Minha escala e nos próximos serviços | PLANEJAMENTO | em execução |
+| [2026-12-05-fase6-120-grade-no-tablet.md](2026-12-05-fase6-120-grade-no-tablet.md) | 6.120: a Grade e o topo no tablet, e a frase do choque sem escala | PLANEJAMENTO | em produção (#541) |
 | [2026-12-05-fase6-121-militares-externos.md](2026-12-05-fase6-121-militares-externos.md) | 6.121: os militares trazidos como externos, numa entrega só | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-122-enquete-dos-destaques.md](2026-12-05-fase6-122-enquete-dos-destaques.md) | 6.122: Enquete dos destaques do 2º GB | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-123-enquete-ajustes.md](2026-12-06-fase6-123-enquete-ajustes.md) | 6.123: a enquete dos destaques, cinco ajustes (excluir, os oficiais votam, sem "Enquete de teste", a edição geral, só quem pode ser escalado) | PLANEJAMENTO | concluído |
