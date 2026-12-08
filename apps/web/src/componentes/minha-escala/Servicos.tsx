@@ -11,6 +11,9 @@ type Comum = { permutas: Map<string, PermutaDoServico>; unidadeDe: (s: MeuServic
 
 const cor = (s: MeuServico) => ({ '--cor': s.cor }) as CSSProperties;
 const dia = (s: MeuServico) => Number(s.data.slice(8));
+// o serviço lançado sem escala (6.119) e o da escala dos oficiais (6.141) não têm guarnições nem entram em permuta
+const semGuarnicoes = (s: MeuServico) => s.dosOficiais || s.escala === null;
+const nomeDaEscala = (s: MeuServico) => s.escala ?? 'Sem escala';
 
 /**
  * A aba Serviços (6.140.1): o próximo serviço em destaque, os de depois numa lista curta que abre ao tocar e os que já passaram recolhidos.
@@ -73,7 +76,7 @@ function Proximo({ s, rotulo, permutas, unidadeDe, aoPermutar }: Comum & { s: Me
         </div>
         <div>
           <h2>{`${s.servico}, das ${horarioDoServico(s)}`}</h2>
-          <p className="qd">{`${linhaDoDia(s)} · ${s.escala} · ${unidadeDe(s)}`}</p>
+          <p className="qd">{`${linhaDoDia(s)} · ${nomeDaEscala(s)} · ${unidadeDe(s)}`}</p>
           <div className="etqs">
             <Etiquetas s={s} permuta={permuta} />
           </div>
@@ -93,8 +96,7 @@ function Proximo({ s, rotulo, permutas, unidadeDe, aoPermutar }: Comum & { s: Me
 function Linha({ s, passado, comUnidade, permutas, unidadeDe, aoPermutar }: Comum & { s: MeuServico; passado: boolean; comUnidade: boolean }) {
   const [aberto, setAberto] = useState(false);
   const permuta = permutas.get(s.alocacaoId) ?? null;
-  // a escala dos oficiais não tem guarnições (6.141): nada a dizer delas
-  const guarnicao = s.guarnicao ? ['Guarnição ' + s.guarnicao, s.funcao].filter(Boolean).join(' · ') : s.dosOficiais ? null : 'Guarnição a definir';
+  const guarnicao = s.guarnicao ? ['Guarnição ' + s.guarnicao, s.funcao].filter(Boolean).join(' · ') : semGuarnicoes(s) ? null : 'Guarnição a definir';
   return (
     <div className={cn('me-item', passado && 'passado')} style={cor(s)} data-aberto={aberto}>
       <button type="button" className="linha" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
@@ -108,7 +110,7 @@ function Linha({ s, passado, comUnidade, permutas, unidadeDe, aoPermutar }: Comu
             <span className="hora">{horarioDoServico(s)}</span>
             <Etiquetas s={s} permuta={permuta} />
           </span>
-          <span className="g">{[guarnicao, s.escala, comUnidade ? unidadeDe(s) : null].filter(Boolean).join(' · ')}</span>
+          <span className="g">{[guarnicao, nomeDaEscala(s), comUnidade ? unidadeDe(s) : null].filter(Boolean).join(' · ')}</span>
         </span>
         <ChevronRight className="seta" aria-hidden />
       </button>
@@ -126,7 +128,7 @@ function Linha({ s, passado, comUnidade, permutas, unidadeDe, aoPermutar }: Comu
 function Etiquetas({ s, permuta }: { s: MeuServico; permuta: PermutaDoServico | null }) {
   return (
     <>
-      <span className={cn('me-etq', s.estado === 'previa' && 'previa')}>{nomeDoEstado(s.estado)}</span>
+      {s.estado && <span className={cn('me-etq', s.estado === 'previa' && 'previa')}>{nomeDoEstado(s.estado)}</span>}
       {s.emRetificacao && <span className="me-etq retif">Escala em retificação</span>}
       {permuta && (
         <span className="me-etq permuta">
@@ -165,7 +167,7 @@ function Avisos({ s, curto }: { s: MeuServico; curto?: boolean }) {
 /** A guarnição: um botão que abre os lugares, com a função, a patente e o nome; o lugar do militar diz "Você". */
 function Guarnicao({ s }: { s: MeuServico }) {
   const [aberta, setAberta] = useState(false);
-  if (!s.guarnicao && s.dosOficiais) return null;
+  if (!s.guarnicao && semGuarnicoes(s)) return null;
   if (!s.guarnicao) {
     return (
       <div className="me-guar">
@@ -204,9 +206,9 @@ function Guarnicao({ s }: { s: MeuServico }) {
   );
 }
 
-/** O botão "Permuta" dos serviços de hoje em diante; com permuta viva, a etiqueta em palavras no lugar dele. Os serviços da escala dos oficiais não entram em permuta. */
+/** O botão "Permuta" dos serviços de hoje em diante; com permuta viva, a etiqueta em palavras no lugar dele. Os dos oficiais e os sem escala não entram em permuta. */
 function Acao({ s, permuta, aoPermutar }: { s: MeuServico; permuta: PermutaDoServico | null; aoPermutar: (s: MeuServico) => void }) {
-  if (s.data < hoje() || s.dosOficiais) return null;
+  if (s.data < hoje() || semGuarnicoes(s)) return null;
   return (
     <div className="me-acoes">
       {permuta ? (

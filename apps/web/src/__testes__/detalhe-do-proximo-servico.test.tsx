@@ -167,6 +167,25 @@ describe('o detalhe do próximo serviço (forma B)', () => {
   });
 });
 
+describe('o serviço sem escala (6.119)', () => {
+  it('a placa não diz prévia, e o painel diz "Sem escala", sem etiqueta de estado e sem o bloco da guarnição', async () => {
+    await abrirCom([servico('2026-12-05', { servico: 'Sobreaviso', escala: null, estado: null, guarnicao: null, funcao: null, composicao: [] })]);
+    const cartao = placa(/Sobreaviso/);
+    expect(cartao.getAttribute('aria-label')).not.toContain('prévia');
+    await userEvent.click(cartao);
+    const p = within(screen.getByRole('region', { name: /Sobreaviso, das 7h às 19h/ }));
+    expect(p.getByText('Sem escala · 1ª SB')).toBeInTheDocument();
+    expect(p.queryByText(/^(Publicada|Prévia|Retificada|Remessada)$/)).toBeNull();
+    expect(p.queryByText(/Guarnição/)).toBeNull();
+  });
+
+  it('o serviço da escala dos oficiais também não fala em guarnição no painel (essa escala não tem guarnições)', async () => {
+    await abrirCom([servico('2026-12-05', { escala: 'Oficiais de operações', dosOficiais: true, guarnicao: null, funcao: null, composicao: [] })]);
+    await userEvent.click(placa(/Pronto/));
+    expect(within(painel()).queryByText(/Guarnição/)).toBeNull();
+  });
+});
+
 describe('o painel por dentro (revisão)', () => {
   const medidaOriginal = Element.prototype.getBoundingClientRect;
   const rolar = window.scrollBy;

@@ -29,7 +29,7 @@ export function DetalheDoServico({ s, agora, aoFechar, idDoTitulo }: { s: MeuSer
           <h3 id={idDoTitulo} className="font-cond text-bloco leading-tight font-bold text-balance md:text-titulo">{tituloDoServico(s)}</h3>
           <p className="mt-1 text-corpo text-apagado">{linhaDoDia(s)}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="inline-flex h-5.5 items-center rounded-controle bg-passa px-2 text-xs font-medium text-apagado">{nomeDoEstado(s.estado)}</span>
+            {s.estado && <span className="inline-flex h-5.5 items-center rounded-controle bg-passa px-2 text-xs font-medium text-apagado">{nomeDoEstado(s.estado)}</span>}
             {s.emRetificacao && <span className="inline-flex h-5.5 items-center rounded-controle bg-pendencia-fundo px-2 text-xs font-semibold text-pendencia">Escala em retificação</span>}
           </div>
         </div>
@@ -68,7 +68,7 @@ export function DetalheDoServico({ s, agora, aoFechar, idDoTitulo }: { s: MeuSer
       <div className="detalhe-miolo grid gap-4 px-5 pt-4 pb-2.5 max-md:px-4">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3">
           <dt className="font-cond text-apoio font-semibold text-encaixe">Escala</dt>
-          <dd className="text-corpo">{`${s.escala} · ${s.unidadeSigla}`}</dd>
+          <dd className="text-corpo">{`${s.escala ?? 'Sem escala'} · ${s.unidadeSigla}`}</dd>
         </dl>
         {s.guarnicao ? (
           <section aria-labelledby={`${ids}-g`} className="grid gap-2">
@@ -91,7 +91,8 @@ export function DetalheDoServico({ s, agora, aoFechar, idDoTitulo }: { s: MeuSer
               ))}
             </ol>
           </section>
-        ) : (
+        ) : s.dosOficiais || s.escala === null ? null : (
+          // a escala dos oficiais e o serviço sem escala (6.119) não têm guarnições: nada a esperar
           <section aria-labelledby={`${ids}-g`} className="grid gap-2">
             <h4 id={`${ids}-g`} className="detalhe-h4 flex items-center gap-2.5 font-cond text-corpo font-semibold">Guarnição · A definir</h4>
             <p className="text-corpo text-apagado">O escalante ainda não pôs você numa guarnição. Quando puser, a sua função e quem vai com você aparecem aqui.</p>

@@ -149,6 +149,30 @@ describe('a aba Serviços', () => {
     expect(permutarDe(7)).toBeNull();
   });
 
+  const SEM_ESCALA = { servico: 'Sobreaviso', escala: null, estado: null, guarnicao: null, funcao: null, composicao: [] };
+
+  it('o serviço sem escala diz "Sem escala", sem etiqueta de estado, sem guarnição e sem permuta; o de uma escala no mesmo dia continua com o botão (6.119)', async () => {
+    apiDaMinhaEscala([servico('s9', 9, SEM_ESCALA), servico('s3', 9, { inicio: '20:00', fim: '08:00' })]);
+    await abrirTela();
+    const p = proximo();
+    expect(p.getByText('Quarta-feira, 9 de dezembro, turno A · Sem escala · 1ª SB')).toBeInTheDocument();
+    expect(p.queryByText('Publicada')).toBeNull();
+    expect(p.queryByText(/guarnição/i)).toBeNull();
+    expect(p.queryByRole('button', { name: /^Permuta/ })).toBeNull();
+    await userEvent.click(linha(9));
+    expect(permutarDe(9)).toBeInTheDocument();
+  });
+
+  it('na lista curta, o serviço sem escala também não fala em estado nem em guarnição', async () => {
+    apiDaMinhaEscala([servico('s3', 9), servico('s7', 12, SEM_ESCALA)]);
+    await abrirTela();
+    expect(linha(12).querySelector('.g')!.textContent).toBe('Sem escala');
+    expect(linha(12).querySelector('.me-etq')).toBeNull();
+    await userEvent.click(linha(12));
+    expect(linha(12).closest('.me-item')).not.toHaveTextContent(/guarnição|prévia|publicada/i);
+    expect(permutarDe(12)).toBeNull();
+  });
+
   it('só com serviços que já passaram, diz que não há daqui para a frente', async () => {
     apiDaMinhaEscala([servico('s1', 2)]);
     await abrirTela();
