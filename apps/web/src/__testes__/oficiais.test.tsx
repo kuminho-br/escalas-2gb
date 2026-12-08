@@ -1602,6 +1602,23 @@ describe('o estado da escala dos oficiais (6.141)', () => {
     expect(await s.findByText('Escala em retificação')).toBeInTheDocument();
   });
 
+  it('cancelar a janela do motivo não mostra erro, ao tirar um lugar e ao mudar quem participa', async () => {
+    const semMotivo = { status: 400, corpo: { erro: 'Diga o motivo da alteração (pelo menos 10 letras).', campos: { justificativa: 'Diga o motivo da alteração (pelo menos 10 letras).' } } };
+    const PART = `PUT ${URL_MES}/participantes`;
+    const f = abrirEscala(comAlfaNoDia2(), comEstado(estadoDe('publicada'), { [TIRAR]: semMotivo, [PART]: semMotivo }));
+    await secao();
+    await tirarDoDia2();
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Alterar o passado' })).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'CAP BRAVO participa da rodada' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Alterar o passado' })).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(chamadasA(f, PART)).toBe(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /^02\/01, Dia.*ALFA/ })).toBeInTheDocument();
+  });
+
   it('o turno já começado pede o motivo ao gestor, como na Escala do mês', async () => {
     const f = abrirEscala(comAlfaNoDia2(), comEstado(estadoDe('publicada')));
     const original = f.getMockImplementation()!;
