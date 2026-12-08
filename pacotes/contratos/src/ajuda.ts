@@ -23,7 +23,7 @@ export type ChaveDeAjuda = (typeof CHAVES_DE_AJUDA)[number];
 export const ROTULO_DA_AJUDA: Record<ChaveDeAjuda, string> = {
   grade: 'Grade geral',
   'escala-do-mes': 'Escala do mês',
-  'efetivo-por-dia': 'Efetivo por dia',
+  'efetivo-por-dia': 'Efetivo do dia',
   oficiais: 'Escala dos oficiais',
   voluntariado: 'Voluntariado',
   cotas: 'Cotas',
