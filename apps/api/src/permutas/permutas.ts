@@ -596,12 +596,8 @@ async function alocacoesDoMes(c: Consulta, unidadeId: string, mes: string): Prom
   ).rows;
 }
 
-/**
- * Os serviços que podem trocar com o serviço do militar (6.140.1): mesmo mês e mesma unidade, de outro militar, com a mesma duração, o mesmo serviço e a mesma função (a menos que os parâmetros
- * da unidade deixem), de hoje em diante, em escala fora do rascunho, fora de permuta vigente, sem acúmulo e fora da escala dos oficiais; e que passam na conferência completa (choque, afastamento,
- * voluntário PJES, uma diária por dia), um a um, sem gravar nem travar. Sem nenhum, `porQueNenhum` diz o que entra. Lança a recusa quando é o serviço do militar que não pode.
- */
-export async function servicosQuePodemTrocar(tx: Consulta, minhaId: string, hoje: string): Promise<ListaDeTroca> {
+/** O serviço que o militar quer deixar pode entrar numa permuta? Fora da escala dos oficiais, de hoje em diante, fora de permuta vigente, sem acúmulo e em escala já aberta. */
+export async function servicoQuePodeSair(tx: Consulta, minhaId: string, hoje: string): Promise<Aloc> {
   const minha = (await carregar(tx, [minhaId], false)).get(minhaId);
   if (!minha) throw new Recusa('Um dos serviços não existe mais. Atualize a tela.');
   if (dosOficiais(minha)) throw new Recusa(MSG_OFICIAIS);
@@ -609,13 +605,23 @@ export async function servicosQuePodemTrocar(tx: Consulta, minhaId: string, hoje
   if ((await tx.query('select 1 from permuta_item where alocacao_id = $1 and vigente limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_JA_NUMA_PERMUTA);
   if ((await tx.query('select 1 from alocacao_acumulo where alocacao_id = $1 limit 1', [minhaId])).rows.length > 0) throw new Recusa(MSG_ACUMULOS);
   if ((await escalasAbertas(tx, [minhaId])) !== 1) throw new Recusa(MSG_ESCALA_FECHADA);
+  return minha;
+}
+
+/**
+ * Os serviços que podem trocar com o serviço do militar (6.140.1): mesmo mês e mesma unidade, de outro militar, com a mesma duração, o mesmo serviço e a mesma função (a menos que os parâmetros
+ * da unidade deixem), de hoje em diante, em escala fora do rascunho, fora de permuta vigente, sem acúmulo e fora da escala dos oficiais; e que passam na conferência completa (choque, afastamento,
+ * voluntário PJES, uma diária por dia), um a um, sem gravar nem travar. Sem nenhum, `porQueNenhum` diz o que entra. Lança a recusa quando é o serviço do militar que não pode.
+ */
+export async function servicosQuePodemTrocar(tx: Consulta, minhaId: string, hoje: string, soEstes: (r: { id: string; militar_id: string }) => boolean = () => true): Promise<ListaDeTroca> {
+  const minha = await servicoQuePodeSair(tx, minhaId, hoje);
   const mes = minha.data.slice(0, 7);
   const servicosDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_SERVICOS_DIFERENTES', mes)) === true;
   const funcoesDiferentes = (await parametroEmVigor(tx, minha.unidade_id, 'PERMUTA_FUNCOES_DIFERENTES', mes)) === true;
   const duracao = duracaoMinutos(minha.inicio, minha.fim);
   const podem = (await alocacoesDoMes(tx, minha.unidade_id, mes)).filter(
     (r) =>
-      r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta && !dosOficiais(r) && r.data >= hoje &&
+      soEstes(r) && r.militar_id !== minha.militar_id && !r.numa_permuta && !r.acumulo && r.aberta && !dosOficiais(r) && r.data >= hoje &&
       duracaoMinutos(r.inicio, r.fim) === duracao && (servicosDiferentes || r.servico_id === minha.servico_id) && (funcoesDiferentes || r.funcao_id === minha.funcao_id),
   );
   const servicos: ServicoQuePodeTrocar[] = [];
