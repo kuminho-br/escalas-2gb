@@ -73,7 +73,7 @@ O usuário entregou o "como". Cada escolha abaixo é minha e pode ser corrigida 
 - **O que a corporação vê:** a Escala do mês, só para leitura, sem os candidatos, as pendências de montagem e os botões, com o estado e a etiqueta. As camadas de visão da "escala em montagem" (6.12) continuam valendo para o rascunho.
 - **A justificativa** tem no mínimo 10 letras. O escalante recebe "Este turno já começou. Só o gestor altera o passado.".
 - **Um registro só** (`registro_de_alteracao`) para as duas exceções: a correção do voluntariado e a alteração do passado. Aparece em dois lugares: na página do voluntariado do militar (tela do escalante) e na Escala do mês ("Alterações no passado").
-- **O expediente sem escala** (6.40) e a **rodada dos oficiais** (que tem o seu próprio fechamento e a cobertura) ficam fora da trava do passado nesta fase.
+- **O expediente sem escala** (6.40) fica fora da trava do passado. A **rodada dos oficiais** entra na trava desde a 6.141.
 
 ### Visualização
 
@@ -87,7 +87,7 @@ O usuário entregou o "como". Cada escolha abaixo é minha e pode ser corrigida 
 - Voltar de prévia para rascunho.
 - Notificar o militar (e-mail, mensagem) quando a escala é publicada ou retificada.
 - Prazo automático da coleta.
-- Trava do passado na rodada dos oficiais e no expediente sem escala.
+- Trava do passado no expediente sem escala.
 
 ## Anti-objetivos
 

@@ -2,6 +2,7 @@
 // lançamento de JES (à mão, só voluntário PJES) ou de Saldo (a rodada de cotas, o que sobra depois dos JES). As cotas se refazem sozinhas entre "Abrir o mês" e fechar a escala.
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
+import { Justificativa } from './escala-do-mes.ts';
 
 /** `nao-aberto`: o mês ainda não foi aberto, e as cotas não existem. */
 export type EtapaDosOficiais = 'nao-aberto' | 'escolhas' | 'fechada' | 'encerrada';
@@ -100,14 +101,15 @@ export interface OficialNoSaldo {
 export const Lancamento = z.object({
   dia: Data, letra: z.enum(['A', 'B', 'C', 'U'], 'Escolha o turno.'), servico: z.enum(['jes', 'saldo'], 'Escolha JES ou Saldo.'), militarId: Id,
   resolverChoque: z.object({ expediente: z.literal(true) }).optional(),
+  justificativa: Justificativa,
 });
 /** Os dias vermelhos do mês: a lista inteira (o que não vem deixa de ser vermelho). Cada dia é validado contra o mês na rota. */
 export const DiasVermelhos = z.object({ dias: z.array(Data).max(31, 'Um mês tem no máximo 31 dias.') });
 /** Marca ou tira um dia vermelho (um por vez: duas telas abertas não se apagam). */
 export const MarcaDiaVermelho = z.object({ dia: Data, vermelho: z.boolean() });
-export const OrdemManual = z.object({ militarIds: z.array(Id).max(200) });
+export const OrdemManual = z.object({ militarIds: z.array(Id).max(200), justificativa: Justificativa });
 /** Quem participa da rodada do mês: a lista inteira (quem não vem fica desmarcado). */
-export const Participantes = z.object({ militarIds: z.array(Id).max(200) });
+export const Participantes = z.object({ militarIds: z.array(Id).max(200), justificativa: Justificativa });
 export const AjusteDeSaldo = z.object({
   militarId: Id,
   valor: z.number('Informe o valor do ajuste.').refine((v) => v !== 0 && Math.abs(v) <= 100, 'Use um valor diferente de zero, de até 100 (para mais ou para menos).'),

@@ -12,8 +12,10 @@ export const consultaEscalaDosOficiais = (unidadeId: string, mes: string, escala
 export const consultaSaldoDosOficiais = (unidadeId: string, escalaId?: string) =>
   queryOptions({ queryKey: ['oficiais', unidadeId, 'saldo', escalaId ?? 'padrao'], queryFn: () => pedir<OficialNoSaldo[]>('GET', `/api/unidades/${unidadeId}/oficiais-saldo${daEscala(escalaId)}`) });
 
-/** Depois de gravar: a escala do mês e o painel de saldo voltam a buscar. */
+/** Depois de gravar: a escala do mês e o painel de saldo voltam a buscar; o estado da escala (que pode ter passado a "em retificação") e as alterações no passado também (6.141). */
 function atualizar(queryClient: QueryClient, unidadeId: string) {
+  void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+  void queryClient.invalidateQueries({ queryKey: ['registro-do-passado'] });
   return queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
 }
 
