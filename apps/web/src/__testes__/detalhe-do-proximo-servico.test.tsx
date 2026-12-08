@@ -166,3 +166,59 @@ describe('o detalhe do próximo serviço (forma B)', () => {
     expect(placa(/^terça, 8/)).toHaveAttribute('aria-expanded', 'false');
   });
 });
+
+describe('o painel por dentro (revisão)', () => {
+  const medidaOriginal = Element.prototype.getBoundingClientRect;
+  const rolar = window.scrollBy;
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = medidaOriginal;
+    window.scrollBy = rolar;
+  });
+  /** O jsdom não mede: cada placa fica 146 px à direita da anterior, e o painel começa a 600 px do alto, com 1000 px de largura. */
+  const medir = () => {
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const caixa = (left: number, top: number, width: number) => ({ left, top, width, height: 130, right: left + width, bottom: top + 130, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      if (this.matches('button.placa-com-peso')) return caixa([...document.querySelectorAll('button.placa-com-peso')].indexOf(this) * 146, 0, 136);
+      if (this.matches('[data-painel]')) return caixa(0, 600, 1000);
+      return medidaOriginal.call(this);
+    };
+  };
+  const bico = () => document.querySelector<HTMLElement>('[data-painel]')!.style.getPropertyValue('--x');
+
+  it('o bico acompanha a placa aberta quando a lista muda com o painel aberto', async () => {
+    medir();
+    const router = await abrirCom([SABADO, DOMINGO]);
+    await userEvent.click(placa(/^domingo, 6/));
+    expect(bico()).toBe('214px');
+    respostas = { servicos: [DOMINGO, TERCA] };
+    await reler(router);
+    await waitFor(() => expect(bico()).toBe('68px'));
+  });
+
+  it('ao fechar, o conteúdo recolhe junto com o painel e só depois sai', async () => {
+    await abrirCom([SABADO]);
+    await userEvent.click(placa(/^sábado, 5/));
+    await userEvent.click(placa(/^sábado, 5/));
+    const painelEl = document.querySelector<HTMLElement>('[data-painel]')!;
+    expect(painelEl).not.toHaveAttribute('data-aberto');
+    // ainda lá (recolhendo), mas fora do alcance da leitura de tela e do teclado
+    expect(painelEl.querySelector('section')).not.toBeNull();
+    expect(painelEl).toHaveAttribute('aria-hidden', 'true');
+    expect(painelEl).toHaveAttribute('inert');
+    expect(screen.queryByRole('region', { name: /das .* às/ })).toBeNull();
+    await waitFor(() => expect(painelEl.querySelector('section')).toBeNull(), { timeout: 1200 });
+  });
+
+  it('a primeira abertura leva o painel à vista depois de ele descer, como no mockup; trocar de placa não rola de novo', async () => {
+    medir();
+    const scrollBy = vi.fn();
+    window.scrollBy = scrollBy as never;
+    await abrirCom([SABADO, DOMINGO]);
+    await userEvent.click(placa(/^sábado, 5/));
+    expect(scrollBy).not.toHaveBeenCalled();
+    await waitFor(() => expect(scrollBy).toHaveBeenCalledWith({ top: 450, behavior: 'smooth' }), { timeout: 1500 });
+    await userEvent.click(placa(/^domingo, 6/));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+});

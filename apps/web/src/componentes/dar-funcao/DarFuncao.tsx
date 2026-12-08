@@ -2,6 +2,7 @@
 // (`PlacaPegavel`) e onde se solta (`AlvoDaVaga`, `AlvoSemFuncao`). O arraste usa Pointer Events, sem biblioteca.
 import { useQueryClient } from '@tanstack/react-query';
 import { textoFaixa, type Movimento } from 'contratos';
+import { CircleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
@@ -23,6 +24,7 @@ type Modo = 'tocar' | 'arrastar';
 /** O efeito do encaixe ou da recusa (6.136, item 155), numa vaga, por menos de meio segundo. */
 type Efeito = { tipo: 'encaixe' | 'recusa'; lugar: string };
 const DURA_O_EFEITO_MS = 460;
+const DURA_O_RECADO_MS = 5000;
 /** A vaga pelo que a identifica: a escala, o dia, a faixa, a guarnição e a função. */
 const chaveDoLugar = (a: { escalaId: string; data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) => `${a.escalaId}|${a.data}|${a.inicio}|${a.fim}|${a.guarnicaoId}|${a.funcaoId}`;
 
@@ -67,6 +69,13 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   const [modo, setModo] = useState<Modo | null>(null);
   const [pergunta, setPergunta] = useState<{ p: Pegavel; alvo: Alvo & { ocupante: Pegavel } } | null>(null);
   const [efeito, setEfeito] = useState<Efeito | null>(null);
+  // o motivo da recusa da tela vai num recado próprio: o aviso do sistema tem uma vaga só, e usá-lo apagaria o "Desfazer" do movimento anterior e cobriria a barra do modo tocar
+  const [recado, setRecado] = useState<{ texto: string } | null>(null);
+  useEffect(() => {
+    if (!recado) return;
+    const t = setTimeout(() => setRecado(null), DURA_O_RECADO_MS);
+    return () => clearTimeout(t);
+  }, [recado]);
   const destinos = useRef(new Map<string, Destino>());
   const gesto = useRef<{ p: Pegavel; x: number; y: number; tipo: string; timer: ReturnType<typeof setTimeout> | null; ativo: boolean; fantasma: HTMLElement | null; sob: Element | null; sair: () => void } | null>(null);
   const aposArraste = useRef(false);
@@ -98,6 +107,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   }, []);
 
   async function executar(movimentos: Movimento[], texto: string, lugar?: string) {
+    setRecado(null);
     limpar();
     setPergunta(null);
     try {
@@ -126,7 +136,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     const motivo = motivoDeNaoCaber(p, a);
     if (motivo) {
       marcar('recusa', chaveDoLugar(a));
-      avisar({ texto: motivo === MSG_EMENDA ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.`, erro: true });
+      setRecado({ texto: motivo === MSG_EMENDA ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
       if (modoRef.current === 'arrastar') limpar();
       return;
     }
@@ -159,6 +169,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   }, [limpar]);
 
   const pegar = useCallback((p: Pegavel) => {
+    setRecado(null);
     setPego(p);
     setModo('tocar');
   }, []);
@@ -215,6 +226,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     const comecar = (x: number, y: number) => {
       if (g.ativo || gesto.current !== g) return;
       g.ativo = true;
+      setRecado(null);
       pegoRef.current = g.p;
       modoRef.current = 'arrastar';
       setPego(g.p);
@@ -309,6 +321,18 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
           </p>
           {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
+          {recado && (
+            <p className="flex basis-full items-center gap-2 font-semibold text-pendencia-fundo">
+              <CircleAlert aria-hidden className="size-4 flex-none" />
+              {recado.texto}
+            </p>
+          )}
+        </div>
+      )}
+      {recado && !(pego && modo === 'tocar') && (
+        <div role="status" className="fixed bottom-20 left-1/2 z-60 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-controle border border-alerta bg-superficie px-4 py-2 text-corpo text-tinta shadow-por-cima">
+          <CircleAlert aria-hidden className="size-5 flex-none text-alerta" />
+          {recado.texto}
         </div>
       )}
       {pergunta && troca && (

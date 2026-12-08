@@ -1121,20 +1121,6 @@
   }
 }
 
-/* O botão com peso (6.136, aprovado em 02/12 na Tela inicial v4): ao apertar, afunda um pouco e escurece; ao soltar, volta com uma pequena mola. Usa as propriedades soltas
-   (`translate` e `scale`), para não apagar o `transform` de quem já tem um. */
-.com-peso {
-  transition: translate 0.28s cubic-bezier(0.3, 1.7, 0.5, 1), scale 0.28s cubic-bezier(0.3, 1.7, 0.5, 1), filter 0.2s, color 0.15s, background-color 0.15s, border-color 0.15s;
-}
-.com-peso:active {
-  translate: 0 2px;
-  scale: 0.96;
-  filter: brightness(0.86);
-  transition-duration: 0.07s;
-}
-.com-peso.com-peso-leve:active {
-  scale: 0.985;
-}
 /* O encaixe ao arrastar (6.136, item 155), na Confecção de escalas: a vaga que aceita dá um quique, com um anel verde; a que recusa treme, de borda vermelha. */
 [data-alvo][data-efeito='encaixe'] {
   animation: encaixe-anel 0.45s ease-out;
@@ -1165,12 +1151,5 @@
   [data-alvo][data-efeito],
   [data-alvo][data-efeito] > * {
     animation: none;
-  }
-  .com-peso {
-    transition: none;
-  }
-  .com-peso:active {
-    translate: none;
-    scale: none;
   }
 }

@@ -25,27 +25,37 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
   const [troca, setTroca] = useState<{ dir: 1 | -1; n: number }>({ dir: 1, n: 0 });
   const placas = useRef(new Map<string, HTMLButtonElement>());
   const painel = useRef<HTMLDivElement>(null);
-  const casca = useRef<HTMLElement>(null);
   const [bicoX, setBicoX] = useState(60);
+  // ao fechar, o conteúdo recolhe junto com o painel e só depois sai
+  const [saindo, setSaindo] = useState<MeuServico | null>(null);
+  useEffect(() => {
+    if (!saindo) return;
+    const t = setTimeout(() => setSaindo(null), 320);
+    return () => clearTimeout(t);
+  }, [saindo]);
   const visiveis = servicos.slice(0, LIMITE_DE_PROXIMOS);
   const aberto = abertoId ? visiveis.find((s) => s.alocacaoId === abertoId) : undefined;
+  const mostrado = aberto ?? saindo;
+  const ordem = visiveis.map((s) => s.alocacaoId).join('|');
 
   // o serviço aberto saiu da lista (passou, ou a escala mudou): o painel fecha, sem erro e sem mostrar o de outra placa
   useEffect(() => {
     if (abertoId && !visiveis.some((s) => s.alocacaoId === abertoId)) setAbertoId(null);
   }, [abertoId, visiveis]);
 
-  const fechar = useCallback((devolverFoco = true) => {
+  const fechar = (devolverFoco = true) => {
     const id = abertoId;
+    setSaindo(visiveis.find((s) => s.alocacaoId === id) ?? null);
     setAbertoId(null);
     if (devolverFoco && id) placas.current.get(id)?.focus({ preventScroll: true });
-  }, [abertoId]);
+  };
 
   const alternar = (s: MeuServico) => {
     if (abertoId === s.alocacaoId) { fechar(); return; }
     const antes = abertoId ? visiveis.findIndex((x) => x.alocacaoId === abertoId) : -1;
     const depois = visiveis.findIndex((x) => x.alocacaoId === s.alocacaoId);
     setTroca((t) => ({ dir: antes >= 0 && depois < antes ? -1 : 1, n: t.n + 1 }));
+    setSaindo(null);
     setAbertoId(s.alocacaoId);
     sentir('abrir');
   };
@@ -61,18 +71,27 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
     if (!b.width) return;
     setBicoX(Math.max(14, Math.min(b.width - 14, a.left + a.width / 2 - b.left)));
   }, [abertoId]);
-  useLayoutEffect(() => { posicionarBico(); }, [posicionarBico, troca.n]);
+  // também quando a lista muda com o painel aberto (a placa aberta muda de lugar)
+  useLayoutEffect(() => { posicionarBico(); }, [posicionarBico, troca.n, ordem]);
   useEffect(() => {
     if (!abertoId) return;
     window.addEventListener('resize', posicionarBico);
     return () => window.removeEventListener('resize', posicionarBico);
   }, [abertoId, posicionarBico]);
-  // o painel que acabou de abrir entra na tela, sem puxar a página quando já está à vista
+  // como no mockup: na primeira abertura, depois de o painel descer, a página rola para ele ficar à vista (só para baixo); trocar de placa não rola
+  const jaEstavaAberto = useRef(false);
   useEffect(() => {
-    if (!abertoId || troca.n === 0) return;
-    const el = casca.current;
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', behavior: calmo() ? 'auto' : 'smooth' });
-  }, [abertoId, troca.n]);
+    const primeira = abertoId !== null && !jaEstavaAberto.current;
+    jaEstavaAberto.current = abertoId !== null;
+    if (!primeira) return;
+    const t = setTimeout(() => {
+      const el = painel.current;
+      if (!el) return;
+      const topo = el.getBoundingClientRect().top - 150;
+      if (topo > 0) window.scrollBy({ top: topo, behavior: calmo() ? 'auto' : 'smooth' });
+    }, 340);
+    return () => clearTimeout(t);
+  }, [abertoId]);
 
   const aoTeclar = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && abertoId) { e.preventDefault(); fechar(); }
@@ -132,19 +151,18 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
             })}
           </ol>
           {/* o painel do serviço (forma B): desce sob as placas, com o bico na placa aberta; some da leitura de tela quando fechado */}
-          <div ref={painel} data-painel data-aberto={aberto ? '' : undefined} aria-hidden={aberto ? undefined : true} style={{ '--cor': aberto?.cor ?? 'transparent', '--x': `${bicoX}px`, '--dir': troca.dir } as CSSProperties} className="detalhe-painel -mt-0.5">
+          <div ref={painel} data-painel data-aberto={aberto ? '' : undefined} aria-hidden={aberto ? undefined : true} inert={!aberto} style={{ '--cor': mostrado?.cor ?? 'transparent', '--x': `${bicoX}px`, '--dir': troca.dir } as CSSProperties} className="detalhe-painel -mt-0.5">
             <div>
               <div aria-hidden className="detalhe-bico"><i /></div>
-              {aberto && (
+              {mostrado && (
                 <section
                   key={troca.n}
                   id={idDaRegiao}
-                  ref={casca}
                   role="region"
                   aria-labelledby={idDoTitulo}
                   className={cn('detalhe-casca detalhe-embarca overflow-hidden bg-superficie', troca.n > 1 && 'detalhe-troca')}
                 >
-                  <DetalheDoServico s={aberto} agora={agora} aoFechar={() => fechar()} idDoTitulo={idDoTitulo} />
+                  <DetalheDoServico s={mostrado} agora={agora} aoFechar={() => fechar()} idDoTitulo={idDoTitulo} />
                 </section>
               )}
             </div>

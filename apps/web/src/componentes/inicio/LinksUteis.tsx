@@ -6,6 +6,7 @@ import { mensagemDe } from '@/api/cliente';
 import { consultaLinksDaUnidade, consultaUnidadesParaLink, tirarLinkDaUnidade } from '@/api/links-da-unidade';
 import { consultaLinks, tirarLink } from '@/api/links-uteis';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
+import { COM_PESO } from '@/lib/com-peso';
 import { cn } from '@/lib/utils';
 import { IconeDoLink } from './IconeDoLink';
 import { JanelaDoLink } from './JanelaDoLink';
@@ -246,7 +247,7 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, aviso, tira
 }
 
 const CLASSE_DO_ENCAIXE = 'relative w-24 flex-none snap-start max-md:w-[84px]';
-const CLASSE_DO_ATALHO = 'com-peso flex w-full flex-col items-center gap-1.5 rounded-xs px-0.5 py-2 text-center text-apagado';
+const CLASSE_DO_ATALHO = cn(COM_PESO, 'flex w-full flex-col items-center gap-1.5 rounded-xs px-0.5 py-2 text-center text-apagado');
 const CLASSE_DO_BOTAO_DO_CABECALHO = 'min-h-[var(--altura-controle)] flex-none border border-linha px-3 text-apoio font-semibold text-apagado';
 
 /** O nome do link, em até duas linhas; nos links da unidade, a sigla da unidade de onde ele veio, discreta, logo abaixo. */

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AlvoDaVaga, AlvoSemFuncao, DarFuncao, PlacaPegavel } from '@/componentes/dar-funcao/DarFuncao';
 import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
 import type { Alvo, LugarNoTurno, Pegavel } from '@/lib/dar-funcao';
+import { Button } from '@/componentes/ui/button';
+import { COM_PESO } from '@/lib/com-peso';
 import { ligarSomEVibracao } from '@/lib/sensacao';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 
@@ -134,10 +136,44 @@ describe('o encaixe', () => {
     } finally {
       window.matchMedia = original;
     }
+    // o que se move no botão com peso só roda com movimento permitido
+    expect(COM_PESO).toMatch(/motion-safe:active:scale/);
+    expect(COM_PESO).not.toMatch(/(^| )active:(scale|translate)/);
     const css = readFileSync(join(__dirname, '..', 'estilo.css'), 'utf8');
     const reduzido = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
     expect(reduzido).toMatch(/\[data-alvo\]\[data-efeito\]/);
-    expect(reduzido).toMatch(/\.com-peso:active/);
+  });
+});
+
+describe('o recado da recusa (revisão)', () => {
+  const RECADO = 'CB LIMA não cabe nesta vaga: precisa de CNH C.';
+
+  it('a recusa não apaga o "Desfazer" do movimento anterior', async () => {
+    montar();
+    arrastar('3º SGT NUNES', botao(MOTORISTA));
+    const desfazer = await screen.findByRole('button', { name: 'Desfazer' });
+    arrastar('CB LIMA', botao(MOTORISTA));
+    expect(await screen.findByText(RECADO)).toBeInTheDocument();
+    expect(desfazer).toBeInTheDocument();
+  });
+
+  it('no modo tocar o motivo fica na própria barra, sem cobrir o "Cancelar"', async () => {
+    montar();
+    await userEvent.click(placa('CB LIMA'));
+    await userEvent.click(botao(MOTORISTA));
+    const barra = screen.getByText(/Escolha a vaga para/).closest<HTMLElement>('[role=status]')!;
+    expect(within(barra).getByText(RECADO)).toBeInTheDocument();
+    expect(within(barra).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    expect(screen.getAllByText(RECADO)).toHaveLength(1);
+  });
+
+  it('o recado some sozinho', () => {
+    vi.useFakeTimers();
+    montar();
+    arrastar('CB LIMA', botao(MOTORISTA));
+    expect(screen.getByText(RECADO)).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(5100));
+    expect(screen.queryByText(RECADO)).toBeNull();
   });
 });
 
@@ -190,10 +226,14 @@ describe('a preferência e o botão com peso', () => {
     expect(localStorage.getItem('som-e-vibracao')).toBe('1');
   });
 
-  it('o botão com peso: todo botão afunda ao apertar (a classe do peso)', () => {
-    const css = readFileSync(join(__dirname, '..', 'estilo.css'), 'utf8');
-    expect(css).toMatch(/\.com-peso:active/);
-    const botaoUi = readFileSync(join(__dirname, '..', 'componentes', 'ui', 'button.tsx'), 'utf8');
-    expect(botaoUi).toContain('com-peso');
+  it('o botão com peso: todo botão afunda ao apertar; quem passa a sua transição vence (o "Ciente" da ficha segue sumindo em 200 ms)', () => {
+    const { rerender } = render(<Button>Salvar</Button>);
+    const b = screen.getByRole('button', { name: 'Salvar' });
+    expect(b.className).toContain('motion-safe:active:scale-96');
+    expect(b.className).toContain('motion-safe:active:translate-y-0.5');
+    rerender(<Button className="transition-opacity duration-200">Salvar</Button>);
+    expect(b).toHaveClass('transition-opacity', 'duration-200');
+    expect(b.className).not.toContain('duration-300');
+    expect(b.className).not.toContain('transition-[color');
   });
 });

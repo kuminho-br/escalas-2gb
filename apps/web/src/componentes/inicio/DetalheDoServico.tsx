@@ -4,6 +4,7 @@ import { TriangleAlert, X } from 'lucide-react';
 import { useId, type CSSProperties } from 'react';
 import { Button } from '@/componentes/ui/button';
 import { diaDaSemanaCurto, diaDoMes, emServicoAgora, horarioCurto, linhaDoDia, nomeDoEstado, progressoDoTurno, tituloDoServico } from '@/lib/proximos-servicos';
+import { COM_PESO } from '@/lib/com-peso';
 import { cn } from '@/lib/utils';
 
 /**
@@ -109,7 +110,7 @@ export function DetalheDoServico({ s, agora, aoFechar, idDoTitulo }: { s: MeuSer
       <footer className="detalhe-pe mt-1.5 flex items-center justify-between gap-3 border-t border-linha px-5 pt-3 pb-4 max-md:px-4">
         <span className="text-xs text-encaixe max-md:hidden"><kbd className="inline-block min-w-4.5 rounded-sm border border-linha px-1 text-center text-xs font-semibold">Esc</kbd> fecha.</span>
         {/* o botão claro e cheio, com os cantos cortados (mockup) */}
-        <Link to="/minha-escala" className="com-peso detalhe-ir inline-flex min-h-10 items-center justify-center bg-tinta px-4 font-cond text-corpo font-semibold text-fundo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta max-md:min-h-11 max-md:flex-1">Ver a minha escala</Link>
+        <Link to="/minha-escala" className={cn(COM_PESO, 'detalhe-ir inline-flex min-h-10 items-center justify-center bg-tinta px-4 font-cond text-corpo font-semibold text-fundo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta max-md:min-h-11 max-md:flex-1')}>Ver a minha escala</Link>
       </footer>
     </>
   );
