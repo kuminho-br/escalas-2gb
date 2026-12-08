@@ -14,4 +14,4 @@ Situação: `rascunho` (registrada, com perguntas em aberto), `modelada` (esclar
 | [Linha do tempo da escala, comparativo e busca de quem troca](linha-do-tempo-e-permutas.md) | usuário, 03/12/2026 | no roadmap (fase 9) |
 | [Quiz da instrução](quiz.md) | usuário, 29/11/2026 | no roadmap (6.118, no Laboratório) |
 | [Enquete dos destaques do 2º GB](enquete-destaques.md) | usuário, 05/12/2026 | no roadmap (6.122 e 6.123, em produção) |
-| [Painel do mês das escalas](painel-do-mes.md) | usuário, 07/12/2026 | modelada |
+| [Painel do mês das escalas](painel-do-mes.md) | usuário, 07/12/2026 | modelada, com mockup aprovado (urgente) |

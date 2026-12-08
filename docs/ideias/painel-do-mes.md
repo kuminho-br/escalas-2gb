@@ -1,6 +1,6 @@
 # Painel do mês das escalas
 
-07/12/2026 · modelada · CONCEPÇÃO · origem: usuário, 07/12/2026
+07/12/2026 · modelada, com o mockup aprovado; urgente · CONCEPÇÃO · origem: usuário, 07/12/2026
 
 ## A ideia
 
@@ -16,14 +16,23 @@ Outras peças entram depois (a distribuição dos serviços pelos militares, por
 4. **Alcance:** como na Grade: a unidade do cabeçalho, com o botão "Unidades subordinadas" para incluir as de baixo.
 5. **O que conta:** como no Resumo do dia (6.110): o que a unidade lançou nas escalas dela e, com o alcance aberto, o que as unidades de baixo lançaram. O serviço que um militar da unidade faz na escala de outra unidade não conta.
 6. **Filtro de estado da escala:** rascunho, prévia, publicada, retificada. O escalante escolhe quais entram.
-7. **Onde mora:** tela própria no módulo de escalas, e não uma aba da Grade. O mês escolhido acompanha o da Grade.
-8. **A escolha fica lembrada** no aparelho, por pessoa, como os filtros da Grade. Trocar de mês não zera.
+7. **Onde mora:** tela própria no módulo de escalas, e não uma aba da Grade. "Painel do mês" é o primeiro item do segundo grupo do menu de escalas, antes de Voluntariado e Cotas. O mês escolhido acompanha o da Grade.
+8. **A escolha fica lembrada** no aparelho, por pessoa, como os filtros da Grade: o modo, a medida do modo Cotas, os itens ligados em cada modo e os estados. Trocar de mês não zera.
+
+## Decisões do usuário com a DESIGN (07/12/2026, mockup aprovado)
+
+Mockup: branch `docs-manual-painel-do-mes` (0ba4dbc), em `docs/telas/refatoracao/painel-do-mes/`, pranchas 1 e 2; a linha de 07/12 em `docs/decisoes.md`.
+
+9. **Prancha 1:** a linha da média; o detalhe do dia num painel ao lado (no celular, uma folha); sábado, domingo e feriado marcados no eixo; no celular, as barras deitadas, uma linha por dia.
+10. **Três modos do gráfico:** Serviços, Guarnições e Cotas.
+    - **Serviços:** a fatia é o serviço (o que está acima).
+    - **Guarnições:** a fatia é o modelo de guarnição, com "Sem função" (alocados no turno sem vaga) como item. Expediente e Sobreaviso ficam de fora.
+    - **Cotas:** a fatia é cada cota do mês (serviços PJES e diária). Um seletor Horas | Cotas escolhe a medida da coluna, começando em horas. A linha de referência vira o ritmo (quantidade do mês ÷ dias), e os dias com meta da cota ganham uma marca na coluna.
+11. **Três paletas:** a dos serviços é a do cadastro; guarnições e cotas têm paleta própria, fixa no código, dada pela ordem (a meta padrão; a prioridade da cota). Não viram cadastro.
+12. **O modo Metas** fica para uma peça seguinte.
 
 ## Propostas da CONCEPÇÃO (o usuário confirma)
 
-- **Linha de referência:** a média de horas por dia do mês, atravessando o gráfico, para o olho separar os dias acima e abaixo sem ler números.
-- **Detalhe do dia:** ao tocar na coluna, as horas por serviço e quantos militares distintos. É o mesmo cálculo do Resumo do dia.
-- **Fim de semana e feriados** marcados no eixo dos dias, porque é neles que a leitura muda.
 - **Filtro de estado, padrão:** todos os estados que a pessoa pode ver ficam ligados. Quem não vê a escala em rascunho na Grade não a vê aqui.
 - **Quem vê:** quem lê a Grade, pelo nível de acesso ou pela competência Escalas.
 - **Cores:** as do cadastro de cada serviço, como na Grade e na legenda. A DESIGN não redesenha as cores.
@@ -41,8 +50,7 @@ A preferência do seletor de serviços e do filtro de estados fica no aparelho (
 
 ## Para o plano
 
-- **A consulta do mês:** uma só, que devolve, por dia e por serviço, a soma das horas e os militares distintos. A Grade e o Resumo do dia já fazem esse cálculo por dia; o plano decide se reaproveita a função ou faz uma consulta agregada no banco, mais leve para 31 dias.
-- **O gráfico:** o site não tem biblioteca de gráficos hoje. O plano escolhe entre desenhar em SVG próprio (31 colunas empilhadas são simples) ou trazer uma biblioteca. Minha recomendação: SVG próprio, para não pesar o site por um gráfico.
-- **Celular:** 31 colunas em 390 px precisam rolar para o lado ou agrupar; a DESIGN decide.
+- **A consulta do mês:** uma só, que devolve, por dia, as horas e os militares distintos por serviço, por modelo de guarnição (com "sem função") e por cota, com a quantidade e os dias com meta de cada cota. A Grade e o Resumo do dia já fazem esse cálculo por dia; o plano decide se reaproveita a função ou faz uma consulta agregada no banco, mais leve para 31 dias.
+- **Fidelidade ao mockup:** o plano segue o mockup aprovado o mais fielmente possível (pedido do usuário). O gráfico é desenhado à mão, como no mockup (barras em HTML e CSS), sem biblioteca de gráficos.
 - **Próximas peças**, já levantadas com o usuário, para a mesma tela, em entregas seguintes: horas por militar no mês, com a média da unidade; vagas lançadas contra as que a escala pede; cotas usadas contra as disponíveis; afastados por dia sobre o gráfico; permutas do mês; o mês anterior por trás das barras.
-- **Mockup:** a tela é da DESIGN. Ela só começa quando o usuário falar com ela.
+- **Urgência:** o usuário pediu o plano e a execução pela DESENVOLVIMENTO com urgência.
