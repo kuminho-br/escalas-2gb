@@ -10,7 +10,7 @@ export const TEXTOS_INICIAIS: Record<ChaveDeAjuda, string> = {
 
 Para produzir a escala do mês, na ordem do processo do mês:
 1. O gestor abre a coleta do voluntariado, e os militares marcam o mês em Meu voluntariado.
-2. Confira a meta de ativação das guarnições, no Efetivo por dia.
+2. Confira a meta de ativação das guarnições, no Efetivo do dia.
 3. Cadastre as cotas do mês, na tela Cotas.
 4. Confira os militares e os afastamentos.
 5. Em Escalas, veja quais escalas serão produzidas.
@@ -34,7 +34,7 @@ ${FIM}`,
 
 ${FIM}`,
 
-  'efetivo-por-dia': `O Efetivo por dia mostra, para um dia, cada guarnição da meta com as funções ao longo do horário.
+  'efetivo-por-dia': `O Efetivo do dia mostra, para um dia, cada guarnição da meta com as funções ao longo do horário.
 
 - O número no canto do cartão é a posição da guarnição na meta do dia. As setas mudam a ordem.
 - "Desativar guarnição" tira a guarnição só deste dia. "Voltar ao padrão" devolve a meta padrão.

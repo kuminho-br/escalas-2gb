@@ -109,7 +109,7 @@
 | [2026-12-03-fase6-114-lotacao.md](2026-12-03-fase6-114-lotacao.md) | 6.114: a lotação no modelo novo, em todo lugar | PLANEJAMENTO | concluído |
 | [2026-12-03-fase6-115-voluntariado-na-ficha.md](2026-12-03-fase6-115-voluntariado-na-ficha.md) | 6.115: a seção Voluntariado na ficha do militar | PLANEJAMENTO | concluído |
 | [2026-12-03-fase6-116-pedido-de-atualizacao.md](2026-12-03-fase6-116-pedido-de-atualizacao.md) | 6.116: o militar pede a atualização da própria ficha | PLANEJAMENTO | concluído |
-| [2026-12-03-fase6-117-instrucao-segunda-volta.md](2026-12-03-fase6-117-instrucao-segunda-volta.md) | 6.117: Instrução do dia, segunda volta (no Laboratório) | PLANEJAMENTO | planejada |
+| [2026-12-03-fase6-117-instrucao-segunda-volta.md](2026-12-03-fase6-117-instrucao-segunda-volta.md) | 6.117: Instrução do dia, segunda volta (no Laboratório) | PLANEJAMENTO | em execução |
 | [2026-12-03-fase6-118-quiz.md](2026-12-03-fase6-118-quiz.md) | 6.118: Quiz da instrução, no Laboratório | PLANEJAMENTO | concluído |
 | [2026-12-03-fase6-95-efetivo-pelo-alcance.md](2026-12-03-fase6-95-efetivo-pelo-alcance.md) | 6.95: o efetivo pelo alcance e a Grade geral (grupo H) | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md](2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md) | 6.119: o serviço sem escala em Minha escala e nos próximos serviços | PLANEJAMENTO | planejada |
@@ -130,11 +130,12 @@
 | [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em produção (#505) |
 | [2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md](2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md) | 6.138: a permuta na placa de "Alocados sem função" (item 152) | PLANEJAMENTO | em produção (#513) |
 | [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | em produção (#515) |
+| [2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md](2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md) | 6.142: a escala dos oficiais pela publicação (cotas e saldo) | PLANEJAMENTO | na fila |
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | na fila |
 | [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | na fila |
 | [2026-12-08-fase6-140-2-mural-de-permutas.md](2026-12-08-fase6-140-2-mural-de-permutas.md) | 6.140.2: o mural de ofertas de permuta (item 157) | PLANEJAMENTO | na fila |
 | [2026-12-08-fase6-140-3-minha-escala-ao-toque.md](2026-12-08-fase6-140-3-minha-escala-ao-toque.md) | 6.140.3: a Minha escala ao toque (item 157) | PLANEJAMENTO | na fila |
-| [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em execução |
+| [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em produção (#524) |
 | [2026-12-07-fase6-136-proximo-servico-e-encaixe.md](2026-12-07-fase6-136-proximo-servico-e-encaixe.md) | 6.136: o detalhe do próximo serviço e o encaixe ao arrastar, com som e vibração (itens 150 e 155) | DESENVOLVIMENTO | em produção (#520) |
 | [2026-12-07-fase6-137-enquete-e-laboratorio.md](2026-12-07-fase6-137-enquete-e-laboratorio.md) | 6.137: os candidatos da enquete por antiguidade e a faixa do Laboratório (itens 151 e 31) | DESENVOLVIMENTO | em produção (#507) |
 | [2026-11-16-roadmap-historico.md](2026-11-16-roadmap-historico.md) | O histórico do roadmap: as fases concluídas e as entregas da fase 6 já em produção | PLANEJAMENTO | em uso |
