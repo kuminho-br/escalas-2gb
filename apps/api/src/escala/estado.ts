@@ -2,6 +2,7 @@
 // corporação; mexer numa escala publicada acende sozinho "Escala em retificação" até o gestor republicar; a remessada só o administrador altera (a remessa em si é da fase 9).
 import { mesParaData, type EstadoDoMes } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
+import { aoMudarEstadoDosOficiais } from '../oficiais/publicacao.ts';
 import { Recusa } from './alocacoes.ts';
 
 export const MSG_JA_PUBLICADA = 'Esta escala já foi publicada.';
@@ -46,7 +47,14 @@ export async function estadoParaAlterar(tx: Consulta, escalaId: string, mes: str
 
 export async function mudarEstado(tx: Consulta, escalaId: string, mes: string, para: 'previa' | 'publicada' | 'republicar', usuarioId: string, unidadeId: string): Promise<void> {
   const data = mesParaData(mes);
+  // a escala dos oficiais (6.142): o mês dela é travado antes do estado, na mesma ordem das rotas dos oficiais, para as duas não se travarem uma à outra
+  const dosOficiais = (await tx.query("select 1 from escala where id = $1 and distribuicao = 'rodada_de_cotas'", [escalaId])).rows.length > 0;
+  if (dosOficiais) await tx.query('select 1 from oficiais_mes where escala_id = $1 and mes = $2::date for update', [escalaId, data]);
   await tx.query('select pg_advisory_xact_lock(hashtext($1))', [chaveDoEstado(escalaId, mes)]);
+  // o que a passagem faz no mês dos oficiais, na mesma transação
+  const nosOficiais = async () => {
+    if (dosOficiais) await aoMudarEstadoDosOficiais(tx, escalaId, mes, para, usuarioId);
+  };
   const atual = (await tx.query<{ estado: EstadoDoMes['estado']; em_retificacao: boolean }>('select estado, em_retificacao from escala_estado where escala_id = $1 and mes = $2::date and unidade_id = $3', [escalaId, data, unidadeId])).rows[0];
   const grava = (estado: 'previa' | 'publicada' | 'retificada') =>
     tx.query(
@@ -62,12 +70,14 @@ export async function mudarEstado(tx: Consulta, escalaId: string, mes: string, p
   if (para === 'publicada') {
     if (atual?.estado === 'remessada') throw new Recusa(MSG_JA_REMESSADA);
     if (atual?.estado === 'publicada' || atual?.estado === 'retificada') return;
-    return void (await grava('publicada'));
+    await grava('publicada');
+    return nosOficiais();
   }
   if (!atual || atual.estado === 'previa') throw new Recusa(MSG_AINDA_NAO_PUBLICADA);
   if (atual.estado === 'remessada') throw new Recusa(MSG_JA_REMESSADA);
   if (!atual.em_retificacao) throw new Recusa(MSG_NAO_ESTA_EM_RETIFICACAO);
   await grava('retificada');
+  await nosOficiais();
 }
 
 /** A primeira mudança numa escala publicada ou retificada acende "Escala em retificação" (na mesma transação da mudança). Em rascunho, prévia e remessada, não faz nada. */

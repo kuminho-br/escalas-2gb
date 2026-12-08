@@ -77,7 +77,7 @@ describe('o ciclo, como nas outras escalas', () => {
     expect((await estado('previa', 'escalante', comum)).status).toBe(200);
   });
 
-  it('publicada, um lançamento, uma retirada ou uma troca de participantes põem "em retificação"; republicar apaga a marca (Review Focus 3)', async () => {
+  it('publicada, um lançamento ou uma retirada põem "em retificação"; republicar apaga a marca (Review Focus 3); os participantes já não mudam (6.142)', async () => {
     expect((await lancar(20, alves.militarId)).status).toBe(200);
     expect((await estado('publicar')).status).toBe(200);
     expect(await linhaDoEstado()).toEqual({ estado: 'publicada', em_retificacao: false });
@@ -88,11 +88,8 @@ describe('o ciclo, como nas outras escalas', () => {
     expect((await doGestor('DELETE', rota(`/lancamentos/${await idDoLancamento(21)}`))).status).toBe(200);
     expect((await linhaDoEstado())!.em_retificacao).toBe(true);
     expect((await estado('republicar')).status).toBe(200);
-    // o BRITO sai da rodada: o turno de Saldo dele é retirado, e a escala publicada mudou
-    expect((await lancar(22, outro)).status).toBe(200);
-    expect((await estado('republicar')).status).toBe(200);
-    expect((await doGestor('PUT', rota('/participantes'), { militarIds: [alves.militarId] })).status).toBe(200);
-    expect((await linhaDoEstado())!.em_retificacao).toBe(true);
+    expect((await doGestor('PUT', rota('/participantes'), { militarIds: [alves.militarId] })).status).toBe(409);
+    expect((await linhaDoEstado())!.em_retificacao).toBe(false);
   });
 });
 
@@ -122,7 +119,8 @@ describe('a trava do passado na rodada (Review Focus 4)', () => {
 
   it('lançar num turno que já começou, e tirar da rodada quem tem um, também pedem o motivo', async () => {
     expect((await lancar(5, outro)).status).toBe(200);
-    expect((await estado('publicar')).status).toBe(200);
+    // na prévia a trava já vale, e os participantes ainda podem mudar
+    expect((await estado('previa')).status).toBe(200);
     expect((await lancar(6, alves.militarId)).status).toBe(400);
     expect((await lancar(6, alves.militarId, { justificativa: MOTIVO })).status).toBe(200);
     expect((await doGestor('PUT', rota('/participantes'), { militarIds: [alves.militarId] })).status).toBe(400);
@@ -130,15 +128,5 @@ describe('a trava do passado na rodada (Review Focus 4)', () => {
     expect((await doGestor('PUT', rota('/participantes'), { militarIds: [alves.militarId], justificativa: MOTIVO })).status).toBe(200);
     expect((await ler()).turnos.find((t) => t.dia === dia(5) && t.letra === 'A')!.militarId).toBeNull();
     expect((await registros()).length).toBe(2);
-  });
-});
-
-describe('"Fechar" e "Encerrar" como hoje (Review Focus 5)', () => {
-  it('funcionam na escala publicada', async () => {
-    expect((await lancar(20, alves.militarId)).status).toBe(200);
-    expect((await estado('publicar')).status).toBe(200);
-    expect((await doGestor('POST', rota('/fechar'))).status).toBe(200);
-    expect((await doGestor('POST', rota('/encerrar'))).status).toBe(200);
-    expect(await linhaDoEstado()).toEqual({ estado: 'publicada', em_retificacao: false });
   });
 });

@@ -54,6 +54,8 @@ export interface EscalaDosOficiais {
   abertaEm: string | null;
   fechadaEm: string | null;
   encerradaEm: string | null;
+  /** Só no mês fechado pelo botão antigo (antes da 6.142) e não encerrado: as cotas estão congeladas e o saldo dele não é calculado. */
+  fechadaSemSaldo?: true;
   /** A escala da rodada de cotas em que a tela trabalha; null se a unidade ainda não tem uma. */
   escala: { id: string; nome: string } | null;
   /** As escalas da unidade com rodada de cotas (o campo "Escala" da tela). */

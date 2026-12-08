@@ -9,6 +9,13 @@ describe('os textos iniciais da ajuda', () => {
     for (const chave of CHAVES_DE_AJUDA) expect(TEXTOS_INICIAIS[chave].trim().length, chave).toBeGreaterThan(80);
   });
 
+  it('a ajuda dos oficiais segue os passos de hoje: publicar calcula o saldo; "Fechar" e "Encerrar" não existem mais (6.142)', () => {
+    const t = TEXTOS_INICIAIS.oficiais;
+    expect(t).toMatch(/publicar a escala, as cotas param de mudar e o saldo do mês é calculado/);
+    expect(t).toMatch(/Republi/);
+    expect(t).not.toMatch(/Escala fechada|fechar a escala|encerrar o mês/i);
+  });
+
   it('nenhum texto passa de 1200 caracteres (e todos cabem no limite do banco)', () => {
     for (const chave of CHAVES_DE_AJUDA) {
       expect(TEXTOS_INICIAIS[chave].length, chave).toBeLessThanOrEqual(1200);

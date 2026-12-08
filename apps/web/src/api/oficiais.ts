@@ -25,7 +25,7 @@ async function gravar<T>(queryClient: QueryClient, unidadeId: string, pedido: Pr
   return r;
 }
 
-/** "Abrir o mês": cria o mês e calcula as cotas de saldo; antes dele não se lança, e depois dele as cotas se refazem sozinhas até fechar a escala. */
+/** "Abrir o mês": cria o mês e calcula as cotas de saldo; antes dele não se lança, e depois dele as cotas se refazem sozinhas até a escala ser publicada (6.142). */
 export const abrirMes = (qc: QueryClient, unidadeId: string, mes: string, escalaId?: string) =>
   gravar(qc, unidadeId, pedir<EscalaDosOficiais>('POST', `${base(unidadeId, mes)}/abrir${daEscala(escalaId)}`));
 export const gravarOrdem = (qc: QueryClient, unidadeId: string, mes: string, militarIds: string[], escalaId?: string) =>
@@ -39,13 +39,9 @@ export const lancarNoLugar = (qc: QueryClient, unidadeId: string, mes: string, l
 /** Tira o oficial do lugar (o lugar volta para a rodada). */
 export const tirarDoLugar = (qc: QueryClient, unidadeId: string, mes: string, alocacaoId: string, escalaId?: string) =>
   gravar(qc, unidadeId, pedir<EscalaDosOficiais>('DELETE', `${base(unidadeId, mes)}/lancamentos/${alocacaoId}${daEscala(escalaId)}`));
-/** Os dias vermelhos do mês: a lista inteira (o que não vem deixa de ser vermelho). Vale até o mês ser encerrado e não muda a cota. */
+/** Os dias vermelhos do mês: a lista inteira (o que não vem deixa de ser vermelho). Vale até o mês ser encerrado (na remessa) e não muda a cota. */
 export const marcarDiaVermelho = (qc: QueryClient, unidadeId: string, mes: string, dia: string, vermelho: boolean, escalaId?: string) =>
   gravar(qc, unidadeId, pedir<EscalaDosOficiais>('POST', `${base(unidadeId, mes)}/dias-vermelhos/marcar${daEscala(escalaId)}`, { dia, vermelho }));
-export const fecharEscala = (qc: QueryClient, unidadeId: string, mes: string, escalaId?: string) =>
-  gravar(qc, unidadeId, pedir<EscalaDosOficiais>('POST', `${base(unidadeId, mes)}/fechar${daEscala(escalaId)}`));
-export const encerrarMes = (qc: QueryClient, unidadeId: string, mes: string, escalaId?: string) =>
-  gravar(qc, unidadeId, pedir<EscalaDosOficiais>('POST', `${base(unidadeId, mes)}/encerrar${daEscala(escalaId)}`));
 export const lancarAjuste = (qc: QueryClient, unidadeId: string, militarId: string, valor: number, motivo: string, escalaId?: string) =>
   gravar(qc, unidadeId, pedir<OficialNoSaldo>('POST', `/api/unidades/${unidadeId}/oficiais-saldo/ajustes${daEscala(escalaId)}`, { militarId, valor, motivo }));
 

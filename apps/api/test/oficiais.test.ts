@@ -2,7 +2,11 @@ import type { EscalaDosOficiais, OficialNoSaldo } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
-import { escalaDaRodada, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { escalaDaRodada, publicarOficiais, remessarOficiais, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// publicar abre a trava do passado: o relógio fica antes dos meses de 2027 destes testes
+fixarHoje('2026-12-08');
 
 // Dados fictícios (D7): oficiais 990400-x em diante, no 2º GB e na 1ª SB.
 let api: ApiDeTeste;
@@ -44,6 +48,7 @@ const tirar = async (mes: string, dia: string, letra: string) => {
   const t = (await ler(mes)).turnos.find((x) => x.dia === dia && x.letra === letra)!;
   return api.pedir('gestorGb', 'DELETE', rota(mes, `/lancamentos/${t.alocacaoId}`));
 };
+const publicar = (mes: string, qual: 'publicar' | 'republicar' = 'publicar') => publicarOficiais(api, rodada.escalaId, mes, qual);
 const painel = async (): Promise<OficialNoSaldo[]> => (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/oficiais-saldo`)).json();
 // quem fica com cada lugar: a ordem das cotas, com quatro lugares do F trocados com quatro do A3 (que estão nos dias em que ele está presente). A contagem de
 // cada um não muda, e o saldo só conta lugares; a API recusa o lugar de quem está de férias no dia (6.30)
@@ -83,8 +88,8 @@ describe('acesso', () => {
       ['PUT', `${t}/oficiais/2027-01/ordem`, { militarIds: [] }],
       ['POST', `${t}/oficiais/2027-01/lancamentos`, { dia: '2027-01-01', letra: 'A', servico: 'saldo', militarId: ids.a1 }],
       ['DELETE', `${t}/oficiais/2027-01/lancamentos/${ids.a1}`, undefined],
-      ['POST', `${t}/oficiais/2027-01/fechar`, undefined],
-      ['POST', `${t}/oficiais/2027-01/encerrar`, undefined],
+      ['POST', `/api/escalas/${rodada.escalaId}/mes/2027-01/publicar`, undefined],
+      ['POST', `/api/escalas/${rodada.escalaId}/mes/2027-01/republicar`, undefined],
       ['GET', `${t}/oficiais-saldo`, undefined],
       ['POST', `${t}/oficiais-saldo/ajustes`, { militarId: ids.a1, valor: 1, motivo: 'x' }],
     ] as const) {
@@ -242,35 +247,33 @@ describe('o mês de janeiro de 2027', () => {
     expect((await ler('2027-01')).turnos.filter((t) => t.militarId === ids.a1)).toHaveLength(8);
   });
 
-  it('um afastamento lançado depois do lugar gera o aviso, e fechar continua 200', async () => {
+  it('um afastamento lançado depois do lugar gera o aviso, que não impede nada', async () => {
     // lança a4 no dia 20 (ainda sem afastamento) e depois o afastamento cai em cima do lugar: o aviso aparece, e a API não recusa o que já estava lançado
     expect((await lancar('2027-01', '2027-01-20', 'A', ids.a4!)).status).toBe(200);
     const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
     const af = await inserir(api.banco, 'afastamento', { militar_id: ids.a4, tipo_afastamento_id: ferias, inicio: '2027-01-20', fim: '2027-01-20' });
     const e = await ler('2027-01');
     expect(e.avisos).toEqual([
-      { dia: '2027-01-20', turnoId: rodada.saldoA, militarId: ids.a4, texto: 'CAP A4 está afastado em 20/01 (Férias) e está no turno do dia. A escala pode ser fechada mesmo assim.' },
+      { dia: '2027-01-20', turnoId: rodada.saldoA, militarId: ids.a4, texto: 'CAP A4 está afastado em 20/01 (Férias) e está no turno do dia. A escala pode ser publicada mesmo assim.' },
     ]);
     await api.banco.query('delete from afastamento where id = $1', [af]);
     // devolve o lugar: o resto do roteiro lança as cotas certas
     expect((await tirar('2027-01', '2027-01-20', 'A')).status).toBe(200);
   });
 
-  it('lança todos os lugares menos 10 e fecha: 200, etapa fechada, e abrir depois dá 409', async () => {
+  it('lança todos os lugares menos 10 e publica: 200, etapa fechada, e abrir depois dá 409', async () => {
     for (let i = 8; i < 52; i++) expect((await lancar('2027-01', posicao(i).dia, posicao(i).letra, ids[dono(i)]!)).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-01', '/encerrar'))).status).toBe(409);
-    const r = await api.pedir('gestorGb', 'POST', rota('2027-01', '/fechar'));
-    expect(r.status).toBe(200);
-    const e: EscalaDosOficiais = await r.json();
+    expect((await publicar('2027-01')).status).toBe(200);
+    const e = await ler('2027-01');
     expect(e.etapa).toBe('fechada');
     expect(e.turnos.filter((t) => t.militarId === null)).toHaveLength(10);
     const de_novo = await abrir('2027-01');
     expect(de_novo.status).toBe(409);
-    expect((await de_novo.json()).erro).toBe('Com a escala fechada, a cota não muda mais. Se alguém sair agora, troque o nome no turno: vira cobertura.');
+    expect((await de_novo.json()).erro).toBe('Com a escala publicada, a cota não muda mais. Se alguém sair agora, troque o nome no turno: vira cobertura.');
     expect((await api.pedir('gestorGb', 'PUT', rota('2027-01', '/ordem'), { militarIds: [] })).status).toBe(409);
   });
 
-  it('Review Focus 4: um afastamento lançado depois de fechar não muda a cota; só avisa', async () => {
+  it('Review Focus 4: um afastamento lançado depois de publicar não muda a cota; só avisa', async () => {
     const antes = await ler('2027-01');
     const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
     const af = await inserir(api.banco, 'afastamento', { militar_id: ids.a3, tipo_afastamento_id: ferias, inicio: '2027-01-10', fim: '2027-01-14' });
@@ -293,11 +296,9 @@ describe('o mês de janeiro de 2027', () => {
     expect(await lugar()).toMatchObject({ militarId: ids.a2, saiuMilitarId: null });
   });
 
-  it('completa os 10 lugares vazios depois de fechar e encerra: 8 lançamentos mes com os valores do motor', async () => {
+  it('completa os 10 lugares vazios depois de publicar e republica: 8 lançamentos mes com os valores do motor', async () => {
     for (let i = 52; i < 62; i++) await lancar('2027-01', posicao(i).dia, posicao(i).letra, ids[dono(i)]!);
-    const r = await api.pedir('gestorGb', 'POST', rota('2027-01', '/encerrar'));
-    expect(r.status).toBe(200);
-    expect(((await r.json()) as EscalaDosOficiais).etapa).toBe('encerrada');
+    expect((await publicar('2027-01', 'republicar')).status).toBe(200);
     const { rows } = await api.banco.query<{ militar_id: string; valor: string }>("select militar_id, valor::text from oficiais_saldo where tipo = 'mes'");
     expect(rows).toHaveLength(8);
     const valor = (n: string) => Number(rows.find((x) => x.militar_id === ids[n])!.valor);
@@ -306,14 +307,14 @@ describe('o mês de janeiro de 2027', () => {
     expect(valor('f')).toBeCloseTo(-0.2575, 4);
   });
 
-  it('encerrar de novo dá 409, sem duplicar; lançar depois do encerramento também', async () => {
-    const r = await api.pedir('gestorGb', 'POST', rota('2027-01', '/encerrar'));
+  it('remessada, o mês encerra: o saldo não duplica, e lançar dá 409', async () => {
+    await remessarOficiais(api, rodada.escalaId, '2027-01');
+    expect((await ler('2027-01')).etapa).toBe('encerrada');
+    const r = await lancar('2027-01', '2027-01-01', 'A', ids.a1!);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('O mês já foi encerrado. Correções agora só por ajuste no painel de saldo.');
     const { rows } = await api.banco.query<{ n: number }>("select count(*)::int as n from oficiais_saldo where tipo = 'mes'");
     expect(rows[0]!.n).toBe(8);
-    expect((await lancar('2027-01', '2027-01-01', 'A', ids.a1!)).status).toBe(409);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-01', '/fechar'))).status).toBe(409);
   });
 
   it('o painel mostra o saldo, a evolução e as contagens de dia e noite', async () => {
@@ -330,25 +331,12 @@ describe('o mês de janeiro de 2027', () => {
 });
 
 describe('depois de janeiro', () => {
-  it('encerrar antes de fechar dá 409 com o texto', async () => {
-    const r = await api.pedir('gestorGb', 'POST', rota('2027-02', '/encerrar'));
-    expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Feche a escala antes de encerrar o mês: o saldo é calculado com a escala fechada.');
-  });
-
-  it('fechar sem abrir dá 409 com o texto', async () => {
-    const r = await api.pedir('gestorGb', 'POST', rota('2027-02', '/fechar'));
-    expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Abra o mês para lançar.');
-  });
-
   it('um oficial que entra no mês seguinte ganha a entrada com a média, e o painel mostra o registro', async () => {
     await oficial('novato', 9, { quadro: 'QOA', desde: '2027-02-01' });
     // sem mês gravado, a escala é a do último mês da unidade
     expect((await ler('2027-02')).escala).toEqual({ id: rodada.escalaId, nome: 'Oficiais de operações' });
     expect((await abrir('2027-02')).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-02', '/fechar'))).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-02', '/encerrar'))).status).toBe(200);
+    expect((await publicar('2027-02')).status).toBe(200);
     const { rows } = await api.banco.query<{ valor: string }>("select valor::text from oficiais_saldo where tipo = 'mes' and mes_id in (select id from oficiais_mes where mes = '2027-01-01')");
     const media = rows.reduce((s, x) => s + Number(x.valor), 0) / rows.length;
     const novato = (await painel()).find((o) => o.militarId === ids.novato)!;
@@ -374,18 +362,17 @@ describe('depois de janeiro', () => {
   it('o painel registra cobertura e quem saiu', async () => {
     expect((await abrir('2027-03')).status).toBe(200);
     expect((await lancar('2027-03', '2027-03-05', 'A', ids.a2!)).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-03', '/fechar'))).status).toBe(200);
+    expect((await publicar('2027-03')).status).toBe(200);
     expect((await lancar('2027-03', '2027-03-05', 'A', ids.a3!)).status).toBe(200);
     const lista = await painel();
     expect(lista.find((o) => o.militarId === ids.a3)!.registro.some((x) => x.tipo === 'cobriu' && x.texto === 'Cobriu CAP A2 em 05/03/2027.')).toBe(true);
     expect(lista.find((o) => o.militarId === ids.a2)!.registro.some((x) => x.tipo === 'saiu' && x.texto === 'Saiu em 05/03/2027; CAP A3 cobriu. Não fica devendo.')).toBe(true);
   });
 
-  it('dois encerramentos ao mesmo tempo: um só vale', async () => {
+  it('duas publicações ao mesmo tempo: o saldo é gravado uma vez só', async () => {
     expect((await abrir('2027-04')).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-04', '/fechar'))).status).toBe(200);
-    const [a, b] = await Promise.all([api.pedir('gestorGb', 'POST', rota('2027-04', '/encerrar')), api.pedir('gestorGb', 'POST', rota('2027-04', '/encerrar'))]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const [a, b] = await Promise.all([publicar('2027-04'), publicar('2027-04')]);
+    expect([a.status, b.status]).toEqual([200, 200]);
     const { rows } = await api.banco.query<{ n: number }>("select count(*)::int as n from oficiais_saldo s join oficiais_mes m on m.id = s.mes_id where m.mes = '2027-04-01' and s.tipo = 'mes'");
     expect(rows[0]!.n).toBe(9);
   });
@@ -503,7 +490,7 @@ describe('revisão final da 6.27', () => {
     expect((await api.banco.query('select 1 from alocacao where id = $1', [aloc])).rows).toHaveLength(1);
   });
 
-  it('fechar a escala e lançar JES não apagam o Saldo de quem deixou de ser elegível: só refazem a cota dos que estão na rodada', async () => {
+  it('publicar a escala e lançar JES não apagam o Saldo de quem deixou de ser elegível: só refazem a cota dos que estão na rodada', async () => {
     expect((await abrir('2027-09')).status).toBe(200);
     for (const dia of ['2027-09-01', '2027-09-02']) expect((await lancar('2027-09', dia, 'A', ids.a1!)).status).toBe(200);
     await api.banco.query("update rastreio set situacao_id = (select id from situacao_militar where nome = 'Desativado') where militar_id = $1", [ids.a1]);
@@ -511,8 +498,8 @@ describe('revisão final da 6.27', () => {
     const jes = await lancar('2027-09', '2027-09-05', 'A', ids.a2!, 'jes');
     expect(jes.status).toBe(200);
     expect(((await jes.json()) as EscalaDosOficiais).liberados).toEqual([]);
-    const fechada: EscalaDosOficiais = await (await api.pedir('gestorGb', 'POST', rota('2027-09', '/fechar'))).json();
-    expect(fechada.liberados).toEqual([]);
+    expect((await publicar('2027-09')).status).toBe(200);
+    const fechada = await ler('2027-09');
     expect(fechada.turnos.filter((t) => t.militarId === ids.a1)).toHaveLength(2);
     await api.banco.query("update rastreio set situacao_id = (select id from situacao_militar where nome = 'Ativa') where militar_id = $1", [ids.a1]);
   });

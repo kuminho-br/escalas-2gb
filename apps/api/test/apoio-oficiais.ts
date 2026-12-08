@@ -1,4 +1,6 @@
 import type { Banco } from '../src/banco/banco.ts';
+import { aoMudarEstadoDosOficiais } from '../src/oficiais/publicacao.ts';
+import type { ApiDeTeste } from './apoio-api.ts';
 import { inserir } from './banco-teste.ts';
 
 export interface RodadaDeTeste {
@@ -37,3 +39,13 @@ export async function escalaDaRodada(banco: Banco, unidadeId: string, nome = 'Of
   const saldo = await servico('Saldo', 'ordinario', 2);
   return { escalaId, saldo: saldo.id, saldoA: saldo.a, saldoB: saldo.b, jes: jes.id, jesA: jes.a, jesB: jes.b };
 }
+
+/** Publica (ou republica) a escala dos oficiais pelo ciclo das escalas, como o gestor faz na tela. */
+export const publicarOficiais = (api: ApiDeTeste, escalaId: string, mes: string, qual: 'publicar' | 'republicar' = 'publicar') => api.pedir('gestorGb', 'POST', `/api/escalas/${escalaId}/mes/${mes}/${qual}`);
+
+/** A remessa ainda não tem rota (fase 7): grava o estado e faz no mês dos oficiais o que a passagem fará. */
+export const remessarOficiais = (api: ApiDeTeste, escalaId: string, mes: string) =>
+  api.banco.transacao(async (tx) => {
+    await tx.query("update escala_estado set estado = 'remessada', em_retificacao = false where escala_id = $1 and mes = ($2 || '-01')::date", [escalaId, mes]);
+    await aoMudarEstadoDosOficiais(tx, escalaId, mes, 'remessada', api.usuarios.admin);
+  });

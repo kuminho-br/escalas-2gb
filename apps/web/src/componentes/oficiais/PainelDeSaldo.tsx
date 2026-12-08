@@ -21,7 +21,7 @@ export function PainelDeSaldo({ unidadeId, escalaId, lista }: { unidadeId: strin
         O saldo mostra quem trabalhou mais ou menos do que devia, somando todos os meses. <b>Nesta primeira versão ele só aparece:</b> ainda não muda a cota de ninguém.
       </p>
       {lista.length === 0 ? (
-        <p className="text-apagado">Ainda não há saldo: ele aparece quando o primeiro mês for encerrado.</p>
+        <p className="text-apagado">Ainda não há saldo: ele aparece quando a primeira escala for publicada.</p>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
           <section className="grid gap-2 rounded-lg border border-linha bg-superficie p-3">
@@ -84,7 +84,7 @@ export function PainelDeSaldo({ unidadeId, escalaId, lista }: { unidadeId: strin
             </div>
             <p className="text-xs text-apagado">Positivo: trabalhou mais do que devia. Negativo: trabalhou menos. O número tem casas decimais porque a parte quebrada da cota nunca se perde.</p>
             <p className="text-xs text-apagado">A soma dos saldos não é zero: cada vez que alguém cobre um colega, o total cresce um turno.</p>
-            <p className="text-xs text-apagado">Dias vermelhos: quantos lugares em dia vermelho cada oficial tirou nos meses encerrados. Todos pesam igual e não mudam a cota.</p>
+            <p className="text-xs text-apagado">Dias vermelhos: quantos lugares em dia vermelho cada oficial tirou nos meses publicados. Todos pesam igual e não mudam a cota.</p>
           </section>
           {o ? <RegistroDoOficial key={o.militarId} unidadeId={unidadeId} escalaId={escalaId} oficial={o} /> : <p className="text-sm text-apagado">Clique num oficial para ver o registro dele.</p>}
         </div>

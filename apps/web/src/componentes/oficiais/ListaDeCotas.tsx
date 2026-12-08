@@ -171,7 +171,7 @@ export function ListaDeCotas({ escala: e, aoOrdenar, aoMarcar, desabilitado, esc
           )}
         </dl>
         {comCota && o.cota !== null && (
-          <p title="O saldo do mês como está agora; o acumulado só muda ao encerrar o mês" className={cn(rotulo, 'font-medium', o.saldoPrevisto < 0 && 'text-pendencia')}>
+          <p title="O saldo do mês como está agora; o acumulado muda quando a escala é publicada ou republicada" className={cn(rotulo, 'font-medium', o.saldoPrevisto < 0 && 'text-pendencia')}>
             {`Saldo ${formatarSaldo(o.saldoAnterior)} → ${formatarSaldo(o.saldoPrevisto)} no mês`}
           </p>
         )}

@@ -12,6 +12,13 @@ import { BotaoDasAlteracoesNoPassado, ListaDasAlteracoesNoPassado } from './Alte
 type Passagem = 'previa' | 'publicar' | 'republicar';
 const NOMES = { rascunho: 'Rascunho', previa: 'Prévia', publicada: 'Publicada', retificada: 'Retificada', remessada: 'Remessada' } as const;
 
+/** O que o bloco do estado precisa saber do mês dos oficiais: se publicar faz a conta (o mês aberto, não encerrado e não fechado pelo botão antigo), quantos turnos estão sem nome e se há lançamento a caminho (publicar espera). */
+export interface MesDosOficiais {
+  comConta: boolean;
+  semNome: number;
+  gravando: boolean;
+}
+
 /** Na escala dos oficiais, a prévia só é vista pelos oficiais (decisão 17 da fase 7). */
 const quemVeAPrevia = (dosOficiais: boolean) => (dosOficiais ? 'Os oficiais da sua unidade e das de baixo' : 'A sua unidade e as de baixo');
 
@@ -33,7 +40,7 @@ function apoioDe(e: EscalaDoMes['estado'], dosOficiais: boolean): string {
  * "Publicar" (rascunho ou prévia, só quem publica) e "Republicar" (em retificação, só quem publica). São botões secundários e nunca travam por vaga vazia: o escalante nunca é impedido de
  * fechar a escala. Numa unidade só de consulta, só o estado aparece. Depois da primeira mudança numa escala publicada, um aviso curto (sem confirmação antes).
  */
-export function EstadoDaEscala({ escala, soConsulta, dosOficiais = false }: { /** só o que o estado usa */ escala: Pick<EscalaDoMes, 'escalaId' | 'unidadeId' | 'mes' | 'nome' | 'estado' | 'podePublicar'>; soConsulta: boolean; /** a escala dos oficiais (rodada de cotas), 6.141 */ dosOficiais?: boolean }) {
+export function EstadoDaEscala({ escala, soConsulta, dosOficiais }: { /** só o que o estado usa */ escala: Pick<EscalaDoMes, 'escalaId' | 'unidadeId' | 'mes' | 'nome' | 'estado' | 'podePublicar'>; soConsulta: boolean; /** a escala dos oficiais (rodada de cotas), 6.141; o mês deles diz o que a publicação faz (6.142) */ dosOficiais?: MesDosOficiais }) {
   const queryClient = useQueryClient();
   const { estado, podePublicar } = escala;
   const [confirmando, setConfirmando] = useState<Passagem | null>(null);
@@ -73,10 +80,14 @@ export function EstadoDaEscala({ escala, soConsulta, dosOficiais = false }: { /*
   const podePublicarAgora = !soConsulta && podePublicar && (estado.estado === 'rascunho' || estado.estado === 'previa');
   const podeRepublicar = !soConsulta && podePublicar && estado.emRetificacao;
   const mes = mesPorExtenso(escala.mes);
+  // na escala dos oficiais, publicar faz o que "Fechar" e "Encerrar" faziam, e a pergunta diz (6.142)
+  const comConta = dosOficiais?.comConta ?? false;
+  const semNome = dosOficiais?.semNome ?? 0;
+  const turnosSemNome = semNome > 0 ? `Ainda há ${semNome} ${semNome === 1 ? 'turno' : 'turnos'} sem nome. ` : '';
   const textos: Record<Passagem, { botao: string; pergunta: string }> = {
-    previa: { botao: 'Lançar prévia', pergunta: `Lançar a prévia de ${escala.nome}, ${mes}? ${quemVeAPrevia(dosOficiais)} passam a ver esta escala. Você continua podendo alterar.` },
-    publicar: { botao: 'Publicar', pergunta: `Publicar ${escala.nome}, ${mes}? Toda a corporação passa a ver esta escala. Daqui em diante, qualquer mudança é uma retificação.` },
-    republicar: { botao: 'Republicar', pergunta: `Republicar ${escala.nome}, ${mes}? A corporação passa a ver a escala corrigida, sem a marca de retificação.` },
+    previa: { botao: 'Lançar prévia', pergunta: `Lançar a prévia de ${escala.nome}, ${mes}? ${quemVeAPrevia(!!dosOficiais)} passam a ver esta escala. Você continua podendo alterar.` },
+    publicar: { botao: 'Publicar', pergunta: `Publicar ${escala.nome}, ${mes}? Toda a corporação passa a ver esta escala. ${comConta ? `${turnosSemNome}As cotas param de mudar e o saldo do mês é calculado. ` : ''}Daqui em diante, qualquer mudança é uma retificação${comConta ? ', e trocar um nome vira cobertura' : ''}.` },
+    republicar: { botao: 'Republicar', pergunta: `Republicar ${escala.nome}, ${mes}? A corporação passa a ver a escala corrigida, sem a marca de retificação.${comConta ? ' O saldo do mês é recalculado.' : ''}` },
   };
 
   const passar = async () => {
@@ -92,6 +103,8 @@ export function EstadoDaEscala({ escala, soConsulta, dosOficiais = false }: { /*
       setConfirmando(null);
       if (!foiCancelado(e)) setErro(mensagemDe(e));
     } finally {
+      // a passagem mexe no mês dos oficiais (cotas e saldo): a tela deles busca de novo (6.142)
+      if (dosOficiais) void queryClient.invalidateQueries({ queryKey: ['oficiais', escala.unidadeId] });
       trava.current = false;
       setOcupado(false);
     }
@@ -102,13 +115,13 @@ export function EstadoDaEscala({ escala, soConsulta, dosOficiais = false }: { /*
       <span className="font-cond text-lg font-semibold">{NOMES[estado.estado]}</span>
       {estado.emRetificacao && <Etiqueta tipo="falta">Escala em retificação</Etiqueta>}
       <p className="min-w-0 basis-full text-apoio text-apagado sm:basis-auto sm:flex-1">
-        {apoioDe(estado, dosOficiais)}
+        {apoioDe(estado, !!dosOficiais)}
         {estado.emRetificacao && !podePublicar && <> <span>Quem publica é o gestor da unidade.</span></>}
       </p>
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         {podeLancar && <Button type="button" variant="secundario" size="sm" onClick={() => setConfirmando('previa')}>Lançar prévia</Button>}
-        {podePublicarAgora && <Button type="button" variant="secundario" size="sm" onClick={() => setConfirmando('publicar')}>Publicar</Button>}
-        {podeRepublicar && <Button type="button" variant="secundario" size="sm" onClick={() => setConfirmando('republicar')}>Republicar</Button>}
+        {podePublicarAgora && <Button type="button" variant="secundario" size="sm" disabled={dosOficiais?.gravando} onClick={() => setConfirmando('publicar')}>Publicar</Button>}
+        {podeRepublicar && <Button type="button" variant="secundario" size="sm" disabled={dosOficiais?.gravando} onClick={() => setConfirmando('republicar')}>Republicar</Button>}
         {alteracoes.length > 0 && <BotaoDasAlteracoesNoPassado total={alteracoes.length} aberto={registroAberto} aoAlternar={() => setRegistroAberto((a) => !a)} />}
       </div>
       {registroAberto && alteracoes.length > 0 && <ListaDasAlteracoesNoPassado linhas={alteracoes} />}
