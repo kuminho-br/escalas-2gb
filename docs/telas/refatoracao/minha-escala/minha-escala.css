@@ -276,3 +276,62 @@
 .me-lado-a-lado{display:grid;gap:24px 40px;grid-template-columns:minmax(0,1fr);align-items:start}
 @media (min-width:900px){.me-lado-a-lado{grid-template-columns:auto minmax(0,1fr)}}
 .me-selo{display:inline-block;padding:1px 8px;border-radius:4px;background:#FCF1D6;color:#8A5A00;font:600 12px/18px var(--texto);white-space:nowrap}
+
+/* ---------- mais game feel (pedido de 08/12) ---------- */
+/* a entrada: o que está no painel chega em cascata, de cima para baixo */
+.me-painel > *{animation:me-chega .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 55ms)}
+.me-lista .me-item{animation:me-chega .35s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(90ms + var(--i,0) * 40ms)}
+.me-painel.desliza-esq{animation:me-desliza-esq .3s cubic-bezier(.2,.8,.2,1)}
+.me-painel.desliza-dir{animation:me-desliza-dir .3s cubic-bezier(.2,.8,.2,1)}
+/* o cursor das abas desliza de uma para a outra */
+.me-abas{position:relative}
+.me-abas button[aria-selected="true"]{border-bottom-color:transparent}
+.me-abas .cursor{position:absolute;bottom:-2px;height:3px;border-radius:2px 2px 0 0;background:var(--tinta);pointer-events:none}
+.me-abas .n.pulou{animation:me-pop .4s cubic-bezier(.2,1.6,.4,1),me-flash .6s ease-out}
+/* o sino toca uma vez quando a faixa aparece */
+.me-faixa.toca svg{animation:me-sino .9s ease .25s;transform-origin:50% 0}
+/* a linha da lista: a cor do serviço engrossa ao passar o mouse; a seta da permuta gira */
+.me-item::before{transition:width .18s}
+.me-item:hover::before{width:7px}
+.me-prox::before{transition:width .18s}
+.me-prox:hover::before{width:8px}
+.me-bt svg{transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+.me-bt:hover svg{transform:rotate(180deg)}
+.me-bt.principal:hover svg,.me-bt.pequeno:hover svg,.me-janela .cab button:hover svg,.me-faixa button svg{transform:none}
+.me-bt{box-shadow:0 1px 0 rgba(28,36,48,.08)}
+.me-bt:active{box-shadow:none}
+/* o "Aceitar" pulsa enquanto espera a pessoa */
+.me-bt.chama{animation:me-halo 2.4s ease-out infinite}
+/* o seu lugar na guarnição acende ao abrir */
+.me-lugar.eu{animation:me-aparece .3s ease-out both,me-brilho 1.1s ease-out .25s both;animation-delay:calc(var(--i) * 40ms),calc(var(--i) * 40ms + 250ms)}
+/* a troca: as pontas cruzam, a seta gira */
+.me-troca .seta svg{transition:transform .5s cubic-bezier(.2,1.2,.4,1)}
+.me-card.trocou .seta svg{transform:rotate(180deg)}
+.me-card.trocou::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(47,143,91,.16) 50%,transparent 70%);background-size:300% 100%;animation:me-varre .7s ease-out;pointer-events:none}
+.me-card.recusou{animation:me-balanca .5s ease-out}
+.me-card.recusou::after{content:"";position:absolute;inset:0;background:rgba(91,102,117,.08);animation:me-aparece .3s;pointer-events:none}
+.me-card.some{transition:transform .18s ease-in,opacity .18s ease-in;transform:scaleY(.96);opacity:.35}
+.me-resp.sai{transition:transform .22s ease-in,opacity .22s ease-in;transform:translateX(12px);opacity:0}
+.me-ponta.chegando{opacity:0}
+.me-voo{position:absolute;z-index:6;pointer-events:none;box-sizing:border-box;border-radius:var(--raio);box-shadow:var(--por-cima);background:var(--superficie)}
+/* as partículas da confirmação */
+.me-part{position:absolute;z-index:7;width:8px;height:8px;border-radius:2px;pointer-events:none}
+/* a confirmação: o selo cresce e solta uma onda */
+.me-ok .selo{position:relative}
+.me-ok .selo::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--aceite);animation:me-onda .8s ease-out .1s both;pointer-events:none}
+.me-caminho svg{transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+.me-caminho:hover svg{transform:translateY(-2px) scale(1.12)}
+.me-bt .gira{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .7s linear infinite}
+@keyframes me-chega{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes me-desliza-esq{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+@keyframes me-desliza-dir{from{transform:translateX(-28px);opacity:0}to{transform:none;opacity:1}}
+@keyframes me-flash{0%{box-shadow:0 0 0 0 rgba(138,90,0,.5)}100%{box-shadow:0 0 0 10px rgba(138,90,0,0)}}
+@keyframes me-sino{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}35%{transform:rotate(-14deg)}55%{transform:rotate(9deg)}75%{transform:rotate(-5deg)}}
+@keyframes me-halo{0%{box-shadow:0 0 0 0 rgba(142,27,27,.45)}70%{box-shadow:0 0 0 10px rgba(142,27,27,0)}100%{box-shadow:0 0 0 0 rgba(142,27,27,0)}}
+@keyframes me-brilho{0%{background:var(--aceite-fundo);box-shadow:inset 0 0 0 1px var(--aceite)}100%{background:var(--passa);box-shadow:none}}
+@keyframes me-varre{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes me-balanca{0%,100%{transform:none}20%{transform:translateX(-5px) rotate(-.4deg)}40%{transform:translateX(5px) rotate(.4deg)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes me-onda{from{transform:scale(1);opacity:.8}to{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.me-part,.me-voo{display:none!important}}
+/* a cascata só na entrada, na troca de aba e de cenário; nos outros toques o painel fica quieto */
+.me-painel.quieto,.me-painel.quieto > *,.me-painel.quieto .me-lista .me-item{animation:none}

@@ -49,9 +49,10 @@
     };
   }
 
-  var E = { cen: 'cheio', aba: 'servicos', abertos: {}, passados: false, janela: null, dados: base(), mesNome: 'Dezembro de 2026', vistos: {} };
+  var E = { cen: 'cheio', aba: 'servicos', abertos: {}, passados: false, janela: null, dados: base(), mesNome: 'Dezembro de 2026', cursor: {}, sinoTocou: {}, anima: true, dirAba: null };
+  var calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function aplicarCenario() {
-    E.dados = base(); E.abertos = {}; E.passados = false; E.janela = null; E.aba = 'servicos'; E.mesNome = 'Dezembro de 2026';
+    E.dados = base(); E.abertos = {}; E.passados = false; E.janela = null; E.aba = 'servicos'; E.mesNome = 'Dezembro de 2026'; E.sinoTocou = {}; E.anima = true;
     if (E.cen === 'semresposta') E.dados.minhas[0].respostas = [];
     if (E.cen === 'sempermuta') { E.dados.esperando = []; E.dados.mural = []; E.dados.minhas = []; }
     if (E.cen === 'vazio') { E.dados.servicos = []; E.dados.esperando = []; E.dados.mural = []; E.dados.minhas = []; E.mesNome = 'Janeiro de 2027'; }
@@ -137,7 +138,7 @@
       '<div class="me-troca">' + pontaMeu('Você deixa', p.meu) + '<span class="seta">' + ic('troca', 20) + '</span>' + ponta('Você assume', p.dele) + '</div>' +
       '<p class="me-motivo"><span>Motivo de ' + p.quem + ':</span> ' + p.motivo + '</p>' +
       (feito ? '<p class="me-feito' + (p.estado === 'recusada' ? ' nao' : '') + '">' + ic('ok', 18) + (p.estado === 'aceita' ? 'Você aceitou. O pedido foi ao gestor da unidade.' : 'Você recusou. ' + p.quem + ' foi avisado.') + '</p>'
-        : '<p class="me-nota">Aceito, o pedido vai ao gestor da unidade, que autoriza ou recusa.</p><div class="me-acoes"><button type="button" class="me-bt" data-recusar="' + p.id + '">Recusar</button><button type="button" class="me-bt principal" data-aceitar="' + p.id + '">' + ic('ok') + 'Aceitar</button></div>') + '</article>';
+        : '<p class="me-nota">Aceito, o pedido vai ao gestor da unidade, que autoriza ou recusa.</p><div class="me-acoes"><button type="button" class="me-bt" data-recusar="' + p.id + '">Recusar</button><button type="button" class="me-bt principal chama" data-aceitar="' + p.id + '">' + ic('ok') + 'Aceitar</button></div>') + '</article>';
   }
   function cardMural(m) {
     var meus = m.meus.map(porId).filter(function (s) { return s && !emPermuta(s); });
@@ -190,6 +191,7 @@
       if (j.feito) corpo = '<div class="me-ok"><span class="selo">' + ic('ok') + '</span><b>Oferta enviada a ' + m.quem + '</b><p>Ele escolhe entre as respostas que receber. Se escolher a sua, o pedido vai direto ao gestor, sem outro aceite.</p></div><div class="pe"><button type="button" class="me-bt principal" data-fecha>Fechar</button></div>';
       else corpo = '<div class="me-opcoes">' + meus.map(function (x, k) { return opcao({ d: x.d, serv: x.serv, ini: x.ini, fim: x.fim, quem: 'Você', vaga: x.guar ? x.guar + ' · ' + x.fn : 'guarnição a definir' }, k, j.op === k); }).join('') + '</div>' +
         '<p class="me-nota">O motivo é o de ' + m.quem + ': "' + m.motivo + '"</p><div class="pe"><button type="button" class="me-bt discreto" data-fecha>Cancelar</button><button type="button" class="me-bt principal" data-enviar' + (j.op === undefined ? ' disabled' : '') + '>Oferecer</button></div>';
+      if (j.enviando) corpo = enviando(corpo);
       return '<button type="button" class="me-veu" data-fecha aria-label="Fechar"></button><div class="me-janela" role="dialog" aria-modal="true"><div class="cab"><h2>' + titulo + '<small>' + sub + '</small></h2><button type="button" data-fecha aria-label="Fechar">' + ic('x') + '</button></div>' + corpo + '</div>';
     }
     if (j.feito) {
@@ -230,8 +232,11 @@
       corpo = deixa + '<p class="me-nota">A oferta chega a ' + ops.length + ' militares que podem trocar com este serviço. Ela some quando o dia chega, se você a retirar ou quando fechar o par.</p>' + motivo +
         '<div class="pe"><button type="button" class="me-bt discreto volta" data-passo="c2">' + ic('seta') + 'Voltar</button><button type="button" class="me-bt discreto" data-fecha>Cancelar</button><button type="button" class="me-bt principal" data-publicar' + (pronto ? '' : ' disabled') + '>' + ic('mural') + 'Publicar</button></div>';
     }
+    if (j.enviando) corpo = enviando(corpo);
     return '<button type="button" class="me-veu" data-fecha aria-label="Fechar"></button><div class="me-janela" role="dialog" aria-modal="true"><div class="cab"><h2>' + titulo + (sub ? '<small>' + sub + '</small>' : '') + '</h2><button type="button" data-fecha aria-label="Fechar">' + ic('x') + '</button></div>' + corpo + '</div>';
   }
+  /** O botão de enviar vira "Enviando…" por meio segundo antes da confirmação. */
+  function enviando(corpo) { return corpo.replace(/<button([^>]*)data-(enviar|publicar)([^>]*)>([\s\S]*?)<\/button>/, '<button$1data-$2 disabled$3><span class="gira" aria-hidden="true"></span>Enviando…</button>'); }
   function passos(nomes, atual) { return '<ol class="me-passos">' + nomes.map(function (n, i) { return '<li class="' + (i < atual ? 'feito' : i === atual ? 'atual' : '') + '"><i>' + (i + 1) + '</i>' + n + '</li>'; }).join('') + '</ol>'; }
 
   function tela(fr) {
@@ -249,6 +254,38 @@
       faixa + abas + painel + '</main></div></div>' + janela(fr);
   }
 
+  // ---------------- os efeitos: tudo em resposta ao toque, nada para quem pede menos movimento
+  function rel(el, q) { var f = q.getBoundingClientRect(), s = f.width / q.offsetWidth || 1, r = el.getBoundingClientRect(); return { x: (r.x - f.x) / s, y: (r.y - f.y) / s, w: r.width / s, h: r.height / s }; }
+  /** Um estouro curto de partículas a partir de um elemento, nas cores dadas. */
+  function confete(q, el, cores) {
+    if (calmo || !el || !q) return;
+    var r = rel(el, q), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    for (var i = 0; i < 14; i++) {
+      var p = document.createElement('i'); p.className = 'me-part'; p.style.left = cx + 'px'; p.style.top = cy + 'px'; p.style.background = cores[i % cores.length]; q.appendChild(p);
+      var ang = Math.random() * Math.PI * 2, dist = 36 + Math.random() * 64, dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist - 28;
+      p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.35) rotate(' + Math.round(Math.random() * 360) + 'deg)', opacity: 0 }], { duration: 520 + Math.random() * 260, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = function (ev) { ev.target.effect.target.remove(); };
+    }
+  }
+  var coresDe = function (card) { var p = card && card.querySelector('.me-ponta'); return [(p && p.style.getPropertyValue('--cor')) || '#2F8F5B', '#2F8F5B', '#8E1B1B', '#C08A1E']; };
+  /** As duas pontas da troca cruzam: cada uma parte do lugar da outra e volta ao seu. */
+  function cruzar(q, card) {
+    if (!card) return; card.classList.add('trocou');
+    var pon = card.querySelectorAll('.me-ponta'); if (pon.length < 2 || calmo) return;
+    var a = rel(pon[0], q), b = rel(pon[1], q), o = { duration: 540, easing: 'cubic-bezier(.2,.9,.25,1)' };
+    pon[0].animate([{ transform: 'translate(' + (b.x - a.x) + 'px,' + (b.y - a.y) + 'px)' }, { transform: 'none' }], o);
+    pon[1].animate([{ transform: 'translate(' + (a.x - b.x) + 'px,' + (a.y - b.y) + 'px)' }, { transform: 'none' }], o);
+  }
+  /** Um elemento voa de um retângulo até outro elemento (a resposta escolhida indo para "Você assume"). */
+  function voar(q, de, para, fim) {
+    if (calmo) { fim && fim(); return; }
+    var r2 = rel(para, q), v = document.createElement('div'); v.className = 'me-voo'; v.innerHTML = de.html;
+    v.style.cssText = 'left:' + de.x + 'px;top:' + de.y + 'px;width:' + de.w + 'px;height:' + de.h + 'px;padding:8px 10px 8px 14px;overflow:hidden;white-space:nowrap';
+    q.appendChild(v);
+    // anima a caixa (e não a escala), para o texto não esticar no caminho
+    v.animate([{ left: de.x + 'px', top: de.y + 'px', width: de.w + 'px', height: de.h + 'px', opacity: 1 }, { left: r2.x + 'px', top: r2.y + 'px', width: r2.w + 'px', height: r2.h + 'px', opacity: .85 }], { duration: 480, easing: 'cubic-bezier(.2,.9,.25,1)' }).onfinish = function () { v.remove(); fim && fim(); };
+  }
+  var cardDe = function (q, rotulo) { return q.querySelector('.me-card[aria-label="' + rotulo + '"]'); };
+
   // ---------------- montar
   function ajustar() {
     var w = document.querySelector('[data-escala]'), pc = w && w.querySelector('.me-pc');
@@ -258,8 +295,28 @@
   function montar() {
     document.querySelector('[data-escolhas]').innerHTML = '<div class="mf-grupo" role="radiogroup" aria-label="Cenário"><span class="rot">Cenário</span>' + CENARIOS.map(function (c) { return '<button type="button" role="radio" aria-checked="' + (E.cen === c[0]) + '" data-cen="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<div class="mf-atalhos"><button type="button" class="botao discreto pequeno" data-recomeca>Recomeçar o exemplo</button></div>';
-    ['pc', 'cel'].forEach(function (fr) { var q = document.querySelector('[data-tela="' + fr + '"]'); q.innerHTML = tela(fr); var j = q.querySelector('.me-janela'); if (j) j.focus && j.setAttribute('tabindex', '-1'); });
-    ajustar(); E.pulou = false;
+    ['pc', 'cel'].forEach(function (fr) {
+      var q = document.querySelector('[data-tela="' + fr + '"]'); q.innerHTML = tela(fr);
+      // o cursor das abas desliza da aba de antes para a de agora
+      var abas = q.querySelector('.me-abas');
+      if (abas) {
+        var sel = abas.querySelector('[aria-selected="true"]'), cur = document.createElement('span'); cur.className = 'cursor'; cur.setAttribute('aria-hidden', 'true');
+        cur.style.left = sel.offsetLeft + 'px'; cur.style.width = sel.offsetWidth + 'px'; abas.appendChild(cur);
+        var antes = E.cursor[fr];
+        if (antes && !calmo && antes.l !== sel.offsetLeft) cur.animate([{ left: antes.l + 'px', width: antes.w + 'px' }, { left: sel.offsetLeft + 'px', width: sel.offsetWidth + 'px' }], { duration: 320, easing: 'cubic-bezier(.2,.9,.25,1)' });
+        E.cursor[fr] = { l: sel.offsetLeft, w: sel.offsetWidth };
+      }
+      // a cascata da entrada, só quando a tela ou a aba muda
+      var painel = q.querySelector('.me-painel');
+      if (painel) {
+        [].forEach.call(painel.children, function (c, i) { c.style.setProperty('--i', i); });
+        [].forEach.call(painel.querySelectorAll('.me-lista .me-item'), function (c, i) { c.style.setProperty('--i', i); });
+        if (!E.anima) painel.classList.add('quieto');
+        if (E.dirAba) painel.classList.add('desliza-' + E.dirAba);
+      }
+      var faixa = q.querySelector('.me-faixa'); if (faixa && !E.sinoTocou[fr]) { faixa.classList.add('toca'); E.sinoTocou[fr] = true; }
+    });
+    ajustar(); E.pulou = false; E.anima = false; E.dirAba = null;
   }
   function marcarPulo() { E.pulou = true; }
   document.addEventListener('click', function (e) {
@@ -268,33 +325,54 @@
     if (e.target.closest('[data-recomeca]')) { aplicarCenario(); montar(); return; }
     var q = e.target.closest('[data-tela]'); if (!q) return;
     var fr = q.dataset.tela;
-    if ((b = e.target.closest('[data-aba]'))) { E.aba = b.dataset.aba; montar(); return; }
+    if ((b = e.target.closest('[data-aba]'))) { if (E.aba !== b.dataset.aba) { E.dirAba = b.dataset.aba === 'permutas' ? 'esq' : 'dir'; E.anima = true; } E.aba = b.dataset.aba; montar(); return; }
     if ((b = e.target.closest('[data-guar]'))) { E.abertos[b.dataset.guar] = !E.abertos[b.dataset.guar]; montar(); return; }
     if (e.target.closest('[data-passados]')) { E.passados = !E.passados; montar(); return; }
     if ((b = e.target.closest('[data-mes]'))) { return; } // o mês é fixo no exemplo
     if ((b = e.target.closest('[data-permuta]'))) { E.janela = { sid: b.dataset.permuta, passo: 'caminho', motivo: '' }; montar(); return; }
     if ((b = e.target.closest('[data-responder]'))) { var m = E.dados.mural.filter(function (x) { return x.id === b.dataset.responder; })[0]; E.janela = { modo: 'oferecer', mid: m.id, sid: m.meus[0] }; montar(); return; }
-    if ((b = e.target.closest('[data-aceitar]'))) { E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.aceitar) p.estado = 'aceita'; }); marcarPulo(); montar(); return; }
-    if ((b = e.target.closest('[data-recusar]'))) { E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.recusar) p.estado = 'recusada'; }); marcarPulo(); montar(); return; }
-    if ((b = e.target.closest('[data-escolher]'))) { var par = b.dataset.escolher.split(':'); E.dados.minhas.forEach(function (p) { if (p.id === par[0]) p.fechada = p.respostas[+par[1]]; }); montar(); return; }
-    if ((b = e.target.closest('[data-retirar]'))) { E.dados.minhas.forEach(function (p) { if (p.id === b.dataset.retirar) p.retirada = true; }); montar(); return; }
-    if ((b = e.target.closest('[data-cancelar]'))) { E.dados.minhas.forEach(function (p) { if (p.id === b.dataset.cancelar) p.sit = 'cancelada'; }); montar(); return; }
+    if ((b = e.target.closest('[data-aceitar]'))) {
+      var rot = b.closest('.me-card').getAttribute('aria-label');
+      E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.aceitar) p.estado = 'aceita'; }); marcarPulo(); montar();
+      var cardA = cardDe(q, rot); cruzar(q, cardA); setTimeout(function () { confete(q, cardA && cardA.querySelector('.me-carimbo'), coresDe(cardA)); }, 180); return;
+    }
+    if ((b = e.target.closest('[data-recusar]'))) { var rotR = b.closest('.me-card').getAttribute('aria-label'); E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.recusar) p.estado = 'recusada'; }); marcarPulo(); montar(); var cardR = cardDe(q, rotR); if (cardR) cardR.classList.add('recusou'); return; }
+    if ((b = e.target.closest('[data-escolher]'))) {
+      var par = b.dataset.escolher.split(':'), row = b.closest('.me-resp'), de = rel(row, q); de.html = row.firstElementChild.outerHTML;
+      // as outras respostas saem; a escolhida voa até "Você assume"
+      [].forEach.call(row.parentElement.querySelectorAll('.me-resp'), function (x) { if (x !== row) x.classList.add('sai'); });
+      setTimeout(function () {
+        E.dados.minhas.forEach(function (p) { if (p.id === par[0]) p.fechada = p.respostas[+par[1]]; }); montar();
+        var cardO = cardDe(q, 'Sua oferta'), alvo = cardO && cardO.querySelectorAll('.me-ponta')[1]; if (!alvo) return;
+        alvo.classList.add('chegando');
+        voar(q, de, alvo, function () { alvo.classList.remove('chegando'); cruzar(q, cardO); confete(q, cardO.querySelector('.me-carimbo'), coresDe(cardO)); });
+      }, calmo ? 0 : 200); return;
+    }
+    if ((b = e.target.closest('[data-retirar],[data-cancelar]'))) {
+      var id = b.dataset.retirar || b.dataset.cancelar, retira = 'retirar' in b.dataset; b.closest('.me-card').classList.add('some');
+      setTimeout(function () { E.dados.minhas.forEach(function (p) { if (p.id === id) { if (retira) p.retirada = true; else p.sit = 'cancelada'; } }); montar(); }, calmo ? 0 : 170); return;
+    }
     if (!E.janela) return;
     if (e.target.closest('[data-fecha]')) { E.janela = null; montar(); return; }
     if ((b = e.target.closest('[data-passo]'))) { E.janela.passo = b.dataset.passo; E.janela.op = undefined; if (b.dataset.passo === 'caminho' || b.dataset.passo === 'c2') E.janela.quem = undefined; montar(); return; }
     if ((b = e.target.closest('[data-op]'))) { E.janela.op = E.janela.op === +b.dataset.op ? undefined : +b.dataset.op; montar(); var t = document.querySelector('[data-tela="' + fr + '"] [data-motivo]'); if (t) t.focus(); return; }
     if (e.target.closest('[data-publicar]')) {
-      var s = porId(E.janela.sid); E.dados.minhas.unshift({ id: 'o' + Date.now(), tipo: 'oferta', meu: s.id, motivo: E.janela.motivo.trim(), respostas: [], fechada: null, retirada: false });
-      E.janela.feito = 'mural'; montar(); return;
+      E.janela.enviando = true; montar();
+      setTimeout(function () { var s = porId(E.janela.sid); E.dados.minhas.unshift({ id: 'o' + Date.now(), tipo: 'oferta', meu: s.id, motivo: E.janela.motivo.trim(), respostas: [], fechada: null, retirada: false }); E.janela.enviando = false; E.janela.feito = 'mural'; montar(); festejar(q); }, calmo ? 0 : 550); return;
     }
     if (e.target.closest('[data-enviar]')) {
-      var j = E.janela;
-      if (j.modo === 'oferecer') { var mu = E.dados.mural.filter(function (x) { return x.id === j.mid; })[0], meus = mu.meus.map(porId).filter(function (x) { return !emPermuta(x); }); mu.respondi = meus[j.op].id; j.feito = true; montar(); return; }
-      var s2 = porId(j.sid), ops = opcoesDe(s2), o = j.passo === 'c1' ? ops.filter(function (x) { return x.quem === j.quem; })[j.op] : ops[j.op];
-      E.dados.minhas.unshift({ id: 'p' + Date.now(), tipo: 'pedido', num: 15, quem: o.quem, meu: s2.id, dele: o, motivo: j.motivo.trim(), sit: 'militar' });
-      j.feito = o.quem; montar(); return;
+      var j = E.janela; j.enviando = true; montar();
+      setTimeout(function () {
+        j.enviando = false;
+        if (j.modo === 'oferecer') { var mu = E.dados.mural.filter(function (x) { return x.id === j.mid; })[0], meus = mu.meus.map(porId).filter(function (x) { return !emPermuta(x); }); mu.respondi = meus[j.op].id; j.feito = true; montar(); festejar(q); return; }
+        var s2 = porId(j.sid), ops = opcoesDe(s2), o = j.passo === 'c1' ? ops.filter(function (x) { return x.quem === j.quem; })[j.op] : ops[j.op];
+        E.dados.minhas.unshift({ id: 'p' + Date.now(), tipo: 'pedido', num: 15, quem: o.quem, meu: s2.id, dele: o, motivo: j.motivo.trim(), sit: 'militar' });
+        j.feito = o.quem; montar(); festejar(q);
+      }, calmo ? 0 : 550); return;
     }
   });
+  /** A confirmação da janela: o estouro sai do selo verde. */
+  function festejar(q) { setTimeout(function () { confete(q, q.querySelector('.me-ok .selo'), ['#2F8F5B', '#8E1B1B', '#C08A1E', '#2B7BB9']); }, 120); }
   document.addEventListener('change', function (e) { var b = e.target.closest('[data-quem]'); if (b && E.janela) { E.janela.quem = b.value || undefined; E.janela.op = undefined; montar(); } });
   document.addEventListener('input', function (e) {
     var t = e.target.closest('[data-motivo]'); if (!t || !E.janela) return;

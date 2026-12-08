@@ -16,7 +16,7 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Minha escala e as permutas do militar</h1>
   <p>A tela do militar refeita: ele acompanha a escala do mês e resolve as permutas dele numa tela só. O próximo serviço em destaque, os outros numa lista curta que abre ao tocar, e a aba Permutas com o que espera por ele, o mural de ofertas e o que ele mesmo pediu. O botão "Permuta" abre dois caminhos: já combinei com um militar, ou buscar quem pode trocar (pela lista ou pelo mural).</p>
-  <p class="menor">Prancha 1, de 08/12/2026, item 157 do pool da VALIDAÇÃO, com a modelagem que você aprovou em 08/12. A tela de hoje (minha-escala.tsx, PedirPermuta, MinhasPermutas) foi lida antes; o que muda de comportamento leva o selo amarelo. O mockup funciona de verdade sobre um dezembro inventado de um cabo da 1ª SB: troque o cenário no alto, abra as guarnições, aceite, recuse, responda ao mural, escolha uma resposta e peça uma permuta pelos dois caminhos. "Hoje" é terça, 8 de dezembro. Nomes e matrículas são inventados. As cores dos serviços são as do cadastro.</p>
+  <p class="menor">Prancha 1, de 08/12/2026, item 157 do pool da VALIDAÇÃO, com a modelagem que você aprovou em 08/12. A tela de hoje (minha-escala.tsx, PedirPermuta, MinhasPermutas) foi lida antes; o que muda de comportamento leva o selo amarelo. Em 08/12 você pediu mais game feel: o que responde ao toque está na seção própria. O mockup funciona de verdade sobre um dezembro inventado de um cabo da 1ª SB: troque o cenário no alto, abra as guarnições, aceite, recuse, responda ao mural, escolha uma resposta e peça uma permuta pelos dois caminhos. "Hoje" é terça, 8 de dezembro. Nomes e matrículas são inventados. As cores dos serviços são as do cadastro.</p>
   <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho</a><a href="#permuta">O botão "Permuta"</a><a href="#regras">As regras à vista</a><a href="#feel">O que responde ao toque</a><a href="#inicio">O aviso na tela inicial</a><a href="#muda">O que muda</a><a href="#decidir">O que falta você decidir</a></nav>
 </header>
 
@@ -82,13 +82,18 @@
 <section class="bloco" id="feel">
   <div class="regra">
     <h2>O que responde ao toque</h2>
-    <p>Em resposta ao que a pessoa fez, em menos de meio segundo, e nada disso aparece para quem pede menos movimento no aparelho. Sem som.</p>
+    <p>Cada movimento diz o que aconteceu, dura menos de meio segundo e some para quem pede menos movimento no aparelho. Sem som e sem número que rola. Reforçado a seu pedido em 08/12.</p>
     <ul class="mf-lista">
-      <li><b>Aceitar, escolher, oferecer:</b> um carimbo entra no canto do cartão ("Aceita", "Fechada", "Oferecido") com um quique curto, e a frase do que acontece em seguida aparece no lugar dos botões. Recusar carimba em cinza.</li>
-      <li><b>A contagem da aba Permutas</b> pula quando muda.</li>
-      <li><b>A guarnição abre</b> com os lugares entrando um a um; a seta do botão gira.</li>
-      <li><b>A janela</b> entra crescendo do centro (no celular, sobe); os cartões dos caminhos levantam ao passar o mouse e afundam no clique; a confirmação é um selo verde que cresce.</li>
-      <li><b>A faixa do alto</b> desce quando aparece e some quando não há mais nada a resolver.</li>
+      <li><b>A entrada e a troca de aba.</b> O cartão do próximo serviço e as linhas da lista chegam em cascata, de cima para baixo; o painel entra pelo lado da aba escolhida e o cursor das abas desliza de uma para a outra. Nos outros toques o painel fica quieto.</li>
+      <li><b>Aceitar.</b> As duas pontas da troca <b>cruzam</b> (cada uma parte do lugar da outra e volta ao seu), a seta gira, uma luz verde varre o cartão, o carimbo "Aceita" bate no canto e solta um estouro curto de partículas na cor do serviço. Enquanto espera, o botão Aceitar pulsa.</li>
+      <li><b>Recusar.</b> O cartão balança uma vez, fica cinza e recebe o carimbo cinza.</li>
+      <li><b>Escolher uma resposta.</b> As outras respostas saem para o lado e a escolhida <b>voa</b> até o lugar "Você assume"; aí as pontas cruzam, o carimbo "Fechada" bate e as partículas saem.</li>
+      <li><b>Retirar a oferta e cancelar o pedido.</b> O cartão encolhe e apaga antes de mudar de situação.</li>
+      <li><b>Enviar, publicar e oferecer.</b> O botão vira "Enviando…" por meio segundo, e a confirmação entra num selo verde que cresce, solta uma onda e um estouro de partículas.</li>
+      <li><b>A contagem da aba Permutas</b> pula e pisca em âmbar quando muda. <b>O sino da faixa</b> toca uma vez quando ela aparece.</li>
+      <li><b>A guarnição abre</b> com os lugares entrando um a um, e o seu lugar acende em verde por um instante; a seta do botão gira.</li>
+      <li><b>Ao passar o mouse:</b> a barra de cor do serviço engrossa na linha e no cartão; a seta do botão "Permuta" gira; os cartões dos caminhos levantam e o ícone pula; apertar afunda o botão.</li>
+      <li><b>A janela</b> entra crescendo do centro (no celular, sobe como uma folha).</li>
     </ul>
   </div>
 </section>
