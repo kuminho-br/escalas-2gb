@@ -12,6 +12,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { remover } from '../escala/alocacoes.ts';
 import { choqueDoLancamento } from '../escala/choque-do-lancamento.ts';
+import { comPassado, justificativaDoCorpo, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, copiarMarcasDoMesAnterior, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto } from './participantes.ts';
 
@@ -76,9 +77,10 @@ async function gravarCotas(tx: Consulta, mesId: string, cotas: ReturnType<typeof
 
 /**
  * Recalcula a ordem, os dias e as cotas de saldo dos participantes e regrava `oficiais_cota` (o mês precisa estar aberto e a escala não fechada). Mantém
- * os lançamentos de quem continua; os de Saldo de quem saiu da rodada são retirados, e a resposta traz uma frase para cada um ("2 turnos de CAP X ficaram sem ninguém.").
+ * os lançamentos de quem continua; os de Saldo de quem saiu da rodada são retirados, e a resposta traz uma frase para cada um ("2 turnos de CAP X ficaram sem ninguém."). Retirar passa pela trava do
+ * passado e põe a escala publicada em retificação (6.141): `quem` é quem pede, com o motivo que ele deu.
  */
-async function refazerCotas(tx: Consulta, r: Rodada, ordemManual?: string[]): Promise<string[]> {
+async function refazerCotas(tx: Consulta, r: Rodada, quem: { usuarioId: string; justificativa?: string }, ordemManual?: string[]): Promise<string[]> {
   const linha = (await linhaDoMes(tx, r.escalaId, r.mes, true))!;
   if (linha.fechada_em) throw new Recusa(409, MSG_COTA_FECHADA);
   const total = await lugaresDeSaldo(tx, r);
@@ -104,10 +106,11 @@ async function refazerCotas(tx: Consulta, r: Rodada, ordemManual?: string[]): Pr
     [r.escalaId, inicio, fim, jesId, ficam],
   );
   const liberados = soltos.map((x) => `${x.n} ${x.n === 1 ? 'turno' : 'turnos'} de ${postoCurto(x.posto)} ${x.nome_guerra} ${x.n === 1 ? 'ficou' : 'ficaram'} sem ninguém.`);
-  await tx.query(
-    `delete from alocacao where escala_id = $1 and data between $2::date and $3::date and origem = 'distribuicao' and servico_id is distinct from $4::uuid and not (militar_id = any($5::uuid[]))`,
-    [r.escalaId, inicio, fim, jesId, ficam],
-  );
+  const dosQueSairam = "escala_id = $1 and data between $2::date and $3::date and origem = 'distribuicao' and servico_id is distinct from $4::uuid and not (militar_id = any($5::uuid[]))";
+  const parametros = [r.escalaId, inicio, fim, jesId, ficam];
+  const tocados = (await tx.query<{ unidade_id: string; data: string; turno_id: string }>(`select unidade_id, to_char(data, 'YYYY-MM-DD') as data, turno_id from alocacao where ${dosQueSairam}`, parametros)).rows
+    .map((x): Tocado => ({ escalaId: r.escalaId, unidadeId: x.unidade_id, data: x.data, turnoId: x.turno_id }));
+  await comPassado(tx, quem.usuarioId, tocados, quem.justificativa, () => tx.query(`delete from alocacao where ${dosQueSairam}`, parametros));
   await tx.query('update oficiais_mes set ordem_manual = $2::uuid[] where id = $1', [linha.id, manual]);
   return liberados;
 }
@@ -295,7 +298,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       return c.json(escala);
     } catch (e) {
       if (e instanceof Recusa) return c.json({ erro: e.message, ...e.extra }, e.status);
-      return respostaDoErroDoBanco(c, e);
+      return respostaDoPassado(c, e) ?? respostaDoErroDoBanco(c, e);
     }
   }
 
@@ -342,13 +345,14 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     const sem = daEscala(a, c);
     if (sem) return sem;
     const rod = { unidadeId: a.u, escalaId: a.escala!.id, mes: a.mes };
+    const justificativa = await justificativaDoCorpo(c);
     return mudar(c, rod, async (tx) => {
       await garantirMes(tx, rod);
       const linha = (await linhaDoMes(tx, rod.escalaId, rod.mes, true))!;
       if (linha.encerrada_em) throw new Recusa(409, MSG_ENCERRADO);
       if (linha.fechada_em) throw new Recusa(409, MSG_COTA_FECHADA);
       if (!linha.aberto_em) await tx.query('update oficiais_mes set aberto_em = now() where id = $1', [linha.id]);
-      return { motivo: 'Abriu o mês', liberados: await refazerCotas(tx, rod) };
+      return { motivo: 'Abriu o mês', liberados: await refazerCotas(tx, rod, { usuarioId: c.get('usuarioId'), justificativa }) };
     });
   });
 
@@ -370,7 +374,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
         await tx.query('update oficiais_mes set ordem_manual = $2::uuid[] where id = $1', [linha.id, corpo.dados.militarIds]);
         return;
       }
-      return { motivo: 'Mudou a ordem', liberados: await refazerCotas(tx, rod, corpo.dados.militarIds) };
+      return { motivo: 'Mudou a ordem', liberados: await refazerCotas(tx, rod, { usuarioId: c.get('usuarioId'), justificativa: corpo.dados.justificativa }, corpo.dados.militarIds) };
     });
   });
 
@@ -396,7 +400,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       await tx.query('delete from oficiais_participante where mes_id = $1 and not (militar_id = any($2::uuid[]))', [linha.id, ficam]);
       await tx.query('insert into oficiais_participante (mes_id, militar_id) select $1, unnest($2::uuid[]) on conflict do nothing', [linha.id, ficam]);
       // com o mês aberto, mudar quem participa refaz as cotas (os lançamentos de quem continua ficam)
-      if (linha.aberto_em) return { motivo: 'Mudou quem participa', liberados: await refazerCotas(tx, rod) };
+      if (linha.aberto_em) return { motivo: 'Mudou quem participa', liberados: await refazerCotas(tx, rod, { usuarioId: c.get('usuarioId'), justificativa: corpo.dados.justificativa }) };
     });
   });
 
@@ -474,27 +478,30 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       }
       let foraDaOrdem: string | undefined;
       if (servico === 'saldo' && !atual) foraDaOrdem = await avisoDeOrdem(tx, rod, linha, militarId);
-      if (!atual) {
-        // 6.72.1: um JES novo confere a cota do serviço no mês, com as mesmas frases das outras telas (sem cota vale cota zero); trocar o nome de um lugar já ocupado não muda o total
-        if (servico === 'jes') {
-          await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`cota|${rod.unidadeId}|${alvo.id}|${rod.mes}`]);
-          const recusa = await recusaDaCota(tx, { unidadeId: rod.unidadeId, servicoId: alvo.id, nomeDoServico: alvo.nome, data: dia });
-          if (recusa) throw new Recusa(409, recusa);
+      // todo serviço da escala que não é o JES é Saldo (inclusive o de meses migrados, de outro serviço)
+      if (atual && (atual.servicoId === servicos.jes?.id ? 'jes' : 'saldo') !== servico) throw new Recusa(409, `Este lugar já está tomado por ${servico === 'jes' ? 'Saldo' : 'JES'}.`);
+      // a trava do passado e a retificação (6.141) valem quando o lugar muda: o mesmo nome de novo não pede motivo nem retifica
+      const tocados: Tocado[] = !atual || atual.militarId !== militarId ? [...new Set([turno.id, ...(atual ? [atual.turnoId] : [])])].map((turnoId) => ({ escalaId: rod.escalaId, unidadeId: rod.unidadeId, data: dia, turnoId })) : [];
+      await comPassado(tx, c.get('usuarioId'), tocados, corpo.dados.justificativa, async () => {
+        if (!atual) {
+          // 6.72.1: um JES novo confere a cota do serviço no mês, com as mesmas frases das outras telas (sem cota vale cota zero); trocar o nome de um lugar já ocupado não muda o total
+          if (servico === 'jes') {
+            await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`cota|${rod.unidadeId}|${alvo.id}|${rod.mes}`]);
+            const recusa = await recusaDaCota(tx, { unidadeId: rod.unidadeId, servicoId: alvo.id, nomeDoServico: alvo.nome, data: dia });
+            if (recusa) throw new Recusa(409, recusa);
+          }
+          await tx.query(
+            'insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, $2, $7, $3, $4, $5::date, $6)',
+            [militarId, rod.escalaId, alvo.id, turno.id, dia, servico === 'jes' ? 'manual' : 'distribuicao', rod.unidadeId],
+          );
+        } else if (atual.militarId !== militarId) {
+          // com a escala fechada, trocar o nome é uma cobertura: quem saiu conta como tirado, e quem cobriu também; voltar ao nome original desfaz a cobertura
+          const original = atual.saiuMilitarId ?? atual.militarId;
+          await tx.query('update alocacao set militar_id = $2 where id = $1', [atual.id, militarId]);
+          await tx.query('delete from oficiais_cobertura where alocacao_id = $1', [atual.id]);
+          if (linha.fechada_em && original !== militarId) await tx.query('insert into oficiais_cobertura (alocacao_id, saiu_militar_id) values ($1, $2)', [atual.id, original]);
         }
-        await tx.query(
-          'insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, $2, $7, $3, $4, $5::date, $6)',
-          [militarId, rod.escalaId, alvo.id, turno.id, dia, servico === 'jes' ? 'manual' : 'distribuicao', rod.unidadeId],
-        );
-      } else if ((atual.servicoId === servicos.jes?.id ? 'jes' : 'saldo') !== servico) {
-        // todo serviço da escala que não é o JES é Saldo (inclusive o de meses migrados, de outro serviço)
-        throw new Recusa(409, `Este lugar já está tomado por ${servico === 'jes' ? 'Saldo' : 'JES'}.`);
-      } else if (atual.militarId !== militarId) {
-        // com a escala fechada, trocar o nome é uma cobertura: quem saiu conta como tirado, e quem cobriu também; voltar ao nome original desfaz a cobertura
-        const original = atual.saiuMilitarId ?? atual.militarId;
-        await tx.query('update alocacao set militar_id = $2 where id = $1', [atual.id, militarId]);
-        await tx.query('delete from oficiais_cobertura where alocacao_id = $1', [atual.id]);
-        if (linha.fechada_em && original !== militarId) await tx.query('insert into oficiais_cobertura (alocacao_id, saiu_militar_id) values ($1, $2)', [atual.id, original]);
-      }
+      });
       // os lugares de JES mudam a cota de saldo: com a escala aberta (não fechada), as cotas se refazem sozinhas
       if (servico === 'jes' && !linha.fechada_em && (!atual || atual.militarId !== militarId)) await refazerDosMembros(tx, rod);
       return { foraDaOrdem, motivo: servico === 'jes' && !linha.fechada_em ? 'Lançou JES' : undefined };
@@ -508,6 +515,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     if (sem) return sem;
     const alocacaoId = c.req.param('alocacaoId')!;
     const rod = { unidadeId: a.u, escalaId: a.escala!.id, mes: a.mes };
+    const justificativa = await justificativaDoCorpo(c);
     return mudar(c, rod, async (tx) => {
       const linha = await linhaDoMes(tx, rod.escalaId, rod.mes, true);
       if (!linha || !linha.aberto_em) throw new Recusa(409, MSG_NAO_ABERTO);
@@ -515,7 +523,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const doMes = (await lancamentosDoMes(tx, rod.escalaId, rod.mes)).find((l) => l.id === alocacaoId);
       if (!doMes) throw new Recusa(400, MSG_LANCAMENTO_FORA_DO_MES);
       const servicos = await servicosDaRodada(tx, rod.escalaId);
-      await tx.query('delete from alocacao where id = $1', [alocacaoId]);
+      await comPassado(tx, c.get('usuarioId'), (t) => tocadoDaAlocacao(t, alocacaoId), justificativa, () => tx.query('delete from alocacao where id = $1', [alocacaoId]));
       // tirar um JES devolve o lugar para a rodada: as cotas se refazem, mantendo os lançamentos de quem continua
       if (doMes.servicoId === servicos.jes?.id && !linha.fechada_em) {
         await refazerDosMembros(tx, rod);

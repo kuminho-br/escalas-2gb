@@ -9,6 +9,8 @@ export const MSG_AINDA_NAO_PUBLICADA = 'Esta escala ainda não foi publicada.';
 export const MSG_NAO_ESTA_EM_RETIFICACAO = 'Esta escala não está em retificação.';
 export const MSG_JA_REMESSADA = 'Esta escala já foi remessada.';
 export const MSG_SO_GESTOR_PUBLICA = 'Só o gestor publica a escala.';
+/** A escala dos oficiais (rodada de cotas) é montada só pelo gestor (6.141): nela, até a prévia é dele. */
+export const MSG_SO_GESTOR_MONTA_OFICIAIS = 'Só o gestor monta a escala dos oficiais.';
 
 /**
  * O estado da escala no mês, com quando e por quem passou para ele (`por`: "SD FULANO", ISO em UTC); sem linha é rascunho. 6.98.4: o estado é da escala, da unidade e do mês.

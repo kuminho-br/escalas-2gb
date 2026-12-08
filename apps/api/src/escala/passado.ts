@@ -1,6 +1,6 @@
 // O passado de uma escala que não é rascunho (fases 7.3 e 7.3.1): um turno que já começou só é alterado por gestor ou administrador, com justificativa, e a mudança
-// fica no registro (`registro_de_alteracao`); numa escala remessada, qualquer turno só o administrador altera. Escala em rascunho (sem linha em `escala_estado`), alocação sem escala
-// (o expediente da pré-escala) e a rodada dos oficiais ficam fora. A mudança numa escala publicada ou retificada também a põe em retificação, na mesma transação.
+// fica no registro (`registro_de_alteracao`); numa escala remessada, qualquer turno só o administrador altera. Escala em rascunho (sem linha em `escala_estado`) e alocação sem escala
+// (o expediente da pré-escala) ficam fora; a rodada dos oficiais entra desde a 6.141. A mudança numa escala publicada ou retificada também a põe em retificação, na mesma transação.
 import { Justificativa } from 'contratos';
 import type { Context } from 'hono';
 import { z } from 'zod';
