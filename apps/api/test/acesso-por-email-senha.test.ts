@@ -90,6 +90,19 @@ describe('criar a senha com o código', () => {
     expect((await entrar(email, SENHA_NOVA)).status).toBe(200);
   });
 
+  it('criar a senha pela provisória (POST /api/eu/senha) apaga o código por e-mail pendente: com 24 horas de validade (6.131), ele não pode ficar vivo', async () => {
+    const { id, email, provisoria } = await militar('provisoria');
+    const sessao = cookieDe(await entrar(email, provisoria!));
+    const codigo = await pedirEObter(email);
+    expect(await codigoVivo(id)).toBe(true);
+    const r = await api.app.request(`${URL_BASE}/api/eu/senha`, { method: 'POST', headers: { Cookie: sessao, Origin: URL_BASE, 'Content-Type': 'application/json' }, body: JSON.stringify({ novaSenha: SENHA_NOVA }) });
+    expect(r.status).toBe(204);
+    expect(await codigoVivo(id)).toBe(false);
+    // o código esquecido não troca mais a senha
+    expect((await criarSenha(email, codigo, 'outra-senha-nova-456')).status).toBe(400);
+    expect((await entrar(email, SENHA_NOVA)).status).toBe(200);
+  });
+
   it('com a senha provisória pendente: o código grava a senha, a provisória deixa de valer e a sessão aberta com ela cai', async () => {
     const { id, email, provisoria } = await militar('provisoria');
     const sessao = cookieDe(await entrar(email, provisoria!));
@@ -115,19 +128,19 @@ describe('criar a senha com o código', () => {
     expect((await entrar(email, SENHA_NOVA)).status).toBe(200);
   });
 
-  it('vale até 15 minutos; aos 15 min e 1 s está vencido', async () => {
+  it('Review Focus 1 (6.131): o código pedido há 23 horas ainda entra; o de 25 horas não entra', async () => {
     const { email } = await militar('ativo');
     relogio = new Date('2026-12-03T12:00:00Z');
     const codigo = await pedirEObter(email);
-    relogio = new Date('2026-12-03T12:15:01Z');
+    relogio = new Date('2026-12-04T13:00:00Z');
     const r = await criarSenha(email, codigo);
     expect(r.status).toBe(400);
     expect(await r.json()).toMatchObject({ erro: MSG_CODIGO_INVALIDO });
     const outro = await (async () => {
-      relogio = new Date('2026-12-03T14:00:00Z');
+      relogio = new Date('2026-12-04T14:00:00Z');
       return pedirEObter(email);
     })();
-    relogio = new Date('2026-12-03T14:14:59Z');
+    relogio = new Date('2026-12-05T13:00:00Z');
     expect((await criarSenha(email, outro)).status).toBe(200);
     relogio = new Date();
   });
