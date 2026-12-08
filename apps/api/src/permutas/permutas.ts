@@ -8,7 +8,7 @@ import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { Recusa, cabeMaisUm } from '../escala/alocacoes.ts';
-import { JA_ESCALADO, lerLeiturasDoMes, motivoDeFora, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
+import { comMemoria, JA_ESCALADO, lerLeiturasDoMes, motivoDeFora, SEM_VOLUNTARIADO } from '../escala/elegibilidade.ts';
 
 export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registro. Registre a permuta de novo.';
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
@@ -111,7 +111,9 @@ async function deUmaVez(tx: Consulta, minha: Aloc, candidatos: { id: string; mil
   ).rows;
   const porId = new Map(noMes.map((x) => [x.id, x]));
   const doMes = await lerLeiturasDoMes(tx, minha.unidade_id, mes);
-  const banco = doBanco(tx);
+  // a mesma pergunta (os turnos do horário, o militar no dia, a composição da guarnição) se repete por candidato: no Postgres de verdade cada ida custa, e ela vai uma vez só (a lista só lê)
+  const lida = comMemoria(tx);
+  const banco = doBanco(lida);
   const parametros = new Map<string, Promise<ValorParametro>>();
   const cnhs = new Map<string, Promise<string | null>>();
   const motivos = new Map<string, Promise<string | null>>();
@@ -128,7 +130,7 @@ async function deUmaVez(tx: Consulta, minha: Aloc, candidatos: { id: string; mil
         return !!x && x.militar_id === v.militarId && x.data >= somarDias(v.data, -1) && x.data <= somarDias(v.data, 1);
       });
       const chave = [v.militarId, v.escalaId, v.data, v.turnoId, v.guarnicaoId, v.funcaoId, ...vizinhas.sort()].join('|');
-      return lembrado(motivos, chave, () => motivoDeFora(tx, v, { doMes }));
+      return lembrado(motivos, chave, () => motivoDeFora(lida, v, { doMes }));
     },
   };
 }

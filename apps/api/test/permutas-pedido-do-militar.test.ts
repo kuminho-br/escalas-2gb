@@ -2,6 +2,8 @@
 // sempre exigido; os serviços da escala dos oficiais não entram em permuta. Cenário fictício, dezembro de 2026 (o relógio fica em 8/12).
 import type { ListaDeTroca, MinhaPermuta, OpcoesDoPedido } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
+import { servicosQuePodemTrocar } from '../src/permutas/permutas.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -254,5 +256,11 @@ describe('o tempo da lista numa unidade grande (Review Focus 5)', () => {
     console.log(`lista da permuta: ${r.servicos.length} serviços em ${ms.toFixed(0)} ms`);
     expect(r.servicos.length).toBeGreaterThan(100);
     expect(ms).toBeLessThan(2000);
+    // o banco de teste responde quase de graça; no Postgres de verdade cada ida custa, e é a quantidade de idas que decide o tempo da janela
+    let idas = 0;
+    const contando = { exec: (sql: string) => api.banco.exec(sql), query: <T>(sql: string, params?: unknown[]) => (idas++, api.banco.query<T>(sql, params)) };
+    expect((await servicosQuePodemTrocar(contando, minha, hojeRecife())).servicos).toHaveLength(r.servicos.length);
+    console.log(`lista da permuta: ${idas} idas ao banco`);
+    expect(idas).toBeLessThan(250);
   }, 120_000);
 });
