@@ -68,11 +68,11 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 
 - **6.127**, **6.129**, **6.128**, **6.124**, **6.133**, **6.134**, **6.137**, **6.130**, **6.138**, **6.135**, **6.131**, **6.136**, **6.139** e **6.117**: em produção (#490, #494, #499, #501, #503, #505, #507, #511, #513, #515, #517, #520, #524 e #527), já no histórico.
 
-A fila, com a DESENVOLVIMENTO na 6.120. **Pipeline religada pelo usuário em 8/12:** a fila inteira foi à DESENVOLVIMENTO, uma entrega por vez.
+A fila, com a DESENVOLVIMENTO na 6.140.1. **Pipeline religada pelo usuário em 8/12:** a fila inteira foi à DESENVOLVIMENTO, uma entrega por vez. Em 8/12 o usuário mandou as 6.140 à frente (elas deviam ter vindo logo depois da 6.139); a 6.120 ficou pausada na branch dela, sem PR.
 
-1. **6.120** e **6.119**. A 6.120 com a DESENVOLVIMENTO desde 8/12.
-2. **6.140.1**, **6.140.2** e **6.140.3** A Minha escala refeita, o mural e o game feel (item 157), nessa ordem e depois da 6.119.
-3. **6.141** e **6.142** A escala dos oficiais no ciclo das escalas e pela publicação (pedidos do usuário de 7 e 8/12: logo depois das 6.140).
+1. **6.140.1**, **6.140.2** e **6.140.3** A Minha escala refeita, o mural e o game feel (item 157). A 6.140.1 com a DESENVOLVIMENTO desde 8/12; ela não espera a 6.119.
+2. **6.141** e **6.142** A escala dos oficiais no ciclo das escalas e pela publicação.
+3. **6.120** (retomada da branch: falta a frase do choque sem escala, a cadeia e a revisão) e **6.119** (adaptada à Minha escala nova).
 4. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
 
 Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDAÇÃO (138, 139, 153, 154, 23, 144, 35, 150, 155, 151 e 31) viraram as entregas 6.133 a 6.137 e entraram depois da 6.124, pelo peso no piloto de dezembro. O item 30 (barra de saldo do Adm) e os itens 147, 148 e 152 ainda não foram decididos.

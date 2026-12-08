@@ -113,7 +113,7 @@
 | [2026-12-03-fase6-118-quiz.md](2026-12-03-fase6-118-quiz.md) | 6.118: Quiz da instrução, no Laboratório | PLANEJAMENTO | concluído |
 | [2026-12-03-fase6-95-efetivo-pelo-alcance.md](2026-12-03-fase6-95-efetivo-pelo-alcance.md) | 6.95: o efetivo pelo alcance e a Grade geral (grupo H) | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md](2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md) | 6.119: o serviço sem escala em Minha escala e nos próximos serviços | PLANEJAMENTO | planejada |
-| [2026-12-05-fase6-120-grade-no-tablet.md](2026-12-05-fase6-120-grade-no-tablet.md) | 6.120: a Grade e o topo no tablet, e a frase do choque sem escala | PLANEJAMENTO | em execução |
+| [2026-12-05-fase6-120-grade-no-tablet.md](2026-12-05-fase6-120-grade-no-tablet.md) | 6.120: a Grade e o topo no tablet, e a frase do choque sem escala | PLANEJAMENTO | pausada (branch com trabalho em andamento) |
 | [2026-12-05-fase6-121-militares-externos.md](2026-12-05-fase6-121-militares-externos.md) | 6.121: os militares trazidos como externos, numa entrega só | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-122-enquete-dos-destaques.md](2026-12-05-fase6-122-enquete-dos-destaques.md) | 6.122: Enquete dos destaques do 2º GB | PLANEJAMENTO | concluído |
 | [2026-12-06-fase6-123-enquete-ajustes.md](2026-12-06-fase6-123-enquete-ajustes.md) | 6.123: a enquete dos destaques, cinco ajustes (excluir, os oficiais votam, sem "Enquete de teste", a edição geral, só quem pode ser escalado) | PLANEJAMENTO | concluído |
@@ -132,7 +132,7 @@
 | [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | em produção (#515) |
 | [2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md](2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md) | 6.142: a escala dos oficiais pela publicação (cotas e saldo) | PLANEJAMENTO | na fila |
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | na fila |
-| [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | na fila |
+| [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | em execução |
 | [2026-12-08-fase6-140-2-mural-de-permutas.md](2026-12-08-fase6-140-2-mural-de-permutas.md) | 6.140.2: o mural de ofertas de permuta (item 157) | PLANEJAMENTO | na fila |
 | [2026-12-08-fase6-140-3-minha-escala-ao-toque.md](2026-12-08-fase6-140-3-minha-escala-ao-toque.md) | 6.140.3: a Minha escala ao toque (item 157) | PLANEJAMENTO | na fila |
 | [2026-12-07-fase6-139-painel-do-mes.md](2026-12-07-fase6-139-painel-do-mes.md) | 6.139: o Painel do mês das escalas e "Efetivo do dia" | PLANEJAMENTO | em produção (#524) |
