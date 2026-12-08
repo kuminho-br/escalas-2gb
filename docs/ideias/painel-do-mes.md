@@ -30,12 +30,8 @@ Mockup: branch `docs-manual-painel-do-mes` (0ba4dbc), em `docs/telas/refatoracao
     - **Cotas:** a fatia é cada cota do mês (serviços PJES e diária). Um seletor Horas | Cotas escolhe a medida da coluna, começando em horas. A linha de referência vira o ritmo (quantidade do mês ÷ dias), e os dias com meta da cota ganham uma marca na coluna.
 11. **Três paletas:** a dos serviços é a do cadastro; guarnições e cotas têm paleta própria, fixa no código, dada pela ordem (a meta padrão; a prioridade da cota). Não viram cadastro.
 12. **O modo Metas** fica para uma peça seguinte.
-
-## Propostas da CONCEPÇÃO (o usuário confirma)
-
-- **Filtro de estado, padrão:** todos os estados que a pessoa pode ver ficam ligados. Quem não vê a escala em rascunho na Grade não a vê aqui.
-- **Quem vê:** quem lê a Grade, pelo nível de acesso ou pela competência Escalas.
-- **Cores:** as do cadastro de cada serviço, como na Grade e na legenda. A DESIGN não redesenha as cores.
+13. **Filtro de estado, padrão:** todos os estados que a pessoa pode ver vêm ligados. Quem não vê a escala em rascunho na Grade não a vê aqui.
+14. **Quem vê:** quem lê a Grade, pelo nível de acesso ou pela competência Escalas.
 
 ## O modelo
 
