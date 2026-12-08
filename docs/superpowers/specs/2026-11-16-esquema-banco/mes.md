@@ -1,0 +1,179 @@
+# Esquema do banco: a montagem do mês
+
+Parte do [esquema do banco](../2026-11-16-esquema-banco.md). Cotas, voluntariado, alocações, permutas, metas e o estado da escala.
+
+## O mês
+
+### cota
+| Coluna | Tipo | Regra |
+|---|---|---|
+| id | uuid PK | |
+| mes | date | dia 1 |
+| unidade_id | uuid FK | quem recebe |
+| servico_id | uuid FK | serviço de tipo `pjes` ou `diaria` (não há cota de ordinário) |
+| quantidade | int | `> 0` |
+| origem | text | `interna` ou `externa` (RN-35) |
+| prioridade | int | 1 é preenchida primeiro |
+
+A operação deixa de existir na cota (resolve Q14): ela é atributo do serviço do tipo diária.
+
+### voluntariado (removida)
+
+A tabela `voluntariado` (dia e turno padrão A/B) foi apagada pela migração 0018. A disponibilidade passou para faixas de horário em `disponibilidade`, e o registro de que o mês foi lançado está em `voluntariado_lancamento` (seção 9). As "pedidas" da grade geral contam, por tipo (PJES, Diária), os horários marcados; um voluntário JES conta nos dois tipos, os demais só em Diária.
+
+### alocacao
+Fonte da verdade da escala.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| id | uuid PK | |
+| militar_id | uuid FK | |
+| escala_id | uuid FK | |
+| servico_id | uuid FK | serviço da escala (gatilho: está em `escala_servico`) |
+| turno_id | uuid FK | turno do serviço (gatilho) |
+| data | date | dia em que o turno começa |
+| guarnicao_id | uuid FK null | vaga ocupada; null = sem posto |
+| funcao_id | uuid FK null | |
+| origem | text | `pre_escala`, `distribuicao`, `manual`, `permuta` |
+| presente | boolean null | marcação de presença no efetivo do dia |
+| presenca_por / presenca_em | uuid FK / timestamptz null | |
+
+Único por (militar_id, data, servico_id, turno_id), a chave atual da P13. A elegibilidade (lotação ou vínculo externo, afastamento, voluntário JES, CNH, choque) é verificada pelo motor antes de gravar.
+
+### remocao
+Militar tirado pelo escalante de um dia, serviço e turno (adendo de 17/11/2026). A pré-escala e as distribuições não o colocam de volta nessa combinação.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| id | uuid PK | |
+| militar_id | uuid FK | |
+| escala_id | uuid FK | escala de onde foi tirado |
+| servico_id | uuid FK | |
+| turno_id | uuid FK | |
+| data | date | dia em que o turno começa |
+| removida_por | uuid FK → usuario null | |
+| removida_em | timestamptz | |
+
+Único por (militar_id, data, servico_id, turno_id), a mesma chave da alocação. Remover = apagar a alocação e gravar a remoção na mesma transação. Uma alocação nova com a mesma chave apaga a remoção (gatilho), o que também serve de "Desfazer remoção".
+
+### permuta e permuta_item
+Só a troca já aprovada (E8): o escalante registra depois da aprovação do Chefe, feita fora do sistema.
+
+| permuta | Tipo | Regra |
+|---|---|---|
+| id | uuid PK | |
+| mes | date | as duas alocações são do mesmo mês (RN-87) |
+| registrada_por | uuid FK → usuario | |
+| registrada_em | timestamptz | |
+| observacao | text null | |
+
+| permuta_item | Tipo | Regra |
+|---|---|---|
+| id | uuid PK | |
+| permuta_id | uuid FK | exatamente 2 itens por permuta (RN-86) |
+| alocacao_id | uuid FK, único | a alocação passa a ter o substituto em `militar_id` |
+| militar_original_id | uuid FK | quem estava escalado; o efetivo do dia mostra "no lugar de" |
+
+## Acréscimos das entregas 4.x (migrações 0015 a 0022)
+
+Tabelas criadas depois do esquema original. Todas têm o gatilho de [auditoria](../2026-11-16-esquema-banco.md#auditoria). As entregas citadas seguem a numeração do roadmap.
+
+### alocacao_acumulo
+
+Acúmulo de funções (migração 0015, entrega 1.1): um militar já escalado ocupa também outra vaga, inclusive de outra guarnição. Não é uma segunda alocação: o banco já impede duas alocações do mesmo militar no mesmo turno, e as horas contam uma vez só. Apagar a alocação apaga os acúmulos.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| alocacao_id | uuid FK | a alocação que acumula; `on delete cascade` |
+| guarnicao_id | uuid FK | guarnição da vaga extra |
+| funcao_id | uuid FK | função da vaga extra |
+
+Única por (alocacao_id, guarnicao_id, funcao_id).
+
+### voluntariado_lancamento
+
+Marca que o escalante lançou o voluntariado de um militar num mês (migração 0016, entrega 2). Um lançamento sem marcação também conta ("já lançado, 0 dias"); por isso é um registro à parte.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| militar_id | uuid FK | |
+| mes | date | dia 1 |
+| lancado_por | uuid FK → usuario null | |
+| lancado_em | timestamptz | `not null default now()` |
+
+Único por (militar_id, mes).
+
+### disponibilidade
+
+Faixas de horário em que o militar pode, por dia (migração 0018, entrega 2.2). Substitui o turno padrão A/B. Guarda-se o horário, não a letra do bloco, para a tela poder mudar sem refazer dados.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| militar_id | uuid FK | |
+| data | date | |
+| inicio_min, fim_min | int | minutos do dia; 0 ≤ início < fim ≤ 1440 |
+| origem | text | `manual`, `importacao` ou `militar` |
+
+Única por (militar_id, data, inicio_min).
+
+### ordem_escala_versao e ordem_escala_item
+
+A ordem de escala (migração 0017, entrega 2.1): uma lista por escala, com vigência por mês, da vez de cada vaga. Substitui a prioridade da guarnição como regra de quem é preenchido primeiro.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| ordem_escala_versao.escala_id | uuid FK | |
+| ordem_escala_versao.vigencia_desde | date | dia 1; única por escala |
+| ordem_escala_item.id | uuid | único; serve só à auditoria (a chave é versão + posição) |
+| ordem_escala_item.versao_id | uuid FK | `on delete cascade`; PK com `posicao` |
+| ordem_escala_item.posicao | int | 1 em diante: a vez |
+| ordem_escala_item.guarnicao_id, funcao_id | uuid FK | |
+| ordem_escala_item.vaga | int | número da vaga; único por (versão, guarnição, função, vaga) |
+
+### meta_padrao_versao, meta_padrao_item, meta_dia e meta_dia_item
+
+A meta de ativação (migração 0022, entrega 3.2.2): a lista de guarnições que a seção quer ativar num dia, na ordem de ativação. A meta padrão vale de uma data em diante (uma versão por data); um dia diferente tem lista própria, que pode ser vazia (dia sem meta) e vale no lugar do padrão.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| meta_padrao_versao.unidade_id, desde | uuid FK, date | única por (unidade, desde) |
+| meta_dia.unidade_id, data | uuid FK, date | única por (unidade, data) |
+| meta_*_item.versao_id / meta_dia_id | uuid FK | `on delete cascade` |
+| meta_*_item.guarnicao_id | uuid FK | única por lista |
+| meta_*_item.ordem | int | 1 em diante; única por lista |
+
+### Onde mora cada restrição
+
+| Restrição | Onde fica |
+|---|---|
+| Composição | na vaga da guarnição (função, mínimo e máximo, CNH) |
+| Vinculação | na ligação guarnição × serviço, com a vez de cada serviço |
+| Horário | no turno do serviço (início e fim) |
+| Prestação de contas | na cota da fonte (mês e quantidade) |
+
+Fonte: "ER da meta de ativação" do claude.ai (20/11/2026), colhido em 20/11/2026.
+
+## Cota por dia e mural de permutas
+
+### cota_dia
+Os dias de uma cota que têm regra própria: o dia obrigatório (meta mínima de 1) ou o dia com meta (mínimo N e, opcional, um máximo). O resto do total do mês vale nos outros dias. Uma linha por cota e dia; apagar a cota apaga os dias. `minimo` é 1 ou mais, e `maximo`, quando há, não é menor que ele. Migração `0053_cota_com_dias`.
+
+### oferta_de_permuta
+O serviço que um militar oferece no mural para quem quiser trocar. Aponta para a alocação oferecida (`alocacao_id`), com o motivo (3 a 500 caracteres), quem publicou e quando. `situacao`: `aberta`, `fechada` (virou a permuta de `permuta_id`) ou `retirada`. Só uma oferta aberta por alocação. Apagar a alocação apaga a oferta. Migração `0087_mural_de_permutas`.
+
+### resposta_a_oferta
+Quem respondeu a uma oferta do mural, com o serviço que daria em troca (`alocacao_id`). Uma resposta por militar em cada oferta; `escolhida` marca a que virou permuta. Migração `0087_mural_de_permutas`.
+
+## Coleta, registro e estado da escala
+
+### Fase 7.1: voluntariado_coleta e registro_de_alteracao (migração `0044_coleta_do_voluntariado_e_registro`)
+
+- **`voluntariado_coleta`:** a coleta do voluntariado, uma linha por unidade e mês (PK `unidade_id, mes`; `mes` é o dia 1). Existir a linha é estar aberta; fechar é apagá-la. Guarda `aberta_por` (usuário) e `aberta_em`. O `id` só serve à auditoria. A API trata como fechada a coleta de um mês que já passou.
+- **`voluntariado_lancamento`** ganha `pelo_militar` (`boolean not null default false`): o lançamento do mês foi feito pelo próprio militar. Só a correção do escalante sobre um mês com `pelo_militar` vai para o registro.
+- **`registro_de_alteracao`:** o registro das exceções, só de acréscimo (a aplicação não atualiza nem apaga; por isso não tem gatilho de auditoria, ele próprio é o histórico). Colunas: `em`, `usuario_id`, `unidade_id`, `tipo` (`voluntariado_corrigido` ou `escala_no_passado`), `militar_id`, `escala_id`, `mes` (dia 1), `data`, `antes` e `depois` (`jsonb`) e `justificativa`. Checks: `escala_no_passado` exige a escala e a justificativa com pelo menos 10 letras; `voluntariado_corrigido` exige o militar. Índices por `(escala_id, mes)` e por `(militar_id, mes)`.
+
+### Fase 7.3 e 7.3.1: escala_previa, que virou escala_estado (migrações `0045_escala_previa` e `0046_escala_estado`)
+
+- **`escala_previa`** (0045) guardava a prévia lançada de uma escala num mês (existir a linha era estar lançada). A 0046 copiou as linhas para `escala_estado`, como prévias, e apagou a tabela.
+- **`escala_estado`** (0046): o estado de uma escala num mês (PK `escala_id, unidade_id, mes` desde a 0066; `mes` é o dia 1). Sem linha, a escala é **rascunho**; com linha, `estado` é `previa`, `publicada`, `retificada` ou `remessada`. `em_retificacao` (`boolean`, padrão falso) acende sozinho na primeira mudança de uma escala publicada ou retificada e apaga quando o gestor republica; o check só o aceita em `publicada` e `retificada`. Guarda `mudou_por` e `mudou_em`; o `id` só serve à auditoria.
+- **Regras da API, sem coluna:** fora do rascunho, a alocação num turno que já começou pede gestor, coordenador ou administrador e uma justificativa, e grava uma linha `escala_no_passado` em `registro_de_alteracao`; numa escala remessada, só o administrador altera. O expediente sem escala e a rodada dos oficiais ficam fora da trava.
