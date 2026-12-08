@@ -58,20 +58,18 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.117 | Instrução do dia, segunda volta (grupo R, itens 77 a 80; pool da VALIDAÇÃO, decisões do usuário de 2 e 3/12; só no Laboratório): fora da gestão, registrar só no próprio dia; o adjunto pré-marcado inclui quem cobre a função por acúmulo; "Registrar a instrução de hoje" no menu de quem está de serviço; "Ainda não leram" com os 10 primeiros e "Ver todos" | plano `2026-12-03-fase6-117-instrucao-segunda-volta.md`, sem migração; na fila da pipeline |
 | 6.119 | Meus serviços mostra o serviço sem escala (retorno da DESENVOLVIMENTO na 6.106, 4/12): o militar vê em "Meus serviços" as alocações de serviço marcado "Não usa escala nem guarnição" (o sobreaviso, por exemplo), menos o Expediente. A permuta desses serviços espera a decisão do usuário | plano `2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md`, sem migração; também nos próximos serviços da tela inicial; o serviço sem escala aparece desde o lançamento, com "Sem escala" no lugar da escala e sem etiqueta de estado. Decisão leve minha (o usuário confirma): sem "Pedir permuta" nesses serviços até ele decidir se entram em permuta; na fila depois da 6.120 |
 | 6.120 | Cabeçalho da Grade no tablet (retorno da DESENVOLVIMENTO na 6.111, 5/12): a 768 px, numa unidade com unidades abaixo, o cabeçalho da Grade transborda 82 px para o lado; ele passa a caber na largura, quebrando em duas linhas se preciso. Já acontecia antes da 6.111. E no Escolher militar o choque com um serviço sem escala sai "(, 1ª SB)", com a escala vazia (vem da 6.106, visto na 6.112): a frase passa a sair sem a escala. E a 768 px as migalhas do alto passam por cima do menu da conta (visto na 6.121) | plano `2026-12-05-fase6-120-grade-no-tablet.md`, só site, sem migração; a medida é a página não rolar para o lado em 390, 768, 1024 e 1440 px; as migalhas encolhem e o menu da conta fica inteiro; na fila depois da 6.117 |
-| 6.136 | O detalhe do próximo serviço e o encaixe ao arrastar (itens 150, forma B, e 155): o painel abaixo das placas da tela inicial; o quique, o anel verde e o tremor na Confecção de escalas; a chave "Som e vibração" nas Preferências, desligada de início | plano `2026-12-07-fase6-136-proximo-servico-e-encaixe.md`, sem migração; mockups `proximo-servico` e `inicio-v4` |
 | 6.139 | O Painel do mês das escalas e "Efetivo do dia" (ideia da CONCEPÇÃO e mockup da DESIGN, decisões 1 a 14 do usuário em 7/12, urgente): tela nova no segundo grupo do menu de escalas, com o gráfico de horas por dia de serviço em três modos (Serviços, Guarnições, Cotas); a tela "Efetivo por dia" passa a se chamar "Efetivo do dia" (o endereço não muda) | plano `2026-12-07-fase6-139-painel-do-mes.md`, sem migração; ideia `docs/ideias/painel-do-mes.md`; mockup `docs/telas/refatoracao/painel-do-mes/` |
 | 6.132 | O esquema do banco explicado (pedido 2 da DOCUMENTAÇÃO, aceito pelo usuário em 6/12): as 52 tabelas sem seção ganham o sentido em `docs/superpowers/specs/2026-11-16-esquema-banco.md`; o diagrama fica em `docs/der/`, gerado | plano `2026-12-06-fase6-132-esquema-do-banco.md`, só documentação; fim da fila |
 
 **A fila** (07/12/2026; cada entrega só começa quando o usuário mandar):
 
-- **6.127**, **6.129**, **6.128**, **6.124**, **6.133**, **6.134**, **6.137**, **6.130**, **6.138**, **6.135** e **6.131**: em produção (#490, #494, #499, #501, #503, #505, #507, #511, #513, #515 e #517), já no histórico.
+- **6.127**, **6.129**, **6.128**, **6.124**, **6.133**, **6.134**, **6.137**, **6.130**, **6.138**, **6.135**, **6.131** e **6.136**: em produção (#490, #494, #499, #501, #503, #505, #507, #511, #513, #515, #517 e #520), já no histórico.
 
-A fila, com a DESENVOLVIMENTO na 6.136:
+A fila, com a DESENVOLVIMENTO na 6.139:
 
-1. **6.136** O detalhe do próximo serviço e o encaixe ao arrastar. Com a DESENVOLVIMENTO desde 7/12.
-2. **6.139** O Painel do mês e "Efetivo do dia" (urgente, pedido do usuário em 7/12): logo depois da 6.136.
-3. **6.117**, **6.120** e **6.119**.
-4. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
+1. **6.139** O Painel do mês e "Efetivo do dia" (urgente, pedido do usuário em 7/12). Com a DESENVOLVIMENTO desde 7/12.
+2. **6.117**, **6.120** e **6.119**.
+3. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
 
 Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDAÇÃO (138, 139, 153, 154, 23, 144, 35, 150, 155, 151 e 31) viraram as entregas 6.133 a 6.137 e entraram depois da 6.124, pelo peso no piloto de dezembro. O item 30 (barra de saldo do Adm) e os itens 147, 148 e 152 ainda não foram decididos.
 

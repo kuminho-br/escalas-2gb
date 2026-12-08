@@ -96,6 +96,9 @@
   /* o dia do mês nas placas dos próximos serviços */
   --text-placa: 2.125rem;
   --text-placa--line-height: 1;
+  /* o dia grande do detalhe do próximo serviço (6.136): 48 px no celular, 58 no computador, como no mockup */
+  --text-dia: clamp(3rem, 4.2vw, 3.625rem);
+  --text-dia--line-height: 0.9;
   /* a lâmpada da placa acesa pulsa devagar (usada com motion-safe:) */
   --animate-lampada: lampada 2.6s ease-in-out infinite;
   @keyframes lampada {
@@ -453,6 +456,195 @@
 }
 .lampada {
   box-shadow: 0 0 8px 2px rgb(255 138 61 / 0.6);
+}
+/* A placa com peso (6.136, item 150, o "botão com peso" aprovado em 02/12): ao passar o mouse sobe e o fio engrossa; ao apertar afunda; ao soltar volta com uma mola.
+   Aberta, fica com o contorno da tinta e um pouco acima. */
+.placa-com-peso {
+  transition: transform 0.26s cubic-bezier(0.3, 1.6, 0.5, 1), border-color 0.15s, box-shadow 0.2s;
+}
+.placa-com-peso [data-fio] {
+  transition: height 0.18s;
+}
+.placa-com-peso:hover {
+  border-color: var(--color-encaixe);
+  transform: translateY(-2px);
+}
+.placa-com-peso:hover [data-fio] {
+  height: 6px;
+}
+.placa-com-peso:active {
+  background-color: var(--color-passa);
+  transform: translateY(2px) scale(0.97);
+  transition-duration: 0.06s;
+}
+.placa-com-peso[aria-expanded='true'] {
+  border-color: var(--color-tinta);
+  box-shadow: 0 0 0 1px var(--color-tinta);
+  transform: translateY(-3px);
+}
+.placa-com-peso.placa-acesa[aria-expanded='true'] {
+  box-shadow: 0 0 0 1px var(--color-tinta), 0 0 22px rgb(255 138 61 / 0.28);
+}
+/* O detalhe do próximo serviço (6.136, forma B): o painel desce sob as placas (a linha da grade vai de 0fr a 1fr), com o bico na cor do serviço deslizando até a placa aberta,
+   a casca com o fio de cima na cor do serviço e a quina cortada embaixo à direita, com o filete na mesma cor. `--cor`, `--x` e `--dir` vêm do componente. */
+.detalhe-painel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.detalhe-painel[data-aberto] {
+  grid-template-rows: 1fr;
+}
+.detalhe-painel > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.detalhe-bico {
+  position: relative;
+  height: 12px;
+}
+.detalhe-bico i {
+  position: absolute;
+  bottom: -1px;
+  left: var(--x, 60px);
+  width: 22px;
+  height: 12px;
+  background: var(--cor);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translateX(-50%);
+  transition: left 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.detalhe-casca {
+  position: relative;
+  border-top: 4px solid var(--cor);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+}
+.detalhe-casca::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  bottom: 5px;
+  z-index: 3;
+  width: 28px;
+  height: 4px;
+  background: var(--cor);
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+.detalhe-alto {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--cor) 26%, var(--color-superficie)), var(--color-superficie) 68%);
+}
+.detalhe-agora {
+  background: linear-gradient(90deg, rgb(255 138 61 / 0.16), transparent);
+  border-top: 1px solid rgb(255 138 61 / 0.35);
+}
+.detalhe-turno .feito {
+  width: var(--pct);
+  background: linear-gradient(90deg, rgb(255 138 61 / 0.08), rgb(255 138 61 / 0.35));
+}
+.detalhe-turno .pt {
+  left: var(--pct);
+  box-shadow: 0 0 10px var(--color-brasa);
+}
+.detalhe-turno .pt::after {
+  content: 'agora';
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  transform: translateY(-50%);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-brasa);
+}
+.detalhe-ir {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.detalhe-h4::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-linha), transparent);
+}
+.detalhe-lugar {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.detalhe-lugar[data-eu] {
+  background: linear-gradient(90deg, rgb(255 138 61 / 0.22), var(--color-passa) 75%);
+}
+.detalhe-lugar[data-eu]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--color-brasa);
+}
+.detalhe-losango {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.detalhe-losango::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--color-fundo);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* o embarque: tudo responde ao toque e dura menos de meio segundo; a guarnição entra um a um, e o losango do "Você" estala */
+.detalhe-embarca .detalhe-miolo,
+.detalhe-embarca .detalhe-pe,
+.detalhe-embarca .detalhe-agora,
+.detalhe-embarca .detalhe-aviso {
+  animation: detalhe-surge 0.26s 0.1s ease-out both;
+}
+.detalhe-embarca .detalhe-lugar {
+  animation: detalhe-embarca 0.22s calc(0.14s + var(--i) * 0.05s) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.detalhe-embarca .detalhe-losango {
+  animation: detalhe-pop 0.3s calc(0.2s + var(--i) * 0.05s) cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+.detalhe-embarca .detalhe-turno .pt {
+  animation: detalhe-pt 0.44s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.detalhe-embarca .detalhe-turno .feito {
+  animation: detalhe-feito 0.44s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.detalhe-troca {
+  animation: detalhe-vem 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes detalhe-surge {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes detalhe-embarca {
+  from { opacity: 0; transform: translateX(-22px); }
+}
+@keyframes detalhe-pop {
+  0% { transform: scale(0) rotate(-90deg); }
+  100% { transform: none; }
+}
+@keyframes detalhe-pt {
+  from { left: 0; }
+}
+@keyframes detalhe-feito {
+  from { width: 0; }
+}
+@keyframes detalhe-vem {
+  from { opacity: 0.2; transform: translateX(calc(var(--dir, 1) * 26px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .placa-com-peso,
+  .placa-com-peso [data-fio],
+  .detalhe-painel,
+  .detalhe-bico i {
+    transition: none;
+  }
+  .placa-com-peso:hover,
+  .placa-com-peso:active {
+    transform: none;
+  }
+  .detalhe-embarca *,
+  .detalhe-troca {
+    animation: none !important;
+  }
 }
 /* A faixa refletiva (6.102.2, componentes/FaixaRefletiva.tsx): a fita escura, com as listras apagadas e, por cima, as acesas (limão, prata e limão). A moldura de 1 px da fita dá o
    contraste do limão nas telas claras. Enchendo, as acesas correm da esquerda para a direita em 1,2 s, com o brilho na ponta que some no fim, e recomeçam. Sem animação
@@ -927,5 +1119,38 @@
     font-size: 8.5pt;
     line-height: 12pt;
     color: var(--color-apagado);
+  }
+}
+
+/* O encaixe ao arrastar (6.136, item 155), na Confecção de escalas: a vaga que aceita dá um quique, com um anel verde; a que recusa treme, de borda vermelha. */
+[data-alvo][data-efeito='encaixe'] {
+  animation: encaixe-anel 0.45s ease-out;
+}
+[data-alvo][data-efeito='encaixe'] > * {
+  animation: encaixe-quique 0.34s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+[data-alvo][data-efeito='recusa'] {
+  animation: encaixe-treme 0.34s;
+  outline: 2px solid var(--color-alerta);
+  outline-offset: 1px;
+}
+@keyframes encaixe-anel {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-aprovado) 75%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+@keyframes encaixe-quique {
+  0% { scale: 1.06; }
+  60% { scale: 0.98; }
+}
+@keyframes encaixe-treme {
+  20% { translate: -7px 0; }
+  40% { translate: 6px 0; }
+  60% { translate: -4px 0; }
+  80% { translate: 2px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-alvo][data-efeito],
+  [data-alvo][data-efeito] > * {
+    animation: none;
   }
 }

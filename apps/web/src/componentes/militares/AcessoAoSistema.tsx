@@ -104,7 +104,7 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
     <Secao titulo="Acesso ao sistema">
       <div className="grid gap-3">
         <p className="text-sm"><span className="text-apagado">Situação: </span><strong>{textoDaSituacao(acesso)}</strong></p>
-        <p className="text-sm"><span className="text-apagado">E-mail de entrada: </span>{acesso.email ?? '—'}</p>
+        <p className="text-sm [overflow-wrap:anywhere]"><span className="text-apagado">E-mail de entrada: </span>{acesso.email ?? '—'}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" disabled={!acesso.podeGerarSenha || ocupado} onClick={() => void gerar()}>Gerar senha provisória</Button>
           {acesso.podeDesativar && acesso.situacao !== 'sem-acesso' && acesso.situacao !== 'desativado' && (

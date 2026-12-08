@@ -80,6 +80,8 @@ const desenhar = async (servicos: MeuServico[], agora = em('2026-11-20T10:00:00'
 };
 
 describe('as placas', () => {
+  const placaDe = (secao: HTMLElement, rotulo: string) => within(secao).getByRole('button', { name: `${rotulo}. Abrir o serviço` });
+
   it('mostra o título, uma placa por serviço com o rótulo de leitura e as quatro informações', async () => {
     const secao = await desenhar([servico('2026-11-26'), servico('2026-12-01', { inicio: '19:00', fim: '07:00', turno: 'A' })]);
     expect(within(secao).getByRole('heading', { name: 'Seus próximos serviços' })).toBeInTheDocument();
@@ -87,44 +89,42 @@ describe('as placas', () => {
     // o título é lido uma vez só: a seção leva o nome e a lista não repete (pool 36 f)
     expect(lista).not.toHaveAttribute('aria-labelledby');
     expect(within(lista).getAllByRole('listitem')).toHaveLength(2);
-    const primeiro = screen.getByText('quinta, 26, Pronto, das 7h às 19h').closest('li')!;
+    const primeiro = placaDe(secao, 'quinta, 26, Pronto, das 7h às 19h');
     for (const texto of ['qui', '26', 'Pronto', '7h às 19h']) expect(primeiro).toHaveTextContent(texto);
-    expect(screen.getByText('terça, 1º, Pronto, das 19h às 7h').closest('li')).toHaveTextContent('1º');
-    // o rótulo é um texto só para a leitura de tela; o desenho da placa fica escondido dela
-    expect(screen.getByText('quinta, 26, Pronto, das 7h às 19h').className).toMatch(/sr-only/);
+    expect(placaDe(secao, 'terça, 1º, Pronto, das 19h às 7h')).toHaveTextContent('1º');
+    // o rótulo é um texto só para a leitura de tela (o nome do botão); o desenho da placa fica escondido dela
     expect(primeiro.querySelector('[aria-hidden]')).not.toBeNull();
-    expect(primeiro).not.toHaveAttribute('aria-label');
     expect(within(primeiro).getByText('26').className).toMatch(/font-numero/);
   });
 
   it('o fio de cima de cada placa é a cor do serviço, sobre o casco; nenhuma tem o contorno branco', async () => {
     const secao = await desenhar([servico('2026-11-26', { cor: '#3C5F9C' }), servico('2026-11-27')]);
-    const [um, dois] = within(secao).getAllByRole('listitem');
+    const [um, dois] = within(secao).getAllByRole('button', { name: /Abrir o serviço$/ });
     expect(um!.querySelector<HTMLElement>('[data-fio]')!.style.background).toContain('rgb(60, 95, 156)');
     expect(um!.style.background).toBe('');
-    for (const li of [um!, dois!]) expect(li.className).not.toMatch(/ring-/);
+    for (const placa of [um!, dois!]) expect(placa.className).not.toMatch(/ring-/);
     expect(um!.className).toMatch(/bg-superficie/);
   });
 
   it('só a placa em andamento acende', async () => {
     const secao = await desenhar([servico('2026-12-01', { inicio: '19:00', fim: '07:00' }), servico('2026-12-02')], em('2026-12-02T02:00:00'));
     expect(within(secao).getAllByText('Em serviço agora')).toHaveLength(1);
-    const [acesa, apagada] = within(secao).getAllByRole('listitem');
+    const [acesa, apagada] = within(secao).getAllByRole('button', { name: /Abrir o serviço$/ });
     expect(within(acesa!).getByText('Em serviço agora')).toBeInTheDocument();
     expect(acesa!.className).toMatch(/placa-acesa/);
     expect(apagada!.className).not.toMatch(/placa-acesa/);
-    expect(within(acesa!).getByText('terça, 1º, Pronto, das 19h às 7h, em serviço agora')).toBeInTheDocument();
+    expect(acesa).toHaveAccessibleName('terça, 1º, Pronto, das 19h às 7h, em serviço agora. Abrir o serviço');
     // a lâmpada pulsa só com movimento permitido
     expect(acesa!.querySelector('[data-lampada]')!.className).toMatch(/motion-safe:animate-lampada/);
   });
 
   it('a placa de uma escala em prévia diz que é prévia; a publicada, não', async () => {
     const secao = await desenhar([servico('2026-11-26', { estado: 'previa' }), servico('2026-11-27')]);
-    const [previa, publicada] = within(secao).getAllByRole('listitem');
+    const [previa, publicada] = within(secao).getAllByRole('button', { name: /Abrir o serviço$/ });
     expect(within(previa!).getByText('Em prévia')).toBeInTheDocument();
-    expect(within(previa!).getByText('quinta, 26, Pronto, das 7h às 19h, em prévia, pode mudar')).toBeInTheDocument();
+    expect(previa).toHaveAccessibleName('quinta, 26, Pronto, das 7h às 19h, em prévia, pode mudar. Abrir o serviço');
     expect(within(publicada!).queryByText('Em prévia')).toBeNull();
-    expect(within(publicada!).getByText('sexta, 27, Pronto, das 7h às 19h')).toBeInTheDocument();
+    expect(publicada).toHaveAccessibleName('sexta, 27, Pronto, das 7h às 19h. Abrir o serviço');
   });
 
   it('a faixa leva para a minha escala', async () => {
@@ -134,9 +134,10 @@ describe('as placas', () => {
 
   it('o nome comprido é cortado com reticências e a placa tem largura fixa', async () => {
     const secao = await desenhar([servico('2026-11-26', { servico: 'Operação Verão Litoral Sul' })]);
-    const placa = within(secao).getByRole('listitem');
+    const item = within(secao).getByRole('listitem');
+    const placa = within(item).getByRole('button');
     expect(placa.className).toMatch(/w-\[136px\]/);
-    expect(placa.className).toMatch(/flex-none/);
+    expect(item.className).toMatch(/flex-none/);
     expect(within(placa).getByText('Operação Verão Litoral Sul').className).toMatch(/truncate/);
   });
 
