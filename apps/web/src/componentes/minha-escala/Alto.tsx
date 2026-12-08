@@ -2,7 +2,7 @@ import { mesPorExtenso, somarMeses } from 'contratos';
 import { Bell, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type KeyboardEvent, useRef } from 'react';
 import { cn } from '@/lib/utils';
-import { textoDoAceite } from './texto';
+import { textoDaFaixa } from './texto';
 
 export type Aba = 'servicos' | 'permutas';
 
@@ -23,12 +23,12 @@ export function MesDaTela({ mes, aoMudar }: { mes: string; aoMudar: (mes: string
 }
 
 /** A faixa do que espera a pessoa: só existe quando há algo a resolver. */
-export function Faixa({ esperando, aoVer }: { esperando: number; aoVer: () => void }) {
+export function Faixa({ aceites, ofertas, aoVer }: { aceites: number; ofertas: number; aoVer: () => void }) {
   return (
     <div className="me-faixa" role="status">
       <Bell aria-hidden />
       <span>
-        <b>{textoDoAceite(esperando)}</b>
+        <b>{textoDaFaixa(aceites, ofertas)}</b>
       </span>
       <button type="button" onClick={aoVer}>
         Ver

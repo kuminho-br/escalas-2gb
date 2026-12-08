@@ -1,6 +1,6 @@
 // As rotas das permutas (6.85). Registrar e conferir: quem escala (`CADASTRO`); registrar "como gestor", autorizar, recusar e desfazer: a gestão da unidade. Toda rota que muda a escala passa por
 // `comPassado` com os turnos das duas alocações; a recusa das regras é 409 com a frase.
-import { AlteracaoDaPermuta, DecisaoDaPermuta, Id, Mes, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta } from 'contratos';
+import { AlteracaoDaPermuta, DecisaoDaPermuta, EscolhaDaResposta, Id, Mes, NovaOferta, NovaPermuta, ParaConferir, PedidoDePermuta, RecusaDaPermuta, RespostaDeOferta } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -10,6 +10,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
 import { comPassado, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
 import { documentoDaPermuta } from './documento.ts';
+import { escolher, lerMural, publicadorDaOferta, publicar, responder, retirar } from './mural.ts';
 import { nomeDoArquivo } from './texto-do-documento.ts';
 import { aceitar, alocacoesDaPermuta, autorizar, cancelar, comoMinha, conferir, conferirDesfazer, desfazer, listar, militarDaAlocacao, minhasPermutas, mudarNumeroSei, MSG_ESCALA_MUDOU_DESDE_O_REGISTRO, opcoesDaPermuta, opcoesDoPedido, partesDoPedido, recusar, recusarPeloColega, registrar, servicosQuePodemTrocar } from './permutas.ts';
 
@@ -286,6 +287,74 @@ export function rotasPermutas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       return resposta(c, e);
     }
   });
+
+  // ---- O mural de ofertas (6.140.2): também rotas da própria pessoa ----
+
+  /** As ofertas que o militar da conta pode atender, as que ele publicou e as respostas que ele deu (com `so=ofertas`, só as primeiras). */
+  r.get('/minhas-permutas/mural', async (c) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const hoje = hojeRecife();
+    try {
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => lerMural(tx, militarId, hoje, c.req.query('so') === 'ofertas')));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  });
+
+  /** Publicar e responder: o serviço precisa ser do militar da conta. */
+  const comServicoMeu = async (c: Context<AmbienteApi>, alocacaoId: string, fazer: (tx: Consulta, militarId: string) => Promise<{ id: string }>) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    try {
+      const dono = await militarDaAlocacao(dep.banco, alocacaoId);
+      if (!dono) return c.json({ erro: 'Serviço não encontrado.' }, 404);
+      if (dono !== militarId) return c.json({ erro: MSG_NAO_E_SEU }, 403);
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => fazer(tx, militarId)), 201);
+    } catch (e) {
+      return resposta(c, e);
+    }
+  };
+
+  r.post('/minhas-permutas/mural', async (c) => {
+    const corpo = await lerCorpo(c, NovaOferta);
+    if (!corpo.ok) return corpo.resposta;
+    return comServicoMeu(c, corpo.dados.alocacaoId, (tx, militarId) => publicar(tx, corpo.dados.alocacaoId, corpo.dados.motivo, militarId, hojeRecife()));
+  });
+
+  r.post('/minhas-permutas/mural/:id/responder', async (c) => {
+    const id = c.req.param('id');
+    if (!Id.safeParse(id).success) return c.json({ erro: 'Oferta não encontrada.' }, 404);
+    const corpo = await lerCorpo(c, RespostaDeOferta);
+    if (!corpo.ok) return corpo.resposta;
+    return comServicoMeu(c, corpo.dados.alocacaoId, (tx, militarId) => responder(tx, id, corpo.dados.alocacaoId, militarId, hojeRecife()));
+  });
+
+  /** Escolher e retirar: só quem publicou. */
+  const dePublicador = async (c: Context<AmbienteApi>, soEle: string, fazer: (tx: Consulta, id: string, militarId: string) => Promise<unknown>) => {
+    const militarId = await militarDaConta(c);
+    if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
+    const id = c.req.param('id') ?? '';
+    if (!Id.safeParse(id).success) return c.json({ erro: 'Oferta não encontrada.' }, 404);
+    try {
+      const publicador = await publicadorDaOferta(dep.banco, id);
+      if (!publicador) return c.json({ erro: 'Oferta não encontrada.' }, 404);
+      if (publicador !== militarId) return c.json({ erro: soEle }, 403);
+      return c.json(await comUsuario(dep.banco, c.get('usuarioId'), (tx) => fazer(tx, id, militarId)));
+    } catch (e) {
+      return resposta(c, e);
+    }
+  };
+
+  r.post('/minhas-permutas/mural/:id/escolher', async (c) => {
+    const corpo = await lerCorpo(c, EscolhaDaResposta);
+    if (!corpo.ok) return corpo.resposta;
+    return dePublicador(c, 'Só quem publicou escolhe.', async (tx, id, militarId) => (await comoMinha(tx, [await escolher(tx, id, corpo.dados.respostaId, militarId, hojeRecife(), c.get('usuarioId'))], militarId))[0]!);
+  });
+  r.post('/minhas-permutas/mural/:id/retirar', (c) => dePublicador(c, 'Só quem publicou retira.', async (tx, id, militarId) => {
+    await retirar(tx, id, militarId);
+    return { ok: true };
+  }));
 
   return r;
 }

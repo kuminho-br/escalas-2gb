@@ -1,5 +1,5 @@
 // Dados fictícios da Minha escala (6.140.1), pelo mockup: um militar comum da 1ª SB, hoje terça 8/12/2026.
-import type { ItemDaPermuta, ListaDeTroca, MeuServico, MinhaEscala, MinhaPermuta, ServicoQuePodeTrocar } from 'contratos';
+import type { ItemDaPermuta, ListaDeTroca, MeuServico, MinhaEscala, MinhaOferta, MinhaPermuta, MinhaResposta, Mural, OfertaNoMural, ServicoDoMilitar, ServicoQuePodeTrocar } from 'contratos';
 import { EU_EXEMPLO, simularApi } from './apoio';
 
 export const COMUM = { ...EU_EXEMPLO, papeis: [] };
@@ -61,6 +61,32 @@ export const LISTA: ListaDeTroca = {
 };
 export const ROTA_DA_LISTA = 'GET /api/permutas/opcoes/s3/lista';
 
+/** Um serviço como o mural o manda. */
+export const noMural = (alocacaoId: string, d: number, extra: Partial<ServicoDoMilitar> = {}): ServicoDoMilitar => ({
+  alocacaoId, data: dia(d), letra: 'A', inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', vaga: 'Socorrista da ABT', avisos: [], ...extra,
+});
+
+/** O LIMA oferece o dia 20; o militar pode atender com o 9 (s3) ou o 15 (s5). */
+export const OFERTA_DO_LIMA: OfertaNoMural = {
+  id: 'o-lima', de: { militarId: 'm-lima', nome: 'CB LIMA' }, motivo: 'Aniversário de casamento.', servico: noMural('l20', 20, { vaga: 'Socorrista da ACO' }), meus: [noMural('s3', 9), noMural('s5', 15)],
+};
+
+/** A oferta do militar (o JES do dia 12, s4), com duas respostas. */
+export const MINHA_OFERTA: MinhaOferta = {
+  id: 'o-eu', situacao: 'aberta', motivo: 'Viagem em família.', servico: noMural('s4', 12, { letra: 'B', inicio: '20:00', fim: '08:00', servico: 'JES', cor: '#6E56A8', vaga: 'Socorrista da APH' }), alcance: null, escolhida: null,
+  respostas: [
+    { id: 'r-farias', militar: { id: 'm-farias', nome: 'SD FARIAS' }, servico: noMural('f18', 18, { letra: 'B', inicio: '20:00', fim: '08:00', servico: 'JES', cor: '#6E56A8', vaga: 'Socorrista da APH' }) },
+    { id: 'r-moraes', militar: { id: 'm-moraes', nome: 'CB MORAES' }, servico: noMural('m26', 26, { letra: 'B', inicio: '20:00', fim: '08:00', servico: 'JES', cor: '#6E56A8', vaga: 'Motorista da ABT' }) },
+  ],
+};
+
+export const resposta = (id: string, situacao: MinhaResposta['situacao'], d = 22): MinhaResposta => ({
+  id, ofertaId: `o-${id}`, situacao, de: { militarId: 'm-pinto', nome: 'SD PINTO' }, motivo: 'Prova no domingo.', servico: noMural(`p${d}`, d), meu: noMural('s3', 9),
+});
+
+export const MURAL_VAZIO: Mural = { ofertas: [], minhas: [], respostas: [] };
+export const ROTA_DO_MURAL = 'GET /api/minhas-permutas/mural';
+
 export const ROTA = 'GET /api/eu/escala/2026-12';
 
 export function apiDaMinhaEscala(servicos: MeuServico[] = SERVICOS, permutas: MinhaPermuta[] = [], extra: Parameters<typeof simularApi>[0] = {}) {
@@ -68,6 +94,7 @@ export function apiDaMinhaEscala(servicos: MeuServico[] = SERVICOS, permutas: Mi
     '/api/eu': { status: 200, corpo: COMUM },
     [ROTA]: { status: 200, corpo: { mes: '2026-12', servicos } satisfies MinhaEscala },
     'GET /api/minhas-permutas': { status: 200, corpo: permutas },
+    [ROTA_DO_MURAL]: { status: 200, corpo: MURAL_VAZIO },
     ...extra,
   });
 }

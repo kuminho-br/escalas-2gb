@@ -1,19 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type ItemDaPermuta, MOTIVO_DA_RECUSA_DO_COLEGA, type MinhaPermuta } from 'contratos';
-import { ArrowLeftRight, Check } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type ItemDaPermuta, MOTIVO_DA_RECUSA_DO_COLEGA, type MinhaPermuta, type Mural, type OfertaNoMural, type RespostaRecebida, type ServicoDoMilitar } from 'contratos';
+import { Check } from 'lucide-react';
+import { useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { aceitarPedido, cancelarPedido, recusarPedido } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
-import { diaCurto, OBSERVACAO_PARA_O_MILITAR } from '@/componentes/permutas/situacao';
+import { OBSERVACAO_PARA_O_MILITAR } from '@/componentes/permutas/situacao';
 import { Button } from '@/componentes/ui/button';
-import { horarioCurto } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
+import { JanelaOferecer } from './JanelaOferecer';
+import { MinhaOfertaNoMural, MinhaRespostaNoMural, OfertaDoMural } from './Mural';
+import { quando, Secao, Troca } from './Pecas';
 
 type Resposta = 'aceita' | 'recusada';
-
-/** "ter 15, Pronto 8h às 20h" */
-const quando = (i: ItemDaPermuta) => `${diaCurto(i.data)}, ${i.servico} ${horarioCurto(i.inicio, i.fim)}`;
 
 /** Os dois serviços da permuta, do ponto de vista de quem vê: o que ele deixa e o do outro militar. */
 function lados(p: MinhaPermuta): { meu: ItemDaPermuta; dele: ItemDaPermuta } {
@@ -22,19 +21,36 @@ function lados(p: MinhaPermuta): { meu: ItemDaPermuta; dele: ItemDaPermuta } {
 }
 
 /**
- * A aba Permutas (6.140.1): o que espera o militar (de qualquer mês) e as permutas dele no mês da tela. O pedido respondido continua no lugar, dizendo o que aconteceu, até o militar sair da aba.
+ * A aba Permutas (6.140.1 e 6.140.2): o que espera o militar (de qualquer mês), o mural de ofertas que ele pode atender e o que é dele no mês da tela. O que ele acabou de responder ou fechar continua no
+ * lugar, dizendo o que aconteceu, até ele sair da aba.
  */
-export function Permutas({ mes, permutas }: { mes: string; permutas: MinhaPermuta[] }) {
+export function Permutas({ mes, permutas, mural }: { mes: string; permutas: MinhaPermuta[]; mural: Mural | undefined }) {
   const [respondidas, setRespondidas] = useState<Map<string, { p: MinhaPermuta; resposta: Resposta }>>(new Map());
+  const [oferecidas, setOferecidas] = useState<Map<string, { o: OfertaNoMural; meu: ServicoDoMilitar }>>(new Map());
+  const [fechadas, setFechadas] = useState<Map<string, { com: RespostaRecebida; permutaId: string }>>(new Map());
+  const [oferecendo, setOferecendo] = useState<OfertaNoMural | null>(null);
+
   const paraMim = permutas.filter((p) => p.esperaVoce || respondidas.has(p.id));
-  const minhas = permutas.filter((p) => !p.esperaVoce && !respondidas.has(p.id) && p.itens.some((i) => i.data.startsWith(mes)));
+  const noMural = [...(mural?.ofertas ?? []).filter((o) => !oferecidas.has(o.id)), ...[...oferecidas.values()].map((x) => x.o)];
+  const doMes = (x: { servico: { data: string } }) => x.servico.data.startsWith(mes);
+  const minhasOfertas = (mural?.minhas ?? []).filter((o) => fechadas.has(o.id) || (o.situacao !== 'fechada' && doMes(o)));
+  // a permuta que nasceu de uma escolha feita agora fica de fora enquanto o cartão da oferta diz "Fechada"
+  const nascidas = new Set([...fechadas.values()].map((f) => f.permutaId));
+  const minhas = permutas.filter((p) => !p.esperaVoce && !respondidas.has(p.id) && !nascidas.has(p.id) && p.itens.some((i) => i.data.startsWith(mes)));
+  const respostas = (mural?.respostas ?? []).filter((r) => r.situacao !== 'escolhida' && !oferecidas.has(r.ofertaId) && doMes(r));
   const pendentes = permutas.filter((p) => p.esperaVoce && !respondidas.has(p.id)).length;
-  if (paraMim.length === 0 && minhas.length === 0) {
+  const total = minhasOfertas.length + minhas.length + respostas.length;
+
+  const janela = oferecendo && <JanelaOferecer oferta={oferecendo} aoFechar={() => setOferecendo(null)} aoOferecer={(meu) => setOferecidas((m) => new Map(m).set(oferecendo.id, { o: oferecendo, meu }))} />;
+  if (paraMim.length === 0 && noMural.length === 0 && total === 0) {
     return (
-      <div className="me-vazio">
-        <b>Nenhuma permuta</b>
-        <span>Quando você pedir uma permuta ou alguém pedir a você, aparece aqui. Para começar, abra um serviço na aba Serviços e toque em "Permuta".</span>
-      </div>
+      <>
+        <div className="me-vazio">
+          <b>Nenhuma permuta</b>
+          <span>Quando você pedir uma permuta, publicar uma oferta ou alguém pedir a você, aparece aqui. Para começar, abra um serviço na aba Serviços e toque em "Permuta".</span>
+        </div>
+        {janela}
+      </>
     );
   }
   return (
@@ -45,41 +61,18 @@ export function Permutas({ mes, permutas }: { mes: string; permutas: MinhaPermut
           return <Pedido key={p.id} p={feita?.p ?? p} resposta={feita?.resposta ?? null} aoResponder={(resposta) => setRespondidas((m) => new Map(m).set(p.id, { p, resposta }))} />;
         })}
       </Secao>
-      <Secao titulo="Suas permutas e ofertas" n={minhas.length} nada="Você ainda não pediu nada neste mês.">
-        {minhas.map((p) => <Minha key={p.id} p={p} />)}
+      <Secao titulo="Mural" n={noMural.filter((o) => !oferecidas.has(o.id)).length} pende nada="Ninguém publicou oferta que você possa atender.">
+        {noMural.map((o) => <OfertaDoMural key={o.id} o={o} oferecido={oferecidas.get(o.id)?.meu ?? null} aoOferecer={() => setOferecendo(o)} />)}
       </Secao>
+      <Secao titulo="Suas permutas e ofertas" n={total} nada="Você ainda não pediu nem publicou nada neste mês.">
+        {[
+          ...minhasOfertas.map((o) => <MinhaOfertaNoMural key={o.id} o={o} fechadaCom={fechadas.get(o.id)?.com ?? null} aoFechar={(com, permuta) => setFechadas((m) => new Map(m).set(o.id, { com, permutaId: permuta.id }))} />),
+          ...minhas.map((p) => <Minha key={p.id} p={p} />),
+          ...respostas.map((r) => <MinhaRespostaNoMural key={r.id} r={r} />),
+        ]}
+      </Secao>
+      {janela}
     </>
-  );
-}
-
-function Secao({ titulo, n, pende, nada, children }: { titulo: string; n: number; pende?: boolean; nada: string; children: ReactNode[] }) {
-  return (
-    <section className="me-sec" aria-label={titulo}>
-      <h3>
-        {titulo}
-        <span className={cn('n', pende && n > 0 && 'pende')}>{n}</span>
-      </h3>
-      {children.length > 0 ? children : <p className="nada">{nada}</p>}
-    </section>
-  );
-}
-
-function Troca({ meu, dele, passada }: { meu: ItemDaPermuta; dele: ItemDaPermuta; passada?: boolean }) {
-  const ponta = (rotulo: string, i: ItemDaPermuta) => (
-    <div className="me-ponta" style={{ '--cor': i.cor } as CSSProperties}>
-      <small>{rotulo}</small>
-      <b>{quando(i)}</b>
-      <span>{i.vaga ?? 'Guarnição a definir'}</span>
-    </div>
-  );
-  return (
-    <div className="me-troca">
-      {ponta(passada ? 'Você deixaria' : 'Você deixa', meu)}
-      <span className="seta" aria-hidden>
-        <ArrowLeftRight />
-      </span>
-      {ponta(passada ? 'Você assumiria' : 'Você assume', dele)}
-    </div>
   );
 }
 
@@ -113,7 +106,7 @@ function Pedido({ p, resposta, aoResponder }: { p: MinhaPermuta; resposta: Respo
         <b>{`Pedido de ${quem}`}</b>
         {!resposta && <span className="me-sit pende">Esperando você</span>}
       </div>
-      <Troca meu={meu} dele={dele} />
+      <Troca meu={meu} outra={dele} />
       <p className="me-motivo">
         <span>{`Motivo de ${quem}:`}</span> {p.motivo}
       </p>
@@ -179,7 +172,7 @@ function Minha({ p }: { p: MinhaPermuta }) {
         <span className="num">{`nº ${p.numero}`}</span>
         <span className={cn('me-sit', tom)}>{texto}</span>
       </div>
-      <Troca meu={meu} dele={dele} passada={tom === 'nao' || tom === 'fim'} />
+      <Troca meu={meu} outra={dele} passada={tom === 'nao' || tom === 'fim'} />
       <p className="me-motivo">
         <span>{euPedi ? 'Seu motivo:' : p.pediu ? `Motivo de ${p.pediu.nome}:` : 'Motivo:'}</span> {p.motivo}
       </p>

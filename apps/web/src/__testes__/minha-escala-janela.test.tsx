@@ -33,8 +33,7 @@ describe('a janela "Permuta"', () => {
     expect(d.getByText('qua 9, Pronto 8h às 20h')).toBeInTheDocument();
     expect(d.getByText('Você deixa este serviço · ABT · Socorrista')).toBeInTheDocument();
     expect(d.getByRole('button', { name: /Já combinei com um militar/ })).toBeInTheDocument();
-    expect(d.getByRole('button', { name: /Buscar quem pode trocar/ })).toBeInTheDocument();
-    expect(d.queryByText(/mural/i)).toBeNull();
+    expect(d.getByRole('button', { name: /Buscar quem pode trocar/ })).toHaveTextContent('Veja a lista de quem pode trocar com este serviço, ou publique uma oferta no mural e escolha entre as respostas.');
   });
 
   it('o caminho 1 só lista quem tem serviço que serve, e envia o pedido com o motivo', async () => {
