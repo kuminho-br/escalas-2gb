@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MeuServico } from 'contratos';
-import { ArrowLeft, ArrowLeftRight, Check, List, Megaphone, Search, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, List, Megaphone, Search, UserRound } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaListaDeTroca, pedirPermuta, publicarOferta } from '@/api/permutas';
@@ -13,7 +13,8 @@ import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
 import { horarioCurto } from '@/lib/proximos-servicos';
 import { cn } from '@/lib/utils';
-import { cor, Opcoes } from './Pecas';
+import { comPeso } from './efeitos';
+import { cor, Opcoes, Selo } from './Pecas';
 import { JANELA } from './janela';
 
 type Passo = 'caminho' | 'militar' | 'buscar' | 'lista' | 'publicar';
@@ -59,7 +60,7 @@ export function JanelaPermuta({ servico, aoFechar }: { servico: MeuServico; aoFe
   const publicar = travar(async () => {
     setErro(null);
     try {
-      await publicarOferta(queryClient, { alocacaoId: servico.alocacaoId, motivo: motivo.trim() });
+      await comPeso(publicarOferta(queryClient, { alocacaoId: servico.alocacaoId, motivo: motivo.trim() }));
       setPublicada(militares.length);
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
@@ -74,7 +75,7 @@ export function JanelaPermuta({ servico, aoFechar }: { servico: MeuServico; aoFe
   const enviar = travar(async (nome: string) => {
     setErro(null);
     try {
-      await pedirPermuta(queryClient, { minhaAlocacao: servico.alocacaoId, alocacaoDoColega: escolhida, motivo: motivo.trim() });
+      await comPeso(pedirPermuta(queryClient, { minhaAlocacao: servico.alocacaoId, alocacaoDoColega: escolhida, motivo: motivo.trim() }));
       setEnviadoA(nome);
     } catch (e) {
       if (!foiCancelado(e)) setErro(mensagemDe(e));
@@ -120,9 +121,7 @@ export function JanelaPermuta({ servico, aoFechar }: { servico: MeuServico; aoFe
   const sucesso = (titulo: string, texto: string) => (
     <>
       <div className="me-ok" role="status">
-        <span className="selo" aria-hidden>
-          <Check />
-        </span>
+        <Selo />
         <b>{titulo}</b>
         <p>{texto}</p>
       </div>

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ItemDaPermuta, MOTIVO_DA_RECUSA_DO_COLEGA, type MinhaPermuta, type Mural, type OfertaNoMural, type RespostaRecebida, type ServicoDoMilitar } from 'contratos';
 import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { aceitarPedido, cancelarPedido, recusarPedido } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
@@ -9,6 +9,7 @@ import { OBSERVACAO_PARA_O_MILITAR } from '@/componentes/permutas/situacao';
 import { Button } from '@/componentes/ui/button';
 import { cn } from '@/lib/utils';
 import { JanelaOferecer } from './JanelaOferecer';
+import { confete, coresDaFesta, cruzar } from './efeitos';
 import { MinhaOfertaNoMural, MinhaRespostaNoMural, OfertaDoMural } from './Mural';
 import { quando, Secao, Troca } from './Pecas';
 
@@ -99,8 +100,16 @@ function Pedido({ p, resposta, aoResponder }: { p: MinhaPermuta; resposta: Respo
   const { salvando, erro, agir } = useResposta();
   const { meu, dele } = lados(p);
   const quem = p.pediu?.nome ?? dele.deixa.nome;
+  const cartao = useRef<HTMLElement>(null);
+  // o aceite se comemora só depois de o servidor dizer que sim
+  useEffect(() => {
+    if (resposta !== 'aceita') return;
+    cruzar(cartao.current);
+    const t = setTimeout(() => confete(cartao.current?.querySelector('.me-carimbo'), coresDaFesta(dele.cor)), 180);
+    return () => clearTimeout(t);
+  }, [resposta, dele.cor]);
   return (
-    <article className={cn('me-card', !resposta && 'pendente')} aria-label={`Pedido de ${quem}`}>
+    <article ref={cartao} className={cn('me-card', !resposta && 'pendente', resposta === 'aceita' && 'trocou', resposta === 'recusada' && 'recusou')} aria-label={`Pedido de ${quem}`}>
       {resposta && <span className={cn('me-carimbo', resposta === 'recusada' && 'nao')} aria-hidden>{resposta === 'aceita' ? 'Aceita' : 'Recusada'}</span>}
       <div className="cab">
         <b>{`Pedido de ${quem}`}</b>
@@ -134,7 +143,7 @@ function Pedido({ p, resposta, aoResponder }: { p: MinhaPermuta; resposta: Respo
           <p className="me-nota">Aceito, o pedido vai ao gestor da unidade, que autoriza ou recusa.</p>
           <div className="me-acoes">
             <Button type="button" variant="secundario" className="max-sm:h-11" disabled={salvando} onClick={() => void agir(recusarPedido, p.id, (deu) => deu && aoResponder('recusada'))}>Recusar</Button>
-            <Button type="button" className="max-sm:h-11" disabled={salvando} onClick={() => setConfirmando(true)}>
+            <Button type="button" className="chama max-sm:h-11" disabled={salvando} onClick={() => setConfirmando(true)}>
               <Check aria-hidden />
               Aceitar
             </Button>
@@ -166,7 +175,7 @@ function Minha({ p }: { p: MinhaPermuta }) {
   const cancelavel = euPedi && (p.situacao === 'aguardando_aceite' || p.situacao === 'aguardando_aprovacao');
   const recusa = p.situacao === 'recusada' && p.motivoDaRecusa;
   return (
-    <article className="me-card" aria-label={`Permuta ${p.numero}`}>
+    <article className={cn('me-card', salvando && 'some')} aria-label={`Permuta ${p.numero}`}>
       <div className="cab">
         <b>{`Com ${outro}`}</b>
         <span className="num">{`nº ${p.numero}`}</span>

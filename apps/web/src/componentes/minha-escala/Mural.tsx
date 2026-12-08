@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { MinhaOferta, MinhaPermuta, MinhaResposta, OfertaNoMural, RespostaRecebida, ServicoDoMilitar } from 'contratos';
 import { ArrowLeftRight, Check } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { escolherResposta, retirarOferta } from '@/api/permutas';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { Button } from '@/componentes/ui/button';
 import { diaCurto } from '@/componentes/permutas/situacao';
 import { cn } from '@/lib/utils';
+import { confete, coresDaFesta, cruzar, pausa, voar } from './efeitos';
 import { cor, Ponta, quando, Troca } from './Pecas';
 
 /** A oferta de outro militar no mural. Respondida, fica no lugar com o carimbo "Oferecido" até o militar sair da aba. */
@@ -55,6 +56,29 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
   const { salvando, travar } = useTrava();
   const [marcada, setMarcada] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // o movimento em curso: as outras respostas saindo, ou o cartão encolhendo antes de ser retirado
+  const [movimento, setMovimento] = useState<'saindo' | 'retirando' | null>(null);
+  const cartao = useRef<HTMLElement>(null);
+  const voo = useRef<{ de: DOMRect; conteudo: Node; cor: string } | null>(null);
+  // a escolhida voa até "Você assume"; lá as pontas cruzam e saem as partículas
+  useLayoutEffect(() => {
+    const de = voo.current;
+    const alvo = cartao.current?.querySelectorAll<HTMLElement>('.me-ponta')[1];
+    if (!fechadaCom || !de || !alvo) return;
+    voo.current = null;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    alvo.classList.add('chegando');
+    const desistir = voar(de.de, de.conteudo, alvo, () => {
+      alvo.classList.remove('chegando');
+      cruzar(cartao.current);
+      t = setTimeout(() => confete(cartao.current?.querySelector('.me-carimbo'), coresDaFesta(de.cor)), 60);
+    });
+    return () => {
+      desistir();
+      clearTimeout(t);
+      alvo.classList.remove('chegando');
+    };
+  }, [fechadaCom]);
   const par = fechadaCom ?? o.escolhida;
   const situacao = fechadaCom ? 'fechada' : o.situacao;
   const [rotulo, tom] = SITUACAO_DA_OFERTA[situacao];
@@ -70,8 +94,28 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
     }
   });
 
+  const confirmar = (r: RespostaRecebida) =>
+    agir(async () => {
+      const permuta = await escolherResposta(queryClient, o.id, r.id);
+      const linha = cartao.current?.querySelector('.me-resp.marcada');
+      if (linha?.firstElementChild) voo.current = { de: linha.getBoundingClientRect(), conteudo: linha.firstElementChild.cloneNode(true), cor: r.servico.cor };
+      setMovimento('saindo');
+      await pausa(220);
+      setMovimento(null);
+      aoFechar(r, permuta);
+    });
+  const retirar = () =>
+    agir(async () => {
+      setMovimento('retirando');
+      try {
+        await retirarOferta(queryClient, o.id);
+      } finally {
+        setMovimento(null);
+      }
+    });
+
   return (
-    <article className="me-card" aria-label={`Sua oferta de ${diaCurto(o.servico.data)}`}>
+    <article ref={cartao} className={cn('me-card', movimento === 'retirando' && 'some', fechadaCom && 'trocou')} aria-label={`Sua oferta de ${diaCurto(o.servico.data)}`}>
       {fechadaCom && <span className="me-carimbo" aria-hidden>Fechada</span>}
       <div className="cab">
         <b>Sua oferta no mural</b>
@@ -109,7 +153,7 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
         <div className="me-respostas">
           <span className="me-nota">{respostas.length === 1 ? '1 militar respondeu. Você escolhe.' : `${respostas.length} militares responderam. Você escolhe um.`}</span>
           {respostas.map((r) => (
-            <div key={r.id} className={cn('me-resp', r.id === marcada && 'marcada')} style={cor(r.servico.cor)}>
+            <div key={r.id} className={cn('me-resp', r.id === marcada && 'marcada', movimento === 'saindo' && r.id !== marcada && 'sai')} style={cor(r.servico.cor)}>
               <div>
                 <b>{r.militar.nome}</b>
                 {` · ${quando(r.servico)}`}
@@ -129,7 +173,7 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
               <p>{`Você deixa ${quando(o.servico)} e assume ${quando(aEscolher.servico)}. O seu aceite já está dado: o pedido vai direto ao gestor, e os outros militares recebem "A oferta foi fechada com outro militar.".`}</p>
               <div className="me-acoes">
                 <Button type="button" variant="secundario" className="max-sm:h-11" autoFocus disabled={salvando} onClick={() => setMarcada(null)}>Voltar</Button>
-                <Button type="button" className="max-sm:h-11" disabled={salvando} onClick={() => void agir(async () => aoFechar(aEscolher, await escolherResposta(queryClient, o.id, aEscolher.id)))}>
+                <Button type="button" className="max-sm:h-11" disabled={salvando} onClick={() => void confirmar(aEscolher)}>
                   <Check aria-hidden />
                   Confirmar
                 </Button>
@@ -140,7 +184,7 @@ export function MinhaOfertaNoMural({ o, fechadaCom, aoFechar }: { o: MinhaOferta
       )}
       {situacao === 'aberta' && (
         <div className="me-acoes">
-          <Button type="button" variant="discreto" className="max-sm:h-11" disabled={salvando} onClick={() => void agir(async () => void (await retirarOferta(queryClient, o.id)))}>
+          <Button type="button" variant="discreto" className="max-sm:h-11" disabled={salvando} onClick={() => void retirar()}>
             Retirar oferta
           </Button>
         </div>

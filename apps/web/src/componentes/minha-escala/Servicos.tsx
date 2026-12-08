@@ -210,7 +210,7 @@ function Acao({ s, permuta, aoPermutar }: { s: MeuServico; permuta: PermutaDoSer
       {permuta ? (
         <span className="me-nota">{`${rotuloDaPermuta(permuta)}. Veja na aba Permutas.`}</span>
       ) : (
-        <Button type="button" variant="secundario" className="max-sm:h-11" aria-label={`Permuta do serviço do dia ${dia(s)}, ${horarioDoServico(s)}`} onClick={() => aoPermutar(s)}>
+        <Button type="button" variant="secundario" className="me-permutar max-sm:h-11" aria-label={`Permuta do serviço do dia ${dia(s)}, ${horarioDoServico(s)}`} onClick={() => aoPermutar(s)}>
           <ArrowLeftRight aria-hidden />
           Permuta
         </Button>
