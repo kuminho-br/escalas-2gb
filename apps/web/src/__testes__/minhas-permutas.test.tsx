@@ -13,7 +13,7 @@ const MES = mesAtual();
 const COMUM = { ...EU_EXEMPLO, papeis: [] };
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const servico = (id: string, d: number, extra: Partial<MeuServico> = {}): MeuServico => ({
-  alocacaoId: id, data: dia(d), inicio: '19:00', fim: '07:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb', estado: 'publicada', emRetificacao: false, guarnicao: 'ABT', funcao: 'Auxiliar',
+  alocacaoId: id, data: dia(d), inicio: '19:00', fim: '07:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb', estado: 'publicada', emRetificacao: false, dosOficiais: false, guarnicao: 'ABT', funcao: 'Auxiliar',
   composicao: [{ patente: 'SD', nomeGuerra: 'PEIXOTO', funcao: 'Auxiliar', eu: true }], ...extra,
 });
 const OPCOES: OpcoesDoPedido = {

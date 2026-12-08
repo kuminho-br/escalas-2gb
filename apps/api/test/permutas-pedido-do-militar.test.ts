@@ -209,6 +209,16 @@ describe('os serviços da escala dos oficiais não entram em permuta', () => {
   });
 });
 
+describe('a Minha escala diz qual serviço é da escala dos oficiais (não tem o botão "Permuta")', () => {
+  it('o campo dosOficiais vem em cada serviço', async () => {
+    await limpar();
+    const normal = await alocar('PEIXOTO', 'Pronto', 'a', dia(10));
+    const oficial = await alocar('PEIXOTO', 'JES', 'a', dia(12), dosOficiais);
+    const r = (await (await peixoto.pedir('GET', '/api/eu/escala/2026-12')).json()) as { servicos: { alocacaoId: string; dosOficiais: boolean }[] };
+    expect(r.servicos.map((x) => [x.alocacaoId, x.dosOficiais])).toEqual([[normal, false], [oficial, true]]);
+  });
+});
+
 describe('o tempo da lista numa unidade grande (Review Focus 5)', () => {
   it('com 60 militares e o mês inteiro, a lista responde em menos de 2 s', async () => {
     await limpar();
