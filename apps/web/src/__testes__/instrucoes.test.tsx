@@ -20,7 +20,7 @@ const instrucao = (extra: Partial<Instrucao> = {}): Instrucao => ({
   lidaPorMim: false, avisos: [], ...extra,
 });
 const minhas = (extra: Partial<MinhasInstrucoes> = {}): MinhasInstrucoes => ({
-  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, ...extra,
+  vigentes: [instrucao()], proximas: [{ id: 'i-2', titulo: 'Desencarcerador hidráulico', inicio: somarDiasDe(HOJE, 5), fim: somarDiasDe(HOJE, 11), quemMinistra: 'Técnico da empresa' }], naoLidas: 1, registrarHoje: null, deServicoHoje: null, ...extra,
 });
 const LAB = (rota: string) => rota.replace(/(^| )\/api\//, '$1/api/lab/');
 function api(rotas: Parameters<typeof simularApi>[0] = {}, eu: typeof EU_EXEMPLO = COMUM) {
