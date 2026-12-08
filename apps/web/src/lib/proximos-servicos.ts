@@ -46,3 +46,28 @@ export function emServicoAgora(s: Pick<MeuServico, 'data' | 'inicio' | 'fim'>, a
   if (fim <= inicio) fim += UM_DIA;
   return inicio <= agora.getTime() && agora.getTime() < fim;
 }
+
+// ---- o detalhe do serviço (6.136, item 150, forma B)
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const NOMES_DO_ESTADO = { previa: 'Prévia', publicada: 'Publicada', retificada: 'Retificada', remessada: 'Remessada' } as const;
+
+/** O título do painel: 'Pronto, das 19h às 7h'. */
+export const tituloDoServico = (s: Pick<MeuServico, 'servico' | 'inicio' | 'fim'>): string => `${s.servico}, das ${horarioCurto(s.inicio, s.fim)}`;
+
+/** A linha do dia: 'Sábado, 5 de dezembro, turno B'. */
+export function linhaDoDia(s: Pick<MeuServico, 'data' | 'turno'>): string {
+  const semana = diaDaSemanaLongo(s.data);
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${diaDoMes(s.data)} de ${MESES[Number(s.data.slice(5, 7)) - 1]}, turno ${s.turno}`;
+}
+
+/** O nome do estado da escala, como a Minha escala o diz. */
+export const nomeDoEstado = (estado: MeuServico['estado']): string => NOMES_DO_ESTADO[estado];
+
+/** Quanto do turno já passou, de 0 a 100 (para a linha do turno do serviço em andamento). */
+export function progressoDoTurno(s: Pick<MeuServico, 'data' | 'inicio' | 'fim'>, agora: Date): number {
+  const inicio = instante(s.data, s.inicio);
+  let fim = instante(s.data, s.fim);
+  if (fim <= inicio) fim += UM_DIA;
+  return Math.max(0, Math.min(100, ((agora.getTime() - inicio) / (fim - inicio)) * 100));
+}
