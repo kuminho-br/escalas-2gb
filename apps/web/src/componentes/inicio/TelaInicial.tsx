@@ -111,10 +111,10 @@ export function TelaInicial({ eu }: { eu: Eu }) {
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
       )}
       {aceites + ofertas > 0 && (
-        <p role="status" className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-controle border border-pendencia/40 bg-pendencia-fundo px-3 py-2 text-corpo font-medium text-pendencia">
+        <p role="status" className="mt-4 flex items-center gap-x-2.5 rounded-controle border border-pendencia/40 bg-pendencia-fundo px-3 py-2 text-corpo font-medium text-pendencia">
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-brasa motion-safe:animate-lampada" />
-          <span>{textoDaFaixa(aceites, ofertas)}</span>
-          <Link to="/minha-escala" search={{ aba: 'permutas' }} className="ml-auto font-semibold underline underline-offset-2">Ver</Link>
+          <span className="min-w-0 flex-1">{textoDaFaixa(aceites, ofertas)}</span>
+          <Link to="/minha-escala" search={{ aba: 'permutas' }} className="shrink-0 font-semibold underline underline-offset-2">Ver</Link>
         </p>
       )}
       {fichaAnalisada && (
