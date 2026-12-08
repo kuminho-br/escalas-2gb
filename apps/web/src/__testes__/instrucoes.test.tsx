@@ -1,5 +1,5 @@
 import type { AplicacaoDoDia, Instrucao, MinhasInstrucoes, PainelDaSemana } from 'contratos';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { somarDiasDe } from '@/lib/instrucoes';
@@ -326,6 +326,20 @@ describe('a segunda volta (6.117)', () => {
     abrir('/instrucoes/registrar');
     await waitFor(() => expect(chamadasA(f, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
     expect(chamadasA(f, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+  });
+
+  // quem não é gestor só registra onde está de serviço (a API recusa o resto): o nível de escalante na unidade de trabalho não muda isso
+  it('o escalante de serviço registra na unidade da lotação; o gestor da unidade de trabalho continua nela', async () => {
+    const rotas = { '/api/minhas-instrucoes': { status: 200, corpo: minhas({ deServicoHoje: { unidadeId: 'u-lot' } }) } };
+    const escalante = api(rotas, EU_EXEMPLO);
+    abrir('/instrucoes/registrar');
+    await waitFor(() => expect(chamadasA(escalante, 'GET /api/lab/unidades/u-lot/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(escalante, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBe(0);
+    cleanup();
+    const gestor = api(rotas, GESTOR);
+    abrir('/instrucoes/registrar');
+    await waitFor(() => expect(chamadasA(gestor, 'GET /api/lab/unidades/u-1sb/aplicacao')).toBeGreaterThan(0));
+    expect(chamadasA(gestor, 'GET /api/lab/unidades/u-lot/aplicacao')).toBe(0);
   });
 
   it('fora do próprio dia a tela diz o porquê e desliga o envio', async () => {
