@@ -1,0 +1,279 @@
+/* 6.140.1: a Minha escala (item 157), portada do mockup aprovado (docs/telas/refatoracao/minha-escala/minha-escala.css), com os mesmos nomes de classe e os tokens de estilo.css.
+   A cor de cada serviço é a do cadastro (--cor). O que responde ao toque (6.140.3) está no fim, com as durações do mockup. Importado por estilo.css. */
+
+.me { width: 100%; max-width: 980px; font-variant-numeric: tabular-nums; --me-desliza: 28px; }
+
+/* o alto: o mês com as setas */
+.me-mes { display: inline-flex; align-items: center; height: var(--altura-controle); overflow: hidden; border: 1px solid var(--color-encaixe); border-radius: var(--radius-controle); background: var(--color-superficie); }
+.me-mes button { display: grid; place-items: center; width: var(--altura-controle); height: 100%; border: 0; background: transparent; color: var(--color-tinta); cursor: pointer; }
+.me-mes button:hover { background: var(--color-passa); }
+.me-mes button:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.me-mes button svg { width: 16px; height: 16px; }
+.me-mes b { min-width: 170px; padding: 0 10px; text-align: center; font: 600 var(--text-nome)/1 var(--font-cond); }
+
+/* a faixa do que espera a pessoa: só aparece quando há algo a resolver */
+.me-faixa { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-superficie); background: var(--color-pendencia-fundo); color: var(--color-pendencia); font: 500 var(--text-corpo)/20px var(--font-sans); animation: me-desce .35s cubic-bezier(.2,.8,.2,1); }
+.me-faixa svg { flex: none; width: 18px; height: 18px; }
+.me-faixa > span { flex: 1 1 200px; min-width: 0; }
+.me-faixa b { font-weight: 600; }
+.me-faixa button { height: 30px; margin-left: auto; padding: 0 12px; border: 1px solid currentColor; border-radius: var(--radius-controle); background: transparent; font: 600 var(--text-apoio)/1 var(--font-sans); color: inherit; cursor: pointer; white-space: nowrap; }
+.me-faixa button:hover { background: color-mix(in srgb, var(--color-pendencia) 8%, transparent); }
+
+/* as duas abas, com contagem */
+.me-abas { display: flex; gap: 4px; border-bottom: 2px solid var(--color-linha); }
+.me-abas button { display: inline-flex; align-items: center; gap: 8px; height: 44px; margin-bottom: -2px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; font: 600 var(--text-nome)/1 var(--font-cond); color: var(--color-apagado); cursor: pointer; transition: color .15s; }
+.me-abas button:hover { color: var(--color-tinta); }
+.me-abas button:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.me-abas button[aria-selected="true"] { border-bottom-color: var(--color-tinta); color: var(--color-tinta); }
+.me-abas .n, .me-sec > h3 .n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--color-passa); font: 600 var(--text-apoio)/1 var(--font-sans); color: var(--color-apagado); }
+.me-abas button[aria-selected="true"] .n { background: var(--color-tinta); color: white; }
+.me-abas .n.pende, .me-sec > h3 .n.pende { background: var(--color-pendencia-fundo); color: var(--color-pendencia); }
+.me-abas button[aria-selected="true"] .n.pende { background: var(--color-pendencia); color: white; }
+.me-painel { display: grid; gap: 14px; min-width: 0; }
+
+/* o próximo serviço, em destaque */
+.me-prox { position: relative; display: grid; gap: 10px; overflow: hidden; padding: 16px 18px 14px 22px; border: 1px solid var(--color-linha); border-radius: var(--radius-superficie); background: var(--color-superficie); box-shadow: var(--shadow-apoiada); }
+.me-prox::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--cor); }
+.me-prox .rot { font: 600 var(--text-apoio)/16px var(--font-sans); color: var(--color-apagado); }
+.me-prox .alto { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 16px; align-items: start; }
+.me-prox .dia { display: grid; justify-items: center; line-height: 1; }
+.me-prox .dia b { font: 700 44px/1 var(--font-cond); letter-spacing: -.02em; }
+.me-prox .dia small { font: 500 var(--text-apoio)/16px var(--font-sans); color: var(--color-apagado); }
+.me-prox .dia.fds b, .me-prox .dia.fds small { color: var(--color-vinho); }
+.me-prox h2 { font: 700 24px/1.15 var(--font-cond); }
+.me-prox .qd { font-size: var(--text-corpo); color: var(--color-apagado); }
+.me-prox .etqs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.me-prox .conta { display: grid; justify-items: end; gap: 4px; font-size: var(--text-apoio); color: var(--color-apagado); text-align: right; }
+.me-prox .conta b { font: 700 var(--text-bloco)/1 var(--font-cond); color: var(--color-tinta); }
+.me-etq { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--color-linha); border-radius: 4px; background: var(--color-superficie); font: 500 var(--text-apoio)/1 var(--font-sans); color: var(--color-tinta); white-space: nowrap; }
+.me-etq.previa { border-color: transparent; background: var(--color-pendencia-fundo); color: var(--color-pendencia); font-weight: 600; }
+.me-etq.retif { border-color: transparent; background: var(--color-alerta-fundo); color: var(--color-alerta); font-weight: 600; }
+.me-etq.permuta { gap: 5px; border-color: transparent; background: var(--color-passa); color: var(--color-apagado); }
+.me-etq svg { width: 12px; height: 12px; }
+.me-aviso { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: var(--radius-controle); background: var(--color-pendencia-fundo); color: var(--color-pendencia); font-size: var(--text-apoio); line-height: 18px; }
+.me-aviso svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+/* a guarnição: um botão que abre e fecha; aberta, os lugares com a função, a patente e o nome */
+.me-guar { display: grid; gap: 8px; }
+.me-guar > button, .me-guar > p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; width: fit-content; max-width: 100%; min-height: 32px; padding: 4px 10px 4px 4px; border: 0; border-radius: var(--radius-controle); background: transparent; font: 500 var(--text-corpo)/20px var(--font-sans); color: var(--color-tinta); text-align: left; }
+.me-guar > button { cursor: pointer; }
+.me-guar > button:hover { background: var(--color-passa); }
+.me-guar > button:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.me-guar > button svg { width: 16px; height: 16px; transition: transform .2s; }
+.me-guar > button[aria-expanded="true"] svg { transform: rotate(90deg); }
+.me-guar b { font: 600 var(--text-nome)/20px var(--font-cond); }
+.me-guar small { font-size: inherit; color: var(--color-apagado); }
+.me-banco { display: grid; gap: 4px; margin-left: 12px; padding: 2px 0 2px 6px; border-left: 2px solid var(--color-linha); }
+.me-lugar { display: grid; grid-template-columns: 118px auto minmax(0,1fr); gap: 0 8px; align-items: baseline; padding: 4px 8px; border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out backwards; animation-delay: calc(var(--i) * 40ms); }
+.me-lugar .fn { font: 500 var(--text-apoio)/18px var(--font-sans); color: var(--color-apagado); }
+.me-lugar .pat { font: 500 var(--text-apoio)/18px var(--font-cond); color: var(--color-apagado); }
+.me-lugar b { font: 600 var(--text-corpo)/20px var(--font-cond); }
+.me-lugar.eu { background: var(--color-passa); }
+.me-lugar.eu b { color: var(--color-vinho); }
+.me-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.me-nota { font-size: var(--text-apoio); line-height: 18px; color: var(--color-apagado); }
+
+/* a lista curta dos outros serviços: uma linha por serviço, que abre ao tocar */
+.me-lista { display: grid; overflow: hidden; border: 1px solid var(--color-linha); border-radius: var(--radius-superficie); background: var(--color-superficie); }
+.me-lista h3 { padding: 10px 16px 6px; font: 600 var(--text-apoio)/16px var(--font-sans); color: var(--color-apagado); }
+.me-item { position: relative; display: grid; border-top: 1px solid var(--color-linha); }
+.me-item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
+.me-item .linha { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 4px 14px; align-items: center; width: 100%; padding: 10px 16px 10px 18px; border: 0; background: transparent; text-align: left; color: var(--color-tinta); cursor: pointer; }
+.me-item .linha:hover { background: var(--color-passa); }
+.me-item .linha:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.me-item .dia { display: flex; align-items: baseline; gap: 4px; font: 700 var(--text-bloco)/1 var(--font-cond); }
+.me-item .dia small { font: 500 var(--text-apoio)/1 var(--font-sans); color: var(--color-apagado); }
+.me-item .dia.fds, .me-item .dia.fds small { color: var(--color-vinho); }
+.me-item .que { display: grid; gap: 2px; min-width: 0; }
+.me-item .que .s { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-item .que .s .hora { font: 400 var(--text-corpo)/22px var(--font-sans); color: var(--color-apagado); }
+.me-item .que .g { font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-item .seta { width: 16px; height: 16px; color: var(--color-apagado); transition: transform .2s; }
+.me-item[data-aberto="true"] .seta { transform: rotate(90deg); }
+.me-item .corpo { display: grid; gap: 10px; padding: 0 16px 14px 74px; animation: me-aparece .25s ease-out; }
+.me-item.passado { opacity: .7; }
+.me-passados > button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; border: 0; border-top: 1px solid var(--color-linha); background: var(--color-passa); font: 500 var(--text-corpo)/1 var(--font-sans); color: var(--color-apagado); text-align: left; cursor: pointer; }
+.me-passados > button:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.me-passados > button svg { width: 16px; height: 16px; transition: transform .2s; }
+.me-passados > button[aria-expanded="true"] svg { transform: rotate(90deg); }
+.me-vazio { display: grid; gap: 8px; justify-items: start; padding: 28px 20px; border: 1px dashed var(--color-encaixe); border-radius: var(--radius-superficie); color: var(--color-apagado); }
+.me-vazio b { font: 600 var(--text-bloco)/1.2 var(--font-cond); color: var(--color-tinta); }
+
+/* as permutas: as seções, o cartão e a troca em duas pontas */
+.me-sec { display: grid; gap: 10px; min-width: 0; }
+.me-sec > h3 { display: flex; align-items: center; gap: 8px; font: 600 var(--text-bloco)/1.2 var(--font-cond); }
+.me-sec > p.nada { font-size: var(--text-corpo); color: var(--color-apagado); }
+.me-card { position: relative; display: grid; gap: 10px; min-width: 0; overflow: hidden; padding: 14px 16px; border: 1px solid var(--color-linha); border-radius: var(--radius-superficie); background: var(--color-superficie); }
+.me-card.pendente { border-color: var(--color-pendencia); box-shadow: 0 0 0 1px var(--color-pendencia); }
+.me-card .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.me-card .cab b { margin-right: auto; font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-card .cab .num { font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-sit { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font: 600 var(--text-apoio)/1 var(--font-sans); white-space: nowrap; }
+.me-sit.pende { background: var(--color-pendencia-fundo); color: var(--color-pendencia); }
+.me-sit.ok { background: var(--color-passa); color: var(--color-tinta); }
+.me-sit.nao { background: var(--color-alerta-fundo); color: var(--color-alerta); }
+.me-sit.fim { background: var(--color-passa); color: var(--color-apagado); }
+.me-sit.aberta { background: var(--color-aprovado-fundo); color: var(--color-aprovado); }
+.me-troca { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 10px; align-items: stretch; }
+.me-ponta { position: relative; display: grid; gap: 2px; align-content: start; overflow: hidden; padding: 8px 10px 8px 14px; border: 1px solid var(--color-linha); border-radius: var(--radius-controle); background: var(--color-passa); }
+.me-ponta::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
+.me-ponta small { font: 500 var(--text-apoio)/16px var(--font-sans); color: var(--color-apagado); }
+.me-ponta b { font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-ponta span { font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-troca .seta { display: grid; place-items: center; color: var(--color-apagado); }
+.me-troca .seta svg { width: 20px; height: 20px; }
+.me-motivo { font-size: var(--text-corpo); line-height: 22px; overflow-wrap: anywhere; }
+.me-motivo span { color: var(--color-apagado); }
+.me-carimbo { position: absolute; right: 14px; top: 10px; padding: 4px 10px; border: 2px solid var(--color-aprovado); border-radius: 4px; color: var(--color-aprovado); font: 700 var(--text-corpo)/1 var(--font-cond); letter-spacing: .06em; text-transform: uppercase; transform: rotate(-8deg); animation: me-carimba .45s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
+.me-carimbo.nao { border-color: var(--color-apagado); color: var(--color-apagado); }
+.me-feito { display: flex; align-items: center; gap: 8px; font: 500 var(--text-corpo)/20px var(--font-sans); color: var(--color-aprovado); }
+.me-feito svg { flex: none; width: 18px; height: 18px; }
+.me-feito.nao { color: var(--color-apagado); }
+.me-confirma { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-pendencia); border-radius: var(--radius-controle); background: var(--color-pendencia-fundo); color: var(--color-tinta); animation: me-aparece .3s cubic-bezier(.2,.8,.2,1); }
+.me-confirma b { font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-confirma p { font-size: var(--text-corpo); line-height: 22px; }
+
+/* o mural: a oferta de outro militar e as respostas à minha */
+.me-oferta { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 14px; align-items: center; }
+.me-oferta .quem { display: grid; gap: 2px; min-width: 0; }
+.me-oferta .quem b { font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-oferta .quem span { max-width: 32ch; font-size: var(--text-apoio); color: var(--color-apagado); overflow-wrap: anywhere; }
+.me-respostas { display: grid; gap: 6px; }
+.me-resp { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; overflow: hidden; padding: 8px 10px 8px 14px; border: 1px solid var(--color-linha); border-radius: var(--radius-controle); font-size: var(--text-corpo); animation: me-aparece .3s ease-out backwards; }
+.me-resp::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
+.me-resp b { font: 600 var(--text-corpo)/20px var(--font-cond); }
+.me-resp span { font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-resp.marcada { border-color: var(--color-tinta); background: var(--color-passa); box-shadow: 0 0 0 1px var(--color-tinta); }
+
+/* a janela "Permuta": o serviço que se deixa, os caminhos, os passos e as opções */
+.me-deixa { position: relative; display: flex; align-items: center; gap: 10px; overflow: hidden; padding: 8px 10px 8px 14px; border-radius: var(--radius-controle); background: var(--color-passa); font-size: var(--text-corpo); }
+.me-deixa::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
+.me-deixa svg { flex: none; width: 16px; height: 16px; }
+.me-deixa b { font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-deixa span { color: var(--color-apagado); }
+.me-caminhos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); }
+.me-caminho { display: grid; gap: 8px; align-content: start; justify-items: start; padding: 14px; border: 1px solid var(--color-encaixe); border-radius: var(--radius-superficie); background: var(--color-superficie); text-align: left; color: var(--color-tinta); cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.me-caminho:hover { border-color: var(--color-tinta); transform: translateY(-1px); box-shadow: var(--shadow-apoiada); }
+.me-caminho:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
+.me-caminho:active { transform: translateY(1px); }
+.me-caminho svg { width: 24px; height: 24px; color: var(--color-vinho); }
+.me-caminho b { font: 600 var(--text-nome)/22px var(--font-cond); }
+.me-caminho span { font-size: var(--text-apoio); line-height: 18px; color: var(--color-apagado); }
+.me-passos { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-passos li { display: inline-flex; align-items: center; gap: 6px; }
+.me-passos li i { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--color-linha); border-radius: 50%; font-style: normal; line-height: 1; }
+.me-passos li.feito { color: var(--color-tinta); }
+.me-passos li.feito i { border-color: var(--color-tinta); background: var(--color-tinta); color: white; }
+.me-passos li.atual { color: var(--color-tinta); font-weight: 600; }
+.me-passos li.atual i { border-color: var(--color-tinta); }
+.me-opcoes { display: grid; gap: 6px; min-width: 0; }
+.me-opcao { position: relative; display: grid; grid-template-columns: 44px minmax(0,1fr) auto; gap: 2px 10px; align-items: center; width: 100%; min-height: 48px; overflow: hidden; padding: 6px 10px 6px 14px; border: 1px solid var(--color-encaixe); border-radius: var(--radius-controle); background: var(--color-superficie); text-align: left; color: var(--color-tinta); cursor: pointer; transition: border-color .15s, background .15s; }
+.me-opcao::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); }
+.me-opcao:hover { border-color: var(--color-tinta); }
+.me-opcao:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.me-opcao[aria-pressed="true"] { border-color: var(--color-tinta); background: var(--color-passa); box-shadow: 0 0 0 1px var(--color-tinta); }
+.me-opcao .d { display: grid; justify-items: center; line-height: 1; }
+.me-opcao .d b { font: 700 var(--text-bloco)/1 var(--font-cond); }
+.me-opcao .d small { font: 500 var(--text-apoio)/16px var(--font-sans); color: var(--color-apagado); }
+.me-opcao .q { display: grid; gap: 1px; min-width: 0; }
+.me-opcao .q b { font: 600 var(--text-corpo)/20px var(--font-cond); }
+.me-opcao .q > span { font-size: var(--text-apoio); color: var(--color-apagado); }
+.me-opcao .t { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--color-linha); border-radius: 50%; font: 600 var(--text-apoio)/1 var(--font-sans); color: var(--color-apagado); }
+.me-sem { display: grid; gap: 6px; padding: 12px 14px; border: 1px dashed var(--color-encaixe); border-radius: var(--radius-controle); color: var(--color-apagado); font-size: var(--text-corpo); line-height: 22px; }
+.me-sem b { color: var(--color-tinta); }
+.me-janela .pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.me-janela .pe .volta { margin-right: auto; }
+.me-ok { display: grid; gap: 10px; justify-items: center; padding: 16px 0 6px; text-align: center; }
+.me-ok .selo { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--color-aprovado-fundo); color: var(--color-aprovado); animation: me-pop .45s cubic-bezier(.2,1.6,.4,1); }
+.me-ok .selo svg { width: 28px; height: 28px; }
+.me-ok b { font: 700 var(--text-bloco)/1.2 var(--font-cond); }
+.me-ok p { max-width: 40ch; font-size: var(--text-corpo); line-height: 22px; color: var(--color-apagado); }
+
+/* ---------- o que responde ao toque (6.140.3, mockup: "mais game feel") ---------- */
+/* a entrada: o que está no painel chega em cascata, de cima para baixo; na troca de aba, entra pelo lado dela */
+.me-painel > * { animation: me-chega .4s cubic-bezier(.2,.8,.2,1) backwards; }
+.me-painel > :nth-child(2) { animation-delay: 55ms; }
+.me-painel > :nth-child(3) { animation-delay: 110ms; }
+.me-painel > :nth-child(n+4) { animation-delay: 165ms; }
+.me-lista .me-item { animation: me-chega .35s cubic-bezier(.2,.8,.2,1) 90ms backwards; }
+.me-lista .me-item:nth-of-type(2) { animation-delay: 130ms; }
+.me-lista .me-item:nth-of-type(3) { animation-delay: 170ms; }
+.me-lista .me-item:nth-of-type(4) { animation-delay: 210ms; }
+.me-lista .me-item:nth-of-type(n+5) { animation-delay: 250ms; }
+.me-painel.desliza-esq { animation: me-desliza-esq .3s cubic-bezier(.2,.8,.2,1); }
+.me-painel.desliza-dir { animation: me-desliza-dir .3s cubic-bezier(.2,.8,.2,1); }
+/* o cursor das abas desliza de uma para a outra */
+.me-abas { position: relative; }
+.me-abas button[aria-selected="true"] { border-bottom-color: transparent; }
+.me-abas .cursor { position: absolute; bottom: -2px; height: 3px; border-radius: 2px 2px 0 0; background: var(--color-tinta); pointer-events: none; transition: left .32s cubic-bezier(.2,.9,.25,1), width .32s cubic-bezier(.2,.9,.25,1); }
+.me-abas .n.pulou { animation: me-pop .4s cubic-bezier(.2,1.6,.4,1), me-flash .6s ease-out; }
+/* o sino toca uma vez quando a faixa aparece */
+.me-faixa.toca svg { animation: me-sino .9s ease .25s; transform-origin: 50% 0; }
+/* passar o mouse: a barra de cor engrossa, a seta do "Permuta" gira, o ícone do caminho pula */
+.me-item::before, .me-prox::before { transition: width .18s; }
+.me-item:hover::before { width: 7px; }
+.me-prox:hover::before { width: 8px; }
+.me-permutar svg { transition: transform .35s cubic-bezier(.2,1.4,.4,1); }
+.me-permutar:hover svg { transform: rotate(180deg); }
+.me-caminho svg { transition: transform .3s cubic-bezier(.2,1.6,.4,1); }
+.me-caminho:hover svg { transform: translateY(-2px) scale(1.12); }
+/* o seu lugar na guarnição acende ao abrir */
+.me-lugar.eu { animation: me-aparece .3s ease-out backwards, me-brilho 1.1s ease-out backwards; animation-delay: calc(var(--i) * 40ms), calc(var(--i) * 40ms + 250ms); }
+/* o "Aceitar" pulsa enquanto espera a pessoa */
+.me-card .chama { animation: me-halo 2.4s ease-out infinite; }
+/* a troca feita: a seta gira e uma luz verde varre o cartão; recusada, o cartão balança e apaga */
+.me-troca .seta svg { transition: transform .5s cubic-bezier(.2,1.2,.4,1); }
+.me-card.trocou .seta svg { transform: rotate(180deg); }
+.me-card.trocou::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-aprovado) 16%, transparent) 50%, transparent 70%); background-size: 300% 100%; background-repeat: no-repeat; opacity: 0; animation: me-varre .7s ease-out forwards; pointer-events: none; }
+.me-card.recusou { animation: me-balanca .5s ease-out; }
+.me-card.recusou::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--color-apagado) 8%, transparent); animation: me-aparece .3s; pointer-events: none; }
+/* retirar e cancelar: o cartão encolhe e apaga antes de mudar; as respostas não escolhidas saem para o lado */
+.me-card.some { transition: transform .18s ease-in, opacity .18s ease-in; transform: scaleY(.96); opacity: .35; }
+.me-resp.sai { transition: transform .22s ease-in, opacity .22s ease-in; transform: translateX(12px); opacity: 0; }
+.me-ponta.chegando { opacity: 0; }
+.me-voo { position: fixed; z-index: 60; overflow: hidden; box-sizing: border-box; padding: 8px 10px 8px 14px; border-radius: var(--radius-controle); background: var(--color-superficie); box-shadow: var(--shadow-por-cima); font-size: var(--text-corpo); white-space: nowrap; pointer-events: none; }
+/* as partículas e a onda do selo */
+.me-part { position: fixed; z-index: 70; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; }
+.me-ok .selo { position: relative; }
+.me-ok .selo::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--color-aprovado); border-radius: 50%; opacity: 0; animation: me-onda .8s ease-out .1s both; pointer-events: none; }
+
+@keyframes me-chega { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes me-desliza-esq { from { transform: translateX(var(--me-desliza)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes me-desliza-dir { from { transform: translateX(calc(var(--me-desliza) * -1)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes me-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-pendencia) 50%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes me-sino { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 35% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
+@keyframes me-halo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-vinho) 45%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes me-brilho { 0% { background: var(--color-aprovado-fundo); box-shadow: inset 0 0 0 1px var(--color-aprovado); } 100% { background: var(--color-passa); box-shadow: none; } }
+@keyframes me-varre { from { background-position: 100% 0; opacity: 1; } 80% { opacity: 1; } to { background-position: 0 0; opacity: 0; } }
+@keyframes me-balanca { 0%, 100% { transform: none; } 20% { transform: translateX(-5px) rotate(-.4deg); } 40% { transform: translateX(5px) rotate(.4deg); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes me-onda { from { transform: scale(1); opacity: .8; } to { transform: scale(1.9); opacity: 0; } }
+
+/* o celular, como o quadro de 390 px do mockup */
+@media (max-width: 639px) {
+  .me-mes b { min-width: 0; }
+  .me-faixa { flex-wrap: wrap; font-size: var(--text-apoio); line-height: 18px; }
+  .me-abas button { flex: 1; justify-content: center; }
+  .me-prox .alto { grid-template-columns: auto minmax(0,1fr); }
+  .me-prox .conta { display: flex; grid-column: 1 / -1; align-items: baseline; justify-items: start; gap: 6px; text-align: left; }
+  .me-prox h2 { font-size: var(--text-bloco); }
+  .me-lugar { grid-template-columns: 96px auto minmax(0,1fr); }
+  .me-item .linha { grid-template-columns: 48px minmax(0,1fr) auto; padding: 10px 12px 10px 14px; }
+  .me-item .corpo { padding: 0 12px 14px 14px; }
+  .me-item .que .s { font-size: var(--text-corpo); }
+  .me-troca, .me-oferta { grid-template-columns: minmax(0,1fr); }
+  .me-troca .seta svg { transform: rotate(90deg); }
+  .me-card.trocou .seta svg { transform: rotate(270deg); }
+  /* o painel desliza menos que a margem da tela, e o texto não passa por baixo do carimbo */
+  .me { --me-desliza: 14px; }
+  .me-carimbo ~ .cab, .me-carimbo ~ .me-oferta .quem { padding-right: 116px; }
+  .me-caminhos { grid-template-columns: minmax(0,1fr); }
+}
+
+@keyframes me-aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes me-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: none; } }
+@keyframes me-carimba { 0% { transform: rotate(-8deg) scale(1.6); opacity: 0; } 60% { transform: rotate(-8deg) scale(.95); opacity: 1; } 100% { transform: rotate(-8deg) scale(1); } }
+@keyframes me-desce { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .me *, .me *::before, .me *::after, .me-janela, .me-janela *, .me-janela *::before, .me-janela *::after { animation: none !important; transition: none !important; }
+  .me-part, .me-voo { display: none !important; }
+}

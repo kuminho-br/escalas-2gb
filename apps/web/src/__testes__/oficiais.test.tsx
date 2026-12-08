@@ -119,6 +119,9 @@ function abrirEscala(e: EscalaDosOficiais, extra: Record<string, { status: numbe
     [`GET ${URL_MES}`]: { status: 200, corpo: e },
     'GET /api/unidades/u-gb/oficiais-saldo': { status: 200, corpo: [] },
     'GET /api/unidades/u-gb/servicos': { status: 200, corpo: [SERVICO] },
+    // o estado da escala no mês (6.141): rascunho, salvo se o teste disser outro
+    'GET /api/escalas/e-of/mes/2027-01': { status: 200, corpo: { escalaId: 'e-of', unidadeId: 'u-gb', mes: MES, nome: 'Oficiais de operações', estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: true } },
+    'GET /api/escalas/e-of/mes/2027-01/registro': { status: 200, corpo: [] },
     ...extra,
   });
   abrir(`/oficiais?mes=${MES}`);
@@ -1542,5 +1545,96 @@ describe('pendências da 6.30 na tela', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Marcar dias vermelhos' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Dia vermelho: 07/01' }));
     await waitFor(() => expect(corpoEnviado(f, `POST ${URL_MES}/dias-vermelhos/marcar`)).toEqual({ dia: dia(7), vermelho: true }));
+  });
+});
+
+// 6.141: a escala dos oficiais passa pelo ciclo das escalas
+describe('o estado da escala dos oficiais (6.141)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  const URL_ESTADO = 'GET /api/escalas/e-of/mes/2027-01';
+  const estadoDe = (estado: 'rascunho' | 'previa' | 'publicada', emRetificacao = false) => ({
+    status: 200,
+    corpo: { escalaId: 'e-of', unidadeId: 'u-gb', mes: MES, nome: 'Oficiais de operações', estado: { estado, emRetificacao, em: '2026-12-28T10:00:00.000Z', por: 'CEL ALFA' }, podePublicar: true },
+  });
+  const comEstado = (resposta: ReturnType<typeof estadoDe>, extra: Parameters<typeof abrirEscala>[1] = {}) => ({ [URL_ESTADO]: resposta, 'GET /api/escalas/e-of/mes/2027-01/registro': { status: 200, corpo: [] }, ...extra });
+  const secao = async () => within(await screen.findByRole('region', { name: 'Estado da escala' }));
+  const tirarDoDia2 = async () => {
+    await userEvent.click(await screen.findByRole('radio', { name: 'Saldo' }));
+    await userEvent.click(within(screen.getByRole('list', { name: 'Cotas de janeiro de 2027' })).getByRole('button', { name: /CEL ALFA/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^02\/01, Dia.*ALFA/ }));
+  };
+  const comAlfaNoDia2 = () => escala({ turnos: comNome(escala(), { [`${dia(2)}|t-a`]: 'm-1' }) });
+  const TIRAR = `DELETE ${URL_MES}/lancamentos/a-${dia(2)}-A`;
+
+  it('a tela mostra o estado e "Lançar prévia", que diz quem passa a ver', async () => {
+    const f = abrirEscala(escala(), comEstado(estadoDe('rascunho'), { 'POST /api/escalas/e-of/mes/2027-01/previa': estadoDe('previa') }));
+    const s = await secao();
+    expect(s.getByText('Rascunho')).toBeInTheDocument();
+    await userEvent.click(s.getByRole('button', { name: 'Lançar prévia' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Lançar prévia' }));
+    expect(d.getByText('Lançar a prévia de Oficiais de operações, janeiro de 2027? Os oficiais da sua unidade e das de baixo passam a ver esta escala. Você continua podendo alterar.')).toBeInTheDocument();
+    await userEvent.click(d.getByRole('button', { name: 'Lançar prévia' }));
+    await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e-of/mes/2027-01/previa')).toBe(1));
+  });
+
+  it('na prévia o gestor vê "Publicar"; publicada e em retificação, "Republicar"', async () => {
+    abrirEscala(escala(), comEstado(estadoDe('previa')));
+    const s = await secao();
+    expect(s.getByRole('button', { name: 'Publicar' })).toBeInTheDocument();
+    expect(s.getByText(/Os oficiais da sua unidade e das de baixo veem./)).toBeInTheDocument();
+    cleanup();
+    vi.unstubAllGlobals();
+    abrirEscala(escala(), comEstado(estadoDe('publicada', true)));
+    const r = await secao();
+    expect(r.getByRole('button', { name: 'Republicar' })).toBeInTheDocument();
+    expect(r.queryByRole('button', { name: 'Publicar' })).toBeNull();
+  });
+
+  it('mudar um lugar lê o estado de novo: a escala publicada passa a "em retificação"', async () => {
+    const resposta = estadoDe('publicada');
+    abrirEscala(comAlfaNoDia2(), comEstado(resposta, { [TIRAR]: { status: 200, corpo: escala() } }));
+    const s = await secao();
+    resposta.corpo.estado.emRetificacao = true;
+    await tirarDoDia2();
+    expect(await s.findByText('Escala em retificação')).toBeInTheDocument();
+  });
+
+  it('cancelar a janela do motivo não mostra erro, ao tirar um lugar e ao mudar quem participa', async () => {
+    const semMotivo = { status: 400, corpo: { erro: 'Diga o motivo da alteração (pelo menos 10 letras).', campos: { justificativa: 'Diga o motivo da alteração (pelo menos 10 letras).' } } };
+    const PART = `PUT ${URL_MES}/participantes`;
+    const f = abrirEscala(comAlfaNoDia2(), comEstado(estadoDe('publicada'), { [TIRAR]: semMotivo, [PART]: semMotivo }));
+    await secao();
+    await tirarDoDia2();
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Alterar o passado' })).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'CAP BRAVO participa da rodada' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Alterar o passado' })).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(chamadasA(f, PART)).toBe(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /^02\/01, Dia.*ALFA/ })).toBeInTheDocument();
+  });
+
+  it('o turno já começado pede o motivo ao gestor, como na Escala do mês', async () => {
+    const f = abrirEscala(comAlfaNoDia2(), comEstado(estadoDe('publicada')));
+    const original = f.getMockImplementation()!;
+    const corpos: unknown[] = [];
+    const json = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
+    f.mockImplementation(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') !== 'DELETE') return original(entrada, init);
+      const corpo = init!.body ? (JSON.parse(String(init!.body)) as { justificativa?: string }) : {};
+      corpos.push(corpo);
+      return corpo.justificativa ? json(200, escala()) : json(400, { erro: 'Diga o motivo da alteração (pelo menos 10 letras).', campos: { justificativa: 'Diga o motivo da alteração (pelo menos 10 letras).' } });
+    });
+    await secao();
+    await tirarDoDia2();
+    const d = within(await screen.findByRole('dialog', { name: 'Alterar o passado' }));
+    await userEvent.type(d.getByLabelText('Motivo'), 'Troca combinada na véspera');
+    await userEvent.click(d.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(corpos).toEqual([{}, { justificativa: 'Troca combinada na véspera' }]));
   });
 });

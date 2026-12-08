@@ -47,6 +47,8 @@ export type ItemDaPermuta = {
   inicio: string;
   fim: string;
   servico: string;
+  /** A cor do serviço no cadastro. */
+  cor: string;
   deixa: { militarId: string; nome: string };
   assume: { militarId: string; nome: string };
   vaga: string | null;
@@ -82,7 +84,7 @@ export const PedidoDePermuta = z.object({
 export type PedidoDePermuta = z.infer<typeof PedidoDePermuta>;
 
 /** O motivo que fica na permuta quando o colega recusa o pedido. */
-export const MOTIVO_DA_RECUSA_DO_COLEGA = 'Recusada pelo colega.';
+export const MOTIVO_DA_RECUSA_DO_COLEGA = 'Recusada pelo militar.';
 
 /** Uma permuta vista por um dos dois militares: quem pediu (pelo cadastro do militar, e não pelo nome da conta) e se o pedido espera por ele. */
 export type MinhaPermuta = Permuta & {
@@ -95,10 +97,42 @@ export type MinhaPermuta = Permuta & {
 };
 
 /** Um serviço do colega que pode trocar com o do militar; `avisos` são os da conferência (valem, mas o militar precisa saber). */
-export type ServicoDoColega = { alocacaoId: string; data: string; letra: string; inicio: string; fim: string; servico: string; vaga: string | null; avisos: string[] };
+export type ServicoDoMilitar = { alocacaoId: string; data: string; letra: string; inicio: string; fim: string; servico: string; /** a cor do serviço no cadastro */ cor: string; vaga: string | null; avisos: string[] };
 
-/** Os colegas com algum serviço que pode trocar; `servicos` são os do colega pedido (`colegaId`), já conferidos, e é nulo quando nenhum foi pedido. */
-export type OpcoesDoPedido = { colegas: { militarId: string; nome: string }[]; servicos: ServicoDoColega[] | null };
+/** Os militares com algum serviço que pode trocar; `servicos` são os do militar pedido (`militarId`), já conferidos, e é nulo quando nenhum foi pedido. */
+export type OpcoesDoPedido = { militares: { militarId: string; nome: string }[]; servicos: ServicoDoMilitar[] | null };
+
+/** A lista do caminho 2A (6.140.1): todos os serviços que podem trocar, com o militar de cada um; sem nenhum, `porQueNenhum` diz o que entra (para a frase "Só entram …"). */
+export type ServicoQuePodeTrocar = ServicoDoMilitar & { militar: { id: string; nome: string } };
+export type ListaDeTroca = { servicos: ServicoQuePodeTrocar[]; porQueNenhum: string[] | null };
+
+// ---- O mural de ofertas (6.140.2) ----
+
+/** Publicar a oferta de um serviço, com o motivo; responder é só o serviço (vale o motivo de quem publicou). */
+export const NovaOferta = z.object({ alocacaoId: Id, motivo: z.string().trim().min(3, 'Diga o motivo da oferta.').max(500) });
+export const RespostaDeOferta = z.object({ alocacaoId: Id });
+export const EscolhaDaResposta = z.object({ respostaId: Id });
+
+/** Uma oferta de outro militar que o militar pode atender: o serviço dele e os meus que podem trocar com esse. */
+export type OfertaNoMural = { id: string; de: { militarId: string; nome: string }; motivo: string; servico: ServicoDoMilitar; meus: ServicoDoMilitar[] };
+export type RespostaRecebida = { id: string; militar: { id: string; nome: string }; servico: ServicoDoMilitar };
+/** "vencida" não é gravada: é a oferta aberta cujo dia já passou. */
+export type SituacaoDaOferta = 'aberta' | 'fechada' | 'retirada' | 'vencida';
+export type MinhaOferta = {
+  id: string;
+  situacao: SituacaoDaOferta;
+  motivo: string;
+  servico: ServicoDoMilitar;
+  /** Só as que ainda passam na conferência, e só enquanto a oferta está aberta. */
+  respostas: RespostaRecebida[];
+  /** A quantos militares a oferta chegou: vem na aberta sem resposta. */
+  alcance: number | null;
+  escolhida: RespostaRecebida | null;
+};
+export type SituacaoDaResposta = 'enviada' | 'escolhida' | 'fechada_com_outro' | 'retirada' | 'vencida';
+/** Uma resposta que o militar deu: o serviço da oferta e o dele. */
+export type MinhaResposta = { id: string; ofertaId: string; situacao: SituacaoDaResposta; de: { militarId: string; nome: string }; motivo: string; servico: ServicoDoMilitar; meu: ServicoDoMilitar };
+export type Mural = { ofertas: OfertaNoMural[]; minhas: MinhaOferta[]; respostas: MinhaResposta[] };
 
 /** As opções de troca de um serviço, para a Grade (6.85.1): cada serviço do mês e da unidade, menos o escolhido; `motivo` nulo quer dizer que pode trocar. As regras de alocação (choque, voluntário PJES, afastamento) ficam na conferência da janela. */
 export type OpcoesDaPermuta = { alocacaoId: string; motivo: string | null }[];

@@ -3,8 +3,10 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { Mes, somarMeses } from 'contratos';
 import { ehGestorNaUnidade } from '@/api/eu';
 import { mensagemDe } from '@/api/cliente';
+import { consultaEscalaDoMes } from '@/api/escala-do-mes';
 import { consultaEscalaDosOficiais, consultaSaldoDosOficiais } from '@/api/oficiais';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
+import { EstadoDaEscala } from '@/componentes/escala-do-mes/EstadoDaEscala';
 import { EscalaDoMes } from '@/componentes/oficiais/EscalaDoMes';
 import { MemorialDeCalculo } from '@/componentes/oficiais/MemorialDeCalculo';
 import { BotaoDasRegras } from '@/componentes/oficiais/RegrasDosOficiais';
@@ -45,6 +47,8 @@ function Oficiais() {
   // a escala em que a tela trabalha: a escolhida, ou a que a API escolheu (a do último mês da unidade)
   const escalaId = busca.escala ?? e?.escala?.id;
   const saldo = useQuery(consultaSaldoDosOficiais(unidadeId, escalaId));
+  // o estado da escala no mês (6.141): o mesmo ciclo das outras escalas, com os mesmos botões
+  const doEstado = useQuery({ ...consultaEscalaDoMes(e?.escala?.id ?? '', unidadeId, mes), enabled: !!e?.escala });
   const irPara = (a: Aba) => void navigate({ search: (s) => ({ ...s, aba: a }) });
 
   return (
@@ -87,6 +91,12 @@ function Oficiais() {
               A unidade ainda não tem uma escala com rodada de cotas. Cadastre uma em <Link to="/escalas" className="font-medium text-vinho underline underline-offset-2">Escalas</Link>, escolhendo o jeito de distribuir "rodada de cotas".
             </p>
           )}
+          {e?.escala && doEstado.data && (
+            <div className="mb-3">
+              <EstadoDaEscala escala={doEstado.data} soConsulta={false} dosOficiais />
+            </div>
+          )}
+          {e?.escala && doEstado.error && <p role="alert" className="text-alerta">{mensagemDe(doEstado.error)}</p>}
           {e?.escala && <EscalaDoMes key={`${unidadeId}|${e.escala.id}|${mes}`} unidadeId={unidadeId} escala={e} aoVer={irPara} />}
         </TabsContent>
         <TabsContent value="memorial">

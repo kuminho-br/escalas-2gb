@@ -28,7 +28,7 @@ const GRADE: GradeDoMes = {
   }],
 };
 const item = (alocacaoId: string, deixa: string, assume: string, data: string, letra = 'A'): Permuta['itens'][0] => ({
-  alocacaoId, data, letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00', servico: 'Pronto', deixa: { militarId: `m-${deixa}`, nome: `SD ${deixa}` }, assume: { militarId: `m-${assume}`, nome: `SD ${assume}` }, vaga: 'Auxiliar da ABT',
+  alocacaoId, data, letra, inicio: letra === 'A' ? '08:00' : '20:00', fim: letra === 'A' ? '20:00' : '08:00', servico: 'Pronto', cor: '#2F8F5B', deixa: { militarId: `m-${deixa}`, nome: `SD ${deixa}` }, assume: { militarId: `m-${assume}`, nome: `SD ${assume}` }, vaga: 'Auxiliar da ABT',
 });
 const AUTORIZADA: Permuta = {
   id: 'p-12', numero: '12/2026', situacao: 'autorizada', motivo: 'Curso de capacitação no dia 7.', registradaPor: 'CB ALMEIDA', registradaEm: '2026-11-27T13:12:00Z', decididaPor: '2º TEN MARQUES', decididaEm: '2026-11-27T18:40:00Z', motivoDaRecusa: null, numeroSei: null, avisos: [],

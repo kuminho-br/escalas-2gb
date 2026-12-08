@@ -12,13 +12,16 @@ import { BotaoDasAlteracoesNoPassado, ListaDasAlteracoesNoPassado } from './Alte
 type Passagem = 'previa' | 'publicar' | 'republicar';
 const NOMES = { rascunho: 'Rascunho', previa: 'Prévia', publicada: 'Publicada', retificada: 'Retificada', remessada: 'Remessada' } as const;
 
+/** Na escala dos oficiais, a prévia só é vista pelos oficiais (decisão 17 da fase 7). */
+const quemVeAPrevia = (dosOficiais: boolean) => (dosOficiais ? 'Os oficiais da sua unidade e das de baixo' : 'A sua unidade e as de baixo');
+
 /** A linha de apoio de cada estado (textos fixos da 7.4); em retificação ela diz isso, e, para quem não publica, quem publica. */
-function apoioDe(e: EscalaDoMes['estado']): string {
+function apoioDe(e: EscalaDoMes['estado'], dosOficiais: boolean): string {
   const em = e.em ? diaEMesBr(e.em) : '';
   if (e.emRetificacao) return 'Em retificação. O gestor republica quando terminar.';
   switch (e.estado) {
     case 'rascunho': return 'Só quem monta esta escala a vê.';
-    case 'previa': return `Prévia lançada em ${em}${e.por ? ` por ${e.por}` : ''}. A sua unidade e as de baixo veem. Pode mudar até o dia do serviço.`;
+    case 'previa': return `Prévia lançada em ${em}${e.por ? ` por ${e.por}` : ''}. ${quemVeAPrevia(dosOficiais)} veem. Pode mudar até o dia do serviço.`;
     case 'publicada': return `Publicada em ${em}. Toda a corporação vê. Qualquer mudança agora é uma retificação.`;
     case 'retificada': return `Republicada em ${em}.`;
     case 'remessada': return `Remessada em ${em}. Só o administrador altera.`;
@@ -30,7 +33,7 @@ function apoioDe(e: EscalaDoMes['estado']): string {
  * "Publicar" (rascunho ou prévia, só quem publica) e "Republicar" (em retificação, só quem publica). São botões secundários e nunca travam por vaga vazia: o escalante nunca é impedido de
  * fechar a escala. Numa unidade só de consulta, só o estado aparece. Depois da primeira mudança numa escala publicada, um aviso curto (sem confirmação antes).
  */
-export function EstadoDaEscala({ escala, soConsulta }: { escala: EscalaDoMes; soConsulta: boolean }) {
+export function EstadoDaEscala({ escala, soConsulta, dosOficiais = false }: { /** só o que o estado usa */ escala: Pick<EscalaDoMes, 'escalaId' | 'unidadeId' | 'mes' | 'nome' | 'estado' | 'podePublicar'>; soConsulta: boolean; /** a escala dos oficiais (rodada de cotas), 6.141 */ dosOficiais?: boolean }) {
   const queryClient = useQueryClient();
   const { estado, podePublicar } = escala;
   const [confirmando, setConfirmando] = useState<Passagem | null>(null);
@@ -71,7 +74,7 @@ export function EstadoDaEscala({ escala, soConsulta }: { escala: EscalaDoMes; so
   const podeRepublicar = !soConsulta && podePublicar && estado.emRetificacao;
   const mes = mesPorExtenso(escala.mes);
   const textos: Record<Passagem, { botao: string; pergunta: string }> = {
-    previa: { botao: 'Lançar prévia', pergunta: `Lançar a prévia de ${escala.nome}, ${mes}? A sua unidade e as de baixo passam a ver esta escala. Você continua podendo alterar.` },
+    previa: { botao: 'Lançar prévia', pergunta: `Lançar a prévia de ${escala.nome}, ${mes}? ${quemVeAPrevia(dosOficiais)} passam a ver esta escala. Você continua podendo alterar.` },
     publicar: { botao: 'Publicar', pergunta: `Publicar ${escala.nome}, ${mes}? Toda a corporação passa a ver esta escala. Daqui em diante, qualquer mudança é uma retificação.` },
     republicar: { botao: 'Republicar', pergunta: `Republicar ${escala.nome}, ${mes}? A corporação passa a ver a escala corrigida, sem a marca de retificação.` },
   };
@@ -99,7 +102,7 @@ export function EstadoDaEscala({ escala, soConsulta }: { escala: EscalaDoMes; so
       <span className="font-cond text-lg font-semibold">{NOMES[estado.estado]}</span>
       {estado.emRetificacao && <Etiqueta tipo="falta">Escala em retificação</Etiqueta>}
       <p className="min-w-0 basis-full text-apoio text-apagado sm:basis-auto sm:flex-1">
-        {apoioDe(estado)}
+        {apoioDe(estado, dosOficiais)}
         {estado.emRetificacao && !podePublicar && <> <span>Quem publica é o gestor da unidade.</span></>}
       </p>
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">

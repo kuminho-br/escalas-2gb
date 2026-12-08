@@ -105,7 +105,7 @@ describe('o alto da tela inicial (6.102.1)', () => {
   it('não há mais o detalhe do primeiro serviço nem a barra ao rolar', async () => {
     const servico: MeuServico = {
       alocacaoId: 'a1', data: '2026-12-04', inicio: '07:00', fim: '19:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb',
-      estado: 'publicada', emRetificacao: false, guarnicao: 'ABT', funcao: 'Combatente', composicao: [{ patente: 'CB', nomeGuerra: 'ALMEIDA', funcao: 'Combatente', eu: true }],
+      estado: 'publicada', emRetificacao: false, dosOficiais: false, guarnicao: 'ABT', funcao: 'Combatente', composicao: [{ patente: 'CB', nomeGuerra: 'ALMEIDA', funcao: 'Combatente', eu: true }],
     };
     const { titulo } = await abrirInicial({ servicos: [servico] });
     await screen.findByRole('region', { name: 'Seus próximos serviços' });
@@ -126,7 +126,7 @@ describe('as placas na tela inicial (6.102.1)', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T05:00:00Z') });
     const noite = (data: string, extra: Partial<MeuServico> = {}): MeuServico => ({
       alocacaoId: `a-${data}`, data, inicio: '19:00', fim: '07:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'A', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb',
-      estado: 'publicada', emRetificacao: false, guarnicao: null, funcao: null, composicao: [], ...extra,
+      estado: 'publicada', emRetificacao: false, dosOficiais: false, guarnicao: null, funcao: null, composicao: [], ...extra,
     });
     await abrirInicial({ servicos: [noite('2026-12-01'), noite('2026-12-04')] });
     const area = await screen.findByRole('region', { name: 'Seus próximos serviços' });

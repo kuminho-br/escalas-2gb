@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { EscalaDosOficiais, LetraTurno, ServicoDaRodada } from 'contratos';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ErroApi, mensagemDe } from '@/api/cliente';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { abrirMes, encerrarMes, fecharEscala, gravarOrdem, gravarParticipantes, lancarNoLugar, marcarDiaVermelho, tirarDoLugar } from '@/api/oficiais';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -91,6 +91,8 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         await f();
         depois?.();
       } catch (x) {
+        // desistir de dizer o motivo (6.141) não é erro: a escala fica como estava
+        if (foiCancelado(x)) return;
         setErro(mensagemDe(x));
         // um 409 quer dizer que a escala mudou desde que a tela abriu: os dados vêm de novo
         void queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
@@ -140,6 +142,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         setLiberados(r.liberados ?? []);
         setForaDaOrdem(r.foraDaOrdem ?? null);
       } catch (x) {
+        if (foiCancelado(x)) return;
         setErro(mensagemDe(x));
         void queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
       }
@@ -155,6 +158,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         maisNova.current = r;
         setLiberados(r.liberados ?? []);
       } catch (x) {
+        if (foiCancelado(x)) return;
         setErro(mensagemDe(x));
         void queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
       }

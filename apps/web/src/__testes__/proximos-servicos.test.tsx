@@ -7,7 +7,7 @@ import { diaDaSemanaCurto, diaDaSemanaLongo, diaDoMes, emServicoAgora, horarioCu
 
 // 6.55 e 6.102.1: o texto dos próximos serviços e as placas. Datas e nomes fictícios.
 const servico = (data: string, extra: Partial<MeuServico> = {}): MeuServico => ({
-  alocacaoId: `a-${data}`, data, inicio: '07:00', fim: '19:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb', estado: 'publicada', emRetificacao: false,
+  alocacaoId: `a-${data}`, data, inicio: '07:00', fim: '19:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb', estado: 'publicada', emRetificacao: false, dosOficiais: false,
   guarnicao: 'ABT', funcao: 'Combatente', composicao: [], ...extra,
 });
 

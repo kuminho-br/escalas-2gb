@@ -92,6 +92,7 @@ describe('a migração 0055 (permutas)', () => {
 });
 
 describe('os três parâmetros das permutas', () => {
+  // o do aceite saiu da lista na 6.140.1 (o aceite é sempre exigido)
   it('aparecem em Regras do processo, herdados e com vigência', async () => {
     const r = await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/parametros?mes=2026-12`);
     expect(r.status).toBe(200);
@@ -100,7 +101,6 @@ describe('os três parâmetros das permutas', () => {
     expect(permutas.map((p) => [p.chave, p.rotulo, p.tipo, p.valor, p.origem])).toEqual([
       ['PERMUTA_SERVICOS_DIFERENTES', 'Permitir permutas entre serviços diferentes (de mesma carga horária)?', 'simnao', false, 'padrao'],
       ['PERMUTA_FUNCOES_DIFERENTES', 'Permitir permutas entre funções diferentes da guarnição?', 'simnao', false, 'padrao'],
-      ['PERMUTA_PRECISA_ACEITE', 'Pedidos de permuta precisam do aceite de ambas as partes', 'simnao', true, 'padrao'],
     ]);
     // muda a partir de um mês, como os outros
     const muda = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/parametros`, { chave: 'PERMUTA_SERVICOS_DIFERENTES', valor: 'true', vigencia: '2027-02' });

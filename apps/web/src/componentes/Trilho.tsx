@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { ChevronsLeft, ChevronsRight, PanelLeftClose, X } from 'lucide-react';
 import type { Eu } from '@/api/eu';
+import { consultaMinhasInstrucoes } from '@/api/instrucoes';
 import type { Item, Modulo } from '@/lib/modulos';
 import type { EstadoDoMenu } from '@/lib/estado-do-menu';
 import { cn } from '@/lib/utils';
@@ -57,8 +59,11 @@ export function Trilho({ modulo, eu, aberto, aoFechar, estado, aoMudarEstado }: 
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
   }, [aberto]);
+  // nas Instruções, quem está de serviço hoje ganha o item do registro (6.117): só ali se pergunta
+  const instrucoes = useQuery({ ...consultaMinhasInstrucoes(), enabled: modulo.id === 'instrucoes' });
+  const hoje = { deServico: !!instrucoes.data?.deServicoHoje };
   // o item que a pessoa não pode usar não aparece (e o bloco que ficou vazio some)
-  const blocos = modulo.itens.map((b) => b.filter((i) => !i.ve || i.ve(eu))).filter((b) => b.length > 0);
+  const blocos = modulo.itens.map((b) => b.filter((i) => !i.ve || i.ve(eu, hoje))).filter((b) => b.length > 0);
   // numa unidade só de consulta o pé (Configurações e Estrutura) não aparece: tudo ali altera ou ainda não existe
   const pe = eu.soConsulta ? [] : (modulo.pe ?? []);
   const botao = cn(

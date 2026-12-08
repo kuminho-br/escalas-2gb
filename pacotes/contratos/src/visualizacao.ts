@@ -25,6 +25,8 @@ export type MeuServico = {
   unidadeId: string;
   estado: EstadoVisivel;
   emRetificacao: boolean;
+  /** da escala dos oficiais (rodada de cotas): não entra em permuta (6.140.1) */
+  dosOficiais: boolean;
   guarnicao: string | null;
   funcao: string | null;
   composicao: { patente: string; nomeGuerra: string; funcao: string | null; eu: boolean }[];
