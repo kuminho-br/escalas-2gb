@@ -54,6 +54,25 @@ export async function gravarSaldoDoMes(tx: Consulta, rodada: Rodada, opcoes: { e
   }
 }
 
+// o mês aberto antes de uma publicação e ainda sem as cotas congeladas: só a 6.141, que publicava sem tocar no mês, deixa assim
+const PUBLICADA_SEM_CONGELAR = `select e.mudou_por, m.id from oficiais_mes m join escala_estado e on e.escala_id = m.escala_id and e.unidade_id = m.unidade_id and e.mes = m.mes
+  where m.escala_id = $1 and m.mes = ($2 || '-01')::date and m.aberto_em < e.mudou_em and m.fechada_em is null and m.encerrada_em is null and e.estado in ('publicada', 'retificada')`;
+
+export const faltaCongelar = async (c: Consulta, rodada: Rodada): Promise<boolean> => (await c.query(PUBLICADA_SEM_CONGELAR, [rodada.escalaId, rodada.mes])).rows.length > 0;
+
+/**
+ * A escala publicada pela 6.141: as cotas param na data da publicação e o saldo é gravado, como publicar faz agora. Sem isto, as cotas continuariam mudando numa escala publicada e a troca de nome não
+ * viraria cobertura. O mês aberto depois da publicação segue aberto até a republicação.
+ */
+export async function congelarPublicadaAntes(tx: Consulta, rodada: Rodada, usuarioId: string): Promise<void> {
+  await linhaDoMes(tx, rodada.escalaId, rodada.mes, true);
+  const falta = (await tx.query<{ mudou_por: string | null; id: string }>(PUBLICADA_SEM_CONGELAR, [rodada.escalaId, rodada.mes])).rows[0];
+  if (!falta) return;
+  await tx.query('update oficiais_mes m set fechada_em = e.mudou_em from escala_estado e where m.id = $1 and e.escala_id = m.escala_id and e.unidade_id = m.unidade_id and e.mes = m.mes', [falta.id]);
+  await gravarSaldoDoMes(tx, rodada, { entrada: true });
+  await registrarMemorial(tx, rodada, 'Publicou a escala', falta.mudou_por ?? usuarioId);
+}
+
 /**
  * O mês dos oficiais acompanha o estado da escala. A prévia não muda nada. O mês que nunca foi aberto não tem o que calcular; o fechado ou encerrado pelo caminho antigo, e o já remessado, ficam como estão.
  * A publicação nunca é impedida: se as cotas não puderem ser refeitas (a escala perdeu o serviço de Saldo), valem as gravadas.

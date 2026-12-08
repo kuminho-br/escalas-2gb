@@ -124,12 +124,48 @@ describe('a retificação (Review Focus 2 e 3)', () => {
   });
 });
 
+describe('a escala publicada pela 6.141, quando publicar ainda não congelava (revisão final)', () => {
+  // como a 6.141 deixava: o estado gravado como publicada, sem nada no mês dos oficiais
+  const publicarComoNa6141 = (mes: string) =>
+    api.banco.query("insert into escala_estado (escala_id, unidade_id, mes, estado, mudou_por, mudou_em) values ($1, $2, ($3 || '-01')::date, 'publicada', $4, now() + interval '1 hour')", [rodada.escalaId, api.ids.secao, mes, api.usuarios.admin]);
+  const montar = async () => {
+    await abrir('2027-01', ['ALVES', 'BRITO']);
+    await lancar('2027-01', 5, 'A', 'ALVES');
+    await publicarComoNa6141('2027-01');
+  };
+  const lugar = async (dia: number) => (await ler('2027-01')).turnos.find((t) => t.dia === `2027-01-0${dia}` && t.letra === 'A');
+
+  it('na leitura, as cotas congelam e o saldo é gravado; um afastamento depois não muda as cotas, e trocar o nome vira cobertura', async () => {
+    await montar();
+    const antes = await cotas('2027-01');
+    const tipo = await inserir(api.banco, 'tipo_afastamento', { nome: 'Licença da revisão' });
+    await inserir(api.banco, 'afastamento', { militar_id: ids.ALVES, tipo_afastamento_id: tipo, inicio: '2027-01-20', fim: '2027-01-31' });
+    expect((await ler('2027-01')).etapa).toBe('fechada');
+    expect(await ler('2027-01')).not.toHaveProperty('fechadaSemSaldo');
+    expect(await cotas('2027-01')).toEqual(antes);
+    expect((await saldos('mes')).map(([m, n]) => [m, n])).toEqual([['2027-01', 'ALVES'], ['2027-01', 'BRITO']]);
+    expect((await motivos('2027-01')).filter((m) => m === 'Publicou a escala')).toHaveLength(1);
+    await lancar('2027-01', 5, 'A', 'BRITO');
+    expect(await lugar(5)).toMatchObject({ militarId: ids.BRITO, saiuMilitarId: ids.ALVES });
+  });
+
+  it('uma troca feita antes de qualquer leitura já vira cobertura', async () => {
+    await montar();
+    await lancar('2027-01', 5, 'A', 'BRITO');
+    expect(await lugar(5)).toMatchObject({ militarId: ids.BRITO, saiuMilitarId: ids.ALVES });
+    expect((await saldos('mes')).length).toBe(2);
+  });
+});
+
 describe('o mês que não foi aberto', () => {
   it('publicar não calcula nada; aberto depois, a republicação é a primeira conta (com a entrada)', async () => {
     await publicar('2027-01');
     expect(await saldos('mes')).toEqual([]);
     await abrir('2027-01', ['ALVES', 'BRITO']);
     await lancar('2027-01', 5, 'A', 'ALVES');
+    // aberto depois da publicação, o mês segue aberto até a republicação
+    expect((await ler('2027-01')).etapa).toBe('escolhas');
+    expect(await saldos('mes')).toEqual([]);
     expect((await estado('2027-01', 'republicar')).status).toBe(200);
     expect((await saldos('mes')).map(([m, n]) => [m, n])).toEqual([['2027-01', 'ALVES'], ['2027-01', 'BRITO']]);
     expect((await ler('2027-01')).etapa).toBe('fechada');

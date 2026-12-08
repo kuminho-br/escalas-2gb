@@ -13,6 +13,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { remover } from '../escala/alocacoes.ts';
 import { choqueDoLancamento } from '../escala/choque-do-lancamento.ts';
 import { comPassado, justificativaDoCorpo, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
+import { congelarPublicadaAntes, faltaCongelar } from './publicacao.ts';
 import { contaDoMes, cotasDosMembros, cotasIguais, gravarCotas, lugaresDeSaldo, MSG_SEM_SALDO, Recusa, refazerDosMembros, registrarMemorial, rotuloDoMilitar, type Rodada } from './cotas.ts';
 import { escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, copiarMarcasDoMesAnterior, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto } from './participantes.ts';
@@ -161,6 +162,7 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   async function mudar(c: Ctx, rod: Rodada, fn: (tx: Consulta) => Promise<{ liberados?: string[]; foraDaOrdem?: string; motivo?: string } | void>): Promise<Response> {
     try {
       const escala = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
+        await congelarPublicadaAntes(tx, rod, c.get('usuarioId'));
         const extra = (await fn(tx)) ?? {};
         const { liberados, foraDaOrdem, motivo } = extra;
         // a ação que refaz as cotas diz o motivo: o registro do memorial sai na mesma transação
@@ -177,8 +179,12 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   r.get('/unidades/:u/oficiais/:mes', async (c) => {
     const a = await entrada(c);
     if ('resposta' in a) return a.resposta;
-    // as cotas se refazem sozinhas até fechar a escala: a presença e a antiguidade podem ter mudado desde a última vez
-    if (a.escala) await atualizarCotasSeMudaram(dep.banco, c.get('usuarioId'), { unidadeId: a.u, escalaId: a.escala.id, mes: a.mes });
+    // as cotas se refazem sozinhas até a publicação: a presença e a antiguidade podem ter mudado desde a última vez
+    if (a.escala) {
+      const rod = { unidadeId: a.u, escalaId: a.escala.id, mes: a.mes };
+      if (await faltaCongelar(dep.banco, rod)) await comUsuario(dep.banco, c.get('usuarioId'), (tx) => congelarPublicadaAntes(tx, rod, c.get('usuarioId')));
+      await atualizarCotasSeMudaram(dep.banco, c.get('usuarioId'), rod);
+    }
     return c.json(await lerEscala(dep.banco, a.u, a.mes, a.escala?.id ?? null));
   });
 

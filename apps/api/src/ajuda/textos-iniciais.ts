@@ -47,11 +47,11 @@ ${FIM}`,
 
   oficiais: `A Escala dos oficiais é a escala dos oficiais QOC e QOA, montada por rodada de cotas.
 
-O mês tem etapas, e a tela mostra em qual você está:
+O mês acompanha o estado da escala, e a tela mostra em qual etapa você está:
 1. Abrir o mês: o gestor marca quem participa e abre o mês, e as cotas se refazem sozinhas.
 2. Escolhas: o JES é lançado à mão primeiro, e o resto sai pela rodada, como Saldo.
-3. Escala fechada: trocar um nome passa a ser uma cobertura, e o registro guarda quem saiu e quem entrou.
-4. Mês encerrado: o saldo entra no acumulado.
+3. Publicada: ao publicar a escala, as cotas param de mudar e o saldo do mês é calculado. Daí em diante, trocar um nome é uma cobertura, e o registro guarda quem saiu e quem entrou. Corrigiu? Republique: o saldo é recalculado.
+4. Mês encerrado: vem com a remessa da escala. Depois disso, o saldo só muda por ajuste no painel.
 
 O escalante pode marcar os dias vermelhos (dias ruins): eles contam à parte no saldo, só no Saldo. A escala dos oficiais confere o choque de horário e a cota como as outras.
 
