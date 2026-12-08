@@ -209,7 +209,7 @@ export function JanelaPermuta({ servico, aoFechar }: { servico: MeuServico; aoFe
         className="me-janela max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-140"
         {...(sub ? {} : { 'aria-describedby': undefined })}
       >
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle>Permuta</DialogTitle>
           {sub && <DialogDescription>{sub}</DialogDescription>}
         </DialogHeader>

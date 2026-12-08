@@ -16,19 +16,21 @@ export function contagem(s: Pick<MeuServico, 'data' | 'inicio' | 'fim'>, hoje: s
   return { quando: dias === 1 ? 'amanhã' : `em ${dias} dias`, hora: `das ${as}` };
 }
 
-/** A permuta viva em que o serviço está: esperando o aceite, aguardando o gestor ou já autorizada. Um serviço assim não pede outra. */
-export type PermutaDoServico = { numero: string; situacao: MinhaPermuta['situacao'] };
+/** A permuta viva em que o serviço está: esperando um aceite, aguardando o gestor ou já autorizada. Um serviço assim não pede outra. */
+export type PermutaDoServico = { numero: string; situacao: MinhaPermuta['situacao']; esperaVoce: boolean };
 
 export function permutasPorAlocacao(permutas: MinhaPermuta[]): Map<string, PermutaDoServico> {
   const mapa = new Map<string, PermutaDoServico>();
   for (const p of permutas) {
     if (!['aguardando_aceite', 'aguardando_aprovacao', 'autorizada'].includes(p.situacao)) continue;
-    for (const i of p.itens) if (i.alocacaoId) mapa.set(i.alocacaoId, { numero: p.numero, situacao: p.situacao });
+    for (const i of p.itens) if (i.alocacaoId) mapa.set(i.alocacaoId, { numero: p.numero, situacao: p.situacao, esperaVoce: p.esperaVoce });
   }
   return mapa;
 }
 
-export const rotuloDaPermuta = (p: PermutaDoServico): string => (p.situacao === 'autorizada' ? `Permuta autorizada, nº ${p.numero}` : `Em permuta, nº ${p.numero}`);
+/** O que o serviço diz no lugar do botão. O pedido que ainda espera o aceite do militar não é uma permuta em que ele entrou. */
+export const rotuloDaPermuta = (p: PermutaDoServico): string =>
+  `${p.situacao === 'autorizada' ? 'Permuta autorizada' : p.esperaVoce ? 'Esperando o seu aceite' : 'Em permuta'}, nº ${p.numero}`;
 
 /** "1 permuta espera o seu aceite": a faixa da Minha escala e o aviso da tela inicial. */
 export const textoDoAceite = (n: number): string => (n === 1 ? '1 permuta espera o seu aceite' : `${n} permutas esperam o seu aceite`);

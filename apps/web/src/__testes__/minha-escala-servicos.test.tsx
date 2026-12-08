@@ -117,6 +117,16 @@ describe('a aba Serviços', () => {
     expect(permutarDe(9)).toBeNull();
   });
 
+  it('o serviço num pedido que espera o meu aceite não diz que já estou em permuta: diz que espera o aceite', async () => {
+    apiDaMinhaEscala(SERVICOS, [ESPERANDO]);
+    await abrirTela();
+    await waitFor(() => expect(linha(15)).toHaveTextContent('Esperando o seu aceite, nº 13/2026'));
+    await userEvent.click(linha(15));
+    expect(linha(15).closest('.me-item')).toHaveTextContent('Esperando o seu aceite, nº 13/2026. Veja na aba Permutas.');
+    expect(linha(15).closest('.me-item')).not.toHaveTextContent('Em permuta');
+    expect(permutarDe(15)).toBeNull();
+  });
+
   it('o serviço de ontem e o da escala dos oficiais não têm o botão "Permuta"; o de hoje em diante tem (Review Focus 4)', async () => {
     apiDaMinhaEscala([servico('s0', 7), servico('s3', 9), servico('s4', 12, { dosOficiais: true })]);
     await abrirTela();
