@@ -93,7 +93,8 @@ function Proximo({ s, rotulo, permutas, unidadeDe, aoPermutar }: Comum & { s: Me
 function Linha({ s, passado, comUnidade, permutas, unidadeDe, aoPermutar }: Comum & { s: MeuServico; passado: boolean; comUnidade: boolean }) {
   const [aberto, setAberto] = useState(false);
   const permuta = permutas.get(s.alocacaoId) ?? null;
-  const guarnicao = s.guarnicao ? ['Guarnição ' + s.guarnicao, s.funcao].filter(Boolean).join(' · ') : 'Guarnição a definir';
+  // a escala dos oficiais não tem guarnições (6.141): nada a dizer delas
+  const guarnicao = s.guarnicao ? ['Guarnição ' + s.guarnicao, s.funcao].filter(Boolean).join(' · ') : s.dosOficiais ? null : 'Guarnição a definir';
   return (
     <div className={cn('me-item', passado && 'passado')} style={cor(s)} data-aberto={aberto}>
       <button type="button" className="linha" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
@@ -164,6 +165,7 @@ function Avisos({ s, curto }: { s: MeuServico; curto?: boolean }) {
 /** A guarnição: um botão que abre os lugares, com a função, a patente e o nome; o lugar do militar diz "Você". */
 function Guarnicao({ s }: { s: MeuServico }) {
   const [aberta, setAberta] = useState(false);
+  if (!s.guarnicao && s.dosOficiais) return null;
   if (!s.guarnicao) {
     return (
       <div className="me-guar">

@@ -127,6 +127,17 @@ describe('a aba Serviços', () => {
     expect(permutarDe(15)).toBeNull();
   });
 
+  it('o serviço da escala dos oficiais não fala em guarnição: essa escala não tem guarnições (6.141)', async () => {
+    const doOficial = { guarnicao: null, funcao: null, composicao: [], dosOficiais: true, escala: 'Oficiais de operações' };
+    apiDaMinhaEscala([servico('s3', 9, doOficial), servico('s4', 12, doOficial)]);
+    await abrirTela();
+    expect(proximo().queryByText(/guarnição/i)).toBeNull();
+    expect(linha(12)).toHaveTextContent('Oficiais de operações');
+    expect(linha(12)).not.toHaveTextContent(/guarnição/i);
+    await userEvent.click(linha(12));
+    expect(linha(12).closest('.me-item')).not.toHaveTextContent(/guarnição/i);
+  });
+
   it('o serviço de ontem e o da escala dos oficiais não têm o botão "Permuta"; o de hoje em diante tem (Review Focus 4)', async () => {
     apiDaMinhaEscala([servico('s0', 7), servico('s3', 9), servico('s4', 12, { dosOficiais: true })]);
     await abrirTela();
