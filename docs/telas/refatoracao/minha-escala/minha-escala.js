@@ -71,7 +71,7 @@
   }
   var futuros = function () { return E.dados.servicos.filter(function (s) { return s.d >= HOJE; }); };
   var passados = function () { return E.dados.servicos.filter(function (s) { return s.d < HOJE; }); };
-  var pendentes = function () { return E.dados.esperando.filter(function (p) { return p.estado === 'espera'; }).length + E.dados.mural.filter(function (m) { return !m.respondi; }).length; };
+  var pendentes = function () { return E.dados.esperando.filter(function (p) { return (p.estado === 'espera' || p.estado === 'confirmando'); }).length + E.dados.mural.filter(function (m) { return !m.respondi; }).length; };
   var opcoesDe = function (s) { return (E.dados.opcoes[s.serv] || []).filter(function (o) { return o.d >= HOJE; }); };
 
   // ---------------- peças
@@ -132,13 +132,15 @@
   }
   // ---- permutas
   function cardEspera(p) {
-    var s = porId(p.meu), feito = p.estado !== 'espera';
+    var s = porId(p.meu), feito = p.estado !== 'espera' && p.estado !== 'confirmando';
     return '<article class="me-card' + (feito ? '' : ' pendente') + '" aria-label="Pedido de ' + p.quem + '">' + (p.estado === 'aceita' ? '<span class="me-carimbo">Aceita</span>' : p.estado === 'recusada' ? '<span class="me-carimbo nao">Recusada</span>' : '') +
       '<div class="cab"><b>Pedido de ' + p.quem + '</b>' + (feito ? '' : '<span class="me-sit pende">Esperando você</span>') + '</div>' +
       '<div class="me-troca">' + pontaMeu('Você deixa', p.meu) + '<span class="seta">' + ic('troca', 20) + '</span>' + ponta('Você assume', p.dele) + '</div>' +
       '<p class="me-motivo"><span>Motivo de ' + p.quem + ':</span> ' + p.motivo + '</p>' +
       (feito ? '<p class="me-feito' + (p.estado === 'recusada' ? ' nao' : '') + '">' + ic('ok', 18) + (p.estado === 'aceita' ? 'Você aceitou. O pedido foi ao gestor da unidade.' : 'Você recusou. ' + p.quem + ' foi avisado.') + '</p>'
-        : '<p class="me-nota">Aceito, o pedido vai ao gestor da unidade, que autoriza ou recusa.</p><div class="me-acoes"><button type="button" class="me-bt" data-recusar="' + p.id + '">Recusar</button><button type="button" class="me-bt principal chama" data-aceitar="' + p.id + '">' + ic('ok') + 'Aceitar</button></div>') + '</article>';
+        : p.estado === 'confirmando'
+          ? '<div class="me-confirma" role="group" aria-label="Confirmar o aceite"><b>Confirmar o aceite?</b><p>Você deixa ' + dia(s.d) + ', ' + s.serv + ' ' + horC(s) + ' e assume ' + dia(p.dele.d) + ', ' + p.dele.serv + ' ' + horC(p.dele) + '. Confirmado, o pedido vai ao gestor da unidade, e só ele desfaz.</p><div class="me-acoes"><button type="button" class="me-bt" data-voltar-aceite="' + p.id + '">Voltar</button><button type="button" class="me-bt principal" data-confirmar-aceite="' + p.id + '">' + ic('ok') + 'Confirmar o aceite</button></div></div>'
+          : '<p class="me-nota">Aceito, o pedido vai ao gestor da unidade, que autoriza ou recusa.</p><div class="me-acoes"><button type="button" class="me-bt" data-recusar="' + p.id + '">Recusar</button><button type="button" class="me-bt principal chama" data-aceitar="' + p.id + '">' + ic('ok') + 'Aceitar</button></div>') + '</article>';
   }
   function cardMural(m) {
     var meus = m.meus.map(porId).filter(function (s) { return s && !emPermuta(s); });
@@ -154,7 +156,8 @@
       var sit = p.retirada ? '<span class="me-sit fim">Retirada</span>' : p.fechada ? '' : '<span class="me-sit aberta">Oferta aberta</span>';
       var resp = p.retirada ? '' : p.fechada ? '<p class="me-feito">' + ic('ok', 18) + 'Você escolheu ' + p.fechada.quem + '. O pedido foi ao gestor da unidade.</p><p class="me-nota">Os outros militares recebem: "A oferta foi fechada com outro militar."</p>'
         : n ? '<div class="me-respostas"><span class="me-nota">' + (n === 1 ? '1 militar respondeu. Você escolhe.' : n + ' militares responderam. Você escolhe um.') + '</span>' + p.respostas.map(function (r, i) {
-          return '<div class="me-resp" style="--cor:' + COR[r.serv] + ';--i:' + i + '"><div><b>' + r.quem + '</b> · ' + dia(r.d) + ', ' + r.serv + ' ' + horC(r) + '<br><span>' + r.vaga + '</span></div><button type="button" class="me-bt pequeno principal" data-escolher="' + p.id + ':' + i + '">Escolher</button></div>'; }).join('') + '</div>'
+          return '<div class="me-resp' + (p.confirmando === i ? ' marcada' : '') + '" style="--cor:' + COR[r.serv] + ';--i:' + i + '"><div><b>' + r.quem + '</b> · ' + dia(r.d) + ', ' + r.serv + ' ' + horC(r) + '<br><span>' + r.vaga + '</span></div>' + (p.confirmando === undefined ? '<button type="button" class="me-bt pequeno principal" data-escolher="' + p.id + ':' + i + '">Escolher</button>' : '') + '</div>'; }).join('') +
+          (p.confirmando !== undefined ? '<div class="me-confirma" role="group" aria-label="Confirmar a escolha"><b>Fechar a oferta com ' + p.respostas[p.confirmando].quem + '?</b><p>Você deixa ' + dia(s.d) + ', ' + s.serv + ' ' + horC(s) + ' e assume ' + dia(p.respostas[p.confirmando].d) + ', ' + p.respostas[p.confirmando].serv + ' ' + horC(p.respostas[p.confirmando]) + '. O seu aceite já está dado: o pedido vai direto ao gestor, e os outros militares recebem "A oferta foi fechada com outro militar.".</p><div class="me-acoes"><button type="button" class="me-bt" data-voltar-escolha="' + p.id + '">Voltar</button><button type="button" class="me-bt principal" data-confirmar-escolha="' + p.id + ':' + p.confirmando + '">' + ic('ok') + 'Confirmar</button></div></div>' : '') + '</div>'
         : '<p class="me-nota">Ainda ninguém respondeu. A oferta chegou a ' + (E.dados.opcoes[s.serv] || []).length + ' militares que podem trocar; ela some quando o dia chega, se você a retirar ou quando fechar o par.</p>';
       return '<article class="me-card" aria-label="Sua oferta">' + (p.fechada ? '<span class="me-carimbo">Fechada</span>' : '') + '<div class="cab"><b>Sua oferta no mural</b>' + sit + '</div>' +
         '<div class="me-troca">' + pontaMeu('Você deixa', p.meu) + '<span class="seta">' + ic('troca', 20) + '</span>' + (p.fechada ? ponta('Você assume', p.fechada) : '<div class="me-ponta" style="--cor:var(--linha)"><small>Você assume</small><b>' + (n ? 'uma das respostas' : 'quem responder') + '</b></div>') + '</div>' +
@@ -173,7 +176,7 @@
     var d = E.dados, esp = d.esperando, mu = d.mural, mi = d.minhas;
     if (!esp.length && !mu.length && !mi.length) return '<div class="me-vazio"><b>Nenhuma permuta</b><span>Quando você pedir uma permuta, publicar uma oferta ou alguém pedir a você, aparece aqui. Para começar, abra um serviço na aba Serviços e toque em "Permuta".</span></div>';
     var sec = function (titulo, n, pende, corpo, nada) { return '<section class="me-sec"><h3>' + titulo + '<span class="n' + (pende && n ? ' pende' : '') + '">' + n + '</span></h3>' + (corpo || '<p class="nada">' + nada + '</p>') + '</section>'; };
-    return sec('Esperando você', esp.filter(function (p) { return p.estado === 'espera'; }).length, true, esp.map(cardEspera).join(''), 'Nenhum pedido espera o seu aceite.') +
+    return sec('Esperando você', esp.filter(function (p) { return (p.estado === 'espera' || p.estado === 'confirmando'); }).length, true, esp.map(cardEspera).join(''), 'Nenhum pedido espera o seu aceite.') +
       sec('Mural', mu.filter(function (m) { return !m.respondi; }).length, true, mu.map(cardMural).join(''), 'Ninguém publicou oferta que você possa atender.') +
       sec('Suas permutas e ofertas', mi.length, false, mi.map(cardMinha).join(''), 'Você ainda não pediu nem publicou nada neste mês.');
   }
@@ -243,7 +246,7 @@
     var lado = '<nav class="me-lado" aria-label="Menu"><div class="me-casa"><img src="../img/brasao-2gb.png" alt=""><div><b>1ª SB</b><small>Sistema de Gestão - 2º GB</small></div></div><a href="#tela" class="on" aria-current="page">Minha escala</a><a href="#tela">Escalas</a></nav>';
     var topo = fr === 'cel' ? '<div class="me-topo"><span class="me-menu" aria-hidden="true">≡</span><span class="n on">1ª SB</span><span class="quem"><i>A</i></span></div>'
       : '<div class="me-topo"><span class="n">CBMPE</span>›<span class="n">DGO</span>›<span class="n">DInter/1</span>›<span class="n">2º GB</span>›<span class="n on">1ª SB</span><span class="quem"><i>A</i>Cb ALMEIDA</span></div>';
-    var nEsp = E.dados.esperando.filter(function (p) { return p.estado === 'espera'; }).length, nMu = E.dados.mural.filter(function (m) { return !m.respondi; }).length;
+    var nEsp = E.dados.esperando.filter(function (p) { return (p.estado === 'espera' || p.estado === 'confirmando'); }).length, nMu = E.dados.mural.filter(function (m) { return !m.respondi; }).length;
     var partes = []; if (nEsp) partes.push('<b>' + nEsp + (nEsp === 1 ? ' permuta espera' : ' permutas esperam') + ' o seu aceite</b>'); if (nMu) partes.push('<b>' + nMu + (nMu === 1 ? ' oferta' : ' ofertas') + ' no mural</b>');
     var faixa = partes.length && E.aba === 'servicos' ? '<div class="me-faixa" role="status">' + ic('sino', 18) + '<span>' + partes.join(' · ') + '</span><button type="button" data-aba="permutas">Ver</button></div>' : '';
     var pend = pendentes();
@@ -331,18 +334,22 @@
     if ((b = e.target.closest('[data-mes]'))) { return; } // o mês é fixo no exemplo
     if ((b = e.target.closest('[data-permuta]'))) { E.janela = { sid: b.dataset.permuta, passo: 'caminho', motivo: '' }; montar(); return; }
     if ((b = e.target.closest('[data-responder]'))) { var m = E.dados.mural.filter(function (x) { return x.id === b.dataset.responder; })[0]; E.janela = { modo: 'oferecer', mid: m.id, sid: m.meus[0] }; montar(); return; }
-    if ((b = e.target.closest('[data-aceitar]'))) {
+    if ((b = e.target.closest('[data-aceitar]'))) { E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.aceitar) p.estado = 'confirmando'; }); montar(); return; }
+    if ((b = e.target.closest('[data-voltar-aceite]'))) { E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.voltarAceite) p.estado = 'espera'; }); montar(); return; }
+    if ((b = e.target.closest('[data-confirmar-aceite]'))) {
       var rot = b.closest('.me-card').getAttribute('aria-label');
-      E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.aceitar) p.estado = 'aceita'; }); marcarPulo(); montar();
+      E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.confirmarAceite) p.estado = 'aceita'; }); marcarPulo(); montar();
       var cardA = cardDe(q, rot); cruzar(q, cardA); setTimeout(function () { confete(q, cardA && cardA.querySelector('.me-carimbo'), coresDe(cardA)); }, 180); return;
     }
     if ((b = e.target.closest('[data-recusar]'))) { var rotR = b.closest('.me-card').getAttribute('aria-label'); E.dados.esperando.forEach(function (p) { if (p.id === b.dataset.recusar) p.estado = 'recusada'; }); marcarPulo(); montar(); var cardR = cardDe(q, rotR); if (cardR) cardR.classList.add('recusou'); return; }
-    if ((b = e.target.closest('[data-escolher]'))) {
-      var par = b.dataset.escolher.split(':'), row = b.closest('.me-resp'), de = rel(row, q); de.html = row.firstElementChild.outerHTML;
+    if ((b = e.target.closest('[data-escolher]'))) { var pe = b.dataset.escolher.split(':'); E.dados.minhas.forEach(function (p) { if (p.id === pe[0]) p.confirmando = +pe[1]; }); montar(); return; }
+    if ((b = e.target.closest('[data-voltar-escolha]'))) { E.dados.minhas.forEach(function (p) { if (p.id === b.dataset.voltarEscolha) p.confirmando = undefined; }); montar(); return; }
+    if ((b = e.target.closest('[data-confirmar-escolha]'))) {
+      var par = b.dataset.confirmarEscolha.split(':'), row = b.closest('.me-card').querySelector('.me-resp.marcada'), de = rel(row, q); de.html = row.firstElementChild.outerHTML;
       // as outras respostas saem; a escolhida voa até "Você assume"
       [].forEach.call(row.parentElement.querySelectorAll('.me-resp'), function (x) { if (x !== row) x.classList.add('sai'); });
       setTimeout(function () {
-        E.dados.minhas.forEach(function (p) { if (p.id === par[0]) p.fechada = p.respostas[+par[1]]; }); montar();
+        E.dados.minhas.forEach(function (p) { if (p.id === par[0]) { p.fechada = p.respostas[+par[1]]; p.confirmando = undefined; } }); montar();
         var cardO = cardDe(q, 'Sua oferta'), alvo = cardO && cardO.querySelectorAll('.me-ponta')[1]; if (!alvo) return;
         alvo.classList.add('chegando');
         voar(q, de, alvo, function () { alvo.classList.remove('chegando'); cruzar(q, cardO); confete(q, cardO.querySelector('.me-carimbo'), coresDe(cardO)); });

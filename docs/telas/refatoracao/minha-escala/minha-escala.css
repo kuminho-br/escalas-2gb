@@ -335,3 +335,10 @@
 @media (prefers-reduced-motion:reduce){.me-part,.me-voo{display:none!important}}
 /* a cascata só na entrada, na troca de aba e de cenário; nos outros toques o painel fica quieto */
 .me-painel.quieto,.me-painel.quieto > *,.me-painel.quieto .me-lista .me-item{animation:none}
+
+/* a confirmação antes do aceite (pedido de 08/12): no próprio cartão, com as duas pontas em palavras */
+.me-confirma{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--pendencia);border-radius:var(--raio);background:var(--pendencia-fundo);color:var(--tinta);animation:me-chega .3s cubic-bezier(.2,.8,.2,1)}
+.me-confirma b{font:600 var(--t17)/22px var(--cond)}
+.me-confirma p{font-size:var(--t15);line-height:22px}
+.me-confirma .me-acoes{padding-top:2px}
+.me-resp.marcada{border-color:var(--tinta);box-shadow:0 0 0 1px var(--tinta);background:var(--passa)}
