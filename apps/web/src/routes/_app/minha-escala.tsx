@@ -7,11 +7,11 @@ import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { consultaMinhasPermutas } from '@/api/permutas';
 import { consultaMinhaEscala } from '@/api/visualizacao';
 import { Abas, type Aba, Faixa, MesDaTela } from '@/componentes/minha-escala/Alto';
+import { JanelaPermuta } from '@/componentes/minha-escala/JanelaPermuta';
+import { Permutas } from '@/componentes/minha-escala/Permutas';
 import { Servicos } from '@/componentes/minha-escala/Servicos';
 import { permutasPorAlocacao } from '@/componentes/minha-escala/texto';
 import { Moldura } from '@/componentes/Moldura';
-import { MinhasPermutas } from '@/componentes/permutas/MinhasPermutas';
-import { PedirPermuta } from '@/componentes/permutas/PedirPermuta';
 import { Espera } from '@/componentes/resposta/Espera';
 import { hoje, mesAtual } from '@/lib/meses';
 import { rotuloDaUnidade } from '@/lib/rotulo-da-unidade';
@@ -72,14 +72,14 @@ function MinhaEscala() {
               ) : (
                 <>
                   {permutas.isPending && <Espera />}
-                  {permutasDoMes.length > 0 && <MinhasPermutas permutas={permutasDoMes} />}
+                  {permutas.data && <Permutas mes={mes} permutas={permutas.data} />}
                 </>
               )}
               {permutas.error && <p className="me-nota">Não deu para carregar as suas permutas agora.</p>}
             </div>
           </>
         )}
-        {pedindo && <PedirPermuta servico={pedindo} aoFechar={() => setPedindo(null)} />}
+        {pedindo && <JanelaPermuta servico={pedindo} aoFechar={() => setPedindo(null)} />}
       </Moldura>
     </div>
   );

@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, OpcoesDoPedido, PedidoDePermuta, Permuta } from 'contratos';
+import type { AlteracaoDaPermuta, ConferenciaDaPermuta, ConferenciaDoDesfazer, ListaDeTroca, MinhaPermuta, NovaPermuta, OpcoesDaPermuta, PedidoDePermuta, Permuta } from 'contratos';
 import { baixarPorGet, pedir } from './cliente';
 
 /** As permutas da unidade no mês. As gravações de permuta invalidam `['permutas']`. */
@@ -34,15 +34,9 @@ export const desfazerPermuta = (queryClient: QueryClient, id: string) => gravand
 /** As permutas do militar da conta, nas duas pontas (6.86); com `mes`, só as daquele mês. */
 export const consultaMinhasPermutas = (mes: string | null) => queryOptions({ queryKey: ['permutas', 'minhas', mes ?? 'todas'], queryFn: () => pedir<MinhaPermuta[]>('GET', mes ? `/api/minhas-permutas?mes=${mes}` : '/api/minhas-permutas'), retry: false });
 
-/** Os militares que podem trocar com um serviço do militar; com `militarId`, os serviços dele, já conferidos. Sempre busca de novo (a escala muda). */
-export const consultaOpcoesDoPedido = (alocacaoId: string, colegaId: string | null) =>
-  queryOptions({
-    queryKey: ['permutas', 'opcoes', alocacaoId, colegaId],
-    queryFn: () => pedir<OpcoesDoPedido>('GET', `/api/minhas-permutas/opcoes?alocacaoId=${alocacaoId}${colegaId ? `&militarId=${colegaId}` : ''}`),
-    gcTime: 0,
-    staleTime: 0,
-    retry: false,
-  });
+/** Tudo o que pode trocar com um serviço do militar, já conferido, com o militar de cada um (os dois caminhos da janela "Permuta"). Sempre busca de novo (a escala muda). */
+export const consultaListaDeTroca = (alocacaoId: string) =>
+  queryOptions({ queryKey: ['permutas', 'lista', alocacaoId], queryFn: () => pedir<ListaDeTroca>('GET', `/api/permutas/opcoes/${alocacaoId}/lista`), gcTime: 0, staleTime: 0, retry: false });
 
 export const pedirPermuta = (queryClient: QueryClient, d: PedidoDePermuta) => gravando(queryClient, pedir<MinhaPermuta>('POST', '/api/minhas-permutas', d));
 export const cancelarPedido = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<MinhaPermuta>('POST', `/api/minhas-permutas/${id}/cancelar`, {}));

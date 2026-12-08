@@ -482,10 +482,10 @@ type LinhaDaPermuta = {
 async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]> {
   if (!linhas.length) return [];
   const { rows } = await c.query<{
-    permuta_id: string; alocacao_id: string | null; data: string; letra: string; inicio: string; fim: string; servico: string; militar_original_id: string; nome_original: string; militar_novo_id: string; nome_novo: string;
+    permuta_id: string; alocacao_id: string | null; data: string; letra: string; inicio: string; fim: string; servico: string; cor: string; militar_original_id: string; nome_original: string; militar_novo_id: string; nome_novo: string;
     g_original: string | null; f_original: string | null; g_depois: string | null; f_depois: string | null;
   }>(
-    `select i.permuta_id, i.alocacao_id, to_char(i.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico,
+    `select i.permuta_id, i.alocacao_id, to_char(i.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor,
             i.militar_original_id, po.sigla || ' ' || mo.nome_guerra as nome_original, i.militar_novo_id, pn.sigla || ' ' || mn.nome_guerra as nome_novo,
             go_.nome as g_original, fo.nome as f_original, gd.nome as g_depois, fd.nome as f_depois
        from permuta_item i join turno t on t.id = i.turno_id join servico s on s.id = i.servico_id
@@ -502,7 +502,7 @@ async function montar(c: Consulta, linhas: LinhaDaPermuta[]): Promise<Permuta[]>
       const g = autorizada ? r.g_depois : r.g_original;
       const f = autorizada ? r.f_depois : r.f_original;
       return {
-        alocacaoId: r.alocacao_id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico,
+        alocacaoId: r.alocacao_id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, cor: r.cor,
         deixa: { militarId: r.militar_original_id, nome: r.nome_original }, assume: { militarId: r.militar_novo_id, nome: r.nome_novo }, vaga: g && f ? `${f} da ${g}` : null,
       };
     }) as [ItemDaPermuta, ItemDaPermuta];
@@ -573,7 +573,7 @@ export async function recusarPeloColega(tx: Consulta, permutaId: string, usuario
 }
 
 type AlocacaoDoMes = {
-  id: string; militar_id: string; nome: string; servico_id: string; funcao_id: string | null; data: string; letra: string; inicio: string; fim: string; servico: string; vaga: string | null;
+  id: string; militar_id: string; nome: string; servico_id: string; funcao_id: string | null; data: string; letra: string; inicio: string; fim: string; servico: string; cor: string; vaga: string | null;
   numa_permuta: boolean; acumulo: boolean; aberta: boolean; distribuicao: string;
 };
 
@@ -582,7 +582,7 @@ async function alocacoesDoMes(c: Consulta, unidadeId: string, mes: string): Prom
   return (
     await c.query<AlocacaoDoMes>(
       `select a.id, a.militar_id, e.distribuicao, p.sigla || ' ' || m.nome_guerra as nome, a.servico_id, a.funcao_id, to_char(a.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
-              s.nome as servico, case when f.nome is not null and g.nome is not null then f.nome || ' da ' || g.nome end as vaga,
+              s.nome as servico, s.cor, case when f.nome is not null and g.nome is not null then f.nome || ' da ' || g.nome end as vaga,
               exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) as numa_permuta, exists (select 1 from alocacao_acumulo y where y.alocacao_id = a.id) as acumulo,
               exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date) as aberta
          from alocacao a join escala e on e.id = a.escala_id join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id
@@ -621,7 +621,7 @@ export async function servicosQuePodemTrocar(tx: Consulta, minhaId: string, hoje
   for (const r of podem) {
     // só lê: duas pessoas vendo opções do mesmo serviço não esperam uma à outra (6.109)
     const conferencia = await conferir(tx, minhaId, r.id, false, leitura);
-    if (conferencia.pode) servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, vaga: r.vaga, avisos: conferencia.avisos, militar: { id: r.militar_id, nome: r.nome } });
+    if (conferencia.pode) servicos.push({ alocacaoId: r.id, data: r.data, letra: r.letra, inicio: r.inicio, fim: r.fim, servico: r.servico, cor: r.cor, vaga: r.vaga, avisos: conferencia.avisos, militar: { id: r.militar_id, nome: r.nome } });
   }
   if (servicos.length) return { servicos, porQueNenhum: null };
   const porQueNenhum = [

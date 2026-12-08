@@ -2,6 +2,7 @@ import { mesPorExtenso, somarMeses } from 'contratos';
 import { Bell, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type KeyboardEvent, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { textoDoAceite } from './texto';
 
 export type Aba = 'servicos' | 'permutas';
 
@@ -27,7 +28,7 @@ export function Faixa({ esperando, aoVer }: { esperando: number; aoVer: () => vo
     <div className="me-faixa" role="status">
       <Bell aria-hidden />
       <span>
-        <b>{esperando === 1 ? '1 permuta espera o seu aceite' : `${esperando} permutas esperam o seu aceite`}</b>
+        <b>{textoDoAceite(esperando)}</b>
       </span>
       <button type="button" onClick={aoVer}>
         Ver

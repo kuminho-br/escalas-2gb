@@ -29,3 +29,6 @@ export function permutasPorAlocacao(permutas: MinhaPermuta[]): Map<string, Permu
 }
 
 export const rotuloDaPermuta = (p: PermutaDoServico): string => (p.situacao === 'autorizada' ? `Permuta autorizada, nº ${p.numero}` : `Em permuta, nº ${p.numero}`);
+
+/** "1 permuta espera o seu aceite": a faixa da Minha escala e o aviso da tela inicial. */
+export const textoDoAceite = (n: number): string => (n === 1 ? '1 permuta espera o seu aceite' : `${n} permutas esperam o seu aceite`);

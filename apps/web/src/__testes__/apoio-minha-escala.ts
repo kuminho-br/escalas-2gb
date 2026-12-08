@@ -1,5 +1,5 @@
 // Dados fictícios da Minha escala (6.140.1), pelo mockup: um militar comum da 1ª SB, hoje terça 8/12/2026.
-import type { ItemDaPermuta, MeuServico, MinhaEscala, MinhaPermuta } from 'contratos';
+import type { ItemDaPermuta, ListaDeTroca, MeuServico, MinhaEscala, MinhaPermuta, ServicoQuePodeTrocar } from 'contratos';
 import { EU_EXEMPLO, simularApi } from './apoio';
 
 export const COMUM = { ...EU_EXEMPLO, papeis: [] };
@@ -23,7 +23,7 @@ export const SERVICOS: MeuServico[] = [
 ];
 
 const item = (alocacaoId: string, d: number, deixa: [string, string], assume: [string, string], vaga: string | null = 'Socorrista da ABT'): ItemDaPermuta => ({
-  alocacaoId, data: dia(d), letra: 'A', inicio: '08:00', fim: '20:00', servico: 'Pronto', vaga, deixa: { militarId: deixa[0], nome: deixa[1] }, assume: { militarId: assume[0], nome: assume[1] },
+  alocacaoId, data: dia(d), letra: 'A', inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', vaga, deixa: { militarId: deixa[0], nome: deixa[1] }, assume: { militarId: assume[0], nome: assume[1] },
 });
 
 const EU_MILITAR = 'm-andrade';
@@ -43,6 +43,23 @@ export const permuta = (
 export const ESPERANDO = permuta('p-1', '13/2026', 'aguardando_aceite', ['s5', 15], ['d17', 17], ['m-vieira', '3º SGT VIEIRA'], {
   pediu: { militarId: 'm-vieira', nome: '3º SGT VIEIRA' }, esperaVoce: true, motivo: 'Consulta médica da minha filha.',
 });
+
+/** Um serviço de outro militar que pode trocar com o meu (a lista do caminho 2A, já conferida pela API). */
+export const trocavel = (alocacaoId: string, d: number, militar: [string, string], extra: Partial<ServicoQuePodeTrocar> = {}): ServicoQuePodeTrocar => ({
+  alocacaoId, data: dia(d), letra: 'A', inicio: '08:00', fim: '20:00', servico: 'Pronto', cor: '#2F8F5B', vaga: 'Chefe da ABT', avisos: [], militar: { id: militar[0], nome: militar[1] }, ...extra,
+});
+
+/** A lista do dia 9 (s3), em ordem de dia, como a API manda. */
+export const LISTA: ListaDeTroca = {
+  porQueNenhum: null,
+  servicos: [
+    trocavel('c11', 11, ['m-costa', 'SD COSTA'], { letra: 'B', inicio: '20:00', fim: '08:00', vaga: 'Socorrista da APH' }),
+    trocavel('v17', 17, ['m-vieira', '3º SGT VIEIRA']),
+    trocavel('v20', 20, ['m-vieira', '3º SGT VIEIRA'], { avisos: ['3º SGT VIEIRA entra no turno sem função: sem a CNH exigida.'] }),
+    trocavel('l20', 20, ['m-lima', 'CB LIMA'], { vaga: 'Socorrista da ACO' }),
+  ],
+};
+export const ROTA_DA_LISTA = 'GET /api/permutas/opcoes/s3/lista';
 
 export const ROTA = 'GET /api/eu/escala/2026-12';
 

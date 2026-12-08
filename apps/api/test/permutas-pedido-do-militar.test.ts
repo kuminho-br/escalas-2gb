@@ -109,6 +109,19 @@ describe('as listas só com o que passa na conferência completa', () => {
     ]);
   });
 
+  it('cada serviço diz a cor do cadastro: na lista e nas duas pontas de Minhas permutas', async () => {
+    await limpar();
+    await api.banco.query("update servico set cor = '#6E56A8' where id = $1", [servico.JES!.id]);
+    const minha = await alocar('PEIXOTO', 'JES', 'a', dia(10));
+    // o RAMALHO é voluntário de PJES, como o JES exige
+    const dele = await alocar('RAMALHO', 'JES', 'a', dia(20));
+    expect((await lista(peixoto, minha)).servicos.map((s) => s.cor)).toEqual(['#6E56A8']);
+    expect((await pedir(peixoto, minha, dele)).status).toBe(201);
+    const minhas = (await (await peixoto.pedir('GET', '/api/minhas-permutas')).json()) as MinhaPermuta[];
+    expect(minhas[0]!.itens.map((i) => i.cor)).toEqual(['#6E56A8', '#6E56A8']);
+    await api.banco.query("update servico set cor = '#2F8F5B' where id = $1", [servico.JES!.id]);
+  });
+
   it('sem nenhum serviço que sirva, diz o que entra (conforme os parâmetros da unidade)', async () => {
     await limpar();
     const minha = await alocar('PEIXOTO', 'Bioma', 'a', dia(26));

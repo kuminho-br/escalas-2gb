@@ -47,6 +47,8 @@ export type ItemDaPermuta = {
   inicio: string;
   fim: string;
   servico: string;
+  /** A cor do serviço no cadastro. */
+  cor: string;
   deixa: { militarId: string; nome: string };
   assume: { militarId: string; nome: string };
   vaga: string | null;
@@ -95,7 +97,7 @@ export type MinhaPermuta = Permuta & {
 };
 
 /** Um serviço do colega que pode trocar com o do militar; `avisos` são os da conferência (valem, mas o militar precisa saber). */
-export type ServicoDoMilitar = { alocacaoId: string; data: string; letra: string; inicio: string; fim: string; servico: string; vaga: string | null; avisos: string[] };
+export type ServicoDoMilitar = { alocacaoId: string; data: string; letra: string; inicio: string; fim: string; servico: string; /** a cor do serviço no cadastro */ cor: string; vaga: string | null; avisos: string[] };
 
 /** Os militares com algum serviço que pode trocar; `servicos` são os do militar pedido (`militarId`), já conferidos, e é nulo quando nenhum foi pedido. */
 export type OpcoesDoPedido = { militares: { militarId: string; nome: string }[]; servicos: ServicoDoMilitar[] | null };
