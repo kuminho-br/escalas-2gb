@@ -7,7 +7,11 @@ import { cn } from '@/lib/utils';
 
 export type Acesso = 'trabalho' | 'consulta';
 
-const DEGRAU = 'flex h-8 items-center gap-1 rounded-controle border border-linha pr-1.5 pl-2.5 font-cond text-corpo font-medium whitespace-nowrap text-apagado hover:bg-fundo hover:text-tinta';
+// 6.120: sem largura (o tablet), quem encolhe são os degraus, com reticências no texto (o `min-w-0` aqui e o `truncate` no nome); nunca `overflow-hidden` no degrau, que a lista abre por cima dele
+// Entre 768 e 1023 px os de cima perdem a seta e parte do respiro, e encolhem; o atual não encolhe (até um fio de pixel já poria reticências nele): só corta se passar do teto
+const ATUAL = 'md:max-w-28 md:shrink-0 lg:max-w-60';
+const APERTADO = 'md:max-lg:px-1';
+const DEGRAU = 'flex h-8 min-w-0 items-center gap-1 rounded-controle border border-linha pr-1.5 pl-2.5 font-cond text-corpo font-medium whitespace-nowrap text-apagado hover:bg-fundo hover:text-tinta';
 
 /**
  * A unidade de trabalho em degraus (6.61): um botão por nível do caminho, separados por "›". Cada degrau abre só as unidades de dentro do degrau de cima; escolhida uma, o
@@ -173,24 +177,25 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
       </button>
       <ol
         className={cn(
-          'flex items-center gap-1 font-cond text-corpo',
+          'flex min-w-0 items-center gap-1 font-cond text-corpo md:max-lg:gap-0.5',
           painel
             ? 'max-md:absolute max-md:inset-x-0 max-md:top-full max-md:z-30 max-md:flex-col max-md:items-stretch max-md:gap-1.5 max-md:max-h-[70dvh] max-md:overflow-y-auto max-md:border-b max-md:border-linha max-md:bg-superficie max-md:p-3 max-md:shadow-lg'
             : 'max-md:hidden',
         )}
       >
         {acima.map((sigla, k) => (
-          <li key={`acima-${k}`} className="flex items-center gap-1">
-            {k > 0 && <span aria-hidden className="px-px text-encaixe max-md:hidden">›</span>}
-            <span className="px-1 text-apagado max-md:text-apoio">{sigla}</span>
+          <li key={`acima-${k}`} className="flex min-w-0 items-center gap-1">
+            {k > 0 && <span aria-hidden className="shrink-0 px-px text-encaixe max-md:hidden">›</span>}
+            <span className="truncate px-1 text-apagado max-md:text-apoio">{sigla}</span>
           </li>
         ))}
         {caminho.map((n, i) => {
           const opcoes = opcoesDe(i);
           const folha = i === caminho.length - 1;
           return (
-            <li key={n.id} className={cn('relative flex items-center gap-1 max-md:flex-wrap', i + acima.length > 0 && '')}>
-              {i + acima.length > 0 && <span aria-hidden className="px-px text-encaixe max-md:hidden">›</span>}
+            // o degrau atual não encolhe (6.120)
+            <li key={n.id} className={cn('relative flex min-w-0 items-center gap-1 max-md:flex-wrap', folha && ATUAL)}>
+              {i + acima.length > 0 && <span aria-hidden className="shrink-0 px-px text-encaixe max-md:hidden">›</span>}
               {opcoes.length > 1 ? (
                 <button
                   type="button"
@@ -199,10 +204,10 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
                   aria-haspopup="listbox"
                   aria-current={folha ? 'location' : undefined}
                   onClick={() => (aberto === i ? fechar() : setAberto(i))}
-                  className={cn(DEGRAU, folha && 'border-encaixe font-semibold text-tinta', aberto === i && 'bg-fundo text-tinta')}
+                  className={cn(DEGRAU, folha ? 'border-encaixe font-semibold text-tinta' : APERTADO, aberto === i && 'bg-fundo text-tinta')}
                 >
-                  <span>{n.sigla}</span>
-                  <ChevronDown aria-hidden className="size-3.5" />
+                  <span className="truncate">{n.sigla}</span>
+                  <ChevronDown aria-hidden className={cn('size-3.5 shrink-0', !folha && 'md:max-lg:hidden')} />
                 </button>
               ) : acessoDe(n.id) && (n.id !== unidade.id || n.filhos.length > 0) ? (
                 // 6.73: o nível de uma opção só (CBMPE, DGO) é um botão quando a pessoa tem acesso a ele: faz dele a unidade de trabalho e abre o nível de baixo
@@ -211,35 +216,37 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
                   data-degrau={i}
                   aria-current={folha ? 'location' : undefined}
                   onClick={() => escolherOpcao(i, n)}
-                  className={cn(DEGRAU, 'pr-2.5', folha && 'border-encaixe font-semibold text-tinta')}
+                  className={cn(DEGRAU, 'pr-2.5', folha ? 'border-encaixe font-semibold text-tinta' : APERTADO)}
                 >
-                  {n.sigla}
+                  <span className="truncate">{n.sigla}</span>
                 </button>
               ) : (
-                <span aria-current={folha ? 'location' : undefined} className={cn('px-1 text-apagado max-md:text-apoio', folha && 'font-semibold text-tinta')}>{n.sigla}</span>
+                <span aria-current={folha ? 'location' : undefined} className={cn('truncate px-1 text-apagado max-md:text-apoio', folha && 'font-semibold text-tinta')}>{n.sigla}</span>
               )}
               {aberto === i && lista(i)}
             </li>
           );
         })}
         {proximo && (
-          <li className="relative flex items-center gap-1 max-md:flex-wrap">
-            <span aria-hidden className="px-px text-encaixe max-md:hidden">›</span>
+          // o convite ao próximo nível é o primeiro a encolher; entre 768 e 1023 px, quando não é obrigatório, fica só a seta (cortado, sobrava meia letra)
+          <li className="relative flex min-w-0 items-center gap-1 max-md:flex-wrap md:shrink-[4]">
+            <span aria-hidden className="shrink-0 px-px text-encaixe max-md:hidden">›</span>
             <button
               type="button"
               data-degrau={caminho.length}
               aria-expanded={aberto === caminho.length}
               aria-haspopup="listbox"
               onClick={() => (aberto === caminho.length ? fechar() : setAberto(caminho.length))}
+              title={proximo.obrigatorio ? undefined : proximo.rotulo}
               className={cn(DEGRAU, 'border-dashed', proximo.obrigatorio && 'border-vinho text-vinho hover:text-vinho')}
             >
-              <span>{proximo.obrigatorio ? `Escolha: ${proximo.rotulo.toLocaleLowerCase('pt-BR')}` : proximo.rotulo}</span>
-              <ChevronDown aria-hidden className="size-3.5" />
+              <span className={cn('truncate', !proximo.obrigatorio && 'md:max-lg:sr-only')}>{proximo.obrigatorio ? `Escolha: ${proximo.rotulo.toLocaleLowerCase('pt-BR')}` : proximo.rotulo}</span>
+              <ChevronDown aria-hidden className="size-3.5 shrink-0" />
             </button>
             {aberto === caminho.length && lista(caminho.length)}
           </li>
         )}
-        {todasAsUnidades && <li data-todas-as-unidades className="flex items-center max-md:mt-1">{todasAsUnidades}</li>}
+        {todasAsUnidades && <li data-todas-as-unidades className="flex shrink-0 items-center max-md:mt-1">{todasAsUnidades}</li>}
       </ol>
       <p role="status" className="sr-only">{aviso}</p>
     </nav>
