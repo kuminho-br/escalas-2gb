@@ -10,7 +10,7 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 
 **Tela inicial e módulos (6.3):**
 - a ficha aberta pelo Pecúlio aparece dentro da tela Militares, e clicar na lista perde o `?de`;
-- com a senha provisória pendente, `GET /api/eu/ficha` responde e `PATCH /api/eu/telefone` dá 401 (o certo seria 403 com orientação);
+- com a senha provisória pendente, `GET /api/eu/ficha` responde (a rota `PATCH /api/eu/telefone` saiu na 6.131: o telefone só muda pelo pedido);
 - o auxiliar não consegue desativar de novo um colega já desativado (dá 403);
 - `?aviso=outro-papel` reaparece ao recarregar.
 
