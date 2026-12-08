@@ -165,6 +165,13 @@ describe('o resumo do dia na Grade (6.110)', () => {
     expect(router.state.location.search).toMatchObject({ data: dia(3) });
   });
 
+  it('o endereço com o dia, sem militar, abre a Grade com o dia marcado (o "Ver na Grade" do Painel do mês, 6.139)', async () => {
+    api();
+    abrir('/grade?mes=2026-12&dia=2026-12-03');
+    await resumo();
+    expect(marcados()).toEqual(new Set([dia(3)]));
+  });
+
   it('no celular, abre como folha de baixo, com "Fechar"', async () => {
     window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
     const { r } = await abrirNoDia();
