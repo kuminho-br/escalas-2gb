@@ -63,6 +63,7 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.140.2 | O mural de ofertas de permuta (item 157, parte 2): publicar a oferta com motivo, responder sem motivo, quem publicou escolhe e vai direto ao gestor; a oferta some quando o dia chega, é retirada ou fecha | plano `2026-12-08-fase6-140-2-mural-de-permutas.md`, **com migração** (duas tabelas novas; a DOMÍNIO confere a estrutura); depois da 6.140.1 |
 | 6.140.3 | A Minha escala ao toque (item 157, parte 3, game feel aprovado em 8/12) | plano `2026-12-08-fase6-140-3-minha-escala-ao-toque.md`, sem migração; depois da 6.140.2 |
 | 6.141 | A escala dos oficiais no ciclo das escalas (defeito trazido pela DEPURAÇÃO; opção A do usuário, 7/12): "Lançar prévia", "Publicar" e "Republicar" na tela dos oficiais; retificação e trava do passado na rodada dos oficiais. Hoje os serviços dos oficiais não aparecem na tela inicial nem na Minha escala, porque a escala nunca sai do rascunho | plano `2026-12-08-fase6-141-oficiais-no-ciclo.md`, sem migração; depois da 6.140.3 |
+| 6.142 | A escala dos oficiais pela publicação (pedido do usuário de 8/12, compatibilizar com o processo geral): a publicação congela as cotas e calcula o saldo, as retificações recalculam o saldo, a remessa fecha o saldo; saem "Fechar" e "Encerrar" | plano `2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md`, sem migração; depois da 6.141 |
 | 6.132 | O esquema do banco explicado (pedido 2 da DOCUMENTAÇÃO, aceito pelo usuário em 6/12): as 52 tabelas sem seção ganham o sentido em `docs/superpowers/specs/2026-11-16-esquema-banco.md`; o diagrama fica em `docs/der/`, gerado | plano `2026-12-06-fase6-132-esquema-do-banco.md`, só documentação; fim da fila |
 
 **A fila** (07/12/2026; cada entrega só começa quando o usuário mandar):
@@ -74,7 +75,7 @@ A fila, com a DESENVOLVIMENTO na 6.139. **Pipeline religada pelo usuário em 8/1
 1. **6.139** O Painel do mês e "Efetivo do dia" (urgente, pedido do usuário em 7/12). Com a DESENVOLVIMENTO desde 7/12.
 2. **6.117**, **6.120** e **6.119**.
 3. **6.140.1**, **6.140.2** e **6.140.3** A Minha escala refeita, o mural e o game feel (item 157), nessa ordem e depois da 6.119.
-4. **6.141** A escala dos oficiais no ciclo das escalas (pedido do usuário: logo depois das 6.140).
+4. **6.141** e **6.142** A escala dos oficiais no ciclo das escalas e pela publicação (pedidos do usuário de 7 e 8/12: logo depois das 6.140).
 5. **6.132** O esquema do banco explicado (documentação; fim da fila, decisão do usuário).
 
 Pipeline ligada pelo usuário na madrugada de 7/12: os itens decididos da VALIDAÇÃO (138, 139, 153, 154, 23, 144, 35, 150, 155, 151 e 31) viraram as entregas 6.133 a 6.137 e entraram depois da 6.124, pelo peso no piloto de dezembro. O item 30 (barra de saldo do Adm) e os itens 147, 148 e 152 ainda não foram decididos.

@@ -74,6 +74,8 @@ As listas mostram só o que passa na conferência completa, e o aceite do outro 
 
 **A tela inicial:** o aviso "1 permuta espera o seu aceite", com a lâmpada, entra entre os avisos e leva à aba Permutas.
 
+**Os serviços da escala dos oficiais** (a escala com a distribuição "rodada de cotas", JES e Saldo) não entram em permuta, por decisão do usuário de 08/12: a permuta mudaria o saldo de cada oficial. Eles não têm o botão "Permuta" e não aparecem em nenhuma lista de troca; a API recusa o pedido com "Os serviços da escala dos oficiais não entram em permuta.".
+
 **Fora desta entrega:** a permuta entre meses ou entre unidades diferentes, como hoje.
 
 **Mockup quase gabarito:** fidelidade máxima, com cada desvio listado ao fim e a razão dele. Ative a skill de design front-end.
@@ -89,7 +91,7 @@ As listas mostram só o que passa na conferência completa, e o aceite do outro 
 1. **Um militar com serviços do mesmo serviço e da mesma duração, mas todos em choque com o militar que pede:** ele não aparece no seletor. O teste fica na Task 1.
 2. **Pedido do militar numa unidade com `PERMUTA_PRECISA_ACEITE` desligado:** começa em `aguardando_aceite` mesmo assim. O registro pela Grade, na mesma unidade, vai direto a `aguardando_aprovacao`. O teste fica na Task 1.
 3. **Aceitar sem confirmar:** fechar o cartão de confirmação não muda nada, e a situação continua "Esperando você". O teste fica na Task 3.
-4. **O serviço de ontem e o serviço sem escala:** nenhum dos dois tem o botão "Permuta". O teste fica na Task 2.
+4. **O serviço de ontem, o serviço sem escala e o serviço da escala dos oficiais:** nenhum tem o botão "Permuta", e o dos oficiais não aparece nas listas de troca. O teste fica na Task 2.
 5. **Uma unidade com 60 militares e 31 dias:** a lista do caminho 2A responde em menos de 2 s. Meça e anote no resumo. Se não couber, conferir um militar por vez é aceitável, desde que a lista só mostre o que passa. O teste de tempo fica na Task 1.
 
 ---
