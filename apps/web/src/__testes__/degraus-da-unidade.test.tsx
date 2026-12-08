@@ -465,3 +465,36 @@ describe('os degraus no celular (6.61, Task 3)', () => {
     expect(localStorage.getItem('unidade-de-trabalho')).toBe('u-1sb');
   });
 });
+
+// 6.120: a 768 px as migalhas passavam por cima do menu da conta. A medida é por foto; aqui, o que garante quem encolhe.
+describe('no tablet (6.120)', () => {
+  const doTopo = () => document.querySelector('header button[aria-haspopup="menu"]')!;
+
+  it('o menu da conta não encolhe; os degraus cortam o texto com reticências, e o atual não encolhe (só passa do teto)', async () => {
+    guardarUnidade('u-1sb');
+    api(GESTOR);
+    abrir('/militares');
+    const n = await nav();
+    await waitFor(() => expect(degraus(n)).toEqual(['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB']));
+    expect(doTopo()).toHaveClass('shrink-0');
+    for (const li of itensDosDegraus(n)) {
+      expect(li).toHaveClass('min-w-0');
+      expect(li.querySelector('.truncate')).not.toBeNull();
+    }
+    expect(itensDosDegraus(n).at(-1)).toHaveClass('md:shrink-0', 'md:max-w-28');
+    expect(itensDosDegraus(n)[0]).not.toHaveClass('md:shrink-0');
+    // o botão da árvore da unidade continua inteiro
+    expect(n.querySelector('[data-todas-as-unidades]')).toHaveClass('shrink-0');
+  });
+
+  it('o convite ao próximo nível é o primeiro a encolher, e o atual continua por último', async () => {
+    guardarUnidade('u-gb');
+    api(GESTOR);
+    abrir('/militares');
+    const n = await nav();
+    await waitFor(() => expect(degraus(n)).toHaveLength(5));
+    const itens = itensDosDegraus(n);
+    expect(itens.at(-1)).toHaveClass('md:shrink-[4]');
+    expect(itens.at(-2)).toHaveClass('md:shrink-0');
+  });
+});
