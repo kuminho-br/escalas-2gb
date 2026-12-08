@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeuServico } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { linhaDoDia } from '@/lib/proximos-servicos';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.136, Task 1 (item 150, forma B): a placa de "Seus próximos serviços" vira botão e abre o detalhe do serviço num painel sob as placas. Dados fictícios.
@@ -61,6 +62,8 @@ describe('o detalhe do próximo serviço (forma B)', () => {
     const p = within(painel());
     expect(p.getByRole('heading', { name: 'Pronto, das 19h às 7h' })).toBeInTheDocument();
     expect(p.getByText('Sábado, 5 de dezembro, turno B')).toBeInTheDocument();
+    // nos dias de semana, com '-feira', como o mockup
+    expect(linhaDoDia({ data: '2026-12-01', turno: 'B' })).toBe('Terça-feira, 1º de dezembro, turno B');
     expect(p.getByText('Publicada')).toBeInTheDocument();
     expect(p.getByText('Escala ordinária · 1ª SB')).toBeInTheDocument();
     // a cor do serviço entra na variável do painel; nem viatura nem local

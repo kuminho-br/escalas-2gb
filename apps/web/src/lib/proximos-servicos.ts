@@ -1,5 +1,6 @@
 // O texto e a hora das placas dos próximos serviços na tela inicial (6.55, 6.102.1): puro, sem React. Datas 'aaaa-mm-dd', horas 'hh:mm'.
 import type { MeuServico } from 'contratos';
+import { diaDaSemanaPorExtenso } from './meses';
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -55,9 +56,9 @@ const NOMES_DO_ESTADO = { previa: 'Prévia', publicada: 'Publicada', retificada:
 /** O título do painel: 'Pronto, das 19h às 7h'. */
 export const tituloDoServico = (s: Pick<MeuServico, 'servico' | 'inicio' | 'fim'>): string => `${s.servico}, das ${horarioCurto(s.inicio, s.fim)}`;
 
-/** A linha do dia: 'Sábado, 5 de dezembro, turno B'. */
+/** A linha do dia: 'Sábado, 5 de dezembro, turno B'; nos dias de semana, com '-feira' ('Terça-feira, 1º de dezembro, turno B'), como o mockup. */
 export function linhaDoDia(s: Pick<MeuServico, 'data' | 'turno'>): string {
-  const semana = diaDaSemanaLongo(s.data);
+  const semana = diaDaSemanaPorExtenso(s.data);
   return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${diaDoMes(s.data)} de ${MESES[Number(s.data.slice(5, 7)) - 1]}, turno ${s.turno}`;
 }
 
