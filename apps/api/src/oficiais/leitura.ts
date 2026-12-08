@@ -268,7 +268,7 @@ export async function lerEscala(c: Consulta, unidadeId: string, mes: string, esc
     if (o && af) {
       avisos.push({
         dia: t.dia, turnoId: doServico.find((d) => d.letra === t.letra)?.id ?? t.turnoId, militarId: t.militarId,
-        texto: `${o.posto} ${o.nomeGuerra} está afastado em ${dm(t.dia)} (${af.tipo}) e está no turno ${rotuloDe.get(t.turnoId) === 'Noite' ? 'da noite' : 'do dia'}. A escala pode ser fechada mesmo assim.`,
+        texto: `${o.posto} ${o.nomeGuerra} está afastado em ${dm(t.dia)} (${af.tipo}) e está no turno ${rotuloDe.get(t.turnoId) === 'Noite' ? 'da noite' : 'do dia'}. A escala pode ser publicada mesmo assim.`,
       });
     }
   }
@@ -323,7 +323,7 @@ export async function lerSaldo(c: Consulta, unidadeId: string, hoje = hojeRecife
     [unidadeId, escala?.id ?? null],
   );
 
-  // os lugares em dia vermelho que cada oficial tirou nos meses encerrados da escala, só em serviço de tipo ordinário (RN-117, 6.44)
+  // os lugares em dia vermelho que cada oficial tirou nos meses com saldo da escala (publicados desde a 6.142, ou encerrados antes dela), só em serviço de tipo ordinário (RN-117, 6.44)
   const vermelhosDoOficial = new Map<string, number>();
   if (escala) {
     const { rows } = await c.query<{ militar_id: string; n: number }>(
@@ -331,7 +331,8 @@ export async function lerSaldo(c: Consulta, unidadeId: string, hoje = hojeRecife
          from alocacao a
          join servico sv on sv.id = a.servico_id and sv.tipo = 'ordinario'
          join dia_vermelho d on d.escala_id = a.escala_id and d.unidade_id = a.unidade_id and d.dia = a.data
-         join oficiais_mes m on m.escala_id = a.escala_id and m.mes = date_trunc('month', a.data)::date and m.encerrada_em is not null
+         join oficiais_mes m on m.escala_id = a.escala_id and m.mes = date_trunc('month', a.data)::date
+          and (m.encerrada_em is not null or exists (select 1 from oficiais_saldo s where s.mes_id = m.id and s.tipo = 'mes'))
         where a.escala_id = $1 group by a.militar_id`,
       [escala.id],
     );

@@ -2,7 +2,7 @@
 // A escala dos oficiais é uma escala comum de rodada de cotas (entrega 6.27): cada lançamento é uma alocação de JES (à mão) ou de Saldo (a rodada).
 import { AjusteDeSaldo, DiasVermelhos, Lancamento, MarcaDiaVermelho, OrdemManual, Participantes, type ContaDasCotas, type EscalaDosOficiais, type MemorialDaEscala, type OficialNoSaldo } from 'contratos';
 import { Mes } from 'contratos';
-import { calcularCotas, diasDoMes, ordemDeEscolha, rotuloDoTurno, saldoDeEntrada, saldoDoMes, type TurnoDoMes } from 'dominio';
+import { calcularCotas, diasDoMes, ordemDeEscolha } from 'dominio';
 import { Hono, type Context } from 'hono';
 import { GESTAO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
@@ -13,38 +13,24 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { remover } from '../escala/alocacoes.ts';
 import { choqueDoLancamento } from '../escala/choque-do-lancamento.ts';
 import { comPassado, justificativaDoCorpo, respostaDoPassado, tocadoDaAlocacao, type Tocado } from '../escala/passado.ts';
+import { contaDoMes, cotasDosMembros, cotasIguais, gravarCotas, lugaresDeSaldo, MSG_SEM_SALDO, Recusa, refazerDosMembros, registrarMemorial, rotuloDoMilitar, type Rodada } from './cotas.ts';
 import { escolherEscala, lancamentosDoMes, lerEscala, lerSaldo, linhaDoMes, servicosDaRodada, turnosDoServico, type LinhaDoMes } from './leitura.ts';
 import { afastamentosDoMes, copiarMarcasDoMesAnterior, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto } from './participantes.ts';
 
 type Ctx = Context<AmbienteApi>;
 
 const MSG_ENCERRADO = 'O mês já foi encerrado. Correções agora só por ajuste no painel de saldo.';
-const MSG_COTA_FECHADA = 'Com a escala fechada, a cota não muda mais. Se alguém sair agora, troque o nome no turno: vira cobertura.';
+const MSG_COTA_FECHADA = 'Com a escala publicada, a cota não muda mais. Se alguém sair agora, troque o nome no turno: vira cobertura.';
 const MSG_NAO_ABERTO = 'Abra o mês para lançar.';
-const MSG_ENCERRAR_ANTES_DE_FECHAR = 'Feche a escala antes de encerrar o mês: o saldo é calculado com a escala fechada.';
 const MSG_SEM_ESCALA = 'A unidade ainda não tem uma escala com rodada de cotas. Cadastre uma em Escalas.';
 const MSG_ESCALA_INVALIDA = 'Escolha uma escala da unidade com rodada de cotas.';
-const MSG_SEM_SALDO = 'A escala precisa de um serviço de Saldo, com turnos, para abrir o mês.';
 const MSG_SEM_JES = 'Esta escala não tem o serviço JES.';
 const MSG_FORA_DA_ESCALA = 'Este oficial não está na escala deste mês.';
 const MSG_SEM_PARTICIPANTES = 'Marque quem participa da rodada antes de abrir o mês.';
 const MSG_NAO_ELEGIVEL = 'Este oficial não é elegível neste mês.';
-const MSG_PARTICIPANTES_FECHADOS = 'Com a escala fechada, os participantes não mudam mais.';
+const MSG_PARTICIPANTES_FECHADOS = 'Com a escala publicada, os participantes não mudam mais.';
 const MSG_LUGAR_FORA_DO_MES = 'Este dia não é do mês escolhido.';
 const MSG_LANCAMENTO_FORA_DO_MES = 'Este lançamento não é deste mês.';
-
-class Recusa extends Error {
-  /** `extra`: o que a tela precisa além da frase (a decisão de pôr o serviço por cima do expediente, 6.39) */
-  constructor(readonly status: 400 | 409, mensagem: string, readonly extra?: Record<string, unknown>) {
-    super(mensagem);
-  }
-}
-
-interface Rodada {
-  unidadeId: string;
-  escalaId: string;
-  mes: string;
-}
 
 /** Garante a linha do mês da escala; ao criá-la, as marcas de quem participa vêm do mês anterior da escala. */
 async function garantirMes(tx: Consulta, r: Rodada): Promise<void> {
@@ -55,28 +41,8 @@ async function garantirMes(tx: Consulta, r: Rodada): Promise<void> {
   if (rows[0]) await copiarMarcasDoMesAnterior(tx, r.escalaId, r.mes, rows[0].id);
 }
 
-/** Os lugares do mês para a rodada: um por dia e por letra do serviço de Saldo, menos os que os JES já tomaram. */
-async function lugaresDeSaldo(tx: Consulta, r: Rodada): Promise<number> {
-  const servicos = await servicosDaRodada(tx, r.escalaId);
-  if (!servicos.saldo) throw new Recusa(409, MSG_SEM_SALDO);
-  const letras = await turnosDoServico(tx, servicos.saldo.id);
-  if (letras.length === 0) throw new Recusa(409, MSG_SEM_SALDO);
-  const jes = (await lancamentosDoMes(tx, r.escalaId, r.mes)).filter((l) => l.servicoId === servicos.jes?.id).length;
-  return Math.max(0, letras.length * diasDoMes(r.mes).length - jes);
-}
-
-async function gravarCotas(tx: Consulta, mesId: string, cotas: ReturnType<typeof calcularCotas>): Promise<void> {
-  await tx.query('delete from oficiais_cota where mes_id = $1', [mesId]);
-  for (const [i, x] of cotas.entries()) {
-    await tx.query(
-      'insert into oficiais_cota (mes_id, militar_id, ordem, dias, devido, cota, sobra) values ($1, $2, $3, $4, $5, $6, $7)',
-      [mesId, x.militarId, i + 1, x.dias, x.devido, x.cota, x.sobra],
-    );
-  }
-}
-
 /**
- * Recalcula a ordem, os dias e as cotas de saldo dos participantes e regrava `oficiais_cota` (o mês precisa estar aberto e a escala não fechada). Mantém
+ * Recalcula a ordem, os dias e as cotas de saldo dos participantes e regrava `oficiais_cota` (o mês precisa estar aberto e a escala ainda não publicada). Mantém
  * os lançamentos de quem continua; os de Saldo de quem saiu da rodada são retirados, e a resposta traz uma frase para cada um ("2 turnos de CAP X ficaram sem ninguém."). Retirar passa pela trava do
  * passado e põe a escala publicada em retificação (6.141): `quem` é quem pede, com o motivo que ele deu.
  */
@@ -115,93 +81,7 @@ async function refazerCotas(tx: Consulta, r: Rodada, quem: { usuarioId: string; 
   return liberados;
 }
 
-type CotaGravada = { militar_id: string; dias: number; devido: string; cota: number; sobra: boolean };
-
-/**
- * As cotas de quem já está na rodada, como sairiam agora (a presença, a antiguidade e o posto podem ter mudado): ninguém entra nem sai por aqui, e quem
- * deixou de ser elegível segue com os dias gravados, no fim, na ordem de antes. null se o mês não está aberto ou já foi fechado.
- */
-async function cotasDosMembros(c: Consulta, r: Rodada, linha: LinhaDoMes): Promise<{ gravadas: CotaGravada[]; novas: ReturnType<typeof calcularCotas> } | null> {
-  if (!linha.aberto_em || linha.fechada_em || linha.encerrada_em) return null;
-  const gravadas = (await c.query<CotaGravada>(
-    'select militar_id, dias, devido::text as devido, cota, sobra from oficiais_cota where mes_id = $1 order by ordem', [linha.id])).rows;
-  if (gravadas.length === 0) return null;
-  const membros = new Set(gravadas.map((g) => g.militar_id));
-  const elegiveis = (await elegiveisDoMes(c, r.unidadeId, r.mes)).filter((p) => membros.has(p.militarId));
-  const porId = new Map(elegiveis.map((p) => [p.militarId, p]));
-  const restantes = gravadas.filter((g) => !porId.has(g.militar_id)).map((g) => ({ militarId: g.militar_id, dias: g.dias }));
-  const lista = [...ordemDeEscolha(elegiveis, linha.ordem_manual).map((id) => ({ militarId: id, dias: porId.get(id)!.dias })), ...restantes];
-  return { gravadas, novas: calcularCotas(await lugaresDeSaldo(c, r), lista) };
-}
-const cotasIguais = (gravadas: CotaGravada[], novas: ReturnType<typeof calcularCotas>) =>
-  novas.length === gravadas.length && novas.every((n, i) => {
-    const g = gravadas[i]!;
-    return n.militarId === g.militar_id && n.dias === g.dias && n.cota === g.cota && n.sobra === g.sobra && Math.abs(n.devido - Number(g.devido)) < 1e-6;
-  });
-
-/**
- * Refaz as cotas de quem já está na rodada, sem mexer em nenhum lançamento (o que um JES lançado ou tirado, o fechamento e a leitura pedem): só grava se
- * mudou. Dentro da transação e com o mês travado, então não pega cota velha de uma leitura que ficou para trás.
- */
-async function refazerDosMembros(tx: Consulta, r: Rodada): Promise<string | null> {
-  const linha = await linhaDoMes(tx, r.escalaId, r.mes, true);
-  if (!linha) return null;
-  const c = await cotasDosMembros(tx, r, linha);
-  if (!c || cotasIguais(c.gravadas, c.novas)) return null;
-  const motivo = await motivoDaMudanca(tx, r, c.gravadas, c.novas);
-  await gravarCotas(tx, linha.id, c.novas);
-  return motivo;
-}
-
-/**
- * O motivo de uma mudança que o sistema fez sozinho: o afastamento de quem teve os dias ou a cota mudados (se ele tem afastamento no mês), e, do contrário,
- * a presença ou a antiguidade.
- */
-async function motivoDaMudanca(c: Consulta, r: Rodada, gravadas: CotaGravada[], novas: ReturnType<typeof calcularCotas>): Promise<string> {
-  const antes = new Map(gravadas.map((g) => [g.militar_id, g]));
-  const mudou = novas.find((n) => {
-    const g = antes.get(n.militarId);
-    return !g || g.dias !== n.dias || g.cota !== n.cota;
-  });
-  if (mudou) {
-    const afast = (await afastamentosDoMes(c, [mudou.militarId], r.mes)).get(mudou.militarId) ?? [];
-    if (afast.length > 0) {
-      return `Afastamento de ${await rotuloDoMilitar(c, mudou.militarId)}`;
-    }
-  }
-  return 'Mudou a presença ou a antiguidade';
-}
-
-/** A conta das cotas como a lista do mês a mostra agora: o que entrou na divisão, o devido e a cota de cada um, e as sobras. */
-function contaDoMes(e: EscalaDosOficiais): ContaDasCotas {
-  const comCota = e.oficiais.filter((o) => o.cota !== null && o.devido !== null);
-  return {
-    turnos: e.turnos.length,
-    jes: e.oficiais.reduce((n, o) => n + o.jes, 0),
-    rodada: e.lugaresDeSaldo,
-    participantes: comCota.map((o) => ({
-      militarId: o.militarId,
-      patente: o.posto,
-      nomeGuerra: o.nomeGuerra,
-      diasNoMes: o.dias,
-      afastamentos: o.afastamentos,
-      devido: o.devido!,
-      cota: o.cota!,
-      sobra: o.sobra,
-    })),
-    sobraram: comCota.filter((o) => o.sobra).length,
-  };
-}
-
-/** Acrescenta um registro do memorial: o motivo, quem fez e a conta do momento. Nunca apaga nem edita um registro anterior. */
-async function registrarMemorial(tx: Consulta, r: Rodada, motivo: string, usuarioId: string | null): Promise<void> {
-  const linha = await linhaDoMes(tx, r.escalaId, r.mes, true);
-  if (!linha) return;
-  const e = await lerEscala(tx, r.unidadeId, r.mes, r.escalaId);
-  await tx.query('insert into oficiais_memorial (mes_id, usuario_id, motivo, conta) values ($1, $2, $3, $4::jsonb)', [linha.id, usuarioId, motivo, JSON.stringify(contaDoMes(e))]);
-}
-
-/** As cotas se refazem sozinhas entre "Abrir o mês" e fechar a escala; a leitura confere e, se mudou, grava (nenhum participante entra nem sai por aqui). */
+/** As cotas se refazem sozinhas entre "Abrir o mês" e a publicação da escala; a leitura confere e, se mudou, grava (nenhum participante entra nem sai por aqui). */
 async function atualizarCotasSeMudaram(banco: Banco, usuarioId: string, r: Rodada): Promise<void> {
   const linha = await linhaDoMes(banco, r.escalaId, r.mes);
   if (!linha) return;
@@ -251,14 +131,6 @@ async function lerMemorial(c: Consulta, r: Rodada): Promise<MemorialDaEscala> {
         cobriu: t.saiuMilitarId ? (nomes.get(t.saiuMilitarId)?.nome ?? null) : null,
       })),
   };
-}
-
-/** Os lançamentos do mês como `TurnoDoMes` do motor: só os de Saldo contam para o saldo do oficial (o JES é voluntário e fica fora). */
-async function turnosDeSaldoDoMes(c: Consulta, r: Rodada): Promise<TurnoDoMes[]> {
-  const jesId = (await servicosDaRodada(c, r.escalaId)).jes?.id;
-  return (await lancamentosDoMes(c, r.escalaId, r.mes))
-    .filter((l) => l.servicoId !== jesId)
-    .map((l) => ({ dia: l.dia, turnoId: l.turnoId, militarId: l.militarId, saiuMilitarId: l.saiuMilitarId }));
 }
 
 export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
@@ -532,70 +404,6 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     });
   });
 
-  r.post('/unidades/:u/oficiais/:mes/fechar', async (c) => {
-    const a = await entrada(c);
-    if ('resposta' in a) return a.resposta;
-    const sem = daEscala(a, c);
-    if (sem) return sem;
-    const rod = { unidadeId: a.u, escalaId: a.escala!.id, mes: a.mes };
-    return mudar(c, rod, async (tx) => {
-      const linha = await linhaDoMes(tx, rod.escalaId, rod.mes, true);
-      if (!linha || !linha.aberto_em) throw new Recusa(409, MSG_NAO_ABERTO);
-      if (linha.encerrada_em) throw new Recusa(409, MSG_ENCERRADO);
-      if (!linha.fechada_em) {
-        // a última refeita das cotas: a presença pode ter mudado desde a última leitura (sem mexer em nenhum lançamento)
-        await refazerDosMembros(tx, rod);
-        await tx.query('update oficiais_mes set fechada_em = now() where id = $1', [linha.id]);
-        return { motivo: 'Fechou a escala' };
-      }
-    });
-  });
-
-  r.post('/unidades/:u/oficiais/:mes/encerrar', async (c) => {
-    const a = await entrada(c);
-    if ('resposta' in a) return a.resposta;
-    const sem = daEscala(a, c);
-    if (sem) return sem;
-    const rod = { unidadeId: a.u, escalaId: a.escala!.id, mes: a.mes };
-    return mudar(c, rod, async (tx) => {
-      const linha = await linhaDoMes(tx, rod.escalaId, rod.mes, true);
-      if (linha?.encerrada_em) throw new Recusa(409, MSG_ENCERRADO);
-      if (!linha || !linha.fechada_em) throw new Recusa(409, MSG_ENCERRAR_ANTES_DE_FECHAR);
-      const cotas = (await tx.query<{ militar_id: string; dias: number }>('select militar_id, dias from oficiais_cota where mes_id = $1 order by ordem', [linha.id])).rows
-        .map((x) => ({ militarId: x.militar_id, dias: x.dias }));
-      const turnos = await turnosDeSaldoDoMes(tx, rod);
-      const saldos = saldoDoMes(turnos, cotas);
-
-      // quem chega entra com a média dos acumulados de quem já tem saldo na unidade (só se alguém já tem)
-      const acumulados = new Map(
-        (await tx.query<{ militar_id: string; total: string }>('select militar_id, sum(valor)::text as total from oficiais_saldo where unidade_id = $1 group by militar_id', [a.u])).rows
-          .map((x) => [x.militar_id, Number(x.total)] as const),
-      );
-      const veteranos = cotas.filter((x) => acumulados.has(x.militarId)).map((x) => acumulados.get(x.militarId)!);
-      if (veteranos.length > 0) {
-        const media = saldoDeEntrada(veteranos);
-        for (const x of cotas.filter((y) => !acumulados.has(y.militarId))) {
-          await tx.query("insert into oficiais_saldo (unidade_id, militar_id, mes_id, tipo, valor) values ($1, $2, $3, 'entrada', $4)", [a.u, x.militarId, linha.id, media]);
-        }
-      }
-      const inicios = new Map((await tx.query<{ id: string; inicio: string }>("select id, to_char(inicio, 'HH24:MI') as inicio from turno where id = any($1::uuid[])", [[...new Set(turnos.map((t) => t.turnoId))]])).rows.map((t) => [t.id, t.inicio] as const));
-      for (const s of saldos) {
-        let dia = 0;
-        let noite = 0;
-        for (const [turnoId, n] of Object.entries(s.porTurno)) {
-          if (rotuloDoTurno(inicios.get(turnoId) ?? '07:00') === 'Noite') noite += n;
-          else dia += n;
-        }
-        await tx.query(
-          "insert into oficiais_saldo (unidade_id, militar_id, mes_id, tipo, valor, tirado, devido, turnos_dia, turnos_noite) values ($1, $2, $3, 'mes', $4, $5, $6, $7, $8)",
-          [a.u, s.militarId, linha.id, s.valor, s.tirado, s.devido, dia, noite],
-        );
-      }
-      await tx.query('update oficiais_mes set encerrada_em = now() where id = $1', [linha.id]);
-      return { motivo: 'Encerrou o mês' };
-    });
-  });
-
   r.get('/unidades/:u/oficiais-saldo', async (c) => {
     const a = await entrada(c, false);
     if ('resposta' in a) return a.resposta;
@@ -618,12 +426,6 @@ export function rotasOficiais(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
   });
 
   return r;
-}
-
-/** O nome do oficial como as telas dizem: "CAP FULANO" (sem o "BM" do posto). */
-async function rotuloDoMilitar(c: Consulta, militarId: string): Promise<string> {
-  const { rows } = await c.query<{ sigla: string; nome_guerra: string }>('select p.sigla, m.nome_guerra from militar m join posto_grad p on p.id = m.posto_grad_id where m.id = $1', [militarId]);
-  return `${postoCurto(rows[0]!.sigla)} ${rows[0]!.nome_guerra}`;
 }
 
 /** "Fora da ordem: a vez era de CAP FULANO." quando o Saldo vai para quem não é o da vez; a ordem é só uma sugestão, e o lançamento grava de qualquer jeito. */
