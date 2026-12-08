@@ -174,7 +174,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Elegível e participante | Elegível é o oficial (QOC ou QOA) da unidade ou de baixo; participante é quem o gestor escolhe para o mês (RN-126). | Em uso |
 | Cota de saldo (oficiais) | Quantos turnos de Saldo cada oficial deve tirar no mês: o devido arredondado para baixo, com a sobra do mais moderno para o mais antigo. | Em uso |
 | Presença e devido | Presença: a parte do mês em que o oficial participa sem afastamento. Devido: os lugares do mês na proporção da presença, com casas decimais. | Em uso |
-| Abrir o mês, fechar a escala, encerrar o mês | Os três momentos do mês dos oficiais (RN-128). | Em uso |
+| Abrir o mês, publicar, republicar, remessar | Os momentos do mês dos oficiais, que seguem o estado da escala: publicar calcula o saldo, republicar recalcula e a remessa o fecha (RN-128). | Em uso |
 | Cobertura | Troca de nome num turno depois de fechada a escala: quem cobre ganha, quem sai não deve. | Em uso |
 | Saldo do oficial | O que ele tirou menos o que devia, acumulado entre os meses; pode ser negativo (RN-129). Não é o serviço Saldo. | Em uso |
 | Dia vermelho | Dia ruim, que ninguém quer tirar, marcado pelo escalante; conta só no serviço ordinário (RN-117). | Em uso |

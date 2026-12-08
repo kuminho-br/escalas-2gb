@@ -127,6 +127,10 @@ function abrirEscala(e: EscalaDosOficiais, extra: Record<string, { status: numbe
   abrir(`/oficiais?mes=${MES}`);
   return f;
 }
+/** O estado da escala no mês, quando o teste precisa de outro que não o rascunho (6.142). */
+const noEstado = (estado: 'publicada' | 'remessada', emRetificacao = false) => ({
+  'GET /api/escalas/e-of/mes/2027-01': { status: 200, corpo: { escalaId: 'e-of', unidadeId: 'u-gb', mes: MES, nome: 'Oficiais de operações', estado: { estado, emRetificacao, em: '2026-12-30T09:00:00', por: null }, podePublicar: true } },
+});
 const comNome = (e: EscalaDosOficiais, marcas: Record<string, string | [string, string]>) =>
   e.turnos.map((t) => {
     const m = marcas[`${t.dia}|${t.turnoId}`];
@@ -396,16 +400,16 @@ describe('a aba Escala do mês', () => {
       expect(screen.queryByText('Escolha um oficial na lista.', { selector: 'p.font-medium' })).toBeNull();
     });
 
-    it('revisão final: enquanto a fila grava, "Fechar a escala" e as marcas da lista ficam desligadas', async () => {
+    it('revisão final: enquanto a fila grava, "Publicar" e as marcas da lista ficam desligadas', async () => {
       const t = trava();
       servidorVivo(escala(), { esperaDoPost: t.espera });
       await userEvent.click(await screen.findByRole('radio', { name: 'Saldo' }));
       await userEvent.click(doOficial('CEL ALFA'));
       await escolher(/^03\/01, Dia/);
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Fechar a escala' })).toBeDisabled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeDisabled());
       expect(screen.getByRole('checkbox', { name: 'CEL ALFA participa da rodada' })).toBeDisabled();
       t.soltar();
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Fechar a escala' })).toBeEnabled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled());
     });
 
     it('sem o serviço JES na escala, a opção JES fica desligada, com a dica, e o Saldo vem escolhido', async () => {
@@ -707,9 +711,9 @@ describe('a aba Escala do mês', () => {
     });
 
     it('o erro da API (marcar com a escala fechada em outra aba) aparece na tela', async () => {
-      abrirEscala(escala({ oficiais: [O1, O2, O3, FORA] }), { [URL_PART]: { status: 409, corpo: { erro: 'Com a escala fechada, os participantes não mudam mais.' } } });
+      abrirEscala(escala({ oficiais: [O1, O2, O3, FORA] }), { [URL_PART]: { status: 409, corpo: { erro: 'Com a escala publicada, os participantes não mudam mais.' } } });
       await userEvent.click(await screen.findByRole('checkbox', { name: 'MAJ DELTA participa da rodada' }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('Com a escala fechada, os participantes não mudam mais.');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Com a escala publicada, os participantes não mudam mais.');
     });
 
     it('com a escala fechada, a marca fica só para leitura e quem não participa some da lista', async () => {
@@ -726,32 +730,32 @@ describe('a aba Escala do mês', () => {
   });
 
   describe('as confirmações', () => {
-    it('"Fechar a escala" com turnos vazios pede a confirmação com o texto fixo', async () => {
-      const f = abrirEscala(escala(), { [`POST ${URL_MES}/fechar`]: { status: 200, corpo: escala({ etapa: 'fechada' }) } });
-      await userEvent.click(await screen.findByRole('button', { name: 'Fechar a escala' }));
-      expect(screen.getByText(/Ainda há 62 turnos sem nome\./)).toBeInTheDocument();
-      expect(screen.getByText(/Você pode fechar mesmo assim e completar depois; a partir daqui, trocar um nome vira cobertura e fica no registro\./)).toBeInTheDocument();
-      expect(chamadasA(f, `POST ${URL_MES}/fechar`)).toBe(0);
-      await userEvent.click(within(screen.getByRole('region', { name: 'Confirmação' })).getByRole('button', { name: 'Fechar a escala' }));
-      await waitFor(() => expect(chamadasA(f, `POST ${URL_MES}/fechar`)).toBe(1));
+    it('"Fechar" e "Encerrar" não aparecem, nem antes nem depois da publicação (6.142)', async () => {
+      abrirEscala(escala());
+      await screen.findByRole('button', { name: 'Publicar' });
+      expect(screen.queryByRole('button', { name: 'Fechar a escala' })).toBeNull();
+      cleanup();
+      abrirEscala(escala({ etapa: 'fechada', fechadaEm: '2026-12-30T09:00:00' }), noEstado('publicada'));
+      await screen.findByText(/as cotas estão congeladas/);
+      expect(screen.queryByRole('button', { name: 'Encerrar o mês' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fechar a escala' })).toBeNull();
     });
 
-    it('"Voltar" desiste de fechar', async () => {
-      const f = abrirEscala(escala());
-      await userEvent.click(await screen.findByRole('button', { name: 'Fechar a escala' }));
-      await userEvent.click(within(screen.getByRole('region', { name: 'Confirmação' })).getByRole('button', { name: 'Voltar' }));
-      expect(screen.queryByRole('region', { name: 'Confirmação' })).toBeNull();
-      expect(chamadasA(f, `POST ${URL_MES}/fechar`)).toBe(0);
+    it('"Publicar" diz os turnos sem nome, que as cotas param de mudar e o saldo é calculado; publicada, a tela busca o mês de novo', async () => {
+      const f = abrirEscala(escala(), { 'POST /api/escalas/e-of/mes/2027-01/publicar': { status: 200, corpo: { escalaId: 'e-of', unidadeId: 'u-gb', mes: MES, nome: 'Oficiais de operações', estado: { estado: 'publicada', emRetificacao: false, em: '2026-12-30T09:00:00', por: null }, podePublicar: true } } });
+      await userEvent.click(await screen.findByRole('button', { name: 'Publicar' }));
+      const caixa = within(await screen.findByRole('dialog', { name: 'Publicar' }));
+      expect(caixa.getByText(/Ainda há 62 turnos sem nome\. As cotas param de mudar e o saldo do mês é calculado\./)).toBeInTheDocument();
+      expect(caixa.getByText(/trocar um nome vira cobertura/)).toBeInTheDocument();
+      const antes = chamadasA(f, `GET ${URL_MES}`);
+      await userEvent.click(caixa.getByRole('button', { name: 'Publicar' }));
+      await waitFor(() => expect(chamadasA(f, `GET ${URL_MES}`)).toBeGreaterThan(antes));
     });
 
-    it('com a escala fechada, "Encerrar o mês" pede a confirmação do encerramento', async () => {
-      const f = abrirEscala(escala({ etapa: 'fechada', fechadaEm: '2026-12-30T09:00:00' }), { [`POST ${URL_MES}/encerrar`]: { status: 200, corpo: escala({ etapa: 'encerrada' }) } });
-      await userEvent.click(await screen.findByRole('button', { name: 'Encerrar o mês' }));
-      const caixa = screen.getByRole('region', { name: 'Confirmação' });
-      expect(within(caixa).getByText(/Encerrar janeiro de 2027\?/)).toBeInTheDocument();
-      expect(within(caixa).getByText(/Depois disso, só um ajuste no painel de saldo muda os números\./)).toBeInTheDocument();
-      await userEvent.click(within(caixa).getByRole('button', { name: 'Encerrar o mês' }));
-      await waitFor(() => expect(chamadasA(f, `POST ${URL_MES}/encerrar`)).toBe(1));
+    it('"Republicar" diz que o saldo do mês é recalculado', async () => {
+      abrirEscala(escala({ etapa: 'fechada', fechadaEm: '2026-12-30T09:00:00' }), noEstado('publicada', true));
+      await userEvent.click(await screen.findByRole('button', { name: 'Republicar' }));
+      expect(within(await screen.findByRole('dialog', { name: 'Republicar' })).getByText(/O saldo do mês é recalculado\./)).toBeInTheDocument();
     });
 
     it('"Abrir o mês", no passo de abrir, chama a API (e refaz as cotas)', async () => {
@@ -770,9 +774,11 @@ describe('a aba Escala do mês', () => {
       });
     };
 
-    it('mostra a mensagem fixa, a cobertura e o turno vazio', async () => {
-      abrirEscala(FECHADA());
-      expect(await screen.findByText('Escala fechada em 30/12/2026. Clique num turno para trocar o nome: quem cobre ganha o turno, e quem saiu não fica devendo.')).toBeInTheDocument();
+    it('com a escala publicada, a tela diz que as cotas estão congeladas e o saldo calculado; mostra a cobertura, o turno vazio e "Ver o saldo"', async () => {
+      abrirEscala(FECHADA(), noEstado('publicada'));
+      expect(await screen.findByText('Escala publicada: as cotas estão congeladas desde 30/12/2026 e o saldo do mês está calculado. Clique num turno para trocar o nome: quem cobre ganha o turno, e quem saiu não fica devendo. A correção entra no saldo quando a escala for republicada.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ver o saldo' })).toBeInTheDocument();
+      expect(screen.getByText('Publicada', { selector: 'b' })).toBeInTheDocument();
       expect(screen.getByTitle(/cobriu BRAVO/)).toBeInTheDocument();
       expect(screen.getAllByText('vazio').length).toBe(60);
     });
@@ -866,25 +872,58 @@ describe('a aba Escala do mês', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Este oficial não está na escala deste mês.');
     });
 
-    it('as confirmações são anunciadas (região ao vivo)', async () => {
-      abrirEscala(escala());
-      await userEvent.click(await screen.findByRole('button', { name: 'Fechar a escala' }));
-      expect(screen.getByRole('region', { name: 'Confirmação' }).closest('[aria-live]')).not.toBeNull();
+  });
+
+  describe('o mês só fechado pelo botão antigo, que continua como está', () => {
+    const ANTIGO = () => escala({ etapa: 'fechada', fechadaEm: '2026-12-30T09:00:00', fechadaSemSaldo: true, vez: null });
+    const AVISO = /^Escala fechada em 30\/12\/2026, antes de a publicação passar a calcular o saldo: este mês continua como está, e o saldo dele não é calculado\. Se precisar, lance um ajuste no painel de saldo\./;
+
+    it('antes e depois de publicar, não diz que o saldo está calculado, e o passo se chama "Escala fechada"', async () => {
+      for (const estado of [{}, noEstado('publicada')]) {
+        abrirEscala(ANTIGO(), estado);
+        expect(await screen.findByText(AVISO)).toBeInTheDocument();
+        expect(screen.queryByText(/saldo do mês está calculado/)).toBeNull();
+        expect(screen.getByText('Escala fechada', { selector: 'b' })).toBeInTheDocument();
+        cleanup();
+      }
+    });
+
+    it('publicar não fala em cotas nem em saldo', async () => {
+      abrirEscala(ANTIGO());
+      await screen.findByText(AVISO);
+      await userEvent.click(await screen.findByRole('button', { name: 'Publicar' }));
+      expect(within(await screen.findByRole('dialog', { name: 'Publicar' })).queryByText(/saldo|cotas/)).toBeNull();
     });
   });
 
   describe('o mês encerrado', () => {
     it('mostra a mensagem fixa, e o clique no turno não faz nada', async () => {
       const f = abrirEscala(escala({ etapa: 'encerrada', fechadaEm: '2026-12-30T09:00:00', encerradaEm: '2027-02-01T08:00:00', vez: null }));
-      expect(await screen.findByText('Mês encerrado em 01/02/2027. O saldo de janeiro de 2027 já está no painel. Correções agora só por ajuste do gestor.')).toBeInTheDocument();
+      expect(await screen.findByText('Mês encerrado em 01/02/2027. O saldo de janeiro de 2027 já está no painel. Correções agora só por ajuste no painel de saldo.')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^01\/01, Dia/ })).toBeNull();
       expect(chamadasA(f, `POST ${URL_MES}/lancamentos`)).toBe(0);
+    });
+
+    it('remessada, a tela diz que correções são por ajuste no painel de saldo, sem botão de fechar, encerrar ou republicar (6.142)', async () => {
+      abrirEscala(escala({ etapa: 'encerrada', fechadaEm: '2026-12-30T09:00:00', encerradaEm: '2027-02-01T08:00:00', vez: null }), noEstado('remessada'));
+      expect(await screen.findByText(/Correções agora só por ajuste no painel de saldo\./)).toBeInTheDocument();
+      await screen.findByText(/^Remessada em /);
+      for (const nome of ['Fechar a escala', 'Encerrar o mês', 'Publicar', 'Republicar']) expect(screen.queryByRole('button', { name: nome })).toBeNull();
+    });
+
+    it('o mês encerrado pelo caminho antigo abre sem erro e sem recalcular; publicar não fala em saldo (Review Focus 5)', async () => {
+      const f = abrirEscala(escala({ etapa: 'encerrada', fechadaEm: '2026-12-30T09:00:00', encerradaEm: '2027-02-01T08:00:00', vez: null }));
+      await screen.findByText(/^Mês encerrado em 01\/02\/2027\./);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(f.mock.calls.filter(([u, o]) => /\/(oficiais|escalas)\//.test(String(u)) && (o?.method ?? 'GET') !== 'GET')).toEqual([]);
+      await userEvent.click(await screen.findByRole('button', { name: 'Publicar' }));
+      expect(within(await screen.findByRole('dialog', { name: 'Publicar' })).queryByText(/saldo/)).toBeNull();
     });
   });
 
   describe('os avisos e o mês vazio', () => {
     it('cada aviso da API aparece acima do calendário, e o turno dele leva a marca de alerta', async () => {
-      const texto = 'CAP BRAVO está afastado em 22/01 (Férias) e está no turno do dia. A escala pode ser fechada mesmo assim.';
+      const texto = 'CAP BRAVO está afastado em 22/01 (Férias) e está no turno do dia. A escala pode ser publicada mesmo assim.';
       const base = escala();
       abrirEscala(escala({ turnos: comNome(base, { [`${dia(22)}|t-a`]: 'm-2' }), avisos: [{ dia: dia(22), turnoId: 't-a', militarId: 'm-2', texto }] }));
       expect(await screen.findByText(texto)).toBeInTheDocument();
@@ -997,7 +1036,7 @@ describe('o painel de saldo', () => {
 
   it('sem nenhum oficial no painel, diz que não há saldo ainda', async () => {
     abrirSaldo([]);
-    expect(await screen.findByText('Ainda não há saldo: ele aparece quando o primeiro mês for encerrado.')).toBeInTheDocument();
+    expect(await screen.findByText('Ainda não há saldo: ele aparece quando a primeira escala for publicada.')).toBeInTheDocument();
   });
 });
 
@@ -1302,28 +1341,27 @@ describe('a faixa do mês (6.29)', () => {
   const faixa = () => screen.getByRole('region', { name: 'Etapa do mês' });
   const acoes = () => ['Abrir o mês', 'Fechar a escala', 'Encerrar o mês'].filter((n) => screen.queryAllByRole('button', { name: n }).length > 0);
 
-  it('a etapa atual vem em texto, com "n de 4", e a ação da próxima etapa é o único botão principal', async () => {
+  it('a etapa atual vem em texto, com "n de 4"; nas escolhas a faixa não tem botão principal (publicar fica no estado da escala)', async () => {
     abrirEscala(escala());
     await screen.findByRole('region', { name: 'Etapa do mês' });
     expect(within(faixa()).getByText('Escolhas')).toBeInTheDocument();
     expect(within(faixa()).getByText('2 de 4')).toBeInTheDocument();
-    expect(acoes()).toEqual(['Fechar a escala']);
-    expect(within(faixa()).getByRole('button', { name: 'Fechar a escala' })).toBeInTheDocument();
-    // os outros botões da faixa são secundários ou discretos: só a ação do mês é cheia (vinho)
-    const cheios = within(faixa()).getAllByRole('button').filter((b) => b.className.includes('bg-vinho'));
-    expect(cheios.map((b) => b.textContent)).toEqual(['Fechar a escala']);
+    expect(acoes()).toEqual([]);
+    // os botões da faixa são secundários ou discretos: nenhum é cheio (vinho)
+    expect(within(faixa()).getAllByRole('button').filter((b) => b.className.includes('bg-vinho'))).toEqual([]);
   });
 
-  it('em cada etapa, a ação certa: abrir, fechar, encerrar; com o mês encerrado, nenhuma, e "Ver o saldo" e "Regras" ficam', async () => {
+  it('só o mês não aberto tem ação própria ("Abrir o mês"); publicado e encerrado, "Ver o saldo" e "Regras" ficam', async () => {
     abrirEscala(escala({ etapa: 'nao-aberto', abertaEm: null, vez: null, turnos: [] }));
     await screen.findByRole('region', { name: 'Etapa do mês' });
     expect(within(faixa()).getByText('Abrir o mês', { selector: 'b' })).toBeInTheDocument();
     expect(acoes()).toEqual(['Abrir o mês']);
     cleanup();
-    abrirEscala(escala({ etapa: 'fechada', fechadaEm: '2027-01-05T10:00:00' }));
+    abrirEscala(escala({ etapa: 'fechada', fechadaEm: '2027-01-05T10:00:00' }), noEstado('publicada'));
     await screen.findByRole('region', { name: 'Etapa do mês' });
-    expect(within(faixa()).getByText('Escala fechada')).toBeInTheDocument();
-    expect(acoes()).toEqual(['Encerrar o mês']);
+    expect(await within(faixa()).findByText('Publicada', { selector: 'b' })).toBeInTheDocument();
+    expect(acoes()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Ver o saldo' })).toBeInTheDocument();
     cleanup();
     abrirEscala(escala({ etapa: 'encerrada', fechadaEm: '2027-01-05T10:00:00', encerradaEm: '2027-02-01T10:00:00' }));
     await screen.findByRole('region', { name: 'Etapa do mês' });
@@ -1341,7 +1379,7 @@ describe('a faixa do mês (6.29)', () => {
     await userEvent.click(botao);
     expect(botao).toHaveAttribute('aria-expanded', 'true');
     const passos = within(screen.getByRole('list', { name: 'As quatro etapas do mês' })).getAllByRole('listitem');
-    expect(passos.map((p) => within(p).getByRole('heading', { level: 3 }).textContent)).toEqual(['Abrir o mês feito', 'Escolhas', 'Escala fechada', 'Mês encerrado']);
+    expect(passos.map((p) => within(p).getByRole('heading', { level: 3 }).textContent)).toEqual(['Abrir o mês feito', 'Escolhas', 'Publicada', 'Mês encerrado']);
     expect(passos.filter((p) => p.getAttribute('aria-current') === 'step')).toHaveLength(1);
     expect(within(passos[1]!).getByText('JES à mão primeiro; o resto, pela rodada, como Saldo.')).toHaveClass('text-apoio');
     await userEvent.click(botao);
