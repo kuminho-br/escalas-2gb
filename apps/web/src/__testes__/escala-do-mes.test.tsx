@@ -661,6 +661,16 @@ describe('escolher militar e remover', () => {
       expect(within(jes).queryByRole('button')).toBeNull();
     });
 
+    it('o choque com serviço sem escala não mostra a escala vazia, na lista nem na confirmação (6.120)', async () => {
+      const semEscala = { militarId: 'm-yuri', posto: 'SD', nomeGuerra: 'YURI', matricula: '100008-8', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: alocacao({ alocacaoId: 'a-sa', servico: 'Sobreaviso', escala: '', data: `${MES}-11` }) }] };
+      const { dialogo } = await abrirComChoque({ [rotaCandidatos]: { status: 200, corpo: { ...EM_CHOQUE, emChoque: [semEscala] } } });
+      const yuri = linhaDe(dialogo, 'YURI');
+      expect(yuri).toHaveTextContent(`Já está em Sobreaviso das 09h às 17h do dia 11/${MES.slice(5)} (1ª SB).`);
+      expect(yuri).not.toHaveTextContent('(,');
+      await userEvent.click(within(yuri).getByRole('button', { name: /^Tirar de Sobreaviso e escalar aqui/ }));
+      expect(await screen.findByRole('dialog', { name: new RegExp(`SD YURI está em Sobreaviso, 11/${MES.slice(5)} das 09h às 17h\\. Tirar de lá e escalar aqui\\?`) })).toBeInTheDocument();
+    });
+
     it('o botão pede a confirmação com a frase fixa; Cancelar não manda nada; confirmar manda o pedido, fecha e o aviso tem "Desfazer", que desfaz as duas pontas', async () => {
       const { f, dialogo } = await abrirComChoque({
         'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: 'r-1' } } },
