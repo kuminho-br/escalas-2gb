@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./estilo-enquete.css";
 @import "./estilo-painel-do-mes.css";
+@import "./estilo-minha-escala.css";
 
 /* O site não tem modo escuro: as classes dark: só valem com a classe .dark, que não é usada. Sem isto, o tema escuro do Windows pintaria só parte das cores. */
 @custom-variant dark (&:where(.dark, .dark *));

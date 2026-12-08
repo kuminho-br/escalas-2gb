@@ -31,8 +31,8 @@ export const recusarPermuta = (queryClient: QueryClient, id: string, motivo: str
 export const consultaDoDesfazer = (id: string) => queryOptions({ queryKey: ['permutas', 'desfazer', id], queryFn: () => pedir<ConferenciaDoDesfazer>('POST', `/api/permutas/${id}/desfazer/conferir`, {}), gcTime: 0, staleTime: 0, retry: false });
 export const desfazerPermuta = (queryClient: QueryClient, id: string) => gravando(queryClient, pedir<Permuta>('POST', `/api/permutas/${id}/desfazer`, {}));
 
-/** As permutas do militar da conta no mês, nas duas pontas (6.86). */
-export const consultaMinhasPermutas = (mes: string) => queryOptions({ queryKey: ['permutas', 'minhas', mes], queryFn: () => pedir<MinhaPermuta[]>('GET', `/api/minhas-permutas?mes=${mes}`), retry: false });
+/** As permutas do militar da conta, nas duas pontas (6.86); com `mes`, só as daquele mês. */
+export const consultaMinhasPermutas = (mes: string | null) => queryOptions({ queryKey: ['permutas', 'minhas', mes ?? 'todas'], queryFn: () => pedir<MinhaPermuta[]>('GET', mes ? `/api/minhas-permutas?mes=${mes}` : '/api/minhas-permutas'), retry: false });
 
 /** Os militares que podem trocar com um serviço do militar; com `militarId`, os serviços dele, já conferidos. Sempre busca de novo (a escala muda). */
 export const consultaOpcoesDoPedido = (alocacaoId: string, colegaId: string | null) =>
