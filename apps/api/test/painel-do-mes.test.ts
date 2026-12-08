@@ -237,8 +237,15 @@ describe('o Painel do mês', () => {
     const id = await alocar('ANA', 'Pronto', `${MES}-12`);
     // a autorização da permuta troca o militar da alocação (permutas.ts)
     await api.banco.query('update alocacao set militar_id = $2 where id = $1', [id, militar.CAIO]);
-    expect(doServico(await ler(), `${MES}-12`, 'Pronto')).toEqual({ id: servico.Pronto!.id, horas: 12, militares: 1 });
-    await api.banco.query('delete from alocacao where id = $1', [id]);
+    // CAIO (quem faz) e ANA (quem saiu) têm outro serviço no dia: os números dizem qual dos dois o Pronto conta
+    await alocar('CAIO', 'JES', `${MES}-12`);
+    await alocar('ANA', 'Bioma', `${MES}-12`);
+    const p = await ler();
+    expect(doServico(p, `${MES}-12`, 'Pronto')).toEqual({ id: servico.Pronto!.id, horas: 12, militares: 1 });
+    const quem = (nome: string) => dia(p, `${MES}-12`).porServico.find((x) => x.id === servico[nome]!.id)!.quem;
+    expect(quem('Pronto')).toEqual(quem('JES'));
+    expect(quem('Pronto')).not.toEqual(quem('Bioma'));
+    await api.banco.query('delete from alocacao where data = $1', [`${MES}-12`]);
   });
 
   it('a alocação removida não conta', async () => {

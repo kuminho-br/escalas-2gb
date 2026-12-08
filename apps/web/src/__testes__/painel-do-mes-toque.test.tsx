@@ -112,6 +112,9 @@ describe('o que responde ao toque', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
     await waitFor(() => expect(document.querySelector('[data-leitura]')).toHaveTextContent('Dezembro'));
     expect(document.querySelector('.pm-cols')).toHaveClass('pm-desliza-dir');
+    // trocar de modo depois não desliza de novo: as colunas só crescem do chão
+    await userEvent.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Guarnições' }));
+    expect(document.querySelector('.pm-cols')!.className).not.toMatch(/desliza/);
   });
 
   it('com "menos movimento", nenhuma animação nem transição roda', async () => {

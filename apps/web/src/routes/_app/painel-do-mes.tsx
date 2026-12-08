@@ -50,6 +50,8 @@ function TelaDoPainelDoMes() {
     const novo = muda(preferencias);
     guardarPreferencias(eu.usuario.id, novo);
     setPreferencias(novo);
+    // o deslize é só da troca de mês: o que for desenhado de novo depois (outro modo) apenas cresce
+    setDesliza(null);
   };
   const [dia, setDia] = useState<number | null>(null);
   const [desliza, setDesliza] = useState<'esq' | 'dir' | null>(null);
