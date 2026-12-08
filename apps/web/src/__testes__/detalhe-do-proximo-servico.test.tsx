@@ -178,7 +178,7 @@ describe('o painel por dentro (revisão)', () => {
   const medir = () => {
     Element.prototype.getBoundingClientRect = function (this: Element) {
       const caixa = (left: number, top: number, width: number) => ({ left, top, width, height: 130, right: left + width, bottom: top + 130, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
-      if (this.matches('button.placa-com-peso')) return caixa([...document.querySelectorAll('button.placa-com-peso')].indexOf(this) * 146, 0, 136);
+      if (this.matches('button.placa-com-peso')) return caixa([...document.querySelectorAll('button.placa-com-peso')].indexOf(this) * 146, 440, 136);
       if (this.matches('[data-painel]')) return caixa(0, 600, 1000);
       return medidaOriginal.call(this);
     };
@@ -209,14 +209,15 @@ describe('o painel por dentro (revisão)', () => {
     await waitFor(() => expect(painelEl.querySelector('section')).toBeNull(), { timeout: 1200 });
   });
 
-  it('a primeira abertura leva o painel à vista depois de ele descer, como no mockup; trocar de placa não rola de novo', async () => {
+  it('a primeira abertura rola a página (só para baixo) até a placa aberta ficar logo abaixo do cabeçalho, com o painel embaixo; trocar de placa não rola de novo', async () => {
     medir();
     const scrollBy = vi.fn();
     window.scrollBy = scrollBy as never;
     await abrirCom([SABADO, DOMINGO]);
     await userEvent.click(placa(/^sábado, 5/));
     expect(scrollBy).not.toHaveBeenCalled();
-    await waitFor(() => expect(scrollBy).toHaveBeenCalledWith({ top: 450, behavior: 'smooth' }), { timeout: 1500 });
+    // a placa aberta a 440 px do alto vai a 72 px (abaixo do cabeçalho de 56 px): 368 px
+    await waitFor(() => expect(scrollBy).toHaveBeenCalledWith({ top: 368, behavior: 'smooth' }), { timeout: 1500 });
     await userEvent.click(placa(/^domingo, 6/));
     await new Promise((r) => setTimeout(r, 500));
     expect(scrollBy).toHaveBeenCalledTimes(1);

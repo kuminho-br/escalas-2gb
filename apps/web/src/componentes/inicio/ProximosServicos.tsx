@@ -78,16 +78,16 @@ export function ProximosServicos({ servicos, agora }: { servicos: MeuServico[]; 
     window.addEventListener('resize', posicionarBico);
     return () => window.removeEventListener('resize', posicionarBico);
   }, [abertoId, posicionarBico]);
-  // como no mockup: na primeira abertura, depois de o painel descer, a página rola para ele ficar à vista (só para baixo); trocar de placa não rola
+  // como no mockup: na primeira abertura, depois de o painel descer, a página rola (só para baixo); a placa aberta fica logo abaixo do cabeçalho fixo (56 px), com o painel embaixo. Trocar de placa não rola
   const jaEstavaAberto = useRef(false);
   useEffect(() => {
     const primeira = abertoId !== null && !jaEstavaAberto.current;
     jaEstavaAberto.current = abertoId !== null;
     if (!primeira) return;
     const t = setTimeout(() => {
-      const el = painel.current;
-      if (!el) return;
-      const topo = el.getBoundingClientRect().top - 150;
+      const placa = placas.current.get(abertoId!);
+      if (!placa) return;
+      const topo = placa.getBoundingClientRect().top - 72;
       if (topo > 0) window.scrollBy({ top: topo, behavior: calmo() ? 'auto' : 'smooth' });
     }, 340);
     return () => clearTimeout(t);
