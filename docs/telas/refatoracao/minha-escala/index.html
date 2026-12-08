@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minha escala e as permutas do militar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="minha-escala.css">
+</head>
+<body>
+<div class="pagina" data-me>
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Minha escala e as permutas do militar</h1>
+  <p>A tela do militar refeita: ele acompanha a escala do mês e resolve as permutas dele numa tela só. O próximo serviço em destaque, os outros numa lista curta que abre ao tocar, e a aba Permutas com o que espera por ele, o mural de ofertas e o que ele mesmo pediu. O botão "Permuta" abre dois caminhos: já combinei com um militar, ou buscar quem pode trocar (pela lista ou pelo mural).</p>
+  <p class="menor">Prancha 1, de 08/12/2026, item 157 do pool da VALIDAÇÃO, com a modelagem que você aprovou em 08/12. A tela de hoje (minha-escala.tsx, PedirPermuta, MinhasPermutas) foi lida antes; o que muda de comportamento leva o selo amarelo. O mockup funciona de verdade sobre um dezembro inventado de um cabo da 1ª SB: troque o cenário no alto, abra as guarnições, aceite, recuse, responda ao mural, escolha uma resposta e peça uma permuta pelos dois caminhos. "Hoje" é terça, 8 de dezembro. Nomes e matrículas são inventados. As cores dos serviços são as do cadastro.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#tela">A tela</a><a href="#desenho">O desenho</a><a href="#permuta">O botão "Permuta"</a><a href="#regras">As regras à vista</a><a href="#feel">O que responde ao toque</a><a href="#inicio">O aviso na tela inicial</a><a href="#muda">O que muda</a><a href="#decidir">O que falta você decidir</a></nav>
+</header>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>A tela</h2>
+    <p>Comece pela aba Serviços: o próximo serviço no alto, com a guarnição que abre, e "Depois" com a lista curta. Toque em "Permuta" no serviço de 9 (Pronto) para ver os dois caminhos; no de 26 (Bioma) para ver a busca sem nenhum serviço que sirva. Depois vá à aba Permutas: aceite ou recuse o pedido do 3º Sgt VIEIRA, ofereça um serviço no mural e escolha uma das três respostas à sua oferta.</p>
+    <p class="nota">Computador em 1440 px, reduzido para caber aqui; celular em 390 px, com a janela virando uma folha. No celular e no computador o estado é o mesmo: o que você fizer num aparece no outro.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas></div>
+  <div class="me me-quadros">
+    <figure><div class="me-escala" data-escala><div class="me-moldura me-pc" data-tela="pc" style="position:relative"></div></div><figcaption>Computador, 1440 px. O menu do militar tem só Minha escala e Escalas, como hoje.</figcaption></figure>
+    <div class="me-lado-a-lado">
+      <figure><div class="me-moldura me-cel" data-tela="cel"></div><figcaption>Celular, 390 px. As abas ocupam a largura; a janela "Permuta" sobe como uma folha.</figcaption></figure>
+      <div class="regra" id="desenho">
+        <h2>O desenho</h2>
+        <ul class="mf-lista">
+          <li><b>O mês por extenso</b>, com as setas: "Dezembro de 2026". Hoje aparece "2026-12".</li>
+          <li><b>A faixa do que espera você</b>, em âmbar, só quando há algo a resolver: "1 permuta espera o seu aceite · 2 ofertas no mural", com "Ver", que leva à aba Permutas. Sem pendência, a faixa não existe.</li>
+          <li><b>Duas abas com contagem.</b> Serviços conta os de hoje em diante; Permutas conta o que pede a sua ação (pedidos esperando você e ofertas no mural), em âmbar; sem pendência, conta as suas permutas.</li>
+          <li><b>O próximo serviço</b> ganha o cartão grande, na linha do painel do próximo serviço da tela inicial (6.136), no tema claro: o dia grande, o serviço e o horário em destaque, o dia por extenso com o turno e a escala, as etiquetas de estado, "em N dias" à direita, o aviso da prévia ou da retificação, a guarnição e o botão "Permuta".</li>
+          <li><b>Os demais, numa lista curta.</b> Uma linha por serviço: o dia, o serviço e o horário, as etiquetas, a guarnição e a função numa linha menor. A linha abre ao tocar e mostra a guarnição e o botão. Hoje a guarnição aparece inteira em todos os serviços, uma parede de nomes.</li>
+          <li><b>A guarnição abre ao tocar</b>: um botão "Guarnição ABT · Socorrista · 4 militares" que mostra os lugares com a função, a patente e o nome; o seu lugar fica marcado, com "Você" em vinho. Sem guarnição: "Guarnição a definir".</li>
+          <li><b>"Já passaram"</b> fica recolhido no fim da lista, com a contagem.</li>
+          <li><b>A permuta em curso</b> aparece como etiqueta no serviço ("Em permuta, nº 14", "Oferta no mural") no lugar do botão.</li>
+          <li><b>A aba Permutas</b> tem três seções, cada uma com a contagem: <b>Esperando você</b> (os pedidos que pedem o seu aceite, com Recusar e Aceitar), <b>Mural</b> (as ofertas de outros militares que você pode atender, com "Oferecer um serviço meu") e <b>Suas permutas e ofertas</b> (o que você pediu ou publicou, com a situação).</li>
+          <li><b>A troca é sempre desenhada em duas pontas:</b> "Você deixa" e "Você assume", lado a lado, cada uma com a cor do serviço e a vaga, e a seta de troca entre elas. No celular, uma em cima da outra.</li>
+          <li><b>As situações</b>: Esperando você (âmbar), Aguardando o militar e Aguardando o gestor (âmbar), Oferta aberta (verde), Autorizada (escuro), Recusada (vermelho), Retirada e Cancelada (apagado).</li>
+          <li><b>A sua oferta</b> lista as respostas recebidas, cada uma com o militar, o serviço e a vaga, e um "Escolher"; sem resposta, diz a quantos militares a oferta chegou e quando ela some. Escolhida uma, as outras recebem "A oferta foi fechada com outro militar."</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="permuta">
+  <div class="regra">
+    <h2>O botão "Permuta"</h2>
+    <p>Antes "Pedir permuta", com um passo a passo que começava num seletor de "colega" e mostrava militar sem nenhum serviço que servisse. Agora a janela abre com o seu serviço no alto e dois caminhos, em dois cartões grandes.</p>
+    <ul class="mf-lista">
+      <li><b>Já combinei com um militar.</b> Passos: Militar, Serviço dele, Motivo. A lista de militares traz só quem tem pelo menos um serviço que pode trocar; escolhido o militar, os serviços dele que servem aparecem como opções com o dia, o horário, a vaga e o turno; escolhida a opção, abre o motivo. O botão diz "Enviar pedido a 3º Sgt VIEIRA". Ele aceita, e o gestor autoriza.</li>
+      <li><b>Buscar quem pode trocar</b>, com duas saídas: <b>Ver a lista</b> (todos os serviços que podem trocar com o seu, com o nome do militar; você escolhe um e escreve o motivo) e <b>Publicar no mural</b> (o motivo e "Publicar"; a oferta chega a todos que podem trocar, quem topa responde com um serviço dele, você escolhe, e o pedido vai direto ao gestor, porque o seu aceite já está dado).</li>
+      <li><b>Sem nenhum serviço que sirva</b> (o Bioma de 26): a janela diz que ninguém pode trocar e por quê (serviço igual, mesma duração, prévia ou publicada, de hoje em diante, fora de outra permuta) e oferece publicar no mural mesmo assim, para o caso de alguém passar a poder.</li>
+      <li><b>Responder a uma oferta do mural</b> abre a mesma janela com os seus serviços que podem trocar com o dela; o motivo é o de quem publicou. "Oferecer" envia; quem publicou escolhe.</li>
+      <li><b>A confirmação</b> fecha a janela num selo verde: "Pedido enviado a 3º Sgt VIEIRA" ou "Oferta publicada", com o que acontece em seguida. O serviço ganha a etiqueta da permuta e o pedido entra em "Suas permutas e ofertas".</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras à vista</h2>
+    <ul class="mf-lista">
+      <li><b>O motivo é sempre obrigatório:</b> o botão de enviar e o de publicar só acendem com o motivo escrito; o campo diz "(obrigatório)".</li>
+      <li><b>O aceite do outro militar é sempre exigido:</b> a janela diz isso no subtítulo, e as situações passam por "Aguardando o militar" antes de "Aguardando o gestor". No mural, o aceite de quem publicou já está dado: por isso o pedido vai direto ao gestor, e a tela explica.</li>
+      <li><b>Todas as listas mostram só o que pode trocar</b>, conferido antes: nenhum militar sem serviço válido entra no seletor, e a nota embaixo dele diz isso.</li>
+      <li><b>Só escalas em Prévia ou Publicada, de hoje em diante:</b> os serviços que já passaram não têm o botão; a etiqueta de estado está em todo serviço; a retificação aparece como aviso.</li>
+      <li><b>Sempre "militar"</b>, nunca "colega", em todos os textos.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="feel">
+  <div class="regra">
+    <h2>O que responde ao toque</h2>
+    <p>Em resposta ao que a pessoa fez, em menos de meio segundo, e nada disso aparece para quem pede menos movimento no aparelho. Sem som.</p>
+    <ul class="mf-lista">
+      <li><b>Aceitar, escolher, oferecer:</b> um carimbo entra no canto do cartão ("Aceita", "Fechada", "Oferecido") com um quique curto, e a frase do que acontece em seguida aparece no lugar dos botões. Recusar carimba em cinza.</li>
+      <li><b>A contagem da aba Permutas</b> pula quando muda.</li>
+      <li><b>A guarnição abre</b> com os lugares entrando um a um; a seta do botão gira.</li>
+      <li><b>A janela</b> entra crescendo do centro (no celular, sobe); os cartões dos caminhos levantam ao passar o mouse e afundam no clique; a confirmação é um selo verde que cresce.</li>
+      <li><b>A faixa do alto</b> desce quando aparece e some quando não há mais nada a resolver.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="inicio">
+  <div class="regra">
+    <h2>O aviso na tela inicial</h2>
+    <p>Na tela inicial (tema escuro), o aviso de permuta pendente e de ofertas no mural entra entre os avisos, com a lâmpada acesa, e leva à aba Permutas.</p>
+  </div>
+  <div class="prancha"><div class="me-inicio"><div class="av"><i aria-hidden="true"></i><span>1 permuta espera o seu aceite · 2 ofertas no mural</span><a href="#tela">Ver</a></div></div></div>
+</section>
+
+<section class="bloco" id="muda">
+  <div class="regra">
+    <h2>O que muda</h2>
+    <ul class="mf-lista">
+      <li><span class="me-selo">Muda o comportamento</span> <b>As duas abas</b>, Serviços e Permutas, com contagem, e a faixa do que espera você. Hoje "Minhas permutas" fica acima da lista, sem abas.</li>
+      <li><span class="me-selo">Muda o comportamento</span> <b>O próximo serviço em destaque</b>, a lista curta que abre ao tocar e "Já passaram" recolhido. Hoje são cartões por dia, com a guarnição inteira.</li>
+      <li><span class="me-selo">Muda o comportamento</span> <b>O botão "Permuta" com dois caminhos</b>: já combinei com um militar; buscar quem pode trocar, pela lista ou pelo mural. Hoje é "Pedir permuta", só com o caminho do militar escolhido num seletor.</li>
+      <li><span class="me-selo">Muda o comportamento</span> <b>O mural de ofertas</b>: publicar, responder, escolher entre as respostas, retirar; a oferta some quando o dia chega, quando é retirada ou quando fecha o par; quem não foi escolhido recebe "A oferta foi fechada com outro militar.".</li>
+      <li><span class="me-selo">Muda o comportamento</span> <b>Nenhum militar sem serviço válido</b> aparece nas listas; a busca sem nenhum serviço que sirva diz o porquê e oferece o mural.</li>
+      <li><span class="me-selo">Muda o comportamento</span> <b>O aviso na tela inicial</b> de permuta pendente e de ofertas no mural.</li>
+      <li><b>Fica igual:</b> o motivo obrigatório; o aceite do outro militar e a autorização do gestor (RN-88); só escalas em Prévia ou Publicada, de hoje em diante; as etiquetas Prévia, Publicada e "Escala em retificação"; cancelar o próprio pedido enquanto não é autorizado; o mês fica no endereço.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que falta você decidir</h2>
+  <ul>
+    <li>O que a contagem da aba Permutas mostra: desenhei o que pede a sua ação (pedidos esperando você e ofertas no mural), em âmbar; sem pendência, o total das suas permutas.</li>
+    <li>Responder a uma oferta do mural sem escrever motivo: desenhei assim, porque o motivo da permuta é o de quem publicou.</li>
+    <li>O resto da prancha: o cartão do próximo serviço, a lista curta, as duas pontas da troca, os dois caminhos da janela e o que responde ao toque.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="minha-escala.js"></script>
+</body>
+</html>
