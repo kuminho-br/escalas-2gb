@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ESTADOS_DO_PAINEL, Mes } from 'contratos';
 import { Network } from 'lucide-react';
+import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
@@ -13,6 +14,7 @@ import { DetalheDoDia } from '@/componentes/painel-do-mes/DetalheDoDia';
 import { Filtros } from '@/componentes/painel-do-mes/Filtros';
 import { Frase } from '@/componentes/painel-do-mes/Frase';
 import { Grafico } from '@/componentes/painel-do-mes/Grafico';
+import { Lista } from '@/componentes/painel-do-mes/Lista';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
@@ -24,6 +26,7 @@ import {
   type ItemDoPainel, type PreferenciasDoPainel,
 } from '@/lib/painel-do-mes';
 import { guardarUnidadesDeBaixo, lerUnidadesDeBaixo } from '@/lib/unidades-de-baixo';
+import { useEhCelular } from '@/lib/useEhCelular';
 
 export const Route = createFileRoute('/_app/painel-do-mes')({
   validateSearch: (s: Record<string, unknown>): { mes?: string } => ({ mes: typeof s.mes === 'string' && Mes.safeParse(s.mes).success ? s.mes : undefined }),
@@ -39,6 +42,7 @@ function TelaDoPainelDoMes() {
   const [lembradoAoAbrir] = useState(mesLembrado);
   const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
   const comum = ehMilitarComum(eu) && !eu.soConsulta;
+  const celular = useEhCelular();
 
   const [preferencias, setPreferencias] = useState(() => lerPreferencias(eu.usuario.id));
   const mudar = (muda: (p: PreferenciasDoPainel) => PreferenciasDoPainel) => {
@@ -99,6 +103,9 @@ function TelaDoPainelDoMes() {
   const alternarItem = (item: ItemDoPainel) =>
     mudar((x) => ({ ...x, ligados: { ...x.ligados, [modo]: { ...x.ligados[modo], [item.chave]: !ligados.has(item.chave) } } }));
 
+  const desenho = { modo, colunas, referencia, emCotas, dia, aoEscolher: marcar, aceso, desliza };
+  const detalhe = aberta && { modo, mes, coluna: aberta, referencia, emCotas, abaixo, ultimo: colunas.length, aoIr: setDia, aoFechar: () => setDia(null) };
+
   return (
     <Moldura
       titulo="Painel do mês"
@@ -123,7 +130,7 @@ function TelaDoPainelDoMes() {
       {p && (
         <div className="pm">
           <Frase frase={fraseDoMes({ p, modo, ligados, medida, colunas })} marcado={dia} aoEscolher={marcar} />
-          <div className={aberta ? 'pm-corpo com-dia' : 'pm-corpo'}>
+          <div className={detalhe && !celular ? 'pm-corpo com-dia' : 'pm-corpo'}>
             <div className="pm-cartao">
               <Filtros
                 modo={modo}
@@ -141,7 +148,8 @@ function TelaDoPainelDoMes() {
                 aoAcender={setAceso}
               />
               {temOQueDesenhar ? (
-                <Grafico key={`${mes}|${modo}`} modo={modo} colunas={colunas} referencia={referencia} emCotas={emCotas} dia={dia} aoEscolher={marcar} aceso={aceso} desliza={desliza} />
+                // trocar de modo ou de mês desenha de novo: as barras crescem do chão. No celular, deitadas, uma linha por dia
+                celular ? <Lista key={`${mes}|${modo}`} {...desenho} /> : <Grafico key={`${mes}|${modo}`} {...desenho} />
               ) : (
                 <div className="pm-vazio">
                   <b>{nenhumLigado ? 'Ligue um item na legenda' : 'Nada lançado neste mês'}</b>
@@ -149,10 +157,18 @@ function TelaDoPainelDoMes() {
                 </div>
               )}
             </div>
-            {aberta && (
-              <DetalheDoDia modo={modo} mes={mes} coluna={aberta} referencia={referencia} emCotas={emCotas} abaixo={abaixo} ultimo={colunas.length} aoIr={setDia} aoFechar={() => setDia(null)} />
-            )}
+            {detalhe && !celular && <DetalheDoDia {...detalhe} />}
           </div>
+          {celular && (
+            // sem portal: a folha fica dentro de `.pm`, que a regra de menos movimento cobre
+            <Dialog.Root open={!!detalhe} onOpenChange={(aberto) => !aberto && setDia(null)}>
+              <Dialog.Overlay className="pm-veu" />
+              <Dialog.Content className="pm-folha" data-folha-de-baixo aria-describedby={undefined}>
+                <Dialog.Title className="sr-only">Detalhe do dia</Dialog.Title>
+                {detalhe && <DetalheDoDia folha {...detalhe} />}
+              </Dialog.Content>
+            </Dialog.Root>
+          )}
         </div>
       )}
     </Moldura>

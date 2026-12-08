@@ -24,7 +24,9 @@ function Numeros({ modo, emCotas, coluna, f }: { modo: Modo; emCotas: boolean; c
   );
 }
 
-export function DetalheDoDia({ modo, mes, coluna, referencia, emCotas, abaixo, ultimo, aoIr, aoFechar }: {
+export function DetalheDoDia({ folha, modo, mes, coluna, referencia, emCotas, abaixo, ultimo, aoIr, aoFechar }: {
+  /** no celular, dentro da folha (que é quem se anuncia) */
+  folha?: boolean;
   modo: Modo;
   mes: string;
   coluna: Coluna;
@@ -41,7 +43,7 @@ export function DetalheDoDia({ modo, mes, coluna, referencia, emCotas, abaixo, u
   const itens = coluna.fatias.filter((f) => f.ligada && f.valor > 0);
   const conta = `Conta o que a unidade lançou nas escalas dela${abaixo ? ' e nas das unidades subordinadas' : ''}`;
   return (
-    <div className="pm-painel" role="region" aria-label="Detalhe do dia">
+    <div className="pm-painel" {...(folha ? {} : { role: 'region', 'aria-label': 'Detalhe do dia' })}>
       <div className="cab">
         <h2>
           {maiuscula(diaDaSemana(coluna))}, {coluna.dia} de {nomeDoMes(mes)}
