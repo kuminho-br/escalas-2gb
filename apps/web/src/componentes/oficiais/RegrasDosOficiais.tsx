@@ -66,7 +66,7 @@ export function RegrasDosOficiais() {
         <ul>
           <li><b>Afastamento.</b> Se o afastamento deixa o que você devia com parte quebrada, a parte que não foi tirada entra como negativo.</li>
           <li><b>Sobra da divisão.</b> Quem ficou com o turno a mais fica positivo; quem ficou com um a menos, negativo.</li>
-          <li><b>Imprevisto depois da escala fechada.</b> Quem cobre ganha o turno; quem saiu não fica devendo. Vale para qualquer imprevisto.</li>
+          <li><b>Imprevisto depois da escala publicada.</b> Quem cobre ganha o turno; quem saiu não fica devendo. Vale para qualquer imprevisto.</li>
           <li><b>Oficial que chega.</b> Começa com a média dos saldos de quem já está na escala. No mês em que chega, deve só a parte dos dias em que esteve.</li>
           <li><b>Oficial que sai.</b> Por transferência ou mudança de quadro, o saldo dele fica guardado e parado. Se voltar, continua de onde parou. O saldo dos outros não muda.</li>
           <li><b>Turno que ficou sem ninguém.</b> Ninguém ganha esse turno. O que cada um devia é refeito só com os turnos que foram tirados.</li>
@@ -77,8 +77,8 @@ export function RegrasDosOficiais() {
       <section>
         <h2>Os dois momentos do mês</h2>
         <ul>
-          <li><b>Fechar a escala:</b> quando todas as escolhas estão feitas. Antes disso, um afastamento diminui a cota. Depois disso, trocar o nome num turno é uma cobertura, e o registro guarda quem saiu e quem cobriu.</li>
-          <li><b>Encerrar o mês:</b> o saldo do mês é calculado com a escala como ficou e somado ao acumulado. Depois disso, só um ajuste do gestor muda o saldo.</li>
+          <li><b>Publicar a escala:</b> quando as escolhas estão feitas. Antes disso, um afastamento diminui a cota. Ao publicar, as cotas param de mudar e o saldo do mês é calculado com a escala como está; depois, trocar o nome num turno é uma cobertura, e o registro guarda quem saiu e quem cobriu. Republicar recalcula o saldo do mês.</li>
+          <li><b>Encerrar o mês:</b> vem com a remessa da escala. Depois disso, só um ajuste do gestor muda o saldo.</li>
         </ul>
       </section>
       <section>

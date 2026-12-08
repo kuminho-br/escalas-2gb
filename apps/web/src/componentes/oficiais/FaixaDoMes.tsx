@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils';
 const PASSOS = [
   { nome: 'Abrir o mês', frase: 'Marque quem participa e abra o mês: as cotas se refazem sozinhas.' },
   { nome: 'Escolhas', frase: 'JES à mão primeiro; o resto, pela rodada, como Saldo.' },
-  { nome: 'Escala fechada', frase: 'Trocar é cobrir: fica o registro de quem saiu.' },
-  { nome: 'Mês encerrado', frase: 'O saldo entra no acumulado.' },
+  { nome: 'Publicada', frase: 'Publicar para de mudar as cotas e calcula o saldo; republicar recalcula. Trocar é cobrir.' },
+  { nome: 'Mês encerrado', frase: 'Vem com a remessa: o saldo só muda por ajuste no painel.' },
 ] as const;
 
 interface Props {
@@ -17,30 +17,26 @@ interface Props {
   /** sem a escala (e o serviço de Saldo dela) não há como abrir o mês */
   podeAbrir: boolean;
   aoAbrir: () => void;
-  aoFechar: () => void;
-  aoEncerrar: () => void;
+  /** o mês fechado pelo botão antigo, que continua como está (6.142): o passo não se chama "Publicada" */
+  semSaldo?: boolean;
   /** Os botões do cabeçalho que não são a ação do mês: "Regras", "Ver o saldo". */
   extras?: ReactNode;
 }
 
 /**
- * A faixa do cabeçalho do mês: a etapa atual em texto, "Como funciona o mês" (a explicação das quatro etapas, recolhida) e, à direita, a ação que leva à próxima
- * etapa, o único botão principal da tela. Os outros botões do cabeçalho (Regras, Ver o saldo) entram como `extras`.
+ * A faixa do cabeçalho do mês: a etapa atual em texto, "Como funciona o mês" (a explicação das quatro etapas, recolhida) e, à direita, "Abrir o mês", a única
+ * ação própria do mês: publicar, republicar e remessar são passagens da escala, no bloco do estado (6.142). Os outros botões (Regras, Ver o saldo) entram como `extras`.
  */
-export function FaixaDoMes({ etapa, ocupado, podeAbrir, aoAbrir, aoFechar, aoEncerrar, extras }: Props) {
+export function FaixaDoMes({ etapa, ocupado, podeAbrir, aoAbrir, semSaldo, extras }: Props) {
   const [aberta, setAberta] = useState(false);
   const atual = etapa === 'encerrada' ? 3 : etapa === 'fechada' ? 2 : etapa === 'escolhas' ? 1 : 0;
-  const acao =
-    etapa === 'nao-aberto' ? { rotulo: 'Abrir o mês', aoClicar: aoAbrir, desligado: ocupado || !podeAbrir }
-    : etapa === 'escolhas' ? { rotulo: 'Fechar a escala', aoClicar: aoFechar, desligado: ocupado }
-    : etapa === 'fechada' ? { rotulo: 'Encerrar o mês', aoClicar: aoEncerrar, desligado: ocupado }
-    : null;
+  const passos = PASSOS.map((p, i) => (i === 2 && semSaldo ? { ...p, nome: 'Escala fechada' } : p));
   return (
     <section aria-label="Etapa do mês" className="grid gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="flex items-baseline gap-2">
           <span className="text-apoio leading-[18px] text-apagado">Etapa</span>
-          <b className="font-cond text-bloco leading-[26px] font-semibold text-tinta">{PASSOS[atual]!.nome}</b>
+          <b className="font-cond text-bloco leading-[26px] font-semibold text-tinta">{passos[atual]!.nome}</b>
           <span className="text-apoio leading-[18px] text-apagado">{`${atual + 1} de 4`}</span>
         </p>
         <Button type="button" variant="discreto" size="sm" aria-expanded={aberta} aria-controls="como-funciona-o-mes" onClick={() => setAberta((a) => !a)}>
@@ -49,9 +45,9 @@ export function FaixaDoMes({ etapa, ocupado, podeAbrir, aoAbrir, aoFechar, aoEnc
         </Button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {extras}
-          {acao && (
-            <Button type="button" disabled={acao.desligado} onClick={acao.aoClicar}>
-              {acao.rotulo}
+          {etapa === 'nao-aberto' && (
+            <Button type="button" disabled={ocupado || !podeAbrir} onClick={aoAbrir}>
+              Abrir o mês
             </Button>
           )}
         </div>
@@ -59,7 +55,7 @@ export function FaixaDoMes({ etapa, ocupado, podeAbrir, aoAbrir, aoFechar, aoEnc
       {aberta && (
         <div id="como-funciona-o-mes" className="rounded-md border border-linha bg-superficie p-3">
           <ol aria-label="As quatro etapas do mês" className="grid gap-3 md:grid-cols-4">
-            {PASSOS.map((p, i) => (
+            {passos.map((p, i) => (
               <li key={p.nome} aria-current={i === atual ? 'step' : undefined} className="flex gap-2.5">
                 <span
                   aria-hidden

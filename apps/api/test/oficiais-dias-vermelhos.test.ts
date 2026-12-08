@@ -2,7 +2,11 @@ import type { EscalaDosOficiais, OficialNoSaldo } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
-import { escalaDaRodada, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { escalaDaRodada, publicarOficiais, remessarOficiais, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// publicar abre a trava do passado: o relógio fica antes dos meses de 2027 destes testes
+fixarHoje('2026-12-08');
 
 // Entrega 6.28: os dias vermelhos da escala dos oficiais. Dados fictícios (D7): oficiais 9906xx-x no 2º GB. Março e abril de 2027.
 // Entrega 6.44: o dia vermelho só conta no serviço de tipo ordinário (o Saldo); JES (pjes) e Diária são extra e não contam. Filtra pelo tipo, não pelo nome.
@@ -120,11 +124,11 @@ describe('a contagem por oficial', () => {
     expect(await cotas()).toEqual(antes);
   });
 
-  it('com a escala fechada ainda se marca; encerrado o mês, dá 409', async () => {
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-03', '/fechar'))).status).toBe(200);
+  it('com a escala publicada ainda se marca; encerrado o mês (remessada), dá 409', async () => {
+    expect((await publicarOficiais(api, rodada.escalaId, '2027-03')).status).toBe(200);
     expect((await marcar('2027-03', ['2027-03-07'])).status).toBe(200);
     expect((await marcar('2027-03', ['2027-03-07', '2027-03-14'])).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-03', '/encerrar'))).status).toBe(200);
+    await remessarOficiais(api, rodada.escalaId, '2027-03');
     const r = await marcar('2027-03', []);
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe('O mês já foi encerrado. Correções agora só por ajuste no painel de saldo.');

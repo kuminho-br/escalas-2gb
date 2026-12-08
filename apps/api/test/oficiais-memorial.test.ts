@@ -2,7 +2,11 @@ import type { EscalaDosOficiais, MemorialDaEscala } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
-import { escalaDaRodada, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { escalaDaRodada, publicarOficiais, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// publicar abre a trava do passado: o relógio fica antes dos meses de 2027 destes testes
+fixarHoje('2026-12-08');
 
 // Entrega 6.30: o memorial de cálculo. Cada recálculo das cotas grava um registro (motivo, quem e a conta inteira); a rota devolve os registros e os serviços
 // do mês. Dados fictícios (D7): oficiais 9907xx-x no 2º GB. Meses de 2027, um por teste, para não se misturarem.
@@ -89,12 +93,13 @@ describe('o registro do memorial', () => {
     expect(m.registros[0]!.conta.rodada).toBe(61);
   });
 
-  it('fechar a escala grava "Fechou a escala" e encerrar o mês grava "Encerrou o mês"', async () => {
+  it('publicar grava "Publicou a escala" e republicar grava "Republicou a escala"', async () => {
     await abrir('2027-08');
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-08', '/fechar'))).status).toBe(200);
-    expect((await memorial('2027-08')).registros[0]!.motivo).toBe('Fechou a escala');
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-08', '/encerrar'))).status).toBe(200);
-    expect((await memorial('2027-08')).registros[0]!.motivo).toBe('Encerrou o mês');
+    expect((await publicarOficiais(api, rodada.escalaId, '2027-08')).status).toBe(200);
+    expect((await memorial('2027-08')).registros[0]!.motivo).toBe('Publicou a escala');
+    expect((await lancar('2027-08', '2027-08-03', 'A', 'b', 'jes')).status).toBe(200);
+    expect((await publicarOficiais(api, rodada.escalaId, '2027-08', 'republicar')).status).toBe(200);
+    expect((await memorial('2027-08')).registros[0]!.motivo).toBe('Republicou a escala');
   });
 
   it('muitos recálculos no mesmo mês ficam todos guardados, sem apagar nenhum (Review Focus 1)', async () => {
