@@ -497,4 +497,17 @@ describe('no tablet (6.120)', () => {
     expect(itens.at(-1)).toHaveClass('md:shrink-[4]');
     expect(itens.at(-2)).toHaveClass('md:shrink-0');
   });
+
+  it('entre 768 e 1023 px o convite mostra só a seta, sem meia letra: o nome fica para o leitor de tela e na dica', async () => {
+    guardarUnidade('u-gb');
+    api(GESTOR);
+    abrir('/militares');
+    const n = await nav();
+    await waitFor(() => expect(degraus(n)).toHaveLength(5));
+    const convite = itensDosDegraus(n).at(-1)!.querySelector('button')!;
+    const nome = convite.querySelector('span')!;
+    expect(nome).toHaveClass('md:max-lg:sr-only');
+    expect(nome.textContent).not.toBe('');
+    expect(convite).toHaveAttribute('title', nome.textContent!);
+  });
 });

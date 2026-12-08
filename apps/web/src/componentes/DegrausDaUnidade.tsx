@@ -228,7 +228,7 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
           );
         })}
         {proximo && (
-          // o convite ao próximo nível é o primeiro a encolher
+          // o convite ao próximo nível é o primeiro a encolher; entre 768 e 1023 px, quando não é obrigatório, fica só a seta (cortado, sobrava meia letra)
           <li className="relative flex min-w-0 items-center gap-1 max-md:flex-wrap md:shrink-[4]">
             <span aria-hidden className="shrink-0 px-px text-encaixe max-md:hidden">›</span>
             <button
@@ -237,9 +237,10 @@ export function DegrausDaUnidade({ arvore, unidade, soConsulta, acessoDe, aoEsco
               aria-expanded={aberto === caminho.length}
               aria-haspopup="listbox"
               onClick={() => (aberto === caminho.length ? fechar() : setAberto(caminho.length))}
+              title={proximo.obrigatorio ? undefined : proximo.rotulo}
               className={cn(DEGRAU, 'border-dashed', proximo.obrigatorio && 'border-vinho text-vinho hover:text-vinho')}
             >
-              <span className="truncate">{proximo.obrigatorio ? `Escolha: ${proximo.rotulo.toLocaleLowerCase('pt-BR')}` : proximo.rotulo}</span>
+              <span className={cn('truncate', !proximo.obrigatorio && 'md:max-lg:sr-only')}>{proximo.obrigatorio ? `Escolha: ${proximo.rotulo.toLocaleLowerCase('pt-BR')}` : proximo.rotulo}</span>
               <ChevronDown aria-hidden className="size-3.5 shrink-0" />
             </button>
             {aberto === caminho.length && lista(caminho.length)}
