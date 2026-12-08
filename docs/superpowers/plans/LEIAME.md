@@ -112,7 +112,7 @@
 | [2026-12-03-fase6-117-instrucao-segunda-volta.md](2026-12-03-fase6-117-instrucao-segunda-volta.md) | 6.117: Instrução do dia, segunda volta (no Laboratório) | PLANEJAMENTO | em produção (#527) |
 | [2026-12-03-fase6-118-quiz.md](2026-12-03-fase6-118-quiz.md) | 6.118: Quiz da instrução, no Laboratório | PLANEJAMENTO | concluído |
 | [2026-12-03-fase6-95-efetivo-pelo-alcance.md](2026-12-03-fase6-95-efetivo-pelo-alcance.md) | 6.95: o efetivo pelo alcance e a Grade geral (grupo H) | PLANEJAMENTO | concluído |
-| [2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md](2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md) | 6.119: o serviço sem escala em Minha escala e nos próximos serviços | PLANEJAMENTO | em execução |
+| [2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md](2026-12-05-fase6-119-servico-sem-escala-na-minha-escala.md) | 6.119: o serviço sem escala em Minha escala e nos próximos serviços | PLANEJAMENTO | em produção (#543) |
 | [2026-12-05-fase6-120-grade-no-tablet.md](2026-12-05-fase6-120-grade-no-tablet.md) | 6.120: a Grade e o topo no tablet, e a frase do choque sem escala | PLANEJAMENTO | em produção (#541) |
 | [2026-12-05-fase6-121-militares-externos.md](2026-12-05-fase6-121-militares-externos.md) | 6.121: os militares trazidos como externos, numa entrega só | PLANEJAMENTO | concluído |
 | [2026-12-05-fase6-122-enquete-dos-destaques.md](2026-12-05-fase6-122-enquete-dos-destaques.md) | 6.122: Enquete dos destaques do 2º GB | PLANEJAMENTO | concluído |
@@ -125,7 +125,7 @@
 | [2026-12-06-fase6-129-adm-fora-do-pronto.md](2026-12-06-fase6-129-adm-fora-do-pronto.md) | 6.129: RN-03 nos dois sentidos, o Adm não tira Pronto | DESENVOLVIMENTO | em produção |
 | [2026-12-06-fase6-130-notas-e-ficha-do-peculio.md](2026-12-06-fase6-130-notas-e-ficha-do-peculio.md) | 6.130: as notas do militar e a ficha do Pecúlio no estilo da Minha ficha | DESENVOLVIMENTO | em produção (#511) |
 | [2026-12-06-fase6-131-primeiro-acesso.md](2026-12-06-fase6-131-primeiro-acesso.md) | 6.131: a mensagem do primeiro acesso para o WhatsApp e o código de 24 horas | DESENVOLVIMENTO | em produção (#517) |
-| [2026-12-06-fase6-132-esquema-do-banco.md](2026-12-06-fase6-132-esquema-do-banco.md) | 6.132: o esquema do banco explicado até a migração atual | DESENVOLVIMENTO | na fila |
+| [2026-12-06-fase6-132-esquema-do-banco.md](2026-12-06-fase6-132-esquema-do-banco.md) | 6.132: o esquema do banco explicado até a migração atual | DESENVOLVIMENTO | em produção (#544) |
 | [2026-12-07-fase6-133-madrugada-no-efetivo.md](2026-12-07-fase6-133-madrugada-no-efetivo.md) | 6.133: a madrugada apagada no Efetivo por dia e os sem função do dia anterior (itens 139 e 153) | DESENVOLVIMENTO | em produção (#503) |
 | [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em produção (#505) |
 | [2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md](2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md) | 6.138: a permuta na placa de "Alocados sem função" (item 152) | PLANEJAMENTO | em produção (#513) |
