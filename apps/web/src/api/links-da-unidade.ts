@@ -3,8 +3,8 @@ import type { LinkDaUnidade, MudarLinkDaUnidade, NovoLinkDaUnidade, UnidadeParaL
 import { ErroApi, enviarFormulario, pedir } from './cliente';
 
 /**
- * Os links da unidade (6.128), na tela inicial: os que a conta vê (a unidade dela e as de cima). Ficam guardados enquanto a aba vive, como os pessoais: ao voltar de um módulo o painel já está no lugar.
- * Se a API não responde, a faixa mostra só os pessoais (sem mensagem).
+ * Os links da unidade (6.128), na tela inicial: os que a conta vê (a unidade dela e as de cima). Ficam guardados enquanto a aba vive: ao voltar de um módulo o painel já está no lugar.
+ * Se a API não responde, a lista conta como vazia, sem mensagem.
  */
 export const consultaLinksDaUnidade = queryOptions({
   queryKey: ['inicio', 'links-da-unidade'],

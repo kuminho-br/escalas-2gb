@@ -77,6 +77,14 @@ describe('o resumo do dia na Grade (6.110)', () => {
     expect(d.getByRole('link', { name: 'Abrir o Efetivo do dia' })).toHaveAttribute('href', `/efetivo-por-dia?data=${dia(3)}`);
   });
 
+  it('no último dia do mês, o resumo avisa que a madrugada do dia 1º fica de fora; nos outros dias, não (6.143)', async () => {
+    const aviso = 'A madrugada do dia 1º fica de fora: ela está no mês seguinte.';
+    const { r } = await abrirNoDia(31, 'Quinta-feira, 31 de dezembro');
+    expect(within(r).getByText(aviso)).toBeInTheDocument();
+    await userEvent.click(within(r).getByRole('button', { name: 'Dia anterior' }));
+    expect(within(await resumo('Quarta-feira, 30 de dezembro')).queryByText(aviso)).toBeNull();
+  });
+
   it('clicar de novo no dia fecha e desmarca', async () => {
     await abrirNoDia();
     await userEvent.click(screen.getByRole('button', { name: 'Marcar o dia 3', hidden: true }));

@@ -4,7 +4,7 @@ import type { LinkDaUnidade, LinkUtil, UnidadeParaLink } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, escolherNaArvore, simularApi } from './apoio';
 
-// 6.128, Task 3: a faixa da tela inicial com "Links da unidade" e "Meus links". Nomes, siglas e endereços fictícios.
+// 6.128, Task 3: os links da unidade na tela inicial. Desde a 6.143 a faixa é só deles, com o nome "Links úteis". Nomes, siglas e endereços fictícios.
 const PESSOAIS: LinkUtil[] = [
   { id: 'l1', nome: 'Diário Oficial', endereco: 'https://diario.exemplo.test/', icone: { tipo: 'galeria', galeria: 'jornal' } },
   { id: 'l2', nome: 'Meu sistema', endereco: 'https://sistema.exemplo.test/', icone: { tipo: 'imagem' } },
@@ -37,8 +37,7 @@ function montar(daUnidade: LinkDaUnidade[] | Rotas[string], unidades: UnidadePar
   abrir('/');
   return { rotas, fetchFalso };
 }
-const daUnidade = () => screen.findByRole('region', { name: 'Links da unidade' });
-const meus = () => screen.findByRole('region', { name: 'Meus links' });
+const daUnidade = () => screen.findByRole('region', { name: 'Links úteis' });
 const nomes = (p: HTMLElement) => within(within(p).getByRole('list')).getAllByRole('listitem').map((li) => li.querySelector('[data-nome-do-link]')?.textContent);
 
 afterEach(() => {
@@ -46,22 +45,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('as duas listas na faixa (6.128)', () => {
-  it('mostra "Links da unidade" e "Meus links", a da unidade primeiro, cada uma com os seus links', async () => {
-    montar(DA_UNIDADE);
+describe('a faixa "Links úteis" (6.143, item 156)', () => {
+  it('mostra só os links da unidade, mesmo com links pessoais gravados, e nem os pede à API', async () => {
+    const { fetchFalso } = montar(DA_UNIDADE);
     const u = await daUnidade();
-    const m = await meus();
-    expect(u.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(nomes(u)).toEqual(['Boletim do GB', 'Escalas da SB', 'Painel da SB']);
-    expect(nomes(m)).toEqual(['Diário Oficial', 'Meu sistema', 'Adicionar']);
-    // o título dos pessoais é o novo, e o apoio dele fica
-    expect(within(m).getByRole('heading', { name: 'Meus links' })).toBeInTheDocument();
-    expect(within(m).getByText('Seus atalhos para outros sistemas')).toBeInTheDocument();
-    // a lista da unidade não tem "Adicionar" no encaixe
-    expect(within(u).queryByRole('button', { name: 'Adicionar' })).toBeNull();
+    expect(within(u).getByRole('heading', { name: 'Links úteis' })).toBeInTheDocument();
+    expect(within(u).getByText('Da sua unidade e das de cima')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Meus links' })).toBeNull();
+    expect(screen.queryByText('Diário Oficial')).toBeNull();
+    expect(chamadasA(fetchFalso, 'GET /api/eu/links')).toBe(0);
   });
 
-  it('o link da unidade mostra a sigla de onde veio, abre em aba nova, e o pessoal não leva sigla', async () => {
+  it('o link da unidade mostra a sigla de onde veio e abre em aba nova', async () => {
     montar(DA_UNIDADE);
     const u = await daUnidade();
     const itens = within(within(u).getByRole('list')).getAllByRole('listitem');
@@ -70,48 +66,37 @@ describe('as duas listas na faixa (6.128)', () => {
     expect(a).toHaveAttribute('href', 'https://boletim.exemplo.test/');
     expect(a).toHaveAttribute('target', '_blank');
     expect(a).toHaveAttribute('rel', 'noopener noreferrer');
-    const m = await meus();
-    expect(m.querySelector('[data-sigla-do-link]')).toBeNull();
   });
 
-  it('o ícone PNG de um link da unidade vem da rota da unidade, e o do pessoal, da dele', async () => {
+  it('o ícone PNG de um link da unidade vem da rota da unidade', async () => {
     montar(DA_UNIDADE);
     const u = await daUnidade();
-    const m = await meus();
     expect(u.querySelector('[data-icone-do-link="imagem"] img')).toHaveAttribute('src', '/api/links-da-unidade/u3/imagem?v=abc123def456');
-    expect(m.querySelector('[data-icone-do-link="imagem"] img')).toHaveAttribute('src', '/api/eu/links/l2/imagem');
   });
 
-  it('Review Focus 5: os pessoais seguem como antes, na mesma ordem, sob "Meus links"', async () => {
-    montar([]);
-    const m = await meus();
-    expect(nomes(m)).toEqual(['Diário Oficial', 'Meu sistema', 'Adicionar']);
-    expect(within(m).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
-  });
-
-  it('sem links da unidade e sem poder cadastrar, a faixa é só "Meus links", sem título vazio', async () => {
+  it('sem link da unidade e sem poder cadastrar, a faixa some, sem título vazio', async () => {
     montar([], []);
-    await meus();
-    expect(screen.queryByRole('region', { name: 'Links da unidade' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Links da unidade' })).toBeNull();
+    await screen.findByRole('heading', { name: 'Módulos' });
+    await waitFor(() => expect(document.querySelector('[data-lugar-dos-links]')).toBeNull());
+    expect(screen.queryByRole('region', { name: 'Links úteis' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Links úteis' })).toBeNull();
   });
 
-  it('a lista da unidade que não chega some sem mensagem e os pessoais seguem', async () => {
+  it('a lista que não chega some sem mensagem', async () => {
     montar({ status: 500, corpo: { erro: 'Falhou.' } });
-    const m = await meus();
-    expect(nomes(m)).toEqual(['Diário Oficial', 'Meu sistema', 'Adicionar']);
-    expect(screen.queryByRole('region', { name: 'Links da unidade' })).toBeNull();
+    await screen.findByRole('heading', { name: 'Módulos' });
+    await waitFor(() => expect(document.querySelector('[data-lugar-dos-links]')).toBeNull());
+    expect(screen.queryByRole('region', { name: 'Links úteis' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
 describe('quem altera os links da unidade (6.128)', () => {
-  it('quem não alcança não vê "Editar" nem "+ Link da unidade"; o "Editar" dos pessoais continua', async () => {
+  it('quem não alcança não vê "Editar" nem "+ Link da unidade"', async () => {
     montar(DA_UNIDADE.map((l) => ({ ...l, podeAlterar: false })), []);
     const u = await daUnidade();
     expect(within(u).queryByRole('button', { name: 'Editar' })).toBeNull();
     expect(within(u).queryByRole('button', { name: /Link da unidade/ })).toBeNull();
-    expect(within(await meus()).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
   });
 
   it('no modo de edição, só os links que a conta altera ganham "Tirar" e "Editar"; o resto fica como está', async () => {
@@ -119,10 +104,15 @@ describe('quem altera os links da unidade (6.128)', () => {
     const u = await daUnidade();
     await userEvent.click(within(u).getByRole('button', { name: 'Editar' }));
     expect(within(u).getByRole('button', { name: 'Tirar Escalas da SB' })).toBeInTheDocument();
-    expect(within(u).getByRole('button', { name: 'Editar Escalas da SB' })).toBeInTheDocument();
+    // o próprio link vira o botão da edição (6.143): o ícone, o nome e a sigla ficam dentro dele
+    const doLink = within(u).getByRole('button', { name: 'Editar Escalas da SB' });
+    expect(doLink).toHaveAttribute('data-editar-link');
+    expect(doLink.querySelector('[data-icone-do-link]')).not.toBeNull();
+    expect(doLink.querySelector('[data-nome-do-link]')).toHaveTextContent('Escalas da SB');
+    expect(doLink.querySelector('[data-sigla-do-link]')).toHaveTextContent('1ª SB');
     expect(within(u).getByRole('button', { name: 'Tirar Painel da SB' })).toBeInTheDocument();
     expect(within(u).queryByRole('button', { name: 'Tirar Boletim do GB' })).toBeNull();
-    expect(within(u).queryByRole('button', { name: 'Editar Boletim do GB' })).toBeNull();
+    expect(within(u).queryByRole('button', { name: /Boletim do GB/ })).toBeNull();
     // o link de fora do alcance não abre mais (como os outros, no modo de edição)
     expect(within(u).queryByRole('link', { name: /Boletim do GB/ })).toBeNull();
     await userEvent.click(within(u).getByRole('button', { name: 'Concluir' }));
@@ -208,6 +198,36 @@ describe('cadastrar na unidade (6.128)', () => {
     await userEvent.click(within(janela).getByRole('button', { name: 'Adicionar link' }));
     await waitFor(() => expect(chamadasA(fetchFalso, 'POST /api/links-da-unidade')).toBe(1));
     expect((corpoEnviado(fetchFalso, 'POST /api/links-da-unidade') as { unidadeId: string }).unidadeId).toBe(SB);
+  });
+
+  it('o link novo rola o carrossel até o fim', async () => {
+    const novo: LinkDaUnidade = { id: 'u9', nome: 'Do fim', endereco: 'https://fim.exemplo.test/', icone: { tipo: 'galeria', galeria: 'portal' }, unidadeId: SB, unidadeSigla: '1ª SB', podeAlterar: true };
+    const { rotas } = montar(DA_UNIDADE, [{ ...UNIDADES[1]!, maeId: null }], { 'POST /api/links-da-unidade': { status: 201, corpo: novo } });
+    const u = await daUnidade();
+    const trilho = u.querySelector('ul')!;
+    Object.defineProperty(trilho, 'scrollWidth', { configurable: true, get: () => 900 });
+    await userEvent.click(within(u).getByRole('button', { name: 'Adicionar link da unidade' }));
+    const janela = await screen.findByRole('dialog', { name: 'Novo link da unidade' });
+    await userEvent.type(within(janela).getByLabelText('Nome'), 'Do fim');
+    await userEvent.type(within(janela).getByLabelText('Endereço'), 'https://fim.exemplo.test/');
+    rotas[GET_UNIDADE] = { status: 200, corpo: [...DA_UNIDADE, novo] };
+    await userEvent.click(within(janela).getByRole('button', { name: 'Adicionar link' }));
+    await waitFor(() => expect(trilho.scrollLeft).toBe(900));
+  });
+
+  it('cancelar fecha sem gravar, devolve o foco ao botão de adicionar, e a janela reaberta vem em branco', async () => {
+    const { fetchFalso } = montar(DA_UNIDADE, UNIDADES);
+    const u = await daUnidade();
+    const botao = within(u).getByRole('button', { name: 'Adicionar link da unidade' });
+    await userEvent.click(botao);
+    const janela = await screen.findByRole('dialog', { name: 'Novo link da unidade' });
+    await userEvent.type(within(janela).getByLabelText('Nome'), 'Rascunho');
+    await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(botao).toHaveFocus());
+    expect(chamadasA(fetchFalso, 'POST /api/links-da-unidade')).toBe(0);
+    await userEvent.click(botao);
+    expect(within(await screen.findByRole('dialog', { name: 'Novo link da unidade' })).getByLabelText('Nome')).toHaveValue('');
   });
 
   it('a recusa da API (limite da unidade) fica na janela, com a frase', async () => {
@@ -296,6 +316,8 @@ describe('editar o link da unidade (6.128)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(corpoEnviado(fetchFalso, 'PUT /api/links-da-unidade/u2')).toEqual({ nome: 'Escalas do mês', endereco: 'https://escalas.exemplo.test/', icone: { tipo: 'iniciais', cor: '#2F6FB0' } });
     expect(await within(u).findByText('Escalas do mês')).toBeInTheDocument();
+    // o foco volta ao link editado, ainda no modo de edição
+    await waitFor(() => expect(within(u).getByRole('button', { name: 'Editar Escalas do mês' })).toHaveFocus());
   });
 
   it('editar um link de PNG sem trocar o PNG manda só o nome e o endereço, e a prévia mostra o PNG de agora', async () => {

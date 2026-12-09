@@ -21,6 +21,22 @@ import {
   DropdownMenuTrigger,
 } from '@/componentes/ui/dropdown-menu';
 
+/** O brasão com o nome do sistema, que leva ao início, e o fio que o separa da unidade. */
+function Brasao({ soNoComputador = false }: { soNoComputador?: boolean }) {
+  return (
+    <>
+      <Link to="/" aria-label="Ir para o início" className={cn('-ml-1 flex shrink-0 items-center gap-2.5 rounded-controle', soNoComputador && 'max-md:hidden')}>
+        <img src="/brasao-2gb.png" alt="Brasão do 2º Grupamento de Bombeiros" width={34} height={34} className="size-8 object-contain md:size-8.5" />
+        {/* com o menu escondido, no tablet fica só o brasão: o nome do sistema esmagava o caminho da unidade */}
+        <strong className={cn('font-cond text-lg font-semibold whitespace-nowrap max-sm:hidden', soNoComputador && 'max-lg:hidden')}>
+          Sistema de Gestão <span className="whitespace-nowrap">- 2º GB</span>
+        </strong>
+      </Link>
+      <span aria-hidden className="h-6 w-px shrink-0 bg-linha max-md:hidden" />
+    </>
+  );
+}
+
 /** `botaoDoMenu` é a referência do botão que abre o menu do celular: o foco volta a ele quando o menu fecha pelo teclado. */
 export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEscondido = false }: { eu: Eu; aoAbrirMenu: () => void; botaoDoMenu?: Ref<HTMLButtonElement>; semTrilho?: boolean; /** o menu está escondido: o botão "Menu" flutua no alto, à esquerda, e o cabeçalho abre espaço para ele */ menuEscondido?: boolean }) {
   const router = useRouter();
@@ -63,21 +79,17 @@ export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEsco
     <header className={cn('sticky top-[var(--faixa)] z-40 flex h-14 items-center gap-3 border-b border-linha bg-superficie px-4 pt-0.75 md:gap-4 md:px-6', menuEscondido && 'md:pl-31')}>
       {/* o fio vinho amarra o topo à identidade do sistema */}
       <span data-fio-vinho aria-hidden className="absolute inset-x-0 top-0 h-0.75 bg-vinho" />
+      {/* sem o trilho (tela inicial e Minha ficha) o brasão leva de volta ao início */}
       {semTrilho ? (
-        // sem o trilho (tela inicial e Minha ficha) o brasão com o nome do sistema leva de volta ao início
-        <>
-          <Link to="/" aria-label="Ir para o início" className="-ml-1 flex shrink-0 items-center gap-2.5 rounded-controle">
-            <img src="/brasao-2gb.png" alt="Brasão do 2º Grupamento de Bombeiros" width={34} height={34} className="size-8 object-contain md:size-8.5" />
-            <strong className="font-cond text-lg font-semibold whitespace-nowrap max-sm:hidden">
-              Sistema de Gestão <span className="whitespace-nowrap">- 2º GB</span>
-            </strong>
-          </Link>
-          <span aria-hidden className="h-6 w-px shrink-0 bg-linha max-md:hidden" />
-        </>
+        <Brasao />
       ) : (
-        <button ref={botaoDoMenu} type="button" onClick={aoAbrirMenu} className="-ml-1 rounded p-1.5 text-tinta md:hidden" aria-label="Abrir menu">
-          <Menu className="size-5" aria-hidden />
-        </button>
+        <>
+          <button ref={botaoDoMenu} type="button" onClick={aoAbrirMenu} className="-ml-1 rounded p-1.5 text-tinta md:hidden" aria-label="Abrir menu">
+            <Menu className="size-5" aria-hidden />
+          </button>
+          {/* com o menu escondido o brasão sai dele para o cabeçalho (6.143, item 148); no celular o menu continua abrindo de lado */}
+          {menuEscondido && <Brasao soNoComputador />}
+        </>
       )}
       {temSeletor ? (
         <DegrausDaUnidade

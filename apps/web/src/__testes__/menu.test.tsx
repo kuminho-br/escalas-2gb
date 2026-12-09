@@ -117,6 +117,24 @@ describe('esconder e trazer de volta', () => {
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
   });
 
+  it('escondido, o brasão vai para o cabeçalho e leva ao início (item 148)', async () => {
+    await entrar();
+    const cabecalho = () => within(screen.getAllByRole('banner')[0]!);
+    // largo e recolhido: o brasão fica só no menu
+    expect(cabecalho().queryByRole('link', { name: 'Ir para o início' })).toBeNull();
+    await userEvent.click(within(menu()).getByRole('button', { name: 'Recolher' }));
+    expect(cabecalho().queryByRole('link', { name: 'Ir para o início' })).toBeNull();
+    await userEvent.click(within(menu()).getByRole('button', { name: 'Esconder' }));
+    const casa = cabecalho().getByRole('link', { name: 'Ir para o início' });
+    expect(casa).toHaveAttribute('href', '/');
+    expect(within(casa).getByRole('img', { name: 'Brasão do 2º Grupamento de Bombeiros' })).toHaveAttribute('src', '/brasao-2gb.png');
+    // no celular nada muda: continua o botão de abrir o menu, e o brasão do cabeçalho é só do computador
+    expect(cabecalho().getByRole('button', { name: 'Abrir menu' })).toBeInTheDocument();
+    expect(casa.className).toContain('max-md:hidden');
+    // no tablet fica só o brasão: com o nome do sistema o caminho da unidade não cabe
+    expect(casa.querySelector('strong')!.className).toContain('max-lg:hidden');
+  });
+
   it('escondido a partir do menu recolhido, "Menu" volta ao recolhido', async () => {
     await entrar();
     await userEvent.click(within(menu()).getByRole('button', { name: 'Recolher' }));
