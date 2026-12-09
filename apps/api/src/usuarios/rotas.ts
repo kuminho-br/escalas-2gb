@@ -12,6 +12,7 @@ import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import {
   MSG_ADMIN_DA_DIRETO,
+  MSG_AUXILIAR_DE_DELEGADO,
   MSG_DELEGACAO_DESDE_HOJE,
   MSG_SEM_EMAIL,
   MSG_SO_AUXILIAR_RECEBE,
@@ -20,6 +21,7 @@ import {
   MSG_UNICO_ADMIN,
   msgDelegacaoComecaDepoisDoAuxiliar,
   msgDelegacaoComecaDepoisDoFim,
+  msgDelegacaoJaComecou,
   msgDelegacaoPassaDoFim,
 } from './mensagens.ts';
 import { gerarSenhaProvisoria } from './senha-provisoria.ts';
@@ -149,7 +151,15 @@ async function acessoPara(c: Consulta, militarId: string, usuarioId: string): Pr
   const podeGerarSenha = acesso.podeGerarSenha && (await podeMexerNaConta(c, usuarioId, militarId)) === null;
   // idem "Desativar acesso" e "Encerrar": o botão só aparece para quem a rota deixaria passar
   const podeDesativar = acesso.situacao !== 'sem-acesso' && (await podeMexerNaConta(c, usuarioId, militarId, true)) === null;
-  const papeis = await Promise.all(acesso.papeis.map(async (p) => ({ ...p, podeEncerrar: (await podeNaUnidade(c, usuarioId, p.papel, p.unidadeId)) === null })));
+  const hoje = hojeRecife();
+  const papeis = await Promise.all(
+    acesso.papeis.map(async (p) => {
+      let podeEncerrar = (await podeNaUnidade(c, usuarioId, p.papel, p.unidadeId)) === null;
+      // o nível de auxiliar de quem tem delegação a sustenta: só quem encerra a delegação o encerra (6.100)
+      if (podeEncerrar && p.papel === 'escalante') podeEncerrar = (await semPoderSobreOAuxiliar(c, usuarioId, await delegacoesQueDependem(c, { id: p.id, papel: p.papel, delegadoDe: null, militarId, unidadeId: p.unidadeId }, hoje))) === null;
+      return { ...p, podeEncerrar };
+    }),
+  );
   return { ...acesso, papeis, podeGerarSenha, podeDesativar, ...(await quemPodeDar(c, usuarioId, hojeRecife())), ...(await quemPodeDelegar(c, usuarioId, militarId, hojeRecife())) };
 }
 
@@ -166,6 +176,34 @@ async function podeNaUnidade(c: Consulta, usuarioId: string, papel: Papel, unida
     return (await temPapel(c, usuarioId, unidadeId, ['gestor'], hoje)) ? MSG_SO_TITULAR : MSG_SEM_PODER;
   }
   return (await temPapel(c, usuarioId, unidadeId, GESTAO, hoje)) ? null : MSG_SEM_PODER;
+}
+
+/**
+ * As delegações (6.100) que dependem de um nível e ainda valem ou virão (as já encerradas não): as que nasceram dele, se é o nível de gestor titular; as da pessoa que o tem, se é o de auxiliar,
+ * nas unidades que ele cobre. Com `desde`, para saber se alguma já começou.
+ */
+async function delegacoesQueDependem(c: Consulta, p: { id: string; papel: Papel; delegadoDe: string | null; militarId: string; unidadeId: string }, hoje: string): Promise<{ unidade_id: string; desde: string }[]> {
+  if (p.papel === 'gestor' && p.delegadoDe === null) {
+    return (await c.query<{ unidade_id: string; desde: string }>(
+      `select d.unidade_id, to_char(d.desde, 'YYYY-MM-DD') as desde from papel_usuario d where d.delegado_de = $1 and (d.ate is null or d.ate >= $2::date)`,
+      [p.id, hoje],
+    )).rows;
+  }
+  if (p.papel === 'escalante') {
+    return (await c.query<{ unidade_id: string; desde: string }>(
+      `select d.unidade_id, to_char(d.desde, 'YYYY-MM-DD') as desde
+         from papel_usuario d join usuario u on u.id = d.usuario_id join unidade ud on ud.id = d.unidade_id join unidade ua on ua.id = $2
+        where u.militar_id = $1 and d.papel = 'gestor' and d.delegado_de is not null and (d.ate is null or d.ate >= $3::date) and ua.caminho @> ud.caminho`,
+      [p.militarId, p.unidadeId, hoje],
+    )).rows;
+  }
+  return [];
+}
+
+/** O nível de auxiliar que sustenta uma delegação só se encerra por quem encerra a delegação (o titular com poder na unidade dela, ou o administrador). Devolve o texto do 403, ou null. */
+async function semPoderSobreOAuxiliar(c: Consulta, usuarioId: string, dependentes: { unidade_id: string }[]): Promise<string | null> {
+  for (const d of dependentes) if (await podeNaUnidade(c, usuarioId, 'gestor', d.unidade_id)) return MSG_AUXILIAR_DE_DELEGADO;
+  return null;
 }
 
 /** Quem dá nível de acesso ao militar: gestor ou administrador na lotação dele ou acima; sem lotação, só o administrador. */
@@ -371,11 +409,18 @@ export function rotasAcesso(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
     const quem = c.get('usuarioId');
     const sem = await podeNaUnidade(banco, quem, p.papel, p.unidade_id);
     if (sem) return c.json({ erro: sem }, 403);
+    const hoje0 = hojeRecife();
+    const dependentes = await delegacoesQueDependem(banco, { id: papelId, papel: p.papel, delegadoDe: p.delegado_de, militarId: p.militar_id, unidadeId: p.unidade_id }, hoje0);
+    const semAuxiliar = p.papel === 'escalante' ? await semPoderSobreOAuxiliar(banco, quem, dependentes) : null;
+    if (semAuxiliar) return c.json({ erro: semAuxiliar }, 403);
     const corpo = await lerCorpo(c, EncerrarPapel);
     if (!corpo.ok) return corpo.resposta;
     // um "até" no futuro ainda deixa encerrar antes da data (o fim passa a ser o dia escolhido); um que já passou, ou que ia durar menos, não
     if (p.ate !== null && (p.ate <= hojeRecife() || corpo.dados.ate > p.ate)) return c.json({ erro: MSG_JA_ENCERRADO }, 409);
     if (corpo.dados.ate < p.desde) return c.json({ erro: MSG_ATE_ANTES, campos: { ate: MSG_ATE_ANTES } }, 400);
+    // uma data anterior ao início de uma delegação que já começou deixaria o fim dela antes do início: a delegação teria de sumir (e ela já valeu). A rota recusa e diz a data
+    const comecaram = dependentes.filter((d) => d.desde <= hoje0).map((d) => d.desde).sort();
+    if (comecaram.length && corpo.dados.ate < comecaram[0]!) return c.json({ erro: msgDelegacaoJaComecou(comecaram[0]!), campos: { ate: msgDelegacaoJaComecou(comecaram[0]!) } }, 400);
     // ninguém encerra o próprio último nível de gestor (o administrador pode). A delegação (6.100) não conta: nem como o último nível, nem como outro nível que libere o encerramento
     if (p.usuario_id === quem && p.papel === 'gestor' && p.delegado_de === null) {
       const hoje = hojeRecife();

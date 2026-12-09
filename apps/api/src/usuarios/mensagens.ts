@@ -13,3 +13,5 @@ const dataBr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4
 export const msgDelegacaoPassaDoFim = (fim: string) => `A delegação não pode passar do fim do seu nível de gestor (${dataBr(fim)}).`;
 export const msgDelegacaoComecaDepoisDoFim = (fim: string) => `A delegação não pode começar depois do fim do seu nível de gestor (${dataBr(fim)}).`;
 export const msgDelegacaoComecaDepoisDoAuxiliar = (fim: string) => `A delegação não pode começar depois do fim do nível de auxiliar dessa pessoa (${dataBr(fim)}).`;
+export const MSG_AUXILIAR_DE_DELEGADO = 'Esta pessoa é gestor delegado nesta unidade: só o gestor titular encerra o nível de auxiliar dela.';
+export const msgDelegacaoJaComecou = (inicio: string) => `Há uma delegação em vigor que começou em ${dataBr(inicio)}. Escolha uma data a partir dela ou encerre antes a delegação.`;

@@ -455,3 +455,81 @@ describe('delegar o nível de gestor (6.100, Task 2)', () => {
     expect(await ateDe(outra)).toBeNull();
   });
 });
+
+// A rodada de correção da revisão final.
+describe('a delegação e os níveis de que ela depende (6.100, revisão)', () => {
+  it('o delegado não encerra o nível de auxiliar de outro delegado (a delegação acabaria junto): 403, e o titular encerra', async () => {
+    const t = await titular();
+    const d1 = await delegadoPor(t);
+    const d2 = await delegadoPor(t);
+    const auxiliarDeD2 = (await acessoDe(t.cookie, d2.militarId)).papeis.find((p) => p.papel === 'escalante')!;
+    // o botão "Encerrar" não aparece para o delegado; aparece para o titular
+    expect(auxiliarDeD2.podeEncerrar).toBe(true);
+    const vistoPeloDelegado = (await acessoDe(d1.cookie, d2.militarId)).papeis.find((p) => p.papel === 'escalante')!;
+    expect(vistoPeloDelegado.podeEncerrar).toBe(false);
+    const recusado = await como(d1.cookie, 'POST', `/api/papeis/${auxiliarDeD2.id}/encerrar`, { ate: hoje });
+    expect(recusado.status).toBe(403);
+    expect((await recusado.json()).erro).toBe('Esta pessoa é gestor delegado nesta unidade: só o gestor titular encerra o nível de auxiliar dela.');
+    expect(await ateDe(auxiliarDeD2.id)).toBeNull();
+    expect(await ateDe(d2.niveis.delegacao!)).toBeNull();
+    // o titular encerra o auxiliar, e a delegação acaba junto
+    expect((await como(t.cookie, 'POST', `/api/papeis/${auxiliarDeD2.id}/encerrar`, { ate: mais(3) })).status).toBe(200);
+    expect(await ateDe(d2.niveis.delegacao!)).toBe(mais(3));
+  });
+
+  it('o delegado segue encerrando o nível de auxiliar de quem não tem delegação', async () => {
+    const t = await titular();
+    const d = await delegadoPor(t);
+    const colega = await comConta({ auxiliar: { unidade: api.ids.secao, papel: 'escalante' } });
+    const auxiliar = (await acessoDe(d.cookie, colega.militarId)).papeis.find((p) => p.papel === 'escalante')!;
+    expect(auxiliar.podeEncerrar).toBe(true);
+    expect((await como(d.cookie, 'POST', `/api/papeis/${auxiliar.id}/encerrar`, { ate: mais(2) })).status).toBe(200);
+  });
+
+  it('a delegação que já acabou não segura o nível de auxiliar: o delegado o encerra', async () => {
+    const t = await titular();
+    const d = await delegadoPor(t);
+    const outro = await delegadoPor(t, mais(0));
+    // a delegação de `outro` acaba hoje; passado o dia, só sobra o auxiliar. Aqui ela ainda vale hoje: segura. Encerrada ontem, não.
+    await api.banco.query('update papel_usuario set desde = $2, ate = $3 where id = $1', [outro.niveis.delegacao, mais(-10), ontem]);
+    const auxiliar = (await acessoDe(d.cookie, outro.militarId)).papeis.find((p) => p.papel === 'escalante')!;
+    expect(auxiliar.podeEncerrar).toBe(true);
+  });
+
+  it('encerrar o titular com data anterior ao início de uma delegação que já começou: 400 com a data; a delegação não some', async () => {
+    const t = await comConta({ gestor: { unidade: api.ids.gb, papel: 'gestor', desde: mais(-30) } });
+    const d = await comConta({ auxiliar: { unidade: api.ids.secao, papel: 'escalante', desde: mais(-30) } });
+    const delegacao = await nivel({ usuario: d.usuarioId, unidade: api.ids.secao, papel: 'gestor', desde: mais(-2), delegadoDe: t.niveis.gestor });
+    // quem encerra é o outro titular (o gestor do grupamento): o titular não encerra o próprio último nível (RN-132)
+    const encerrarComo = (ate: string) => api.pedir('gestorGb', 'POST', `/api/papeis/${t.niveis.gestor}/encerrar`, { ate });
+    const r = await encerrarComo(mais(-5));
+    expect(r.status).toBe(400);
+    const frase = `Há uma delegação em vigor que começou em ${dataBr(mais(-2))}. Escolha uma data a partir dela ou encerre antes a delegação.`;
+    expect(await r.json()).toMatchObject({ erro: frase, campos: { ate: frase } });
+    expect(await linha(delegacao)).toBeDefined();
+    expect(await ateDe(t.niveis.gestor!)).toBeNull();
+    // numa data a partir do início, vale: a delegação acaba no mesmo dia
+    expect((await encerrarComo(mais(-1))).status).toBe(200);
+    expect(await ateDe(delegacao)).toBe(mais(-1));
+  });
+
+  it('encerrar o auxiliar com data anterior ao início da delegação que já começou: 400 com a data', async () => {
+    const t = await titular();
+    const d = await comConta({ auxiliar: { unidade: api.ids.secao, papel: 'escalante', desde: mais(-30) } });
+    const delegacao = await nivel({ usuario: d.usuarioId, unidade: api.ids.secao, papel: 'gestor', desde: mais(-2), delegadoDe: t.niveis.gestor });
+    const auxiliar = d.niveis.auxiliar!;
+    const r = await como(t.cookie, 'POST', `/api/papeis/${auxiliar}/encerrar`, { ate: mais(-5) });
+    expect(r.status).toBe(400);
+    expect((await r.json()).erro).toContain(dataBr(mais(-2)));
+    expect(await linha(delegacao)).toBeDefined();
+  });
+
+  it('a delegação que ainda não começou, quando o titular é encerrado antes do início, deixa de existir (nunca valeu): 200', async () => {
+    const t = await titular();
+    const d = await comConta({ auxiliar: { unidade: api.ids.secao, papel: 'escalante' } });
+    const futura = await nivel({ usuario: d.usuarioId, unidade: api.ids.secao, papel: 'gestor', desde: mais(20), delegadoDe: t.niveis.gestor });
+    expect((await api.pedir('gestorGb', 'POST', `/api/papeis/${t.niveis.gestor}/encerrar`, { ate: mais(10) })).status).toBe(200);
+    expect(await linha(futura)).toBeUndefined();
+  });
+});
+
