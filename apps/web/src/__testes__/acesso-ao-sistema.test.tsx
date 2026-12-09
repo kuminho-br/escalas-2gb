@@ -12,7 +12,7 @@ const FICHA: FichaMilitar = {
   rastreio: [{ id: 'l1', unidadeId: 'u-1sb', lotacao: '1ª SB', alteradoPor: null, alteradoEm: null, podeMexer: false, equipe: 'Alfa', jornada: 'pronto', desde: '2026-11-01', quadro: 'QBMG', situacao: 'Ativa', ate: null }], afastamentos: [],
 };
 const ACESSO: AcessoDoMilitar = {
-  situacao: 'sem-acesso', email: 'andrade@bombeiros.pe.gov.br', senhaProvisoriaAte: null, papeis: [], podeGerarSenha: true, podeDesativar: true, papeisQuePodeDar: [], unidadesParaPapel: [],
+  situacao: 'sem-acesso', email: 'andrade@bombeiros.pe.gov.br', senhaProvisoriaAte: null, papeis: [], podeGerarSenha: true, podeDesativar: true, papeisQuePodeDar: [], unidadesParaPapel: [], podeDelegar: false, unidadesParaDelegar: [],
 };
 
 function api(acesso: Partial<AcessoDoMilitar> = {}, extra: Parameters<typeof simularApi>[0] = {}) {
@@ -110,9 +110,9 @@ describe('Acesso ao sistema', () => {
   });
 
   it('lista os níveis de acesso com "Auxiliar administrativo" e dá nível de acesso', async () => {
-    const dada: AcessoDoMilitar = { ...ACESSO, papeis: [{ id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: null, podeEncerrar: true, ultimoGestorAte: null }] };
+    const dada: AcessoDoMilitar = { ...ACESSO, papeis: [{ id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: null, podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null }] };
     const f = api(
-      { papeis: [{ id: 'p0', papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB', unidadeRotulo: '2º GB', desde: '2026-01-01', ate: '2026-06-30', podeEncerrar: true, ultimoGestorAte: null }], papeisQuePodeDar: ['gestor', 'escalante'], unidadesParaPapel: [{ id: 'u-gb', sigla: '2º GB', nivel: 3, tipo: 'grupamento', maeId: null, maeSigla: 'DInter/1', rotulo: '2º GB' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 4, tipo: 'secao', maeId: 'u-gb', maeSigla: '2º GB', rotulo: '1ª SB' }] },
+      { papeis: [{ id: 'p0', papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB', unidadeRotulo: '2º GB', desde: '2026-01-01', ate: '2026-06-30', podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null }], papeisQuePodeDar: ['gestor', 'escalante'], unidadesParaPapel: [{ id: 'u-gb', sigla: '2º GB', nivel: 3, tipo: 'grupamento', maeId: null, maeSigla: 'DInter/1', rotulo: '2º GB' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 4, tipo: 'secao', maeId: 'u-gb', maeSigla: '2º GB', rotulo: '1ª SB' }] },
       { 'POST /api/militares/m1/papeis': { status: 201, corpo: dada } },
     );
     abrir('/militares/m1');
@@ -141,8 +141,8 @@ describe('Acesso ao sistema', () => {
 describe('um formulário por vez no Acesso ao sistema', () => {
   const DOIS: Partial<AcessoDoMilitar> = {
     papeis: [
-      { id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: null, podeEncerrar: true, ultimoGestorAte: null },
-      { id: 'p2', papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB', unidadeRotulo: '2º GB', desde: '2026-10-01', ate: null, podeEncerrar: true, ultimoGestorAte: null },
+      { id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: null, podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null },
+      { id: 'p2', papel: 'gestor', unidadeId: 'u-gb', unidadeSigla: '2º GB', unidadeRotulo: '2º GB', desde: '2026-10-01', ate: null, podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null },
     ],
     papeisQuePodeDar: ['gestor', 'escalante'],
     unidadesParaPapel: [{ id: 'u-gb', sigla: '2º GB', nivel: 3, tipo: 'grupamento', maeId: null, maeSigla: 'DInter/1', rotulo: '2º GB' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 4, tipo: 'secao', maeId: 'u-gb', maeSigla: '2º GB', rotulo: '1ª SB' }],
@@ -247,7 +247,7 @@ describe('um formulário por vez no Acesso ao sistema', () => {
 
 describe('o "até" ao dar o nível de acesso (6.8)', () => {
   const PODE: Partial<AcessoDoMilitar> = { papeisQuePodeDar: ['escalante'], unidadesParaPapel: [{ id: 'u-1sb', sigla: '1ª SB', nivel: 4, tipo: 'secao', maeId: 'u-gb', maeSigla: '2º GB', rotulo: '1ª SB' }] };
-  const dada: AcessoDoMilitar = { ...ACESSO, papeis: [{ id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: '2026-12-31', podeEncerrar: true, ultimoGestorAte: null }] };
+  const dada: AcessoDoMilitar = { ...ACESSO, papeis: [{ id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: '2026-12-31', podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null }] };
 
   it('o campo "Até (opcional)" fica ao lado de "A partir de", e preenchido vai no corpo', async () => {
     const f = api(PODE, { 'POST /api/militares/m1/papeis': { status: 201, corpo: dada } });
@@ -287,7 +287,7 @@ describe('o "até" ao dar o nível de acesso (6.8)', () => {
 
 describe('Acesso ao sistema: acabamento (6.16)', () => {
   const nivel = (extra: Partial<AcessoDoMilitar['papeis'][number]> = {}): AcessoDoMilitar['papeis'][number] => ({
-    id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-01-01', ate: null, podeEncerrar: true, ultimoGestorAte: null, ...extra,
+    id: 'p1', papel: 'escalante', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-01-01', ate: null, podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null, ...extra,
   });
 
   it('item 1: "Encerrar" só aparece no nível que quem olha pode encerrar (a API diz, por nível)', async () => {
@@ -360,5 +360,86 @@ describe('Acesso ao sistema para o auxiliar (6.32)', () => {
     expect(await b.findByRole('button', { name: 'Gerar senha provisória' })).toBeEnabled();
     expect(b.queryByRole('button', { name: 'Desativar acesso' })).toBeNull();
     expect(b.queryByRole('button', { name: 'Dar nível de acesso' })).toBeNull();
+  });
+});
+
+// 6.100 (RN-138): o gestor delegado na ficha. O nível aparece como "Gestor (delegado por …, até dd/mm)"; quem pode delegar escolhe "Gestor delegado" ao dar o nível de acesso.
+describe('Acesso ao sistema: o gestor delegado (6.100)', () => {
+  const UNIDADE = { id: 'u-1sb', sigla: '1ª SB', nivel: 4, tipo: 'secao', maeId: 'u-gb', maeSigla: '2º GB', rotulo: '1ª SB' };
+  const nivelDe = (extra: Partial<AcessoDoMilitar['papeis'][number]>): AcessoDoMilitar['papeis'][number] => ({
+    id: 'p1', papel: 'gestor', unidadeId: 'u-1sb', unidadeSigla: '1ª SB', unidadeRotulo: '1ª SB', desde: '2026-11-01', ate: null, podeEncerrar: true, ultimoGestorAte: null, delegadoPor: null, ...extra,
+  });
+
+  it('o nível delegado aparece como "Gestor (delegado por 1º SGT ALFA, até 31/12)"; sem fim, sem o "até"; o titular segue só "Gestor"', async () => {
+    api({
+      papeis: [
+        nivelDe({ id: 'p1', ate: '2026-12-31', delegadoPor: { nome: '1º SGT ALFA' } }),
+        nivelDe({ id: 'p2', unidadeId: 'u-gb', unidadeSigla: '2º GB', unidadeRotulo: '2º GB', delegadoPor: { nome: '1º SGT BRAVO' } }),
+        nivelDe({ id: 'p3', unidadeId: 'u-gb', unidadeSigla: '2º GB', unidadeRotulo: '2º GB' }),
+      ],
+    });
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    expect(await b.findByText('Gestor (delegado por 1º SGT ALFA, até 31/12)')).toBeInTheDocument();
+    expect(b.getByText('Gestor (delegado por 1º SGT BRAVO)')).toBeInTheDocument();
+    expect(b.getByText('Gestor')).toBeInTheDocument();
+    // o período por extenso continua ao lado
+    expect(b.getByText('de 01/11/2026 a 31/12/2026')).toBeInTheDocument();
+  });
+
+  it('com podeDelegar, o formulário de dar nível tem a opção "Gestor delegado", com as unidades de unidadesParaDelegar, e grava pela rota de delegação', async () => {
+    const dada: AcessoDoMilitar = { ...ACESSO, papeis: [nivelDe({ ate: '2026-12-31', delegadoPor: { nome: '1º SGT ALFA' } })] };
+    const f = api(
+      {
+        papeisQuePodeDar: ['gestor', 'escalante'],
+        unidadesParaPapel: [{ id: 'u-gb', sigla: '2º GB', nivel: 3, tipo: 'grupamento', maeId: null, maeSigla: 'DInter/1', rotulo: '2º GB' }, UNIDADE],
+        podeDelegar: true,
+        unidadesParaDelegar: [UNIDADE],
+      },
+      { 'POST /api/militares/m1/delegacoes': { status: 201, corpo: dada } },
+    );
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    await userEvent.click(await b.findByRole('button', { name: 'Dar nível de acesso' }));
+    // a opção vem no fim da lista de níveis
+    const opcoes = within(b.getByLabelText('Nível de acesso')).getAllByRole('option').map((o) => o.textContent);
+    expect(opcoes).toEqual(['Gestor', 'Auxiliar administrativo', 'Gestor delegado']);
+    await userEvent.selectOptions(b.getByLabelText('Nível de acesso'), 'Gestor delegado');
+    // a dica do "até" e a lista de unidades de delegação (só a 1ª SB: o 2º GB não está nela)
+    expect(b.getByText('Sem data, vale até o fim do seu nível de gestor.')).toBeInTheDocument();
+    await escolherNaArvore(b.getByLabelText('Unidade'), '1ª SB, em 2º GB');
+    fireEvent.change(b.getByLabelText('Até (opcional)'), { target: { value: '2026-12-31' } });
+    await userEvent.click(b.getAllByRole('button', { name: 'Dar nível de acesso' }).at(-1)!);
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/militares/m1/delegacoes')).toMatchObject({ unidadeId: 'u-1sb', ate: '2026-12-31', desde: expect.any(String) }));
+    // a delegação não passa pela rota de dar nível
+    expect(chamadasA(f, 'POST /api/militares/m1/papeis')).toBe(0);
+  });
+
+  it('a dica do "até" só aparece na delegação, e voltando a "Gestor" o formulário volta ao normal', async () => {
+    api({ papeisQuePodeDar: ['gestor', 'escalante'], unidadesParaPapel: [UNIDADE], podeDelegar: true, unidadesParaDelegar: [UNIDADE] });
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    await userEvent.click(await b.findByRole('button', { name: 'Dar nível de acesso' }));
+    expect(b.queryByText('Sem data, vale até o fim do seu nível de gestor.')).toBeNull();
+    await userEvent.selectOptions(b.getByLabelText('Nível de acesso'), 'Gestor delegado');
+    expect(b.getByText('Sem data, vale até o fim do seu nível de gestor.')).toBeInTheDocument();
+    await userEvent.selectOptions(b.getByLabelText('Nível de acesso'), 'Gestor');
+    expect(b.queryByText('Sem data, vale até o fim do seu nível de gestor.')).toBeNull();
+  });
+
+  it('sem podeDelegar, a opção não aparece', async () => {
+    api({ papeisQuePodeDar: ['gestor', 'escalante'], unidadesParaPapel: [UNIDADE], podeDelegar: false, unidadesParaDelegar: [] });
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    await userEvent.click(await b.findByRole('button', { name: 'Dar nível de acesso' }));
+    expect(within(b.getByLabelText('Nível de acesso')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Gestor', 'Auxiliar administrativo']);
+  });
+
+  it('o botão "Encerrar" da delegação segue podeEncerrar: o titular vê, o delegado não', async () => {
+    api({ papeis: [nivelDe({ ate: null, delegadoPor: { nome: '1º SGT ALFA' }, podeEncerrar: false })] });
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    await b.findByText('Gestor (delegado por 1º SGT ALFA)');
+    expect(b.queryByRole('button', { name: 'Encerrar' })).toBeNull();
   });
 });
