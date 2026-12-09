@@ -130,8 +130,8 @@
 | [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em produção (#505) |
 | [2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md](2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md) | 6.138: a permuta na placa de "Alocados sem função" (item 152) | PLANEJAMENTO | em produção (#513) |
 | [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | em produção (#515) |
-| [2026-12-08-fase6-146-lote-e-mes-lembrado.md](2026-12-08-fase6-146-lote-e-mes-lembrado.md) | 6.146: o "Desfazer tudo" do lote, o mês e a escala lembrados, e as plaquinhas do Remover (itens 94, 70 e 97) | PLANEJAMENTO | plano pronto |
-| [2026-12-08-fase6-145-mural-travas.md](2026-12-08-fase6-145-mural-travas.md) | 6.145: o mural de permutas, ajustes da DOMÍNIO | PLANEJAMENTO | em execução |
+| [2026-12-08-fase6-146-lote-e-mes-lembrado.md](2026-12-08-fase6-146-lote-e-mes-lembrado.md) | 6.146: o "Desfazer tudo" do lote, o mês e a escala lembrados, e as plaquinhas do Remover (itens 94, 70 e 97) | PLANEJAMENTO | em execução |
+| [2026-12-08-fase6-145-mural-travas.md](2026-12-08-fase6-145-mural-travas.md) | 6.145: o mural de permutas, ajustes da DOMÍNIO | PLANEJAMENTO | em produção (#552) |
 | [2026-12-08-fase6-144-barra-do-saldo.md](2026-12-08-fase6-144-barra-do-saldo.md) | 6.144: a barra do saldo do Adm em lâminas inclinadas (item 30) | PLANEJAMENTO | plano pronto |
 | [2026-12-08-fase6-100-gestor-delegado.md](2026-12-08-fase6-100-gestor-delegado.md) | 6.100: o gestor delegado (RN-138) | PLANEJAMENTO | plano pronto |
 | [2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md](2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md) | 6.143: o resumo pelo dia de serviço, o brasão com o menu escondido e os Links úteis (itens 147, 148 e 156) | PLANEJAMENTO | em produção (#550) |
