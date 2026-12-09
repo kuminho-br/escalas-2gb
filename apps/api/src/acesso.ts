@@ -45,6 +45,21 @@ export async function temPapel(c: Consulta, usuarioId: string, unidadeId: string
   return rows[0]!.ok;
 }
 
+/** Tem o nível de gestor TITULAR (o que não é delegação, 6.100), vigente na data, na unidade ou numa acima dela? Só o titular dá, delega e encerra o nível de gestor. */
+export async function temPapelTitular(c: Consulta, usuarioId: string, unidadeId: string, hoje: string): Promise<boolean> {
+  const { rows } = await c.query<{ ok: boolean }>(
+    `select exists (
+       select 1
+         from papel_usuario pu
+         join unidade a on a.id = pu.unidade_id
+         join unidade u on u.id = $3
+        where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = 'gestor' and pu.delegado_de is null and a.caminho @> u.caminho
+     ) as ok`,
+    [usuarioId, hoje, unidadeId],
+  );
+  return rows[0]!.ok;
+}
+
 /**
  * Tem um dos papéis, vigente na data, numa unidade ACIMA da unidade (a mãe ou mais alta), nunca nela própria? É o "nível de acesso de cima"
  * que dá a posse dos blocos do Pecúlio da ficha do militar (o escalante da seção não é dono do que é da seção de pessoal).

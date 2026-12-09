@@ -2,7 +2,7 @@
 
 O que o escalante lança no mês: alocações, acúmulos e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0088_mural_travas.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0089_gestor_delegado.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (13):** `alocacao`, `alocacao_acumulo`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_coleta`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.

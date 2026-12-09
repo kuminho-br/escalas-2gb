@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { AcessoDoMilitar, FichaMilitar, Papel, SituacaoDoAcesso } from 'contratos';
 import { useState } from 'react';
-import { atualizarAcesso, consultaAcesso, darPapel, desativarAcesso, encerrarPapel, gerarSenhaProvisoria } from '@/api/acesso';
+import { atualizarAcesso, consultaAcesso, darPapel, delegarGestor, desativarAcesso, encerrarPapel, gerarSenhaProvisoria } from '@/api/acesso';
 import { camposDe, ErroApi, mensagemDe } from '@/api/cliente';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { consultaEu } from '@/api/eu';
@@ -20,6 +20,12 @@ import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Espera } from '@/componentes/resposta/Espera';
 
 const SEM_EMAIL = 'Preencha o e-mail institucional para dar acesso.';
+
+/** O nome do nível na lista: a delegação (6.100) diz quem delegou e, se tem fim, até quando ("Gestor (delegado por 1º SGT ALFA, até 31/12)"). */
+function nomeDoNivel(p: AcessoDoMilitar['papeis'][number]): string {
+  if (!p.delegadoPor) return nomeDoPapel(p.papel);
+  return `${nomeDoPapel(p.papel)} (delegado por ${p.delegadoPor.nome}${p.ate ? `, até ${dataBr(p.ate).slice(0, 5)}` : ''})`;
+}
 
 const dataDoInstante = (iso: string) => dataBr(new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'America/Recife' }));
 
@@ -134,7 +140,7 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
             ))}
           </ul>
         )}
-        {acesso.papeisQuePodeDar.length > 0 && (
+        {(acesso.papeisQuePodeDar.length > 0 || acesso.podeDelegar) && (
           <DarPapel
             acesso={acesso}
             erros={campos}
@@ -143,7 +149,9 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
             aoAbrir={() => mudarFormulario({ tipo: 'dar' })}
             aoFechar={() => mudarFormulario(null)}
             aoDar={async (d) => {
-              if (await agir(() => darPapel(ficha.id, d))) mudarFormulario(null);
+              // "Gestor delegado" não é um nível de verdade: vai pela rota da delegação, sem o campo do nível
+              const { papel, ...resto } = d;
+              if (await agir(() => (papel === 'delegado' ? delegarGestor(ficha.id, resto) : darPapel(ficha.id, { ...resto, papel })))) mudarFormulario(null);
             }}
           />
         )}
@@ -194,7 +202,7 @@ function LinhaDoPapel({ p, aberto, desligado, aoAbrir, aoFechar, aoEncerrar }: {
   const [ate, setAte] = useState(hoje());
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="font-medium">{nomeDoPapel(p.papel)}</span>
+      <span className="font-medium">{nomeDoNivel(p)}</span>
       <span>{p.unidadeRotulo}</span>
       <span className="text-apagado">{p.ate ? `de ${dataBr(p.desde)} a ${dataBr(p.ate)}` : `desde ${dataBr(p.desde)}`}</span>
       {p.podeEncerrar && (!p.ate || p.ate > hoje()) && !aberto && <Button type="button" size="xs" variant="discreto" className="ml-auto" disabled={desligado} onClick={() => { setAte(hoje()); aoAbrir(); }}>Encerrar</Button>}
@@ -221,9 +229,10 @@ function DarPapel({ acesso, erros, aberto, desligado, aoAbrir, aoFechar, aoDar }
   desligado: boolean;
   aoAbrir: () => void;
   aoFechar: () => void;
-  aoDar: (d: { papel: Papel; unidadeId: string; desde: string; ate?: string }) => Promise<void>;
+  aoDar: (d: { papel: Papel | 'delegado'; unidadeId: string; desde: string; ate?: string }) => Promise<void>;
 }) {
-  const [papel, setPapel] = useState<Papel>(acesso.papeisQuePodeDar[0]!);
+  // "delegado" (6.100): o gestor titular dá os poderes de gestor a um auxiliar, pela rota da delegação; as unidades são as de `unidadesParaDelegar`
+  const [papel, setPapel] = useState<Papel | 'delegado'>(acesso.papeisQuePodeDar[0] ?? 'delegado');
   const [unidadeId, setUnidadeId] = useState('');
   // a árvore da corporação dá lugar às unidades que a pessoa pode dar (as de cima entram como passagem)
   const arvore = useQuery(consultaUnidadesDaBusca).data;
@@ -231,7 +240,7 @@ function DarPapel({ acesso, erros, aberto, desligado, aoAbrir, aoFechar, aoDar }
   const [ate, setAte] = useState('');
   // cada vez que o formulário abre, os campos voltam ao começo (o "Até" do anterior não pode ir junto sem a pessoa ver)
   const abrir = () => {
-    setPapel(acesso.papeisQuePodeDar[0]!);
+    setPapel(acesso.papeisQuePodeDar[0] ?? 'delegado');
     setUnidadeId('');
     setDesde(hoje());
     setAte('');
@@ -239,7 +248,8 @@ function DarPapel({ acesso, erros, aberto, desligado, aoAbrir, aoFechar, aoDar }
   };
   if (!aberto) return <div><Button type="button" variant="secundario" size="sm" disabled={desligado} onClick={abrir}>Dar nível de acesso</Button></div>;
   // a escolha é pela árvore (6.45): a unidade que a pessoa não pode escolher fica de passagem (apagada), dando lugar às de baixo, e a sigla que se repete fica no lugar dela
-  const unidades = acesso.unidadesParaPapel;
+  const delegando = papel === 'delegado';
+  const unidades = delegando ? acesso.unidadesParaDelegar : acesso.unidadesParaPapel;
   // a unidade escolhida só vale se continua na lista
   const unidade = unidades.find((u) => u.id === unidadeId)?.id ?? unidades[0]?.id ?? '';
   return (
@@ -248,17 +258,18 @@ function DarPapel({ acesso, erros, aberto, desligado, aoAbrir, aoFechar, aoDar }
       onSubmit={(e) => { e.preventDefault(); void aoDar({ papel, unidadeId: unidade, desde, ...(ate ? { ate } : {}) }); }}
     >
       <Campo id="np-papel" rotulo="Nível de acesso">
-        <Selecao id="np-papel" value={papel} onChange={(e) => setPapel(e.target.value as Papel)}>
+        <Selecao id="np-papel" value={papel} onChange={(e) => setPapel(e.target.value as Papel | 'delegado')}>
           {acesso.papeisQuePodeDar.map((p) => <option key={p} value={p}>{nomeDoPapel(p)}</option>)}
+          {acesso.podeDelegar && <option value="delegado">Gestor delegado</option>}
         </Selecao>
       </Campo>
       <Campo id="np-unidade" rotulo="Unidade" erro={erros.unidadeId}>
-        <EscolherUnidade id="np-unidade" rotulo="Unidade" unidades={unidades} todas={[...(arvore ?? []), ...acesso.unidadesParaPapel]} valor={unidade} aoEscolher={setUnidadeId} />
+        <EscolherUnidade id="np-unidade" rotulo="Unidade" unidades={unidades} todas={[...(arvore ?? []), ...acesso.unidadesParaPapel, ...unidades]} valor={unidade} aoEscolher={setUnidadeId} />
       </Campo>
       <Campo id="np-desde" rotulo="A partir de" erro={erros.desde}>
         <Input id="np-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
       </Campo>
-      <Campo id="np-ate" rotulo="Até" opcional erro={erros.ate}>
+      <Campo id="np-ate" rotulo="Até" opcional ajuda={delegando ? 'Sem data, vale até o fim do seu nível de gestor.' : undefined} erro={erros.ate}>
         <Input id="np-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
       </Campo>
       <div className="flex gap-2 sm:col-span-4">
