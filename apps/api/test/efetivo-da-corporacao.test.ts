@@ -1,0 +1,265 @@
+import { somarMeses, type EfetivoDaCorporacao, type GuarnicaoNaCorporacao, type TurnoNaCorporacao } from 'contratos';
+import { diasDoMes } from 'dominio';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
+import { montarEfetivoDaCorporacao } from '../src/escala/efetivo-da-corporacao.ts';
+import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+import { entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+
+// 6.158: o Efetivo do dia da Visualização. Cenário fictício (D7): a 1ª SB tem a ABT (Chefe 1 e Motorista 1) e a APH (Socorrista 1); a escala Ordinário (publicada), a JES (prévia) e a Rascunho
+// (sem linha de estado). Três contas sem nível de acesso: uma lotada na 1ª SB, uma lotada em outra seção e uma lotada em outra seção que está escalada na prévia da JES.
+let api: ApiDeTeste;
+let outraSecao: string;
+let abt: string;
+let aph: string;
+let chefe: string;
+let motorista: string;
+let socorrista: string;
+let ordinario: string;
+let jes: string;
+let rascunho: string;
+let virada: string;
+let daUnidade: Pessoa;
+let foraDaUnidade: Pessoa;
+let escalada: Pessoa;
+const servico: Record<string, { id: string; turno: Record<string, string> }> = {};
+const militar: Record<string, string> = {};
+const atual = hojeRecife().slice(0, 7);
+const mes = somarMeses(atual, 1);
+const mes2 = somarMeses(mes, 1);
+const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+const ultimoDoMes = diasDoMes(mes).at(-1)!;
+const primeiroDoMes2 = `${mes2}-01`;
+const secao = () => api.ids.secao;
+const poNoEstado = (escalaId: string, m: string, estado: string, emRetificacao = false) =>
+  api.banco.query('insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, $3, $4)', [escalaId, `${m}-01`, estado, emRetificacao]);
+
+let seq = 0;
+async function criarMilitar(nome: string, posto = 'SD'): Promise<string> {
+  seq++;
+  const postoId = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [posto])).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `100${600 + seq}-${seq % 10}`, posto_grad_id: postoId, nome_guerra: nome, de_teste: true });
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: secao(), jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+  return militar[nome];
+}
+async function conta(matricula: string, nome: string, lotacao: string): Promise<Pessoa> {
+  const p = await entrarComo(api, { matricula, nome });
+  await api.banco.query('update militar set de_teste = true where id = $1', [p.militarId]);
+  await inserir(api.banco, 'rastreio', { militar_id: p.militarId, unidade_id: lotacao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+  militar[nome] = p.militarId;
+  return p;
+}
+type Onde = { escala?: string | null; servico: string; turno: string; guarnicao?: string | null; funcao?: string | null };
+/** A alocação gravada direto no banco (a tela só lê o que está gravado). */
+const alocar = (nome: string, data: string, o: Onde) =>
+  inserir(api.banco, 'alocacao', {
+    militar_id: militar[nome], escala_id: o.escala === undefined ? ordinario : o.escala, ...(o.escala === null ? { unidade_id: secao() } : {}), servico_id: servico[o.servico]!.id, turno_id: servico[o.servico]!.turno[o.turno]!, data, origem: 'manual',
+    guarnicao_id: o.guarnicao === undefined ? abt : o.guarnicao, funcao_id: o.funcao === undefined ? chefe : o.funcao,
+  });
+const verDe = (quem: Pessoa, d: string, unidade = secao()) => quem.pedir('GET', `/api/visualizacao/unidades/${unidade}/efetivo/${d}`);
+const efetivoDe = async (quem: Pessoa, d: string): Promise<EfetivoDaCorporacao> => (await verDe(quem, d)).json();
+const turnoDe = (e: EfetivoDaCorporacao, letra: string, inicio?: string): TurnoNaCorporacao | undefined => e.turnos.find((t) => t.letra === letra && (!inicio || t.inicio === inicio));
+const cartaoDe = (t: TurnoNaCorporacao | undefined, nome: string): GuarnicaoNaCorporacao | undefined => t?.guarnicoes.find((g) => g.nome === nome);
+const nomesDe = (e: EfetivoDaCorporacao) => e.turnos.flatMap((t) => t.guarnicoes.flatMap((g) => g.linhas.flatMap((l) => (l.vaga ? [] : [l.nomeGuerra]))));
+
+beforeAll(async () => {
+  api = await montarApi();
+  outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+  for (const nome of ['Chefe', 'Motorista', 'Socorrista']) {
+    const id = await inserir(api.banco, 'funcao', { unidade_id: secao(), nome });
+    if (nome === 'Chefe') chefe = id;
+    else if (nome === 'Motorista') motorista = id;
+    else socorrista = id;
+  }
+  const criarServico = async (nome: string, tipo: string, cor: string, turnos: [string, string, string][]) => {
+    const id = await inserir(api.banco, 'servico', { unidade_id: secao(), nome, tipo, cor });
+    const t: Record<string, string> = {};
+    for (const [letra, inicio, fim] of turnos) t[letra] = await inserir(api.banco, 'turno', { servico_id: id, letra, inicio, fim });
+    servico[nome] = { id, turno: t };
+  };
+  await criarServico('Pronto', 'ordinario', '#2F8F5B', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
+  await criarServico('JES', 'pjes', '#6E56A8', [['A', '08:00', '20:00']]);
+  await criarServico('Madrugada', 'ordinario', '#3C5F9C', [['C', '06:00', '08:00']]);
+  await criarServico('Cedo', 'ordinario', '#8C4A7A', [['A', '07:00', '19:00']]);
+  await criarServico('Expediente', 'ordinario', '#8A94A1', [['A', '08:00', '16:00']]);
+  // o serviço lançado sem escala: o banco só o aceita num serviço marcado para isso
+  const plantao = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'Plantão', tipo: 'ordinario', cor: '#1F6F8B', sem_escala: true });
+  servico['Plantão'] = { id: plantao, turno: { A: await inserir(api.banco, 'turno', { servico_id: plantao, letra: 'A', inicio: '08:00', fim: '20:00' }) } };
+  const guarnicao = async (nome: string, tipo: string | null, prioridade: number, composicao: { funcaoId: string; minimo: number; maximo: number }[]) =>
+    ((await (await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/guarnicoes`, { nome, vigencia: mes, versao: { viatura: `${nome} 01`, tipoViatura: tipo, prioridade, ativa: true, composicao: composicao.map((c) => ({ ...c, cnhExigida: null })) } })).json()) as { id: string }).id;
+  abt = await guarnicao('ABT', 'Auto bomba tanque', 1, [{ funcaoId: chefe, minimo: 1, maximo: 1 }, { funcaoId: motorista, minimo: 1, maximo: 1 }]);
+  aph = await guarnicao('APH', null, 2, [{ funcaoId: socorrista, minimo: 1, maximo: 1 }]);
+  const escala = async (nome: string, servicos: string[]) => {
+    const id = await inserir(api.banco, 'escala', { unidade_id: secao(), nome, titulo: nome, militares_doc: 'todos', dias_doc: 'todos' });
+    for (const [i, s] of servicos.entries()) await inserir(api.banco, 'escala_servico', { escala_id: id, servico_id: servico[s]!.id, ordem: i + 1 }, 'escala_id');
+    return id;
+  };
+  ordinario = await escala('Ordinário', ['Pronto', 'Cedo', 'Madrugada', 'Expediente']);
+  jes = await escala('Escala JES', ['JES']);
+  rascunho = await escala('Rascunho', ['Pronto']);
+  virada = await escala('Virada', ['Pronto', 'Madrugada']);
+  await poNoEstado(ordinario, mes, 'publicada');
+  await poNoEstado(ordinario, mes2, 'publicada');
+  await poNoEstado(jes, mes, 'previa');
+  await poNoEstado(virada, mes, 'publicada');
+  await poNoEstado(virada, mes2, 'previa');
+  daUnidade = await conta('100961-1', 'DAUNIDADE', secao());
+  foraDaUnidade = await conta('100962-2', 'FORADAUNIDADE', outraSecao);
+  escalada = await conta('100963-3', 'ESCALADA', outraSecao);
+  for (const n of ['BARRETO', 'ALMEIDA', 'FARIAS', 'MORAES', 'VIEIRA', 'PINTO', 'LIMA', 'COSTA', 'DUARTE', 'MACEDO', 'QUEIROZ']) await criarMilitar(n);
+});
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('o dia de serviço da unidade: turnos, guarnições e funções', () => {
+  it('um bloco por turno, na ordem de início a partir das 08h; a guarnição está ativada quando toda função tem o mínimo, e a que falta vira vaga', async () => {
+    await alocar('BARRETO', dia(10), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(10), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    await alocar('FARIAS', dia(10), { servico: 'Pronto', turno: 'B', funcao: chefe });
+    const e = await efetivoDe(daUnidade, dia(10));
+    expect(e).toMatchObject({ dia: dia(10), unidadeId: secao(), unidadeSigla: '1ª SB' });
+    expect(e.turnos.map((t) => [t.letra, t.inicio, t.fim, t.fimNoDiaSeguinte])).toEqual([['A', '08:00', '20:00', false], ['B', '20:00', '08:00', true]]);
+    const a = cartaoDe(turnoDe(e, 'A'), 'ABT')!;
+    expect(a).toMatchObject({ guarnicaoId: abt, nome: 'ABT', descricao: 'Auto bomba tanque', viatura: 'ABT 01', ativada: true, escala: { nome: 'Ordinário', estado: 'publicada' } });
+    expect(a.linhas).toEqual([
+      { funcao: 'Chefe', vaga: false, posto: 'SD', nomeGuerra: 'BARRETO', matricula: expect.stringMatching(/^100\d{3}-\d$/), servico: { nome: 'Pronto', cor: '#2F8F5B' } },
+      { funcao: 'Motorista', vaga: false, posto: 'SD', nomeGuerra: 'ALMEIDA', matricula: expect.stringMatching(/^100\d{3}-\d$/), servico: { nome: 'Pronto', cor: '#2F8F5B' } },
+    ]);
+    const b = cartaoDe(turnoDe(e, 'B'), 'ABT')!;
+    expect(b.ativada).toBe(false);
+    expect(b.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'FARIAS'], ['Motorista', 'vaga']]);
+    // a lista do pé: a escala, com a cor do primeiro serviço dela no dia e o estado
+    expect(e.escalas).toEqual([{ escalaId: ordinario, nome: 'Ordinário', cor: '#2F8F5B', estado: 'publicada', emRetificacao: false }]);
+  });
+
+  it('o rascunho nunca entra: nem o militar dele, nem a escala na lista do pé', async () => {
+    await alocar('PINTO', dia(11), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('VIEIRA', dia(11), { escala: rascunho, servico: 'Pronto', turno: 'A', funcao: motorista });
+    const e = await efetivoDe(daUnidade, dia(11));
+    expect(nomesDe(e)).toEqual(['PINTO']);
+    expect(e.escalas.map((x) => x.nome)).toEqual(['Ordinário']);
+    expect(cartaoDe(turnoDe(e, 'A'), 'ABT')!.ativada).toBe(false);
+  });
+
+  it('quem ocupa por acúmulo aparece também na função acumulada', async () => {
+    await alocar('MORAES', dia(18), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    const motora = await alocar('QUEIROZ', dia(18), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: motora, guarnicao_id: abt, funcao_id: chefe });
+    const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(18)), 'A'), 'ABT')!;
+    expect(a.ativada).toBe(true);
+    expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'MORAES'], ['Chefe', 'QUEIROZ'], ['Motorista', 'QUEIROZ']]);
+  });
+
+  it('ficam fora dos cartões: a alocação sem guarnição ou sem função, o serviço sem escala e o expediente', async () => {
+    await alocar('MACEDO', dia(19), { servico: 'Pronto', turno: 'A', guarnicao: null, funcao: null });
+    await alocar('COSTA', dia(19), { escala: null, servico: 'Plantão', turno: 'A' });
+    await alocar('DUARTE', dia(19), { servico: 'Expediente', turno: 'A' });
+    const e = await efetivoDe(daUnidade, dia(19));
+    expect(e.turnos).toEqual([]);
+    expect(e.escalas).toEqual([]);
+  });
+
+  it('a mesma guarnição no mesmo turno por duas escalas é um cartão só; a prévia, quando entra, é a escala dita no cartão', async () => {
+    await alocar('BARRETO', dia(20), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(20), { escala: jes, servico: 'JES', turno: 'A', funcao: motorista });
+    const e = await efetivoDe(daUnidade, dia(20));
+    expect(e.turnos).toHaveLength(1);
+    const a = cartaoDe(turnoDe(e, 'A'), 'ABT')!;
+    expect(a.ativada).toBe(true);
+    expect(a.escala).toEqual({ nome: 'Escala JES', estado: 'previa' });
+    expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.servico.nome]))).toEqual([['Chefe', 'Pronto'], ['Motorista', 'JES']]);
+    expect(e.escalas.map((x) => [x.nome, x.estado, x.cor])).toEqual([['Escala JES', 'previa', '#6E56A8'], ['Ordinário', 'publicada', '#2F8F5B']]);
+  });
+});
+
+describe('o afastado não aparece, e a função dele vira vaga (Review Focus 3)', () => {
+  it('o afastamento lançado depois da alocação tira o militar do cartão e deixa a vaga', async () => {
+    await alocar('BARRETO', dia(14), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(14), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    expect(cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!.ativada).toBe(true);
+    const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
+    await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: tipo, inicio: dia(14), fim: dia(16) });
+    const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!;
+    expect(a.ativada).toBe(false);
+    expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'BARRETO'], ['Motorista', 'vaga']]);
+  });
+});
+
+describe('a que dia de serviço pertence cada serviço', () => {
+  it('o que começa às 06h do dia seguinte é do dia D; o que começa às 07h de D é de D−1', async () => {
+    await alocar('FARIAS', dia(16), { servico: 'Madrugada', turno: 'C', funcao: chefe });
+    await alocar('PINTO', dia(17), { servico: 'Cedo', turno: 'A', funcao: chefe });
+    const d15 = await efetivoDe(daUnidade, dia(15));
+    expect(turnoDe(d15, 'C', '06:00')).toMatchObject({ letra: 'C', inicio: '06:00', fim: '08:00', fimNoDiaSeguinte: true });
+    expect(nomesDe(d15)).toEqual(['FARIAS']);
+    const d16 = await efetivoDe(daUnidade, dia(16));
+    expect(nomesDe(d16)).toEqual(['PINTO']);
+    expect(nomesDe(await efetivoDe(daUnidade, dia(17)))).toEqual([]);
+  });
+
+  it('a virada de mês: o turno da noite do último dia tem a visibilidade do mês dele; o das 06h do dia 1 tem a do mês seguinte', async () => {
+    await alocar('BARRETO', ultimoDoMes, { escala: virada, servico: 'Pronto', turno: 'B', funcao: chefe });
+    await alocar('ALMEIDA', primeiroDoMes2, { escala: virada, servico: 'Madrugada', turno: 'C', guarnicao: aph, funcao: socorrista });
+    const de = await efetivoDe(daUnidade, ultimoDoMes);
+    expect(de.turnos.map((t) => [t.letra, t.inicio])).toEqual([['B', '20:00'], ['C', '06:00']]);
+    expect(cartaoDe(turnoDe(de, 'C'), 'APH')!.escala).toEqual({ nome: 'Virada', estado: 'previa' });
+    // de fora, a publicada de dezembro (aqui, a do mês dele) aparece e a prévia do mês seguinte não
+    const fora = await efetivoDe(foraDaUnidade, ultimoDoMes);
+    expect(fora.turnos.map((t) => [t.letra, t.inicio])).toEqual([['B', '20:00']]);
+    expect(fora.escalas.map((x) => [x.nome, x.estado])).toEqual([['Virada', 'publicada']]);
+  });
+
+  it('a visibilidade é calculada uma vez por escala e mês, e não uma vez por alocação (Review Focus 4)', async () => {
+    // três alocações da mesma prévia: a conta de fora decide a visibilidade delas com uma leitura só do militar da conta
+    await alocar('MACEDO', dia(21), { escala: jes, servico: 'JES', turno: 'A', funcao: chefe });
+    await alocar('COSTA', dia(21), { escala: jes, servico: 'JES', turno: 'A', funcao: motorista });
+    await alocar('DUARTE', dia(21), { escala: jes, servico: 'JES', turno: 'A', guarnicao: aph, funcao: socorrista });
+    const consultas: string[] = [];
+    const contando = { query: ((sql: string, params?: unknown[]) => (consultas.push(sql), api.banco.query(sql, params))) as typeof api.banco.query };
+    const e = await montarEfetivoDaCorporacao(contando, foraDaUnidade.usuarioId, secao(), dia(21));
+    expect(e.turnos).toEqual([]);
+    expect(consultas.filter((s) => s.includes('from usuario where id = $1 and ativo')).length).toBe(1);
+  });
+});
+
+describe('quem vê a prévia (Review Focus 2)', () => {
+  it('a conta lotada na unidade vê a prévia; a lotada em outra seção não vê, a menos que esteja escalada nela', async () => {
+    await alocar('BARRETO', dia(12), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(12), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    await alocar('ESCALADA', dia(12), { escala: jes, servico: 'JES', turno: 'A', guarnicao: aph, funcao: socorrista });
+    const daUni = await efetivoDe(daUnidade, dia(12));
+    expect(cartaoDe(turnoDe(daUni, 'A'), 'APH')!.escala).toEqual({ nome: 'Escala JES', estado: 'previa' });
+    expect(daUni.escalas.map((x) => x.nome)).toEqual(['Escala JES', 'Ordinário']);
+    const fora = await efetivoDe(foraDaUnidade, dia(12));
+    expect(cartaoDe(turnoDe(fora, 'A'), 'APH')).toBeUndefined();
+    expect(fora.escalas.map((x) => x.nome)).toEqual(['Ordinário']);
+    const escalado = await efetivoDe(escalada, dia(12));
+    expect(cartaoDe(turnoDe(escalado, 'A'), 'APH')).toBeDefined();
+    expect(escalado.escalas.map((x) => x.nome)).toEqual(['Escala JES', 'Ordinário']);
+  });
+
+  it('quando só sobrava a prévia, o dia vem sem turnos nem escalas', async () => {
+    await alocar('LIMA', dia(13), { escala: jes, servico: 'JES', turno: 'A', guarnicao: aph, funcao: socorrista });
+    const fora = await efetivoDe(foraDaUnidade, dia(13));
+    expect(fora).toMatchObject({ dia: dia(13), unidadeSigla: '1ª SB', turnos: [], escalas: [] });
+    expect((await efetivoDe(daUnidade, dia(13))).turnos).toHaveLength(1);
+  });
+});
+
+describe('a rota', () => {
+  it('a conta sem nível de acesso nenhum recebe 200; a conta de administração, também', async () => {
+    expect((await verDe(daUnidade, dia(10))).status).toBe(200);
+    const admin = await api.pedir('admin', 'GET', `/api/visualizacao/unidades/${secao()}/efetivo/${dia(10)}`);
+    expect(admin.status).toBe(200);
+  });
+
+  it('o dia fora do formato ou que não existe no calendário é 400; a unidade que não existe é 404; sem sessão, 401', async () => {
+    expect((await verDe(daUnidade, '2026-13-01')).status).toBe(400);
+    expect((await verDe(daUnidade, '2026-12-32')).status).toBe(400);
+    expect((await verDe(daUnidade, 'ontem')).status).toBe(400);
+    expect((await verDe(daUnidade, dia(10), '00000000-0000-4000-8000-000000000000')).status).toBe(404);
+    expect((await verDe(daUnidade, dia(10), 'nao-e-id')).status).toBe(404);
+    expect((await api.app.request(`${URL_BASE}/api/visualizacao/unidades/${secao()}/efetivo/${dia(10)}`, { headers: { Origin: URL_BASE } })).status).toBe(401);
+  });
+});
