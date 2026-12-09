@@ -25,7 +25,7 @@ type Pessoa = { id: string; matricula: string; nomeGuerra: string; posto: string
 /** `unidadeId` e `sigla`: a unidade da lotação; `trilha`: as siglas da unidade da Grade até ela (a ordem da árvore). */
 type Lotado = Pessoa & { jornada: 'pronto' | 'adm'; equipeId: string | null; equipe: string | null; ordemCiclo: number | null; desde: string; ate: string | null; unidadeId: string; sigla: string; trilha: string[] };
 type UnidadeDaLinha = { id: string; sigla: string };
-type Alocacao = { id: string; militarId: string; unidadeId: string; data: string; servicoId: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string };
+type Alocacao = { id: string; militarId: string; unidadeId: string; data: string; servicoId: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string; /** o nome da escala do serviço (6.146); null no serviço sem escala */ escala: string | null };
 type Jornada = 'pronto' | 'adm';
 /** Um período de lotação no alcance; `cobertas`: as competências (pelo índice) cujo alcance cobre a unidade dele. */
 type PeriodoNoAlcance = { desde: string; ate: string | null; ativo: boolean; jornada: Jornada; equipe: string | null; unidadeId: string; sigla: string; cobertas: number[] };
@@ -117,14 +117,14 @@ export async function montarGradeDoMes(
   // consulta: delas saem os externos que elas escalaram (6.121)
   const naArvore = (coluna: string) => `${coluna} in (select x.id from unidade x join unidade y on y.id = $1 where x.caminho <@ y.caminho)`;
   const daArvore = (
-    await c.query<{ id: string; militar_id: string; unidade_id: string; data: string; servico_id: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string }>(
-      `select a.id, a.militar_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, s.id as servico_id, s.nome, s.cor, s.tipo, t.letra,
+    await c.query<{ id: string; militar_id: string; unidade_id: string; data: string; servico_id: string; nome: string; cor: string; tipo: Tipo; letra: string; inicio: string; fim: string; escala: string | null }>(
+      `select a.id, a.militar_id, a.unidade_id, to_char(a.data, 'YYYY-MM-DD') as data, s.id as servico_id, s.nome, s.cor, s.tipo, t.letra, e.nome as escala,
               to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id left join escala e on e.id = a.escala_id
         where ${opcoes.abaixo ? naArvore('a.unidade_id') : 'a.unidade_id = $1'} and a.data between $2::date and $3::date and (e.id is null or e.distribuicao = 'pre_escala')`,
       [unidadeId, antes, depois],
     )
-  ).rows.map((r): Alocacao => ({ id: r.id, militarId: r.militar_id, unidadeId: r.unidade_id, data: r.data, servicoId: r.servico_id, nome: r.nome, cor: r.cor, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim }));
+  ).rows.map((r): Alocacao => ({ id: r.id, militarId: r.militar_id, unidadeId: r.unidade_id, data: r.data, servicoId: r.servico_id, nome: r.nome, cor: r.cor, tipo: r.tipo, letra: r.letra, inicio: r.inicio, fim: r.fim, escala: r.escala }));
   // os serviços da unidade da Grade; os das de baixo, para a linha delas, vêm da janela de todas as unidades
   const alocacoes = daArvore.filter((a) => a.unidadeId === unidadeId);
   const escaladosAbaixo = daArvore.filter((a) => a.unidadeId !== unidadeId && doMes(a.data, mes));
@@ -283,7 +283,7 @@ export async function montarGradeDoMes(
     const daUnidadeDaLinha = unidade.id === unidadeId ? [] : deBaixo.filter((a) => a.unidadeId === unidade.id && a.militarId === p.id && dentro(a.data));
     for (const a of [...(externoDeBaixo ? [] : dele), ...daUnidadeDaLinha.map((x) => ({ ...x, nome: x.servicoNome }))].filter((x) => doMes(x.data, mes))) {
       (blocos[a.data] ??= []).push({
-        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim,
+        alocacaoId: a.id, servico: { id: a.servicoId, nome: a.nome, cor: a.cor, tipo: a.tipo }, letra: a.letra, inicio: a.inicio, fim: a.fim, escalaNome: a.escala || null,
         // só o serviço numa permuta autorizada leva a marca; sem permuta, o campo nem vai
         ...(permutas.has(a.id) ? { permuta: { id: permutas.get(a.id)!.id, numero: permutas.get(a.id)!.numero } } : {}),
       });

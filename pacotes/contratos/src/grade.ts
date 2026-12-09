@@ -11,6 +11,8 @@ export type BlocoDaGrade = {
   /** HH:MM */
   inicio: string;
   fim: string;
+  /** o nome da escala do serviço (6.146): as plaquinhas do Remover em lote o usam quando dois serviços têm o mesmo nome; null no serviço sem escala (o expediente lançado pela pré-escala) */
+  escalaNome?: string | null;
   /** o serviço está numa permuta autorizada (6.85): a Grade põe as duas setas no canto do quadradinho */
   permuta?: { id: string; numero: string } | null;
   /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote). `emRascunho` (6.111): a escala de lá não está publicada no mês */

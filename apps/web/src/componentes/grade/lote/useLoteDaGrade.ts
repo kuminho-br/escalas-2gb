@@ -18,6 +18,17 @@ const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem funç
 type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada'; qualquer: boolean };
 type Menu = { tipo: 'vaga'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; vagas: Vaga[] | null } | { tipo: 'saida'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; blocos: BlocoDaGrade[] };
 
+/**
+ * As plaquinhas do Remover (6.146): uma por serviço do dia e a última que tira todos ("Os dois" com dois serviços, "Todos" com três ou mais). Quando dois serviços do menu têm o mesmo nome e o mesmo turno
+ * (o mesmo nome em escalas diferentes), a plaquinha diz também o nome da escala, para as duas não ficarem iguais.
+ */
+function plaquinhasDaSaida(blocos: BlocoDaGrade[]): Plaquinha[] {
+  const rotuloDe = (b: BlocoDaGrade) => `${b.servico.nome} ${b.letra}`;
+  const repetidos = new Set(blocos.map(rotuloDe).filter((r, i, todos) => todos.indexOf(r) !== i));
+  const texto = (b: BlocoDaGrade) => (repetidos.has(rotuloDe(b)) && b.escalaNome ? `${rotuloDe(b)} · ${b.escalaNome}` : rotuloDe(b));
+  return [...blocos.map((b) => ({ chave: b.alocacaoId, texto: texto(b) })), { chave: 'todos', texto: blocos.length >= 3 ? 'Todos' : 'Os dois' }];
+}
+
 const chaveDa = (militarId: string, data: string) => `${militarId}|${data}`;
 const quemDe = (l: LinhaDaGrade) => `${l.posto} ${l.nomeGuerra}`;
 
@@ -302,7 +313,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     menu?.tipo === 'vaga'
       ? (menu.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }))
       : menu?.tipo === 'saida'
-        ? [...menu.blocos.map((b) => ({ chave: b.alocacaoId, texto: `${b.servico.nome} ${b.letra}` })), { chave: 'todos', texto: 'Os dois' }]
+        ? plaquinhasDaSaida(menu.blocos)
         : [];
 
   return {

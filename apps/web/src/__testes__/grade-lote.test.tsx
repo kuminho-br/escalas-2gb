@@ -13,7 +13,7 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
 const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const };
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
-const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A'): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null });
+const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A', escalaNome?: string): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null, ...(escalaNome ? { escalaNome } : {}) });
 const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
   militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
@@ -238,6 +238,35 @@ describe('o lote na Grade (6.84)', () => {
     await userEvent.click(within(menu).getByRole('button', { name: 'Os dois' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+  });
+
+  // o menu do Remover com "Qualquer serviço", numa célula com estes blocos: devolve o texto de cada plaquinha
+  async function plaquinhasDoRemover(blocos: BlocoDaGrade[]) {
+    api({}, gradeCom({ [dia(5)]: blocos }));
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await userEvent.click(within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
+    await userEvent.click(await celula('ANDRADE', 5));
+    const menu = await screen.findByRole('dialog', { name: 'Escolher o que sai' });
+    return within(menu).getAllByRole('button').map((b) => b.textContent);
+  }
+
+  it('três serviços no dia: a última plaquinha diz Todos; com dois, Os dois (item 97)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', JES), bloco('a-2', PRONTO), bloco('a-3', PRONTO, 'B')])).toEqual(['JES A', 'Pronto A', 'Pronto B', 'Todos']);
+  });
+
+  it('dois serviços com o mesmo nome, de escalas diferentes: as plaquinhas dizem "Pronto A · Escala X" e "Pronto A · Escala Y" (item 97)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')])).toEqual(['Pronto A · Escala X', 'Pronto A · Escala Y', 'Os dois']);
+  });
+
+  it('o mesmo serviço em dois turnos já se distingue pela letra: as plaquinhas não ganham o nome da escala (item 97, Review Focus 5)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'B', 'Escala X')])).toEqual(['Pronto A', 'Pronto B', 'Os dois']);
+  });
+
+  it('serviços de nomes diferentes não ganham o nome da escala, nem o repetido sem nome de escala fica com texto sobrando (item 97)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', JES, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')])).toEqual(['JES A', 'Pronto A', 'Os dois']);
   });
 
   it('Qualquer serviço pede a confirmação, e Cancelar não liga', async () => {
