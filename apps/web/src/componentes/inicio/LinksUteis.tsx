@@ -169,9 +169,9 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, aviso, tira
         <p className="px-1 pt-1 pb-2 text-apoio text-apagado">{vazio}</p>
       ) : (
         /* a folga (p-1) é para o contorno do foco não ser cortado pela rolagem */
-        <ul ref={trilho} className="flex min-w-0 snap-x snap-proximity gap-2 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul ref={trilho} className={cn('flex min-w-0 snap-x snap-proximity gap-2 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', editando && 'pr-2')}>
           {links.map((l) => (
-            <li key={l.id} className={CLASSE_DO_ENCAIXE}>
+            <li key={l.id} className={cn(CLASSE_DO_ENCAIXE, editando ? 'w-26' : 'w-24 max-md:w-[84px]')}>
               {editando && l.podeAlterar ? (
                 <>
                   {/* o link inteiro abre a edição (6.143, item 156); o lápis no canto do ícone só avisa */}
@@ -214,7 +214,8 @@ function PainelDeLinks({ titulo: textoDoTitulo, apoio, links, vazio, aviso, tira
   );
 }
 
-const CLASSE_DO_ENCAIXE = 'relative w-24 flex-none snap-start max-md:w-[84px]';
+/* no modo de edição o encaixe alarga (104 px): o alvo de 44 px do "×" começa na borda do ícone e acaba onde começa o vizinho, sem entrar nele */
+const CLASSE_DO_ENCAIXE = 'relative flex-none snap-start';
 const CLASSE_DO_ATALHO = cn(COM_PESO, 'flex w-full flex-col items-center gap-1.5 rounded-xs px-0.5 py-2 text-center text-apagado');
 const CLASSE_DO_BOTAO_DO_CABECALHO = 'min-h-[var(--altura-controle)] flex-none border border-linha px-3 text-apoio font-semibold text-apagado';
 

@@ -86,6 +86,22 @@ describe('o carrossel dos "Links úteis" na tela inicial', () => {
     expect(within(p).queryByRole('button', { name: /Tirar/ })).toBeNull();
   });
 
+  it('no modo de edição o encaixe alarga, para o alvo de 44 px do "×" não entrar no link vizinho', async () => {
+    montar(LINKS);
+    const p = await painel();
+    const encaixes = () => within(trilho(p)).getAllByRole('listitem');
+    expect(encaixes()[0]!.className).toContain('w-24');
+    await userEvent.click(within(p).getByRole('button', { name: 'Editar' }));
+    for (const li of encaixes()) {
+      expect(li.className).toContain('w-26');
+      expect(li.className).not.toContain('max-md:w-');
+    }
+    // 104 px de encaixe e 8 de intervalo: a metade (52) mais 16 mais 44 termina onde começa o vizinho
+    expect(within(p).getByRole('button', { name: 'Tirar Diário Oficial' }).className).toContain('ml-4 size-11');
+    await userEvent.click(within(p).getByRole('button', { name: 'Concluir' }));
+    expect(encaixes()[0]!.className).toContain('w-24');
+  });
+
   it('tirar o último link acaba com o modo de edição, e o foco vai para o de adicionar', async () => {
     const { rotas } = montar(LINKS.slice(0, 1), { 'DELETE /api/links-da-unidade/l1': { status: 204 } });
     const p = await painel();
