@@ -218,7 +218,13 @@ export async function escolher(tx: Consulta, ofertaId: string, respostaId: strin
   if (registrada.itens.map((i) => i.deixa.militarId).sort().join() !== [o.publicada_por, r.militar_id].sort().join()) throw new Recusa(MSG_RESPOSTA_MUDOU);
   const permuta = await aceitar(tx, registrada.id);
   await tx.query("update oferta_de_permuta set situacao = 'fechada', fechada_em = now(), permuta_id = $2 where id = $1", [ofertaId, permuta.id]);
-  await tx.query('update resposta_a_oferta set escolhida = true where id = $1', [respostaId]);
+  try {
+    await tx.query('update resposta_a_oferta set escolhida = true where id = $1', [respostaId]);
+  } catch (e) {
+    // a trava do banco (uma só escolhida por oferta): quem chegou depois lê a mesma frase de quem encontra a oferta já fechada
+    if (repetido(e)) throw new Recusa(MSG_JA_FECHADA);
+    throw e;
+  }
   return permuta;
 }
 

@@ -188,6 +188,17 @@ describe('escolher', () => {
     expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(1);
   });
 
+  it('a trava do banco (uma só escolhida por oferta) é lida como oferta já fechada, e nada é gravado (Review Focus 4)', async () => {
+    const { o } = await cenario();
+    // o estado que só a corrida deixaria: a oferta ainda aberta, com a resposta do LIMA já marcada como escolhida
+    await api.banco.query('update resposta_a_oferta set escolhida = true where id = $1', [await respostaDe(peixoto, lima)]);
+    const r = await escolher(peixoto, o, await respostaDe(peixoto, ramalho));
+    expect(r.status, await r.clone().text()).toBe(409);
+    expect(await erro(r)).toBe('Esta oferta já foi fechada.');
+    expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(0);
+    expect((await api.banco.query("select 1 from oferta_de_permuta where id = $1 and situacao = 'aberta'", [o])).rows).toHaveLength(1);
+  });
+
   it('o serviço de quem publicou muda de dono no meio da escolha: nada é gravado (ninguém entra numa permuta sem ter aceitado)', async () => {
     const { o, minha } = await cenario();
     const resposta = await respostaDe(peixoto, ramalho);
