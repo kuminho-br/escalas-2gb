@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Data, Mes, type OcupanteDaVaga } from 'contratos';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { foiCancelado, justificativa, mensagemDe } from '@/api/cliente';
 import { consultaCotas } from '@/api/cotas';
 import { acumular, consultaEscalaDoMes, desfazerRemocao, devolverRemocao, removerAlocacao, tirarAcumulo } from '@/api/escala-do-mes';
@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { Moldura } from '@/componentes/Moldura';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Espera } from '@/componentes/resposta/Espera';
-import { lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
+import { escalaLembrada, lembrarEscala, lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { Vazio } from '@/componentes/resposta/Vazio';
 
 export const Route = createFileRoute('/_app/escala-do-mes')({
@@ -47,6 +47,8 @@ function EscalaDoMes() {
   // o mês lembrado é lido uma vez, ao abrir a tela (outra aba que grave outro mês não muda o mês desta no meio do trabalho)
   const [lembradoAoAbrir] = useState(mesLembrado);
   const mes = busca.mes ?? lembradoAoAbrir ?? mesAtual();
+  // a última escala aberta nesta unidade (6.146): lida ao abrir e de novo só se a unidade trocar; a de outra unidade não vale aqui
+  const escalaLembradaAqui = useMemo(() => escalaLembrada(eu.unidade.id), [eu.unidade.id]);
   // a lista é a do mês da tela (6.98.6); ao trocar de mês, a anterior fica à vista enquanto a nova chega
   const escalas = useQuery({ ...consultaEscalas(eu.unidade.id, mes), placeholderData: keepPreviousData });
   // numa unidade só de consulta a escala se vê e não se altera: sem gerar a pré-escala, escolher militar, remover nem permitir de novo
@@ -65,12 +67,16 @@ function EscalaDoMes() {
   // a adaptação fora dos meses em que vale não se oferece (6.98.6)
   const daPreEscala = escalas.data?.filter((e) => e.distribuicao === 'pre_escala' && (!e.adaptacao || (e.adaptacao.desde <= mes && (!e.adaptacao.ate || mes <= e.adaptacao.ate)))) ?? [];
   const ativas = daPreEscala.filter((e) => e.ativa);
-  // ao abrir, a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos), a da própria unidade antes da de cima; sem ela, a primeira ativa.
-  // `?escala=` vence quando está na lista desta unidade (6.98.5); um endereço de outra unidade abre a escala padrão
+  // ao abrir: o `?escala=` do endereço, se está na lista desta unidade (6.98.5; um endereço de outra unidade abre a escala padrão); depois a última escala aberta nesta unidade (6.146),
+  // desde que esteja ativa e valha no mês; depois a escala do ordinário (a que tem o serviço Pronto, reconhecido pelo nome como os outros serviços fixos), a da própria unidade antes da de cima; sem ela, a primeira ativa.
   const comPronto = ativas.filter((e) => e.servicos.some((s) => s.trim().toLowerCase() === 'pronto'));
   // a guardada pela trava de cima (6.98.6) não é a que abre
   const doOrdinario = comPronto.find((e) => !e.herdadoDe && !e.guardadoPor) ?? comPronto.find((e) => !e.guardadoPor) ?? comPronto[0];
-  const escalaId = daPreEscala.find((e) => e.id === busca.escala)?.id ?? doOrdinario?.id ?? ativas[0]?.id;
+  const escalaId = daPreEscala.find((e) => e.id === busca.escala)?.id ?? ativas.find((e) => e.id === escalaLembradaAqui)?.id ?? doOrdinario?.id ?? ativas[0]?.id;
+  // a escala aberta vira a lembrada (a que a pessoa escolheu no seletor, ou a que o endereço pediu, ou a padrão que abriu)
+  useEffect(() => {
+    if (escalaId) lembrarEscala(eu.unidade.id, escalaId);
+  }, [escalaId, eu.unidade.id]);
   const dados = useQuery({ ...consultaEscalaDoMes(escalaId ?? '', eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const cotas = useQuery({ ...consultaCotas(eu.unidade.id, mes), enabled: Boolean(escalaId) });
   const opcoes = daPreEscala.filter((e) => e.ativa || e.id === escalaId);

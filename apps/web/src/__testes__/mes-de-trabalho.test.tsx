@@ -2,11 +2,14 @@ import type { LinhaEscala } from 'contratos';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHAVE_DO_MES, lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
+import { CHAVE_DO_MES, escalaLembrada, lembrarEscala, lembrarMes, mesLembrado } from '@/lib/mes-de-trabalho';
 import { mesAtual } from '@/lib/meses';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
 // 6.89, Task 6: a Grade, a Escala do mês e o Efetivo por dia lembram o último mês (só no navegador). `?mes=` no endereço vence sempre. Dados fictícios.
+// 6.146: o mês lembrado vale até 2 meses do atual, e a Escala do mês lembra também a escala. "Hoje" fixo em dezembro de 2026: valem 2026-10 a 2027-02.
+fixarHoje('2026-12-09');
 afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
@@ -26,6 +29,29 @@ describe('lib/mes-de-trabalho', () => {
     }
   });
 
+  it('mês lembrado a 3 meses para trás ou para a frente é ignorado; a 2 meses vale (item 70)', () => {
+    // hoje = 2026-12: valem de 2026-10 a 2027-02
+    for (const [lembrado, vale] of [['2026-09', false], ['2026-10', true], ['2026-12', true], ['2027-02', true], ['2027-03', false], ['2025-12', false]] as const) {
+      lembrarMes(lembrado);
+      expect(mesLembrado('2026-12'), lembrado).toBe(vale ? lembrado : null);
+    }
+    // sem o argumento, "hoje" é o mês atual do relógio (fixado em 2026-12): o lembrado fora do prazo não é apagado, só ignorado
+    lembrarMes('2026-09');
+    expect(mesLembrado()).toBeNull();
+    expect(localStorage.getItem(CHAVE_DO_MES)).toBe('2026-09');
+  });
+
+  it('a escala lembrada é por unidade, guarda e devolve; sem nada, null', () => {
+    expect(escalaLembrada('u-1sb')).toBeNull();
+    lembrarEscala('u-1sb', 'e-2');
+    lembrarEscala('u-outra', 'e-9');
+    expect(escalaLembrada('u-1sb')).toBe('e-2');
+    expect(escalaLembrada('u-outra')).toBe('e-9');
+    expect(localStorage.getItem('escala-de-trabalho:u-1sb')).toBe('e-2');
+    localStorage.setItem('escala-de-trabalho:u-1sb', '');
+    expect(escalaLembrada('u-1sb')).toBeNull();
+  });
+
   it('sem acesso ao armazenamento do navegador, não quebra', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('bloqueado');
@@ -35,6 +61,83 @@ describe('lib/mes-de-trabalho', () => {
     });
     expect(mesLembrado()).toBeNull();
     expect(() => lembrarMes('2026-10')).not.toThrow();
+    expect(escalaLembrada('u-1sb')).toBeNull();
+    expect(() => lembrarEscala('u-1sb', 'e-1')).not.toThrow();
+  });
+});
+
+describe('as telas ignoram o mês lembrado de mais de 2 meses (item 70)', () => {
+  it('Review Focus 3: lembrado de 2026-09 com o mês atual 2026-12, a Grade abre em 2026-12 (o de 2026-10 vale: testado acima)', async () => {
+    lembrarMes('2026-09');
+    const f = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/unidades/u-1sb/grade/2026-12': { status: 200, corpo: { ...VAZIA, mes: '2026-12' } } });
+    abrir('/grade');
+    await waitFor(() => expect(chamadasA(f, 'GET /api/unidades/u-1sb/grade/2026-12')).toBe(1));
+    expect(chamadas(f, '/grade/2026-09')).toHaveLength(0);
+  });
+});
+
+describe('a Escala do mês lembra a escala (item 70)', () => {
+  const lista = (extra: Partial<LinhaEscala>[] = []): LinhaEscala[] => [
+    { id: 'e1', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' },
+    { id: 'e2', nome: 'Auxiliar', ativa: true, servicos: ['JES'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' },
+    ...extra.map((x, i) => ({ id: `x${i}`, nome: `Extra ${i}`, ativa: true, servicos: ['JES'], montaBlocosVoluntariado: false, distribuicao: 'pre_escala' as const, ...x })),
+  ];
+  const mes = mesAtual();
+  const abrirCom = (escalas: LinhaEscala[], endereco = '/escala-do-mes') => {
+    const f = simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, 'GET /api/unidades/u-1sb/escalas': { status: 200, corpo: escalas } });
+    abrir(endereco);
+    return f;
+  };
+
+  it('a Escala do mês abre na última escala aberta nesta unidade', async () => {
+    lembrarEscala('u-1sb', 'e2');
+    const f = abrirCom(lista());
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e2/mes/${mes}`).length).toBeGreaterThan(0));
+    expect(chamadas(f, '/api/escalas/e1/mes/')).toHaveLength(0);
+  });
+
+  it('trocar a escala no seletor a lembra para a próxima vez', async () => {
+    const f = abrirCom(lista());
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e1/mes/${mes}`).length).toBeGreaterThan(0));
+    await userEvent.selectOptions(await screen.findByLabelText('Escala'), 'e2');
+    await waitFor(() => expect(escalaLembrada('u-1sb')).toBe('e2'));
+  });
+
+  it('?escala= vence a lembrada, e a escala aberta passa a ser a lembrada', async () => {
+    lembrarEscala('u-1sb', 'e2');
+    const f = abrirCom(lista(), '/escala-do-mes?escala=e1');
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e1/mes/${mes}`).length).toBeGreaterThan(0));
+    expect(chamadas(f, '/api/escalas/e2/mes/')).toHaveLength(0);
+    // é a "última escala aberta": diferente do mês, o endereço também a grava
+    expect(escalaLembrada('u-1sb')).toBe('e1');
+  });
+
+  it('escala lembrada inativa, ou que não vale no mês, ou que não existe, abre a padrão', async () => {
+    // inativa
+    lembrarEscala('u-1sb', 'e2');
+    let f = abrirCom([{ ...lista()[0]! }, { ...lista()[1]!, ativa: false }]);
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e1/mes/${mes}`).length).toBeGreaterThan(0));
+    expect(chamadas(f, '/api/escalas/e2/mes/')).toHaveLength(0);
+  });
+
+  it('escala lembrada com adaptação que ainda não vale no mês abre a padrão', async () => {
+    lembrarEscala('u-1sb', 'e2');
+    const f = abrirCom([lista()[0]!, { ...lista()[1]!, adaptacao: { origemId: 'e-cima', origemNome: 'Auxiliar', de: 'DEFENSORIA', desde: '2027-06', ate: null } }]);
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e1/mes/${mes}`).length).toBeGreaterThan(0));
+    expect(chamadas(f, '/api/escalas/e2/mes/')).toHaveLength(0);
+  });
+
+  it('escala lembrada que não existe na lista abre a padrão', async () => {
+    lembrarEscala('u-1sb', 'e-sumiu');
+    const f = abrirCom(lista());
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e1/mes/${mes}`).length).toBeGreaterThan(0));
+  });
+
+  it('Review Focus 4: a escala lembrada de outra unidade não vale nesta; abre a padrão', async () => {
+    lembrarEscala('u-outra', 'e2');
+    const f = abrirCom(lista());
+    await waitFor(() => expect(chamadas(f, `/api/escalas/e1/mes/${mes}`).length).toBeGreaterThan(0));
+    expect(chamadas(f, '/api/escalas/e2/mes/')).toHaveLength(0);
   });
 });
 
