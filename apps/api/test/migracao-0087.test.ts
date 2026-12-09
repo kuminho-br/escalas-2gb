@@ -41,7 +41,7 @@ describe('a migração 0087 (mural de permutas)', () => {
     const a1 = await alocar('A', '2026-12-02');
     const o = await ofertar(a1, 'A');
     await expect(ofertar(a1, 'A')).rejects.toThrow();
-    await ofertar(a1, 'A', { situacao: 'retirada' });
+    await ofertar(a1, 'A', { situacao: 'retirada', fechada_em: '2026-12-02T12:00:00Z' });
     const b1 = await alocar('B', '2026-12-03');
     const b2 = await alocar('B', '2026-12-04');
     await responder(o, 'B', b1);

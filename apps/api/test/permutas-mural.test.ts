@@ -188,6 +188,17 @@ describe('escolher', () => {
     expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(1);
   });
 
+  it('a trava do banco (uma só escolhida por oferta) é lida como oferta já fechada, e nada é gravado (Review Focus 4)', async () => {
+    const { o } = await cenario();
+    // o estado que só a corrida deixaria: a oferta ainda aberta, com a resposta do LIMA já marcada como escolhida
+    await api.banco.query('update resposta_a_oferta set escolhida = true where id = $1', [await respostaDe(peixoto, lima)]);
+    const r = await escolher(peixoto, o, await respostaDe(peixoto, ramalho));
+    expect(r.status, await r.clone().text()).toBe(409);
+    expect(await erro(r)).toBe('Esta oferta já foi fechada.');
+    expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(0);
+    expect((await api.banco.query("select 1 from oferta_de_permuta where id = $1 and situacao = 'aberta'", [o])).rows).toHaveLength(1);
+  });
+
   it('o serviço de quem publicou muda de dono no meio da escolha: nada é gravado (ninguém entra numa permuta sem ter aceitado)', async () => {
     const { o, minha } = await cenario();
     const resposta = await respostaDe(peixoto, ramalho);
@@ -215,6 +226,64 @@ describe('escolher', () => {
     expect((await escolher(peixoto, o, idDoRamalho)).status).toBe(409);
     expect((await api.banco.query('select 1 from permuta')).rows).toHaveLength(0);
     expect((await mural(peixoto)).minhas[0]!.situacao).toBe('aberta');
+  });
+});
+
+describe('Minhas respostas só traz o que ainda vale', () => {
+  it('oferta aberta cujo serviço foi trocado pela Grade: some de Minhas respostas (Review Focus 1)', async () => {
+    const minha = await alocar(peixoto, 'Pronto', dia(10));
+    const o = await oferta(peixoto, minha);
+    expect((await responder(ramalho, o, await alocar(ramalho, 'Pronto', dia(14)))).status).toBe(201);
+    expect((await mural(ramalho)).respostas.map((x) => x.situacao)).toEqual(['enviada']);
+    await api.banco.query('update alocacao set militar_id = $2 where id = $1', [minha, lima.militarId]);
+    expect((await mural(ramalho)).respostas).toEqual([]);
+  });
+
+  it('minha resposta cujo serviço saiu de mim: some enquanto a oferta está aberta (Review Focus 2)', async () => {
+    const o = await oferta(peixoto, await alocar(peixoto, 'Pronto', dia(10)));
+    const doRamalho = await alocar(ramalho, 'Pronto', dia(14));
+    expect((await responder(ramalho, o, doRamalho)).status).toBe(201);
+    await api.banco.query('update alocacao set militar_id = $2 where id = $1', [doRamalho, lima.militarId]);
+    expect((await mural(ramalho)).respostas).toEqual([]);
+    // quem publicou também não a vê entre as que valem
+    expect((await mural(peixoto)).minhas[0]!.respostas).toEqual([]);
+  });
+
+  it('oferta fechada ou retirada continua na lista, mesmo com os serviços de outro dono (Review Focus 3)', async () => {
+    const minha = await alocar(peixoto, 'Pronto', dia(10));
+    const o = await oferta(peixoto, minha);
+    const doRamalho = await alocar(ramalho, 'Pronto', dia(14));
+    const doLima = await alocar(lima, 'Pronto', dia(16));
+    expect((await responder(ramalho, o, doRamalho)).status).toBe(201);
+    expect((await responder(lima, o, doLima)).status).toBe(201);
+    expect((await escolher(peixoto, o, await respostaDe(peixoto, ramalho))).status).toBe(200);
+    // o gestor autoriza e a Grade muda de dono: o PEIXOTO fica com o do RAMALHO e o RAMALHO com o do PEIXOTO; depois o LIMA perde o seu
+    await api.banco.query('update alocacao set militar_id = $2 where id = $1', [minha, ramalho.militarId]);
+    await api.banco.query('update alocacao set militar_id = $2 where id = $1', [doRamalho, peixoto.militarId]);
+    await api.banco.query('update alocacao set militar_id = $2 where id = $1', [doLima, peixoto.militarId]);
+    expect((await mural(ramalho)).respostas.map((x) => [x.situacao, x.meu.alocacaoId])).toEqual([['escolhida', doRamalho]]);
+    expect((await mural(lima)).respostas.map((x) => [x.situacao, x.meu.alocacaoId])).toEqual([['fechada_com_outro', doLima]]);
+    // a retirada também: é a história do que aconteceu
+    const retirada = await oferta(lima, await alocar(lima, 'Pronto', dia(18)));
+    const doPeixoto = await alocar(peixoto, 'Pronto', dia(20));
+    expect((await responder(peixoto, retirada, doPeixoto)).status).toBe(201);
+    expect((await retirar(lima, retirada)).status).toBe(200);
+    await api.banco.query('update alocacao set militar_id = $2 where id = $1', [doPeixoto, ramalho.militarId]);
+    expect((await mural(peixoto)).respostas.find((x) => x.ofertaId === retirada)?.situacao).toBe('retirada');
+  });
+
+  it('a recusa do gestor deixa a oferta fechada, e quem publicou pode publicar outra oferta do mesmo serviço', async () => {
+    const minha = await alocar(peixoto, 'Pronto', dia(10));
+    const o = await oferta(peixoto, minha);
+    expect((await responder(ramalho, o, await alocar(ramalho, 'Pronto', dia(14)))).status).toBe(201);
+    const permuta = (await (await escolher(peixoto, o, await respostaDe(peixoto, ramalho))).json()) as Permuta;
+    const recusa = await api.pedir('gestorGb', 'POST', `/api/permutas/${permuta.id}/recusar`, { motivo: 'Falta gente nesse dia' });
+    expect(recusa.status, await recusa.clone().text()).toBe(200);
+    expect((await api.banco.query<{ situacao: string; permuta_id: string | null }>('select situacao, permuta_id from oferta_de_permuta where id = $1', [o])).rows).toEqual([{ situacao: 'fechada', permuta_id: permuta.id }]);
+    expect((await mural(peixoto)).minhas.map((x) => [x.id, x.situacao])).toEqual([[o, 'fechada']]);
+    const outra = await publicar(peixoto, minha, 'Outra tentativa.');
+    expect(outra.status, await outra.clone().text()).toBe(201);
+    expect((await mural(peixoto)).minhas.map((x) => x.situacao).sort()).toEqual(['aberta', 'fechada']);
   });
 });
 
