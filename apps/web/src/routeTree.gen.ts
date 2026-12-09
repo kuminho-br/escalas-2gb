@@ -21,6 +21,7 @@ import { Route as AppConfiguracoesDaEscalaRouteImport } from './routes/_app/conf
 import { Route as AppConsultaRouteImport } from './routes/_app/consulta'
 import { Route as AppCotasRouteImport } from './routes/_app/cotas'
 import { Route as AppDestaquesRouteImport } from './routes/_app/destaques'
+import { Route as AppEfetivoDaCorporacaoRouteImport } from './routes/_app/efetivo-da-corporacao'
 import { Route as AppEfetivoDoDiaRouteImport } from './routes/_app/efetivo-do-dia'
 import { Route as AppEfetivoPorDiaRouteImport } from './routes/_app/efetivo-por-dia'
 import { Route as AppEscalaDoMesRouteImport } from './routes/_app/escala-do-mes'
@@ -129,6 +130,11 @@ const AppCotasRoute = AppCotasRouteImport.update({
 const AppDestaquesRoute = AppDestaquesRouteImport.update({
   id: '/destaques',
   path: '/destaques',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEfetivoDaCorporacaoRoute = AppEfetivoDaCorporacaoRouteImport.update({
+  id: '/efetivo-da-corporacao',
+  path: '/efetivo-da-corporacao',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEfetivoDoDiaRoute = AppEfetivoDoDiaRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
   '/destaques': typeof AppDestaquesRoute
+  '/efetivo-da-corporacao': typeof AppEfetivoDaCorporacaoRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -460,6 +467,7 @@ export interface FileRoutesByTo {
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
   '/destaques': typeof AppDestaquesRoute
+  '/efetivo-da-corporacao': typeof AppEfetivoDaCorporacaoRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -521,6 +529,7 @@ export interface FileRoutesById {
   '/_app/consulta': typeof AppConsultaRoute
   '/_app/cotas': typeof AppCotasRoute
   '/_app/destaques': typeof AppDestaquesRoute
+  '/_app/efetivo-da-corporacao': typeof AppEfetivoDaCorporacaoRoute
   '/_app/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/_app/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/_app/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -586,6 +595,7 @@ export interface FileRouteTypes {
     | '/consulta'
     | '/cotas'
     | '/destaques'
+    | '/efetivo-da-corporacao'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -648,6 +658,7 @@ export interface FileRouteTypes {
     | '/consulta'
     | '/cotas'
     | '/destaques'
+    | '/efetivo-da-corporacao'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -708,6 +719,7 @@ export interface FileRouteTypes {
     | '/_app/consulta'
     | '/_app/cotas'
     | '/_app/destaques'
+    | '/_app/efetivo-da-corporacao'
     | '/_app/efetivo-do-dia'
     | '/_app/efetivo-por-dia'
     | '/_app/escala-do-mes'
@@ -853,6 +865,13 @@ declare module '@tanstack/react-router' {
       path: '/destaques'
       fullPath: '/destaques'
       preLoaderRoute: typeof AppDestaquesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/efetivo-da-corporacao': {
+      id: '/_app/efetivo-da-corporacao'
+      path: '/efetivo-da-corporacao'
+      fullPath: '/efetivo-da-corporacao'
+      preLoaderRoute: typeof AppEfetivoDaCorporacaoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/efetivo-do-dia': {
@@ -1271,6 +1290,7 @@ interface AppRouteChildren {
   AppConsultaRoute: typeof AppConsultaRoute
   AppCotasRoute: typeof AppCotasRoute
   AppDestaquesRoute: typeof AppDestaquesRoute
+  AppEfetivoDaCorporacaoRoute: typeof AppEfetivoDaCorporacaoRoute
   AppEfetivoDoDiaRoute: typeof AppEfetivoDoDiaRoute
   AppEfetivoPorDiaRoute: typeof AppEfetivoPorDiaRoute
   AppEscalaDoMesRoute: typeof AppEscalaDoMesRoute
@@ -1322,6 +1342,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConsultaRoute: AppConsultaRoute,
   AppCotasRoute: AppCotasRoute,
   AppDestaquesRoute: AppDestaquesRoute,
+  AppEfetivoDaCorporacaoRoute: AppEfetivoDaCorporacaoRoute,
   AppEfetivoDoDiaRoute: AppEfetivoDoDiaRoute,
   AppEfetivoPorDiaRoute: AppEfetivoPorDiaRoute,
   AppEscalaDoMesRoute: AppEscalaDoMesRoute,

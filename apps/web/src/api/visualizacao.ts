@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { EscalaDoMes, EscalaVisivel, MinhaEscala, ProximosServicos } from 'contratos';
+import type { EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, MinhaEscala, ProximosServicos } from 'contratos';
 import { pedir } from './cliente';
 
 /** Os serviços da própria conta no mês, nas escalas que já saíram do rascunho (7.3.1), com quem compõe cada guarnição. */
@@ -15,3 +15,7 @@ export const consultaEscalasVisiveis = (mes: string) => queryOptions({ queryKey:
 /** 6.98.4: `unidadeId` vem da lista (`EscalaVisivel.unidadeId`); sem ela, o mês é o da dona da escala. */
 export const consultaEscalaEmLeitura = (escalaId: string, unidadeId: string | undefined, mes: string) =>
   queryOptions({ queryKey: ['escala-em-leitura', escalaId, unidadeId ?? null, mes], queryFn: () => pedir<EscalaDoMes>('GET', `/api/visualizacao/escalas/${escalaId}/mes/${mes}${unidadeId ? `?unidade=${unidadeId}` : ''}`), retry: false });
+
+/** O efetivo do dia de serviço da unidade (6.158): o que a conta pode ver das escalas dela, por turno, guarnição e função. */
+export const consultaEfetivoDaCorporacao = (unidadeId: string, dia: string) =>
+  queryOptions({ queryKey: ['efetivo-da-corporacao', unidadeId, dia], queryFn: () => pedir<EfetivoDaCorporacao>('GET', `/api/visualizacao/unidades/${unidadeId}/efetivo/${dia}`) });
