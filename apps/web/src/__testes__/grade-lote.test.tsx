@@ -297,6 +297,38 @@ describe('o lote na Grade (6.84)', () => {
     expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
   });
 
+  it('escalar e remover a mesma célula: Desfazer tudo devolve a remoção e desfaz a escalada, e a célula fica vazia (item 94)', async () => {
+    // a remoção volta como alocação nova (outro id): o desfazer da escalada tem de procurar o id que voltou, não o antigo
+    const f = api(
+      {
+        'DELETE /api/alocacoes/n-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } },
+        'POST /api/remocoes/r-1/desfazer': { status: 200, corpo: { escalaId: null, alocacaoId: 'v-1' } },
+        'POST /api/alocacoes/v-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
+      },
+      gradeCom({ [dia(5)]: [bloco('n-1', JES)] }),
+    );
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(1));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    // no Remover, a mesma célula tira o JES A que acabou de ser escalado
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/n-1')).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    await userEvent.click(within(historico).getByRole('button', { name: 'Desfazer tudo' }));
+    const itens = () => within(historico).getAllByRole('listitem');
+    await waitFor(() => expect(itens().map((i) => i.getAttribute('data-estado'))).toEqual(['desfeito', 'desfeito']));
+    expect(chamadasA(f, 'POST /api/remocoes/r-1/desfazer')).toBe(1);
+    // o desfazer da escalada usa o id que a devolução trouxe, e nunca o antigo
+    expect(chamadasA(f, 'POST /api/alocacoes/v-1/desfazer-escalada')).toBe(1);
+    expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
+  });
+
   it('Concluir tira os contornos e avisa quantos foram feitos', async () => {
     api();
     abrir(`/grade?mes=${MES}`);

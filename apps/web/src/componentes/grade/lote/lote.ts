@@ -39,6 +39,8 @@ export type ItemDoHistorico = {
   turnoId: string | null;
   vagaIds: { guarnicaoId: string | null; funcaoId: string | null };
   remocaoId: string | null;
+  /** só no `removeu`: o id da alocação que saiu. A devolução a traz de volta com outro id, e o `escalou` que veio antes dela passa a procurar o novo (6.146) */
+  alocacaoRemovida: string | null;
   estado: 'feito' | 'desfeito' | 'nao-desfeito';
   erro: string | null;
 };

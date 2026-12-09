@@ -44,6 +44,8 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const [menu, setMenu] = useState<Menu | null>(null);
   const proximoId = useRef(1);
   const pedidoDoMenu = useRef(0);
+  // a remoção devolvida volta como alocação nova: id antigo → id que voltou. Fica no ref (e não nos itens) porque o "Desfazer tudo" percorre uma cópia do histórico
+  const idsDevolvidos = useRef(new Map<string, string>());
 
   // 6.111: as escalas e os serviços de cada unidade das linhas; a escala que desce vale em todas as que a leem
   const escalas = useQueries({ queries: unidades.map((u) => ({ ...consultaEscalas(u.id), enabled: ligado })) });
@@ -91,6 +93,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     aoLigar();
     setConfig({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', qualquer: false });
     setHistorico([]);
+    idsDevolvidos.current.clear();
     setHistoricoAberto(false);
     setAviso(null);
     setTravadas(new Map());
@@ -172,7 +175,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     marcar(chave, true);
     try {
       const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
-      guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null });
+      guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null, alocacaoRemovida: null });
     } catch (err) {
       // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase
       const frase = mensagemDe(err);
@@ -191,7 +194,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       for (const b of blocos) {
         const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId);
         setRemovidas((r) => new Set(r).add(b.alocacaoId));
-        guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId });
+        guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
       }
     } catch (err) {
       setAviso(mensagemDe(err));
@@ -205,10 +208,12 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       // sem o id do que foi gravado não há como desfazer: fica como "não desfeita"
       if (item.tipo === 'escalou') {
         if (!item.alocacaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
-        await desfazerEscalada(queryClient, item.alocacaoId, item.vagaIds);
+        // se a alocação foi removida e devolvida neste lote, ela voltou com outro id
+        await desfazerEscalada(queryClient, idsDevolvidos.current.get(item.alocacaoId) ?? item.alocacaoId, item.vagaIds);
       } else {
         if (!item.remocaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
-        await devolverRemocao(queryClient, item.remocaoId);
+        const { alocacaoId } = await devolverRemocao(queryClient, item.remocaoId);
+        if (item.alocacaoRemovida && alocacaoId) idsDevolvidos.current.set(item.alocacaoRemovida, alocacaoId);
       }
       setHistorico((h) => h.map((i) => (i.id === item.id ? { ...i, estado: 'desfeito' } : i)));
       return true;

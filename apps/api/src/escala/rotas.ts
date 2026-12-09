@@ -386,9 +386,10 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (negado) return negado;
     const justificativa = await justificativaDoCorpo(c);
     try {
-      const { escalaId, mes } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaRemocao(t, id), justificativa, () => devolverRemocao(tx, id)));
-      if (escalaId === null) return c.json({ escalaId: null });
-      return c.json(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId));
+      const { escalaId, mes, alocacaoId } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), (t) => tocadoDaRemocao(t, id), justificativa, () => devolverRemocao(tx, id)));
+      // a alocação volta com outro id: o lote da Grade guarda o novo para desfazer a escalada que veio antes da remoção (6.146)
+      if (escalaId === null) return c.json({ escalaId: null, alocacaoId });
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, escalaId, mes, c.get('usuarioId'), unidadeId)), alocacaoId });
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
