@@ -130,7 +130,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
           <ProximosServicos servicos={proximos} agora={agora} />
         </div>
       )}
-      {/* os links úteis da pessoa (6.102.3), entre os serviços e os módulos; no Laboratório, os mesmos do real */}
+      {/* os "Links úteis" da unidade (6.102.3, 6.128 e 6.143), entre os serviços e os módulos; no Laboratório, os mesmos do real */}
       <LinksUteis chegada={chegadaDosCartoes} />
       {/* dentro do Laboratório (6.90), duas colunas a partir de md: os módulos à esquerda; à direita, numa coluna mais larga, as missões e as ferramentas em teste. Fora dele, as missões ficam numa
           coluna de 340 px a partir de lg (6.102.4). No celular, uma coluna só, com o resto embaixo dos módulos; sem missões nem publicações, o contêiner não tem grade */}

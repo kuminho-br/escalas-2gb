@@ -1,28 +1,28 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CORES_DAS_INICIAIS, GALERIA, type LinkUtil } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from './apoio';
+import { JanelaDoLink } from '@/componentes/inicio/JanelaDoLink';
+import { chamadasA, corpoEnviado, simularApi, trava } from './apoio';
 
-// 6.102.3, Tarefa 3: a janela "Novo link". Nomes e endereços fictícios.
+// 6.102.3, Tarefa 3: a janela "Novo link", com o formulário que o link da unidade também usa. Desde a 6.143 os links pessoais não têm faixa na tela inicial: a janela é testada sozinha. Nomes e endereços fictícios.
 const POST = 'POST /api/eu/links';
-const JA: LinkUtil = { id: 'l1', nome: 'Antigo', endereco: 'https://antigo.exemplo.test/', icone: { tipo: 'galeria', galeria: 'link' } };
 const NOVO: LinkUtil = { id: 'l2', nome: 'Diário Oficial', endereco: 'https://diario.exemplo.test/', icone: { tipo: 'galeria', galeria: 'jornal' } };
 
 type Rotas = Parameters<typeof simularApi>[0];
 async function abrirJanela(post: Rotas[string] = { status: 201, corpo: NOVO }) {
-  const rotas: Rotas = {
-    '/api/eu': { status: 200, corpo: EU_EXEMPLO },
-    '/api/eu/acessos': { status: 200, corpo: { acessos: {} } },
-    'GET /api/eu/links': { status: 200, corpo: [JA] },
-    [POST]: post,
-  };
+  const rotas: Rotas = { [POST]: post };
   const fetchFalso = simularApi(rotas);
-  abrir('/');
-  const painel = await screen.findByRole('region', { name: 'Meus links' });
-  await userEvent.click(within(painel).getByRole('button', { name: 'Adicionar' }));
+  const aoFechar = vi.fn();
+  const aoAdicionar = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <JanelaDoLink aoFechar={aoFechar} aoAdicionar={aoAdicionar} />
+    </QueryClientProvider>,
+  );
   const janela = await screen.findByRole('dialog', { name: 'Novo link' });
-  return { rotas, fetchFalso, painel, janela };
+  return { rotas, fetchFalso, janela, aoFechar, aoAdicionar };
 }
 const preencher = async (janela: HTMLElement, nome = 'Diário Oficial', endereco = 'https://diario.exemplo.test/') => {
   await userEvent.type(within(janela).getByLabelText('Nome'), nome);
@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe('a janela de novo link (6.102.3)', () => {
   it('adicionar com ícone da galeria envia o JSON certo', async () => {
-    const { rotas, fetchFalso, painel, janela } = await abrirJanela();
+    const { fetchFalso, janela, aoFechar, aoAdicionar } = await abrirJanela();
     const galeria = within(janela).getByRole('group', { name: 'Galeria de ícones' });
     const botoes = within(galeria).getAllByRole('button');
     expect(botoes).toHaveLength(GALERIA.length);
@@ -65,24 +65,10 @@ describe('a janela de novo link (6.102.3)', () => {
     await preencher(janela);
     await userEvent.click(within(galeria).getByRole('button', { name: 'Jornal' }));
     expect(within(galeria).getByRole('button', { name: 'Jornal' })).toHaveAttribute('aria-pressed', 'true');
-    rotas['GET /api/eu/links'] = { status: 200, corpo: [JA, NOVO] };
     await enviar(janela);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(aoFechar).toHaveBeenCalled());
     expect(corpoEnviado(fetchFalso, POST)).toEqual({ nome: 'Diário Oficial', endereco: 'https://diario.exemplo.test/', icone: { tipo: 'galeria', galeria: 'jornal' } });
-    // o novo vai para o fim do carrossel, e o foco volta ao "Adicionar"
-    expect(within(painel).getAllByRole('link').map((a) => a.textContent)).toEqual(['Antigo', 'Diário Oficial']);
-    await waitFor(() => expect(within(painel).getByRole('button', { name: 'Adicionar' })).toHaveFocus());
-  });
-
-  it('o link novo rola o carrossel até o fim', async () => {
-    const { rotas, painel, janela } = await abrirJanela();
-    // com a janela aberta, o resto da tela fica escondido da leitura de tela: o trilho se acha pelo elemento
-    const trilho = painel.querySelector('ul')!;
-    Object.defineProperty(trilho, 'scrollWidth', { configurable: true, get: () => 900 });
-    await preencher(janela);
-    rotas['GET /api/eu/links'] = { status: 200, corpo: [JA, NOVO] };
-    await enviar(janela);
-    await waitFor(() => expect(trilho.scrollLeft).toBe(900));
+    expect(aoAdicionar).toHaveBeenCalledWith(NOVO);
   });
 
   it('adicionar com iniciais mostra a prévia e envia a cor', async () => {
@@ -175,7 +161,7 @@ describe('a janela de novo link (6.102.3)', () => {
 
   it('o envio duplo grava um link só', async () => {
     const t = trava();
-    const { fetchFalso, janela } = await abrirJanela({ status: 201, corpo: NOVO, espera: t.espera });
+    const { fetchFalso, janela, aoFechar } = await abrirJanela({ status: 201, corpo: NOVO, espera: t.espera });
     await preencher(janela);
     const botao = within(janela).getByRole('button', { name: 'Adicionar link' });
     const formulario = botao.closest('form')!;
@@ -188,7 +174,7 @@ describe('a janela de novo link (6.102.3)', () => {
     expect(ocupado).toHaveAttribute('aria-busy', 'true');
     await userEvent.click(ocupado);
     t.soltar();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(aoFechar).toHaveBeenCalled());
     expect(chamadasA(fetchFalso, POST)).toBe(1);
   });
 
@@ -218,17 +204,5 @@ describe('a janela de novo link (6.102.3)', () => {
     await waitFor(() => expect(chamadasA(fetchFalso, POST)).toBe(1));
     expect(await within(janela).findByRole('alert')).toHaveTextContent(frase);
     expect(within(janela).getAllByText(frase)).toHaveLength(1);
-  });
-
-  it('cancelar fecha sem gravar e devolve o foco ao Adicionar', async () => {
-    const { fetchFalso, painel, janela } = await abrirJanela();
-    await preencher(janela);
-    await userEvent.click(within(janela).getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(within(painel).getByRole('button', { name: 'Adicionar' })).toHaveFocus());
-    expect(chamadasA(fetchFalso, POST)).toBe(0);
-    // reaberta, vem em branco
-    await userEvent.click(within(painel).getByRole('button', { name: 'Adicionar' }));
-    expect(within(await screen.findByRole('dialog')).getByLabelText('Nome')).toHaveValue('');
   });
 });
