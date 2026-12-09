@@ -238,7 +238,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                 <tr key={`${l.unidadeId}|${l.militarId}`} data-militar={l.militarId} data-unidade={l.unidadeId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho/[0.06]' : 'hover:bg-black/[0.03]')}>
                   <th scope="row" data-afastado-o-mes-todo={mesTodo ? '' : undefined} className={cn('sticky left-0 z-10 min-w-[13rem] border-b border-b-[#EEF0F3] p-0 text-left font-normal', cheia && MILITAR_ESTREITO, FRONTEIRA_DO_MILITAR, linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-[#F7F7F8]')}>
                     {/* a célula do nome é um botão só, da borda à borda (6.70): abre a ficha do militar. Ao passar o mouse, fundo vinho suave e o ícone da ficha no canto; no teclado, contorno por dentro.
-                        A matrícula fica à esquerda e a barra da cota de saldo encostada à direita; sem barra (o Pronto), a matrícula fica no mesmo lugar */}
+                        A matrícula fica à esquerda e a barra da cota de saldo encostada à direita; sem barra (o Pronto), a matrícula fica no mesmo lugar. A barra leva o mês como `key`: voltar a um mês que a tela ainda guarda
+                        entrega as mesmas linhas com outro valor, e sem a `key` toda barra com mais saldos piscaria de uma vez (o clarão é só de quem ganhou um saldo com a tela aberta, 6.144) */}
                     {aoAbrirFicha ? (
                       <button
                         type="button"
@@ -250,13 +251,13 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                         <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} className="overflow-hidden" />
                         <SegundaLinha linha={l} cheia={cheia} />
                         <IdCard aria-hidden data-icone-da-ficha className="col-start-2 row-start-1 size-4 justify-self-end text-vinho opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100" />
-                        {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
+                        {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </button>
                     ) : (
                       <div className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}>
                         <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} />
                         <SegundaLinha linha={l} cheia={cheia} />
-                        {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
+                        {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </div>
                     )}
                   </th>

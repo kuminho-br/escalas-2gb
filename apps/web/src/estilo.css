@@ -1155,3 +1155,63 @@
     animation: none;
   }
 }
+
+/* A barra da cota de saldo do Adm (6.144, item 30): um segmento por saldo, em lâminas inclinadas. Estilo B ("Lâminas inclinadas") no tamanho "Maior" do mockup aprovado
+   (docs/telas/refatoracao/barras, branch docs-manual-barras): 9 px de altura, segmentos de 7,5 px com 2 px de fresta (a largura e a fresta vão no estilo de cada elemento, porque
+   dependem da cota), e 2 px de folga nas pontas para a inclinação não ser cortada. O cheio é o vinho do sistema, em degradê para cima; o que passa da cota entra em âmbar, no
+   mesmo desenho; o vazio é só um contorno claro da tinta. `data-novo`: o segmento que acabou de entrar dá um clarão (o menos movimento desliga, pela regra global acima). */
+.cota-de-saldo {
+  --saldo-cheio: var(--color-vinho);
+  --saldo-cheio-topo: #C0392B;
+  --saldo-acima: #D98E04;
+  --saldo-acima-topo: #F2B33D;
+  --saldo-vazio: color-mix(in srgb, var(--color-tinta) 11%, transparent);
+  --saldo-contorno: color-mix(in srgb, var(--color-tinta) 16%, transparent);
+  display: inline-flex;
+  align-items: stretch;
+  height: 9px;
+  padding: 0 2px;
+  vertical-align: middle;
+}
+/* sem saldo e sem cota: nenhum segmento, e a barra não ocupa largura (o rótulo continua) */
+.cota-de-saldo:empty {
+  padding: 0;
+}
+.cota-de-saldo > [data-segmento] {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  transform: skewX(-24deg);
+  background: var(--saldo-vazio);
+  box-shadow: inset 0 0 0 0.5px var(--saldo-contorno);
+}
+.cota-de-saldo > [data-segmento='cheio'] {
+  background: linear-gradient(180deg, var(--saldo-cheio-topo), var(--saldo-cheio));
+  box-shadow: none;
+}
+.cota-de-saldo > [data-segmento='acima'] {
+  background: linear-gradient(180deg, var(--saldo-acima-topo), var(--saldo-acima));
+  box-shadow: none;
+}
+/* o brilho fino em cima: 34% da altura, branco a 38% (45% no âmbar) */
+.cota-de-saldo > [data-segmento='cheio']::after,
+.cota-de-saldo > [data-segmento='acima']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 34%;
+  background: rgb(255 255 255 / 0.38);
+}
+.cota-de-saldo > [data-segmento='acima']::after {
+  background: rgb(255 255 255 / 0.45);
+}
+.cota-de-saldo > [data-novo] {
+  animation: segmento-entra 0.5s ease-out;
+}
+@keyframes segmento-entra {
+  0% {
+    background: #fff;
+    box-shadow: 0 0 0 1px #fff, 0 0 8px 2px rgb(192 57 43 / 0.7);
+  }
+}
