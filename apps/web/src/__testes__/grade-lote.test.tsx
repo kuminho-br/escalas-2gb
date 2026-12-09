@@ -358,6 +358,53 @@ describe('o lote na Grade (6.84)', () => {
     expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
   });
 
+  it('remover, desfazer só a remoção e remover de novo: Desfazer tudo segue a cadeia dos ids (v-1 → v-2) até a escalada (item 94, revisão final)', async () => {
+    // a mesma alocação é devolvida duas vezes (n-1 → v-1 → v-2): a escalada guardou n-1 e o desfazer dela tem de achar v-2, o que existe agora
+    let idNaGrade = 'n-1';
+    const f = api(
+      {
+        'DELETE /api/alocacoes/n-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } },
+        'POST /api/remocoes/r-1/desfazer': { status: 200, corpo: { escalaId: null, alocacaoId: 'v-1' } },
+        'DELETE /api/alocacoes/v-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } },
+        'POST /api/remocoes/r-2/desfazer': { status: 200, corpo: { escalaId: null, alocacaoId: 'v-2' } },
+        'POST /api/alocacoes/v-2/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
+      },
+      gradeCom({ [dia(5)]: [bloco('n-1', JES)] }),
+    );
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (new URL(url, 'http://localhost').pathname === `/api/unidades/u-1sb/grade/${MES}`) {
+        return new Response(JSON.stringify(gradeCom({ [dia(5)]: [bloco(idNaGrade, JES)] })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(entrada, init);
+    });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/n-1')).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    const itens = () => within(historico).getAllByRole('listitem');
+    // desfaz só a remoção (o item de cima): a alocação volta como v-1, e a Grade relida a mostra
+    idNaGrade = 'v-1';
+    await userEvent.click(within(itens()[0]!).getByRole('button', { name: /^Desfazer/ }));
+    await waitFor(() => expect(itens()[0]).toHaveAttribute('data-estado', 'desfeito'));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/v-1')).toBe(1));
+    await userEvent.click(within(historico).getByRole('button', { name: 'Desfazer tudo' }));
+    await waitFor(() => expect(itens().map((i) => i.getAttribute('data-estado'))).toEqual(['desfeito', 'desfeito', 'desfeito']));
+    expect(chamadasA(f, 'POST /api/alocacoes/v-2/desfazer-escalada')).toBe(1);
+    expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
+    expect(chamadasA(f, 'POST /api/alocacoes/v-1/desfazer-escalada')).toBe(0);
+  });
+
   it('Concluir tira os contornos e avisa quantos foram feitos', async () => {
     api();
     abrir(`/grade?mes=${MES}`);

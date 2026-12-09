@@ -219,12 +219,14 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       // sem o id do que foi gravado não há como desfazer: fica como "não desfeita"
       if (item.tipo === 'escalou') {
         if (!item.alocacaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
-        // se a alocação foi removida e devolvida neste lote, ela voltou com outro id
-        await desfazerEscalada(queryClient, idsDevolvidos.current.get(item.alocacaoId) ?? item.alocacaoId, item.vagaIds);
+        // se a alocação foi removida e devolvida neste lote, ela voltou com outro id; devolvida mais de uma vez, o id passou por vários: segue a cadeia até o último
+        let id = item.alocacaoId;
+        while (idsDevolvidos.current.has(id)) id = idsDevolvidos.current.get(id)!;
+        await desfazerEscalada(queryClient, id, item.vagaIds);
       } else {
         if (!item.remocaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
         const { alocacaoId } = await devolverRemocao(queryClient, item.remocaoId);
-        if (item.alocacaoRemovida && alocacaoId) idsDevolvidos.current.set(item.alocacaoRemovida, alocacaoId);
+        if (item.alocacaoRemovida && alocacaoId && alocacaoId !== item.alocacaoRemovida) idsDevolvidos.current.set(item.alocacaoRemovida, alocacaoId);
       }
       setHistorico((h) => h.map((i) => (i.id === item.id ? { ...i, estado: 'desfeito' } : i)));
       return true;
