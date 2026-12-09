@@ -392,6 +392,18 @@ describe('o clarão da barra do saldo (6.144)', () => {
     await screen.findByRole('img', { name: '5 de 6 saldos no mês' });
     expect(document.querySelectorAll('[data-novo]')).toHaveLength(0);
   });
+
+  it('Review Focus 4 (revisão): voltar a um mês que a tela ainda guarda não dá clarão, mesmo com mais saldos do que no mês de onde se vem', async () => {
+    // dezembro (5) → janeiro (2, primeira visita: a tabela remonta) → dezembro de novo, já em cache: as mesmas linhas recebem outro valor, e a barra não pode piscar
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, [ROTA]: { status: 200, corpo: doAdm(MES, 5) }, 'GET /api/unidades/u-1sb/grade/2027-01': { status: 200, corpo: doAdm('2027-01', 2) } });
+    abrir(`/?mes=${MES}`);
+    await screen.findByRole('img', { name: '5 de 6 saldos no mês' });
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await screen.findByRole('img', { name: '2 de 6 saldos no mês' });
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await screen.findByRole('img', { name: '5 de 6 saldos no mês' });
+    expect(document.querySelectorAll('[data-novo]')).toHaveLength(0);
+  });
 });
 
 // 6.46 e 6.70: a fronteira entre o fixo e o que rola é uma linha de 3 px no token `tinta` (regra do Manual: "Tabela com rolagem"; ver tabela-com-rolagem.test.tsx)
