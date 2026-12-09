@@ -1,6 +1,7 @@
 import { somarMeses, type EfetivoDaCorporacao, type GuarnicaoNaCorporacao, type TurnoNaCorporacao } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { montarEfetivoDaCorporacao } from '../src/escala/efetivo-da-corporacao.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
@@ -216,7 +217,7 @@ describe('a que dia de serviço pertence cada serviço', () => {
     await alocar('COSTA', dia(21), { escala: jes, servico: 'JES', turno: 'A', funcao: motorista });
     await alocar('DUARTE', dia(21), { escala: jes, servico: 'JES', turno: 'A', guarnicao: aph, funcao: socorrista });
     const consultas: string[] = [];
-    const contando = { query: ((sql: string, params?: unknown[]) => (consultas.push(sql), api.banco.query(sql, params))) as typeof api.banco.query };
+    const contando: Consulta = { query: ((sql: string, params?: unknown[]) => (consultas.push(sql), api.banco.query(sql, params))) as typeof api.banco.query, exec: (sql) => api.banco.exec(sql) };
     const e = await montarEfetivoDaCorporacao(contando, foraDaUnidade.usuarioId, secao(), dia(21));
     expect(e.turnos).toEqual([]);
     expect(consultas.filter((s) => s.includes('from usuario where id = $1 and ativo')).length).toBe(1);
