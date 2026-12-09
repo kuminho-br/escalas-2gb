@@ -5,7 +5,7 @@ import { ehExpediente } from 'contratos';
 import { motivoDaCnh } from 'dominio';
 import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { fraseDoDesfazerSemCota, recusaDaCota } from '../cadastros/cota-do-servico.ts';
+import { fraseDoDesfazer, type MotivoDaCota, recusaDaCotaComMotivo } from '../cadastros/cota-do-servico.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
@@ -22,9 +22,9 @@ export class Recusa extends Error {
   }
 }
 
-/** A recusa de pôr mais um militar por causa da cota (6.72). O "Desfazer" (6.81) a troca pela frase própria dele, com o serviço e o mês. */
+/** A recusa de pôr mais um militar por causa da cota (6.72). O "Desfazer" (6.81) a troca pela frase própria dele, que depende do motivo (6.147): leva o serviço, o mês, o motivo e o dia. */
 export class RecusaDaCota extends Recusa {
-  constructor(mensagem: string, readonly servico: string, readonly mes: string) {
+  constructor(mensagem: string, readonly servico: string, readonly mes: string, readonly motivo: MotivoDaCota, readonly data: string) {
     super(mensagem);
   }
 }
@@ -127,8 +127,8 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
   if (turno.tipo !== 'ordinario' && !opcoes.cotaJaContada) {
     // trava o serviço no mês: dois escalantes ao mesmo tempo (dias ou faixas diferentes) não leem a mesma contagem e passam da cota
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`cota|${unidadeId}|${turno.servico_id}|${mes}`]);
-    const recusa = await recusaDaCota(tx, { unidadeId, servicoId: turno.servico_id, nomeDoServico: turno.servico, data: d.data });
-    if (recusa) throw new RecusaDaCota(recusa, turno.servico, mes);
+    const recusa = await recusaDaCotaComMotivo(tx, { unidadeId, servicoId: turno.servico_id, nomeDoServico: turno.servico, data: d.data });
+    if (recusa) throw new RecusaDaCota(recusa.frase, turno.servico, mes, recusa.motivo, d.data);
   }
   try {
     await tx.query(
@@ -158,8 +158,8 @@ export async function escalarSemEscala(tx: Consulta, d: NovaAlocacaoSemEscala, u
   const motivo = await motivoDeFora(tx, { escalaId: null, turnos: [turno], unidadeId, data: d.data, inicio: turno.inicio, fim: turno.fim, guarnicaoId: null, funcaoId: null, militarId: d.militarId, turnoId: d.turnoId, ignorarAfastamento: d.mesmoAfastado });
   if (motivo && motivo !== SEM_VOLUNTARIADO) throw new Recusa(motivo);
   if (turno.tipo !== 'ordinario') {
-    const recusa = await recusaDaCota(tx, { unidadeId, servicoId: turno.servicoId, nomeDoServico: turno.nome, data: d.data });
-    if (recusa) throw new RecusaDaCota(recusa, turno.nome, mes);
+    const recusa = await recusaDaCotaComMotivo(tx, { unidadeId, servicoId: turno.servicoId, nomeDoServico: turno.nome, data: d.data });
+    if (recusa) throw new RecusaDaCota(recusa.frase, turno.nome, mes, recusa.motivo, d.data);
   }
   try {
     return (
@@ -245,7 +245,7 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
       try {
         alocacaoId = await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);
       } catch (e) {
-        if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
+        if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazer(e));
         throw e instanceof Recusa || e instanceof UsaEscala ? new Recusa(NAO_DA_PARA_DESFAZER) : e;
       }
       return { escalaId: null, mes: r.data.slice(0, 7), alocacaoId };
@@ -260,7 +260,7 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
     await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id }, r.unidade_id);
   } catch (e) {
     // o serviço tinha saído da conta da cota: voltar passa pela mesma conferência do escalar (6.81)
-    if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
+    if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazer(e));
     throw e instanceof Recusa ? new Recusa(NAO_DA_PARA_DESFAZER) : e;
   }
   // as vagas acumuladas voltam se ainda couberem: o que não cabe mais fica de fora, sem desfazer o resto

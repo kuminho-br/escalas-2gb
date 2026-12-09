@@ -2,6 +2,7 @@
 // escalado ou trazido para cá), uma coluna por dia. Com as unidades de baixo (6.111), entram os lotados nelas. Leitura: quem escala é o painel do dia.
 import type { AfastamentoNaGrade, AgrupamentoDaGrade, BlocoDaGrade, GradeDoMes, GrupoDaGrade, LinhaDaGrade } from 'contratos';
 import {
+  chaveAloc,
   compararAntiguidade,
   detectarChoques,
   diaDaSemana,
@@ -15,7 +16,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
-import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type Tipo } from '../escala/horarios.ts';
+import { alocacoesDaJanela, emendasLiberadas, horariosDaUnidade, type ParDeEmenda, type RefDaAlocacao, somarOutrasUnidades, type Tipo } from '../escala/horarios.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance, nomeDoGrupoDoAlcance } from '../escala/alcance-de-escalas.ts';
 import { cotasDeSaldo } from '../escala/cota-de-saldo.ts';
@@ -266,6 +267,12 @@ export async function montarGradeDoMes(
   // a cota de saldo à vista (6.38): a linha do Adm mostra quantos Saldos ele tem no mês, de quanto é a cota
   const cotas = await cotasDeSaldo(c, unidadeId, ids, mes);
 
+  // 6.147 (item 90): onde os dois serviços já estão lançados, a emenda vale pelo parâmetro do que foi lançado primeiro (a auditoria diz). A primeira montagem das linhas deixa a emenda de pé e
+  // anota os pares; só havendo pares é que se lê a auditoria e os parâmetros, e as linhas são montadas de novo sem a emenda que a unidade permite
+  const refDaChave = new Map<string, RefDaAlocacao>();
+  const paresDeEmenda = new Map<string, ParDeEmenda>();
+  const emendasPermitidas = new Set<string>();
+
   /**
    * `soDoPeriodo`: o militar tem mais de um período no mês (mudou de equipe, de jornada ou de unidade); cada linha vale só nos dias do seu período. `unidade`: a unidade da linha. `externoDeBaixo`
    * (6.121): a linha do externo de uma unidade de baixo tem como serviço daqui só o dela; o da unidade da Grade, que está na linha dele daqui, vem como o de outra unidade.
@@ -301,13 +308,25 @@ export async function montarGradeDoMes(
     for (const lista of Object.values(blocos)) lista.sort((x, y) => x.inicio.localeCompare(y.inicio));
 
     // choques: do motor, entre os serviços de qualquer unidade; as células dos dois lados dentro do mês são marcadas
+    const deOutrasDele = deOutras.filter((a) => a.militarId === p.id && dentro(a.data));
     const existentes: AlocChoque[] = [
       ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: nomeNoChoque.get(a.id) ?? a.nome })),
-      ...deOutras.filter((a) => a.militarId === p.id && dentro(a.data)).map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
+      ...deOutrasDele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
+    // de que alocação cada lado de um choque é (para a emenda: a unidade e o dia, e a ordem em que foi lançada)
+    [...dele, ...deOutrasDele].forEach((a, i) => refDaChave.set(chaveAloc(existentes[i]!), { id: a.id, unidadeId: a.unidadeId, data: a.data }));
     const marcados = new Set<string>();
     const pares = new Map<string, { de: string; ate: string }>();
     for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda }).choques) {
+      if (x.tipo === 'emenda') {
+        const pjes = refDaChave.get(x.a.chave);
+        const outro = refDaChave.get(x.b.chave);
+        if (pjes && outro) {
+          const chave = `${x.a.chave}|${x.b.chave}`;
+          paresDeEmenda.set(chave, { chave, pjes, outro });
+          if (emendasPermitidas.has(chave)) continue;
+        }
+      }
       for (const lado of [x.a.dia, x.b.dia]) if (doMes(lado, mes)) marcados.add(lado);
       // os dois dias do choque em ordem, inclusive o que fica fora do mês (6.83)
       const [de, ate] = [x.a.dia, x.b.dia].sort() as [string, string];
@@ -376,41 +395,54 @@ export async function montarGradeDoMes(
   const dosExternos = [...idsDeFora.map((militarId) => ({ militarId, unidadeId })), ...externosDeBaixo.values()];
   // uma busca de rótulos para os grupos e para as origens (6.121, item 105)
   const rotulos = await rotuloDaLotacao(c, [...unidades, ...linhasDoAlcance.map((p) => p.referencia.unidadeId), ...dosExternos.map((x) => pessoaAParte.get(x.militarId)!.deOnde?.unidadeId ?? null)], hojeRecife());
-  for (const { l, periodos } of porLinha.values()) {
-    // a linha fica se ele pode ser escalado em algum dos períodos dela (ou se já tem escala no mês)
-    const escalado = temAlocacaoNoMes(l.id) || deBaixo.some((a) => a.militarId === l.id && a.unidadeId === l.unidadeId && doMes(a.data, mes));
-    if (!periodos.some((p) => p.ativo) && !escalado) continue;
-    const linha = montarLinha(l, l.jornada, periodos, periodosDoMilitar.get(l.id)! > 1, { id: l.unidadeId, sigla: l.sigla });
-    if (porUnidade) poe(`unidade:${l.unidadeId}`, rotulos.get(l.unidadeId) ?? l.sigla, unidades.indexOf(l.unidadeId), linha, l.antiguidade);
-    else if (l.jornada === 'adm') poe('adm', 'ADM', 1_000_000, linha, l.antiguidade);
-    else if (l.equipeId) poe(l.equipeId, l.equipe ?? '', l.ordemCiclo ?? 500_000, linha, l.antiguidade);
-    else poe('sem-equipe', 'Sem equipe', 999_999, linha, l.antiguidade);
-  }
-  // juntando as unidades, duas equipes próprias de mesmo nome ficam cada uma com a sigla da unidade
-  if (opcoes.abaixo && !porUnidade) {
-    const lista = [...grupos.values()];
-    const repetidos = lista.filter((x) => lista.some((y) => y !== x && y.nome === x.nome));
-    for (const g of repetidos) g.nome = `${g.nome} (${g.linhas[0]!.unidadeSigla})`;
-  }
-  const comFora = (linha: LinhaDaGrade, fora: string[]): LinhaDaGrade => (fora.length ? { ...linha, foraDoVinculo: fora } : linha);
-  for (const p of linhasDoAlcance) {
-    const linha = montarLinha(p, p.referencia.jornada, p.periodos);
-    const { unidadeId: alcance, sigla } = p.competencia;
-    poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), { ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, p.antiguidade);
-  }
-  // agrupando por unidade, cada externo no grupo de quem trouxe; senão, em "Externos"
-  for (const x of dosExternos) {
-    const p = pessoaAParte.get(x.militarId)!;
-    const unidade = { id: x.unidadeId, sigla: unidadeDaArvore.get(x.unidadeId)!.sigla };
-    // os dias sem vínculo com a unidade ficam marcados (o vínculo que acaba ou começa no meio do mês); quem foi escalado sem vínculo nenhum no mês fica com todos (6.103)
-    const fora = dias.filter((d) => !vinculoNoDia(p.id, d, x.unidadeId));
-    const linha: LinhaDaGrade = { ...comFora(montarLinha(p, p.jornada, null, false, unidade, x.unidadeId !== unidadeId), fora), ...(p.deOnde ? { origem: origemDe(p.deOnde, rotulos) } : {}), externo: true };
-    if (porUnidade) poe(`unidade:${unidade.id}`, rotulos.get(unidade.id) ?? unidade.sigla, unidades.indexOf(unidade.id), linha, p.antiguidade);
-    else poe('outras', 'Externos', 2_000_000, linha, p.antiguidade);
-  }
-  // 6.95 (item 123.2): quem a busca achou fora do mês, só para ler (todos os dias fora do vínculo). A linha mostra o afastamento e as horas pedidas como as outras (decisão de 3/12, 6.103)
-  for (const p of aParte.filter((x) => idsExtras.includes(x.id))) {
-    poe('busca', 'Achados pela busca', 3_000_000, comFora(montarLinha(p, p.jornada, null), dias), p.antiguidade);
+  const montarTodas = () => {
+    grupos.clear();
+    paresDeEmenda.clear();
+    for (const { l, periodos } of porLinha.values()) {
+      // a linha fica se ele pode ser escalado em algum dos períodos dela (ou se já tem escala no mês)
+      const escalado = temAlocacaoNoMes(l.id) || deBaixo.some((a) => a.militarId === l.id && a.unidadeId === l.unidadeId && doMes(a.data, mes));
+      if (!periodos.some((p) => p.ativo) && !escalado) continue;
+      const linha = montarLinha(l, l.jornada, periodos, periodosDoMilitar.get(l.id)! > 1, { id: l.unidadeId, sigla: l.sigla });
+      if (porUnidade) poe(`unidade:${l.unidadeId}`, rotulos.get(l.unidadeId) ?? l.sigla, unidades.indexOf(l.unidadeId), linha, l.antiguidade);
+      else if (l.jornada === 'adm') poe('adm', 'ADM', 1_000_000, linha, l.antiguidade);
+      else if (l.equipeId) poe(l.equipeId, l.equipe ?? '', l.ordemCiclo ?? 500_000, linha, l.antiguidade);
+      else poe('sem-equipe', 'Sem equipe', 999_999, linha, l.antiguidade);
+    }
+    // juntando as unidades, duas equipes próprias de mesmo nome ficam cada uma com a sigla da unidade
+    if (opcoes.abaixo && !porUnidade) {
+      const lista = [...grupos.values()];
+      const repetidos = lista.filter((x) => lista.some((y) => y !== x && y.nome === x.nome));
+      for (const g of repetidos) g.nome = `${g.nome} (${g.linhas[0]!.unidadeSigla})`;
+    }
+    const comFora = (linha: LinhaDaGrade, fora: string[]): LinhaDaGrade => (fora.length ? { ...linha, foraDoVinculo: fora } : linha);
+    for (const p of linhasDoAlcance) {
+      const linha = montarLinha(p, p.referencia.jornada, p.periodos);
+      const { unidadeId: alcance, sigla } = p.competencia;
+      poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), { ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, p.antiguidade);
+    }
+    // agrupando por unidade, cada externo no grupo de quem trouxe; senão, em "Externos"
+    for (const x of dosExternos) {
+      const p = pessoaAParte.get(x.militarId)!;
+      const unidade = { id: x.unidadeId, sigla: unidadeDaArvore.get(x.unidadeId)!.sigla };
+      // os dias sem vínculo com a unidade ficam marcados (o vínculo que acaba ou começa no meio do mês); quem foi escalado sem vínculo nenhum no mês fica com todos (6.103)
+      const fora = dias.filter((d) => !vinculoNoDia(p.id, d, x.unidadeId));
+      const linha: LinhaDaGrade = { ...comFora(montarLinha(p, p.jornada, null, false, unidade, x.unidadeId !== unidadeId), fora), ...(p.deOnde ? { origem: origemDe(p.deOnde, rotulos) } : {}), externo: true };
+      if (porUnidade) poe(`unidade:${unidade.id}`, rotulos.get(unidade.id) ?? unidade.sigla, unidades.indexOf(unidade.id), linha, p.antiguidade);
+      else poe('outras', 'Externos', 2_000_000, linha, p.antiguidade);
+    }
+    // 6.95 (item 123.2): quem a busca achou fora do mês, só para ler (todos os dias fora do vínculo). A linha mostra o afastamento e as horas pedidas como as outras (decisão de 3/12, 6.103)
+    for (const p of aParte.filter((x) => idsExtras.includes(x.id))) {
+      poe('busca', 'Achados pela busca', 3_000_000, comFora(montarLinha(p, p.jornada, null), dias), p.antiguidade);
+    }
+
+  };
+  montarTodas();
+  if (paresDeEmenda.size) {
+    const liberadas = await emendasLiberadas(c, [...paresDeEmenda.values()], new Map());
+    if (liberadas.size) {
+      for (const k of liberadas) emendasPermitidas.add(k);
+      montarTodas();
+    }
   }
 
   const ordenados: GrupoDaGrade[] = [...grupos.entries()]

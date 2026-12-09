@@ -91,6 +91,28 @@ export async function parametroEmVigorDasUnidades(c: Consulta, unidadeIds: strin
   }));
 }
 
+/**
+ * O valor em vigor de um parâmetro em cada par de unidade e mês, numa consulta só (a chave do resultado é `${unidadeId}|${mes}`): o de quem confere o choque entre serviços de várias unidades
+ * e meses (6.147, item 90) não pode ir ao banco uma vez por par.
+ */
+export async function parametroEmVigorDosPares(c: Consulta, pares: { unidadeId: string; mes: string }[], chave: string): Promise<Map<string, ValorParametro>> {
+  const resultado = new Map<string, ValorParametro>();
+  if (!pares.length) return resultado;
+  const def = defDoSistema(chave);
+  const unidadeIds = [...new Set(pares.map((p) => p.unidadeId))];
+  const { rows } = await c.query<LinhaParam & { unidade: string }>(
+    `select u.id as unidade, p.chave, to_char(p.vigencia_desde, 'YYYY-MM') as vigencia, p.valor, p.norma_referencia, a.sigla, nlevel(a.caminho) as nivel, a.id = u.id as propria
+       from unidade u join unidade a on a.caminho @> u.caminho join parametro p on p.unidade_id = a.id
+      where u.id = any($1::uuid[]) and p.chave = $2`,
+    [unidadeIds, chave],
+  );
+  for (const { unidadeId, mes } of pares) {
+    const v = linhaEmVigor(rows.filter((r) => r.unidade === unidadeId), mes);
+    resultado.set(`${unidadeId}|${mes}`, (v ? v.valor : def?.padrao) as ValorParametro);
+  }
+  return resultado;
+}
+
 /** O valor de um parâmetro numa unidade e mês: o próprio ou o herdado do nível de cima, ou o padrão do sistema. */
 export async function parametroEmVigor(c: Consulta, unidadeId: string, chave: string, mes: string): Promise<ValorParametro> {
   const def = defDoSistema(chave);

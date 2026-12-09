@@ -158,12 +158,19 @@ export type Candidato = {
 };
 
 /**
+ * A recusa da emenda proibida (6.147, item 91): o PJES termina na hora em que o outro serviço começa e o parâmetro da unidade não permite emendar. Os horários só se encostam, e por isso a frase
+ * não é "Choque de horário". É uma frase fixa porque também é a chave com que a API agrupa e conta os motivos ("Ficaram de fora"), e a tela a lê em frase corrida.
+ */
+export const MSG_EMENDA_PROIBIDA = 'O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar';
+
+/**
  * O que choca com a vaga (6.38). `alocacao`: o serviço em que o militar já está (a escala e a unidade dele); `expediente`: o militar está de expediente no dia.
  * `podeResolver`: quem pede pode "tirar de lá e escalar aqui" (alocação: pode escalar na escala de lá, que é da unidade de quem escala ou de uma de baixo;
  * expediente: o serviço da vaga pode tirar o militar do expediente e quem pede tem poder na lotação dele).
  */
 export type ChoqueDoCandidato =
-  | { tipo: 'alocacao'; alocacaoId: string; servico: string; data: string; inicio: string; fim: string; escala: string; unidadeSigla: string; podeResolver: boolean }
+  // `emenda` (6.147): o que choca só encosta (o PJES termina na hora em que o outro serviço começa) e a unidade não permite emendar; não é sobreposição
+  | { tipo: 'alocacao'; alocacaoId: string; servico: string; data: string; inicio: string; fim: string; escala: string; unidadeSigla: string; podeResolver: boolean; emenda?: boolean }
   | { tipo: 'expediente'; data: string; podeResolver: boolean };
 
 /** Quem só não pode porque choca: cada serviço da faixa em que o choque acontece traz o seu choque (o Saldo pode tirar do expediente; o Pronto, não). */

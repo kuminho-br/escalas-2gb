@@ -5,7 +5,7 @@ import { CADASTRO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
 import { choqueDoTurno, DE_EXPEDIENTE, JA_ESCALADO } from './elegibilidade.ts';
-import { alocacoesDaJanela, horariosDaUnidade, type ServicoNoChoque, somarOutrasUnidades } from './horarios.ts';
+import { alocacoesDaJanela, emendaJaLida, horariosDaUnidade, lerEmendas, type ServicoNoChoque, somarOutrasUnidades } from './horarios.ts';
 
 export type ChoqueDoLancamento = {
   motivo: string;
@@ -42,12 +42,15 @@ export async function choqueDoLancamento(
   const janela = await alocacoesDaJanela(c, [d.militarId], somarDias(d.data, -1), somarDias(d.data, 1), d.unidadeId);
   if (janela.some((a) => a.data === d.data && a.inicio === turno.inicio && a.fim === turno.fim)) return { motivo: JA_ESCALADO, podeResolver: false };
   somarOutrasUnidades(regras, janela);
+  // 6.147: o parâmetro da emenda é o do serviço já lançado (na unidade e no mês dele), e não o de quem lança
+  const emendas = new Map<string, boolean>();
+  await lerEmendas(c, janela, emendas);
   const porChave = new Map(janela.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));
   const existentes: AlocChoque[] = janela.map((a) => ({ mat: d.militarId, dia: a.data, turno: a.letra, servico: a.servico }));
 
   // só passa por cima do expediente quem tem nível de acesso na lotação do militar (o expediente é da lotação dele)
   const poder = turno.tira && !!periodo && (await temPapel(c, d.usuarioId, periodo.unidade_id, CADASTRO, d.hoje));
-  const choque = choqueDoTurno({ militarId: d.militarId, data: d.data, turno, existentes, regras, porChave, poePorCima: !!d.tirarDoExpediente && poder });
+  const choque = choqueDoTurno({ militarId: d.militarId, data: d.data, turno, existentes, regras, porChave, poePorCima: !!d.tirarDoExpediente && poder, emendaPermitida: (a) => emendaJaLida(emendas, a) });
   if (!choque) return null;
   return {
     motivo: choque.motivo,

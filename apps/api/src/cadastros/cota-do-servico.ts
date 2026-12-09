@@ -1,7 +1,7 @@
 // A cota de um serviço PJES ou diária num mês, lida do banco para conferir se cabe mais um militar (6.72). A regra em si é `conferirCota`, do motor; aqui só se
 // contam os escalados (as alocações do serviço no mês lançadas pela unidade, com escala ou sem ela (6.106): a mesma contagem das "distribuídas" da tela Cotas) e se escrevem as frases.
 import { mesParaData, mesPorExtenso, type DiaDaCota } from 'contratos';
-import { conferirCota } from 'dominio';
+import { conferirCota, type RecusaDaCota as MotivoDoMotor } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 
 export type CotaDoServico = { id: string; quantidade: number; dias: DiaDaCota[] };
@@ -53,27 +53,57 @@ export async function escaladosDosServicos(c: Consulta, unidadeId: string, servi
 
 const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 
-/** A frase do "Desfazer" que passaria da cota (6.81), para qualquer das recusas da cota: sem cota, esgotada, máximo do dia ou o que está reservado. */
-export const fraseDoDesfazerSemCota = (nomeDoServico: string, mes: string): string => `Não dá para desfazer: a cota de ${nomeDoServico} em ${mesPorExtenso(mes)} acabou.`;
+/** Por que a cota não deixa pôr mais um militar (6.147): sem cota cadastrada no mês, ou uma das razões do motor (esgotada, máximo do dia, reservada para os dias com meta). */
+export type MotivoDaCota = 'sem_cota' | MotivoDoMotor;
+
+/** O que o "Desfazer" precisa da recusa da cota: o serviço, o mês, o motivo e o dia. */
+export type RecusaParaDesfazer = { servico: string; mes: string; motivo: MotivoDaCota; data: string };
+
+/**
+ * A frase do "Desfazer" que passaria da cota (6.81, 6.147): uma para cada motivo, dizendo o que fazer. O serviço entra com o nome, o mês por extenso e, no máximo do dia, o dia (dd/mm).
+ */
+export function fraseDoDesfazer(e: RecusaParaDesfazer): string {
+  const mes = mesPorExtenso(e.mes);
+  if (e.motivo === 'sem_cota') return `Não dá para desfazer: não há cota de ${e.servico} em ${mes}. Cadastre a cota na tela Cotas.`;
+  if (e.motivo === 'esgotada') return `Não dá para desfazer: a cota de ${e.servico} em ${mes} acabou. Aumente a cota na tela Cotas.`;
+  if (e.motivo === 'maximo_do_dia') return `Não dá para desfazer: ${e.servico} já tem o máximo da cota em ${ddmm(e.data)}. Aumente o máximo desse dia na tela Cotas.`;
+  return `Não dá para desfazer: o que resta da cota de ${e.servico} está reservado para os dias com meta. Aumente a cota na tela Cotas.`;
+}
 
 /**
  * A frase da recusa de pôr mais um militar neste serviço neste dia, ou null se cabe. Sem cota do serviço no mês vale cota zero (6.72.1): o escalante não cria
  * cota do nada, o caminho é cadastrá-la na tela Cotas. Só se chama para serviço PJES ou diária. `nomeDoServico` entra nas frases.
  */
 export async function recusaDaCota(c: Consulta, d: { unidadeId: string; servicoId: string; nomeDoServico: string; data: string }): Promise<string | null> {
+  return (await recusaDaCotaComMotivo(c, d))?.frase ?? null;
+}
+
+/** A mesma recusa, com o motivo (6.147): quem desfaz uma remoção troca a frase do escalar pela do desfazer, que depende do motivo. */
+export async function recusaDaCotaComMotivo(c: Consulta, d: { unidadeId: string; servicoId: string; nomeDoServico: string; data: string }): Promise<{ frase: string; motivo: MotivoDaCota } | null> {
   const mes = d.data.slice(0, 7);
   const cota = await cotaDoServico(c, d.unidadeId, d.servicoId, mes);
   const escalados = cota ? ((await escaladosDosServicos(c, d.unidadeId, [d.servicoId], mes)).get(d.servicoId) ?? { total: 0, porDia: {} }) : { total: 0, porDia: {} };
-  return frasePelaCota(cota, escalados, d);
+  const motivo = motivoPelaCota(cota, escalados, d);
+  return motivo ? { frase: fraseDaRecusa(motivo, d), motivo } : null;
+}
+
+/** O motivo da recusa pela cota e pela contagem já lidas, ou null se cabe. */
+export function motivoPelaCota(cota: CotaDoServico | null, escalados: { total: number; porDia: Record<string, number> }, d: { data: string }): MotivoDaCota | null {
+  if (!cota) return 'sem_cota';
+  return conferirCota({ quantidade: cota.quantidade, dias: cota.dias, escaladosNoMes: escalados.total, escaladosPorDia: escalados.porDia, data: d.data });
+}
+
+/** A frase de cada motivo, ao escalar. */
+export function fraseDaRecusa(motivo: MotivoDaCota, d: { nomeDoServico: string; data: string }): string {
+  const mes = mesPorExtenso(d.data.slice(0, 7));
+  if (motivo === 'sem_cota') return `Não há cota de ${d.nomeDoServico} em ${mes}. Cadastre na tela Cotas.`;
+  if (motivo === 'esgotada') return `A cota de ${d.nomeDoServico} em ${mes} acabou. Para escalar mais, aumente a cota na tela Cotas.`;
+  if (motivo === 'maximo_do_dia') return `${d.nomeDoServico} já tem o máximo da cota em ${ddmm(d.data)}.`;
+  return `O que resta da cota de ${d.nomeDoServico} está reservado para os dias com meta. Para escalar mais, aumente a cota na tela Cotas.`;
 }
 
 /** A mesma conferência sobre a cota e a contagem já lidas (o mapa do lote, 6.84, confere o mês inteiro lendo a cota uma vez só). */
 export function frasePelaCota(cota: CotaDoServico | null, escalados: { total: number; porDia: Record<string, number> }, d: { nomeDoServico: string; data: string }): string | null {
-  const mes = d.data.slice(0, 7);
-  if (!cota) return `Não há cota de ${d.nomeDoServico} em ${mesPorExtenso(mes)}. Cadastre na tela Cotas.`;
-  const recusa = conferirCota({ quantidade: cota.quantidade, dias: cota.dias, escaladosNoMes: escalados.total, escaladosPorDia: escalados.porDia, data: d.data });
-  if (recusa === 'esgotada') return `A cota de ${d.nomeDoServico} em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`;
-  if (recusa === 'maximo_do_dia') return `${d.nomeDoServico} já tem o máximo da cota em ${ddmm(d.data)}.`;
-  if (recusa === 'reservada') return `O que resta da cota de ${d.nomeDoServico} está reservado para os dias com meta. Para escalar mais, aumente a cota na tela Cotas.`;
-  return null;
+  const motivo = motivoPelaCota(cota, escalados, d);
+  return motivo ? fraseDaRecusa(motivo, d) : null;
 }

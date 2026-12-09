@@ -7,7 +7,7 @@ import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { Recusa, cabeMaisUm, escalar, mudarDeVaga, ocupantesDaFuncao, remover } from './alocacoes.ts';
-import { avaliarCandidatos, DE_EXPEDIENTE, JA_ESCALADO } from './elegibilidade.ts';
+import { avaliarCandidatos, DE_EXPEDIENTE, EMENDA_PROIBIDA, JA_ESCALADO } from './elegibilidade.ts';
 
 export class NaoEncontrada extends Error {}
 
@@ -59,7 +59,9 @@ async function carregar(c: Consulta, id: string): Promise<Aloc | null> {
 function paraFora(emChoque: Candidatos['emChoque']): Candidatos['fora'] {
   const contagem = new Map<string, number>();
   for (const x of emChoque) {
-    const motivo = x.servicos[0]!.choque.tipo === 'expediente' ? DE_EXPEDIENTE : 'Choque de horário';
+    // 6.147: quem só emenda (nenhum horário se cruza, em nenhum dos serviços da faixa) conta à parte, com a frase da emenda
+    const soEmenda = x.servicos.every((s) => s.choque.tipo === 'alocacao' && s.choque.emenda);
+    const motivo = x.servicos[0]!.choque.tipo === 'expediente' ? DE_EXPEDIENTE : soEmenda ? EMENDA_PROIBIDA : 'Choque de horário';
     contagem.set(motivo, (contagem.get(motivo) ?? 0) + 1);
   }
   return [...contagem.entries()].map(([motivo, quantidade]) => ({ motivo, quantidade }));

@@ -155,7 +155,8 @@ afterAll(async () => {
 
 // quantas consultas a Grade de cada unidade deste cenário faz sem o botão: 17, 15 e 16 medidas antes da 6.111. A 6.121 acrescenta a dos rótulos das origens (item 105), uma por Grade com linha de fora; na DivOp,
 // mais a dos caminhos da planilha, porque o cenário tem duas "3ª SB"
-const CONSULTAS = { '1ª SB': 18, gb: 16, DivOp: 18 };
+// a 6.147 (item 90) tirou a leitura do parâmetro da emenda do começo da Grade (ela só o lê quando há emenda a decidir): uma consulta a menos em cada
+const CONSULTAS = { '1ª SB': 17, gb: 15, DivOp: 17 };
 const contar = async (u: string, opcoes?: Parameters<typeof montarGradeDoMes>[3]) => {
   let n = 0;
   const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
