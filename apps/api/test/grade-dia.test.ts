@@ -489,7 +489,7 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.SOBRE1, dia]);
     // outro ocupou a única vaga da cota
     const outro = await lancado(militar.SOBRE2!, `${MES}-09`);
-    expect(await erro(await desfazer())).toEqual([409, 'Não dá para desfazer: a cota de Plantão Extra em dezembro de 2026 acabou.']);
+    expect(await erro(await desfazer())).toEqual([409, 'Não dá para desfazer: a cota de Plantão Extra em dezembro de 2026 acabou. Aumente a cota na tela Cotas.']);
     await tirar(outro);
     expect((await desfazer()).status).toBe(200);
     expect((await api.banco.query('select escala_id, unidade_id, origem from alocacao where militar_id = $1 and data = $2::date and servico_id = $3', [militar.SOBRE1, dia, s])).rows).toEqual([{ escala_id: null, unidade_id: api.ids.secao, origem: 'manual' }]);

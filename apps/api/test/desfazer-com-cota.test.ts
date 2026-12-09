@@ -19,7 +19,15 @@ const proximoMes = (mes: string) => {
 };
 const mes = proximoMes(hojeRecife().slice(0, 7));
 const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
-const FRASE = `Não dá para desfazer: a cota de JES em ${mesPorExtenso(mes)} acabou.`;
+// 6.147 (item 84): uma frase para cada motivo da cota, dizendo o que fazer
+const MES_POR_EXTENSO = mesPorExtenso(mes);
+const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+const FRASES = {
+  sem_cota: `Não dá para desfazer: não há cota de JES em ${MES_POR_EXTENSO}. Cadastre a cota na tela Cotas.`,
+  esgotada: `Não dá para desfazer: a cota de JES em ${MES_POR_EXTENSO} acabou. Aumente a cota na tela Cotas.`,
+  maximo_do_dia: (data: string) => `Não dá para desfazer: JES já tem o máximo da cota em ${ddmm(data)}. Aumente o máximo desse dia na tela Cotas.`,
+  reservada: 'Não dá para desfazer: o que resta da cota de JES está reservado para os dias com meta. Aumente a cota na tela Cotas.',
+};
 
 const alocar = (nome: string, servicoNome: string, data: string, guarnicaoId: string | null = null) =>
   inserir(api.banco, 'alocacao', {
@@ -83,13 +91,13 @@ describe('o "Desfazer" da remoção confere a cota', () => {
     expect(await remocoesDe('ALFA', dia(5))).toBe(0);
   });
 
-  it('remover, outro militar ocupa a cota, desfazer é recusado com "Não dá para desfazer: a cota de JES em dezembro de 2026 acabou." (mês por extenso)', async () => {
+  it('remover, outro militar ocupa a cota, desfazer é recusado com "Não dá para desfazer: a cota de JES em dezembro de 2026 acabou. Aumente a cota na tela Cotas." (mês por extenso)', async () => {
     await criarCota(1);
     const remocaoId = await remover(await alocar('ALFA', 'JES', dia(5)));
     await alocar('BRAVO', 'JES', dia(6));
     const r = await desfazerRemocao(remocaoId);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe(FRASE);
+    expect((await r.json()).erro).toBe(FRASES.esgotada);
     // nada mudou: o militar continua fora, e a remoção continua lá para quem aumentar a cota e tentar de novo
     expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
     expect(await remocoesDe('ALFA', dia(5))).toBe(1);
@@ -102,7 +110,7 @@ describe('o "Desfazer" da remoção confere a cota', () => {
     await alocar('BRAVO', 'JES', dia(5));
     const r = await desfazerRemocao(remocaoId);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe(FRASE);
+    expect((await r.json()).erro).toBe(FRASES.maximo_do_dia(dia(5)));
     expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
   });
 
@@ -126,7 +134,7 @@ describe('o "Desfazer" da resolução de choque confere a cota', () => {
     await alocar('BRAVO', 'JES', dia(6));
     const d = await api.pedir('escalante', 'POST', '/api/resolucoes/desfazer', feito.desfazer);
     expect(d.status).toBe(409);
-    expect((await d.json()).erro).toBe(FRASE);
+    expect((await d.json()).erro).toBe(FRASES.esgotada);
     // nada mudou: o Pronto continua, e o JES continua fora
     const servicosDe = (await api.banco.query<{ servico_id: string }>('select servico_id from alocacao where militar_id = $1 and data = $2::date', [militar.ALFA, dia(5)])).rows.map((x) => x.servico_id);
     expect(servicosDe).toEqual([servico.Pronto!.id]);
@@ -161,7 +169,7 @@ describe('o "Desfazer" da desativação confere a cota', () => {
     await alocar('CHARLIE', 'JES', dia(6));
     const r = await desfazer(dia(5), c.desfazer);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe(FRASE);
+    expect((await r.json()).erro).toBe(FRASES.esgotada);
     expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
     expect(await alocacoesDe('BRAVO', dia(5))).toBe(0);
     expect((await (await api.pedir('escalante', 'GET', `${secao()}/meta-do-dia/${dia(5)}`)).json()).guarnicoes).toEqual([]);
@@ -177,9 +185,62 @@ describe('o "Desfazer" da desativação confere a cota', () => {
     await alocar('BRAVO', 'JES', dia(6));
     const r = await desfazer(dia(5), c.desfazer);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe(FRASE);
+    expect((await r.json()).erro).toBe(FRASES.esgotada);
     // nada voltou: nem o militar, nem a guarnição na meta do dia
     expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
     expect((await (await api.pedir('escalante', 'GET', `${secao()}/meta-do-dia/${dia(5)}`)).json()).guarnicoes).toEqual([]);
   });
 });
+
+// 6.147 (item 84): uma frase para cada motivo da cota, pela Grade (a remoção) e pelo Efetivo por dia (a desativação da guarnição)
+describe('o "Desfazer" diz o motivo da cota e o que fazer (item 84)', () => {
+  const dias = (cotaId: string, lista: { data: string; minimo: number; maximo: number | null }[]) => api.pedir('escalante', 'PUT', `/api/cotas/${cotaId}/dias`, { dias: lista });
+  type Motivo = 'sem_cota' | 'esgotada' | 'maximo_do_dia' | 'reservada';
+  const frase = (m: Motivo) => (m === 'maximo_do_dia' ? FRASES.maximo_do_dia(dia(5)) : FRASES[m]);
+
+  /** A cota e o que mais está lançado para que, depois de o serviço de ALFA em dia 5 sair, o Desfazer dele passe da cota pelo motivo pedido; `aposSair` roda depois de o serviço sair. */
+  async function prepararCota(motivo: Motivo): Promise<() => Promise<void>> {
+    if (motivo === 'sem_cota') {
+      await criarCota(2);
+      return async () => void (await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]));
+    }
+    if (motivo === 'esgotada') {
+      await criarCota(1);
+      return async () => void (await alocar('BRAVO', 'JES', dia(6)));
+    }
+    if (motivo === 'maximo_do_dia') {
+      const cota = await criarCota(5);
+      expect((await dias(cota.id, [{ data: dia(5), minimo: 1, maximo: 1 }])).status).toBe(200);
+      return async () => void (await alocar('BRAVO', 'JES', dia(5)));
+    }
+    // reservada: cota de 3, o dia 10 reserva 2, e outro militar ocupa uma: sobra só o reservado
+    const cota = await criarCota(3);
+    expect((await dias(cota.id, [{ data: dia(10), minimo: 2, maximo: null }])).status).toBe(200);
+    return async () => void (await alocar('BRAVO', 'JES', dia(6)));
+  }
+
+  for (const motivo of ['sem_cota', 'esgotada', 'maximo_do_dia', 'reservada'] as const) {
+    it(`pela Grade (a remoção): ${motivo}`, async () => {
+      const aposSair = await prepararCota(motivo);
+      const remocaoId = await remover(await alocar('ALFA', 'JES', dia(5)));
+      await aposSair();
+      const r = await desfazerRemocao(remocaoId);
+      expect(r.status).toBe(409);
+      expect((await r.json()).erro).toBe(frase(motivo));
+      expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
+    });
+
+    it(`pelo Efetivo por dia (a desativação da guarnição): ${motivo}`, async () => {
+      const aposSair = await prepararCota(motivo);
+      expect((await api.pedir('escalante', 'PUT', `${secao()}/meta-do-dia/${dia(5)}`, { guarnicoes: [abt] })).status).toBe(200);
+      await alocar('ALFA', 'JES', dia(5), abt);
+      const c = (await (await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${dia(5)}/desativar`, { guarnicaoId: abt })).json()) as { desfazer: unknown };
+      await aposSair();
+      const r = await api.pedir('escalante', 'POST', `${secao()}/meta-do-dia/${dia(5)}/desfazer-desativacao`, c.desfazer);
+      expect(r.status).toBe(409);
+      expect((await r.json()).erro).toBe(frase(motivo));
+      expect(await alocacoesDe('ALFA', dia(5))).toBe(0);
+    });
+  }
+});
+
