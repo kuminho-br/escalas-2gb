@@ -130,6 +130,7 @@
 | [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em produção (#505) |
 | [2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md](2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md) | 6.138: a permuta na placa de "Alocados sem função" (item 152) | PLANEJAMENTO | em produção (#513) |
 | [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | em produção (#515) |
+| [2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md](2026-12-08-fase6-143-dia-de-servico-brasao-e-links.md) | 6.143: o resumo pelo dia de serviço, o brasão com o menu escondido e os Links úteis (itens 147, 148 e 156) | PLANEJAMENTO | plano pronto |
 | [2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md](2026-12-08-fase6-142-oficiais-publicacao-e-saldo.md) | 6.142: a escala dos oficiais pela publicação (cotas e saldo) | PLANEJAMENTO | em produção (#539) |
 | [2026-12-08-fase6-141-oficiais-no-ciclo.md](2026-12-08-fase6-141-oficiais-no-ciclo.md) | 6.141: a escala dos oficiais no ciclo das escalas | PLANEJAMENTO | em produção (#536) |
 | [2026-12-08-fase6-140-1-minha-escala-e-permuta.md](2026-12-08-fase6-140-1-minha-escala-e-permuta.md) | 6.140.1: a Minha escala refeita e o botão "Permuta" (item 157) | PLANEJAMENTO | em produção (#530) |
