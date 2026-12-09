@@ -163,6 +163,7 @@ function Corpo({ data, grupos, filtro, filtradoPor }: { data: string; grupos: Gr
           {r.total === 1 ? ' militar escalado' : ' militares escalados'}
         </p>
         {filtradoPor && <p className="text-apoio text-apagado">Filtrado por: {filtradoPor}</p>}
+        {r.madrugadaDeFora && <p className="text-apoio text-apagado">A madrugada do dia 1º fica de fora: ela está no mês seguinte.</p>}
       </div>
       {r.porTipo.map((t) => (
         <div key={t.tipo} role="group" aria-label={`${NOME_DO_TIPO[t.tipo]}: ${t.total}`} className="grid gap-1">

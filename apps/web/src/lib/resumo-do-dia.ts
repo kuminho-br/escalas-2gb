@@ -1,5 +1,10 @@
 // O resumo do dia da Grade (6.110): a conta é feita aqui, a partir da Grade já carregada, e conta o que a Grade mostra naquele momento.
+// O dia é o de serviço (6.143, item 147): o que começa em D a partir das 05h mais a madrugada de D+1.
 import type { BlocoDaGrade, GrupoDaGrade, LinhaDaGrade } from 'contratos';
+import { somarDias } from '@/lib/meses';
+
+/** O turno que começa antes desta hora é a madrugada do dia de serviço anterior: o mesmo corte do "Dia" e "Noite" da escala dos oficiais. */
+export const CORTE_DA_MADRUGADA = '05:00';
 
 /** O item da legenda que filtra a Grade: um serviço, "Afastado" ou "Permuta". O serviço leva o nome e a cor: o item continua na legenda mesmo que ele suma dos dados. */
 export type FiltroDaLegenda = { tipo: 'servico'; servicoId: string; nome: string; cor: string } | { tipo: 'afastado' } | { tipo: 'permuta' };
@@ -12,6 +17,8 @@ export type ResumoDoDia = {
   porTipo: { tipo: TipoDeServico; total: number; servicos: { id: string; nome: string; cor: string; total: number }[] }[];
   motoristas: { nome: string; cnh: string; servico: string; inicio: string }[];
   afastados: number;
+  /** o último dia do mês: a madrugada do dia 1º está no mês seguinte, que a Grade não carregou */
+  madrugadaDeFora: boolean;
 };
 
 const TIPOS: TipoDeServico[] = ['ordinario', 'pjes', 'diaria'];
@@ -46,14 +53,19 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
   const escalados = new Set<string>();
   const afastados = new Set<string>();
   const porTipo = new Map<TipoDeServico, { militares: Set<string>; servicos: Map<string, { id: string; nome: string; cor: string; militares: Set<string> }> }>();
-  const motoristas: ResumoDoDia['motoristas'] = [];
+  const motoristas: (ResumoDoDia['motoristas'][number] & { ordem: string })[] = [];
   // o mesmo serviço pode estar em duas linhas do militar (externo aqui e numa unidade subordinada, 6.121): o motorista entra uma vez
   const jaListados = new Set<string>();
-  for (const l of grupos.flatMap((g) => g.linhas)) {
-    const afastado = afastadoNoDia(l, data);
-    // o afastamento só fica à mostra sem filtro ou no filtro "Afastado"
-    if (afastado && (!filtro || filtro.tipo === 'afastado')) afastados.add(l.militarId);
-    for (const b of (l.dias[data] ?? []).filter((x) => !x.deOutraUnidade && passaNoFiltro(x, filtro))) {
+  const amanha = somarDias(data, 1);
+  const linhas = grupos.flatMap((g) => g.linhas);
+  for (const l of linhas) {
+    // o afastamento só fica à mostra sem filtro ou no filtro "Afastado"; a contagem é pelo dia D do calendário
+    if (afastadoNoDia(l, data) && (!filtro || filtro.tipo === 'afastado')) afastados.add(l.militarId);
+    const doDia = [
+      ...(l.dias[data] ?? []).filter((b) => b.inicio >= CORTE_DA_MADRUGADA).map((b) => ({ b, comecaEm: data })),
+      ...(l.dias[amanha] ?? []).filter((b) => b.inicio < CORTE_DA_MADRUGADA).map((b) => ({ b, comecaEm: amanha })),
+    ];
+    for (const { b, comecaEm } of doDia.filter(({ b }) => !b.deOutraUnidade && passaNoFiltro(b, filtro))) {
       escalados.add(l.militarId);
       const tipo = porTipo.get(b.servico.tipo) ?? { militares: new Set<string>(), servicos: new Map() };
       porTipo.set(b.servico.tipo, tipo);
@@ -61,9 +73,11 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
       const servico = tipo.servicos.get(b.servico.nome) ?? { id: b.servico.id, nome: b.servico.nome, cor: b.servico.cor, militares: new Set<string>() };
       tipo.servicos.set(b.servico.nome, servico);
       servico.militares.add(l.militarId);
-      if (l.motorista && !afastado && !jaListados.has(b.alocacaoId)) {
+      // o afastamento do motorista é o do dia em que o turno começa
+      if (l.motorista && !afastadoNoDia(l, comecaEm) && !jaListados.has(b.alocacaoId)) {
         jaListados.add(b.alocacaoId);
-        motoristas.push({ nome: `${l.posto} ${l.nomeGuerra}`, cnh: (l.cnh ?? []).join(', '), servico: `${b.servico.nome} ${b.letra}`, inicio: b.inicio });
+        // a ordem é a do dia de serviço: a madrugada vem depois da noite
+        motoristas.push({ nome: `${l.posto} ${l.nomeGuerra}`, cnh: (l.cnh ?? []).join(', '), servico: `${b.servico.nome} ${b.letra}`, inicio: b.inicio, ordem: `${comecaEm} ${b.inicio}` });
       }
     }
   }
@@ -75,7 +89,8 @@ export function resumoDoDia(grupos: GrupoDaGrade[], data: string, filtro: Filtro
       const servicos = [...t.servicos.values()].map((s) => ({ id: s.id, nome: s.nome, cor: s.cor, total: s.militares.size })).sort((x, y) => x.nome.localeCompare(y.nome));
       return [{ tipo, total: t.militares.size, servicos }];
     }),
-    motoristas: motoristas.sort((x, y) => x.inicio.localeCompare(y.inicio)),
+    motoristas: motoristas.sort((x, y) => x.ordem.localeCompare(y.ordem)).map(({ ordem: _, ...m }) => m),
     afastados: afastados.size,
+    madrugadaDeFora: amanha.slice(0, 7) !== data.slice(0, 7) && !linhas.some((l) => amanha in l.dias),
   };
 }

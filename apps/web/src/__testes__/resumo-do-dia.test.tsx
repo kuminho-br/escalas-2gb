@@ -1,7 +1,7 @@
 // 6.110 (item 131): a conta do resumo do dia, feita no navegador a partir da Grade já carregada. Dados fictícios.
 import type { BlocoDaGrade, GrupoDaGrade, LinhaDaGrade } from 'contratos';
 import { describe, expect, it } from 'vitest';
-import { gruposAbertos, passaNoFiltro, resumoDoDia } from '@/lib/resumo-do-dia';
+import { CORTE_DA_MADRUGADA, gruposAbertos, passaNoFiltro, resumoDoDia } from '@/lib/resumo-do-dia';
 
 const DIA = '2026-12-03';
 const SERVICO = {
@@ -52,7 +52,7 @@ describe('a conta do resumo do dia', () => {
   it('o tipo sem serviço no dia não aparece, e o dia vazio dá zero', () => {
     const g = [grupo('alfa', linha('A', { [DIA]: [bloco('jes')] }))];
     expect(resumoDoDia(g, DIA, null).porTipo.map((t) => t.tipo)).toEqual(['pjes']);
-    expect(resumoDoDia(g, '2026-12-04', null)).toEqual({ total: 0, porTipo: [], motoristas: [], afastados: 0 });
+    expect(resumoDoDia(g, '2026-12-04', null)).toEqual({ total: 0, porTipo: [], motoristas: [], afastados: 0, madrugadaDeFora: false });
   });
 
   it('o militar com duas linhas no mês (mudou de equipe) conta uma vez', () => {
@@ -135,7 +135,7 @@ describe('o filtro da legenda na conta', () => {
 
   it('por serviço: só os blocos dele contam, e os afastados ficam de fora', () => {
     const r = resumoDoDia(grupos(), DIA, { tipo: 'servico', servicoId: 's-saldo', nome: 'Saldo', cor: '#2B7BB9' });
-    expect(r).toEqual({ total: 1, porTipo: [{ tipo: 'ordinario', total: 1, servicos: [{ id: 's-saldo', nome: 'Saldo', cor: '#2B7BB9', total: 1 }] }], motoristas: [], afastados: 0 });
+    expect(r).toEqual({ total: 1, porTipo: [{ tipo: 'ordinario', total: 1, servicos: [{ id: 's-saldo', nome: 'Saldo', cor: '#2B7BB9', total: 1 }] }], motoristas: [], afastados: 0, madrugadaDeFora: false });
   });
 
   it('por permuta: só os blocos com a marca da permuta', () => {
@@ -146,7 +146,7 @@ describe('o filtro da legenda na conta', () => {
   });
 
   it('por afastado: ninguém escalado e os afastados', () => {
-    expect(resumoDoDia(grupos(), DIA, { tipo: 'afastado' })).toEqual({ total: 0, porTipo: [], motoristas: [], afastados: 1 });
+    expect(resumoDoDia(grupos(), DIA, { tipo: 'afastado' })).toEqual({ total: 0, porTipo: [], motoristas: [], afastados: 1, madrugadaDeFora: false });
   });
 
   it('com filtro, o bloco de outra unidade nunca passa, ainda que o serviço seja o mesmo; sem filtro, todos passam', () => {
@@ -163,5 +163,67 @@ describe('o que a Grade mostra', () => {
     const grupos = [grupo('alfa', linha('A', { [DIA]: [bloco('pronto')] })), grupo('bravo', linha('B', { [DIA]: [bloco('pronto')] }, { afastamentos: [ferias(DIA, DIA)] }))];
     expect(resumoDoDia(gruposAbertos(grupos, new Set(['bravo'])), DIA, null)).toMatchObject({ total: 1, afastados: 0 });
     expect(resumoDoDia(gruposAbertos(grupos, new Set()), DIA, null)).toMatchObject({ total: 2, afastados: 1 });
+  });
+});
+
+// 6.143 (item 147): o dia de serviço vai da manhã de D à madrugada de D+1
+describe('o dia de serviço na conta (6.143)', () => {
+  const D = '2026-12-06';
+  const D1 = '2026-12-07';
+  const motorista = { motorista: true, cnh: ['D'] };
+
+  it('o turno que começa às 00:00 de D+1 conta no dia D, e o das 00:00 de D não conta em D (item 147)', () => {
+    const g = [grupo('alfa', linha('MADRUGA', { [D1]: [bloco('pronto', 'C', '00:00')] }), linha('MANHA', { [D]: [bloco('pronto', 'A', '08:00')] }))];
+    expect(resumoDoDia(g, D, null).total).toBe(2);
+    expect(resumoDoDia(g, D1, null).total).toBe(0);
+  });
+
+  it('o turno das 07:00 fica no dia em que começa (o corte da madrugada é 05:00)', () => {
+    expect(CORTE_DA_MADRUGADA).toBe('05:00');
+    const g = [grupo('alfa', linha('SETE', { [D]: [bloco('pronto', 'A', '07:00')] }), linha('CINCO', { [D]: [bloco('pronto', 'A', '05:00')] }), linha('ANTES', { [D]: [bloco('pronto', 'A', '04:59')] }))];
+    expect(resumoDoDia(g, D, null).total).toBe(2);
+    // o das 04:59 do dia 6 é a madrugada do serviço do dia 5
+    expect(resumoDoDia(g, '2026-12-05', null).total).toBe(1);
+  });
+
+  it('quem tem o turno das 08h de D e a madrugada de D+1 conta uma vez (Review Focus 2)', () => {
+    const r = resumoDoDia([grupo('alfa', linha('A', { [D]: [bloco('pronto', 'A', '08:00')], [D1]: [bloco('pronto', 'C', '00:00')] }))], D, null);
+    expect(r.total).toBe(1);
+    expect(r.porTipo).toEqual([{ tipo: 'ordinario', total: 1, servicos: [{ id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', total: 1 }] }]);
+  });
+
+  it('a madrugada de D+1 passa pelo mesmo filtro e pela mesma regra de outra unidade', () => {
+    const fora = bloco('pronto', 'C', '00:00', { deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } });
+    const g = [grupo('alfa', linha('FORA', { [D1]: [fora] }), linha('SALDO', { [D1]: [bloco('saldo', 'C', '00:00')] }))];
+    expect(resumoDoDia(g, D, null).total).toBe(1);
+    expect(resumoDoDia(g, D, { tipo: 'servico', servicoId: 's-pronto', nome: 'Pronto', cor: '#2F8F5B' }).total).toBe(0);
+  });
+
+  it('motoristas em ordem a partir das 08h: 08:00, 20:00 e 00:00 de D+1 (Review Focus 3)', () => {
+    const r = resumoDoDia(
+      [grupo('alfa', linha('MADRUGA', { [D1]: [bloco('pronto', 'C', '00:00')] }, motorista), linha('NOITE', { [D]: [bloco('pronto', 'B', '20:00')] }, motorista), linha('MANHA', { [D]: [bloco('pronto', 'A', '08:00')] }, motorista))],
+      D,
+      null,
+    );
+    expect(r.motoristas.map((m) => `${m.nome} ${m.inicio}`)).toEqual(['SD MANHA 08:00', 'SD NOITE 20:00', 'SD MADRUGA 00:00']);
+  });
+
+  it('o afastamento do motorista é o do dia em que o turno começa; a contagem de afastados continua pelo dia D (Review Focus 3)', () => {
+    const r = resumoDoDia(
+      [grupo('alfa', linha('SAIU', { [D1]: [bloco('pronto', 'C', '00:00')] }, { ...motorista, afastamentos: [ferias(D1, D1)] }), linha('VOLTA', { [D1]: [bloco('pronto', 'C', '00:00')] }, { ...motorista, afastamentos: [ferias(D, D)] }))],
+      D,
+      null,
+    );
+    expect(r.motoristas.map((m) => m.nome)).toEqual(['SD VOLTA']);
+    expect(r.afastados).toBe(1);
+  });
+
+  it('no último dia do mês, madrugadaDeFora é true; nos outros, false', () => {
+    const g = [grupo('alfa', linha('A', { '2026-12-31': [bloco('pronto')], '2026-12-01': [bloco('pronto', 'C', '00:00')] }))];
+    expect(resumoDoDia(g, '2026-12-31', null).madrugadaDeFora).toBe(true);
+    expect(resumoDoDia(g, '2027-02-28', null).madrugadaDeFora).toBe(true);
+    expect(resumoDoDia(g, '2026-12-30', null).madrugadaDeFora).toBe(false);
+    // a madrugada do dia 1º é do último dia do mês anterior: não entra no dia 1º
+    expect(resumoDoDia(g, '2026-12-01', null)).toMatchObject({ total: 0, madrugadaDeFora: false });
   });
 });
