@@ -146,7 +146,10 @@ export async function minhasRespostas(c: Consulta, militarId: string, hoje: stri
   const { rows } = await c.query<{ id: string; oferta_id: string; escolhida: boolean; meu: string; dele: string; motivo: string; situacao: 'aberta' | 'fechada' | 'retirada'; publicada_por: string }>(
     `select r.id, r.oferta_id, r.escolhida, r.alocacao_id as meu, o.alocacao_id as dele, o.motivo, o.situacao, o.publicada_por
        from resposta_a_oferta r join oferta_de_permuta o on o.id = r.oferta_id
-      where r.militar_id = $1 order by r.respondida_em desc`,
+       join alocacao dele on dele.id = o.alocacao_id join alocacao meu on meu.id = r.alocacao_id
+      -- a oferta aberta só vale enquanto os dois serviços continuam com quem os pôs (o "Trocar" da Grade os tira); a fechada e a retirada são a história do que aconteceu e ficam
+      where r.militar_id = $1 and (o.situacao <> 'aberta' or (dele.militar_id = o.publicada_por and meu.militar_id = r.militar_id))
+      order by r.respondida_em desc`,
     [militarId],
   );
   const servicos = await servicosDe(c, rows.flatMap((r) => [r.meu, r.dele]));
