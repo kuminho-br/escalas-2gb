@@ -7,20 +7,21 @@
   var COR = { Pronto: '#2F8F5B', Saldo: '#2B7BB9' };
 
   // os dois ícones, no traço do conjunto do site (Lucide): 24 × 24, traço 2, pontas redondas
-  var CARRO = '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>';
-  var BOMBEIRO = '<path d="M3 18h2M9 18h6M20 18h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-3l-3-4H5v8"/><path d="M15 10v4h4"/><path d="M3 7h11"/><path d="M5 5v2M8 5v2M11 5v2M14 5v2"/><path d="M18 9V7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>';
+  var CARRO = '<path d="M2 15.5v-2.4a1.6 1.6 0 0 1 1.3-1.6L6.2 11l2.3-3.3A2 2 0 0 1 10.1 7h3.8a2 2 0 0 1 1.6.8L17.8 11l2.9.5A1.6 1.6 0 0 1 22 13.1v2.4"/><path d="M6.2 11h11.6"/><path d="M2 15.5h2.3M8.8 16h6.4M19.7 15.5H22"/><circle cx="6.5" cy="16" r="2.2"/><circle cx="17.5" cy="16" r="2.2"/>';
+  var BOMBEIRO = '<path d="M2 16V9.5h12V6.8a1 1 0 0 1 1-1h3.3L22 9.5V16"/><path d="M14 9.5h8"/><path d="M3 6.5h10"/><path d="M5 4.3v2.2M8 4.3v2.2M11 4.3v2.2"/><path d="M16.8 5.8V3.8"/><path d="M2 16h2.3M8.8 17h6.4M19.7 16H22"/><circle cx="6.5" cy="17" r="2.2"/><circle cx="17.5" cy="17" r="2.2"/>';
   var FICHA = '<svg class="mo-ficha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5 17a4 4 0 0 1 8 0M15 9h4M15 13h4"/></svg>';
-  var svg = function (d, dica) { return '<span class="mo-marca' + (dica.indexOf('não informada') >= 0 || dica.indexOf('não dirige') >= 0 ? ' apagada' : '') + '" title="' + dica + '" role="img" aria-label="' + dica + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg></span>'; };
+  var svg = function (d, dica, cat) { return '<span class="mo-marca' + (dica.indexOf('não informada') >= 0 || dica.indexOf('não dirige') >= 0 ? ' apagada' : '') + '" title="' + dica + '" role="img" aria-label="' + dica + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>' + (cat ? '<b>' + cat + '</b>' : '') + '</span>'; };
   var HABILITA = { B: 'habilita B', C: 'habilita C e B', D: 'habilita D, C e B', E: 'habilita E, D, C e B' };
 
   // a marca de cada militar: a categoria mais alta decide; A e sem CNH são o ponto aberto
   function marca(m, aberto) {
     if (!m.motorista) return '';
     var alta = ['E', 'D', 'C', 'B', 'A'].filter(function (c) { return m.cnh.indexOf(c) >= 0; })[0];
-    if (alta === 'B') return svg(CARRO, 'Motorista · CNH B (' + HABILITA.B + ')');
-    if (alta === 'C' || alta === 'D' || alta === 'E') return svg(BOMBEIRO, 'Motorista · CNH ' + m.cnh.join(' e ') + ' (' + HABILITA[alta] + ')');
+    if (alta === 'B') return svg(CARRO, 'Motorista · CNH B (' + HABILITA.B + ')', 'B');
+    if (alta === 'C' || alta === 'D' || alta === 'E') return svg(BOMBEIRO, 'Motorista · CNH ' + m.cnh.join(' e ') + ' (' + HABILITA[alta] + ')', alta);
     // só A, ou sem CNH informada
-    if (aberto === 'b') return svg(CARRO, alta === 'A' ? 'Motorista · CNH A, não dirige viatura' : 'Motorista · CNH não informada');
+    // decisão de 09/12: sem ícone (saída A); a saída B fica só para registro
+    if (aberto === 'b') return svg(CARRO, alta === 'A' ? 'Motorista · CNH A, não dirige viatura' : 'Motorista · CNH não informada', alta || '?');
     return '';
   }
   function cota(s) {
@@ -62,7 +63,7 @@
 
   function montar() {
     document.querySelector('[data-escolhas]').innerHTML = '<div class="mf-grupo" role="radiogroup" aria-label="Ponto aberto"><span class="rot">CNH só A, ou sem CNH</span>' +
-      [['a', 'Sem ícone (recomendada)', true], ['b', 'Carro comum apagado, com a dica']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (E.aberto === o[0]) + '" data-aberto="' + o[0] + '"' + (o[2] ? ' class="rec"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
+      [['a', 'Sem ícone (escolhida por você em 09/12)', true], ['b', 'Carro apagado, com a dica (descartada)']].map(function (o) { return '<button type="button" role="radio" aria-checked="' + (E.aberto === o[0]) + '" data-aberto="' + o[0] + '"' + (o[2] ? ' class="rec"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
     document.querySelector('[data-tela="pc"]').innerHTML = tabela(24, false);
     document.querySelector('[data-tela="tab"]').innerHTML = tabela(11, false);
     document.querySelector('[data-tela="cel"]').innerHTML = tabela(6, true);

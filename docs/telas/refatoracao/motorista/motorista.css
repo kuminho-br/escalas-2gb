@@ -39,9 +39,12 @@
 .mo-placa:hover .mo-ficha,.mo-placa:focus-visible .mo-ficha{opacity:1}
 .mo-placa .barra{grid-column:2;grid-row:2;justify-self:end;align-self:center}
 /* a marca: o carro na cor da barra (o vinho em degradê, como o segmento cheio); apagada, em cinza, para o ponto aberto */
-.mo-marca{display:inline-grid;place-items:center;width:18px;height:16px;color:var(--vinho);transition:transform .15s cubic-bezier(.2,1.4,.4,1)}
-.mo-marca svg{width:18px;height:16px;fill:none;stroke:url(#mo-vinho);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mo-marca{display:inline-flex;align-items:center;gap:3px;height:16px;color:var(--vinho);transition:transform .15s cubic-bezier(.2,1.4,.4,1)}
+.mo-marca svg{width:18px;height:16px;flex:none;fill:none;stroke:url(#mo-vinho);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* a categoria mais alta, depois do ícone: a letra em negrito estreito, no vinho da barra */
+.mo-marca b{font:700 12px/1 var(--cond);color:var(--vinho);letter-spacing:.02em}
 .mo-marca.apagada svg{stroke:#9AA3AE}
+.mo-marca.apagada b{color:#9AA3AE}
 .mo-placa:hover .mo-marca{transform:translateX(2px)}
 @media (prefers-reduced-motion:reduce){.mo-placa:hover .mo-marca{transform:none}}
 
@@ -61,8 +64,9 @@
 .mo-cel .mo-placa .l1 strong{font-size:13px;max-width:72px}
 .mo-cel .mo-placa .mat,.mo-cel .mo-placa .barra,.mo-cel .mo-placa .mo-ficha{display:none}
 .mo-cel .mo-placa .mo-canto{grid-row:1;align-self:center}
-.mo-cel .mo-marca{width:14px;height:12px}
+.mo-cel .mo-marca{height:12px;gap:2px}
 .mo-cel .mo-marca svg{width:14px;height:12px}
+.mo-cel .mo-marca b{font-size:11px}
 .mo-cel .mo-t thead th{width:44px}
 .mo-cel .mo-t thead th.mil{padding-left:8px}
 .mo-cel .mo-t tr.equipe th{padding-left:8px}
