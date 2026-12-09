@@ -25,7 +25,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
-import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
+import { alocacoesDaJanela, type AlocacaoDaJanela, emendaJaLida, horariosDaUnidade, type HorariosDeChoque, lerEmendas, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
@@ -87,6 +87,8 @@ export type LeiturasDoMes = {
   disponibilidade: Map<string, Faixa[]>;
   /** do último dia do mês anterior ao primeiro do seguinte */
   alocacoes: AlocacaoDaJanela[];
+  /** 6.147: o parâmetro da emenda em cada unidade e mês dos serviços lançados (`${unidadeId}|${aaaa-mm}`), lido uma vez para o mês todo */
+  emendas: Map<string, boolean>;
 };
 
 /** A flexibilidade do voluntariado em vigor no mês, em minutos. */
@@ -128,13 +130,16 @@ export async function lerLeiturasDoMes(c: Consulta, unidadeId: string, mes: stri
   const afastados = new Set(periodos.flatMap((a) => dias.filter((d) => a.inicio <= d && a.fim >= d).map((d) => `${a.militar_id}|${d}`)));
   const disponibilidade = await disponibilidadeEntre(c, ids, primeiro, somarDias(ultimo, 1));
   const alocacoes = await alocacoesDaJanela(c, ids, somarDias(primeiro, -1), somarDias(ultimo, 1), unidadeId);
-  return { ids: new Set(ids), regras, flexibilidadeMin, afastados, disponibilidade, alocacoes };
+  // 6.147: o parâmetro da emenda de cada unidade e mês dos serviços já lançados, lido uma vez para o mês todo
+  const emendas = new Map<string, boolean>();
+  await lerEmendas(c, alocacoes, emendas);
+  return { ids: new Set(ids), regras, flexibilidadeMin, afastados, disponibilidade, alocacoes, emendas };
 }
 
 /** As regras do mês para um dia: o dia mexe nelas (os serviços de fora e a candidata), e o mês não pode mudar por isso. */
 const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
   horarios: { ...r.horarios }, tipos: { ...r.tipos }, tiramDoExpediente: [...r.tiramDoExpediente], lidos: r.lidos,
-  emenda: r.emenda ? { de: [...r.emenda.de], para: [...r.emenda.para] } : null,
+  emenda: { de: [...r.emenda.de], para: [...r.emenda.para] },
 });
 
 /**
@@ -221,6 +226,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
       );
   const regras = doMes ? copiaDasRegras(doMes.regras) : await horariosDaUnidade(c, unidadeId, v.data.slice(0, 7));
   const { horarios, tipos } = regras;
+  // 6.147 (item 90): o parâmetro da emenda é o do serviço já lançado, na unidade e no mês dele: o mês inteiro o traz pronto; no dia, lê-se das alocações do dia
+  const emendas = doMes ? doMes.emendas : new Map<string, boolean>();
 
   // as alocações do dia anterior ao seguinte (o turno que passa da meia-noite pega o dia vizinho): as dos serviços da seção e, desde a 6.37, as de todas as outras unidades
   // (o choque vale em qualquer unidade; o serviço de fora entra com a sigla: "Pronto (2ª SB)"). As do mês vêm em cópia: o nome do serviço muda ao entrar nas regras
@@ -231,6 +238,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId);
   const todas = janela.filter((a) => !v.ignorarAlocacoes?.includes(a.id));
   somarOutrasUnidades(regras, todas);
+  if (!doMes) await lerEmendas(c, todas, emendas);
   const porChave = new Map(todas.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));
   // a disponibilidade lançada no dia e no dia seguinte (o turno pertence ao dia em que começa; o que passa da meia-noite usa o dia seguinte)
   const disponibilidade = doMes ? doMes.disponibilidade : await disponibilidadeEntre(c, ids, v.data, seguinte);
@@ -277,7 +285,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige
         else if (turno.tipo === 'pjes' && !m.voluntario_pjes) motivo = 'Não é voluntário PJES';
         else {
-          const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira });
+          const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira, emendaPermitida: (a) => emendaJaLida(emendas, a) });
           if (choque) {
             motivo = choque.motivo;
             conflito = choque.conflito;
@@ -303,6 +311,8 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
 export function choqueDoTurno(d: {
   militarId: string; data: string; turno: ServicoNoChoque; existentes: AlocChoque[];
   regras: HorariosDeChoque; porChave: Map<string, AlocacaoDaJanela>; poePorCima: boolean;
+  /** 6.147 (item 90): o parâmetro da emenda em vigor na unidade e no mês do serviço JÁ LANÇADO com que a candidata emenda (o da candidata não conta); ver `lerEmendas` */
+  emendaPermitida: (a: { unidadeId: string; data: string }) => boolean;
 }): { motivo: string; conflito: Conflito } | null {
   const { turno, regras } = d;
   // sem nada gravado, não há com o que chocar: a conta nem é montada (o mapa do lote pergunta isto por militar e por dia, com o alcance em centenas)
@@ -313,9 +323,14 @@ export function choqueDoTurno(d: {
   regras.horarios[`${candidata.servico}|${turno.letra}`] = regras.horarios[`${nome}|${turno.letra}`]!;
   const chave = chaveAloc(candidata);
   // a candidata leva o sufixo NOVA no nome (a menos que ponha por cima): a emenda a reconhece com ele
-  const emenda = regras.emenda ? { de: [...regras.emenda.de, ...regras.emenda.de.map((n) => n + NOVA)], para: [...regras.emenda.para, ...regras.emenda.para.map((n) => n + NOVA)] } : null;
+  const emenda = { de: [...regras.emenda.de, ...regras.emenda.de.map((n) => n + NOVA)], para: [...regras.emenda.para, ...regras.emenda.para.map((n) => n + NOVA)] };
   const { choques } = detectarChoques([...d.existentes, candidata], regras.horarios, { tiramDoExpediente: regras.tiramDoExpediente, emenda });
-  const dela = choques.filter((x) => x.a.chave === chave || x.b.chave === chave);
+  // a emenda que o parâmetro do serviço já lançado permite não é choque (6.147); sem esse serviço no mapa, a emenda fica proibida
+  const permitida = (x: (typeof choques)[number]) => {
+    const jaLancado = d.porChave.get(x.a.chave === chave ? x.b.chave : x.a.chave);
+    return x.tipo === 'emenda' && !!jaLancado && d.emendaPermitida(jaLancado);
+  };
+  const dela = choques.filter((x) => (x.a.chave === chave || x.b.chave === chave) && !permitida(x));
   if (!dela.length) return null;
   const lados = dela.flatMap((x) => [x.a, x.b]).filter((l) => l.chave !== chave && !l.implicito);
   const reais = [...new Map(lados.flatMap((l) => (d.porChave.has(l.chave) ? [[l.chave, d.porChave.get(l.chave)!] as const] : []))).values()];
