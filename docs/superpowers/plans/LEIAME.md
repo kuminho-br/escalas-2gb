@@ -130,7 +130,7 @@
 | [2026-12-07-fase6-134-guarnicao-sem-limite.md](2026-12-07-fase6-134-guarnicao-sem-limite.md) | 6.134: a guarnição sem limite e a vaga opcional (itens 138 e 154) | DESENVOLVIMENTO | em produção (#505) |
 | [2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md](2026-12-07-fase6-138-permuta-na-lista-sem-funcao.md) | 6.138: a permuta na placa de "Alocados sem função" (item 152) | PLANEJAMENTO | em produção (#513) |
 | [2026-12-07-fase6-135-peculio-geral-e-patente.md](2026-12-07-fase6-135-peculio-geral-e-patente.md) | 6.135: o Pecúlio Geral novo, o "Não possui" nos filtros e "Patente" (itens 23 e 35) | DESENVOLVIMENTO | em produção (#515) |
-| [2026-12-09-fase6-147-emenda-e-cotas.md](2026-12-09-fase6-147-emenda-e-cotas.md) | 6.147: a frase e o parâmetro da emenda do PJES, o histórico dos dias da cota e as frases do desfazer (itens 91, 90, 85 e 84) | PLANEJAMENTO | em execução |
+| [2026-12-09-fase6-147-emenda-e-cotas.md](2026-12-09-fase6-147-emenda-e-cotas.md) | 6.147: a frase e o parâmetro da emenda do PJES, o histórico dos dias da cota e as frases do desfazer (itens 91, 90, 85 e 84) | PLANEJAMENTO | em produção (#561) |
 | [2026-12-08-fase6-146-lote-e-mes-lembrado.md](2026-12-08-fase6-146-lote-e-mes-lembrado.md) | 6.146: o "Desfazer tudo" do lote, o mês e a escala lembrados, e as plaquinhas do Remover (itens 94, 70 e 97) | PLANEJAMENTO | em produção (#554) |
 | [2026-12-08-fase6-145-mural-travas.md](2026-12-08-fase6-145-mural-travas.md) | 6.145: o mural de permutas, ajustes da DOMÍNIO | PLANEJAMENTO | em produção (#552) |
 | [2026-12-08-fase6-144-barra-do-saldo.md](2026-12-08-fase6-144-barra-do-saldo.md) | 6.144: a barra do saldo do Adm em lâminas inclinadas (item 30) | PLANEJAMENTO | em produção (#556) |
