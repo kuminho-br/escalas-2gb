@@ -1,16 +1,27 @@
 // O acesso de um militar ao sistema (fase 6): a senha provisória, desativar e a situação da conta. Quem pode: quem tem papel de cadastro
 // (auxiliar administrativo, gestor ou administrador) na lotação do militar ou acima, a mesma regra do GET da ficha.
 import { hashPassword } from 'better-auth/crypto';
-import { EncerrarPapel, NovoPapel, type AcessoDoMilitar, type Papel, type PapelDoMilitar, type SenhaProvisoria, type SituacaoDoAcesso } from 'contratos';
+import { EncerrarPapel, NovaDelegacao, NovoPapel, type AcessoDoMilitar, type Papel, type PapelDoMilitar, type SenhaProvisoria, type SituacaoDoAcesso } from 'contratos';
 import { Hono } from 'hono';
-import { ehAdministrador, exigirSessao, GESTAO, temPapel, temPapelAcima, type AmbienteApi } from '../acesso.ts';
+import { ehAdministrador, exigirSessao, GESTAO, temPapel, temPapelAcima, temPapelTitular, type AmbienteApi } from '../acesso.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { exigirPapelNoRegistro } from '../cadastros/militares.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { MSG_SEM_EMAIL, MSG_ULTIMO_GESTOR, MSG_UNICO_ADMIN } from './mensagens.ts';
+import {
+  MSG_ADMIN_DA_DIRETO,
+  MSG_DELEGACAO_DESDE_HOJE,
+  MSG_SEM_EMAIL,
+  MSG_SO_AUXILIAR_RECEBE,
+  MSG_SO_TITULAR,
+  MSG_ULTIMO_GESTOR,
+  MSG_UNICO_ADMIN,
+  msgDelegacaoComecaDepoisDoAuxiliar,
+  msgDelegacaoComecaDepoisDoFim,
+  msgDelegacaoPassaDoFim,
+} from './mensagens.ts';
 import { gerarSenhaProvisoria } from './senha-provisoria.ts';
 
 const MSG_SO_ADMIN = 'Só o administrador dá ou encerra o nível de acesso de administrador.';
@@ -57,14 +68,17 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
   )).rows[0]!;
   const situacao: SituacaoDoAcesso = !m.usuario_id || !m.tem_senha ? 'sem-acesso' : !m.ativo ? 'desativado' : m.vencida ? 'provisoria-vencida' : m.provisoria ? 'provisoria' : 'ativo';
   const linhas = m.usuario_id
-    ? (await c.query<{ id: string; papel: PapelDoMilitar['papel']; unidade_id: string; sigla: string; desde: string; ate: string | null; ultimo_gestor: boolean }>(
+    ? (await c.query<{ id: string; papel: PapelDoMilitar['papel']; unidade_id: string; sigla: string; desde: string; ate: string | null; ultimo_gestor: boolean; delegado_por: string | null }>(
         `select pu.id, pu.papel, pu.unidade_id, un.sigla, to_char(pu.desde, 'YYYY-MM-DD') as desde, to_char(pu.ate, 'YYYY-MM-DD') as ate,
-                -- gestor vigente com "até" marcado, sem outro gestor na unidade (ou numa acima dela) que dure mais: o último dela. O outro conta mesmo que só comece
-                -- depois de hoje, desde que comece até o dia seguinte ao fim deste (sem buraco entre os dois)
-                (pu.papel = 'gestor' and pu.ate is not null and pu.ate >= $2::date and pu.desde <= $2::date and not exists (
+                -- gestor TITULAR vigente com "até" marcado, sem outro gestor titular na unidade (ou numa acima dela) que dure mais: o último dela. O outro conta mesmo que só comece
+                -- depois de hoje, desde que comece até o dia seguinte ao fim deste (sem buraco entre os dois). O delegado (6.100) não conta, nem como o último nem como o outro
+                (pu.papel = 'gestor' and pu.delegado_de is null and pu.ate is not null and pu.ate >= $2::date and pu.desde <= $2::date and not exists (
                    select 1 from papel_usuario o join unidade ua on ua.id = o.unidade_id
-                    where o.papel = 'gestor' and o.id <> pu.id and ua.caminho @> un.caminho
-                      and o.desde <= pu.ate + 1 and (o.ate is null or o.ate > pu.ate))) as ultimo_gestor
+                    where o.papel = 'gestor' and o.delegado_de is null and o.id <> pu.id and ua.caminho @> un.caminho
+                      and o.desde <= pu.ate + 1 and (o.ate is null or o.ate > pu.ate))) as ultimo_gestor,
+                -- 6.100: a delegação diz quem delegou (o posto e o nome de guerra do titular de origem)
+                (select p.sigla || ' ' || m.nome_guerra from papel_usuario o join usuario ou on ou.id = o.usuario_id join militar m on m.id = ou.militar_id join posto_grad p on p.id = m.posto_grad_id
+                  where o.id = pu.delegado_de) as delegado_por
            from papel_usuario pu join unidade un on un.id = pu.unidade_id
           where pu.usuario_id = $1 order by pu.desde desc, un.sigla, pu.papel`,
         [m.usuario_id, hojeRecife()],
@@ -72,12 +86,20 @@ export async function montarAcesso(c: Consulta, militarId: string): Promise<Aces
     : [];
   // o rótulo da unidade é o mesmo da lotação do militar (6.92, as marcas do tipo)
   const rotulos = await rotuloDaLotacao(c, linhas.map((p) => p.unidade_id), hojeRecife());
-  const papeis = linhas.map((p): PapelDoMilitar => ({ id: p.id, papel: p.papel, unidadeId: p.unidade_id, unidadeSigla: p.sigla, unidadeRotulo: rotulos.get(p.unidade_id) ?? p.sigla, desde: p.desde, ate: p.ate, podeEncerrar: false, ultimoGestorAte: p.ultimo_gestor ? p.ate : null }));
-  return { situacao, email: m.email, senhaProvisoriaAte: m.prazo ? new Date(m.prazo).toISOString() : null, papeis, podeGerarSenha: m.email !== null, podeDesativar: false, papeisQuePodeDar: [], unidadesParaPapel: [] };
+  const papeis = linhas.map((p): PapelDoMilitar => ({ id: p.id, papel: p.papel, unidadeId: p.unidade_id, unidadeSigla: p.sigla, unidadeRotulo: rotulos.get(p.unidade_id) ?? p.sigla, desde: p.desde, ate: p.ate, podeEncerrar: false, ultimoGestorAte: p.ultimo_gestor ? p.ate : null, delegadoPor: p.delegado_por ? { nome: p.delegado_por } : null }));
+  return { situacao, email: m.email, senhaProvisoriaAte: m.prazo ? new Date(m.prazo).toISOString() : null, papeis, podeGerarSenha: m.email !== null, podeDesativar: false, papeisQuePodeDar: [], unidadesParaPapel: [], podeDelegar: false, unidadesParaDelegar: [] };
+}
+
+/** As unidades de uma lista, escritas como a lotação (as marcas do tipo, 6.92) e com a sigla da de cima. */
+type UnidadeDaLista = { id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null };
+async function comRotulo(c: Consulta, rows: UnidadeDaLista[], hoje: string): Promise<AcessoDoMilitar['unidadesParaPapel']> {
+  const rotulos = await rotuloDaLotacao(c, rows.map((u) => u.id), hoje);
+  return rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, rotulo: rotulos.get(u.id) ?? u.sigla }));
 }
 
 /**
- * O que quem olha pode dar: o administrador, qualquer nível em qualquer unidade; o gestor, gestor e auxiliar administrativo na unidade dele e nas de baixo.
+ * O que quem olha pode dar: o administrador, qualquer nível em qualquer unidade; o gestor titular, gestor e auxiliar administrativo na unidade dele e nas de baixo; o gestor delegado (6.100),
+ * só o auxiliar administrativo (o nível de gestor é do titular).
  */
 async function quemPodeDar(c: Consulta, usuarioId: string, hoje: string): Promise<Pick<AcessoDoMilitar, 'papeisQuePodeDar' | 'unidadesParaPapel'>> {
   const vigente = 'pu.desde <= $2 and (pu.ate is null or pu.ate >= $2)';
@@ -88,17 +110,36 @@ async function quemPodeDar(c: Consulta, usuarioId: string, hoje: string): Promis
   else {
     const gestor = (await c.query<{ ok: boolean }>(`select exists (select 1 from papel_usuario pu where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente}) as ok`, [usuarioId, hoje])).rows[0]!.ok;
     if (!gestor) return { papeisQuePodeDar: [], unidadesParaPapel: [] };
-    papeisQuePodeDar.push('gestor', 'escalante');
+    const titular = (await c.query<{ ok: boolean }>(`select exists (select 1 from papel_usuario pu where pu.usuario_id = $1 and pu.papel = 'gestor' and pu.delegado_de is null and ${vigente}) as ok`, [usuarioId, hoje])).rows[0]!.ok;
+    papeisQuePodeDar.push(...(titular ? (['gestor', 'escalante'] as const) : (['escalante'] as const)));
     filtro = `and exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id where pu.usuario_id = $1 and pu.papel = 'gestor' and ${vigente} and a.caminho @> u.caminho)`;
   }
-  const { rows } = await c.query<{ id: string; sigla: string; nivel: number; tipo: string; mae_id: string | null; mae_sigla: string | null }>(
+  const { rows } = await c.query<UnidadeDaLista>(
     `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel
        from unidade u where (u.ate is null or u.ate >= $2::date) and $1::uuid is not null ${filtro} order by u.caminho`,
     [usuarioId, hoje],
   );
   // o rótulo da unidade é o mesmo da lotação do militar (as marcas do tipo)
-  const rotulos = await rotuloDaLotacao(c, rows.map((u) => u.id), hoje);
-  return { papeisQuePodeDar, unidadesParaPapel: rows.map((u) => ({ id: u.id, sigla: u.sigla, nivel: Number(u.nivel), tipo: u.tipo, maeId: u.mae_id, maeSigla: u.mae_sigla, rotulo: rotulos.get(u.id) ?? u.sigla })) };
+  return { papeisQuePodeDar, unidadesParaPapel: await comRotulo(c, rows, hoje) };
+}
+
+/**
+ * Onde quem olha pode delegar o nível de gestor a este militar (6.100): as unidades que o gestor TITULAR de quem olha cobre (a dele e as de baixo) e em que o militar tem o nível de
+ * auxiliar vigente. Sem titular, ou sem unidade assim, não há o que oferecer.
+ */
+async function quemPodeDelegar(c: Consulta, usuarioId: string, militarId: string, hoje: string): Promise<Pick<AcessoDoMilitar, 'podeDelegar' | 'unidadesParaDelegar'>> {
+  const { rows } = await c.query<UnidadeDaLista>(
+    `select u.id, u.sigla, u.tipo, u.mae_id, (select m.sigla from unidade m where m.id = u.mae_id) as mae_sigla, nlevel(u.caminho) - 1 as nivel
+       from unidade u
+      where (u.ate is null or u.ate >= $3::date)
+        and exists (select 1 from papel_usuario pu join unidade a on a.id = pu.unidade_id
+                     where pu.usuario_id = $1 and pu.papel = 'gestor' and pu.delegado_de is null and pu.desde <= $3::date and (pu.ate is null or pu.ate >= $3::date) and a.caminho @> u.caminho)
+        and exists (select 1 from papel_usuario k join usuario ku on ku.id = k.usuario_id join unidade ak on ak.id = k.unidade_id
+                     where ku.militar_id = $2 and k.papel = 'escalante' and k.desde <= $3::date and (k.ate is null or k.ate >= $3::date) and ak.caminho @> u.caminho)
+      order by u.caminho`,
+    [usuarioId, militarId, hoje],
+  );
+  return { podeDelegar: rows.length > 0, unidadesParaDelegar: await comRotulo(c, rows, hoje) };
 }
 
 /** O acesso do militar, com o que quem pede pode dar. */
@@ -109,7 +150,7 @@ async function acessoPara(c: Consulta, militarId: string, usuarioId: string): Pr
   // idem "Desativar acesso" e "Encerrar": o botão só aparece para quem a rota deixaria passar
   const podeDesativar = acesso.situacao !== 'sem-acesso' && (await podeMexerNaConta(c, usuarioId, militarId, true)) === null;
   const papeis = await Promise.all(acesso.papeis.map(async (p) => ({ ...p, podeEncerrar: (await podeNaUnidade(c, usuarioId, p.papel, p.unidadeId)) === null })));
-  return { ...acesso, papeis, podeGerarSenha, podeDesativar, ...(await quemPodeDar(c, usuarioId, hojeRecife())) };
+  return { ...acesso, papeis, podeGerarSenha, podeDesativar, ...(await quemPodeDar(c, usuarioId, hojeRecife())), ...(await quemPodeDelegar(c, usuarioId, militarId, hojeRecife())) };
 }
 
 /** null se quem pede pode dar/encerrar o papel nesta unidade; senão o 403. */
@@ -118,6 +159,11 @@ async function podeNaUnidade(c: Consulta, usuarioId: string, papel: Papel, unida
   if (papel === 'administrador') {
     const raiz = (await c.query<{ id: string }>('select id from unidade where mae_id is null')).rows[0]!.id;
     return (await temPapel(c, usuarioId, raiz, ['administrador'], hoje)) ? null : MSG_SO_ADMIN;
+  }
+  // dar, delegar e encerrar o nível de gestor é do gestor titular (e do administrador): o delegado (6.100) não mexe no nível de gestor
+  if (papel === 'gestor') {
+    if ((await temPapel(c, usuarioId, unidadeId, ['administrador'], hoje)) || (await temPapelTitular(c, usuarioId, unidadeId, hoje))) return null;
+    return (await temPapel(c, usuarioId, unidadeId, ['gestor'], hoje)) ? MSG_SO_TITULAR : MSG_SEM_PODER;
   }
   return (await temPapel(c, usuarioId, unidadeId, GESTAO, hoje)) ? null : MSG_SEM_PODER;
 }
@@ -259,12 +305,64 @@ export function rotasAcesso(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
     return c.json(await acessoPara(banco, id, c.get('usuarioId')), 201);
   });
 
+  // 6.100 (RN-138): o gestor titular dá os poderes de gestor a um auxiliar administrativo da sua unidade ou de uma de baixo. A delegação é uma linha de nível de gestor que aponta o nível
+  // titular de origem (o que dura mais, entre os que cobrem a unidade); o fim dela é o do que vier primeiro: o marcado, o da origem ou o do nível de auxiliar de quem recebe
+  r.post('/militares/:id/delegacoes', async (c) => {
+    const id = c.req.param('id');
+    const negado = await exigirPapelNoRegistro(c, 'militar', id);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, NovaDelegacao);
+    if (!corpo.ok) return corpo.resposta;
+    const d = corpo.dados;
+    const quem = c.get('usuarioId');
+    const hoje = hojeRecife();
+    const unidade = (await banco.query<{ extinta: boolean }>('select (ate is not null and ate < $2::date) as extinta from unidade where id = $1', [d.unidadeId, hoje])).rows[0];
+    if (!unidade) return c.json({ erro: 'Unidade não encontrada.', campos: { unidadeId: 'Escolha a unidade.' } }, 400);
+    // quem delega: o gestor titular vigente na unidade ou numa de cima; havendo mais de um nível assim, o que dura mais (sem fim primeiro)
+    const origem = (await banco.query<{ id: string; ate: string | null }>(
+      `select pu.id, to_char(pu.ate, 'YYYY-MM-DD') as ate
+         from papel_usuario pu join unidade a on a.id = pu.unidade_id join unidade u on u.id = $2
+        where pu.usuario_id = $1 and pu.papel = 'gestor' and pu.delegado_de is null and pu.desde <= $3::date and (pu.ate is null or pu.ate >= $3::date) and a.caminho @> u.caminho
+        order by pu.ate desc nulls first limit 1`,
+      [quem, d.unidadeId, hoje],
+    )).rows[0];
+    if (!origem) {
+      const motivo = (await temPapel(banco, quem, d.unidadeId, ['administrador'], hoje)) ? MSG_ADMIN_DA_DIRETO : (await temPapel(banco, quem, d.unidadeId, ['gestor'], hoje)) ? MSG_SO_TITULAR : MSG_SEM_PODER;
+      return c.json({ erro: motivo }, 403);
+    }
+    if (unidade.extinta) return c.json({ erro: MSG_UNIDADE_EXTINTA, campos: { unidadeId: MSG_UNIDADE_EXTINTA } }, 400);
+    if (d.desde < hoje) return c.json({ erro: MSG_DELEGACAO_DESDE_HOJE, campos: { desde: MSG_DELEGACAO_DESDE_HOJE } }, 400);
+    if (d.ate && d.ate < d.desde) return c.json({ erro: MSG_FIM_ANTES, campos: { ate: MSG_FIM_ANTES } }, 400);
+    // quem recebe: o auxiliar administrativo vigente na unidade da delegação (ou numa de cima)
+    const usuarioDele = (await banco.query<{ id: string }>('select id from usuario where militar_id = $1', [id])).rows[0]?.id;
+    if (!usuarioDele || !(await temPapel(banco, usuarioDele, d.unidadeId, ['escalante'], hoje))) return c.json({ erro: MSG_SO_AUXILIAR_RECEBE, campos: { unidadeId: MSG_SO_AUXILIAR_RECEBE } }, 400);
+    // o fim: nunca passa do fim do nível de gestor de origem (se o pedido passa, recusa), e sem "até" herda o dele; nem passa do fim do nível de auxiliar de quem recebe (o maior fim entre os
+    // níveis de auxiliar dele que cobrem a unidade), que o gatilho do banco também confere quando esse nível muda
+    if (d.ate && origem.ate && d.ate > origem.ate) return c.json({ erro: msgDelegacaoPassaDoFim(origem.ate), campos: { ate: msgDelegacaoPassaDoFim(origem.ate) } }, 400);
+    let ate = d.ate ?? origem.ate ?? null;
+    if (origem.ate && d.desde > origem.ate) return c.json({ erro: msgDelegacaoComecaDepoisDoFim(origem.ate), campos: { desde: msgDelegacaoComecaDepoisDoFim(origem.ate) } }, 400);
+    const auxiliar = (await banco.query<{ sem_fim: boolean; fim: string | null }>(
+      `select bool_or(k.ate is null) as sem_fim, to_char(max(k.ate), 'YYYY-MM-DD') as fim
+         from papel_usuario k join unidade ak on ak.id = k.unidade_id join unidade u on u.id = $2
+        where k.usuario_id = $1 and k.papel = 'escalante' and ak.caminho @> u.caminho`,
+      [usuarioDele, d.unidadeId],
+    )).rows[0]!;
+    if (!auxiliar.sem_fim && auxiliar.fim) {
+      if (d.desde > auxiliar.fim) return c.json({ erro: msgDelegacaoComecaDepoisDoAuxiliar(auxiliar.fim), campos: { desde: msgDelegacaoComecaDepoisDoAuxiliar(auxiliar.fim) } }, 400);
+      if (ate === null || ate > auxiliar.fim) ate = auxiliar.fim;
+    }
+    await comUsuario(banco, quem, (tx) =>
+      tx.query("insert into papel_usuario (usuario_id, unidade_id, papel, desde, ate, delegado_de) values ($1, $2, 'gestor', $3, $4, $5)", [usuarioDele, d.unidadeId, d.desde, ate, origem.id]),
+    );
+    return c.json(await acessoPara(banco, id, quem), 201);
+  });
+
   // fecha o período na data; o papel não é apagado
   r.post('/papeis/:id/encerrar', async (c) => {
     const papelId = c.req.param('id');
     const p = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(papelId)
-      ? (await banco.query<{ usuario_id: string; militar_id: string; unidade_id: string; papel: Papel; desde: string; ate: string | null }>(
-          `select pu.usuario_id, u.militar_id, pu.unidade_id, pu.papel, to_char(pu.desde, 'YYYY-MM-DD') as desde, to_char(pu.ate, 'YYYY-MM-DD') as ate
+      ? (await banco.query<{ usuario_id: string; militar_id: string; unidade_id: string; papel: Papel; desde: string; ate: string | null; delegado_de: string | null }>(
+          `select pu.usuario_id, u.militar_id, pu.unidade_id, pu.papel, pu.delegado_de, to_char(pu.desde, 'YYYY-MM-DD') as desde, to_char(pu.ate, 'YYYY-MM-DD') as ate
              from papel_usuario pu join usuario u on u.id = pu.usuario_id where pu.id = $1`,
           [papelId],
         )).rows[0]
@@ -278,11 +376,11 @@ export function rotasAcesso(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi
     // um "até" no futuro ainda deixa encerrar antes da data (o fim passa a ser o dia escolhido); um que já passou, ou que ia durar menos, não
     if (p.ate !== null && (p.ate <= hojeRecife() || corpo.dados.ate > p.ate)) return c.json({ erro: MSG_JA_ENCERRADO }, 409);
     if (corpo.dados.ate < p.desde) return c.json({ erro: MSG_ATE_ANTES, campos: { ate: MSG_ATE_ANTES } }, 400);
-    // ninguém encerra o próprio último nível de gestor (o administrador pode)
-    if (p.usuario_id === quem && p.papel === 'gestor') {
+    // ninguém encerra o próprio último nível de gestor (o administrador pode). A delegação (6.100) não conta: nem como o último nível, nem como outro nível que libere o encerramento
+    if (p.usuario_id === quem && p.papel === 'gestor' && p.delegado_de === null) {
       const hoje = hojeRecife();
       const outros = (await banco.query<{ gestor: boolean; admin: boolean }>(
-        `select exists (select 1 from papel_usuario where usuario_id = $1 and papel = 'gestor' and id <> $3 and desde <= $2 and (ate is null or ate >= $2)) as gestor,
+        `select exists (select 1 from papel_usuario where usuario_id = $1 and papel = 'gestor' and delegado_de is null and id <> $3 and desde <= $2 and (ate is null or ate >= $2)) as gestor,
                 exists (select 1 from papel_usuario where usuario_id = $1 and papel = 'administrador' and desde <= $2 and (ate is null or ate >= $2)) as admin`,
         [quem, hoje, papelId],
       )).rows[0]!;

@@ -24,6 +24,8 @@ export type PapelDoMilitar = {
   podeEncerrar: boolean;
   /** Gestor vigente que é o último da unidade e tem "até" marcado: a data em que o nível termina (aviso, não bloqueia). null nos demais. */
   ultimoGestorAte: string | null;
+  /** 6.100 (RN-138): o nível de gestor que é delegação: quem delegou ("1º SGT ALFA"). null nos níveis de verdade (titular, auxiliar, administrador). */
+  delegadoPor: { nome: string } | null;
 };
 
 /** O bloco "Acesso ao sistema" da ficha. `papeisQuePodeDar` e `unidadesParaPapel` são o que quem olha pode dar (vazio: não dá papel). */
@@ -43,6 +45,10 @@ export type AcessoDoMilitar = {
    * `tipo` é só o nome do tipo da unidade. `maeSigla` é a sigla da unidade de cima (as siglas se repetem entre unidades de cima diferentes) e `rotulo` é a unidade escrita como a lotação do militar (6.92).
    */
   unidadesParaPapel: { id: string; sigla: string; nivel: number; tipo: string; maeId: string | null; maeSigla: string | null; rotulo: string }[];
+  /** 6.100: quem olha é gestor titular e pode delegar o nível de gestor a este militar em alguma unidade (ele é auxiliar ali e a unidade é do titular ou de baixo dela). */
+  podeDelegar: boolean;
+  /** As unidades em que quem olha pode delegar a este militar, no mesmo formato de `unidadesParaPapel`. */
+  unidadesParaDelegar: { id: string; sigla: string; nivel: number; tipo: string; maeId: string | null; maeSigla: string | null; rotulo: string }[];
 };
 
 /** A senha provisória, que aparece uma vez, e até quando vale (instante ISO). */
@@ -79,6 +85,9 @@ export const MSG_SENHA_TROCADA = 'Senha trocada. As outras sessões abertas fora
 
 export const NovoPapel = z.object({ papel: Papel, unidadeId: z.string().uuid('Escolha a unidade.'), desde: Data, ate: Data.nullable().optional() });
 export type NovoPapel = z.infer<typeof NovoPapel>;
+/** 6.100 (RN-138): o gestor titular dá os poderes de gestor a um auxiliar, numa unidade dele ou de baixo, com início (hoje ou depois) e fim opcional. */
+export const NovaDelegacao = z.object({ unidadeId: z.string().uuid('Escolha a unidade.'), desde: Data, ate: Data.nullable().optional() });
+export type NovaDelegacao = z.infer<typeof NovaDelegacao>;
 export const EncerrarPapel = z.object({ ate: Data });
 export type EncerrarPapel = z.infer<typeof EncerrarPapel>;
 
