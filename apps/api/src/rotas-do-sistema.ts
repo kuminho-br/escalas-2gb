@@ -20,6 +20,7 @@ import { rotasEscalas } from './cadastros/escalas.ts';
 import { rotasDoLote } from './cadastros/lote.ts';
 import { rotasMilitares } from './cadastros/militares.ts';
 import { rotasPedidosDaFicha } from './pedidos-da-ficha/rotas.ts';
+import { rotasNotas } from './notas/rotas.ts';
 import { rotasServicos } from './cadastros/servicos.ts';
 import { rotasSituacoes } from './cadastros/situacoes.ts';
 import { IMPORTADORES } from './importacao/registro.ts';
@@ -33,6 +34,7 @@ import { rotasPermutas } from './permutas/rotas.ts';
 import { rotasEscalaDoMes } from './escala/rotas.ts';
 import { rotasEnquete } from './enquete/rotas.ts';
 import { rotasGrade } from './grade/rotas.ts';
+import { rotasPainelDoMes } from './painel-do-mes/rotas.ts';
 import { rotasAvisos } from './avisos/rotas.ts';
 import { rotasLinksDaUnidade } from './links-da-unidade/rotas.ts';
 import { rotasMissoes } from './missoes/rotas.ts';
@@ -55,6 +57,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasGuarnicoes(comAuth));
   app.route(prefixo, rotasMilitares(comAuth));
   app.route(prefixo, rotasPedidosDaFicha(comAuth));
+  app.route(prefixo, rotasNotas({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasDoLote(comAuth));
   if (opcoes.comContas) app.route(prefixo, rotasAcesso(comAuth));
   // a enquete dos destaques (6.122) é votação de verdade: só no real
@@ -85,6 +88,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasPublicacoes({ ...comAuth, agora: opcoes.agora }));
   app.route(prefixo, rotasEfetivo(comAuth));
   app.route(prefixo, rotasGrade(comAuth));
+  app.route(prefixo, rotasPainelDoMes(comAuth));
   app.route(prefixo, rotasOficiais(comAuth));
   app.route(prefixo, rotasVoluntariado(comAuth));
   app.route(prefixo, rotasVisao({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));

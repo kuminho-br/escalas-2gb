@@ -117,7 +117,7 @@ describe('o pedido do militar', () => {
     const p = (await (await pedir(peixoto, minha, dele)).json()) as MinhaPermuta;
     const rec = await ramalho.pedir('POST', `/api/minhas-permutas/${p.id}/recusar`, {});
     expect(rec.status).toBe(200);
-    expect(await rec.json()).toMatchObject({ situacao: 'recusada', motivoDaRecusa: 'Recusada pelo colega.' });
+    expect(await rec.json()).toMatchObject({ situacao: 'recusada', motivoDaRecusa: 'Recusada pelo militar.' });
     expect(await dono(minha)).toBe(militar.PEIXOTO);
     expect((await pedir(peixoto, minha, dele)).status).toBe(201);
     // recusar o que já foi decidido: 409
@@ -153,7 +153,7 @@ describe('o pedido do militar', () => {
     const r = await pedir(peixoto, minha, dele);
     expect(r.status).toBe(409);
     expect(await erro(r)).toBe('A escala deste serviço ainda não foi aberta.');
-    const opcoes = (await (await peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${minha}&colegaId=${militar.COL1}`)).json()) as OpcoesDoPedido;
+    const opcoes = (await (await peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${minha}&militarId=${militar.COL1}`)).json()) as OpcoesDoPedido;
     expect(opcoes.servicos).toEqual([]);
     expect((await ramalho.pedir('POST', '/api/minhas-permutas/x/aceitar', {})).status).toBe(404);
   });
@@ -212,14 +212,14 @@ describe('as opções do colega', () => {
     expect(pre.status, JSON.stringify(await pre.clone().json())).toBe(201);
 
     const opcoes = async (colegaId?: string) => {
-      const r = await peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${minha}${colegaId ? `&colegaId=${colegaId}` : ''}`);
+      const r = await peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${minha}${colegaId ? `&militarId=${colegaId}` : ''}`);
       expect(r.status).toBe(200);
       return (await r.json()) as OpcoesDoPedido;
     };
     // sem os parâmetros: serviço e função iguais, mesma duração, fora de permuta e de acúmulo
     const a = await opcoes(militar.COL1);
-    expect(a.colegas.map((c) => c.nome)).toContain('SD COL1');
-    expect(a.colegas.map((c) => c.nome)).not.toContain('SD COL2');
+    expect(a.militares.map((c) => c.nome)).toContain('SD COL1');
+    expect(a.militares.map((c) => c.nome)).not.toContain('SD COL2');
     expect(a.servicos!.map((s) => s.alocacaoId)).toEqual([igual]);
     expect(a.servicos![0]).toMatchObject({ data: dia(30), servico: 'Pronto', letra: 'A', inicio: '08:00', fim: '20:00' });
     // o serviço diferente entra com o parâmetro ligado; o de outra duração, nunca
@@ -228,15 +228,15 @@ describe('as opções do colega', () => {
     expect(b.servicos!.map((s) => s.alocacaoId).sort()).toEqual([igual, jes].sort());
     expect(b.servicos!.map((s) => s.alocacaoId)).not.toContain(curta);
     // a função diferente (sem função, aqui) só com o outro parâmetro
-    expect((await opcoes()).colegas.map((c) => c.nome)).not.toContain('SD COL2');
+    expect((await opcoes()).militares.map((c) => c.nome)).not.toContain('SD COL2');
     await parametro('PERMUTA_FUNCOES_DIFERENTES', 'true');
     const c = await opcoes();
-    expect(c.colegas.map((x) => x.nome)).toEqual(expect.arrayContaining(['SD COL1', 'SD COL2']));
-    expect(c.colegas.map((x) => x.nome)).toEqual([...c.colegas.map((x) => x.nome)].sort((x, y) => x.localeCompare(y, 'pt-BR')));
+    expect(c.militares.map((x) => x.nome)).toEqual(expect.arrayContaining(['SD COL1', 'SD COL2']));
+    expect(c.militares.map((x) => x.nome)).toEqual([...c.militares.map((x) => x.nome)].sort((x, y) => x.localeCompare(y, 'pt-BR')));
     expect((await opcoes(militar.COL2)).servicos!.map((s) => s.alocacaoId)).toEqual([semFuncao]);
     // quem está noutra permuta e o acúmulo ficam de fora, e o militar não oferece a si mesmo
-    expect(c.colegas.map((x) => x.militarId)).not.toContain(militar.OUTRO);
-    expect(c.colegas.map((x) => x.militarId)).not.toContain(militar.PEIXOTO);
+    expect(c.militares.map((x) => x.militarId)).not.toContain(militar.OUTRO);
+    expect(c.militares.map((x) => x.militarId)).not.toContain(militar.PEIXOTO);
     expect((await opcoes(militar.PEIXOTO)).servicos).toEqual([]);
     // o serviço de outro militar: 403; o meu que já está numa permuta: 409
     expect((await peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${igual}`)).status).toBe(403);
@@ -246,17 +246,6 @@ describe('as opções do colega', () => {
     expect(await erro(presa)).toBe('Este serviço já está numa permuta.');
     // quem pediu sai da lista dos outros: o serviço dele já está num pedido
     expect((await opcoes(militar.COL1)).servicos!.map((s) => s.alocacaoId)).not.toContain(igual);
-  });
-});
-
-describe('sem o aceite', () => {
-  it('com o parâmetro desligado, o pedido vai direto ao gestor', async () => {
-    await parametro('PERMUTA_PRECISA_ACEITE', 'false');
-    const minha = await alocar('PEIXOTO', 'Pronto', 'a', dia(31));
-    const dele = await alocar('RAMALHO', 'Pronto', 'b', dia(19));
-    const r = await pedir(peixoto, minha, dele);
-    expect(r.status).toBe(201);
-    expect(await r.json()).toMatchObject({ situacao: 'aguardando_aprovacao', esperaVoce: false });
   });
 });
 
@@ -273,7 +262,6 @@ describe('os parâmetros conferidos de novo no aceite (6.109)', () => {
     ['PERMUTA_SERVICOS_DIFERENTES', 'JES', 'combatente', 5, 'Esta unidade não permite permuta entre serviços diferentes.'],
     ['PERMUTA_FUNCOES_DIFERENTES', 'Pronto', 'sem', 7, 'Esta unidade não permite permuta entre funções diferentes.'],
   ] as const)('%s desligado antes do aceite: 409 com a frase, e o pedido continua esperando', async (chave, servicoDoColega, funcaoDoColega, dia, frase) => {
-    await parametro('PERMUTA_PRECISA_ACEITE', 'true');
     await parametro(chave, 'true');
     const minha = await alocar('RAMALHO', 'Pronto', 'a', `2027-01-0${dia}`);
     const dele = await alocar('PEIXOTO', servicoDoColega, 'a', `2027-01-0${dia + 1}`, funcaoDoColega === 'sem' ? null : combatente);
@@ -304,7 +292,6 @@ describe('cancelar o pedido (6.109)', () => {
   };
 
   it('esperando o colega: só quem pediu cancela; os dois serviços ficam livres', async () => {
-    await parametro('PERMUTA_PRECISA_ACEITE', 'true');
     const { minha, dele, p } = await novo(dia2(2), dia2(3));
     expect(await erro(await cancelar(ramalho, p.id))).toBe('Só quem pediu cancela o pedido.');
     expect((await cancelar(lima, p.id)).status).toBe(403);
@@ -316,15 +303,16 @@ describe('cancelar o pedido (6.109)', () => {
 
   // Review Focus 3
   it('esperando o gestor também cancela; depois de autorizada, "Esta permuta já foi decidida." e nada muda', async () => {
-    await parametro('PERMUTA_PRECISA_ACEITE', 'false');
+    const aceito = async (id: string) => expect((await ramalho.pedir('POST', `/api/minhas-permutas/${id}/aceitar`, {})).status).toBe(200);
     const um = await novo(dia2(5), dia2(6));
+    await aceito(um.p.id);
     expect((await cancelar(peixoto, um.p.id)).status).toBe(200);
     const dois = await novo(dia2(8), dia2(9));
+    await aceito(dois.p.id);
     expect((await api.pedir('gestorGb', 'POST', `/api/permutas/${dois.p.id}/autorizar`, {})).status).toBe(200);
     const r = await cancelar(peixoto, dois.p.id);
     expect([r.status, await erro(r)]).toEqual([409, 'Esta permuta já foi decidida.']);
     expect(await dono(dois.minha)).toBe(militar.RAMALHO);
-    await parametro('PERMUTA_PRECISA_ACEITE', 'true');
   });
 
   it('a registrada pelo escalante não é do militar: 403', async () => {
@@ -342,7 +330,7 @@ describe('cancelar o pedido (6.109)', () => {
     const minha = await alocar('PEIXOTO', 'Pronto', 'a', '2026-11-20');
     const delePassado = await alocar('RAMALHO', 'Pronto', 'a', '2026-11-12');
     const dele = await alocar('RAMALHO', 'Pronto', 'a', '2026-11-25');
-    const opcoes = (id: string) => peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${id}&colegaId=${militar.RAMALHO}`);
+    const opcoes = (id: string) => peixoto.pedir('GET', `/api/minhas-permutas/opcoes?alocacaoId=${id}&militarId=${militar.RAMALHO}`);
     expect(await erro(await opcoes(minhaPassada))).toBe(passada);
     const o = (await (await opcoes(minha)).json()) as OpcoesDoPedido;
     expect(o.servicos!.map((x) => x.alocacaoId)).toContain(dele);

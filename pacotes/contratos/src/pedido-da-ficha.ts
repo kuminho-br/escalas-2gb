@@ -102,6 +102,9 @@ export type PedidoDaFicha = {
   campos: CampoDoPedido[];
 };
 
+/** O pedido do militar como a ficha dele o mostra (6.130): o que espera (null sem pedido) e, por seção, se quem olha pode decidir. Os dados pessoais pedidos só vêm para quem os vê. */
+export type PedidoNaFicha = { pedido: PedidoDaFicha | null; podeDecidir: Record<SecaoDoPedido, boolean> };
+
 /** O que "Minha ficha" e a tela inicial sabem do pedido do próprio militar. `analisadoNaoVisto`: há campo decidido (aprovado ou recusado) em que ele ainda não deu "Ciente" (6.127). */
 export type MeuPedidoDaFicha = {
   secoesEditaveis: SecaoDoPedido[];

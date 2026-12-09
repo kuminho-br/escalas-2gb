@@ -48,7 +48,7 @@ export function SituacaoFuncional({ ficha: f }: { ficha: MinhaFicha }) {
   return (
     <CartaoDaSecao titulo="Situação funcional" consulta lateral={<SoConsulta texto="Vem do Pecúlio e da unidade" />}>
       <dl className="my-3.75 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-x-6 gap-y-3.5 @min-[900px]:grid-cols-2">
-        {dado('Posto-graduação', f.postoGrad)}
+        {dado('Patente', f.postoGrad)}
         {dado('Função', f.funcao)}
         {dado('Abono de permanência', f.abonoPermanencia ? 'Sim' : 'Não')}
         {dado('Comportamento', f.comportamento ? `${f.comportamento}${f.comportamentoBoletim ? ` (${f.comportamentoBoletim})` : ''}` : null)}

@@ -8,6 +8,7 @@ const RAIZ = join(__dirname, '..');
 const EXCECOES: Record<string, string> = {
   'estilo.css': 'onde os tokens nascem',
   'lib/cores.ts': 'a paleta e o contraste das cores do serviço, que vêm do cadastro',
+  'lib/painel-do-mes-cores.ts': 'as paletas das guarnições e das cotas do Painel do mês (6.139), fixas, copiadas do mockup aprovado',
   'lib/transicao-login/cena.ts': 'a animação do login desenha num canvas, com as cores da cena',
   'estilo-enquete.css': 'o CSS do mockup da enquete (6.122), portado na íntegra, com as cores dele',
   'componentes/enquete/fogo.ts': 'o fogo da carta da enquete desenha num canvas, com as tintas do mockup',

@@ -132,7 +132,8 @@ describe('ficha da guarnição', () => {
     expect(valor('Mínimo de Motorista')).toHaveTextContent('0');
     expect(menos).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Diminuir máximo de Combatente' })).toBeDisabled();
-    expect(screen.queryByLabelText(/Sem limite/)).toBeNull();
+    // 6.134: cada função tem a caixa "Sem limite", desmarcada enquanto o máximo tem número
+    expect(screen.getByLabelText('Sem limite para Combatente')).not.toBeChecked();
   });
 
   it('exige CNH mostra a lista e envia a categoria; desmarcar envia nulo', async () => {

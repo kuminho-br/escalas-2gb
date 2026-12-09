@@ -7,7 +7,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 ## Como ler
 
 - **Situação:** `Em uso` (já está no sistema), `Entrega 6.N` (decidido, com entrega no roadmap), `Fase N` (definido, entra na fase N do roadmap), `Em aberto (Gx)` (falta confirmar; a pergunta está nas pendências), `Postergado` (fica para depois, sem fase) ou `Fora de uso` (saiu do sistema; fica para quem lê documentos antigos). `Em uso, no Laboratório` é o que só roda lá.
-- Na tela, diz-se **escala** (nunca "matriz"), **nível de acesso** (nunca "papel"), **patente** na placa do militar (posto ou graduação, sem "BM") e **ADM** para a jornada administrativa.
+- Na tela, diz-se **escala** (nunca "matriz"), **nível de acesso** (nunca "papel"), **patente** em todos os lugares da tela (o posto ou a graduação, sem "BM"; nunca "posto-graduação") e **ADM** para a jornada administrativa.
 - Nomes novos de telas (02 e 03/12/2026): **Árvore hierárquica** (antes "Estrutura"), **Pecúlio Geral** (antes "Pesquisar militares"), **Escala dos oficiais** (antes "Oficiais").
 - Princípio (usuário, 14/11/2026): o sistema deixa o usuário cadastrar, em vez de copiar o modelo atual da escala real. A escala real serve para conferir se o cadastro comporta a realidade.
 
@@ -73,7 +73,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Pecúlio Geral | A pesquisa de qualquer militar da corporação, com critérios, exportar, importar e a atualização em lote. Antes "Pesquisar militares". | Em uso |
 | Atualização pedida | Mudança na própria ficha que o militar pede em Minha ficha; quem tem o Pecúlio na unidade dele ou acima aprova ou recusa, campo a campo. | Entrega 6.116 |
 | Ficha da escala | A ficha do militar vista no módulo de escalas: a seção edita só as Habilitações e vê o resto. A ficha completa fica no Pecúlio. | Em uso |
-| Posto/graduação (patente) | O posto do oficial ou a graduação da praça. Dá a primeira ordem de antiguidade; sigla e nome editáveis pelo administrador. | Em uso |
+| Patente | O nome que a tela usa para o posto do oficial ou a graduação da praça (a coluna da planilha de importação segue `POSTO/GRAD`). Dá a primeira ordem de antiguidade; sigla e nome editáveis pelo administrador. | Em uso |
 | Antiguidade | A "Ordem" do Pecúlio, o lugar no ranking do GB. As listas vão do mais antigo ao mais moderno: posto, depois a antiguidade (RN-101, RN-116). | Em uso |
 | Quadro | QOC, QOA ou QBMG; todo militar tem um. Os quadros "de oficiais" (QOC e QOA) dão o perfil de oficial e a escala dos oficiais (RN-137). | Em uso |
 | Rastreio | O histórico do militar por período: lotação, equipe, jornada, quadro e situação. A escala de um dia usa o período daquele dia (RN-136). A mudança que ainda não vale pode ser editada ou cancelada. | Em uso |
@@ -174,8 +174,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Elegível e participante | Elegível é o oficial (QOC ou QOA) da unidade ou de baixo; participante é quem o gestor escolhe para o mês (RN-126). | Em uso |
 | Cota de saldo (oficiais) | Quantos turnos de Saldo cada oficial deve tirar no mês: o devido arredondado para baixo, com a sobra do mais moderno para o mais antigo. | Em uso |
 | Presença e devido | Presença: a parte do mês em que o oficial participa sem afastamento. Devido: os lugares do mês na proporção da presença, com casas decimais. | Em uso |
-| Abrir o mês, fechar a escala, encerrar o mês | Os três momentos do mês dos oficiais (RN-128). | Em uso |
-| Cobertura | Troca de nome num turno depois de fechada a escala: quem cobre ganha, quem sai não deve. | Em uso |
+| Abrir o mês, publicar, republicar, remessar | Os momentos do mês dos oficiais, que seguem o estado da escala: publicar calcula o saldo, republicar recalcula e a remessa o fecha (RN-128). | Em uso |
+| Cobertura | Troca de nome num turno depois de publicada a escala dos oficiais: quem cobre ganha, quem sai não deve. | Em uso |
 | Saldo do oficial | O que ele tirou menos o que devia, acumulado entre os meses; pode ser negativo (RN-129). Não é o serviço Saldo. | Em uso |
 | Dia vermelho | Dia ruim, que ninguém quer tirar, marcado pelo escalante; conta só no serviço ordinário (RN-117). | Em uso |
 | Memorial de cálculo | O registro de cada recálculo das cotas: motivo, quem e a conta (RN-131). | Em uso |

@@ -3,6 +3,7 @@
 // depois de votar, ou com a enquete encerrada). Só entra quem está numa situação em que pode ser escalado (`situacao_militar.escalavel`, 6.123): reserva, agregado e adido não votam, não são votados e
 // não acompanham; quem já votou e saiu continua contado em "votaram" (`participacao`, em apuracao.ts). A enquete de teste só tem militares de teste, e a real, só os outros.
 import type { CategoriaDaEnquete, PessoaDaEnquete, SituacaoDaConta } from 'contratos';
+import { compararAntiguidade, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { ordemDaArvore } from '../grade/grade.ts';
@@ -115,6 +116,27 @@ export async function pessoas(c: Consulta, militarIds: string[], hoje: string): 
   const rotulos = await rotuloDaLotacao(c, rows.map((x) => x.unidade_id), hoje);
   return new Map(rows.map((x) => [x.id, { id: x.id, posto: x.posto, nomeGuerra: x.nome_guerra, lotacao: (x.unidade_id && rotulos.get(x.unidade_id)) || '' }]));
 }
+
+/** A ordem de antiguidade de cada militar (6.137, item 151): a ordem do posto (a maior é a patente mais alta) e o número de antiguidade (nulo: sem número). */
+export type Antiguidade = { posto: string; postoOrdem: number; antig: number | null };
+export async function antiguidadeDe(c: Consulta, militarIds: string[]): Promise<Map<string, Antiguidade>> {
+  const ids = [...new Set(militarIds)];
+  if (!ids.length) return new Map();
+  const { rows } = await c.query<{ id: string; posto: string; ordem: number; antiguidade: number | null }>(
+    'select m.id, p.sigla as posto, p.ordem, m.antiguidade from militar m join posto_grad p on p.id = m.posto_grad_id where m.id = any($1::uuid[])',
+    [ids],
+  );
+  return new Map(rows.map((x) => [x.id, { posto: x.posto, postoOrdem: x.ordem, antig: x.antiguidade }]));
+}
+
+/**
+ * Os candidatos em ordem de antiguidade, a regra do sistema (`compararAntiguidade`, a mesma de `porAntiguidade` na escala, RN-02 e RN-81): a patente mais alta primeiro; na mesma patente, o número de
+ * antiguidade, e quem não tem número vai por último; por fim, o nome de guerra (e a lotação, se o nome se repetir). A matrícula não entra: as duas pontas levam a mesma, para o desempate ser o nome.
+ */
+export const porAntiguidade = (ordem: Map<string, Antiguidade>) => (a: PessoaDaEnquete, b: PessoaDaEnquete): number => {
+  const dele = (p: PessoaDaEnquete) => ({ mat: '', m: ordem.has(p.id) ? ({ mat: '', ...ordem.get(p.id)! } as unknown as Militar) : null });
+  return compararAntiguidade(dele(a), dele(b)) || a.nomeGuerra.localeCompare(b.nomeGuerra, 'pt') || a.lotacao.localeCompare(b.lotacao, 'pt');
+};
 
 /** A situação da conta de cada militar, no critério do painel das instruções: sem conta (ou desativada), com a senha provisória ainda não trocada, ou ativa. */
 export async function situacaoDaConta(c: Consulta, militarIds: string[]): Promise<Map<string, SituacaoDaConta>> {

@@ -48,10 +48,15 @@ export type TrechoNoEfetivo = {
   } | null;
   /** só na vaga: os vínculos da guarnição que a cobrem, com as escalas pelo nome */
   opcoes: OpcaoDaVaga[];
+  /**
+   * 6.134 (item 154): a vaga que não é falta. `vaga` é a opcional, do mínimo ao máximo da função (tracejada, "Vaga opcional"); `linha` é a linha fina da função sem limite ("solte aqui para pôr mais um").
+   * As duas aceitam soltar e clicar como a vaga de sempre, e nenhuma conta como falta nem muda a ativação.
+   */
+  opcional?: 'vaga' | 'linha';
 };
 
-/** Uma função da guarnição no dia: uma linha por vaga ocupada ou aberta. */
-export type FuncaoNoEfetivo = { funcaoId: string; funcao: string; minimo: number; cnhExigida: string | null; linhas: TrechoNoEfetivo[][] };
+/** Uma função da guarnição no dia: uma linha por vaga ocupada ou aberta. `semLimite`: a função aberta (6.134), que tem a linha fina "solte aqui para pôr mais um". */
+export type FuncaoNoEfetivo = { funcaoId: string; funcao: string; minimo: number; cnhExigida: string | null; semLimite?: true; linhas: TrechoNoEfetivo[][] };
 
 export type FaltaNoEfetivo = {
   funcao: string;
@@ -86,7 +91,11 @@ export type SemFuncaoNoEfetivo = {
   inicio: string;
   fim: string;
   /** só quem tem alocação com data no dia: o sem função de ontem é de ontem (6.133, item 153) */
-  militares: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[] }[];
+  militares: {
+    alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; servico: { id: string; nome: string; cor: string }; motorista: boolean; cnh: CategoriaCnh[];
+    /** quem ficou com este serviço por uma permuta autorizada (6.138, item 152): o militar que o tinha antes, como na placa da guarnição; ausente sem permuta */
+    permutaDe?: { posto: string; nomeGuerra: string } | null;
+  }[];
 };
 
 /** Um serviço sem escala (6.106) no dia, num turno: quem a unidade lançou nele, com a seção de cada um (o rótulo da lotação, 6.92). */

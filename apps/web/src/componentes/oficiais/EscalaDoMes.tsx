@@ -2,8 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { EscalaDosOficiais, LetraTurno, ServicoDaRodada } from 'contratos';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ErroApi, mensagemDe } from '@/api/cliente';
-import { abrirMes, encerrarMes, fecharEscala, gravarOrdem, gravarParticipantes, lancarNoLugar, marcarDiaVermelho, tirarDoLugar } from '@/api/oficiais';
+import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
+import { abrirMes, gravarOrdem, gravarParticipantes, lancarNoLugar, marcarDiaVermelho, tirarDoLugar } from '@/api/oficiais';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -14,7 +14,7 @@ import { CalendarioDosOficiais, LegendaDosTurnos } from './CalendarioDosOficiais
 import { EscolherOficial } from './EscolherOficial';
 import { FaixaDoMes } from './FaixaDoMes';
 import { ListaDeCotas } from './ListaDeCotas';
-import { MensagensDoMes, type Confirmacao } from './MensagensDoMes';
+import { MensagensDoMes } from './MensagensDoMes';
 import { BotaoDasRegras } from './RegrasDosOficiais';
 import { SeletorDeServico } from './SeletorDeServico';
 
@@ -25,6 +25,8 @@ interface Props {
   unidadeId: string;
   escala: EscalaDosOficiais;
   aoVer: (aba: 'saldo' | 'memorial') => void;
+  /** avisa o bloco do estado que há gravação a caminho: publicar espera (6.142) */
+  aoGravar?: (gravando: boolean) => void;
 }
 
 const dm = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
@@ -37,7 +39,7 @@ const nomeDe = (o: Oficial) => `${o.posto} ${o.nomeGuerra}`;
  * a tela diz quantos JES ainda restam na cota da unidade. Os cliques vão para uma fila (cada um lança uma vez, na ordem). Nada bloqueia o escalante: cota de JES
  * acabada, fora da vez e sem cota cadastrada são avisos.
  */
-export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
+export function EscalaDoMes({ unidadeId, escala: e, aoVer, aoGravar }: Props) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const confirmar = useConfirmar();
@@ -45,7 +47,6 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
   const { salvando, travar } = useTrava();
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [confirmacao, setConfirmacao] = useState<Confirmacao>(null);
   const [listaAberta, setListaAberta] = useState(true);
   // o serviço dos próximos cliques (Saldo, de começo) e o oficial escolhido à mão: nenhum vem escolhido, nem o da vez
   const [servico, setServico] = useState<ServicoDaRodada>(e.servicos.saldo ? 'saldo' : 'jes');
@@ -68,6 +69,11 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
   useEffect(() => {
     maisNova.current = e;
   }, [e]);
+  const ocupado = salvando || pendentes > 0;
+  useEffect(() => {
+    aoGravar?.(ocupado);
+    return () => aoGravar?.(false);
+  }, [ocupado, aoGravar]);
 
   const semParticipantes = e.etapa === 'nao-aberto' && e.oficiais.length === 0;
   if (semParticipantes)
@@ -91,6 +97,8 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         await f();
         depois?.();
       } catch (x) {
+        // desistir de dizer o motivo (6.141) não é erro: a escala fica como estava
+        if (foiCancelado(x)) return;
         setErro(mensagemDe(x));
         // um 409 quer dizer que a escala mudou desde que a tela abriu: os dados vêm de novo
         void queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
@@ -103,8 +111,6 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
     setLiberados((await f()).liberados ?? []);
   };
   const abrir = rodar(comAviso(() => abrirMes(queryClient, unidadeId, e.mes, escalaId)));
-  const fechar = rodar(() => fecharEscala(queryClient, unidadeId, e.mes, escalaId), () => setConfirmacao(null));
-  const encerrar = rodar(() => encerrarMes(queryClient, unidadeId, e.mes, escalaId), () => setConfirmacao(null));
   const ordenar = (ids: string[]) => void rodar(comAviso(() => gravarOrdem(queryClient, unidadeId, e.mes, ids, escalaId)))();
   const marcar = (ids: string[]) => void rodar(comAviso(() => gravarParticipantes(queryClient, unidadeId, e.mes, ids, escalaId)))();
   // marcar ou tirar um dia vermelho: a lista inteira do mês vai de novo, com o dia a mais ou a menos (vale até o mês ser encerrado)
@@ -140,6 +146,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         setLiberados(r.liberados ?? []);
         setForaDaOrdem(r.foraDaOrdem ?? null);
       } catch (x) {
+        if (foiCancelado(x)) return;
         setErro(mensagemDe(x));
         void queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
       }
@@ -155,6 +162,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         maisNova.current = r;
         setLiberados(r.liberados ?? []);
       } catch (x) {
+        if (foiCancelado(x)) return;
         setErro(mensagemDe(x));
         void queryClient.invalidateQueries({ queryKey: ['oficiais', unidadeId] });
       }
@@ -231,9 +239,6 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
     setManual(null);
   };
 
-  const ocupado = salvando || pendentes > 0;
-  const aoFechar = () => (e.turnos.some((t) => t.militarId === null) ? setConfirmacao('fechar') : void fechar());
-  const aoEncerrar = () => setConfirmacao('encerrar');
   const editavel = e.etapa === 'escolhas' || e.etapa === 'fechada';
 
   return (
@@ -243,11 +248,10 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         ocupado={ocupado}
         podeAbrir={Boolean(e.escala && e.servicos.saldo)}
         aoAbrir={() => void abrir()}
-        aoFechar={aoFechar}
-        aoEncerrar={aoEncerrar}
+        semSaldo={e.fechadaSemSaldo}
         extras={
           <>
-            {e.etapa === 'encerrada' && <Button type="button" variant="secundario" onClick={() => aoVer('saldo')}>Ver o saldo</Button>}
+            {(e.etapa === 'fechada' || e.etapa === 'encerrada') && <Button type="button" variant="secundario" onClick={() => aoVer('saldo')}>Ver o saldo</Button>}
             {e.etapa !== 'nao-aberto' && <Button type="button" variant="secundario" onClick={() => aoVer('memorial')}>Memorial de cálculo</Button>}
             <BotaoDasRegras />
           </>
@@ -260,7 +264,7 @@ export function EscalaDoMes({ unidadeId, escala: e, aoVer }: Props) {
         </div>
       )}
       {foraDaOrdem && <p role="status" className="rounded-md bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">{foraDaOrdem}</p>}
-      <MensagensDoMes escala={e} confirmacao={confirmacao} ocupado={ocupado} aoFechar={() => void fechar()} aoEncerrar={() => void encerrar()} aoDesistir={() => setConfirmacao(null)} />
+      <MensagensDoMes escala={e} />
       {e.etapa === 'nao-aberto' && (
         <p className="text-apagado">
           {!e.servicos.saldo

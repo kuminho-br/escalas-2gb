@@ -30,7 +30,7 @@ const COLUNAS = {
   cnh: { rotulo: 'CNH', obrigatoria: false, ajuda: 'Categoria exigida de quem ocupa a função (ex.: D). Com mais de uma, vale a que as outras habilitam (C/D vira C).' },
   funcao: { rotulo: 'FUNÇÃO', obrigatoria: true, ajuda: 'Função na guarnição (ex.: Motorista). Função nova é criada no catálogo da seção.' },
   minimo: { rotulo: 'MÍNIMO', obrigatoria: false, ajuda: 'Vagas obrigatórias da função. Vazio vale 0.' },
-  maximo: { rotulo: 'MÁXIMO', obrigatoria: false, ajuda: 'Máximo de militares na função. Vazio vale igual ao mínimo; 0 retira a função naquela vigência.' },
+  maximo: { rotulo: 'MÁXIMO', obrigatoria: false, ajuda: 'Máximo de militares na função. Vazio vale igual ao mínimo; 0 retira a função naquela vigência; "sem limite" deixa a função aberta.' },
 } satisfies Record<string, ColunaModelo>;
 
 type Versao = VersaoSalva & { redundante?: boolean };
@@ -61,7 +61,7 @@ function recusasDoContrato(
   nome: string,
   chave: string,
   prioridade: number | null,
-  composicao: { funcao: string; minimo: number; maximo: number }[],
+  composicao: { funcao: string; minimo: number; maximo: number | null }[],
   linhas: LinhaDaAba[],
 ): { linha: number; mensagem: string; solucao: string }[] {
   const achados: { linha: number; mensagem: string; solucao: string }[] = [];
@@ -74,6 +74,8 @@ function recusasDoContrato(
   for (const f of composicao) {
     const linha = daGuarnicao.find((l) => normalizar(l.funcao) === normalizar(f.funcao))?.linha ?? daGuarnicao[0]?.linha ?? 1;
     for (const [rotulo, valor] of [['Mínimo', f.minimo], ['Máximo', f.maximo]] as const) {
+      // o máximo nulo é a função sem limite (6.134): não há número para conferir
+      if (valor === null) continue;
       const q = QuantidadeDeMilitares.safeParse(valor);
       if (!q.success) achados.push({ linha, mensagem: `${rotulo} "${valor}" de ${nome}`, solucao: q.error.issues[0]!.message });
     }
@@ -193,8 +195,8 @@ export const importadorGuarnicoes: Importador<Plano> = {
               });
             }
           } else cnhExigida = unica.cnh;
-          // não há "sem limite" no sistema novo: máximo vazio vale o mínimo
-          const maximo = f.maximo ?? f.minimo;
+          // máximo vazio vale o mínimo; "sem limite" (6.134) deixa a função aberta, de máximo nulo
+          const maximo = f.semLimite ? null : (f.maximo ?? f.minimo);
           if (maximo === 0) zerados.add(`${g.id}: ${f.funcao} ficou de 0 a 0 militares; confira MÍNIMO e MÁXIMO.`);
           return { funcaoId: '', funcao: f.funcao, minimo: f.minimo, maximo, cnhExigida };
         });

@@ -97,7 +97,8 @@ function GradeGeral() {
   const [avisoDaFaixa, setAvisoDaFaixa] = useState<string | null>(null);
   const [janela, setJanela] = useState<{ sai: string; colega: string | null } | null>(null);
   // 6.89: o dia marcado no cabeçalho (um por vez; trocar de mês tira a marca). 6.110: com o dia marcado, o resumo dele fica aberto
-  const [diaMarcado, setDiaMarcado] = useState<string | null>(null);
+  // o endereço com o dia e sem militar (o "Ver na Grade" do Painel do mês, 6.139) abre com o dia marcado
+  const [diaMarcado, setDiaMarcado] = useState<string | null>(() => (busca.dia && !busca.militar ? busca.dia : null));
   // 6.110: o item da legenda que filtra a Grade (um por vez; trocar de mês tira o filtro)
   const [filtro, setFiltro] = useState<FiltroDaLegenda | null>(null);
   // a resposta das opções só vale se a escolha continua a mesma: cada clique, cancelamento e troca de mês muda o número, e a resposta atrasada é descartada
@@ -178,8 +179,11 @@ function GradeGeral() {
     // o modo e o painel do dia não convivem: ligar o modo fecha o painel do dia
     if (!modoPermutas) void navigate({ search: (s) => ({ ...s, militar: undefined, dia: undefined }) });
   };
-  // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior
+  // trocar de mês desliga a escolha: os serviços escolhidos são do mês anterior (só ao trocar: ao abrir, o dia que veio no endereço fica)
+  const mesVisto = useRef(mes);
   useEffect(() => {
+    if (mesVisto.current === mes) return;
+    mesVisto.current = mes;
     setDiaMarcado(null);
     setFiltro(null);
     pedidoDasOpcoes.current++;

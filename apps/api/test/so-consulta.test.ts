@@ -38,6 +38,8 @@ const LEITURAS = [
   '/api/militares/:id/voluntariado/:mes',
   '/api/militares/:id/voluntariado/:mes/registro',
   '/api/escalas/:id/mes/:mes/registro',
+  // 6.139: o Painel do mês, que lê quem lê a Grade
+  '/api/unidades/:u/painel-do-mes/:mes',
 ];
 /** Os mesmos GET, com os endereços de verdade da seção alheia. */
 const enderecos = () => [
@@ -52,6 +54,7 @@ const enderecos = () => [
   `/api/militares/${ids.militares}/voluntariado/${mes}`,
   `/api/militares/${ids.militares}/voluntariado/${mes}/registro`,
   `/api/escalas/${ids.escalas}/mes/${mes}/registro`,
+  `/api/unidades/${outra}/painel-do-mes/${mes}`,
 ];
 const ler = (quem: Pessoa | 'admin' | 'gestorGb' | 'escalante' | 'semPapel', caminho: string) =>
   typeof quem === 'string' ? api.pedir(quem, 'GET', caminho) : quem.pedir('GET', caminho);

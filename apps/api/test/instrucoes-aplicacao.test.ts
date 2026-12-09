@@ -7,7 +7,7 @@ import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.88, Task 3: o registro do adjunto e o painel. Dados fictícios (D7), dezembro de 2026: Pronto A (07–19) e B (19–07) na 1ª SB, abaixo do 2º GB (gestorGb).
 // Dia 3: o adjunto FALCAO (vaga "Adjunto de dia"), ALMEIDA e CORREIA no A; VIEIRA no B; DUARTE no B do dia 2 (vira o dia às 07h); LIMA no A, mas afastado; FOLGA não está escalado.
-fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depende do dia em que a suíte roda
+fixarHoje('2026-12-03'); // hoje é o dia 3, o dos registros: fora da gestão só se registra no próprio dia (6.117)
 
 let api: ApiDeTeste;
 let escala: string;
@@ -148,21 +148,24 @@ describe('o registro do adjunto (6.88)', () => {
 
   it('o adjunto corrige no mesmo dia e é recusado no dia seguinte; o gestor corrige', async () => {
     // o registro de um dia que já passou: o adjunto daquele dia não corrige mais; o gestor sim
-    const ontem = somarDias(hojeRecife(), -1);
+    const ontem = somarDias(hojeRecife(), -2);
     await alocar('FALCAO', 'a', ontem, funcaoAdjunto);
     await alocar('ALMEIDA', 'a', ontem);
     const nova = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'De ontem', inicio: somarDias(ontem, -2), fim: somarDias(ontem, 4), quem_ministra: 'X' });
     const dia = (extra: object = {}) => ({ instrucaoId: nova, data: ontem, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
-    // o primeiro envio do dia (ainda não há registro) vale
-    expect((await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia())).status).toBe(200);
+    // 6.117: o primeiro envio de um dia que passou também é só da gestão
+    const atrasado = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia());
+    expect(atrasado.status).toBe(400);
+    expect(((await atrasado.json()) as { erro: string }).erro).toBe('Fora da gestão, a instrução só é registrada no próprio dia.');
+    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, dia())).status).toBe(200);
     const recusado = await pessoa.FALCAO!.pedir('PUT', `${secao()}/aplicacao`, dia({ quemMinistrou: 'Corrigido' }));
     expect(recusado.status).toBe(409);
     expect(((await recusado.json()) as { erro: string }).erro).toBe('O registro só pode ser corrigido até o fim do dia.');
     expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, dia({ quemMinistrou: 'Corrigido pelo gestor' }))).status).toBe(200);
     // no próprio dia, o adjunto corrige quantas vezes quiser
     const hoje = hojeRecife();
-    await alocar('FALCAO', 'a', hoje, funcaoAdjunto);
-    await alocar('ALMEIDA', 'a', hoje);
+    // hoje é o dia 3, em que FALCAO e ALMEIDA já estão escalados; sai o registro dos testes de cima, para o cartão começar sem envio
+    await api.banco.exec("delete from instrucao_participacao where aplicacao_id in (select id from instrucao_aplicacao where data = '2026-12-03'); delete from instrucao_aplicacao where data = '2026-12-03'");
     const hojeCorpo = (extra: object = {}) => ({ instrucaoId: nova, data: hoje, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe('ALMEIDA'), ...extra });
     // o cartão do adjunto: no dia dele leva ao registro; depois de enviado, volta ao normal (enviado)
     const antes = (await (await pessoa.FALCAO!.pedir('GET', '/api/minhas-instrucoes')).json()) as { registrarHoje: unknown };
@@ -247,5 +250,73 @@ describe('o painel (6.88)', () => {
     expect((await pessoa.FALCAO!.pedir('GET', `${secao()}/instrucoes/painel?semana=2026-11-30`)).status).toBe(403);
     expect((await api.pedir('escalante', 'GET', `${secao()}/instrucoes/painel?semana=2026-11-30`)).status).toBe(200);
     expect((await api.pedir('gestorGb', 'GET', `${secao()}/instrucoes/painel?semana=lixo`)).status).toBe(400);
+  });
+});
+
+describe('a segunda volta (6.117)', () => {
+  const MSG = 'Fora da gestão, a instrução só é registrada no próprio dia.';
+  let outra: string;
+  const corpo = (data: string, quem: string) => ({ instrucaoId: outra, data, horario: '10:00', quemMinistrou: 'X', adjuntoId: null, participacao: participacaoDe(quem) });
+  const put = (quem: string, data: string, de = quem) => pessoa[quem]!.pedir('PUT', `${secao()}/aplicacao`, corpo(data, de));
+  const minhas = async (quem: string) => (await (await pessoa[quem]!.pedir('GET', '/api/minhas-instrucoes')).json()) as { deServicoHoje: { unidadeId: string } | null };
+
+  beforeAll(async () => {
+    // o painel (acima) deixou FOLGA com senha provisória: sem isto a conta dela não lê nada
+    await api.banco.query('update usuario set senha_provisoria_ate = null where militar_id = $1', [militar.FOLGA]);
+    outra = await inserir(api.banco, 'instrucao', { unidade_id: api.ids.secao, titulo: 'Segunda volta', inicio: '2026-12-01', fim: '2026-12-10', quem_ministra: 'X' });
+  });
+
+  it('o militar de serviço não registra o dia de amanhã; o gestor registra (Review Focus 1)', async () => {
+    await alocar('ALMEIDA', 'a', '2026-12-04');
+    const r = await put('ALMEIDA', '2026-12-04');
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { erro: string }).erro).toBe(MSG);
+    expect((await api.pedir('gestorGb', 'PUT', `${secao()}/aplicacao`, corpo('2026-12-04', 'ALMEIDA'))).status).toBe(200);
+  });
+
+  it('quem esteve de serviço ontem não registra hoje o dia de ontem, mesmo sem registro (Review Focus 2)', async () => {
+    await alocar('VIEIRA', 'a', '2026-12-02');
+    const r = await put('VIEIRA', '2026-12-02');
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { erro: string }).erro).toBe(MSG);
+  });
+
+  it('a tela desliga o envio fora do próprio dia, com registro ou sem ele; para o gestor, não', async () => {
+    const ler6 = (quem: Pessoa | 'gestorGb', data: string) => ler(quem, data);
+    expect((await ler6(pessoa.ALMEIDA!, '2026-12-04')).podeCorrigir).toBe(false);
+    await alocar('ALMEIDA', 'a', '2026-12-07');
+    expect((await ler6(pessoa.ALMEIDA!, '2026-12-07')).podeCorrigir).toBe(false);
+    expect((await ler6(pessoa.ALMEIDA!, DATA)).podeCorrigir).toBe(true);
+    expect((await ler6('gestorGb', '2026-12-07')).podeCorrigir).toBe(true);
+  });
+
+  it('sem titular, o adjunto pré-marcado é quem cobre a função por acúmulo; com os dois, o titular vem primeiro (Review Focus 3)', async () => {
+    const abt = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'ABT' });
+    const acumular = async (quem: string, data: string) => {
+      const id = await alocar(quem, 'a', data);
+      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: id, guarnicao_id: abt, funcao_id: funcaoAdjunto });
+    };
+    await acumular('VIEIRA', '2026-12-05');
+    await acumular('CORREIA', '2026-12-05');
+    // entre os do acúmulo vale a antiguidade (sem número, o nome)
+    expect((await ler('gestorGb', '2026-12-05')).adjuntoEscalado).toEqual({ militarId: militar.CORREIA, nome: nome('CORREIA') });
+    // o titular da vaga vem antes do acúmulo, ainda que o do acúmulo seja o primeiro na ordem
+    await alocar('DUARTE', 'a', '2026-12-05', funcaoAdjunto);
+    expect((await ler('gestorGb', '2026-12-05')).adjuntoEscalado).toEqual({ militarId: militar.DUARTE, nome: nome('DUARTE') });
+  });
+
+  it('"minhas instruções" diz quem está de serviço hoje na unidade da lotação (o item do menu)', async () => {
+    expect((await minhas('VIEIRA')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
+    // o turno que começou ontem e passa da meia-noite
+    expect((await minhas('DUARTE')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
+    // afastado hoje não conta; de folga também não
+    expect((await minhas('LIMA')).deServicoHoje).toBeNull();
+    expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
+    // de serviço noutra unidade que não a da lotação: nada (Review Focus 4)
+    const gb = (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/escalas`, { nome: 'Do GB' }));
+    const escalaDoGb = ((await gb.json()) as { id: string }).id;
+    await inserir(api.banco, 'escala_servico', { escala_id: escalaDoGb, servico_id: servico.id, ordem: 1 }, 'escala_id');
+    await inserir(api.banco, 'alocacao', { militar_id: militar.FOLGA, escala_id: escalaDoGb, servico_id: servico.id, turno_id: servico.a, data: DATA, origem: 'manual' });
+    expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
   });
 });

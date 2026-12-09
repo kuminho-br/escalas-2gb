@@ -8,6 +8,7 @@ import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
 import { consultaAcessos } from '@/api/inicio';
 import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
+import { consultaMinhasPermutas, consultaMuralDaInicial } from '@/api/permutas';
 import { consultaProximosServicos } from '@/api/visualizacao';
 import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoAviso';
 import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
@@ -15,6 +16,7 @@ import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
 import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
+import { textoDaFaixa } from '@/componentes/minha-escala/texto';
 import { Losango } from '@/componentes/inicio/Losango';
 import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
 import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
@@ -64,6 +66,11 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const estadoDaEnquete = emLaboratorio ? null : estadoDaCarta(enquete);
   // o pedido de atualização da própria ficha (6.116): com campo decidido em que a pessoa ainda não deu "Ciente" (6.127), um aviso até o último "Ciente" (abrir "Minha ficha" não o tira); sem resposta (conta sem militar, Laboratório), nada aparece
   const fichaAnalisada = useQuery({ ...consultaMeuPedido, enabled: !emLaboratorio, retry: false }).data?.analisadoNaoVisto === true;
+  // o pedido de permuta que espera o aceite da pessoa (6.140.1) e as ofertas do mural que ela pode atender (6.140.2): sem resposta (conta sem militar, Laboratório), nada aparece
+  const dasPermutas = useQuery({ ...consultaMinhasPermutas(null), enabled: !emLaboratorio }).data;
+  const aceites = Array.isArray(dasPermutas) ? dasPermutas.filter((p) => p.esperaVoce).length : 0;
+  const noMural = useQuery({ ...consultaMuralDaInicial, enabled: !emLaboratorio }).data?.ofertas;
+  const ofertas = Array.isArray(noMural) ? noMural.length : 0;
   const cartas = cartasDaInicial(eu, emLaboratorio, uso?.acessos, estadoDaEnquete);
   // depois do voto, as cartas deslizam para o lugar novo e o brasão acende
   const mosaico = useRef<HTMLUListElement>(null);
@@ -102,6 +109,13 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       )}
       {aviso === 'outro-papel' && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
+      )}
+      {aceites + ofertas > 0 && (
+        <p role="status" className="mt-4 flex items-center gap-x-2.5 rounded-controle border border-pendencia/40 bg-pendencia-fundo px-3 py-2 text-corpo font-medium text-pendencia">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-brasa motion-safe:animate-lampada" />
+          <span className="min-w-0 flex-1">{textoDaFaixa(aceites, ofertas)}</span>
+          <Link to="/minha-escala" search={{ aba: 'permutas' }} className="shrink-0 font-semibold underline underline-offset-2">Ver</Link>
+        </p>
       )}
       {fichaAnalisada && (
         <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">

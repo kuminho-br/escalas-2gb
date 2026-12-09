@@ -9,7 +9,7 @@ vi.mock('@/lib/transicao-login/armazem', async (importar) => ({ ...(await import
 
 const ROTA = 'GET /api/eu/proximos-servicos';
 const servico = (data: string, extra: Partial<MeuServico> = {}): MeuServico => ({
-  alocacaoId: `a-${data}-${extra.inicio ?? '07:00'}`, data, inicio: '07:00', fim: '19:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb', estado: 'publicada', emRetificacao: false,
+  alocacaoId: `a-${data}-${extra.inicio ?? '07:00'}`, data, inicio: '07:00', fim: '19:00', servico: 'Pronto', cor: '#2F8F5B', turno: 'B', escala: 'Ordinário', unidadeSigla: '1ª SB', unidadeId: 'u-1sb', estado: 'publicada', emRetificacao: false, dosOficiais: false,
   guarnicao: 'ABT', funcao: 'Combatente', composicao: [
     { patente: 'SD', nomeGuerra: 'ANDRADE', funcao: 'Combatente', eu: true },
     { patente: '3º SGT', nomeGuerra: 'COLEGA', funcao: 'Motorista', eu: false },

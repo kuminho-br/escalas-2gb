@@ -6,6 +6,7 @@ import { mensagemDe } from '@/api/cliente';
 import { consultaCatalogo, editarNoCatalogo, incluirNoCatalogo, type Catalogo } from '@/api/configuracoes';
 import { ehAdministrador, ehMilitarComum } from '@/api/eu';
 import { AnimacaoDeEntrada } from '@/componentes/configuracoes/AnimacaoDeEntrada';
+import { SomEVibracao } from '@/componentes/configuracoes/SomEVibracao';
 import { FuncoesDoMilitar } from '@/componentes/configuracoes/FuncoesDoMilitar';
 import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
@@ -57,6 +58,7 @@ function Configuracoes() {
       <PainelComMenu secoes={secoes} valor={aba} rotulo="Seção das configurações" aoEscolher={(v) => void (v === 'enquetes' ? navigate({ to: '/destaques/enquetes' }) : navigate({ search: { aba: ABAS.find((a) => a === v) }, replace: true }))}>
         <TabsContent value="preferencias">
           <AnimacaoDeEntrada />
+          <SomEVibracao />
         </TabsContent>
         {comNivel && (
           <TabsContent value="postos">

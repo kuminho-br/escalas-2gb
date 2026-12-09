@@ -38,6 +38,15 @@ function cadgInteiro(bruto: unknown): number | null {
   return Number(s);
 }
 
+/**
+ * O MÁXIMO da linha (6.134, regra só do sistema novo): inteiro >= 0, vazio (null, não informado) ou o texto "sem limite" (sem diferença de caixa nem de espaços), que quer dizer a função aberta: `semLimite`.
+ * Outro texto devolve NaN, como no protótipo.
+ */
+function cadgMaximo(bruto: unknown): { valor: number | null; semLimite: boolean } {
+  if (normalizar(bruto) === 'SEMLIMITE') return { valor: null, semLimite: true };
+  return { valor: cadgInteiro(bruto), semLimite: false };
+}
+
 /** Só existem as categorias A, B, C, D e E. */
 export const CNH_CATEGORIAS = 'ABCDE';
 
@@ -128,7 +137,8 @@ export interface LinhaGuarnicao {
   maximo?: unknown;
 }
 
-export interface FuncaoGuarnicao { funcao: string; minimo: number; maximo: number | null; cnh: string[] }
+/** `semLimite`: a linha dizia "sem limite" no MÁXIMO (`maximo` nulo); sem ele, `maximo` nulo é o vazio (6.134). */
+export interface FuncaoGuarnicao { funcao: string; minimo: number; maximo: number | null; semLimite?: true; cnh: string[] }
 
 export interface Guarnicao {
   id: string;
@@ -142,7 +152,7 @@ export interface Guarnicao {
 
 export interface Guarnicoes { guarnicoes: Guarnicao[]; porId: Record<string, Guarnicao>; avisos: string[] }
 
-interface FuncaoEmMontagem { funcao: string; minimo: number; maximo: number | null; cnh: string[] | null; ordem: number }
+interface FuncaoEmMontagem { funcao: string; minimo: number; maximo: number | null; semLimite: boolean; cnh: string[] | null; ordem: number }
 interface GuarnicaoEmMontagem {
   id: string;
   viatura: string | null;
@@ -167,7 +177,7 @@ export function resolverGuarnicoes(linhas: LinhaGuarnicao[], mes: string): Guarn
   const ordemEntrada: string[] = [];
 
   // só o que já está em vigor no mês (RN-93: o que vier depois não retroage)
-  const validas: { linha: number; vig: string; id: string; chave: string; l: LinhaGuarnicao; min: number | null; max: number | null; prio: number | null }[] = [];
+  const validas: { linha: number; vig: string; id: string; chave: string; l: LinhaGuarnicao; min: number | null; max: number | null; semLimite: boolean; prio: number | null }[] = [];
   linhas.forEach((l) => {
     const onde = `GUARNIÇÕES, linha ${l.linha}`;
     const id = texto(l.guarnicao);
@@ -178,7 +188,7 @@ export function resolverGuarnicoes(linhas: LinhaGuarnicao[], mes: string): Guarn
       return;
     }
     const min = cadgInteiro(l.minimo);
-    const max = cadgInteiro(l.maximo);
+    const { valor: max, semLimite } = cadgMaximo(l.maximo);
     const prio = cadgInteiro(l.prioridade);
     if (Number.isNaN(min) || Number.isNaN(max) || Number.isNaN(prio)) {
       avisos.push(`${onde} (${id}): MÍNIMO, MÁXIMO e PRIORIDADE precisam ser números inteiros; linha ignorada.`);
@@ -189,7 +199,7 @@ export function resolverGuarnicoes(linhas: LinhaGuarnicao[], mes: string): Guarn
       return;
     }
     if (vig.valor !== '' && vig.valor > mes) return;
-    validas.push({ linha: l.linha, vig: vig.valor, id, chave: normalizar(id), l, min, max, prio });
+    validas.push({ linha: l.linha, vig: vig.valor, id, chave: normalizar(id), l, min, max, semLimite, prio });
   });
 
   // mais recente primeiro: a linha que vale é a primeira que informou cada dado
@@ -211,7 +221,7 @@ export function resolverGuarnicoes(linhas: LinhaGuarnicao[], mes: string): Guarn
     const cnh = cadgLista(r.l.cnh);
     if (f) {
       const kf = normalizar(f);
-      if (!(kf in g.f)) g.f[kf] = { funcao: f, minimo: r.min === null ? 0 : r.min, maximo: r.max, cnh: null, ordem: r.linha };
+      if (!(kf in g.f)) g.f[kf] = { funcao: f, minimo: r.min === null ? 0 : r.min, maximo: r.max, semLimite: r.semLimite, cnh: null, ordem: r.linha };
       const fx = g.f[kf];
       if (fx.cnh === null && cnh.length) fx.cnh = cnh;
       if (r.linha < fx.ordem) fx.ordem = r.linha;
@@ -227,7 +237,7 @@ export function resolverGuarnicoes(linhas: LinhaGuarnicao[], mes: string): Guarn
       .map((kf) => m.f[kf])
       .filter((f) => f.maximo !== 0) // MÁXIMO 0 = função retirada dessa guarnição
       .sort((a, b) => a.ordem - b.ordem)
-      .map((f) => ({ funcao: f.funcao, minimo: f.minimo, maximo: f.maximo, cnh: f.cnh || [] }));
+      .map((f) => ({ funcao: f.funcao, minimo: f.minimo, maximo: f.maximo, ...(f.semLimite ? { semLimite: true as const } : {}), cnh: f.cnh || [] }));
     const cnh: string[] = []; // só para resumo: as categorias que alguma função exige
     funcoes.forEach((f) => f.cnh.forEach((c) => {
       if (cnh.indexOf(c) < 0) cnh.push(c);

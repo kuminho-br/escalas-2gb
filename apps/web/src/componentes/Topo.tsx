@@ -96,7 +96,7 @@ export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEsco
             {eu.unidade.caminho.map((sigla, i, todas) => {
               const atual = i === todas.length - 1;
               return (
-                <li key={i} aria-current={atual ? 'location' : undefined} className={atual ? 'flex min-w-0 items-center gap-2 font-medium text-tinta' : 'flex shrink-0 items-center gap-2'}>
+                <li key={i} aria-current={atual ? 'location' : undefined} className={atual ? 'flex min-w-0 items-center gap-2 font-medium text-tinta md:max-w-40 md:shrink-0 lg:max-w-60' : 'flex min-w-0 items-center gap-2'}>
                   {i > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-apagado/60" />}
                   <span className="truncate">{sigla}</span>
                 </li>
@@ -111,7 +111,8 @@ export function Topo({ eu, aoAbrirMenu, botaoDoMenu, semTrilho = false, menuEsco
         </p>
       )}
       <DropdownMenu>
-        <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-controle py-1 pr-2 pl-1 hover:bg-accent">
+        {/* o menu da conta fica inteiro: quem encolhe são as migalhas (6.120) */}
+        <DropdownMenuTrigger className="flex shrink-0 items-center gap-2.5 rounded-controle py-1 pr-2 pl-1 hover:bg-accent">
           <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-vinho font-cond text-corpo font-semibold text-white">{iniciaisDe(eu.militar.nomeGuerra)}</span>
           <span className="grid gap-0.5 text-left max-md:sr-only">
             <b className="font-cond text-corpo leading-none font-semibold whitespace-nowrap">{nome}</b>

@@ -19,12 +19,16 @@ export type MeuServico = {
   cor: string;
   /** a letra do turno: A, B ou C (o banco não tem outra desde a migração 0011) */
   turno: 'A' | 'B' | 'C';
-  escala: string;
+  /** nulo no serviço lançado sem escala (6.119) */
+  escala: string | null;
   unidadeSigla: string;
   /** o id da unidade da escala: a tela distingue duas unidades de mesma sigla pela unidade de cima (6.53) */
   unidadeId: string;
-  estado: EstadoVisivel;
+  /** nulo no serviço lançado sem escala (6.119): ele não tem rascunho, prévia nem publicação */
+  estado: EstadoVisivel | null;
   emRetificacao: boolean;
+  /** da escala dos oficiais (rodada de cotas): não entra em permuta (6.140.1) */
+  dosOficiais: boolean;
   guarnicao: string | null;
   funcao: string | null;
   composicao: { patente: string; nomeGuerra: string; funcao: string | null; eu: boolean }[];

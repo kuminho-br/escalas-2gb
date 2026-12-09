@@ -3,7 +3,7 @@
 // (jornada, equipe, situação, voluntário PJES, motorista e CNH, função, afastamento, cadastro incompleto), só enxergam os militares lotados onde a pessoa tem nível de acesso
 // (ou abaixo): assim ninguém descobre por um filtro o que a ficha não lhe mostra.
 import { categoriasQueHabilitam } from 'dominio';
-import { LIMITE_DA_BUSCA_COM_FILTROS, LIMITE_DA_BUSCA_SEM_CORTE, PROCURAR_EM_PADRAO, type FiltrosDaBusca, type LinhaDaBusca, type ResultadoDaBusca } from 'contratos';
+import { LIMITE_DA_BUSCA_COM_FILTROS, LIMITE_DA_BUSCA_SEM_CORTE, PROCURAR_EM_PADRAO, type FiltroNegavel, type FiltrosDaBusca, type LinhaDaBusca, type ResultadoDaBusca } from 'contratos';
 import { ehAdministrador, papeisVigentes } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -80,17 +80,20 @@ export async function buscarComFiltros(c: Consulta, usuarioId: string, f: Filtro
   // o arquivo: as matrículas sem pontuação; quem não é achado volta em `naoEncontradas`
   const chaves = r.matriculas ? [...new Set(r.matriculas.map((m) => m.trim()).filter(Boolean).map(chaveDaMatricula))] : [];
   if (r.matriculas) onde.push(`regexp_replace(m.matricula, '[^0-9]', '', 'g') = any(${par(chaves, '::text[]')})`);
-  if (r.postoGradIds) onde.push(`m.posto_grad_id = any(${par(r.postoGradIds, '::uuid[]')})`);
-  if (r.quadroIds) onde.push(`r.quadro_id = any(${par(r.quadroIds, '::uuid[]')})`);
+  // "Não possui" (6.135): o critério vira `not coalesce(<critério>, false)`, e quem está sem o dado (sem equipe, sem quadro, sem função, sem CNH) vem junto; um negado sem o filtro preenchido não entra
+  const negado = (filtro: FiltroNegavel, criterio: string) => (r.negados?.includes(filtro) ? `not coalesce(${criterio}, false)` : criterio);
+  if (r.postoGradIds) onde.push(negado('postoGrad', `m.posto_grad_id = any(${par(r.postoGradIds, '::uuid[]')})`));
+  if (r.quadroIds) onde.push(negado('quadro', `r.quadro_id = any(${par(r.quadroIds, '::uuid[]')})`));
   if (dadosRestritos) onde.push(noAlcance);
-  if (r.jornada) onde.push(`r.jornada = ${par(r.jornada)}`);
-  if (r.equipe) onde.push(`upper(e.nome) = upper(${par(r.equipe)})`);
-  if (r.situacaoIds) onde.push(`r.situacao_id = any(${par(r.situacaoIds, '::uuid[]')})`);
+  if (r.jornada) onde.push(negado('jornada', `r.jornada = ${par(r.jornada)}`));
+  if (r.equipe) onde.push(negado('equipe', `upper(e.nome) = upper(${par(r.equipe)})`));
+  if (r.situacaoIds) onde.push(negado('situacao', `r.situacao_id = any(${par(r.situacaoIds, '::uuid[]')})`));
   if (r.voluntarioPjes !== undefined) onde.push(`m.voluntario_pjes = ${par(r.voluntarioPjes)}`);
   if (r.motorista !== undefined) onde.push(`m.motorista = ${par(r.motorista)}`);
   // a CNH pela hierarquia do CTB (decisão de 25/11/2026): pedir B traz quem tem B ou uma categoria que a habilite (C, D, E); A só A
-  if (r.cnh) onde.push(`m.cnh && ${par(categoriasQueHabilitam(r.cnh), '::text[]')}`);
-  if (r.funcaoIds) onde.push(`m.funcao_militar_id = any(${par(r.funcaoIds, '::uuid[]')})`);
+  // e "não possui" tira também quem tem uma categoria que habilite a escolhida (E habilita D): a lista é a mesma, negada
+  if (r.cnh) onde.push(negado('cnh', `m.cnh && ${par(categoriasQueHabilitam(r.cnh), '::text[]')}`));
+  if (r.funcaoIds) onde.push(negado('funcao', `m.funcao_militar_id = any(${par(r.funcaoIds, '::uuid[]')})`));
   if (r.afastadoHoje !== undefined) {
     onde.push(`${r.afastadoHoje ? '' : 'not '}exists (select 1 from afastamento af where af.militar_id = m.id and af.inicio <= ${pHoje} and af.fim >= ${pHoje})`);
   }

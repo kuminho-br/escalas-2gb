@@ -1,7 +1,7 @@
 // Contas e papéis: o acesso de um militar ao sistema (fase 6). A ficha mostra a situação da conta e quem pode dar papel.
 import { z } from 'zod';
 import { Data } from './comum.ts';
-import { Telefone, type Endereco, type Nascimento } from './militares.ts';
+import type { Endereco, Nascimento } from './militares.ts';
 
 export const Papel = z.enum(['administrador', 'gestor', 'escalante']);
 export type Papel = z.infer<typeof Papel>;
@@ -87,11 +87,7 @@ export type EncerrarPapel = z.infer<typeof EncerrarPapel>;
 /** `maeId` é a unidade de cima (null na raiz): com ela o site monta a árvore para a pessoa escolher nó a nó (6.45). */
 export type UnidadeDeTrabalho = { id: string; sigla: string; caminho: string[]; nivel: number; tipo: string; maeId: string | null };
 
-/** Só o telefone se altera na Minha ficha; qualquer outro campo no corpo é recusado. */
-export const NovoTelefone = z.object({ telefone: Telefone.nullable() }).strict();
-export type NovoTelefone = z.infer<typeof NovoTelefone>;
-
-/** A Minha ficha: os dados do próprio militar, só para leitura, menos o telefone. */
+/** A Minha ficha: os dados do próprio militar, só para leitura (mudanças só pelo pedido de atualização, 6.116). */
 export type MinhaFicha = {
   postoGrad: string;
   nomeGuerra: string;

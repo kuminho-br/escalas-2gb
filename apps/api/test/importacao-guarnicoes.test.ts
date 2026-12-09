@@ -1,5 +1,6 @@
 import { LIMITE_NOME, LIMITE_TIPO_VIATURA, LIMITE_VIATURA, mesPorExtenso, type FichaGuarnicao } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { importadorGuarnicoes } from '../src/importacao/guarnicoes.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { formulario, planilha } from './planilha-teste.ts';
@@ -114,6 +115,48 @@ describe('importação de guarnições', () => {
     const linhas: Linha[] = [['', 'Reimporta Vazio', '', '', '', '', '', 'Motorista', 1, ''], ['', 'Reimporta Vazio', '', '', '', '', '', 'Combatente', 2, '']];
     await importar(linhas, true);
     expect(await importar(linhas)).toMatchObject({ novos: [], alterados: [], iguais: 1 });
+  });
+
+  // 6.134 (item 138): a coluna MÁXIMO aceita o texto "sem limite"; o vazio segue valendo o mínimo e o 0 segue retirando a função
+  it('"sem limite" importa o máximo nulo, e o vazio e o 0 continuam como eram (Review Focus 3)', async () => {
+    const linhas: Linha[] = [
+      ['', 'Sem Limite 1', '', '', '', '', '', 'Motorista', 1, 1],
+      ['', 'Sem Limite 1', '', '', '', '', '', 'Combatente', 2, 'sem limite'],
+      ['', 'Sem Limite 1', '', '', '', '', '', 'Rapel', 1, ''],
+      ['', 'Sem Limite 1', '', '', '', '', '', 'Salvamento', 1, 0],
+    ];
+    await importar(linhas, true);
+    expect((await ficha('Sem Limite 1')).versoes[0]!.composicao).toEqual([
+      expect.objectContaining({ funcao: 'Motorista', minimo: 1, maximo: 1 }),
+      expect.objectContaining({ funcao: 'Combatente', minimo: 2, maximo: null }),
+      expect.objectContaining({ funcao: 'Rapel', minimo: 1, maximo: 1 }),
+    ]);
+    // importar de novo a mesma planilha dá tudo igual
+    expect(await importar(linhas)).toMatchObject({ novos: [], alterados: [], iguais: 1 });
+  });
+
+  it('"sem limite" com caixa e espaços diferentes vale igual', async () => {
+    for (const [i, texto] of ['SEM LIMITE', '  Sem   Limite  ', 'sem limite', 'Sem limite'].entries()) {
+      const nome = `Caixa ${i}`;
+      await importar([['', nome, '', '', '', '', '', 'Motorista', 1, texto]], true);
+      expect((await ficha(nome)).versoes[0]!.composicao[0], texto).toMatchObject({ minimo: 1, maximo: null });
+    }
+  });
+
+  it('a prévia diz o que mudou quando o máximo passa de número para "sem limite" e de volta', async () => {
+    await importar([['', 'Vai e Volta', '', '', '', '', '', 'Motorista', 1, 4]], true);
+    expect(await importar([['', 'Vai e Volta', '', '', '', '', '', 'Motorista', 1, 'sem limite']])).toMatchObject({ novos: [], alterados: [expect.objectContaining({ chave: 'Vai e Volta' })], iguais: 0 });
+    await importar([['', 'Vai e Volta', '', '', '', '', '', 'Motorista', 1, 'sem limite']], true);
+    expect((await ficha('Vai e Volta')).versoes[0]!.composicao[0]).toMatchObject({ maximo: null });
+    await importar([['', 'Vai e Volta', '', '', '', '', '', 'Motorista', 1, 4]], true);
+    expect((await ficha('Vai e Volta')).versoes[0]!.composicao[0]).toMatchObject({ maximo: 4 });
+  });
+
+  it('outro texto no MÁXIMO continua sendo problema, e a ajuda da coluna fala do "sem limite"', async () => {
+    const r = await importar([['', 'Texto Ruim', '', '', '', '', '', 'Motorista', 1, 'muitos']]);
+    expect(r.problemas).toEqual([expect.objectContaining({ linha: 2, mensagem: 'Texto Ruim: MÍNIMO, MÁXIMO e PRIORIDADE precisam ser números inteiros; linha ignorada.' })]);
+    const maximo = importadorGuarnicoes.modelo.abas[0]!.colunas.find((col) => col.rotulo === 'MÁXIMO')!;
+    expect(maximo.ajuda).toBe('Máximo de militares na função. Vazio vale igual ao mínimo; 0 retira a função naquela vigência; "sem limite" deixa a função aberta.');
   });
 
   it('linha com mínimo inválido vira problema, sem códigos internos', async () => {

@@ -6,7 +6,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
-import { Recusa, escalar, mudarDeVaga, ocupantesDaFuncao, remover } from './alocacoes.ts';
+import { Recusa, cabeMaisUm, escalar, mudarDeVaga, ocupantesDaFuncao, remover } from './alocacoes.ts';
 import { avaliarCandidatos, DE_EXPEDIENTE, JA_ESCALADO } from './elegibilidade.ts';
 
 export class NaoEncontrada extends Error {}
@@ -90,7 +90,7 @@ async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
     for (const f of versao.composicao) {
       if (guarnicaoId === a.guarnicao_id && f.funcaoId === a.funcao_id) continue;
       if (f.cnhExigida && motivoDaCnh(militar, f.cnhExigida)) continue;
-      if ((await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId, a.unidade_id)) >= f.maximo) continue;
+      if (!cabeMaisUm(await ocupantesDaFuncao(c, a.escala_id, a.data, a, guarnicaoId, f.funcaoId, a.unidade_id), f.maximo)) continue;
       vagas.push({ guarnicaoId, guarnicao: nomes.get(guarnicaoId) ?? '', funcaoId: f.funcaoId, funcao: f.funcao });
     }
   }

@@ -1,7 +1,7 @@
 import type { Quadro } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 
-export const MSG_POSTO_FORA_DO_QUADRO = 'Este posto-graduação não existe nesse quadro.';
+export const MSG_POSTO_FORA_DO_QUADRO = 'Esta patente não existe nesse quadro.';
 
 /**
  * O quadro que vale para o militar com este posto-graduação.

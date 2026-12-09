@@ -38,7 +38,7 @@ Quem pode fazer o quê no Sistema de Gestão - 2º GB: um diagrama para o milita
 | Abrir e fechar a coleta do voluntariado | — | — | ✔ | ✔ | ✔ |
 | Trazer e tirar o militar externo (RN-32) | — | — | ✔ | ✔ | ✔ |
 | Meta padrão e configurações da escala do nível | — | — | ✔ | ✔ | ✔ |
-| Escala dos oficiais (participantes, abrir o mês, fechar, encerrar) | — | — | ✔ | ✔ | ✔ |
+| Escala dos oficiais (participantes, abrir o mês, publicar) | — | — | ✔ | ✔ | ✔ |
 | Dar e encerrar níveis de gestor e auxiliar (RN-132) | — | — | ✔ | ✔ | ✔ |
 | Editar a árvore abaixo da sua unidade (RN-134) | — | — | ✔ | ✔ | ✔ |
 | Ver as unidades irmãs e o que está abaixo delas, sem editar | — | — | — | ✔ | ✔ |

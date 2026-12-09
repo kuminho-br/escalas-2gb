@@ -6,6 +6,9 @@ import type { Eu, Papel } from '@/api/eu';
 const NOMES: Record<Papel, string> = { administrador: 'Administrador', gestor: 'Gestor', escalante: 'Auxiliar administrativo' };
 export const nomeDoPapel = (p: Papel): string => NOMES[p];
 
+/** O nível de acesso de um perfil de teste do Laboratório (6.137): os três níveis com o nome das telas, e o militar comum, que não tem nível. */
+export const nomeDoNivelDeTeste = (nivel: string): string => (nivel in NOMES ? NOMES[nivel as Papel] : 'Militar');
+
 /** O nível mais alto primeiro: o que o cabeçalho mostra quando a pessoa tem mais de um que vale na unidade de trabalho. */
 const DO_MAIS_ALTO_AO_MAIS_BAIXO: Papel[] = ['administrador', 'gestor', 'escalante'];
 

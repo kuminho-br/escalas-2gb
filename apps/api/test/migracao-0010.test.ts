@@ -19,7 +19,9 @@ describe('migração 0010', () => {
     await inserir(banco, 'composicao', { guarnicao_versao_id: v, funcao_id: funcao, minimo: 2, maximo: null });
     expect(await migrar(banco)).toContain('0010_maximo_obrigatorio.sql');
     expect((await banco.query<{ maximo: number }>('select maximo from composicao')).rows).toEqual([{ maximo: 2 }]);
-    await expect(banco.query('update composicao set maximo = null')).rejects.toThrow();
+    // a 0085 (6.134, item 138) reabriu o máximo em branco: quer dizer "sem limite"; o check da 0003 segue para o que tem número
+    await banco.query('update composicao set maximo = null');
+    await expect(banco.query('update composicao set maximo = 1')).rejects.toThrow();
     await banco.fechar();
   });
 });

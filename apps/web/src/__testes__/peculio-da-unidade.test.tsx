@@ -135,7 +135,7 @@ describe('a lista com divisória e o lugar dos aniversários (6.50)', () => {
     expect(lista.className).toContain('divide-linha');
   });
 
-  it('a pesquisa usa a mesma peça: divisória entre as linhas', async () => {
+  it('a pesquisa mostra cada militar numa ficha com borda própria (6.135): a divisória única é só da lista do Pecúlio da unidade', async () => {
     const COMUM = { ...EU_EXEMPLO, papeis: [] };
     const linha: LinhaDaConsulta = { id: 'm1', postoGrad: 'SD', nomeGuerra: 'ANDRADE', nomeCompleto: 'Fulano', matricula: '100001-1', lotacao: '1ª SB', quadro: 'QBMG' };
     simularApi({
@@ -145,7 +145,8 @@ describe('a lista com divisória e o lugar dos aniversários (6.50)', () => {
     });
     abrir('/peculio/pesquisar?texto=andrade');
     const lista = await screen.findByRole('list', { name: 'Militares encontrados' });
-    expect(lista.className).toContain('divide-y');
+    expect(lista.className).not.toContain('divide-y');
+    for (const ficha of within(lista).getAllByRole('listitem')) expect(ficha.className).toContain('border');
   });
 
   it('os aniversariantes saíram do lado da lista: eles estão na tela Aniversários', async () => {

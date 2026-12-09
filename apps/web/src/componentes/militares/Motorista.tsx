@@ -33,8 +33,8 @@ export function Motorista({ ficha }: { ficha: FichaMilitar }) {
   const [salvo, setSalvo] = useState(() => ({ quadro: ficha.noQuadroDeMotoristas, carteira: [...ficha.cnh].sort() }));
   const sujo = assinatura(quadro, carteira) !== assinatura(salvo.quadro, salvo.carteira);
   usePendencia('motorista', sujo);
-  // as habilitações são de quem tem papel na lotação ou acima (a SB); sem ele, só leitura, com a frase de quem altera
-  const podeEditar = ficha.podeEditar.escala;
+  // as habilitações são de quem tem papel na lotação ou acima (a SB), de quem cuida das Escalas dele e de quem cuida do Pecúlio (6.130, item 144); sem isso, só leitura, com a frase de quem altera
+  const podeEditar = ficha.podeEditar.escala || ficha.podeEditar.peculio;
   const doServidor = assinatura(ficha.noQuadroDeMotoristas, ficha.cnh);
   useSincronizar(doServidor, sujo, () => {
     setQuadro(ficha.noQuadroDeMotoristas);

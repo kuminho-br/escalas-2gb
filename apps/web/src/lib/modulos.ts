@@ -3,6 +3,7 @@ import type { CartaContada } from 'contratos';
 import {
   CalendarCheck,
   CalendarDays,
+  ChartColumn,
   Layers,
   Clock,
   Cake,
@@ -31,7 +32,7 @@ import { mesPorExtenso } from '@/lib/saudacao';
 /** O nome do mês de um 'aaaa-mm' ('2026-12' -> 'dezembro'). */
 const nomeDoMes = (mes: string) => mesPorExtenso(new Date(`${mes}-15T12:00:00Z`));
 
-export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). */ ve?: (eu: Eu | EuDaApi) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
+export type Item = { nome: string; icone: LucideIcon; para?: LinkProps['to']; /** O item só aparece para quem passa neste teste (sem ele, todos veem). `hoje`: o que o menu sabe do dia da pessoa (6.117). */ ve?: (eu: Eu | EuDaApi, hoje?: { deServico: boolean }) => boolean; /** Só o endereço exato deixa o item destacado (e não os de baixo dele, que são itens à parte). */ exato?: boolean };
 export type IdModulo = 'quiz' | 'instrucoes' | 'escalas' | 'peculio' | 'visualizacao' | 'meu-voluntariado' | 'minha-ficha' | 'configuracoes' | 'estrutura';
 
 /**
@@ -60,7 +61,7 @@ const soConsulta = (eu: Eu | EuDaApi) => 'soConsulta' in eu && eu.soConsulta;
 /** Os itens do trilho que não existem numa unidade só de consulta: tudo o que altera ou cadastra. */
 const foraDaConsulta = (eu: Eu | EuDaApi) => !soConsulta(eu);
 /** As telas de escala que abrem numa unidade só de consulta (a Confecção só lê nelas); o primeiro trecho do endereço de cada uma. */
-export const TELAS_DE_LEITURA = new Set(['grade', 'escala-do-mes', 'efetivo-por-dia', 'efetivo-do-dia', 'voluntariado', 'cotas']);
+export const TELAS_DE_LEITURA = new Set(['grade', 'escala-do-mes', 'efetivo-por-dia', 'efetivo-do-dia', 'painel-do-mes', 'voluntariado', 'cotas']);
 
 export const MODULOS: Modulo[] = [
   {
@@ -77,10 +78,11 @@ export const MODULOS: Modulo[] = [
       [
         { nome: 'Grade geral', icone: LayoutGrid, para: '/grade' },
         { nome: 'Escala do mês', icone: ListTree, para: '/escala-do-mes' },
-        { nome: 'Efetivo por dia', icone: Sun, para: '/efetivo-por-dia' },
+        { nome: 'Efetivo do dia', icone: Sun, para: '/efetivo-por-dia' },
         { nome: 'Escala dos oficiais', icone: Medal, para: '/oficiais', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
       ],
       [
+        { nome: 'Painel do mês', icone: ChartColumn, para: '/painel-do-mes' },
         { nome: 'Voluntariado', icone: CalendarCheck, para: '/voluntariado' },
         { nome: 'Cotas', icone: PieChart, para: '/cotas' },
       ],
@@ -152,7 +154,8 @@ export const MODULOS: Modulo[] = [
     ve: (eu) => emLaboratorio() && Boolean(eu.militar),
     itens: [[
       { nome: 'Esta semana', icone: GraduationCap, para: '/instrucoes', exato: true },
-      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu) => temAssunto(eu, 'instrucao') },
+      // de quem cuida do assunto e de quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui, 6.117)
+      { nome: 'Registrar a instrução de hoje', icone: CalendarCheck, para: '/instrucoes/registrar', ve: (eu, hoje) => temAssunto(eu, 'instrucao') || !!hoje?.deServico },
       { nome: 'Cronograma', icone: CalendarDays, para: '/instrucoes/cronograma', ve: (eu) => 'unidade' in eu && ehGestorNaUnidade(eu) && foraDaConsulta(eu) },
       { nome: 'Painel', icone: PieChart, para: '/instrucoes/painel', ve: (eu) => temAssunto(eu, 'instrucao') },
     ]],
@@ -179,7 +182,7 @@ export const MODULOS: Modulo[] = [
 const porId = (id: IdModulo) => MODULOS.find((m) => m.id === id)!;
 /** O primeiro trecho do endereço de cada tela e o módulo dela (as fichas em /militares dependem da origem). */
 const DO_PECULIO = new Set(['peculio']);
-const DA_CONFECCAO = new Set(['grade', 'escala-do-mes', 'efetivo-por-dia', 'efetivo-do-dia', 'oficiais', 'voluntariado', 'cotas', 'servicos', 'escalas', 'guarnicoes', 'feriados', 'configuracoes-da-escala', 'militares']);
+const DA_CONFECCAO = new Set(['grade', 'escala-do-mes', 'efetivo-por-dia', 'efetivo-do-dia', 'painel-do-mes', 'oficiais', 'voluntariado', 'cotas', 'servicos', 'escalas', 'guarnicoes', 'feriados', 'configuracoes-da-escala', 'militares']);
 
 /**
  * O módulo a que o endereço pertence; null na tela inicial e em endereços que não existem. A ficha aberta pelo Pecúlio (`?de=peculio`) é do

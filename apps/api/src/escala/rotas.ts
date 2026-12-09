@@ -15,7 +15,7 @@ import { mapaDoLote } from './lote.ts';
 import { montarEscalaDoMes } from './leitura.ts';
 import { unidadeDoMes } from './unidade-do-mes.ts';
 import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPermissao, respostaDoPassado, semOsQueJaComecaram, tocadoDaAlocacao, tocadoDaRemocao, tocadoDoAcumulo, type RemocaoParaORegistro, type Tocado } from './passado.ts';
-import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
+import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_MONTA_OFICIAIS, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
 import { registrarMudanca } from '../cadastros/mudanca.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
 import { planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
@@ -41,6 +41,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId));
   });
 
+  /** A escala de rodada de cotas (a dos oficiais) só se lança em Oficiais: a pré-escala, o escalar, o remover e o trocar das praças não mexem nela. */
+  const daRodada = async (escalaId: string) => (await dep.banco.query('select 1 from escala where id = $1 and distribuicao <> $2', [escalaId, 'pre_escala'])).rows.length > 0;
+
   /**
    * As passagens de estado da escala no mês (7.3.1): lançar a prévia (escalante, gestor ou administrador da unidade), publicar e republicar (só gestor ou
    * administrador). Repetir a mesma passagem não é erro; a que volta ou pula a regra é 409 com a frase fixa. Devolve a escala do mês, já com o estado novo.
@@ -53,8 +56,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       const unidadeId = doMes.unidadeId;
       const negado = await exigirPapel(c, unidadeId, CADASTRO);
       if (negado) return negado;
-      // publicar e republicar são do gestor: o escalante (que tem o cadastro) recebe a frase de quem publica
-      if (para !== 'previa' && !(await temPapel(dep.banco, c.get('usuarioId'), unidadeId, GESTAO, hojeRecife()))) return c.json({ erro: MSG_SO_GESTOR_PUBLICA }, 403);
+      // publicar e republicar são do gestor: o escalante (que tem o cadastro) recebe a frase de quem publica; na escala dos oficiais, que só o gestor monta, a prévia também é dele (6.141)
+      const rodada = await daRodada(id);
+      if ((para !== 'previa' || rodada) && !(await temPapel(dep.banco, c.get('usuarioId'), unidadeId, GESTAO, hojeRecife()))) return c.json({ erro: rodada ? MSG_SO_GESTOR_MONTA_OFICIAIS : MSG_SO_GESTOR_PUBLICA }, 403);
       const mes = c.req.param('mes');
       if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
       try {
@@ -169,8 +173,6 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     return c.json(await avaliarCandidatos(dep.banco, { escalaId: id, unidadeId, data, inicio, fim, guarnicaoId: guarnicaoId ?? null, funcaoId: funcaoId ?? null }, { usuarioId: c.get('usuarioId'), hoje: hojeRecife() }));
   });
 
-  /** A escala de rodada de cotas (a dos oficiais) só se lança em Oficiais: a pré-escala, o escalar, o remover e o trocar das praças não mexem nela. */
-  const daRodada = async (escalaId: string) => (await dep.banco.query('select 1 from escala where id = $1 and distribuicao <> $2', [escalaId, 'pre_escala'])).rows.length > 0;
   const daRodadaDaAlocacao = async (alocacaoId: string) =>
     (await dep.banco.query('select 1 from alocacao a join escala e on e.id = a.escala_id where a.id = $1 and e.distribuicao <> $2', [alocacaoId, 'pre_escala'])).rows.length > 0;
 

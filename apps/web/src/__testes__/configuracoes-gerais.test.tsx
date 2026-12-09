@@ -74,9 +74,9 @@ describe('a tela inicial e o painel geral (6.26)', () => {
   it('o auxiliar vê as preferências e os catálogos só para leitura', async () => {
     api(AUXILIAR);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
-    await userEvent.click(screen.getByRole('tab', { name: 'Postos e graduações' }));
-    expect(await screen.findByRole('list', { name: 'Postos e graduações' })).toBeInTheDocument();
+    expect(await abas()).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
+    await userEvent.click(screen.getByRole('tab', { name: 'Patentes' }));
+    expect(await screen.findByRole('list', { name: 'Patentes' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Corrigir/ })).toBeNull();
     await userEvent.click(screen.getByRole('tab', { name: 'Funções do militar' }));
     expect(await screen.findByText('Chefe de seção')).toBeInTheDocument();
@@ -84,18 +84,29 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect(screen.getByText(/Só o administrador altera/)).toBeInTheDocument();
   });
 
+  it('Configurações mostra "Patentes": a aba, a lista e o texto dizem patente, e não "Postos e graduações" (6.135, item 35)', async () => {
+    api(ADMIN);
+    abrir('/configuracoes');
+    expect(await screen.findByRole('tab', { name: 'Patentes' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Postos e graduações' })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Patentes' }));
+    expect(await screen.findByRole('list', { name: 'Patentes' })).toBeInTheDocument();
+    expect(screen.getByText(/da patente mais moderna para a mais antiga/)).toBeInTheDocument();
+    expect(screen.queryByText(/posto/i)).toBeNull();
+  });
+
   it('o gestor vê as mesmas seções do auxiliar; os catálogos continuam só para leitura, e a Estrutura não está mais aqui', async () => {
     api(GESTOR);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
+    expect(await abas()).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas']);
     expect(screen.queryByRole('tab', { name: 'Estrutura' })).toBeNull();
   });
 
   it('o administrador vê também Quem vê o quê, e edita os catálogos', async () => {
     api(ADMIN);
     abrir('/configuracoes');
-    expect(await abas()).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
-    await userEvent.click(screen.getByRole('tab', { name: 'Postos e graduações' }));
+    expect(await abas()).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
+    await userEvent.click(screen.getByRole('tab', { name: 'Patentes' }));
     expect(await screen.findByRole('button', { name: 'Corrigir SD' })).toBeInTheDocument();
   });
 
@@ -109,7 +120,7 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect(menu.className).toMatch(/\bhidden\b/);
     const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
     expect(lista.parentElement!.className).toMatch(/md:hidden/);
-    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Postos e graduações', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
+    expect(within(lista).getAllByRole('option').map((o) => o.textContent)).toEqual(['Minhas preferências', 'Patentes', 'Funções do militar', 'Situações do militar', 'Tipos de afastamento', 'Travas', 'Quem vê o quê', 'Enquetes']);
     await userEvent.selectOptions(lista, 'funcoes');
     expect(await screen.findByText('Chefe de seção')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Funções do militar' })).toHaveAttribute('aria-selected', 'true');

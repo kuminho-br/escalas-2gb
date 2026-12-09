@@ -63,7 +63,7 @@ for _ in $(seq $claude_falhas); do echo x >> "$cont"; done
 {
 secao "Esquema do banco × migrações"
 f=docs/superpowers/specs/2026-11-16-esquema-banco.md
-falta=$(grep -hoiE 'create table (if not exists )?[a-z0-9_."]+' apps/api/banco/migracoes/*.sql | awk '{print $NF}' | tr -d '"' | sed 's/.*\.//' | sort -u | while read -r t; do grep -qE "^### .*\b$t\b" "$f" || echo "$t"; done)
+falta=$(grep -hoiE 'create table (if not exists )?[a-z0-9_."]+' apps/api/banco/migracoes/*.sql | awk '{print $NF}' | tr -d '"' | sed 's/.*\.//' | sort -u | while read -r t; do grep -qhE "^### .*\b$t\b" "$f" "${f%.md}"/*.md || echo "$t"; done)
 ult=$(ls apps/api/banco/migracoes | tail -1)
 echo "Última migração: \`$ult\`."
 if [ -z "$falta" ]; then echo "Toda tabela tem título no esquema."; else echo "$falta" | while read -r t; do alerta "tabela sem título no esquema: \`$t\`"; done; fi

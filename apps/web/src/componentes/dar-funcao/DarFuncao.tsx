@@ -2,12 +2,15 @@
 // (`PlacaPegavel`) e onde se solta (`AlvoDaVaga`, `AlvoSemFuncao`). O arraste usa Pointer Events, sem biblioteca.
 import { useQueryClient } from '@tanstack/react-query';
 import { textoFaixa, type Movimento } from 'contratos';
+import { CircleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { mover } from '@/api/escala-do-mes';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { Button } from '@/componentes/ui/button';
-import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { daFaixaDoPego, deGravado, inverter, motivoDeNaoCaber, MSG_EMENDA, nTurnos, planoDaTroca, type Alvo, type Pegavel } from '@/lib/dar-funcao';
+import { sentir } from '@/lib/sensacao';
+import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
 import { TrocarOsDois } from './TrocarOsDois';
 
@@ -18,6 +21,12 @@ const MOVER_NO_MOUSE = 6;
 type Faixa = { escalaId: string; data: string; inicio: string; fim: string };
 type Destino = { tipo: 'vaga'; alvo: Alvo } | { tipo: 'lista'; faixa: Faixa };
 type Modo = 'tocar' | 'arrastar';
+/** O efeito do encaixe ou da recusa (6.136, item 155), numa vaga, por menos de meio segundo. */
+type Efeito = { tipo: 'encaixe' | 'recusa'; lugar: string };
+const DURA_O_EFEITO_MS = 460;
+const DURA_O_RECADO_MS = 5000;
+/** A vaga pelo que a identifica: a escala, o dia, a faixa, a guarnição e a função. */
+const chaveDoLugar = (a: { escalaId: string; data: string; inicio: string; fim: string; guarnicaoId: string; funcaoId: string }) => `${a.escalaId}|${a.data}|${a.inicio}|${a.fim}|${a.guarnicaoId}|${a.funcaoId}`;
 
 type Contexto = {
   pego: Pegavel | null;
@@ -30,6 +39,7 @@ type Contexto = {
   comecarGesto: (e: PointerEvent, p: Pegavel) => void;
   /** o clique que vem logo depois de um arraste não é um toque: a placa o ignora */
   clicouDepoisDeArrastar: () => boolean;
+  efeito: Efeito | null;
 };
 const Ctx = createContext<Contexto | null>(null);
 const usar = () => {
@@ -58,6 +68,14 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   const [pego, setPego] = useState<Pegavel | null>(null);
   const [modo, setModo] = useState<Modo | null>(null);
   const [pergunta, setPergunta] = useState<{ p: Pegavel; alvo: Alvo & { ocupante: Pegavel } } | null>(null);
+  const [efeito, setEfeito] = useState<Efeito | null>(null);
+  // o motivo da recusa da tela vai num recado próprio: o aviso do sistema tem uma vaga só, e usá-lo apagaria o "Desfazer" do movimento anterior e cobriria a barra do modo tocar
+  const [recado, setRecado] = useState<{ texto: string } | null>(null);
+  useEffect(() => {
+    if (!recado) return;
+    const t = setTimeout(() => setRecado(null), DURA_O_RECADO_MS);
+    return () => clearTimeout(t);
+  }, [recado]);
   const destinos = useRef(new Map<string, Destino>());
   const gesto = useRef<{ p: Pegavel; x: number; y: number; tipo: string; timer: ReturnType<typeof setTimeout> | null; ativo: boolean; fantasma: HTMLElement | null; sob: Element | null; sair: () => void } | null>(null);
   const aposArraste = useRef(false);
@@ -66,6 +84,17 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   // o modo também fica numa referência: um arraste que começa e solta antes do próximo desenho da tela precisa já valer
   const modoRef = useRef<Modo | null>(null);
   modoRef.current = modo;
+
+  /** Marca a vaga (o quique e o anel, ou o tremor) e toca o som; sem lugar (a lista), só o som. */
+  const marcar = useCallback((tipo: Efeito['tipo'], lugar?: string) => {
+    sentir(tipo);
+    if (lugar) setEfeito({ tipo, lugar });
+  }, []);
+  useEffect(() => {
+    if (!efeito) return;
+    const t = setTimeout(() => setEfeito(null), DURA_O_EFEITO_MS);
+    return () => clearTimeout(t);
+  }, [efeito]);
 
   const limpar = useCallback(() => {
     setPego(null);
@@ -77,15 +106,19 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     return () => void destinos.current.delete(chave);
   }, []);
 
-  async function executar(movimentos: Movimento[], texto: string) {
+  async function executar(movimentos: Movimento[], texto: string, lugar?: string) {
+    setRecado(null);
     limpar();
     setPergunta(null);
     try {
       await mover(queryClient, { movimentos });
+      marcar('encaixe', lugar);
       avisar({ texto, desfazer: () => mover(queryClient, { movimentos: inverter(movimentos) }) });
     } catch (e) {
       // a pessoa desistiu do motivo do passado: nada foi feito
       if (foiCancelado(e)) return;
+      // o servidor recusou o que a tela aceitou: a placa fica onde estava (nada mudou) e a vaga treme com o motivo dele
+      marcar('recusa', lugar);
       avisar({ texto: mensagemDe(e), erro: true });
       if (e instanceof ErroApi && e.status === 409) aoMudar();
     }
@@ -94,8 +127,16 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   const soltarNaVaga = (a: Alvo) => {
     const p = pegoRef.current;
     if (!p) return;
-    // fora de lugar que serve, ou no próprio lugar: não faz nada (de toque, o militar continua pego; de arraste, é solto)
-    if (motivoDeNaoCaber(p, a) || mesmoLugar(p, a) || a.ocupante?.alocacaoId === p.alocacaoId) {
+    // no próprio lugar: não faz nada (de toque, o militar continua pego; de arraste, é solto)
+    if (mesmoLugar(p, a) || a.ocupante?.alocacaoId === p.alocacaoId) {
+      if (modoRef.current === 'arrastar') limpar();
+      return;
+    }
+    // não cabe (a regra de sempre): a vaga treme e a tela diz o motivo; nada se move
+    const motivo = motivoDeNaoCaber(p, a);
+    if (motivo) {
+      marcar('recusa', chaveDoLugar(a));
+      setRecado({ texto: motivo === MSG_EMENDA ? motivo : `${p.nome} não cabe nesta vaga: ${minuscula(motivo)}.` });
       if (modoRef.current === 'arrastar') limpar();
       return;
     }
@@ -104,7 +145,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
       limpar();
       return;
     }
-    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`);
+    void executar([{ alocacaoId: p.alocacaoId, de: deGravado(p), para: { guarnicaoId: a.guarnicaoId, funcaoId: a.funcaoId } }], `${p.nome} foi para ${a.lugar}.`, chaveDoLugar(a));
   };
 
   const soltarNaLista = (f: Faixa) => {
@@ -128,6 +169,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   }, [limpar]);
 
   const pegar = useCallback((p: Pegavel) => {
+    setRecado(null);
     setPego(p);
     setModo('tocar');
   }, []);
@@ -165,6 +207,8 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
 
   const comecarGesto = (e: PointerEvent, p: Pegavel) => {
     if (gesto.current) terminarGesto();
+    // de onde a placa saiu, para ela voltar voando quando a vaga recusa (6.136)
+    const origem = e.currentTarget.getBoundingClientRect();
     const g: NonNullable<typeof gesto.current> = { p, x: e.clientX, y: e.clientY, tipo: e.pointerType, timer: null, ativo: false, fantasma: null, sob: null, sair: () => undefined };
     gesto.current = g;
 
@@ -182,6 +226,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     const comecar = (x: number, y: number) => {
       if (g.ativo || gesto.current !== g) return;
       g.ativo = true;
+      setRecado(null);
       pegoRef.current = g.p;
       modoRef.current = 'arrastar';
       setPego(g.p);
@@ -212,6 +257,16 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
     const aoSoltar = (ev: globalThis.PointerEvent) => {
       const ativo = g.ativo;
       const alvo = ativo ? destinoSob(ev.clientX, ev.clientY) : null;
+      const f = g.fantasma;
+      if (f && alvo?.destino.tipo === 'vaga' && motivoDeNaoCaber(g.p, alvo.destino.alvo) && typeof f.animate === 'function' && !pedeMenosMovimento()) {
+        g.fantasma = null; // quem a tira é a volta, e não o fim do gesto
+        const volta = f.animate(
+          [{ left: f.style.left, top: f.style.top }, { left: `${origem.left + origem.width / 2}px`, top: `${origem.top + origem.height / 2}px` }],
+          { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+        volta.onfinish = () => f.remove();
+        setTimeout(() => f.remove(), 400); // se a animação for cancelada, a placa fantasma não fica na tela
+      }
       terminarGesto();
       // foi um clique ou um toque curto: quem cuida é o `click` da placa
       if (!ativo) return;
@@ -247,6 +302,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
   const valor: Contexto = {
     pego, modo, registrar, pegar, cancelar, soltarNaVaga, soltarNaLista, comecarGesto,
     clicouDepoisDeArrastar: () => aposArraste.current,
+    efeito,
   };
 
   const troca = pergunta ? { plano: planoDaTroca(pergunta.p, pergunta.alvo), outro: pergunta.alvo.ocupante } : null;
@@ -265,6 +321,18 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
           </p>
           {barraExtra?.(pego, cancelar)}
           <Button type="button" variant="secundario" size="sm" onClick={cancelar}>Cancelar</Button>
+          {recado && (
+            <p className="flex basis-full items-center gap-2 font-semibold text-pendencia-fundo">
+              <CircleAlert aria-hidden className="size-4 flex-none" />
+              {recado.texto}
+            </p>
+          )}
+        </div>
+      )}
+      {recado && !(pego && modo === 'tocar') && (
+        <div role="status" className="fixed bottom-20 left-1/2 z-60 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-controle border border-alerta bg-superficie px-4 py-2 text-corpo text-tinta shadow-por-cima">
+          <CircleAlert aria-hidden className="size-5 flex-none text-alerta" />
+          {recado.texto}
         </div>
       )}
       {pergunta && troca && (
@@ -274,6 +342,7 @@ export function DarFuncao({ aoMudar, barraExtra, children }: { aoMudar: () => vo
             void executar(
               troca.plano.movimentos,
               troca.plano.outroVaiPara ? `${pergunta.p.nome} e ${troca.outro.nome} trocaram de lugar.` : `${pergunta.p.nome} e ${troca.outro.nome} trocaram de lugar; ${troca.outro.nome} ficou sem função.`,
+              chaveDoLugar(pergunta.alvo),
             )
           }
         >
@@ -366,12 +435,15 @@ export function AlvoDaVaga({ alvo, children, className, style }: { alvo: Alvo; c
     if (estado === 'nao' && alvo.ocupante) return;
     e.stopPropagation();
     e.preventDefault();
-    if (estado !== 'nao') d.soltarNaVaga(alvo);
+    // na vaga que recusa, `soltarNaVaga` faz a vaga tremer e diz por quê (nada se move e a pessoa continua com o militar pego)
+    d.soltarNaVaga(alvo);
   };
+  const efeito = d.efeito?.lugar === chaveDoLugar(alvo) ? d.efeito.tipo : undefined;
   return (
     <div
       data-alvo={chave}
       data-estado={estado}
+      data-efeito={efeito}
       title={estado === 'nao' ? (motivo ?? undefined) : undefined}
       aria-description={estado === 'nao' ? (motivo ?? undefined) : undefined}
       onClickCapture={aoClicarNaCaptura}

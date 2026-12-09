@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { montarEfetivoDoDia } from '../src/efetivo/efetivo-do-dia.ts';
-import { inserir } from './banco-teste.ts';
+import { equipePadrao, inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
 // Cenário fictício (D7). Escala Ordinário: Pronto A (08–20) e B (20–08), Saldo C (16–20) e JES A (08–20). Escala PE Seguro: diária A (08–16).
@@ -48,9 +48,9 @@ const definirMeta = async (data: string, guarnicoes: string[]) => expect((await 
 /** Os trechos ocupados, por função, linha e início: [função, nome, início, fim (minutos), serviço, acúmulo]. */
 const resumo = (g: GuarnicaoNoEfetivo) =>
   g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => t.ocupante).map((t) => [f.funcao, t.ocupante!.nomeGuerra, t.inicio, t.fim, t.ocupante!.servico.nome, t.ocupante!.acumulo])));
-/** As vagas: [função, início, fim, opções "Escala HH:MM–HH:MM"]. */
+/** As vagas (as faltas; a vaga opcional e a linha fina, de 6.134, têm `opcionais`): [função, início, fim, opções "Escala HH:MM–HH:MM"]. */
 const vagas = (g: GuarnicaoNoEfetivo) =>
-  g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => !t.ocupante).map((t) => [f.funcao, t.inicio, t.fim, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])))
+  g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => !t.ocupante && !t.opcional).map((t) => [f.funcao, t.inicio, t.fim, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])))
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || Number(a[1]) - Number(b[1]));
 
 const servicoComTurnos = async (nome: string, tipo: string, cor: string, turnos: [string, string, string][]) => {
@@ -61,7 +61,7 @@ const servicoComTurnos = async (nome: string, tipo: string, cor: string, turnos:
 };
 const alocar = (militar: string, escala: string, servico: string, turno: string, data: string, guarnicao: string | null, funcao: string | null) =>
   inserir(api.banco, 'alocacao', { militar_id: militares[militar], escala_id: escala, servico_id: servico, turno_id: turno, data, guarnicao_id: guarnicao, funcao_id: funcao, origem: 'manual' });
-const criarModelo = async (nome: string, composicao: { funcaoId: string; minimo: number; maximo: number }[]): Promise<string> => {
+const criarModelo = async (nome: string, composicao: { funcaoId: string; minimo: number; maximo: number | null }[]): Promise<string> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, {
     nome, vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: null, ativa: true, composicao: composicao.map((f) => ({ ...f, cnhExigida: null })) },
   });
@@ -155,8 +155,9 @@ describe('o mesmo modelo em duas escalas, e a ordem do painel (Review Focus 2)',
       ['Auxiliar', 'AUX-SALDO', 960, 1200, 'Saldo', false],
       ['Auxiliar', 'AUX-NOITE', 1200, 1920, 'Pronto', false],
     ]);
-    // diária e Saldo se encostam: a mesma linha
-    expect(g.funcoes[1]!.linhas).toHaveLength(1);
+    // diária e Saldo se encostam: a mesma linha; depois dela, só a vaga opcional do máximo 2 (6.134), que não é falta
+    expect(g.funcoes[1]!.linhas.filter((l) => !l[0]!.opcional)).toHaveLength(1);
+    expect(g.funcoes[1]!.linhas.filter((l) => l[0]!.opcional)).toEqual([[expect.objectContaining({ inicio: 480, fim: 1920, ocupante: null, opcional: 'vaga' })]]);
     expect(g.funcoes[1]!.linhas[0]![0]!.ocupante!.servico).toMatchObject({ id: diaria.id, nome: 'PE Seguro', cor: '#3C5F9C' });
     expect(g.funcoes[0]!.linhas[0]![0]!.ocupante).toMatchObject({ posto: 'SD-E', militarId: militares['MOT-A'], acumulo: false });
     expect(g.funcoes[0]).toMatchObject({ funcaoId: motorista, funcao: 'Motorista', minimo: 1, cnhExigida: null });
@@ -242,7 +243,7 @@ describe('faltas de uma guarnição em duas escalas', () => {
     expect(vagas(card(e, 'Resgate')).filter((v) => v[0] === 'Auxiliar')).toEqual([
       ['Auxiliar', 480, 1920, ['Ordinário 08:00–20:00', 'Ordinário 20:00–08:00', 'PE Seguro 08:00–16:00']],
     ]);
-    expect(card(e, 'Resgate').funcoes[1]!.linhas).toHaveLength(1);
+    expect(card(e, 'Resgate').funcoes[1]!.linhas.filter((l) => !l[0]!.opcional)).toHaveLength(1);
     expect(card(e, 'Resgate').funcoes[1]!.linhas[0]![0]!.opcoes[0]).toMatchObject({ escalaId: ordinario, escala: 'Ordinário' });
   });
 });
@@ -516,6 +517,91 @@ describe('o bloco "Sem escala" e o turno que vem do dia anterior (6.106)', () =>
   });
 });
 
+// 6.134 (item 154): a vaga opcional, do mínimo ao máximo, e a linha fina da função sem limite. Só desenho e alvo de soltar: a ativação e as faltas não mudam. Ao fim do arquivo, para as guarnições novas não
+// entrarem nos painéis dos outros cenários.
+describe('a vaga opcional e a linha da função sem limite (6.134)', () => {
+  const hoje = dia(700);
+  let opcionais: { id: string; a: string };
+  let quatro: string;
+  let aberta: string;
+  /** As opcionais: [função, início, fim, tipo, opções]. */
+  const opcionaisDe = (g: GuarnicaoNoEfetivo) =>
+    g.funcoes.flatMap((f) => f.linhas.flatMap((l) => l.filter((t) => t.opcional).map((t) => [f.funcao, t.inicio, t.fim, t.opcional, t.opcoes.map((o) => `${o.escala} ${o.inicio}–${o.fim}`)])));
+  const mover = (alocacaoId: string, guarnicaoId: string, funcaoId: string) => api.pedir('escalante', 'POST', '/api/alocacoes/movimentos', { movimentos: [{ alocacaoId, de: null, para: { guarnicaoId, funcaoId } }] });
+  let escalaDe: string;
+
+  beforeAll(async () => {
+    opcionais = (await servicoComTurnos('Opcionais', 'ordinario', '#556677', [['A', '08:00', '20:00']])) as typeof opcionais;
+    quatro = await criarModelo('Quatro', [{ funcaoId: auxiliar, minimo: 2, maximo: 4 }]);
+    aberta = await criarModelo('Aberta', [{ funcaoId: motorista, minimo: 1, maximo: 1 }, { funcaoId: auxiliar, minimo: 1, maximo: null }]);
+    escalaDe = await criarEscala('Opcionais', [opcionais.id], [{ guarnicaoId: quatro, inicio: '08:00', fim: '20:00' }, { guarnicaoId: aberta, inicio: '08:00', fim: '20:00' }]);
+    await definirMeta(hoje, [quatro, aberta]);
+  });
+
+  it('mínimo 2 e máximo 4 com 2 ocupados: duas vagas opcionais, nenhuma falta, e a guarnição ativada', async () => {
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, hoje, quatro, auxiliar);
+    await alocar('MOT-B', escalaDe, opcionais.id, opcionais.a, hoje, quatro, auxiliar);
+    const g = card(await ler(hoje), 'Quatro');
+    expect([g.ativada, g.faltas]).toEqual([true, []]);
+    expect(vagas(g)).toEqual([]);
+    expect(opcionaisDe(g)).toEqual([
+      ['Auxiliar', 480, 1200, 'vaga', ['Opcionais 08:00–20:00']],
+      ['Auxiliar', 480, 1200, 'vaga', ['Opcionais 08:00–20:00']],
+    ]);
+    expect(g.funcoes[0]).not.toHaveProperty('semLimite');
+  });
+
+  it('com 1 ocupado (abaixo do mínimo 2), a falta é só a do mínimo e as opcionais vêm depois, até o máximo', async () => {
+    const outro = dia(701);
+    await definirMeta(outro, [quatro]);
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, outro, quatro, auxiliar);
+    const g = card(await ler(outro), 'Quatro');
+    expect(g.ativada).toBe(false);
+    expect(g.faltas).toEqual([{ funcao: 'Auxiliar', faltam: 1, inicio: '08:00', fim: '20:00' }]);
+    expect(vagas(g)).toEqual([['Auxiliar', 480, 1200, ['Opcionais 08:00–20:00']]]);
+    // mínimo 2 e máximo 4 com 1 ocupado: 4 - max(1, 2) = 2 opcionais
+    expect(opcionaisDe(g).map((o) => o[3])).toEqual(['vaga', 'vaga']);
+  });
+
+  it('a função sem limite tem uma linha "solte aqui para pôr mais um", com a marca de função aberta', async () => {
+    const d = dia(702);
+    await definirMeta(d, [aberta]);
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, d, aberta, motorista);
+    for (const nome of ['MOT-B', 'AUX-DIA', 'AUX-SALDO']) await alocar(nome, escalaDe, opcionais.id, opcionais.a, d, aberta, auxiliar);
+    const g = card(await ler(d), 'Aberta');
+    expect([g.ativada, g.faltas]).toEqual([true, []]);
+    const aux = g.funcoes.find((f) => f.funcao === 'Auxiliar')!;
+    expect(aux.semLimite).toBe(true);
+    expect(g.funcoes.find((f) => f.funcao === 'Motorista')).not.toHaveProperty('semLimite');
+    // uma linha por militar e, por fim, a linha fina
+    expect(aux.linhas).toHaveLength(4);
+    expect(opcionaisDe(g)).toEqual([['Auxiliar', 480, 1200, 'linha', ['Opcionais 08:00–20:00']]]);
+  });
+
+  // Review Focus 4: soltar na vaga opcional grava a alocação na função; a guarnição não muda de "ativada", e a vaga opcional livre nunca vira "Falta"
+  it('quem é solto na vaga opcional fica na função, a guarnição segue ativada e a opcional livre diminui', async () => {
+    const d = dia(703);
+    await definirMeta(d, [quatro]);
+    await alocar('MOT-A', escalaDe, opcionais.id, opcionais.a, d, quatro, auxiliar);
+    await alocar('MOT-B', escalaDe, opcionais.id, opcionais.a, d, quatro, auxiliar);
+    const solto = await alocar('COTA-1', escalaDe, opcionais.id, opcionais.a, d, null, null);
+    const antes = card(await ler(d), 'Quatro');
+    expect([antes.ativada, antes.faltas]).toEqual([true, []]);
+    expect(opcionaisDe(antes)).toHaveLength(2);
+    // o alvo é a opcional (a opção diz a escala e a faixa): o mesmo movimento do dar função
+    const r = await mover(solto, quatro, auxiliar);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await api.banco.query<{ guarnicao_id: string; funcao_id: string }>('select guarnicao_id, funcao_id from alocacao where id = $1', [solto])).rows[0]).toEqual({ guarnicao_id: quatro, funcao_id: auxiliar });
+    const depois = card(await ler(d), 'Quatro');
+    expect([depois.ativada, depois.faltas]).toEqual([true, []]);
+    expect(opcionaisDe(depois)).toHaveLength(1);
+    expect(resumo(depois).map((t) => t[1])).toEqual(['MOT-A', 'MOT-B', 'COTA-1']);
+    // chegando ao máximo (4), a última opcional some
+    await alocar('COTA-2', escalaDe, opcionais.id, opcionais.a, d, quatro, auxiliar);
+    expect(opcionaisDe(card(await ler(d), 'Quatro'))).toHaveLength(0);
+  });
+});
+
 // 6.133 (itens 139 e 153): a faixa das 00h às 08h do Efetivo por dia. Só o serviço de hoje gera vaga, falta e "sem função"; o que vem de ontem só se desenha. Ao fim do arquivo, para as guarnições novas não entrarem nos painéis dos outros cenários.
 describe('a madrugada: o que vem de ontem não gera vaga nem sem função de hoje (6.133)', () => {
   const ontem = dia(600);
@@ -599,5 +685,60 @@ describe('a madrugada: o que vem de ontem não gera vaga nem sem função de hoj
       { servico: { id: noturno, nome: 'Plantão Noturno', cor: '#778899' }, inicio: '00:00', fim: '06:00', vemDoDia: ontem, militares: [expect.objectContaining({ nomeGuerra: 'COTA-2' })] },
     ]);
     expect((await ler(hoje)).semFuncao).toEqual([]);
+  });
+});
+
+// 6.138 (item 152): quem entrou por permuta autorizada aparece em "Alocados sem função" com o original, como a placa da guarnição (6.125). Cenário fictício; cada teste usa dias próprios.
+describe('a permuta de quem está sem função (6.138)', () => {
+  const permutar = async (a: string, b: string) => {
+    const r = await api.pedir('gestorGb', 'POST', '/api/permutas', { alocacaoA: a, alocacaoB: b, motivo: 'Troca combinada entre os dois', comoGestor: 'autorizar' });
+    expect(r.status, await r.clone().text()).toBe(201);
+  };
+  const semFuncaoDe = async (data: string) => (await ler(data)).semFuncao.flatMap((g) => g.militares);
+  beforeAll(async () => {
+    const posto = (await api.banco.query<{ posto_grad_id: string }>('select posto_grad_id from militar where id = $1', [militares['AUX-DIA']])).rows[0]!.posto_grad_id;
+    const alfa = await equipePadrao(api.banco, 'Alfa');
+    for (const [i, nome] of ['PERM-A', 'PERM-B', 'PERM-C', 'SEM-PERM'].entries()) {
+      militares[nome] = await inserir(api.banco, 'militar', { matricula: `10084${i}-${i}`, posto_grad_id: posto, nome_guerra: nome });
+      // a permuta só vale entre militares lotados na seção, no Pronto, numa equipe do ciclo
+      await inserir(api.banco, 'rastreio', { militar_id: militares[nome], unidade_id: api.ids.secao, equipe_id: alfa, jornada: 'pronto', desde: '2020-01-01' });
+    }
+  });
+
+  it('o militar sem função de uma permuta autorizada traz permutaDe com o original', async () => {
+    const a1 = await alocar('PERM-A', ordinario, pronto.id, pronto.a, dia(8), null, null);
+    const a2 = await alocar('PERM-B', ordinario, pronto.id, pronto.a, dia(9), null, null);
+    await permutar(a1, a2);
+    // o serviço do dia 8 era do PERM-A e passou ao PERM-B; o do dia 9, ao contrário
+    expect((await semFuncaoDe(dia(8))).find((m) => m.alocacaoId === a1)).toMatchObject({ nomeGuerra: 'PERM-B', permutaDe: { posto: 'SD-E', nomeGuerra: 'PERM-A' } });
+    expect((await semFuncaoDe(dia(9))).find((m) => m.alocacaoId === a2)).toMatchObject({ nomeGuerra: 'PERM-A', permutaDe: { posto: 'SD-E', nomeGuerra: 'PERM-B' } });
+  });
+
+  it('o militar sem função sem permuta não traz permutaDe', async () => {
+    const a1 = await alocar('PERM-A', ordinario, pronto.id, pronto.a, dia(10), null, null);
+    const a2 = await alocar('PERM-B', ordinario, pronto.id, pronto.a, dia(11), null, null);
+    await alocar('SEM-PERM', ordinario, pronto.id, pronto.a, dia(10), null, null);
+    await permutar(a1, a2);
+    const doDia = await semFuncaoDe(dia(10));
+    expect(doDia.map((m) => m.nomeGuerra).sort()).toEqual(['PERM-B', 'SEM-PERM']);
+    expect(doDia.find((m) => m.nomeGuerra === 'SEM-PERM')).not.toHaveProperty('permutaDe');
+    // a permuta pendente também não conta: antes de autorizada, nada muda
+    const p1 = await alocar('PERM-C', ordinario, pronto.id, pronto.a, dia(12), null, null);
+    const p2 = await alocar('SEM-PERM', ordinario, pronto.id, pronto.a, dia(13), null, null);
+    const pendente = await api.pedir('escalante', 'POST', '/api/permutas', { alocacaoA: p1, alocacaoB: p2, motivo: 'Troca combinada entre os dois' });
+    expect(pendente.status, await pendente.clone().text()).toBe(201);
+    expect((await semFuncaoDe(dia(12))).find((m) => m.alocacaoId === p1)).not.toHaveProperty('permutaDe');
+  });
+
+  it('a permuta de ontem não aparece na lista de hoje', async () => {
+    const ontem = await alocar('PERM-A', ordinario, pronto.id, pronto.a, dia(14), null, null);
+    const longe = await alocar('PERM-B', ordinario, pronto.id, pronto.a, dia(18), null, null);
+    await permutar(ontem, longe);
+    expect((await semFuncaoDe(dia(14))).find((m) => m.alocacaoId === ontem)).toHaveProperty('permutaDe');
+    // no dia seguinte a lista é só de quem tem alocação nele: nem o militar da permuta de ontem, nem o selo dele
+    await alocar('SEM-PERM', ordinario, pronto.id, pronto.a, dia(15), null, null);
+    const hoje = await semFuncaoDe(dia(15));
+    expect(hoje.map((m) => m.nomeGuerra)).toEqual(['SEM-PERM']);
+    expect(hoje[0]).not.toHaveProperty('permutaDe');
   });
 });

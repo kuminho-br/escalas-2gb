@@ -55,7 +55,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
     const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
     const ch = s.choque;
     const pergunta = ch.tipo === 'alocacao'
-      ? `${quem} está em ${ch.servico}, ${dd(ch.data)} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)} (${ch.escala}). Tirar de lá e escalar aqui?`
+      ? `${quem} está em ${ch.servico}, ${dd(ch.data)} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.escala ? ` (${ch.escala})` : ''}. Tirar de lá e escalar aqui?`
       : `${quem} está de expediente em ${dd(ch.data)}. Tirar do expediente e escalar em ${s.nome}?`;
     if (!(await confirmar({ titulo: pergunta, verbo: 'Tirar e escalar' }))) return;
     try {
@@ -209,7 +209,7 @@ function ItemEmChoque({ c, dataDaVaga, salvando, aoResolver }: { c: CandidatoEmC
   const ch = s.choque;
   const frase = ch.tipo === 'expediente'
     ? 'De expediente neste dia.'
-    : `Já está em ${ch.servico} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.data === dataDaVaga ? '' : ` do dia ${ch.data.slice(8)}/${ch.data.slice(5, 7)}`} (${ch.escala}, ${ch.unidadeSigla}).`;
+    : `Já está em ${ch.servico} das ${textoHora(ch.inicio)} às ${textoHora(ch.fim)}${ch.data === dataDaVaga ? '' : ` do dia ${ch.data.slice(8)}/${ch.data.slice(5, 7)}`} (${[ch.escala, ch.unidadeSigla].filter(Boolean).join(', ')}).`;
   const botao = ch.tipo === 'alocacao' ? `Tirar de ${ch.servico} e escalar aqui` : 'Tirar do expediente e escalar aqui';
   return (
     <li className="grid gap-1.5">

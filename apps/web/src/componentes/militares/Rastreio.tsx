@@ -1,6 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MSG_SEM_PECULIO, type FichaMilitar } from 'contratos';
-import { useState, type FormEvent } from 'react';
+import { ChevronDown, History } from 'lucide-react';
+import { useContext, useId, useState, type FormEvent } from 'react';
+import { CadeadoDaSecao } from '@/componentes/ficha-do-militar/CadeadoDaSecao';
+import { DentroDaFichaNova } from '@/componentes/ficha-do-militar/contexto';
 import { mensagemDe } from '@/api/cliente';
 import { alterarSituacao, atualizarMilitares, cancelarMudanca, editarMudanca, consultaEquipes, consultaQuadros, consultaUnidadesDeLotacao, consultaSituacoesDoMilitar } from '@/api/militares';
 import { consultaUnidadesDaBusca } from '@/api/consulta';
@@ -30,6 +33,10 @@ const periodoAtual = (rastreio: FichaMilitar['rastreio']) => periodoDoDia(rastre
  */
 export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId: string }) {
   const [alterando, setAlterando] = useState(false);
+  // na ficha refeita (6.130) a seção é "Situação de hoje" e a linha do tempo fica atrás do "Histórico de rastreio"
+  const naFichaNova = useContext(DentroDaFichaNova);
+  const [historicoAberto, setHistoricoAberto] = useState(false);
+  const idDoHistorico = useId();
   // a mudança em edição e a que se pede para cancelar (ou apagar), pelo id do período
   const [editando, setEditando] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState<string | null>(null);
@@ -42,15 +49,26 @@ export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId:
   const paraCancelar = cancelando ? ficha.rastreio.find((p) => p.id === cancelando) : undefined;
   return (
     <Secao
-      titulo="Histórico de rastreio"
+      titulo={naFichaNova ? 'Situação de hoje' : 'Histórico de rastreio'}
       recolhidaDeInicio
       resumo={resumo}
       // alterar a situação (lotação, equipe, jornada, quadro) é de quem cuida do Pecúlio do militar
-      acoes={ficha.podeEditar.peculio ? <Button size="sm" variant="secundario" onClick={() => setAlterando(true)}>Alterar situação</Button> : undefined}
+      acoes={ficha.podeEditar.peculio ? <Button size="sm" variant="secundario" onClick={() => setAlterando(true)}>Alterar situação</Button> : <CadeadoDaSecao quem="o Pecúlio" />}
     >
       <div className="@container">
-        <QuadroHoje atual={atual} proximo={proximo} />
-        <LinhaDoTempo eventos={eventos} podeCancelar={ficha.rastreio.length > 1} aoEditar={setEditando} aoCancelar={setCancelando} />
+        <QuadroHoje atual={atual} proximo={proximo} rotulo={naFichaNova ? 'Hoje' : 'Situação de hoje'} />
+        {naFichaNova ? (
+          <>
+            <button type="button" aria-expanded={historicoAberto} aria-controls={idDoHistorico} onClick={() => setHistoricoAberto(!historicoAberto)} className="mt-3 inline-flex min-h-8 items-center gap-1.5 px-1 text-apoio font-medium text-tinta underline underline-offset-3">
+              <History aria-hidden className="size-3.5" strokeWidth={2} />
+              Histórico de rastreio
+              <ChevronDown aria-hidden className={cn('size-3.5 transition-transform duration-150', historicoAberto && 'rotate-180')} strokeWidth={2} />
+            </button>
+            {historicoAberto && <div id={idDoHistorico}><LinhaDoTempo eventos={eventos} podeCancelar={ficha.rastreio.length > 1} aoEditar={setEditando} aoCancelar={setCancelando} /></div>}
+          </>
+        ) : (
+          <LinhaDoTempo eventos={eventos} podeCancelar={ficha.rastreio.length > 1} aoEditar={setEditando} aoCancelar={setCancelando} />
+        )}
       </div>
       {alterando && <AlterarSituacao ficha={ficha} unidadeAtualId={unidadeId} aoFechar={() => setAlterando(false)} />}
       {emEdicao && <AlterarSituacao ficha={ficha} unidadeAtualId={unidadeId} periodo={emEdicao} aoFechar={() => setEditando(null)} />}
@@ -60,10 +78,10 @@ export function Rastreio({ ficha, unidadeId }: { ficha: FichaMilitar; unidadeId:
 }
 
 /** O quadro "Hoje": desde quando vale a situação e os cinco campos, a lotação em destaque. Sem lotação hoje, só a primeira linha (com o ponto vazado). */
-function QuadroHoje({ atual, proximo }: { atual: FichaMilitar['rastreio'][number] | null; proximo: FichaMilitar['rastreio'][number] | null }) {
+function QuadroHoje({ atual, proximo, rotulo }: { atual: FichaMilitar['rastreio'][number] | null; proximo: FichaMilitar['rastreio'][number] | null; rotulo: string }) {
   if (!atual) {
     return (
-      <section aria-label="Situação de hoje" className="rounded-controle bg-passa px-4 pt-3 pb-3.5">
+      <section aria-label={rotulo} className="rounded-controle bg-passa px-4 pt-3 pb-3.5">
         <p className="flex items-center gap-2 text-xs text-apagado">
           <span className="size-2.5 flex-none rounded-full border-2 border-encaixe" aria-hidden />
           <span><b className="font-semibold text-tinta">Hoje</b>, sem lotação{proximo ? ` · lotação a partir de ${ddmmaaaa(proximo.desde)}` : ''}</span>
@@ -72,7 +90,7 @@ function QuadroHoje({ atual, proximo }: { atual: FichaMilitar['rastreio'][number
     );
   }
   return (
-    <section aria-label="Situação de hoje" className="grid gap-2.5 rounded-controle bg-passa px-4 pt-3 pb-3.5">
+    <section aria-label={rotulo} className="grid gap-2.5 rounded-controle bg-passa px-4 pt-3 pb-3.5">
       <p className="flex items-center gap-2 text-xs text-apagado">
         <span className="size-2.5 flex-none rounded-full bg-tinta" aria-hidden />
         <span><b className="font-semibold text-tinta">Hoje</b>, desde {ddmmaaaa(atual.desde)}</span>

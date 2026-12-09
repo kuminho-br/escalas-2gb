@@ -19,10 +19,10 @@ export function resumir(valor: string, segredo: string): string {
 
 /** O e-mail do código: texto e HTML simples, sem link e sem imagem. */
 export function mensagemDoCodigo(codigo: string): { assunto: string; texto: string; html: string } {
-  const texto = `Seu código é ${codigo}. Ele vale por 15 minutos e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.`;
+  const texto = `Seu código é ${codigo}. Ele vale por 24 horas e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.`;
   return {
     assunto: 'Seu código de acesso ao Sistema de Gestão - 2º GB',
     texto,
-    html: `<p>Seu código é <strong style="font-size:1.4em;letter-spacing:0.15em">${codigo}</strong>.</p><p>Ele vale por 15 minutos e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.</p>`,
+    html: `<p>Seu código é <strong style="font-size:1.4em;letter-spacing:0.15em">${codigo}</strong>.</p><p>Ele vale por 24 horas e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.</p>`,
   };
 }

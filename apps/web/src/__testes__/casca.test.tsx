@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { navegador, pedir, saida } from '@/api/cliente';
-import { abrir, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, editarSecao, EU_EXEMPLO, simularApi } from './apoio';
 import type { EuDaApi } from '@/api/eu';
 import { guardarUnidade } from '@/lib/unidade-de-trabalho';
 
@@ -170,7 +170,7 @@ describe('casca', () => {
 });
 
 describe('trilho', () => {
-  const NOMES = ['Grade geral', 'Escala do mês', 'Efetivo por dia', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala'];
+  const NOMES = ['Grade geral', 'Escala do mês', 'Efetivo do dia', 'Painel do mês', 'Voluntariado', 'Cotas', 'Militares', 'Turnos', 'Escalas', 'Feriados', 'Configurações da escala'];
   const menu = () => screen.getByRole('navigation', { name: 'Navegação principal' });
 
   it('no computador o menu abre largo (240 px); o trilho de 84 px é o estado recolhido (6.70)', async () => {
@@ -191,7 +191,7 @@ describe('trilho', () => {
     expect(within(menu()).queryByText('Ajuda')).toBeNull();
     expect(within(menu()).getByRole('link', { name: 'Militares' })).toHaveAttribute('href', '/militares');
     expect(within(menu()).getByRole('link', { name: 'Escala do mês' })).toHaveAttribute('href', '/escala-do-mes');
-    expect(within(menu()).getByRole('link', { name: 'Efetivo por dia' })).toHaveAttribute('href', '/efetivo-por-dia');
+    expect(within(menu()).getByRole('link', { name: 'Efetivo do dia' })).toHaveAttribute('href', '/efetivo-por-dia');
     // a Estrutura saiu do trilho: é um módulo próprio, na tela inicial
     expect(within(menu()).queryByText('Estrutura')).toBeNull();
   });
@@ -377,6 +377,7 @@ describe('unidade de trabalho (fase 6)', () => {
     });
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const router = abrir('/militares/m1');
+    await editarSecao('Contato');
     await userEvent.type(await screen.findByLabelText('Telefone'), '(81) 9');
     await userEvent.click(await screen.findByRole('button', { name: 'Seção' }));
     await userEvent.click(await screen.findByRole('option', { name: /^1ª SB/ }));

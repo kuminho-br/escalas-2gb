@@ -64,7 +64,8 @@ export type FuncaoNoCard = {
   funcaoId: string;
   funcao: string;
   minimo: number;
-  maximo: number;
+  /** nulo: a função sem limite (6.134) */
+  maximo: number | null;
   cnhExigida: CategoriaCnh | null;
   ocupantes: OcupanteDaVaga[];
 };

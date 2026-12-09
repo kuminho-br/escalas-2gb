@@ -36,6 +36,8 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
     lotacao: { equipeId: equipe, jornada: 'pronto', desde: `${atual}-01` },
   });
   ids.militares = militar.id;
+  // uma nota sobre o militar alheio (6.130): ler, escrever e encerrar são de quem tem poder sobre ele
+  ids.notas = await inserir(api.banco, 'nota_do_militar', { militar_id: militar.id, texto: 'Nota alheia', modulo: 'peculio' });
   const tipo = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where ativo limit 1')).rows[0]!.id;
   const afastamento = await pelaRaiz(api, 'POST', `/api/militares/${militar.id}/afastamentos`, { tipoAfastamentoId: tipo, inicio: `${atual}-03`, fim: `${atual}-05` });
   ids.afastamentos = afastamento.id;
@@ -114,6 +116,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.method === 'GET' && r.path === '/api/links-da-unidade/:id/imagem') continue;
     // as missões (6.102.4) são de quem as recebe e de quem as cadastrou: para os outros, 404 (testes em missoes.test.ts e missoes-do-autor.test.ts)
     if (r.path.startsWith('/api/missoes')) continue;
+    // o mural de permutas (6.140.2) é da própria pessoa: escolher e retirar, só quem publicou; responder, só com um serviço seu da mesma unidade (testes em permutas-mural.test.ts)
+    if (r.path.startsWith('/api/minhas-permutas/mural')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
     const recurso = /^\/api\/([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1];

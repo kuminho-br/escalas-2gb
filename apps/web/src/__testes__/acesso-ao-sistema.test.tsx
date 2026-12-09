@@ -33,7 +33,7 @@ describe('Acesso ao sistema: quem não pode dar nível', () => {
   it('com 403 na consulta do acesso, o bloco Acesso ao sistema não aparece', async () => {
     const f = api({}, { 'GET /api/militares/m1/acesso': { status: 403, corpo: { erro: 'Você não tem permissão nos cadastros de 1ª SB.' } } });
     abrir('/militares/m1');
-    await screen.findByRole('heading', { level: 2, name: /ANDRADE/ });
+    await screen.findByRole('heading', { level: 2, name: 'Ficha do militar' });
     await waitFor(() => expect(chamadasA(f, 'GET /api/militares/m1/acesso')).toBeGreaterThan(0));
     // o sinal positivo: com a consulta pedida, o bloco só sai da tela (a espera some) quando a resposta 403 chega; sem tempo fixo
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Acesso ao sistema' })).toBeNull());
@@ -49,6 +49,14 @@ describe('Acesso ao sistema: quem não pode dar nível', () => {
 });
 
 describe('Acesso ao sistema', () => {
+  it('o e-mail de entrada comprido quebra a linha: sem isso a ficha rolava 10 px para o lado a 390 px (6.136)', async () => {
+    api({ email: 'mariana.albuquerque.cavalcanti@bombeiros.pe.gov.br' });
+    abrir('/militares/m1');
+    const b = within(await bloco());
+    const linha = (await b.findByText('mariana.albuquerque.cavalcanti@bombeiros.pe.gov.br', { exact: false })).closest('p')!;
+    expect(linha.className).toContain('[overflow-wrap:anywhere]');
+  });
+
   it('mostra a situação e gera a senha, que aparece uma vez', async () => {
     const f = api({}, { 'POST /api/militares/m1/senha-provisoria': { status: 201, corpo: { senha: 'k7mq-3tav-p9xe', validaAte: '2026-12-01T15:00:00.000Z' } } });
     abrir('/militares/m1');

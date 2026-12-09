@@ -2,7 +2,11 @@ import type { EscalaDosOficiais, OficialNoSaldo } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
-import { escalaDaRodada } from './apoio-oficiais.ts';
+import { escalaDaRodada, publicarOficiais } from './apoio-oficiais.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// publicar abre a trava do passado: o relógio fica antes dos meses de 2027 destes testes
+fixarHoje('2026-12-08');
 
 // P1.5: ser QOC ou QOA torna o oficial elegível; quem participa do mês é o gestor que marca.
 // Dados fictícios (D7): oficiais 9905xx-x no 2º GB. Março de 2027 é o primeiro mês da unidade; abril e maio copiam o anterior.
@@ -28,6 +32,7 @@ const calcular = (mes: string) => api.pedir('gestorGb', 'POST', rota(mes, '/abri
 const lancar = (mes: string, dia: string, letra: string, nome: string) => api.pedir('gestorGb', 'POST', rota(mes, '/lancamentos'), { dia, letra, servico: 'saldo', militarId: ids[nome] });
 const de = (e: EscalaDosOficiais, nome: string) => e.oficiais.find((o) => o.militarId === ids[nome]);
 const resumo = (e: EscalaDosOficiais) => e.oficiais.map((o) => [o.nomeGuerra, o.participa, o.novo]);
+let escalaId: string;
 const MSG_MARQUE = 'Marque quem participa da rodada antes de abrir o mês.';
 
 beforeAll(async () => {
@@ -38,7 +43,7 @@ beforeAll(async () => {
   await oficial('b', 2);
   await oficial('c', 3);
   await oficial('praca', 1, { posto: '2º SGT', quadro: 'QBMG' });
-  await escalaDaRodada(api.banco, api.ids.gb);
+  escalaId = (await escalaDaRodada(api.banco, api.ids.gb)).escalaId;
 });
 afterAll(async () => {
   await api.fechar();
@@ -118,18 +123,17 @@ describe('mudar os participantes depois das cotas', () => {
     expect(de(await ler('2027-03'), 'a')).toMatchObject({ participa: true, cota: 62 });
   });
 
-  it('com a escala fechada, os participantes não mudam mais (409 com o texto)', async () => {
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-03', '/fechar'))).status).toBe(200);
+  it('com a escala publicada, os participantes não mudam mais (409 com o texto)', async () => {
+    expect((await publicarOficiais(api, escalaId, '2027-03')).status).toBe(200);
     const r = await marcar('2027-03', ['a', 'b']);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Com a escala fechada, os participantes não mudam mais.');
+    expect((await r.json()).erro).toBe('Com a escala publicada, os participantes não mudam mais.');
     expect(de(await ler('2027-03'), 'b')!.participa).toBe(false);
   });
 });
 
 describe('o mês seguinte', () => {
-  it('encerrado março só com A, o saldo de B e de C fica parado: nenhum lançamento para eles', async () => {
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-03', '/encerrar'))).status).toBe(200);
+  it('publicado março só com A, o saldo de B e de C fica parado: nenhum lançamento para eles', async () => {
     const painel: OficialNoSaldo[] = await (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/oficiais-saldo`)).json();
     expect(painel.filter((o) => o.registro.some((r) => r.tipo === 'mes')).map((o) => o.nomeGuerra)).toEqual(['A']);
   });
@@ -148,12 +152,11 @@ describe('o mês seguinte', () => {
     expect(de(e, 'd')).toMatchObject({ participa: false, novo: false });
   });
 
-  it('quem não participou no mês anterior e é marcado neste vira "novo" (a marca é de quem participa e é novo na rodada); entra com a média no encerramento (Review Focus 4)', async () => {
+  it('quem não participou no mês anterior e é marcado neste vira "novo" (a marca é de quem participa e é novo na rodada); entra com a média na publicação (Review Focus 4)', async () => {
     const e: Resposta = await (await marcar('2027-04', ['a', 'd'])).json();
     expect(de(e, 'd')).toMatchObject({ participa: true, novo: true });
     expect(de(e, 'a')).toMatchObject({ participa: true, novo: false });
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-04', '/fechar'))).status).toBe(200);
-    expect((await api.pedir('gestorGb', 'POST', rota('2027-04', '/encerrar'))).status).toBe(200);
+    expect((await publicarOficiais(api, escalaId, '2027-04')).status).toBe(200);
     const { rows } = await api.banco.query<{ tipo: string }>(
       "select s.tipo from oficiais_saldo s join oficiais_mes m on m.id = s.mes_id where s.militar_id = $1 and m.mes = '2027-04-01' order by s.tipo", [ids.d]);
     expect(rows.map((r) => r.tipo)).toEqual(['entrada', 'mes']);

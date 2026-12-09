@@ -2,7 +2,11 @@ import type { EscalaDosOficiais } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
-import { escalaDaRodada, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { escalaDaRodada, publicarOficiais, type RodadaDeTeste } from './apoio-oficiais.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// publicar abre a trava do passado: o relógio fica antes dos meses de 2027 destes testes
+fixarHoje('2026-12-08');
 
 // Entrega 6.30, pendências das entregas 6.27 a 6.29.1. Dados fictícios (D7): oficiais 9908xx-x no 2º GB. Meses de 2027, um por teste.
 let api: ApiDeTeste;
@@ -85,7 +89,7 @@ describe('o painel de saldo conta a escala escolhida (coberturas e dias vermelho
     await api.pedir('gestorGb', 'PUT', rota(mes, `/participantes${na(rodada.escalaId)}`), { militarIds: [ids.a, ids.b] });
     await api.pedir('gestorGb', 'POST', rota(mes, `/abrir${na(rodada.escalaId)}`));
     await api.pedir('gestorGb', 'POST', rota(mes, `/lancamentos${na(rodada.escalaId)}`), { dia: '2027-02-01', letra: 'A', servico: 'saldo', militarId: ids.a });
-    expect((await api.pedir('gestorGb', 'POST', rota(mes, `/fechar${na(rodada.escalaId)}`))).status).toBe(200);
+    expect((await publicarOficiais(api, rodada.escalaId, mes)).status).toBe(200);
     // a cobertura: b toma o lugar de a na escala A
     expect((await api.pedir('gestorGb', 'POST', rota(mes, `/lancamentos${na(rodada.escalaId)}`), { dia: '2027-02-01', letra: 'A', servico: 'saldo', militarId: ids.b })).status).toBe(200);
     const painel = async (escalaId: string) => (await api.pedir('gestorGb', 'GET', `/api/unidades/${api.ids.gb}/oficiais-saldo${na(escalaId)}`)).json() as Promise<{ militarId: string; registro: { tipo: string }[] }[]>;

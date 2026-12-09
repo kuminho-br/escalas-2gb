@@ -43,7 +43,7 @@ import { lerQuadros, quadroParaOPosto } from './quadros.ts';
 import { categoriaMaisAlta, pendenciasDoMilitar, repetidasPorAntiguidade, situacaoNoMes } from './militares-regras.ts';
 
 type Ctx = Context<AmbienteApi>;
-const MSG_MATRICULA = { '23505': 'Já existe um militar com essa matrícula.', '23503': 'Posto, unidade ou equipe não encontrado.' };
+const MSG_MATRICULA = { '23505': 'Já existe um militar com essa matrícula.', '23503': 'Patente, unidade ou equipe não encontrada.' };
 
 const limitesDoMes = (mes: string) => {
   const d = diasDoMes(mes);
@@ -356,7 +356,7 @@ async function exigirDonoDoPeculioDoMilitar(c: Ctx, militarId: string): Promise<
   return (await ehAdministrador(c.get('banco'), c.get('usuarioId'), hojeRecife())) ? null : c.json({ erro: 'Este militar ainda não tem lotação.' }, 409);
 }
 
-/** Motorista e CNH: quem tem nível na lotação do militar (a linha) ou cuida das Escalas dele (a soma). */
+/** Motorista e CNH: quem tem nível na lotação do militar (a linha) ou cuida das Escalas dele (a soma); o Pecúlio também muda (6.130, item 144), conferido à parte. */
 async function podeMexerNaEscalaDoMilitar(c: Ctx, militarId: string): Promise<boolean> {
   const banco = c.get('banco');
   const hoje = hojeRecife();
@@ -388,7 +388,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     if (!corpo.ok) return corpo.resposta;
     const id = c.req.param('id');
     const { sigla, nome } = corpo.dados;
-    const MSG = 'Já existe um posto com esta sigla.';
+    const MSG = 'Já existe uma patente com esta sigla.';
     const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
       const antes = (await tx.query<Posto>('select id, sigla, nome, ordem from posto_grad where id::text = $1 for update', [id])).rows[0];
       if (!antes) return { status: 404 as const };
@@ -396,7 +396,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const depois = (await tx.query<Posto>('update posto_grad set sigla = $2, nome = $3 where id = $1 returning id, sigla, nome, ordem', [antes.id, sigla, nome])).rows[0]!;
       return { status: 200 as const, posto: depois };
     });
-    if (resultado.status === 404) return c.json({ erro: 'Posto não encontrado.' }, 404);
+    if (resultado.status === 404) return c.json({ erro: 'Patente não encontrada.' }, 404);
     if (resultado.status === 409) return c.json({ erro: MSG, campos: { sigla: MSG } }, 409);
     return c.json(resultado.posto);
   });
@@ -673,8 +673,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
       const naoEDono = await exigirDonoDoPeculioDoMilitar(c, id);
       if (naoEDono) return naoEDono;
     }
-    // os dados da escala (motorista e CNH) são de quem cuida das Escalas do militar ou tem nível na lotação dele; só o Pecúlio não basta (6.93.1)
-    if ((d.motorista !== undefined || d.cnh !== undefined) && !(await podeMexerNaEscalaDoMilitar(c, id))) return c.json({ erro: 'Você não tem nível de acesso sobre este militar.' }, 403);
+    // as Habilitações (motorista e CNH) são de quem cuida das Escalas do militar ou tem nível na lotação dele, e também de quem cuida do Pecúlio (6.130, item 144)
+    if ((d.motorista !== undefined || d.cnh !== undefined) && !(await podeMexerNaEscalaDoMilitar(c, id)) && (await exigirDonoDoPeculioDoMilitar(c, id)) !== null) return c.json({ erro: 'Você não tem nível de acesso sobre este militar.' }, 403);
     // a função é do catálogo: precisa existir e estar ativa (a que o militar já tem pode ser regravada, mesmo desativada)
     if (d.funcaoMilitarId) {
       const f = (await dep.banco.query<{ ativo: boolean; dele: boolean }>(

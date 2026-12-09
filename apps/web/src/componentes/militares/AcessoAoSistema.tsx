@@ -13,6 +13,7 @@ import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { hoje } from '@/lib/meses';
+import { mensagemDoPrimeiroAcesso } from '@/lib/primeiro-acesso';
 import { nomeDoPapel } from '@/lib/papeis';
 import { dataBr, Secao } from './Secao';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
@@ -83,11 +84,14 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
     if (!(await confirmar({ titulo: 'Desativar o acesso?', texto: 'A pessoa deixa de entrar e as sessões abertas se encerram.', verbo: 'Desativar' }))) return;
     return agir(() => desativarAcesso(ficha.id));
   };
+  // a mensagem pronta para o WhatsApp (6.131): o link é o endereço do próprio site (vale para a produção e para o Laboratório), e o e-mail é o de entrada da pessoa
+  const mensagem = senha && acesso.email ? mensagemDoPrimeiroAcesso({ link: window.location.origin, email: acesso.email, senha: senha.senha, validaAte: senha.validaAte }) : null;
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(senha!.senha);
+      await navigator.clipboard.writeText(mensagem ?? senha!.senha);
       setCopiada(true);
     } catch {
+      // o navegador recusou: a mensagem fica selecionável na caixa, e a pessoa copia à mão
       setCopiada(false);
     }
   }
@@ -100,7 +104,7 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
     <Secao titulo="Acesso ao sistema">
       <div className="grid gap-3">
         <p className="text-sm"><span className="text-apagado">Situação: </span><strong>{textoDaSituacao(acesso)}</strong></p>
-        <p className="text-sm"><span className="text-apagado">E-mail de entrada: </span>{acesso.email ?? '—'}</p>
+        <p className="text-sm [overflow-wrap:anywhere]"><span className="text-apagado">E-mail de entrada: </span>{acesso.email ?? '—'}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" disabled={!acesso.podeGerarSenha || ocupado} onClick={() => void gerar()}>Gerar senha provisória</Button>
           {acesso.podeDesativar && acesso.situacao !== 'sem-acesso' && acesso.situacao !== 'desativado' && (
@@ -152,9 +156,20 @@ export function AcessoAoSistema({ ficha }: { ficha: FichaMilitar }) {
             <DialogDescription>Entregue à pessoa agora: ela aparece só uma vez. Ao entrar, a pessoa cria a própria senha.</DialogDescription>
           </DialogHeader>
           {senha && (
-            <div className="grid gap-1">
-              <p className="font-mono text-2xl font-semibold tracking-wide">{senha.senha}</p>
-              <p className="text-sm text-apagado">Vale até {dataDoInstante(senha.validaAte)}</p>
+            <div className="grid gap-3">
+              <div className="grid gap-1">
+                <p className="font-mono text-2xl font-semibold tracking-wide">{senha.senha}</p>
+                <p className="text-sm text-apagado">Vale até {dataDoInstante(senha.validaAte)}</p>
+              </div>
+              {/* a mensagem que o "Copiar" leva, à vista para conferir antes de colar; quebra a linha (um e-mail comprido não rola para o lado) e é selecionável se a cópia falhar */}
+              {mensagem && (
+                <div className="grid gap-1.5">
+                  <p id="mensagem-whatsapp-rotulo" className="text-apoio text-apagado">Para colar no WhatsApp</p>
+                  <div role="region" aria-labelledby="mensagem-whatsapp-rotulo" className="rounded-controle border border-linha bg-passa px-3 py-2.5 text-apoio leading-relaxed whitespace-pre-wrap select-all [overflow-wrap:anywhere]">
+                    {mensagem}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <DialogFooter>

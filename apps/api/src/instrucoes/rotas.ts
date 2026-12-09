@@ -7,7 +7,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
-import { adjuntoEscalado, gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
+import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
 import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, respostaDoArquivo } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
@@ -170,11 +170,13 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
   // ---- o que o militar vê e a leitura ----
   r.get('/minhas-instrucoes', async (c) => {
     const militarId = await militarDaConta(c);
-    if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null });
+    if (!militarId) return c.json({ vigentes: [], proximas: [], naoLidas: 0, registrarHoje: null, deServicoHoje: null });
     const hoje = hojeRecife();
     const minhas = await minhasInstrucoes(dep.banco, militarId, hoje);
     // o adjunto de dia escalado hoje na unidade da lotação dele, com instrução vigente: o cartão leva ao registro do dia (e volta ao normal quando o registro é enviado)
     const lotacao = await lotacaoVigente(dep.banco, militarId, hoje);
+    // quem está de serviço hoje na unidade da lotação (o adjunto ou quem o substitui) acha o registro no menu (6.117)
+    if (lotacao && (await deServicoNoDia(dep.banco, lotacao, hoje)).some((p) => p.militarId === militarId)) minhas.deServicoHoje = { unidadeId: lotacao };
     if (lotacao && (await adjuntoEscalado(dep.banco, lotacao, hoje))?.militarId === militarId) {
       const vigentes = await vigentesNaUnidade(dep.banco, lotacao, hoje);
       if (vigentes.length) {

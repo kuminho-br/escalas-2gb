@@ -12,13 +12,13 @@ import { Espera } from '@/componentes/resposta/Espera';
 
 /** O nome de cada bloco e o que ele tem (o texto da spec, "Os blocos e a borda inicial"). */
 const BLOCOS: Record<Bloco, { nome: string; tem: string }> = {
-  identificacao: { nome: 'Identificação', tem: 'Posto, nome de guerra, nome completo, matrícula, lotação e quadro' },
+  identificacao: { nome: 'Identificação', tem: 'Patente, nome de guerra, nome completo, matrícula, lotação e quadro' },
   contato: { nome: 'Contato', tem: 'Telefone e e-mail' },
   situacao: { nome: 'Situação', tem: 'Equipe, jornada, situação do militar e o histórico de lotação' },
   afastamentos: { nome: 'Afastamentos', tem: 'Tipo e período, sem motivo e sem boletim' },
   dados_da_escala: { nome: 'Dados da escala', tem: 'Motorista, CNH e voluntário PJES' },
   comportamento: { nome: 'Comportamento', tem: 'Comportamento e boletim; motivo e boletim dos afastamentos' },
-  escala_em_montagem: { nome: 'Escala em montagem', tem: 'Grade geral, escala do mês, efetivo por dia, cotas e voluntariado da unidade, só para leitura' },
+  escala_em_montagem: { nome: 'Escala em montagem', tem: 'Grade geral, escala do mês, efetivo do dia, painel do mês, cotas e voluntariado da unidade, só para leitura' },
 };
 type Camada = 'todos' | 'oficial';
 const CAMADAS: { camada: Camada; nome: string; quem: string }[] = [

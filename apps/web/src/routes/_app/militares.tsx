@@ -133,9 +133,8 @@ function ItemMilitar({ m, escolhido }: { m: LinhaMilitar; escolhido: boolean }) 
   const classe = cn('grid gap-0.5 rounded-lg px-3 py-2 hover:bg-accent', escolhido && classeItemEscolhido);
   return (
     <li>
-      {m.externo ? (
-        // o militar externo é de outra unidade: a ficha da escala é da lotação dele, e aqui só se consulta
-        <Link to="/peculio/militar/$id" params={{ id: m.id }} search={{}} className={classe}>
+      {/* a ficha abre sempre nas Escalas, também a do militar externo: a ficha não troca de módulo (6.130) */}
+      <Link to="/militares/$id" params={{ id: m.id }} className={classe} aria-current={escolhido ? 'page' : undefined}>
         <span className="flex items-center gap-2">
           <span className="font-cond text-apoio text-apagado">{m.posto}</span>
           <span className="font-cond text-base font-semibold">{m.nomeGuerra}</span>
@@ -156,31 +155,7 @@ function ItemMilitar({ m, escolhido }: { m: LinhaMilitar; escolhido: boolean }) 
           {!disponivel && <EtiquetaDeDado icone={CalendarOff}>{m.situacao}</EtiquetaDeDado>}
           {m.lotacaoAPartirDe && <EtiquetaDeDado icone={CalendarClock}>{`Lotação a partir de ${dataBr(m.lotacaoAPartirDe)}`}</EtiquetaDeDado>}
         </span>
-        </Link>
-      ) : (
-        <Link to="/militares/$id" params={{ id: m.id }} className={classe} aria-current={escolhido ? 'page' : undefined}>
-        <span className="flex items-center gap-2">
-          <span className="font-cond text-apoio text-apagado">{m.posto}</span>
-          <span className="font-cond text-base font-semibold">{m.nomeGuerra}</span>
-          {m.pendencias.length > 0 && (
-            <TriangleAlert
-              className="size-4 text-pendencia"
-              role="img"
-              aria-label={`Cadastro incompleto: ${m.pendencias.join('; ')}`}
-            />
-          )}
-        </span>
-        {m.nomeCompleto && <span className="text-corpo leading-[22px] text-tinta">{m.nomeCompleto}</span>}
-        <span className="mt-1 flex flex-wrap gap-1.5">
-          <EtiquetaDeDado icone={IdCard}>{m.matricula}</EtiquetaDeDado>
-          {m.jornada && <EtiquetaDeDado icone={m.jornada === 'adm' ? Briefcase : Clock}>{`${NOME_JORNADA[m.jornada]}${m.equipe && !externo ? ` · ${m.equipe.toUpperCase()}` : ''}`}</EtiquetaDeDado>}
-          {externo && <EtiquetaDeDado icone={ArrowRightLeft}>{`Externo · ${externo.lotacao}`}</EtiquetaDeDado>}
-          {m.motorista && <EtiquetaDeDado icone={Car}>{`Motorista ${m.motorista}`}</EtiquetaDeDado>}
-          {!disponivel && <EtiquetaDeDado icone={CalendarOff}>{m.situacao}</EtiquetaDeDado>}
-          {m.lotacaoAPartirDe && <EtiquetaDeDado icone={CalendarClock}>{`Lotação a partir de ${dataBr(m.lotacaoAPartirDe)}`}</EtiquetaDeDado>}
-        </span>
-        </Link>
-      )}
+      </Link>
     </li>
   );
 }

@@ -27,8 +27,9 @@ const TextoOpcional = (limite: number) =>
     .nullable();
 
 export const LinhaComposicao = z
-  .object({ funcaoId: Id, minimo: QuantidadeDeMilitares, maximo: QuantidadeDeMilitares, cnhExigida: CategoriaCnh.nullable() })
-  .refine((l) => l.maximo >= l.minimo, { path: ['maximo'], message: MSG_MAXIMO });
+  // `maximo` nulo é a função "sem limite" (6.134, item 138): o escalante põe quantos militares precisar; com número, o máximo não fica abaixo do mínimo
+  .object({ funcaoId: Id, minimo: QuantidadeDeMilitares, maximo: QuantidadeDeMilitares.nullable(), cnhExigida: CategoriaCnh.nullable() })
+  .refine((l) => l.maximo === null || l.maximo >= l.minimo, { path: ['maximo'], message: MSG_MAXIMO });
 export type LinhaComposicao = z.infer<typeof LinhaComposicao>;
 
 export const VersaoGuarnicao = z
@@ -65,7 +66,8 @@ export type SituacaoGuarnicao = z.infer<typeof SituacaoGuarnicao>;
 
 export type Funcao = { id: string; nome: string; unidadeSigla: string; herdada: boolean };
 
-export type ComposicaoSalva = { funcaoId: string; funcao: string; minimo: number; maximo: number; cnhExigida: string | null };
+/** `maximo` nulo: a função sem limite (6.134) */
+export type ComposicaoSalva = { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null };
 export type VersaoSalva = {
   /** aaaa-mm */
   vigencia: string;
@@ -90,9 +92,9 @@ export type LinhaGuarnicao = {
   viatura: string | null;
   prioridade: number | null;
   ativa: boolean;
-  /** somas dos mínimos e dos máximos da composição */
+  /** a soma dos mínimos da composição e a dos máximos, ou nulo quando alguma função é sem limite (6.134) */
   minimo: number;
-  maximo: number;
+  maximo: number | null;
   /** mês da primeira versão, quando nenhuma vale ainda no mês consultado */
   aPartirDe: string | null;
 };
