@@ -1,6 +1,6 @@
 // Quem pode ocupar uma vaga da escala (telas: "Escolher militar"). As regras de choque, CNH e voluntariado vêm do motor
 // (`pacotes/dominio`); aqui o banco é traduzido para o que o motor recebe (matrícula = id do militar, serviço = nome, turno = letra).
-import type { Candidato, Candidatos, CandidatoEmChoque, ChoqueDoCandidato } from 'contratos';
+import { MSG_EMENDA_PROIBIDA, type Candidato, type Candidatos, type CandidatoEmChoque, type ChoqueDoCandidato } from 'contratos';
 import {
   chaveAloc,
   cnhParaEscala,
@@ -49,7 +49,7 @@ export type OrigemDoCandidato = 'unidade' | 'alcance' | 'externo';
 /** `externo`: o mesmo que `origem === 'externo'`. */
 /** O que choca com o militar num turno: as alocações dele que se sobrepõem e se o expediente também (6.38). */
 /** `expedienteLancado`: o expediente que a pré-escala lançou (sem escala) está entre o que choca; só um serviço que tira do expediente o tira (6.40). */
-export type Conflito = { alocacoes: AlocacaoDaJanela[]; expediente: boolean; expedienteLancado?: AlocacaoDaJanela };
+export type Conflito = { alocacoes: AlocacaoDaJanela[]; expediente: boolean; expedienteLancado?: AlocacaoDaJanela; /** todos os choques são emenda proibida (6.147): nenhum horário se cruza */ emenda: boolean };
 export type Avaliado = {
   externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
   antig: number | null; postoOrdem: number; cnh: string[]; lotacaoUnidadeId: string;
@@ -60,6 +60,8 @@ export type Avaliado = {
 const NAO_LOTADO = 'Não está lotado na seção neste dia';
 /** O choque com o expediente do Adm (o militar está de expediente no horário): o serviço que pode tirá-lo de lá tem o botão de resolver (6.38). */
 export const DE_EXPEDIENTE = 'De expediente neste dia';
+/** 6.147 (item 91): o PJES só encosta no outro serviço e a unidade não permite emendar: o motivo próprio, em vez de "Choque de horário". */
+export const EMENDA_PROIBIDA = MSG_EMENDA_PROIBIDA;
 // sufixo do nome da candidata no motor (ver mais abaixo): nunca é igual ao nome de um serviço cadastrado
 const NOVA = ' (nova)';
 export const JA_ESCALADO = 'Já escalado neste horário';
@@ -320,9 +322,11 @@ export function choqueDoTurno(d: {
   // o expediente lançado pela pré-escala (o serviço Expediente) é o expediente: o choque com ele é "De expediente neste dia", e não com um serviço qualquer
   const lancado = reais.find((a) => a.servicoNome.trim().toLowerCase() === 'expediente');
   const expediente = dela.some((x) => x.tipo === 'expediente') || !!lancado;
+  // só encosta (nenhum horário se cruza) e a unidade não permite emendar: a emenda tem frase própria; com sobreposição junto, vale "Choque de horário"
+  const soEmenda = !expediente && dela.every((x) => x.tipo === 'emenda');
   return {
-    motivo: expediente ? DE_EXPEDIENTE : 'Choque de horário',
-    conflito: { alocacoes: reais.filter((a) => a !== lancado), expediente, ...(lancado ? { expedienteLancado: lancado } : {}) },
+    motivo: expediente ? DE_EXPEDIENTE : soEmenda ? EMENDA_PROIBIDA : 'Choque de horário',
+    conflito: { alocacoes: reais.filter((a) => a !== lancado), expediente, emenda: soEmenda, ...(lancado ? { expedienteLancado: lancado } : {}) },
   };
 }
 
@@ -460,7 +464,7 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
       // o primeiro que choca (o mais cedo); só se resolve quando ele é o único e o expediente não entra na conta
       const l = [...alocacoes].sort((x, y) => `${x.data}${x.inicio}`.localeCompare(`${y.data}${y.inicio}`))[0]!;
       const unico = alocacoes.length === 1 && !expediente;
-      choque = { tipo: 'alocacao', alocacaoId: l.id, servico: l.servicoNome, data: l.data, inicio: l.inicio, fim: l.fim, escala: l.escala, unidadeSigla: l.unidadeSigla, podeResolver: unico && !!quem && (await podeTirarDe(c, quem, l, unidadeDaEscala)) };
+      choque = { tipo: 'alocacao', ...(t.conflito!.emenda ? { emenda: true } : {}), alocacaoId: l.id, servico: l.servicoNome, data: l.data, inicio: l.inicio, fim: l.fim, escala: l.escala, unidadeSigla: l.unidadeSigla, podeResolver: unico && !!quem && (await podeTirarDe(c, quem, l, unidadeDaEscala)) };
     } else {
       choque = { tipo: 'expediente', data: v.data, podeResolver: t.turno.tira && !!quem && (await podeTirarDoExpediente(c, quem, a.lotacaoUnidadeId, t.conflito!.expedienteLancado?.unidadeId)) };
     }

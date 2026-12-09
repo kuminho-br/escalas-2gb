@@ -215,7 +215,7 @@ async function frasesDeChoque(
   return detectarChoques(existentes, horarios, { tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda })
     .choques.filter((x) => x.a.dia === data || x.b.dia === data)
     .map((x) => {
-      if (x.tipo === 'emenda') return `Emenda proibida: ${lado(x.a)} termina quando ${lado(x.b)} começa`;
+      if (x.tipo === 'emenda') return `Emenda proibida: ${lado(x.a)} termina quando ${lado(x.b)} começa, e a unidade não permite emendar`;
       return `Choque de horário: ${lado(x.a)} com ${lado(x.b)}`;
     });
 }

@@ -7,6 +7,9 @@ import { mapaDoLote } from '../src/escala/lote.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 
+// 6.147 (item 91): a emenda proibida tem frase própria (o horário só encosta)
+const EMENDA_PROIBIDA = 'O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar';
+
 // 6.84, Tarefa 1: o mapa do lote (as células livres e travadas de um serviço e turno no mês) e o desfazer da escalada. Cenário fictício (D7): uma seção com o JES (PJES) e o Pronto
 // (ordinário), turnos A (7h às 19h) e B (19h às 7h), numa escala só, com o modelo ABT (Motorista e Chefe, que pede CNH D) vinculado à faixa das 7h às 19h.
 let api: ApiDeTeste;
@@ -122,7 +125,7 @@ describe('o mapa do lote (GET /escalas/:id/mes/:mes/lote)', () => {
     // o JES da noite do dia 10 termina às 7h do dia 11, quando o Pronto A começa
     await alocar('ECHO', 'JES', 'B', dia(10));
     const { corpo } = await mapa('Pronto', 'A');
-    expect(celula(corpo, 'ECHO', dia(11))!.motivo).toBe('Choque de horário');
+    expect(celula(corpo, 'ECHO', dia(11))!.motivo).toBe(EMENDA_PROIBIDA);
     // o inverso é permitido: o Pronto da noite do dia 20 e o JES das 7h do dia 21 não travam o JES
     await alocar('ECHO', 'Pronto', 'B', dia(20));
     await disponivel('ECHO', dia(21));
@@ -254,9 +257,9 @@ describe('o mapa do lote lendo o mês uma vez (6.103)', () => {
     // o cenário mexe mesmo nas pontas: o afastado no dia 1, a emenda vinda do mês anterior e a que vai para o seguinte, e o voluntariado que passa do último dia
     const jesB = await doMapa(servico.JES!.B);
     expect(celula(jesB, 'HOTEL', dia(1))!.motivo).toBe('Afastado');
-    expect(celula(jesB, 'GOLF', ultimo)!.motivo).toBe('Choque de horário');
+    expect(celula(jesB, 'GOLF', ultimo)!.motivo).toBe(EMENDA_PROIBIDA);
     expect(celula(jesB, 'INDIA', ultimo)!.motivo).toBeNull();
-    expect(celula(await doMapa(servico.Pronto!.A), 'FOXTROT', dia(1))!.motivo).toBe('Choque de horário');
+    expect(celula(await doMapa(servico.Pronto!.A), 'FOXTROT', dia(1))!.motivo).toBe(EMENDA_PROIBIDA);
   });
 
   it('o mapa do lote faz no máximo 2 × dias + 12 consultas', async () => {

@@ -71,7 +71,7 @@ describe('a escala dos oficiais confere o choque (6.39)', () => {
     await permitirPjesAntesDoSaldo('false', MES);
     const emenda = await lancar(dia(4), 'B', 'saldo', 'pronto');
     expect(emenda.status).toBe(409);
-    expect((await emenda.json()).erro).toBe('Choque de horário');
+    expect((await emenda.json()).erro).toBe('O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar');
     await permitirPjesAntesDoSaldo('true', MES);
     expect((await lancar(dia(4), 'B', 'saldo', 'pronto')).status).toBe(200);
     // um serviço de outra escala da unidade das 06h às 14h (sábado 11): o JES A (07h às 19h) se sobrepõe a ele

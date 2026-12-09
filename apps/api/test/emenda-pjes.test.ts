@@ -12,6 +12,8 @@ let escalaId: string;
 const servico: Record<string, { id: string; turno: string }> = {};
 const militar: Record<string, string> = {};
 const secao = () => `/api/unidades/${api.ids.secao}`;
+// 6.147 (item 91): a recusa da emenda tem frase própria; o "Choque de horário" fica para o horário que se cruza de verdade
+const EMENDA_PROIBIDA = 'O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar';
 const proximoMes = (mes: string) => {
   const [a, m] = mes.split('-').map(Number) as [number, number];
   return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`;
@@ -33,14 +35,18 @@ const permitir = async (valor: 'true' | 'false') => expect((await api.pedir('adm
 
 beforeAll(async () => {
   api = await montarApi();
-  for (const [nome, tipo, inicio, fim] of [['Bioma', 'pjes', '19:00', '07:00'], ['Pronto', 'ordinario', '07:00', '19:00'], ['Saldo', 'ordinario', '07:00', '19:00']] as const) {
+  // a Tarde (10h às 14h) só entra nos testes da sobreposição: cruza com o Pronto e o Saldo
+  for (const [nome, tipo, inicio, fim] of [['Bioma', 'pjes', '19:00', '07:00'], ['Pronto', 'ordinario', '07:00', '19:00'], ['Saldo', 'ordinario', '07:00', '19:00'], ['Tarde', 'ordinario', '10:00', '14:00']] as const) {
     const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B' });
     servico[nome] = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio, fim }) };
   }
   escalaId = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: ['Bioma', 'Pronto', 'Saldo'].map((n) => servico[n]!.id) })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: ['Bioma', 'Pronto', 'Saldo', 'Tarde'].map((n) => servico[n]!.id) })).status).toBe(200);
   await criarMilitar('ALFA', 'pronto', 1);
   await criarMilitar('BRAVO', 'adm', 2);
+  await criarMilitar('CHARLIE', 'pronto', 3);
+  await criarMilitar('DELTA', 'pronto', 4);
+  await criarMilitar('ECHO', 'pronto', 5);
   expect(sextas.length).toBeGreaterThanOrEqual(4);
 });
 afterAll(async () => {
@@ -64,7 +70,7 @@ describe('a emenda proibida pelo tipo do serviço (6.83)', () => {
     await alocar('ALFA', 'Bioma', sextas[0]!);
     const r = await escalar('ALFA', 'Pronto', sabado(sextas[0]!));
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Choque de horário');
+    expect((await r.json()).erro).toBe(EMENDA_PROIBIDA);
     expect((await api.banco.query('select 1 from alocacao where militar_id = $1 and data = $2::date', [militar.ALFA, sabado(sextas[0]!)])).rows).toHaveLength(0);
   });
 
@@ -81,7 +87,7 @@ describe('a emenda proibida pelo tipo do serviço (6.83)', () => {
     await alocar('BRAVO', 'Bioma', sextas[1]!);
     const saldo = await escalar('BRAVO', 'Saldo', sabado(sextas[1]!));
     expect(saldo.status).toBe(409);
-    expect((await saldo.json()).erro).toBe('Choque de horário');
+    expect((await saldo.json()).erro).toBe(EMENDA_PROIBIDA);
     // o inverso é permitido: Pronto de sexta às 7h e o Bioma que começa às 19h, quando o Pronto termina (cota e voluntariado à parte: a cota vem cadastrada)
     const servicoId = servico.Bioma!.id;
     expect((await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId, quantidade: 10, prioridade: 1 })).status).toBe(201);
@@ -95,7 +101,7 @@ describe('a emenda proibida pelo tipo do serviço (6.83)', () => {
     await alocar('ALFA', 'Pronto', sabado(sextas[3]!));
     const r = await escalar('ALFA', 'Bioma', sextas[3]!);
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe('Choque de horário');
+    expect((await r.json()).erro).toBe(EMENDA_PROIBIDA);
   });
 
   it('a Grade marca a emenda e manda o par de dias, e com o parâmetro em Sim a emenda some', async () => {
@@ -112,3 +118,47 @@ describe('a emenda proibida pelo tipo do serviço (6.83)', () => {
     await permitir('false');
   });
 });
+
+describe('a frase da emenda e o choque de verdade (6.147, item 91)', () => {
+  it('sobreposição e emenda juntas: Choque de horário (o PJES encosta no Pronto e a Tarde cruza com ele)', async () => {
+    await permitir('false');
+    await alocar('CHARLIE', 'Bioma', sextas[1]!);
+    await alocar('CHARLIE', 'Tarde', sabado(sextas[1]!));
+    const r = await escalar('CHARLIE', 'Pronto', sabado(sextas[1]!));
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Choque de horário');
+  });
+
+  it('sobreposição de verdade, sem emenda nenhuma: Choque de horário', async () => {
+    await permitir('false');
+    await alocar('ECHO', 'Tarde', sabado(sextas[2]!));
+    const r = await escalar('ECHO', 'Pronto', sabado(sextas[2]!));
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Choque de horário');
+  });
+
+  it('a lista de fora conta a emenda à parte: na troca de militar, quem só emenda fica de fora com a frase da emenda', async () => {
+    await permitir('false');
+    // a vaga é o Bioma (PJES) da sexta; quem está nela é ECHO. DELTA tem o Pronto do sábado, que começa às 7h, quando o Bioma termina: só não pode porque emenda
+    await alocar('DELTA', 'Pronto', sabado(sextas[3]!));
+    const incumbente = await alocar('ECHO', 'Bioma', sextas[3]!);
+    const r = await api.pedir('escalante', 'GET', `/api/alocacoes/${incumbente}/trocas`);
+    expect(r.status).toBe(200);
+    // a troca de militar põe quem está em choque entre os que ficaram de fora, com o motivo
+    const trocas = (await r.json()) as { livres: { fora: { motivo: string; quantidade: number }[] } };
+    expect(trocas.livres.fora).toContainEqual({ motivo: EMENDA_PROIBIDA, quantidade: expect.any(Number) });
+    expect(trocas.livres.fora.map((x) => x.motivo)).not.toContain('Choque de horário');
+  });
+
+  it('a Grade (o painel do dia) diz "Emenda proibida: ... e a unidade não permite emendar"', async () => {
+    await permitir('false');
+    // o Pronto do sábado de DELTA já está lançado (o teste anterior); com o PJES da sexta, a frase do dia do Pronto
+    await alocar('DELTA', 'Bioma', sextas[3]!);
+    const r = await api.pedir('escalante', 'GET', `${secao()}/grade/${mes}/militares/${militar.DELTA}/dias/${sabado(sextas[3]!)}`);
+    expect(r.status).toBe(200);
+    const painel = (await r.json()) as { choques: string[] };
+    expect(painel.choques).toHaveLength(1);
+    expect(painel.choques[0]).toMatch(/^Emenda proibida: Bioma A \(.*\)( do dia [\d/]+)? termina quando Pronto A \(.*\) começa, e a unidade não permite emendar$/);
+  });
+});
+
