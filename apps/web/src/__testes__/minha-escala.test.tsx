@@ -73,11 +73,11 @@ describe('a Minha escala', () => {
     expect(document.querySelector('table')).toBeNull();
   });
 
-  it('o trilho do módulo tem Minha escala e Escalas (o Meu voluntariado é carta própria, 6.113)', async () => {
+  it('o trilho do módulo tem Minha escala, Escalas e Efetivo do dia (o Meu voluntariado é carta própria, 6.113)', async () => {
     apiDaMinhaEscala([]);
     await abrirTela();
     const trilho = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
-    expect(trilho.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Minha escala', 'Escalas']);
+    expect(trilho.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Minha escala', 'Escalas', 'Efetivo do dia']);
     expect(trilho.getByRole('link', { name: 'Minha escala' })).toHaveAttribute('aria-current', 'page');
   });
 });
