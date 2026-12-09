@@ -27,7 +27,8 @@ function Brasao({ soNoComputador = false }: { soNoComputador?: boolean }) {
     <>
       <Link to="/" aria-label="Ir para o início" className={cn('-ml-1 flex shrink-0 items-center gap-2.5 rounded-controle', soNoComputador && 'max-md:hidden')}>
         <img src="/brasao-2gb.png" alt="Brasão do 2º Grupamento de Bombeiros" width={34} height={34} className="size-8 object-contain md:size-8.5" />
-        <strong className="font-cond text-lg font-semibold whitespace-nowrap max-sm:hidden">
+        {/* com o menu escondido, no tablet fica só o brasão: o nome do sistema esmagava o caminho da unidade */}
+        <strong className={cn('font-cond text-lg font-semibold whitespace-nowrap max-sm:hidden', soNoComputador && 'max-lg:hidden')}>
           Sistema de Gestão <span className="whitespace-nowrap">- 2º GB</span>
         </strong>
       </Link>

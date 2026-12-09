@@ -131,6 +131,8 @@ describe('esconder e trazer de volta', () => {
     // no celular nada muda: continua o botão de abrir o menu, e o brasão do cabeçalho é só do computador
     expect(cabecalho().getByRole('button', { name: 'Abrir menu' })).toBeInTheDocument();
     expect(casa.className).toContain('max-md:hidden');
+    // no tablet fica só o brasão: com o nome do sistema o caminho da unidade não cabe
+    expect(casa.querySelector('strong')!.className).toContain('max-lg:hidden');
   });
 
   it('escondido a partir do menu recolhido, "Menu" volta ao recolhido', async () => {
