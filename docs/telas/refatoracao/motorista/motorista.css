@@ -1,0 +1,88 @@
+/* A marca de motorista na Grade geral (item 162): o ícone na cor da barra de saldo, em cima dela. Tema claro do site (pecas.css). Prefixo mo- em tudo. */
+.mo{--saldo-cheio:var(--vinho);--saldo-cheio-topo:#C0392B;--saldo-acima:#D98E04;--saldo-acima-topo:#F2B33D;--saldo-vazio:rgba(28,36,48,.11);--saldo-contorno:rgba(28,36,48,.16)}
+.mo-quadros{display:grid;gap:18px}
+.mo-lado-a-lado{display:grid;gap:24px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));align-items:start}
+.mo-quadros figcaption{margin-top:8px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.mo-moldura{overflow:hidden;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--superficie);color:var(--tinta);color-scheme:light;font:400 var(--t15)/22px var(--texto)}
+.mo-pc{width:1440px;transform-origin:0 0}
+.mo-tab{width:768px;max-width:100%}
+.mo-escala{overflow:hidden;min-width:0}
+.mo-cel{position:relative;width:390px;max-width:100%;height:420px;overflow:hidden;border:8px solid #1C2430;border-radius:28px}
+
+/* a tabela: um pedaço da Grade, só com a coluna do militar e os primeiros dias */
+.mo-t{border-collapse:separate;border-spacing:0;font-size:var(--t13);width:100%}
+.mo-t th,.mo-t td{padding:0;border-bottom:1px solid #EEF0F3}
+.mo-t thead th{height:44px;background:var(--superficie);font-weight:500;color:var(--apagado);text-align:center;vertical-align:bottom;padding-bottom:4px;border-bottom:2px solid var(--tinta);width:44px}
+.mo-t thead th b{display:block;font:600 var(--t15)/1 var(--cond);color:var(--tinta)}
+.mo-t thead th.fds b{color:var(--vinho)}
+.mo-t th.mil{min-width:208px;width:208px;text-align:left;font-weight:400;background:var(--superficie);padding:0;height:44px;border-right:3px solid var(--tinta)}
+.mo-t thead th.mil{text-align:left;vertical-align:bottom;padding:0 0 6px 16px;color:var(--apagado)}
+.mo-t tr.equipe th{height:28px;padding:0 16px;background:#F1F3F6;text-align:left;font:600 var(--t13)/1 var(--texto);color:var(--apagado);border-right:3px solid var(--tinta)}
+.mo-t tr.equipe td{background:#F1F3F6}
+.mo-t td{text-align:center;vertical-align:middle;height:44px;padding:3px 1px}
+.mo-t td.fds{background:rgba(0,0,0,.025)}
+.mo-t td.resto{width:auto;text-align:left;padding-left:10px;color:var(--encaixe);font-size:12px}
+.mo-serv{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:5px;background:var(--cor);color:#fff;font:700 var(--t15)/1 var(--cond)}
+.mo-t tr:hover > *{background:#F7F7F8}
+
+/* a placa do militar: um botão só, da borda à borda (6.70) */
+.mo-placa{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:6px;align-content:center;width:100%;height:44px;padding:0 12px 0 16px;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.mo-placa:hover,.mo-placa:focus-visible{background:rgba(142,27,27,.08);outline:none}
+.mo-placa:focus-visible{box-shadow:inset 0 0 0 2px var(--tinta)}
+.mo-placa .l1{grid-column:1;grid-row:1;display:flex;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden}
+.mo-placa .l1 small{font:400 var(--t13)/1 var(--texto);color:var(--apagado)}
+.mo-placa .l1 strong{font:600 15px/1.2 var(--texto);overflow:hidden;text-overflow:ellipsis}
+.mo-placa .mat{grid-column:1;grid-row:2;font:400 12px/1.2 var(--texto);color:var(--apagado);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* o canto direito de cima: o ícone da ficha (só ao passar o mouse) e a marca de motorista; o de baixo: a barra */
+.mo-placa .mo-canto{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;height:16px}
+.mo-placa .mo-ficha{width:16px;height:16px;color:var(--vinho);opacity:0;transition:opacity .12s}
+.mo-placa:hover .mo-ficha,.mo-placa:focus-visible .mo-ficha{opacity:1}
+.mo-placa .barra{grid-column:2;grid-row:2;justify-self:end;align-self:center}
+/* a marca: o carro na cor da barra (o vinho em degradê, como o segmento cheio); apagada, em cinza, para o ponto aberto */
+.mo-marca{display:inline-grid;place-items:center;width:18px;height:16px;color:var(--vinho);transition:transform .15s cubic-bezier(.2,1.4,.4,1)}
+.mo-marca svg{width:18px;height:16px;fill:none;stroke:url(#mo-vinho);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mo-marca.apagada svg{stroke:#9AA3AE}
+.mo-placa:hover .mo-marca{transform:translateX(2px)}
+@media (prefers-reduced-motion:reduce){.mo-placa:hover .mo-marca{transform:none}}
+
+/* a barra de saldo, como no site (6.144, estilo B "Maior"): 9 px, segmentos de 7,5 px com 2 px de fresta, lâminas inclinadas */
+.mo-cota{display:inline-flex;align-items:stretch;gap:2px;height:9px;padding:0 2px;vertical-align:middle}
+.mo-cota > i{position:relative;flex:none;width:7.5px;overflow:hidden;transform:skewX(-24deg);background:var(--saldo-vazio);box-shadow:inset 0 0 0 .5px var(--saldo-contorno)}
+.mo-cota > i.cheio{background:linear-gradient(180deg,var(--saldo-cheio-topo),var(--saldo-cheio));box-shadow:none}
+.mo-cota > i.acima{background:linear-gradient(180deg,var(--saldo-acima-topo),var(--saldo-acima));box-shadow:none}
+.mo-cota > i.cheio::after,.mo-cota > i.acima::after{content:"";position:absolute;inset:0 0 auto 0;height:34%;background:rgba(255,255,255,.38)}
+.mo-cota > i.acima::after{background:rgba(255,255,255,.45)}
+
+/* o celular em tela cheia (6.70): a coluna do militar estreita para 112 px, o posto em cima do nome, sem a matrícula e sem a barra; a marca fica, pequena, no canto */
+.mo-cel .mo-t th.mil{min-width:112px;width:112px}
+.mo-cel .mo-placa{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;height:48px;padding:0 4px 0 8px}
+.mo-cel .mo-placa .l1{flex-direction:column;align-items:flex-start;gap:0;grid-row:1}
+.mo-cel .mo-placa .l1 small{font-size:11px}
+.mo-cel .mo-placa .l1 strong{font-size:13px;max-width:72px}
+.mo-cel .mo-placa .mat,.mo-cel .mo-placa .barra,.mo-cel .mo-placa .mo-ficha{display:none}
+.mo-cel .mo-placa .mo-canto{grid-row:1;align-self:center}
+.mo-cel .mo-marca{width:14px;height:12px}
+.mo-cel .mo-marca svg{width:14px;height:12px}
+.mo-cel .mo-t thead th{width:44px}
+.mo-cel .mo-t thead th.mil{padding-left:8px}
+.mo-cel .mo-t tr.equipe th{padding-left:8px}
+.mo-cel .mo-serv{width:26px;height:26px}
+.mo-cel .mo-t td{padding:2px 0}
+
+/* os dois ícones em tamanho de desenho */
+.mo-icones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.mo-icone{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;padding:16px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie)}
+.mo-icone .grande{grid-row:1 / span 3;display:grid;place-items:center;width:96px;height:96px;border-radius:var(--raio-sup);background:var(--passa)}
+.mo-icone .grande svg{width:64px;height:56px;fill:none;stroke:url(#mo-vinho);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mo-icone b{font:600 var(--t17)/22px var(--cond)}
+.mo-icone small{font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.mo-icone .tamanhos{display:flex;align-items:center;gap:14px;margin-top:4px}
+.mo-icone .tamanhos span{display:inline-grid;place-items:center;color:var(--vinho)}
+.mo-icone .tamanhos svg{fill:none;stroke:url(#mo-vinho);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* a legenda dos casos */
+.mo-casos{display:grid;gap:6px;font-size:var(--t15)}
+.mo-casos li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.mo-casos li i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pg-tinta);color:var(--pg);font:600 12px/1 var(--texto);font-style:normal}
+.mo-selo{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:4px;background:var(--pendencia-fundo);color:var(--pendencia);font:600 12px/16px var(--texto);white-space:nowrap}
+.mo-selo.novo{background:#E6F3EB;color:#2F8F5B}
