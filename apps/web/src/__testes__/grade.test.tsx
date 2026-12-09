@@ -368,15 +368,29 @@ describe('a cota de saldo na Grade geral (6.38)', () => {
     expect(barra.parentElement).toHaveClass('col-start-2', 'row-start-2');
     // o botão tem 12 px de folga à direita, até a fronteira
     expect(linhaDaMatricula).toHaveClass('pr-3');
-    // a barra continua com 28 por 6 px
-    expect(barra).toHaveClass('w-7', 'h-1.5');
+    // a barra é de segmentos em lâminas inclinadas (6.144): um segmento por saldo da cota, no lugar da barra de 28 por 6 px
+    expect(barra).toHaveClass('cota-de-saldo');
+    expect(barra.querySelectorAll('[data-segmento]')).toHaveLength(6);
     // Review Focus 3: no Pronto, a matrícula fica no mesmo lugar (a mesma linha, a mesma folga), sem barra
     const doPronto = within(linhaDe('CABO')).getByText('100001-1');
     expect(doPronto.parentElement).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_auto]');
     expect(doPronto.className).toBe(matricula.className);
     expect(doPronto.parentElement).toHaveClass('pr-3');
-    expect(within(linhaDe('SOBRA')).getByRole('img', { name: '7 de 6 saldos no mês' })).toHaveAttribute('data-estado', 'acima');
+    expect(within(linhaDe('SOBRA')).getByRole('img', { name: '7 de 6 saldos no mês (1 acima da cota)' })).toHaveAttribute('data-estado', 'acima');
     expect(within(linhaDe('CABO')).queryByRole('img')).toBeNull();
+  });
+});
+
+describe('o clarão da barra do saldo (6.144)', () => {
+  const doAdm = (mes: string, feitos: number): GradeDoMes => ({ ...GRADE, mes, grupos: [{ chave: 'adm', nome: 'Adm', linhas: [linha('ADM', { jornada: 'adm', saldos: { feitos, total: 6 } })] }] });
+
+  it('Review Focus 4: trocar de mês não dá clarão em barra nenhuma, mesmo com mais saldos no mês novo', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, [ROTA]: { status: 200, corpo: doAdm(MES, 2) }, 'GET /api/unidades/u-1sb/grade/2027-01': { status: 200, corpo: doAdm('2027-01', 5) } });
+    abrir(`/?mes=${MES}`);
+    await screen.findByRole('img', { name: '2 de 6 saldos no mês' });
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await screen.findByRole('img', { name: '5 de 6 saldos no mês' });
+    expect(document.querySelectorAll('[data-novo]')).toHaveLength(0);
   });
 });
 
