@@ -59,7 +59,7 @@ Só entidades, colunas e relações. Nomes provisórios.
 - **Mudança de cima:** item, nova versão, modo (forçar ou avisar), quem mudou e quando. **Aviso de mudança:** a unidade de baixo que tem adaptação, a mudança, lido ou não.
 - **Trava:** assunto, tema ou item (um dos dois), unidade dona, quem marcou de fato (o assessor, se for o caso), quando, ativa.
 - **Ciclo do Pronto:** unidade, tamanho do ciclo, vigência a partir de uma data. Assunto: Equipes.
-- **Gestor delegado:** pessoa, unidade, quem concedeu, data de início, data de fim (opcional). Fora da herança.
+- **Gestor delegado:** pessoa, unidade, quem concedeu, data de início, data de fim (opcional). Fora da herança. Desenho final do DOMÍNIO (07/12/2026): RN-138, e o nível de gestor ganha a coluna `delegado_de`.
 - **Administrador:** não entra na herança nem nas travas.
 
 ## Pontos fechados
