@@ -217,6 +217,19 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
     expect((await api.banco.query('select 1 from remocao where id = $1', [removida.remocaoId])).rows).toHaveLength(0);
   });
 
+  it('devolver a remoção responde com o id da alocação que voltou (item 94: o histórico do lote precisa dele)', async () => {
+    const criada: EscalaDoMes = await (await escalar('UM', dia(15))).json();
+    const antiga = alocacaoDe(criada, 15, 'Combatente', 'UM');
+    const removida = await remover(antiga);
+    const r = await api.pedir('escalante', 'POST', `/api/remocoes/${removida.remocaoId}/desfazer`);
+    expect(r.status).toBe(200);
+    const devolvida: EscalaDoMes & { alocacaoId: string } = await r.json();
+    // a alocação volta com outro id, e é a que está na escala
+    expect(devolvida.alocacaoId).not.toBe(antiga);
+    expect(devolvida.alocacaoId).toBe(alocacaoDe(devolvida, 15, 'Combatente', 'UM'));
+    expect((await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date', [militar.UM, dia(15)])).rows).toEqual([{ id: devolvida.alocacaoId }]);
+  });
+
   it('Review Focus 2: com a vaga ocupada por outro depois da remoção, desfazer é 409 com a frase, e nada muda', async () => {
     const criada: EscalaDoMes = await (await escalar('TRES', dia(17))).json();
     // a função Combatente tem 2 lugares: TRES sai, QUATRO e REMOVIDO ocupam os dois
@@ -256,9 +269,11 @@ describe('remover com "Desfazer" (6.21, P1)', () => {
     expect((await api.banco.query('select 1 from alocacao_acumulo')).rows.length).toBe(0);
     const r = await api.pedir('escalante', 'POST', `/api/remocoes/${removida.remocaoId}/desfazer`);
     expect(r.status).toBe(200);
-    const devolvida: EscalaDoMes = await r.json();
+    const devolvida: EscalaDoMes & { alocacaoId: string } = await r.json();
     expect(ocupantes(devolvida, 23, 'Motorista')).toEqual(['CNHD']);
     expect(ocupantes(devolvida, 23, 'Combatente')).toEqual(['CNHD']);
+    // com acúmulo, o id que volta é o da alocação principal (Review Focus 2 da 6.146): o das vagas acumuladas não entra
+    expect((await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date', [militar.CNHD, dia(23)])).rows).toEqual([{ id: devolvida.alocacaoId }]);
   });
 
   it('quem estava em "Sem guarnição" volta a ficar sem guarnição', async () => {

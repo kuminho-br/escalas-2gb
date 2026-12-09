@@ -18,6 +18,17 @@ const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem funç
 type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada'; qualquer: boolean };
 type Menu = { tipo: 'vaga'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; vagas: Vaga[] | null } | { tipo: 'saida'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; blocos: BlocoDaGrade[] };
 
+/**
+ * As plaquinhas do Remover (6.146): uma por serviço do dia e a última que tira todos ("Os dois" com dois serviços, "Todos" com três ou mais). Quando dois serviços do menu têm o mesmo nome e o mesmo turno
+ * (o mesmo nome em escalas diferentes), a plaquinha diz também o nome da escala, para as duas não ficarem iguais.
+ */
+function plaquinhasDaSaida(blocos: BlocoDaGrade[]): Plaquinha[] {
+  const rotuloDe = (b: BlocoDaGrade) => `${b.servico.nome} ${b.letra}`;
+  const repetidos = new Set(blocos.map(rotuloDe).filter((r, i, todos) => todos.indexOf(r) !== i));
+  const texto = (b: BlocoDaGrade) => (repetidos.has(rotuloDe(b)) && b.escalaNome ? `${rotuloDe(b)} · ${b.escalaNome}` : rotuloDe(b));
+  return [...blocos.map((b) => ({ chave: b.alocacaoId, texto: texto(b) })), { chave: 'todos', texto: blocos.length >= 3 ? 'Todos' : 'Os dois' }];
+}
+
 const chaveDa = (militarId: string, data: string) => `${militarId}|${data}`;
 const quemDe = (l: LinhaDaGrade) => `${l.posto} ${l.nomeGuerra}`;
 
@@ -44,6 +55,8 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const [menu, setMenu] = useState<Menu | null>(null);
   const proximoId = useRef(1);
   const pedidoDoMenu = useRef(0);
+  // a remoção devolvida volta como alocação nova: id antigo → id que voltou. Fica no ref (e não nos itens) porque o "Desfazer tudo" percorre uma cópia do histórico
+  const idsDevolvidos = useRef(new Map<string, string>());
 
   // 6.111: as escalas e os serviços de cada unidade das linhas; a escala que desce vale em todas as que a leem
   const escalas = useQueries({ queries: unidades.map((u) => ({ ...consultaEscalas(u.id), enabled: ligado })) });
@@ -91,6 +104,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     aoLigar();
     setConfig({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', qualquer: false });
     setHistorico([]);
+    idsDevolvidos.current.clear();
     setHistoricoAberto(false);
     setAviso(null);
     setTravadas(new Map());
@@ -172,7 +186,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     marcar(chave, true);
     try {
       const { alocacaoId } = await escalarNoLote(queryClient, atual.escalaId, linha.unidadeId, { militarId: linha.militarId, data, turnoId: turno.id, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId });
-      guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null });
+      guardar({ tipo: 'escalou', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${atual.nome} ${turno.letra}`, vaga: vaga.rotulo, alocacaoId, turnoId: turno.id, vagaIds: { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }, remocaoId: null, alocacaoRemovida: null });
     } catch (err) {
       // a recusa do servidor (a cota que outra pessoa usou, um choque novo…) fica na faixa, e a célula trava com a frase
       const frase = mensagemDe(err);
@@ -191,7 +205,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       for (const b of blocos) {
         const { remocaoId } = await removerAlocacao(queryClient, b.alocacaoId);
         setRemovidas((r) => new Set(r).add(b.alocacaoId));
-        guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId });
+        guardar({ tipo: 'removeu', militarId: linha.militarId, quem: quemDe(linha), data, servico: `${b.servico.nome} ${b.letra}`, vaga: null, alocacaoId: null, turnoId: null, vagaIds: { guarnicaoId: null, funcaoId: null }, remocaoId, alocacaoRemovida: b.alocacaoId });
       }
     } catch (err) {
       setAviso(mensagemDe(err));
@@ -205,10 +219,14 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
       // sem o id do que foi gravado não há como desfazer: fica como "não desfeita"
       if (item.tipo === 'escalou') {
         if (!item.alocacaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
-        await desfazerEscalada(queryClient, item.alocacaoId, item.vagaIds);
+        // se a alocação foi removida e devolvida neste lote, ela voltou com outro id; devolvida mais de uma vez, o id passou por vários: segue a cadeia até o último
+        let id = item.alocacaoId;
+        while (idsDevolvidos.current.has(id)) id = idsDevolvidos.current.get(id)!;
+        await desfazerEscalada(queryClient, id, item.vagaIds);
       } else {
         if (!item.remocaoId) throw new Error('A escala mudou desde então. Não dá mais para desfazer.');
-        await devolverRemocao(queryClient, item.remocaoId);
+        const { alocacaoId } = await devolverRemocao(queryClient, item.remocaoId);
+        if (item.alocacaoRemovida && alocacaoId && alocacaoId !== item.alocacaoRemovida) idsDevolvidos.current.set(item.alocacaoRemovida, alocacaoId);
       }
       setHistorico((h) => h.map((i) => (i.id === item.id ? { ...i, estado: 'desfeito' } : i)));
       return true;
@@ -297,7 +315,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     menu?.tipo === 'vaga'
       ? (menu.vagas ?? []).map((v) => ({ chave: `${v.guarnicaoId ?? 'sem'}|${v.funcaoId ?? 'sem'}`, texto: v.rotulo === 'sem função' ? 'Sem função' : v.rotulo, tracejada: v.guarnicaoId === null }))
       : menu?.tipo === 'saida'
-        ? [...menu.blocos.map((b) => ({ chave: b.alocacaoId, texto: `${b.servico.nome} ${b.letra}` })), { chave: 'todos', texto: 'Os dois' }]
+        ? plaquinhasDaSaida(menu.blocos)
         : [];
 
   return {

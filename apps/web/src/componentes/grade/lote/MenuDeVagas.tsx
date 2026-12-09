@@ -27,7 +27,8 @@ export function MenuDeVagas({ nome, ancora, plaquinhas, carregando, aoEscolher, 
               type="button"
               onClick={() => aoEscolher(p.chave)}
               className={cn(
-                'inline-flex h-8 items-center rounded-controle border px-2.5 font-cond text-corpo font-semibold whitespace-nowrap hover:bg-passa focus-visible:ring-2 focus-visible:ring-tinta max-md:h-11',
+                // o texto comprido ("Pronto A · Escala X") quebra em duas linhas em vez de vazar do menu
+                'inline-flex min-h-8 max-w-full items-center rounded-controle border px-2.5 py-0.5 text-left font-cond text-corpo font-semibold break-words hover:bg-passa focus-visible:ring-2 focus-visible:ring-tinta max-md:min-h-11',
                 p.tracejada ? 'border-dashed border-encaixe text-apagado' : 'border-tinta',
               )}
             >

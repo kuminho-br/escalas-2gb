@@ -225,10 +225,11 @@ export const NAO_DA_PARA_DESFAZER = 'A escala mudou desde então. Não dá mais 
 
 /**
  * "Desfazer" a remoção: devolve o militar à vaga de onde saiu (mesmo dia, turno, guarnição e função) e às vagas que acumulava, tirando a marca de removido, numa transação.
+ * A alocação volta com outro id: `alocacaoId` é o dela (o histórico do lote da Grade, 6.146, troca o id antigo por este).
  * As mesmas regras de escalar valem de novo: se a vaga já foi ocupada, a guarnição saiu da faixa ou o militar já não pode ocupá-la, recusa com NAO_DA_PARA_DESFAZER e nada muda.
  * A remoção antiga, que não guardou a vaga, também recusa: nela só vale "Permitir de novo".
  */
-export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<{ escalaId: string | null; mes: string }> {
+export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<{ escalaId: string | null; mes: string; alocacaoId: string }> {
   const r = (
     await tx.query<{ escala_id: string | null; unidade_id: string; militar_id: string; servico_id: string; turno_id: string; data: string; guarnicao_id: string | null; funcao_id: string | null; acumulos: { guarnicaoId: string; funcaoId: string }[]; devolvivel: boolean }>(
       `select escala_id, unidade_id, militar_id, servico_id, turno_id, to_char(data, 'YYYY-MM-DD') as data, guarnicao_id, funcao_id, acumulos, devolvivel from remocao where id = $1 for update`,
@@ -240,19 +241,20 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
     // outro serviço sem escala (6.106) foi lançado à mão: volta pelas mesmas conferências do lançar (choque, afastamento, voluntariado e cota)
     const { nome } = (await tx.query<{ nome: string }>('select nome from servico where id = $1', [r.servico_id])).rows[0]!;
     if (!ehExpediente(nome)) {
+      let alocacaoId: string;
       try {
-        await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);
+        alocacaoId = await escalarSemEscala(tx, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id }, r.unidade_id);
       } catch (e) {
         if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
         throw e instanceof Recusa || e instanceof UsaEscala ? new Recusa(NAO_DA_PARA_DESFAZER) : e;
       }
-      return { escalaId: null, mes: r.data.slice(0, 7) };
+      return { escalaId: null, mes: r.data.slice(0, 7), alocacaoId };
     }
     // o expediente do Adm (6.40) volta como estava, sem vaga nem acúmulo
     const ocupado = (await tx.query('select 1 from alocacao where militar_id = $1 and data = $2::date and servico_id = $3 and turno_id = $4', [r.militar_id, r.data, r.servico_id, r.turno_id])).rows.length;
     if (ocupado) throw new Recusa(NAO_DA_PARA_DESFAZER);
-    await tx.query("insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, null, $5, $2, $3, $4::date, 'pre_escala')", [r.militar_id, r.servico_id, r.turno_id, r.data, r.unidade_id]);
-    return { escalaId: null, mes: r.data.slice(0, 7) };
+    const volta = (await tx.query<{ id: string }>("insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, origem) values ($1, null, $5, $2, $3, $4::date, 'pre_escala') returning id", [r.militar_id, r.servico_id, r.turno_id, r.data, r.unidade_id])).rows[0]!.id;
+    return { escalaId: null, mes: r.data.slice(0, 7), alocacaoId: volta };
   }
   try {
     await escalar(tx, r.escala_id, { militarId: r.militar_id, data: r.data, turnoId: r.turno_id, guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id }, r.unidade_id);
@@ -272,7 +274,7 @@ export async function devolverRemocao(tx: Consulta, remocaoId: string): Promise<
       await tx.query('rollback to savepoint acumulo_devolvido');
     }
   }
-  return { escalaId: r.escala_id, mes: r.data.slice(0, 7) };
+  return { escalaId: r.escala_id, mes: r.data.slice(0, 7), alocacaoId: nova };
 }
 
 /** O militar de uma alocação ocupa também esta vaga (acúmulo de funções). Devolve a escala e o mês. */

@@ -122,8 +122,21 @@ export async function removerAlocacao(queryClient: QueryClient, alocacaoId: stri
   );
   return { escala, remocaoId };
 }
-/** "Desfazer" a remoção: devolve o militar à mesma vaga e tira a marca de removido. A API recusa (409) se a escala mudou desde então. */
-export const devolverRemocao = (queryClient: QueryClient, remocaoId: string) => gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/remocoes/${remocaoId}/desfazer`));
+/**
+ * "Desfazer" a remoção: devolve o militar à mesma vaga e tira a marca de removido. A API recusa (409) se a escala mudou desde então.
+ * A alocação volta com outro id: o lote da Grade (6.146) o guarda para desfazer a escalada que veio antes da remoção.
+ */
+export async function devolverRemocao(queryClient: QueryClient, remocaoId: string): Promise<{ alocacaoId: string | null }> {
+  let alocacaoId: string | null = null;
+  await gravando(
+    queryClient,
+    pedir<EscalaDoMes & { alocacaoId?: string }>('POST', `/api/remocoes/${remocaoId}/desfazer`).then(({ alocacaoId: id, ...e }) => {
+      alocacaoId = id ?? null;
+      return e;
+    }),
+  );
+  return { alocacaoId };
+}
 /** Tira a marca de remoção: a pré-escala pode escalar o militar neste turno de novo. Não o põe de volta na vaga. */
 export const desfazerRemocao = (queryClient: QueryClient, remocaoId: string) => gravando(queryClient, pedir<EscalaDoMes>('DELETE', `/api/remocoes/${remocaoId}`));
 

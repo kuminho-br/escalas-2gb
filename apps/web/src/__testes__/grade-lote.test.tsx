@@ -13,7 +13,7 @@ const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
 const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const };
 const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
-const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A'): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null });
+const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A', escalaNome?: string): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null, ...(escalaNome ? { escalaNome } : {}) });
 const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
   militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
 });
@@ -240,6 +240,35 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
   });
 
+  // o menu do Remover com "Qualquer serviço", numa célula com estes blocos: devolve o texto de cada plaquinha
+  async function plaquinhasDoRemover(blocos: BlocoDaGrade[]) {
+    api({}, gradeCom({ [dia(5)]: blocos }));
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await userEvent.click(within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
+    await userEvent.click(await celula('ANDRADE', 5));
+    const menu = await screen.findByRole('dialog', { name: 'Escolher o que sai' });
+    return within(menu).getAllByRole('button').map((b) => b.textContent);
+  }
+
+  it('três serviços no dia: a última plaquinha diz Todos; com dois, Os dois (item 97)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', JES), bloco('a-2', PRONTO), bloco('a-3', PRONTO, 'B')])).toEqual(['JES A', 'Pronto A', 'Pronto B', 'Todos']);
+  });
+
+  it('dois serviços com o mesmo nome, de escalas diferentes: as plaquinhas dizem "Pronto A · Escala X" e "Pronto A · Escala Y" (item 97)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')])).toEqual(['Pronto A · Escala X', 'Pronto A · Escala Y', 'Os dois']);
+  });
+
+  it('o mesmo serviço em dois turnos já se distingue pela letra: as plaquinhas não ganham o nome da escala (item 97, Review Focus 5)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'B', 'Escala X')])).toEqual(['Pronto A', 'Pronto B', 'Os dois']);
+  });
+
+  it('serviços de nomes diferentes não ganham o nome da escala, nem o repetido sem nome de escala fica com texto sobrando (item 97)', async () => {
+    expect(await plaquinhasDoRemover([bloco('a-1', JES, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')])).toEqual(['JES A', 'Pronto A', 'Os dois']);
+  });
+
   it('Qualquer serviço pede a confirmação, e Cancelar não liga', async () => {
     api();
     abrir(`/grade?mes=${MES}`);
@@ -295,6 +324,85 @@ describe('o lote na Grade (6.84)', () => {
     expect(itens()[1]).toHaveTextContent('não desfeita: A escala mudou desde então. Não dá mais para desfazer.');
     expect(itens()[2]).toHaveAttribute('data-estado', 'feito');
     expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
+  });
+
+  it('escalar e remover a mesma célula: Desfazer tudo devolve a remoção e desfaz a escalada, e a célula fica vazia (item 94)', async () => {
+    // a remoção volta como alocação nova (outro id): o desfazer da escalada tem de procurar o id que voltou, não o antigo
+    const f = api(
+      {
+        'DELETE /api/alocacoes/n-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } },
+        'POST /api/remocoes/r-1/desfazer': { status: 200, corpo: { escalaId: null, alocacaoId: 'v-1' } },
+        'POST /api/alocacoes/v-1/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
+      },
+      gradeCom({ [dia(5)]: [bloco('n-1', JES)] }),
+    );
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(1));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    // no Remover, a mesma célula tira o JES A que acabou de ser escalado
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/n-1')).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    await userEvent.click(within(historico).getByRole('button', { name: 'Desfazer tudo' }));
+    const itens = () => within(historico).getAllByRole('listitem');
+    await waitFor(() => expect(itens().map((i) => i.getAttribute('data-estado'))).toEqual(['desfeito', 'desfeito']));
+    expect(chamadasA(f, 'POST /api/remocoes/r-1/desfazer')).toBe(1);
+    // o desfazer da escalada usa o id que a devolução trouxe, e nunca o antigo
+    expect(chamadasA(f, 'POST /api/alocacoes/v-1/desfazer-escalada')).toBe(1);
+    expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
+  });
+
+  it('remover, desfazer só a remoção e remover de novo: Desfazer tudo segue a cadeia dos ids (v-1 → v-2) até a escalada (item 94, revisão final)', async () => {
+    // a mesma alocação é devolvida duas vezes (n-1 → v-1 → v-2): a escalada guardou n-1 e o desfazer dela tem de achar v-2, o que existe agora
+    let idNaGrade = 'n-1';
+    const f = api(
+      {
+        'DELETE /api/alocacoes/n-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } },
+        'POST /api/remocoes/r-1/desfazer': { status: 200, corpo: { escalaId: null, alocacaoId: 'v-1' } },
+        'DELETE /api/alocacoes/v-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } },
+        'POST /api/remocoes/r-2/desfazer': { status: 200, corpo: { escalaId: null, alocacaoId: 'v-2' } },
+        'POST /api/alocacoes/v-2/desfazer-escalada': { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
+      },
+      gradeCom({ [dia(5)]: [bloco('n-1', JES)] }),
+    );
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (new URL(url, 'http://localhost').pathname === `/api/unidades/u-1sb/grade/${MES}`) {
+        return new Response(JSON.stringify(gradeCom({ [dia(5)]: [bloco(idNaGrade, JES)] })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(entrada, init);
+    });
+    abrir(`/grade?mes=${MES}`);
+    const faixa = await ligar();
+    const c = await livre('ANDRADE', 5);
+    await userEvent.click(c);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'feita'));
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/n-1')).toBe(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    const itens = () => within(historico).getAllByRole('listitem');
+    // desfaz só a remoção (o item de cima): a alocação volta como v-1, e a Grade relida a mostra
+    idNaGrade = 'v-1';
+    await userEvent.click(within(itens()[0]!).getByRole('button', { name: /^Desfazer/ }));
+    await waitFor(() => expect(itens()[0]).toHaveAttribute('data-estado', 'desfeito'));
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/v-1')).toBe(1));
+    await userEvent.click(within(historico).getByRole('button', { name: 'Desfazer tudo' }));
+    await waitFor(() => expect(itens().map((i) => i.getAttribute('data-estado'))).toEqual(['desfeito', 'desfeito', 'desfeito']));
+    expect(chamadasA(f, 'POST /api/alocacoes/v-2/desfazer-escalada')).toBe(1);
+    expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
+    expect(chamadasA(f, 'POST /api/alocacoes/v-1/desfazer-escalada')).toBe(0);
   });
 
   it('Concluir tira os contornos e avisa quantos foram feitos', async () => {

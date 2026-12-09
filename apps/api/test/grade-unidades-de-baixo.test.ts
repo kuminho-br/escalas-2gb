@@ -58,7 +58,10 @@ async function comoAntes(u: string) {
     l.dias = Object.fromEntries(Object.entries(l.dias).sort(([x], [y]) => x.localeCompare(y)));
     for (const lista of Object.values(l.dias)) {
       lista.sort((x, y) => x.inicio.localeCompare(y.inicio) || x.servico.nome.localeCompare(y.servico.nome));
-      for (const b of lista) if (b.deOutraUnidade) delete (b.deOutraUnidade as { emRascunho?: boolean }).emRascunho;
+      for (const b of lista) {
+        if (b.deOutraUnidade) delete (b.deOutraUnidade as { emRascunho?: boolean }).emRascunho;
+        delete b.escalaNome; // 6.146: o nome da escala no bloco
+      }
     }
   }
   return JSON.parse(JSON.stringify(g).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (id) => nomeDe.get(id) ?? id)) as unknown;

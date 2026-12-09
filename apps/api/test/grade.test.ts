@@ -148,7 +148,7 @@ describe('blocos', () => {
   it('o turno B do último dia aparece só no último dia, com a letra e a cor do serviço', async () => {
     const l = linhaDe(await ler(), 'CABO');
     expect(l.dias[dia(31)]).toEqual([
-      { alocacaoId: expect.any(String), servico: { id: servico.Pronto!.id, nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'B', inicio: '20:00', fim: '08:00' },
+      { alocacaoId: expect.any(String), servico: { id: servico.Pronto!.id, nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' }, letra: 'B', inicio: '20:00', fim: '08:00', escalaNome: 'Ordinário' },
     ]);
     expect(Object.keys(l.dias).every((d) => d.startsWith(MES))).toBe(true);
     expect(l.dias['2027-01-01']).toBeUndefined();
@@ -156,10 +156,16 @@ describe('blocos', () => {
 
   it('o expediente do Adm é só o lançado: um bloco do serviço Expediente, com a letra do turno; os outros dias úteis, o fim de semana, o feriado e o afastamento não têm bloco', async () => {
     const l = linhaDe(await ler(), 'ADM');
-    expect(l.dias[dia(2)]).toEqual([{ alocacaoId: expect.any(String), servico: { id: expect.any(String), nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '16:00' }]);
+    expect(l.dias[dia(2)]).toEqual([{ alocacaoId: expect.any(String), servico: { id: expect.any(String), nome: 'Expediente', cor: '#8A94A1', tipo: 'ordinario' }, letra: 'A', inicio: '08:00', fim: '16:00', escalaNome: null }]);
     for (const d of [1, 3, 4, 5, 6, 8, 14, 15, 16]) expect(l.dias[dia(d)]).toBeUndefined();
     // sem expediente lançado, o Saldo do dia 23 é o único bloco
     expect(l.dias[dia(23)]!.map((b) => b.servico.nome)).toEqual(['Saldo']);
+  });
+
+  it('o bloco da Grade traz o nome da escala do serviço; o expediente lançado sem escala vem com null (6.146, item 97)', async () => {
+    const g = await ler();
+    expect(linhaDe(g, 'CABO').dias[dia(31)]![0]!.escalaNome).toBe('Ordinário');
+    expect(linhaDe(g, 'ADM').dias[dia(2)]![0]!.escalaNome).toBeNull();
   });
 
   it('os blocos do dia vêm em ordem de início', async () => {
