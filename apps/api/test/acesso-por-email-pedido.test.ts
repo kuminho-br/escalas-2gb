@@ -12,6 +12,8 @@ const DOMINIO = 'bombeiros.pe.gov.br';
 
 let api: ApiDeTeste;
 let foraDoAr: ApiDeTeste;
+// o relógio volta à hora real depois de cada teste: as datas fixas ficam num ano distante (2036), para que os pedidos gravados nelas (a cota de 280 do dia,
+// os limites por hora e por 24 horas) nunca caiam no dia de hoje e travem os testes que correm com a hora real
 let relogio = new Date();
 let envio: EnviarEmail;
 const enviados: EmailParaEnviar[] = [];
@@ -163,11 +165,11 @@ describe('pedir o código', () => {
 
   it('o código vale 24 horas a partir do pedido (6.131)', async () => {
     const { id, email } = await militarCom('ativo');
-    relogio = new Date('2026-12-02T15:00:00Z');
+    relogio = new Date('2036-12-02T15:00:00Z');
     await pedirCodigo(api, email, novaOrigem());
     await esperar(() => para(email).length === 1);
     const ate = (await api.banco.query<{ vale_ate: Date }>('select vale_ate from codigo_de_acesso where militar_id = $1', [id])).rows[0]!.vale_ate;
-    expect(new Date(ate).toISOString()).toBe('2026-12-03T15:00:00.000Z');
+    expect(new Date(ate).toISOString()).toBe('2036-12-03T15:00:00.000Z');
   });
 });
 
@@ -185,10 +187,10 @@ describe('os limites', () => {
 
   it('passada a hora, o endereço pode pedir de novo', async () => {
     const email = novoEmail();
-    relogio = new Date('2026-12-02T10:00:00Z');
+    relogio = new Date('2036-12-02T10:00:00Z');
     for (let i = 0; i < 3; i++) await pedirCodigo(api, email, novaOrigem());
     expect((await pedirCodigo(api, email, novaOrigem())).status).toBe(429);
-    relogio = new Date('2026-12-02T11:01:00Z');
+    relogio = new Date('2036-12-02T11:01:00Z');
     expect((await pedirCodigo(api, email, novaOrigem())).status).toBe(202);
   });
 
@@ -243,9 +245,9 @@ describe('o envio fora do ar', () => {
 
   it('com 280 envios no dia: 503 até a meia-noite de Recife; no dia seguinte, volta', async () => {
     const { email } = await militarCom('ativo');
-    relogio = new Date('2026-12-10T18:00:00Z');
+    relogio = new Date('2036-12-10T18:00:00Z');
     const hoje = hojeRecife(relogio);
-    const base = new Date('2026-12-10T12:00:00Z');
+    const base = new Date('2036-12-10T12:00:00Z');
     await api.banco.query(
       `insert into pedido_de_codigo (email_resumo, situacao, criado_em, concluido_em)
        select 'cota' || g, case when g % 2 = 0 then 'enviado' else 'concluido' end, $1::timestamptz, case when g % 2 = 0 then null else $1::timestamptz end from generate_series(1, 280) g`,
@@ -255,19 +257,19 @@ describe('o envio fora do ar', () => {
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ erro: MSG_ENVIO_FORA_DO_AR });
     // 02h59 de 11/12 em Recife ainda é o dia 10 (UTC-3); 03h00 UTC já é o dia 11
-    relogio = new Date('2026-12-11T02:59:00Z');
+    relogio = new Date('2036-12-11T02:59:00Z');
     expect(hojeRecife(relogio)).toBe(hoje);
     expect((await pedirCodigo(api, email, novaOrigem())).status).toBe(503);
-    relogio = new Date('2026-12-11T03:00:00Z');
+    relogio = new Date('2036-12-11T03:00:00Z');
     expect(hojeRecife(relogio)).toBe(somarDias(hoje, 1));
     expect((await pedirCodigo(api, email, novaOrigem())).status).toBe(202);
   });
 
   it('279 envios no dia ainda deixam enviar; o que falhou não conta na cota', async () => {
     const { email } = await militarCom('ativo');
-    relogio = new Date('2026-12-12T15:00:00Z');
-    await api.banco.query("insert into pedido_de_codigo (email_resumo, situacao, criado_em) select 'cota2' || g, 'enviado', $1 from generate_series(1, 279) g", [new Date('2026-12-12T12:00:00Z')]);
-    await api.banco.query("insert into pedido_de_codigo (email_resumo, situacao, criado_em) select 'falha' || g, 'falhou', $1 from generate_series(1, 50) g", [new Date('2026-12-12T12:00:00Z')]);
+    relogio = new Date('2036-12-12T15:00:00Z');
+    await api.banco.query("insert into pedido_de_codigo (email_resumo, situacao, criado_em) select 'cota2' || g, 'enviado', $1 from generate_series(1, 279) g", [new Date('2036-12-12T12:00:00Z')]);
+    await api.banco.query("insert into pedido_de_codigo (email_resumo, situacao, criado_em) select 'falha' || g, 'falhou', $1 from generate_series(1, 50) g", [new Date('2036-12-12T12:00:00Z')]);
     expect((await pedirCodigo(api, email, novaOrigem())).status).toBe(202);
   });
 });
