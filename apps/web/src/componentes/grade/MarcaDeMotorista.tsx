@@ -49,6 +49,7 @@ function Bombeiro() {
 
 /**
  * A marca na placa da Grade: o ícone, no degradê vinho do segmento cheio da barra de saldo (o degradê vai no próprio desenho, com id único, sem depender de um `<defs>` global), e a letra.
+ * O degradê é medido no quadro de 24 do desenho (`userSpaceOnUse`), e não em cada traço: medido no traço, a reta horizontal ou vertical (que não tem altura ou largura) não seria desenhada.
  * `cheia`: na tela cheia do celular, a marca encolhe (o estilo está em `estilo.css`, na classe `marca-de-motorista`).
  */
 export function MarcaDeMotorista({ linha, cheia, className }: { linha: { motorista: boolean; cnh: string[] | null }; cheia?: boolean; className?: string }) {
@@ -59,7 +60,7 @@ export function MarcaDeMotorista({ linha, cheia, className }: { linha: { motoris
     <span data-marca-de-motorista data-icone={m.icone} data-cheia={cheia ? '' : undefined} role="img" aria-label={m.dica} title={m.dica} className={cn('marca-de-motorista', className)}>
       <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke={`url(#${id})`} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24">
             <stop offset="0" style={{ stopColor: 'var(--motorista-topo)' }} />
             <stop offset="1" style={{ stopColor: 'var(--motorista-base)' }} />
           </linearGradient>

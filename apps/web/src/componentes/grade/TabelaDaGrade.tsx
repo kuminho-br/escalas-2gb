@@ -242,7 +242,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                 const mesTodo = afastadoNoMesTodo(l.afastamentos, grade.dias.map((x) => x.data));
                 const trazidoPor = l.externo && g.chave === 'outras' && variasUnidades ? l.unidadeSigla : undefined;
                 // 6.162: quem tem a marca de motorista (do quadro, com B, C, D ou E)
-                const comMarca = marcaDeMotorista(l) !== null;
+                const marca = marcaDeMotorista(l);
+                const comMarca = marca !== null;
                 return (
                 <tr key={`${l.unidadeId}|${l.militarId}`} data-militar={l.militarId} data-unidade={l.unidadeId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho/[0.06]' : 'hover:bg-black/[0.03]')}>
                   <th scope="row" data-afastado-o-mes-todo={mesTodo ? '' : undefined} className={cn('sticky left-0 z-10 min-w-[13rem] border-b border-b-[#EEF0F3] p-0 text-left font-normal', cheia && MILITAR_ESTREITO, FRONTEIRA_DO_MILITAR, linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-[#F7F7F8]')}>
@@ -253,7 +254,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       <button
                         type="button"
                         data-abrir-ficha
-                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}`}
+                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
                         className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho/8 focus-visible:bg-vinho/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}
                       >

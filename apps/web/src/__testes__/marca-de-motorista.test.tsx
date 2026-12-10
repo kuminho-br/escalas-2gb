@@ -51,6 +51,13 @@ describe('MarcaDeMotorista', () => {
     expect(svg.querySelector('path')!.closest('[stroke]')?.getAttribute('stroke') ?? svg.getAttribute('stroke')).toBe(`url(#${id})`);
   });
 
+  it('o degradê é medido no quadro de 24 do desenho, e não em cada traço: a reta (horizontal ou vertical) não some (achado da revisão)', () => {
+    render(<MarcaDeMotorista linha={{ motorista: true, cnh: ['D'] }} />);
+    const gradiente = screen.getByRole('img', { name: /CNH D/ }).querySelector('linearGradient')!;
+    expect(gradiente).toHaveAttribute('gradientUnits', 'userSpaceOnUse');
+    expect([gradiente.getAttribute('x1'), gradiente.getAttribute('y1'), gradiente.getAttribute('x2'), gradiente.getAttribute('y2')]).toEqual(['0', '0', '0', '24']);
+  });
+
   it('com a CNH B: o carro de passeio', () => {
     render(<MarcaDeMotorista linha={{ motorista: true, cnh: ['B'] }} />);
     expect(screen.getByRole('img', { name: 'Motorista · CNH B (habilita B)' })).toHaveAttribute('data-icone', 'carro');

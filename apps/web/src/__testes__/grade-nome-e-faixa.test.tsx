@@ -85,6 +85,12 @@ describe('a marca de motorista (6.162)', () => {
     expect(marca.className).not.toMatch(/(^|\s)group-hover\/nome:translate-x-0\.5/);
   });
 
+  it('no botão da placa, o leitor de tela ouve a marca junto do nome (o nome do botão toma o lugar do que está dentro dele; achado da revisão)', () => {
+    tabela(gradeCom([grupo('adm', 'Adm', [linha('MORAES', { ...comSaldo, motorista: true, cnh: ['D'] }), linha('ALMEIDA', comSaldo)])]), () => undefined);
+    expect(within(linhaDe('MORAES').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD MORAES, motorista CNH D');
+    expect(within(linhaDe('ALMEIDA').querySelector('th')!).getByRole('button')).toHaveAccessibleName('Abrir a ficha de SD ALMEIDA');
+  });
+
   it('o motorista E do Pronto, sem barra: a marca fica no mesmo canto de cima (Review Focus 5)', () => {
     tabela(gradeCom([grupo('a', 'Alfa', [linha('PRADO', { motorista: true, cnh: ['E'] })])]), () => undefined);
     expect(within(linhaDe('PRADO')).getByRole('img', { name: /CNH E/ }).closest('[data-canto]')).not.toBeNull();
