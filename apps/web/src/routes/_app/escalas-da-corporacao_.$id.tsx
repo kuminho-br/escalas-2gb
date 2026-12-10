@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Mes } from 'contratos';
+import { diasDoDocumento, Mes, mesPorExtenso, type DocumentoDaEscala } from 'contratos';
+import { Settings } from 'lucide-react';
 import { ErroApi, mensagemDe } from '@/api/cliente';
 import { consultaEscalaEmLeitura } from '@/api/visualizacao';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
@@ -27,9 +28,14 @@ function linhaDoEstado(estado: string, em: string | null): string {
   return `Publicada em ${dia}.`;
 }
 
+/** O cadastro do documento, como a linha do estado o diz (6.160): os dias e os militares que o documento leva. */
+const textoDoCadastro = (d: DocumentoDaEscala) =>
+  `${d.dias === 'todos' ? 'Todos os dias do mês' : 'Só os dias com escalados'} · ${d.militares === 'todos' ? 'todos os militares no documento' : 'só os escalados no documento'}`;
+
 /**
  * Uma escala aberta à corporação (7.5): a Escala do mês só para leitura (os mesmos dias da tela de montagem, sem nenhum controle de escalar, tirar, trocar, lançar, publicar ou republicar),
- * com a linha do estado. Se ela deixou de estar aberta para a conta (a unidade a tirou do alcance, ou voltou a ser rascunho), a leitura responde 404 e a tela diz isso.
+ * com a linha do estado. Ela obedece ao cadastro do documento da escala (6.160): o título é o "Título no documento", a linha do estado diz o mês e o cadastro, e com "Só os dias com
+ * escalados" o dia e a faixa sem ninguém não aparecem. Se ela deixou de estar aberta para a conta (a unidade a tirou do alcance, ou voltou a ser rascunho), a leitura responde 404 e a tela diz isso.
  */
 function EscalaAberta() {
   const { id } = Route.useParams();
@@ -39,10 +45,13 @@ function EscalaAberta() {
   const dados = useQuery(consultaEscalaEmLeitura(id, busca.unidade, mes));
   const naoAberta = dados.error instanceof ErroApi && dados.error.status === 404;
   const e = dados.data;
-  const emGrade = Boolean(e && e.dias.length > 0 && e.dias.every((d) => d.faixas.length <= 1));
+  const dias = e ? diasDoDocumento(e.dias, e.documento?.dias ?? 'todos') : [];
+  const emGrade = dias.length > 0 && dias.every((d) => d.faixas.length <= 1);
+  // o título vazio não acontece (o cadastro o exige); se vier, vale o nome
+  const titulo = e?.documento?.titulo.trim() ? e.documento.titulo : (e?.nome ?? 'Escala');
   return (
     <Moldura
-      titulo={e?.nome ?? 'Escala'}
+      titulo={titulo}
       antes={<Button asChild variant="discreto" size="sm"><Link to="/escalas-da-corporacao" search={{ mes }}>Voltar às escalas</Link></Button>}
     >
       <div className="grid gap-1.5">
@@ -59,14 +68,30 @@ function EscalaAberta() {
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-linha bg-superficie px-4 py-3">
             <EtiquetaDoEstado estado={e.estado.estado} emRetificacao={e.estado.emRetificacao} />
-            <p className="text-apoio text-apagado">{linhaDoEstado(e.estado.estado, e.estado.em)}</p>
+            <p className="text-corpo text-apagado">{`${linhaDoEstado(e.estado.estado, e.estado.em)} ${mesPorExtenso(mes).replace(/^./, (x) => x.toUpperCase())}.`}</p>
+            {e.documento && (
+              <p className="inline-flex items-center gap-1.5 text-apoio text-apagado md:ml-auto">
+                <Settings aria-hidden className="size-3.5 shrink-0" />
+                {textoDoCadastro(e.documento)}
+              </p>
+            )}
           </div>
-          <div
-            data-dias-em-grade={emGrade ? '' : undefined}
-            className={cn('grid gap-3', emGrade && 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start')}
-          >
-            {e.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} soVazias={false} />)}
-          </div>
+          {e.documento?.dias === 'com_escalados' && dias.length === 0 ? (
+            <p className="text-apagado">Nenhum dia com escalado neste mês.</p>
+          ) : (
+            // o mês na chave: ao trocar de mês, os dias chegam de novo em cascata (para quem não pede menos movimento)
+            <div
+              key={mes}
+              data-dias-em-grade={emGrade ? '' : undefined}
+              className={cn('grid gap-3', emGrade && 'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start')}
+            >
+              {dias.map((d, i) => (
+                <div key={d.data} className="motion-safe:animate-chega" style={{ animationDelay: `${Math.min(i, 31) * 25}ms` }}>
+                  <DiaDaEscalaVista dia={d} soVazias={false} />
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
     </Moldura>

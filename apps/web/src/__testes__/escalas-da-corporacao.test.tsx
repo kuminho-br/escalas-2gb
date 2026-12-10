@@ -2,6 +2,7 @@ import type { CardDaGuarnicao, DiaDaEscala, EscalaDoMes, EscalaVisivel, FaixaDoD
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { mesPorExtenso } from 'contratos';
 import { mesAtual } from '@/lib/meses';
 import { abrir, EU_EXEMPLO, escolherNaArvore, simularApi } from './apoio';
 
@@ -111,7 +112,7 @@ describe('as Escalas da corporação (7.5)', () => {
     await userEvent.click((await lista('DivOp')).getByRole('link', { name: /Ordinário da DivOp/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/escalas-da-corporacao/e3'));
     expect(await screen.findByRole('heading', { name: 'Ordinário da DivOp' })).toBeInTheDocument();
-    expect(await screen.findByText('Publicada em 20/11.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Publicada em 20\/11\./)).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Dia 1' })).toBeInTheDocument();
     for (const b of [/Escalar/, /Remover/, /Trocar/, /Lançar prévia/, /Publicar/, /Republicar/, /Gerar/, /Ações de/, /Desfazer/, /Escolher/]) expect(screen.queryByRole('button', { name: b }), String(b)).toBeNull();
     expect(screen.getByRole('link', { name: 'Voltar às escalas' })).toBeInTheDocument();
@@ -151,7 +152,7 @@ describe('as Escalas da corporação (7.5)', () => {
       cleanup();
       api({ [`GET /api/visualizacao/escalas/e3/mes/${MES}`]: { status: 200, corpo: { ...ESCALA, estado: { ...ESCALA.estado, estado } } } });
       abrir('/escalas-da-corporacao/e3');
-      expect(await screen.findByText(texto), estado).toBeInTheDocument();
+      expect(await screen.findByText((t) => t.startsWith(texto)), estado).toBeInTheDocument();
     }
   });
 
@@ -161,5 +162,48 @@ describe('as Escalas da corporação (7.5)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta escala não está aberta para você.');
     expect(screen.getByRole('link', { name: 'Voltar às escalas' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /^Dia/ })).toBeNull();
+  });
+});
+
+describe('a escala aberta obedece ao cadastro (6.160)', () => {
+  const MES_EXTENSO = mesPorExtenso(MES).replace(/^./, (x) => x.toUpperCase());
+  const vazia: CardDaGuarnicao = { ...card, funcoes: [{ ...card.funcoes[0]!, ocupantes: [] }] };
+  const dia8: DiaDaEscala = { ...dia, data: `${MES}-08`, faixas: [{ ...faixa, guarnicoes: [vazia] }] };
+  const doc = (dias: 'todos' | 'com_escalados', militares: 'todos' | 'escalados' = 'todos') => ({ titulo: 'ESCALA DEFENSORIA PÚBLICA', militares, dias });
+  const abrirCom = (escala: EscalaDoMes) => {
+    api({ [`GET /api/visualizacao/escalas/e3/mes/${MES}`]: { status: 200, corpo: escala } });
+    abrir('/escalas-da-corporacao/e3');
+  };
+
+  it('o título é o do cadastro, como está escrito; a linha do estado traz o mês e o cadastro do documento', async () => {
+    abrirCom({ ...ESCALA, dias: [dia, dia8], documento: doc('com_escalados') });
+    expect(await screen.findByRole('heading', { name: 'ESCALA DEFENSORIA PÚBLICA' })).toBeInTheDocument();
+    expect(screen.getByText(`Publicada em 20/11. ${MES_EXTENSO}.`)).toBeInTheDocument();
+    expect(screen.getByText('Só os dias com escalados · todos os militares no documento')).toBeInTheDocument();
+  });
+
+  it('"Todos os dias do mês" e "só os escalados no documento" quando o cadastro pede', async () => {
+    abrirCom({ ...ESCALA, dias: [dia, dia8], documento: doc('todos', 'escalados') });
+    expect(await screen.findByText('Todos os dias do mês · só os escalados no documento')).toBeInTheDocument();
+  });
+
+  it('"Só os dias com escalados": o dia 8, sem ninguém, não aparece; com "todos", aparece', async () => {
+    abrirCom({ ...ESCALA, dias: [dia, dia8], documento: doc('com_escalados') });
+    expect(await screen.findByRole('region', { name: 'Dia 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Dia 8' })).toBeNull();
+    const { cleanup } = await import('@testing-library/react');
+    cleanup();
+    abrirCom({ ...ESCALA, dias: [dia, dia8], documento: doc('todos') });
+    expect(await screen.findByRole('region', { name: 'Dia 8' })).toBeInTheDocument();
+  });
+
+  it('"Só os dias com escalados" num mês sem nenhum escalado: a tela diz isso e não fica em branco (Review Focus 1)', async () => {
+    abrirCom({ ...ESCALA, dias: [dia8], documento: doc('com_escalados') });
+    expect(await screen.findByText('Nenhum dia com escalado neste mês.')).toBeInTheDocument();
+  });
+
+  it('o título vazio usa o nome da escala (Review Focus 4)', async () => {
+    abrirCom({ ...ESCALA, documento: { ...doc('todos'), titulo: '  ' } });
+    expect(await screen.findByRole('heading', { name: 'Ordinário da DivOp' })).toBeInTheDocument();
   });
 });

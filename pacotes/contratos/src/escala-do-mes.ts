@@ -1,6 +1,7 @@
 // Escala do mês: o que a tela lê (dia > faixa > cards de guarnição) e o que ela grava (uma alocação).
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
+import type { DiasDoc, MilitaresDoc } from './escalas.ts';
 import type { CategoriaCnh as Categoria } from './militares.ts';
 import type { LetraTurno } from './servicos.ts';
 
@@ -111,9 +112,9 @@ export type DiaDaEscala = {
 /** A resposta de remover da vaga: a escala do mês e o id da remoção que ficou (o "Desfazer" do aviso usa). */
 export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
 
-/** A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação nova e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). */
 /** O que escalar à mão devolve: a escala do mês, o id da alocação criada (6.84) e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163). */
 export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; aviso?: string };
+/** A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação nova e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). */
 export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null }; aviso?: string };
 
 /** "Desfazer" a resolução: tira a alocação nova e devolve a de lá. */
@@ -134,7 +135,27 @@ export type EscalaDoMes = {
   podePublicar: boolean;
   /** quem pede é gestor ou administrador da unidade: só esses alteram um turno que já começou, numa escala que não é rascunho */
   podeAlterarPassado: boolean;
+  /** o cadastro do documento da escala (6.160): o título, os militares e os dias; só a leitura da Visualização o traz, e a escala aberta obedece a ele */
+  documento?: DocumentoDaEscala;
 };
+
+/** A faixa tem escalado: alguém numa função de uma guarnição, ou no turno sem posto. */
+const faixaComEscalado = (f: FaixaDoDia) => f.semPosto.length > 0 || f.guarnicoes.some((g) => g.funcoes.some((fn) => fn.ocupantes.length > 0));
+
+/**
+ * Os dias que a escala aberta mostra (e o documento, na 6.161), pela regra "Dias no documento" do cadastro (6.160): com "todos", a lista igual; com "com_escalados", o dia sem escalado some e,
+ * no dia que fica, a faixa sem ninguém também. A faixa só com quem está no turno sem posto conta como faixa com serviço.
+ */
+export function diasDoDocumento(dias: DiaDaEscala[], regra: z.infer<typeof DiasDoc>): DiaDaEscala[] {
+  if (regra === 'todos') return dias;
+  return dias.flatMap((d) => {
+    const faixas = d.faixas.filter(faixaComEscalado);
+    return faixas.length ? [{ ...d, faixas }] : [];
+  });
+}
+
+/** "Título no documento", "Militares no documento" e "Dias no documento" do cadastro da escala (6.160). */
+export type DocumentoDaEscala = { titulo: string; militares: z.infer<typeof MilitaresDoc>; dias: z.infer<typeof DiasDoc> };
 
 /** Os cinco estados da escala de um mês: sem linha no banco é rascunho (só quem monta a escala vê). */
 export const EstadoDaEscala = z.enum(['rascunho', 'previa', 'publicada', 'retificada', 'remessada']);
