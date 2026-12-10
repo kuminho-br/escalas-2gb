@@ -54,8 +54,23 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.82 | Escala dos oficiais por todos os serviços cadastrados nela, cada um com a própria cota (o código deixa de achar o JES pelo nome, `oficiais/leitura.ts:70`); "Adicionar serviço" guarda a vaga pela guarnição e função, e não pela posição na lista | devolvida à VALIDAÇÃO em 29/11 (pedido do usuário): sem plano até fechar o desenho da tela dos oficiais com N serviços e a decisão do saldo; o "Adicionar serviço" pela vaga pode sair antes, sozinho |
 | 6.102 | Tela inicial v4, partes 6 a 10 (spec `docs/superpowers/specs/2026-12-02-tela-inicial-v4-design.md`; as partes 1 a 5 estão em produção, e a linha completa está no [histórico](2026-11-16-roadmap-historico.md)): 6, gestão à vista; 7, mapa e "Ver no mapa"; 8, últimas pesquisas e busca de escalas e documentos; 9, botão com peso, som e vibração; 10, a ordem da chegada pela animação do login | partes 6 a 10 esperam ordem do usuário |
 | 6.108 | Raio-x da regra "PJES antes do Pronto ou do Saldo" (grupo N, itens 89 e 88; pool da VALIDAÇÃO, decisões do usuário de 2 e 3/12): análise da PLANEJAMENTO, que volta ao usuário (a lista exata dos serviços a que a emenda se aplica e a descrição do parâmetro `PERMITIR_PJES_ANTES_DO_PRONTO`); o dado já gravado que fere a regra fica em vermelho, sem apagar nada (no passado como registro; no mês atual e no futuro para o usuário ver se ainda dá para retificar). **Raio-x (PLANEJAMENTO, 3/12):** (1) a emenda proibida vale de todo serviço do tipo PJES para todo serviço do tipo ordinário, menos o Expediente (pelo nome): Pronto, Saldo e qualquer outro ordinário que a unidade cadastrar (`horarios.ts:42`); a descrição do parâmetro diz só "Pronto ou Saldo". (2) O dado já gravado já fica em vermelho hoje: o choque é calculado na leitura (`detectarChoques`, tipo `emenda`), em qualquer unidade, e a Grade desenha o contorno vermelho (6.83), também na escala dos oficiais; nada é apagado. Então o item 88 já está atendido e não há entrega. Volta ao usuário só a escolha do item 89: mudar o texto do parâmetro para "Permitir PJES antes de um serviço ordinário (Pronto, Saldo e outros, menos o Expediente)?" (recomendação: vale pelo tipo, como a 6.105) ou restringir o código ao Pronto e ao Saldo | análise feita; espera a escolha do usuário (item 89) |
+| 6.162 | Marca de motorista na Grade geral (item 162): o ícone (carro de passeio para a CNH B; carro de bombeiros para C, D ou E) e a letra da categoria mais alta na placa | com a DESENVOLVIMENTO desde 10/12 (plano `2026-12-09-fase6-162-marca-motorista.md`) |
+| 6.160 | A escala aberta na Visualização obedece ao cadastro (item 160): o título, os militares e os dias no documento | na fila da pipeline, depois da 6.162 (plano `2026-12-09-fase6-160-escala-obedece-cadastro.md`) |
+| 6.159 | A Grade geral só leitura na Visualização (item 159), com os filtros e o painel do dia | na fila da pipeline, depois da 6.160 (plano `2026-12-09-fase6-159-grade-so-leitura.md`) |
+| 6.161 | PDF gerado pelo servidor (item 161): o Efetivo do dia e a escala do mês em A4 retrato, com o histórico dos documentos; migração 0091 | na fila da pipeline, depois da 6.159 (plano `2026-12-09-fase6-161-pdf-servidor.md`); sem a Task 5 (o nome e o posto do comandante), que espera a decisão do usuário com a DOMÍNIO |
+| 6.163.1 | O resto da 6.163: menos consultas no aviso de "mais antigo que o graduado de dia"; o aviso também no serviço sem escala da Grade; o teste do lote no site; o tom de atenção revisto pela DESIGN | sem plano; entra depois da 6.161 |
 
-**A fila** (07/12/2026; cada entrega só começa quando o usuário mandar):
+**A fila agora** (10/12/2026; pipeline religada pelo usuário, uma entrega por vez):
+
+1. **6.162** A marca de motorista na Grade: com a DESENVOLVIMENTO.
+2. **6.160** A escala aberta obedece ao cadastro.
+3. **6.159** A Grade geral só leitura na Visualização.
+4. **6.161** O PDF gerado pelo servidor, sem a Task 5 (migração 0091).
+5. **6.163.1** O resto da 6.163: sem plano ainda.
+
+Fora da pipeline: 6.108 (espera a escolha do usuário), 6.82 (com a VALIDAÇÃO) e 6.102, partes 6 a 10 (esperam a ordem do usuário).
+
+**A fila de 7/12** (entregue; cada entrega só começou quando o usuário mandou):
 
 - **6.127**, **6.129**, **6.128**, **6.124**, **6.133**, **6.134**, **6.137**, **6.130**, **6.138**, **6.135**, **6.131**, **6.136**, **6.139** e **6.117**: em produção (#490, #494, #499, #501, #503, #505, #507, #511, #513, #515, #517, #520, #524 e #527), já no histórico.
 
