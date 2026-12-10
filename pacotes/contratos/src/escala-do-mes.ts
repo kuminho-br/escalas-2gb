@@ -164,6 +164,14 @@ export type Candidato = {
 export const MSG_EMENDA_PROIBIDA = 'O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar';
 
 /**
+ * O aviso, sem travar, de que o militar escalado no dia é praça mais antiga que o adjunto de dia (6.163, RN-139). `funcao` é o nome cadastrado da função do adjunto (na SB, "Graduado de dia"):
+ * a frase nunca diz "adjunto" fixo. `militar` e `adjunto` vêm com o posto ("CB Lima").
+ */
+export const avisoMaisAntigoQueOAdjunto = (militar: string, funcao: string, adjunto: string): string => `${militar} é mais antigo que o ${funcao.toLowerCase()} (${adjunto}).`;
+/** A pré-escala sem a função do adjunto no cadastro das Instruções (nem na unidade nem nas de cima): ninguém é posto nela (6.163). */
+export const SEM_FUNCAO_DO_ADJUNTO = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+
+/**
  * O que choca com a vaga (6.38). `alocacao`: o serviço em que o militar já está (a escala e a unidade dele); `expediente`: o militar está de expediente no dia.
  * `podeResolver`: quem pede pode "tirar de lá e escalar aqui" (alocação: pode escalar na escala de lá, que é da unidade de quem escala ou de uma de baixo;
  * expediente: o serviço da vaga pode tirar o militar do expediente e quem pede tem poder na lotação dele).
