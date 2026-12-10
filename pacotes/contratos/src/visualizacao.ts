@@ -1,5 +1,7 @@
 // A visualização de escalas para a corporação (fase 7.3.1): as escalas que a conta pode ver no mês, a escala em leitura (EscalaDoMes, com o estado), o registro das alterações no passado e a escala do
 // próprio militar. Rascunho só quem monta a escala vê; a prévia, a unidade e as de baixo; a publicada, a retificada e a remessada, toda conta de militar.
+import { z } from 'zod';
+import { Data, Id, Mes } from './comum.ts';
 import type { EstadoDaEscala } from './escala-do-mes.ts';
 
 /** O que se vê de uma escala fora do rascunho. */
@@ -46,14 +48,14 @@ export type ProximosServicos = { servicos: MeuServico[] };
 export type LinhaDaFuncaoNaCorporacao =
   | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string } }
   | { funcao: string; vaga: true };
-/** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão). */
+/** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão), com o id (6.161: o documento do dia segue os "Dias no documento" dela). */
 export type GuarnicaoNaCorporacao = {
   guarnicaoId: string;
   nome: string;
   descricao: string | null;
   viatura: string | null;
   ativada: boolean;
-  escala: { nome: string; estado: EstadoVisivel };
+  escala: { escalaId: string; nome: string; estado: EstadoVisivel };
   linhas: LinhaDaFuncaoNaCorporacao[];
 };
 /** Um turno do dia de serviço: `inicio` e `fim` em HH:MM; `fimNoDiaSeguinte`: o fim cai depois do dia D (no dia seguinte ao dia de serviço). */
@@ -69,3 +71,16 @@ export type EfetivoDaCorporacao = {
   turnos: TurnoNaCorporacao[];
   escalas: { escalaId: string; nome: string; cor: string; estado: EstadoVisivel; emRetificacao: boolean }[];
 };
+
+/**
+ * Um documento em PDF gerado pelo servidor (6.161), no histórico da unidade: a escala do mês (`referencia` é o dia 1 do mês) ou o efetivo do dia (`referencia` é o dia de serviço). `geradoEm` em ISO
+ * (UTC); `por`: o posto e o nome de guerra de quem gerou (a conta sem militar, o nome da conta).
+ */
+export type DocumentoNoHistorico = { id: string; tipo: 'escala_do_mes' | 'efetivo_do_dia'; titulo: string; referencia: string; previa: boolean; geradoEm: string; por: string };
+
+/** O pedido de um documento em PDF (6.161): a escala do mês (com a unidade do mês, como na leitura da escala, 6.98.4) ou o efetivo do dia de uma unidade. */
+export const PedidoDeDocumento = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('escala_do_mes'), escalaId: Id, mes: Mes, unidadeId: Id.optional() }),
+  z.object({ tipo: z.literal('efetivo_do_dia'), unidadeId: Id, dia: Data }),
+]);
+export type PedidoDeDocumento = z.infer<typeof PedidoDeDocumento>;

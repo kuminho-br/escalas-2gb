@@ -59,18 +59,26 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
 const porAntiguidade = (a: Ocupacao, b: Ocupacao) => b.ordemDoPosto - a.ordemDoPosto || (a.antiguidade ?? 1e9) - (b.antiguidade ?? 1e9) || ALFABETICA(a.nomeGuerra, b.nomeGuerra);
 
 /** A escala que o cartão diz: a prévia, quando há prévia nele (a pessoa precisa saber); senão a que tem mais gente no cartão. */
-function escalaDoCartao(linhas: Ocupacao[]): { nome: string; estado: EstadoVisivel } {
-  const porEscala = new Map<string, { nome: string; estado: EstadoVisivel; n: number }>();
-  for (const o of linhas) porEscala.set(o.escalaId, { nome: o.escala, estado: o.estado, n: (porEscala.get(o.escalaId)?.n ?? 0) + 1 });
+function escalaDoCartao(linhas: Ocupacao[]): { escalaId: string; nome: string; estado: EstadoVisivel } {
+  const porEscala = new Map<string, { escalaId: string; nome: string; estado: EstadoVisivel; n: number }>();
+  for (const o of linhas) porEscala.set(o.escalaId, { escalaId: o.escalaId, nome: o.escala, estado: o.estado, n: (porEscala.get(o.escalaId)?.n ?? 0) + 1 });
   const [primeira] = [...porEscala.values()].sort((a, b) => Number(b.estado === 'previa') - Number(a.estado === 'previa') || b.n - a.n || ALFABETICA(a.nome, b.nome));
-  return { nome: primeira!.nome, estado: primeira!.estado };
+  return { escalaId: primeira!.escalaId, nome: primeira!.nome, estado: primeira!.estado };
 }
 
+/** Uma escala em prévia que entrou no efetivo do dia, com o mês da alocação (o documento em PDF da 6.161 guarda a lista: só quem vê cada uma abre o documento). */
+export type PreviaNoEfetivo = { escalaId: string; mes: string; oficiais: boolean };
+
 export async function montarEfetivoDaCorporacao(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<EfetivoDaCorporacao> {
+  return (await montarEfetivoComPrevias(c, usuarioId, unidadeId, dia)).efetivo;
+}
+
+/** O efetivo do dia e as escalas em prévia que entraram nele (por escala e mês: na virada do mês, a mesma escala pode estar publicada num mês e em prévia no outro). */
+export async function montarEfetivoComPrevias(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<{ efetivo: EfetivoDaCorporacao; previas: PreviaNoEfetivo[] }> {
   const unidade = (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0];
   const base: EfetivoDaCorporacao = { dia, unidadeId, unidadeSigla: unidade?.sigla ?? '', turnos: [], escalas: [] };
   const todas = await ocupacoesDoDia(c, unidadeId, dia);
-  if (!todas.length) return base;
+  if (!todas.length) return { efetivo: base, previas: [] };
 
   // a visibilidade: uma por escala e mês (o mês é o da alocação: o turno da noite do último dia do mês e o das 06h do dia 1 podem ter estados diferentes)
   const podePorMes = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
@@ -85,7 +93,7 @@ export async function montarEfetivoDaCorporacao(c: Consulta, usuarioId: string, 
     }
     if (decididas.get(chave)) visiveis.push(o);
   }
-  if (!visiveis.length) return base;
+  if (!visiveis.length) return { efetivo: base, previas: [] };
 
   const guarnicaoIds = [...new Set(visiveis.map((o) => o.guarnicaoId))];
   const nomesDasGuarnicoes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
@@ -134,5 +142,6 @@ export async function montarEfetivoDaCorporacao(c: Consulta, usuarioId: string, 
   for (const o of [...visiveis].sort((a, b) => (a.instante < b.instante ? -1 : a.instante > b.instante ? 1 : ALFABETICA(a.escala, b.escala)))) if (!primeiraDe.has(o.escalaId)) primeiraDe.set(o.escalaId, o);
   const escalas = [...primeiraDe.values()].map((o) => ({ escalaId: o.escalaId, nome: o.escala, cor: o.cor, estado: o.estado, emRetificacao: o.emRetificacao }));
 
-  return { ...base, turnos, escalas };
+  const previas = [...new Map(visiveis.filter((o) => o.estado === 'previa').map((o) => [`${o.escalaId}|${o.data.slice(0, 7)}`, { escalaId: o.escalaId, mes: o.data.slice(0, 7), oficiais: o.oficiais }])).values()];
+  return { efetivo: { ...base, turnos, escalas }, previas };
 }

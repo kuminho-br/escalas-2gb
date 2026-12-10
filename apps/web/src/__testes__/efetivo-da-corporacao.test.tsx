@@ -15,7 +15,7 @@ const PRONTO = { nome: 'Pronto', cor: '#2F8F5B' };
 const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'SD', servico = PRONTO): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: false, posto, nomeGuerra, matricula, servico });
 const vaga = (funcao: string): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true });
 const guarnicao = (nome: string, extra: Partial<GuarnicaoNaCorporacao>): GuarnicaoNaCorporacao => ({
-  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { nome: 'Escala ordinária', estado: 'publicada' }, linhas: [], ...extra,
+  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e-cartao', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [], ...extra,
 });
 const DIA_8: EfetivoDaCorporacao = {
   dia: '2026-12-08', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',
@@ -32,7 +32,7 @@ const DIA_8: EfetivoDaCorporacao = {
       letra: 'B', inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true,
       guarnicoes: [
         guarnicao('ABT-01', { viatura: 'ABT 01', linhas: [gente('Chefe', 'PINTO', '102485-5')] }),
-        guarnicao('APH-02', { viatura: 'UR 02', escala: { nome: 'Escala JES', estado: 'previa' }, linhas: [gente('Chefe', 'LIMA', '102522-2', 'CB', { nome: 'JES', cor: '#6E56A8' })] }),
+        guarnicao('APH-02', { viatura: 'UR 02', escala: { escalaId: 'e-cartao', nome: 'Escala JES', estado: 'previa' }, linhas: [gente('Chefe', 'LIMA', '102522-2', 'CB', { nome: 'JES', cor: '#6E56A8' })] }),
       ],
     },
   ],
@@ -136,11 +136,11 @@ describe('o dia na tela', () => {
     expect(screen.queryByTestId('resumo-do-dia')).toBeNull();
   });
 
-  it('é só leitura: não há "Gerar PDF" nem botão que grave', async () => {
+  it('é só leitura: abrir não grava nada; o único botão de pedido é o "Gerar PDF" (6.161)', async () => {
     const f = api();
     abrir('/efetivo-da-corporacao?dia=2026-12-08');
     await screen.findByTestId('resumo-do-dia');
-    expect(screen.queryByRole('button', { name: /gerar pdf/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Gerar PDF' })).toBeEnabled();
     expect(f.mock.calls.some(ehGravacao)).toBe(false);
   });
 

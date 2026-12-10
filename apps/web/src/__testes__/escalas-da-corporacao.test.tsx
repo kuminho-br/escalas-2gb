@@ -114,7 +114,7 @@ describe('as Escalas da corporação (7.5)', () => {
     expect(await screen.findByRole('heading', { name: 'Ordinário da DivOp' })).toBeInTheDocument();
     expect(await screen.findByText(/^Publicada em 20\/11\./)).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Dia 1' })).toBeInTheDocument();
-    for (const b of [/Escalar/, /Remover/, /Trocar/, /Lançar prévia/, /Publicar/, /Republicar/, /Gerar/, /Ações de/, /Desfazer/, /Escolher/]) expect(screen.queryByRole('button', { name: b }), String(b)).toBeNull();
+    for (const b of [/Escalar/, /Remover/, /Trocar/, /Lançar prévia/, /Publicar/, /Republicar/, /Gerar pré-escala/, /Ações de/, /Desfazer/, /Escolher/]) expect(screen.queryByRole('button', { name: b }), String(b)).toBeNull();
     expect(screen.getByRole('link', { name: 'Voltar às escalas' })).toBeInTheDocument();
   });
 

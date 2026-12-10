@@ -168,7 +168,7 @@ describe('o dia de serviço da unidade: turnos, guarnições e funções', () =>
     expect(e.turnos).toHaveLength(1);
     const a = cartaoDe(turnoDe(e, 'A'), 'ABT')!;
     expect(a.ativada).toBe(true);
-    expect(a.escala).toEqual({ nome: 'Escala JES', estado: 'previa' });
+    expect(a.escala).toEqual({ escalaId: jes, nome: 'Escala JES', estado: 'previa' });
     expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.servico.nome]))).toEqual([['Chefe', 'Pronto'], ['Motorista', 'JES']]);
     expect(e.escalas.map((x) => [x.nome, x.estado, x.cor])).toEqual([['Escala JES', 'previa', '#6E56A8'], ['Ordinário', 'publicada', '#2F8F5B']]);
   });
@@ -204,7 +204,7 @@ describe('a que dia de serviço pertence cada serviço', () => {
     await alocar('ALMEIDA', primeiroDoMes2, { escala: virada, servico: 'Madrugada', turno: 'C', guarnicao: aph, funcao: socorrista });
     const de = await efetivoDe(daUnidade, ultimoDoMes);
     expect(de.turnos.map((t) => [t.letra, t.inicio])).toEqual([['B', '20:00'], ['C', '06:00']]);
-    expect(cartaoDe(turnoDe(de, 'C'), 'APH')!.escala).toEqual({ nome: 'Virada', estado: 'previa' });
+    expect(cartaoDe(turnoDe(de, 'C'), 'APH')!.escala).toEqual({ escalaId: virada, nome: 'Virada', estado: 'previa' });
     // de fora, a publicada de dezembro (aqui, a do mês dele) aparece e a prévia do mês seguinte não
     const fora = await efetivoDe(foraDaUnidade, ultimoDoMes);
     expect(fora.turnos.map((t) => [t.letra, t.inicio])).toEqual([['B', '20:00']]);
@@ -230,7 +230,7 @@ describe('quem vê a prévia (Review Focus 2)', () => {
     await alocar('ALMEIDA', dia(12), { servico: 'Pronto', turno: 'A', funcao: motorista });
     await alocar('ESCALADA', dia(12), { escala: jes, servico: 'JES', turno: 'A', guarnicao: aph, funcao: socorrista });
     const daUni = await efetivoDe(daUnidade, dia(12));
-    expect(cartaoDe(turnoDe(daUni, 'A'), 'APH')!.escala).toEqual({ nome: 'Escala JES', estado: 'previa' });
+    expect(cartaoDe(turnoDe(daUni, 'A'), 'APH')!.escala).toEqual({ escalaId: jes, nome: 'Escala JES', estado: 'previa' });
     expect(daUni.escalas.map((x) => x.nome)).toEqual(['Escala JES', 'Ordinário']);
     const fora = await efetivoDe(foraDaUnidade, dia(12));
     expect(cartaoDe(turnoDe(fora, 'A'), 'APH')).toBeUndefined();

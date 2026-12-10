@@ -14,6 +14,7 @@ const SO_LE_O_NOME: Record<string, string> = {
   'routes/_app/grade.tsx': 'a Grade geral lê a lista só para saber se a unidade tem unidades abaixo, e então mostrar o botão "Unidades subordinadas" (6.111, 6.121); não tem escolha de unidade',
   'routes/_app/painel-do-mes.tsx': 'o Painel do mês lê a lista só para saber se a unidade tem unidades abaixo, e então mostrar o botão "Unidades subordinadas", como a Grade (6.139); não tem escolha de unidade',
   'routes/_app/minha-escala.tsx': 'a Minha escala escreve a unidade de cada serviço com o nome completo (6.53); não tem escolha de unidade',
+  'routes/_app/escalas-da-corporacao_.$id.tsx': 'a escala aberta lê a lista só para escrever a sigla da unidade do mês no histórico dos documentos em PDF (6.161); não tem escolha de unidade',
   'componentes/peculio/PainelDeSelecionados.tsx': 'o painel dos selecionados lê a árvore só para pôr os grupos por unidade na ordem dela (6.63); não tem escolha de unidade',
 };
 

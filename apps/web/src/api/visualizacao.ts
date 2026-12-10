@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AgrupamentoDaGrade, EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, GradeDoMes, LinhaDaGrade, MinhaEscala, PainelDoDiaVisto, ProximosServicos } from 'contratos';
-import { pedir } from './cliente';
+import type { AgrupamentoDaGrade, DocumentoNoHistorico, EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, GradeDoMes, LinhaDaGrade, MinhaEscala, PainelDoDiaVisto, PedidoDeDocumento, ProximosServicos } from 'contratos';
+import { baixarPorGet, pedir } from './cliente';
 
 /** Os serviços da própria conta no mês, nas escalas que já saíram do rascunho (7.3.1), com quem compõe cada guarnição. */
 export const consultaMinhaEscala = (mes: string) => queryOptions({ queryKey: ['minha-escala', mes], queryFn: () => pedir<MinhaEscala>('GET', `/api/eu/escala/${mes}`) });
@@ -37,3 +37,13 @@ export const consultaPainelDoDiaVisto = (unidadeId: string, militarId: string, d
     queryKey: ['grade-da-corporacao', 'dia', unidadeId, militarId, data],
     queryFn: () => pedir<PainelDoDiaVisto>('GET', `/api/visualizacao/unidades/${unidadeId}/grade/${data.slice(0, 7)}/militares/${militarId}/dias/${data}`),
   });
+
+/** Gera o documento em PDF no servidor (6.161) e o guarda no histórico da unidade. */
+export const gerarDocumento = (p: PedidoDeDocumento) => pedir<DocumentoNoHistorico>('POST', '/api/visualizacao/documentos', p);
+
+/** Os documentos gerados da unidade que a conta pode ver, do mais novo para o mais velho (6.161). */
+export const consultaHistoricoDeDocumentos = (unidadeId: string) =>
+  queryOptions({ queryKey: ['documentos', unidadeId], queryFn: () => pedir<DocumentoNoHistorico[]>('GET', `/api/visualizacao/unidades/${unidadeId}/documentos`) });
+
+/** Baixa o PDF de um documento gerado. */
+export const baixarDocumento = (id: string, nome: string) => baixarPorGet(`/api/visualizacao/documentos/${id}/pdf`, nome);

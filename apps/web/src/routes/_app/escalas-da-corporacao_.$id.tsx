@@ -11,6 +11,8 @@ import { Espera } from '@/componentes/resposta/Espera';
 import { Button } from '@/componentes/ui/button';
 import { Label } from '@/componentes/ui/label';
 import { EtiquetaDoEstado } from '@/componentes/visualizacao/EtiquetaDoEstado';
+import { GerarPdf } from '@/componentes/visualizacao/GerarPdf';
+import { consultaUnidadesDaBusca } from '@/api/consulta';
 import { diaEMesBr, mesAtual } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 
@@ -49,10 +51,24 @@ function EscalaAberta() {
   const emGrade = dias.length > 0 && dias.every((d) => d.faixas.length <= 1);
   // o título vazio não acontece (o cadastro o exige); se vier, vale o nome
   const titulo = e?.documento?.titulo.trim() ? e.documento.titulo : (e?.nome ?? 'Escala');
+  const { eu } = Route.useRouteContext();
+  // a sigla da unidade do mês, para o histórico dos documentos (6.161)
+  const unidades = useQuery(consultaUnidadesDaBusca);
+  const unidadeId = e?.unidadeId ?? busca.unidade;
+  const sigla = unidades.data?.find((u) => u.id === unidadeId)?.sigla ?? '';
   return (
     <Moldura
       titulo={titulo}
       antes={<Button asChild variant="discreto" size="sm"><Link to="/escalas-da-corporacao" search={{ mes }}>Voltar às escalas</Link></Button>}
+      acaoPrincipal={
+        <GerarPdf
+          pedido={{ tipo: 'escala_do_mes', escalaId: id, mes, ...(busca.unidade ? { unidadeId: busca.unidade } : {}) }}
+          unidadeId={unidadeId}
+          unidadeSigla={sigla}
+          desligado={!e}
+          meuNome={eu.militar ? `${eu.militar.postoGrad} ${eu.militar.nomeGuerra}` : null}
+        />
+      }
     >
       <div className="grid gap-1.5">
         <Label htmlFor="ea-mes">Mês</Label>
