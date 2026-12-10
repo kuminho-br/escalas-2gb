@@ -78,9 +78,11 @@ describe('a marca de motorista (6.162)', () => {
     const icone = canto.querySelector('[data-icone-da-ficha]')!;
     expect(icone).not.toBeNull();
     expect(icone.compareDocumentPosition(marca) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // ao passar o mouse na placa, a marca dá um passo à direita; quem pede menos movimento não tem o passo
-    expect(marca.className).toContain('group-hover/nome:translate-x-0.5');
-    expect(marca.className).toContain('motion-reduce:transform-none');
+    // ao passar o mouse (ou com o foco) na placa, a marca dá um passo à direita; o passo só existe para quem não pede menos movimento (no Tailwind 4 o passo é a propriedade
+    // `translate`, que `transform-none` não desliga: por isso ele vem só em `motion-safe`)
+    expect(marca.className).toContain('motion-safe:group-hover/nome:translate-x-0.5');
+    expect(marca.className).toContain('motion-safe:group-focus-visible/nome:translate-x-0.5');
+    expect(marca.className).not.toMatch(/(^|\s)group-hover\/nome:translate-x-0\.5/);
   });
 
   it('o motorista E do Pronto, sem barra: a marca fica no mesmo canto de cima (Review Focus 5)', () => {

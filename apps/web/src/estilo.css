@@ -1179,7 +1179,8 @@
   gap: 3px;
   height: 16px;
   color: var(--color-vinho);
-  transition: transform 0.15s cubic-bezier(0.2, 1.4, 0.4, 1);
+  /* o passo é a propriedade translate (Tailwind 4) */
+  transition: translate 0.15s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .marca-de-motorista svg {
   width: 18px;

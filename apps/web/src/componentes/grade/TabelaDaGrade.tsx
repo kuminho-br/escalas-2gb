@@ -72,8 +72,11 @@ const CELULA_FINAL = 'border-b border-b-[#EEF0F3] bg-superficie px-2 py-1 group-
 /** O fundo leve da marca (linha e coluna da célula escolhida) nas partes presas, que são opacas: o mesmo tom vinho, já misturado com o branco. */
 const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
 
-/** A marca de motorista dá um passo de 2 px à direita ao passar o mouse na placa, ou com o foco nela (6.162); quem pede menos movimento não tem o passo. */
-const PASSO_DA_MARCA = 'group-hover/nome:translate-x-0.5 group-focus-visible/nome:translate-x-0.5 motion-reduce:transform-none';
+/**
+ * A marca de motorista dá um passo de 2 px à direita ao passar o mouse na placa, ou com o foco nela (6.162); quem pede menos movimento não tem o passo. No Tailwind 4 o passo é a propriedade
+ * `translate` (que `transform-none` não desliga): por isso ele só existe em `motion-safe`.
+ */
+const PASSO_DA_MARCA = 'motion-safe:group-hover/nome:translate-x-0.5 motion-safe:group-focus-visible/nome:translate-x-0.5';
 
 /**
  * A patente e o nome. Quem é externo na unidade da linha leva a marca "Externo" depois do nome (6.121), e a primeira linha dele toma também a coluna da barra de saldo (o ícone da ficha fica no
