@@ -27,7 +27,8 @@
 ## Decisões da PLANEJAMENTO (o usuário pode corrigir)
 
 - **A. Turnos A e B, o mesmo militar.** O adjunto é "de dia" (24 h): ele recebe a vaga nos dois turnos do Pronto da equipe do dia. Se a guarnição não cobre um dos turnos (pela faixa da escala), ele recebe a vaga só no turno coberto.
-- **B. Nunca mexe no que já está escalado.** É o princípio da pré-escala. Se a função do adjunto já tem ocupante naquele dia e turno (titular ou por acúmulo), a pré-escala não põe outro. Se o mais antigo do Pronto já estava lançado à mão, sem função, a pré-escala não o move: o adjunto fica com o mais antigo entre os que ela está pondo, e o aviso da decisão 4 aparece na prévia ("CB X, já escalado, é mais antigo que o graduado de dia (SD Y)").
+- **B. Nunca mexe no que o escalante lançou.** Se a função do adjunto já tem ocupante naquele dia e turno (titular ou por acúmulo), a pré-escala não põe outro. Com a vaga livre, concorrem os que ela põe agora e os que ela mesma já tinha posto no turno (`origem = 'pre_escala'`, sem guarnição e sem função): vai o mais antigo que cabe, e se ele já estava no turno a alocação dele recebe a guarnição e a função. Quem foi lançado à mão (`origem = 'manual'`) não é movido; se é mais antigo, o aviso da decisão 4 aparece na prévia, comparado com o adjunto de cada turno ("CB X, já escalado, é mais antigo que o graduado de dia (SD Y)"). Assim, remover o adjunto e gerar de novo, ou gerar de novo um mês gerado antes desta entrega, põe o adjunto. (Corrigida em 10/12: a primeira redação não mexia nem em quem a pré-escala tinha posto, e a vaga ficava vazia sem aviso.)
+- **E. As linhas da prévia.** Se ainda assim a vaga fica vazia (ninguém cabe ou ninguém do Pronto no turno): "Em N dias a vaga do graduado de dia ficou vazia." Se nenhuma guarnição da escala tem a função: "Nenhuma guarnição desta escala tem a função graduado de dia: ninguém foi posto nela.", uma vez, sem a linha anterior. (10/12)
 - **C. Requisitos da vaga.** Se o mais antigo não cumpre um requisito da vaga do adjunto (a CNH, por exemplo), vai o próximo por antiguidade. Vale a mesma conferência de "Adicionar serviço", `vagaTemLugar`, em [alocacoes.ts:76](../../../apps/api/src/escala/alocacoes.ts).
 - **D. A comparação do aviso** usa a mesma ordem da pré-escala: `compararAntiguidade` do domínio, em `pacotes/dominio/src/guarnicao.ts:402`, que é o que está por trás de `porAntiguidade`. Não criar outro critério.
 
@@ -35,7 +36,7 @@
 
 1. Dia sem ninguém do Pronto (a equipe sem militares): o dia passa sem erro e sem adjunto, e a pré-escala não repete o aviso dia a dia.
 2. Gerar a pré-escala duas vezes: a segunda não põe um segundo adjunto e não move o primeiro. É a decisão B; "gerar de novo só completa lacunas".
-3. Adjunto removido pelo escalante: o militar removido não volta, e a vaga também não é dada a outro naquele dia e turno. A remoção já tira o militar da lista de candidatos (`removidos`); como a vaga do adjunto fica vazia, é preciso confirmar que ela não vai ao próximo. **O correto é ir ao próximo:** a remoção é do militar, não da vaga. Testar e documentar no teste.
+3. Adjunto removido pelo escalante: o militar removido não volta, e a vaga vai ao próximo por antiguidade (a remoção é do militar, não da vaga). Testar pelo caminho real: gerar, remover o adjunto, gerar de novo (decisão B).
 4. Oficial (QOC ou QOA) escalado no dia não dispara o aviso, e o expediente também não.
 5. Afastado no dia: não é escalado e não conta como "mais antigo". A elegibilidade já o tira; só confirmar com teste.
 
