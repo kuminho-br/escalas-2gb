@@ -135,7 +135,9 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const doMes = await unidadeDoMes(c, dep.banco, id);
     if (doMes instanceof Response) return doMes;
     if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes, doMes.unidadeId))) return c.json({ erro: NAO_ABERTA }, 404);
-    return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)));
+    // 6.160: o cadastro do documento da escala da rota (a adaptada de outra unidade também vale pelo dela)
+    const doc = (await dep.banco.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados' }>('select titulo, militares_doc, dias_doc from escala where id = $1', [id])).rows[0]!;
+    return c.json({ ...paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)), documento: { titulo: doc.titulo, militares: doc.militares_doc, dias: doc.dias_doc } });
   });
 
   /** O efetivo do dia de serviço da unidade (6.158), de toda conta e só para leitura: o que a conta pode ver das escalas dela, sem os afastados. */

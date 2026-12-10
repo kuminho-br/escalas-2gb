@@ -305,3 +305,13 @@ describe('quem vê cada estado (Review Focus 3)', () => {
     expect((await api.pedir('escalante', 'GET', `/api/visualizacao/escalas/${rascunho}/mes/${mes}`)).status).toBe(200);
   });
 });
+
+describe('o cadastro do documento na escala aberta (6.160)', () => {
+  it('a leitura devolve o título, os militares e os dias do documento do cadastro da escala, como estão gravados', async () => {
+    const defensoria = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Defensoria', titulo: 'ESCALA DEFENSORIA PÚBLICA', militares_doc: 'escalados', dias_doc: 'com_escalados' });
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'publicada', false)", [defensoria, `${mes}-01`]);
+    const r = await daPrevia(pedro, defensoria);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as EscalaDoMes).documento).toEqual({ titulo: 'ESCALA DEFENSORIA PÚBLICA', militares: 'escalados', dias: 'com_escalados' });
+  });
+});

@@ -1,6 +1,7 @@
 // Escala do mês: o que a tela lê (dia > faixa > cards de guarnição) e o que ela grava (uma alocação).
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
+import type { DiasDoc, MilitaresDoc } from './escalas.ts';
 import type { CategoriaCnh as Categoria } from './militares.ts';
 import type { LetraTurno } from './servicos.ts';
 
@@ -134,7 +135,12 @@ export type EscalaDoMes = {
   podePublicar: boolean;
   /** quem pede é gestor ou administrador da unidade: só esses alteram um turno que já começou, numa escala que não é rascunho */
   podeAlterarPassado: boolean;
+  /** o cadastro do documento da escala (6.160): o título, os militares e os dias; só a leitura da Visualização o traz, e a escala aberta obedece a ele */
+  documento?: DocumentoDaEscala;
 };
+
+/** "Título no documento", "Militares no documento" e "Dias no documento" do cadastro da escala (6.160). */
+export type DocumentoDaEscala = { titulo: string; militares: z.infer<typeof MilitaresDoc>; dias: z.infer<typeof DiasDoc> };
 
 /** Os cinco estados da escala de um mês: sem linha no banco é rascunho (só quem monta a escala vê). */
 export const EstadoDaEscala = z.enum(['rascunho', 'previa', 'publicada', 'retificada', 'remessada']);
