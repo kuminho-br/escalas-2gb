@@ -129,6 +129,8 @@ export const MODULOS: Modulo[] = [
     itens: [[
       { nome: 'Minha escala', icone: CalendarDays, para: '/minha-escala', ve: (eu) => Boolean(eu.militar) },
       { nome: 'Escalas', icone: Layers, para: '/escalas-da-corporacao' },
+      // a Grade só para ver (6.159): a da Confecção sem o que grava
+      { nome: 'Grade', icone: LayoutGrid, para: '/grade-da-corporacao' },
       // a foto do dia (6.158): todas as escalas da unidade num dia de serviço, só para ver
       { nome: 'Efetivo do dia', icone: Users, para: '/efetivo-da-corporacao' },
     ]],
@@ -202,7 +204,7 @@ export function moduloDoEndereco(caminho: string, busca: Record<string, unknown>
   if (primeiro === 'instrucoes') return porId('instrucoes');
   if (primeiro === 'quiz') return porId('quiz');
   if (primeiro === 'meu-voluntariado') return porId('meu-voluntariado');
-  if (primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao' || primeiro === 'efetivo-da-corporacao') return porId('visualizacao');
+  if (primeiro === 'minha-escala' || primeiro === 'escalas-da-corporacao' || primeiro === 'grade-da-corporacao' || primeiro === 'efetivo-da-corporacao') return porId('visualizacao');
   // o modelo de guarnição abre de dentro das configurações da escala (o endereço antigo /configuracoes/modelos-de-guarnicao/:id continua valendo)
   if (primeiro === 'configuracoes') return (caminho.split('/')[2] ?? '').toLowerCase() === 'modelos-de-guarnicao' ? porId('escalas') : porId('configuracoes');
   if (primeiro === 'militares' && busca.de === 'peculio') return porId('peculio');

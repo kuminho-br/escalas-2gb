@@ -1,6 +1,6 @@
 import { artigoDaSigla, mesPorExtenso, type GradeDoMes, type GrupoDaGrade, type LinhaDaGrade } from 'contratos';
 import { ChevronDown, ChevronRight, IdCard } from 'lucide-react';
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { afastadoNoMesTodo, afastamentoDoDia } from '@/lib/afastamento-na-grade';
 import { hoje, somarDias } from '@/lib/meses';
 import { NOME_JORNADA } from '@/lib/militares';
@@ -110,7 +110,7 @@ function SegundaLinha({ linha, cheia }: { linha: LinhaDaGrade; cheia: boolean })
  * A grade: uma linha por militar (o nome fica fixo à esquerda), uma coluna por dia, e no fim PJES e Diárias. `grupos` são os
  * que aparecem (o filtro de equipes já aplicado); `maximos` vêm da grade inteira.
  */
-export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, filtro = null }: {
+export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, aoAbrirFicha, recolhidas, aoAlternar, cheia = false, permutas, escolha, lote, diaMarcado = null, aoMarcarDia, linkDoDia, semColunasFinais = false, filtro = null }: {
   /** Na tela cheia (6.70) a tabela ocupa quase a altura toda da janela. */
   cheia?: boolean;
   grade: GradeDoMes;
@@ -125,6 +125,10 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
   /** o dia marcado pelo clique no cabeçalho (6.89): a coluna toda leva o mesmo fundo da coluna da célula escolhida; sem `aoMarcarDia` o cabeçalho é só texto */
   diaMarcado?: string | null;
   aoMarcarDia?: (data: string) => void;
+  /** sem `aoMarcarDia`, o dia do cabeçalho pode ser um link (6.159: na Grade da Visualização, leva ao Efetivo daquele dia); recebe o que o cabeçalho mostra */
+  linkDoDia?: (data: string, dia: number, conteudo: ReactNode) => ReactNode;
+  /** sem as colunas PJES e Diárias no fim (6.159: a Grade da Visualização não conta o voluntariado) */
+  semColunasFinais?: boolean;
   /** o item da legenda que filtra a Grade (6.110) */
   filtro?: FiltroDaLegenda | null;
   /** a escolha dos dois serviços da permuta (6.85.1): os serviços viram botões, e a célula não abre o painel do dia */
@@ -160,7 +164,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
     // a tabela rola nas duas direções dentro da própria caixa: assim o cabeçalho dos dias e a coluna "Militar" grudam nela (com
     // `overflow-x-auto` e a página rolando na vertical, o cabeçalho não tinha onde grudar). Vale também no celular. O `scroll-p*` deixa folga
     // para as partes presas (cabeçalho, coluna Militar e, a partir de 1440px, as duas colunas finais): a célula que rola à vista não para debaixo delas.
-    <div ref={caixa} data-rolagem="grade" className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
+    <div ref={caixa} data-rolagem="grade" className={cn(cheia ? 'max-h-[calc(100dvh-8rem)]' : 'max-h-[calc(100dvh-13rem)]', 'scroll-pt-16 scroll-pl-52 overflow-auto', !semColunasFinais && 'min-[1440px]:scroll-pr-32', cheia && 'max-md:scroll-pl-28')}>
       <table aria-label={`Grade geral de ${mesPorExtenso(grade.mes)}`} className="w-full border-separate border-spacing-0 font-cond">
         <thead>
           <tr>
@@ -196,6 +200,8 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       <button type="button" aria-label={`Marcar o dia ${n}`} aria-haspopup="dialog" data-dia-do-resumo={d.data} aria-pressed={diaMarcado === d.data} onClick={() => aoMarcarDia(d.data)} className="block w-full cursor-pointer rounded px-px py-0.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta">
                         {conteudo}
                       </button>
+                    ) : linkDoDia ? (
+                      linkDoDia(d.data, n, conteudo)
                     ) : (
                       conteudo
                     );
@@ -204,7 +210,7 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
               );
             })}
             {/* a partir de 1440px as duas colunas finais ficam presas à direita, empilhadas: Diárias e PJES (4rem cada) */}
-            {COLUNAS_FINAIS.map((c) => (
+            {!semColunasFinais && COLUNAS_FINAIS.map((c) => (
               <th key={c.nome} scope="col" className={cn('sticky top-0 z-20 bg-superficie px-2 pt-2 pb-1.5 text-center text-sm font-medium text-apagado min-[1440px]:z-30', FRONTEIRA_DO_CABECALHO, c.largura, c.direita, c.separador)}>{c.nome}</th>
             ))}
           </tr>
@@ -233,8 +239,12 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                     </span>
                   )}
                 </td>
-                <td className={cn('min-[1440px]:sticky min-[1440px]:z-10', FUNDO_DA_FAIXA, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)} />
-                <td className={cn('min-[1440px]:sticky min-[1440px]:z-10', FUNDO_DA_FAIXA, COLUNAS_FINAIS[1].direita)} />
+                {!semColunasFinais && (
+                  <>
+                    <td className={cn('min-[1440px]:sticky min-[1440px]:z-10', FUNDO_DA_FAIXA, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)} />
+                    <td className={cn('min-[1440px]:sticky min-[1440px]:z-10', FUNDO_DA_FAIXA, COLUNAS_FINAIS[1].direita)} />
+                  </>
+                )}
               </tr>
               {(recolhidas.has(g.chave) ? [] : g.linhas).map((l) => {
                 const linhaMarcada = eAEscolhida(l);
@@ -316,8 +326,12 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       </td>
                     );
                   })}
-                  <td className={cn(CELULA_FINAL, COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}><BarraComparativa valor={l.pjes} maximo={maximos.pjes} /></td>
-                  <td className={cn(CELULA_FINAL, COLUNAS_FINAIS[1].largura, COLUNAS_FINAIS[1].direita)}><BarraComparativa valor={l.diarias} maximo={maximos.diarias} /></td>
+                  {!semColunasFinais && (
+                    <>
+                      <td className={cn(CELULA_FINAL, COLUNAS_FINAIS[0].largura, COLUNAS_FINAIS[0].direita, COLUNAS_FINAIS[0].separador)}><BarraComparativa valor={l.pjes} maximo={maximos.pjes} /></td>
+                      <td className={cn(CELULA_FINAL, COLUNAS_FINAIS[1].largura, COLUNAS_FINAIS[1].direita)}><BarraComparativa valor={l.diarias} maximo={maximos.diarias} /></td>
+                    </>
+                  )}
                 </tr>
                 );
               })}

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, MinhaEscala, ProximosServicos } from 'contratos';
+import type { AgrupamentoDaGrade, EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, GradeDoMes, LinhaDaGrade, MinhaEscala, PainelDoDiaVisto, ProximosServicos } from 'contratos';
 import { pedir } from './cliente';
 
 /** Os serviços da própria conta no mês, nas escalas que já saíram do rascunho (7.3.1), com quem compõe cada guarnição. */
@@ -19,3 +19,21 @@ export const consultaEscalaEmLeitura = (escalaId: string, unidadeId: string | un
 /** O efetivo do dia de serviço da unidade (6.158): o que a conta pode ver das escalas dela, por turno, guarnição e função. */
 export const consultaEfetivoDaCorporacao = (unidadeId: string, dia: string) =>
   queryOptions({ queryKey: ['efetivo-da-corporacao', unidadeId, dia], queryFn: () => pedir<EfetivoDaCorporacao>('GET', `/api/visualizacao/unidades/${unidadeId}/efetivo/${dia}`) });
+
+/** A Grade da unidade no mês só com o que a conta pode ver (6.159): a prévia marcada, o rascunho fora, sem saldo, choque, permuta e as contas do voluntariado. `deBaixo`: "Unidades subordinadas". */
+export const consultaGradeDaCorporacao = (unidadeId: string, mes: string, deBaixo: AgrupamentoDaGrade | null = null) =>
+  queryOptions({ queryKey: ['grade-da-corporacao', unidadeId, mes, deBaixo], queryFn: () => pedir<GradeDoMes>('GET', `/api/visualizacao/unidades/${unidadeId}/grade/${mes}${deBaixo ? `?abaixo=1&agrupar=${deBaixo}` : ''}`) });
+
+/** Quem não está no mês da Grade da Visualização, pelo nome de guerra ou pela matrícula (6.159), com o mesmo filtro do que a conta vê. */
+export const consultaBuscaNaGradeDaCorporacao = (unidadeId: string, mes: string, texto: string) =>
+  queryOptions({
+    queryKey: ['grade-da-corporacao', 'busca', unidadeId, mes, texto],
+    queryFn: () => pedir<LinhaDaGrade[]>('GET', `/api/visualizacao/unidades/${unidadeId}/grade/${mes}/busca?texto=${encodeURIComponent(texto)}`),
+  });
+
+/** O dia de um militar na Grade da Visualização (6.159): o militar, se está afastado (sem o tipo) e os serviços que a conta pode ver. */
+export const consultaPainelDoDiaVisto = (unidadeId: string, militarId: string, data: string) =>
+  queryOptions({
+    queryKey: ['grade-da-corporacao', 'dia', unidadeId, militarId, data],
+    queryFn: () => pedir<PainelDoDiaVisto>('GET', `/api/visualizacao/unidades/${unidadeId}/grade/${data.slice(0, 7)}/militares/${militarId}/dias/${data}`),
+  });
