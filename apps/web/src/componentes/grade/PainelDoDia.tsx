@@ -16,6 +16,7 @@ import { NOME_JORNADA } from '@/lib/militares';
 import { AdicionarServico } from './AdicionarServico';
 import { TrocarServico } from './TrocarServico';
 import { Espera } from '@/componentes/resposta/Espera';
+import { useAviso } from '@/componentes/resposta/useAviso';
 
 /**
  * O painel do dia de um militar na Grade geral: como ele está naquele dia (afastamento, horários marcados, serviços, choques) e o que dá para
@@ -23,6 +24,7 @@ import { Espera } from '@/componentes/resposta/Espera';
  */
 export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoPermutar }: { /** a unidade da linha: é nela que o militar é escalado */ unidadeId: string; /** a unidade da Grade, quando a linha é de uma de baixo (6.111) */ daGrade?: string; militarId: string; data: string; aoFechar: () => void; /** "Permutar" no cartão do serviço (6.85.1): liga a escolha da permuta com este serviço como o que sai; sem ela (quem não escala permutas), o botão não existe */ aoPermutar?: (s: ServicoNoDia) => void }) {
   const queryClient = useQueryClient();
+  const avisar = useAviso();
   // numa unidade só de consulta o painel mostra o dia e nada mais: sem trocar, remover nem adicionar
   const soConsulta = useSoConsulta();
   const painel = useQuery(consultaPainelDoDia(unidadeId, data.slice(0, 7), militarId, data, daGrade));
@@ -47,7 +49,11 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
       // a opção da Grade de cima (6.121) lança na unidade dela; as outras, na unidade da linha
       const onde = o.unidadeId ?? unidadeId;
       if (o.escalaId === null) await lancarSemEscala(queryClient, onde, { militarId, data, turnoId, ...aviso });
-      else await escalar(queryClient, o.escalaId, onde, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
+      else {
+        // o aviso de quem é mais antigo que o adjunto de dia (6.163): a alocação foi feita, e a tela avisa em atenção
+        const r = await escalar(queryClient, o.escalaId, onde, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
+        if (r.aviso) avisar({ texto: r.aviso, atencao: true });
+      }
       setAdicionando(false);
     } catch (e) {
       setErro(foiCancelado(e) ? null : mensagemDe(e));

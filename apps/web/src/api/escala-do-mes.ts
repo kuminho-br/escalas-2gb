@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
+import type { AlocacaoCriada, AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
 import { pedir } from './cliente';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
@@ -43,7 +43,7 @@ let gravacoes = 0;
 /** Quantas gravações desta tela já deram certo (sobe a cada uma): o aviso "ficou em retificação" só vale quando uma gravação feita aqui acendeu a etiqueta, e não quando outra pessoa mexeu e a escala foi lida de novo. */
 export const gravacoesDaTela = () => gravacoes;
 
-function guardar(queryClient: QueryClient, e: EscalaDoMes): EscalaDoMes {
+function guardar<T extends EscalaDoMes>(queryClient: QueryClient, e: T): T {
   gravacoes++;
   // o expediente do Adm lançado pela pré-escala não é de nenhuma escala (6.40): a API devolve só o id da remoção, sem escala do mês para guardar
   if (e.escalaId) atualizarEscalaDoMes(queryClient, e.escalaId, e.unidadeId, e.mes, e);
@@ -53,7 +53,7 @@ function guardar(queryClient: QueryClient, e: EscalaDoMes): EscalaDoMes {
 }
 
 /** A recusa (409, 404) quase sempre quer dizer que outra pessoa mexeu antes: a tela busca a escala e os candidatos de novo. */
-async function gravando(queryClient: QueryClient, pedido: Promise<EscalaDoMes>): Promise<EscalaDoMes> {
+async function gravando<T extends EscalaDoMes>(queryClient: QueryClient, pedido: Promise<T>): Promise<T> {
   try {
     return guardar(queryClient, await pedido);
   } catch (e) {
@@ -81,8 +81,9 @@ export async function mover(queryClient: QueryClient, d: Movimentos): Promise<vo
     reler();
   }
 }
+/** Escalar à mão: a escala do mês e, sem travar, o `aviso` de quem é mais antigo que o adjunto de dia (6.163), que a tela mostra no aviso de atenção. */
 export const escalar = (queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao) =>
-  gravando(queryClient, pedir<EscalaDoMes>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d));
+  gravando(queryClient, pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d));
 /** 6.106: lançar um serviço sem escala (o painel do dia). A API devolve só a alocação: o que depende da escala é lido de novo, com a gravação feita ou recusada. */
 export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<void> {
   try {
@@ -94,16 +95,18 @@ export async function lancarSemEscala(queryClient: QueryClient, unidadeId: strin
   }
 }
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
-export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer'] }> {
+export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer']; aviso?: string }> {
   let desfazer: AlocacaoResolvida['desfazer'] = { alocacaoId: '', remocaoId: null };
+  let aviso: string | undefined;
   const escala = await gravando(
     queryClient,
-    pedir<AlocacaoResolvida>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ desfazer: x, ...e }) => {
+    pedir<AlocacaoResolvida>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ desfazer: x, aviso: a, ...e }) => {
       desfazer = x;
+      aviso = a;
       return e;
     }),
   );
-  return { escala, desfazer };
+  return { escala, desfazer, ...(aviso ? { aviso } : {}) };
 }
 /** "Desfazer" o movimento do turno para a vaga (6.40): a alocação volta ao turno sem guarnição. A API recusa (409) se a escala mudou desde então. */
 export const voltarAoTurno = (queryClient: QueryClient, alocacaoId: string, vaga: { guarnicaoId: string; funcaoId: string }) =>
@@ -211,16 +214,18 @@ export const consultaRegistroDoPasado = (escalaId: string, unidadeId: string, me
 /**
  * O lote da Grade (6.84): escalar devolve também o id da alocação criada (o histórico do lote desfaz por ele). A recusa (409) quase sempre é a cota, o choque ou outra pessoa que mexeu antes.
  */
-export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null }> {
+export async function escalarNoLote(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ alocacaoId: string | null; aviso?: string }> {
   let alocacaoId: string | null = null;
+  let aviso: string | undefined;
   await gravando(
     queryClient,
-    pedir<EscalaDoMes & { alocacaoId?: string }>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, ...e }) => {
+    pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d).then(({ alocacaoId: id, aviso: a, ...e }) => {
       alocacaoId = id ?? null;
+      aviso = a;
       return e;
     }),
   );
-  return { alocacaoId };
+  return { alocacaoId, ...(aviso ? { aviso } : {}) };
 }
 
 /** "Desfazer" uma escalada do lote: apaga a alocação sem a marca de remoção. A API recusa (409) se a vaga mudou, se há acúmulo ou se a origem não é manual. */

@@ -534,6 +534,30 @@ describe('escolher militar e remover', () => {
     expect(within(secaoDoDia(2)).getAllByText('ZULU').length).toBeGreaterThan(0);
   });
 
+  describe('o aviso do adjunto de dia (6.163)', () => {
+    const FRASE = 'SD ZULU é mais antigo que o graduado de dia (SD YURI).';
+    it('a resposta com aviso mostra a frase no aviso de atenção, sem travar: a alocação é feita e o diálogo fecha', async () => {
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, aviso: FRASE } } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
+      const aviso = await screen.findByText(FRASE);
+      expect(aviso.closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('sem aviso na resposta, nada aparece', async () => {
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: COM_ZULU } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByText(/graduado de dia/)).toBeNull();
+    });
+  });
+
   describe('mover do turno para a vaga (6.40)', () => {
     const NO_TURNO = {
       ...CANDIDATOS,
@@ -568,6 +592,17 @@ describe('escolher militar e remover', () => {
       expect(await screen.findByText('SD NOTURNO saiu do turno sem função e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
       await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-turno/voltar-ao-turno')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    });
+
+    it('quem sai do turno sem função e é mais antigo que o adjunto: o aviso junta as duas frases e mantém o "Desfazer" (6.163)', async () => {
+      const FRASE = 'SD NOTURNO é mais antigo que o graduado de dia (SD YURI).';
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: NO_TURNO }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, aviso: FRASE } } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /NOTURNO/ }));
+      expect(await screen.findByText(`SD NOTURNO saiu do turno sem função e foi para a vaga de Combatente na ABT. ${FRASE}`)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
     });
 
     it('escolher alguém que não estava no turno não ganha aviso nem "Desfazer" (a escolha de sempre)', async () => {

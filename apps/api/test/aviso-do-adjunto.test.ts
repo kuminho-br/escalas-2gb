@@ -1,0 +1,107 @@
+import { somarMeses } from 'contratos';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { avisoDoAdjunto } from '../src/escala/adjunto-do-dia.ts';
+import { hojeRecife } from '../src/datas.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+
+// 6.163 (RN-139, decisão 4): ao escalar à mão, no mesmo dia e em qualquer serviço menos o expediente, uma praça mais antiga que o adjunto de dia, a resposta traz o aviso, sem travar.
+// Cenário fictício (D7): o "Graduado de dia" é a função do adjunto (do 2º GB, herdada pela seção); o SD ROCHA é o graduado de dia (Pronto A, na guarnição GD); o PJES "Operação" (10h–18h)
+// tem cota. CB LIMA é mais antigo que ele; SD NOVATO, mais moderno; 2º TEN TENENTE é oficial (QOC).
+let api: ApiDeTeste;
+let escala: string;
+let pronto: { id: string; turno: string };
+let operacao: { id: string; turno: string };
+let expediente: { id: string; turno: string };
+let gd: string;
+let graduado: string;
+const militar: Record<string, string> = {};
+const atual = hojeRecife().slice(0, 7);
+const mes = somarMeses(atual, 1);
+const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+const secao = () => `/api/unidades/${api.ids.secao}`;
+
+let seq = 0;
+async function criarMilitar(nome: string, o: { posto: string; antiguidade: number; quadro?: string; jornada?: 'pronto' | 'adm' }) {
+  seq++;
+  const posto = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [o.posto])).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `10${String(6400 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, voluntario_pjes: true, antiguidade: o.antiguidade, de_teste: true });
+  const quadro = o.quadro ? (await api.banco.query<{ id: string }>('select id from quadro where sigla = $1', [o.quadro])).rows[0]!.id : null;
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, jornada: o.jornada ?? 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa'), quadro_id: quadro });
+}
+const escalar = (nome: string, data: string, extra: Record<string, unknown> = {}) =>
+  api.pedir('escalante', 'POST', `/api/escalas/${escala}/alocacoes`, { militarId: militar[nome], data, turnoId: operacao.turno, guarnicaoId: null, funcaoId: null, ...extra });
+
+beforeAll(async () => {
+  api = await montarApi();
+  graduado = await inserir(api.banco, 'funcao', { unidade_id: api.ids.gb, nome: 'Graduado de dia' });
+  expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/instrucoes/config`, { funcaoAdjuntoId: graduado })).status).toBe(200);
+  const servico = async (nome: string, tipo: string, inicio: string, fim: string, tira = false) => {
+    const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B', tira_do_expediente: tira });
+    return { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio, fim }) };
+  };
+  pronto = await servico('Pronto', 'ordinario', '08:00', '20:00');
+  // o PJES tira do expediente: escalar por cima dele é o caminho que resolve o choque
+  operacao = await servico('Operação', 'pjes', '10:00', '18:00', true);
+  expediente = await servico('Expediente', 'ordinario', '08:00', '16:00');
+  gd = ((await (await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, { nome: 'GD', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: graduado, minimo: 1, maximo: 1, cnhExigida: null }] } })).json()) as { id: string }).id;
+  escala = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto.id, operacao.id] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: [{ guarnicaoId: gd, inicio: '08:00', fim: '20:00' }] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: operacao.id, quantidade: 50, prioridade: 1 })).status).toBe(201);
+  await criarMilitar('ROCHA', { posto: 'SD', antiguidade: 5 });
+  await criarMilitar('LIMA', { posto: 'CB', antiguidade: 9 });
+  await criarMilitar('NOVATO', { posto: 'SD', antiguidade: 50 });
+  await criarMilitar('TENENTE', { posto: '2º TEN', antiguidade: 1, quadro: 'QOC', jornada: 'adm' });
+  await criarMilitar('ADMIN', { posto: 'CB', antiguidade: 8, jornada: 'adm' });
+  // o SD ROCHA é o graduado de dia nos dias 3, 4 e 5
+  for (const d of [3, 4, 5]) await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto.id, turno_id: pronto.turno, data: dia(d), origem: 'manual', guarnicao_id: gd, funcao_id: graduado });
+});
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('o aviso ao escalar à mão (decisão 4)', () => {
+  it('a praça mais antiga que o graduado de dia, num PJES do mesmo dia: a resposta traz o aviso com o nome da função cadastrada, e a alocação é gravada', async () => {
+    const r = await escalar('LIMA', dia(3));
+    expect(r.status).toBe(201);
+    const corpo = (await r.json()) as { aviso?: string; alocacaoId?: string };
+    expect(corpo.aviso).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(corpo.alocacaoId).toBeTruthy();
+  });
+
+  it('o mais moderno que o graduado de dia: sem aviso', async () => {
+    const corpo = (await (await escalar('NOVATO', dia(3))).json()) as { aviso?: string };
+    expect(corpo).not.toHaveProperty('aviso');
+  });
+
+  it('o dia sem adjunto escalado: sem aviso', async () => {
+    const corpo = (await (await escalar('LIMA', dia(10))).json()) as { aviso?: string };
+    expect(corpo).not.toHaveProperty('aviso');
+  });
+
+  it('tirando do expediente para escalar (o caminho que resolve o choque): a resposta traz o aviso também', async () => {
+    await inserir(api.banco, 'alocacao', { militar_id: militar.ADMIN, escala_id: null, unidade_id: api.ids.secao, servico_id: expediente.id, turno_id: expediente.turno, data: dia(4), origem: 'pre_escala' });
+    const r = await escalar('ADMIN', dia(4), { resolverChoque: { expediente: true } });
+    expect(r.status).toBe(201);
+    expect(((await r.json()) as { aviso?: string }).aviso).toBe('CB ADMIN é mais antigo que o graduado de dia (SD ROCHA).');
+  });
+});
+
+describe('quem não dispara o aviso (Review Focus 4)', () => {
+  it('o oficial (QOC) não conta: sem aviso', async () => {
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.TENENTE!, operacao.id)).toBeNull();
+  });
+
+  it('o serviço que acabou de entrar é o expediente: sem aviso', async () => {
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.id)).toBeNull();
+  });
+
+  it('o próprio adjunto: sem aviso', async () => {
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.id)).toBeNull();
+  });
+
+  it('a mesma pessoa e o mesmo dia, num serviço que não é o expediente: o aviso sai', async () => {
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, operacao.id)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+  });
+});

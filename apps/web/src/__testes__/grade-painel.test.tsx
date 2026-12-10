@@ -280,6 +280,13 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
   });
 
+  it('a resposta com o aviso do adjunto de dia (6.163) mostra a frase no aviso de atenção', async () => {
+    const FRASE = 'SD CABO é mais antigo que o graduado de dia (SD ROCHA).';
+    const { p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: { ...ESCALA, aviso: FRASE } } });
+    await userEvent.click(within(linhaDe(p, '20h–08h')).getByRole('button', { name: /^Escalar/ }));
+    expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+  });
+
   it('a lista do serviço acompanha a vaga, e "não marcou" segue o serviço marcado (Review Focus 4)', async () => {
     const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
     const linha = linhaDe(p, '08h–20h');

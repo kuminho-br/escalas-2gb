@@ -13,6 +13,7 @@ import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolve
 import { avaliarCandidatos } from './elegibilidade.ts';
 import { mapaDoLote } from './lote.ts';
 import { montarEscalaDoMes } from './leitura.ts';
+import { avisoDoAdjunto } from './adjunto-do-dia.ts';
 import { unidadeDoMes } from './unidade-do-mes.ts';
 import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPermissao, respostaDoPassado, semOsQueJaComecaram, tocadoDaAlocacao, tocadoDaRemocao, tocadoDoAcumulo, type RemocaoParaORegistro, type Tocado } from './passado.ts';
 import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_MONTA_OFICIAIS, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
@@ -195,17 +196,23 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     }
     try {
       const { resolverChoque, justificativa, ...vaga } = d;
+      // 6.163 (RN-139): depois de gravar, o aviso de quem é mais antigo que o adjunto de dia (não trava; vai na resposta dos dois caminhos)
+      const avisoDoDia = async () => {
+        const turno = (await dep.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [vaga.turnoId])).rows[0];
+        const aviso = turno ? await avisoDoAdjunto(dep.banco, unidadeId, vaga.data, vaga.militarId, turno.servico_id) : null;
+        return aviso ? { aviso } : {};
+      };
       // os turnos que a mudança toca: o da vaga e, se tira o militar de outro serviço, o de lá
       const tocar = async (tx: Consulta): Promise<Tocado[]> => [{ escalaId: id, unidadeId, data: vaga.data, turnoId: vaga.turnoId }, ...(resolverChoque && 'alocacaoId' in resolverChoque ? await tocadoDaAlocacao(tx, resolverChoque.alocacaoId) : [])];
       if (resolverChoque) {
         // tirar de lá e escalar aqui (6.38): as duas coisas na mesma transação; uma recusa desfaz as duas
         const feito = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalarResolvendo(tx, id, vaga, resolverChoque, c.get('usuarioId'), hojeRecife(), unidadeId)));
-        return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'), unidadeId)), desfazer: feito.desfazer }, 201);
+        return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'), unidadeId)), desfazer: feito.desfazer, ...(await avisoDoDia()) }, 201);
       }
       const mes = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga, unidadeId)));
       // o id da alocação criada (6.84): o histórico do lote desfaz por ele
       const criada = (await dep.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [vaga.militarId, vaga.data, vaga.turnoId])).rows[0];
-      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}) }, 201);
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}), ...(await avisoDoDia()) }, 201);
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;

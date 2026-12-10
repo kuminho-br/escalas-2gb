@@ -12,7 +12,7 @@ const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordiná
 const EQUIPES = [{ id: 'q1', nome: 'Alfa' }, { id: 'q2', nome: 'Bravo' }, { id: 'q3', nome: 'Charlie' }, { id: 'q4', nome: 'Delta' }];
 const previa = (extra: Partial<PreviaDaPreEscala> = {}): PreviaDaPreEscala => ({
   mes: MES, equipes: EQUIPES, equipeDetectada: { equipeId: 'q2', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q2', nome: 'Bravo' }, entramNoTurno: 24, entramNoExpediente: 10,
-  removidosQueNaoVoltam: 0, avisos: [], ...extra,
+  removidosQueNaoVoltam: 0, adjuntos: 0, funcaoDoAdjunto: null, avisos: [], ...extra,
 });
 const ROTA = `/api/escalas/e1/mes/${MES}/pre-escala`;
 
