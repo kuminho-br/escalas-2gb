@@ -129,6 +129,6 @@ Nenhuma muda quem é escalado. As que já podem ser feitas viraram as entregas 6
 - a marca da linha não chega às colunas fixas da Grade; no toque, o horário fica por baixo da janela (aceso no iPhone);
 - a legenda e as cotas mostram a cor crua do serviço, e as células a ajustada.
 
-**Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o graduado de dia é o mais antigo do dia (exceto Adm); o chefe é o mais antigo da guarnição.
+**Regras próprias por vaga** (pendentes desde a ordem de escala, 18/11/2026, sem fase): o chefe é o mais antigo da guarnição. O graduado de dia (o mais antigo do dia) ficou feito na 6.163 (RN-139).
 
 **Validação das entregas 3.3 e 4:** o selo "ativada" e o tom do "Falta…" no Efetivo por dia.
