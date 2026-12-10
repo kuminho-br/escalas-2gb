@@ -159,6 +159,7 @@ erDiagram
         timestamptz gerado_em
         bool previa
         text titulo
+        jsonb previas
     }
     escala
     funcao
