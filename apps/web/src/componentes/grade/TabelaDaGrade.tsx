@@ -8,6 +8,7 @@ import type { FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { CABECALHO_PRESO, COLUNA_PRESA_ESQUERDA, useSombraDaRolagem } from '@/lib/tabela-com-rolagem';
 import { cn } from '@/lib/utils';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
+import { MarcaDeMotorista, marcaDeMotorista } from '@/componentes/grade/MarcaDeMotorista';
 import { BarraComparativa } from './BarraComparativa';
 import type { EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
 import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
@@ -72,15 +73,21 @@ const CELULA_FINAL = 'border-b border-b-[#EEF0F3] bg-superficie px-2 py-1 group-
 const FUNDO_DA_MARCA_NO_CABECALHO = 'bg-[#F7EFEF]';
 
 /**
+ * A marca de motorista dá um passo de 2 px à direita ao passar o mouse na placa, ou com o foco nela (6.162); quem pede menos movimento não tem o passo. No Tailwind 4 o passo é a propriedade
+ * `translate` (que `transform-none` não desliga): por isso ele só existe em `motion-safe`.
+ */
+const PASSO_DA_MARCA = 'motion-safe:group-hover/nome:translate-x-0.5 motion-safe:group-focus-visible/nome:translate-x-0.5';
+
+/**
  * A patente e o nome. Quem é externo na unidade da linha leva a marca "Externo" depois do nome (6.121), e a primeira linha dele toma também a coluna da barra de saldo (o ícone da ficha fica no
- * canto): o nome comprido corta com reticências, e a marca fica inteira. Com as unidades juntas num grupo só ("Por equipe"), a marca leva a sigla de quem o trouxe (`trazidoPor`). Na tela cheia do
+ * canto): o nome comprido corta com reticências, e a marca fica inteira. O externo motorista (`comMarca`, 6.162) deixa essa coluna para a marca de motorista: o nome corta antes dela. Com as unidades juntas num grupo só ("Por equipe"), a marca leva a sigla de quem o trouxe (`trazidoPor`). Na tela cheia do
  * celular, onde
  * a matrícula não aparece, a patente e a marca dividem a primeira linha, e o nome fica embaixo.
  */
-function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; className?: string }) {
+function PrimeiraLinha({ linha, cheia, apagado, trazidoPor, comMarca, className }: { linha: LinhaDaGrade; cheia: boolean; apagado: boolean; trazidoPor?: string; comMarca: boolean; className?: string }) {
   const externo = !!linha.externo;
   return (
-    <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'col-end-3 gap-1 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
+    <span data-nome-do-militar className={cn('col-start-1 row-start-1 flex items-baseline gap-1.5 whitespace-nowrap', externo && 'gap-1', externo && !comMarca && 'col-end-3 pr-4', className, cheia && 'max-md:row-span-2 max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-0', externo && cheia && 'max-md:flex-row max-md:flex-wrap max-md:content-center max-md:items-baseline max-md:justify-start max-md:gap-x-1')}>
       <span className="text-sm text-apagado">{linha.posto}</span>
       <strong title={externo ? linha.nomeGuerra : undefined} className={cn('text-[15px] leading-tight font-semibold', apagado && 'text-apagado', externo && 'min-w-0 truncate', externo && cheia && 'max-md:order-last max-md:basis-full')}>{linha.nomeGuerra}</strong>
       {externo && (
@@ -234,6 +241,9 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                 // afastado em todos os dias do mês mostrado: o nome em tom apagado (quem dá para escalar é quem não está assim)
                 const mesTodo = afastadoNoMesTodo(l.afastamentos, grade.dias.map((x) => x.data));
                 const trazidoPor = l.externo && g.chave === 'outras' && variasUnidades ? l.unidadeSigla : undefined;
+                // 6.162: quem tem a marca de motorista (do quadro, com B, C, D ou E)
+                const marca = marcaDeMotorista(l);
+                const comMarca = marca !== null;
                 return (
                 <tr key={`${l.unidadeId}|${l.militarId}`} data-militar={l.militarId} data-unidade={l.unidadeId} data-linha-marcada={linhaMarcada ? '' : undefined} className={cn('group', linhaMarcada ? 'bg-vinho/[0.06]' : 'hover:bg-black/[0.03]')}>
                   <th scope="row" data-afastado-o-mes-todo={mesTodo ? '' : undefined} className={cn('sticky left-0 z-10 min-w-[13rem] border-b border-b-[#EEF0F3] p-0 text-left font-normal', cheia && MILITAR_ESTREITO, FRONTEIRA_DO_MILITAR, linhaMarcada ? FUNDO_DA_MARCA_NO_CABECALHO : 'bg-superficie group-hover:bg-[#F7F7F8]')}>
@@ -244,19 +254,28 @@ export function TabelaDaGrade({ grade, grupos, maximos, escolhida, aoEscolher, a
                       <button
                         type="button"
                         data-abrir-ficha
-                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}`}
+                        aria-label={`Abrir a ficha de ${l.posto} ${l.nomeGuerra}${l.externo ? ', externo' : ''}${trazidoPor ? ` ${artigoDaSigla(trazidoPor)} ${trazidoPor}` : ''}${marca ? `, motorista CNH ${marca.categoria}` : ''}`}
                         onClick={() => aoAbrirFicha(l.militarId)}
                         className={cn('group/nome grid h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left outline-none hover:bg-vinho/8 focus-visible:bg-vinho/8 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:-outline-offset-4', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}
                       >
-                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} className="overflow-hidden" />
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} className="overflow-hidden" />
                         <SegundaLinha linha={l} cheia={cheia} />
-                        <IdCard aria-hidden data-icone-da-ficha className="col-start-2 row-start-1 size-4 justify-self-end text-vinho opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100" />
+                        {/* o canto de cima: o ícone da ficha (aparece ao passar o mouse ou com o foco) e, depois dele, a marca de motorista (6.162) */}
+                        <span data-canto className={cn('col-start-2 row-start-1 flex h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:self-center')}>
+                          <IdCard aria-hidden data-icone-da-ficha className={cn('size-4 text-vinho opacity-0 transition-opacity group-hover/nome:opacity-100 group-focus-visible/nome:opacity-100', cheia && 'max-md:hidden')} />
+                          <MarcaDeMotorista linha={l} cheia={cheia} className={PASSO_DA_MARCA} />
+                        </span>
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </button>
                     ) : (
                       <div className={cn('grid h-11 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center gap-x-1.5 pr-3 pl-4 text-left', cheia && 'max-md:h-12 max-md:pr-1 max-md:pl-2')}>
-                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} />
+                        <PrimeiraLinha linha={l} cheia={cheia} apagado={mesTodo} trazidoPor={trazidoPor} comMarca={comMarca} />
                         <SegundaLinha linha={l} cheia={cheia} />
+                        {comMarca && (
+                          <span data-canto className={cn('col-start-2 row-start-1 flex h-4 items-center justify-end gap-1.5', cheia && 'max-md:row-span-2 max-md:self-center')}>
+                            <MarcaDeMotorista linha={l} cheia={cheia} />
+                          </span>
+                        )}
                         {l.saldos && <span className={cn('col-start-2 row-start-2 self-center', cheia && 'max-md:hidden')}><CotaDeSaldo key={grade.mes} feitos={l.saldos.feitos} total={l.saldos.total} /></span>}
                       </div>
                     )}

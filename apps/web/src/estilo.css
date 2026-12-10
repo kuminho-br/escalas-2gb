@@ -1168,6 +1168,43 @@
   }
 }
 
+/* A marca de motorista na placa da Grade (6.162, mockup aprovado em docs/telas/refatoracao/motorista, branch docs-manual-visualizacao): o ícone no degradê vinho do segmento cheio da
+   barra de saldo (de #C0392B em cima ao vinho embaixo), 18 × 16 px, e a letra da categoria mais alta (estreita, 700, 12 px), 3 px depois. Ao passar o mouse na placa, ela dá um passo de 2 px à
+   direita (a classe do passo vai no componente; o menos movimento o desliga). Na tela cheia do celular (`data-cheia`), encolhe: ícone 14 × 12, letra 11 px, 2 px de espaço. */
+.marca-de-motorista {
+  --motorista-topo: #C0392B;
+  --motorista-base: var(--color-vinho);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  color: var(--color-vinho);
+  /* o passo é a propriedade translate (Tailwind 4) */
+  transition: translate 0.15s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.marca-de-motorista svg {
+  width: 18px;
+  height: 16px;
+  flex: none;
+}
+.marca-de-motorista b {
+  font: 700 12px/1 var(--font-cond);
+  letter-spacing: 0.02em;
+}
+@media (width < 48rem) {
+  .marca-de-motorista[data-cheia] {
+    height: 12px;
+    gap: 2px;
+  }
+  .marca-de-motorista[data-cheia] svg {
+    width: 14px;
+    height: 12px;
+  }
+  .marca-de-motorista[data-cheia] b {
+    font-size: 11px;
+  }
+}
+
 /* A barra da cota de saldo do Adm (6.144, item 30): um segmento por saldo, em lâminas inclinadas. Estilo B ("Lâminas inclinadas") no tamanho "Maior" do mockup aprovado
    (docs/telas/refatoracao/barras, branch docs-manual-barras): 9 px de altura, segmentos de 7,5 px com 2 px de fresta (a largura e a fresta vão no estilo de cada elemento, porque
    dependem da cota), e 2 px de folga nas pontas para a inclinação não ser cortada. O cheio é o vinho do sistema, em degradê para cima; o que passa da cota entra em âmbar, no
