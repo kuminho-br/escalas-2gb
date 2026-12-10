@@ -1,6 +1,6 @@
 // A visualização de escalas para a corporação (fases 7.3 e 7.3.1): a lista do mês, a escala em leitura, o registro das alterações no passado e a escala do próprio militar. Quem vê cada
 // estado está em `visibilidade.ts`; não toca nas camadas de visão da "escala em montagem": o rascunho continua só de quem já via.
-import { LIMITE_DE_PROXIMOS, Mes, mesParaData, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
+import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
 import { Hono } from 'hono';
 import { exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -8,12 +8,15 @@ import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
+import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
 import { unidadeDoMes } from './unidade-do-mes.ts';
 import { podeVerEscala, visibilidadeDoMes } from './visibilidade.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const NAO_ABERTA = 'Esta escala não está aberta para você.';
+const DIA_INVALIDO = 'Dia inválido: use o formato aaaa-mm-dd.';
+const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
 
 /** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). */
 function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
@@ -133,6 +136,15 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (doMes instanceof Response) return doMes;
     if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes, doMes.unidadeId))) return c.json({ erro: NAO_ABERTA }, 404);
     return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)));
+  });
+
+  /** O efetivo do dia de serviço da unidade (6.158), de toda conta e só para leitura: o que a conta pode ver das escalas dela, sem os afastados. */
+  r.get('/visualizacao/unidades/:u/efetivo/:dia', async (c) => {
+    const dia = c.req.param('dia');
+    if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);
+    const unidadeId = c.req.param('u');
+    if (!Id.safeParse(unidadeId).success || !(await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    return c.json(await montarEfetivoDaCorporacao(dep.banco, c.get('usuarioId'), unidadeId, dia));
   });
 
   /** As alterações no passado da escala no mês, da mais nova para a mais velha: de quem lê a escala da unidade (nível de acesso nela ou acima, ou a camada de visão da escala em montagem); o militar comum não lê. */

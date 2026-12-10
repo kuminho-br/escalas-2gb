@@ -107,6 +107,18 @@
     50% { opacity: 0.4; }
   }
 
+  /* o Efetivo do dia da Visualização (6.158): os cartões chegam em cascata ao trocar de dia, e a régua do turno cresce da esquerda (usadas com motion-safe:) */
+  --animate-chega: chega 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes chega {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  --animate-regua: regua 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes regua {
+    from { transform: scaleX(0); }
+    to { transform: none; }
+  }
+
   /* variáveis usadas pelos componentes shadcn/ui */
   /* superfície dos componentes (campos, diálogos, botões): branca; o fundo da página é --color-fundo, no body */
   --color-background: #FFFFFF;

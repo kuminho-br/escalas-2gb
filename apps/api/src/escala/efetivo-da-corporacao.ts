@@ -1,0 +1,138 @@
+// O Efetivo do dia da Visualização (6.158): todas as escalas de uma unidade num dia de serviço (das 08h de D às 08h de D+1), por turno, guarnição e função, só com o que a conta pode ver
+// (a regra de `visibilidade.ts`; o rascunho nunca entra) e sem quem está afastado. É a foto do dia: não é a montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
+import type { EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
+import type { Consulta } from '../banco/banco.ts';
+import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
+import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
+import { somarDias } from '../datas.ts';
+import { visibilidadeDoMes } from './visibilidade.ts';
+
+const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
+
+/** Uma linha de função de um militar numa guarnição (o acúmulo é a mesma alocação em outra função), já com o dia e a hora de início do turno. */
+type Ocupacao = {
+  data: string; inicio: string; fim: string; letra: string; instante: string;
+  escalaId: string; escala: string; oficiais: boolean; estado: EstadoVisivel; emRetificacao: boolean;
+  guarnicaoId: string; funcaoId: string;
+  servico: string; cor: string;
+  militarId: string; nomeGuerra: string; matricula: string; posto: string; ordemDoPosto: number; antiguidade: number | null;
+};
+
+/**
+ * O trecho `where` do dia de serviço (`$2` é o dia D): a alocação que começa (a data mais o início do turno) entre as 08h de D e as 08h de D+1, de escala (o serviço sem escala não entra), com
+ * guarnição e função, sem o expediente, fora do rascunho (a linha do estado só existe fora dele) e sem o militar afastado no dia em que o serviço começa.
+ */
+const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between $2::date and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
+   and (a.data + t.inicio) >= ($2::date + time '08:00') and (a.data + t.inicio) < ($2::date + 1 + time '08:00')
+   and not (s.fixo and lower(btrim(s.nome)) = 'expediente')
+   and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data)`;
+
+async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Promise<Ocupacao[]> {
+  const { rows } = await c.query<{
+    id: string; data: string; inicio: string; fim: string; letra: string; escala_id: string; escala: string; oficiais: boolean; estado: EstadoVisivel; em_retificacao: boolean;
+    guarnicao_id: string; funcao_id: string; servico: string; cor: string; militar_id: string; nome_guerra: string; matricula: string; posto: string; ordem: number; antiguidade: number | null;
+  }>(
+    `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra,
+            a.escala_id, e.nome as escala, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, k.em_retificacao, a.guarnicao_id, a.funcao_id, s.nome as servico, s.cor,
+            m.id as militar_id, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem, m.antiguidade
+       from alocacao a
+       join escala e on e.id = a.escala_id
+       join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
+       join turno t on t.id = a.turno_id
+       join servico s on s.id = a.servico_id
+       join militar m on m.id = a.militar_id
+       join posto_grad p on p.id = m.posto_grad_id
+      where ${DO_DIA_DE_SERVICO}`,
+    [unidadeId, dia],
+  );
+  if (!rows.length) return [];
+  const acumulos = (
+    await c.query<{ alocacao_id: string; guarnicao_id: string; funcao_id: string }>('select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])', [rows.map((r) => r.id)])
+  ).rows;
+  const da = (r: (typeof rows)[number], guarnicaoId: string, funcaoId: string): Ocupacao => ({
+    data: r.data, inicio: r.inicio, fim: r.fim, letra: r.letra, instante: `${r.data}T${r.inicio}`, escalaId: r.escala_id, escala: r.escala, oficiais: r.oficiais, estado: r.estado, emRetificacao: r.em_retificacao,
+    guarnicaoId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade,
+  });
+  return [...rows.map((r) => da(r, r.guarnicao_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id))];
+}
+
+const porAntiguidade = (a: Ocupacao, b: Ocupacao) => b.ordemDoPosto - a.ordemDoPosto || (a.antiguidade ?? 1e9) - (b.antiguidade ?? 1e9) || ALFABETICA(a.nomeGuerra, b.nomeGuerra);
+
+/** A escala que o cartão diz: a prévia, quando há prévia nele (a pessoa precisa saber); senão a que tem mais gente no cartão. */
+function escalaDoCartao(linhas: Ocupacao[]): { nome: string; estado: EstadoVisivel } {
+  const porEscala = new Map<string, { nome: string; estado: EstadoVisivel; n: number }>();
+  for (const o of linhas) porEscala.set(o.escalaId, { nome: o.escala, estado: o.estado, n: (porEscala.get(o.escalaId)?.n ?? 0) + 1 });
+  const [primeira] = [...porEscala.values()].sort((a, b) => Number(b.estado === 'previa') - Number(a.estado === 'previa') || b.n - a.n || ALFABETICA(a.nome, b.nome));
+  return { nome: primeira!.nome, estado: primeira!.estado };
+}
+
+export async function montarEfetivoDaCorporacao(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<EfetivoDaCorporacao> {
+  const unidade = (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0];
+  const base: EfetivoDaCorporacao = { dia, unidadeId, unidadeSigla: unidade?.sigla ?? '', turnos: [], escalas: [] };
+  const todas = await ocupacoesDoDia(c, unidadeId, dia);
+  if (!todas.length) return base;
+
+  // a visibilidade: uma por escala e mês (o mês é o da alocação: o turno da noite do último dia do mês e o das 06h do dia 1 podem ter estados diferentes)
+  const podePorMes = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
+  const decididas = new Map<string, boolean>();
+  const visiveis: Ocupacao[] = [];
+  for (const o of todas) {
+    const mes = o.data.slice(0, 7);
+    const chave = `${o.escalaId}|${mes}`;
+    if (!decididas.has(chave)) {
+      if (!podePorMes.has(mes)) podePorMes.set(mes, visibilidadeDoMes(c, usuarioId, mes));
+      decididas.set(chave, await podePorMes.get(mes)!({ id: o.escalaId, unidadeId, dosOficiais: o.oficiais, estado: o.estado }));
+    }
+    if (decididas.get(chave)) visiveis.push(o);
+  }
+  if (!visiveis.length) return base;
+
+  const guarnicaoIds = [...new Set(visiveis.map((o) => o.guarnicaoId))];
+  const nomesDasGuarnicoes = new Map((await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [guarnicaoIds])).rows.map((g) => [g.id, g.nome]));
+  const nomesDasFuncoes = new Map(
+    (await c.query<{ id: string; nome: string }>('select id, nome from funcao where id = any($1::uuid[])', [[...new Set(visiveis.map((o) => o.funcaoId))]])).rows.map((f) => [f.id, f.nome]),
+  );
+  const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
+
+  const blocos = new Map<string, { letra: string; inicio: string; fim: string; data: string; instante: string; ocupacoes: Ocupacao[] }>();
+  for (const o of visiveis) {
+    const chave = `${o.instante}|${o.fim}|${o.letra}`;
+    const b = blocos.get(chave) ?? { letra: o.letra, inicio: o.inicio, fim: o.fim, data: o.data, instante: o.instante, ocupacoes: [] };
+    b.ocupacoes.push(o);
+    blocos.set(chave, b);
+  }
+
+  const turnos: TurnoNaCorporacao[] = [...blocos.values()]
+    .sort((a, b) => (a.instante < b.instante ? -1 : a.instante > b.instante ? 1 : a.fim < b.fim ? -1 : a.fim > b.fim ? 1 : ALFABETICA(a.letra, b.letra)))
+    .map((b) => {
+      const mes = b.data.slice(0, 7);
+      const cartoes = guarnicaoIds
+        .map((guarnicaoId) => ({ guarnicaoId, dela: b.ocupacoes.filter((o) => o.guarnicaoId === guarnicaoId), versao: versaoNoMes(versoes.get(guarnicaoId) ?? [], mes) }))
+        .filter((x) => x.dela.length > 0)
+        .sort((x, y) => (x.versao?.prioridade ?? 1e9) - (y.versao?.prioridade ?? 1e9) || ALFABETICA(nomesDasGuarnicoes.get(x.guarnicaoId) ?? '', nomesDasGuarnicoes.get(y.guarnicaoId) ?? ''));
+      const guarnicoes: GuarnicaoNaCorporacao[] = cartoes.map(({ guarnicaoId, dela, versao }) => {
+        // as funções na ordem da composição; a função que não é mais da composição (a versão mudou) vem depois, pelo nome
+        const composicao = versao?.composicao ?? [];
+        const foraDaComposicao = [...new Set(dela.map((o) => o.funcaoId))].filter((id) => !composicao.some((f) => f.funcaoId === id)).sort((x, y) => ALFABETICA(nomesDasFuncoes.get(x) ?? '', nomesDasFuncoes.get(y) ?? ''));
+        const linhas: LinhaDaFuncaoNaCorporacao[] = [];
+        let ativada = Boolean(versao?.ativa) && composicao.length > 0;
+        for (const f of [...composicao.map((x) => ({ funcaoId: x.funcaoId, funcao: x.funcao, minimo: x.minimo })), ...foraDaComposicao.map((id) => ({ funcaoId: id, funcao: nomesDasFuncoes.get(id) ?? '', minimo: 0 }))]) {
+          const ocupantes = dela.filter((o) => o.funcaoId === f.funcaoId).sort(porAntiguidade);
+          for (const o of ocupantes) linhas.push({ funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor } });
+          for (let i = ocupantes.length; i < f.minimo; i++) linhas.push({ funcao: f.funcao, vaga: true });
+          if (ocupantes.length < f.minimo) ativada = false;
+        }
+        return { guarnicaoId, nome: nomesDasGuarnicoes.get(guarnicaoId) ?? '', descricao: versao?.tipoViatura ?? null, viatura: versao?.viatura ?? null, ativada, escala: escalaDoCartao(dela), linhas };
+      });
+      // o fim cai depois do dia D? (o turno que vira o dia, ou o que começa no dia seguinte)
+      const fimNoDiaSeguinte = (b.fim <= b.inicio ? somarDias(b.data, 1) : b.data) > dia;
+      return { letra: b.letra, inicio: b.inicio, fim: b.fim, fimNoDiaSeguinte, guarnicoes };
+    });
+
+  // a lista do pé: uma por escala que entrou na foto, na ordem do primeiro serviço dela (e, no mesmo horário, pelo nome), com a cor desse serviço e o estado do primeiro turno
+  const primeiraDe = new Map<string, Ocupacao>();
+  for (const o of [...visiveis].sort((a, b) => (a.instante < b.instante ? -1 : a.instante > b.instante ? 1 : ALFABETICA(a.escala, b.escala)))) if (!primeiraDe.has(o.escalaId)) primeiraDe.set(o.escalaId, o);
+  const escalas = [...primeiraDe.values()].map((o) => ({ escalaId: o.escalaId, nome: o.escala, cor: o.cor, estado: o.estado, emRetificacao: o.emRetificacao }));
+
+  return { ...base, turnos, escalas };
+}

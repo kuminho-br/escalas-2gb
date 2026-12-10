@@ -41,3 +41,31 @@ export const LIMITE_DE_PROXIMOS = 6;
 
 /** Os próximos serviços do militar da conta (os que ainda não acabaram), em ordem de data e início, atravessando o mês (6.55). */
 export type ProximosServicos = { servicos: MeuServico[] };
+
+/** Uma linha de função no cartão da guarnição (6.158): quem ocupa (com a matrícula, que o cartão mostra) ou a vaga que falta para o mínimo. */
+export type LinhaDaFuncaoNaCorporacao =
+  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string } }
+  | { funcao: string; vaga: true };
+/** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão). */
+export type GuarnicaoNaCorporacao = {
+  guarnicaoId: string;
+  nome: string;
+  descricao: string | null;
+  viatura: string | null;
+  ativada: boolean;
+  escala: { nome: string; estado: EstadoVisivel };
+  linhas: LinhaDaFuncaoNaCorporacao[];
+};
+/** Um turno do dia de serviço: `inicio` e `fim` em HH:MM; `fimNoDiaSeguinte`: o fim cai depois do dia D (no dia seguinte ao dia de serviço). */
+export type TurnoNaCorporacao = { letra: string; inicio: string; fim: string; fimNoDiaSeguinte: boolean; guarnicoes: GuarnicaoNaCorporacao[] };
+/**
+ * O efetivo do dia de serviço (das 08h de `dia` às 08h do dia seguinte) de uma unidade, como a conta o pode ver: um bloco por turno, um cartão por guarnição (6.158).
+ * `escalas` são as que entraram na foto, com a cor do primeiro serviço delas no dia.
+ */
+export type EfetivoDaCorporacao = {
+  dia: string;
+  unidadeId: string;
+  unidadeSigla: string;
+  turnos: TurnoNaCorporacao[];
+  escalas: { escalaId: string; nome: string; cor: string; estado: EstadoVisivel; emRetificacao: boolean }[];
+};
