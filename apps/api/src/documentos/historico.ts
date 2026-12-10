@@ -1,5 +1,5 @@
-// O histórico dos documentos em PDF gerados pelo servidor (6.161): guardar cada documento e listar os da unidade que a conta pode ver. A prévia só aparece para quem veria a prévia: na escala
-// do mês, pela regra da escala (`visibilidade.ts`); no efetivo do dia, para quem lê a unidade pelo nível de acesso ou está lotado nela ou abaixo (o documento não diz de quais escalas é a prévia).
+// O histórico dos documentos em PDF gerados pelo servidor (6.161): guardar cada documento e listar os da unidade que a conta pode ver. O documento em prévia guarda as escalas em prévia que ele
+// leva (com o mês e se é a dos oficiais), e só quem vê cada uma delas, pela regra de `visibilidade.ts`, o vê no histórico e o abre.
 import type { DocumentoNoHistorico } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { visibilidadeDoMes } from '../escala/visibilidade.ts';
@@ -15,42 +15,51 @@ export type DocumentoParaGuardar = {
   pdf: Uint8Array;
   /** o usuário que gerou */
   geradoPor: string;
+  /** as escalas em prévia que o documento leva; vazio no documento publicado */
+  previas: PreviaDoDocumento[];
 };
+
+/** Uma escala em prévia que o documento leva, no mês da alocação. */
+export type PreviaDoDocumento = { escalaId: string; mes: string; oficiais: boolean };
 
 /** Quantos documentos o histórico mostra. */
 const NO_HISTORICO = 20;
-/** Um id que não é de escala nenhuma: a prévia do efetivo do dia não vem de uma escala só, e quem está escalado numa delas não ganha por isso o documento inteiro. */
-const NENHUMA_ESCALA = '00000000-0000-0000-0000-000000000000';
 
 export async function guardarDocumento(c: Consulta, d: DocumentoParaGuardar): Promise<{ id: string; geradoEm: string }> {
   const { rows } = await c.query<{ id: string; gerado_em: Date }>(
-    `insert into documento_gerado (documento, unidade_id, escala_id, referencia, previa, titulo, pdf, gerado_por)
-     values ($1, $2, $3, $4::date, $5, $6, $7, $8) returning id, gerado_em`,
-    [d.documento, d.unidadeId, d.escalaId, d.referencia, d.previa, d.titulo, Buffer.from(d.pdf), d.geradoPor],
+    `insert into documento_gerado (documento, unidade_id, escala_id, referencia, previa, titulo, pdf, gerado_por, previas)
+     values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::jsonb) returning id, gerado_em`,
+    [d.documento, d.unidadeId, d.escalaId, d.referencia, d.previa, d.titulo, Buffer.from(d.pdf), d.geradoPor, JSON.stringify(d.previas)],
   );
   return { id: rows[0]!.id, geradoEm: new Date(rows[0]!.gerado_em).toISOString() };
 }
 
 type Linha = {
   id: string; documento: 'escala_publicada' | 'efetivo_dia'; unidade_id: string; escala_id: string | null; referencia: string; previa: boolean; titulo: string; gerado_em: Date;
-  oficiais: boolean; posto: string | null; nome_guerra: string | null; nome_da_conta: string | null;
+  posto: string | null; nome_guerra: string | null; nome_da_conta: string | null; previas: PreviaDoDocumento[];
 };
 
-const SELECIONAR = `select d.id, d.documento, d.unidade_id, d.escala_id, to_char(d.referencia, 'YYYY-MM-DD') as referencia, d.previa, d.titulo, d.gerado_em,
-                           coalesce(e.distribuicao <> 'pre_escala', false) as oficiais, p.sigla as posto, m.nome_guerra, u.nome as nome_da_conta
+const SELECIONAR = `select d.id, d.documento, d.unidade_id, d.escala_id, to_char(d.referencia, 'YYYY-MM-DD') as referencia, d.previa, d.titulo, d.gerado_em, d.previas,
+                           p.sigla as posto, m.nome_guerra, u.nome as nome_da_conta
                       from documento_gerado d
-                      left join escala e on e.id = d.escala_id
                       left join usuario u on u.id = d.gerado_por
                       left join militar m on m.id = u.militar_id
                       left join posto_grad p on p.id = m.posto_grad_id`;
 
-/** A conta vê o documento? O que não é prévia, toda conta; a prévia, quem veria a prévia daquele mês na unidade. */
+/**
+ * A conta vê o documento? O que não é prévia, toda conta; a prévia, quem vê cada escala em prévia que ele leva, no mês dela e na unidade do documento. O documento em prévia sem a lista
+ * (não deveria existir) fica só para quem lê a unidade pelo nível de acesso.
+ */
 async function podeVer(c: Consulta, usuarioId: string, l: Linha, regras: Map<string, ReturnType<typeof visibilidadeDoMes>>): Promise<boolean> {
   if (!l.previa) return true;
-  const mes = l.referencia.slice(0, 7);
-  if (!regras.has(mes)) regras.set(mes, visibilidadeDoMes(c, usuarioId, mes));
-  const regra = regras.get(mes)!;
-  return regra({ id: l.escala_id ?? NENHUMA_ESCALA, unidadeId: l.unidade_id, dosOficiais: l.oficiais, estado: 'previa' });
+  const regra = (mes: string) => {
+    if (!regras.has(mes)) regras.set(mes, visibilidadeDoMes(c, usuarioId, mes));
+    return regras.get(mes)!;
+  };
+  const previas = l.previas ?? [];
+  if (!previas.length) return regra(l.referencia.slice(0, 7))({ id: l.id, unidadeId: l.unidade_id, dosOficiais: true, estado: 'rascunho' });
+  for (const p of previas) if (!(await regra(p.mes)({ id: p.escalaId, unidadeId: l.unidade_id, dosOficiais: p.oficiais, estado: 'previa' }))) return false;
+  return true;
 }
 
 const noHistorico = (l: Linha): DocumentoNoHistorico => ({

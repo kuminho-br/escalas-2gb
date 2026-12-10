@@ -239,27 +239,33 @@ class Folhas {
     this.fio(ESQUERDA, this.y - altura, DIREITA, 2 * PX, C.preto);
     this.y -= altura;
   }
+  /**
+   * A tabela da escala do mês: um bloco por dia, que não se parte entre folhas. O dia que não cabe nem numa folha inteira (muitas faixas e guarnições) é a exceção: continua na folha seguinte,
+   * com o número do dia e "(cont.)", e o turno repetido na primeira linha da continuação.
+   */
   tabelaDoMes(dias: DiaNaFolha[]) {
     const linhaAlta = 15 * PX + 6 * PX;
     const t = { tamanho: 11.5 * PX };
-    const linhasDe = (d: DiaNaFolha) => d.turnos.flatMap((x) => x.linhas.map((l, i) => ({ l, turno: i === 0 ? x.turno : null, fimDoTurno: i === x.linhas.length - 1 })));
+    type LinhaDoDia = { l: LinhaDoMes; turno: string; primeiraDoTurno: boolean; fimDoTurno: boolean };
+    const linhasDe = (d: DiaNaFolha): LinhaDoDia[] => d.turnos.flatMap((x) => x.linhas.map((l, i) => ({ l, turno: x.turno, primeiraDoTurno: i === 0, fimDoTurno: i === x.linhas.length - 1 })));
     const maiorFuncao = Math.max(0, ...dias.flatMap((d) => d.turnos.flatMap((x) => x.linhas.map((l) => this.largura(l.funcao, t)))));
     this.col = colunasDoMes(Math.min(Math.max(92 * PX, maiorFuncao + 2 * PAD + 1), 160 * PX));
-    const alturaDe = (d: DiaNaFolha) => Math.max(Math.max(linhasDe(d).length, 1) * linhaAlta, 5 * PX + 20 * PX + 12 * PX + (d.feriado ? 12 * PX : 0) + 4 * PX);
+    const altoDoDia = (d: DiaNaFolha) => 5 * PX + 20 * PX + 12 * PX + (d.feriado ? 12 * PX : 0) + 4 * PX;
+    const alturaDe = (d: DiaNaFolha, linhas: number) => Math.max(Math.max(linhas, 1) * linhaAlta, altoDoDia(d));
     // o cabeçalho da tabela não fica sozinho no pé da folha
-    if (dias.length && !this.cabe(ALTO_DO_CABECALHO_DA_TABELA + alturaDe(dias[0]!)) && this.paginaTemConteudo()) this.novaPagina();
+    if (dias.length && !this.cabe(ALTO_DO_CABECALHO_DA_TABELA + alturaDe(dias[0]!, linhasDe(dias[0]!).length)) && this.paginaTemConteudo()) this.novaPagina();
     this.cabecalhoDaTabela();
     let inicio = this.y;
     let ultimoFim: number | null = null;
-    for (const d of dias) {
-      const linhas = linhasDe(d);
-      const altura = alturaDe(d);
-      if (!this.cabe(altura) && this.y !== inicio) {
-        if (ultimoFim !== null) this.fio(ESQUERDA, ultimoFim, DIREITA, 1 * PX, C.fio);
-        this.novaPagina();
-        this.cabecalhoDaTabela();
-        inicio = this.y;
-      }
+    const virarAFolha = () => {
+      if (ultimoFim !== null) this.fio(ESQUERDA, ultimoFim, DIREITA, 1 * PX, C.fio);
+      this.novaPagina();
+      this.cabecalhoDaTabela();
+      inicio = this.y;
+    };
+    /** Uma parte do dia (o dia inteiro, quase sempre): o bloco do dia à esquerda e as linhas. */
+    const desenharParte = (d: DiaNaFolha, linhas: LinhaDoDia[], continuacao: boolean) => {
+      const altura = alturaDe(d, linhas.length);
       const topo = this.y;
       const base = topo - altura;
       if (d.cinza) this.fundo(ESQUERDA, base, LARGURA, altura, C.cinza);
@@ -270,17 +276,16 @@ class Folhas {
       let y = topo - 5 * PX - 20 * PX * 0.78;
       this.texto(String(d.dia), ESQUERDA + PAD, y, { tamanho: 20 * PX, negrito: true });
       y -= 12 * PX + 2;
-      const semana = d.semana.charAt(0).toUpperCase() + d.semana.slice(1);
+      const semana = `${d.semana.charAt(0).toUpperCase()}${d.semana.slice(1)}${continuacao ? ' (cont.)' : ''}`;
       this.texto(this.cortar(semana, larguraDoDia, { tamanho: 10 * PX }), ESQUERDA + PAD, y, { tamanho: 10 * PX, cor: C.t555 });
       if (d.feriado) {
         y -= 12 * PX;
         this.texto(this.cortar(d.feriado, larguraDoDia, { tamanho: 10 * PX, negrito: true }), ESQUERDA + PAD, y, { tamanho: 10 * PX, negrito: true, cor: C.vinho });
       }
-      // as linhas do dia
-      linhas.forEach(({ l, turno, fimDoTurno }, i) => {
+      linhas.forEach(({ l, turno, primeiraDoTurno, fimDoTurno }, i) => {
         const topoDaLinha = topo - i * linhaAlta;
         const yTexto = topoDaLinha - 3 * PX - t.tamanho * 0.8 - 1;
-        if (turno) this.texto(this.cortar(turno, this.col.larguras[1]! - 2 * PAD, t), this.col.x[1]! + PAD, yTexto, { ...t, cor: C.t333 });
+        if (primeiraDoTurno || i === 0) this.texto(this.cortar(turno, this.col.larguras[1]! - 2 * PAD, t), this.col.x[1]! + PAD, yTexto, { ...t, cor: C.t333 });
         this.texto(this.cortar(l.funcao, this.col.larguras[2]! - 2 * PAD, t), this.col.x[2]! + PAD, yTexto, { ...t, cor: C.t333 });
         const vazio = !l.nome;
         const celula = (valor: string, coluna: number, e: Estilo) =>
@@ -288,11 +293,24 @@ class Folhas {
         celula(l.posto, 3, { ...t, cor: C.t333 });
         celula(l.nome, 4, { ...t, negrito: true });
         celula(l.matricula, 5, { ...t, cor: C.t333 });
-        const baseDaLinha = topoDaLinha - linhaAlta;
-        if (i < linhas.length - 1) this.fio(fimDoTurno ? this.col.x[1]! : this.col.x[2]!, baseDaLinha, DIREITA, 1 * PX, C.fio);
+        if (i < linhas.length - 1) this.fio(fimDoTurno ? this.col.x[1]! : this.col.x[2]!, topoDaLinha - linhaAlta, DIREITA, 1 * PX, C.fio);
       });
       this.y = base;
       ultimoFim = base;
+    };
+    for (const d of dias) {
+      let resto = linhasDe(d);
+      let continuacao = false;
+      for (;;) {
+        if (!this.cabe(alturaDe(d, resto.length)) && this.y !== inicio) virarAFolha();
+        // numa folha que acabou de abrir, o que não cabe nela inteira vai em partes
+        const quantas = this.cabe(alturaDe(d, resto.length)) ? resto.length : Math.max(1, Math.floor((this.y - CHAO) / linhaAlta));
+        desenharParte(d, resto.slice(0, quantas), continuacao);
+        resto = resto.slice(quantas);
+        if (!resto.length) break;
+        continuacao = true;
+        virarAFolha();
+      }
     }
     if (ultimoFim !== null) this.fio(ESQUERDA, ultimoFim, DIREITA, 1 * PX, C.fio);
   }

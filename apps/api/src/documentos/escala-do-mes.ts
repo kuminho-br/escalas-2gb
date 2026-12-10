@@ -62,11 +62,16 @@ export async function documentoDaEscala(
   mes: string,
   unidadeId: string,
   agora: Date = new Date(),
-): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; unidadeId: string } | null> {
+): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; unidadeId: string; previas: { escalaId: string; mes: string; oficiais: boolean }[] } | null> {
   if (!(await podeVerEscala(c, usuarioId, escalaId, mes, unidadeId))) return null;
   const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
   if (e.estado.estado === 'rascunho') return null;
-  const cadastro = (await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados' }>('select titulo, militares_doc, dias_doc from escala where id = $1', [escalaId])).rows[0]!;
+  const cadastro = (
+    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; oficiais: boolean }>(
+      "select titulo, militares_doc, dias_doc, (distribuicao <> 'pre_escala') as oficiais from escala where id = $1",
+      [escalaId],
+    )
+  ).rows[0]!;
   const dias = diasDoDocumento(e.dias, cadastro.dias_doc);
   const previa = e.estado.estado === 'previa';
   const { linha, sigla } = await linhaDaUnidade(c, unidadeId);
@@ -85,5 +90,5 @@ export async function documentoDaEscala(
     assinatura: { nome: comandante?.nome ?? null, posto: comandante?.posto ?? null, cargo: `Comandante da ${sigla}` },
     rodape: { geradoEm: geradoEm(agora), por: await quemGerou(c, usuarioId) },
   });
-  return { pdf, previa, titulo, unidadeId };
+  return { pdf, previa, titulo, unidadeId, previas: previa ? [{ escalaId, mes, oficiais: cadastro.oficiais }] : [] };
 }

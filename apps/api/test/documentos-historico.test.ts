@@ -23,7 +23,8 @@ async function lotar(p: Pessoa, unidade: string) {
 /** Guarda e acerta a hora de gerado: o histórico ordena por ela. */
 async function guardar(d: Partial<Parameters<typeof guardarDocumento>[1]>, em: string) {
   const r = await guardarDocumento(api.banco, {
-    documento: 'escala_publicada', unidadeId: secao(), escalaId: escala, referencia: `${mes}-01`, previa: false, titulo: 'Escala ordinária', pdf: PDF, geradoPor: gerador.usuarioId, ...d,
+    documento: 'escala_publicada', unidadeId: secao(), escalaId: escala, referencia: `${mes}-01`, previa: false, titulo: 'Escala ordinária', pdf: PDF, geradoPor: gerador.usuarioId,
+    previas: d.previa ? [{ escalaId: escala, mes, oficiais: false }] : [], ...d,
   });
   await api.banco.query('update documento_gerado set gerado_em = $2::timestamptz where id = $1', [r.id, em]);
   return r.id;

@@ -21,6 +21,8 @@ let outraSecao: string;
 let ordinaria: string;
 let completa: string;
 let jes: string;
+let oficiais: string;
+let virada: string;
 let abt: string;
 let daA: Pessoa;
 let daB: Pessoa;
@@ -57,6 +59,8 @@ beforeAll(async () => {
     const id = await inserir(api.banco, 'servico', { unidade_id: secao(), nome, tipo, cor });
     servico[nome] = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '08:00', fim: '20:00' }) };
   }
+  const madrugada = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'Madrugada', tipo: 'ordinario', cor: '#3C5F9C' });
+  servico.Madrugada = { id: madrugada, turno: await inserir(api.banco, 'turno', { servico_id: madrugada, letra: 'C', inicio: '06:00', fim: '08:00' }) };
   const g = await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/guarnicoes`, {
     nome: 'ABT', vigencia: mes, versao: { viatura: 'ABT 01', tipoViatura: 'Auto bomba tanque', prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao.Chefe, minimo: 1, maximo: 1, cnhExigida: null }, { funcaoId: funcao.Motorista, minimo: 1, maximo: 1, cnhExigida: null }] },
   });
@@ -78,6 +82,18 @@ beforeAll(async () => {
   await alocar('SOUSA', completa, 'Pronto', dia(5));
   await alocar('SOUSA', jes, 'JES', dia(20));
   await alocar('LIMA', rascunho, 'Pronto', dia(21));
+  // a escala dos oficiais da 1ª SB em prévia no dia 22 (o escalante vê pelo nível; o soldado lotado não é oficial)
+  oficiais = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Oficiais', titulo: 'Escala dos oficiais', militares_doc: 'escalados', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
+  await inserir(api.banco, 'escala_servico', { escala_id: oficiais, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
+  await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'previa', false)", [oficiais, `${mes}-01`]);
+  await alocar('ROCHA', oficiais, 'Pronto', dia(22));
+  // a virada do mês: a Virada está publicada no mês e em prévia no seguinte; no último dia, o turno das 08h é do mês, e o das 06h do dia 1 seguinte, da prévia
+  virada = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Virada', titulo: 'Escala da virada', militares_doc: 'escalados', dias_doc: 'todos' });
+  await inserir(api.banco, 'escala_servico', { escala_id: virada, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
+  await inserir(api.banco, 'escala_servico', { escala_id: virada, servico_id: servico.Madrugada!.id, ordem: 2 }, 'escala_id');
+  await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'publicada', false), ($1, $3::date, 'previa', false)", [virada, `${mes}-01`, `${somarMeses(mes, 1)}-01`]);
+  await alocar('ROCHA', virada, 'Pronto', diasDoMes(mes).at(-1)!);
+  await alocar('SOUSA', virada, 'Madrugada', `${somarMeses(mes, 1)}-01`);
   daA = await conta('100991-1', 'DAPRIMEIRA', secao());
   daB = await conta('100992-2', 'DASEGUNDA', outraSecao);
 });
@@ -171,6 +187,25 @@ describe('o PDF do efetivo do dia', () => {
     desenhados.length = 0;
     await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(3) });
     expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
+  });
+
+  it('o efetivo com a prévia dos oficiais, gerado por quem a vê, não abre para o soldado da unidade (revisão final, achado 1)', async () => {
+    const r = await api.pedir('escalante', 'POST', '/api/visualizacao/documentos', { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(22) });
+    expect(r.status).toBe(201);
+    const doc = (await r.json()) as DocumentoNoHistorico;
+    expect(doc.previa).toBe(true);
+    expect((await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
+    const deA = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
+    expect(deA.map((d) => d.id)).not.toContain(doc.id);
+  });
+
+  it('no último dia do mês, o turno das 06h do dia 1 em prévia faz o documento ser prévia, e a irmã não o vê (revisão final, achado 2)', async () => {
+    const r = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: diasDoMes(mes).at(-1)! });
+    expect(r.status).toBe(201);
+    const doc = (await r.json()) as DocumentoNoHistorico;
+    expect(doc.previa).toBe(true);
+    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB' });
+    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
   });
 
   it('o arquivo do efetivo se chama efetivo-{sigla}-{dia}.pdf', async () => {

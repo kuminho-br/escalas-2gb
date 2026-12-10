@@ -96,6 +96,15 @@ describe('a folha A4 do documento', () => {
     expect(funcao.x + funcao.largura).toBeLessThan(posto.x);
   });
 
+  it('o dia que não cabe nem numa folha inteira continua na seguinte, com "(cont.)", e nada passa do pé da folha (revisão final, achado 3)', async () => {
+    const { registro, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(1, 70) }]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    const linhas = registro.filter((t) => t.texto.startsWith('NOME0X'));
+    expect(linhas).toHaveLength(70);
+    for (const t of linhas) expect(t.y, t.texto).toBeGreaterThanOrEqual(50);
+    expect(registro.filter((t) => t.pagina === 1).map((t) => t.texto)).toContain('Terça (cont.)');
+  });
+
   it('o dia vazio sai com o traço; o efetivo do dia, a lista dos militares e a nota também desenham', async () => {
     const { registro } = await desenhar([
       { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
