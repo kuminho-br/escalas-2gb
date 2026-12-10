@@ -63,6 +63,57 @@ describe('a célula do nome', () => {
   });
 });
 
+describe('a marca de motorista (6.162)', () => {
+  const comSaldo = { jornada: 'adm' as const, saldos: { feitos: 2, total: 6 } };
+  const tabelaCheia = (grade: GradeDoMes, aoAbrirFicha?: (id: string) => void) =>
+    render(<TabelaDaGrade grade={grade} grupos={grade.grupos} maximos={{ pjes: 0, diarias: 0 }} escolhida={null} aoEscolher={() => undefined} aoAbrirFicha={aoAbrirFicha} recolhidas={new Set()} aoAlternar={() => undefined} cheia />);
+  const marcaDe = (nome: string) => linhaDe(nome).querySelector<HTMLElement>('[data-marca-de-motorista]');
+
+  it('o motorista D com saldo: a marca fica no canto de cima, depois do ícone da ficha, e a barra continua embaixo', () => {
+    tabela(gradeCom([grupo('adm', 'Adm', [linha('MORAES', { ...comSaldo, motorista: true, cnh: ['D'] })])]), () => undefined);
+    const marca = within(linhaDe('MORAES')).getByRole('img', { name: /CNH D/ });
+    expect(linhaDe('MORAES').querySelector('[data-cota-de-saldo]')).not.toBeNull();
+    const canto = marca.closest('[data-canto]')!;
+    expect(canto).not.toBeNull();
+    const icone = canto.querySelector('[data-icone-da-ficha]')!;
+    expect(icone).not.toBeNull();
+    expect(icone.compareDocumentPosition(marca) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // ao passar o mouse na placa, a marca dá um passo à direita; quem pede menos movimento não tem o passo
+    expect(marca.className).toContain('group-hover/nome:translate-x-0.5');
+    expect(marca.className).toContain('motion-reduce:transform-none');
+  });
+
+  it('o motorista E do Pronto, sem barra: a marca fica no mesmo canto de cima (Review Focus 5)', () => {
+    tabela(gradeCom([grupo('a', 'Alfa', [linha('PRADO', { motorista: true, cnh: ['E'] })])]), () => undefined);
+    expect(within(linhaDe('PRADO')).getByRole('img', { name: /CNH E/ }).closest('[data-canto]')).not.toBeNull();
+    expect(linhaDe('PRADO').querySelector('[data-cota-de-saldo]')).toBeNull();
+  });
+
+  it('sem marca: quem não é motorista, o motorista só da CNH A e o motorista sem CNH', () => {
+    tabela(gradeCom([grupo('adm', 'Adm', [linha('ALMEIDA', comSaldo), linha('FARIAS', { motorista: true, cnh: ['A'] }), linha('LIMA', { ...comSaldo, motorista: true, cnh: [] })])]), () => undefined);
+    for (const nome of ['ALMEIDA', 'FARIAS', 'LIMA']) expect(marcaDe(nome)).toBeNull();
+  });
+
+  it('quem só consulta (a placa não é botão): a marca aparece igual, sem o ícone da ficha (Review Focus 3)', () => {
+    tabela(gradeCom([grupo('a', 'Alfa', [linha('MORAES', { motorista: true, cnh: ['B'] })])]));
+    expect(within(linhaDe('MORAES')).getByRole('img', { name: 'Motorista · CNH B (habilita B)' })).toBeInTheDocument();
+    expect(linhaDe('MORAES').querySelector('[data-icone-da-ficha]')).toBeNull();
+  });
+
+  it('na tela cheia do celular a marca continua à vista, mesmo com a barra e a matrícula escondidas (Review Focus 4)', () => {
+    tabelaCheia(gradeCom([grupo('adm', 'Adm', [linha('MORAES', { ...comSaldo, motorista: true, cnh: ['D'] })])]), () => undefined);
+    const marca = marcaDe('MORAES')!;
+    expect(marca).toHaveAttribute('data-cheia');
+    for (let el: HTMLElement | null = marca; el && el.tagName !== 'TH'; el = el.parentElement) expect(el.className.toString()).not.toContain('max-md:hidden');
+  });
+
+  it('o externo motorista: a primeira linha deixa a coluna da marca e o nome corta antes dela; o externo que não é motorista continua tomando a coluna (Review Focus 1)', () => {
+    tabela(gradeCom([grupo('externos', 'Externos', [linha('ZECA', { externo: true, motorista: true, cnh: ['C'] }), linha('OTTO', { externo: true })])]), () => undefined);
+    expect(linhaDe('ZECA').querySelector('[data-nome-do-militar]')!.className).not.toContain('col-end-3');
+    expect(linhaDe('OTTO').querySelector('[data-nome-do-militar]')!.className).toContain('col-end-3');
+  });
+});
+
 describe('a faixa da equipe', () => {
   const original = Element.prototype.scrollIntoView;
   beforeEach(() => {
