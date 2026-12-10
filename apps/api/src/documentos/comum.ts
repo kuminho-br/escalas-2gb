@@ -40,12 +40,13 @@ export const listaComE = (itens: string[]) => (itens.length < 2 ? (itens[0] ?? '
 
 /**
  * A linha da unidade no cabeçalho: as duas siglas da cadeia que aparecem (como no documento da permuta), a da unidade primeiro ("1ª SB / 2º GB"), a cidade do endereço que vale para ela e a
- * sigla da Diretoria Integrada de cima, separadas por " · ". A cidade ou a diretoria que faltar sai da linha.
+ * sigla da próxima unidade de cima que aparece (para a seção, a Diretoria Integrada: "1ª SB / 2º GB · Caruaru · DInter/1"), separadas por " · ". A árvore é genérica (6.25): a de cima é
+ * achada pela posição na cadeia, e não pelo tipo. A raiz não entra; a cidade ou a unidade de cima que faltar sai da linha.
  */
 export async function linhaDaUnidade(c: Consulta, unidadeId: string): Promise<{ linha: string; sigla: string }> {
   const cadeia = (
-    await c.query<{ sigla: string; tipo: string; aparece: boolean }>(
-      `select a.sigla, a.tipo, coalesce(t.aparece_na_lotacao, true) as aparece
+    await c.query<{ sigla: string; aparece: boolean }>(
+      `select a.sigla, coalesce(t.aparece_na_lotacao, true) as aparece
          from unidade u join unidade a on a.caminho @> u.caminho left join tipo_unidade t on t.codigo = a.tipo
         where u.id = $1 order by nlevel(a.caminho)`,
       [unidadeId],
@@ -53,10 +54,13 @@ export async function linhaDaUnidade(c: Consulta, unidadeId: string): Promise<{ 
   ).rows;
   const sigla = cadeia.at(-1)?.sigla ?? '';
   const [, ...abaixo] = cadeia;
-  const siglas = abaixo.length ? unidadesDoCabecalho(abaixo.map((u) => ({ nome: u.sigla, aparece: u.aparece }))).reverse().join(' / ') : sigla;
+  // as que aparecem (a própria unidade sempre), da raiz para baixo, sem a raiz
+  const visiveis = abaixo.filter((u, i) => u.aparece || i === abaixo.length - 1).map((u) => u.sigla);
+  const duas = unidadesDoCabecalho(abaixo.map((u) => ({ nome: u.sigla, aparece: u.aparece })));
+  const siglas = duas.length ? [...duas].reverse().join(' / ') : sigla;
+  const deCima = visiveis.length > duas.length ? (visiveis[visiveis.length - duas.length - 1] ?? null) : null;
   const cidade = (await enderecoEmVigor(c, unidadeId)).endereco?.cidade?.trim() || null;
-  const diretoria = cadeia.find((u) => u.tipo === 'diretoria_integrada')?.sigla ?? null;
-  return { linha: [siglas, cidade, diretoria].filter(Boolean).join(' · '), sigla };
+  return { linha: [siglas, cidade, deCima].filter(Boolean).join(' · '), sigla };
 }
 
 /** Quem gerou: o posto e o nome de guerra; a conta sem militar, o nome da conta. */

@@ -120,6 +120,14 @@ describe('o PDF da escala do mês', () => {
     expect(d.cabecalho.estado).toEqual({ previa: false, em: '28/11/2026' });
   });
 
+  it('o cabeçalho diz a unidade e a de cima, a cidade e a próxima unidade de cima que aparece (achada pela posição na árvore, não pelo tipo)', async () => {
+    await api.banco.query("update unidade set cidade = 'Caruaru', uf = 'PE' where id = $1", [secao()]);
+    const acima = (await api.banco.query<{ sigla: string }>('select m.sigla from unidade g join unidade m on m.id = g.mae_id where g.id = $1', [api.ids.gb])).rows[0]!.sigla;
+    await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    expect(ultimo().cabecalho.linhaDaUnidade).toBe(`1ª SB / 2º GB · Caruaru · ${acima}`);
+    await api.banco.query('update unidade set cidade = null, uf = null where id = $1', [secao()]);
+  });
+
   it('todos os dias e só os escalados: o dia vazio leva as funções com traço, e não há a lista dos militares', async () => {
     await gerar(daA, { tipo: 'escala_do_mes', escalaId: completa, mes });
     const d = ultimo();
