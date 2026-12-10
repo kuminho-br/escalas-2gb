@@ -17,6 +17,8 @@ export type BlocoDaGrade = {
   permuta?: { id: string; numero: string } | null;
   /** o serviço é de outra unidade (6.96): a Grade o mostra com a marca "escalado em outra unidade", só para ler (sem tirar, trocar nem entrar no lote). `emRascunho` (6.111): a escala de lá não está publicada no mês */
   deOutraUnidade?: { unidadeSigla: string; emRascunho: boolean };
+  /** só na Grade da Visualização (6.159): o serviço é de uma escala em prévia (a conta a vê por ser da unidade ou de uma de baixo, ou por estar escalada nela) */
+  previa?: true;
 };
 
 /**
@@ -59,6 +61,8 @@ export type LinhaDaGrade = {
   origem?: string;
   /** linha de militar externo (6.121): trazido ou escalado por uma unidade fora da lotação dele; no grupo "Externos" ou, agrupando por unidade com as subordinadas, no grupo de quem o trouxe */
   externo?: true;
+  /** só na montagem para a Visualização (6.159): a linha existe só porque ele foi escalado aqui no mês (externo sem vínculo, ou sem período em que pode ser escalado); a Visualização tira a linha quando a conta não vê nenhum desses serviços, e não manda a marca */
+  soPorEscala?: true;
 };
 
 /**
@@ -143,4 +147,15 @@ export type PainelDoDia = {
   opcoes: OpcaoDeServico[];
   /** por que não se lança serviço novo neste dia (6.95), com `opcoes` vazio; null quando se lança */
   semLancar: string | null;
+};
+
+/** Um serviço do militar no dia, como a Grade da Visualização o mostra (6.159): só o que a conta pode ver, sem nada da montagem. `previa`: a escala está em prévia. */
+export type ServicoVisto = { escala: string; servico: { nome: string; cor: string }; letra: string; inicio: string; fim: string; guarnicao: string | null; funcao: string | null; previa: boolean };
+
+/** O painel do dia da Grade da Visualização (6.159): o militar, o dia, se está afastado (sem o tipo) e os serviços que a conta vê. Sem escalar, trocar, remover nem o voluntariado. */
+export type PainelDoDiaVisto = {
+  militar: { posto: string; nomeGuerra: string; matricula: string; equipe: string | null; jornada: 'pronto' | 'adm'; cnh: string[] };
+  data: string;
+  afastado: boolean;
+  servicos: ServicoVisto[];
 };

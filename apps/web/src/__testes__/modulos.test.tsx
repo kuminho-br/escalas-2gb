@@ -52,7 +52,7 @@ describe('o módulo de cada endereço', () => {
     const minha = moduloDoEndereco('/minha-ficha', {})!;
     expect(minha.id).toBe('minha-ficha');
     expect(minha.itens).toEqual([]);
-    expect(MODULOS.find((m) => m.id === 'visualizacao')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Minha escala', 'Escalas', 'Efetivo do dia']]);
+    expect(MODULOS.find((m) => m.id === 'visualizacao')!.itens.map((b) => b.map((i) => i.nome))).toEqual([['Minha escala', 'Escalas', 'Grade', 'Efetivo do dia']]);
     // o Meu voluntariado é carta própria, sem trilho (6.113)
     expect(id('/meu-voluntariado')).toBe('meu-voluntariado');
     expect(MODULOS.find((m) => m.id === 'meu-voluntariado')!.itens).toEqual([]);
@@ -62,6 +62,9 @@ describe('o módulo de cada endereço', () => {
     // o Efetivo do dia da Visualização (6.158) é do módulo; o endereço antigo /efetivo-do-dia continua sendo o do Efetivo por dia da Confecção
     expect(id('/efetivo-da-corporacao')).toBe('visualizacao');
     expect(id('/efetivo-do-dia')).toBe('escalas');
+    // a Grade da Visualização (6.159) é do módulo; a Grade geral da Confecção continua em /grade
+    expect(id('/grade-da-corporacao')).toBe('visualizacao');
+    expect(id('/grade')).toBe('escalas');
   });
 
   it('o endereço com maiúsculas vale o mesmo (o roteador não diferencia), então a barreira também pega', () => {

@@ -8,6 +8,10 @@ import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
+import { gradeVista, linhasVistas, painelVisto, soPorEscalaQueNaoVe } from '../grade/grade-vista.ts';
+import { buscarNaGrade } from '../grade/busca.ts';
+import { montarPainelDoDia, temLugarSemEscala } from '../grade/dia.ts';
+import { montarGradeDoMes } from '../grade/grade.ts';
 import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
 import { unidadeDoMes } from './unidade-do-mes.ts';
@@ -147,6 +151,44 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const unidadeId = c.req.param('u');
     if (!Id.safeParse(unidadeId).success || !(await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
     return c.json(await montarEfetivoDaCorporacao(dep.banco, c.get('usuarioId'), unidadeId, dia));
+  });
+
+  /** 6.159: a unidade da rota existe? (o id inválido também é "não encontrada") */
+  const unidadeExiste = async (u: string) => Id.safeParse(u).success && (await dep.banco.query('select 1 from unidade where id = $1', [u])).rows.length > 0;
+
+  /** A Grade geral da unidade no mês, só para ler (6.159): toda conta; só o que a regra de visibilidade deixa ver; `?abaixo=1` e `?agrupar=equipe` como na Grade da Confecção. */
+  r.get('/visualizacao/unidades/:u/grade/:mes', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade', marcarSoPorEscala: true });
+    return c.json(await gradeVista(dep.banco, c.get('usuarioId'), grade));
+  });
+
+  /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.159), com as mesmas regras da Grade da Visualização. */
+  r.get('/visualizacao/unidades/:u/grade/:mes/busca', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    return c.json(await linhasVistas(dep.banco, c.get('usuarioId'), await buscarNaGrade(dep.banco, u, mes, c.req.query('texto') ?? '', hojeRecife())));
+  });
+
+  /** O dia de um militar na Grade da Visualização (6.159): o militar, o dia, "afastado" e os serviços que a conta vê. */
+  r.get('/visualizacao/unidades/:u/grade/:mes/militares/:militarId/dias/:data', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const mes = c.req.param('mes');
+    const data = c.req.param('data');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    if (!Data.safeParse(data).success) return c.json({ erro: DIA_INVALIDO }, 400);
+    if (data.slice(0, 7) !== mes) return c.json({ erro: 'A data precisa ser do mês da grade.' }, 400);
+    const militarId = c.req.param('militarId');
+    const painel = Id.safeParse(militarId).success ? await montarPainelDoDia(dep.banco, u, militarId, data) : null;
+    // quem só está ligado aqui por escala que a conta não vê também não é achado (6.159): senão o painel diria que ele foi escalado aqui
+    if (!painel || (await soPorEscalaQueNaoVe(dep.banco, c.get('usuarioId'), u, militarId, mes, () => temLugarSemEscala(dep.banco, u, militarId, data)))) return c.json({ erro: 'Militar não encontrado nesta unidade.' }, 404);
+    return c.json(await painelVisto(dep.banco, c.get('usuarioId'), painel));
   });
 
   /** As alterações no passado da escala no mês, da mais nova para a mais velha: de quem lê a escala da unidade (nível de acesso nela ou acima, ou a camada de visão da escala em montagem); o militar comum não lê. */

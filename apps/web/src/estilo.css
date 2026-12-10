@@ -118,6 +118,17 @@
     from { transform: scaleX(0); }
     to { transform: none; }
   }
+  /* o painel do dia da Grade da Visualização (6.159): no computador entra pela direita; no celular a folha sobe (usadas com motion-safe:) */
+  --animate-desliza: desliza 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes desliza {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  --animate-sobe: sobe 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes sobe {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: none; }
+  }
 
   /* variáveis usadas pelos componentes shadcn/ui */
   /* superfície dos componentes (campos, diálogos, botões): branca; o fundo da página é --color-fundo, no body */
@@ -936,6 +947,12 @@
   pointer-events: none;
 }
 /* 6.96: o serviço de outra unidade na Grade: o quadradinho na cor do serviço, com um tracejado por dentro e a hachura leve (só para ler). Sem opacidade: os modos (lote, permutas) já a usam. */
+/* O serviço de escala em prévia na Grade da Visualização (6.159): o quadrado vazado, com o contorno tracejado; a cor do contorno e da letra vem do estilo (`estiloDaPrevia`). */
+.bloco-em-previa {
+  background: var(--color-superficie);
+  border: 1.5px dashed;
+}
+
 .de-outra-unidade {
   outline: 1.5px dashed color-mix(in srgb, var(--color-tinta) 60%, transparent);
   outline-offset: -3px;
