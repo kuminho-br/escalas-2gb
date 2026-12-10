@@ -29,7 +29,7 @@ type TurnoDaEscala = { id: string; servicoId: string; servico: string; cor: stri
 type AlocacaoDoMes = OcupanteDaVaga & { data: string; turnoId: string; guarnicaoId: string | null; funcaoId: string | null };
 type RemocaoDoMes = { remocaoId: string; militarId: string; nomeGuerra: string; servico: string; data: string; turnoId: string };
 
-const chaveDaFaixa = (inicio: string, fim: string) => `${inicio}|${fim}`;
+export const chaveDaFaixa = (inicio: string, fim: string) => `${inicio}|${fim}`;
 /** Atravessa a meia-noite (o fim é antes ou igual ao início) ou começa às 18h ou depois. */
 const ehNoturna = (inicio: string, fim: string) => fim <= inicio || inicio >= '18:00';
 
@@ -39,6 +39,36 @@ function frasesDoQueFalta(funcoes: FuncaoNoCard[]): string[] {
     if (falta <= 0) return [];
     return [`${falta === 1 ? 'Falta 1' : `Faltam ${falta}`} ${f.funcao}${f.cnhExigida ? ` (CNH ${f.cnhExigida})` : ''}`];
   });
+}
+
+/** Uma guarnição vinculada a uma faixa da escala no mês, com a versão do mês (a composição na ordem gravada). */
+export type ModeloNaFaixa = { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] };
+
+/**
+ * As guarnições de cada faixa da escala no mês, pela chave "início|fim" (`chaveDaFaixa`): as do vínculo vigente cuja versão no mês está ativa, na ordem dos cards da Escala do mês.
+ * É a fonte das vagas da Escala do mês e da vaga do adjunto de dia na pré-escala (6.163).
+ */
+export async function guarnicoesPorFaixa(c: Consulta, escalaId: string, mes: string, unidadeId: string): Promise<Map<string, ModeloNaFaixa[]>> {
+  // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês
+  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
+  const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))]);
+  const modeloPorFaixa = new Map<string, ModeloNaFaixa[]>();
+  for (const it of vinculo?.itens ?? []) {
+    const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
+    if (!v?.ativa) continue;
+    const k = chaveDaFaixa(it.inicio, it.fim);
+    modeloPorFaixa.set(k, [...(modeloPorFaixa.get(k) ?? []), { guarnicaoId: it.guarnicaoId, nome: it.guarnicao, viatura: v.viatura, prioridade: v.prioridade, composicao: v.composicao }]);
+  }
+  // os cards seguem a ordem de escalação: a guarnição vale pela primeira vez das vagas dela (sem ordem cadastrada: prioridade e nome, como sempre)
+  const vezDaGuarnicao = new Map<string, number>();
+  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId)).vagas).forEach((v, i) => {
+    if (!vezDaGuarnicao.has(v.guarnicaoId)) vezDaGuarnicao.set(v.guarnicaoId, i);
+  });
+  const ultima = Number.MAX_SAFE_INTEGER;
+  for (const lista of modeloPorFaixa.values()) {
+    lista.sort((a, b) => (vezDaGuarnicao.get(a.guarnicaoId) ?? ultima) - (vezDaGuarnicao.get(b.guarnicaoId) ?? ultima) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+  return modeloPorFaixa;
 }
 
 /** `usuarioId`: quem pede (para `podeAlterarPassado`); sem ele, falso. `unidadeId`: a unidade do mês (6.98.4: a dona da escala ou uma abaixo dela); só as alocações, remoções, cotas, feriados e o estado dela entram. */
@@ -74,25 +104,7 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     .sort((a, b) => a.inicio.localeCompare(b.inicio) || a.fim.localeCompare(b.fim));
   const faixaDoTurno = new Map(turnos.map((t) => [t.id, chaveDaFaixa(t.inicio, t.fim)]));
 
-  // vínculo vigente no mês (a maior vigência até ele) e a versão de cada guarnição no mês
-  const vinculo = (await vinculosDaEscala(c, escalaId, { unidadeId, mes })).find((v) => v.vigencia <= mes);
-  const versoes = await versoesDasGuarnicoes(c, [...new Set((vinculo?.itens ?? []).map((i) => i.guarnicaoId))]);
-  const modeloPorFaixa = new Map<string, { guarnicaoId: string; nome: string; viatura: string | null; prioridade: number | null; composicao: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] }[]>();
-  for (const it of vinculo?.itens ?? []) {
-    const v = versaoNoMes(versoes.get(it.guarnicaoId) ?? [], mes);
-    if (!v?.ativa) continue;
-    const k = chaveDaFaixa(it.inicio, it.fim);
-    modeloPorFaixa.set(k, [...(modeloPorFaixa.get(k) ?? []), { guarnicaoId: it.guarnicaoId, nome: it.guarnicao, viatura: v.viatura, prioridade: v.prioridade, composicao: v.composicao }]);
-  }
-  // os cards seguem a ordem de escalação: a guarnição vale pela primeira vez das vagas dela (sem ordem cadastrada: prioridade e nome, como sempre)
-  const vezDaGuarnicao = new Map<string, number>();
-  sequenciaDePreenchimento((await ordemDoMes(c, escalaId, mes, unidadeId)).vagas).forEach((v, i) => {
-    if (!vezDaGuarnicao.has(v.guarnicaoId)) vezDaGuarnicao.set(v.guarnicaoId, i);
-  });
-  const ultima = Number.MAX_SAFE_INTEGER;
-  for (const lista of modeloPorFaixa.values()) {
-    lista.sort((a, b) => (vezDaGuarnicao.get(a.guarnicaoId) ?? ultima) - (vezDaGuarnicao.get(b.guarnicaoId) ?? ultima) || a.nome.localeCompare(b.nome, 'pt-BR'));
-  }
+  const modeloPorFaixa = await guarnicoesPorFaixa(c, escalaId, mes, unidadeId);
 
   const inicioDoMes = mesParaData(mes);
   const alocacoes = (
