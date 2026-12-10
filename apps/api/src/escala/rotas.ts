@@ -124,7 +124,25 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         if (planejada.conflito) throw new Recusa(planejada.conflito);
         // fora do rascunho, o que já começou não é preenchido (e não deixa registro); a escala publicada que recebe o preenchimento entra em retificação
         const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas, unidadeId);
-        if (!novas.length) return 0;
+        // 6.163: a vaga do adjunto de dia dada a quem a pré-escala já tinha posto no turno: só a guarnição e a função mudam (e só se ele continua sem elas); o que já começou fica como está
+        const { novas: atualizar, retificar: retificarDoAdjunto } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.atualizar, unidadeId);
+        const atualizadas = atualizar.length
+          ? (
+              await tx.query<{ id: string }>(
+                `update alocacao a set guarnicao_id = x.g, funcao_id = x.f
+                   from unnest($1::uuid[], $2::uuid[], $3::uuid[]) as x(id, g, f)
+                  where a.id = x.id and a.guarnicao_id is null and a.funcao_id is null and a.origem = 'pre_escala'
+                  returning a.id`,
+                [atualizar.map((x) => x.alocacaoId), atualizar.map((x) => x.guarnicaoId), atualizar.map((x) => x.funcaoId)],
+              )
+            ).rows.length
+          : 0;
+        // a escala publicada que recebe o preenchimento (novas ou a vaga do adjunto) entra em retificação: as duas listas são a mesma escala do mês
+        const aRetificar = retificar.length ? retificar : retificarDoAdjunto;
+        if (!novas.length) {
+          if (atualizadas) await marcarRetificacao(tx, aRetificar);
+          return atualizadas;
+        }
         const { rows } = await tx.query<{ id: string }>(
           `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
            select x.m, x.e, $8::uuid, x.s, x.t, x.d, x.g, x.f, 'pre_escala'
@@ -133,8 +151,8 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
           // o expediente do Adm (6.40) não tem escala: `escalaId` nulo
           [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.guarnicaoId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), unidadeId],
         );
-        if (rows.length) await marcarRetificacao(tx, retificar);
-        return rows.length;
+        if (rows.length || atualizadas) await marcarRetificacao(tx, aRetificar);
+        return rows.length + atualizadas;
       });
       return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), gravadas }, 201);
     } catch (e) {

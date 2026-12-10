@@ -172,6 +172,10 @@ export const MSG_EMENDA_PROIBIDA = 'O PJES termina na hora em que o outro servi�
 export const avisoMaisAntigoQueOAdjunto = (militar: string, funcao: string, adjunto: string): string => `${militar} é mais antigo que o ${funcao.toLowerCase()} (${adjunto}).`;
 /** A pré-escala sem a função do adjunto no cadastro das Instruções (nem na unidade nem nas de cima): ninguém é posto nela (6.163). */
 export const SEM_FUNCAO_DO_ADJUNTO = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+/** A pré-escala com a função cadastrada, mas sem nenhuma guarnição da escala que a tenha na composição: ninguém é posto nela (6.163). */
+export const nenhumaGuarnicaoComAFuncao = (funcao: string): string => `Nenhuma guarnição desta escala tem a função ${funcao.toLowerCase()}: ninguém foi posto nela.`;
+/** Os dias em que a vaga do adjunto, coberta pela guarnição, ainda ficou vazia depois da pré-escala: ninguém do Pronto no turno, ou ninguém que caiba nela (6.163). */
+export const vagaDoAdjuntoVazia = (dias: number, funcao: string): string => `Em ${dias} ${dias === 1 ? 'dia' : 'dias'} a vaga do ${funcao.toLowerCase()} ficou vazia.`;
 
 /**
  * O que choca com a vaga (6.38). `alocacao`: o serviço em que o militar já está (a escala e a unidade dele); `expediente`: o militar está de expediente no dia.
