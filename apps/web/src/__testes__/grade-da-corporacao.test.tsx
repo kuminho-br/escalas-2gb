@@ -145,6 +145,16 @@ describe('a Grade da Visualização', () => {
     expect(within(screen.getByRole('list', { name: 'Legenda' })).getByText('Em prévia')).toBeInTheDocument();
   });
 
+  it('o serviço em prévia de outra unidade diz "em prévia", e não "em rascunho" (revisão final, achado 2)', async () => {
+    const deOutra = bloco(JES, 'A', { previa: true, deOutraUnidade: { unidadeSigla: '2ª SB', emRascunho: false } });
+    const comOutra: GradeDoMes = { ...GRADE, grupos: [{ chave: 'eq-alfa', nome: 'Alfa', linhas: [linha('ROCHA', { dias: { [dia(6)]: [deOutra] } })] }] };
+    api({ [ROTA]: { status: 200, corpo: comOutra } });
+    abrir('/grade-da-corporacao');
+    await screen.findByRole('rowheader', { name: /ROCHA/ });
+    expect(within(linhaDe('ROCHA')).getByRole('button', { name: 'SD ROCHA, dia 6: Escalado em outra unidade: JES A (2ª SB), em prévia' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Legenda' })).queryByText(/rascunho/)).toBeNull();
+  });
+
   it('o dia do cabeçalho leva ao Efetivo daquele dia, na mesma unidade', async () => {
     api();
     const router = abrir('/grade-da-corporacao');

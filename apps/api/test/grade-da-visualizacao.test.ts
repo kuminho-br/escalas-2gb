@@ -76,6 +76,11 @@ beforeAll(async () => {
   await alocar('ANTIGO', ordinarioB, 'Pronto B', dia(6), 'turnoA', outraSecao);
   await alocar('ANTIGO', jesB, 'JES B', dia(7), 'turnoA', outraSecao);
   await alocar('ANTIGO', rascunhoB, 'Pronto B', dia(8), 'turnoA', outraSecao);
+  // dois militares da 2ª SB escalados na 1ª SB, sem vínculo com ela: o FORA só no rascunho (dia 9) e o FORAP só na JES em prévia (dia 9). Estão na Grade da Confecção só por essas escalas
+  await criarMilitar('FORA', `${atual}-01`, null, outraSecao);
+  await criarMilitar('FORAP', `${atual}-01`, null, outraSecao);
+  await alocar('FORA', rascunho, 'Pronto', dia(9));
+  await alocar('FORAP', jes, 'JES', dia(9));
   const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
   await inserir(api.banco, 'afastamento', { militar_id: militar.LIMA, tipo_afastamento_id: ferias, inicio: dia(10), fim: dia(12) });
   daA = await conta('100971-1', 'DAPRIMEIRA', secao());
@@ -121,6 +126,27 @@ describe('a Grade da Visualização mostra só o que a conta vê', () => {
   });
 });
 
+describe('quem está na Grade só por ter sido escalado aqui (revisão final, achado 1)', () => {
+  it('o escalado só no rascunho não aparece para ninguém, nem para quem tem nível de acesso', async () => {
+    const escalante = (await (await api.pedir('escalante', 'GET', `/api/visualizacao/unidades/${secao()}/grade/${mes}`)).json()) as GradeDoMes;
+    for (const g of [await grade(daA), await grade(daB), escalante]) expect(linhaDe(g, 'FORA')).toBeUndefined();
+  });
+
+  it('o escalado só na prévia aparece para a unidade, com a prévia marcada, e não para a irmã; grupo vazio não fica', async () => {
+    expect(diasDe(linhaDe(await grade(daA), 'FORAP'))).toEqual({ [dia(9)]: [{ servico: 'JES', previa: true }] });
+    const b = await grade(daB);
+    expect(linhaDe(b, 'FORAP')).toBeUndefined();
+    expect(b.grupos.every((g) => g.linhas.length > 0)).toBe(true);
+    expect(JSON.stringify(b)).not.toContain('soPorEscala');
+  });
+
+  it('o painel não diz que ele foi escalado aqui: 404 para quem não vê nenhum desses serviços', async () => {
+    expect((await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/grade/${mes}/militares/${militar.FORA}/dias/${dia(9)}`)).status).toBe(404);
+    expect((await daB.pedir('GET', `/api/visualizacao/unidades/${secao()}/grade/${mes}/militares/${militar.FORAP}/dias/${dia(9)}`)).status).toBe(404);
+    expect((await painel(daA, 'FORAP', dia(9))).servicos.map((s) => [s.servico.nome, s.previa])).toEqual([['JES', true]]);
+  });
+});
+
 describe('a busca da Grade da Visualização', () => {
   const busca = async (quem: Pessoa): Promise<LinhaDaGrade[]> => (await quem.pedir('GET', `/api/visualizacao/unidades/${secao()}/grade/${mes}/busca?texto=ANTIGO`)).json();
   it('segue as mesmas regras, com os serviços de outra unidade: a prévia da 2ª SB só para quem é de lá, e o rascunho para ninguém', async () => {
@@ -129,6 +155,13 @@ describe('a busca da Grade da Visualização', () => {
     expect(a).toMatchObject({ choques: [], horasPedidas: 0 });
     const b = (await busca(daB)).find((l) => l.militarId === militar.ANTIGO)!;
     expect(diasDe(b)).toEqual({ [dia(6)]: [{ servico: 'Pronto', previa: false }], [dia(7)]: [{ servico: 'JES', previa: true }] });
+  });
+
+  it('a prévia de outra unidade não vem como "em rascunho" (revisão final, achado 2)', async () => {
+    const b = (await busca(daB)).find((l) => l.militarId === militar.ANTIGO)!;
+    const blocos = Object.values(b.dias).flat() as BlocoDaGrade[];
+    expect(blocos.some((x) => x.deOutraUnidade)).toBe(true);
+    expect(blocos.filter((x) => x.deOutraUnidade?.emRascunho)).toEqual([]);
   });
 });
 

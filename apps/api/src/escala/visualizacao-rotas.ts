@@ -8,9 +8,9 @@ import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
-import { gradeVista, linhasVistas, painelVisto } from '../grade/grade-vista.ts';
+import { gradeVista, linhasVistas, painelVisto, soPorEscalaQueNaoVe } from '../grade/grade-vista.ts';
 import { buscarNaGrade } from '../grade/busca.ts';
-import { montarPainelDoDia } from '../grade/dia.ts';
+import { montarPainelDoDia, temLugarSemEscala } from '../grade/dia.ts';
 import { montarGradeDoMes } from '../grade/grade.ts';
 import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
@@ -160,7 +160,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade' });
+    const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade', marcarSoPorEscala: true });
     return c.json(await gradeVista(dep.banco, c.get('usuarioId'), grade));
   });
 
@@ -184,7 +184,8 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (data.slice(0, 7) !== mes) return c.json({ erro: 'A data precisa ser do mês da grade.' }, 400);
     const militarId = c.req.param('militarId');
     const painel = Id.safeParse(militarId).success ? await montarPainelDoDia(dep.banco, u, militarId, data) : null;
-    if (!painel) return c.json({ erro: 'Militar não encontrado nesta unidade.' }, 404);
+    // quem só está ligado aqui por escala que a conta não vê também não é achado (6.159): senão o painel diria que ele foi escalado aqui
+    if (!painel || (await soPorEscalaQueNaoVe(dep.banco, c.get('usuarioId'), u, militarId, mes, () => temLugarSemEscala(dep.banco, u, militarId, data)))) return c.json({ erro: 'Militar não encontrado nesta unidade.' }, 404);
     return c.json(await painelVisto(dep.banco, c.get('usuarioId'), painel));
   });
 

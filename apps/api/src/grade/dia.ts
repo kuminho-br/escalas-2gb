@@ -35,7 +35,7 @@ type Dados = {
  * O militar que a Grade desta unidade mostra: lotado nela no mês da data, escalado nela no mês, no alcance da competência Escalas dela (6.95) ou que a busca da Grade acharia (lotação aqui ou vínculo em
  * qualquer data, ou lotação no alcance de hoje; como a busca, só o QBMG e quem está sem quadro, 6.103). Null se não é daqui.
  */
-async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<Dados | null> {
+async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string, data: string, comEscalas = true): Promise<Dados | null> {
   const mes = data.slice(0, 7);
   const cobre = (t: string) => `${t}.desde <= $3::date and (${t}.ate is null or ${t}.ate >= $3::date)`;
   const { rows } = await c.query<Dados>(
@@ -61,7 +61,7 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
   const dias = diasDoMes(mes);
   const ligacao = (
     await c.query<{ no_mes: boolean; achavel: boolean }>(
-      `select (exists (select 1 from alocacao a where a.militar_id = $1 and a.unidade_id = $2::uuid and to_char(a.data, 'YYYY-MM') = $3)
+      `select (${comEscalas ? "exists (select 1 from alocacao a where a.militar_id = $1 and a.unidade_id = $2::uuid and to_char(a.data, 'YYYY-MM') = $3)" : 'false and $3::text is not null'}
                or exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid and ve.desde <= $6::date and (ve.ate is null or ve.ate >= $5::date))
                or exists (select 1 from rastreio r where r.militar_id = $1 and r.desde <= $6::date and (r.ate is null or r.ate >= $5::date) and ${noAlcanceNoPeriodo('r.unidade_id', 2, 5, 6)})) as no_mes,
               ((exists (select 1 from vinculo_externo ve where ve.militar_id = $1 and ve.unidade_id = $2::uuid)
@@ -73,6 +73,11 @@ async function dadosDoMilitar(c: Consulta, unidadeId: string, militarId: string,
     )
   ).rows[0]!;
   return ligacao.no_mes || ligacao.achavel ? d : null;
+}
+
+/** O militar está na Grade desta unidade no mês da data por outro motivo que não ter sido escalado aqui (6.159: lotação, vínculo, alcance ou a busca)? */
+export async function temLugarSemEscala(c: Consulta, unidadeId: string, militarId: string, data: string): Promise<boolean> {
+  return (await dadosDoMilitar(c, unidadeId, militarId, data, false)) !== null;
 }
 
 /** `daGrade` (6.111): a unidade de cima de cuja Grade o painel foi aberto, para quem tem nível nela (a rota confere); o serviço lançado por ela também é daqui. */

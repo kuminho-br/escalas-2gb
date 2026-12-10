@@ -46,17 +46,22 @@ async function comoAparecem(c: Consulta, usuarioId: string, alocacaoIds: string[
   return como;
 }
 
-/** A linha sem o que a conta não vê e sem o que é da montagem; a linha fica mesmo vazia (a lotação é pública). */
-function linhaVista(l: LinhaDaGrade, como: Map<string, Como>): LinhaDaGrade {
-  const { saldos: _saldos, ...resto } = l;
+/**
+ * A linha sem o que a conta não vê e sem o que é da montagem; a linha fica mesmo vazia (a lotação é pública). A que só existe porque ele foi escalado aqui (`soPorEscala`) sai quando a conta
+ * não vê nenhum serviço daqui dela: senão a linha diria que ele está numa escala que a conta não pode ver. A prévia de outra unidade não vem como rascunho: o que fica é a marca da prévia.
+ */
+function linhaVista(l: LinhaDaGrade, como: Map<string, Como>): LinhaDaGrade | null {
+  const { saldos: _saldos, soPorEscala, ...resto } = l;
   const dias: Record<string, BlocoDaGrade[]> = {};
   for (const [data, blocos] of Object.entries(l.dias)) {
     const vistos = blocos.flatMap((b): BlocoDaGrade[] => {
       const c = como.get(b.alocacaoId) ?? 'oculto';
-      return c === 'oculto' ? [] : [{ ...b, permuta: null, ...(c === 'previa' ? { previa: true as const } : {}) }];
+      if (c === 'oculto') return [];
+      return [{ ...b, permuta: null, ...(b.deOutraUnidade ? { deOutraUnidade: { ...b.deOutraUnidade, emRascunho: false } } : {}), ...(c === 'previa' ? { previa: true as const } : {}) }];
     });
     if (vistos.length) dias[data] = vistos;
   }
+  if (soPorEscala && !Object.values(dias).flat().some((b) => !b.deOutraUnidade)) return null;
   return {
     ...resto,
     dias,
@@ -70,16 +75,30 @@ function linhaVista(l: LinhaDaGrade, como: Map<string, Como>): LinhaDaGrade {
   };
 }
 
+const alocacoesDe = (linhas: LinhaDaGrade[]) => linhas.flatMap((l) => Object.values(l.dias).flat().map((b) => b.alocacaoId));
+
 /** As linhas (a busca) como a Visualização as mostra. */
 export async function linhasVistas(c: Consulta, usuarioId: string, linhas: LinhaDaGrade[]): Promise<LinhaDaGrade[]> {
-  const como = await comoAparecem(c, usuarioId, linhas.flatMap((l) => Object.values(l.dias).flat().map((b) => b.alocacaoId)));
-  return linhas.map((l) => linhaVista(l, como));
+  const como = await comoAparecem(c, usuarioId, alocacoesDe(linhas));
+  return linhas.flatMap((l) => linhaVista(l, como) ?? []);
 }
 
-/** A Grade do mês como a Visualização a mostra. */
+/** A Grade do mês como a Visualização a mostra; o grupo que fica sem ninguém sai. */
 export async function gradeVista(c: Consulta, usuarioId: string, grade: GradeDoMes): Promise<GradeDoMes> {
-  const como = await comoAparecem(c, usuarioId, grade.grupos.flatMap((g) => g.linhas.flatMap((l) => Object.values(l.dias).flat().map((b) => b.alocacaoId))));
-  return { ...grade, grupos: grade.grupos.map((g) => ({ ...g, linhas: g.linhas.map((l) => linhaVista(l, como)) })) };
+  const como = await comoAparecem(c, usuarioId, alocacoesDe(grade.grupos.flatMap((g) => g.linhas)));
+  return { ...grade, grupos: grade.grupos.map((g) => ({ ...g, linhas: g.linhas.flatMap((l) => linhaVista(l, como) ?? []) })).filter((g) => g.linhas.length > 0) };
+}
+
+/**
+ * O militar só está ligado a esta unidade no mês por serviços daqui que a conta não vê? (6.159) O painel do dia da Confecção acha quem foi escalado aqui no mês, de qualquer escala; a Visualização
+ * só o mostra se a conta vê algum desses serviços ou se ele tem outro motivo para estar na Grade (`semEscala`, a mesma procura sem as escalas).
+ */
+export async function soPorEscalaQueNaoVe(c: Consulta, usuarioId: string, unidadeId: string, militarId: string, mes: string, semEscala: () => Promise<boolean>): Promise<boolean> {
+  const { rows } = await c.query<{ id: string }>("select id from alocacao where militar_id = $1 and unidade_id = $2::uuid and to_char(data, 'YYYY-MM') = $3", [militarId, unidadeId, mes]);
+  if (!rows.length) return false;
+  const como = await comoAparecem(c, usuarioId, rows.map((r) => r.id));
+  if (rows.some((r) => como.get(r.id) !== 'oculto')) return false;
+  return !(await semEscala());
 }
 
 /** O painel do dia como a Visualização o mostra: o militar, o dia, "afastado" (sem o tipo) e os serviços que a conta vê. */

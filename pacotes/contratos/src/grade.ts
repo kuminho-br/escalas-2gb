@@ -61,6 +61,8 @@ export type LinhaDaGrade = {
   origem?: string;
   /** linha de militar externo (6.121): trazido ou escalado por uma unidade fora da lotação dele; no grupo "Externos" ou, agrupando por unidade com as subordinadas, no grupo de quem o trouxe */
   externo?: true;
+  /** só na montagem para a Visualização (6.159): a linha existe só porque ele foi escalado aqui no mês (externo sem vínculo, ou sem período em que pode ser escalado); a Visualização tira a linha quando a conta não vê nenhum desses serviços, e não manda a marca */
+  soPorEscala?: true;
 };
 
 /**

@@ -8,8 +8,8 @@ import { estiloDaCor, estiloDaPrevia } from '@/lib/cores';
 import { passaNoFiltro, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { cn } from '@/lib/utils';
 
-/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. 6.111: "em rascunho" quando a escala de lá não está publicada. */
-export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})${b.deOutraUnidade?.emRascunho ? ', em rascunho' : ''}`;
+/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. 6.111: "em rascunho" quando a escala de lá não está publicada; na Visualização, "em prévia" (6.159). */
+export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})${b.deOutraUnidade?.emRascunho ? ', em rascunho' : b.previa ? ', em prévia' : ''}`;
 
 /** O traço do afastado é o registro do item "Afastado": com outro item filtrando, fica claro (6.110). */
 const tracoForaDo = (filtro: FiltroDaLegenda | null) => filtro && filtro.tipo !== 'afastado' && 'opacity-20';
