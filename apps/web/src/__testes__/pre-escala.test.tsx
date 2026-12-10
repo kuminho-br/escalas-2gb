@@ -106,6 +106,20 @@ describe('gerar pré-escala', () => {
     expect(within(d).getByText('Sem o serviço Expediente na unidade: o expediente não foi gerado.')).toBeInTheDocument();
   });
 
+  it('com o adjunto de dia, a prévia diz em quantos dias ele sai, com o nome da função cadastrada (6.163)', async () => {
+    api(previa({ adjuntos: 30, funcaoDoAdjunto: 'Graduado de dia' }));
+    const d = await abrirDialogo();
+    expect(await within(d).findByText('30 dias com o graduado de dia.')).toBeInTheDocument();
+  });
+
+  it('sem a função do adjunto, a linha não aparece: o aviso da API já diz (6.163)', async () => {
+    const SEM = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+    api(previa({ adjuntos: 0, funcaoDoAdjunto: null, avisos: [SEM] }));
+    const d = await abrirDialogo();
+    expect(await within(d).findByText(SEM)).toBeInTheDocument();
+    expect(within(d).queryByText(/dias? com o/)).toBeNull();
+  });
+
   it('com o Pronto do mês já gravado, a frase diz a equipe do mês (gerar de novo não troca de equipe)', async () => {
     api(previa({ equipeNoMes: { id: 'q1', nome: 'Alfa' }, equipeUsada: { id: 'q1', nome: 'Alfa' } }));
     const d = await abrirDialogo();
