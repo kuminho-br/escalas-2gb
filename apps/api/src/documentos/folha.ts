@@ -39,13 +39,15 @@ const C = {
   apagado: cor('#B5B5B5'), fio: cor('#E6E6E6'), rodape: cor('#CCCCCC'), cinza: cor('#F2F3F5'), vinho: cor('#8E1B1B'), pendencia: cor('#8A5A00'), notaFundo: cor('#FFF8E6'), verde: cor('#2F8F5B'),
 };
 
-/** As colunas da tabela da escala do mês (larguras do mockup); o nome fica com o que sobra. */
-const COL_MES = (() => {
-  const dia = 74 * PX, tur = 150 * PX, fn = 92 * PX, pat = 64 * PX, mat = 84 * PX;
-  const nome = LARGURA - dia - tur - fn - pat - mat;
-  const x = [ESQUERDA, ESQUERDA + dia, ESQUERDA + dia + tur, ESQUERDA + dia + tur + fn, ESQUERDA + dia + tur + fn + pat, ESQUERDA + dia + tur + fn + pat + nome];
-  return { x, larguras: [dia, tur, fn, pat, nome, mat] };
-})();
+/**
+ * As colunas da tabela da escala do mês (larguras do mockup); o nome fica com o que sobra. A da função cresce até 160 px quando o texto pede (a função com o nome da guarnição, "ABT-01 · Socorrista").
+ */
+function colunasDoMes(funcao = 92 * PX) {
+  const dia = 74 * PX, tur = 150 * PX, pat = 64 * PX, mat = 84 * PX;
+  const nome = LARGURA - dia - tur - funcao - pat - mat;
+  const x = [ESQUERDA, ESQUERDA + dia, ESQUERDA + dia + tur, ESQUERDA + dia + tur + funcao, ESQUERDA + dia + tur + funcao + pat, ESQUERDA + dia + tur + funcao + pat + nome];
+  return { x, larguras: [dia, tur, funcao, pat, nome, mat] };
+}
 const PAD = 8 * PX;
 const ALTO_DO_CABECALHO_DA_TABELA = 13 * PX + 10 * PX;
 
@@ -233,7 +235,7 @@ class Folhas {
     const e = { tamanho: 11 * PX, negrito: true, cor: C.t333 };
     const altura = ALTO_DO_CABECALHO_DA_TABELA;
     const y = this.y - 5 * PX - e.tamanho * 0.8;
-    TEXTOS.colunasDoMes.forEach((t, i) => this.texto(t, COL_MES.x[i]! + PAD, y, e));
+    TEXTOS.colunasDoMes.forEach((t, i) => this.texto(t, this.col.x[i]! + PAD, y, e));
     this.fio(ESQUERDA, this.y - altura, DIREITA, 2 * PX, C.preto);
     this.y -= altura;
   }
@@ -241,6 +243,8 @@ class Folhas {
     const linhaAlta = 15 * PX + 6 * PX;
     const t = { tamanho: 11.5 * PX };
     const linhasDe = (d: DiaNaFolha) => d.turnos.flatMap((x) => x.linhas.map((l, i) => ({ l, turno: i === 0 ? x.turno : null, fimDoTurno: i === x.linhas.length - 1 })));
+    const maiorFuncao = Math.max(0, ...dias.flatMap((d) => d.turnos.flatMap((x) => x.linhas.map((l) => this.largura(l.funcao, t)))));
+    this.col = colunasDoMes(Math.min(Math.max(92 * PX, maiorFuncao + 2 * PAD + 1), 160 * PX));
     const alturaDe = (d: DiaNaFolha) => Math.max(Math.max(linhasDe(d).length, 1) * linhaAlta, 5 * PX + 20 * PX + 12 * PX + (d.feriado ? 12 * PX : 0) + 4 * PX);
     // o cabeçalho da tabela não fica sozinho no pé da folha
     if (dias.length && !this.cabe(ALTO_DO_CABECALHO_DA_TABELA + alturaDe(dias[0]!)) && this.paginaTemConteudo()) this.novaPagina();
@@ -261,8 +265,8 @@ class Folhas {
       if (d.cinza) this.fundo(ESQUERDA, base, LARGURA, altura, C.cinza);
       // o dia: o número grande, o dia da semana e o feriado; o fio preto em cima e à direita
       this.fio(ESQUERDA, topo, DIREITA, 1 * PX, C.preto);
-      this.fioVertical(COL_MES.x[1]!, topo, base, 1 * PX, C.preto);
-      const larguraDoDia = COL_MES.larguras[0]! - 2 * PAD;
+      this.fioVertical(this.col.x[1]!, topo, base, 1 * PX, C.preto);
+      const larguraDoDia = this.col.larguras[0]! - 2 * PAD;
       let y = topo - 5 * PX - 20 * PX * 0.78;
       this.texto(String(d.dia), ESQUERDA + PAD, y, { tamanho: 20 * PX, negrito: true });
       y -= 12 * PX + 2;
@@ -276,16 +280,16 @@ class Folhas {
       linhas.forEach(({ l, turno, fimDoTurno }, i) => {
         const topoDaLinha = topo - i * linhaAlta;
         const yTexto = topoDaLinha - 3 * PX - t.tamanho * 0.8 - 1;
-        if (turno) this.texto(this.cortar(turno, COL_MES.larguras[1]! - 2 * PAD, t), COL_MES.x[1]! + PAD, yTexto, { ...t, cor: C.t333 });
-        this.texto(this.cortar(l.funcao, COL_MES.larguras[2]! - 2 * PAD, t), COL_MES.x[2]! + PAD, yTexto, { ...t, cor: C.t333 });
+        if (turno) this.texto(this.cortar(turno, this.col.larguras[1]! - 2 * PAD, t), this.col.x[1]! + PAD, yTexto, { ...t, cor: C.t333 });
+        this.texto(this.cortar(l.funcao, this.col.larguras[2]! - 2 * PAD, t), this.col.x[2]! + PAD, yTexto, { ...t, cor: C.t333 });
         const vazio = !l.nome;
         const celula = (valor: string, coluna: number, e: Estilo) =>
-          this.texto(vazio ? TEXTOS.traco : this.cortar(valor, COL_MES.larguras[coluna]! - 2 * PAD, e), COL_MES.x[coluna]! + PAD, yTexto, vazio ? { ...t, cor: C.apagado } : e);
+          this.texto(vazio ? TEXTOS.traco : this.cortar(valor, this.col.larguras[coluna]! - 2 * PAD, e), this.col.x[coluna]! + PAD, yTexto, vazio ? { ...t, cor: C.apagado } : e);
         celula(l.posto, 3, { ...t, cor: C.t333 });
         celula(l.nome, 4, { ...t, negrito: true });
         celula(l.matricula, 5, { ...t, cor: C.t333 });
         const baseDaLinha = topoDaLinha - linhaAlta;
-        if (i < linhas.length - 1) this.fio(fimDoTurno ? COL_MES.x[1]! : COL_MES.x[2]!, baseDaLinha, DIREITA, 1 * PX, C.fio);
+        if (i < linhas.length - 1) this.fio(fimDoTurno ? this.col.x[1]! : this.col.x[2]!, baseDaLinha, DIREITA, 1 * PX, C.fio);
       });
       this.y = base;
       ultimoFim = base;
@@ -430,6 +434,8 @@ class Folhas {
     });
   }
 
+  /** As colunas da tabela da escala do mês que está sendo desenhada. */
+  private col = colunasDoMes();
   /** Onde o conteúdo começa na folha de agora (depois do título e do aviso). */
   private inicioDaPagina = 0;
   /** A folha de agora já tem conteúdo depois do título? Uma folha sem nada não abre outra: o que não cabe nela inteira é desenhado assim mesmo. */

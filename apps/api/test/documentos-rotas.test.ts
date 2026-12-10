@@ -1,0 +1,180 @@
+import { somarMeses, type DocumentoNoHistorico } from 'contratos';
+import { diasDoMes } from 'dominio';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
+import type { Documento } from '../src/documentos/folha.ts';
+import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
+import { inserir, situacaoDoMilitar } from './banco-teste.ts';
+
+// O espião do desenho: guarda o que cada documento manda desenhar e desenha de verdade.
+const desenhados = vi.hoisted(() => [] as Documento[]);
+vi.mock('../src/documentos/folha.ts', async (original) => {
+  const real = await original<typeof import('../src/documentos/folha.ts')>();
+  return { ...real, desenharFolhas: (d: Documento, o?: Parameters<typeof real.desenharFolhas>[1]) => (desenhados.push(d), real.desenharFolhas(d, o)) };
+});
+
+// 6.161, Task 3: o PDF da escala do mês e do efetivo do dia. Cenário fictício: na 1ª SB, a guarnição ABT (Chefe 1, Motorista 1) e quatro escalas: a Ordinária (publicada; só os dias com escalados e
+// todos os militares), a Completa (publicada; todos os dias e só os escalados), a JES (prévia) e a Rascunho. ROCHA, SOUSA e LIMA são da 1ª SB; LIMA não é escalado no mês. No dia 3 a ABT tem só o
+// Chefe (não ativada); no dia 14, os dois (ativada). Contas sem nível de acesso: uma lotada na 1ª SB e uma na 2ª SB, a irmã.
+let api: ApiDeTeste;
+let outraSecao: string;
+let ordinaria: string;
+let completa: string;
+let jes: string;
+let abt: string;
+let daA: Pessoa;
+let daB: Pessoa;
+const funcao: Record<string, string> = {};
+const militar: Record<string, string> = {};
+const servico: Record<string, { id: string; turno: string }> = {};
+const mes = somarMeses(hojeRecife().slice(0, 7), 1);
+const dia = (n: number) => `${mes}-${String(n).padStart(2, '0')}`;
+const secao = () => api.ids.secao;
+const gerar = (quem: Pessoa, corpo: unknown) => quem.pedir('POST', '/api/visualizacao/documentos', corpo);
+const ultimo = () => desenhados.at(-1)!;
+
+let seq = 0;
+async function lotado(nome: string) {
+  seq++;
+  const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', { matricula: `10${String(7100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, de_teste: true });
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: secao(), jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+}
+async function conta(matricula: string, nome: string, lotacao: string): Promise<Pessoa> {
+  const p = await entrarComo(api, { matricula, nome });
+  await api.banco.query('update militar set de_teste = true where id = $1', [p.militarId]);
+  await inserir(api.banco, 'rastreio', { militar_id: p.militarId, unidade_id: lotacao, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+  return p;
+}
+const alocar = (nome: string, escala: string, s: string, data: string, fn = 'Chefe') =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', guarnicao_id: abt, funcao_id: funcao[fn] });
+
+beforeAll(async () => {
+  api = await montarApi();
+  outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+  for (const nome of ['Chefe', 'Motorista']) funcao[nome] = await inserir(api.banco, 'funcao', { unidade_id: secao(), nome });
+  for (const [nome, tipo, cor] of [['Pronto', 'ordinario', '#2F8F5B'], ['JES', 'pjes', '#6E56A8']] as const) {
+    const id = await inserir(api.banco, 'servico', { unidade_id: secao(), nome, tipo, cor });
+    servico[nome] = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '08:00', fim: '20:00' }) };
+  }
+  const g = await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/guarnicoes`, {
+    nome: 'ABT', vigencia: mes, versao: { viatura: 'ABT 01', tipoViatura: 'Auto bomba tanque', prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao.Chefe, minimo: 1, maximo: 1, cnhExigida: null }, { funcaoId: funcao.Motorista, minimo: 1, maximo: 1, cnhExigida: null }] },
+  });
+  abt = ((await g.json()) as { id: string }).id;
+  const escala = async (nome: string, titulo: string, s: string, militares: 'todos' | 'escalados', dias: 'todos' | 'com_escalados', estado: string | null) => {
+    const id = await inserir(api.banco, 'escala', { unidade_id: secao(), nome, titulo, militares_doc: militares, dias_doc: dias });
+    await inserir(api.banco, 'escala_servico', { escala_id: id, servico_id: servico[s]!.id, ordem: 1 }, 'escala_id');
+    if (estado) await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao, mudou_em) values ($1, $2::date, $3, false, '2026-11-28T15:00:00Z')", [id, `${mes}-01`, estado]);
+    return id;
+  };
+  ordinaria = await escala('Ordinária', 'Escala Ordinária Caruaru', 'Pronto', 'todos', 'com_escalados', 'publicada');
+  completa = await escala('Completa', 'Escala Completa', 'Pronto', 'escalados', 'todos', 'publicada');
+  jes = await escala('JES', 'Escala JES', 'JES', 'escalados', 'com_escalados', 'previa');
+  const rascunho = await escala('Rascunho', 'Escala Rascunho', 'Pronto', 'todos', 'todos', null);
+  for (const n of ['ROCHA', 'SOUSA', 'LIMA']) await lotado(n);
+  await alocar('ROCHA', ordinaria, 'Pronto', dia(3));
+  await alocar('SOUSA', ordinaria, 'Pronto', dia(14));
+  await alocar('ROCHA', ordinaria, 'Pronto', dia(14), 'Motorista');
+  await alocar('SOUSA', completa, 'Pronto', dia(5));
+  await alocar('SOUSA', jes, 'JES', dia(20));
+  await alocar('LIMA', rascunho, 'Pronto', dia(21));
+  daA = await conta('100991-1', 'DAPRIMEIRA', secao());
+  daB = await conta('100992-2', 'DASEGUNDA', outraSecao);
+});
+afterAll(async () => {
+  await api.fechar();
+});
+beforeEach(() => {
+  desenhados.length = 0;
+});
+
+describe('o PDF da escala do mês', () => {
+  it('gerar a publicada responde 201 com o documento, e o histórico da unidade o lista', async () => {
+    const r = await gerar(daB, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    expect(r.status).toBe(201);
+    const doc = (await r.json()) as DocumentoNoHistorico;
+    expect(doc).toMatchObject({ tipo: 'escala_do_mes', titulo: 'Escala Ordinária Caruaru', referencia: `${mes}-01`, previa: false, por: 'SD DASEGUNDA' });
+    const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
+    expect(lista.map((d) => d.id)).toContain(doc.id);
+  });
+
+  it('o PDF baixado começa com %PDF e tem o nome do arquivo sem acento nem espaço', async () => {
+    const doc = (await (await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
+    const r = await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Content-Type')).toBe('application/pdf');
+    expect(r.headers.get('Content-Disposition')).toBe(`attachment; filename="escala-ordinaria-${mes}.pdf"`);
+    expect(new TextDecoder().decode(new Uint8Array(await r.arrayBuffer()).slice(0, 4))).toBe('%PDF');
+  });
+
+  it('só os dias com escalados ("Dias no documento"), e a lista dos militares com quem não foi escalado marcado', async () => {
+    await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+    const d = ultimo();
+    expect(d.titulo).toBe('Escala Ordinária Caruaru');
+    expect(d.subtitulo).toMatch(/ · 2 dias com escalados$/);
+    const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes')!;
+    expect(tabela.tipo === 'tabela-do-mes' && tabela.dias.map((x) => x.dia)).toEqual([3, 14]);
+    const militares = d.blocos.find((b) => b.tipo === 'militares')!;
+    expect(militares.tipo === 'militares' && militares.militares.filter((m) => ['ROCHA', 'SOUSA', 'LIMA'].includes(m.nome)).map((m) => [m.nome, m.escalado]).sort()).toEqual([['LIMA', false], ['ROCHA', true], ['SOUSA', true]]);
+    expect(d.assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
+    expect(d.cabecalho.estado).toEqual({ previa: false, em: '28/11/2026' });
+  });
+
+  it('todos os dias e só os escalados: o dia vazio leva as funções com traço, e não há a lista dos militares', async () => {
+    await gerar(daA, { tipo: 'escala_do_mes', escalaId: completa, mes });
+    const d = ultimo();
+    expect(d.subtitulo).toMatch(/ · todos os dias do mês$/);
+    const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes');
+    expect(tabela?.tipo === 'tabela-do-mes' && tabela.dias.length).toBe(diasDoMes(mes).length);
+    expect(d.blocos.some((b) => b.tipo === 'militares')).toBe(false);
+  });
+
+  it('a prévia: a conta da unidade gera com a marca; a da irmã recebe 404 ao gerar e ao baixar, e o histórico dela não a lista', async () => {
+    const r = await gerar(daA, { tipo: 'escala_do_mes', escalaId: jes, mes });
+    expect(r.status).toBe(201);
+    const doc = (await r.json()) as DocumentoNoHistorico;
+    expect(doc.previa).toBe(true);
+    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB' });
+    expect((await gerar(daB, { tipo: 'escala_do_mes', escalaId: jes, mes })).status).toBe(404);
+    expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
+    const deB = (await (await daB.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
+    expect(deB.map((x) => x.id)).not.toContain(doc.id);
+  });
+});
+
+describe('o PDF do efetivo do dia', () => {
+  it('o dia sem nada visível responde 400 com a frase, e não guarda documento', async () => {
+    const r = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(21) });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { erro: string }).erro).toBe('Nenhuma escala está aberta para você neste dia.');
+    expect(desenhados).toHaveLength(0);
+  });
+
+  it('cada cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra', async () => {
+    const r14 = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) });
+    expect(r14.status).toBe(201);
+    expect(((await r14.json()) as DocumentoNoHistorico)).toMatchObject({ tipo: 'efetivo_do_dia', titulo: 'Efetivo do dia · 1ª SB', referencia: dia(14) });
+    const d14 = ultimo();
+    const guarnicoes14 = d14.blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []));
+    expect(guarnicoes14.map((g) => [g.nome, g.ativada])).toEqual([['ABT', true]]);
+    expect(guarnicoes14[0]!.linhas.map((l) => [l.funcao, l.nome, l.servico])).toEqual([['Chefe', 'SOUSA', 'Pronto'], ['Motorista', 'ROCHA', 'Pronto']]);
+    expect(d14.blocos.at(-1)).toEqual({ tipo: 'nota', texto: 'Escalas do dia: Ordinária (publicada em 28/11).' });
+    expect(d14.titulo).toBe('Efetivo do dia · 1ª SB');
+    desenhados.length = 0;
+    await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(3) });
+    expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
+  });
+
+  it('o arquivo do efetivo se chama efetivo-{sigla}-{dia}.pdf', async () => {
+    const doc = (await (await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) })).json()) as DocumentoNoHistorico;
+    const r = await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`);
+    expect(r.headers.get('Content-Disposition')).toBe(`attachment; filename="efetivo-1a-sb-${dia(14)}.pdf"`);
+  });
+
+  it('o pedido inválido responde 400; a escala ou a unidade que não existe, 404', async () => {
+    expect((await gerar(daA, { tipo: 'escala_do_mes', escalaId: 'nao-e-id', mes })).status).toBe(400);
+    expect((await gerar(daA, { tipo: 'escala_do_mes', escalaId: '00000000-0000-4000-8000-000000000000', mes })).status).toBe(404);
+    expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: '00000000-0000-4000-8000-000000000000', dia: dia(14) })).status).toBe(404);
+    expect((await daA.pedir('GET', '/api/visualizacao/documentos/00000000-0000-4000-8000-000000000000/pdf')).status).toBe(404);
+  });
+});

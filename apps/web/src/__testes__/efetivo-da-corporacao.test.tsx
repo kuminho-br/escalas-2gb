@@ -15,7 +15,7 @@ const PRONTO = { nome: 'Pronto', cor: '#2F8F5B' };
 const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'SD', servico = PRONTO): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: false, posto, nomeGuerra, matricula, servico });
 const vaga = (funcao: string): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true });
 const guarnicao = (nome: string, extra: Partial<GuarnicaoNaCorporacao>): GuarnicaoNaCorporacao => ({
-  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { nome: 'Escala ordinária', estado: 'publicada' }, linhas: [], ...extra,
+  guarnicaoId: `g-${nome}`, nome, descricao: null, viatura: null, ativada: true, escala: { escalaId: 'e-cartao', nome: 'Escala ordinária', estado: 'publicada' }, linhas: [], ...extra,
 });
 const DIA_8: EfetivoDaCorporacao = {
   dia: '2026-12-08', unidadeId: 'u-1sb', unidadeSigla: '1ª SB',
@@ -32,7 +32,7 @@ const DIA_8: EfetivoDaCorporacao = {
       letra: 'B', inicio: '20:00', fim: '08:00', fimNoDiaSeguinte: true,
       guarnicoes: [
         guarnicao('ABT-01', { viatura: 'ABT 01', linhas: [gente('Chefe', 'PINTO', '102485-5')] }),
-        guarnicao('APH-02', { viatura: 'UR 02', escala: { nome: 'Escala JES', estado: 'previa' }, linhas: [gente('Chefe', 'LIMA', '102522-2', 'CB', { nome: 'JES', cor: '#6E56A8' })] }),
+        guarnicao('APH-02', { viatura: 'UR 02', escala: { escalaId: 'e-cartao', nome: 'Escala JES', estado: 'previa' }, linhas: [gente('Chefe', 'LIMA', '102522-2', 'CB', { nome: 'JES', cor: '#6E56A8' })] }),
       ],
     },
   ],

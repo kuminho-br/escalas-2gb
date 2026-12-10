@@ -77,7 +77,7 @@ export async function historicoDaUnidade(c: Consulta, usuarioId: string, unidade
 }
 
 /** Um documento para abrir: o PDF e o que o nome do arquivo precisa; null se não existe ou se a conta não o vê. */
-export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: string): Promise<{ documento: DocumentoNoHistorico; unidadeId: string; escalaId: string | null; pdf: Uint8Array } | null> {
+export async function documentoParaAbrir(c: Consulta, usuarioId: string, id: string): Promise<{ documento: DocumentoNoHistorico; unidadeId: string; escalaId: string | null; pdf: Uint8Array<ArrayBuffer> } | null> {
   const l = (await c.query<Linha & { pdf: Uint8Array | null }>(`${SELECIONAR.replace('select d.id,', 'select d.pdf, d.id,')} where d.id = $1`, [id])).rows[0];
   if (!l?.pdf || !(await podeVer(c, usuarioId, l, new Map()))) return null;
   return { documento: noHistorico(l), unidadeId: l.unidade_id, escalaId: l.escala_id, pdf: new Uint8Array(l.pdf) };

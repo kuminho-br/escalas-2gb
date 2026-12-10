@@ -59,11 +59,11 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
 const porAntiguidade = (a: Ocupacao, b: Ocupacao) => b.ordemDoPosto - a.ordemDoPosto || (a.antiguidade ?? 1e9) - (b.antiguidade ?? 1e9) || ALFABETICA(a.nomeGuerra, b.nomeGuerra);
 
 /** A escala que o cartão diz: a prévia, quando há prévia nele (a pessoa precisa saber); senão a que tem mais gente no cartão. */
-function escalaDoCartao(linhas: Ocupacao[]): { nome: string; estado: EstadoVisivel } {
-  const porEscala = new Map<string, { nome: string; estado: EstadoVisivel; n: number }>();
-  for (const o of linhas) porEscala.set(o.escalaId, { nome: o.escala, estado: o.estado, n: (porEscala.get(o.escalaId)?.n ?? 0) + 1 });
+function escalaDoCartao(linhas: Ocupacao[]): { escalaId: string; nome: string; estado: EstadoVisivel } {
+  const porEscala = new Map<string, { escalaId: string; nome: string; estado: EstadoVisivel; n: number }>();
+  for (const o of linhas) porEscala.set(o.escalaId, { escalaId: o.escalaId, nome: o.escala, estado: o.estado, n: (porEscala.get(o.escalaId)?.n ?? 0) + 1 });
   const [primeira] = [...porEscala.values()].sort((a, b) => Number(b.estado === 'previa') - Number(a.estado === 'previa') || b.n - a.n || ALFABETICA(a.nome, b.nome));
-  return { nome: primeira!.nome, estado: primeira!.estado };
+  return { escalaId: primeira!.escalaId, nome: primeira!.nome, estado: primeira!.estado };
 }
 
 export async function montarEfetivoDaCorporacao(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<EfetivoDaCorporacao> {

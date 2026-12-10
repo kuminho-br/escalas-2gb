@@ -88,6 +88,14 @@ describe('a folha A4 do documento', () => {
     expect(nome.x + nome.largura).toBeLessThan(matricula.x);
   });
 
+  it('a função com o nome da guarnição ("ABT-01 · Socorrista") cabe inteira: a coluna da função cresce e o nome cede', async () => {
+    const { registro } = await desenhar([{ tipo: 'tabela-do-mes', dias: [{ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [linha('ABT-01 · Socorrista', 'ALMEIDA')] }] }] }]);
+    const funcao = registro.find((t) => t.texto.startsWith('ABT-01'))!;
+    expect(funcao.texto).toBe('ABT-01 · Socorrista');
+    const posto = registro.find((t) => t.texto === 'SD' && Math.abs(t.y - funcao.y) < 1)!;
+    expect(funcao.x + funcao.largura).toBeLessThan(posto.x);
+  });
+
   it('o dia vazio sai com o traço; o efetivo do dia, a lista dos militares e a nota também desenham', async () => {
     const { registro } = await desenhar([
       { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },

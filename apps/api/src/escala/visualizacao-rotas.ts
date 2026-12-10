@@ -1,6 +1,6 @@
 // A visualização de escalas para a corporação (fases 7.3 e 7.3.1): a lista do mês, a escala em leitura, o registro das alterações no passado e a escala do próprio militar. Quem vê cada
 // estado está em `visibilidade.ts`; não toca nas camadas de visão da "escala em montagem": o rascunho continua só de quem já via.
-import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
+import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
 import { Hono } from 'hono';
 import { exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -8,15 +8,21 @@ import type { Auth } from '../auth.ts';
 import type { Banco } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
+import { paraArquivo, quemGerou } from '../documentos/comum.ts';
+import { NADA_NO_DIA, documentoDoDia } from '../documentos/efetivo-do-dia.ts';
+import { documentoDaEscala } from '../documentos/escala-do-mes.ts';
+import { documentoParaAbrir, guardarDocumento, historicoDaUnidade } from '../documentos/historico.ts';
+import { lerCorpo } from '../erros.ts';
 import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
-import { unidadeDoMes } from './unidade-do-mes.ts';
+import { MSG_ESCALA_FORA, resolverUnidadeDoMes, unidadeDoMes } from './unidade-do-mes.ts';
 import { podeVerEscala, visibilidadeDoMes } from './visibilidade.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const NAO_ABERTA = 'Esta escala não está aberta para você.';
 const DIA_INVALIDO = 'Dia inválido: use o formato aaaa-mm-dd.';
 const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
+const DOCUMENTO_INEXISTENTE = 'Documento não encontrado.';
 
 /** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). */
 function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
@@ -147,6 +153,58 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const unidadeId = c.req.param('u');
     if (!Id.safeParse(unidadeId).success || !(await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
     return c.json(await montarEfetivoDaCorporacao(dep.banco, c.get('usuarioId'), unidadeId, dia));
+  });
+
+  const unidadeExiste = async (u: string) => Id.safeParse(u).success && (await dep.banco.query('select 1 from unidade where id = $1', [u])).rows.length > 0;
+
+  /**
+   * Gera o documento em PDF (6.161) e o guarda no histórico da unidade: a escala do mês (de quem a vê, fora do rascunho) ou o efetivo do dia (de toda conta, com o que ela vê). 201 com o documento;
+   * 404 quando a conta não vê a escala; 400 no dia sem nada aberto para ela.
+   */
+  r.post('/visualizacao/documentos', async (c) => {
+    const corpo = await lerCorpo(c, PedidoDeDocumento);
+    if (!corpo.ok) return corpo.resposta;
+    const p = corpo.dados;
+    const usuarioId = c.get('usuarioId');
+    const agora = dep.agora?.() ?? new Date();
+    let guardado: { id: string; geradoEm: string };
+    let documento: Pick<DocumentoNoHistorico, 'tipo' | 'titulo' | 'referencia' | 'previa'>;
+    if (p.tipo === 'escala_do_mes') {
+      const doMes = await resolverUnidadeDoMes(dep.banco, p.escalaId, p.unidadeId);
+      if (doMes === 'nao-encontrada') return c.json({ erro: 'Escala não encontrada.' }, 404);
+      if (doMes === 'fora') return c.json({ erro: MSG_ESCALA_FORA }, 400);
+      const d = await documentoDaEscala(dep.banco, usuarioId, p.escalaId, p.mes, doMes.unidadeId, agora);
+      if (!d) return c.json({ erro: NAO_ABERTA }, 404);
+      documento = { tipo: 'escala_do_mes', titulo: d.titulo, referencia: `${p.mes}-01`, previa: d.previa };
+      guardado = await guardarDocumento(dep.banco, { documento: 'escala_publicada', unidadeId: d.unidadeId, escalaId: p.escalaId, referencia: documento.referencia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId });
+    } else {
+      if (!(await unidadeExiste(p.unidadeId))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+      const d = await documentoDoDia(dep.banco, usuarioId, p.unidadeId, p.dia, agora);
+      if (d === 'vazio') return c.json({ erro: NADA_NO_DIA }, 400);
+      documento = { tipo: 'efetivo_do_dia', titulo: d.titulo, referencia: p.dia, previa: d.previa };
+      guardado = await guardarDocumento(dep.banco, { documento: 'efetivo_dia', unidadeId: p.unidadeId, escalaId: null, referencia: p.dia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId });
+    }
+    const resposta: DocumentoNoHistorico = { id: guardado.id, ...documento, geradoEm: guardado.geradoEm, por: await quemGerou(dep.banco, usuarioId) };
+    return c.json(resposta, 201);
+  });
+
+  /** O histórico dos documentos gerados da unidade (6.161): os 20 mais novos que a conta pode ver. */
+  r.get('/visualizacao/unidades/:u/documentos', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    return c.json(await historicoDaUnidade(dep.banco, c.get('usuarioId'), u));
+  });
+
+  /** O PDF de um documento do histórico (6.161), como anexo: "escala-{nome}-{aaaa-mm}.pdf" ou "efetivo-{sigla}-{aaaa-mm-dd}.pdf"; 404 se não existe ou se a conta não o vê. */
+  r.get('/visualizacao/documentos/:id/pdf', async (c) => {
+    const id = c.req.param('id');
+    const d = Id.safeParse(id).success ? await documentoParaAbrir(dep.banco, c.get('usuarioId'), id) : null;
+    if (!d) return c.json({ erro: DOCUMENTO_INEXISTENTE }, 404);
+    const nome =
+      d.documento.tipo === 'escala_do_mes'
+        ? `escala-${paraArquivo((await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.escalaId])).rows[0]?.nome ?? 'escala')}-${d.documento.referencia.slice(0, 7)}.pdf`
+        : `efetivo-${paraArquivo((await dep.banco.query<{ sigla: string }>('select sigla from unidade where id = $1', [d.unidadeId])).rows[0]?.sigla ?? 'unidade')}-${d.documento.referencia}.pdf`;
+    return c.body(d.pdf, 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"` });
   });
 
   /** As alterações no passado da escala no mês, da mais nova para a mais velha: de quem lê a escala da unidade (nível de acesso nela ou acima, ou a camada de visão da escala em montagem); o militar comum não lê. */

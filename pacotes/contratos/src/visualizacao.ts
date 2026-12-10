@@ -48,14 +48,14 @@ export type ProximosServicos = { servicos: MeuServico[] };
 export type LinhaDaFuncaoNaCorporacao =
   | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string } }
   | { funcao: string; vaga: true };
-/** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão). */
+/** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão), com o id (6.161: o documento do dia segue os "Dias no documento" dela). */
 export type GuarnicaoNaCorporacao = {
   guarnicaoId: string;
   nome: string;
   descricao: string | null;
   viatura: string | null;
   ativada: boolean;
-  escala: { nome: string; estado: EstadoVisivel };
+  escala: { escalaId: string; nome: string; estado: EstadoVisivel };
   linhas: LinhaDaFuncaoNaCorporacao[];
 };
 /** Um turno do dia de serviço: `inicio` e `fim` em HH:MM; `fimNoDiaSeguinte`: o fim cai depois do dia D (no dia seguinte ao dia de serviço). */
