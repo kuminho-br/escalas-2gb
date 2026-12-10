@@ -4,19 +4,19 @@ import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
 import { MarcaDePermuta } from './MarcaDePermuta';
 import type { LoteNaTabela } from './lote/lote';
 import { type AfastamentoDoDia, dicaDoAfastamento } from '@/lib/afastamento-na-grade';
-import { estiloDaCor } from '@/lib/cores';
+import { estiloDaCor, estiloDaPrevia } from '@/lib/cores';
 import { passaNoFiltro, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { cn } from '@/lib/utils';
 
-/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. 6.111: "em rascunho" quando a escala de lá não está publicada. */
-export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})${b.deOutraUnidade?.emRascunho ? ', em rascunho' : ''}`;
+/** O texto do serviço de outra unidade (6.96): a marca, a dica e o nome acessível dizem o mesmo. 6.111: "em rascunho" quando a escala de lá não está publicada; na Visualização, "em prévia" (6.159). */
+export const textoDeOutraUnidade = (b: BlocoDaGrade) => `Escalado em outra unidade: ${b.servico.nome} ${b.letra} (${b.deOutraUnidade?.unidadeSigla ?? ''})${b.deOutraUnidade?.emRascunho ? ', em rascunho' : b.previa ? ', em prévia' : ''}`;
 
 /** O traço do afastado é o registro do item "Afastado": com outro item filtrando, fica claro (6.110). */
 const tracoForaDo = (filtro: FiltroDaLegenda | null) => filtro && filtro.tipo !== 'afastado' && 'opacity-20';
 
-/** O nome acessível da célula: "SD ALFA, dia 12: Pronto A, JES A, choque, afastado: Férias". */
+/** O nome acessível da célula: "SD ALFA, dia 12: Pronto A, JES A, choque, afastado: Férias"; na Grade da Visualização, o serviço de escala em prévia: "JES B em prévia" (6.159). */
 export function nomeDaCelula(l: Pick<LinhaDaGrade, 'posto' | 'nomeGuerra'>, dia: number, blocos: BlocoDaGrade[], choque: boolean, afastado?: string | null): string {
-  const o = blocos.length ? blocos.map((b) => (b.deOutraUnidade ? textoDeOutraUnidade(b) : `${b.servico.nome} ${b.letra}`)).join(', ') : 'sem serviço';
+  const o = blocos.length ? blocos.map((b) => (b.deOutraUnidade ? textoDeOutraUnidade(b) : `${b.servico.nome} ${b.letra}${b.previa ? ' em prévia' : ''}`)).join(', ') : 'sem serviço';
   return `${l.posto} ${l.nomeGuerra}, dia ${dia}: ${o}${choque ? ', choque' : ''}${afastado ? `, afastado: ${afastado}` : ''}`;
 }
 
@@ -122,6 +122,8 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
               b.deOutraUnidade && 'de-outra-unidade',
+              // a escala em prévia (6.159, na Grade da Visualização): vazado, com o contorno tracejado na cor do serviço (estilo.css)
+              b.previa && 'bloco-em-previa',
               // em rascunho lá (6.111): o ponto no canto (estilo.css)
               b.deOutraUnidade?.emRascunho && 'em-rascunho',
               // no Remover (6.84) acendem, com o contorno tracejado, só os serviços que o clique tira; o resto apaga
@@ -132,8 +134,9 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
               permutas && permutas.aberta !== null && permutas.mapa.get(b.alocacaoId)?.id === permutas.aberta && 'outline-[2.5px] outline-offset-2 outline-vinho outline-solid',
               foraDoFiltro && 'opacity-20',
             )}
-            style={estiloDaCor(b.servico.cor)}
-            title={b.deOutraUnidade ? textoDeOutraUnidade(b) : b.permuta ? `Permuta nº ${b.permuta.numero}` : undefined}
+            style={b.previa ? estiloDaPrevia(b.servico.cor) : estiloDaCor(b.servico.cor)}
+            title={b.deOutraUnidade ? textoDeOutraUnidade(b) : b.permuta ? `Permuta nº ${b.permuta.numero}` : b.previa ? 'Escala em prévia' : undefined}
+            data-previa={b.previa ? '' : undefined}
             data-de-outra-unidade={b.deOutraUnidade ? '' : undefined}
             data-em-rascunho={b.deOutraUnidade?.emRascunho ? '' : undefined}
             data-pendente={permutas?.mapa.get(b.alocacaoId)?.pendente ? '' : undefined}

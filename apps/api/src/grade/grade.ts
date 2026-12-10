@@ -79,7 +79,7 @@ export async function montarGradeDoMes(
   c: Consulta,
   unidadeId: string,
   mes: string,
-  opcoes: { extras?: string[]; maximoDeExtras?: number; abaixo?: boolean; agrupar?: AgrupamentoDaGrade } = {},
+  opcoes: { extras?: string[]; maximoDeExtras?: number; abaixo?: boolean; agrupar?: AgrupamentoDaGrade; /** 6.159: marca as linhas que só existem por escala (`soPorEscala`), para a Visualização */ marcarSoPorEscala?: boolean } = {},
 ): Promise<GradeDoMes> {
   const porUnidade = !!opcoes.abaixo && opcoes.agrupar !== 'equipe';
   // as unidades cujos lotados são "daqui": só a da Grade ou, com o botão ligado, a árvore dela
@@ -395,6 +395,8 @@ export async function montarGradeDoMes(
   const dosExternos = [...idsDeFora.map((militarId) => ({ militarId, unidadeId })), ...externosDeBaixo.values()];
   // uma busca de rótulos para os grupos e para as origens (6.121, item 105)
   const rotulos = await rotuloDaLotacao(c, [...unidades, ...linhasDoAlcance.map((p) => p.referencia.unidadeId), ...dosExternos.map((x) => pessoaAParte.get(x.militarId)!.deOnde?.unidadeId ?? null)], hojeRecife());
+  // 6.159: a linha que só existe porque ele foi escalado aqui leva a marca, quando pedida (a Visualização a tira se a conta não vê esses serviços)
+  const soPorEscala = (linha: LinhaDaGrade, so: boolean): LinhaDaGrade => (opcoes.marcarSoPorEscala && so ? { ...linha, soPorEscala: true } : linha);
   const montarTodas = () => {
     grupos.clear();
     paresDeEmenda.clear();
@@ -402,7 +404,7 @@ export async function montarGradeDoMes(
       // a linha fica se ele pode ser escalado em algum dos períodos dela (ou se já tem escala no mês)
       const escalado = temAlocacaoNoMes(l.id) || deBaixo.some((a) => a.militarId === l.id && a.unidadeId === l.unidadeId && doMes(a.data, mes));
       if (!periodos.some((p) => p.ativo) && !escalado) continue;
-      const linha = montarLinha(l, l.jornada, periodos, periodosDoMilitar.get(l.id)! > 1, { id: l.unidadeId, sigla: l.sigla });
+      const linha = soPorEscala(montarLinha(l, l.jornada, periodos, periodosDoMilitar.get(l.id)! > 1, { id: l.unidadeId, sigla: l.sigla }), !periodos.some((p) => p.ativo));
       if (porUnidade) poe(`unidade:${l.unidadeId}`, rotulos.get(l.unidadeId) ?? l.sigla, unidades.indexOf(l.unidadeId), linha, l.antiguidade);
       else if (l.jornada === 'adm') poe('adm', 'ADM', 1_000_000, linha, l.antiguidade);
       else if (l.equipeId) poe(l.equipeId, l.equipe ?? '', l.ordemCiclo ?? 500_000, linha, l.antiguidade);
@@ -418,7 +420,7 @@ export async function montarGradeDoMes(
     for (const p of linhasDoAlcance) {
       const linha = montarLinha(p, p.referencia.jornada, p.periodos);
       const { unidadeId: alcance, sigla } = p.competencia;
-      poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), { ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, p.antiguidade);
+      poe(`alcance:${alcance}`, nomeDoGrupoDoAlcance(sigla), 1_500_000 + unidadesDoAlcance.indexOf(alcance), soPorEscala({ ...comFora(linha, p.fora), origem: origemDe(p.referencia, rotulos) }, !p.periodos.some((x) => x.ativo)), p.antiguidade);
     }
     // agrupando por unidade, cada externo no grupo de quem trouxe; senão, em "Externos"
     for (const x of dosExternos) {
@@ -426,7 +428,8 @@ export async function montarGradeDoMes(
       const unidade = { id: x.unidadeId, sigla: unidadeDaArvore.get(x.unidadeId)!.sigla };
       // os dias sem vínculo com a unidade ficam marcados (o vínculo que acaba ou começa no meio do mês); quem foi escalado sem vínculo nenhum no mês fica com todos (6.103)
       const fora = dias.filter((d) => !vinculoNoDia(p.id, d, x.unidadeId));
-      const linha: LinhaDaGrade = { ...comFora(montarLinha(p, p.jornada, null, false, unidade, x.unidadeId !== unidadeId), fora), ...(p.deOnde ? { origem: origemDe(p.deOnde, rotulos) } : {}), externo: true };
+      // sem vínculo nenhum no mês, ele só está aqui porque foi escalado
+      const linha: LinhaDaGrade = soPorEscala({ ...comFora(montarLinha(p, p.jornada, null, false, unidade, x.unidadeId !== unidadeId), fora), ...(p.deOnde ? { origem: origemDe(p.deOnde, rotulos) } : {}), externo: true }, fora.length === dias.length);
       if (porUnidade) poe(`unidade:${unidade.id}`, rotulos.get(unidade.id) ?? unidade.sigla, unidades.indexOf(unidade.id), linha, p.antiguidade);
       else poe('outras', 'Externos', 2_000_000, linha, p.antiguidade);
     }
