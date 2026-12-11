@@ -285,7 +285,7 @@
     ajustar();
   }
   function montarEscolhasDoc() {
-    document.querySelector('[data-escolhas-doc]').innerHTML = radios('Documento', 'tipo', [['mes', 'A escala do mês (Defensoria, dezembro)'], ['dia', 'O efetivo do dia (ter 8 dez)']], E4.tipo) +
+    document.querySelector('[data-escolhas-doc]').innerHTML = radios('Documento', 'tipo', [['mes', 'A escala do mês (Defensoria, dezembro)']], E4.tipo) +
       radios('Estado da escala', 'estado', [['publicada', 'Publicada'], ['previa', 'Prévia']], E4.estado) +
       radios('Militares no documento', 'militares', [['todos', 'Todos os militares da escala'], ['escalados', 'Só os escalados']], E4.militares) +
       radios('Dias no documento', 'dias4', [['com_escalados', 'Só os dias com escalados'], ['todos', 'Todos os dias']], E4.dias);

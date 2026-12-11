@@ -26,7 +26,7 @@
       linhas.push('<tr' + (l.saiu ? ' class="entrou"' : '') + '><td class="fn">' + l.fn + '</td><td class="pat">' + l.pat + '</td><td class="nm">' + l.nm + '</td><td class="mt">' + l.mt + '</td><td class="sv">' + l.sv + '</td></tr>');
       if (l.saiu) linhas.push('<tr class="saiu"><td></td><td class="pat">' + l.saiu[0] + '</td><td class="oque">' + TROCA + '<span>saiu <s>' + l.saiu[1] + '</s></span></td><td class="mt">' + l.saiu[2] + '</td><td></td></tr>');
     });
-    var cab = '<td class="g" rowspan="' + linhas.length + '"><b>' + g.nome + '</b>' + (g.sigla ? '<small>' + g.sigla + '</small>' : '') + (g.hora ? '<small class="hora">' + g.hora + '</small>' : '') + '</td>';
+    var cab = '<td class="g" rowspan="' + linhas.length + '"><b>' + g.nome + '</b>' + (g.sigla ? '<i class="vz-ef-placa">' + g.sigla + '</i>' : '') + (g.hora ? '<small class="hora">' + g.hora + '</small>' : '') + '</td>';
     linhas[0] = linhas[0].replace(/^<tr([^>]*)>/, '<tr$1>' + cab);
     return '<tbody>' + linhas.join('') + '</tbody>';
   }
@@ -43,17 +43,13 @@
       '<div class="vz-folha-tit"><h2>Efetivo do dia · 1ª SB</h2><p>Sexta-feira, 11 de dezembro de 2026' + (cont ? ' <span>· continuação</span>' : '') + '</p></div><div class="vz-ef-corpo"></div>' +
       '<footer class="vz-folha-pe"><span>Gerado pelo Sistema de Escalas em <b>10/12/2026 às 21:48</b>, por 2º Sgt BARRETO</span><span class="pg"></span></footer></div></div>';
   }
-  var FIM = function () {
-    return '<p class="vz-ef-pe">Escalas do dia: Ordinário (' + (E.estado === 'previa' ? 'prévia' : 'publicada em 09/12') + '), PE Seguro (' + (E.estado === 'previa' ? 'prévia' : 'publicada em 09/12') + ') e CPRH (publicada em 09/12).</p>' +
-      '<div class="vz-folha-ass"><div class="linha"></div><span>Comandante da 1ª SB</span></div>';
-  };
 
-  // a paginação: cada bloco (um turno, e o fim com as escalas e a assinatura) entra inteiro; se não cabe, abre uma folha nova
+  // a paginação: cada turno entra inteiro; se não cabe, abre uma folha nova (sem a linha das escalas do dia e sem a assinatura, pedido de 10/12)
   function montar() {
     var alvo = document.querySelector('[data-ef-folhas]');
     alvo.innerHTML = '<div class="vz-ef-fila"></div>';
     var fila = alvo.firstChild;
-    var blocos = TURNOS.map(turno).concat([FIM()]);
+    var blocos = TURNOS.map(turno);
     var atual = null;
     var nova = function () { fila.insertAdjacentHTML('beforeend', folha(!!atual)); atual = fila.lastChild.querySelector('.vz-folha'); };
     var cabe = function () { var c = atual.querySelector('.vz-ef-corpo'), pe = atual.querySelector('.vz-folha-pe'); return c.getBoundingClientRect().bottom <= pe.getBoundingClientRect().top - 12; };
