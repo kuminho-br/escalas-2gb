@@ -5,13 +5,14 @@ import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
+import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { visibilidadeDoMes } from './visibilidade.ts';
 
 const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
 
 /** Uma linha de função de um militar numa guarnição (o acúmulo é a mesma alocação em outra função), já com o dia e a hora de início do turno. */
 type Ocupacao = {
-  data: string; inicio: string; fim: string; letra: string; instante: string;
+  alocacaoId: string; data: string; inicio: string; fim: string; letra: string; instante: string;
   escalaId: string; escala: string; oficiais: boolean; estado: EstadoVisivel; emRetificacao: boolean;
   guarnicaoId: string; funcaoId: string;
   servico: string; cor: string;
@@ -50,7 +51,7 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
     await c.query<{ alocacao_id: string; guarnicao_id: string; funcao_id: string }>('select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])', [rows.map((r) => r.id)])
   ).rows;
   const da = (r: (typeof rows)[number], guarnicaoId: string, funcaoId: string): Ocupacao => ({
-    data: r.data, inicio: r.inicio, fim: r.fim, letra: r.letra, instante: `${r.data}T${r.inicio}`, escalaId: r.escala_id, escala: r.escala, oficiais: r.oficiais, estado: r.estado, emRetificacao: r.em_retificacao,
+    alocacaoId: r.id, data: r.data, inicio: r.inicio, fim: r.fim, letra: r.letra, instante: `${r.data}T${r.inicio}`, escalaId: r.escala_id, escala: r.escala, oficiais: r.oficiais, estado: r.estado, emRetificacao: r.em_retificacao,
     guarnicaoId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade,
   });
   return [...rows.map((r) => da(r, r.guarnicao_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id))];
@@ -74,7 +75,17 @@ export async function montarEfetivoDaCorporacao(c: Consulta, usuarioId: string, 
 }
 
 /** O efetivo do dia e as escalas em prévia que entraram nele (por escala e mês: na virada do mês, a mesma escala pode estar publicada num mês e em prévia no outro). */
-export async function montarEfetivoComPrevias(c: Consulta, usuarioId: string, unidadeId: string, dia: string): Promise<{ efetivo: EfetivoDaCorporacao; previas: PreviaNoEfetivo[] }> {
+/**
+ * `agrupar`: `'letra'` (a tela, 6.158) faz um bloco por horário e letra do turno; `'horario'` (o documento do dia, 6.161.3) junta as letras do mesmo horário, e a mesma guarnição no mesmo horário
+ * vira um cartão só, com as vagas contadas sobre todos os ocupantes (o `letra` do bloco fica o da primeira ocupação).
+ */
+export async function montarEfetivoComPrevias(
+  c: Consulta,
+  usuarioId: string,
+  unidadeId: string,
+  dia: string,
+  opcoes: { agrupar?: 'letra' | 'horario' } = {},
+): Promise<{ efetivo: EfetivoDaCorporacao; previas: PreviaNoEfetivo[] }> {
   const unidade = (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0];
   const base: EfetivoDaCorporacao = { dia, unidadeId, unidadeSigla: unidade?.sigla ?? '', turnos: [], escalas: [] };
   const todas = await ocupacoesDoDia(c, unidadeId, dia);
@@ -101,10 +112,11 @@ export async function montarEfetivoComPrevias(c: Consulta, usuarioId: string, un
     (await c.query<{ id: string; nome: string }>('select id, nome from funcao where id = any($1::uuid[])', [[...new Set(visiveis.map((o) => o.funcaoId))]])).rows.map((f) => [f.id, f.nome]),
   );
   const versoes = await versoesDasGuarnicoes(c, guarnicaoIds);
+  const permutas = await permutasAutorizadas(c, [...new Set(visiveis.map((o) => o.alocacaoId))]);
 
   const blocos = new Map<string, { letra: string; inicio: string; fim: string; data: string; instante: string; ocupacoes: Ocupacao[] }>();
   for (const o of visiveis) {
-    const chave = `${o.instante}|${o.fim}|${o.letra}`;
+    const chave = opcoes.agrupar === 'horario' ? `${o.instante}|${o.fim}` : `${o.instante}|${o.fim}|${o.letra}`;
     const b = blocos.get(chave) ?? { letra: o.letra, inicio: o.inicio, fim: o.fim, data: o.data, instante: o.instante, ocupacoes: [] };
     b.ocupacoes.push(o);
     blocos.set(chave, b);
@@ -126,7 +138,13 @@ export async function montarEfetivoComPrevias(c: Consulta, usuarioId: string, un
         let ativada = Boolean(versao?.ativa) && composicao.length > 0;
         for (const f of [...composicao.map((x) => ({ funcaoId: x.funcaoId, funcao: x.funcao, minimo: x.minimo })), ...foraDaComposicao.map((id) => ({ funcaoId: id, funcao: nomesDasFuncoes.get(id) ?? '', minimo: 0 }))]) {
           const ocupantes = dela.filter((o) => o.funcaoId === f.funcaoId).sort(porAntiguidade);
-          for (const o of ocupantes) linhas.push({ funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor } });
+          for (const o of ocupantes) {
+            const original = permutas.get(o.alocacaoId)?.original;
+            linhas.push({
+              funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor },
+              ...(original ? { saiu: { posto: original.posto, nomeGuerra: original.nomeGuerra, matricula: original.matricula } } : {}),
+            });
+          }
           for (let i = ocupantes.length; i < f.minimo; i++) linhas.push({ funcao: f.funcao, vaga: true });
           if (ocupantes.length < f.minimo) ativada = false;
         }

@@ -44,9 +44,12 @@ export const LIMITE_DE_PROXIMOS = 6;
 /** Os próximos serviços do militar da conta (os que ainda não acabaram), em ordem de data e início, atravessando o mês (6.55). */
 export type ProximosServicos = { servicos: MeuServico[] };
 
-/** Uma linha de função no cartão da guarnição (6.158): quem ocupa (com a matrícula, que o cartão mostra) ou a vaga que falta para o mínimo. */
+/**
+ * Uma linha de função no cartão da guarnição (6.158): quem ocupa (com a matrícula, que o cartão mostra) ou a vaga que falta para o mínimo. `saiu`: quem deixou o serviço, quando a alocação está
+ * numa permuta autorizada (6.161.3: o documento do dia mostra; a tela ignora).
+ */
 export type LinhaDaFuncaoNaCorporacao =
-  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string } }
+  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string }; saiu?: { posto: string; nomeGuerra: string; matricula: string } }
   | { funcao: string; vaga: true };
 /** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão), com o id (6.161: o documento do dia segue os "Dias no documento" dela). */
 export type GuarnicaoNaCorporacao = {
