@@ -58,6 +58,7 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 | 6.173 | O resumo por militar no PDF da escala do mês (item 173 do pool da VALIDAÇÃO; design da DESIGN aprovado pelo usuário em 11/12, mockup `docs/telas/refatoracao/visualizacao/resumo-por-militar.html`): depois da tabela e antes da assinatura, uma linha por militar com ao menos um serviço na escala no mês, por antiguidade, com o total e os serviços na forma "02 1º turno", cada um numa etiqueta; a permuta conta para quem entrou; vale para a prévia; o campo novo "Resumo por militar no documento" (Sim/Não) em Configurações › Escalas, que começa em Sim | com plano (`2026-12-11-fase6-173-resumo-por-militar.md`, 11/12; migração 0093); na fila da pipeline, logo depois da 6.161.4 (ordem do usuário, 11/12) |
 | 6.174 | O serviço diz se considera o voluntariado e os grupos novos do "Escolher militar" (item 174 do pool da VALIDAÇÃO; modelo corrigido pelo usuário com a PLANEJAMENTO em 11/12): no cadastro e na edição do serviço, a opção "Considera o voluntariado" (sim/não), que decide se a escolha do militar confere o voluntariado, sem nada fixo no código por tipo ou nome (hoje: PJES e diária); Configurações da escala › Voluntariado continua sendo a apresentação da grade (as escalas marcadas montam os blocos, agora pelos serviços com a opção); o "Escolher militar" ganha os grupos Da unidade, Externos, Acumulando e Em choque, e a aba "Sem voluntariado" vira uma chave (marcada: só os voluntários; desmarcada: só os que não marcaram, com "Escalar mesmo assim"), que vale para os quatro grupos, inclusive o externo (hoje pulado); o "Trocar" da Grade ganha a chave e os grupos Da unidade e Externos | com plano (`2026-12-11-fase6-174-voluntariado-por-servico.md`, 11/12; migração 0094); na fila da pipeline, depois da 6.173 (ordem do usuário, 11/12). Decisões leves da PLANEJAMENTO no plano (A a F): o serviço novo nasce com a opção desligada; a migração liga a opção nos serviços de PJES e de diária, que é o que acontece hoje, e o resto fica com o usuário; o Acumulando e o Em choque do "Trocar" são a 6.174.1. A DOMÍNIO precisa ter ciência (não estava aberta em 11/12) |
 | 6.174.1 | O "Trocar" da Grade com o Acumulando e o Em choque da 6.174: acumular no lugar de quem sai e "tirar de lá e trocar", ações que o "Trocar" não tem hoje | com plano (`2026-12-11-fase6-174-1-trocar-acumulando-e-em-choque.md`, 11/12; sem migração); na fila da pipeline, logo depois da 6.174 (prioridade pedida pelo usuário em 11/12) |
+| 6.175 | O afastamento mantém ou remove os serviços (item 175 do pool da VALIDAÇÃO, modelado com o usuário em 11/12; muda a decisão de 03/12 da 6.107): ao lançar ou estender um afastamento com serviços no período, "Lançar e manter serviços", "Lançar e remover serviços" (o de hoje) ou "Cancelar"; o serviço mantido continua na vaga e leva a marca do tipo do afastamento ("Curso"); a importação que trouxer afastamentos nunca remove (hoje a do Pecúlio não traz afastamento); escalar quem está afastado continua só pelo painel do dia da Grade | com plano (`2026-12-11-fase6-175-afastamento-mantem-ou-remove.md`, 11/12; sem migração); na fila da pipeline, logo depois da 6.174.1 (ordem do usuário, 11/12) |
 
 **A fila agora** (11/12/2026; pipeline religada pelo usuário em 10/12 e deixada rodando em 11/12, com o usuário fora: "ative a pipeline, prepare os planos e faça tudo rodar"; uma entrega por vez):
 
@@ -65,12 +66,13 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 2. **6.173** O resumo por militar no PDF da escala do mês (migração 0093).
 3. **6.174** O serviço diz se considera o voluntariado, e os grupos novos do "Escolher militar" (migração 0094; item 174, modelo do usuário de 11/12).
 4. **6.174.1** O "Trocar" da Grade com o Acumulando e o Em choque.
-5. **6.102.8** A busca unificada.
-6. **6.102.6** A gestão à vista.
-7. **6.102.9** O som e a vibração da pessoa (migração).
-8. **6.102.10** A ordem da chegada.
+5. **6.175** O afastamento mantém ou remove os serviços.
+6. **6.102.8** A busca unificada.
+7. **6.102.6** A gestão à vista.
+8. **6.102.9** O som e a vibração da pessoa (migração).
+9. **6.102.10** A ordem da chegada.
 
-A ordem da fila é da PLANEJAMENTO: primeiro o que mexe na escala do mês (o piloto), depois as telas da 6.102. Ordem do usuário (11/12): depois da 6.161.4, que já estava com a DESENVOLVIMENTO e quase pronta, vêm a 6.173, a 6.174 e a 6.174.1, nesta ordem; depois, as telas da 6.102.
+A ordem da fila é da PLANEJAMENTO: primeiro o que mexe na escala do mês (o piloto), depois as telas da 6.102. Ordem do usuário (11/12): depois da 6.161.4, que já estava com a DESENVOLVIMENTO e quase pronta, vêm a 6.173, a 6.174, a 6.174.1 e a 6.175, nesta ordem; depois, as telas da 6.102.
 
 Fora da pipeline: o resto da 6.82 (com a VALIDAÇÃO) e a 6.161.1 (o nome e o posto do comandante, que esperam a decisão do usuário).
 
