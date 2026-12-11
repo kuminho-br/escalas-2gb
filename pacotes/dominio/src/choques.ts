@@ -63,8 +63,11 @@ export function montarHorarios(linhas: LinhaTurno[]): { porChave: Horarios; avis
 export interface AlocChoque { mat: string; dia: string; turno: string; servico: string; implicito?: boolean }
 interface Intervalo { dia: string; turno: string; servico: string; chave: string; ini: number; fim: number; implicito: boolean }
 export interface LadoDoChoque { dia: string; turno: string; servico: string; chave: string; implicito: boolean }
-/** `minutos`: o tempo sobreposto; no `descanso`, o descanso que houve depois do PJES; no `bloco`, o tamanho do bloco de PJES colados. */
-export interface Choque { mat: string; tipo: 'duplicata' | 'sobreposicao' | 'expediente' | 'emenda' | 'descanso' | 'bloco'; a: LadoDoChoque; b: LadoDoChoque; minutos: number }
+/**
+ * `minutos`: o tempo sobreposto; no `descanso`, o descanso que houve depois do PJES; no `bloco`, o tamanho do bloco de PJES colados. `bloco`: as chaves de todas as peças do bloco, em
+ * ordem (o choque é relatado entre as duas em que ele passa de 24h, mas a peça do começo também faz parte dele).
+ */
+export interface Choque { mat: string; tipo: 'duplicata' | 'sobreposicao' | 'expediente' | 'emenda' | 'descanso' | 'bloco'; a: LadoDoChoque; b: LadoDoChoque; minutos: number; bloco?: string[] }
 
 const lado = (x: Intervalo, implicito: boolean): LadoDoChoque => ({ dia: x.dia, turno: x.turno, servico: x.servico, chave: x.chave, implicito });
 
@@ -123,12 +126,12 @@ export function detectarChoques(
   const ordinarios = o.descansoDoPjes ? new Set(o.descansoDoPjes.ordinarios.map(normalizar)) : null;
   const ehPjes = (x: Intervalo) => !x.implicito && !!pjes && pjes.has(normalizar(x.servico));
   const ehOrdinario = (x: Intervalo) => !x.implicito && !!ordinarios && ordinarios.has(normalizar(x.servico));
-  /** O início do bloco de PJES colados que termina em `l[i]`: volta de PJES em PJES enquanto um termina quando o seguinte começa. */
-  const inicioDoBloco = (l: Intervalo[], i: number): number => {
-    let ini = l[i].ini;
+  /** As peças do bloco de PJES colados que termina em `l[i]`, da primeira a ela: volta de PJES em PJES enquanto um termina quando o seguinte começa. */
+  const pecasDoBloco = (l: Intervalo[], i: number): Intervalo[] => {
+    const pecas = [l[i]];
     // a lista vem pelo início: quem termina no início do bloco começa antes e está mais para trás
-    for (let k = i - 1; k >= 0; k--) if (l[k].fim === ini && ehPjes(l[k])) ini = l[k].ini;
-    return ini;
+    for (let k = i - 1; k >= 0; k--) if (l[k].fim === pecas[0].ini && ehPjes(l[k])) pecas.unshift(l[k]);
+    return pecas;
   };
 
   const choques: Choque[] = [];
@@ -172,8 +175,9 @@ export function detectarChoques(
         if (ehOrdinario(y) || (ehPjes(y) && descanso > 0)) {
           choques.push({ mat, tipo: 'descanso', a: lado(x, false), b: lado(y, false), minutos: descanso });
         } else if (ehPjes(y)) {
-          const bloco = y.fim - inicioDoBloco(l, i);
-          if (bloco > BLOCO_MAXIMO_DE_PJES_MIN) choques.push({ mat, tipo: 'bloco', a: lado(x, false), b: lado(y, false), minutos: bloco });
+          const pecas = [...pecasDoBloco(l, i), y];
+          const bloco = y.fim - pecas[0].ini;
+          if (bloco > BLOCO_MAXIMO_DE_PJES_MIN) choques.push({ mat, tipo: 'bloco', a: lado(x, false), b: lado(y, false), minutos: bloco, bloco: pecas.map((p) => p.chave) });
         }
       }
     }

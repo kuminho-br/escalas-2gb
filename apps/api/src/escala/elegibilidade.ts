@@ -321,7 +321,8 @@ export function choqueDoTurno(d: {
   const { pjes, ordinarios } = regras.descansoDoPjes;
   const descansoDoPjes = { pjes: [...pjes, ...pjes.map((n) => n + NOVA)], ordinarios: [...ordinarios, ...ordinarios.map((n) => n + NOVA)] };
   const { choques } = detectarChoques([...d.existentes, candidata], regras.horarios, { tiramDoExpediente: regras.tiramDoExpediente, descansoDoPjes });
-  const dela = choques.filter((x) => x.a.chave === chave || x.b.chave === chave);
+  // 6.108: o bloco de PJES que passa de 24h é da candidata também quando ela é a peça do começo (o choque é relatado entre as duas peças do fim)
+  const dela = choques.filter((x) => x.a.chave === chave || x.b.chave === chave || !!x.bloco?.includes(chave));
   if (!dela.length) return null;
   const lados = dela.flatMap((x) => [x.a, x.b]).filter((l) => l.chave !== chave && !l.implicito);
   const reais = [...new Map(lados.flatMap((l) => (d.porChave.has(l.chave) ? [[l.chave, d.porChave.get(l.chave)!] as const] : []))).values()];

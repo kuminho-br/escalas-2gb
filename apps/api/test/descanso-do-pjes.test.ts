@@ -54,7 +54,7 @@ beforeAll(async () => {
   servico['JES da 2ª SB'] = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '08:00', fim: '20:00' }) };
   escalaDaOutra = ((await (await api.pedir('admin', 'POST', `/api/unidades/${outra}/escalas`, { nome: 'Extra 2ª SB' })).json()) as { id: string }).id;
   expect((await api.pedir('admin', 'PUT', `/api/escalas/${escalaDaOutra}/servicos`, { servicoIds: [id] })).status).toBe(200);
-  for (const [nome, n] of [['ALFA', 1], ['BRAVO', 2], ['CHARLIE', 3], ['DELTA', 4], ['ECHO', 5], ['FOXTROT', 6]] as const) await criarMilitar(nome, n);
+  for (const [nome, n] of [['ALFA', 1], ['BRAVO', 2], ['CHARLIE', 3], ['DELTA', 4], ['ECHO', 5], ['FOXTROT', 6], ['GOLF', 7]] as const) await criarMilitar(nome, n);
 });
 afterAll(async () => {
   await api.fechar();
@@ -83,6 +83,14 @@ describe('o descanso depois do PJES (6.108)', () => {
     const terceiro = await escalar('BRAVO', 'JES', dia(9));
     expect(terceiro.status).toBe(409);
     expect(await erro(terceiro)).toBe(MSG_BLOCO_DE_PJES);
+  });
+
+  it('o JES posto antes de um par já colado (o bloco passa de 24h) também é recusado, com a frase do bloco', async () => {
+    await alocar('GOLF', 'JES Noite', dia(24));
+    await alocar('GOLF', 'JES', dia(25));
+    const r = await escalar('GOLF', 'JES', dia(24));
+    expect(r.status).toBe(409);
+    expect(await erro(r)).toBe(MSG_BLOCO_DE_PJES);
   });
 
   it('a lista "Escolher militar" da Madrugada põe quem tirou JES na véspera entre os em choque, com o descanso', async () => {

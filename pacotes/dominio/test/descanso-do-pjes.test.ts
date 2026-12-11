@@ -61,6 +61,11 @@ describe('o descanso depois do PJES (6.108)', () => {
     expect([`${c[0]!.a.servico} ${c[0]!.a.turno} ${c[0]!.a.dia}`, `${c[0]!.b.servico} ${c[0]!.b.turno} ${c[0]!.b.dia}`]).toEqual(['JES B 2026-12-10', 'JES A 2026-12-11']);
   });
 
+  it('o bloco leva as peças todas: o PJES posto antes de um par já colado também está no bloco que passa de 24h', () => {
+    const c = choques([aloc('JES', 'A', '2026-12-10'), aloc('JES', 'B', '2026-12-10'), aloc('JES', 'A', '2026-12-11')]);
+    expect(c[0]!.bloco).toEqual([`${MAT}|2026-12-10|JES|A`, `${MAT}|2026-12-10|JES|B`, `${MAT}|2026-12-11|JES|A`]);
+  });
+
   it('JES 08–20 e JES no dia seguinte às 02h (não colado, 6h depois): descanso', () => {
     expect(choques([aloc('JES', 'A', '2026-12-10'), aloc('JES', 'M', '2026-12-11')]).map((x) => [x.tipo, x.minutos])).toEqual([['descanso', 360]]);
   });
