@@ -118,7 +118,8 @@ describe('as Escalas da corporação (7.5)', () => {
     expect(screen.getByRole('link', { name: 'Voltar às escalas' })).toBeInTheDocument();
   });
 
-  it('(pool 27 c) a escala aberta só para leitura com vaga vazia: a vaga aparece como aviso ("Vaga livre", "Vaga opcional"), nunca como botão de escolher', async () => {
+  // 6.160.1: no painel compacto, a função sem ninguém é a linha "Sem escalado"; a vaga a mais de uma função com gente (a opcional) não ganha linha
+  it('(pool 27 c) a escala aberta só para leitura com vaga vazia: a vaga aparece como texto ("Sem escalado"), nunca como botão de escolher', async () => {
     const comVagas: CardDaGuarnicao = {
       ...card,
       funcoes: [{ funcaoId: 'f1', funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: null, ocupantes: [] }, { funcaoId: 'f2', funcao: 'Combatente', minimo: 1, maximo: 2, cnhExigida: null, ocupantes: [ocupante('COMBATE')] }],
@@ -127,10 +128,11 @@ describe('as Escalas da corporação (7.5)', () => {
     api({ [`GET /api/visualizacao/escalas/e3/mes/${MES}`]: { status: 200, corpo: escala } });
     abrir('/escalas-da-corporacao/e3');
     const diaUm = within(await screen.findByRole('region', { name: 'Dia 1' }));
-    expect(await diaUm.findByText('Vaga livre')).toBeInTheDocument(); // a obrigatória do Motorista
-    expect(diaUm.getByText('Vaga opcional')).toBeInTheDocument(); // a segunda do Combatente
+    expect(await diaUm.findByText('Sem escalado')).toBeInTheDocument(); // a obrigatória do Motorista
+    expect(diaUm.getByText('SD COMBATE')).toBeInTheDocument(); // o Combatente que está lá; a segunda vaga dele não ganha linha
+    expect(diaUm.getAllByText('Sem escalado')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Escolher militar/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Vaga opcional/ })).toBeNull();
+    expect(diaUm.queryAllByRole('button')).toEqual([]);
   });
 
   it('(pool 27 d) enquanto as unidades carregam, a lista mostra a espera e não só a lotação da pessoa', async () => {
