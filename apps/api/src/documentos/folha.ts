@@ -28,6 +28,8 @@ export type BlocoDaFolha =
 export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number; tamanho: number; largura: number; italico: boolean; cor: RGB };
 /** Um fio horizontal desenhado (para os testes e a conferência): `pagina` começa em 0. */
 export type FioNaFolha = { pagina: number; x1: number; x2: number; y: number; espessura: number; cor: RGB };
+/** Um fundo de cor desenhado (para os testes): onde está o retângulo, com `y` o de baixo. */
+export type FundoNaFolha = { pagina: number; x: number; y: number; largura: number; altura: number; cor: RGB };
 /** `assinatura`: nula no efetivo do dia (6.161.3), que termina no último turno. */
 export type Documento = { cabecalho: Cabecalho; titulo: string; subtitulo: string; blocos: BlocoDaFolha[]; assinatura: Assinatura | null; rodape: Rodape };
 
@@ -103,6 +105,20 @@ type Celula = { coluna: number; linhas: string[]; e: Estilo; dx?: number; desde?
 type LinhaDoTurno = { celulas: Celula[]; alta: number; padCima: number; altura: number; fio: boolean; icone: boolean };
 type GuarnicaoMedida = { g: GuarnicaoNaFolha; linhas: LinhaDoTurno[]; nome: string[]; placa: string[]; hora: string[]; alturaDaColuna: number; altura: number };
 
+/** As linhas da guarnição como unidades de quebra: a "entrou por permuta" (sem o fio de baixo) e a "saiu" logo abaixo dela são uma só (6.161.4). */
+function unidadesDe(linhas: LinhaDoTurno[]): { n: number; altura: number }[] {
+  const unidades: { n: number; altura: number }[] = [];
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i]!;
+    const seguinte = linhas[i + 1];
+    if (!l.fio && seguinte) {
+      unidades.push({ n: 2, altura: l.altura + seguinte.altura });
+      i++;
+    } else unidades.push({ n: 1, altura: l.altura });
+  }
+  return unidades;
+}
+
 class Folhas {
   readonly paginas: PDFPage[] = [];
   pagina!: PDFPage;
@@ -116,14 +132,16 @@ class Folhas {
   readonly d: Documento;
   readonly registro: TextoNaFolha[] | undefined;
   readonly fios: FioNaFolha[] | undefined;
+  readonly fundos: FundoNaFolha[] | undefined;
 
-  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[]) {
+  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[], fundos?: FundoNaFolha[]) {
     this.doc = doc;
     this.fontes = fontes;
     this.brasao = brasao;
     this.d = d;
     this.registro = registro;
     this.fios = fios;
+    this.fundos = fundos;
     this.permitidos = new Set(fontes.normal.getCharacterSet());
   }
 
@@ -200,6 +218,7 @@ class Folhas {
   }
   fundo(x: number, y: number, largura: number, altura: number, c: RGB) {
     this.pagina.drawRectangle({ x, y, width: largura, height: altura, color: c });
+    this.fundos?.push({ pagina: this.paginas.indexOf(this.pagina), x, y, largura, altura, cor: c });
   }
   cabe(altura: number): boolean {
     return this.y - altura >= CHAO;
@@ -471,16 +490,21 @@ class Folhas {
     const altura = Math.max(alturaDaColuna, linhas.reduce((s, l) => s + l.altura, 0));
     return { g, linhas, nome, placa, hora, alturaDaColuna, altura };
   }
-  /** A coluna da guarnição: o fundo cinza claro, o nome, a plaquinha da viatura e o horário próprio. */
+  /**
+   * A coluna da guarnição: o fundo cinza claro, o nome, a plaquinha da viatura e o horário próprio. No pedaço de uma guarnição partida entre folhas (6.161.4), `altura` pode ser menor que a coluna
+   * inteira: o nome vem sempre (o pedaço nunca é mais baixo que ele), e a plaquinha e o horário só se couberem no fundo daquele pedaço.
+   */
   private colunaDaGuarnicao(m: GuarnicaoMedida, topo: number, altura: number) {
     const x = ESQUERDA + TURNO.ladoDaGuarnicao;
     this.fundo(ESQUERDA, topo - altura, COLUNAS_DO_TURNO.larguras[0]!, altura, C.colunaDaGuarnicao);
     let y = topo - TURNO.padDaGuarnicao;
+    // o chão da coluna: o fundo menos o respiro de baixo
+    const chao = topo - altura + TURNO.padDaGuarnicao - 0.01;
     for (const l of m.nome) {
       this.texto(l, x, linhaDeBase(y, 15 * PX, E.guarnicao.tamanho), E.guarnicao);
       y -= 15 * PX;
     }
-    if (m.placa.length) {
+    if (m.placa.length && y - 3 * PX - (m.placa.length * 13 * PX + 2 * PX) >= chao) {
       y -= 3 * PX;
       const alto = m.placa.length * 13 * PX + 2 * PX;
       const largo = Math.max(...m.placa.map((l) => this.largura(l, E.placa))) + 10 * PX;
@@ -492,7 +516,7 @@ class Folhas {
       }
       y -= alto;
     }
-    if (m.hora.length) {
+    if (m.hora.length && y - 3 * PX - m.hora.length * 13 * PX >= chao) {
       y -= 3 * PX;
       for (const l of m.hora) {
         this.texto(l, x, linhaDeBase(y, 13 * PX, E.hora.tamanho), E.hora);
@@ -551,15 +575,34 @@ class Folhas {
   }
   private desenharGuarnicao(m: GuarnicaoMedida, abrir: () => void) {
     let resto = m.linhas;
+    // o pedaço de uma guarnição partida nunca é mais baixo que o nome dela (6.161.4)
+    const doNome = 2 * TURNO.padDaGuarnicao + m.nome.length * 15 * PX;
+    // a folha acabou de abrir para esta linha (a que não coube no resto): se ainda assim não couber, é mais alta que uma folha inteira
+    let naFolhaNova = false;
     for (;;) {
-      // as linhas que cabem nesta folha (todas, quase sempre)
+      // as linhas que cabem nesta folha (todas, quase sempre); a linha "entrou por permuta" e a "saiu" logo abaixo dela contam como uma só (6.161.4)
+      const unidades = unidadesDe(resto);
       let cabem = 0;
       let soma = 0;
-      while (cabem < resto.length && this.cabe(soma + resto[cabem]!.altura)) soma += resto[cabem++]!.altura;
-      if (cabem === resto.length || cabem === 0) cabem = resto.length;
+      for (const u of unidades) {
+        if (!this.cabe(Math.max(soma + u.altura, doNome))) break;
+        soma += u.altura;
+        cabem += u.n;
+      }
+      if (cabem === 0) {
+        // nenhuma cabe no resto da folha. Se a primeira cabe numa folha inteira, ela vai para a seguinte; só a mais alta que uma folha inteira se desenha onde está (6.161.4)
+        if (!naFolhaNova && unidades[0]!.altura <= this.alturaUtil - TURNO.alturaDoTitulo - TURNO.alturaDoCabecalho) {
+          this.novaPagina();
+          abrir();
+          naFolhaNova = true;
+          continue;
+        }
+        cabem = unidades[0]!.n;
+      }
+      naFolhaNova = false;
       const parte = resto.slice(0, cabem);
       const inteira = parte.length === m.linhas.length;
-      const altura = inteira ? m.altura : parte.reduce((s, l) => s + l.altura, 0);
+      const altura = inteira ? m.altura : Math.max(parte.reduce((s, l) => s + l.altura, 0), doNome);
       const topo = this.y;
       this.colunaDaGuarnicao(m, topo, altura);
       let y = topo;
@@ -582,11 +625,14 @@ class Folhas {
     const yLinha = this.y - 40 * PX;
     this.fio(ESQUERDA + (LARGURA - 300 * PX) / 2, yLinha, ESQUERDA + (LARGURA + 300 * PX) / 2, 1 * PX, C.preto);
     let y = yLinha - 6 * PX - e.tamanho * 0.85;
+    // 6.161.4: o nome e o cargo não têm largura garantida: passam de uma linha cortados com "…"
     if (a.nome) {
-      this.centro(`${a.nome}${a.posto ? ` · ${a.posto}` : ''}`, y, { ...e, negrito: true });
+      const eNome = { ...e, negrito: true };
+      this.centro(this.cortar(`${a.nome}${a.posto ? ` · ${a.posto}` : ''}`, LARGURA, eNome), y, eNome);
       y -= 15 * PX;
     }
-    this.centro(a.cargo, y, { ...e, cor: C.t444 });
+    const eCargo = { ...e, cor: C.t444 };
+    this.centro(this.cortar(a.cargo, LARGURA, eCargo), y, eCargo);
     this.y = y - 6 * PX;
   }
 
@@ -602,8 +648,11 @@ class Folhas {
       let x = ESQUERDA;
       x += this.texto(TEXTOS.geradoPeloSistema, x, y, { ...e, pagina });
       x += this.texto(r.geradoEm, x, y, { ...eb, pagina });
-      this.texto(TEXTOS.porQuem(r.por), x, y, { ...e, pagina });
-      this.aDireita(TEXTOS.pagina(i + 1, n), DIREITA, y, e, pagina);
+      // 6.161.4: o "por …" leva o que sobra da linha, depois de deixar o "Página p de N" à direita; passando, termina em "…"
+      const paginaTexto = TEXTOS.pagina(i + 1, n);
+      const sobra = DIREITA - this.largura(paginaTexto, e) - 8 * PX - x;
+      this.texto(this.cortar(TEXTOS.porQuem(r.por), sobra, e), x, y, { ...e, pagina });
+      this.aDireita(paginaTexto, DIREITA, y, e, pagina);
       if (this.d.cabecalho.estado.previa) this.marcaDagua(pagina);
     });
   }
@@ -620,15 +669,15 @@ class Folhas {
   }
 }
 
-/** Desenha o documento inteiro e devolve o PDF. `registro` e `fios` (para os testes e a conferência) recebem cada texto e cada fio horizontal desenhado. */
-export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[] } = {}): Promise<Uint8Array> {
+/** Desenha o documento inteiro e devolve o PDF. `registro`, `fios` e `fundos` (para os testes e a conferência) recebem cada texto, cada fio horizontal e cada fundo de cor desenhado. */
+export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[]; fundos?: FundoNaFolha[] } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(d.titulo);
   doc.setProducer('Sistema de Escalas');
   doc.setCreator('Sistema de Escalas');
   const fontes = { normal: await doc.embedFont(StandardFonts.Helvetica), negrito: await doc.embedFont(StandardFonts.HelveticaBold), italico: await doc.embedFont(StandardFonts.HelveticaOblique) };
   const brasao = await doc.embedPng(BRASAO_CBMPE_PNG);
-  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios);
+  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos);
   f.novaPagina();
   d.blocos.forEach((b) => {
     if (f.paginaTemConteudo()) f.y -= VAO;

@@ -5,6 +5,7 @@ import { criarApp } from '../src/app.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { diaPorExtenso } from '../src/documentos/comum.ts';
 import { horarioProprio, turnoDoDia } from '../src/documentos/efetivo-do-dia.ts';
+import { linhasDaFaixa } from '../src/documentos/escala-do-mes.ts';
 import type { Documento } from '../src/documentos/folha.ts';
 import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
@@ -288,4 +289,32 @@ describe('o PDF do efetivo do dia', () => {
     expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: '00000000-0000-4000-8000-000000000000', dia: dia(14) })).status).toBe(404);
     expect((await daA.pedir('GET', '/api/visualizacao/documentos/00000000-0000-4000-8000-000000000000/pdf')).status).toBe(404);
   });
+
+// 6.161.4 (o achado da revisão da 6.161.2): as linhas de uma faixa do mês, com nomes fictícios
+describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
+  const ocupanteDe = (nome: string) => ({ alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '102300-0', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A' as const });
+  const funcaoDe = (nome: string, minimo: number, ocupantes: string[]) => ({ funcaoId: `f-${nome}`, funcao: nome, minimo, maximo: null, cnhExigida: null, ocupantes: ocupantes.map(ocupanteDe) });
+  const faixaDe = (funcoes: ReturnType<typeof funcaoDe>[], semPosto: string[] = []) => ({
+    inicio: '08:00', fim: '20:00', noturna: false, turnos: [], guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] }], semPosto: semPosto.map(ocupanteDe), removidos: [],
+  });
+
+  it('com "todos", a função de mínimo 2 com um ocupante dá o ocupante e uma vaga', () => {
+    const linhas = linhasDaFaixa(faixaDe([funcaoDe('Socorrista', 2, ['ROCHA'])]), 'todos');
+    expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Socorrista', 'ROCHA'], ['Socorrista', linhas[1]!.nome]]);
+    expect(linhas[1]!.nome).not.toBe('ROCHA');
+  });
+
+  it('com "todos", a função de mínimo 0 sem ninguém não dá linha; a faixa sem nada leva uma só, vazia', () => {
+    const linhas = linhasDaFaixa(faixaDe([funcaoDe('Apoio', 0, [])]), 'todos');
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]!.funcao).not.toBe('Apoio');
+    // com outra função que tem gente, a de mínimo 0 continua sem linha
+    expect(linhasDaFaixa(faixaDe([funcaoDe('Apoio', 0, []), funcaoDe('Chefe', 1, ['ROCHA'])]), 'todos').map((l) => l.funcao)).toEqual(['Chefe']);
+  });
+
+  it('quem está sem posto vem depois das funções, como "Sem posto"', () => {
+    const linhas = linhasDaFaixa(faixaDe([funcaoDe('Chefe', 1, ['ROCHA'])], ['LIMA']), 'escalados');
+    expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Chefe', 'ROCHA'], ['Sem posto', 'LIMA']]);
+  });
+});
 });
