@@ -156,7 +156,7 @@ describe('o PDF da escala do mês', () => {
     expect(d.subtitulo).toMatch(/ · 2 dias com escalados$/);
     const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes')!;
     expect(tabela.tipo === 'tabela-do-mes' && tabela.dias.map((x) => x.dia)).toEqual([3, 14]);
-    expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
+    expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
     const dia3 = tabela.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === 3)! : null;
     expect(dia3!.turnos[0]!.linhas).toEqual([
       { funcao: 'Chefe', posto: 'SD', nome: 'ROCHA', matricula: expect.any(String) },
@@ -180,7 +180,7 @@ describe('o PDF da escala do mês', () => {
     expect(d.subtitulo).toMatch(/ · todos os dias do mês$/);
     const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes');
     expect(tabela?.tipo === 'tabela-do-mes' && tabela.dias.length).toBe(diasDoMes(mes).length);
-    expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
+    expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
     const doDia = (n: number) => (tabela?.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === n)!.turnos[0]!.linhas : []);
     expect(doDia(5)).toEqual([{ funcao: 'Chefe', posto: 'SD', nome: 'SOUSA', matricula: expect.any(String) }]);
     expect(doDia(1)).toEqual([{ funcao: '', posto: '', nome: '', matricula: '' }]);
@@ -196,6 +196,65 @@ describe('o PDF da escala do mês', () => {
     expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
     const deB = (await (await daB.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
     expect(deB.map((x) => x.id)).not.toContain(doc.id);
+  });
+});
+
+describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
+  const linhasDoResumo = () => {
+    const b = ultimo().blocos.find((x) => x.tipo === 'resumo');
+    return b?.tipo === 'resumo' ? b.linhas : null;
+  };
+
+  it('depois da tabela, uma linha por militar com os serviços dele nesta escala, por antiguidade (a do cadastro, e não a ordem em que aparecem)', async () => {
+    // na tabela o ROCHA aparece primeiro (dia 3), mas o SOUSA é o mais antigo
+    await api.banco.query('update militar set antiguidade = case id when $1 then 1 when $2 then 5 end where id in ($1, $2)', [militar.SOUSA, militar.ROCHA]);
+    try {
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(ultimo().blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes', 'resumo']);
+      // só os serviços desta escala: o ROCHA tem outros na Virada e nos oficiais, que não entram
+      expect(linhasDoResumo()).toEqual([
+        { posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servicos: [{ dia: 14, turno: '1º' }] },
+        { posto: 'SD', nome: 'ROCHA', matricula: expect.any(String), servicos: [{ dia: 3, turno: '1º' }, { dia: 14, turno: '1º' }] },
+      ]);
+    } finally {
+      await api.banco.query('update militar set antiguidade = null where id in ($1, $2)', [militar.SOUSA, militar.ROCHA]);
+    }
+  });
+
+  it('o resumo não depende de "Militares no documento": com "só os escalados" ele também vem', async () => {
+    await gerar(daA, { tipo: 'escala_do_mes', escalaId: completa, mes });
+    expect(linhasDoResumo()).toEqual([{ posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servicos: [{ dia: 5, turno: '1º' }] }]);
+  });
+
+  it('com "Resumo por militar no documento" em Não, o PDF fica como antes: só a tabela', async () => {
+    await api.banco.query('update escala set resumo_por_militar = false where id = $1', [ordinaria]);
+    try {
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(ultimo().blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
+    } finally {
+      await api.banco.query('update escala set resumo_por_militar = true where id = $1', [ordinaria]);
+    }
+  });
+
+  it('Review Focus 4: a escala publicada sem ninguém escalado no mês não leva o resumo (nem o título): só a tabela', async () => {
+    const vazia = await inserir(api.banco, 'escala', { unidade_id: secao(), nome: 'Vazia', titulo: 'Escala Vazia', militares_doc: 'todos', dias_doc: 'todos' });
+    await inserir(api.banco, 'escala_servico', { escala_id: vazia, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao, mudou_em) values ($1, $2::date, 'publicada', false, '2026-11-28T15:00:00Z')", [vazia, `${mes}-01`]);
+    expect((await gerar(daA, { tipo: 'escala_do_mes', escalaId: vazia, mes })).status).toBe(201);
+    expect(ultimo().blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
+    expect(linhasDoResumo()).toBeNull();
+  });
+
+  it('a prévia leva o resumo, com o carimbo no cabeçalho', async () => {
+    await gerar(daA, { tipo: 'escala_do_mes', escalaId: jes, mes });
+    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: true });
+    expect(linhasDoResumo()).toEqual([{ posto: 'SD', nome: 'SOUSA', matricula: expect.any(String), servicos: [{ dia: 20, turno: '1º' }] }]);
+  });
+
+  it('o PDF do efetivo do dia não leva o resumo', async () => {
+    const r = await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) });
+    expect(r.status).toBe(201);
+    expect(ultimo().blocos.map((b) => b.tipo)).not.toContain('resumo');
   });
 });
 

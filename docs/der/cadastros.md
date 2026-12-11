@@ -2,7 +2,7 @@
 
 Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0092_posicao_da_unidade.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0093_escala_resumo_por_militar.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (20):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`.
 - **De outros blocos, só como caixa:** `unidade`.
@@ -83,6 +83,7 @@ erDiagram
         uuid adapta_id FK
         date adaptacao_desde
         date adaptacao_ate
+        bool resumo_por_militar
     }
     escala_servico {
         uuid escala_id PK,FK

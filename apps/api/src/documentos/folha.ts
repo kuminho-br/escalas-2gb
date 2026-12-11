@@ -6,6 +6,7 @@
 // quebra a linha. O rodapé (quem gerou e "Página p de n") é desenhado depois de todas as folhas existirem.
 import { degrees, LineCapStyle, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import { BRASAO_CBMPE_PNG } from './brasao.ts';
+import type { LinhaDoResumo } from './resumo-por-militar.ts';
 import { TEXTOS } from './textos.ts';
 
 /** `aviso`: na prévia, a caixa de explicação e "pode mudar até o dia do serviço" (a escala do mês); sem ele ficam o carimbo e a marca d'água (o efetivo do dia, 6.161.3). */
@@ -23,7 +24,9 @@ export type LinhaDaGuarnicao =
 export type GuarnicaoNaFolha = { nome: string; viatura: string | null; horario: string | null; linhas: LinhaDaGuarnicao[] };
 export type BlocoDaFolha =
   | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[] }
-  | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] };
+  | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] }
+  /** O resumo por militar (6.173): depois da tabela do mês e antes da assinatura; sem linhas, nada é desenhado. */
+  | { tipo: 'resumo'; linhas: LinhaDoResumo[] };
 /** Um texto desenhado: `pagina` começa em 0; `x` e `y` são os do pdf-lib (a origem embaixo, à esquerda). */
 export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number; tamanho: number; largura: number; italico: boolean; cor: RGB };
 /** Um fio horizontal desenhado (para os testes e a conferência): `pagina` começa em 0. */
@@ -52,6 +55,8 @@ const C = {
   entreTurnos: cor('#8C8C8C'),
   // o efetivo do dia (6.161.3): o fio entre as linhas, a coluna da guarnição, a vaga e o fundo da plaquinha
   fioDoTurno: cor('#E4E4E4'), colunaDaGuarnicao: cor('#F4F4F5'), vaga: cor('#9A9A9A'), branco: cor('#FFFFFF'),
+  // o resumo por militar (6.173): o fundo de uma linha sim, outra não, o fio entre as linhas e o contorno da etiqueta
+  linhaPar: cor('#F5F5F6'), fioDoResumo: cor('#DADADA'), etiqueta: cor('#BDBDBD'),
 };
 
 /**
@@ -94,6 +99,29 @@ const E = {
   cabecalho: { tamanho: 10 * PX, negrito: true, cor: C.t777 },
   guarnicao: { tamanho: 13 * PX, negrito: true, cor: C.preto }, placa: { tamanho: 9.5 * PX, negrito: true, cor: C.preto }, hora: { tamanho: 10.5 * PX, negrito: true, cor: C.vinho },
 };
+/** As medidas do resumo por militar, do CSS do mockup (`rm-*`, 6.173). */
+const RESUMO = {
+  /** o espaço entre a tabela e o resumo (o `gap` de 22 px) */
+  espaco: 22 * PX,
+  /** o título: a linha de 17,6 px (16 px × 1,1), 5 px até o fio preto de 2 px */
+  alturaDoTitulo: 17.6 * PX + 5 * PX + 2 * PX,
+  /** o cabeçalho das colunas: 5 px em cima, a linha de 12 px, 4 px embaixo e o fio preto de 1 px */
+  alturaDoCabecalho: 5 * PX + 12 * PX + 4 * PX + 1 * PX,
+  /** a linha do militar: 7 px em cima e embaixo, 6 px dos lados, 8 px entre as colunas, a linha de texto de 16 px e o fio de baixo de 1 px */
+  padVertical: 7 * PX, lado: 6 * PX, vao: 8 * PX, linha: 16 * PX, fio: 1 * PX,
+  /** a matrícula (50 px, ou a maior, se passar) e o total (24 px) */
+  matricula: 50 * PX, total: 24 * PX,
+  /** a coluna do militar mede o nome mais longo da escala, até 45% da largura da folha; o que passa disso é cortado com "…" */
+  maxDoMilitar: 0.45,
+  /** a etiqueta do serviço: o contorno de 1 px, os cantos de 3 px, 6 px dos lados e a linha de 15 px; 5 px entre as etiquetas e 4 px entre as linhas */
+  etiqueta: { borda: 1 * PX, raio: 3 * PX, lado: 6 * PX, linha: 15 * PX, entre: 5 * PX, entreLinhas: 4 * PX },
+};
+const ER = {
+  titulo: { tamanho: 16 * PX, negrito: true, cor: C.preto }, quantos: { tamanho: 11.5 * PX, cor: C.t555 },
+  cabecalho: { tamanho: 10 * PX, negrito: true, cor: C.t777 },
+  posto: { tamanho: 11 * PX, cor: C.t333 }, nome: { tamanho: 11 * PX, negrito: true, cor: C.preto }, matricula: { tamanho: 11 * PX, cor: C.t444 }, total: { tamanho: 12 * PX, negrito: true, cor: C.preto },
+  dia: { tamanho: 11 * PX, negrito: true, cor: C.preto }, turno: { tamanho: 11 * PX, cor: C.t444 },
+};
 /** A linha de base do texto numa linha de altura `alta` que começa em `topo`: as maiúsculas no meio da linha. */
 const linhaDeBase = (topo: number, alta: number, tamanho: number) => topo - (alta + 0.72 * tamanho) / 2;
 
@@ -103,6 +131,10 @@ type Estilo = { tamanho: number; negrito?: boolean; italico?: boolean; cor?: RGB
 type Celula = { coluna: number; linhas: string[]; e: Estilo; dx?: number; desde?: number; riscar?: boolean };
 /** Uma linha da tabela do turno, medida: a altura conta o fio de baixo; `fio`: a linha de quem entrou pela permuta não tem. */
 type LinhaDoTurno = { celulas: Celula[]; alta: number; padCima: number; altura: number; fio: boolean; icone: boolean };
+/** As colunas do resumo (x do pdf-lib): o militar alinhado pela direita em `militarDireita`, a matrícula, o total (centralizado em 24 px) e os dias e turnos, até `diasDireita`. */
+type ColunasDoResumo = { militarX: number; militarDireita: number; matriculaX: number; totalX: number; diasX: number; diasDireita: number };
+/** Uma linha do resumo, medida: onde cai cada etiqueta (`x` e a linha dela), e a altura, que decide se a linha cabe na folha. */
+type LinhaDoResumoMedida = { l: LinhaDoResumo; etiquetas: { x: number; linha: number; dia: string; turno: string; largura: number; larguraDoDia: number; larguraDoEspaco: number }[]; altura: number };
 type GuarnicaoMedida = { g: GuarnicaoNaFolha; linhas: LinhaDoTurno[]; nome: string[]; placa: string[]; hora: string[]; alturaDaColuna: number; altura: number };
 
 /** As linhas da guarnição como unidades de quebra: a "entrou por permuta" (sem o fio de baixo) e a "saiu" logo abaixo dela são uma só (6.161.4). */
@@ -608,6 +640,134 @@ class Folhas {
     }
   }
 
+  // ---------- o resumo por militar (6.173) ----------
+  /** As colunas: a do militar mede o posto e o nome mais longos desta escala (até 45% da folha), a da matrícula, 50 px ou a maior matrícula. */
+  private colunasDoResumo(linhas: LinhaDoResumo[]): ColunasDoResumo {
+    const R = RESUMO;
+    const espaco = this.largura(' ', ER.posto);
+    const doMilitar = (l: LinhaDoResumo) => this.largura(l.posto.toUpperCase(), ER.posto) + espaco + this.largura(l.nome, ER.nome);
+    const militar = Math.min(Math.max(...linhas.map(doMilitar)), R.maxDoMilitar * LARGURA);
+    const matricula = Math.max(R.matricula, ...linhas.map((l) => this.largura(l.matricula, ER.matricula)));
+    const militarX = ESQUERDA + R.lado;
+    const matriculaX = militarX + militar + R.vao;
+    const totalX = matriculaX + matricula + R.vao;
+    return { militarX, militarDireita: militarX + militar, matriculaX, totalX, diasX: totalX + R.total + R.vao, diasDireita: DIREITA - R.lado };
+  }
+  /** A linha de um militar, medida: as etiquetas vão da esquerda para a direita e a que não cabe no resto da linha começa a seguinte; a altura é a das linhas de etiquetas mais os 7 px de cima e de baixo. */
+  private medirLinhaDoResumo(l: LinhaDoResumo, c: ColunasDoResumo): LinhaDoResumoMedida {
+    const E = RESUMO.etiqueta;
+    const larguraDoEspaco = this.largura(' ', ER.turno);
+    let x = c.diasX;
+    let linha = 0;
+    const etiquetas = l.servicos.map((s) => {
+      const dia = String(s.dia).padStart(2, '0');
+      const turno = TEXTOS.turnoDoServico(s.turno);
+      const larguraDoDia = this.largura(dia, ER.dia);
+      const largura = 2 * (E.borda + E.lado) + larguraDoDia + larguraDoEspaco + this.largura(turno, ER.turno);
+      if (x > c.diasX && x + largura > c.diasDireita + 0.01) {
+        linha++;
+        x = c.diasX;
+      }
+      const posicao = { x, linha, dia, turno, largura, larguraDoDia, larguraDoEspaco };
+      x += largura + E.entre;
+      return posicao;
+    });
+    const linhas = linha + 1;
+    const alta = E.linha + 2 * E.borda;
+    const altura = 2 * RESUMO.padVertical + Math.max(RESUMO.linha, linhas * alta + (linhas - 1) * E.entreLinhas) + RESUMO.fio;
+    return { l, etiquetas, altura };
+  }
+  /** O título: "Resumo por militar" e, a 10 px, a quantidade e a ordem (na folha seguinte, "· continuação"); o fio preto de 2 px embaixo. */
+  private tituloDoResumo(quantos: number, continuacao: boolean) {
+    const topo = this.y;
+    const y = linhaDeBase(topo, 17.6 * PX, ER.titulo.tamanho);
+    const w = this.texto(TEXTOS.resumo, ESQUERDA, y, ER.titulo);
+    this.texto(continuacao ? TEXTOS.continuacao : TEXTOS.resumoQuantos(quantos), ESQUERDA + w + 10 * PX, y, ER.quantos);
+    this.fio(ESQUERDA, topo - RESUMO.alturaDoTitulo + 1 * PX, DIREITA, 2 * PX, C.preto);
+    this.y = topo - RESUMO.alturaDoTitulo;
+  }
+  private cabecalhoDoResumo(c: ColunasDoResumo) {
+    const topo = this.y;
+    const y = linhaDeBase(topo - 5 * PX, 12 * PX, ER.cabecalho.tamanho);
+    const [militar, matricula, total, dias] = TEXTOS.colunasDoResumo;
+    this.aDireita(militar, c.militarDireita, y, ER.cabecalho);
+    this.texto(matricula, c.matriculaX, y, ER.cabecalho);
+    this.texto(total, c.totalX + (RESUMO.total - this.largura(total, ER.cabecalho)) / 2, y, ER.cabecalho);
+    this.texto(dias, c.diasX, y, ER.cabecalho);
+    this.fio(ESQUERDA, topo - RESUMO.alturaDoCabecalho + 0.5 * PX, DIREITA, 1 * PX, C.preto);
+    this.y = topo - RESUMO.alturaDoCabecalho;
+  }
+  /** O contorno da etiqueta: retângulo de cantos arredondados com fundo branco, o canto de cima à esquerda em (x, y). A borda de 1 px fica por dentro da caixa, como no CSS. */
+  private etiqueta(x: number, y: number, largura: number, altura: number) {
+    const { borda, raio } = RESUMO.etiqueta;
+    const meia = borda / 2;
+    const w = largura - borda;
+    const h = altura - borda;
+    const r = raio - meia;
+    const d = `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w} ${r} V ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 0 ${h - r} V ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`;
+    this.pagina.drawSvgPath(d, { x: x + meia, y: y - meia, color: C.branco, borderColor: C.etiqueta, borderWidth: borda });
+  }
+  /** Uma linha do resumo a partir de `topo`: o fundo (na sombreada), o militar, a matrícula, o total, as etiquetas e o fio de baixo. */
+  private desenharLinhaDoResumo(m: LinhaDoResumoMedida, c: ColunasDoResumo, topo: number, sombreada: boolean) {
+    const R = RESUMO;
+    const base = topo - m.altura;
+    if (sombreada) this.fundo(ESQUERDA, base, LARGURA, m.altura, C.linhaPar);
+    const dentro = topo - R.padVertical;
+    const yDe = (e: Estilo) => linhaDeBase(dentro, R.linha, e.tamanho);
+    // o militar alinhado pela direita: o nome encosta na matrícula e o posto vem antes dele; o nome que passa da coluna é cortado, e o posto fica
+    const posto = m.l.posto.toUpperCase();
+    const espaco = this.largura(' ', ER.posto);
+    // 0,01 pt de folga: a coluna do nome mais longo é a soma das três larguras, e a subtração devolve esse nome com erro de ponto flutuante, que o `cortar` tomaria por falta de lugar
+    const nome = this.cortar(m.l.nome, Math.max(0, c.militarDireita - c.militarX - this.largura(posto, ER.posto) - espaco) + 0.01, ER.nome);
+    const xNome = c.militarDireita - this.largura(nome, ER.nome);
+    this.texto(nome, xNome, yDe(ER.nome), ER.nome);
+    this.texto(posto, xNome - espaco - this.largura(posto, ER.posto), yDe(ER.posto), ER.posto);
+    this.texto(m.l.matricula, c.matriculaX, yDe(ER.matricula), ER.matricula);
+    const total = String(m.l.servicos.length);
+    this.texto(total, c.totalX + (R.total - this.largura(total, ER.total)) / 2, yDe(ER.total), ER.total);
+    const E = R.etiqueta;
+    for (const e of m.etiquetas) {
+      const topoDaEtiqueta = dentro - e.linha * (E.linha + 2 * E.borda + E.entreLinhas);
+      this.etiqueta(e.x, topoDaEtiqueta, e.largura, E.linha + 2 * E.borda);
+      const y = linhaDeBase(topoDaEtiqueta - E.borda, E.linha, ER.dia.tamanho);
+      const x = e.x + E.borda + E.lado;
+      this.texto(e.dia, x, y, ER.dia);
+      this.texto(e.turno, x + e.larguraDoDia + e.larguraDoEspaco, y, ER.turno);
+    }
+    this.fio(ESQUERDA, base + R.fio / 2, DIREITA, R.fio, C.fioDoResumo);
+  }
+  /**
+   * O resumo por militar, depois da tabela: o título, o cabeçalho das colunas e uma linha por militar. A linha nunca se parte: a que não cabe no resto da folha vai inteira para a seguinte, com o
+   * título "· continuação" e o cabeçalho das colunas; o título e o cabeçalho não ficam sozinhos no pé (vão com a primeira linha). Sem linhas, nada é desenhado.
+   */
+  resumo(linhas: LinhaDoResumo[]) {
+    if (!linhas.length) return;
+    const c = this.colunasDoResumo(linhas);
+    const medidas = linhas.map((l) => this.medirLinhaDoResumo(l, c));
+    if (this.paginaTemConteudo()) {
+      if (this.cabe(RESUMO.espaco + RESUMO.alturaDoTitulo + RESUMO.alturaDoCabecalho + medidas[0]!.altura)) this.y -= RESUMO.espaco;
+      else this.novaPagina();
+    }
+    this.tituloDoResumo(linhas.length, false);
+    this.cabecalhoDoResumo(c);
+    let inicio = this.y;
+    // o fundo vai na 2ª, 4ª… linha de cada trecho (como no mockup, onde o cabeçalho conta como a 1ª)
+    let naFolha = 0;
+    for (const m of medidas) {
+      // uma folha que acabou de abrir não abre outra: a linha que não cabe nela é desenhada assim mesmo
+      if (!this.cabe(m.altura) && this.y !== inicio) {
+        this.novaPagina();
+        this.tituloDoResumo(linhas.length, true);
+        this.cabecalhoDoResumo(c);
+        inicio = this.y;
+        naFolha = 0;
+      }
+      this.desenharLinhaDoResumo(m, c, this.y, naFolha % 2 === 1);
+      this.y -= m.altura;
+      naFolha++;
+    }
+  }
+
   assinatura(a: Assinatura) {
     const e = { tamanho: 11.5 * PX };
     const alto = 40 * PX + 6 * PX + 15 * PX * 2 + 4;
@@ -670,6 +830,8 @@ export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaF
   const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos);
   f.novaPagina();
   d.blocos.forEach((b) => {
+    // o resumo leva o espaço dele (22 px) e a conta de caber: o título e o cabeçalho não ficam sozinhos no pé
+    if (b.tipo === 'resumo') return f.resumo(b.linhas);
     if (f.paginaTemConteudo()) f.y -= VAO;
     if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias);
     else f.turno(b);

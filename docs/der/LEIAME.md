@@ -2,7 +2,7 @@
 
 O diagrama entidade-relacionamento do banco do sistema: tabelas, colunas e chaves, tirados das próprias migrações. Mostra o schema `public`; o espelho do Laboratório (schema `laboratorio`) repete as mesmas tabelas. O que cada tabela significa fica no [esquema do banco](../superpowers/specs/2026-11-16-esquema-banco.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0092_posicao_da_unidade.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0093_escala_resumo_por_militar.sql`. Não edite à mão: rode o script de novo.
 
 ## Como ler
 
