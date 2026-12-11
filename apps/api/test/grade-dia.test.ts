@@ -299,7 +299,7 @@ describe('quanto custa abrir o painel', () => {
     const nAdm = await contar('CHEIOADM', natal);
     // medido com uma escala, três faixas (08–20, 20–08 e a do Bioma, 08–16) e uma guarnição: cada faixa custa cerca de 9 consultas, então o
     // número cresce com escalas, faixas e funções. Acima de 42 (o Adm já passa) entra "otimizar o painel do dia" na fase 8; nada muda no código agora.
-    // 6.83: cada leitura dos horários da unidade ganhou uma consulta, a do parâmetro "Permitir PJES antes do Pronto ou do Saldo?" (40 e 42 antes).
+    // 6.83 pôs uma consulta a mais em cada leitura dos horários da unidade, a do parâmetro da emenda (40 e 42 antes); 6.108: o parâmetro saiu, e essa consulta também.
     expect(nPronto).toBeLessThanOrEqual(42);
     expect(nAdm).toBeLessThanOrEqual(44);
   });

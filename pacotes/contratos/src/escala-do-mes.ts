@@ -181,10 +181,11 @@ export type Candidato = {
 };
 
 /**
- * A recusa da emenda proibida (6.147, item 91): o PJES termina na hora em que o outro serviço começa e o parâmetro da unidade não permite emendar. Os horários só se encostam, e por isso a frase
- * não é "Choque de horário". É uma frase fixa porque também é a chave com que a API agrupa e conta os motivos ("Ficaram de fora"), e a tela a lê em frase corrida.
+ * As recusas do descanso depois do PJES (RN-24, 6.108): o ordinário (ou outro PJES não colado) que começa a menos de 12h do fim de um PJES, e os PJES colados que passam de 24h. Os horários
+ * não se cruzam, e por isso a frase não é "Choque de horário". São frases fixas porque também são a chave com que a API agrupa e conta os motivos, e a tela as lê em frase corrida.
  */
-export const MSG_EMENDA_PROIBIDA = 'O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar';
+export const MSG_DESCANSO_DO_PJES = 'Menos de 12h de descanso depois do PJES';
+export const MSG_BLOCO_DE_PJES = 'PJES seguidos passam de 24h';
 
 /**
  * O aviso, sem travar, de que o militar escalado no dia é praça mais antiga que o adjunto de dia (6.163, RN-139). `funcao` é o nome cadastrado da função do adjunto (na SB, "Graduado de dia"):
@@ -204,8 +205,8 @@ export const vagaDoAdjuntoVazia = (dias: number, funcao: string): string => `Em 
  * expediente: o serviço da vaga pode tirar o militar do expediente e quem pede tem poder na lotação dele).
  */
 export type ChoqueDoCandidato =
-  // `emenda` (6.147): o que choca só encosta (o PJES termina na hora em que o outro serviço começa) e a unidade não permite emendar; não é sobreposição
-  | { tipo: 'alocacao'; alocacaoId: string; servico: string; data: string; inicio: string; fim: string; escala: string; unidadeSigla: string; podeResolver: boolean; emenda?: boolean }
+  // `descanso` (6.108): nenhum horário se cruza; falta o descanso de 12h depois do PJES (`descanso`) ou os PJES colados passam de 24h (`bloco`). Não é sobreposição
+  | { tipo: 'alocacao'; alocacaoId: string; servico: string; data: string; inicio: string; fim: string; escala: string; unidadeSigla: string; podeResolver: boolean; descanso?: 'descanso' | 'bloco' }
   | { tipo: 'expediente'; data: string; podeResolver: boolean };
 
 /** Quem só não pode porque choca: cada serviço da faixa em que o choque acontece traz o seu choque (o Saldo pode tirar do expediente; o Pronto, não). */

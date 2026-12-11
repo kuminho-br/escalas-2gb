@@ -1,4 +1,4 @@
-import type { EscalaDosOficiais } from 'contratos';
+import { MSG_DESCANSO_DO_PJES, type EscalaDosOficiais } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -24,8 +24,6 @@ async function oficial(nome: string, jornada: 'adm' | 'pronto', antiguidade: num
   await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: api.ids.gb, jornada, desde: '2026-12-01', quadro_id: quadro.QOC });
   ids[nome] = id;
 }
-const permitirPjesAntesDoSaldo = async (valor: 'true' | 'false', vigencia: string) =>
-  expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/parametros`, { chave: 'PERMITIR_PJES_ANTES_DO_PRONTO', valor, vigencia })).status).toBe(201);
 const rota = (resto = '') => `/api/unidades/${api.ids.gb}/oficiais/${MES}${resto}`;
 const ler = async (): Promise<EscalaDosOficiais> => (await api.pedir('gestorGb', 'GET', rota())).json();
 const lancar = (d: string, letra: string, servico: 'jes' | 'saldo', nome: string, resolverChoque?: { expediente: true }) =>
@@ -43,8 +41,6 @@ beforeAll(async () => {
   await oficial('adm2', 'adm', 2);
   await oficial('pronto', 'pronto', 3);
   rodada = await escalaDaRodada(api.banco, api.ids.gb);
-  // 6.83: o JES (PJES) seguido do Saldo é emenda proibida por padrão; estes testes são do choque e do expediente, então a unidade permite (a emenda tem teste próprio no primeiro)
-  await permitirPjesAntesDoSaldo('true', '2027-01');
   const servicoExpediente = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Expediente', tipo: 'ordinario', cor: '#8A94A1' });
   expediente = { id: servicoExpediente, turno: await inserir(api.banco, 'turno', { servico_id: servicoExpediente, letra: 'A', inicio: '08:00', fim: '16:00' }) };
   for (const d of [8, 9]) await lancarExpediente('adm', dia(d));
@@ -67,13 +63,11 @@ describe('a escala dos oficiais confere o choque (6.39)', () => {
     const igual = await lancar(dia(4), 'A', 'jes', 'pronto');
     expect(igual.status).toBe(409);
     expect((await igual.json()).erro).toBe('Já escalado neste horário');
-    // o Saldo B (19h às 07h) do mesmo dia começa quando o JES A (07h às 19h) termina: por padrão é emenda proibida (6.83), e com o parâmetro em Sim passa
-    await permitirPjesAntesDoSaldo('false', MES);
-    const emenda = await lancar(dia(4), 'B', 'saldo', 'pronto');
-    expect(emenda.status).toBe(409);
-    expect((await emenda.json()).erro).toBe('O PJES termina na hora em que o outro serviço começa, e a unidade não permite emendar');
-    await permitirPjesAntesDoSaldo('true', MES);
-    expect((await lancar(dia(4), 'B', 'saldo', 'pronto')).status).toBe(200);
+    // o Saldo B (19h às 07h) do mesmo dia começa quando o JES A (07h às 19h) termina: falta o descanso de 12h depois do PJES (6.108), sem parâmetro que libere
+    const semDescanso = await lancar(dia(4), 'B', 'saldo', 'pronto');
+    expect(semDescanso.status).toBe(409);
+    expect((await semDescanso.json()).erro).toBe(MSG_DESCANSO_DO_PJES);
+    expect(await alocacoes('pronto', dia(4))).toBe(1); // só o JES da outra escala
     // um serviço de outra escala da unidade das 06h às 14h (sábado 11): o JES A (07h às 19h) se sobrepõe a ele
     const extra = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Madrugada', tipo: 'ordinario', cor: '#1F6F8B' });
     const turnoExtra = await inserir(api.banco, 'turno', { servico_id: extra, letra: 'A', inicio: '06:00', fim: '14:00' });
@@ -118,8 +112,9 @@ describe('a escala dos oficiais confere o choque (6.39)', () => {
   });
 
   it('o oficial sem jornada Adm não tem expediente: JES e Saldo num dia útil passam', async () => {
-    expect((await lancar(dia(6), 'A', 'jes', 'pronto')).status).toBe(200);
-    expect((await lancar(dia(6), 'B', 'saldo', 'pronto')).status).toBe(200);
+    // o Saldo antes do JES (o contrário pararia no descanso de 12h depois do PJES, 6.108)
+    expect((await lancar(dia(7), 'A', 'saldo', 'pronto')).status).toBe(200);
+    expect((await lancar(dia(7), 'B', 'jes', 'pronto')).status).toBe(200);
   });
 
   it('trocar o nome do lugar para um oficial em choque é 409 e o lugar continua com o primeiro', async () => {
@@ -136,8 +131,8 @@ describe('a escala dos oficiais confere o choque (6.39)', () => {
     const antes = (await ler()).lugaresDeSaldo;
     expect((await lancar(dia(8), 'A', 'jes', 'adm2')).status).toBe(409);
     expect((await ler()).lugaresDeSaldo).toBe(antes);
-    // o B (19h às 07h) começa depois do expediente: passa, e cada JES lançado tira um lugar da rodada de Saldo
-    expect((await lancar(dia(8), 'B', 'jes', 'adm')).status).toBe(200);
+    // o B (19h às 07h) começa depois do expediente: passa, e cada JES lançado tira um lugar da rodada de Saldo (o adm2, que não tem o Saldo das 07h do dia seguinte, 6.108)
+    expect((await lancar(dia(8), 'B', 'jes', 'adm2')).status).toBe(200);
     expect((await ler()).lugaresDeSaldo).toBe(antes - 1);
   });
 });
