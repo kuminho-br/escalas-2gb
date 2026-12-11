@@ -47,7 +47,7 @@
   }
   // as colunas (pedido de 11/12): posto e nome alinhados à direita, a matrícula, o total de serviços e os serviços
   var linhaDoResumo = function (x, forma, sep) { return '<div class="rm-lin"><div class="quem"><span>' + x.m.posto.toUpperCase() + '</span> <b>' + x.m.nome + '</b></div><div class="mat">' + x.m.mat + '</div><div class="qt">' + x.s.length + '</div>' + servicosEm(x.s, forma, sep) + '</div>'; };
-  var cabecaDoResumo = function (n, cont) { return '<h3>Resumo por militar' + (cont ? ' <span>continuação</span>' : ' <span>' + n + ' militares, por antiguidade</span>') + '</h3><div class="rm-lin rm-cab"><div class="quem">Militar</div><div class="mat">Matrícula</div><div class="qt">Serviços</div><div>Dias e turnos</div></div>'; };
+  var cabecaDoResumo = function (n, cont) { return '<h3>Resumo por militar' + (cont ? ' <span>continuação</span>' : ' <span>' + n + ' militares, por antiguidade</span>') + '</h3><div class="rm-lin rm-cab"><div class="quem">Militar</div><div class="mat">Matrícula</div><div class="qt">Total</div><div>Dias e turnos</div></div>'; };
 
   var E = { forma: 'B', sep: 'pilula', estado: 'publicada', resumo: true, formaDosSep: 'B' }; // o campo começa em Sim (decisão de 11/12)
 
@@ -146,7 +146,16 @@
     }
     document.querySelectorAll('.rm-trecho-wrap').forEach(function (w) { var t = w.firstChild, s = w.clientWidth / 794; t.style.transform = 'scale(' + s + ')'; w.style.height = Math.ceil(t.offsetHeight * s) + 'px'; });
   }
-  function tudo() { montarForm(); escolhas(); montarDoc(); }
+  // a coluna do militar mede o nome mais longo da escala ("2º SGT LUIZ FERNANDO"): todas as linhas usam essa largura, e nenhuma sobra
+  function medir() {
+    var casa = document.createElement('div'); casa.className = 'rm-lin'; casa.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;display:block';
+    casa.innerHTML = servicos().map(function (x) { return '<div class="quem" style="display:inline-block">' + '<span>' + x.m.posto.toUpperCase() + '</span> <b>' + x.m.nome + '</b></div><br>'; }).join('');
+    document.querySelector('.rm').appendChild(casa);
+    var max = 0; casa.querySelectorAll('.quem').forEach(function (q) { max = Math.max(max, q.getBoundingClientRect().width); });
+    casa.remove();
+    document.documentElement.style.setProperty('--rm-q', Math.ceil(max) + 'px');
+  }
+  function tudo() { medir(); montarForm(); escolhas(); montarDoc(); }
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-rm-forma],[data-rm-sep],[data-rm-sep-lado],[data-rm-forma-sep],[data-rm-estado],[data-rm-resumo]'); if (!t) return;
     if (t.dataset.rmSepLado) { E.sep = t.dataset.rmSepLado; montarLado(); tudo(); return; }

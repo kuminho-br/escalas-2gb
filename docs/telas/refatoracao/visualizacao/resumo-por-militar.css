@@ -20,11 +20,12 @@
 .rm-resumo{display:grid;gap:0}
 .rm-resumo h3{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;border-bottom:2px solid #111;font:700 16px/1.1 var(--cond);color:#111}
 .rm-resumo h3 span{font:500 11.5px/14px var(--texto);color:#555}
-.rm-lin{display:grid;grid-template-columns:168px 62px 46px minmax(0,1fr);gap:0 12px;padding:7px 6px;border-bottom:1px solid #DADADA;font:400 11px/16px var(--texto);color:#111;break-inside:avoid}
+/* as colunas com a menor largura possível (pedido de 11/12): a do militar é a do nome mais longo desta escala, medida na hora; a matrícula e o total, justos */
+.rm-lin{display:grid;grid-template-columns:var(--rm-q,150px) 50px 24px minmax(0,1fr);gap:0 8px;padding:7px 6px;border-bottom:1px solid #DADADA;font:400 11px/16px var(--texto);color:#111;break-inside:avoid}
 /* uma linha sim, outra não, um cinza bem claro: o olho não pula de militar (o cabeçalho das colunas fica fora) */
 .rm-resumo .rm-lin:nth-of-type(odd):not(.rm-cab){background:#F5F5F6}
 /* posto e nome alinhados à direita, encostados na matrícula (pedido de 11/12) */
-.rm-lin .quem{text-align:right;overflow-wrap:anywhere}
+.rm-lin .quem{text-align:right;white-space:nowrap}
 .rm-lin .quem span{color:#333}
 .rm-lin .quem b{font-weight:700}
 .rm-lin .mat{color:#444;font-variant-numeric:tabular-nums}
