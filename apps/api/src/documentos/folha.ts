@@ -1,7 +1,8 @@
 // A folha A4 do documento em PDF (6.161), desenhada com o pdf-lib, sem banco. Retrato, preto e branco com o vinho como acento (o âmbar só na prévia), Helvetica e Helvetica-Bold do próprio
-// pdf-lib. As medidas são as do mockup aprovado (classes `vz-folha*`, `vz-tab`, `vz-doc-*` e `vz-roster`), de px para pt na proporção da folha dele (794 px de largura = 595,28 pt: 0,75 pt por px).
-// O conteúdo corre de cima para baixo; o que não cabe vai para a folha seguinte, que repete o cabeçalho, o título (com "· continuação") e o cabeçalho da tabela. Um dia da escala do mês, uma
-// linha de guarnições e uma linha da lista dos militares nunca se partem. O rodapé (quem gerou e "Página p de n") é desenhado depois de todas as folhas existirem.
+// pdf-lib. As medidas são as do mockup aprovado (classes `vz-folha*`, `vz-tab` e `vz-doc-*`), de px para pt na proporção da folha dele (794 px de largura = 595,28 pt: 0,75 pt por px).
+// O conteúdo corre de cima para baixo; o que não cabe vai para a folha seguinte, que repete o cabeçalho, o título (com "· continuação") e o cabeçalho da tabela. Um dia da escala do mês e uma
+// linha de guarnições nunca se partem (o dia que não cabe nem numa folha inteira é a exceção). Entre os dias, o fio preto; entre os turnos do mesmo dia, o cinza médio mais grosso (6.161.2); entre
+// as linhas, o cinza-claro. O rodapé (quem gerou e "Página p de n") é desenhado depois de todas as folhas existirem.
 import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import { BRASAO_CBMPE_PNG } from './brasao.ts';
 import { TEXTOS } from './textos.ts';
@@ -16,10 +17,11 @@ export type GuarnicaoNaFolha = { nome: string; descricao: string; ativada: boole
 export type BlocoDaFolha =
   | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[] }
   | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] }
-  | { tipo: 'militares'; militares: { posto: string; nome: string; matricula: string; escalado: boolean }[] }
   | { tipo: 'nota'; texto: string };
 /** Um texto desenhado: `pagina` começa em 0; `x` e `y` são os do pdf-lib (a origem embaixo, à esquerda). */
 export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number; tamanho: number; largura: number };
+/** Um fio horizontal desenhado (para os testes e a conferência): `pagina` começa em 0. */
+export type FioNaFolha = { pagina: number; x1: number; x2: number; y: number; espessura: number; cor: RGB };
 export type Documento = { cabecalho: Cabecalho; titulo: string; subtitulo: string; blocos: BlocoDaFolha[]; assinatura: Assinatura; rodape: Rodape };
 
 const PX = 0.75;
@@ -37,6 +39,8 @@ const cor = (hex: string): RGB => rgb(parseInt(hex.slice(1, 3), 16) / 255, parse
 const C = {
   preto: cor('#111111'), t333: cor('#333333'), t444: cor('#444444'), t555: cor('#555555'), t666: cor('#666666'), t777: cor('#777777'), t999: cor('#999999'),
   apagado: cor('#B5B5B5'), fio: cor('#E6E6E6'), rodape: cor('#CCCCCC'), cinza: cor('#F2F3F5'), vinho: cor('#8E1B1B'), pendencia: cor('#8A5A00'), notaFundo: cor('#FFF8E6'), verde: cor('#2F8F5B'),
+  // entre os turnos do mesmo dia (6.161.2): mais escuro e mais grosso que o fio das linhas
+  entreTurnos: cor('#8C8C8C'),
 };
 
 /**
@@ -66,13 +70,15 @@ class Folhas {
   readonly brasao: PDFImage;
   readonly d: Documento;
   readonly registro: TextoNaFolha[] | undefined;
+  readonly fios: FioNaFolha[] | undefined;
 
-  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[]) {
+  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[]) {
     this.doc = doc;
     this.fontes = fontes;
     this.brasao = brasao;
     this.d = d;
     this.registro = registro;
+    this.fios = fios;
     this.permitidos = new Set(fontes.normal.getCharacterSet());
   }
 
@@ -122,7 +128,9 @@ class Folhas {
     this.texto(t, ESQUERDA + (LARGURA - this.largura(t, e)) / 2, y, e);
   }
   fio(x1: number, y: number, x2: number, espessura: number, c: RGB, pagina?: PDFPage) {
-    (pagina ?? this.pagina).drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness: espessura, color: c });
+    const p = pagina ?? this.pagina;
+    p.drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness: espessura, color: c });
+    this.fios?.push({ pagina: this.paginas.indexOf(p), x1, x2, y, espessura, cor: c });
   }
   fioVertical(x: number, y1: number, y2: number, espessura: number, c: RGB) {
     this.pagina.drawLine({ start: { x, y: y1 }, end: { x, y: y2 }, thickness: espessura, color: c });
@@ -293,7 +301,11 @@ class Folhas {
         celula(l.posto, 3, { ...t, cor: C.t333 });
         celula(l.nome, 4, { ...t, negrito: true });
         celula(l.matricula, 5, { ...t, cor: C.t333 });
-        if (i < linhas.length - 1) this.fio(fimDoTurno ? this.col.x[1]! : this.col.x[2]!, topoDaLinha - linhaAlta, DIREITA, 1 * PX, C.fio);
+        // entre dois turnos do mesmo dia, o fio cinza médio mais grosso, da coluna do Turno; entre as linhas, o cinza-claro. Só entre duas linhas desta parte: nunca no pé nem no topo da folha
+        if (i < linhas.length - 1) {
+          if (fimDoTurno) this.fio(this.col.x[1]!, topoDaLinha - linhaAlta, DIREITA, 1.5 * PX, C.entreTurnos);
+          else this.fio(this.col.x[2]!, topoDaLinha - linhaAlta, DIREITA, 1 * PX, C.fio);
+        }
       });
       this.y = base;
       ultimoFim = base;
@@ -376,38 +388,6 @@ class Folhas {
     if (!pares.length) this.tituloDoTurno(b.titulo, b.horario);
   }
 
-  // ---------- a lista dos militares da escala ----------
-  militares(lista: Extract<BlocoDaFolha, { tipo: 'militares' }>['militares']) {
-    const e = { tamanho: 11 * PX };
-    const alta = 14 * PX + 2 * PX;
-    const vao = 16 * PX;
-    const coluna = (LARGURA - 2 * vao) / 3;
-    const titulo = () => {
-      const t = { tamanho: 13 * PX, negrito: true };
-      this.texto(TEXTOS.militaresDaEscala, ESQUERDA, this.y - t.tamanho * 0.9, t);
-      const base = this.y - t.tamanho * 1.1 - 3 * PX;
-      this.fio(ESQUERDA, base, DIREITA, 1 * PX, C.preto);
-      this.y = base - 4 * PX;
-    };
-    const altoDoTitulo = 13 * PX * 1.1 + 3 * PX + 4 * PX;
-    for (let i = 0; i < lista.length || i === 0; i += 3) {
-      const precisa = alta + (i === 0 ? altoDoTitulo : 0);
-      const abriu = !this.cabe(precisa) && this.paginaTemConteudo() ? (this.novaPagina(), true) : false;
-      if (i === 0 || abriu) titulo();
-      const y = this.y - e.tamanho * 0.85;
-      lista.slice(i, i + 3).forEach((m, k) => {
-        const x = ESQUERDA + k * (coluna + vao);
-        const wMat = this.largura(m.matricula, e);
-        this.texto(this.cortar(m.posto, 44 * PX - 2, e), x, y, { ...e, cor: C.t333 });
-        const eNome = m.escalado ? { ...e, negrito: true } : { ...e, cor: C.t777 };
-        this.texto(this.cortar(m.nome, coluna - 44 * PX - 6 * PX - wMat - 6 * PX, eNome), x + 44 * PX + 6 * PX, y, eNome);
-        this.aDireita(m.matricula, x + coluna, y, { ...e, cor: C.t666 });
-      });
-      this.y -= alta;
-      if (!lista.length) break;
-    }
-  }
-
   nota(texto: string) {
     const e = { tamanho: 10.5 * PX, cor: C.t555 };
     const linhas = this.quebrar(texto, LARGURA, e);
@@ -462,21 +442,20 @@ class Folhas {
   }
 }
 
-/** Desenha o documento inteiro e devolve o PDF. `registro` (para os testes e a conferência) recebe cada texto desenhado. */
-export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[] } = {}): Promise<Uint8Array> {
+/** Desenha o documento inteiro e devolve o PDF. `registro` e `fios` (para os testes e a conferência) recebem cada texto e cada fio horizontal desenhado. */
+export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[] } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(d.titulo);
   doc.setProducer('Sistema de Escalas');
   doc.setCreator('Sistema de Escalas');
   const fontes = { normal: await doc.embedFont(StandardFonts.Helvetica), negrito: await doc.embedFont(StandardFonts.HelveticaBold) };
   const brasao = await doc.embedPng(BRASAO_CBMPE_PNG);
-  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro);
+  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios);
   f.novaPagina();
   d.blocos.forEach((b) => {
     if (f.paginaTemConteudo()) f.y -= VAO;
     if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias);
     else if (b.tipo === 'turno') f.turno(b);
-    else if (b.tipo === 'militares') f.militares(b.militares);
     else f.nota(b.texto);
   });
   f.assinatura(d.assinatura);

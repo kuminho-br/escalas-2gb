@@ -15,7 +15,6 @@ export const TEXTOS = {
   ativada: 'Ativada',
   naoAtivada: 'Não ativada',
   vaga: 'vaga',
-  militaresDaEscala: 'Militares da escala',
   geradoPeloSistema: 'Gerado pelo Sistema de Escalas em ',
   porQuem: (por: string) => `, por ${por}`,
   pagina: (p: number, n: number) => `Página ${p} de ${n}`,
