@@ -20,13 +20,18 @@
 .rm-resumo{display:grid;gap:0}
 .rm-resumo h3{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;border-bottom:2px solid #111;font:700 16px/1.1 var(--cond);color:#111}
 .rm-resumo h3 span{font:500 11.5px/14px var(--texto);color:#555}
-.rm-lin{display:grid;grid-template-columns:218px minmax(0,1fr);gap:0 14px;padding:7px 6px;border-bottom:1px solid #DADADA;font:400 11px/16px var(--texto);color:#111;break-inside:avoid}
-/* uma linha sim, outra não, um cinza bem claro: o olho não pula de militar */
-.rm-resumo .rm-lin:nth-of-type(even){background:#F5F5F6}
-.rm-lin .quem{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
+.rm-lin{display:grid;grid-template-columns:168px 62px 46px minmax(0,1fr);gap:0 12px;padding:7px 6px;border-bottom:1px solid #DADADA;font:400 11px/16px var(--texto);color:#111;break-inside:avoid}
+/* uma linha sim, outra não, um cinza bem claro: o olho não pula de militar (o cabeçalho das colunas fica fora) */
+.rm-resumo .rm-lin:nth-of-type(odd):not(.rm-cab){background:#F5F5F6}
+/* posto e nome alinhados à direita, encostados na matrícula (pedido de 11/12) */
+.rm-lin .quem{text-align:right;overflow-wrap:anywhere}
 .rm-lin .quem span{color:#333}
-.rm-lin .quem b{font-weight:700;overflow-wrap:anywhere;white-space:normal}
-.rm-lin .quem small{margin-left:auto;font-size:10.5px;color:#555;font-variant-numeric:tabular-nums}
+.rm-lin .quem b{font-weight:700}
+.rm-lin .mat{color:#444;font-variant-numeric:tabular-nums}
+/* o total de serviços, uma coluna própria depois da matrícula */
+.rm-lin .qt{text-align:center;font:700 12px/16px var(--cond);font-variant-numeric:tabular-nums}
+.rm-cab{padding:5px 6px 4px;border-bottom:1px solid #111;font:600 10px/12px var(--texto);color:#777}
+.rm-cab .qt{font:600 10px/12px var(--texto)}
 .rm-sv{color:#222;font-variant-numeric:tabular-nums}
 .rm-sv b{font-weight:700;color:#111}
 .rm-sv i{font-style:normal;color:#444}

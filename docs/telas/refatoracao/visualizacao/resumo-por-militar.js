@@ -38,18 +38,18 @@
     B: function (x) { return '<b>' + dd(x.d) + '</b> <i>' + x.t + 'º turno</i>'; },
     C: function (x) { return '<b>' + dd(x.d) + '</b> <i>' + x.t + 'º turno, ' + x.fn + '</i>'; }
   };
-  var conta = function (s) { return '<span class="n">' + s.length + (s.length === 1 ? ' serviço' : ' serviços') + '</span>'; };
   // os separadores entre os serviços: 1, barra fina com respiro; 2, cada serviço numa etiqueta; 3, colunas alinhadas, como uma grade
   function servicosEm(s, forma, sep) {
     var itens = s.map(ITEM[forma]);
-    if (sep === 'barra') return '<div class="rm-sv barra">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('<span class="sep" aria-hidden="true"></span>') + (forma === 'A' ? '<span class="it">' + conta(s) + '</span>' : '') + '</div>';
-    if (sep === 'pilula') return '<div class="rm-sv pilula">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('') + (forma === 'A' ? conta(s) : '') + '</div>';
-    return '<div class="rm-sv grade ' + forma + '">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('') + (forma === 'A' ? '<span class="it fim">' + conta(s) + '</span>' : '') + '</div>';
+    if (sep === 'barra') return '<div class="rm-sv barra">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('<span class="sep" aria-hidden="true"></span>') + '</div>';
+    if (sep === 'pilula') return '<div class="rm-sv pilula">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('') + '</div>';
+    return '<div class="rm-sv grade ' + forma + '">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('') + '</div>';
   }
-  var linhaDoResumo = function (x, forma, sep) { return '<div class="rm-lin"><div class="quem"><span>' + x.m.posto.toUpperCase() + '</span><b>' + x.m.nome + '</b><small>' + x.m.mat + '</small></div>' + servicosEm(x.s, forma, sep) + '</div>'; };
-  var cabecaDoResumo = function (n, cont) { return '<h3>Resumo por militar' + (cont ? ' <span>continuação</span>' : ' <span>' + n + ' militares, por antiguidade</span>') + '</h3>'; };
+  // as colunas (pedido de 11/12): posto e nome alinhados à direita, a matrícula, o total de serviços e os serviços
+  var linhaDoResumo = function (x, forma, sep) { return '<div class="rm-lin"><div class="quem"><span>' + x.m.posto.toUpperCase() + '</span> <b>' + x.m.nome + '</b></div><div class="mat">' + x.m.mat + '</div><div class="qt">' + x.s.length + '</div>' + servicosEm(x.s, forma, sep) + '</div>'; };
+  var cabecaDoResumo = function (n, cont) { return '<h3>Resumo por militar' + (cont ? ' <span>continuação</span>' : ' <span>' + n + ' militares, por antiguidade</span>') + '</h3><div class="rm-lin rm-cab"><div class="quem">Militar</div><div class="mat">Matrícula</div><div class="qt">Serviços</div><div>Dias e turnos</div></div>'; };
 
-  var E = { forma: 'B', sep: 'pilula', estado: 'publicada', resumo: true, formaDosSep: 'B' };
+  var E = { forma: 'B', sep: 'pilula', estado: 'publicada', resumo: true, formaDosSep: 'B' }; // o campo começa em Sim (decisão de 11/12)
 
   // ---------- a folha ----------
   function cabecalho() {
@@ -112,7 +112,7 @@
   // ---------- as três formas lado a lado: o mesmo trecho do resumo, seis militares, o Sd PINTO entre eles ----------
   var TRECHO = ['BARRETO', 'VIEIRA', 'LIMA', 'PRADO', 'PINTO', 'TAVARES'];
   var trecho = function (forma, sep) { var l = servicos(), so = l.filter(function (x) { return TRECHO.indexOf(x.m.nome) >= 0; }); return '<div class="rm-trecho-wrap"><div class="rm-trecho"><section class="rm-resumo">' + cabecaDoResumo(l.length, false) + so.map(function (x) { return linhaDoResumo(x, forma, sep); }).join('') + '</section></div></div>'; };
-  var TXT = { A: ['A. Só os dias', 'O dia de cada serviço e a conta no fim.'], B: ['B. Dia e turno', 'Cada serviço com o turno.'], C: ['C. Dia, turno e função', 'Cada serviço com o turno e a função.'] };
+  var TXT = { A: ['A. Só os dias', 'Só o dia de cada serviço.'], B: ['B. Dia e turno', 'Cada serviço com o turno.'], C: ['C. Dia, turno e função', 'Cada serviço com o turno e a função.'] };
   var SEP = { barra: ['1. Barra com respiro', 'Uma barra fina entre os serviços, com espaço dos dois lados; o dia em negrito.'], pilula: ['2. Etiquetas', 'Cada serviço numa etiqueta com contorno claro; o espaço entre as etiquetas separa.'], grade: ['3. Colunas alinhadas', 'Os serviços em colunas de largura fixa: os dias ficam um embaixo do outro, de militar para militar.'] };
   function montarLado() {
     document.querySelector('[data-rm-escolhas-lado]').innerHTML = grupo('Separador nas três formas', 'sep-lado', [['barra', '1. Barra'], ['pilula', '2. Etiquetas'], ['grade', '3. Colunas']], E.sep);
