@@ -13,7 +13,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { enderecoEmVigor, enderecoProprio } from './endereco-da-unidade.ts';
+import { enderecoEmVigor, enderecoProprio, posicaoDaUnidade } from './endereco-da-unidade.ts';
 import {
   alterarUnidade, conferirMovimento, criarUnidade, extinguirUnidade, gravarEnderecoDaUnidade, MSG_NAO_ENCONTRADA, MSG_RAIZ_NAO_EXCLUI, MSG_SEM_ACIMA, unidadePorId, type UnidadeBasica,
 } from './estrutura-nucleo.ts';
@@ -248,7 +248,7 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const negado = await exigirPapel(c, un.id, CADASTRO);
     if (negado) return negado;
     const { endereco, daUnidade } = await enderecoEmVigor(banco, un.id);
-    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor: endereco, daUnidade };
+    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor: endereco, daUnidade, posicao: await posicaoDaUnidade(banco, un.id) };
     return c.json(resposta);
   });
 
@@ -271,7 +271,7 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const gravado = await comUsuario(banco, c.get('usuarioId'), (tx) => gravarEnderecoDaUnidade(tx, c.get('usuarioId'), hoje, un, endereco));
     if (!gravado.ok) return c.json(gravado.corpo, gravado.status);
     const { endereco: emVigor, daUnidade } = await enderecoEmVigor(banco, un.id);
-    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor, daUnidade };
+    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor, daUnidade, posicao: await posicaoDaUnidade(banco, un.id) };
     return c.json(resposta);
   };
   r.put('/unidades/:id/endereco', async (c) => {

@@ -152,20 +152,42 @@ export type EfeitoDeMover = {
 
 // ---- O endereço da unidade (6.87) ----
 const TextoDoEnderecoDaUnidade = z.string().trim().min(1, 'Preencha este campo.').max(120, 'Use no máximo 120 caracteres.');
-/** O endereço de uma unidade, como se grava: cidade e UF são obrigatórias (é a cidade que sai no documento da permuta); o resto pode ficar vazio. Cada gravação troca o endereço todo. */
-export const EnderecoDaUnidade = z.object({
-  cep: Cep.nullable().optional(),
-  logradouro: TextoDoEnderecoDaUnidade.nullable().optional(),
-  numero: TextoDoEnderecoDaUnidade.nullable().optional(),
-  complemento: TextoDoEnderecoDaUnidade.nullable().optional(),
-  bairro: TextoDoEnderecoDaUnidade.nullable().optional(),
-  cidade: TextoDoEnderecoDaUnidade,
-  uf: Uf,
-});
+/** A posição no mapa (6.102.7) vale com as duas, ou com nenhuma: a unidade sem posição não entra no mapa. */
+export const MSG_POSICAO_PELA_METADE = 'Preencha a latitude e a longitude, ou nenhuma das duas.';
+const comAte6Casas = (v: number) => /^-?\d+(\.\d{1,6})?$/.test(String(v));
+const Coordenada = (minimo: number, maximo: number, nome: string) =>
+  z.number().min(minimo, `A ${nome} vai de ${minimo} a ${maximo}.`).max(maximo, `A ${nome} vai de ${minimo} a ${maximo}.`).refine(comAte6Casas, 'Use no máximo 6 casas depois da vírgula.');
+
+/**
+ * O endereço de uma unidade, como se grava: cidade e UF são obrigatórias (é a cidade que sai no documento da permuta); o resto pode ficar vazio. Cada gravação troca o endereço todo.
+ * A posição no mapa (6.102.7): as duas ou nenhuma (`null` tira). Sem as duas chaves (a planilha da Estrutura), a posição gravada fica como está.
+ */
+export const EnderecoDaUnidade = z
+  .object({
+    cep: Cep.nullable().optional(),
+    logradouro: TextoDoEnderecoDaUnidade.nullable().optional(),
+    numero: TextoDoEnderecoDaUnidade.nullable().optional(),
+    complemento: TextoDoEnderecoDaUnidade.nullable().optional(),
+    bairro: TextoDoEnderecoDaUnidade.nullable().optional(),
+    cidade: TextoDoEnderecoDaUnidade,
+    uf: Uf,
+    latitude: Coordenada(-90, 90, 'latitude').nullable().optional(),
+    longitude: Coordenada(-180, 180, 'longitude').nullable().optional(),
+  })
+  .superRefine((e, ctx) => {
+    const tem = (v: number | null | undefined) => v !== null && v !== undefined;
+    if (tem(e.latitude) !== tem(e.longitude)) ctx.addIssue({ code: 'custom', path: [tem(e.latitude) ? 'longitude' : 'latitude'], message: MSG_POSICAO_PELA_METADE });
+  });
 export type EnderecoDaUnidade = z.infer<typeof EnderecoDaUnidade>;
 
-/** O que a tela da Estrutura mostra: o endereço próprio (se tem), o que vale (o próprio ou o da unidade de cima mais próxima que tenha cidade) e de que unidade ele vem; sem nenhum, tudo nulo. */
-export type EnderecoDaUnidadeNaTela = { proprio: Endereco | null; emVigor: Endereco | null; daUnidade: { id: string; sigla: string } | null };
+/** Um ponto no mapa, em graus. */
+export type PosicaoNoMapa = { latitude: number; longitude: number };
+
+/**
+ * O que a tela da Estrutura mostra: o endereço próprio (se tem), o que vale (o próprio ou o da unidade de cima mais próxima que tenha cidade) e de que unidade ele vem; sem nenhum, tudo nulo.
+ * `posicao`: a posição da própria unidade no mapa (6.102.7), ou null.
+ */
+export type EnderecoDaUnidadeNaTela = { proprio: Endereco | null; emVigor: Endereco | null; daUnidade: { id: string; sigla: string } | null; posicao: PosicaoNoMapa | null };
 
 /** O que o rodapé da tela inicial mostra (6.102.1), para qualquer conta com sessão: a unidade, o endereço que vale para ela e, quando ele vem de cima, a sigla de quem o tem. */
 export type RodapeDaUnidade = { sigla: string; nome: string; endereco: Endereco | null; daUnidade: string | null };
