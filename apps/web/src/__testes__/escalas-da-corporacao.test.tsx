@@ -179,7 +179,7 @@ describe('a escala aberta obedece ao cadastro (6.160)', () => {
     abrirCom({ ...ESCALA, dias: [dia, dia8], documento: doc('com_escalados') });
     expect(await screen.findByRole('heading', { name: 'ESCALA DEFENSORIA PÚBLICA' })).toBeInTheDocument();
     expect(screen.getByText(`Publicada em 20/11. ${MES_EXTENSO}.`)).toBeInTheDocument();
-    expect(screen.getByText('Só os dias com escalados · todos os militares no documento')).toBeInTheDocument();
+    expect(screen.getByText('Só os dias com escalados · com as vagas vazias no documento')).toBeInTheDocument();
   });
 
   it('"Todos os dias do mês" e "só os escalados no documento" quando o cadastro pede', async () => {

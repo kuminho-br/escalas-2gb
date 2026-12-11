@@ -94,7 +94,8 @@ const MAX_NOME = 120;
 const MAX_ROTULO = 60;
 const curto = (t: string) => (t.length > 30 ? `${t.slice(0, 30)}…` : t);
 const intervalo = (t: { inicio: string; fim: string }) => `${t.inicio}–${t.fim}`;
-const NOME_MILITARES = { todos: 'todos os militares', escalados: 'só os escalados' };
+// 6.161.2: "Militares no documento" fala das vagas ("todos" põe também as vagas sem ninguém)
+const NOME_MILITARES = { todos: 'todas as vagas', escalados: 'só os escalados' };
 const NOME_DIAS = { todos: 'todos os dias', com_escalados: 'só os dias com escalados' };
 
 async function guarnicoesDaUnidade(ctx: Contexto) {
