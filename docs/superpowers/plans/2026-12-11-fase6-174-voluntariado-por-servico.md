@@ -24,7 +24,7 @@
    - "Considera o voluntariado: sim/não", no cadastro e na edição do serviço. Quem decide é o usuário: o Saldo, por exemplo, fica com a marca que o usuário escolher.
    - O painel de Configurações da escala › Voluntariado continua sendo o da apresentação da grade (os blocos do dia).
 
-**Branch:** `fase6-174-voluntariado-por-servico`. **Migração:** `0093_servico_considera_voluntariado.sql` (a próxima livre; a PLANEJAMENTO aplica depois do deploy).
+**Branch:** `fase6-174-voluntariado-por-servico`. **Migração:** `0094_servico_considera_voluntariado.sql` (a próxima livre, depois da 0093 da 6.173; a PLANEJAMENTO aplica depois do deploy).
 
 ## Decisões da PLANEJAMENTO (leves, listadas para o usuário)
 
@@ -72,7 +72,7 @@
 ### Tarefa 1: a opção no serviço (banco, contrato, API e blocos)
 
 **Arquivos:**
-- Criar: `apps/api/banco/migracoes/0093_servico_considera_voluntariado.sql`, `apps/api/test/migracao-0093.test.ts`
+- Criar: `apps/api/banco/migracoes/0094_servico_considera_voluntariado.sql`, `apps/api/test/migracao-0094.test.ts`
 - Modificar:
   - contrato: `pacotes/contratos/src/servicos.ts`;
   - API: `apps/api/src/cadastros/servicos.ts` (o `insert` do `POST`, o `update` do `PATCH` e `carregarServicos`), `apps/api/src/cadastros/adaptacao.ts:35-36`, `apps/api/src/voluntariado/leitura.ts:21-37` e `apps/api/src/carga/exemplo.ts`;
@@ -86,7 +86,7 @@
   - `Servico.consideraVoluntariado: boolean`.
 
 - [ ] **Passo 1: escrever os testes que falham.**
-  - **`migracao-0093.test.ts`**, no padrão de `migracao-0019.test.ts` (`migrarAte('0093')`, os dados, depois `migrarAte('9999')`):
+  - **`migracao-0094.test.ts`**, no padrão de `migracao-0019.test.ts` (`migrarAte('0094')`, os dados, depois `migrarAte('9999')`):
     - o JES e uma diária que já existiam ficam com `considera_voluntariado = true`;
     - o Pronto, o Saldo e o Expediente ficam com `false`;
     - um serviço inserido depois, sem a coluna, nasce `false`, mesmo sendo diária.
@@ -101,9 +101,9 @@
   - **Na adaptação:** o serviço copiado traz a opção do original.
 
 - [ ] **Passo 2: rodar e ver falhar.**
-  Comando: `pnpm --filter api exec vitest run test/migracao-0093.test.ts` e os arquivos tocados. Esperado: FAIL.
+  Comando: `pnpm --filter api exec vitest run test/migracao-0094.test.ts` e os arquivos tocados. Esperado: FAIL.
 
-- [ ] **Passo 3: a migração 0093.**
+- [ ] **Passo 3: a migração 0094.**
   - Um bloco `do $$` que só age se a coluna ainda não existe:
     - `alter table servico add column considera_voluntariado boolean not null default false`;
     - `update servico set considera_voluntariado = true where tipo in ('pjes','diaria')` (decisão B).
