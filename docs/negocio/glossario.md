@@ -128,7 +128,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Alocados sem função | Quem está no turno sem vaga. Recebe função arrastando (ou tocando) para uma vaga onde cabe. | Em uso |
 | Pré-escala | A sugestão automática do mês: a equipe do dia nos turnos do Pronto e o ADM no expediente (também o ADM do alcance sem pré-escala própria); o escalante distribui nas vagas. Gerar de novo só completa lacunas e respeita as remoções (RN-22, RN-112, RN-113). | Em uso |
 | Choque | Dois serviços do mesmo militar com horários sobrepostos, em qualquer unidade. Trava a alocação, não o fechamento da escala (RN-23). | Em uso |
-| PJES antes do Pronto | Tirar um PJES e emendar em seguida com Pronto ou Saldo. Parâmetro "Permitir PJES antes do Pronto ou do Saldo?", hoje "Não"; o inverso é permitido. Substitui a emenda proibida da RN-24. O dado já gravado que fere a regra fica marcado em vermelho. | Em uso |
+| Descanso depois do PJES | Depois de um PJES, o Pronto, o Saldo e os outros ordinários só começam 12h depois do fim dele; outro PJES pode vir colado, num bloco de no máximo 24h, ou 12h depois; a Diária e o Expediente, a qualquer hora. O inverso é livre. Regra fixa, sem parâmetro (RN-24, 6.108). O dado já gravado que fere a regra fica marcado em vermelho. | Em uso |
 | Carga horária mensal | 160 h do Pronto no mês, parâmetro (RN-15); quem a usa são as distribuições. | Fase 8 |
 | Escala do mês | Tela de montagem de uma escala, dia a dia, com um cartão por guarnição em cada turno. | Em uso |
 | Efetivo por dia | Tela do dia: a meta de ativação e as guarnições ativadas. | Em uso |
