@@ -1,5 +1,6 @@
 import { somarMeses } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
 import { avisoDoAdjunto } from '../src/escala/adjunto-do-dia.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -90,18 +91,43 @@ describe('o aviso ao escalar à mão (decisão 4)', () => {
 
 describe('quem não dispara o aviso (Review Focus 4)', () => {
   it('o oficial (QOC) não conta: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.TENENTE!, operacao.id)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.TENENTE!, operacao.turno)).toBeNull();
   });
 
   it('o serviço que acabou de entrar é o expediente: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.id)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.turno)).toBeNull();
   });
 
   it('o próprio adjunto: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.id)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.turno)).toBeNull();
   });
 
   it('a mesma pessoa e o mesmo dia, num serviço que não é o expediente: o aviso sai', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, operacao.id)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, operacao.turno)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+  });
+});
+
+// 6.163.1, Tarefa 1: o mesmo aviso, com menos idas ao banco (eram umas 9 a cada lançamento)
+describe('o aviso do adjunto vai pouco ao banco (6.163.1)', () => {
+  const contada = () => {
+    const vistas: string[] = [];
+    const c: Consulta = { exec: (sql) => api.banco.exec(sql), query: (sql, params) => { vistas.push(sql); return api.banco.query(sql, params); } } as Consulta;
+    return { c, vistas };
+  };
+
+  it('o caso que devolve a frase: a mesma frase, em no máximo 5 consultas (o turno e o serviço; a cadeia e a config; o adjunto com a função; os dois militares)', async () => {
+    const { c, vistas } = contada();
+    const aviso = await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.LIMA!, operacao.turno);
+    expect(aviso).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(vistas.length, vistas.map((v) => v.replace(/\s+/g, ' ').slice(0, 60)).join('\n')).toBeLessThanOrEqual(5);
+  });
+
+  it('o expediente, o dia sem adjunto e o mais moderno seguem sem aviso, e sem mais consultas que o caso da frase', async () => {
+    const { c, vistas } = contada();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.ADMIN!, expediente.turno)).toBeNull();
+    expect(vistas.length).toBe(1); // o expediente para na primeira consulta
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(11), militar.LIMA!, operacao.turno)).toBeNull();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.NOVATO!, operacao.turno)).toBeNull();
+    expect(vistas.length).toBeLessThanOrEqual(1 + 4 + 5);
   });
 });
