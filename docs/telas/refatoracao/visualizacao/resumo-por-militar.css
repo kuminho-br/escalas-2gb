@@ -1,0 +1,54 @@
+/* O resumo por militar no PDF da escala do mês (item 173). Usa a folha A4 de visualizacao.css. Prefixo rm- em tudo. */
+.rm .vz-folha{height:1123px;gap:16px}
+.rm-corpo{display:grid;gap:22px;align-content:start}
+/* a tabela do mês, como em produção: o dia à esquerda, fio preto entre os dias, fio cinza mais grosso entre os turnos do mesmo dia */
+.rm-tab{width:100%;border-collapse:collapse;table-layout:fixed;font:400 11px/14px var(--texto);color:#111}
+.rm-tab col.d{width:64px}.rm-tab col.t{width:132px}.rm-tab col.f{width:96px}.rm-tab col.p{width:58px}.rm-tab col.m{width:78px}
+.rm-tab thead th{padding:5px 8px 4px;text-align:left;font:600 10.5px/12px var(--texto);color:#333;border-bottom:2px solid #111}
+.rm-tab td{padding:3px 8px;border-bottom:1px solid #E6E6E6;vertical-align:top}
+.rm-tab tbody tr:first-child td{border-top:1px solid #111}
+.rm-tab tbody tr.t2 td:not(.dd){border-top:2px solid #9A9A9A}
+.rm-tab td.dd{border-right:1px solid #111;border-bottom:0}
+.rm-tab td.dd b{display:block;font:700 19px/1 var(--cond)}
+.rm-tab td.dd small{display:block;font-size:10px;line-height:12px;color:#555}
+.rm-tab tbody.cinza td{background:#F2F3F5}
+.rm-tab td.tt{color:#333;white-space:nowrap}
+.rm-tab td.ff,.rm-tab td.pp,.rm-tab td.mm{color:#333}
+.rm-tab td.nn{font-weight:700}
+.rm-tab td.mm{font-variant-numeric:tabular-nums}
+/* o resumo por militar: uma linha por militar, por antiguidade; o militar à esquerda e os serviços quebrando a linha à direita */
+.rm-resumo{display:grid;gap:0}
+.rm-resumo h3{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;border-bottom:2px solid #111;font:700 16px/1.1 var(--cond);color:#111}
+.rm-resumo h3 span{font:500 11.5px/14px var(--texto);color:#555}
+.rm-lin{display:grid;grid-template-columns:218px minmax(0,1fr);gap:0 14px;padding:4px 0 4px;border-bottom:1px solid #E6E6E6;font:400 11px/15px var(--texto);color:#111;break-inside:avoid}
+.rm-lin .quem{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
+.rm-lin .quem span{color:#333}
+.rm-lin .quem b{font-weight:700;overflow-wrap:anywhere;white-space:normal}
+.rm-lin .quem small{margin-left:auto;font-size:10.5px;color:#555;font-variant-numeric:tabular-nums}
+.rm-lin .serv{color:#222;font-variant-numeric:tabular-nums}
+.rm-lin .serv i{font-style:normal;color:#555}
+.rm-lin .serv .n{color:#555;white-space:nowrap}
+.rm-lin .serv .sep{color:#9A9A9A}
+/* o campo no cadastro (Configurações › Escalas › Identificação e publicação) */
+.rm-form{max-width:760px;padding:18px 20px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);color:var(--tinta);display:grid;gap:14px}
+.rm-form h3{font:600 var(--t20)/24px var(--cond)}
+.rm-form .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 16px}
+.rm-form label{display:block;margin-bottom:6px;font:500 var(--t13)/16px var(--texto);color:var(--tinta)}
+.rm-form .campo{min-width:0}
+.rm-form .ctl{display:flex;align-items:center;justify-content:space-between;height:var(--h);padding:0 10px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font:400 var(--t15)/1 var(--texto);color:var(--tinta)}
+.rm-form .ctl svg{width:14px;height:14px;color:var(--apagado)}
+.rm-form .novo{outline:2px solid #2F8F5B;outline-offset:6px;border-radius:4px}
+.rm-form .novo label::after{content:"novo";margin-left:8px;padding:1px 6px;border-radius:9px;background:#E6F3EB;color:#2F8F5B;font:600 11px/14px var(--texto)}
+.rm-form .sim-nao{display:inline-flex;border:1px solid var(--encaixe);border-radius:var(--raio);overflow:hidden;height:var(--h)}
+.rm-form .sim-nao button{min-width:72px;padding:0 14px;border:0;border-right:1px solid var(--linha);background:var(--superficie);font:500 var(--t15)/1 var(--texto);color:var(--tinta);cursor:pointer}
+.rm-form .sim-nao button:last-child{border-right:0}
+.rm-form .sim-nao button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.rm-form .ajuda{margin-top:6px;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+/* as três formas lado a lado: um trecho da folha, reduzido */
+.rm-lado{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
+.rm-forma{display:grid;gap:8px;min-width:0}
+.rm-forma > h3{font:600 var(--t17)/22px var(--cond);color:var(--pg-tinta)}
+.rm-forma > p{font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.rm-trecho-wrap{overflow:hidden;border:1px solid var(--pg-linha);border-radius:6px;background:#fff}
+.rm-trecho{width:794px;padding:22px 56px 26px;background:#fff;transform-origin:0 0;color-scheme:light}
+.rm .vz-ef-fila{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
