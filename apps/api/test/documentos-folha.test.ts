@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type TextoNaFolha } from '../src/documentos/folha.ts';
+import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type FioNaFolha, type TextoNaFolha } from '../src/documentos/folha.ts';
 
 // 6.161, Task 2: a folha A4 do documento, desenhada com o pdf-lib, sem banco. Os textos desenhados vão para um registro (página, texto, posição): é por ele que o teste lê a folha. Nomes fictícios.
 const CABECALHO_PUBLICADA = { linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: false as const, em: '28/11/2026' } };
@@ -17,8 +17,9 @@ const dias = (n: number, linhas = 4): DiaNaFolha[] =>
 
 async function desenhar(blocos: BlocoDaFolha[], previa = false) {
   const registro: TextoNaFolha[] = [];
-  const pdf = await desenharFolhas({ cabecalho: previa ? CABECALHO_PREVIA : CABECALHO_PUBLICADA, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura: ASSINATURA, rodape: RODAPE }, { registro });
-  return { pdf, registro, doc: await PDFDocument.load(pdf) };
+  const fios: FioNaFolha[] = [];
+  const pdf = await desenharFolhas({ cabecalho: previa ? CABECALHO_PREVIA : CABECALHO_PUBLICADA, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura: ASSINATURA, rodape: RODAPE }, { registro, fios });
+  return { pdf, registro, fios, doc: await PDFDocument.load(pdf) };
 }
 const textosDaPagina = (r: TextoNaFolha[], p: number) => r.filter((t) => t.pagina === p).map((t) => t.texto);
 
@@ -105,15 +106,42 @@ describe('a folha A4 do documento', () => {
     expect(registro.filter((t) => t.pagina === 1).map((t) => t.texto)).toContain('Terça (cont.)');
   });
 
-  it('o dia vazio sai com o traço; o efetivo do dia, a lista dos militares e a nota também desenham', async () => {
+  it('entre dois turnos do mesmo dia, o fio é cinza médio e mais grosso que o das linhas; num dia de um turno só, não há esse fio (6.161.2)', async () => {
+    const turno = (nome: string, k: number) => ({ turno: nome, linhas: [linha('Chefe', `T${k}A`), linha('Motorista', `T${k}B`)] });
+    const { registro, fios } = await desenhar([{ tipo: 'tabela-do-mes', dias: [
+      { dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [turno('1º turno · 0h às 8h', 1), turno('2º turno · 8h às 16h', 2), turno('3º turno · 16h às 0h', 3)] },
+      { dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [turno('1º turno · 8h às 20h', 4)] },
+    ] }]);
+    const grossos = fios.filter((f) => f.espessura === 1.5 * 0.75);
+    expect(grossos).toHaveLength(2); // só os dois do 1º dia
+    for (const f of grossos) expect([f.cor.red, f.cor.green, f.cor.blue].map((c) => Math.round(c * 255))).toEqual([140, 140, 140]);
+    const yTurno = (n: string) => registro.find((t) => t.texto.startsWith(n))!.y;
+    expect(grossos.every((f) => f.y < yTurno('1º turno · 0h') && f.y > yTurno('3º turno'))).toBe(true);
+  });
+
+  it('o dia partido entre folhas não leva o fio grosso no pé nem no topo da folha (6.161.2)', async () => {
+    const turno = (nome: string, k: number) => ({ turno: nome, linhas: Array.from({ length: 35 }, (_, i) => linha('Chefe', `P${k}X${i}`)) });
+    const { registro, fios, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: [{ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [turno('1º turno · 0h às 12h', 1), turno('2º turno · 12h às 0h', 2)] }] }]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    const grossos = fios.filter((f) => f.espessura === 1.5 * 0.75);
+    expect(grossos.length).toBeGreaterThan(0);
+    for (const f of grossos) {
+      expect(f.y).toBeGreaterThanOrEqual(50);
+      const linhasDaPagina = registro.filter((t) => t.pagina === f.pagina && /^P\dX/.test(t.texto)).map((t) => t.y);
+      expect(f.y).toBeLessThan(Math.max(...linhasDaPagina));
+      expect(f.y).toBeGreaterThan(Math.min(...linhasDaPagina));
+    }
+  });
+
+  it('o dia vazio sai com o traço; o efetivo do dia e a nota também desenham, e não há a lista dos militares (6.161.2)', async () => {
     const { registro } = await desenhar([
       { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
       { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [{ nome: 'ABT-01', descricao: 'Auto bomba tanque · ABT 01', ativada: true, linhas: [{ funcao: 'Chefe', posto: 'CB', nome: 'BARRETO', matricula: '102300-0', servico: 'Pronto', vaga: false }, { funcao: 'Socorrista', posto: '', nome: '', matricula: '', servico: '', vaga: true }] }] },
-      { tipo: 'militares', militares: [{ posto: 'SD', nome: 'SALES', matricula: '102744-4', escalado: true }, { posto: 'CB', nome: 'PRADO', matricula: '102818-8', escalado: false }] },
       { tipo: 'nota', texto: 'Escalas do dia: Escala ordinária (publicada em 28/11).' },
     ]);
     const textos = registro.map((t) => t.texto);
     expect(textos).toContain('—');
-    expect(textos).toEqual(expect.arrayContaining(['Turno A', '8h às 20h', 'ABT-01', 'ATIVADA', 'vaga', 'Militares da escala', 'SALES', 'PRADO', 'Escalas do dia: Escala ordinária (publicada em 28/11).', 'Comandante da 1ª SB']));
+    expect(textos).toEqual(expect.arrayContaining(['Turno A', '8h às 20h', 'ABT-01', 'ATIVADA', 'vaga', 'Escalas do dia: Escala ordinária (publicada em 28/11).', 'Comandante da 1ª SB']));
+    expect(textos).not.toContain('Militares da escala');
   });
 });

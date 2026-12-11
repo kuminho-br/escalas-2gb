@@ -14,7 +14,7 @@ vi.mock('../src/documentos/folha.ts', async (original) => {
 });
 
 // 6.161, Task 3: o PDF da escala do mês e do efetivo do dia. Cenário fictício: na 1ª SB, a guarnição ABT (Chefe 1, Motorista 1) e quatro escalas: a Ordinária (publicada; só os dias com escalados e
-// todos os militares), a Completa (publicada; todos os dias e só os escalados), a JES (prévia) e a Rascunho. ROCHA, SOUSA e LIMA são da 1ª SB; LIMA não é escalado no mês. No dia 3 a ABT tem só o
+// todas as vagas), a Completa (publicada; todos os dias e só os escalados), a JES (prévia) e a Rascunho. ROCHA, SOUSA e LIMA são da 1ª SB; LIMA não é escalado no mês. No dia 3 a ABT tem só o
 // Chefe (não ativada); no dia 14, os dois (ativada). Contas sem nível de acesso: uma lotada na 1ª SB e uma na 2ª SB, a irmã.
 let api: ApiDeTeste;
 let outraSecao: string;
@@ -73,6 +73,11 @@ beforeAll(async () => {
   };
   ordinaria = await escala('Ordinária', 'Escala Ordinária Caruaru', 'Pronto', 'todos', 'com_escalados', 'publicada');
   completa = await escala('Completa', 'Escala Completa', 'Pronto', 'escalados', 'todos', 'publicada');
+  // 6.161.2: a ABT ligada à Ordinária e à Completa no mês (a Escala do mês mostra as funções dela, com as vagas)
+  for (const e of [ordinaria, completa]) {
+    const v = await inserir(api.banco, 'escala_vinculo_versao', { escala_id: e, vigencia_desde: `${mes}-01` });
+    await inserir(api.banco, 'escala_guarnicao', { versao_id: v, guarnicao_id: abt, inicio: '08:00', fim: '20:00' });
+  }
   jes = await escala('JES', 'Escala JES', 'JES', 'escalados', 'com_escalados', 'previa');
   const rascunho = await escala('Rascunho', 'Escala Rascunho', 'Pronto', 'todos', 'todos', null);
   for (const n of ['ROCHA', 'SOUSA', 'LIMA']) await lotado(n);
@@ -123,15 +128,19 @@ describe('o PDF da escala do mês', () => {
     expect(new TextDecoder().decode(new Uint8Array(await r.arrayBuffer()).slice(0, 4))).toBe('%PDF');
   });
 
-  it('só os dias com escalados ("Dias no documento"), e a lista dos militares com quem não foi escalado marcado', async () => {
+  it('"Todos" no cadastro: a vaga sem ninguém sai com o traço, e não há mais a lista dos militares (6.161.2)', async () => {
     await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
     const d = ultimo();
     expect(d.titulo).toBe('Escala Ordinária Caruaru');
     expect(d.subtitulo).toMatch(/ · 2 dias com escalados$/);
     const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes')!;
     expect(tabela.tipo === 'tabela-do-mes' && tabela.dias.map((x) => x.dia)).toEqual([3, 14]);
-    const militares = d.blocos.find((b) => b.tipo === 'militares')!;
-    expect(militares.tipo === 'militares' && militares.militares.filter((m) => ['ROCHA', 'SOUSA', 'LIMA'].includes(m.nome)).map((m) => [m.nome, m.escalado]).sort()).toEqual([['LIMA', false], ['ROCHA', true], ['SOUSA', true]]);
+    expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
+    const dia3 = tabela.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === 3)! : null;
+    expect(dia3!.turnos[0]!.linhas).toEqual([
+      { funcao: 'Chefe', posto: 'SD', nome: 'ROCHA', matricula: expect.any(String) },
+      { funcao: 'Motorista', posto: '', nome: '', matricula: '' },
+    ]);
     expect(d.assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
     expect(d.cabecalho.estado).toEqual({ previa: false, em: '28/11/2026' });
   });
@@ -144,13 +153,16 @@ describe('o PDF da escala do mês', () => {
     await api.banco.query('update unidade set cidade = null, uf = null where id = $1', [secao()]);
   });
 
-  it('todos os dias e só os escalados: o dia vazio leva as funções com traço, e não há a lista dos militares', async () => {
+  it('"Só os escalados" no cadastro: só as linhas com militar; o dia vazio leva uma linha só, com traço (6.161.2)', async () => {
     await gerar(daA, { tipo: 'escala_do_mes', escalaId: completa, mes });
     const d = ultimo();
     expect(d.subtitulo).toMatch(/ · todos os dias do mês$/);
     const tabela = d.blocos.find((b) => b.tipo === 'tabela-do-mes');
     expect(tabela?.tipo === 'tabela-do-mes' && tabela.dias.length).toBe(diasDoMes(mes).length);
-    expect(d.blocos.some((b) => b.tipo === 'militares')).toBe(false);
+    expect(d.blocos.map((b) => b.tipo)).toEqual(['tabela-do-mes']);
+    const doDia = (n: number) => (tabela?.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === n)!.turnos[0]!.linhas : []);
+    expect(doDia(5)).toEqual([{ funcao: 'Chefe', posto: 'SD', nome: 'SOUSA', matricula: expect.any(String) }]);
+    expect(doDia(1)).toEqual([{ funcao: '', posto: '', nome: '', matricula: '' }]);
   });
 
   it('a prévia: a conta da unidade gera com a marca; a da irmã recebe 404 ao gerar e ao baixar, e o histórico dela não a lista', async () => {

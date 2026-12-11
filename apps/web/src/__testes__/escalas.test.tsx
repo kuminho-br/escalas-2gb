@@ -192,6 +192,15 @@ describe('ficha da escala em painel único', () => {
     expect(within(ficha).getByText('Título no documento: ESCALA ORDINÁRIO.')).toBeInTheDocument();
   });
 
+  it('"Militares no documento" fala das vagas: "Todas as vagas, também as vazias" ou "Só os escalados" (6.161.2)', async () => {
+    api();
+    abrir('/escalas/e1');
+    const opcao = await screen.findByRole('option', { name: 'Todas as vagas, também as vazias' });
+    expect(opcao).toHaveValue('todos');
+    expect(screen.getByRole('option', { name: 'Só os escalados' })).toHaveValue('escalados');
+    expect(screen.queryByRole('option', { name: 'Todos os militares' })).toBeNull();
+  });
+
   it('escala ativa só mostra Desativar, e pergunta antes', async () => {
     const f = api(escala(), { 'POST /api/escalas/e1/situacao': { status: 200, corpo: escala({ ativa: false }) } });
     abrir('/escalas/e1');

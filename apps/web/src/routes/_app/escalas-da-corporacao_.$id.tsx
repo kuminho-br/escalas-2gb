@@ -30,9 +30,9 @@ function linhaDoEstado(estado: string, em: string | null): string {
   return `Publicada em ${dia}.`;
 }
 
-/** O cadastro do documento, como a linha do estado o diz (6.160): os dias e os militares que o documento leva. */
+/** O cadastro do documento, como a linha do estado o diz (6.160): os dias e as vagas que o documento leva ("Militares no documento" fala das vagas, 6.161.2). */
 const textoDoCadastro = (d: DocumentoDaEscala) =>
-  `${d.dias === 'todos' ? 'Todos os dias do mês' : 'Só os dias com escalados'} · ${d.militares === 'todos' ? 'todos os militares no documento' : 'só os escalados no documento'}`;
+  `${d.dias === 'todos' ? 'Todos os dias do mês' : 'Só os dias com escalados'} · ${d.militares === 'todos' ? 'com as vagas vazias no documento' : 'só os escalados no documento'}`;
 
 /**
  * Uma escala aberta à corporação (7.5): a Escala do mês só para leitura (os mesmos dias da tela de montagem, sem nenhum controle de escalar, tirar, trocar, lançar, publicar ou republicar),

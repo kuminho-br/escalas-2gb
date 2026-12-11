@@ -129,7 +129,8 @@ function Identificacao({ e }: { e: Escala }) {
           <div className="grid gap-1.5">
             <Label htmlFor="es-militares">Militares no documento</Label>
             <Selecao id="es-militares" value={militaresDoc} onChange={(ev) => setMilitares(MilitaresDoc.parse(ev.target.value))}>
-              <option value="todos">Todos os militares</option>
+              {/* 6.161.2: fala das vagas, e não dos militares: "todos" põe no documento também as vagas sem ninguém, com o traço */}
+              <option value="todos">Todas as vagas, também as vazias</option>
               <option value="escalados">Só os escalados</option>
             </Selecao>
           </div>
