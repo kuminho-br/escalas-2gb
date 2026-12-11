@@ -1,9 +1,9 @@
 // O painel do dia da Grade geral: como o militar está num dia (afastamento, horários marcados, serviços, choques) e onde ele pode
 // entrar ("Adicionar serviço neste dia"), em todas as escalas ativas da seção.
-import { MSG_FORA_DO_VINCULO, type OpcaoDeServico, type PainelDoDia, type ServicoNoDia } from 'contratos';
+import { MSG_BLOCO_DE_PJES, MSG_DESCANSO_DO_PJES, MSG_FORA_DO_VINCULO, type OpcaoDeServico, type PainelDoDia, type ServicoNoDia } from 'contratos';
 import { escalasParaLeitura } from '../cadastros/heranca.ts';
 import { textoFaixa, tipoDoServicoFixo } from 'contratos';
-import { chaveAloc, cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, violacoesProntoAdm, type AlocChoque, type Choque } from 'dominio';
+import { cnhParaEscala, detectarChoques, diasDoMes, unirFaixas, violacoesProntoAdm, type AlocChoque, type Choque } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
@@ -17,7 +17,7 @@ import { avaliarFaixa, comMemoria, SEM_VOLUNTARIADO } from '../escala/elegibilid
 import { turnosSemEscala } from '../escala/sem-escala.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
-import { alocacoesDaJanela, emendasLiberadas, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque, type ParDeEmenda } from '../escala/horarios.ts';
+import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type HorariosDeChoque } from '../escala/horarios.ts';
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const diaMes = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -217,22 +217,13 @@ async function frasesDeChoque(
     return h ? textoFaixa(hhmm(h.ini % 1440), hhmm((h.ini + h.dur) % 1440)) : '';
   };
   const lado = (l: Choque['a']) => `${l.servico} ${l.turno} (${faixa(l.servico, l.turno)})${l.dia === data ? '' : ` do dia ${diaMes(l.dia)}`}`;
-  const doDia = detectarChoques(existentes, horarios, { tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda }).choques.filter((x) => x.a.dia === data || x.b.dia === data);
-  // 6.147 (item 90): os dois serviços já estão lançados: a emenda que o parâmetro do que foi lançado primeiro permite não é choque
-  const porChave = new Map(janela.map((a) => [chaveAloc({ mat: militarId, dia: a.data, servico: a.servico, turno: a.letra }), { id: a.id, unidadeId: a.unidadeId, data: a.data }] as const));
-  const chaveDoPar = (x: Choque) => `${x.a.chave}|${x.b.chave}`;
-  const pares = doDia.flatMap((x): ParDeEmenda[] => {
-    const pjes = porChave.get(x.a.chave);
-    const outro = porChave.get(x.b.chave);
-    return x.tipo === 'emenda' && pjes && outro ? [{ chave: chaveDoPar(x), pjes, outro }] : [];
+  const doDia = detectarChoques(existentes, horarios, { tiramDoExpediente: regras.tiramDoExpediente, descansoDoPjes: regras.descansoDoPjes }).choques.filter((x) => x.a.dia === data || x.b.dia === data);
+  // 6.108: o descanso depois do PJES e o bloco de PJES têm as frases próprias (as da recusa, decisão D)
+  return doDia.map((x) => {
+    if (x.tipo === 'descanso') return `${MSG_DESCANSO_DO_PJES}: ${lado(x.a)} e ${lado(x.b)}`;
+    if (x.tipo === 'bloco') return `${MSG_BLOCO_DE_PJES}: ${lado(x.a)} e ${lado(x.b)}`;
+    return `Choque de horário: ${lado(x.a)} com ${lado(x.b)}`;
   });
-  const liberadas = await emendasLiberadas(c, pares, new Map());
-  return doDia
-    .filter((x) => !(x.tipo === 'emenda' && liberadas.has(chaveDoPar(x))))
-    .map((x) => {
-      if (x.tipo === 'emenda') return `Emenda proibida: ${lado(x.a)} termina quando ${lado(x.b)} começa, e a unidade não permite emendar`;
-      return `Choque de horário: ${lado(x.a)} com ${lado(x.b)}`;
-    });
 }
 
 /** O serviço PJES ou diária tem cota neste mês e ela aceita mais um neste dia (o total não acabou, o máximo do dia não bateu e o resto não está reservado)? Sem cota, não. */

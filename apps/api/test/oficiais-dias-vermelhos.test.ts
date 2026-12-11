@@ -44,8 +44,6 @@ beforeAll(async () => {
   await oficial('a', 1, true);
   await oficial('b', 2);
   rodada = await escalaDaRodada(api.banco, api.ids.gb);
-  // 6.83: o JES (PJES) seguido do Saldo é emenda proibida por padrão; estes testes são dos dias vermelhos, então a unidade permite
-  expect((await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/parametros`, { chave: 'PERMITIR_PJES_ANTES_DO_PRONTO', valor: 'true', vigencia: '2027-01' })).status).toBe(201);
 });
 afterAll(async () => {
   await api.fechar();
@@ -101,9 +99,10 @@ describe('a contagem por oficial', () => {
   it('6.44: conta só os lugares tomados no Saldo (ordinário) em dia vermelho; o JES no dia vermelho não conta, e os dois no mesmo dia contam uma vez', async () => {
     await marcar('2027-03', ['2027-03-07', '2027-03-14']);
     expect((await lancar('2027-03', '2027-03-07', 'A', 'a', 'jes')).status).toBe(200); // JES num dia vermelho: não conta
-    expect((await lancar('2027-03', '2027-03-14', 'B', 'a')).status).toBe(200); // Saldo num dia vermelho: conta
-    expect((await lancar('2027-03', '2027-03-14', 'A', 'a', 'jes')).status).toBe(200); // JES no mesmo dia vermelho do Saldo: segue 1
-    expect((await lancar('2027-03', '2027-03-15', 'A', 'a')).status).toBe(200); // Saldo fora do dia vermelho: não conta
+    // o Saldo antes do JES no mesmo dia, e o outro Saldo dois dias depois: o descanso de 12h depois do PJES (6.108) não trava nenhum
+    expect((await lancar('2027-03', '2027-03-14', 'A', 'a')).status).toBe(200); // Saldo num dia vermelho: conta
+    expect((await lancar('2027-03', '2027-03-14', 'B', 'a', 'jes')).status).toBe(200); // JES no mesmo dia vermelho do Saldo: segue 1
+    expect((await lancar('2027-03', '2027-03-16', 'A', 'a')).status).toBe(200); // Saldo fora do dia vermelho: não conta
     expect((await lancar('2027-03', '2027-03-07', 'B', 'b')).status).toBe(200);
     const e = await ler('2027-03');
     expect(vermelhosDe(e, 'a')).toBe(1);

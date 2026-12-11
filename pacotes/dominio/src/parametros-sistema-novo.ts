@@ -7,7 +7,7 @@ export const PARAM_SISTEMA_NOVO: DefParametro[] = [
     chave: 'FLEXIBILIDADE_VOLUNTARIADO_HORAS', grupo: 'Voluntariado', rotulo: 'Flexibilidade do voluntariado (horas)', tipo: 'inteiro', padrao: 0, min: 0, max: 3,
     descricao: 'Horas que podem faltar no começo ou no fim do turno para o militar ainda contar como voluntário. Buraco no meio do turno não conta.',
   },
-  // 6.83: a emenda proibida (RN-24) vira parâmetro (decisão de 28/11)
+  // 6.83: a emenda proibida (RN-24) vira parâmetro (decisão de 28/11). 6.108: não é mais oferecido nem lido; fica a definição para os valores já gravados
   {
     chave: 'PERMITIR_PJES_ANTES_DO_PRONTO', grupo: 'Escala', rotulo: 'Permitir PJES antes do Pronto ou do Saldo?', tipo: 'simnao', padrao: false,
     descricao: 'Sim deixa o militar tirar um PJES e emendar em seguida com um Pronto ou um Saldo. O contrário (Pronto ou Saldo antes do PJES) é sempre permitido.',

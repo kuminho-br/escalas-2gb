@@ -1,6 +1,6 @@
 // Quem pode ocupar uma vaga da escala (telas: "Escolher militar"). As regras de choque, CNH e voluntariado vêm do motor
 // (`pacotes/dominio`); aqui o banco é traduzido para o que o motor recebe (matrícula = id do militar, serviço = nome, turno = letra).
-import { MSG_EMENDA_PROIBIDA, type Candidato, type Candidatos, type CandidatoEmChoque, type ChoqueDoCandidato } from 'contratos';
+import { MSG_BLOCO_DE_PJES, MSG_DESCANSO_DO_PJES, type Candidato, type Candidatos, type CandidatoEmChoque, type ChoqueDoCandidato } from 'contratos';
 import {
   chaveAloc,
   cnhParaEscala,
@@ -25,7 +25,7 @@ import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
-import { alocacoesDaJanela, type AlocacaoDaJanela, emendaJaLida, horariosDaUnidade, type HorariosDeChoque, lerEmendas, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
+import { alocacoesDaJanela, type AlocacaoDaJanela, horariosDaUnidade, type HorariosDeChoque, nomeNoMotor, type ServicoNoChoque, somarOutrasUnidades, type Tipo } from './horarios.ts';
 import { noAlcanceNoDia, noAlcanceNoPeriodo } from './alcance-de-escalas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { nomeDaVaga } from './vagas.ts';
@@ -49,7 +49,11 @@ export type OrigemDoCandidato = 'unidade' | 'alcance' | 'externo';
 /** `externo`: o mesmo que `origem === 'externo'`. */
 /** O que choca com o militar num turno: as alocações dele que se sobrepõem e se o expediente também (6.38). */
 /** `expedienteLancado`: o expediente que a pré-escala lançou (sem escala) está entre o que choca; só um serviço que tira do expediente o tira (6.40). */
-export type Conflito = { alocacoes: AlocacaoDaJanela[]; expediente: boolean; expedienteLancado?: AlocacaoDaJanela; /** todos os choques são emenda proibida (6.147): nenhum horário se cruza */ emenda: boolean };
+export type Conflito = {
+  alocacoes: AlocacaoDaJanela[]; expediente: boolean; expedienteLancado?: AlocacaoDaJanela;
+  /** 6.108: nenhum horário se cruza, só falta o descanso depois do PJES (`descanso`) ou os PJES colados passam de 24h (`bloco`); com sobreposição junto, null */
+  descanso: 'descanso' | 'bloco' | null;
+};
 export type Avaliado = {
   externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
   antig: number | null; postoOrdem: number; cnh: string[]; lotacaoUnidadeId: string;
@@ -60,8 +64,9 @@ export type Avaliado = {
 const NAO_LOTADO = 'Não está lotado na seção neste dia';
 /** O choque com o expediente do Adm (o militar está de expediente no horário): o serviço que pode tirá-lo de lá tem o botão de resolver (6.38). */
 export const DE_EXPEDIENTE = 'De expediente neste dia';
-/** 6.147 (item 91): o PJES só encosta no outro serviço e a unidade não permite emendar: o motivo próprio, em vez de "Choque de horário". */
-export const EMENDA_PROIBIDA = MSG_EMENDA_PROIBIDA;
+/** 6.108: o descanso depois do PJES (RN-24) tem motivos próprios, em vez de "Choque de horário": nenhum horário se cruza. */
+export const DESCANSO_DO_PJES = MSG_DESCANSO_DO_PJES;
+export const BLOCO_DE_PJES = MSG_BLOCO_DE_PJES;
 // sufixo do nome da candidata no motor (ver mais abaixo): nunca é igual ao nome de um serviço cadastrado
 const NOVA = ' (nova)';
 export const JA_ESCALADO = 'Já escalado neste horário';
@@ -87,8 +92,6 @@ export type LeiturasDoMes = {
   disponibilidade: Map<string, Faixa[]>;
   /** do último dia do mês anterior ao primeiro do seguinte */
   alocacoes: AlocacaoDaJanela[];
-  /** 6.147: o parâmetro da emenda em cada unidade e mês dos serviços lançados (`${unidadeId}|${aaaa-mm}`), lido uma vez para o mês todo */
-  emendas: Map<string, boolean>;
 };
 
 /** A flexibilidade do voluntariado em vigor no mês, em minutos. */
@@ -130,16 +133,13 @@ export async function lerLeiturasDoMes(c: Consulta, unidadeId: string, mes: stri
   const afastados = new Set(periodos.flatMap((a) => dias.filter((d) => a.inicio <= d && a.fim >= d).map((d) => `${a.militar_id}|${d}`)));
   const disponibilidade = await disponibilidadeEntre(c, ids, primeiro, somarDias(ultimo, 1));
   const alocacoes = await alocacoesDaJanela(c, ids, somarDias(primeiro, -1), somarDias(ultimo, 1), unidadeId);
-  // 6.147: o parâmetro da emenda de cada unidade e mês dos serviços já lançados, lido uma vez para o mês todo
-  const emendas = new Map<string, boolean>();
-  await lerEmendas(c, alocacoes, emendas);
-  return { ids: new Set(ids), regras, flexibilidadeMin, afastados, disponibilidade, alocacoes, emendas };
+  return { ids: new Set(ids), regras, flexibilidadeMin, afastados, disponibilidade, alocacoes };
 }
 
 /** As regras do mês para um dia: o dia mexe nelas (os serviços de fora e a candidata), e o mês não pode mudar por isso. */
 const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
   horarios: { ...r.horarios }, tipos: { ...r.tipos }, tiramDoExpediente: [...r.tiramDoExpediente], lidos: r.lidos,
-  emenda: { de: [...r.emenda.de], para: [...r.emenda.para] },
+  descansoDoPjes: { pjes: [...r.descansoDoPjes.pjes], ordinarios: [...r.descansoDoPjes.ordinarios] },
 });
 
 /**
@@ -226,8 +226,6 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
       );
   const regras = doMes ? copiaDasRegras(doMes.regras) : await horariosDaUnidade(c, unidadeId, v.data.slice(0, 7));
   const { horarios, tipos } = regras;
-  // 6.147 (item 90): o parâmetro da emenda é o do serviço já lançado, na unidade e no mês dele: o mês inteiro o traz pronto; no dia, lê-se das alocações do dia
-  const emendas = doMes ? doMes.emendas : new Map<string, boolean>();
 
   // as alocações do dia anterior ao seguinte (o turno que passa da meia-noite pega o dia vizinho): as dos serviços da seção e, desde a 6.37, as de todas as outras unidades
   // (o choque vale em qualquer unidade; o serviço de fora entra com a sigla: "Pronto (2ª SB)"). As do mês vêm em cópia: o nome do serviço muda ao entrar nas regras
@@ -238,7 +236,6 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     : await alocacoesDaJanela(c, ids, anterior, seguinte, unidadeId);
   const todas = janela.filter((a) => !v.ignorarAlocacoes?.includes(a.id));
   somarOutrasUnidades(regras, todas);
-  if (!doMes) await lerEmendas(c, todas, emendas);
   const porChave = new Map(todas.map((a) => [chaveAloc({ mat: a.militarId, dia: a.data, servico: a.servico, turno: a.letra }), a] as const));
   // a disponibilidade lançada no dia e no dia seguinte (o turno pertence ao dia em que começa; o que passa da meia-noite usa o dia seguinte)
   const disponibilidade = doMes ? doMes.disponibilidade : await disponibilidadeEntre(c, ids, v.data, seguinte);
@@ -285,7 +282,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
         // o voluntário é do tipo de serviço PJES (JES, CPRH, Defensoria…), e não de um serviço pelo nome (6.105); a diária não exige
         else if (turno.tipo === 'pjes' && !m.voluntario_pjes) motivo = 'Não é voluntário PJES';
         else {
-          const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira, emendaPermitida: (a) => emendaJaLida(emendas, a) });
+          const choque = choqueDoTurno({ militarId: m.id, data: v.data, turno, existentes, regras, porChave, poePorCima: !!v.tirarDoExpediente && turno.tira });
           if (choque) {
             motivo = choque.motivo;
             conflito = choque.conflito;
@@ -311,37 +308,33 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
 export function choqueDoTurno(d: {
   militarId: string; data: string; turno: ServicoNoChoque; existentes: AlocChoque[];
   regras: HorariosDeChoque; porChave: Map<string, AlocacaoDaJanela>; poePorCima: boolean;
-  /** 6.147 (item 90): o parâmetro da emenda em vigor na unidade e no mês do serviço JÁ LANÇADO com que a candidata emenda (o da candidata não conta); ver `lerEmendas` */
-  emendaPermitida: (a: { unidadeId: string; data: string }) => boolean;
 }): { motivo: string; conflito: Conflito } | null {
   const { turno, regras } = d;
   // sem nada gravado, não há com o que chocar: a conta nem é montada (o mapa do lote pergunta isto por militar e por dia, com o alcance em centenas)
   if (!d.existentes.length) return null;
-  // antes de copiar a emenda: o serviço encoberto (6.98.5) entra nas regras com a sigla
+  // antes de copiar as listas do descanso: o serviço encoberto (6.98.5) entra nas regras com a sigla
   const nome = nomeNoMotor(regras, turno);
   const candidata: AlocChoque = { mat: d.militarId, dia: d.data, turno: turno.letra, servico: d.poePorCima ? nome : `${nome}${NOVA}` };
   regras.horarios[`${candidata.servico}|${turno.letra}`] = regras.horarios[`${nome}|${turno.letra}`]!;
   const chave = chaveAloc(candidata);
-  // a candidata leva o sufixo NOVA no nome (a menos que ponha por cima): a emenda a reconhece com ele
-  const emenda = { de: [...regras.emenda.de, ...regras.emenda.de.map((n) => n + NOVA)], para: [...regras.emenda.para, ...regras.emenda.para.map((n) => n + NOVA)] };
-  const { choques } = detectarChoques([...d.existentes, candidata], regras.horarios, { tiramDoExpediente: regras.tiramDoExpediente, emenda });
-  // a emenda que o parâmetro do serviço já lançado permite não é choque (6.147); sem esse serviço no mapa, a emenda fica proibida
-  const permitida = (x: (typeof choques)[number]) => {
-    const jaLancado = d.porChave.get(x.a.chave === chave ? x.b.chave : x.a.chave);
-    return x.tipo === 'emenda' && !!jaLancado && d.emendaPermitida(jaLancado);
-  };
-  const dela = choques.filter((x) => (x.a.chave === chave || x.b.chave === chave) && !permitida(x));
+  // a candidata leva o sufixo NOVA no nome (a menos que ponha por cima): o descanso depois do PJES a reconhece com ele
+  const { pjes, ordinarios } = regras.descansoDoPjes;
+  const descansoDoPjes = { pjes: [...pjes, ...pjes.map((n) => n + NOVA)], ordinarios: [...ordinarios, ...ordinarios.map((n) => n + NOVA)] };
+  const { choques } = detectarChoques([...d.existentes, candidata], regras.horarios, { tiramDoExpediente: regras.tiramDoExpediente, descansoDoPjes });
+  // 6.108: o bloco de PJES que passa de 24h é da candidata também quando ela é a peça do começo (o choque é relatado entre as duas peças do fim)
+  const dela = choques.filter((x) => x.a.chave === chave || x.b.chave === chave || !!x.bloco?.includes(chave));
   if (!dela.length) return null;
   const lados = dela.flatMap((x) => [x.a, x.b]).filter((l) => l.chave !== chave && !l.implicito);
   const reais = [...new Map(lados.flatMap((l) => (d.porChave.has(l.chave) ? [[l.chave, d.porChave.get(l.chave)!] as const] : []))).values()];
   // o expediente lançado pela pré-escala (o serviço Expediente) é o expediente: o choque com ele é "De expediente neste dia", e não com um serviço qualquer
   const lancado = reais.find((a) => a.servicoNome.trim().toLowerCase() === 'expediente');
   const expediente = dela.some((x) => x.tipo === 'expediente') || !!lancado;
-  // só encosta (nenhum horário se cruza) e a unidade não permite emendar: a emenda tem frase própria; com sobreposição junto, vale "Choque de horário"
-  const soEmenda = !expediente && dela.every((x) => x.tipo === 'emenda');
+  // 6.108: nenhum horário se cruza, só o descanso depois do PJES falta (ou o bloco de PJES passa de 24h): o motivo próprio; com sobreposição junto, vale "Choque de horário"
+  const soDescanso = !expediente && dela.every((x) => x.tipo === 'descanso' || x.tipo === 'bloco');
+  const descanso = !soDescanso ? null : dela.every((x) => x.tipo === 'bloco') ? 'bloco' : 'descanso';
   return {
-    motivo: expediente ? DE_EXPEDIENTE : soEmenda ? EMENDA_PROIBIDA : 'Choque de horário',
-    conflito: { alocacoes: reais.filter((a) => a !== lancado), expediente, emenda: soEmenda, ...(lancado ? { expedienteLancado: lancado } : {}) },
+    motivo: expediente ? DE_EXPEDIENTE : descanso === 'bloco' ? BLOCO_DE_PJES : descanso === 'descanso' ? DESCANSO_DO_PJES : 'Choque de horário',
+    conflito: { alocacoes: reais.filter((a) => a !== lancado), expediente, descanso, ...(lancado ? { expedienteLancado: lancado } : {}) },
   };
 }
 
@@ -479,7 +472,7 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
       // o primeiro que choca (o mais cedo); só se resolve quando ele é o único e o expediente não entra na conta
       const l = [...alocacoes].sort((x, y) => `${x.data}${x.inicio}`.localeCompare(`${y.data}${y.inicio}`))[0]!;
       const unico = alocacoes.length === 1 && !expediente;
-      choque = { tipo: 'alocacao', ...(t.conflito!.emenda ? { emenda: true } : {}), alocacaoId: l.id, servico: l.servicoNome, data: l.data, inicio: l.inicio, fim: l.fim, escala: l.escala, unidadeSigla: l.unidadeSigla, podeResolver: unico && !!quem && (await podeTirarDe(c, quem, l, unidadeDaEscala)) };
+      choque = { tipo: 'alocacao', ...(t.conflito!.descanso ? { descanso: t.conflito!.descanso } : {}), alocacaoId: l.id, servico: l.servicoNome, data: l.data, inicio: l.inicio, fim: l.fim, escala: l.escala, unidadeSigla: l.unidadeSigla, podeResolver: unico && !!quem && (await podeTirarDe(c, quem, l, unidadeDaEscala)) };
     } else {
       choque = { tipo: 'expediente', data: v.data, podeResolver: t.turno.tira && !!quem && (await podeTirarDoExpediente(c, quem, a.lotacaoUnidadeId, t.conflito!.expedienteLancado?.unidadeId)) };
     }

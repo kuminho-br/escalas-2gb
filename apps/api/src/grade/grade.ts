@@ -2,7 +2,6 @@
 // escalado ou trazido para cá), uma coluna por dia. Com as unidades de baixo (6.111), entram os lotados nelas. Leitura: quem escala é o painel do dia.
 import type { AfastamentoNaGrade, AgrupamentoDaGrade, BlocoDaGrade, GradeDoMes, GrupoDaGrade, LinhaDaGrade } from 'contratos';
 import {
-  chaveAloc,
   compararAntiguidade,
   detectarChoques,
   diaDaSemana,
@@ -16,7 +15,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { feriadosDoAno } from '../cadastros/feriados.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
 import { hojeRecife, somarDias } from '../datas.ts';
-import { alocacoesDaJanela, emendasLiberadas, horariosDaUnidade, type ParDeEmenda, type RefDaAlocacao, somarOutrasUnidades, type Tipo } from '../escala/horarios.ts';
+import { alocacoesDaJanela, horariosDaUnidade, somarOutrasUnidades, type Tipo } from '../escala/horarios.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance, nomeDoGrupoDoAlcance } from '../escala/alcance-de-escalas.ts';
 import { cotasDeSaldo } from '../escala/cota-de-saldo.ts';
@@ -267,12 +266,6 @@ export async function montarGradeDoMes(
   // a cota de saldo à vista (6.38): a linha do Adm mostra quantos Saldos ele tem no mês, de quanto é a cota
   const cotas = await cotasDeSaldo(c, unidadeId, ids, mes);
 
-  // 6.147 (item 90): onde os dois serviços já estão lançados, a emenda vale pelo parâmetro do que foi lançado primeiro (a auditoria diz). A primeira montagem das linhas deixa a emenda de pé e
-  // anota os pares; só havendo pares é que se lê a auditoria e os parâmetros, e as linhas são montadas de novo sem a emenda que a unidade permite
-  const refDaChave = new Map<string, RefDaAlocacao>();
-  const paresDeEmenda = new Map<string, ParDeEmenda>();
-  const emendasPermitidas = new Set<string>();
-
   /**
    * `soDoPeriodo`: o militar tem mais de um período no mês (mudou de equipe, de jornada ou de unidade); cada linha vale só nos dias do seu período. `unidade`: a unidade da linha. `externoDeBaixo`
    * (6.121): a linha do externo de uma unidade de baixo tem como serviço daqui só o dela; o da unidade da Grade, que está na linha dele daqui, vem como o de outra unidade.
@@ -313,20 +306,10 @@ export async function montarGradeDoMes(
       ...dele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: nomeNoChoque.get(a.id) ?? a.nome })),
       ...deOutrasDele.map((a) => ({ mat: p.id, dia: a.data, turno: a.letra, servico: a.servico })),
     ];
-    // de que alocação cada lado de um choque é (para a emenda: a unidade e o dia, e a ordem em que foi lançada)
-    [...dele, ...deOutrasDele].forEach((a, i) => refDaChave.set(chaveAloc(existentes[i]!), { id: a.id, unidadeId: a.unidadeId, data: a.data }));
     const marcados = new Set<string>();
     const pares = new Map<string, { de: string; ate: string }>();
-    for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente, emenda: regras.emenda }).choques) {
-      if (x.tipo === 'emenda') {
-        const pjes = refDaChave.get(x.a.chave);
-        const outro = refDaChave.get(x.b.chave);
-        if (pjes && outro) {
-          const chave = `${x.a.chave}|${x.b.chave}`;
-          paresDeEmenda.set(chave, { chave, pjes, outro });
-          if (emendasPermitidas.has(chave)) continue;
-        }
-      }
+    // 6.108: o descanso depois do PJES e o bloco de PJES contam como choque, sem parâmetro que os libere
+    for (const x of detectarChoques(existentes, horarios, { mes, tiramDoExpediente: regras.tiramDoExpediente, descansoDoPjes: regras.descansoDoPjes }).choques) {
       for (const lado of [x.a.dia, x.b.dia]) if (doMes(lado, mes)) marcados.add(lado);
       // os dois dias do choque em ordem, inclusive o que fica fora do mês (6.83)
       const [de, ate] = [x.a.dia, x.b.dia].sort() as [string, string];
@@ -399,7 +382,6 @@ export async function montarGradeDoMes(
   const soPorEscala = (linha: LinhaDaGrade, so: boolean): LinhaDaGrade => (opcoes.marcarSoPorEscala && so ? { ...linha, soPorEscala: true } : linha);
   const montarTodas = () => {
     grupos.clear();
-    paresDeEmenda.clear();
     for (const { l, periodos } of porLinha.values()) {
       // a linha fica se ele pode ser escalado em algum dos períodos dela (ou se já tem escala no mês)
       const escalado = temAlocacaoNoMes(l.id) || deBaixo.some((a) => a.militarId === l.id && a.unidadeId === l.unidadeId && doMes(a.data, mes));
@@ -440,13 +422,6 @@ export async function montarGradeDoMes(
 
   };
   montarTodas();
-  if (paresDeEmenda.size) {
-    const liberadas = await emendasLiberadas(c, [...paresDeEmenda.values()], new Map());
-    if (liberadas.size) {
-      for (const k of liberadas) emendasPermitidas.add(k);
-      montarTodas();
-    }
-  }
 
   const ordenados: GrupoDaGrade[] = [...grupos.entries()]
     .sort((x, y) => x[1].ordem - y[1].ordem)

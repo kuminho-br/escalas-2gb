@@ -2,7 +2,7 @@
 // Um choque é a sobreposição real de horários do mesmo militar: cada alocação vira um intervalo
 // (dia + início do turno, com a duração de início a fim, atravessando a meia-noite quando for o
 // caso). Encostar não é choque. A letra do turno não entra na conta: os horários vêm do cadastro.
-// Regras extras: EMENDA (JES terminando quando o Pronto começa) e EXPEDIENTE implícito do Adm.
+// Regras extras: o DESCANSO depois do PJES (RN-24, 6.108; no protótipo, a EMENDA: JES terminando quando o Pronto começa) e o EXPEDIENTE implícito do Adm.
 import { chaveAloc, normalizar, numeroDoDia, partesDaChave } from './nucleo.ts';
 
 // emenda proibida: o serviço 'de' terminando exatamente quando o serviço 'para' começa (a regra do protótipo, pelo nome; o sistema novo passa as listas em `op.emenda`)
@@ -10,6 +10,9 @@ export const EMENDA_PROIBIDA = { de: 'JES', para: 'PRONTO' };
 // serviços que ocupam o lugar do expediente no dia em que se sobrepõem a ele (a regra do protótipo; o sistema novo usa
 // `op.tiramDoExpediente`, a lista dos serviços cadastrados com essa opção)
 export const SUBSTITUEM_EXPEDIENTE = ['SALDO'];
+// o descanso depois do PJES (RN-24, 6.108), pelos números da Portaria 314: 12h depois da jornada extraordinária (RN-58) e no máximo 24h seguidas (RN-57)
+export const DESCANSO_DEPOIS_DO_PJES_MIN = 720;
+export const BLOCO_MAXIMO_DE_PJES_MIN = 1440;
 
 export interface Horario { ini: number; fim: number; dur: number }
 export type Horarios = Record<string, Horario>;
@@ -60,7 +63,11 @@ export function montarHorarios(linhas: LinhaTurno[]): { porChave: Horarios; avis
 export interface AlocChoque { mat: string; dia: string; turno: string; servico: string; implicito?: boolean }
 interface Intervalo { dia: string; turno: string; servico: string; chave: string; ini: number; fim: number; implicito: boolean }
 export interface LadoDoChoque { dia: string; turno: string; servico: string; chave: string; implicito: boolean }
-export interface Choque { mat: string; tipo: 'duplicata' | 'sobreposicao' | 'expediente' | 'emenda'; a: LadoDoChoque; b: LadoDoChoque; minutos: number }
+/**
+ * `minutos`: o tempo sobreposto; no `descanso`, o descanso que houve depois do PJES; no `bloco`, o tamanho do bloco de PJES colados. `bloco`: as chaves de todas as peças do bloco, em
+ * ordem (o choque é relatado entre as duas em que ele passa de 24h, mas a peça do começo também faz parte dele).
+ */
+export interface Choque { mat: string; tipo: 'duplicata' | 'sobreposicao' | 'expediente' | 'emenda' | 'descanso' | 'bloco'; a: LadoDoChoque; b: LadoDoChoque; minutos: number; bloco?: string[] }
 
 const lado = (x: Intervalo, implicito: boolean): LadoDoChoque => ({ dia: x.dia, turno: x.turno, servico: x.servico, chave: x.chave, implicito });
 
@@ -72,13 +79,15 @@ const lado = (x: Intervalo, implicito: boolean): LadoDoChoque => ({ dia: x.dia, 
  * op.tiramDoExpediente: a regra do sistema novo (6.37), a que vale na API. Lista dos nomes dos serviços que podem tirar o militar do expediente. O
  * expediente implícito choca com **qualquer** serviço (op.tipos é ignorado) e some do dia só sob um serviço real da lista que se sobrepõe a ele
  * (ou sob o próprio Adm real do dia). Sem a opção, vale a regra do protótipo.
- * op.emenda: a emenda proibida (RN-24) do sistema novo (6.83), pelas listas dos nomes dos serviços: `de` (os PJES) terminando quando um `para` (Pronto, Saldo) começa. Com `null`,
- * não há emenda proibida. Sem a opção, vale a regra do protótipo (JES → PRONTO pelo nome).
+ * op.descansoDoPjes: o descanso depois do PJES (RN-24, 6.108), pelas listas dos nomes dos serviços (`pjes`; `ordinarios`, sem o Expediente). Depois de um PJES, o ordinário só começa
+ * 12h ou mais depois do fim dele (colado também não pode): senão, `descanso`. Outro PJES vem colado, num bloco de no máximo 24h contado desde o primeiro PJES colado (senão, `bloco`),
+ * ou 12h ou mais depois (senão, `descanso`). A Diária, o Expediente e o que vem antes do PJES não entram. Com `null`, nenhuma regra. Sem a opção, vale a regra do protótipo:
+ * a emenda proibida, JES terminando quando o PRONTO começa, pelo nome (tipo `emenda`).
  */
 export function detectarChoques(
   alocs: AlocChoque[],
   horarios: Horarios,
-  op?: { mes?: string; tipos?: Record<string, string> | null; tiramDoExpediente?: string[] | null; emenda?: { de: string[]; para: string[] } | null } | null,
+  op?: { mes?: string; tipos?: Record<string, string> | null; tiramDoExpediente?: string[] | null; descansoDoPjes?: { pjes: string[]; ordinarios: string[] } | null } | null,
 ): { choques: Choque[]; semHorario: { servico: string; turno: string; qtd: number }[] } {
   const o = op || {};
   const porMat: Record<string, Intervalo[]> = Object.create(null);
@@ -112,12 +121,17 @@ export function detectarChoques(
     });
   });
 
-  // a emenda proibida: sem a opção, JES → PRONTO pelo nome (protótipo); com as listas, pelos nomes delas; com null, nenhuma
-  const emendaDe = o.emenda ? new Set(o.emenda.de.map(normalizar)) : null;
-  const emendaPara = o.emenda ? new Set(o.emenda.para.map(normalizar)) : null;
-  const emendaProibida = (x: Intervalo, y: Intervalo): boolean => {
-    if (o.emenda === undefined) return normalizar(x.servico) === EMENDA_PROIBIDA.de && normalizar(y.servico) === EMENDA_PROIBIDA.para;
-    return !!emendaDe && !!emendaPara && emendaDe.has(normalizar(x.servico)) && emendaPara.has(normalizar(y.servico));
+  // o descanso depois do PJES (6.108), pelas listas; sem a opção, a emenda proibida do protótipo (JES → PRONTO pelo nome); com null, nenhuma
+  const pjes = o.descansoDoPjes ? new Set(o.descansoDoPjes.pjes.map(normalizar)) : null;
+  const ordinarios = o.descansoDoPjes ? new Set(o.descansoDoPjes.ordinarios.map(normalizar)) : null;
+  const ehPjes = (x: Intervalo) => !x.implicito && !!pjes && pjes.has(normalizar(x.servico));
+  const ehOrdinario = (x: Intervalo) => !x.implicito && !!ordinarios && ordinarios.has(normalizar(x.servico));
+  /** As peças do bloco de PJES colados que termina em `l[i]`, da primeira a ela: volta de PJES em PJES enquanto um termina quando o seguinte começa. */
+  const pecasDoBloco = (l: Intervalo[], i: number): Intervalo[] => {
+    const pecas = [l[i]];
+    // a lista vem pelo início: quem termina no início do bloco começa antes e está mais para trás
+    for (let k = i - 1; k >= 0; k--) if (l[k].fim === pecas[0].ini && ehPjes(l[k])) pecas.unshift(l[k]);
+    return pecas;
   };
 
   const choques: Choque[] = [];
@@ -138,14 +152,33 @@ export function detectarChoques(
           minutos: Math.min(x.fim, y.fim) - y.ini,
         });
       }
-      // emenda proibida: o fim de uma alocação encosta no início da outra
-      for (let j = i + 1; j < l.length && l[j].ini <= l[i].fim; j++) {
+      if (o.descansoDoPjes === undefined) {
+        // a regra do protótipo: a emenda proibida, o fim do JES encostando no início do PRONTO
+        for (let j = i + 1; j < l.length && l[j].ini <= l[i].fim; j++) {
+          const x = l[i];
+          const y = l[j];
+          if (y.ini !== x.fim) continue;
+          if (normalizar(x.servico) !== EMENDA_PROIBIDA.de || normalizar(y.servico) !== EMENDA_PROIBIDA.para) continue;
+          if (o.mes && x.dia.slice(0, 7) !== o.mes && y.dia.slice(0, 7) !== o.mes) continue;
+          choques.push({ mat, tipo: 'emenda', a: lado(x, false), b: lado(y, false), minutos: 0 });
+        }
+        continue;
+      }
+      // o descanso depois do PJES (6.108): o que começa em menos de 12h depois do fim de um PJES
+      if (!ehPjes(l[i])) continue;
+      for (let j = i + 1; j < l.length && l[j].ini < l[i].fim + DESCANSO_DEPOIS_DO_PJES_MIN; j++) {
         const x = l[i];
         const y = l[j];
-        if (y.ini !== x.fim) continue;
-        if (!emendaProibida(x, y)) continue;
+        const descanso = y.ini - x.fim;
+        if (descanso < 0) continue; // a sobreposição já foi contada acima
         if (o.mes && x.dia.slice(0, 7) !== o.mes && y.dia.slice(0, 7) !== o.mes) continue;
-        choques.push({ mat, tipo: 'emenda', a: lado(x, false), b: lado(y, false), minutos: 0 });
+        if (ehOrdinario(y) || (ehPjes(y) && descanso > 0)) {
+          choques.push({ mat, tipo: 'descanso', a: lado(x, false), b: lado(y, false), minutos: descanso });
+        } else if (ehPjes(y)) {
+          const pecas = [...pecasDoBloco(l, i), y];
+          const bloco = y.fim - pecas[0].ini;
+          if (bloco > BLOCO_MAXIMO_DE_PJES_MIN) choques.push({ mat, tipo: 'bloco', a: lado(x, false), b: lado(y, false), minutos: bloco, bloco: pecas.map((p) => p.chave) });
+        }
       }
     }
   });
