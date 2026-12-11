@@ -60,11 +60,12 @@ describe('o "Adicionar serviço" guarda a vaga pela guarnição e pela função 
     expect(aoEscolher).toHaveBeenCalledWith(SEM, 't-pronto');
   });
 
-  it('a vaga escolhida some e o turno não tem "Sem guarnição": volta à primeira', async () => {
+  it('a vaga escolhida some e outra passa a ocupar a posição dela: volta à primeira, e não segue a posição (turno sem "Sem guarnição")', async () => {
+    const COMBATENTE = vaga('g-abt', 'ABT', 'f-comb', 'Combatente');
     const { aoEscolher, rerenderCom } = montar([MOTORISTA, CHEFE, SOCORRISTA]);
     await userEvent.selectOptions(screen.getByLabelText(VAGA_DO_TURNO), 'APH · Socorrista');
-    rerenderCom([MOTORISTA, CHEFE]);
-    // com uma guarnição só, a lista escreve só a função
+    // o Socorrista sai e o Combatente entra: na posição do Socorrista (a 3ª) fica agora o Combatente
+    rerenderCom([MOTORISTA, CHEFE, COMBATENTE]);
     expect(screen.getByLabelText(VAGA_DO_TURNO)).toHaveDisplayValue('Motorista');
     await escalar();
     expect(aoEscolher).toHaveBeenCalledWith(MOTORISTA, 't-pronto');
