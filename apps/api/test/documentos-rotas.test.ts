@@ -2,7 +2,10 @@ import { somarMeses, type DocumentoNoHistorico } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
+import { diaPorExtenso } from '../src/documentos/comum.ts';
+import { horarioProprio, turnoDoDia } from '../src/documentos/efetivo-do-dia.ts';
 import type { Documento } from '../src/documentos/folha.ts';
+import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 
@@ -192,10 +195,14 @@ describe('o PDF do efetivo do dia', () => {
     expect(((await r14.json()) as DocumentoNoHistorico)).toMatchObject({ tipo: 'efetivo_do_dia', titulo: 'Efetivo do dia · 1ª SB', referencia: dia(14) });
     const d14 = ultimo();
     const guarnicoes14 = d14.blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []));
-    expect(guarnicoes14.map((g) => [g.nome, g.viatura])).toEqual([['ABT', 'ABT 01']]);
+    expect(guarnicoes14.map((g) => [g.nome, g.viatura, g.horario])).toEqual([['ABT', 'ABT 01', null]]);
     expect(guarnicoes14[0]!.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nome, l.servico]))).toEqual([['Chefe', 'SOUSA', 'Pronto'], ['Motorista', 'ROCHA', 'Pronto']]);
-    expect(d14.blocos.at(-1)).toEqual({ tipo: 'nota', texto: 'Escalas do dia: Ordinária (publicada em 28/11).' });
+    // 6.161.3: sem a linha "Escalas do dia", sem o horário no título e sem a assinatura
+    expect(d14.blocos.map((b) => b.tipo)).toEqual(['turno']);
+    expect(d14.blocos[0]).toMatchObject({ titulo: 'Turno A', horario: '8h às 20h' });
     expect(d14.titulo).toBe('Efetivo do dia · 1ª SB');
+    expect(d14.subtitulo).toBe(diaPorExtenso(dia(14)));
+    expect(d14.assinatura).toBeNull();
     desenhados.length = 0;
     await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(3) });
     expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
@@ -216,8 +223,40 @@ describe('o PDF do efetivo do dia', () => {
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
-    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: true });
+    // 6.161.3: a prévia só com o carimbo e a marca d'água; o turno das 06h do dia seguinte é do Turno B, com o horário dele, e a linha não diz "· prévia"
+    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: false });
+    const turnos = ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? [b] : []));
+    expect(turnos.map((t) => [t.titulo, t.horario])).toEqual([['Turno A', '8h às 20h'], ['Turno B', '20h às 8h']]);
+    expect(turnos[1]!.guarnicoes.map((g) => [g.nome, g.horario])).toEqual([['ABT', '6h às 8h']]);
+    expect(turnos[1]!.guarnicoes[0]!.linhas.flatMap((l) => (l.vaga ? [] : [[l.nome, l.servico]]))).toEqual([['SOUSA', 'Madrugada']]);
     expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
+  });
+
+  it('a ordem no turno: a meta do dia primeiro, depois a hora de início (6.161.3)', async () => {
+    // a APH (prioridade 2) às 08h, fora da meta; a ABT (prioridade 1) às 10h, na meta do dia 9; no dia 10, sem meta, vem a das 08h
+    const aph = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/guarnicoes`, {
+      nome: 'APH', vigencia: mes, versao: { viatura: 'APH 01', tipoViatura: null, prioridade: 2, ativa: true, composicao: [{ funcaoId: funcao.Chefe, minimo: 1, maximo: 1, cnhExigida: null }] },
+    })).json()) as { id: string }).id;
+    const reforco = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'Reforço', tipo: 'ordinario', cor: '#1F6F8B' });
+    const turnoDoReforco = await inserir(api.banco, 'turno', { servico_id: reforco, letra: 'A', inicio: '10:00', fim: '18:00' });
+    await inserir(api.banco, 'escala_servico', { escala_id: completa, servico_id: reforco, ordem: 2 }, 'escala_id');
+    for (const d of [dia(9), dia(10)]) {
+      await inserir(api.banco, 'alocacao', { militar_id: militar.LIMA, escala_id: completa, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: d, origem: 'manual', guarnicao_id: aph, funcao_id: funcao.Chefe });
+      await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: completa, servico_id: reforco, turno_id: turnoDoReforco, data: d, origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe });
+    }
+    await gravarMetaDoDia(api.banco, secao(), dia(9), [abt]);
+    const ordem = () => ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes.map((g) => [b.titulo, g.nome, g.horario]) : []));
+    expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(9) })).status).toBe(201);
+    expect(ordem()).toEqual([['Turno A', 'ABT', '10h às 18h'], ['Turno A', 'APH', null]]);
+    expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(10) })).status).toBe(201);
+    expect(ordem()).toEqual([['Turno A', 'APH', null], ['Turno A', 'ABT', '10h às 18h']]);
+  });
+
+  it('o turno do dia e o horário próprio (6.161.3)', () => {
+    expect([turnoDoDia('08:00'), turnoDoDia('19:59'), turnoDoDia('20:00'), turnoDoDia('06:00')]).toEqual(['A', 'A', 'B', 'B']);
+    expect(horarioProprio('08:00', '20:00', 'A')).toBeNull();
+    expect(horarioProprio('20:00', '08:00', 'B')).toBeNull();
+    expect(horarioProprio('08:00', '16:00', 'A')).toBe('8h às 16h');
   });
 
   it('o arquivo do efetivo se chama efetivo-{sigla}-{dia}.pdf', async () => {

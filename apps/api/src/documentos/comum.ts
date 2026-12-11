@@ -6,13 +6,10 @@ import { unidadesDoCabecalho } from '../permutas/texto-do-documento.ts';
 const DIA_DE_RECIFE = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', year: 'numeric' });
 const HORA_DE_RECIFE = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Recife', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /** Um instante (ISO) como dd/mm/aaaa em Recife. */
 export const dataDoInstante = (iso: string) => DIA_DE_RECIFE.format(new Date(iso));
-/** Um instante (ISO) como dd/mm em Recife. */
-export const diaEMesDoInstante = (iso: string) => dataDoInstante(iso).slice(0, 5);
 /** O rodapé: "09/12/2026 às 14:32", em Recife. */
 export const geradoEm = (agora: Date) => `${DIA_DE_RECIFE.format(agora)} às ${HORA_DE_RECIFE.format(agora)}`;
 
@@ -24,10 +21,6 @@ export function diaPorExtenso(dia: string): string {
   const s = SEMANA[semanaDe(dia)]!;
   return `${s.charAt(0).toUpperCase()}${s.slice(1)}, ${Number(dia.slice(8, 10))} de ${MESES[Number(dia.slice(5, 7)) - 1]} de ${dia.slice(0, 4)}`;
 }
-/** '2026-12-09' -> 'quarta 9'. */
-export const diaComSemana = (dia: string) => `${semanaSemFeira(dia)} ${Number(dia.slice(8, 10))}`;
-/** '2026-12-09' -> 'qua 9'. */
-export const diaCurto = (dia: string) => `${SEMANA_CURTA[semanaDe(dia)]} ${Number(dia.slice(8, 10))}`;
 /** '2026-12' -> 'Dezembro de 2026'. */
 export const mesComMaiuscula = (mes: string) => {
   const m = MESES[Number(mes.slice(5, 7)) - 1]!;
@@ -35,8 +28,6 @@ export const mesComMaiuscula = (mes: string) => {
 };
 /** '08:00' -> '8h'; '07:30' -> '7h30'. */
 export const horaCurta = (hora: string) => (hora.slice(3, 5) === '00' ? `${Number(hora.slice(0, 2))}h` : `${Number(hora.slice(0, 2))}h${hora.slice(3, 5)}`);
-/** "A", "A e B", "A, B e C". */
-export const listaComE = (itens: string[]) => (itens.length < 2 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`);
 
 /**
  * A linha da unidade no cabeçalho: as duas siglas da cadeia que aparecem (como no documento da permuta), a da unidade primeiro ("1ª SB / 2º GB"), a cidade do endereço que vale para ela e a

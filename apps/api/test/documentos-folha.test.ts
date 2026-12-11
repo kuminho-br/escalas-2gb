@@ -141,15 +141,14 @@ describe('a folha A4 do documento', () => {
     }
   });
 
-  it('o dia vazio sai com o traço; o efetivo do dia e a nota também desenham, e não há a lista dos militares (6.161.2)', async () => {
+  it('o dia vazio sai com o traço; o efetivo do dia também desenha, e não há a lista dos militares (6.161.2)', async () => {
     const { registro } = await desenhar([
       { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
       { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('ABT-01', [ocupada('Chefe', 'BARRETO'), vaga('Socorrista')])] },
-      { tipo: 'nota', texto: 'Escalas do dia: Escala ordinária (publicada em 28/11).' },
     ]);
     const textos = registro.map((t) => t.texto);
     expect(textos).toContain('—');
-    expect(textos).toEqual(expect.arrayContaining(['Turno A', '8h às 20h', 'ABT-01', 'vaga', 'Escalas do dia: Escala ordinária (publicada em 28/11).', 'Comandante da 1ª SB']));
+    expect(textos).toEqual(expect.arrayContaining(['Turno A', '8h às 20h', 'ABT-01', 'vaga', 'Comandante da 1ª SB']));
     expect(textos).not.toContain('Militares da escala');
   });
 

@@ -23,8 +23,7 @@ export type LinhaDaGuarnicao =
 export type GuarnicaoNaFolha = { nome: string; viatura: string | null; horario: string | null; linhas: LinhaDaGuarnicao[] };
 export type BlocoDaFolha =
   | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[] }
-  | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] }
-  | { tipo: 'nota'; texto: string };
+  | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] };
 /** Um texto desenhado: `pagina` começa em 0; `x` e `y` são os do pdf-lib (a origem embaixo, à esquerda). */
 export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number; tamanho: number; largura: number; italico: boolean; cor: RGB };
 /** Um fio horizontal desenhado (para os testes e a conferência): `pagina` começa em 0. */
@@ -45,8 +44,8 @@ const VAO = 18 * PX;
 
 const cor = (hex: string): RGB => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 const C = {
-  preto: cor('#111111'), t333: cor('#333333'), t444: cor('#444444'), t555: cor('#555555'), t666: cor('#666666'), t777: cor('#777777'), t999: cor('#999999'),
-  apagado: cor('#B5B5B5'), fio: cor('#E6E6E6'), rodape: cor('#CCCCCC'), cinza: cor('#F2F3F5'), vinho: cor('#8E1B1B'), pendencia: cor('#8A5A00'), notaFundo: cor('#FFF8E6'), verde: cor('#2F8F5B'),
+  preto: cor('#111111'), t333: cor('#333333'), t444: cor('#444444'), t555: cor('#555555'), t666: cor('#666666'), t777: cor('#777777'),
+  apagado: cor('#B5B5B5'), fio: cor('#E6E6E6'), rodape: cor('#CCCCCC'), cinza: cor('#F2F3F5'), vinho: cor('#8E1B1B'), pendencia: cor('#8A5A00'), notaFundo: cor('#FFF8E6'),
   // entre os turnos do mesmo dia (6.161.2): mais escuro e mais grosso que o fio das linhas
   entreTurnos: cor('#8C8C8C'),
   // o efetivo do dia (6.161.3): o fio entre as linhas, a coluna da guarnição, a vaga e o fundo da plaquinha
@@ -576,17 +575,6 @@ class Folhas {
     }
   }
 
-  nota(texto: string) {
-    const e = { tamanho: 10.5 * PX, cor: C.t555 };
-    const linhas = this.quebrar(texto, LARGURA, e);
-    const alta = 14 * PX;
-    if (!this.cabe(linhas.length * alta) && this.paginaTemConteudo()) this.novaPagina();
-    for (const l of linhas) {
-      this.texto(l, ESQUERDA, this.y - e.tamanho * 0.85, e);
-      this.y -= alta;
-    }
-  }
-
   assinatura(a: Assinatura) {
     const e = { tamanho: 11.5 * PX };
     const alto = 40 * PX + 6 * PX + 15 * PX * 2 + 4;
@@ -645,8 +633,7 @@ export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaF
   d.blocos.forEach((b) => {
     if (f.paginaTemConteudo()) f.y -= VAO;
     if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias);
-    else if (b.tipo === 'turno') f.turno(b);
-    else f.nota(b.texto);
+    else f.turno(b);
   });
   if (d.assinatura) f.assinatura(d.assinatura);
   f.rodapes(d.rodape);
