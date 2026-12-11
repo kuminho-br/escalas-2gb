@@ -20,15 +20,33 @@
 .rm-resumo{display:grid;gap:0}
 .rm-resumo h3{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;border-bottom:2px solid #111;font:700 16px/1.1 var(--cond);color:#111}
 .rm-resumo h3 span{font:500 11.5px/14px var(--texto);color:#555}
-.rm-lin{display:grid;grid-template-columns:218px minmax(0,1fr);gap:0 14px;padding:4px 0 4px;border-bottom:1px solid #E6E6E6;font:400 11px/15px var(--texto);color:#111;break-inside:avoid}
+.rm-lin{display:grid;grid-template-columns:218px minmax(0,1fr);gap:0 14px;padding:7px 6px;border-bottom:1px solid #DADADA;font:400 11px/16px var(--texto);color:#111;break-inside:avoid}
+/* uma linha sim, outra não, um cinza bem claro: o olho não pula de militar */
+.rm-resumo .rm-lin:nth-of-type(even){background:#F5F5F6}
 .rm-lin .quem{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
 .rm-lin .quem span{color:#333}
 .rm-lin .quem b{font-weight:700;overflow-wrap:anywhere;white-space:normal}
 .rm-lin .quem small{margin-left:auto;font-size:10.5px;color:#555;font-variant-numeric:tabular-nums}
-.rm-lin .serv{color:#222;font-variant-numeric:tabular-nums}
-.rm-lin .serv i{font-style:normal;color:#555}
-.rm-lin .serv .n{color:#555;white-space:nowrap}
-.rm-lin .serv .sep{color:#9A9A9A}
+.rm-sv{color:#222;font-variant-numeric:tabular-nums}
+.rm-sv b{font-weight:700;color:#111}
+.rm-sv i{font-style:normal;color:#444}
+.rm-sv .n{color:#555;white-space:nowrap}
+/* 1. barra fina com respiro */
+.rm-sv.barra{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px}
+.rm-sv.barra .it{white-space:nowrap}
+.rm-sv.barra .sep{width:1px;height:11px;margin:0 9px;background:#9A9A9A}
+.rm-sv.barra .it:last-child .n{margin-left:10px}
+/* 2. etiquetas */
+.rm-sv.pilula{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center}
+.rm-sv.pilula .it{padding:0 6px;border:1px solid #BDBDBD;border-radius:3px;background:#fff;white-space:nowrap;line-height:15px}
+.rm-sv.pilula .n{margin-left:4px}
+/* 3. colunas alinhadas: largura fixa por forma, um fio à esquerda de cada coluna */
+.rm-sv.grade{display:grid;gap:3px 0}
+.rm-sv.grade.A{grid-template-columns:repeat(auto-fill,34px)}
+.rm-sv.grade.B{grid-template-columns:repeat(auto-fill,78px)}
+.rm-sv.grade.C{grid-template-columns:repeat(auto-fill,140px)}
+.rm-sv.grade .it{padding-left:6px;border-left:1px solid #CFCFCF;white-space:nowrap}
+.rm-sv.grade .it.fim{grid-column:1 / -1;border-left:0;padding-left:0}
 /* o campo no cadastro (Configurações › Escalas › Identificação e publicação) */
 .rm-form{max-width:760px;padding:18px 20px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);color:var(--tinta);display:grid;gap:14px}
 .rm-form h3{font:600 var(--t20)/24px var(--cond)}

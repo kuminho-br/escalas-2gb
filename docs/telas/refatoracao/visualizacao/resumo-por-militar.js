@@ -32,15 +32,24 @@
     ESCALA.forEach(function (dia) { dia.turnos.forEach(function (t) { t.lug.forEach(function (l) { (s[l[1]] = s[l[1]] || []).push({ d: dia.d, t: t.t, fn: l[0] }); }); }); });
     return M.filter(function (m) { return s[m.nome]; }).map(function (m) { return { m: m, s: s[m.nome] }; });
   }
-  var FORMAS = {
-    A: function (s) { return s.map(function (x) { return dd(x.d); }).join(', ') + ' <span class="n">(' + s.length + (s.length === 1 ? ' serviço' : ' serviços') + ')</span>'; },
-    B: function (s) { return s.map(function (x) { return '<span>' + dd(x.d) + ' <i>' + x.t + 'º turno</i></span>'; }).join(' <span class="sep">·</span> '); },
-    C: function (s) { return s.map(function (x) { return '<span>' + dd(x.d) + ' <i>' + x.t + 'º turno, ' + x.fn + '</i></span>'; }).join(' <span class="sep">·</span> '); }
+  // um serviço em cada forma: A, só o dia; B, o dia e o turno; C, o dia, o turno e a função
+  var ITEM = {
+    A: function (x) { return '<b>' + dd(x.d) + '</b>'; },
+    B: function (x) { return '<b>' + dd(x.d) + '</b> <i>' + x.t + 'º turno</i>'; },
+    C: function (x) { return '<b>' + dd(x.d) + '</b> <i>' + x.t + 'º turno, ' + x.fn + '</i>'; }
   };
-  var linhaDoResumo = function (x, forma) { return '<div class="rm-lin"><div class="quem"><span>' + x.m.posto.toUpperCase() + '</span><b>' + x.m.nome + '</b><small>' + x.m.mat + '</small></div><div class="serv">' + FORMAS[forma](x.s) + '</div></div>'; };
+  var conta = function (s) { return '<span class="n">' + s.length + (s.length === 1 ? ' serviço' : ' serviços') + '</span>'; };
+  // os separadores entre os serviços: 1, barra fina com respiro; 2, cada serviço numa etiqueta; 3, colunas alinhadas, como uma grade
+  function servicosEm(s, forma, sep) {
+    var itens = s.map(ITEM[forma]);
+    if (sep === 'barra') return '<div class="rm-sv barra">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('<span class="sep" aria-hidden="true"></span>') + (forma === 'A' ? '<span class="it">' + conta(s) + '</span>' : '') + '</div>';
+    if (sep === 'pilula') return '<div class="rm-sv pilula">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('') + (forma === 'A' ? conta(s) : '') + '</div>';
+    return '<div class="rm-sv grade ' + forma + '">' + itens.map(function (i) { return '<span class="it">' + i + '</span>'; }).join('') + (forma === 'A' ? '<span class="it fim">' + conta(s) + '</span>' : '') + '</div>';
+  }
+  var linhaDoResumo = function (x, forma, sep) { return '<div class="rm-lin"><div class="quem"><span>' + x.m.posto.toUpperCase() + '</span><b>' + x.m.nome + '</b><small>' + x.m.mat + '</small></div>' + servicosEm(x.s, forma, sep) + '</div>'; };
   var cabecaDoResumo = function (n, cont) { return '<h3>Resumo por militar' + (cont ? ' <span>continuação</span>' : ' <span>' + n + ' militares, por antiguidade</span>') + '</h3>'; };
 
-  var E = { forma: 'A', estado: 'publicada', resumo: true };
+  var E = { forma: 'B', sep: 'pilula', estado: 'publicada', resumo: true, formaDosSep: 'B' };
 
   // ---------- a folha ----------
   function cabecalho() {
@@ -85,7 +94,7 @@
       var abrir = function (cont) { corpo.insertAdjacentHTML('beforeend', '<section class="rm-resumo">' + cabecaDoResumo(lista.length, cont) + '</section>'); sec = corpo.lastChild; };
       abrir(false);
       lista.forEach(function (x, i) {
-        sec.insertAdjacentHTML('beforeend', linhaDoResumo(x, E.forma));
+        sec.insertAdjacentHTML('beforeend', linhaDoResumo(x, E.forma, E.sep));
         if (!cabe()) {
           var el = sec.lastChild; sec.removeChild(el);
           if (i === 0) corpo.removeChild(sec);
@@ -101,12 +110,15 @@
   }
 
   // ---------- as três formas lado a lado: o mesmo trecho do resumo, seis militares, o Sd PINTO entre eles ----------
+  var TRECHO = ['BARRETO', 'VIEIRA', 'LIMA', 'PRADO', 'PINTO', 'TAVARES'];
+  var trecho = function (forma, sep) { var l = servicos(), so = l.filter(function (x) { return TRECHO.indexOf(x.m.nome) >= 0; }); return '<div class="rm-trecho-wrap"><div class="rm-trecho"><section class="rm-resumo">' + cabecaDoResumo(l.length, false) + so.map(function (x) { return linhaDoResumo(x, forma, sep); }).join('') + '</section></div></div>'; };
+  var TXT = { A: ['A. Só os dias', 'O dia de cada serviço e a conta no fim.'], B: ['B. Dia e turno', 'Cada serviço com o turno.'], C: ['C. Dia, turno e função', 'Cada serviço com o turno e a função.'] };
+  var SEP = { barra: ['1. Barra com respiro', 'Uma barra fina entre os serviços, com espaço dos dois lados; o dia em negrito.'], pilula: ['2. Etiquetas', 'Cada serviço numa etiqueta com contorno claro; o espaço entre as etiquetas separa.'], grade: ['3. Colunas alinhadas', 'Os serviços em colunas de largura fixa: os dias ficam um embaixo do outro, de militar para militar.'] };
   function montarLado() {
-    var lista = servicos().filter(function (x) { return ['BARRETO', 'VIEIRA', 'LIMA', 'PRADO', 'PINTO', 'TAVARES'].indexOf(x.m.nome) >= 0; });
-    var TXT = { A: ['A. Só os dias', 'Os dias, separados por vírgula, e a conta no fim.'], B: ['B. Dia e turno', 'Cada serviço com o turno; os serviços separados por um ponto.'], C: ['C. Dia, turno e função', 'Cada serviço com o turno e a função.'] };
-    document.querySelector('[data-rm-lado]').innerHTML = ['A', 'B', 'C'].map(function (f) {
-      return '<div class="rm-forma"><h3>' + TXT[f][0] + '</h3><p>' + TXT[f][1] + '</p><div class="rm-trecho-wrap"><div class="rm-trecho"><section class="rm-resumo">' + cabecaDoResumo(servicos().length, false) + lista.map(function (x) { return linhaDoResumo(x, f); }).join('') + '</section></div></div></div>';
-    }).join('');
+    document.querySelector('[data-rm-escolhas-lado]').innerHTML = grupo('Separador nas três formas', 'sep-lado', [['barra', '1. Barra'], ['pilula', '2. Etiquetas'], ['grade', '3. Colunas']], E.sep);
+    document.querySelector('[data-rm-lado]').innerHTML = ['A', 'B', 'C'].map(function (f) { return '<div class="rm-forma"><h3>' + TXT[f][0] + '</h3><p>' + TXT[f][1] + '</p>' + trecho(f, E.sep) + '</div>'; }).join('');
+    document.querySelector('[data-rm-escolhas-sep]').innerHTML = grupo('Forma nos três separadores', 'forma-sep', [['A', 'A. Só os dias'], ['B', 'B. Dia e turno'], ['C', 'C. Dia, turno e função']], E.formaDosSep);
+    document.querySelector('[data-rm-seps]').innerHTML = ['barra', 'pilula', 'grade'].map(function (k) { return '<div class="rm-forma"><h3>' + SEP[k][0] + '</h3><p>' + SEP[k][1] + '</p>' + trecho(E.formaDosSep, k) + '</div>'; }).join('');
     ajustar();
   }
 
@@ -119,11 +131,12 @@
       '<p class="ajuda">Depois da tabela, uma linha por militar escalado, com os serviços dele no mês.</p></div></div></div>';
   }
 
+  function grupo(rot, nome, ops, at) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + rot + '"><span class="rot">' + rot + '</span>' + ops.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (at === o[0]) + '" data-rm-' + nome + '="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
   function escolhas() {
-    var g = function (rot, nome, ops, at) { return '<div class="mf-grupo" role="radiogroup" aria-label="' + rot + '"><span class="rot">' + rot + '</span>' + ops.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (at === o[0]) + '" data-rm-' + nome + '="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
-    document.querySelector('[data-rm-escolhas]').innerHTML = g('Forma dos serviços', 'forma', [['A', 'A. Só os dias'], ['B', 'B. Dia e turno'], ['C', 'C. Dia, turno e função']], E.forma) +
-      g('Estado da escala', 'estado', [['publicada', 'Publicada'], ['previa', 'Prévia']], E.estado) +
-      g('Resumo por militar (cadastro)', 'resumo', [['1', 'Sim'], ['0', 'Não']], E.resumo ? '1' : '0');
+    document.querySelector('[data-rm-escolhas]').innerHTML = grupo('Forma dos serviços', 'forma', [['A', 'A. Só os dias'], ['B', 'B. Dia e turno'], ['C', 'C. Dia, turno e função']], E.forma) +
+      grupo('Separador', 'sep', [['barra', '1. Barra'], ['pilula', '2. Etiquetas'], ['grade', '3. Colunas']], E.sep) +
+      grupo('Estado da escala', 'estado', [['publicada', 'Publicada'], ['previa', 'Prévia']], E.estado) +
+      grupo('Resumo por militar (cadastro)', 'resumo', [['1', 'Sim'], ['0', 'Não']], E.resumo ? '1' : '0');
   }
   function ajustar() {
     var fila = document.querySelector('[data-rm-folhas] .vz-ef-fila');
@@ -135,7 +148,10 @@
   }
   function tudo() { montarForm(); escolhas(); montarDoc(); }
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-rm-forma],[data-rm-estado],[data-rm-resumo]'); if (!t) return;
+    var t = ev.target.closest('[data-rm-forma],[data-rm-sep],[data-rm-sep-lado],[data-rm-forma-sep],[data-rm-estado],[data-rm-resumo]'); if (!t) return;
+    if (t.dataset.rmSepLado) { E.sep = t.dataset.rmSepLado; montarLado(); tudo(); return; }
+    if (t.dataset.rmFormaSep) { E.formaDosSep = t.dataset.rmFormaSep; montarLado(); return; }
+    if (t.dataset.rmSep) { E.sep = t.dataset.rmSep; montarLado(); }
     if (t.dataset.rmForma) E.forma = t.dataset.rmForma;
     if (t.dataset.rmEstado) E.estado = t.dataset.rmEstado;
     if (t.dataset.rmResumo) E.resumo = t.dataset.rmResumo === '1';
