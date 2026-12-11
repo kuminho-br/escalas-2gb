@@ -70,7 +70,7 @@ export async function documentoDaEscala(
   const comandante = await comandanteDaUnidade(c, unidadeId);
   const titulo = cadastro.titulo || e.nome;
   const pdf = await desenharFolhas({
-    cabecalho: { linhaDaUnidade: linha, estado: previa ? { previa: true, sigla } : { previa: false, em: e.estado.em ? dataDoInstante(e.estado.em) : '' } },
+    cabecalho: { linhaDaUnidade: linha, estado: previa ? { previa: true, sigla, aviso: true } : { previa: false, em: e.estado.em ? dataDoInstante(e.estado.em) : '' } },
     titulo,
     subtitulo: `${mesComMaiuscula(mes)} · ${cadastro.dias_doc === 'todos' ? 'todos os dias do mês' : `${dias.length} ${dias.length === 1 ? 'dia' : 'dias'} com escalados`}`,
     blocos,

@@ -3,7 +3,7 @@ import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Consulta } from '../src/banco/banco.ts';
 import { hojeRecife } from '../src/datas.ts';
-import { montarEfetivoDaCorporacao } from '../src/escala/efetivo-da-corporacao.ts';
+import { montarEfetivoComPrevias, montarEfetivoDaCorporacao } from '../src/escala/efetivo-da-corporacao.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { entrarComo, montarApi, URL_BASE, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
@@ -262,5 +262,38 @@ describe('a rota', () => {
     expect((await verDe(daUnidade, dia(10), '00000000-0000-4000-8000-000000000000')).status).toBe(404);
     expect((await verDe(daUnidade, dia(10), 'nao-e-id')).status).toBe(404);
     expect((await api.app.request(`${URL_BASE}/api/visualizacao/unidades/${secao()}/efetivo/${dia(10)}`, { headers: { Origin: URL_BASE } })).status).toBe(401);
+  });
+});
+
+describe('o efetivo do dia para o documento (6.161.3)', () => {
+  it('a alocação numa permuta autorizada leva quem saiu, com a matrícula (6.161.3)', async () => {
+    const entrou = await alocar('BARRETO', dia(24), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(24), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    // a permuta tem sempre dois itens: o outro é o serviço que o VIEIRA ganhou em troca, noutro dia
+    const devolvida = await alocar('VIEIRA', dia(26), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await api.banco.transacao(async (tx) => {
+      const p = await inserir(tx, 'permuta', { mes: `${mes}-01`, unidade_id: secao(), numero: 61, ano: Number(mes.slice(0, 4)), motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: entrou, militar_original_id: militar.VIEIRA, militar_novo_id: militar.BARRETO, data: dia(24), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno.A });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: devolvida, militar_original_id: militar.BARRETO, militar_novo_id: militar.VIEIRA, data: dia(26), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno.A });
+    });
+    const vieira = (await api.banco.query<{ matricula: string }>('select matricula from militar where id = $1', [militar.VIEIRA])).rows[0]!.matricula;
+    const [chefeDoDia, motoristaDoDia] = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(24)), 'A'), 'ABT')!.linhas;
+    expect(chefeDoDia).toMatchObject({ nomeGuerra: 'BARRETO', saiu: { posto: 'SD', nomeGuerra: 'VIEIRA', matricula: vieira } });
+    expect(motoristaDoDia).not.toHaveProperty('saiu');
+  });
+
+  it('com agrupar: horario, a mesma guarnição no mesmo horário com letras diferentes é um cartão só, com as vagas sobre todos (6.161.3)', async () => {
+    // o PE Seguro chama de B o horário que o Pronto chama de A
+    const pe = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'PE Seguro', tipo: 'ordinario', cor: '#B5462E' });
+    servico['PE Seguro'] = { id: pe, turno: { B: await inserir(api.banco, 'turno', { servico_id: pe, letra: 'B', inicio: '08:00', fim: '20:00' }) } };
+    await inserir(api.banco, 'escala_servico', { escala_id: ordinario, servico_id: pe, ordem: 9 }, 'escala_id');
+    await alocar('PINTO', dia(25), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('LIMA', dia(25), { servico: 'PE Seguro', turno: 'B', funcao: motorista });
+    const porLetra = (await montarEfetivoComPrevias(api.banco, daUnidade.usuarioId, secao(), dia(25))).efetivo;
+    expect(porLetra.turnos.map((t) => t.letra)).toEqual(['A', 'B']);
+    const porHorario = (await montarEfetivoComPrevias(api.banco, daUnidade.usuarioId, secao(), dia(25), { agrupar: 'horario' })).efetivo;
+    expect(porHorario.turnos).toHaveLength(1);
+    const [abtDoDia] = porHorario.turnos[0]!.guarnicoes;
+    expect(abtDoDia!.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'PINTO'], ['Motorista', 'LIMA']]);
   });
 });
