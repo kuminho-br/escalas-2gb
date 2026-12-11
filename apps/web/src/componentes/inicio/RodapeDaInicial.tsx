@@ -8,6 +8,7 @@ import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { useSair } from '@/componentes/useSair';
 import { mascararCep } from '@/lib/militares';
 import { nomeDoPapel, papelNaUnidade } from '@/lib/papeis';
+import { MODULOS } from '@/lib/modulos';
 import { cn } from '@/lib/utils';
 import { MapaDasUnidades } from './MapaDasUnidades';
 import { textoDaVersao } from '@/lib/versao';
@@ -97,7 +98,7 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
         </button>
         {erroSair && <p role="alert" className="w-full text-apoio text-alerta">{erroSair}</p>}
       </div>
-      {mapaAberto && temMapa && noMapa && <MapaDasUnidades dados={noMapa} suaId={eu.unidade.id} aoFechar={() => setMapaAberto(false)} voltarFoco={() => verNoMapa.current?.focus()} />}
+      {mapaAberto && temMapa && noMapa && <MapaDasUnidades dados={noMapa} suaId={eu.unidade.id} veArvore={!!MODULOS.find((m) => m.id === 'estrutura')?.ve(eu)} aoFechar={() => setMapaAberto(false)} voltarFoco={() => verNoMapa.current?.focus()} />}
     </footer>
   );
 }

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { UnidadeNoMapa, UnidadesNoMapa } from 'contratos';
-import type { LayerGroup, Map as MapaDoLeaflet } from 'leaflet';
+import type { LayerGroup, LeafletKeyboardEvent, Map as MapaDoLeaflet, Marker } from 'leaflet';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/componentes/ui/dialog';
@@ -27,7 +27,14 @@ type Leaflet = { L: typeof import('leaflet'); mapa: MapaDoLeaflet; pinos: LayerG
  * unidade (a da pessoa em vermelho, com o pulso; a escolhida em brasa, com o nome); a lista ao lado (embaixo, no celular), em que a escolhida mostra o endereço, "Abrir a rota" e "Ver na Árvore
  * hierárquica"; "N unidades no mapa" e "Voltar à tela inicial". O Leaflet só carrega quando a janela abre; se o mapa não carregar, a lista continua valendo.
  */
-export function MapaDasUnidades({ dados, suaId, aoFechar, voltarFoco }: { dados: UnidadesNoMapa; suaId: string; aoFechar: () => void; voltarFoco?: () => void }) {
+export function MapaDasUnidades({ dados, suaId, veArvore, aoFechar, voltarFoco }: {
+  dados: UnidadesNoMapa;
+  suaId: string;
+  /** a pessoa vê o módulo Árvore hierárquica (quem não vê seria mandado de volta à tela inicial): só então a escolhida traz "Ver na Árvore hierárquica" */
+  veArvore: boolean;
+  aoFechar: () => void;
+  voltarFoco?: () => void;
+}) {
   const { unidades, grupamento } = dados;
   const doGrupamento = useMemo(() => (grupamento ? unidades.filter((u) => grupamento.ids.includes(u.id)) : []), [unidades, grupamento]);
   // abre no grupamento (decisão C); sem nenhuma unidade dele no mapa, em "Todas"
@@ -36,6 +43,10 @@ export function MapaDasUnidades({ dados, suaId, aoFechar, voltarFoco }: { dados:
   const [escolhida, setEscolhida] = useState<string | null>(visiveis.some((u) => u.id === suaId) ? suaId : null);
   const caixa = useRef<HTMLDivElement>(null);
   const leaflet = useRef<Leaflet | null>(null);
+  // os losangos da escolha, por unidade: escolher só troca a marca (refazê-los tiraria o foco de quem usa o teclado)
+  const pinos = useRef(new Map<string, Marker>());
+  const escolhidaAgora = useRef(escolhida);
+  escolhidaAgora.current = escolhida;
   const [pronto, setPronto] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const chaveDosVisiveis = visiveis.map((u) => u.id).join(',');
@@ -72,25 +83,40 @@ export function MapaDasUnidades({ dados, suaId, aoFechar, voltarFoco }: { dados:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a chave dos visíveis basta
   }, [pronto, chaveDosVisiveis]);
 
-  // os losangos: refeitos quando muda a escolha ou a escolhida
+  // os losangos: refeitos só quando muda a escolha "2º GB" / "Todas"
   useEffect(() => {
     const l = leaflet.current;
     if (!l) return;
     l.pinos.clearLayers();
+    pinos.current = new Map();
     for (const u of visiveis) {
-      const sua = u.id === suaId;
-      const escolhido = u.id === escolhida;
       const pino = l.L.marker([u.latitude, u.longitude], {
-        icon: l.L.divIcon({ className: 'pino-no-mapa-caixa', html: htmlDoPino(u, sua), iconSize: [44, 44], iconAnchor: [22, 22] }),
+        icon: l.L.divIcon({ className: 'pino-no-mapa-caixa', html: htmlDoPino(u, u.id === suaId), iconSize: [44, 44], iconAnchor: [22, 22] }),
         keyboard: true,
-        zIndexOffset: escolhido ? 1000 : sua ? 500 : 0,
       });
       pino.on('click', () => escolher(u.id, false));
+      // o Leaflet põe o losango na ordem do Tab, como botão, mas não o aciona pelo teclado: o Enter e o espaço escolhem, como num botão
+      pino.on('keydown', (e) => {
+        const tecla = (e as LeafletKeyboardEvent).originalEvent;
+        if (tecla.key !== 'Enter' && tecla.key !== ' ') return;
+        tecla.preventDefault();
+        escolher(u.id, false);
+      });
       pino.addTo(l.pinos);
-      pino.getElement()?.setAttribute('aria-pressed', String(escolhido));
+      pinos.current.set(u.id, pino);
     }
+    marcarEscolhida(escolhidaAgora.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- os visíveis entram pela chave
-  }, [pronto, chaveDosVisiveis, escolhida, suaId]);
+  }, [pronto, chaveDosVisiveis, suaId]);
+
+  // a escolhida: a marca (aria-pressed, a brasa e o nome) e por cima das outras
+  useEffect(() => marcarEscolhida(escolhida), [escolhida]);
+  function marcarEscolhida(id: string | null) {
+    for (const [uid, pino] of pinos.current) {
+      pino.getElement()?.setAttribute('aria-pressed', String(uid === id));
+      pino.setZIndexOffset(uid === id ? 1000 : uid === suaId ? 500 : 0);
+    }
+  }
 
   /** Escolhe a unidade; pela lista, o mapa vai até ela. */
   function escolher(id: string, levarOMapa = true) {
@@ -165,9 +191,11 @@ export function MapaDasUnidades({ dados, suaId, aoFechar, voltarFoco }: { dados:
                           <a href={rotaAte(u)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-apoio underline underline-offset-4 hover:text-brasa md:min-h-0">
                             Abrir a rota
                           </a>
-                          <Link to="/estrutura" search={{ unidade: u.id }} className="inline-flex min-h-11 items-center text-apoio underline underline-offset-4 hover:text-brasa md:min-h-0">
-                            Ver na Árvore hierárquica
-                          </Link>
+                          {veArvore && (
+                            <Link to="/estrutura" search={{ unidade: u.id }} className="inline-flex min-h-11 items-center text-apoio underline underline-offset-4 hover:text-brasa md:min-h-0">
+                              Ver na Árvore hierárquica
+                            </Link>
+                          )}
                         </p>
                       </div>
                     )}
