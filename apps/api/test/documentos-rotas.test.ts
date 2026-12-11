@@ -1,6 +1,7 @@
 import { somarMeses, type DocumentoNoHistorico } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { criarApp } from '../src/app.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { diaPorExtenso } from '../src/documentos/comum.ts';
 import { horarioProprio, turnoDoDia } from '../src/documentos/efetivo-do-dia.ts';
@@ -29,6 +30,8 @@ let virada: string;
 let abt: string;
 let daA: Pessoa;
 let daB: Pessoa;
+// o relógio das rotas: o de verdade, até um teste fixar a hora (6.161.4)
+let relogio: Date | null = null;
 const funcao: Record<string, string> = {};
 const militar: Record<string, string> = {};
 const servico: Record<string, { id: string; turno: string }> = {};
@@ -55,7 +58,7 @@ const alocar = (nome: string, escala: string, s: string, data: string, fn = 'Che
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', guarnicao_id: abt, funcao_id: funcao[fn] });
 
 beforeAll(async () => {
-  api = await montarApi();
+  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio ?? new Date() }));
   outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
   for (const nome of ['Chefe', 'Motorista']) funcao[nome] = await inserir(api.banco, 'funcao', { unidade_id: secao(), nome });
   for (const [nome, tipo, cor] of [['Pronto', 'ordinario', '#2F8F5B'], ['JES', 'pjes', '#6E56A8']] as const) {
@@ -120,6 +123,20 @@ describe('o PDF da escala do mês', () => {
     expect(doc).toMatchObject({ tipo: 'escala_do_mes', titulo: 'Escala Ordinária Caruaru', referencia: `${mes}-01`, previa: false, por: 'SD DASEGUNDA' });
     const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
     expect(lista.map((d) => d.id)).toContain(doc.id);
+  });
+
+  // 6.161.4 (Review Focus 1): a hora do documento é uma só; o rodapé do PDF e o histórico a mostram igual
+  it('a hora do rodapé do PDF e o geradoEm do histórico são a mesma, a do relógio da rota', async () => {
+    relogio = new Date('2026-12-11T17:32:00.000Z'); // 14h32 em Recife
+    try {
+      const doc = (await (await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
+      expect(ultimo().rodape.geradoEm).toBe('11/12/2026 às 14:32');
+      expect(doc.geradoEm).toBe('2026-12-11T17:32:00.000Z');
+      const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
+      expect(lista.find((d) => d.id === doc.id)!.geradoEm).toBe('2026-12-11T17:32:00.000Z');
+    } finally {
+      relogio = null;
+    }
   });
 
   it('o PDF baixado começa com %PDF e tem o nome do arquivo sem acento nem espaço', async () => {

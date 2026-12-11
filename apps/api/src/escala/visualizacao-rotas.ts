@@ -216,13 +216,13 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
       const d = await documentoDaEscala(dep.banco, usuarioId, p.escalaId, p.mes, doMes.unidadeId, agora);
       if (!d) return c.json({ erro: NAO_ABERTA }, 404);
       documento = { tipo: 'escala_do_mes', titulo: d.titulo, referencia: `${p.mes}-01`, previa: d.previa };
-      guardado = await guardarDocumento(dep.banco, { documento: 'escala_publicada', unidadeId: d.unidadeId, escalaId: p.escalaId, referencia: documento.referencia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, previas: d.previas });
+      guardado = await guardarDocumento(dep.banco, { documento: 'escala_publicada', unidadeId: d.unidadeId, escalaId: p.escalaId, referencia: documento.referencia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });
     } else {
       if (!(await unidadeExiste(p.unidadeId))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
       const d = await documentoDoDia(dep.banco, usuarioId, p.unidadeId, p.dia, agora);
       if (d === 'vazio') return c.json({ erro: NADA_NO_DIA }, 400);
       documento = { tipo: 'efetivo_do_dia', titulo: d.titulo, referencia: p.dia, previa: d.previa };
-      guardado = await guardarDocumento(dep.banco, { documento: 'efetivo_dia', unidadeId: p.unidadeId, escalaId: null, referencia: p.dia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, previas: d.previas });
+      guardado = await guardarDocumento(dep.banco, { documento: 'efetivo_dia', unidadeId: p.unidadeId, escalaId: null, referencia: p.dia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });
     }
     const resposta: DocumentoNoHistorico = { id: guardado.id, ...documento, geradoEm: guardado.geradoEm, por: await quemGerou(dep.banco, usuarioId) };
     return c.json(resposta, 201);

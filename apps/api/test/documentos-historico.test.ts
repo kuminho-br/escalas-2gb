@@ -20,13 +20,12 @@ async function lotar(p: Pessoa, unidade: string) {
   await api.banco.query('update militar set de_teste = true where id = $1', [p.militarId]);
   await inserir(api.banco, 'rastreio', { militar_id: p.militarId, unidade_id: unidade, jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 }
-/** Guarda e acerta a hora de gerado: o histórico ordena por ela. */
+/** Guarda com a hora de gerado dada (6.161.4: a rota a passa): o histórico ordena por ela. */
 async function guardar(d: Partial<Parameters<typeof guardarDocumento>[1]>, em: string) {
   const r = await guardarDocumento(api.banco, {
     documento: 'escala_publicada', unidadeId: secao(), escalaId: escala, referencia: `${mes}-01`, previa: false, titulo: 'Escala ordinária', pdf: PDF, geradoPor: gerador.usuarioId,
-    previas: d.previa ? [{ escalaId: escala, mes, oficiais: false }] : [], ...d,
+    previas: d.previa ? [{ escalaId: escala, mes, oficiais: false }] : [], geradoEm: new Date(em), ...d,
   });
-  await api.banco.query('update documento_gerado set gerado_em = $2::timestamptz where id = $1', [r.id, em]);
   return r.id;
 }
 
@@ -72,5 +71,17 @@ describe('o histórico dos documentos gerados', () => {
     const lista = await historicoDaUnidade(api.banco, gerador.usuarioId, secao());
     expect(lista).toHaveLength(20);
     expect(lista[0]!.titulo).toBe('Cópia 21');
+  });
+
+  // 6.161.4 (Review Focus 2): as prévias que a conta não vê não escondem o documento que ela vê
+  it('mais de 100 prévias escondidas, mais novas que um documento publicado: o publicado aparece', async () => {
+    const publicado = await guardar({ titulo: 'Publicada antes das prévias' }, '2026-12-11T08:00:00Z');
+    for (let i = 0; i < 120; i++) await guardar({ previa: true, titulo: `Prévia ${i}` }, new Date(Date.UTC(2026, 11, 11, 9, i)).toISOString());
+    const daB_ = (await historicoDaUnidade(api.banco, daB.usuarioId, secao())).map((d) => d.id);
+    expect(daB_).toContain(publicado);
+    // quem as vê continua com os 20 mais novos (as prévias)
+    const doGerador = await historicoDaUnidade(api.banco, gerador.usuarioId, secao());
+    expect(doGerador).toHaveLength(20);
+    expect(doGerador[0]!.titulo).toBe('Prévia 119');
   });
 });
