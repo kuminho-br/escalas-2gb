@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visualização de escalas e o documento</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="visualizacao.css">
+</head>
+<body>
+<div class="pagina vz" data-vz>
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Visualização de escalas e o documento</h1>
+  <p>Duas telas novas para todo militar, na Visualização: o <b>Efetivo do dia</b> (todas as escalas da unidade num dia de serviço, por turno, guarnição e função) e a <b>Grade</b> só para ver. A escala aberta passa a obedecer ao cadastro (o título, os militares e os dias do documento). E o <b>documento em PDF</b>, gerado pelo servidor, redesenhado a partir do modelo que você mandou: o da escala do mês e o do efetivo do dia, com a marca "Prévia" quando a escala ainda pode mudar e um histórico do que foi gerado.</p>
+  <p class="menor">Prancha 1, de 09/12/2026, itens 158 a 161 do pool da VALIDAÇÃO, com as suas decisões de 09/12; a Grade ajustada no mesmo dia a seu pedido (os filtros e o painel do dia, sem "Em lote"). Aprovada por você em 09/12/2026 e enviada à VALIDAÇÃO. A Visualização de hoje (a lista "Escalas" e a escala aberta), o Efetivo por dia, a Grade e o cadastro da escala foram lidos antes; o que muda de comportamento leva o selo amarelo, e o que é novo, o verde. O mockup funciona de verdade sobre um dezembro inventado da 1ª SB: navegue pelos dias, gere o PDF, passe o mouse na Grade, troque o cadastro da escala aberta e mude o estado e os campos do documento. "Hoje" é terça, 8 de dezembro. Nomes e matrículas são inventados; o modelo original, com nomes reais, não entra em lugar nenhum. As cores dos serviços são as do cadastro.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#efetivo">Efetivo do dia (158)</a><a href="#grade">Grade só leitura (159)</a><a href="#aberta">A escala aberta e o cadastro (160)</a><a href="#documento">O documento em PDF (161)</a><a href="#regras">As regras à vista</a><a href="#feel">O que responde ao toque</a><a href="#muda">O que muda</a><a href="#decidir">O que você decidiu</a></nav>
+</header>
+
+<section class="bloco largo" id="efetivo">
+  <div class="regra">
+    <h2>Efetivo do dia (158)</h2>
+    <p>A tela nova da Visualização. Quem abre escolhe a unidade (abre na lotação) e o dia de serviço, das 8h de um dia às 8h do seguinte, e vê todas as escalas da unidade juntas: um bloco por turno, um cartão por guarnição, uma linha por função com quem está. Sem arrastar, sem pool de alocados, sem cota, sem controle nenhum: é a foto do dia. "Gerar PDF" produz o documento do dia e abre o painel com o histórico.</p>
+    <p class="nota">Computador em 1440 px, reduzido para caber aqui; celular em 390 px. Use as setas do dia: no dia 8 e no 12 o ACO tem uma vaga e não ativa; sábado e domingo não têm a Defensoria; à noite a meta tem só duas guarnições.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas-efetivo></div>
+  <div class="vz-quadros">
+    <figure><div class="vz-escala" data-escala><div class="vz-moldura vz-pc" data-tela-efetivo="pc" style="position:relative"></div></div><figcaption>Computador, 1440 px. O trilho da Visualização ganha "Grade" e "Efetivo do dia" abaixo de "Escalas"; o painel do PDF abre à direita, com o histórico da unidade.</figcaption></figure>
+    <div class="vz-lado-a-lado">
+      <figure><div class="vz-moldura vz-cel" data-tela-efetivo="cel"></div><figcaption>Celular, 390 px. A unidade e o dia ocupam a largura; os cartões, um embaixo do outro; o painel do PDF sobe como uma folha.</figcaption></figure>
+      <div class="regra">
+        <h3 style="font:600 var(--t20)/26px var(--cond)">O desenho</h3>
+        <ul class="mf-lista">
+          <li><b>O dia de serviço é o eixo.</b> A linha logo abaixo do título diz por extenso "Terça, 8 de dezembro de 2026, das 8h às 8h de qua 9". Quem vê não precisa saber que o sistema junta duas datas do calendário.</li>
+          <li><b>Três números de relance:</b> guarnições ativadas, militares de serviço e, só quando existem, as vagas abertas, em âmbar.</li>
+          <li><b>Um bloco por turno</b>, com a régua das horas (A ocupa a primeira metade do dia de serviço, B a segunda) e a contagem "2 de 3 guarnições ativadas".</li>
+          <li><b>Um cartão por guarnição</b>: o nome (ABT-01), a descrição e a viatura, a etiqueta Ativada ou Não ativada (o cartão fica cinza), e as funções com a patente, o nome e a matrícula. O ponto colorido antes do nome é o serviço, na cor do cadastro. A vaga aparece tracejada, em âmbar: é ela que deixa a guarnição sem ativar.</li>
+          <li><b>A prévia é dita no cartão</b> ("Escala JES, prévia", em âmbar) e no alto da tela ("Uma escala em prévia"): quem é de fora da unidade não a vê, e a tela monta só com o que a pessoa pode ver.</li>
+          <li><b>As escalas do dia</b> ficam no pé, cada uma com o estado: é a lista do que entrou na foto.</li>
+          <li><b>O dia sem escala aberta para quem vê</b> diz isso e explica a regra (a prévia é só da unidade e das de baixo).</li>
+          <li><b>Afastados não entram:</b> a tela mostra quem está de serviço; quem está afastado simplesmente não aparece.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bloco largo" id="grade">
+  <div class="regra">
+    <h2>Grade só leitura (159)</h2>
+    <p>A Grade geral da Visualização, como a da Confecção: unidade e mês, as duas buscas, "Unidades subordinadas", o filtro de equipes, "Esconder quem está afastado o mês todo", a tela cheia, e o painel do dia que abre ao clicar numa célula. Saem o "Em lote" e as Permutas, e o nome do militar não abre a ficha. Nada grava. O afastamento é só "Afastado", sem o tipo; o dia no cabeçalho é um link para o Efetivo daquele dia.</p>
+    <p class="nota">Clique numa célula: o painel do dia abre ao lado (no celular, sobe como uma folha). Ligue uma equipe, esconda os afastados. Clique num dia do cabeçalho: o Efetivo do dia acima muda para ele.</p>
+  </div>
+  <div class="vz-quadros">
+    <figure><div class="vz-escala" data-escala><div class="vz-moldura vz-pc" data-tela-grade="pc" style="position:relative"></div></div><figcaption>Computador, 1440 px. A Grade da Confecção sem o que grava: os mesmos filtros, as mesmas cores, hoje marcado, e o painel do dia à direita, só com o que o militar tem naquele dia.</figcaption></figure>
+    <div class="vz-lado-a-lado">
+      <figure><div class="vz-moldura vz-cel" data-tela-grade="cel"></div><figcaption>Celular, 390 px. A coluna do militar fica presa à esquerda e a tabela rola de lado, como na Grade da Confecção em tela cheia.</figcaption></figure>
+      <div class="regra">
+        <h3 style="font:600 var(--t20)/26px var(--cond)">O desenho</h3>
+        <ul class="mf-lista">
+          <li><b>A mesma Grade</b>, para quem já a conhece: os filtros do alto (as buscas, "Unidades subordinadas", as equipes, o filtro dos afastados, a tela cheia), a letra do turno na cor do serviço, as equipes como seções, o nome em tom apagado para quem está afastado o mês todo, hoje marcado no cabeçalho e na coluna.</li>
+          <li><b>O painel do dia</b> abre ao clicar numa célula, como na Confecção: o militar, a matrícula, a equipe, a jornada e a CNH; o dia; "Afastado" quando é o caso; o serviço com a escala, a guarnição e a função. Sem Trocar, Remover, Permutar nem Adicionar, e sem a linha do voluntariado.</li>
+          <li><b>O nome do militar não é botão:</b> clicar nele não abre a ficha nem nada.</li>
+          <li><b>O afastamento é um tracejado cinza</b> com a palavra "Afastado" no primeiro dia; o tipo não aparece, nem na dica.</li>
+          <li><b>A prévia é tracejada</b> na cor do serviço, como a legenda diz; quem é de fora da unidade não a vê.</li>
+          <li><b>Só o que a pessoa pode ver:</b> a publicada de qualquer unidade; a prévia só da unidade dela e das de baixo; o rascunho nunca. A tabela monta com o que sobra.</li>
+          <li><b>Sem "Em lote", sem Permutas, sem a barra de saldo e sem a cota:</b> a Grade aqui responde "quem trabalha quando", e só.</li>
+          <li><b>O cabeçalho do dia leva ao Efetivo do dia</b>: a ponte entre as duas telas novas.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bloco largo" id="aberta">
+  <div class="regra">
+    <h2>A escala aberta e o cadastro (160)</h2>
+    <p>A escala aberta na Visualização passa a obedecer ao cadastro da escala: o título vira o título da tela e do documento; "Dias no documento" com "Só os dias com escalados" deixa à vista só os painéis dos dias e turnos com serviço; "Militares no documento" vale para o documento. A linha do estado diz o que o cadastro manda, para a pessoa entender por que o dia 8 não aparece.</p>
+    <p class="nota">Troque o cadastro aqui em cima e veja os painéis mudarem. É a Defensoria de dezembro, como o modelo que você mandou.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas-aberta></div>
+  <div class="vz-quadros">
+    <figure><div class="vz-escala" data-escala><div class="vz-moldura vz-pc" data-tela-aberta="pc" style="position:relative"></div></div><figcaption>Computador, 1440 px. Com "Só os dias com escalados", a Defensoria de dezembro mostra só os dias úteis até o 21; com "Todos os dias", os painéis vazios dizem "Sem escalado". O botão "Gerar PDF" entra aqui também.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="documento">
+  <div class="regra">
+    <h2>O documento em PDF (161)</h2>
+    <p>O PDF é gerado pelo servidor, com o modelo institucional, e não é foto da tela. Dois documentos: a escala do mês (uma escala, um mês) e o efetivo do dia (todas as escalas da unidade, um dia de serviço). O modelo que você mandou tinha o cabeçalho em cinco linhas, a faixa amarela, a tabela de sete colunas com faixas azul e verde por dia e a assinatura no fim. O redesenho mantém a ordem institucional e a tabela por dia, e troca a cor pelo preto e branco que imprime bem, com uma só cor de acento.</p>
+    <p><a href="efetivo-em-pdf.html"><b>O efetivo do dia em PDF, versão 2</b></a> (aprovada em 10/12/2026): o documento do dia refeito com o seu retorno ao PDF em produção, em dois turnos, sem nada cortado, com a permuta, sem a linha das escalas do dia e sem a assinatura. Ela substitui o efetivo do dia desta prancha, que deixou de ser mostrado aqui.</p>
+    <p class="nota">A folha é A4 em retrato, reduzida para caber aqui. Mude o estado e os dois campos do cadastro: "Prévia" põe o carimbo, a marca d'água e o aviso; "Todos os dias" traz os dias vazios; "Todos os militares" acrescenta a lista dos militares da escala no fim.</p>
+  </div>
+  <div class="mf-escolhas" data-escolhas-doc></div>
+  <div class="vz-folhas">
+    <figure><div data-folhas></div><figcaption>A escala do mês cabe em uma ou duas folhas; o efetivo do dia, em uma. O rodapé diz quem gerou e quando: é a linha do histórico.</figcaption></figure>
+    <div class="regra">
+      <h3 style="font:600 var(--t20)/26px var(--cond)">O desenho do documento</h3>
+      <ul class="mf-lista">
+        <li><b>O cabeçalho institucional</b> na ordem do modelo (Estado, Secretaria, Corpo de Bombeiros, a unidade e a DInter), com o brasão à esquerda e, à direita, o estado da escala: "Publicada em 28/11/2026", ou o carimbo "Prévia".</li>
+        <li><b>O título</b> vem do cadastro da escala ("Título no documento"), grande, com uma barra vinho à esquerda no lugar da faixa amarela; embaixo, o mês e quantos dias têm escalados.</li>
+        <li><b>A tabela por dia:</b> o dia grande numa coluna à esquerda, o turno ao lado, e uma linha por função com a graduação, o nome e a matrícula. As faixas azul e verde saem: cada dia começa com um fio preto, e o fim de semana e o feriado ficam num cinza claro, com o nome do feriado. O dia sem escalado (só com "Todos os dias") mostra as funções com um traço.</li>
+        <li><b>"Militares no documento" com "Todos"</b> acrescenta no fim a lista dos militares da escala, com quem não foi escalado no mês em cinza. Com "Só os escalados", a lista não existe: os nomes já estão na tabela.</li>
+        <li><b>A prévia</b> leva três marcas: o carimbo no cabeçalho, a marca d'água "PRÉVIA" atravessada e o aviso em âmbar embaixo do título, que diz quem recebe a versão. Da publicada sai sem nada disso.</li>
+        <li><b>A assinatura</b> do comandante no fim, com a linha para assinar.</li>
+        <li><b>O rodapé</b>, em toda folha: "Gerado pelo Sistema de Escalas em 09/12/2026 às 14:32, por 2º Sgt BARRETO" e a página. É o que o histórico guarda.</li>
+        <li><b>O efetivo do dia no papel</b> foi refeito na <a href="efetivo-em-pdf.html">versão 2</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras à vista</h2>
+    <ul class="mf-lista">
+      <li><b>Escala publicada é pública para toda a corporação; a prévia, só para a unidade e as de baixo; o rascunho nunca.</b> As três telas e o documento montam só com o que a pessoa pode ver, e dizem quando não há nada.</li>
+      <li><b>O PDF sai da publicada;</b> da prévia, só quem a vê, e com a marca "Prévia" nos três lugares.</li>
+      <li><b>O histórico</b> guarda cada documento gerado com o tipo, o mês ou o dia, quando, por quem e se era prévia; o painel do PDF lista os da unidade.</li>
+      <li><b>Afastamento só como "Afastado"</b> na Grade; no Efetivo do dia e no documento o afastado não aparece.</li>
+      <li><b>O cadastro manda:</b> o título, os militares e os dias do documento valem na escala aberta e no PDF. Hoje nenhuma tela lê esses campos.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="feel">
+  <div class="regra">
+    <h2>O que responde ao toque</h2>
+    <p>Movimentos curtos, que dizem o que aconteceu; somem para quem pede menos movimento no aparelho.</p>
+    <ul class="mf-lista">
+      <li><b>Trocar de dia:</b> os cartões das guarnições chegam em cascata e a régua do turno cresce da esquerda.</li>
+      <li><b>Gerar PDF:</b> o botão vira "Gerando…" com o ícone girando; o painel entra pela direita (no celular, sobe como uma folha), e o cartão "gerado agora" cresce em verde no alto do histórico.</li>
+      <li><b>Na Grade:</b> a célula cresce um pouco sob o mouse; o painel do dia entra pela direita (no celular, sobe como uma folha) e a linha e a coluna escolhidas ficam marcadas; o dia do cabeçalho sublinha e leva ao Efetivo.</li>
+      <li><b>Na escala aberta:</b> os painéis dos dias entram em cascata quando o cadastro muda.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloco" id="muda">
+  <div class="regra">
+    <h2>O que muda</h2>
+    <ul class="mf-lista">
+      <li><span class="vz-selo novo">Tela nova</span> <b>Efetivo do dia</b> na Visualização, para todo militar, com unidade, dia de serviço e o botão de PDF.</li>
+      <li><span class="vz-selo novo">Tela nova</span> <b>Grade</b> na Visualização, só leitura, com os filtros e o painel do dia da Confecção; sem "Em lote", sem Permutas e sem a ficha ao clicar no nome; afastamento só como "Afastado".</li>
+      <li><span class="vz-selo">Muda o comportamento</span> <b>A escala aberta</b> lê o cadastro: o título, "Dias no documento" (só os painéis com serviço) e "Militares no documento" (no PDF). Hoje mostra todos os dias e ignora os campos.</li>
+      <li><span class="vz-selo">Muda o comportamento</span> <b>O trilho da Visualização</b> ganha dois itens: Grade e Efetivo do dia, abaixo de Escalas.</li>
+      <li><span class="vz-selo novo">Novo</span> <b>O documento em PDF</b> pelo servidor, com o modelo redesenhado, para a escala do mês e o efetivo do dia; a marca "Prévia"; o histórico do que foi gerado. O roadmap falava em .xlsx a partir de modelo; a decisão de 09/12 é PDF.</li>
+      <li><b>Fica igual:</b> a lista "Escalas" da Visualização; a Minha escala; a regra de quem vê o quê; a Grade e o Efetivo por dia da Confecção, que continuam sendo as telas de trabalho.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que você decidiu (09/12/2026)</h2>
+  <ul>
+    <li><b>A prancha inteira, como desenhada:</b> o Efetivo do dia, a Grade só leitura, a escala aberta que lê o cadastro e o documento em PDF; enviada à VALIDAÇÃO.</li>
+    <li><b>A Grade só leitura</b> com os filtros e o painel do dia da original, sem "Em lote" e sem nada ao clicar no nome do militar; o painel sem a linha do voluntariado e sem a marca de voluntário PJES.</li>
+    <li><b>Os pontos que estavam abertos ficam como desenhados:</b> "Efetivo do dia" com o mesmo nome nos dois trilhos; "Militares no documento: todos" é a lista dos militares da escala no fim do documento; no PDF do dia, "Só os dias com escalados" vale como só as guarnições ativadas; o histórico mostra os documentos da unidade; retrato A4.</li>
+    <li><b>A assinatura do comandante</b> precisa de um lugar no cadastro da unidade (nome e posto); não existe hoje e fica para o plano.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="visualizacao.js"></script>
+</body>
+</html>

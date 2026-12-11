@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O efetivo do dia em PDF, versão 2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="visualizacao.css">
+<link rel="stylesheet" href="efetivo-em-pdf.css">
+</head>
+<body>
+<div class="pagina vz vz-ef">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="index.html">Visualização de escalas e o documento</a></p>
+  <h1>O efetivo do dia em PDF, versão 2</h1>
+  <p>O documento do Efetivo do dia refeito a partir do PDF que já sai do sistema. Dois turnos só, os do dia de serviço: A, das 8h às 20h, e B, das 20h às 8h. Cada guarnição na coluna da esquerda, presa às linhas dela, numa tabela da largura da folha, para nada sair cortado. A permuta diz quem entrou e quem saiu.</p>
+  <p class="menor">Aprovada por você em 10/12/2026 e enviada à VALIDAÇÃO. Prancha 2 da área, de 10/12/2026, com o seu retorno ao PDF gerado em produção (efetivo da 1ª SB de 11/12), e a segunda volta do mesmo dia: sem a linha das escalas do dia, sem a assinatura e com o desenho um pouco mais cuidado. O documento original tem nomes e matrículas reais e não entrou aqui: os dados são inventados, com nomes de guerra longos de propósito, para provar que nada se corta. A folha é A4 em retrato, reduzida para caber; ela se pagina sozinha, um turno inteiro por vez.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#folha">A folha</a><a href="#mudou">O que mudou</a><a href="#volta">A segunda volta</a><a href="#decidido">O que você decidiu</a></nav>
+</header>
+
+<section class="bloco largo" id="folha">
+  <div class="regra">
+    <h2>A folha</h2>
+    <p>Troque o estado para ver a folha com uma escala em prévia (o carimbo e a marca d'água) e com todas publicadas (a data da publicação no lugar do carimbo).</p>
+  </div>
+  <div class="mf-escolhas" data-ef-escolhas></div>
+  <figure><div data-ef-folhas></div><figcaption style="margin-top:8px;font-size:var(--t13);color:var(--pg-apagado)">Página 1, o turno A; página 2, o turno B. O documento termina no último turno.</figcaption></figure>
+</section>
+
+<section class="bloco" id="mudou">
+  <div class="regra">
+    <h2>O que mudou</h2>
+    <p>Os oito pontos do seu retorno, na ordem em que vieram.</p>
+    <ol class="vz-ef-mudou">
+      <li><span><b>Sem o agrupamento pelo turno de cada serviço.</b> O PE Seguro chama de "B" o que o Pronto chama de "A"; agrupar pela letra de cada serviço espalhava o mesmo horário em blocos diferentes.</span></li>
+      <li><span><b>Dois grupos, os turnos do dia de serviço:</b> Turno A, 8h às 20h, e Turno B, 20h às 8h. A guarnição cujo horário não é o do turno mostra o horário dela embaixo do nome, em negrito ("8h às 16h"), e entra no turno em que começa.</span></li>
+      <li><span><b>Nada cortado.</b> Saem as duas colunas lado a lado: cada turno é uma tabela da largura da folha, com a guarnição numa coluna à esquerda, e o texto quebra a linha em vez de ganhar reticências. Função, nome e serviço aparecem inteiros ("Auxiliar de Linha", "ANA BEATRIZ", "PE Seguro").</span></li>
+      <li><span><b>Sem "Ativada" e "Não ativada".</b> A vaga continua na linha da função, em cinza.</span></li>
+      <li><span><b>A permuta:</b> a linha mostra quem entrou, com "entrou por permuta" ao lado do nome; logo abaixo, a linha de quem saiu, com a graduação, o nome riscado e a matrícula.</span></li>
+      <li><span><b>Sem a explicação da prévia.</b> Fica só o carimbo "Prévia" no alto e a marca d'água; sai também a linha "pode mudar até o dia do serviço" embaixo do carimbo.</span></li>
+      <li><span><b>Sem "das 8h às 8h de sábado 12"</b> no título: fica só o dia por extenso.</span></li>
+      <li><span><b>Sem o nome estendido da viatura</b> ("Auto Bomba Tanque", "Auto Resgate"): fica o nome da guarnição e a sigla da viatura.</span></li>
+    </ol>
+    <p class="nota">Também mudou, para a folha ficar coerente: a coluna "Serviço" diz só o serviço ("Pronto", "Saldo"), sem "· prévia" em cada linha.</p>
+  </div>
+</section>
+
+<section class="bloco" id="volta">
+  <div class="regra">
+    <h2>A segunda volta (10/12)</h2>
+    <ul class="mf-lista">
+      <li><b>Sem a linha "Escalas do dia"</b> no fim.</li>
+      <li><b>Sem a assinatura</b> do comandante: o documento termina no último turno. A escala do mês continua com a assinatura, como está em produção.</li>
+      <li><b>O nome do turno em vinho</b>, maior, com o fio vinho embaixo; o horário ao lado, em tinta.</li>
+      <li><b>A coluna da guarnição</b> ganha um fundo cinza bem claro no lugar do fio vertical, e a sigla da viatura vai numa plaquinha com contorno, como a da lateral do caminhão.</li>
+      <li><b>Um fio preto mais forte (2 px) entre uma guarnição e outra</b>, de ponta a ponta, para separar os blocos de relance.</li>
+      <li><b>O horário próprio da guarnição</b> ("8h às 16h") e o ícone da permuta em vinho: são as duas coisas que fogem do turno, e o vinho as aponta.</li>
+      <li><b>Já tinham saído na versão 2:</b> "das 8h às 8h de quarta 9" no título, o nome estendido da viatura e "Ativada". O efetivo do dia da prancha 1 deixou de ser mostrado lá e aponta para esta página.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidido">
+  <h2>O que você decidiu (10/12/2026)</h2>
+  <ul>
+    <li><b>A versão 2, aprovada</b>, com a segunda volta e o fio mais forte entre as guarnições; enviada à VALIDAÇÃO, para seguir à PLANEJAMENTO.</li>
+    <li><b>Os pontos que estavam abertos ficam como propostos:</b> a guarnição que atravessa os dois turnos entra no turno em que começa, com o horário dela embaixo do nome; o carimbo "Prévia" vale para o documento inteiro, sem "· prévia" nas linhas; as guarnições da meta primeiro, na ordem da meta, e depois as outras pela hora de início.</li>
+    <li><b>A escala do mês</b> não muda: continua com a assinatura, como está em produção.</li>
+  </ul>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que estava em aberto</h2>
+  <ul>
+    <li><b>A guarnição que atravessa os dois turnos</b> (o PE Seguro das 16h às 0h): proponho que entre no turno em que começa, o A, com o horário embaixo do nome. Alternativa: aparecer nos dois turnos, com o mesmo horário.</li>
+    <li><b>"· prévia" na coluna Serviço:</b> sem a linha das escalas do dia, só o carimbo diz que há prévia na folha. Proponho ficar assim: o carimbo vale para o documento inteiro. Alternativa: marcar "prévia" só nas linhas de escala em prévia quando a folha mistura prévia e publicada.</li>
+    <li><b>A ordem das guarnições no turno:</b> as da meta primeiro, na ordem da meta; depois as outras, pela hora de início. É a ordem do PDF de hoje, sem mudança.</li>
+  </ul>
+  <p><a class="voltar" href="index.html">Voltar à área</a></p>
+</section>
+</div>
+<script src="efetivo-em-pdf.js"></script>
+</body>
+</html>
