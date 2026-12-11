@@ -326,6 +326,39 @@ describe('o lote na Grade (6.84)', () => {
     expect(chamadasA(f, 'POST /api/alocacoes/n-1/desfazer-escalada')).toBe(0);
   });
 
+  // 6.163.1 (Review Focus 3): o aviso do adjunto de dia na resposta de uma escalada do lote aparece em atenção, e o "Desfazer" do lote continua na tela
+  it('o lote com o aviso do adjunto em um dos militares: a frase aparece em atenção, e o Desfazer e o histórico seguem inteiros', async () => {
+    const FRASE = 'SD ANDRADE é mais antigo que o graduado de dia (SD ROCHA).';
+    const f = api();
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (new URL(url, 'http://localhost').pathname === '/api/escalas/e-1/alocacoes' && init?.method === 'POST') {
+        const { militarId } = JSON.parse(String(init.body)) as { militarId: string };
+        const corpo = militarId === 'm-ANDRADE' ? { alocacaoId: 'n-1', aviso: FRASE } : { alocacaoId: 'n-2' };
+        return new Response(JSON.stringify(corpo), { status: 201, headers: { 'Content-Type': 'application/json' } });
+      }
+      return original(entrada, init);
+    });
+    abrir(`/grade?mes=${MES}`);
+    await ligar();
+    const primeira = await livre('ANDRADE', 5);
+    await userEvent.click(primeira);
+    expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+    // o segundo militar, sem aviso: a frase do primeiro segue na tela, e nada some do lote
+    const segunda = await livre('BRAVO', 5);
+    await userEvent.click(segunda);
+    await waitFor(() => expect(segunda).toHaveAttribute('data-lote-estado', 'feita'));
+    expect(primeira).toHaveAttribute('data-lote-estado', 'feita');
+    expect(screen.getByText(FRASE).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+    await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    const historico = await screen.findByRole('complementary', { name: 'Feito neste lote' });
+    expect(within(historico).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(historico).getByRole('button', { name: /^Desfazer: SD ANDRADE, dia 5/ })).toBeInTheDocument();
+    expect(within(historico).getByRole('button', { name: /^Desfazer: SD BRAVO, dia 5/ })).toBeInTheDocument();
+    expect(within(historico).getByRole('button', { name: 'Desfazer tudo' })).toBeInTheDocument();
+  });
+
   it('escalar e remover a mesma célula: Desfazer tudo devolve a remoção e desfaz a escalada, e a célula fica vazia (item 94)', async () => {
     // a remoção volta como alocação nova (outro id): o desfazer da escalada tem de procurar o id que voltou, não o antigo
     const f = api(
