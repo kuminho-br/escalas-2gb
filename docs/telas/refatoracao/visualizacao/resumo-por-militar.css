@@ -1,0 +1,78 @@
+/* O resumo por militar no PDF da escala do mês (item 173). Usa a folha A4 de visualizacao.css. Prefixo rm- em tudo. */
+.rm .vz-folha{height:1123px;gap:16px}
+.rm-corpo{display:grid;gap:22px;align-content:start}
+/* a tabela do mês, como em produção: o dia à esquerda, fio preto entre os dias, fio cinza mais grosso entre os turnos do mesmo dia */
+.rm-tab{width:100%;border-collapse:collapse;table-layout:fixed;font:400 11px/14px var(--texto);color:#111}
+.rm-tab col.d{width:64px}.rm-tab col.t{width:132px}.rm-tab col.f{width:96px}.rm-tab col.p{width:58px}.rm-tab col.m{width:78px}
+.rm-tab thead th{padding:5px 8px 4px;text-align:left;font:600 10.5px/12px var(--texto);color:#333;border-bottom:2px solid #111}
+.rm-tab td{padding:3px 8px;border-bottom:1px solid #E6E6E6;vertical-align:top}
+.rm-tab tbody tr:first-child td{border-top:1px solid #111}
+.rm-tab tbody tr.t2 td:not(.dd){border-top:2px solid #9A9A9A}
+.rm-tab td.dd{border-right:1px solid #111;border-bottom:0}
+.rm-tab td.dd b{display:block;font:700 19px/1 var(--cond)}
+.rm-tab td.dd small{display:block;font-size:10px;line-height:12px;color:#555}
+.rm-tab tbody.cinza td{background:#F2F3F5}
+.rm-tab td.tt{color:#333;white-space:nowrap}
+.rm-tab td.ff,.rm-tab td.pp,.rm-tab td.mm{color:#333}
+.rm-tab td.nn{font-weight:700}
+.rm-tab td.mm{font-variant-numeric:tabular-nums}
+/* o resumo por militar: uma linha por militar, por antiguidade; o militar à esquerda e os serviços quebrando a linha à direita */
+.rm-resumo{display:grid;gap:0}
+.rm-resumo h3{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;border-bottom:2px solid #111;font:700 16px/1.1 var(--cond);color:#111}
+.rm-resumo h3 span{font:500 11.5px/14px var(--texto);color:#555}
+/* as colunas com a menor largura possível (pedido de 11/12): a do militar é a do nome mais longo desta escala, medida na hora; a matrícula e o total, justos */
+.rm-lin{display:grid;grid-template-columns:var(--rm-q,150px) 50px 24px minmax(0,1fr);gap:0 8px;padding:7px 6px;border-bottom:1px solid #DADADA;font:400 11px/16px var(--texto);color:#111;break-inside:avoid}
+/* uma linha sim, outra não, um cinza bem claro: o olho não pula de militar (o cabeçalho das colunas fica fora) */
+.rm-resumo .rm-lin:nth-of-type(odd):not(.rm-cab){background:#F5F5F6}
+/* posto e nome alinhados à direita, encostados na matrícula (pedido de 11/12) */
+.rm-lin .quem{text-align:right;white-space:nowrap}
+.rm-lin .quem span{color:#333}
+.rm-lin .quem b{font-weight:700}
+.rm-lin .mat{color:#444;font-variant-numeric:tabular-nums}
+/* o total de serviços, uma coluna própria depois da matrícula */
+.rm-lin .qt{text-align:center;font:700 12px/16px var(--cond);font-variant-numeric:tabular-nums}
+.rm-cab{padding:5px 6px 4px;border-bottom:1px solid #111;font:600 10px/12px var(--texto);color:#777}
+.rm-cab .qt{font:600 10px/12px var(--texto)}
+.rm-sv{color:#222;font-variant-numeric:tabular-nums}
+.rm-sv b{font-weight:700;color:#111}
+.rm-sv i{font-style:normal;color:#444}
+.rm-sv .n{color:#555;white-space:nowrap}
+/* 1. barra fina com respiro */
+.rm-sv.barra{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px}
+.rm-sv.barra .it{white-space:nowrap}
+.rm-sv.barra .sep{width:1px;height:11px;margin:0 9px;background:#9A9A9A}
+.rm-sv.barra .it:last-child .n{margin-left:10px}
+/* 2. etiquetas */
+.rm-sv.pilula{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center}
+.rm-sv.pilula .it{padding:0 6px;border:1px solid #BDBDBD;border-radius:3px;background:#fff;white-space:nowrap;line-height:15px}
+.rm-sv.pilula .n{margin-left:4px}
+/* 3. colunas alinhadas: largura fixa por forma, um fio à esquerda de cada coluna */
+.rm-sv.grade{display:grid;gap:3px 0}
+.rm-sv.grade.A{grid-template-columns:repeat(auto-fill,34px)}
+.rm-sv.grade.B{grid-template-columns:repeat(auto-fill,78px)}
+.rm-sv.grade.C{grid-template-columns:repeat(auto-fill,140px)}
+.rm-sv.grade .it{padding-left:6px;border-left:1px solid #CFCFCF;white-space:nowrap}
+.rm-sv.grade .it.fim{grid-column:1 / -1;border-left:0;padding-left:0}
+/* o campo no cadastro (Configurações › Escalas › Identificação e publicação) */
+.rm-form{max-width:760px;padding:18px 20px;border:1px solid var(--linha);border-radius:var(--raio-sup);background:var(--superficie);color:var(--tinta);display:grid;gap:14px}
+.rm-form h3{font:600 var(--t20)/24px var(--cond)}
+.rm-form .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 16px}
+.rm-form label{display:block;margin-bottom:6px;font:500 var(--t13)/16px var(--texto);color:var(--tinta)}
+.rm-form .campo{min-width:0}
+.rm-form .ctl{display:flex;align-items:center;justify-content:space-between;height:var(--h);padding:0 10px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font:400 var(--t15)/1 var(--texto);color:var(--tinta)}
+.rm-form .ctl svg{width:14px;height:14px;color:var(--apagado)}
+.rm-form .novo{outline:2px solid #2F8F5B;outline-offset:6px;border-radius:4px}
+.rm-form .novo label::after{content:"novo";margin-left:8px;padding:1px 6px;border-radius:9px;background:#E6F3EB;color:#2F8F5B;font:600 11px/14px var(--texto)}
+.rm-form .sim-nao{display:inline-flex;border:1px solid var(--encaixe);border-radius:var(--raio);overflow:hidden;height:var(--h)}
+.rm-form .sim-nao button{min-width:72px;padding:0 14px;border:0;border-right:1px solid var(--linha);background:var(--superficie);font:500 var(--t15)/1 var(--texto);color:var(--tinta);cursor:pointer}
+.rm-form .sim-nao button:last-child{border-right:0}
+.rm-form .sim-nao button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.rm-form .ajuda{margin-top:6px;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+/* as três formas lado a lado: um trecho da folha, reduzido */
+.rm-lado{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
+.rm-forma{display:grid;gap:8px;min-width:0}
+.rm-forma > h3{font:600 var(--t17)/22px var(--cond);color:var(--pg-tinta)}
+.rm-forma > p{font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
+.rm-trecho-wrap{overflow:hidden;border:1px solid var(--pg-linha);border-radius:6px;background:#fff}
+.rm-trecho{width:794px;padding:22px 56px 26px;background:#fff;transform-origin:0 0;color-scheme:light}
+.rm .vz-ef-fila{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}

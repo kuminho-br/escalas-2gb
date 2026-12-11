@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O resumo por militar na escala do mês</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="visualizacao.css">
+<link rel="stylesheet" href="resumo-por-militar.css">
+</head>
+<body>
+<div class="pagina vz rm">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="index.html">Visualização de escalas e o documento</a></p>
+  <h1>O resumo por militar na escala do mês</h1>
+  <p>Depois da tabela da escala do mês, o PDF ganha uma parte nova: cada militar escalado numa linha, por antiguidade, com os serviços dele nesta escala no mês. Sai só quando o cadastro da escala pede, num campo novo junto de "Militares no documento". A forma de escrever os serviços você escolhe vendo: as três estão lado a lado.</p>
+  <p class="menor">Aprovada por você em 11/12/2026 e enviada à PLANEJAMENTO. Prancha 3 da área, de 11/12/2026, com os separadores pedidos no mesmo dia (os serviços estavam muito juntos); item 173 do pool da VALIDAÇÃO, com as suas decisões de 11/12: o resumo antes da assinatura, o campo no cadastro, quem entra (quem tem ao menos um serviço) e a permuta (conta para quem entrou). O PDF de hoje (6.161 e 6.161.2) foi lido antes. A escala é inventada: a Escala JES da 1ª SB em dezembro, com dois turnos. O Sd PINTO tem muitos serviços de propósito, para mostrar a quebra de linha; no dia 16 o Cb LIMA entrou por permuta no lugar do Cb MORAES. Nomes e matrículas são inventados. O efetivo do dia em PDF não muda.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#campo">O campo no cadastro</a><a href="#formas">As três formas</a><a href="#separadores">Os separadores</a><a href="#documento">O documento inteiro</a><a href="#regras">As regras</a><a href="#decidido">O que você decidiu</a></nav>
+</header>
+
+<section class="bloco" id="campo">
+  <div class="regra">
+    <h2>O campo no cadastro</h2>
+    <p>Em Configurações › Escalas, na seção "Identificação e publicação", logo depois de "Dias no documento": "Resumo por militar no documento", com Sim e Não. Começa em Sim, nas escalas que já existem e nas novas (decisão de 11/12).</p>
+    <p class="nota">O botão aqui liga e desliga o resumo no documento inteiro, mais abaixo.</p>
+  </div>
+  <div data-rm-form></div>
+</section>
+
+<section class="bloco largo" id="formas">
+  <div class="regra">
+    <h2>As três formas, lado a lado</h2>
+    <p>O mesmo trecho do resumo nas três formas, com o separador escolhido logo acima. O Sd PINTO, com mais serviços, mostra como cada forma quebra a linha: os serviços continuam alinhados à direita do nome, e o nome nunca se repete.</p>
+  </div>
+  <div class="mf-escolhas" data-rm-escolhas-lado></div>
+  <div class="rm-lado" data-rm-lado></div>
+</section>
+
+<section class="bloco largo" id="separadores">
+  <div class="regra">
+    <h2>Os três separadores</h2>
+    <p>Os serviços estavam muito juntos. Três jeitos de separar, na mesma forma, para comparar. Em todos, o dia vai em negrito e uma linha sim, outra não, ganha um cinza bem claro, com mais altura, para separar um militar do outro.</p>
+    <ul class="mf-lista">
+      <li><b>1. Barra com respiro:</b> uma barra fina entre os serviços, com espaço dos dois lados. É o mais leve.</li>
+      <li><b>2. Etiquetas:</b> cada serviço numa etiqueta com contorno claro. Cada serviço se lê como uma peça, e a quebra de linha nunca parte um serviço.</li>
+      <li><b>3. Colunas alinhadas:</b> os serviços em colunas de largura fixa, como numa grade. Os dias ficam um embaixo do outro, de militar para militar, e dá para comparar de relance quem tem mais serviços.</li>
+    </ul>
+  </div>
+  <div class="mf-escolhas" data-rm-escolhas-sep></div>
+  <div class="rm-lado" data-rm-seps></div>
+</section>
+
+<section class="bloco largo" id="documento">
+  <div class="regra">
+    <h2>O documento inteiro</h2>
+    <p>A tabela do mês como está em produção, o resumo logo depois e a assinatura no fim. O resumo passa de folha quando não cabe: a linha de um militar nunca se parte, e a folha seguinte retoma com "Resumo por militar · continuação". Troque a forma, o estado e o campo do cadastro.</p>
+    <p class="nota">A folha é A4 em retrato, reduzida para caber aqui.</p>
+  </div>
+  <div class="mf-escolhas" data-rm-escolhas></div>
+  <figure><div data-rm-folhas></div></figure>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras</h2>
+    <ul class="mf-lista">
+      <li><b>A ordem:</b> tabela, resumo, assinatura.</li>
+      <li><b>Quem entra:</b> só quem tem ao menos um serviço nesta escala, no mês. O resumo não depende de "Militares no documento", que fala das vagas da tabela.</li>
+      <li><b>Por antiguidade:</b> do mais antigo ao mais moderno, como em "ST DUARTE" antes de "1º SGT NOGUEIRA".</li>
+      <li><b>As colunas, com a menor largura possível:</b> o militar ("3º SGT VIEIRA", a graduação em maiúsculas e o nome de guerra em negrito) alinhado à direita, com a largura do nome mais longo da escala; a matrícula; o total de serviços; e os dias e turnos, em etiquetas, com todo o resto da folha.</li>
+      <li><b>Os serviços em ordem de dia</b>, com o dia em dois algarismos ("02"); no mesmo dia, o 1º turno antes do 2º.</li>
+      <li><b>A permuta conta para quem entrou:</b> o dia 16 aparece no Cb LIMA e não no Cb MORAES.</li>
+      <li><b>Na prévia</b> o resumo sai do mesmo jeito, com o carimbo, a marca d'água e o aviso da escala do mês.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidido">
+  <h2>O que você decidiu (11/12/2026)</h2>
+  <ul>
+    <li><b>A forma B, dia e turno</b>: "02 1º turno", "05 2º turno".</li>
+    <li><b>O separador 2, etiquetas</b>: cada serviço numa etiqueta com contorno claro; o dia em negrito; uma linha sim, outra não, em cinza bem claro.</li>
+    <li><b>O total de serviços numa coluna própria</b>, logo depois da matrícula.</li>
+    <li><b>Posto e nome alinhados à direita</b>, para encostar na matrícula.</li>
+    <li><b>O campo "Resumo por militar no documento" começa em Sim.</b></li>
+    <li><b>As colunas com a menor largura possível</b>, para caber o máximo de serviços por linha.</li>
+    <li><b>Aprovada</b> e enviada direto à PLANEJAMENTO.</li>
+  </ul>
+  <p><a class="voltar" href="index.html">Voltar à área</a></p>
+</section>
+</div>
+<script src="resumo-por-militar.js"></script>
+</body>
+</html>
