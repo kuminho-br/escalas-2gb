@@ -15,12 +15,15 @@ const horarioDoTurno = (t: TurnoNaCorporacao, dia: string) => `${horaCurta(t.ini
 
 const paraAFolha = (g: GuarnicaoNaCorporacao): GuarnicaoNaFolha => ({
   nome: g.nome,
-  descricao: [g.descricao, g.viatura].filter(Boolean).join(' · '),
-  ativada: g.ativada,
+  viatura: g.viatura,
+  horario: null,
   linhas: g.linhas.map((l) =>
     l.vaga
-      ? { funcao: l.funcao, posto: '', nome: '', matricula: '', servico: '', vaga: true }
-      : { funcao: l.funcao, posto: l.posto, nome: l.nomeGuerra, matricula: l.matricula, servico: `${l.servico.nome}${g.escala.estado === 'previa' ? ' · prévia' : ''}`, vaga: false },
+      ? { funcao: l.funcao, vaga: true }
+      : {
+          funcao: l.funcao, vaga: false, posto: l.posto, nome: l.nomeGuerra, matricula: l.matricula, servico: `${l.servico.nome}${g.escala.estado === 'previa' ? ' · prévia' : ''}`,
+          saiu: l.saiu ? { posto: l.saiu.posto, nome: l.saiu.nomeGuerra, matricula: l.saiu.matricula } : null,
+        },
   ),
 });
 
@@ -51,7 +54,7 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
   const comandante = await comandanteDaUnidade(c, unidadeId);
   const titulo = `Efetivo do dia · ${e.unidadeSigla || sigla}`;
   const pdf = await desenharFolhas({
-    cabecalho: { linhaDaUnidade: linha, estado: previa ? { previa: true, sigla } : { previa: false, em: ultima ? dataDoInstante(ultima) : '' } },
+    cabecalho: { linhaDaUnidade: linha, estado: previa ? { previa: true, sigla, aviso: true } : { previa: false, em: ultima ? dataDoInstante(ultima) : '' } },
     titulo,
     subtitulo: `${diaPorExtenso(dia)} · das 8h às 8h de ${diaComSemana(somarDias(dia, 1))}`,
     blocos,

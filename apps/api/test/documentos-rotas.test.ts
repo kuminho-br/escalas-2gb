@@ -170,7 +170,7 @@ describe('o PDF da escala do mês', () => {
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
-    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB' });
+    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: true });
     expect((await gerar(daB, { tipo: 'escala_do_mes', escalaId: jes, mes })).status).toBe(404);
     expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
     const deB = (await (await daB.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
@@ -192,8 +192,8 @@ describe('o PDF do efetivo do dia', () => {
     expect(((await r14.json()) as DocumentoNoHistorico)).toMatchObject({ tipo: 'efetivo_do_dia', titulo: 'Efetivo do dia · 1ª SB', referencia: dia(14) });
     const d14 = ultimo();
     const guarnicoes14 = d14.blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []));
-    expect(guarnicoes14.map((g) => [g.nome, g.ativada])).toEqual([['ABT', true]]);
-    expect(guarnicoes14[0]!.linhas.map((l) => [l.funcao, l.nome, l.servico])).toEqual([['Chefe', 'SOUSA', 'Pronto'], ['Motorista', 'ROCHA', 'Pronto']]);
+    expect(guarnicoes14.map((g) => [g.nome, g.viatura])).toEqual([['ABT', 'ABT 01']]);
+    expect(guarnicoes14[0]!.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nome, l.servico]))).toEqual([['Chefe', 'SOUSA', 'Pronto'], ['Motorista', 'ROCHA', 'Pronto']]);
     expect(d14.blocos.at(-1)).toEqual({ tipo: 'nota', texto: 'Escalas do dia: Ordinária (publicada em 28/11).' });
     expect(d14.titulo).toBe('Efetivo do dia · 1ª SB');
     desenhados.length = 0;
@@ -216,7 +216,7 @@ describe('o PDF do efetivo do dia', () => {
     expect(r.status).toBe(201);
     const doc = (await r.json()) as DocumentoNoHistorico;
     expect(doc.previa).toBe(true);
-    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB' });
+    expect(ultimo().cabecalho.estado).toEqual({ previa: true, sigla: '1ª SB', aviso: true });
     expect((await daB.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`)).status).toBe(404);
   });
 
