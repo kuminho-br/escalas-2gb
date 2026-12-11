@@ -69,6 +69,27 @@ describe('escalas', () => {
     expect(await r.json()).toMatchObject({ titulo: 'ESCALA DE SERVIÇO CPRH', militaresDoc: 'todos', diasDoc: 'com_escalados' });
   });
 
+  it('o resumo por militar no documento (6.173): começa em Sim na escala nova e na que já existia; editar sem o campo não muda; com ele, grava; o que não é sim ou não é 400', async () => {
+    const e = await criar('Com resumo');
+    expect(e.resumoPorMilitar).toBe(true);
+    // a escala de antes da migração: gravada só com as colunas antigas
+    const antiga = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Antiga do resumo', titulo: 'ESCALA ANTIGA', militares_doc: 'todos', dias_doc: 'todos' });
+    expect(((await (await api.pedir('escalante', 'GET', `/api/escalas/${antiga}`)).json()) as Escala).resumoPorMilitar).toBe(true);
+    const base = { nome: 'Com resumo', titulo: 'ESCALA COM RESUMO', militaresDoc: 'escalados', diasDoc: 'todos' };
+    const editar = (extra: object) => api.pedir('escalante', 'PATCH', `/api/escalas/${e.id}`, { ...base, ...extra });
+    const lido = async () => ((await (await api.pedir('escalante', 'GET', `/api/escalas/${e.id}`)).json()) as Escala).resumoPorMilitar;
+    const desligada = await editar({ resumoPorMilitar: false });
+    expect([desligada.status, ((await desligada.json()) as Escala).resumoPorMilitar]).toEqual([200, false]);
+    expect(await lido()).toBe(false);
+    // sem o campo, a edição não o muda
+    expect((await editar({})).status).toBe(200);
+    expect(await lido()).toBe(false);
+    expect((await editar({ resumoPorMilitar: true })).status).toBe(200);
+    expect(await lido()).toBe(true);
+    expect((await editar({ resumoPorMilitar: 'sim' })).status).toBe(400);
+    expect(await lido()).toBe(true);
+  });
+
   it('o jeito de distribuir (6.27): editar sem ele não muda; com ele, grava e aparece na lista; um valor que não existe é 400', async () => {
     const e = await criar('Rodada');
     const base = { nome: 'Rodada', titulo: 'ESCALA RODADA', militaresDoc: 'escalados', diasDoc: 'todos' };

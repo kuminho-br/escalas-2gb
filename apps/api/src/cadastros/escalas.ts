@@ -105,8 +105,8 @@ export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { 
 
 async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
   const e = (
-    await c.query<{ id: string; nome: string; titulo: string; militares_doc: Escala['militaresDoc']; dias_doc: Escala['diasDoc']; ativa: boolean; monta_blocos_voluntariado: boolean; distribuicao: Escala['distribuicao'] }>(
-      'select id, nome, titulo, militares_doc, dias_doc, ativa, monta_blocos_voluntariado, distribuicao from escala where id = $1',
+    await c.query<{ id: string; nome: string; titulo: string; militares_doc: Escala['militaresDoc']; dias_doc: Escala['diasDoc']; resumo_por_militar: boolean; ativa: boolean; monta_blocos_voluntariado: boolean; distribuicao: Escala['distribuicao'] }>(
+      'select id, nome, titulo, militares_doc, dias_doc, resumo_por_militar, ativa, monta_blocos_voluntariado, distribuicao from escala where id = $1',
       [id],
     )
   ).rows[0]!;
@@ -117,6 +117,7 @@ async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
     titulo: e.titulo,
     militaresDoc: e.militares_doc,
     diasDoc: e.dias_doc,
+    resumoPorMilitar: e.resumo_por_militar,
     ativa: e.ativa,
     distribuicao: e.distribuicao,
     montaBlocosVoluntariado: e.monta_blocos_voluntariado,
@@ -275,7 +276,7 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     }
     try {
       const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await tx.query('update escala set nome = $2, titulo = $3, militares_doc = $4, dias_doc = $5, distribuicao = coalesce($6, distribuicao) where id = $1', [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null]);
+        await tx.query('update escala set nome = $2, titulo = $3, militares_doc = $4, dias_doc = $5, distribuicao = coalesce($6, distribuicao), resumo_por_militar = coalesce($7, resumo_por_militar) where id = $1', [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null, d.resumoPorMilitar ?? null]);
         await registrarMudanca(tx, 'escala', id, 'os dados', c.get('usuarioId'));
         return carregarEscala(tx, id);
       });

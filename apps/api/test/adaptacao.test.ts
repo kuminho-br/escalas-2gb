@@ -99,6 +99,17 @@ describe('6.98.6: adaptar', () => {
     expect(await linha("select to_char(v.vigencia_desde, 'YYYY-MM') as desde, i.guarnicao_id, i.funcao_id, i.vaga from ordem_escala_versao v join ordem_escala_item i on i.versao_id = v.id where v.escala_id = $1", [copia])).toEqual([{ desde: prox, guarnicao_id: guarnicao, funcao_id: funcao, vaga: 1 }]);
   });
 
+  it('a cópia da escala leva o resumo por militar da origem (6.173)', async () => {
+    const desligada = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Sem resumo AD' });
+    await api.banco.query('update escala set resumo_por_militar = false where id = $1', [desligada]);
+    const copia = await adaptado('escalas', desligada);
+    expect(await linha('select resumo_por_militar from escala where id = $1', [copia])).toEqual([{ resumo_por_militar: false }]);
+    // a escala com o resumo ligado (o padrão) é copiada ligada
+    const ligada = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Com resumo AD' });
+    const outra = await adaptado('escalas', ligada, { nome: 'Cópia com resumo AD' });
+    expect(await linha('select resumo_por_militar from escala where id = $1', [outra])).toEqual([{ resumo_por_militar: true }]);
+  });
+
   it('recusa a dona, a unidade de outro ramo, o mês passado e a segunda adaptação aberta', async () => {
     const s = await servico(api.ids.gb, 'Recusas AD');
     for (const unidadeId of [api.ids.gb, gb3]) {

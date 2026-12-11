@@ -83,19 +83,21 @@ function Identificacao({ e }: { e: Escala }) {
   const [titulo, setTitulo] = useState(e.titulo);
   const [militaresDoc, setMilitares] = useState(e.militaresDoc);
   const [diasDoc, setDias] = useState(e.diasDoc);
+  const [resumoPorMilitar, setResumo] = useState(e.resumoPorMilitar);
   const [distribuicao, setDistribuicao] = useState(e.distribuicao);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const assinatura = () => JSON.stringify([nome.trim(), titulo.trim(), militaresDoc, diasDoc, distribuicao]);
+  const assinatura = () => JSON.stringify([nome.trim(), titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao]);
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente
-  const [salvo, setSalvo] = useState(() => JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.distribuicao]));
+  const [salvo, setSalvo] = useState(() => JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao]));
   const sujo = assinatura() !== salvo;
   usePendencia('identificacao', sujo);
-  const doServidor = JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.distribuicao]);
+  const doServidor = JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao]);
   useSincronizar(doServidor, sujo, () => {
     setNome(e.nome);
     setTitulo(e.titulo);
     setMilitares(e.militaresDoc);
     setDias(e.diasDoc);
+    setResumo(e.resumoPorMilitar);
     setDistribuicao(e.distribuicao);
     setSalvo(doServidor);
   });
@@ -105,7 +107,7 @@ function Identificacao({ e }: { e: Escala }) {
   async function gravar() {
     setAviso(null);
     try {
-      await editarEscala(e.id, { nome: nome.trim(), titulo: titulo.trim(), militaresDoc, diasDoc, distribuicao });
+      await editarEscala(e.id, { nome: nome.trim(), titulo: titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao });
       setSalvo(assinatura());
       atualizarEscalas(queryClient);
       setAviso({ erro: false, texto: 'Alterações salvas.' });
@@ -140,6 +142,24 @@ function Identificacao({ e }: { e: Escala }) {
               <option value="todos">Todos os dias</option>
               <option value="com_escalados">Só os dias com escalados</option>
             </Selecao>
+          </div>
+          <div className="grid content-start gap-1.5 sm:col-span-2">
+            <Label>Resumo por militar no documento</Label>
+            {/* 6.173: Sim ou Não; o grupo leva o rótulo do campo, e o botão ligado fica cheio, como no mockup */}
+            <div role="group" aria-label="Resumo por militar no documento" className="inline-flex h-(--altura-controle) w-fit overflow-hidden rounded-controle border border-encaixe">
+              {([true, false] as const).map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  aria-pressed={resumoPorMilitar === v}
+                  onClick={() => setResumo(v)}
+                  className="min-w-18 border-r border-linha bg-superficie px-3.5 text-corpo font-medium text-tinta transition-colors last:border-r-0 hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-superficie"
+                >
+                  {v ? 'Sim' : 'Não'}
+                </button>
+              ))}
+            </div>
+            <p className="text-apoio text-apagado">Depois da tabela, uma linha por militar escalado, com os serviços dele no mês.</p>
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="es-distribuicao">Jeito de distribuir</Label>
