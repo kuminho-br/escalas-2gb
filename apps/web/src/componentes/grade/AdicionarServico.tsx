@@ -32,6 +32,9 @@ function agrupar(opcoes: OpcaoDeServico[]): GrupoDaEscala[] {
 
 const quantosTurnos = (opcoes: OpcaoDeServico[]) => new Set(opcoes.map(chaveDoTurno)).size;
 
+/** A vaga pela guarnição e pela função (6.82.1): é o que a lista guarda, e não a posição dela, que muda quando alguém ocupa uma vaga e a tela relê. */
+const chaveDaVaga = (o: OpcaoDeServico) => `${o.guarnicaoId ?? ''}|${o.funcaoId ?? ''}`;
+
 /** O texto da vaga na lista: "Guarnição · Função" quando o turno tem mais de uma guarnição, só a função quando tem uma só. */
 function textoDaVaga(o: OpcaoDeServico, maisDeUmaGuarnicao: boolean): string {
   if (!o.guarnicaoId) return 'Sem guarnição';
@@ -41,13 +44,19 @@ function textoDaVaga(o: OpcaoDeServico, maisDeUmaGuarnicao: boolean): string {
 /**
  * Um turno: a vaga numa lista, o serviço (quando a vaga aceita mais de um) e o botão "Escalar". Ao abrir, a vaga marcada é "Sem guarnição"
  * (quando o turno a tem; senão a primeira) e o serviço marcado é o primeiro; ao trocar a vaga, o serviço volta ao primeiro da vaga nova. A etiqueta "não marcou" segue o serviço marcado.
+ * A vaga escolhida fica guardada pela guarnição e pela função (6.82.1): se a lista muda (outra pessoa ocupa uma vaga), o "Escalar" segue na vaga escolhida; se ela própria some, volta à vaga de
+ * quando abre, e o serviço, ao primeiro dela.
  */
 function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando: boolean; aoEscolher: (o: OpcaoDeServico, turnoId: string) => void }) {
   const militar = useContext(Militar);
   // 6.73: a vaga marcada ao abrir é "Sem guarnição", em todo turno que a tem (ela é a última da lista); sem ela, a primeira
-  const [vaga, setVaga] = useState(() => Math.max(0, turno.vagas.findIndex((v) => v.guarnicaoId === null)));
-  const [turnoEscolhido, setTurnoEscolhido] = useState<string | null>(null);
-  const opcao = turno.vagas[vaga] ?? turno.vagas[0]!;
+  const padrao = turno.vagas.find((v) => v.guarnicaoId === null) ?? turno.vagas[0]!;
+  // 6.82.1: o que a pessoa escolheu (a vaga pela chave e o serviço dela); nada, enquanto vale o padrão
+  const [escolha, setEscolha] = useState<{ vaga: string; servico: string | null } | null>(null);
+  const escolhida = escolha ? turno.vagas.find((v) => chaveDaVaga(v) === escolha.vaga) : undefined;
+  const opcao = escolhida ?? padrao;
+  // a vaga escolhida que sumiu leva junto o serviço escolhido nela: volta ao primeiro
+  const turnoEscolhido = escolhida ? escolha!.servico : null;
   const turnoId = opcao.servicos.some((s) => s.turnoId === turnoEscolhido) ? turnoEscolhido! : opcao.servicos[0]!.turnoId;
   const servico = opcao.servicos.find((s) => s.turnoId === turnoId) ?? opcao.servicos[0]!;
   const maisDeUmaGuarnicao = new Set(turno.vagas.flatMap((v) => (v.guarnicaoId ? [v.guarnicaoId] : []))).size > 1;
@@ -58,7 +67,7 @@ function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando:
         <span className="font-cond text-sm font-semibold">{turno.faixa}</span>
         {/* 6.97: o nome do serviço aparece sempre; com mais de um, é o seletor, e com um só, o nome em texto, no mesmo lugar */}
         {opcao.servicos.length > 1 ? (
-          <Selecao aria-label={`Serviço de ${turno.faixa}`} value={turnoId} onChange={(e) => setTurnoEscolhido(e.target.value)} className="w-28 shrink-0">
+          <Selecao aria-label={`Serviço de ${turno.faixa}`} value={turnoId} onChange={(e) => setEscolha({ vaga: chaveDaVaga(opcao), servico: e.target.value })} className="w-28 shrink-0">
             {opcao.servicos.map((s) => <option key={s.turnoId} value={s.turnoId}>{s.nome}</option>)}
           </Selecao>
         ) : (
@@ -70,14 +79,11 @@ function LinhaDoTurno({ turno, salvando, aoEscolher }: { turno: Turno; salvando:
       {/* o serviço sem escala (6.106) não tem vaga para escolher */}
       {!opcao.semEscala && <Selecao
         aria-label={`Vaga de ${turno.faixa}`}
-        value={String(vaga)}
-        onChange={(e) => {
-          setVaga(Number(e.target.value));
-          setTurnoEscolhido(null);
-        }}
+        value={chaveDaVaga(opcao)}
+        onChange={(e) => setEscolha({ vaga: e.target.value, servico: null })}
         className="w-full"
       >
-        {turno.vagas.map((v, i) => <option key={`${v.guarnicaoId ?? ''}|${v.funcaoId ?? ''}`} value={i}>{textoDaVaga(v, maisDeUmaGuarnicao)}</option>)}
+        {turno.vagas.map((v) => <option key={chaveDaVaga(v)} value={chaveDaVaga(v)}>{textoDaVaga(v, maisDeUmaGuarnicao)}</option>)}
       </Selecao>}
     </li>
   );
