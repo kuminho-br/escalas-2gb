@@ -1,0 +1,44 @@
+/* O efetivo do dia em PDF, versão 2 (09/12/2026, retorno do usuário ao documento em produção). Usa a folha A4 de visualizacao.css.
+   Prefixo vz-ef- em tudo: pecas.css já tem .turno, .vazio, .canto, .cab e outras. */
+.vz-ef-fila{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.vz-ef .vz-folha{gap:16px;height:1123px}
+.vz-ef-corpo{display:grid;gap:18px;align-content:start}
+/* o turno: só dois, o A (8h às 20h) e o B (20h às 8h) */
+.vz-ef-turno{display:grid;gap:0}
+.vz-ef-turno h3{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;border-bottom:2px solid #111;font:700 17px/1.1 var(--cond);color:#111}
+.vz-ef-turno h3 span{font:500 12px/14px var(--texto);color:#444}
+.vz-ef-tab{width:100%;border-collapse:collapse;table-layout:fixed;font:400 11px/14px var(--texto);color:#111}
+.vz-ef-tab col.g{width:112px}
+.vz-ef-tab col.fn{width:118px}
+.vz-ef-tab col.pat{width:50px}
+.vz-ef-tab col.mt{width:72px}
+.vz-ef-tab col.sv{width:76px}
+
+.vz-ef-tab thead th{padding:6px 6px 4px;text-align:left;font:600 10.5px/12px var(--texto);color:#555;border-bottom:1px solid #111}
+.vz-ef-tab td{padding:3px 6px;vertical-align:top;border-bottom:1px solid #E4E4E4;overflow-wrap:anywhere}
+/* a guarnição: o nome na coluna da esquerda, presa às linhas dela; cada uma começa com um fio */
+.vz-ef-tab tbody tr:first-child td{border-top:1px solid #111}
+.vz-ef-tab tbody:first-of-type tr:first-child td{border-top:0}
+.vz-ef-tab td.g{border-right:1px solid #111;border-bottom:0;padding:4px 8px 4px 0}
+.vz-ef-tab td.g b{display:block;font:700 12.5px/15px var(--cond);color:#111}
+.vz-ef-tab td.g small{display:block;font-size:10.5px;line-height:13px;color:#555}
+.vz-ef-tab td.g small.hora{color:#111;font-weight:600}
+.vz-ef-tab td.fn{color:#333}
+.vz-ef-tab td.pat{color:#333}
+.vz-ef-tab td.nm{font-weight:700}
+.vz-ef-tab td.mt{color:#333;font-variant-numeric:tabular-nums}
+.vz-ef-tab td.sv{color:#555;font-size:10.5px}
+.vz-ef-tab tr.vaga td.nm{font-weight:400;font-style:italic;color:#9A9A9A}
+/* a permuta: a linha mostra quem entrou; logo abaixo, quem saiu */
+.vz-ef-tab tr.entrou td{border-bottom:0}
+.vz-ef-tab tr.saiu td{padding-top:0;color:#444;font-size:10.5px;line-height:13px}
+.vz-ef-tab tr.saiu td.oque{display:flex;align-items:center;gap:5px}
+.vz-ef-tab tr.saiu svg{flex:none;width:12px;height:12px;stroke:#111;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vz-ef-tab tr.saiu s{text-decoration-thickness:1px;color:#666}
+.vz-ef-tab tr.entrou td.nm::after{content:"entrou por permuta";margin-left:6px;font:500 9.5px/12px var(--texto);color:#555}
+.vz-ef-pe{font-size:10.5px;line-height:14px;color:#444}
+/* a lista do que mudou */
+.vz-ef-mudou{display:grid;gap:8px;max-width:72ch;padding-left:0;list-style:none;counter-reset:m}
+.vz-ef-mudou li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;counter-increment:m}
+.vz-ef-mudou li::before{content:counter(m);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pg-tinta);color:var(--pg);font:600 12px/1 var(--texto)}
+.vz-ef-tab thead th:first-child{padding-left:0}
