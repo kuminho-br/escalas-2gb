@@ -8,7 +8,7 @@
 
 **Origem:** a decisão D do plano da 6.174 (`2026-12-11-fase6-174-voluntariado-por-servico.md`). O usuário pediu as duas entregas da 6.174 como prioridade em 11/12.
 
-**Depende da 6.174** (a chave de voluntariado e os campos `voluntario`, `externo` e `pedeVoluntariado`). Não começa antes de ela estar na main.
+**Depende da 6.174** (a chave de voluntariado e os campos `voluntario`, `externo` e `consideraVoluntariado`). Não começa antes de ela estar na main.
 
 **Branch:** `fase6-174-1-trocar-acumulando-e-em-choque`. Sem migração.
 
