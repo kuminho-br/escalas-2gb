@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AcessosDaPessoa, RodapeDaUnidade } from 'contratos';
+import type { AcessosDaPessoa, RodapeDaUnidade, UnidadesNoMapa } from 'contratos';
 import { pedir } from './cliente';
 
 /** A unidade de trabalho e o endereço que vale para ela, para o rodapé da tela inicial (6.102.1). */
@@ -7,6 +7,14 @@ export const consultaRodape = (unidadeId: string) =>
   queryOptions({
     queryKey: ['inicio', 'rodape', unidadeId],
     queryFn: () => pedir<RodapeDaUnidade>('GET', `/api/unidades/${unidadeId}/rodape`),
+    staleTime: 300_000,
+  });
+
+/** As unidades com posição no mapa e o grupamento da pessoa, a partir da unidade em que ela trabalha (6.102.7): o rodapé só mostra "Ver no mapa" se alguma tem posição. */
+export const consultaUnidadesNoMapa = (unidadeId: string) =>
+  queryOptions({
+    queryKey: ['inicio', 'no-mapa', unidadeId],
+    queryFn: () => pedir<UnidadesNoMapa>('GET', `/api/unidades/no-mapa?unidade=${encodeURIComponent(unidadeId)}`),
     staleTime: 300_000,
   });
 

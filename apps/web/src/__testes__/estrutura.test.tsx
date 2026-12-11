@@ -431,7 +431,35 @@ describe('o endereço da unidade (6.87)', () => {
     await userEvent.type(janela.getByLabelText('Cidade'), 'Caruaru');
     await userEvent.selectOptions(janela.getByLabelText('UF'), 'PE');
     await userEvent.click(janela.getByRole('button', { name: 'Salvar endereço' }));
-    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/endereco')).toEqual({ cep: '55000000', logradouro: 'Avenida Exemplo', numero: '100', complemento: null, bairro: 'Centro', cidade: 'Caruaru', uf: 'PE' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/endereco')).toEqual({ cep: '55000000', logradouro: 'Avenida Exemplo', numero: '100', complemento: null, bairro: 'Centro', cidade: 'Caruaru', uf: 'PE', latitude: null, longitude: null }));
+  });
+
+  it('a posição no mapa (6.102.7): a latitude e a longitude com vírgula vão com ponto, e a dica do Google Maps aparece', async () => {
+    const f = comEstrutura({
+      [ROTA]: { status: 200, corpo: { proprio: CARUARU, emVigor: CARUARU, daUnidade: { id: 'u-1sb', sigla: '1ª SB' }, posicao: null } },
+      'PUT /api/unidades/u-1sb/endereco': { status: 200, corpo: { proprio: CARUARU, emVigor: CARUARU, daUnidade: { id: 'u-1sb', sigla: '1ª SB' }, posicao: { latitude: -8.283271, longitude: -35.975614 } } },
+    });
+    abrir('/estrutura');
+    const janela = await abrirEndereco();
+    expect(await janela.findByText('No Google Maps, toque e segure no ponto: os dois números aparecem em cima.')).toBeInTheDocument();
+    await userEvent.type(janela.getByLabelText('Latitude'), '-8,283271');
+    await userEvent.type(janela.getByLabelText('Longitude'), ' -35,975614 ');
+    await userEvent.click(janela.getByRole('button', { name: 'Salvar endereço' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PUT /api/unidades/u-1sb/endereco')).toMatchObject({ cidade: 'Caruaru', latitude: -8.283271, longitude: -35.975614 }));
+  });
+
+  it('a posição que já está gravada vem nos campos; só uma das duas não vai e mostra a frase', async () => {
+    const f = comEstrutura({
+      [ROTA]: { status: 200, corpo: { proprio: CARUARU, emVigor: CARUARU, daUnidade: { id: 'u-1sb', sigla: '1ª SB' }, posicao: { latitude: -8.28, longitude: -35.97 } } },
+    });
+    abrir('/estrutura');
+    const janela = await abrirEndereco();
+    expect(await janela.findByLabelText('Latitude')).toHaveValue('-8.28');
+    expect(janela.getByLabelText('Longitude')).toHaveValue('-35.97');
+    await userEvent.clear(janela.getByLabelText('Longitude'));
+    await userEvent.click(janela.getByRole('button', { name: 'Salvar endereço' }));
+    expect(await janela.findByText('Preencha a latitude e a longitude, ou nenhuma das duas.')).toBeInTheDocument();
+    expect(chamadasA(f, 'PUT /api/unidades/u-1sb/endereco')).toBe(0);
   });
 
   it('com endereço próprio, "Voltar a usar o da unidade de cima" tira o próprio', async () => {

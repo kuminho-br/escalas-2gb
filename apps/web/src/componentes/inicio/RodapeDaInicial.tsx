@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Endereco } from 'contratos';
-import { useId } from 'react';
-import { consultaRodape, consultaSaude } from '@/api/inicio';
+import { MapPin } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { consultaRodape, consultaSaude, consultaUnidadesNoMapa } from '@/api/inicio';
 import type { Eu } from '@/api/eu';
 import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { useSair } from '@/componentes/useSair';
 import { mascararCep } from '@/lib/militares';
 import { nomeDoPapel, papelNaUnidade } from '@/lib/papeis';
+import { MODULOS } from '@/lib/modulos';
 import { cn } from '@/lib/utils';
+import { MapaDasUnidades } from './MapaDasUnidades';
 import { textoDaVersao } from '@/lib/versao';
 
 const EMERGENCIAS = [['193', 'Bombeiros'], ['192', 'SAMU'], ['190', 'Polícia Militar'], ['199', 'Defesa Civil']] as const;
@@ -21,7 +24,7 @@ function linhasDoEndereco(e: Endereco): string[] {
 
 /**
  * O rodapé da tela inicial (6.102.1): a faixa refletiva, a unidade de trabalho com o endereço que vale para ela, os telefones de emergência, a situação do
- * sistema com a versão no ar, e quem entrou, com o Sair.
+ * sistema com a versão no ar, e quem entrou, com o Sair. "Ver no mapa" (6.102.7) aparece só se alguma unidade tem posição, e abre "As unidades no mapa".
  */
 export function RodapeDaInicial({ eu }: { eu: Eu }) {
   const emergencia = useId();
@@ -29,6 +32,11 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
   const rodape = useQuery(consultaRodape(eu.unidade.id)).data;
   const saude = useQuery(consultaSaude);
   const { sair, erroSair } = useSair();
+  // uma resposta sem a lista (a de um teste, ou a de uma API antiga) só esconde o "Ver no mapa": o rodapé não derruba a tela inicial
+  const noMapa = useQuery(consultaUnidadesNoMapa(eu.unidade.id)).data;
+  const temMapa = Array.isArray(noMapa?.unidades) && noMapa.unidades.length > 0;
+  const [mapaAberto, setMapaAberto] = useState(false);
+  const verNoMapa = useRef<HTMLButtonElement>(null);
   const linhas = rodape?.endereco ? linhasDoEndereco(rodape.endereco) : [];
   const situacao = saude.isPending ? { texto: 'Verificando o sistema', luz: 'bg-encaixe' } : saude.isError || !saude.data?.ok ? { texto: 'Instabilidade', luz: 'bg-falta' } : { texto: 'Tudo funcionando', luz: 'bg-ok' };
   const nivel = papelNaUnidade(eu);
@@ -52,6 +60,12 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
                   </span>
                 ))}
               </address>
+            )}
+            {temMapa && (
+              <button ref={verNoMapa} type="button" onClick={() => setMapaAberto(true)} className="inline-flex min-h-11 items-center gap-1.5 justify-self-start text-apoio text-apagado underline underline-offset-4 hover:text-tinta md:min-h-0 md:pt-1">
+                <MapPin aria-hidden className="size-4 flex-none" strokeWidth={1.75} />
+                Ver no mapa
+              </button>
             )}
           </div>
         </div>
@@ -84,6 +98,7 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
         </button>
         {erroSair && <p role="alert" className="w-full text-apoio text-alerta">{erroSair}</p>}
       </div>
+      {mapaAberto && temMapa && noMapa && <MapaDasUnidades dados={noMapa} suaId={eu.unidade.id} veArvore={!!MODULOS.find((m) => m.id === 'estrutura')?.ve(eu)} aoFechar={() => setMapaAberto(false)} voltarFoco={() => verNoMapa.current?.focus()} />}
     </footer>
   );
 }

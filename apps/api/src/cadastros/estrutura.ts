@@ -13,7 +13,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
-import { enderecoEmVigor, enderecoProprio } from './endereco-da-unidade.ts';
+import { enderecoEmVigor, enderecoProprio, posicaoDaUnidade, unidadesNoMapa } from './endereco-da-unidade.ts';
 import {
   alterarUnidade, conferirMovimento, criarUnidade, extinguirUnidade, gravarEnderecoDaUnidade, MSG_NAO_ENCONTRADA, MSG_RAIZ_NAO_EXCLUI, MSG_SEM_ACIMA, unidadePorId, type UnidadeBasica,
 } from './estrutura-nucleo.ts';
@@ -240,6 +240,16 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     return c.json((await arvoreDaUnidade(banco, un.id, c.get('usuarioId'), hoje))!);
   });
 
+  // as unidades no mapa (6.102.7): qualquer conta com sessão lê, como o rodapé. `unidade` é a unidade em que a pessoa trabalha agora (a do seletor), de onde sai o grupamento.
+  // Fica antes de /unidades/:id/…, para o "no-mapa" não ser lido como um id
+  r.get('/unidades/no-mapa', async (c) => {
+    const banco = c.get('banco');
+    const hoje = hojeRecife();
+    const un = await unidadePorId(banco, c.req.query('unidade') ?? '', hoje);
+    if (!un) return c.json({ erro: MSG_NAO_ENCONTRADA }, 404);
+    return c.json(await unidadesNoMapa(banco, un.id, hoje));
+  });
+
   // o endereço da unidade (6.87): quem escala lê; a gestão da unidade (ou de cima) grava e tira o próprio. Sem endereço próprio vale o da unidade de cima mais próxima que tenha cidade
   r.get('/unidades/:id/endereco', async (c) => {
     const banco = c.get('banco');
@@ -248,7 +258,7 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const negado = await exigirPapel(c, un.id, CADASTRO);
     if (negado) return negado;
     const { endereco, daUnidade } = await enderecoEmVigor(banco, un.id);
-    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor: endereco, daUnidade };
+    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor: endereco, daUnidade, posicao: await posicaoDaUnidade(banco, un.id) };
     return c.json(resposta);
   });
 
@@ -271,7 +281,7 @@ export function rotasEstrutura(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const gravado = await comUsuario(banco, c.get('usuarioId'), (tx) => gravarEnderecoDaUnidade(tx, c.get('usuarioId'), hoje, un, endereco));
     if (!gravado.ok) return c.json(gravado.corpo, gravado.status);
     const { endereco: emVigor, daUnidade } = await enderecoEmVigor(banco, un.id);
-    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor, daUnidade };
+    const resposta: EnderecoDaUnidadeNaTela = { proprio: await enderecoProprio(banco, un.id), emVigor, daUnidade, posicao: await posicaoDaUnidade(banco, un.id) };
     return c.json(resposta);
   };
   r.put('/unidades/:id/endereco', async (c) => {
