@@ -18,7 +18,8 @@
 .vz-ef-tab thead th{padding:6px 6px 4px;text-align:left;font:600 10px/12px var(--texto);color:#777;border-bottom:1px solid #111}
 .vz-ef-tab td{padding:3px 6px 3px 8px;vertical-align:top;border-bottom:1px solid #E4E4E4;overflow-wrap:anywhere}
 /* a guarnição: o nome na coluna da esquerda, presa às linhas dela; cada uma começa com um fio */
-.vz-ef-tab tbody tr:first-child td{border-top:1px solid #111}
+/* entre uma guarnição e outra, um fio preto de 2 px, da coluna da guarnição até o fim (pedido de 10/12) */
+.vz-ef-tab tbody tr:first-child td{border-top:2px solid #111}
 .vz-ef-tab tbody:first-of-type tr:first-child td{border-top:0}
 /* a coluna da guarnição: um fundo cinza bem claro separa o nome das linhas, sem fio vertical */
 .vz-ef-tab td.g{border-bottom:0;padding:5px 8px 5px 8px;background:#F4F4F5}
