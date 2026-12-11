@@ -15,6 +15,8 @@ export type DocumentoParaGuardar = {
   pdf: Uint8Array;
   /** o usuário que gerou */
   geradoPor: string;
+  /** a hora do documento (6.161.4): a mesma que o rodapé do PDF mostra; a rota passa o relógio dela */
+  geradoEm: Date;
   /** as escalas em prévia que o documento leva; vazio no documento publicado */
   previas: PreviaDoDocumento[];
 };
@@ -24,12 +26,14 @@ export type PreviaDoDocumento = { escalaId: string; mes: string; oficiais: boole
 
 /** Quantos documentos o histórico mostra. */
 const NO_HISTORICO = 20;
+/** Quantos documentos o histórico lê de cada vez, até juntar os que aparecem (6.161.4). */
+const LOTE = 100;
 
 export async function guardarDocumento(c: Consulta, d: DocumentoParaGuardar): Promise<{ id: string; geradoEm: string }> {
   const { rows } = await c.query<{ id: string; gerado_em: Date }>(
-    `insert into documento_gerado (documento, unidade_id, escala_id, referencia, previa, titulo, pdf, gerado_por, previas)
-     values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::jsonb) returning id, gerado_em`,
-    [d.documento, d.unidadeId, d.escalaId, d.referencia, d.previa, d.titulo, Buffer.from(d.pdf), d.geradoPor, JSON.stringify(d.previas)],
+    `insert into documento_gerado (documento, unidade_id, escala_id, referencia, previa, titulo, pdf, gerado_por, previas, gerado_em)
+     values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::jsonb, $10::timestamptz) returning id, gerado_em`,
+    [d.documento, d.unidadeId, d.escalaId, d.referencia, d.previa, d.titulo, Buffer.from(d.pdf), d.geradoPor, JSON.stringify(d.previas), d.geradoEm.toISOString()],
   );
   return { id: rows[0]!.id, geradoEm: new Date(rows[0]!.gerado_em).toISOString() };
 }
@@ -72,15 +76,20 @@ const noHistorico = (l: Linha): DocumentoNoHistorico => ({
   por: l.nome_guerra ? `${l.posto ?? ''} ${l.nome_guerra}`.trim() : (l.nome_da_conta ?? ''),
 });
 
-/** Os documentos mais novos da unidade que a conta pode ver, do mais novo para o mais velho. */
+/**
+ * Os documentos mais novos da unidade que a conta pode ver, do mais novo para o mais velho. Lê em lotes de 100 até juntar os 20 que aparecem ou acabarem os documentos (6.161.4): as prévias que
+ * a conta não vê ficam de fora, e muitas delas, mais novas, não escondem o documento que ela vê.
+ */
 export async function historicoDaUnidade(c: Consulta, usuarioId: string, unidadeId: string): Promise<DocumentoNoHistorico[]> {
-  // lê um pouco além dos que aparecem: as prévias que a conta não vê ficam de fora
-  const { rows } = await c.query<Linha>(`${SELECIONAR} where d.unidade_id = $1 and d.pdf is not null order by d.gerado_em desc limit $2`, [unidadeId, NO_HISTORICO * 5]);
   const regras = new Map<string, ReturnType<typeof visibilidadeDoMes>>();
   const vistos: DocumentoNoHistorico[] = [];
-  for (const l of rows) {
-    if (vistos.length === NO_HISTORICO) break;
-    if (await podeVer(c, usuarioId, l, regras)) vistos.push(noHistorico(l));
+  for (let lidos = 0; vistos.length < NO_HISTORICO; lidos += LOTE) {
+    const { rows } = await c.query<Linha>(`${SELECIONAR} where d.unidade_id = $1 and d.pdf is not null order by d.gerado_em desc, d.id desc limit $2 offset $3`, [unidadeId, LOTE, lidos]);
+    for (const l of rows) {
+      if (vistos.length === NO_HISTORICO) break;
+      if (await podeVer(c, usuarioId, l, regras)) vistos.push(noHistorico(l));
+    }
+    if (rows.length < LOTE) break;
   }
   return vistos;
 }

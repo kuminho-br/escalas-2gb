@@ -1,9 +1,11 @@
 import { somarMeses, type DocumentoNoHistorico } from 'contratos';
 import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { criarApp } from '../src/app.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { diaPorExtenso } from '../src/documentos/comum.ts';
 import { horarioProprio, turnoDoDia } from '../src/documentos/efetivo-do-dia.ts';
+import { linhasDaFaixa } from '../src/documentos/escala-do-mes.ts';
 import type { Documento } from '../src/documentos/folha.ts';
 import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
@@ -29,6 +31,8 @@ let virada: string;
 let abt: string;
 let daA: Pessoa;
 let daB: Pessoa;
+// o relógio das rotas: o de verdade, até um teste fixar a hora (6.161.4)
+let relogio: Date | null = null;
 const funcao: Record<string, string> = {};
 const militar: Record<string, string> = {};
 const servico: Record<string, { id: string; turno: string }> = {};
@@ -55,7 +59,7 @@ const alocar = (nome: string, escala: string, s: string, data: string, fn = 'Che
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: servico[s]!.id, turno_id: servico[s]!.turno, data, origem: 'manual', guarnicao_id: abt, funcao_id: funcao[fn] });
 
 beforeAll(async () => {
-  api = await montarApi();
+  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio ?? new Date() }));
   outraSecao = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
   for (const nome of ['Chefe', 'Motorista']) funcao[nome] = await inserir(api.banco, 'funcao', { unidade_id: secao(), nome });
   for (const [nome, tipo, cor] of [['Pronto', 'ordinario', '#2F8F5B'], ['JES', 'pjes', '#6E56A8']] as const) {
@@ -120,6 +124,20 @@ describe('o PDF da escala do mês', () => {
     expect(doc).toMatchObject({ tipo: 'escala_do_mes', titulo: 'Escala Ordinária Caruaru', referencia: `${mes}-01`, previa: false, por: 'SD DASEGUNDA' });
     const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
     expect(lista.map((d) => d.id)).toContain(doc.id);
+  });
+
+  // 6.161.4 (Review Focus 1): a hora do documento é uma só; o rodapé do PDF e o histórico a mostram igual
+  it('a hora do rodapé do PDF e o geradoEm do histórico são a mesma, a do relógio da rota', async () => {
+    relogio = new Date('2026-12-11T17:32:00.000Z'); // 14h32 em Recife
+    try {
+      const doc = (await (await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes })).json()) as DocumentoNoHistorico;
+      expect(ultimo().rodape.geradoEm).toBe('11/12/2026 às 14:32');
+      expect(doc.geradoEm).toBe('2026-12-11T17:32:00.000Z');
+      const lista = (await (await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/documentos`)).json()) as DocumentoNoHistorico[];
+      expect(lista.find((d) => d.id === doc.id)!.geradoEm).toBe('2026-12-11T17:32:00.000Z');
+    } finally {
+      relogio = null;
+    }
   });
 
   it('o PDF baixado começa com %PDF e tem o nome do arquivo sem acento nem espaço', async () => {
@@ -271,4 +289,35 @@ describe('o PDF do efetivo do dia', () => {
     expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: '00000000-0000-4000-8000-000000000000', dia: dia(14) })).status).toBe(404);
     expect((await daA.pedir('GET', '/api/visualizacao/documentos/00000000-0000-4000-8000-000000000000/pdf')).status).toBe(404);
   });
+
+// 6.161.4 (o achado da revisão da 6.161.2): as linhas de uma faixa do mês, com nomes fictícios
+describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
+  const ocupanteDe = (nome: string) => ({ alocacaoId: `a-${nome}`, acumuloId: null, acumulaCom: [], militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, motorista: false, cnh: [], matricula: '102300-0', servico: { id: 's1', nome: 'Pronto', cor: '#2F8F5B' }, letra: 'A' as const });
+  const funcaoDe = (nome: string, minimo: number, ocupantes: string[]) => ({ funcaoId: `f-${nome}`, funcao: nome, minimo, maximo: null, cnhExigida: null, ocupantes: ocupantes.map(ocupanteDe) });
+  const faixaDe = (funcoes: ReturnType<typeof funcaoDe>[], semPosto: string[] = []) => ({
+    inicio: '08:00', fim: '20:00', noturna: false, turnos: [], guarnicoes: [{ guarnicaoId: 'g1', nome: 'ABT', viatura: null, prioridade: 1, funcoes, completa: true, faltam: [] }], semPosto: semPosto.map(ocupanteDe), removidos: [],
+  });
+
+  it('com "todos", a função de mínimo 2 com um ocupante dá o ocupante e uma vaga', () => {
+    const linhas = linhasDaFaixa(faixaDe([funcaoDe('Socorrista', 2, ['ROCHA'])]), 'todos');
+    // a vaga é a linha vazia de sempre (a da faixa sem nada), com o nome da função
+    const vazia = linhasDaFaixa(faixaDe([]), 'todos')[0]!;
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]).toMatchObject({ funcao: 'Socorrista', nome: 'ROCHA' });
+    expect(linhas[1]).toEqual({ ...vazia, funcao: 'Socorrista' });
+  });
+
+  it('com "todos", a função de mínimo 0 sem ninguém não dá linha; a faixa sem nada leva uma só, vazia', () => {
+    const linhas = linhasDaFaixa(faixaDe([funcaoDe('Apoio', 0, [])]), 'todos');
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]!.funcao).not.toBe('Apoio');
+    // com outra função que tem gente, a de mínimo 0 continua sem linha
+    expect(linhasDaFaixa(faixaDe([funcaoDe('Apoio', 0, []), funcaoDe('Chefe', 1, ['ROCHA'])]), 'todos').map((l) => l.funcao)).toEqual(['Chefe']);
+  });
+
+  it('quem está sem posto vem depois das funções, como "Sem posto"', () => {
+    const linhas = linhasDaFaixa(faixaDe([funcaoDe('Chefe', 1, ['ROCHA'])], ['LIMA']), 'escalados');
+    expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Chefe', 'ROCHA'], ['Sem posto', 'LIMA']]);
+  });
+});
 });

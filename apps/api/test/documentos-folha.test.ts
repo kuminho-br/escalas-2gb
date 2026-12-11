@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { desenharFolhas, type Assinatura, type BlocoDaFolha, type DiaNaFolha, type FioNaFolha, type GuarnicaoNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
+import { desenharFolhas, type Assinatura, type BlocoDaFolha, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
 
 // 6.161, Task 2: a folha A4 do documento, desenhada com o pdf-lib, sem banco. Os textos desenhados vão para um registro (página, texto, posição): é por ele que o teste lê a folha. Nomes fictícios.
 const CABECALHO_PUBLICADA = { linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: false as const, em: '28/11/2026' } };
@@ -266,5 +266,97 @@ describe('a folha A4 do documento', () => {
     const doTurno = [...um.registro, ...dois.registro].filter((x) => /^([ABC]\d+X|G[ABC]\d|Turno |Guarnição$|Chefe$|SD$|102300-0$|Pronto$)/.test(x.texto));
     expect(doTurno.length).toBeGreaterThan(100);
     for (const t of doTurno) expect(t.y, t.texto).toBeGreaterThanOrEqual(50);
+  });
+
+  // 6.161.4 (decisão C): a guarnição mais alta que uma folha (só com dados fora do normal) não passa do pé nem parte o que não se parte
+  describe('os acabamentos da guarnição mais alta que uma folha (6.161.4)', () => {
+    const CHAO = 50;
+    const turno = (guarnicoes: GuarnicaoNaFolha[]): BlocoDaFolha[] => [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes }];
+    const normais = (prefixo: string, n: number) => Array.from({ length: n }, (_, k) => ocupada('Chefe', `${prefixo}${k}`));
+
+    it('uma linha mais alta que uma folha inteira não leva as outras junto: as que vêm depois passam para a folha seguinte, e nenhuma passa do pé', async () => {
+      // o nome de 6000 letras quebra em muitas linhas: a linha é mais alta que a folha
+      const gigante = ocupada('Chefe', Array.from({ length: 700 }, (_, i) => `PALAVRA${i}`).join(' '));
+      const { registro, doc } = await desenhar(turno([guarnicao('ABT-01', [gigante, ...normais('DEPOIS', 3)])]));
+      expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+      const depois = registro.filter((t) => /^DEPOIS\d$/.test(t.texto));
+      expect(depois).toHaveLength(3);
+      for (const t of depois) expect(t.y, `${t.texto} na folha ${t.pagina}`).toBeGreaterThanOrEqual(CHAO);
+      expect(Math.min(...depois.map((t) => t.pagina))).toBeGreaterThanOrEqual(1);
+    });
+
+    it('a linha mais alta que o resto da folha, mas que cabe numa folha inteira, vai para a folha seguinte em vez de passar do pé', async () => {
+      // varia a altura do que vem antes, para a linha alta cair em todas as posições possíveis na folha
+      for (let antes = 14; antes <= 40; antes++) {
+        const alta = ocupada('Chefe', Array.from({ length: 80 }, (_, i) => `ALTA${i}`).join(' '));
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [...normais('ANTES', antes), alta, ...normais('DEPOIS', 40)])]));
+        const doTurno = registro.filter((t) => /^(ANTES|DEPOIS)\d+$|^ALTA\d+$/.test(t.texto));
+        for (const t of doTurno) expect(t.y, `${antes} antes: ${t.texto} na folha ${t.pagina}`).toBeGreaterThanOrEqual(CHAO);
+      }
+    });
+
+    it('a guarnição partida entre folhas: nada da coluna dela fica fora do fundo cinza de cada pedaço (o nome sempre; a plaquinha e o horário, só se couberem)', async () => {
+      let pedacoCurto = 0;
+      for (let linhas = 20; linhas <= 100; linhas++) {
+        const g = guarnicao('Resgate Salvamento Aquático', normais('X', linhas), { viatura: 'ABT 01', horario: '8h às 16h' });
+        const registro: TextoNaFolha[] = [];
+        const fundos: FundoNaFolha[] = [];
+        const doc = { cabecalho: CABECALHO_PUBLICADA, titulo: 'Escala', subtitulo: 'Dezembro', blocos: turno([g]), assinatura: null, rodape: RODAPE };
+        await desenharFolhas(doc, { registro, fios: [], fundos });
+        const paginas = new Set(registro.map((t) => t.pagina));
+        for (const p of paginas) {
+          const fundo = fundos.find((f) => f.pagina === p && f.largura > 80 && f.largura < 140 && f.altura > 5);
+          if (!fundo) continue;
+          if (fundo.altura < 70) pedacoCurto++;
+          const daColuna = registro.filter((t) => t.pagina === p && t.x >= fundo.x && t.x < fundo.x + fundo.largura && /^(Resgate|Salvamento|Aquático|ABT 01|8h às 16h)$/.test(t.texto));
+          for (const t of daColuna) {
+            expect(t.y, `${linhas} linhas, folha ${p}: ${t.texto} abaixo do fundo`).toBeGreaterThanOrEqual(fundo.y);
+            expect(t.y, `${linhas} linhas, folha ${p}: ${t.texto} acima do fundo`).toBeLessThanOrEqual(fundo.y + fundo.altura);
+          }
+          // o nome vem sempre
+          expect(daColuna.some((t) => t.texto === 'Resgate'), `${linhas} linhas, folha ${p}: o nome`).toBe(true);
+        }
+      }
+      // a varredura passou por pedaços mais baixos que a coluna inteira (senão o teste não provaria nada)
+      expect(pedacoCurto).toBeGreaterThan(0);
+    });
+
+    // revisão final: uma folha de prévia com o aviso tem menos espaço que a conta do turno supõe; a linha que não cabe no resto não pode deixar o título e o cabeçalho do turno sozinhos no fim da folha
+    it('com o aviso da prévia na folha, o título e o cabeçalho do turno nunca ficam sozinhos no fim dela', async () => {
+      for (let palavras = 40; palavras <= 400; palavras += 6) {
+        const alta = ocupada('Chefe', Array.from({ length: palavras }, (_, i) => `ALTA${i}`).join(' '));
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [alta, ...normais('DEPOIS', 80)])]), true, { aviso: true });
+        const naPrimeira = registro.filter((t) => t.pagina === 0);
+        expect(naPrimeira.some((t) => t.texto === 'Turno A'), `${palavras} palavras`).toBe(true);
+        expect(naPrimeira.some((t) => /^(ALTA|DEPOIS)/.test(t.texto)), `${palavras} palavras: o título do turno ficou sem linha embaixo`).toBe(true);
+      }
+    });
+
+    it('a linha "entrou por permuta" e a linha "saiu" não se separam na quebra, em nenhuma posição da folha', async () => {
+      for (let antes = 36; antes <= 52; antes++) {
+        const permuta = ocupada('Motorista', 'LIMA', { saiu: { posto: 'CB', nome: 'MOURA', matricula: '102301-1' } });
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [...normais('N', antes), permuta, ...normais('M', 30)])]));
+        const entrou = registro.find((t) => t.texto === 'entrou por permuta')!;
+        const saiu = registro.find((t) => t.texto === 'saiu')!;
+        expect(saiu.pagina, `${antes} linhas antes da permuta`).toBe(entrou.pagina);
+      }
+    });
+  });
+
+  // 6.161.4 (decisão D): os dois textos sem largura garantida são cortados com "…" na largura que têm
+  it('a assinatura com um nome muito longo e o "por" do rodapé muito longo terminam em "…" e cabem na largura', async () => {
+    const nome = 'ANTONIO CARLOS DE ALBUQUERQUE CAVALCANTI '.repeat(3).trim();
+    const { registro } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(2) }], false, { assinatura: { nome, posto: 'MAJ BM', cargo: 'Comandante da 1ª SB' } });
+    const assinatura = registro.find((t) => t.texto.startsWith('ANTONIO CARLOS') && t.texto.endsWith('…'))!;
+    expect(assinatura, 'o nome da assinatura cortado').toBeDefined();
+    expect(assinatura.largura).toBeLessThanOrEqual(515.28);
+    // o rodapé: o "por" de 120 letras
+    const doc = { cabecalho: CABECALHO_PUBLICADA, titulo: 'Escala', subtitulo: 'Dezembro', blocos: [{ tipo: 'tabela-do-mes' as const, dias: dias(2) }], assinatura: null, rodape: { geradoEm: '09/12/2026 às 14:32', por: 'MARIA DAS GRACAS '.repeat(8).trim() } };
+    const registro2: TextoNaFolha[] = [];
+    await desenharFolhas(doc, { registro: registro2, fios: [] });
+    const por = registro2.find((t) => t.texto.startsWith(', por MARIA') )!;
+    expect(por.texto.endsWith('…')).toBe(true);
+    const pagina = registro2.find((t) => /^Página 1 de/.test(t.texto))!;
+    expect(por.x + por.largura, 'o "por" não chega ao "Página 1 de 1"').toBeLessThanOrEqual(pagina.x);
   });
 });

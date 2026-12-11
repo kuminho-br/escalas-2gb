@@ -63,6 +63,15 @@ export function PainelDoDocumento({ aberto, aoFechar, gerado, unidadeId, unidade
               </Button>
             </section>
           )}
+          {/* 6.161.4: o histórico que falha não some sem aviso; o documento gerado agora segue em cima */}
+          {historico.isError && !historico.data && (
+            <section aria-label="Já gerados" className="grid gap-2 rounded-superficie border border-alerta bg-superficie px-3.5 py-3">
+              <p role="alert" className="text-corpo text-alerta">Não deu para carregar os documentos já gerados.</p>
+              <Button type="button" variant="secundario" className="justify-self-start max-md:h-11" disabled={historico.isFetching} onClick={() => void historico.refetch()}>
+                Tentar de novo
+              </Button>
+            </section>
+          )}
           {lista.length > 0 && (
             <section className="grid gap-0.5">
               <h3 id={idDaLista} className="mb-1 text-corpo font-semibold text-apagado">{`Já gerados da ${unidadeSigla}`}</h3>

@@ -282,6 +282,21 @@ describe('o efetivo do dia para o documento (6.161.3)', () => {
     expect(motoristaDoDia).not.toHaveProperty('saiu');
   });
 
+  // 6.161.4 (Review Focus 4 da 6.161.3): quem entrou por permuta e acumula outra função leva o `saiu` nas duas linhas
+  it('quem entrou por permuta e acumula outra função leva quem saiu também na função acumulada', async () => {
+    const entrou = await alocar('BARRETO', dia(27), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: entrou, guarnicao_id: abt, funcao_id: motorista });
+    const devolvida = await alocar('VIEIRA', dia(28), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await api.banco.transacao(async (tx) => {
+      const p = await inserir(tx, 'permuta', { mes: `${mes}-01`, unidade_id: secao(), numero: 62, ano: Number(mes.slice(0, 4)), motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: entrou, militar_original_id: militar.VIEIRA, militar_novo_id: militar.BARRETO, data: dia(27), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno.A });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: devolvida, militar_original_id: militar.BARRETO, militar_novo_id: militar.VIEIRA, data: dia(28), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno.A });
+    });
+    const [daFuncao, acumulada] = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(27)), 'A'), 'ABT')!.linhas;
+    expect(daFuncao).toMatchObject({ funcao: 'Chefe', nomeGuerra: 'BARRETO', saiu: { nomeGuerra: 'VIEIRA' } });
+    expect(acumulada).toMatchObject({ funcao: 'Motorista', nomeGuerra: 'BARRETO', saiu: { nomeGuerra: 'VIEIRA' } });
+  });
+
   it('com agrupar: horario, a mesma guarnição no mesmo horário com letras diferentes é um cartão só, com as vagas sobre todos (6.161.3)', async () => {
     // o PE Seguro chama de B o horário que o Pronto chama de A
     const pe = await inserir(api.banco, 'servico', { unidade_id: secao(), nome: 'PE Seguro', tipo: 'ordinario', cor: '#B5462E' });

@@ -65,6 +65,8 @@ function EscalaAberta() {
           unidadeId={unidadeId}
           unidadeSigla={sigla}
           desligado={!e}
+          // 6.161.4: quem lê pelo nível de acesso vê o rascunho, mas o servidor não gera PDF dele
+          motivoDesligado={e?.estado.estado === 'rascunho' ? 'O PDF sai quando a escala sair do rascunho.' : undefined}
           meuNome={eu.militar ? `${eu.militar.postoGrad} ${eu.militar.nomeGuerra}` : null}
         />
       }

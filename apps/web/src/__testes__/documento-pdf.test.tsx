@@ -71,10 +71,58 @@ describe('Gerar PDF no Efetivo do dia', () => {
     abrir('/efetivo-da-corporacao?dia=2026-12-08');
     await screen.findByText('BARRETO');
     await userEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
-    expect(await screen.findByRole('button', { name: 'Gerando…' })).toBeDisabled();
+    // 6.161.4: gerando, o botão segue focável (aria-disabled, e não disabled)
+    expect(await screen.findByRole('button', { name: 'Gerando…' })).toHaveAttribute('aria-disabled', 'true');
     expect(corpoDoPedido(f)).toEqual({ tipo: 'efetivo_do_dia', unidadeId: 'u-1sb', dia: '2026-12-08' });
     soltar();
     expect(await screen.findByRole('dialog', { name: 'Documento em PDF' })).toBeInTheDocument();
+  });
+
+  // 6.161.4 (decisão F, Review Focus 5): "Gerando…" não tira o foco do botão, e a região de status anuncia
+  it('enquanto gera, o botão continua com o foco, diz "Gerando…" e a região de status anuncia "Gerando o PDF…"; um segundo clique não faz um segundo pedido', async () => {
+    let soltar!: () => void;
+    const f = api({ [ROTA_GERAR]: { status: 201, corpo: GERADO, espera: new Promise<void>((r) => (soltar = r)) } });
+    abrir('/efetivo-da-corporacao?dia=2026-12-08');
+    await screen.findByText('BARRETO');
+    expect(screen.queryByText('Gerando o PDF…')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
+    const botao = await screen.findByRole('button', { name: 'Gerando…' });
+    expect(botao).toHaveFocus();
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    expect(botao).not.toBeDisabled();
+    // o desenho aprovado: gerando, o botão tem a cara de desligado (cinza) e não reage ao mouse, mesmo focável (revisão final)
+    expect(botao.className).toMatch(/aria-disabled:bg-linha/);
+    expect(botao.className).toMatch(/aria-disabled:pointer-events-none/);
+    expect(screen.getByText('Gerando o PDF…').closest('[role="status"]')).not.toBeNull();
+    await userEvent.click(botao);
+    expect(f.mock.calls.filter(([e, init]) => (init as RequestInit | undefined)?.method === 'POST' && String(e).endsWith('/api/visualizacao/documentos'))).toHaveLength(1);
+    soltar();
+    await screen.findByRole('dialog', { name: 'Documento em PDF' });
+    // ao abrir o painel, a região fica vazia
+    await waitFor(() => expect(screen.queryByText('Gerando o PDF…')).toBeNull());
+  });
+
+  // 6.161.4 (decisão G): o histórico que falha não some sem aviso
+  it('o histórico que falha mostra "Não deu para carregar os documentos já gerados." e "Tentar de novo", e o documento recém-gerado segue em cima', async () => {
+    let historicoBom = false;
+    const f = api({ [ROTA_HISTORICO]: { status: 500, corpo: { erro: 'Falhou.' } } });
+    const original = f.getMockImplementation()!;
+    f.mockImplementation(async (entrada, init) => {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+      if (historicoBom && new URL(url, 'http://localhost').pathname === '/api/visualizacao/unidades/u-1sb/documentos') return new Response(JSON.stringify([GERADO, ANTIGO]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return original(entrada, init);
+    });
+    abrir('/efetivo-da-corporacao?dia=2026-12-08');
+    await screen.findByText('BARRETO');
+    await userEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
+    const painel = within(await screen.findByRole('dialog', { name: 'Documento em PDF' }));
+    expect(await painel.findByText('Não deu para carregar os documentos já gerados.')).toBeInTheDocument();
+    expect(painel.getByRole('region', { name: 'Documento gerado agora' })).toBeInTheDocument();
+    expect(painel.queryByRole('list', { name: 'Já gerados da 1ª SB' })).toBeNull();
+    historicoBom = true;
+    await userEvent.click(painel.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await painel.findByRole('list', { name: 'Já gerados da 1ª SB' })).toBeInTheDocument();
+    expect(painel.queryByText('Não deu para carregar os documentos já gerados.')).toBeNull();
   });
 
   it('o painel mostra o documento gerado agora e a lista dos já gerados da unidade, com "Prévia" e "Abrir"', async () => {
@@ -136,5 +184,33 @@ describe('Gerar PDF na escala aberta', () => {
     expect(corpoDoPedido(f)).toEqual({ tipo: 'escala_do_mes', escalaId: 'e1', mes: '2026-12', unidadeId: 'u-1sb' });
     const painel = await screen.findByRole('dialog', { name: 'Documento em PDF' });
     expect(within(within(painel).getByRole('region', { name: 'Documento gerado agora' })).getByText('Escala Ordinária Caruaru · dezembro')).toBeInTheDocument();
+  });
+});
+
+// 6.161.4 (decisão E, Review Focus 4): quem lê a escala pelo nível de acesso a vê em rascunho, mas o servidor não gera PDF de rascunho: o botão fica desligado, com o motivo ao lado
+describe('Gerar PDF na escala aberta em rascunho (6.161.4)', () => {
+  const MOTIVO = 'O PDF sai quando a escala sair do rascunho.';
+  const comEstado = (estado: 'rascunho' | 'previa' | 'publicada') => api({ 'GET /api/visualizacao/escalas/e1/mes/2026-12': { status: 200, corpo: { ...ESCALA, estado: { estado, emRetificacao: false, em: estado === 'rascunho' ? null : '2026-11-28T15:00:00.000Z', por: null } } } });
+
+  it('em rascunho, o botão está desligado e o texto de apoio diz por quê, ligado ao botão', async () => {
+    comEstado('rascunho');
+    abrir('/escalas-da-corporacao/e1?mes=2026-12&unidade=u-1sb');
+    const texto = await screen.findByText(MOTIVO);
+    const botao = screen.getByRole('button', { name: 'Gerar PDF' });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('aria-describedby', texto.id);
+    expect(texto.id).not.toBe('');
+  });
+
+  it('na prévia e na publicada, o botão está ligado e o texto não aparece', async () => {
+    const { cleanup } = await import('@testing-library/react');
+    for (const estado of ['previa', 'publicada'] as const) {
+      cleanup();
+      comEstado(estado);
+      abrir('/escalas-da-corporacao/e1?mes=2026-12&unidade=u-1sb');
+      await screen.findByRole('region', { name: 'Dia 1' });
+      expect(screen.getByRole('button', { name: 'Gerar PDF' }), estado).toBeEnabled();
+      expect(screen.queryByText(MOTIVO), estado).toBeNull();
+    }
   });
 });
