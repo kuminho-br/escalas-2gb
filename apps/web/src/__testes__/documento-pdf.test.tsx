@@ -90,6 +90,9 @@ describe('Gerar PDF no Efetivo do dia', () => {
     expect(botao).toHaveFocus();
     expect(botao).toHaveAttribute('aria-disabled', 'true');
     expect(botao).not.toBeDisabled();
+    // o desenho aprovado: gerando, o botão tem a cara de desligado (cinza) e não reage ao mouse, mesmo focável (revisão final)
+    expect(botao.className).toMatch(/aria-disabled:bg-linha/);
+    expect(botao.className).toMatch(/aria-disabled:pointer-events-none/);
     expect(screen.getByText('Gerando o PDF…').closest('[role="status"]')).not.toBeNull();
     await userEvent.click(botao);
     expect(f.mock.calls.filter(([e, init]) => (init as RequestInit | undefined)?.method === 'POST' && String(e).endsWith('/api/visualizacao/documentos'))).toHaveLength(1);

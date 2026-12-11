@@ -54,7 +54,8 @@ export function GerarPdf({ pedido, unidadeId, unidadeSigla, desligado = false, m
         aria-disabled={gerando ? true : undefined}
         aria-describedby={motivoDesligado ? idDoMotivo : undefined}
         onClick={() => void gerar()}
-        className="max-md:h-11"
+        // gerando (aria-disabled), a cara é a do desligado de sempre e o mouse não reage; o botão segue focável
+        className="max-md:h-11 aria-disabled:pointer-events-none aria-disabled:bg-linha aria-disabled:text-apagado"
       >
         {gerando ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <FileText aria-hidden />}
         {gerando ? 'Gerando…' : 'Gerar PDF'}

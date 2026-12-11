@@ -577,8 +577,6 @@ class Folhas {
     let resto = m.linhas;
     // o pedaço de uma guarnição partida nunca é mais baixo que o nome dela (6.161.4)
     const doNome = 2 * TURNO.padDaGuarnicao + m.nome.length * 15 * PX;
-    // a folha acabou de abrir para esta linha (a que não coube no resto): se ainda assim não couber, é mais alta que uma folha inteira
-    let naFolhaNova = false;
     for (;;) {
       // as linhas que cabem nesta folha (todas, quase sempre); a linha "entrou por permuta" e a "saiu" logo abaixo dela contam como uma só (6.161.4)
       const unidades = unidadesDe(resto);
@@ -589,17 +587,9 @@ class Folhas {
         soma += u.altura;
         cabem += u.n;
       }
-      if (cabem === 0) {
-        // nenhuma cabe no resto da folha. Se a primeira cabe numa folha inteira, ela vai para a seguinte; só a mais alta que uma folha inteira se desenha onde está (6.161.4)
-        if (!naFolhaNova && unidades[0]!.altura <= this.alturaUtil - TURNO.alturaDoTitulo - TURNO.alturaDoCabecalho) {
-          this.novaPagina();
-          abrir();
-          naFolhaNova = true;
-          continue;
-        }
-        cabem = unidades[0]!.n;
-      }
-      naFolhaNova = false;
+      // nenhuma cabe no resto da folha: desenha só a primeira (6.161.4), em vez de todas passando do pé. O turno já abre uma folha nova para a guarnição que não cabe no resto, e cada pedaço
+      // seguinte começa numa folha nova: aqui a primeira unidade só deixa de caber quando é mais alta que uma folha inteira
+      if (cabem === 0) cabem = unidades[0]!.n;
       const parte = resto.slice(0, cabem);
       const inteira = parte.length === m.linhas.length;
       const altura = inteira ? m.altura : Math.max(parte.reduce((s, l) => s + l.altura, 0), doNome);

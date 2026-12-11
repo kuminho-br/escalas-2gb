@@ -300,8 +300,11 @@ describe('as linhas de uma faixa do documento do mês (6.161.4)', () => {
 
   it('com "todos", a função de mínimo 2 com um ocupante dá o ocupante e uma vaga', () => {
     const linhas = linhasDaFaixa(faixaDe([funcaoDe('Socorrista', 2, ['ROCHA'])]), 'todos');
-    expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Socorrista', 'ROCHA'], ['Socorrista', linhas[1]!.nome]]);
-    expect(linhas[1]!.nome).not.toBe('ROCHA');
+    // a vaga é a linha vazia de sempre (a da faixa sem nada), com o nome da função
+    const vazia = linhasDaFaixa(faixaDe([]), 'todos')[0]!;
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]).toMatchObject({ funcao: 'Socorrista', nome: 'ROCHA' });
+    expect(linhas[1]).toEqual({ ...vazia, funcao: 'Socorrista' });
   });
 
   it('com "todos", a função de mínimo 0 sem ninguém não dá linha; a faixa sem nada leva uma só, vazia', () => {

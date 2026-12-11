@@ -321,6 +321,17 @@ describe('a folha A4 do documento', () => {
       expect(pedacoCurto).toBeGreaterThan(0);
     });
 
+    // revisão final: uma folha de prévia com o aviso tem menos espaço que a conta do turno supõe; a linha que não cabe no resto não pode deixar o título e o cabeçalho do turno sozinhos no fim da folha
+    it('com o aviso da prévia na folha, o título e o cabeçalho do turno nunca ficam sozinhos no fim dela', async () => {
+      for (let palavras = 40; palavras <= 400; palavras += 6) {
+        const alta = ocupada('Chefe', Array.from({ length: palavras }, (_, i) => `ALTA${i}`).join(' '));
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [alta, ...normais('DEPOIS', 80)])]), true, { aviso: true });
+        const naPrimeira = registro.filter((t) => t.pagina === 0);
+        expect(naPrimeira.some((t) => t.texto === 'Turno A'), `${palavras} palavras`).toBe(true);
+        expect(naPrimeira.some((t) => /^(ALTA|DEPOIS)/.test(t.texto)), `${palavras} palavras: o título do turno ficou sem linha embaixo`).toBe(true);
+      }
+    });
+
     it('a linha "entrou por permuta" e a linha "saiu" não se separam na quebra, em nenhuma posição da folha', async () => {
       for (let antes = 36; antes <= 52; antes++) {
         const permuta = ocupada('Motorista', 'LIMA', { saiu: { posto: 'CB', nome: 'MOURA', matricula: '102301-1' } });
