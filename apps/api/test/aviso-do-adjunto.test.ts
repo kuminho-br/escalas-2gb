@@ -1,5 +1,6 @@
 import { somarMeses } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Consulta } from '../src/banco/banco.ts';
 import { avisoDoAdjunto } from '../src/escala/adjunto-do-dia.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -90,18 +91,74 @@ describe('o aviso ao escalar à mão (decisão 4)', () => {
 
 describe('quem não dispara o aviso (Review Focus 4)', () => {
   it('o oficial (QOC) não conta: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.TENENTE!, operacao.id)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.TENENTE!, operacao.turno)).toBeNull();
   });
 
   it('o serviço que acabou de entrar é o expediente: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.id)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.turno)).toBeNull();
   });
 
   it('o próprio adjunto: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.id)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.turno)).toBeNull();
   });
 
   it('a mesma pessoa e o mesmo dia, num serviço que não é o expediente: o aviso sai', async () => {
-    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, operacao.id)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, operacao.turno)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+  });
+});
+
+// 6.163.1, Tarefa 1: o mesmo aviso, com menos idas ao banco (eram umas 9 a cada lançamento)
+describe('o aviso do adjunto vai pouco ao banco (6.163.1)', () => {
+  const contada = () => {
+    const vistas: string[] = [];
+    const c: Consulta = { exec: (sql) => api.banco.exec(sql), query: (sql, params) => { vistas.push(sql); return api.banco.query(sql, params); } } as Consulta;
+    return { c, vistas };
+  };
+
+  it('o caso que devolve a frase: a mesma frase, em no máximo 5 consultas (o turno e o serviço; a cadeia e a config; o adjunto com a função; os dois militares)', async () => {
+    const { c, vistas } = contada();
+    const aviso = await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.LIMA!, operacao.turno);
+    expect(aviso).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(vistas.length, vistas.map((v) => v.replace(/\s+/g, ' ').slice(0, 60)).join('\n')).toBeLessThanOrEqual(5);
+  });
+
+  it('o expediente, o dia sem adjunto e o mais moderno seguem sem aviso, e sem mais consultas que o caso da frase', async () => {
+    const { c, vistas } = contada();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.ADMIN!, expediente.turno)).toBeNull();
+    expect(vistas.length).toBe(1); // o expediente para na primeira consulta
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(11), militar.LIMA!, operacao.turno)).toBeNull();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.NOVATO!, operacao.turno)).toBeNull();
+    expect(vistas.length).toBeLessThanOrEqual(1 + 4 + 5);
+  });
+});
+
+// 6.163.1, Tarefa 2: o serviço lançado sem escala (o painel da Grade, 6.106) também traz o aviso; o expediente que volta por essa rota, não (Review Focus 2)
+describe('o aviso no serviço sem escala (6.163.1)', () => {
+  const semEscala = (nome: string, data: string, turnoId: string) => api.pedir('escalante', 'POST', `${secao()}/alocacoes-sem-escala`, { militarId: militar[nome], data, turnoId });
+  let sobreaviso: { id: string; turno: string };
+
+  beforeAll(async () => {
+    const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'ordinario', cor: '#555555', sem_escala: true });
+    sobreaviso = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '21:00', fim: '23:00' }) };
+    await api.banco.query('update servico set sem_escala = true where id = $1', [expediente.id]);
+  });
+
+  it('um CB lançado sem escala num dia em que um SD é o graduado de dia: a resposta traz o aviso, e a alocação é gravada', async () => {
+    const r = await semEscala('LIMA', dia(5), sobreaviso.turno);
+    expect(r.status).toBe(201);
+    const corpo = (await r.json()) as { alocacaoId: string; aviso?: string };
+    expect(corpo.aviso).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect((await api.banco.query('select 1 from alocacao where id = $1', [corpo.alocacaoId])).rows).toHaveLength(1);
+  });
+
+  it('o mais moderno, ou o dia sem graduado de dia: sem aviso', async () => {
+    expect(await (await semEscala('NOVATO', dia(5), sobreaviso.turno)).json()).not.toHaveProperty('aviso');
+    expect(await (await semEscala('LIMA', dia(12), sobreaviso.turno)).json()).not.toHaveProperty('aviso');
+  });
+
+  it('o Expediente lançado sem escala (o que volta depois de tirado) não avisa, mesmo para quem é mais antigo (Review Focus 2)', async () => {
+    const r = await semEscala('ADMIN', dia(5), expediente.turno);
+    expect(r.status).toBe(201);
+    expect(await r.json()).not.toHaveProperty('aviso');
   });
 });

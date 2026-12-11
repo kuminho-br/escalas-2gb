@@ -59,11 +59,20 @@ export async function deServicoNoDia(c: Consulta, unidadeId: string, data: strin
  * O escalado na função do adjunto de dia (a escolhida na unidade, ou herdada) naquele dia: o titular da vaga ou, sem ele, quem cobre a função por acúmulo; em cada grupo, o primeiro por antiguidade.
  * É o valor pré-marcado do campo.
  */
-export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: string): Promise<PessoaDeServico | null> {
-  const funcaoId = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
+export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: string, funcaoId?: string | null): Promise<PessoaDeServico | null> {
+  const achado = await adjuntoComFuncao(c, unidadeId, data, funcaoId);
+  return achado ? { militarId: achado.militarId, nome: achado.nome } : null;
+}
+
+/**
+ * O mesmo que `adjuntoEscalado`, com o nome cadastrado da função na mesma consulta (o aviso da 6.163 o usa). `funcaoId`: a função do adjunto já lida (6.163.1); sem ela, lê a configuração da
+ * unidade como antes.
+ */
+export async function adjuntoComFuncao(c: Consulta, unidadeId: string, data: string, funcaoJaLida?: string | null): Promise<(PessoaDeServico & { funcao: string }) | null> {
+  const funcaoId = funcaoJaLida === undefined ? (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId : funcaoJaLida;
   if (!funcaoId) return null;
-  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string; por_acumulo: number }>(
-    `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra, q.por_acumulo
+  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string; por_acumulo: number; funcao: string }>(
+    `select m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra, q.por_acumulo, (select f.nome from funcao f where f.id = $3) as funcao
        from (select a.militar_id, 0 as por_acumulo from alocacao a where a.unidade_id = $1 and a.data = $2::date and a.funcao_id = $3 and ${SEM_AFASTADO}
              union all
              select a.militar_id, 1 from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.unidade_id = $1 and a.data = $2::date and x.funcao_id = $3 and ${SEM_AFASTADO}) q
@@ -73,7 +82,7 @@ export async function adjuntoEscalado(c: Consulta, unidadeId: string, data: stri
   const primeiro = rows
     .map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r }))
     .sort((x, y) => x.ordem.por_acumulo - y.ordem.por_acumulo || porAntiguidade(x, y))[0];
-  return primeiro ? { militarId: primeiro.militarId, nome: primeiro.nome } : null;
+  return primeiro ? { militarId: primeiro.militarId, nome: primeiro.nome, funcao: rows[0]!.funcao ?? '' } : null;
 }
 
 /** Pode registrar a instrução do dia: o gestor da unidade, ou o militar da conta com alocação na unidade naquele dia (o adjunto escalado ou quem o substituiu). */
