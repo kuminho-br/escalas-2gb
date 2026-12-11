@@ -64,6 +64,23 @@ describe('o painel compacto da escala aberta (6.160.1)', () => {
     expect(linhas(d)).toEqual(['Chefe3º SGT ROCHA', 'AuxiliarSem escalado', 'MotoristaCB LEAL']);
   });
 
+  it('a faixa que mistura serviços (o Pronto e o Saldo) diz o serviço de cada pessoa; com um serviço só, não (como no mockup) — revisão final', async () => {
+    const saldo = { ...ocupante('CB', 'MOURA'), servico: { id: 's2', nome: 'Saldo', cor: '#2B7BB9' } };
+    const mista: FaixaDoDia = { ...faixa('07:00', '19:00', [guarnicao('ABT', funcao('Chefe', ocupante('3º SGT', 'ROCHA')), funcao('Motorista', saldo))]), turnos: [{ turnoId: 't1', servicoId: 's1', servico: 'Defensoria', cor: '#8C4A7A', letra: 'A' }, { turnoId: 't2', servicoId: 's2', servico: 'Saldo', cor: '#2B7BB9', letra: 'A' }] };
+    abrirCom([dia(6, 0, [mista]), dia(7, 1, [faixa('07:00', '19:00', [DEFENSORIA])])]);
+    const d = await doDia(6);
+    expect(linhas(d)).toEqual(['Chefe3º SGT ROCHADefensoria', 'MotoristaCB MOURASaldo']);
+    expect(linhas(await doDia(7))).toEqual(['Chefe3º SGT ROCHA', 'AuxiliarSem escalado']);
+  });
+
+  it('com duas guarnições, a viatura vem junto do nome de cada uma — revisão final', async () => {
+    const abt = { ...guarnicao('ABT', funcao('Chefe', ocupante('SD', 'NUNES'))), viatura: 'ABT-21' };
+    abrirCom([dia(8, 2, [faixa('07:00', '19:00', [abt, guarnicao('APH', funcao('Socorrista', ocupante('CB', 'LEAL')))])])]);
+    const d = await doDia(8);
+    expect(d.getByText('ABT · ABT-21')).toBeInTheDocument();
+    expect(d.getByText('APH')).toBeInTheDocument();
+  });
+
   it('quem está no turno sem posto entra no fim, com "Sem função" (decisão C); a função com dois ocupantes tem duas linhas', async () => {
     const dupla = guarnicao('Defensoria', { ...funcao('Chefe', ocupante('3º SGT', 'ROCHA'), ocupante('CB', 'MOURA')), maximo: 2 });
     abrirCom([dia(3, 3, [faixa('07:00', '19:00', [dupla], [ocupante('SD', 'LIMA')])])]);

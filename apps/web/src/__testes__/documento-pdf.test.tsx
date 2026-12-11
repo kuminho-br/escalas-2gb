@@ -131,7 +131,7 @@ describe('Gerar PDF na escala aberta', () => {
   it('o clique pede a escala do mês, na unidade do mês, e o painel abre com ela', async () => {
     const f = api({ [ROTA_GERAR]: { status: 201, corpo: DA_ESCALA } });
     abrir('/escalas-da-corporacao/e1?mes=2026-12&unidade=u-1sb');
-    await screen.findByText('MOTOR');
+    await screen.findByText('SD MOTOR'); // 6.160.1: o painel compacto escreve "posto nome"
     await userEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
     expect(corpoDoPedido(f)).toEqual({ tipo: 'escala_do_mes', escalaId: 'e1', mes: '2026-12', unidadeId: 'u-1sb' });
     const painel = await screen.findByRole('dialog', { name: 'Documento em PDF' });
