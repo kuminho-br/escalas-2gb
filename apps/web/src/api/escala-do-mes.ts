@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoCriada, AlocacaoResolvida, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
+import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
 import { pedir } from './cliente';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
@@ -84,10 +84,11 @@ export async function mover(queryClient: QueryClient, d: Movimentos): Promise<vo
 /** Escalar à mão: a escala do mês e, sem travar, o `aviso` de quem é mais antigo que o adjunto de dia (6.163), que a tela mostra no aviso de atenção. */
 export const escalar = (queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao) =>
   gravando(queryClient, pedir<AlocacaoCriada>('POST', `/api/escalas/${escalaId}/alocacoes?unidade=${unidadeId}`, d));
-/** 6.106: lançar um serviço sem escala (o painel do dia). A API devolve só a alocação: o que depende da escala é lido de novo, com a gravação feita ou recusada. */
-export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<void> {
+/** 6.106: lançar um serviço sem escala (o painel do dia). A API devolve a alocação e, sem travar, o `aviso` do adjunto de dia (6.163.1); o que depende da escala é lido de novo, com a gravação feita ou recusada. */
+export async function lancarSemEscala(queryClient: QueryClient, unidadeId: string, d: NovaAlocacaoSemEscala): Promise<{ aviso?: string }> {
   try {
-    await pedir<{ alocacaoId: string }>('POST', `/api/unidades/${unidadeId}/alocacoes-sem-escala`, d);
+    const { aviso } = await pedir<AlocacaoSemEscalaCriada>('POST', `/api/unidades/${unidadeId}/alocacoes-sem-escala`, d);
+    return aviso ? { aviso } : {};
   } finally {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     void queryClient.invalidateQueries({ queryKey: ['candidatos'] });

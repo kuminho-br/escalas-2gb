@@ -131,3 +131,34 @@ describe('o aviso do adjunto vai pouco ao banco (6.163.1)', () => {
     expect(vistas.length).toBeLessThanOrEqual(1 + 4 + 5);
   });
 });
+
+// 6.163.1, Tarefa 2: o serviço lançado sem escala (o painel da Grade, 6.106) também traz o aviso; o expediente que volta por essa rota, não (Review Focus 2)
+describe('o aviso no serviço sem escala (6.163.1)', () => {
+  const semEscala = (nome: string, data: string, turnoId: string) => api.pedir('escalante', 'POST', `${secao()}/alocacoes-sem-escala`, { militarId: militar[nome], data, turnoId });
+  let sobreaviso: { id: string; turno: string };
+
+  beforeAll(async () => {
+    const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'ordinario', cor: '#555555', sem_escala: true });
+    sobreaviso = { id, turno: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '21:00', fim: '23:00' }) };
+    await api.banco.query('update servico set sem_escala = true where id = $1', [expediente.id]);
+  });
+
+  it('um CB lançado sem escala num dia em que um SD é o graduado de dia: a resposta traz o aviso, e a alocação é gravada', async () => {
+    const r = await semEscala('LIMA', dia(5), sobreaviso.turno);
+    expect(r.status).toBe(201);
+    const corpo = (await r.json()) as { alocacaoId: string; aviso?: string };
+    expect(corpo.aviso).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect((await api.banco.query('select 1 from alocacao where id = $1', [corpo.alocacaoId])).rows).toHaveLength(1);
+  });
+
+  it('o mais moderno, ou o dia sem graduado de dia: sem aviso', async () => {
+    expect(await (await semEscala('NOVATO', dia(5), sobreaviso.turno)).json()).not.toHaveProperty('aviso');
+    expect(await (await semEscala('LIMA', dia(12), sobreaviso.turno)).json()).not.toHaveProperty('aviso');
+  });
+
+  it('o Expediente lançado sem escala (o que volta depois de tirado) não avisa, mesmo para quem é mais antigo (Review Focus 2)', async () => {
+    const r = await semEscala('ADMIN', dia(5), expediente.turno);
+    expect(r.status).toBe(201);
+    expect(await r.json()).not.toHaveProperty('aviso');
+  });
+});

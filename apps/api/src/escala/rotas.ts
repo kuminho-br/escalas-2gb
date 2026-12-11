@@ -1,5 +1,5 @@
 // Escala do mês: leitura (aqui) e, nas tarefas seguintes, candidatos, escalar e remover.
-import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaAlocacaoSemEscala, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
+import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaAlocacaoSemEscala, type AlocacaoSemEscalaCriada, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
 import { z } from 'zod';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -251,7 +251,9 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!corpo.ok) return corpo.resposta;
     try {
       const alocacaoId = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => escalarSemEscala(tx, corpo.dados, u));
-      return c.json({ alocacaoId }, 201);
+      // 6.163.1 (RN-139): o aviso de quem é mais antigo que o adjunto de dia, como no lançamento com escala; o expediente que volta por esta rota não avisa
+      const aviso = await avisoDoAdjunto(dep.banco, u, corpo.dados.data, corpo.dados.militarId, corpo.dados.turnoId);
+      return c.json({ alocacaoId, ...(aviso ? { aviso } : {}) } satisfies AlocacaoSemEscalaCriada, 201);
     } catch (e) {
       if (e instanceof UsaEscala) return c.json({ erro: e.message }, 400);
       if (e instanceof Recusa) return c.json({ erro: e.message }, 409);

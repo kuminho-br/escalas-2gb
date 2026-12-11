@@ -128,6 +128,8 @@ export type OpcaoDeServico = {
 /** 6.106: lançar um serviço sem escala (a rota `POST /api/unidades/:u/alocacoes-sem-escala`). `mesmoAfastado`: o painel mostrou o aviso do afastamento. */
 export const NovaAlocacaoSemEscala = z.object({ militarId: Id, data: Data, turnoId: Id, mesmoAfastado: z.boolean().optional() });
 export type NovaAlocacaoSemEscala = z.infer<typeof NovaAlocacaoSemEscala>;
+/** A resposta de lançar um serviço sem escala: a alocação criada e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163.1; o expediente não avisa). */
+export type AlocacaoSemEscalaCriada = { alocacaoId: string; aviso?: string };
 
 /** O motivo de não lançar serviço novo num dia em que o militar não está nem lotado na unidade, nem no alcance dela, nem trazido para ela (6.95). */
 export const MSG_FORA_DO_VINCULO = 'Fora do período em que este militar está nesta unidade.';

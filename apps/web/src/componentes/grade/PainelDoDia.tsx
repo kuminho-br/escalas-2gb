@@ -48,8 +48,11 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
       // 6.106: o serviço sem escala vai direto no dia, sem escala nem vaga
       // a opção da Grade de cima (6.121) lança na unidade dela; as outras, na unidade da linha
       const onde = o.unidadeId ?? unidadeId;
-      if (o.escalaId === null) await lancarSemEscala(queryClient, onde, { militarId, data, turnoId, ...aviso });
-      else {
+      if (o.escalaId === null) {
+        // 6.163.1: o serviço sem escala também traz o aviso do adjunto de dia
+        const r = await lancarSemEscala(queryClient, onde, { militarId, data, turnoId, ...aviso });
+        if (r.aviso) avisar({ texto: r.aviso, atencao: true });
+      } else {
         // o aviso de quem é mais antigo que o adjunto de dia (6.163): a alocação foi feita, e a tela avisa em atenção
         const r = await escalar(queryClient, o.escalaId, onde, { militarId, data, turnoId, guarnicaoId: o.guarnicaoId, funcaoId: o.funcaoId, ...aviso });
         if (r.aviso) avisar({ texto: r.aviso, atencao: true });
