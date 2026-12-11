@@ -314,4 +314,15 @@ describe('o cadastro do documento na escala aberta (6.160)', () => {
     expect(r.status).toBe(200);
     expect(((await r.json()) as EscalaDoMes).documento).toEqual({ titulo: 'ESCALA DEFENSORIA PÚBLICA', militares: 'escalados', dias: 'com_escalados' });
   });
+
+  // 6.160.1 (Review Focus 3 da 6.160): a escala do 2º GB adaptada pela 1ª SB, lida com ?unidade= da 1ª SB, traz o cadastro da escala da rota
+  it('a escala adaptada, lida com ?unidade= de uma unidade de baixo, devolve o documento da escala do id da rota', async () => {
+    const doGb = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome: 'Plantão do GB', titulo: 'ESCALA DE PLANTÃO DO 2º GB', militares_doc: 'todos', dias_doc: 'todos' });
+    await api.banco.query("insert into escala_estado (escala_id, unidade_id, mes, estado, em_retificacao) values ($1, $2, $3::date, 'publicada', false)", [doGb, api.ids.secao, `${mes}-01`]);
+    const r = await pedro.pedir('GET', `/api/visualizacao/escalas/${doGb}/mes/${mes}?unidade=${api.ids.secao}`);
+    expect(r.status).toBe(200);
+    const lida = (await r.json()) as EscalaDoMes;
+    expect(lida.unidadeId).toBe(api.ids.secao);
+    expect(lida.documento).toEqual({ titulo: 'ESCALA DE PLANTÃO DO 2º GB', militares: 'todos', dias: 'todos' });
+  });
 });

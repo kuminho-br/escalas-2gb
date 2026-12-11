@@ -20,13 +20,14 @@ export const Route = createFileRoute('/_app/escalas-da-corporacao_/$id')({
   component: EscalaAberta,
 });
 
-/** A linha do estado de uma escala aberta à leitura (textos fixos da 7.5). */
+/** A linha do estado de uma escala aberta à leitura (textos fixos da 7.5). Sem a data, a frase fica sem o " em …" (6.160.1); o rascunho diz que ainda não foi publicado. */
 function linhaDoEstado(estado: string, em: string | null): string {
-  const dia = em ? diaEMesBr(em) : '';
-  if (estado === 'previa') return `Prévia lançada em ${dia}. Pode mudar até o dia do serviço.`;
-  if (estado === 'retificada') return `Republicada em ${dia}.`;
-  if (estado === 'remessada') return `Remessada em ${dia}.`;
-  return `Publicada em ${dia}.`;
+  const quando = em ? ` em ${diaEMesBr(em)}` : '';
+  if (estado === 'rascunho') return 'Rascunho, ainda não publicado.';
+  if (estado === 'previa') return `Prévia lançada${quando}. Pode mudar até o dia do serviço.`;
+  if (estado === 'retificada') return `Republicada${quando}.`;
+  if (estado === 'remessada') return `Remessada${quando}.`;
+  return `Publicada${quando}.`;
 }
 
 /** O cadastro do documento, como a linha do estado o diz (6.160): os dias e as vagas que o documento leva ("Militares no documento" fala das vagas, 6.161.2). */
@@ -70,7 +71,8 @@ function EscalaAberta() {
     >
       <div className="grid gap-1.5">
         <Label htmlFor="ea-mes">Mês</Label>
-        <CampoDeMes id="ea-mes" valor={mes} aoMudar={(m) => void navigate({ search: { mes: m } })} />
+        {/* 6.160.1: o mês trocado mantém a busca (a escala adaptada continua sendo lida pela unidade de baixo, `?unidade=`) */}
+        <CampoDeMes id="ea-mes" valor={mes} aoMudar={(m) => void navigate({ search: (s) => ({ ...s, mes: m }) })} />
       </div>
       {dados.isPending && <Espera />}
       {dados.error && (

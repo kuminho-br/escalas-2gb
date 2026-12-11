@@ -1,5 +1,6 @@
-import type { CardDaGuarnicao, DiaDaEscala, EscalaDoMes, FaixaDoDia, FuncaoNoCard, OcupanteDaVaga } from 'contratos';
-import { screen, within } from '@testing-library/react';
+import { mesPorExtenso, somarMeses, type CardDaGuarnicao, type DiaDaEscala, type EscalaDoMes, type EstadoDoMes, type FaixaDoDia, type FuncaoNoCard, type OcupanteDaVaga } from 'contratos';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mesAtual } from '@/lib/meses';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
@@ -91,5 +92,57 @@ describe('o painel compacto da escala aberta (6.160.1)', () => {
     const grade = document.querySelector('[data-dias-compactos]')!;
     expect(grade).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Dia 2' }).getAttribute('style')).toMatch(/animation-delay: 25ms/);
+  });
+});
+
+// 6.160.1, Tarefa 2: os dois consertos de antes da 6.160 e os testes que faltaram (Review Focus 4 e 5)
+describe('a escala aberta: o mês trocado e a linha do estado (6.160.1)', () => {
+  const MES_EXTENSO = mesPorExtenso(MES).replace(/^./, (x) => x.toUpperCase());
+  const comEstado = (estado: EstadoDoMes, extra: Parameters<typeof simularApi>[0] = {}) => {
+    const fetchFalso = simularApi({
+      '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/consulta/unidades': { status: 200, corpo: [] },
+      [`GET /api/visualizacao/escalas/e9/mes/${MES}`]: { status: 200, corpo: { ...escala([dia(1, 1, [faixa('07:00', '19:00', [DEFENSORIA])])]), estado } },
+      ...extra,
+    });
+    return fetchFalso;
+  };
+  const urls = (f: ReturnType<typeof simularApi>) => f.mock.calls.map(([e]) => (typeof e === 'string' ? e : e instanceof URL ? e.href : e.url));
+
+  it('trocar de mês numa escala adaptada (?unidade= de uma unidade de baixo) continua lendo a da unidade de baixo (Review Focus 4)', async () => {
+    const seguinte = somarMeses(MES, 1);
+    const f = comEstado({ estado: 'publicada', emRetificacao: false, em: '2026-11-28T15:00:00.000Z', por: null }, {
+      [`GET /api/visualizacao/escalas/e9/mes/${seguinte}`]: { status: 200, corpo: { ...escala([]), mes: seguinte } },
+    });
+    const router = abrir('/escalas-da-corporacao/e9?unidade=u-baixo');
+    await screen.findByRole('region', { name: 'Dia 1' });
+    expect(urls(f)).toContain(`/api/visualizacao/escalas/e9/mes/${MES}?unidade=u-baixo`);
+    await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await waitFor(() => expect(urls(f)).toContain(`/api/visualizacao/escalas/e9/mes/${seguinte}?unidade=u-baixo`));
+    expect(router.state.location.search).toMatchObject({ mes: seguinte, unidade: 'u-baixo' });
+  });
+
+  it('retificada e remessada: a frase, o mês e o cadastro (Review Focus 5)', async () => {
+    const { cleanup } = await import('@testing-library/react');
+    for (const [estado, frase] of [['retificada', 'Republicada em 02/12.'], ['remessada', 'Remessada em 02/12.']] as const) {
+      cleanup();
+      comEstado({ estado, emRetificacao: false, em: '2026-12-02T15:00:00.000Z', por: null });
+      abrir('/escalas-da-corporacao/e9');
+      expect(await screen.findByText(`${frase} ${MES_EXTENSO}.`), estado).toBeInTheDocument();
+      expect(screen.getByText('Todos os dias do mês · com as vagas vazias no documento')).toBeInTheDocument();
+    }
+  });
+
+  it('o rascunho diz que ainda não foi publicado, e sem data a frase não fica com "em ."', async () => {
+    const { cleanup } = await import('@testing-library/react');
+    comEstado({ estado: 'rascunho', emRetificacao: false, em: null, por: null });
+    abrir('/escalas-da-corporacao/e9');
+    expect(await screen.findByText(`Rascunho, ainda não publicado. ${MES_EXTENSO}.`)).toBeInTheDocument();
+    for (const [estado, frase] of [['publicada', 'Publicada.'], ['retificada', 'Republicada.'], ['remessada', 'Remessada.']] as const) {
+      cleanup();
+      comEstado({ estado, emRetificacao: false, em: null, por: null });
+      abrir('/escalas-da-corporacao/e9');
+      expect(await screen.findByText(`${frase} ${MES_EXTENSO}.`), estado).toBeInTheDocument();
+      expect(screen.queryByText(/ em \./)).toBeNull();
+    }
   });
 });
