@@ -189,6 +189,17 @@ export type PosicaoNoMapa = { latitude: number; longitude: number };
  */
 export type EnderecoDaUnidadeNaTela = { proprio: Endereco | null; emVigor: Endereco | null; daUnidade: { id: string; sigla: string } | null; posicao: PosicaoNoMapa | null };
 
+/**
+ * Uma unidade no mapa (6.102.7): só a que tem posição. `deCima`: a sigla da unidade de cima (null na raiz). `endereco`: o endereço próprio em até duas linhas (a rua e a cidade com o CEP),
+ * vazio quando ela não tem o próprio.
+ */
+export type UnidadeNoMapa = { id: string; sigla: string; nome: string; deCima: string | null; endereco: string[]; latitude: number; longitude: number };
+/**
+ * O que a janela "As unidades no mapa" recebe: as unidades em vigor com posição, na ordem da árvore, e o grupamento da pessoa (a unidade dela, se tem unidades de baixo; senão, a de cima),
+ * com os ids dele e de todas as de baixo. Sem unidade de cima nem de baixo, null.
+ */
+export type UnidadesNoMapa = { unidades: UnidadeNoMapa[]; grupamento: { id: string; sigla: string; ids: string[] } | null };
+
 /** O que o rodapé da tela inicial mostra (6.102.1), para qualquer conta com sessão: a unidade, o endereço que vale para ela e, quando ele vem de cima, a sigla de quem o tem. */
 export type RodapeDaUnidade = { sigla: string; nome: string; endereco: Endereco | null; daUnidade: string | null };
 
