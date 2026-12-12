@@ -359,7 +359,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
   const pedido = { status: 400, corpo: { erro: 'Diga o motivo da alteração (pelo menos 10 letras).', campos: { justificativa: 'Diga o motivo da alteração (pelo menos 10 letras).' } } };
   const diagolo = () => screen.findByRole('dialog', { name: 'Alterar o passado' });
   const ZULU = { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] };
-  const CANDIDATOS = { aptos: [ZULU], semVoluntariado: [], emChoque: [], fora: [], acumular: [] };
+  const CANDIDATOS = { aptos: [ZULU], emChoque: [], fora: [], acumular: [] };
   const rotaCandidatos = `GET /api/escalas/e1/mes/${MES}/candidatos`;
   const trocarMotorista = async () => {
     const d1 = await screen.findByRole('region', { name: 'Dia 1' });
@@ -418,7 +418,7 @@ describe('o motivo do passado, uma vez por ação (6.53, Task 2)', () => {
     await userEvent.type(d.getByLabelText('Motivo'), MOTIVO);
     await userEvent.click(d.getByRole('button', { name: 'Confirmar' }));
     const escolha = within(await screen.findByRole('dialog', { name: 'Escolher militar' }));
-    await userEvent.click(await escolha.findByRole('tab', { name: /^Acumular/ }));
+    await userEvent.click(await escolha.findByRole('tab', { name: /^Acumulando/ }));
     await userEvent.click(await escolha.findByRole('button', { name: /CHEFE/ }));
     await waitFor(() => expect(chamadasA(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toBe(1));
     const envio = f.mock.calls.find(([e, i]) => String(e).endsWith('/api/alocacoes/a-CHEFE/acumulos') && i?.method === 'POST')!;

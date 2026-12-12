@@ -139,7 +139,7 @@ describe('dar função na Escala do mês (6.76)', () => {
   });
 
   it('sem alguém pego, o encaixe abre "Escolher militar"', async () => {
-    api(ESCALA, { [`GET /api/escalas/e1/mes/${MES}/candidatos`]: { status: 200, corpo: { aptos: [], semVoluntariado: [], fora: [], acumular: [], emChoque: [] } } });
+    api(ESCALA, { [`GET /api/escalas/e1/mes/${MES}/candidatos`]: { status: 200, corpo: { aptos: [], fora: [], acumular: [], emChoque: [] } } });
     abrir('/escala-do-mes');
     const faixa1 = await primeiraFaixa(1);
     await userEvent.click(faixa1.getByRole('button', { name: 'Escolher militar para Combatente de ABT' }));
