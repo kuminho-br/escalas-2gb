@@ -28,10 +28,10 @@ const DIA_INVALIDO = 'Dia inválido: use o formato aaaa-mm-dd.';
 const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
 const DOCUMENTO_INEXISTENTE = 'Documento não encontrado.';
 
-/** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). */
+/** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, o tipo do afastamento (6.175), as remoções nem o que falta para a montagem (esses vêm vazios). */
 function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
-  const sem = <T extends { matricula: string; saldos?: unknown }>(o: T): T => {
-    const { saldos: _saldos, ...resto } = o;
+  const sem = <T extends { matricula: string; saldos?: unknown; afastamento?: unknown }>(o: T): T => {
+    const { saldos: _saldos, afastamento: _afastamento, ...resto } = o;
     return { ...resto, matricula: '' } as T;
   };
   return {

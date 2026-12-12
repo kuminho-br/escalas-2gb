@@ -315,8 +315,7 @@ export async function montarGradeDoMes(
       const [de, ate] = [x.a.dia, x.b.dia].sort() as [string, string];
       pares.set(`${de}|${ate}`, { de, ate });
     }
-    // 6.107: o serviço num dia de afastamento também leva o contorno (o dia que já passou, que o afastamento lançado depois não tira; e o lançado aceitando o aviso de afastado)
-    for (const data of Object.keys(blocos)) if (afastamentos.some((a) => a.militar_id === p.id && a.inicio <= data && a.fim >= data)) marcados.add(data);
+    // 6.175: o serviço num dia de afastamento NÃO leva mais o contorno (o dia que já passou, o mantido e o lançado aceitando o aviso de afastado): não é um erro, o traço do afastado já o mostra
 
     // 6.129 (RN-03): o Adm já lançado no Pronto (o dado antigo não é apagado) leva o mesmo contorno. Vale a jornada do dia: a do período de lotação que cobre aquele dia (a linha de quem mudou de jornada
     // junta os períodos); o dia que nenhum período daqui cobre (o serviço de outra unidade de quem já saiu daqui) não é marcado. Sem períodos (externo, busca), vale a jornada da linha

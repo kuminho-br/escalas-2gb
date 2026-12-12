@@ -59,6 +59,8 @@ export type OcupanteDaVaga = {
   acumulaCom: string[];
   /** o serviço está numa permuta autorizada (6.97): o número dela e quem o deixou (o ocupante é quem entrou); sem permuta, o campo nem vai */
   permuta?: { numero: string; deixou: { posto: string; nomeGuerra: string } };
+  /** 6.175: o nome do tipo do afastamento que cobre o dia da alocação ("Curso"): o serviço mantido na vaga leva essa marca; sem afastamento, o campo nem vai */
+  afastamento?: string;
 };
 
 export type FuncaoNoCard = {

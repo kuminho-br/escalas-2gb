@@ -148,6 +148,25 @@ describe('o que a conta lê de cada estado', () => {
   });
 });
 
+// 6.175 (revisão final): o serviço mantido num afastamento leva o tipo dele na Escala do mês de quem monta, mas a corporação não vê o tipo (RN-133: o que a pessoa não vê não vem na resposta)
+describe('o tipo do afastamento não vai à leitura da corporação', () => {
+  it('quem monta vê afastamento: "Curso" no ocupante do dia coberto; a leitura da corporação não traz o campo', async () => {
+    const curso = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.COLEGA, tipo_afastamento_id: curso, inicio: dia(5), fim: dia(7) });
+    try {
+      const ocupantes = (e: EscalaDoMes) => e.dias.flatMap((d) => d.faixas.flatMap((f) => [...f.guarnicoes.flatMap((g) => g.funcoes.flatMap((fn) => fn.ocupantes)), ...f.semPosto]));
+      const de = (e: EscalaDoMes) => ocupantes(e).find((o) => o.nomeGuerra === 'COLEGA')!;
+      const montagem = (await (await api.pedir('escalante', 'GET', `/api/escalas/${ordinario}/mes/${mes}`)).json()) as EscalaDoMes;
+      expect(de(montagem).afastamento).toBe('Curso');
+      const corporacao = (await (await daPrevia(pedro, ordinario)).json()) as EscalaDoMes;
+      expect(de(corporacao)).toBeDefined();
+      for (const o of ocupantes(corporacao)) expect(o, o.nomeGuerra).not.toHaveProperty('afastamento');
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
+  });
+});
+
 describe('o registro das alterações no passado', () => {
   let usuario: string;
   beforeAll(async () => {
