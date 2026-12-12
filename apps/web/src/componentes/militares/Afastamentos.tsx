@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { EdicaoAfastamento, FichaMilitar, ServicoQueSai } from 'contratos';
+import type { EdicaoAfastamento, FichaMilitar, ServicoQueSai, ServicosDoAfastamento } from 'contratos';
 import { useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaCatalogo } from '@/api/configuracoes';
@@ -100,18 +100,29 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
 
   const { salvando, travar } = useTrava();
   const incluir = travar(gravar);
-  async function gravar() {
+  // enquanto confere, ou se a conferência falhou, não se sabe se há serviços: nada grava (os dois botões de "manter" e "remover" nem aparecem, e o único fica desligado)
+  const bloqueado = !tipoEscolhido || salvando || conferindo || falhou;
+  // com serviços no período não há botão de enviar, e o Enter (o `onSubmit` do formulário) não escolhe por quem lança: manter ou remover é decisão dele
+  /**
+   * 6.175: `servicos` é a escolha de quem lança quando há serviços no período ("manter" ou "remover"); a tela só a manda nesse caso. Sem serviços o corpo é o de sempre.
+   */
+  async function gravar(servicos?: ServicosDoAfastamento) {
     setErro(null);
     if (mudancas && !Object.keys(mudancas).length) return fechar();
+    const quantos = saem.length;
+    const escolha = quantos > 0 && servicos ? { servicos } : {};
     try {
       const r = alterando
-        ? await editarAfastamento(alterando.id, mudancas!)
+        ? await editarAfastamento(alterando.id, { ...mudancas!, ...escolha })
         // o motivo e o boletim só vão quando preenchidos
-        : await criarAfastamento(ficha.id, { tipoAfastamentoId: tipoEscolhido, inicio, fim, ...(motivo.trim() ? { motivo: motivo.trim() } : {}), ...(boletim.trim() ? { boletim: boletim.trim() } : {}) });
+        : await criarAfastamento(ficha.id, { tipoAfastamentoId: tipoEscolhido, inicio, fim, ...(motivo.trim() ? { motivo: motivo.trim() } : {}), ...(boletim.trim() ? { boletim: boletim.trim() } : {}), ...escolha });
       atualizarMilitares(queryClient, ficha.id);
-      const n = r.removidos.length;
+      const manteve = escolha.servicos === 'manter';
+      const n = manteve ? quantos : r.removidos.length;
+      // com serviços mantidos a escala não muda, mas o selo do afastamento aparece nas placas: as telas buscam de novo
       if (n) atualizarDepoisDaRemocao(queryClient);
-      avisar({ texto: `${alterando ? 'Afastamento alterado.' : 'Afastamento lançado.'}${n ? ` ${n === 1 ? '1 serviço removido' : `${n} serviços removidos`}.` : ''}` });
+      const quanto = n === 1 ? `1 serviço ${manteve ? 'mantido' : 'removido'}` : `${n} serviços ${manteve ? 'mantidos' : 'removidos'}`;
+      avisar({ texto: `${alterando ? 'Afastamento alterado.' : 'Afastamento lançado.'}${n ? ` ${quanto}.` : ''}` });
       fechar();
     } catch (err) {
       setErro(mensagemDe(err));
@@ -156,7 +167,7 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
         </div>
       )}
       {peculio && aberto && (
-        <form onSubmit={(e) => { e.preventDefault(); void incluir(); }} className="grid gap-3 border-t border-linha pt-3">
+        <form onSubmit={(e) => { e.preventDefault(); if (!saem.length && !bloqueado) void incluir(); }} className="grid gap-3 border-t border-linha pt-3">
           <div className="grid gap-1.5 sm:max-w-xs">
             <Label htmlFor="af-tipo">Tipo de afastamento</Label>
             <Selecao id="af-tipo" value={tipoEscolhido} onChange={(e) => setTipo(e.target.value)} aria-invalid={tiposNaoCarregaram || undefined} aria-describedby={tiposNaoCarregaram ? 'af-tipo-erro' : undefined}>
@@ -184,8 +195,15 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
             <Input id="af-boletim" maxLength={60} value={boletim} placeholder="Opcional" onChange={(e) => setBoletim(e.target.value)} />
           </div>
           <ServicosQueSaem conferindo={conferindo} falhou={falhou} servicos={saem} passou={passou} aoTentar={() => void conferencia.refetch()} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={!tipoEscolhido || salvando || conferindo || falhou}>{alterando ? (saem.length ? 'Salvar e remover' : 'Salvar') : saem.length ? 'Lançar e remover' : 'Lançar'}</Button>
+          <div className="flex flex-wrap gap-2">
+            {saem.length > 0 ? (
+              <>
+                <Button type="button" disabled={bloqueado} onClick={() => void incluir('manter')}>{alterando ? 'Salvar e manter serviços' : 'Lançar e manter serviços'}</Button>
+                <Button type="button" variant="secundario" disabled={bloqueado} onClick={() => void incluir('remover')}>{alterando ? 'Salvar e remover serviços' : 'Lançar e remover serviços'}</Button>
+              </>
+            ) : (
+              <Button type="submit" disabled={bloqueado}>{alterando ? 'Salvar' : 'Lançar'}</Button>
+            )}
             <Button type="button" variant="discreto" onClick={fechar}>Cancelar</Button>
           </div>
         </form>
