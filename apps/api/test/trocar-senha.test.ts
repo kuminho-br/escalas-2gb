@@ -109,6 +109,23 @@ describe('trocar a senha estando logado', () => {
     expect((await chamar('/api/acesso/senha', { email, codigo, novaSenha: 'outra-senha-qualquer-1' })).status).toBe(400);
   });
 
+  it('com dois códigos de acesso vivos (6.177), a troca apaga os dois', async () => {
+    const { id, email } = await conta();
+    const pedir = async (esperados: number) => {
+      expect((await chamar('/api/acesso/codigo', { email }, undefined, `192.0.2.${++ip}`)).status).toBe(202);
+      for (let i = 0; i < 100 && enviados.filter((m) => m.para === email).length < esperados; i++) await new Promise((r) => setTimeout(r, 10));
+    };
+    await pedir(1);
+    await pedir(2);
+    expect((await api.banco.query('select 1 from codigo_de_acesso where militar_id = $1', [id])).rows).toHaveLength(2);
+    const cookie = cookieDe(await entrar(email, SENHA));
+    expect((await trocar(cookie, SENHA, NOVA)).status).toBe(200);
+    expect((await api.banco.query('select 1 from codigo_de_acesso where militar_id = $1', [id])).rows).toHaveLength(0);
+    for (const m of enviados.filter((x) => x.para === email)) {
+      expect((await chamar('/api/acesso/senha', { email, codigo: /\d{6}/.exec(m.texto)![0], novaSenha: 'outra-senha-qualquer-1' })).status).toBe(400);
+    }
+  });
+
   it('a troca recusada não apaga o código pendente', async () => {
     const { id, email } = await conta();
     expect((await chamar('/api/acesso/codigo', { email }, undefined, `192.0.2.${++ip}`)).status).toBe(202);
