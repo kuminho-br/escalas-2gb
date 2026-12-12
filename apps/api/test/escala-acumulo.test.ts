@@ -260,4 +260,28 @@ describe('acumular e a opção "Considera o voluntariado" do serviço (6.174)', 
       expect((await opcao(false)).status).toBe(200);
     }
   });
+
+  // achado da revisão final: o voluntário de quem acumula é o do serviço da alocação que ele já tem, e não o da faixa inteira
+  it('faixa mista (o Pronto desligado e o Saldo ligado): quem já está no Pronto e não marcou o horário vem em acumular SEM voluntario; quem está no Saldo ligado, com voluntario: false', async () => {
+    const saldo = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'Saldo AC', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2B7BB9', consideraVoluntariado: true })).json()) as { id: string };
+    const turnoSaldo = (await (await api.pedir('escalante', 'POST', `/api/servicos/${saldo.id}/turnos`, { letra: 'A', ...FAIXA })).json()).turnos[0].id as string;
+    const poe = await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [pronto, saldo.id] });
+    expect([poe.status, poe.status === 200 ? null : ((await poe.json()) as { erro?: string }).erro]).toEqual([200, null]);
+    try {
+      const d = 24;
+      expect((await escalar('CHEFE', dia(d), VAGAS().chefe)).status).toBe(201); // no Pronto
+      const noSaldo = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.OUTRO, data: dia(d), turnoId: turnoSaldo, ...VAGAS().combatente });
+      expect(noSaldo.status).toBe(201);
+      const c = await candidatos(d, VAGAS().graduado);
+      expect(c.consideraVoluntariado).toBe(true);
+      // o Pronto não considera o voluntariado: quem está nele é um acumulador como outro qualquer, e aparece com a chave marcada
+      expect(c.acumular.find((x) => x.nomeGuerra === 'CHEFE')).not.toHaveProperty('voluntario');
+      // o Saldo considera, e quem está nele sem ter marcado o horário vem com voluntario: false
+      expect(c.acumular.find((x) => x.nomeGuerra === 'OUTRO')).toMatchObject({ voluntario: false });
+    } finally {
+      // o Saldo só sai da escala sem ninguém nele
+      await api.banco.query('delete from alocacao where escala_id = $1 and data = $2::date', [escalaId, dia(24)]);
+      expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/servicos`, { servicoIds: [pronto] })).status).toBe(200);
+    }
+  });
 });

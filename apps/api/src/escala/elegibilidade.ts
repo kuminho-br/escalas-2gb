@@ -357,10 +357,10 @@ export const porAntiguidade = (x: Avaliado, y: Avaliado) =>
  * Quem já está escalado nesta faixa (desta escala, com vaga de guarnição) e pode acumular esta vaga: cumpre os requisitos dela
  * (a CNH é conferida antes de "já escalado") e ainda não ocupa essa função nessa guarnição, nem como posto nem como acúmulo.
  */
-async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avaliado[]): Promise<{ a: Avaliado; alocacaoId: string; vaga: string }[]> {
+async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avaliado[]): Promise<{ a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[]> {
   const doFaixa = (
-    await c.query<{ id: string; militar_id: string; guarnicao_id: string; funcao_id: string }>(
-      `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
+    await c.query<{ id: string; militar_id: string; turno_id: string; guarnicao_id: string; funcao_id: string }>(
+      `select a.id, a.militar_id, a.turno_id, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
         where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and t.inicio = $3::time and t.fim = $4::time and a.guarnicao_id is not null and a.funcao_id is not null`,
       [v.escalaId, v.data, v.inicio, v.fim, v.unidadeId],
     )
@@ -375,7 +375,7 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   const mes = v.data.slice(0, 7);
   // só conta como vaga de card a que ainda está vinculada a esta faixa neste mês (a original de quem ficou sem guarnição aparece em "Sem guarnição")
   const vinculo = (await vinculosDaEscala(c, v.escalaId!, { unidadeId: v.unidadeId, mes })).find((x) => x.vigencia <= mes);
-  const lista: { a: Avaliado; alocacaoId: string; vaga: string }[] = [];
+  const lista: { a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[] = [];
   const jaVistos = new Set<string>();
   for (const al of doFaixa) {
     const a = avaliados.find((x) => x.candidato.militarId === al.militar_id);
@@ -387,7 +387,7 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
     const funcao = versao?.ativa ? versao.composicao.find((f) => f.funcaoId === al.funcao_id) : undefined;
     if (!versao || !funcao) continue;
     jaVistos.add(al.militar_id);
-    lista.push({ a, alocacaoId: al.id, vaga: nomeDaVaga(nomes.get(al.guarnicao_id) ?? '', funcao.funcao, versao.composicao.length) });
+    lista.push({ a, alocacaoId: al.id, turnoId: al.turno_id, vaga: nomeDaVaga(nomes.get(al.guarnicao_id) ?? '', funcao.funcao, versao.composicao.length) });
   }
   return lista.sort((x, y) => porAntiguidade(x.a, y.a));
 }
@@ -433,8 +433,11 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
     if (m) contagem.set(m, (contagem.get(m) ?? 0) + 1);
   }
   const fora = [...contagem.entries()].map(([motivo, quantidade]) => ({ motivo, quantidade })).sort((a, b) => b.quantidade - a.quantidade || a.motivo.localeCompare(b.motivo, 'pt-BR'));
-  const acumular = acumulando.map(({ a, alocacaoId, vaga }) => ({
-    alocacaoId, militarId: a.candidato.militarId, posto: a.candidato.posto, nomeGuerra: a.candidato.nomeGuerra, matricula: a.candidato.matricula, vaga, ...(a.voluntario ? {} : { voluntario: false as const }),
+  // 6.174: quem acumula já tem um serviço nesta faixa, e o voluntariado que vale é o do serviço dele: só leva `voluntario: false` se esse serviço considera o voluntariado e ele não marcou o horário. Na faixa
+  // mista (o Pronto desligado e o Saldo ligado) quem está no Pronto acumula sem o campo. Sem o turno entre os da faixa (o serviço saiu da escala), vale o da faixa.
+  const consideraNoTurno = (turnoId: string) => turnos.find((t) => t.turnoId === turnoId)?.consideraVoluntariado ?? turnos.some((t) => t.consideraVoluntariado);
+  const acumular = acumulando.map(({ a, alocacaoId, turnoId, vaga }) => ({
+    alocacaoId, militarId: a.candidato.militarId, posto: a.candidato.posto, nomeGuerra: a.candidato.nomeGuerra, matricula: a.candidato.matricula, vaga, ...(!a.voluntario && consideraNoTurno(turnoId) ? { voluntario: false as const } : {}),
   }));
   // a lotação de quem é do alcance (6.95) pelo rótulo da 6.92 (6.114), lida de uma vez; sem ninguém do alcance, nenhuma consulta a mais
   const doAlcance = avaliados.filter((a) => a.origem === 'alcance');
