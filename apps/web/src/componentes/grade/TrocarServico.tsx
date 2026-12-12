@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Candidato, EscaladoNoDia, VagaDoTurno } from 'contratos';
+import { textoHora, type Candidato, type CandidatoEmChoque, type Candidatos, type EscaladoNoDia, type VagaDoTurno } from 'contratos';
 import { useState } from 'react';
 import { ErroApi, foiCancelado, mensagemDe } from '@/api/cliente';
 import { consultaTrocas, trocar } from '@/api/escala-do-mes';
@@ -11,9 +11,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { frasesDeFora, listaComE } from '@/lib/escala';
 import { Espera } from '@/componentes/resposta/Espera';
+import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
 
 type Escolha =
   | { tipo: 'livre'; livre: Candidato; turnoId: string; semVoluntariado: boolean }
+  | { tipo: 'acumular'; item: Candidatos['acumular'][number] }
+  | { tipo: 'choque'; c: CandidatoEmChoque; s: CandidatoEmChoque['servicos'][number] }
   | { tipo: 'escalado'; escalado: EscaladoNoDia; alocacaoId: string; onde: string; permuta: boolean }
   | { tipo: 'vaga'; vaga: VagaDoTurno };
 
@@ -21,10 +24,10 @@ type Escolha =
 type Aba = 'militar' | 'funcao';
 
 /**
- * "Trocar" um serviço: "Por outro militar" (um militar livre, da unidade ou externo, ou de lugar com quem já está escalado no dia: o diálogo mostra onde ele está antes de confirmar;
+ * "Trocar" um serviço: "Por outro militar" (um militar livre, da unidade ou externo; quem já está noutra vaga do turno e acumula a vaga (6.174.1); quem está em choque e é tirado de lá (6.174.1); ou de lugar com quem já está escalado no dia: o diálogo mostra onde ele está antes de confirmar;
  * entre dois serviços ordinários o botão diz "Trocar os serviços": a troca do painel do dia não é permuta, 6.109) ou "Por outra função" (o mesmo militar vai para outra vaga livre do mesmo turno, 6.74). A recusa fica no diálogo.
  */
-export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: { alocacaoId: string; nomeAtual: string; acumulaCom: string[]; aoFechar: () => void }) {
+export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFechar }: { alocacaoId: string; nomeAtual: string; acumulaCom: string[]; /** o dia da vaga: o choque de outro dia diz "do dia dd/mm" */ data: string; aoFechar: () => void }) {
   const queryClient = useQueryClient();
   const opcoes = useQuery(consultaTrocas(alocacaoId));
   const [turnoDe, setTurnoDe] = useState<Record<string, string>>({});
@@ -45,7 +48,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
       await trocar(
         queryClient,
         alocacaoId,
-        escolha.tipo === 'livre' ? { militarId: escolha.livre.militarId, turnoId: escolha.turnoId } : escolha.tipo === 'vaga' ? { paraVaga: { guarnicaoId: escolha.vaga.guarnicaoId, funcaoId: escolha.vaga.funcaoId } } : { comAlocacaoId: escolha.alocacaoId },
+        escolha.tipo === 'livre' ? { militarId: escolha.livre.militarId, turnoId: escolha.turnoId } : escolha.tipo === 'acumular' ? { acumularEm: escolha.item.alocacaoId } : escolha.tipo === 'choque' ? { militarId: escolha.c.militarId, turnoId: escolha.s.turnoId, resolverChoque: escolha.s.choque.tipo === 'alocacao' ? { alocacaoId: escolha.s.choque.alocacaoId } : { expediente: true as const } } : escolha.tipo === 'vaga' ? { paraVaga: { guarnicaoId: escolha.vaga.guarnicaoId, funcaoId: escolha.vaga.funcaoId } } : { comAlocacaoId: escolha.alocacaoId },
       );
       aoFechar();
     } catch (e) {
@@ -60,10 +63,14 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
 
   const considera = opcoes.data?.livres.consideraVoluntariado === true;
   // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou (o escalante pode escalar mesmo assim). Sem a chave, todos aparecem
-  const passaNaChave = (c: Candidato) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
+  const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
   const livres = (opcoes.data?.livres.aptos ?? []).filter(passaNaChave);
   const daUnidade = livres.filter((c) => !c.externo);
   const externos = livres.filter((c) => c.externo);
+  // 6.174.1: quem já está noutra vaga do turno (acumula a vaga de quem sai) e quem está em choque (é tirado de lá): a mesma chave vale para os dois
+  const acumulando = (opcoes.data?.livres.acumular ?? []).filter(passaNaChave);
+  const emChoque = (opcoes.data?.livres.emChoque ?? []).filter(passaNaChave);
+  const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
   const fora = opcoes.data?.livres.fora ?? [];
   const linhaDoLivre = (c: Candidato) => {
     const semVol = c.voluntario === false;
@@ -107,6 +114,22 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
                 {/* os mesmos avisos do "Remover": quem sai também deixa as vagas que acumula */}
                 {acumulaCom.length > 0 && <p className="text-sm text-apagado">{nomeAtual} também sai de: {listaComE(acumulaCom)}.</p>}
               </>
+            ) : escolha.tipo === 'acumular' ? (
+              <>
+                <p className="font-medium">Trocar {nomeAtual} por {escolha.item.nomeGuerra}, que acumula esta vaga com {escolha.item.vaga}?</p>
+                {escolha.item.voluntario === false && <p className="text-sm text-pendencia">Não marcou voluntariado neste horário.</p>}
+                {acumulaCom.length > 0 && <p className="text-sm text-apagado">{nomeAtual} também sai de: {listaComE(acumulaCom)}.</p>}
+              </>
+            ) : escolha.tipo === 'choque' ? (
+              <>
+                <p className="font-medium">
+                  {escolha.s.choque.tipo === 'alocacao'
+                    ? `${escolha.c.nomeGuerra} está em ${escolha.s.choque.servico}, ${dd(escolha.s.choque.data)} das ${textoHora(escolha.s.choque.inicio)} às ${textoHora(escolha.s.choque.fim)}. Tirar de lá e pôr no lugar de ${nomeAtual}?`
+                    : `${escolha.c.nomeGuerra} está de expediente em ${dd(escolha.s.choque.data)}. Tirar do expediente e pôr no lugar de ${nomeAtual}?`}
+                </p>
+                {escolha.c.voluntario === false && <p className="text-sm text-pendencia">Não marcou voluntariado neste horário.</p>}
+                {acumulaCom.length > 0 && <p className="text-sm text-apagado">{nomeAtual} também sai de: {listaComE(acumulaCom)}.</p>}
+              </>
             ) : (
               <>
                 <p className="font-medium">{escolha.escalado.nomeGuerra} está no {escolha.onde}.</p>
@@ -119,7 +142,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
             {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
             <div className="flex flex-wrap gap-2">
               <Button type="button" disabled={salvando} onClick={() => void confirmar()}>
-                {escolha.tipo === 'livre' ? 'Trocar' : escolha.tipo === 'vaga' ? 'Mudar de função' : escolha.permuta ? 'Trocar os serviços' : 'Trocar os dois'}
+                {escolha.tipo === 'livre' || escolha.tipo === 'acumular' ? 'Trocar' : escolha.tipo === 'choque' ? 'Tirar e trocar' : escolha.tipo === 'vaga' ? 'Mudar de função' : escolha.permuta ? 'Trocar os serviços' : 'Trocar os dois'}
               </Button>
               <Button type="button" variant="discreto" onClick={() => { setErro(null); setEscolha(null); }}>Voltar</Button>
             </div>
@@ -157,6 +180,37 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, aoFechar }: {
                   <section aria-label="Externos" className="grid gap-1.5">
                     <h3 className="text-sm font-medium">Externos</h3>
                     <ul className="grid max-h-40 gap-1.5 overflow-y-auto">{externos.map((c) => linhaDoLivre(c))}</ul>
+                  </section>
+                )}
+                {acumulando.length > 0 && (
+                  <section aria-label="Acumulando" className="grid gap-1.5">
+                    <h3 className="text-sm font-medium">Acumulando</h3>
+                    <ul className="grid max-h-40 gap-1.5 overflow-y-auto">
+                      {acumulando.map((item) => (
+                        <li key={item.alocacaoId}>
+                          <button
+                            type="button"
+                            data-impede={impede === item.militarId ? '' : undefined}
+                            onClick={() => { setErro(null); setEscolha({ tipo: 'acumular', item }); }}
+                            className={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${impede === item.militarId ? 'border-alerta ring-2 ring-alerta' : 'border-linha'}`}
+                          >
+                            <span className="text-xs text-apagado">{item.posto}</span>
+                            <span className="font-cond text-base font-semibold">{item.nomeGuerra}</span>
+                            <span className="text-xs text-apagado">hoje em {item.vaga}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {emChoque.length > 0 && (
+                  <section aria-label="Em choque" className="grid gap-1.5">
+                    <h3 className="text-sm font-medium">Em choque</h3>
+                    <ul className="grid max-h-60 gap-2 overflow-y-auto">
+                      {emChoque.map((c) => (
+                        <ItemEmChoque key={c.militarId} c={c} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
+                      ))}
+                    </ul>
                   </section>
                 )}
                 {fora.length > 0 && <p className="text-xs text-apagado">Ficaram de fora: {frasesDeFora(fora)}</p>}

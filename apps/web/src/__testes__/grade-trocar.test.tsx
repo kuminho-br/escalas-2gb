@@ -205,6 +205,129 @@ describe('grade geral: trocar', () => {
     });
   });
 
+  describe('o Acumulando e o Em choque (6.174.1)', () => {
+    const CHAVE = 'Marcaram o voluntariado neste horário';
+    const pessoa = (id: string, nome: string, n: number, extra: Record<string, unknown> = {}) => ({ militarId: `m-${id}`, posto: 'SD', nomeGuerra: nome, matricula: `10000${n}-${n}`, equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }], ...extra });
+    const acumula = (id: string, nome: string, n: number, extra: Record<string, unknown> = {}) => ({ alocacaoId: `a-${id}`, militarId: `m-${id}`, posto: 'SD', nomeGuerra: nome, matricula: `10000${n}-${n}`, vaga: 'Chefe ABT', ...extra });
+    const deLa = { tipo: 'alocacao' as const, alocacaoId: 'a-jes', servico: 'JES', data: DIA, inicio: '09:00', fim: '17:00', escala: 'Extra', unidadeSigla: '1ª SB', podeResolver: true };
+    const emChoque = (id: string, nome: string, n: number, choque: Record<string, unknown> = deLa, extra: Record<string, unknown> = {}) => ({ ...pessoa(id, nome, n, extra), servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', choque }] });
+    const livres = (l: Record<string, unknown>) => ({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: { ...TROCAS, livres: { ...TROCAS.livres, ...l } } } });
+
+    it('"Acumulando" e "Em choque" aparecem depois de "Da unidade" e "Externos", cada uma só quando tem alguém', async () => {
+      api(livres({ acumular: [acumula('gama', 'GAMA', 7)], emChoque: [emChoque('hotel', 'HOTEL', 8)] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      const acumulando = await within(d).findByRole('region', { name: 'Acumulando' });
+      const choque = within(d).getByRole('region', { name: 'Em choque' });
+      const daUnidade = within(d).getByRole('region', { name: 'Da unidade' });
+      const depois = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(depois(daUnidade, acumulando)).toBe(true);
+      expect(depois(acumulando, choque)).toBe(true);
+      expect(within(acumulando).getByRole('button', { name: /GAMA/ })).toBeInTheDocument();
+      expect(within(choque).getByText('HOTEL')).toBeInTheDocument();
+    });
+
+    it('sem ninguém para acumular nem em choque, as duas seções não aparecem', async () => {
+      api();
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await within(d).findByRole('button', { name: /CHARLIE/ });
+      expect(within(d).queryByRole('region', { name: 'Acumulando' })).toBeNull();
+      expect(within(d).queryByRole('region', { name: 'Em choque' })).toBeNull();
+    });
+
+    it('escolher quem acumula leva à confirmação com a frase exata, e "Trocar" manda { acumularEm }', async () => {
+      const f = api(livres({ acumular: [acumula('gama', 'GAMA', 7)] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('button', { name: /GAMA/ }));
+      expect(within(d).getByText('Trocar CABO por GAMA, que acumula esta vaga com Chefe ABT?')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ acumularEm: 'a-gama' }));
+    });
+
+    it('no Em choque a placa mostra a frase do choque, e com poder o botão leva à confirmação com a frase exata; "Tirar e trocar" manda { militarId, turnoId, resolverChoque }', async () => {
+      const f = api(livres({ emChoque: [emChoque('hotel', 'HOTEL', 8)] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      expect(await within(d).findByText('Já está em JES das 09h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar: SD HOTEL' }));
+      expect(within(d).getByText('HOTEL está em JES, 10/12 das 09h às 17h. Tirar de lá e pôr no lugar de CABO?')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-hotel', turnoId: 't-a', resolverChoque: { alocacaoId: 'a-jes' } }));
+    });
+
+    it('o choque com o expediente: a frase da confirmação e o corpo com { expediente: true }', async () => {
+      const f = api(livres({ emChoque: [emChoque('adm', 'ADMEXP', 9, { tipo: 'expediente', data: DIA, podeResolver: true })] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      expect(await within(d).findByText('De expediente neste dia.')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar: SD ADMEXP' }));
+      expect(within(d).getByText('ADMEXP está de expediente em 10/12. Tirar do expediente e pôr no lugar de CABO?')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-adm', turnoId: 't-a', resolverChoque: { expediente: true } }));
+    });
+
+    it('sem poder (podeResolver falso), a placa aparece sem o botão', async () => {
+      api(livres({ emChoque: [emChoque('hotel', 'HOTEL', 8, { ...deLa, podeResolver: false })] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      expect(await within(d).findByText('Já está em JES das 09h às 17h (Extra, 1ª SB).')).toBeInTheDocument();
+      expect(within(d).queryByRole('button', { name: /Tirar e trocar/ })).toBeNull();
+    });
+
+    it('a chave de voluntariado vale para os dois grupos novos: desmarcada, só os que não marcaram, e a confirmação traz "Não marcou voluntariado neste horário."', async () => {
+      const f = api(livres({
+        consideraVoluntariado: true,
+        acumular: [acumula('gama', 'GAMA', 7), acumula('sem', 'SEMACUM', 6, { voluntario: false })],
+        emChoque: [emChoque('hotel', 'HOTEL', 8), emChoque('semch', 'SEMCHOQUE', 5, deLa, { voluntario: false })],
+      }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await within(d).findByRole('region', { name: 'Acumulando' });
+      expect(within(d).queryByText('SEMACUM')).toBeNull();
+      expect(within(d).queryByText('SEMCHOQUE')).toBeNull();
+      await userEvent.click(within(d).getByRole('checkbox', { name: CHAVE }));
+      expect(within(d).queryByRole('button', { name: /GAMA/ })).toBeNull();
+      expect(within(d).queryByText('HOTEL')).toBeNull();
+      await userEvent.click(within(d).getByRole('button', { name: /SEMACUM/ }));
+      expect(within(d).getByText('Não marcou voluntariado neste horário.')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Voltar' }));
+      await userEvent.click(await within(d).findByRole('button', { name: 'Tirar e trocar: SD SEMCHOQUE' }));
+      expect(within(d).getByText('Não marcou voluntariado neste horário.')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toMatchObject({ militarId: 'm-semch', resolverChoque: { alocacaoId: 'a-jes' } }));
+    });
+
+    it('com a chave marcada, a confirmação de quem marcou o horário não leva o aviso', async () => {
+      api(livres({ consideraVoluntariado: true, acumular: [acumula('gama', 'GAMA', 7)] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('button', { name: /GAMA/ }));
+      expect(within(d).queryByText('Não marcou voluntariado neste horário.')).toBeNull();
+    });
+
+    it('a recusa do acúmulo aparece na confirmação, e a lista segue ali ao voltar', async () => {
+      api({ ...livres({ acumular: [acumula('gama', 'GAMA', 7)] }), [POST]: { status: 409, corpo: { erro: 'Esta guarnição não está nesta faixa neste mês.' } } });
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('button', { name: /GAMA/ }));
+      await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+      expect(await within(d).findByRole('alert')).toHaveTextContent('Esta guarnição não está nesta faixa neste mês.');
+      expect(within(d).getByText('Trocar CABO por GAMA, que acumula esta vaga com Chefe ABT?')).toBeInTheDocument();
+    });
+
+    it('a recusa de falta de poder (403) aparece na confirmação do choque', async () => {
+      const frase = 'Você não pode tirar o militar deste serviço: ele é de uma escala de fora da sua unidade ou de uma unidade acima da sua.';
+      api({ ...livres({ emChoque: [emChoque('hotel', 'HOTEL', 8)] }), [POST]: { status: 403, corpo: { erro: frase } } });
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('button', { name: 'Tirar e trocar: SD HOTEL' }));
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
+      expect(await within(d).findByRole('alert')).toHaveTextContent(frase);
+    });
+  });
+
   it('substituir quem acumula outra vaga avisa que ela também fica vazia (achado da revisão final)', async () => {
     const comAcumulo: PainelDoDia = { ...PAINEL, servicos: [{ ...PAINEL.servicos[0]!, acumulaCom: ['Motorista ABT'] }] };
     api({ [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-CABO/dias/${DIA}`]: { status: 200, corpo: comAcumulo } });
