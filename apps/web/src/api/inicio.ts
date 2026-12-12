@@ -45,4 +45,7 @@ export const consultaGestaoAVista = (unidadeId: string) =>
     queryFn: () => pedir<GestaoAVista | null>('GET', `/api/inicio/gestao-a-vista?unidade=${encodeURIComponent(unidadeId)}`),
     refetchOnWindowFocus: false,
     retry: false,
+    // guardada por 60 s, e o que foi lido não sai da memória da página: ao voltar de outro módulo a seção aparece de pronto (6.176)
+    staleTime: 60_000,
+    gcTime: Infinity,
   });

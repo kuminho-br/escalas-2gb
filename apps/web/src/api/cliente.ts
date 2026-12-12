@@ -169,11 +169,26 @@ export async function baixarPorGet(caminho: string, nome: string): Promise<void>
   return entregarArquivo(r, caminho, nome);
 }
 
+/** O nome do arquivo que a API manda no `Content-Disposition` (`filename*` com acento ou `filename`); sem ele, `documento.pdf`. */
+function nomeDoArquivo(r: Response): string {
+  const cabecalho = r.headers.get('Content-Disposition') ?? '';
+  const comAcento = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cabecalho)?.[1];
+  if (comAcento) {
+    try {
+      return decodeURIComponent(comAcento.trim());
+    } catch {
+      // o nome mal codificado cai no outro formato
+    }
+  }
+  return /filename\s*=\s*"?([^";]+)"?/i.exec(cabecalho)?.[1]?.trim() || 'documento.pdf';
+}
+
 /**
  * Abre o arquivo de um GET numa aba nova, no leitor do navegador (o PDF de um documento, 6.102.8). A aba abre já no clique, antes da resposta, para o navegador não a bloquear; com o arquivo
- * na mão ela vai para o endereço dele; se o pedido falha, a aba é fechada. (A API entrega o PDF como anexo: um link direto baixaria o arquivo.)
+ * na mão ela vai para o endereço dele; se o pedido falha, a aba é fechada. (A API entrega o PDF como anexo: um link direto baixaria o arquivo.) Se o navegador bloqueia as duas tentativas
+ * (6.176), o arquivo é baixado, com o nome do `Content-Disposition`, e o retorno é `'baixado'`; com a aba aberta, `'aba'`.
  */
-export async function abrirPorGet(caminho: string): Promise<void> {
+export async function abrirPorGet(caminho: string): Promise<'aba' | 'baixado'> {
   const aba = window.open('', '_blank');
   try {
     let r: Response;
@@ -183,12 +198,24 @@ export async function abrirPorGet(caminho: string): Promise<void> {
       throw new ErroApi(SEM_CONEXAO, 0);
     }
     if (r.status === 401) sessaoTerminou(caminho);
-    if (!r.ok) return await resposta<void>(r);
+    if (!r.ok) return await resposta<never>(r);
+    const nome = nomeDoArquivo(r);
     const url = URL.createObjectURL(new Blob([await r.blob()], { type: 'application/pdf' }));
+    let como: 'aba' | 'baixado' = 'aba';
     if (aba) aba.location.href = url;
-    else window.open(url, '_blank');
-    // o endereço fica de pé o bastante para a aba o carregar
+    else if (!window.open(url, '_blank')) {
+      // o navegador bloqueou a aba nova nas duas tentativas: o arquivo é baixado, uma vez só
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nome;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      como = 'baixado';
+    }
+    // o endereço fica de pé o bastante para a aba o carregar (ou para o download começar)
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return como;
   } catch (e) {
     aba?.close();
     throw e;

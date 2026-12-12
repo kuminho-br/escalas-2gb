@@ -208,7 +208,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
                     <h3 className="text-sm font-medium">Em choque</h3>
                     <ul className="grid max-h-60 gap-2 overflow-y-auto">
                       {emChoque.map((c) => (
-                        <ItemEmChoque key={c.militarId} c={c} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
+                        <ItemEmChoque key={c.militarId} c={c} dataDaVaga={data} salvando={salvando} rotuloDoBotao="Tirar e trocar" impede={impede === c.militarId} aoResolver={(s) => { setErro(null); setEscolha({ tipo: 'choque', c, s }); }} />
                       ))}
                     </ul>
                   </section>
