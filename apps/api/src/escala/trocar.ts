@@ -105,15 +105,16 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<Op
   const a = await carregar(c, alocacaoId);
   if (!a) return null;
   // o expediente lançado pela pré-escala não tem escala (nem vaga): não há por quem trocar nem para onde ir
-  if (!a.escala_id) return { livres: { aptos: [], emChoque: [], semVoluntariado: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
+  if (!a.escala_id) return { livres: { aptos: [], emChoque: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
   const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id });
   // o próprio militar está "já escalado neste horário": sai das listas e da contagem dos que ficaram de fora
   const livres: Candidatos = {
     aptos: todos.aptos.filter((x) => x.militarId !== a.militar_id),
-    semVoluntariado: todos.semVoluntariado.filter((x) => x.militarId !== a.militar_id),
     fora: [...todos.fora.map((f) => (f.motivo === JA_ESCALADO ? { ...f, quantidade: f.quantidade - 1 } : f)).filter((f) => f.quantidade > 0), ...paraFora(todos.emChoque)],
     acumular: [],
     emChoque: [],
+    // 6.174: a chave de voluntariado da tela vale também no "Trocar"
+    ...(todos.consideraVoluntariado ? { consideraVoluntariado: true as const } : {}),
   };
 
   const doDia = (

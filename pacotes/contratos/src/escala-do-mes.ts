@@ -176,6 +176,10 @@ export type Candidato = {
   saldos?: SaldosDoMes;
   /** a pré-escala o pôs no turno sem guarnição (6.40): escolhê-lo para a vaga MOVE a alocação dele (`alocacaoId`) para ela, em vez de criar outra */
   noTurno?: { alocacaoId: string };
+  /** só em quem vem pelo vínculo externo (6.33): o grupo "Externos" do Escolher militar (6.174) */
+  externo?: true;
+  /** só em quem não marcou o voluntariado neste horário, numa vaga de serviço que considera o voluntariado (6.174): `servicos` traz os serviços em que só falta isso; sem o campo, marcou (ou o serviço não considera) */
+  voluntario?: false;
   /** serviços da escala em que ele pode entrar nesta faixa, na ordem da escala */
   servicos: { servicoId: string; turnoId: string; nome: string }[];
 };
@@ -216,11 +220,11 @@ export type Candidatos = {
   aptos: Candidato[];
   /** estão em choque com a vaga (outro serviço no mesmo horário, ou o expediente): aparecem com o que choca e, quando dá, o botão de resolver */
   emChoque: CandidatoEmChoque[];
-  /** só não marcaram o horário no voluntariado (todas as outras regras passam): o escalante pode escalá-los combinando direto */
-  semVoluntariado: Candidato[];
   fora: { motivo: string; quantidade: number }[];
-  /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam */
-  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string }[];
+  /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam; `voluntario: false`: não marcaram o horário (6.174) */
+  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false }[];
+  /** algum serviço da faixa considera o voluntariado (6.174): a tela mostra a chave "Marcaram o voluntariado neste horário"; sem o campo, não há chave e todos aparecem. Quem não marcou vem com `voluntario: false` nos quatro grupos (RN-48). */
+  consideraVoluntariado?: true;
 };
 
 /**

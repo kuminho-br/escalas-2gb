@@ -234,3 +234,30 @@ describe('militar fora do quadro de motoristas, com CNH D (Review Focus 2)', () 
     expect((await r.json()).erro).toBe('Fora do quadro de motoristas');
   });
 });
+
+describe('acumular e a opção "Considera o voluntariado" do serviço (6.174)', () => {
+  const opcao = (ligada: boolean) =>
+    api.pedir('escalante', 'PATCH', `/api/servicos/${pronto}`, { nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: ligada });
+
+  it('com a opção ligada no serviço da faixa, quem já está noutra vaga e não marcou o horário vem em acumular com voluntario: false; marcando, sem o campo; desligada, nunca', async () => {
+    const d = 25;
+    expect((await escalar('CHEFE', dia(d), VAGAS().chefe)).status).toBe(201);
+    const desligada = await candidatos(d, VAGAS().graduado);
+    expect(desligada).not.toHaveProperty('consideraVoluntariado');
+    expect(desligada.acumular.map((x) => x.nomeGuerra)).toContain('CHEFE');
+    expect(desligada.acumular.some((x) => 'voluntario' in x)).toBe(false);
+    expect((await opcao(true)).status).toBe(200);
+    try {
+      const ligada = await candidatos(d, VAGAS().graduado);
+      expect(ligada.consideraVoluntariado).toBe(true);
+      expect(ligada.acumular.find((x) => x.nomeGuerra === 'CHEFE')).toMatchObject({ voluntario: false });
+      await inserir(api.banco, 'disponibilidade', { militar_id: militar.CHEFE, data: dia(d), inicio_min: 480, fim_min: 1200, origem: 'manual' });
+      expect((await candidatos(d, VAGAS().graduado)).acumular.find((x) => x.nomeGuerra === 'CHEFE')).not.toHaveProperty('voluntario');
+      // "Acumular mesmo assim": a API acumula quem não marcou (só o voluntariado se contorna, e o acúmulo nem o confere)
+      await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [militar.CHEFE, dia(d)]);
+      expect((await acumular('CHEFE', dia(d), VAGAS().graduado)).status).toBe(201);
+    } finally {
+      expect((await opcao(false)).status).toBe(200);
+    }
+  });
+});

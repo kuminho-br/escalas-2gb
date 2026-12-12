@@ -52,7 +52,7 @@ const existe = async (id: string) => (await api.banco.query('select 1 from aloca
 beforeAll(async () => {
   api = await montarApi();
   for (const [nome, tipo] of [['JES', 'pjes'], ['Pronto', 'ordinario']] as const) {
-    const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B' });
+    const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B', considera_voluntariado: tipo !== 'ordinario' }); // 6.174: o JES considera o voluntariado, o Pronto não
     servico[nome] = { id, A: await inserir(api.banco, 'turno', { servico_id: id, letra: 'A', inicio: '07:00', fim: '19:00' }), B: await inserir(api.banco, 'turno', { servico_id: id, letra: 'B', inicio: '19:00', fim: '07:00' }) };
   }
   escalaId = ((await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()) as { id: string }).id;
