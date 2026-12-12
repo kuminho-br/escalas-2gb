@@ -152,6 +152,7 @@
   - **Oficiais:** o `jesDoMes` de dezembro, com 10 recebidas e sobra de 2, dá `cota: 12`.
 - [ ] **Passo 2:** rode e veja falhar.
 - [ ] **Passo 3:** implemente com os mesmos helpers. Nenhuma conta nova fica fora de `cota-do-servico.ts`.
+- [ ] **A exportação das cotas (6.179), se já estiver na main:** a janela lista também a linha só da sobra, e a rota aceita o serviço dela. Teste: janeiro sem cota e com sobra de dezembro exporta os serviços de janeiro daquele serviço.
 - [ ] **Passo 4:** rode os testes da api. Tudo verde.
 - [ ] **Passo 5:** commit.
   `git commit -m "6.178: o Efetivo por dia e o JES dos oficiais contam a sobra"`
