@@ -92,7 +92,7 @@ ${FIM}`,
 
 - Serviço é de onde vem a hora: Pronto, Saldo, JES, Expediente, diárias e outros que a unidade cadastrar. Cada um tem um tipo (ordinário, PJES ou diária) e uma cor.
 - Cada serviço tem turnos (A, B e C), com início e fim. O turno que passa da meia-noite termina no dia seguinte.
-- PJES e diária usam cota e voluntariado. O ordinário (como o Pronto) não usa cota.
+- PJES e diária usam cota; o ordinário (como o Pronto) não usa. O voluntariado vale no serviço com a opção "Considera o voluntariado" ligada, na ficha dele.
 - O Saldo pode tirar o militar do ADM do expediente.
 - Os serviços fixos do sistema (Pronto, Saldo, Expediente e JES) não mudam de nome nem de tipo.
 
