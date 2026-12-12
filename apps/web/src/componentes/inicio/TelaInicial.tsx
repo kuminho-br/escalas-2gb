@@ -6,7 +6,7 @@ import type { AcessosDaPessoa, CartaContada, MinhaEnquete } from 'contratos';
 import { consultaMinhaEnquete, estadoDaCarta, type EstadoDaCartaDaEnquete } from '@/api/enquete';
 import type { Eu } from '@/api/eu';
 import { consultaAvisos } from '@/api/avisos';
-import { consultaAcessos } from '@/api/inicio';
+import { consultaAcessos, consultaGestaoAVista } from '@/api/inicio';
 import { consultaMeuPedido } from '@/api/pedidos-da-ficha';
 import { consultaMinhasPermutas, consultaMuralDaInicial } from '@/api/permutas';
 import { consultaProximosServicos } from '@/api/visualizacao';
@@ -18,11 +18,13 @@ import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { textoDaFaixa } from '@/componentes/minha-escala/texto';
 import { Losango } from '@/componentes/inicio/Losango';
+import { GestaoAVista } from '@/componentes/inicio/GestaoAVista';
 import { PainelDeMissoes, useMissoes } from '@/componentes/inicio/PainelDeMissoes';
 import { PainelDePublicacoes, usePublicacoes } from '@/componentes/inicio/PainelDePublicacoes';
 import { JanelaDaPublicacao } from '@/componentes/publicacoes/JanelaDaPublicacao';
 import { ARTE_DAS_INSTRUCOES, AtalhoDeInstrucoes } from '@/componentes/instrucoes/AtalhoDeInstrucoes';
 import { AvisoDeSalaAberta } from '@/componentes/quiz/AvisoDeSalaAberta';
+import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { CartaoLaboratorio } from '@/laboratorio/CartaoLaboratorio';
 import { FerramentasEmTeste } from '@/laboratorio/FerramentasEmTeste';
 import { useModoLaboratorio } from '@/laboratorio/useModoLaboratorio';
@@ -84,6 +86,9 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
   // as missões (6.102.4): o painel na coluna da direita, e o losango nas cartas dos módulos que resolvem as automáticas
   const missoes = useMissoes(eu);
+  // a gestão à vista (6.102.6): embaixo dos módulos, na coluna da esquerda; pedida à parte; sem resposta, ou com a resposta nula (conta sem nível e sem militar), a seção não aparece
+  const vista = useQuery(consultaGestaoAVista(eu.unidade.id));
+  const dadosDaVista = vista.data && Array.isArray(vista.data.numeros) ? vista.data : null;
   // as publicações (6.102.5), abaixo das missões na mesma coluna
   const publicacoes = usePublicacoes();
   const [publicando, setPublicando] = useState(false);
@@ -159,6 +164,12 @@ export function TelaInicial({ eu }: { eu: Eu }) {
             )}
           </ul>
         </nav>
+        {/* a gestão à vista (6.102.6), embaixo dos módulos; até a resposta chegar o lugar fica reservado, com a faixa refletiva, para a tela não pular */}
+        {dadosDaVista ? (
+          <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada mt-2 min-w-0"><GestaoAVista dados={dadosDaVista} /></div>
+        ) : vista.isPending ? (
+          <div aria-hidden="true" data-lugar-da-vista className="chanfrado mt-2 h-56 bg-casco/60 p-4 md:h-32"><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
+        ) : null}
       </div>
       {/* dentro do Laboratório: as missões e as ferramentas em teste, com o que testar e o botão do retorno (6.60) */}
       {emLaboratorio ? (

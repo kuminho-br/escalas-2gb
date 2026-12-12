@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
-import type { Banco } from '../banco/banco.ts';
+import type { Banco, Consulta } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
 import { paraArquivo, quemGerou } from '../documentos/comum.ts';
@@ -54,7 +54,7 @@ function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
 
 const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 
-type LinhaDoServico = {
+export type LinhaDoServico = {
   id: string; data: string; inicio: string; fim: string; servico: string; cor: string; turno: MeuServico['turno']; escala: string | null; sigla: string; unidade_id: string; escala_id: string | null; turno_id: string;
   guarnicao_id: string | null; guarnicao: string | null; funcao: string | null; estado: MeuServico['estado']; em_retificacao: boolean; oficiais: boolean;
 };
@@ -82,6 +82,20 @@ function jaAcabou(x: { data: string; inicio: string; fim: string }, agora: { dia
 /** O militar da conta, ou null (a conta não é de um militar). */
 async function militarDaConta(banco: Banco, usuarioId: string): Promise<string | null> {
   return (await banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [usuarioId])).rows[0]?.militar_id ?? null;
+}
+
+/**
+ * Os serviços do militar no mês que a Minha escala mostra (os das escalas que não são rascunho e os lançados sem escala, menos o Expediente), em ordem de dia e hora. A regra de visibilidade é esta, num
+ * lugar só: a Minha escala e a "Gestão à vista" da tela inicial (6.102.6) contam a partir dela.
+ */
+export async function servicosDaMinhaEscala(banco: Consulta, militarId: string, mes: string): Promise<LinhaDoServico[]> {
+  const { rows } = await banco.query<LinhaDoServico>(
+    `${SERVICOS_DO_MILITAR}
+      where a.militar_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month') and ${VISIVEL}
+      order by a.data, t.inicio, s.nome`,
+    [militarId, mesParaData(mes)],
+  );
+  return rows;
 }
 
 /** Cada linha como serviço do militar, com quem compõe a guarnição daquele turno. */
@@ -266,13 +280,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
     const militarId = await militarDaConta(dep.banco, c.get('usuarioId'));
     if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
-    const { rows } = await dep.banco.query<LinhaDoServico>(
-      `${SERVICOS_DO_MILITAR}
-        where a.militar_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month') and ${VISIVEL}
-        order by a.data, t.inicio, s.nome`,
-      [militarId, mesParaData(mes)],
-    );
-    const minha: MinhaEscala = { mes, servicos: await comComposicao(dep.banco, militarId, rows) };
+    const minha: MinhaEscala = { mes, servicos: await comComposicao(dep.banco, militarId, await servicosDaMinhaEscala(dep.banco, militarId, mes)) };
     return c.json(minha);
   });
 

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AcessosDaPessoa, RodapeDaUnidade, UnidadesNoMapa } from 'contratos';
+import type { AcessosDaPessoa, GestaoAVista, RodapeDaUnidade, UnidadesNoMapa } from 'contratos';
 import { pedir } from './cliente';
 
 /** A unidade de trabalho e o endereço que vale para ela, para o rodapé da tela inicial (6.102.1). */
@@ -34,3 +34,15 @@ export const consultaAcessos = queryOptions({
   refetchOnWindowFocus: false,
   retry: false,
 });
+
+/**
+ * A "Gestão à vista" da tela inicial (6.102.6): quatro números da unidade de trabalho (quem tem nível de acesso nela) ou da própria pessoa; `null` para a conta sem nível e sem militar. Pedida à parte (as vagas montam
+ * a escala inteira). Sem nova tentativa: se a API não responde, a seção some, sem mensagem.
+ */
+export const consultaGestaoAVista = (unidadeId: string) =>
+  queryOptions({
+    queryKey: ['inicio', 'gestao-a-vista', unidadeId],
+    queryFn: () => pedir<GestaoAVista | null>('GET', `/api/inicio/gestao-a-vista?unidade=${encodeURIComponent(unidadeId)}`),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
