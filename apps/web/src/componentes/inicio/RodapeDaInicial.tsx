@@ -4,6 +4,7 @@ import { MapPin } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { consultaRodape, consultaSaude, consultaUnidadesNoMapa } from '@/api/inicio';
 import type { Eu } from '@/api/eu';
+import { ChaveDoRodape } from '@/componentes/configuracoes/SomEVibracao';
 import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
 import { useSair } from '@/componentes/useSair';
 import { mascararCep } from '@/lib/militares';
@@ -89,6 +90,8 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
             {situacao.texto}
           </p>
           <p className="text-apoio text-apagado">{textoDaVersao(__VERSAO__)}</p>
+          {/* a chave "Som e vibração" (6.102.9): a mesma das Preferências, na conta */}
+          <div><ChaveDoRodape /></div>
         </section>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-linha pt-2">

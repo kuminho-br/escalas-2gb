@@ -9,7 +9,7 @@ const CHAVE = 'som-e-vibracao';
 /** A marca de que a escolha que este aparelho já tinha foi para a conta (a migração da 6.102.9): ela só vai uma vez. */
 const MARCA_DA_MIGRACAO = 'som-e-vibracao-migrado';
 
-export type Sensacao = 'encaixe' | 'recusa' | 'abrir';
+export type Sensacao = 'encaixe' | 'recusa' | 'abrir' | 'clique' | 'carimbo' | 'entrar' | 'voltar';
 
 // quem mostra a chave (as Preferências e o rodapé) ouve o espelho: mudar numa muda na outra, e noutra aba
 const ouvintes = new Set<() => void>();
@@ -111,8 +111,17 @@ const NOTAS: Record<Sensacao, Nota[]> = {
   ],
   // o painel que abre
   abrir: [{ forma: 'sine', de: 160, ate: 420, dura: 0.24, volume: 0.06 }],
+  // 6.102.9: um toque bem curto e agudo, volume 0,04, ao soltar um botão com peso
+  clique: [{ forma: 'sine', de: 1800, ate: 1200, dura: 0.03, volume: 0.04 }],
+  // um baque grave, 0,12 s, quando a missão recebe o carimbo
+  carimbo: [{ forma: 'sine', de: 110, ate: 42, dura: 0.12, volume: 0.12 }],
+  // sobe, como o abrir, um pouco mais longo: a pessoa entra num módulo
+  entrar: [{ forma: 'sine', de: 160, ate: 420, dura: 0.32, volume: 0.06 }],
+  // desce, o inverso do entrar: a pessoa volta à tela inicial
+  voltar: [{ forma: 'sine', de: 420, ate: 160, dura: 0.32, volume: 0.06 }],
 };
-const VIBRA: Partial<Record<Sensacao, number | number[]>> = { encaixe: 10, recusa: [30, 20, 30] };
+// o clique, o carimbo, o encaixe e a recusa vibram; entrar e voltar só soam
+const VIBRA: Partial<Record<Sensacao, number | number[]>> = { encaixe: 10, recusa: [30, 20, 30], clique: 5, carimbo: 20 };
 
 function tocar(tipo: Sensacao) {
   const Classe = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
