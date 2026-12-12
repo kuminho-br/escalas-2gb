@@ -48,6 +48,8 @@ const pedirCodigo = (alvo: ApiDeTeste, email: string, origem?: string) =>
     body: JSON.stringify({ email }),
   });
 const para = (email: string) => enviados.filter((m) => m.para === email);
+/** O resumo do primeiro código que chegou para o endereço. */
+const codigoVivoResumo = (email: string) => resumir(/\d{6}/.exec(para(email)[0]!.texto)![0], SEGREDO);
 const esperar = async (cond: () => Promise<boolean> | boolean) => {
   for (let i = 0; i < 100; i++) {
     if (await cond()) return;
@@ -150,26 +152,90 @@ describe('pedir o código', () => {
     expect(saida).not.toContain(email);
   });
 
-  it('um pedido novo substitui o código vivo do militar', async () => {
+  const senha = (email: string, codigo: string) =>
+    api.app.request(`${URL_BASE}/api/acesso/senha`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: URL_BASE }, body: JSON.stringify({ email, codigo, novaSenha: 'minha-senha-nova-123' }) });
+  const codigoDoEmail = (email: string, i: number) => /\d{6}/.exec(para(email)[i]!.texto)![0];
+  const vivosDe = async (id: string) =>
+    (await api.banco.query<{ codigo_resumo: string; tentativas: number }>('select codigo_resumo, tentativas from codigo_de_acesso where militar_id = $1 order by vale_ate', [id])).rows;
+
+  // Review Focus 1 (6.177): o e-mail do 1º pedido chega depois do 2º, e o código dele ainda serve
+  it('um pedido novo não mata o código anterior: os dois ficam vivos e qualquer um serve', async () => {
     const { id, email } = await militarCom('ativo');
     await pedirCodigo(api, email, novaOrigem());
     await esperar(() => para(email).length === 1);
-    const primeiro = (await api.banco.query<{ codigo_resumo: string }>('select codigo_resumo from codigo_de_acesso where militar_id = $1', [id])).rows[0]!.codigo_resumo;
     await pedirCodigo(api, email, novaOrigem());
     await esperar(() => para(email).length === 2);
-    const vivos = (await api.banco.query<{ codigo_resumo: string; tentativas: number }>('select codigo_resumo, tentativas from codigo_de_acesso where militar_id = $1', [id])).rows;
-    expect(vivos).toHaveLength(1);
-    expect(vivos[0]!.codigo_resumo).not.toBe(primeiro);
-    expect(vivos[0]!.codigo_resumo).toBe(resumir(/\d{6}/.exec(para(email)[1]!.texto)![0], SEGREDO));
+    const [primeiro, segundo] = [codigoDoEmail(email, 0), codigoDoEmail(email, 1)];
+    expect(segundo).not.toBe(primeiro);
+    expect((await vivosDe(id)).map((v) => v.codigo_resumo).sort()).toEqual([resumir(primeiro, SEGREDO), resumir(segundo, SEGREDO)].sort());
+    // o código do primeiro e-mail, que chegou depois do segundo, serve
+    expect((await senha(email, primeiro)).status).toBe(200);
   });
 
-  it('o código vale 24 horas a partir do pedido (6.131)', async () => {
+  it('o código vale 7 dias a partir do pedido (6.177)', async () => {
     const { id, email } = await militarCom('ativo');
     relogio = new Date('2036-12-02T15:00:00Z');
     await pedirCodigo(api, email, novaOrigem());
     await esperar(() => para(email).length === 1);
     const ate = (await api.banco.query<{ vale_ate: Date }>('select vale_ate from codigo_de_acesso where militar_id = $1', [id])).rows[0]!.vale_ate;
-    expect(new Date(ate).toISOString()).toBe('2036-12-03T15:00:00.000Z');
+    expect(new Date(ate).toISOString()).toBe('2036-12-09T15:00:00.000Z');
+  });
+
+  it('em 7 dias menos 1 minuto o código serve; em 7 dias mais 1 minuto não serve', async () => {
+    for (const [minutos, status] of [[-1, 200], [1, 400]] as const) {
+      const { email } = await militarCom('ativo');
+      relogio = new Date('2036-12-02T15:00:00Z');
+      await pedirCodigo(api, email, novaOrigem());
+      await esperar(() => para(email).length === 1);
+      relogio = new Date(new Date('2036-12-09T15:00:00Z').getTime() + minutos * 60_000);
+      expect((await senha(email, codigoDoEmail(email, 0))).status, `${minutos} min`).toBe(status);
+    }
+  });
+
+  // Review Focus 3: o limite é de 3 por hora; o 4º pedido, passada a hora, apaga o código mais antigo
+  it('o 4º pedido, mais de uma hora depois dos três primeiros: o código mais antigo morre, e os outros três ficam', async () => {
+    const { id, email } = await militarCom('ativo');
+    const origem = novaOrigem();
+    for (const [i, minuto] of [0, 1, 2].entries()) {
+      relogio = new Date(new Date('2036-12-02T15:00:00Z').getTime() + minuto * 60_000);
+      await pedirCodigo(api, email, origem);
+      await esperar(() => para(email).length === i + 1);
+    }
+    expect(await vivosDe(id)).toHaveLength(3);
+    relogio = new Date('2036-12-02T16:30:00Z');
+    await pedirCodigo(api, email, origem);
+    await esperar(() => para(email).length === 4);
+    const codigos = [0, 1, 2, 3].map((i) => codigoDoEmail(email, i));
+    expect((await vivosDe(id)).map((v) => v.codigo_resumo).sort()).toEqual(codigos.slice(1).map((c) => resumir(c, SEGREDO)).sort());
+    // o primeiro (o mais antigo) não serve mais; o segundo, que ficou, serve
+    expect((await senha(email, codigos[0]!)).status).toBe(400);
+    expect((await senha(email, codigos[1]!)).status).toBe(200);
+  });
+
+  it('o pedido apaga os códigos vencidos do militar, e o contador recomeça quando todos venceram', async () => {
+    const { id, email } = await militarCom('ativo');
+    relogio = new Date('2036-12-02T15:00:00Z');
+    await pedirCodigo(api, email, novaOrigem());
+    await esperar(() => para(email).length === 1);
+    const errado = String((Number(codigoDoEmail(email, 0)) + 1) % 1_000_000).padStart(6, '0');
+    for (let i = 0; i < 3; i++) expect((await senha(email, errado)).status).toBe(400);
+    expect((await vivosDe(id))[0]!.tentativas).toBe(3);
+    // 7 dias e 1 hora depois: o código venceu, sai, e o pedido novo nasce sem erros
+    relogio = new Date('2036-12-09T16:00:00Z');
+    await pedirCodigo(api, email, novaOrigem());
+    await esperar(() => para(email).length === 2);
+    const vivos = await vivosDe(id);
+    expect(vivos).toHaveLength(1);
+    expect(vivos[0]).toEqual({ codigo_resumo: resumir(codigoDoEmail(email, 1), SEGREDO), tentativas: 0 });
+  });
+
+  it('o e-mail diz que o código vale 7 dias e serve uma vez, no texto e no HTML', async () => {
+    const { email } = await militarCom('ativo');
+    await pedirCodigo(api, email, novaOrigem());
+    await esperar(() => para(email).length === 1);
+    expect(para(email)[0]!.texto).toContain('Ele vale por 7 dias e serve uma vez.');
+    expect(para(email)[0]!.html).toContain('Ele vale por 7 dias e serve uma vez.');
+    expect(para(email)[0]!.texto).not.toContain('24 horas');
   });
 });
 
@@ -285,6 +351,19 @@ describe('o envio que falha', () => {
     expect(await r.json()).toEqual({ mensagem: FRASE_DO_PEDIDO });
     await esperar(async () => (await pedidosDe(email))[0]?.situacao === 'falhou');
     expect((await api.banco.query('select 1 from codigo_de_acesso where militar_id = $1', [id])).rows).toHaveLength(0);
+  });
+
+  it('o envio que falha apaga só o código daquele pedido: o de antes continua vivo (6.177)', async () => {
+    const { id, email } = await militarCom('ativo');
+    await pedirCodigo(api, email, novaOrigem());
+    await esperar(() => para(email).length === 1);
+    const antes = codigoVivoResumo(email);
+    envio = async () => {
+      throw new Error('Brevo: resposta 400.');
+    };
+    await pedirCodigo(api, email, novaOrigem());
+    await esperar(async () => (await pedidosDe(email)).at(-1)?.situacao === 'falhou');
+    expect((await api.banco.query<{ codigo_resumo: string }>('select codigo_resumo from codigo_de_acesso where militar_id = $1', [id])).rows.map((r) => r.codigo_resumo)).toEqual([antes]);
   });
 
   it('o log do envio que falha diz o status do Brevo, sem a chave, o código nem o endereço', async () => {
