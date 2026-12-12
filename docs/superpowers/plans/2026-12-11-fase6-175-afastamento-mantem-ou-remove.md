@@ -33,6 +33,7 @@ Os pontos 4 e 5 já são assim hoje. Esta entrega não muda esse comportamento.
   - **Escala do mês:** um selo com o nome do tipo na placa do ocupante, em toda tela que usa `PlacaDoOcupante`.
   - **Grade geral:** o traço do afastado, que já existe (6.70). O contorno de choque que a 6.107 punha no serviço do dia de afastamento sai, porque o serviço mantido não é um erro. O choque de horário de verdade continua com o contorno.
   - **PDF e Visualização:** não mudam.
+- **D. A sobra da 6.174 vem junto (12/12):** o texto inicial da Ajuda de Turnos ainda diz que PJES e diária usam voluntariado. A Tarefa 3 troca a linha. É uma linha só e não justifica uma entrega à parte.
 
 ## Global Constraints
 
@@ -139,6 +140,19 @@ Os pontos 4 e 5 já são assim hoje. Esta entrega não muda esse comportamento.
 - [ ] **Passo 6: commit.**
   `git commit -m "6.175: lançar e manter, lançar e remover, e o selo do afastamento na placa"`
 
+### Tarefa 3: a sobra da 6.174, o texto inicial da Ajuda de Turnos
+
+A 6.174 pôs no serviço a opção "Considera o voluntariado". O texto inicial da Ajuda de Turnos ainda diz que o voluntariado vem do tipo. A unidade que nunca editou esse texto vê o inicial; a que editou continua com o dela, e esta tarefa não mexe no banco.
+
+**Arquivos:** `apps/api/src/ajuda/textos-iniciais.ts:95`; teste em `apps/api/test/ajuda-textos-iniciais.test.ts`.
+
+- [ ] **Passo 1: o teste.** A chave `turnos` do texto inicial contém `O voluntariado vale no serviço com a opção "Considera o voluntariado" ligada, na ficha dele.` e não contém mais `cota e voluntariado`.
+- [ ] **Passo 2: rodar e ver falhar.** `pnpm --filter api exec vitest run test/ajuda-textos-iniciais.test.ts`. Esperado: FAIL.
+- [ ] **Passo 3: trocar a linha.** Ela passa a ser exatamente esta:
+  `- PJES e diária usam cota; o ordinário (como o Pronto) não usa. O voluntariado vale no serviço com a opção "Considera o voluntariado" ligada, na ficha dele.`
+- [ ] **Passo 4: rodar e ver passar.** O mesmo comando, e depois `pnpm --filter api test`. Esperado: PASS.
+- [ ] **Passo 5: commit.** `git commit -m "6.175: o texto inicial da Ajuda de Turnos com a opção de voluntariado do serviço"`
+
 ## Para a VALIDAÇÃO
 
 - **A ficha de um militar com serviços no mês:** lançar um afastamento (por exemplo, Curso) que cubra dois serviços. Aparecem `Serviços no período:` e os três botões.
@@ -147,3 +161,4 @@ Os pontos 4 e 5 já são assim hoje. Esta entrega não muda esse comportamento.
 - **Estender o afastamento escolhendo manter:** os serviços dos dias novos ficam.
 - **Na Grade:** o serviço no dia de afastamento não tem mais o contorno vermelho; o traço do afastado continua.
 - **A pré-escala e o lote** continuam sem pôr quem está afastado.
+- **A Ajuda de Turnos** (numa unidade que nunca editou o texto): a linha do voluntariado fala da opção do serviço.
