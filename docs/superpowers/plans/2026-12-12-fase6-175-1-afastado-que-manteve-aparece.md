@@ -21,6 +21,8 @@ Hoje os três deixam esse militar de fora, e o PDF mostra "vaga" na função del
 
 ## Decisões da PLANEJAMENTO (leves, listadas para o usuário)
 
+O usuário confirmou em 12/12, pela VALIDAÇÃO, três delas: a Escala do mês da Visualização com o tipo, a decisão B (quem manteve o serviço entra nas listas das Instruções, e a pré-marcação do adjunto continua pulando quem está afastado) e a decisão D (o PDF da Escala do mês sem o tipo).
+
 - **A. Qual afastamento dá o tipo.** Desde a 6.175, todo serviço num dia coberto por um afastamento é um serviço mantido. Não existe tabela de "mantidos"; a marca vem da sobreposição. Com dois afastamentos no mesmo dia, vale o de início mais antigo (e, no empate, o de menor id). É a mesma regra da leitura da Escala do mês (`apps/api/src/escala/leitura.ts:137-148`).
 - **B. Nas Instruções, quem manteve o serviço está de serviço.** Ele entra:
   - na lista de presença;
