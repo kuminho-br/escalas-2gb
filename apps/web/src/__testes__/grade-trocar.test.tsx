@@ -30,7 +30,7 @@ const TROCAS: OpcoesDeTroca = {
       militarId: 'm-livre', posto: 'SD', nomeGuerra: 'CHARLIE', matricula: '100003-3', equipe: 'Alfa', jornada: 'pronto',
       servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }, { servicoId: 's-jes', turnoId: 't-jes', nome: 'JES' }],
     }],
-    semVoluntariado: [], emChoque: [], fora: [{ motivo: 'Afastado', quantidade: 2 }], acumular: [],
+    emChoque: [], fora: [{ motivo: 'Afastado', quantidade: 2 }], acumular: [],
   },
   escalados: [{
     militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '100002-2',
@@ -116,19 +116,93 @@ describe('grade geral: trocar', () => {
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ comAlocacaoId: 'a-b2' }));
   });
 
-  it('quem só não marcou o horário no voluntariado vem numa seção própria, com o aviso na confirmação (achado da revisão final)', async () => {
-    const delta = { militarId: 'm-delta', posto: 'SD', nomeGuerra: 'DELTA', matricula: '100004-4', equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-jes', turnoId: 't-jes', nome: 'JES' }] };
-    const f = api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: { ...TROCAS, livres: { ...TROCAS.livres, semVoluntariado: [delta] } } } });
-    abrir(ABERTA);
-    const d = await abrirTroca();
-    const secao = await within(d).findByRole('region', { name: 'Sem voluntariado neste horário' });
-    expect(within(secao).getByRole('button', { name: /DELTA/ })).toBeInTheDocument();
-    // quem marcou o horário não fica nessa seção
-    expect(within(secao).queryByRole('button', { name: /CHARLIE/ })).toBeNull();
-    await userEvent.click(within(secao).getByRole('button', { name: /DELTA/ }));
-    expect(within(d).getByText('Não marcou voluntariado neste horário.')).toBeInTheDocument();
-    await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
-    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-delta', turnoId: 't-jes' }));
+  describe('a chave de voluntariado e os grupos Da unidade e Externos (6.174)', () => {
+    const CHAVE = 'Marcaram o voluntariado neste horário';
+    const LINHA_DA_CHAVE = 'Quem não marcou o voluntariado neste horário. Dá para escalar mesmo assim, combinando com o militar.';
+    const pessoa = (id: string, nome: string, n: number, extra: Record<string, unknown> = {}) => ({ militarId: `m-${id}`, posto: 'SD', nomeGuerra: nome, matricula: `10000${n}-${n}`, equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-jes', turnoId: 't-jes', nome: 'JES' }], ...extra });
+    const delta = pessoa('delta', 'DELTA', 4, { voluntario: false });
+    const eco = pessoa('eco', 'ECO', 5, { externo: true });
+    const foxtrot = pessoa('fox', 'FOXTROT', 6, { externo: true, voluntario: false });
+    const trocas = (livres: Partial<OpcoesDeTroca['livres']>) => ({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: { ...TROCAS, livres: { ...TROCAS.livres, ...livres } } } });
+
+    it('a seção "Sem voluntariado neste horário" não existe mais, e "Da unidade" sempre aparece; "Externos" só com alguém', async () => {
+      api();
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await within(d).findByRole('button', { name: /CHARLIE/ });
+      expect(within(d).queryByRole('region', { name: 'Sem voluntariado neste horário' })).toBeNull();
+      expect(within(d).queryByRole('heading', { name: 'Sem voluntariado neste horário' })).toBeNull();
+      expect(within(d).getByRole('heading', { name: 'Da unidade' })).toBeInTheDocument();
+      expect(within(d).queryByRole('heading', { name: 'Externos' })).toBeNull();
+      expect(within(d).queryByRole('checkbox', { name: CHAVE })).toBeNull();
+    });
+
+    it('sem ninguém livre, "Da unidade" diz o texto de hoje', async () => {
+      api(trocas({ aptos: [] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      expect(await within(d).findByText('Ninguém livre pode ocupar este serviço agora.')).toBeInTheDocument();
+      expect(within(d).getByRole('heading', { name: 'Da unidade' })).toBeInTheDocument();
+    });
+
+    it('com consideraVoluntariado, a chave abre marcada e a lista mostra quem marcou; desmarcada, só quem não marcou, e escolher leva à confirmação com o aviso', async () => {
+      const f = api(trocas({ consideraVoluntariado: true, aptos: [...TROCAS.livres.aptos, delta] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      const chave = await within(d).findByRole('checkbox', { name: CHAVE });
+      expect(chave).toBeChecked();
+      expect(within(d).getByRole('button', { name: /CHARLIE/ })).toBeInTheDocument();
+      expect(within(d).queryByRole('button', { name: /DELTA/ })).toBeNull();
+      expect(within(d).queryByText(LINHA_DA_CHAVE)).toBeNull();
+      await userEvent.click(chave);
+      expect(within(d).getByText(LINHA_DA_CHAVE)).toBeInTheDocument();
+      expect(within(d).queryByRole('button', { name: /CHARLIE/ })).toBeNull();
+      await userEvent.click(within(d).getByRole('button', { name: /DELTA/ }));
+      expect(within(d).getByText('Não marcou voluntariado neste horário.')).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+      await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-delta', turnoId: 't-jes' }));
+    });
+
+    it('quem marcou o horário escolhido com a chave marcada não leva o aviso', async () => {
+      api(trocas({ consideraVoluntariado: true }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('button', { name: /CHARLIE/ }));
+      expect(within(d).getByText(/Trocar CABO por CHARLIE\?/)).toBeInTheDocument();
+      expect(within(d).queryByText('Não marcou voluntariado neste horário.')).toBeNull();
+    });
+
+    it('o externo aparece na seção "Externos", e não em "Da unidade"; a chave vale para ele também', async () => {
+      api(trocas({ consideraVoluntariado: true, aptos: [...TROCAS.livres.aptos, eco, foxtrot] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      const externos = await within(d).findByRole('region', { name: 'Externos' });
+      const daUnidade = within(d).getByRole('region', { name: 'Da unidade' });
+      expect(within(externos).getByRole('button', { name: /ECO/ })).toBeInTheDocument();
+      expect(within(externos).queryByRole('button', { name: /FOXTROT/ })).toBeNull();
+      expect(within(daUnidade).queryByRole('button', { name: /ECO/ })).toBeNull();
+      expect(within(daUnidade).getByRole('button', { name: /CHARLIE/ })).toBeInTheDocument();
+      await userEvent.click(within(d).getByRole('checkbox', { name: CHAVE }));
+      expect(within(within(d).getByRole('region', { name: 'Externos' })).getByRole('button', { name: /FOXTROT/ })).toBeInTheDocument();
+      expect(within(within(d).getByRole('region', { name: 'Externos' })).queryByRole('button', { name: /ECO/ })).toBeNull();
+    });
+
+    it('com a chave desmarcada e sem externo que não marcou, a seção "Externos" some', async () => {
+      api(trocas({ consideraVoluntariado: true, aptos: [...TROCAS.livres.aptos, delta, eco] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await within(d).findByRole('region', { name: 'Externos' });
+      await userEvent.click(within(d).getByRole('checkbox', { name: CHAVE }));
+      expect(within(d).queryByRole('region', { name: 'Externos' })).toBeNull();
+      expect(within(d).getByRole('button', { name: /DELTA/ })).toBeInTheDocument();
+    });
+
+    it('o rodapé "Ficaram de fora" mostra os motivos que a API manda, sem filtrar o do voluntariado (a API não o conta mais)', async () => {
+      api(trocas({ fora: [{ motivo: 'Afastado', quantidade: 1 }, { motivo: 'Não marcou voluntariado neste horário', quantidade: 3 }] }));
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      expect(await within(d).findByText(/Ficaram de fora: 1 afastado, 3 sem voluntariado neste horário/)).toBeInTheDocument();
+    });
   });
 
   it('substituir quem acumula outra vaga avisa que ela também fica vazia (achado da revisão final)', async () => {
