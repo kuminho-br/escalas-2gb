@@ -2,7 +2,7 @@
 // cada número vem da função que já o calcula para a tela de onde ele nasceu (as vagas da missão automática, o efetivo do dia, as permutas, o painel das Instruções, a Minha escala).
 import { nomeDoMes, type GestaoAVista, type NumeroDaVista } from 'contratos';
 import { duracaoMinutos } from 'dominio';
-import { CADASTRO, temPapel } from '../acesso.ts';
+import { CADASTRO, GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { servicosDaMinhaEscala } from '../escala/visualizacao-rotas.ts';
 import { deServicoNoDia } from '../instrucoes/aplicacao.ts';
@@ -27,7 +27,9 @@ export async function gestaoAVista(c: Consulta, usuarioId: string, unidadeId: st
   const nome = nomeDoMes(mes);
   if (unidade && (await temPapel(c, usuarioId, unidade, CADASTRO, hoje))) {
     const sigla = (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidade])).rows[0]?.sigla;
-    if (sigla) return { perfil: 'gestao', titulo: 'Gestão à vista', aoLado: `${sigla}, agora`, numeros: await numerosDaUnidade(c, usuarioId, unidade, mes, nome, hoje) };
+    // as permutas aguardando só ficam em âmbar para quem pode aprová-las (6.176): o nível na unidade de trabalho, e não em qualquer unidade
+    const podeAprovar = await temPapel(c, usuarioId, unidade, GESTAO, hoje);
+    if (sigla) return { perfil: 'gestao', titulo: 'Gestão à vista', aoLado: `${sigla}, agora`, numeros: await numerosDaUnidade(c, usuarioId, unidade, mes, nome, hoje, podeAprovar) };
   }
   const militar = (await c.query<{ militar_id: string; quem: string }>(
     `select u.militar_id, po.sigla || ' ' || m.nome_guerra as quem
@@ -38,8 +40,8 @@ export async function gestaoAVista(c: Consulta, usuarioId: string, unidadeId: st
   return { perfil: 'militar', titulo: `Você, em ${nome}`, aoLado: militar.quem, numeros: await numerosDoMilitar(c, militar.militar_id, mes, nome, hoje) };
 }
 
-/** Vagas vazias de hoje em diante, de serviço hoje, permutas aguardando e quantos leram a instrução vigente. */
-async function numerosDaUnidade(c: Consulta, usuarioId: string, unidadeId: string, mes: string, nome: string, hoje: string): Promise<NumeroDaVista[]> {
+/** Vagas vazias de hoje em diante, de serviço hoje, permutas aguardando (em âmbar só para quem pode aprovar, `podeAprovar`) e quantos leram a instrução vigente. */
+async function numerosDaUnidade(c: Consulta, usuarioId: string, unidadeId: string, mes: string, nome: string, hoje: string, podeAprovar: boolean): Promise<NumeroDaVista[]> {
   const [{ porVir }, deServico, permutas, vigentes] = await Promise.all([
     vagasDaUnidadeNoMes(c, usuarioId, unidadeId, mes, hoje),
     deServicoNoDia(c, unidadeId, hoje),
@@ -54,7 +56,7 @@ async function numerosDaUnidade(c: Consulta, usuarioId: string, unidadeId: strin
   return [
     numero(vagas, `${legenda(vagas, 'vaga vazia', 'vagas vazias')} em ${nome}`, vagas > 0),
     numero(deServico.length, 'de serviço hoje'),
-    numero(permutas.length, legenda(permutas.length, 'permuta aguardando', 'permutas aguardando'), permutas.length > 0),
+    numero(permutas.length, legenda(permutas.length, 'permuta aguardando', 'permutas aguardando'), permutas.length > 0 && podeAprovar),
     leram,
   ];
 }

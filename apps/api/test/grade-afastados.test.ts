@@ -1,5 +1,5 @@
 import type { GradeDoMes, LinhaDaGrade } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { periodosDeAfastamento } from '../src/grade/grade.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
@@ -103,11 +103,20 @@ describe('a Grade traz os afastamentos de cada linha', () => {
 
 // 6.175: o serviço mantido num dia de afastamento não é um erro: não leva o contorno de choque (o traço do afastado, da 6.70, já o mostra). Um choque de horário de verdade continua com o contorno
 describe('o serviço num dia de afastamento não leva o contorno de choque (6.175)', () => {
+  const criados: string[] = [];
   const ponha = async (nome: string, inicio: string, fim: string, datas: string[]) => {
     const servico = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo: 'ordinario', cor: '#555555', sem_escala: true });
+    criados.push(servico);
     const turno = await inserir(api.banco, 'turno', { servico_id: servico, letra: 'A', inicio, fim });
     for (const data of datas) await inserir(api.banco, 'alocacao', { militar_id: militar.CRUZA, escala_id: null, unidade_id: api.ids.secao, servico_id: servico, turno_id: turno, data, origem: 'manual' });
   };
+  // cada teste põe os serviços dele e os tira no fim: um não depende do outro (6.176)
+  afterEach(async () => {
+    await api.banco.query('delete from alocacao where servico_id = any($1::uuid[])', [criados]);
+    await api.banco.query('delete from turno where servico_id = any($1::uuid[])', [criados]);
+    await api.banco.query('delete from servico where id = any($1::uuid[])', [criados]);
+    criados.length = 0;
+  });
 
   it('Review Focus 5: o dia com serviço dentro do afastamento não entra nos choques da linha, nem fora dele', async () => {
     await ponha('Sobreaviso', '18:00', '23:00', ['2026-12-02', '2026-12-10']);
@@ -121,6 +130,7 @@ describe('o serviço num dia de afastamento não leva o contorno de choque (6.17
 
   it('Review Focus 5: um choque de horário de verdade no mesmo dia continua com o contorno', async () => {
     // o Sobreaviso das 18h às 23h do dia 2 (dentro do afastamento) e outro serviço das 20h às 22h no mesmo dia: se cruzam
+    await ponha('Sobreaviso', '18:00', '23:00', ['2026-12-02']);
     await ponha('Plantão extra', '20:00', '22:00', ['2026-12-02']);
     const l = linhas(await ler(), 'CRUZA')[0]!;
     expect(l.choques).toEqual(['2026-12-02']);
