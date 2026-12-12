@@ -153,6 +153,46 @@ describe('entrar com a animação', () => {
     await waitFor(() => expect(titulo).toHaveFocus());
   });
 
+  /** A entrada até a câmera estar se afastando: o clique, a aprovação com a tela inicial montada e a água. Devolve o roteador. */
+  async function entrarAteOAfastamento() {
+    const api = simularApi({ '/api/eu': { status: 401 } });
+    const router = abrir('/entrar');
+    await screen.findByLabelText('E-mail');
+    depoisDeEntrar(api);
+    await preencherEEntrar();
+    await assentar();
+    await avancar(0.3);
+    await assentar();
+    await avancar(0.75);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await screen.findByRole('heading', { level: 1 });
+    // a água começa em 0,90 s, a câmera começa a se afastar em 1,32 s e passa dos 55% do afastamento em 2,02 s; o pouso é em 2,60 s
+    await avancar(1);
+    await avancar(2.1);
+    return router;
+  }
+  const chegadas = () => [...document.querySelectorAll('[data-chegada]')].map((e) => e.getAttribute('data-chegada'));
+
+  it('a tela inicial só entra depois do pouso: durante todo o afastamento da câmera, mesmo passados os 55%, tudo fica escondido (6.102.10)', async () => {
+    await entrarAteOAfastamento();
+    // a saudação, os cartões e o rodapé: mais de um grupo, todos escondidos
+    expect(chegadas().length).toBeGreaterThan(2);
+    expect(new Set(chegadas())).toEqual(new Set(['escondida']));
+    await avancar(2.65);
+    expect(new Set(chegadas())).toEqual(new Set(['entrando']));
+  });
+
+  it('quem sai da tela inicial durante a animação e volta depois a encontra inteira, sem nada escondido (6.102.10, Review Focus 3)', async () => {
+    const router = await entrarAteOAfastamento();
+    expect(new Set(chegadas())).toEqual(new Set(['escondida']));
+    await act(() => router.navigate({ to: '/minha-ficha' }));
+    // a camada vê que a faixa de boas-vindas saiu da tela e se desfaz
+    await avancar(2.2);
+    await act(() => router.navigate({ to: '/' }));
+    await screen.findByRole('heading', { level: 1 });
+    expect(chegadas()).toHaveLength(0);
+  });
+
   it('a tela inicial que demora a montar segura a água: a cena espera na junta e pousa do mesmo jeito (achado da revisão final)', async () => {
     const api = simularApi({ '/api/eu': { status: 401 } });
     const router = abrir('/entrar');

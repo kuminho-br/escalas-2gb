@@ -14,6 +14,7 @@ import { JanelaDoAviso, type ModoDaJanela } from '@/componentes/inicio/JanelaDoA
 import { RodapeDaInicial } from '@/componentes/inicio/RodapeDaInicial';
 import { AltoDaInicial } from '@/componentes/inicio/AltoDaInicial';
 import { BuscaDaInicial } from '@/componentes/inicio/BuscaDaInicial';
+import { ATRASO_DA_CHEGADA, atrasoDaChegada, PASSO_DAS_CARTAS } from '@/componentes/inicio/chegada';
 import { ProximosServicos } from '@/componentes/inicio/ProximosServicos';
 import { LinksUteis } from '@/componentes/inicio/LinksUteis';
 import { textoDaFaixa } from '@/componentes/minha-escala/texto';
@@ -80,7 +81,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   // a volta de um módulo (6.102.2): a camada encolhe para a carta de onde a pessoa veio, que ganha o "+1"
   const maisUm = useVoltaDoModulo(uso !== null, desenhoDa);
   usarTemaDaInicial();
-  // a chegada pela animação do login: a cena pousa na foto; a saudação entra no pouso e recebe o foco, e os cartões sobem durante o afastamento
+  // a chegada pela animação do login (6.102.10): a cena pousa na foto; no pouso a saudação entra e recebe o foco, e o resto sobe atrás dela, cada grupo no seu atraso (chegada.ts)
   const { fase, cartoes } = useTransicao();
   const chegadaDaSaudacao = fase === 'pousou' ? 'entrando' : fase === 'parada' ? undefined : 'escondida';
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
@@ -95,13 +96,13 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const comColuna = missoes.estado !== 'fora' || publicacoes.estado !== 'fora';
   const painelDePublicacoes =
     publicacoes.estado === 'pronto' ? (
-      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => setPublicando(true)} /></div>
+      <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0"><PainelDePublicacoes dados={publicacoes.dados!} aoPublicar={() => setPublicando(true)} /></div>
     ) : publicacoes.estado === 'esperando' ? (
       <div aria-hidden="true" data-lugar-das-publicacoes className="h-56 rounded-superficie bg-casco/60" />
     ) : null;
   const painelDeMissoes =
     missoes.estado === 'pronto' ? (
-      <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada min-w-0"><PainelDeMissoes eu={eu} dados={missoes.dados!} automaticas={missoes.automaticas} automaticasSabidas={missoes.automaticasSabidas} /></div>
+      <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0"><PainelDeMissoes eu={eu} dados={missoes.dados!} automaticas={missoes.automaticas} automaticasSabidas={missoes.automaticasSabidas} /></div>
     ) : missoes.estado === 'esperando' ? (
       <div aria-hidden="true" data-lugar-das-missoes className="chanfrado h-56 bg-casco/60" />
     ) : null;
@@ -131,7 +132,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       {/* a sala do quiz aberta (6.118), só no Laboratório */}
       {emLaboratorio && <AvisoDeSalaAberta />}
       {proximos && (
-        <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada pt-5">
+        <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.proximos, chegadaDosCartoes)} className="cartao-da-chegada pt-5">
           <ProximosServicos servicos={proximos} agora={agora} />
         </div>
       )}
@@ -143,7 +144,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
       <div className="grid min-w-0 content-start gap-2.5 pt-6 pb-8 md:pb-10">
         {/* um div, e não um header: fora de uma seção, o header seria lido como o cabeçalho da página */}
-        <div className="flex items-center gap-3">
+        <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.cartas, chegadaDosCartoes)} className="cartao-da-chegada flex items-center gap-3">
           <h2 id="titulo-dos-modulos" className="font-cond text-nome font-semibold">Módulos</h2>
           <span aria-hidden className="h-px min-w-3 flex-1 bg-linear-to-r from-linha to-transparent" />
         </div>
@@ -156,7 +157,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
                   <span className="chanfrado block size-full bg-casco2/50" />
                 </li>
               ) : (
-                <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={chegadaDosCartoes ? { animationDelay: `${i * 135}ms` } : undefined} className={cn('cartao-da-chegada relative min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
+                <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.cartas + i * PASSO_DAS_CARTAS, chegadaDosCartoes)} className={cn('cartao-da-chegada relative min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
                   <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} pendentes={pendentesDaCarta(chaveDaCarta(c), missoes.automaticas)} enquete={enquete && estadoDaEnquete ? { minha: enquete, estado: estadoDaEnquete, recem: acabouDeVotar } : null} />
                   {maisUm === chaveDaCarta(c) && <span aria-hidden="true" className="mais-um pointer-events-none absolute top-1 right-5 z-10 font-numero text-placa text-limao">+1</span>}
                 </li>
@@ -166,7 +167,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
         </nav>
         {/* a gestão à vista (6.102.6), embaixo dos módulos; até a resposta chegar o lugar fica reservado, com a faixa refletiva, para a tela não pular */}
         {dadosDaVista ? (
-          <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada mt-2 min-w-0"><GestaoAVista dados={dadosDaVista} /></div>
+          <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada mt-2 min-w-0"><GestaoAVista dados={dadosDaVista} /></div>
         ) : vista.isPending ? (
           <div aria-hidden="true" data-lugar-da-vista className="chanfrado mt-2 h-56 bg-casco/60 p-4 md:h-32"><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
         ) : null}
@@ -187,7 +188,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
         )
       )}
       </div>
-      <RodapeDaInicial eu={eu} />
+      <RodapeDaInicial eu={eu} chegada={chegadaDosCartoes} />
       {/* a janela de publicar (6.102.5): ao publicar, abre a publicação nova */}
       {publicando && publicacoes.dados && (
         <JanelaDaPublicacao eu={eu} ondePublicar={publicacoes.dados.ondePublicar} aoFechar={() => setPublicando(false)} aoPublicar={(endereco) => void navigate({ to: '/publicacoes/$endereco', params: { endereco }, resetScroll: false })} />

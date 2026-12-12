@@ -6,6 +6,7 @@ import { consultaRodape, consultaSaude, consultaUnidadesNoMapa } from '@/api/ini
 import type { Eu } from '@/api/eu';
 import { ChaveDoRodape } from '@/componentes/configuracoes/SomEVibracao';
 import { FaixaRefletiva } from '@/componentes/FaixaRefletiva';
+import { ATRASO_DA_CHEGADA, atrasoDaChegada, type Chegada } from '@/componentes/inicio/chegada';
 import { useSair } from '@/componentes/useSair';
 import { mascararCep } from '@/lib/militares';
 import { nomeDoPapel, papelNaUnidade } from '@/lib/papeis';
@@ -27,7 +28,7 @@ function linhasDoEndereco(e: Endereco): string[] {
  * O rodapé da tela inicial (6.102.1): a faixa refletiva, a unidade de trabalho com o endereço que vale para ela, os telefones de emergência, a situação do
  * sistema com a versão no ar, e quem entrou, com o Sair. "Ver no mapa" (6.102.7) aparece só se alguma unidade tem posição, e abre "As unidades no mapa".
  */
-export function RodapeDaInicial({ eu }: { eu: Eu }) {
+export function RodapeDaInicial({ eu, chegada }: { eu: Eu; chegada?: Chegada }) {
   const emergencia = useId();
   const sistema = useId();
   const rodape = useQuery(consultaRodape(eu.unidade.id)).data;
@@ -44,7 +45,7 @@ export function RodapeDaInicial({ eu }: { eu: Eu }) {
   const quem = [nivel ? nomeDoPapel(nivel) : null, eu.unidade.caminho.at(-1)].filter(Boolean).join(', ');
   const titulo = 'font-cond text-corpo font-semibold text-apagado';
   return (
-    <footer data-rodape-da-inicial className="grid gap-5 pb-4">
+    <footer data-rodape-da-inicial data-chegada={chegada} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegada)} className="cartao-da-chegada grid gap-5 pb-4">
       <FaixaRefletiva modo="cheia" tamanho="fina" />
       <div className="grid gap-x-8 gap-y-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 items-start gap-3.5">
