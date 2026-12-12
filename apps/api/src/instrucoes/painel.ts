@@ -12,6 +12,29 @@ export function segundaDaSemana(dia: string): string {
 
 type Linha = { id: string; titulo: string; inicio: string; fim: string };
 
+type Leitor = { militar_id: string; nome: string; leu: boolean; sem_acesso: boolean };
+
+/**
+ * Quem conta numa instrução e se leu: os lotados na unidade ou abaixo no dia de referência (hoje, se está dentro do período; senão o início ou o fim), sem os afastados o período todo, por posto,
+ * antiguidade e nome. É a conta do painel e da "Gestão à vista" da tela inicial (6.102.6: "leram/total").
+ */
+export async function leitoresDaInstrucao(c: Consulta, unidadeId: string, i: { id: string; inicio: string; fim: string }, hoje: string): Promise<Leitor[]> {
+  const referencia = hoje < i.inicio ? i.inicio : hoje > i.fim ? i.fim : hoje;
+  return (
+    await c.query<Leitor>(
+      `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra,
+              exists (select 1 from instrucao_leitura l where l.instrucao_id = $2 and l.militar_id = m.id) as leu,
+              (u.id is null or not u.ativo or u.senha_provisoria_ate is not null) as sem_acesso
+         from rastreio r join unidade l on l.id = r.unidade_id join unidade a on a.id = $1 and a.caminho @> l.caminho
+         join militar m on m.id = r.militar_id join posto_grad po on po.id = m.posto_grad_id left join usuario u on u.militar_id = m.id
+        where r.desde <= $3::date and (r.ate is null or r.ate >= $3::date)
+          and not exists (select 1 from afastamento f where f.militar_id = m.id and f.inicio <= $4::date and f.fim >= $5::date)
+        order by po.ordem desc, m.antiguidade nulls last, m.nome_guerra`,
+      [unidadeId, i.id, referencia, i.inicio, i.fim],
+    )
+  ).rows;
+}
+
 export async function painelDaSemana(c: Consulta, unidadeId: string, diaDaSemana: string): Promise<PainelDaSemana> {
   const de = segundaDaSemana(diaDaSemana);
   const ate = somarDias(de, 6);
@@ -27,20 +50,7 @@ export async function painelDaSemana(c: Consulta, unidadeId: string, diaDaSemana
   const resultado: PainelDaInstrucao[] = [];
   for (const i of instrucoes) {
     // quem conta: lotado na unidade ou abaixo no dia de referência (hoje, se está dentro do período; senão o início ou o fim), sem os afastados o período todo
-    const referencia = hoje < i.inicio ? i.inicio : hoje > i.fim ? i.fim : hoje;
-    const militares = (
-      await c.query<{ militar_id: string; nome: string; leu: boolean; sem_acesso: boolean }>(
-        `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra,
-                exists (select 1 from instrucao_leitura l where l.instrucao_id = $2 and l.militar_id = m.id) as leu,
-                (u.id is null or not u.ativo or u.senha_provisoria_ate is not null) as sem_acesso
-           from rastreio r join unidade l on l.id = r.unidade_id join unidade a on a.id = $1 and a.caminho @> l.caminho
-           join militar m on m.id = r.militar_id join posto_grad po on po.id = m.posto_grad_id left join usuario u on u.militar_id = m.id
-          where r.desde <= $3::date and (r.ate is null or r.ate >= $3::date)
-            and not exists (select 1 from afastamento f where f.militar_id = m.id and f.inicio <= $4::date and f.fim >= $5::date)
-          order by po.ordem desc, m.antiguidade nulls last, m.nome_guerra`,
-        [unidadeId, i.id, referencia, i.inicio, i.fim],
-      )
-    ).rows;
+    const militares = await leitoresDaInstrucao(c, unidadeId, i, hoje);
     const registrados = new Set((await c.query<{ data: string }>("select to_char(a.data, 'YYYY-MM-DD') as data from instrucao_aplicacao a join unidade ua on ua.id = a.unidade_id join unidade pu on pu.id = $2 where a.instrucao_id = $1 and pu.caminho @> ua.caminho", [i.id, unidadeId])).rows.map((r) => r.data));
     const dias: PainelDaInstrucao['dias'] = [];
     for (let d = de; d <= ate; d = somarDias(d, 1)) if (d >= i.inicio && d <= i.fim) dias.push({ data: d, registrado: registrados.has(d) });
