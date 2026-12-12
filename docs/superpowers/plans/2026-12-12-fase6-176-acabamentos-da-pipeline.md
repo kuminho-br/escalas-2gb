@@ -84,6 +84,22 @@
 - [ ] **Passo 4: rodar e ver passar.** `pnpm --filter web test`, depois `pnpm typecheck` e `pnpm build:vercel`. Esperado: PASS e exit 0.
 - [ ] **Passo 5: commit.** `git commit -m "6.176: o PDF com a aba bloqueada, a pesquisa guardada quando abre, a Gestão à vista guardada e o contorno do Em choque"`
 
+### Tarefa 3: os acabamentos da 6.175.1 (um comentário e dois testes da API)
+
+São os menores da revisão final da 6.175.1 (PR #628). Nenhum muda o comportamento.
+
+**Arquivos:**
+- Modificar: `apps/api/src/escala/visualizacao-rotas.ts:167`. O comentário ainda diz "sem os afastados". Desde a 6.175.1, a rota devolve quem manteve o serviço num afastamento, com o tipo.
+- Modificar: `apps/api/test/efetivo-da-corporacao.test.ts`. Hoje o teste do "dia que o afastamento não cobre" depende do afastamento que o teste anterior deixou no banco. Ele passa a inserir o próprio afastamento e a apagá-lo no `finally`.
+- Modificar: `apps/api/test/instrucoes-aplicacao.test.ts`. Hoje o teste de reabrir o registro guardado roda com hoje igual ao dia da instrução. Ele passa a reabrir um registro de outro dia, para provar que o tipo é lido pelo dia da instrução, e não por hoje.
+
+- [ ] **Passo 1: os testes.**
+  - O teste do Efetivo do dia, rodado sozinho com `-t`, passa. Com a mutação que tira `f.fim >= a.data` da subconsulta do tipo, ele falha.
+  - O teste das Instruções reabre o registro de um dia diferente de hoje e traz o tipo. Com a mutação que troca o dia da instrução por hoje na lista guardada, ele falha.
+- [ ] **Passo 2: o comentário.** Ele passa a dizer que a rota traz quem manteve o serviço num afastamento, com o tipo (6.175.1).
+- [ ] **Passo 3: rodar.** Rode os dois arquivos, cada teste novo sozinho com `-t`, e depois `pnpm --filter api test`. Esperado: PASS.
+- [ ] **Passo 4: commit.** `git commit -m "6.176: os acabamentos da 6.175.1 (o comentário e dois testes que dependiam de outro)"`
+
 ## Para a VALIDAÇÃO
 
 - **Gestão à vista com uma permuta aguardando:** com uma conta de escalante, o número aparece sem o âmbar. Com uma conta de gestor, aparece em âmbar.
