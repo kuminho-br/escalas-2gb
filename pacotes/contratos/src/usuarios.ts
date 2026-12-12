@@ -125,3 +125,7 @@ export type MinhaFicha = {
   funcao: string | null;
   abonoPermanencia: boolean;
 };
+
+/** As preferências da própria conta (6.102.9): hoje, "Som e vibração", que vale em todo aparelho em que a pessoa entrar. Desligado por padrão. */
+export const PreferenciasDaConta = z.object({ somEVibracao: z.boolean() });
+export type PreferenciasDaConta = z.infer<typeof PreferenciasDaConta>;

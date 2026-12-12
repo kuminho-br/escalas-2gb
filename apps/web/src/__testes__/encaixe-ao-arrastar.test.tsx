@@ -9,7 +9,7 @@ import { ProvedorDeResposta } from '@/componentes/resposta/ProvedorDeResposta';
 import type { Alvo, LugarNoTurno, Pegavel } from '@/lib/dar-funcao';
 import { Button } from '@/componentes/ui/button';
 import { COM_PESO } from '@/lib/com-peso';
-import { ligarSomEVibracao } from '@/lib/sensacao';
+import { guardarNoAparelho } from '@/lib/sensacao';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.136, Task 2 (item 155): o encaixe ao arrastar na Confecção de escalas. A regra é a de sempre; o novo é o quique, o anel verde, o tremor, o motivo na tela, o som e a vibração.
@@ -115,7 +115,7 @@ describe('o encaixe', () => {
     arrastar('3º SGT NUNES', botao(MOTORISTA));
     await waitFor(() => expect(vaga(MOTORISTA)).toHaveAttribute('data-efeito', 'encaixe'));
     expect(vibrate).not.toHaveBeenCalled();
-    ligarSomEVibracao(true);
+    guardarNoAparelho(true);
     await act(async () => { await new Promise((r) => setTimeout(r, 520)); });
     arrastar('CB LIMA', botao(MOTORISTA));
     await waitFor(() => expect(vaga(MOTORISTA)).toHaveAttribute('data-efeito', 'recusa'));
@@ -215,12 +215,12 @@ describe('a placa volta', () => {
 });
 
 describe('a preferência e o botão com peso', () => {
-  it('a chave "Som e vibração" fica nas Preferências, desligada de início e vale para o aparelho', async () => {
-    simularApi({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } } });
+  it('a chave "Som e vibração" fica nas Preferências, desligada de início e vale para a conta, em todo aparelho (6.102.9)', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, papeis: [] } }, 'PUT /api/eu/preferencias': { status: 204 } });
     abrir('/configuracoes');
     const chave = await screen.findByRole('checkbox', { name: 'Som e vibração' });
     expect(chave).not.toBeChecked();
-    expect(screen.getByText('Vale para este aparelho.')).toBeInTheDocument();
+    expect(screen.getByText('Vale em todos os aparelhos em que você entrar.')).toBeInTheDocument();
     await userEvent.click(chave);
     expect(chave).toBeChecked();
     expect(localStorage.getItem('som-e-vibracao')).toBe('1');

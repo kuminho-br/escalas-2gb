@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ligarSomEVibracao, sentir, somEVibracaoLigados } from '@/lib/sensacao';
+import { guardarNoAparelho, sentir, somEVibracaoLigados } from '@/lib/sensacao';
 
 // 6.136, Task 2 (item 155): o som e a vibração. A chave vale para o aparelho e vem desligada.
 function falsoAudio() {
@@ -39,10 +39,10 @@ afterEach(() => {
 describe('a chave "Som e vibração"', () => {
   it('a chave começa desligada e fica guardada no aparelho', () => {
     expect(somEVibracaoLigados()).toBe(false);
-    ligarSomEVibracao(true);
+    guardarNoAparelho(true);
     expect(somEVibracaoLigados()).toBe(true);
     expect(localStorage.length).toBe(1);
-    ligarSomEVibracao(false);
+    guardarNoAparelho(false);
     expect(somEVibracaoLigados()).toBe(false);
     expect(localStorage.length).toBe(0);
   });
@@ -54,7 +54,7 @@ describe('a chave "Som e vibração"', () => {
   });
 
   it('ligada: o encaixe toca um toque curto e grave e vibra 10 ms; a recusa, dois toques que descem e 30-20-30', () => {
-    ligarSomEVibracao(true);
+    guardarNoAparelho(true);
     sentir('encaixe');
     expect(vibrate).toHaveBeenLastCalledWith(10);
     expect(audio.osciladores).toHaveLength(1);
@@ -69,14 +69,14 @@ describe('a chave "Som e vibração"', () => {
   });
 
   it('abrir o detalhe toca (sem vibrar)', () => {
-    ligarSomEVibracao(true);
+    guardarNoAparelho(true);
     sentir('abrir');
     expect(audio.osciladores).toHaveLength(1);
     expect(vibrate).not.toHaveBeenCalled();
   });
 
   it('sem vibração no aparelho, ou com o áudio que falha, nada quebra', () => {
-    ligarSomEVibracao(true);
+    guardarNoAparelho(true);
     Object.defineProperty(navigator, 'vibrate', { configurable: true, value: undefined });
     vi.stubGlobal('AudioContext', vi.fn(() => { throw new Error('sem áudio'); }));
     expect(() => sentir('encaixe')).not.toThrow();
