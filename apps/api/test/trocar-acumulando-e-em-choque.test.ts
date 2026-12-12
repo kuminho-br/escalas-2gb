@@ -201,6 +201,62 @@ describe('a troca em que o escolhido acumula a vaga (acumularEm)', () => {
     }
   });
 
+  // achado da revisão final: a API confere a alocação de quem acumula como a troca de lugar confere a outra (o corpo à mão, ou a tela desatualizada, não pode levar a vaga para outro dia ou horário)
+  it('acumularEm com a alocação de outro dia é 409, e nada muda: a vaga continua cheia, sem remoção nem acúmulo', async () => {
+    const d = dia(15);
+    const saindo = await criar('DIAERRADO');
+    const noChefe = await criar('CHEFEOUTRODIA');
+    const aSaindo = await alocar(saindo, unidades.secao, 'Pronto', d, naAbt(combatente));
+    const deOutroDia = await alocar(noChefe, unidades.secao, 'Pronto', dia(16), naAbt(chefe));
+    const r = await trocar(aSaindo, { acumularEm: deOutroDia });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('A troca é entre serviços do mesmo dia.');
+    expect(await existe(aSaindo)).toBe(true);
+    expect(await remocoes(saindo, d)).toBe(0);
+    expect(await acumulos(deOutroDia)).toEqual([]);
+  });
+
+  it('acumularEm com a alocação de outro horário do mesmo dia é 409, e nada muda', async () => {
+    const d = dia(17);
+    const saindo = await criar('HORARIOERRADO');
+    const noJes = await criar('NOJES');
+    const aSaindo = await alocar(saindo, unidades.secao, 'Pronto', d, naAbt(combatente));
+    const noutroHorario = await alocar(noJes, unidades.secao, 'JES', d, naAbt(chefe)); // o JES é 09h–17h: outra faixa
+    const r = await trocar(aSaindo, { acumularEm: noutroHorario });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe('Quem acumula precisa estar no mesmo horário desta vaga.');
+    expect(await existe(aSaindo)).toBe(true);
+    expect(await remocoes(saindo, d)).toBe(0);
+    expect(await acumulos(noutroHorario)).toEqual([]);
+  });
+
+  it('acumularEm com a alocação de outra escala é 409, e nada muda', async () => {
+    const d = dia(18);
+    const saindo = await criar('ESCALAERRADA');
+    const noutra = await criar('NOUTRAESCALA');
+    const aSaindo = await alocar(saindo, unidades.secao, 'Pronto', d, naAbt(combatente));
+    const deOutraEscala = await alocar(noutra, escalaDois, 'JES', d);
+    const r = await trocar(aSaindo, { acumularEm: deOutraEscala });
+    expect(r.status).toBe(409);
+    expect(typeof (await r.json()).erro).toBe('string');
+    expect(await existe(aSaindo)).toBe(true);
+    expect(await remocoes(saindo, d)).toBe(0);
+  });
+
+  it('acumularEm com a própria alocação é 409 (e não erro do servidor), e a de outro serviço do mesmo militar também', async () => {
+    const d = dia(19);
+    const saindo = await criar('MESMOMILITAR');
+    const aSaindo = await alocar(saindo, unidades.secao, 'Pronto', d, naAbt(combatente));
+    const propria = await trocar(aSaindo, { acumularEm: aSaindo });
+    expect(propria.status).toBe(409);
+    expect((await propria.json()).erro).toBe('Escolha o serviço de outro militar para trocar.');
+    const outroDele = await alocar(saindo, unidades.secao, 'JES', d);
+    const doMesmo = await trocar(aSaindo, { acumularEm: outroDele });
+    expect(doMesmo.status).toBe(409);
+    expect(await existe(aSaindo)).toBe(true);
+    expect(await remocoes(saindo, d)).toBe(0);
+  });
+
   it('sem papel é 403, e nada muda', async () => {
     const d = dia(6);
     const saindo = await criar('SEMPAPEL');

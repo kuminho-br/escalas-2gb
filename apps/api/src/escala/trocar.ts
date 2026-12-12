@@ -160,6 +160,15 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
   if ('acumularEm' in troca) {
     // 6.174.1: o escolhido já está noutra vaga do turno: quem está na vaga sai (com a marca de remoção, como na troca por um livre) e o escolhido acumula a vaga que ficou. As duas coisas numa transação
     // só: uma recusa do acúmulo (a vaga sem guarnição, a CNH, a faixa) desfaz a saída. A vaga que quem saiu deixa já conta como livre para o acúmulo.
+    // Antes de tirar quem está na vaga, a alocação escolhida é conferida como a da troca de lugar: outra pessoa, da mesma escala e seção, do mesmo dia e do mesmo horário (a tela só oferece quem vale,
+    // mas um corpo à mão, ou uma tela desatualizada, levaria a vaga para outro dia ou horário e deixaria a daqui vazia)
+    const b = await carregar(tx, troca.acumularEm);
+    if (!b) throw new NaoEncontrada();
+    if (b.id === a.id || b.militar_id === a.militar_id) throw new Recusa('Escolha o serviço de outro militar para trocar.');
+    if (b.unidade_id !== a.unidade_id) throw new Recusa('As duas alocações precisam ser da mesma seção.');
+    if (b.escala_id !== a.escala_id) throw new Recusa('As duas alocações precisam ser da mesma escala.');
+    if (b.data !== a.data) throw new Recusa('A troca é entre serviços do mesmo dia.');
+    if (b.inicio !== a.inicio || b.fim !== a.fim) throw new Recusa('Quem acumula precisa estar no mesmo horário desta vaga.');
     await remover(tx, a.id, usuarioId);
     await acumular(tx, troca.acumularEm, { guarnicaoId: a.guarnicao_id!, funcaoId: a.funcao_id! });
     return [{ escalaId: a.escala_id, mes }];
