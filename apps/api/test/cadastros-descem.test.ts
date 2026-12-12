@@ -129,6 +129,16 @@ describe('6.98.5: a ficha herdada só lê, e a escala, a cota e a meta aceitam o
     expect((await doSb1('PATCH', `/api/escalas/${escalaGb}`, { nome: 'Outra' })).status).toBe(403);
   });
 
+  it('a opção "Considera o voluntariado" do serviço de cima também é só leitura para a 1ª SB: 403, e a opção não muda (6.174)', async () => {
+    const corpo = { nome: 'Bioma T5', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: true };
+    const antes = (await api.banco.query<{ c: boolean }>('select considera_voluntariado as c from servico where id = $1', [servicoGb])).rows[0]!.c;
+    expect((await doSb1('PATCH', `/api/servicos/${servicoGb}`, corpo)).status).toBe(403);
+    expect((await api.banco.query<{ c: boolean }>('select considera_voluntariado as c from servico where id = $1', [servicoGb])).rows[0]!.c).toBe(antes);
+    // a ficha que desce para a 1ª SB traz a opção (só para ler)
+    const ficha = await api.pedir('admin', 'GET', `/api/servicos/${servicoGb}?unidade=${api.ids.secao}`);
+    expect(((await ficha.json()) as { consideraVoluntariado: boolean }).consideraVoluntariado).toBe(antes);
+  });
+
   it('a escala da 1ª SB aceita serviço do 2º GB e recusa o do 3º GB; regravar os mesmos ids vale mesmo depois de um próprio de mesmo nome', async () => {
     expect((await doSb1('PUT', `/api/escalas/${escalaSb}/servicos`, { servicoIds: [servicoGb] })).status).toBe(200);
     const fora = await doSb1('PUT', `/api/escalas/${escalaSb}/servicos`, { servicoIds: [servico3] });
@@ -215,6 +225,8 @@ describe('6.98.5: as leituras do mês enxergam o que desce', () => {
 
   it('os blocos do voluntariado da 1ª SB cortam nos turnos da Diária do 2º GB que está numa escala ativa que monta os blocos', async () => {
     const diaria = await criarServico(api.ids.gb, 'Diária Blocos');
+    // 6.174: os blocos vêm dos serviços que consideram o voluntariado (a opção, e não o tipo)
+    expect((await api.pedir('admin', 'PATCH', `/api/servicos/${diaria}`, { ...servicoNovo('Diária Blocos'), consideraVoluntariado: true })).status).toBe(200);
     await turnoDe(diaria, 'A', '10:00', '14:00');
     await escalaCom(api.ids.gb, 'Blocos do GB', [diaria]);
     const blocos = await blocosDaSecao(api.banco, api.ids.secao);

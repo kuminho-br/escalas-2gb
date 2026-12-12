@@ -6,7 +6,7 @@ import { textoDuracao } from '@/lib/turnos';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responderConfirmacao, ehGravacao } from './apoio';
 
 const servico = (s: Partial<Servico>): Servico => ({
-  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false, turnos: [], ...s,
+  id: 's1', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false, turnos: [], ...s,
 });
 const BIOMA = servico({
   id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: 'Guardiões do Bioma', cor: '#C08A1E',
@@ -225,7 +225,7 @@ describe('serviços', () => {
     expect(screen.queryByLabelText('Operação')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
-      expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toEqual({ nome: 'Bioma', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false }),
+      expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toEqual({ nome: 'Bioma', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false }),
     );
   });
 
@@ -238,6 +238,84 @@ describe('serviços', () => {
     await userEvent.click(opcao);
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toMatchObject({ tiraDoExpediente: true }));
+  });
+
+  describe('a opção "Considera o voluntariado" (6.174)', () => {
+    const AJUDA = 'Ligada: na escolha do militar, quem não marcou o horário no voluntariado fica à parte, e os horários deste serviço cortam os blocos do dia nas escalas marcadas. Desligada: o voluntariado não conta.';
+
+    it('a ficha mostra o que está gravado, com a ajuda exata, e grava ao mudar (liga e desliga)', async () => {
+      const f = api({ 'PATCH /api/servicos/s3': { status: 200, corpo: { ...BIOMA, consideraVoluntariado: true } } });
+      abrir('/servicos/s3');
+      const opcao = await screen.findByRole('checkbox', { name: 'Considera o voluntariado' });
+      expect(opcao).not.toBeChecked();
+      expect(opcao).toHaveAccessibleDescription(AJUDA);
+      expect(screen.getByText(AJUDA)).toBeInTheDocument();
+      await userEvent.click(opcao);
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toMatchObject({ consideraVoluntariado: true }));
+    });
+
+    it('o serviço gravado com a opção ligada aparece marcado, e desmarcar manda false', async () => {
+      const ligado = { ...BIOMA, consideraVoluntariado: true };
+      const f = api({ 'GET /api/servicos/s3': { status: 200, corpo: ligado }, 'PATCH /api/servicos/s3': { status: 200, corpo: BIOMA } });
+      abrir('/servicos/s3');
+      const opcao = await screen.findByRole('checkbox', { name: 'Considera o voluntariado' });
+      expect(opcao).toBeChecked();
+      await userEvent.click(opcao);
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toMatchObject({ consideraVoluntariado: false }));
+    });
+
+    it('a opção é de qualquer tipo: um ordinário (o Saldo, por exemplo) também a liga', async () => {
+      const saldo = servico({ id: 's3', nome: 'Saldo', fixo: true, tiraDoExpediente: true });
+      const f = api({ 'GET /api/servicos/s3': { status: 200, corpo: saldo }, 'PATCH /api/servicos/s3': { status: 200, corpo: { ...saldo, consideraVoluntariado: true } } });
+      abrir('/servicos/s3');
+      const opcao = await screen.findByRole('checkbox', { name: 'Considera o voluntariado' });
+      expect(opcao).toBeEnabled();
+      await userEvent.click(opcao);
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/servicos/s3')).toMatchObject({ consideraVoluntariado: true }));
+    });
+
+    it('no serviço que desce de cima, a ficha continua só leitura: a caixa fica desabilitada', async () => {
+      api({ 'GET /api/servicos/s3': { status: 200, corpo: { ...BIOMA, consideraVoluntariado: true, herdadoDe: 'CBMPE' } } });
+      abrir('/servicos/s3');
+      const opcao = await screen.findByRole('checkbox', { name: 'Considera o voluntariado' });
+      expect(opcao).toBeChecked();
+      expect(opcao).toBeDisabled();
+    });
+
+    it('a janela "Novo serviço" abre com a caixa desmarcada, para qualquer tipo; marcada, o pedido leva consideraVoluntariado: true', async () => {
+      const novo = servico({ id: 's9', nome: 'Defensoria Nova', tipo: 'pjes', consideraVoluntariado: true });
+      const f = api({ 'POST /api/unidades/u-1sb/servicos': { status: 201, corpo: novo }, 'GET /api/servicos/s9': { status: 200, corpo: novo } });
+      abrir('/servicos');
+      await userEvent.click(await screen.findByRole('button', { name: 'Novo serviço' }));
+      const d = await screen.findByRole('dialog', { name: 'Novo serviço' });
+      const caixa = within(d).getByRole('checkbox', { name: 'Considera o voluntariado' });
+      expect(caixa).not.toBeChecked();
+      // a caixa vem depois do tipo, e trocar o tipo não a liga
+      expect(within(d).getByLabelText('Tipo').compareDocumentPosition(caixa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      for (const tipo of ['pjes', 'diaria', 'ordinario']) {
+        await userEvent.selectOptions(within(d).getByLabelText('Tipo'), tipo);
+        expect(caixa).not.toBeChecked();
+      }
+      await userEvent.selectOptions(within(d).getByLabelText('Tipo'), 'pjes');
+      await userEvent.type(within(d).getByLabelText('Nome do serviço'), 'Defensoria Nova');
+      await userEvent.click(caixa);
+      await userEvent.click(within(d).getByRole('button', { name: 'Criar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/servicos')).toMatchObject({ nome: 'Defensoria Nova', tipo: 'pjes', consideraVoluntariado: true }));
+    });
+
+    it('sem marcar a caixa, o pedido de criar leva consideraVoluntariado: false', async () => {
+      const novo = servico({ id: 's9', nome: 'Plantão' });
+      const f = api({ 'POST /api/unidades/u-1sb/servicos': { status: 201, corpo: novo }, 'GET /api/servicos/s9': { status: 200, corpo: novo } });
+      abrir('/servicos');
+      await userEvent.click(await screen.findByRole('button', { name: 'Novo serviço' }));
+      const d = await screen.findByRole('dialog', { name: 'Novo serviço' });
+      await userEvent.type(within(d).getByLabelText('Nome do serviço'), 'Plantão');
+      await userEvent.click(within(d).getByRole('button', { name: 'Criar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/servicos')).toMatchObject({ nome: 'Plantão', consideraVoluntariado: false }));
+    });
   });
 
   it('6.37: o Saldo, que vem ligado, aparece marcado', async () => {

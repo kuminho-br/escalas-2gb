@@ -38,7 +38,8 @@ import { nomeDaVaga } from './vagas.ts';
  */
 export type VagaConsultada = { /** nulo: o serviço sem escala (6.106), com os turnos em `turnos` */ escalaId: string | null; /** os turnos já lidos (o serviço sem escala não tem escala de onde ler); a faixa pedida os filtra */ turnos?: TurnoDaFaixa[]; /** 6.98.4: a unidade do mês (a dona da escala ou uma abaixo dela): os candidatos, os choques, os horários e a cota são os dela */ unidadeId: string; data: string; inicio: string; fim: string; guarnicaoId: string | null; funcaoId: string | null; tirarDoExpediente?: boolean; ignorarAfastamento?: boolean; ignorarAlocacoes?: string[] };
 
-export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean };
+/** `consideraVoluntariado` (6.174, RN-141): a opção do cadastro do serviço; decide se quem não marcou o horário fica "sem voluntariado" neste turno. Nenhuma regra de voluntariado olha o tipo nem o nome do serviço. */
+export type TurnoDaFaixa = { turnoId: string; servicoId: string; nome: string; donaSigla: string; tipo: Tipo; letra: 'A' | 'B' | 'C'; inicio: string; fim: string; tira: boolean; consideraVoluntariado: boolean };
 export const MSG_EXTERNO_SO_EM_OPERACOES = 'Militar externo só entra em operações.';
 
 /**
@@ -55,6 +56,8 @@ export type Conflito = {
   descanso: 'descanso' | 'bloco' | null;
 };
 export type Avaliado = {
+  /** 6.174: `true` quando nenhum turno da faixa considera o voluntariado ou quando o militar cobre a faixa (`turnoCoberto`, com a flexibilidade); o "já escalado" também o tem, para o Acumulando */
+  voluntario: boolean;
   externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
   antig: number | null; postoOrdem: number; cnh: string[]; lotacaoUnidadeId: string;
   /** a alocação que a pré-escala pôs neste turno sem guarnição (6.40) e o turno dela */
@@ -149,13 +152,13 @@ const copiaDasRegras = (r: HorariosDeChoque): HorariosDeChoque => ({
 export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilitar?: string, opcoes: { soDaUnidade?: boolean; doMes?: LeiturasDoMes } = {}): Promise<{ turnos: TurnoDaFaixa[]; avaliados: Avaliado[] }> {
   const unidadeId = v.unidadeId;
   const turnos = v.turnos?.filter((t) => t.inicio === v.inicio && t.fim === v.fim) ?? (
-    await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
-      `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
+    await c.query<{ id: string; servico_id: string; nome: string; dona: string; tipo: Tipo; tira: boolean; considera: boolean; letra: 'A' | 'B' | 'C'; inicio: string; fim: string }>(
+      `select t.id, s.id as servico_id, s.nome, d.sigla as dona, s.tipo, s.tira_do_expediente as tira, s.considera_voluntariado as considera, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
          from servicos_da_escala($1, $4, $5::date) es join servico s on s.id = es.servico_id join unidade d on d.id = s.unidade_id join turno t on t.servico_id = s.id
         where t.inicio = $2::time and t.fim = $3::time order by es.ordem, t.letra`,
       [v.escalaId, v.inicio, v.fim, unidadeId, v.data],
     )
-  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira }));
+  ).rows.map((t): TurnoDaFaixa => ({ turnoId: t.id, servicoId: t.servico_id, nome: t.nome, donaSigla: t.dona, tipo: t.tipo, letra: t.letra, inicio: t.inicio, fim: t.fim, tira: t.tira, consideraVoluntariado: t.considera }));
 
   // quem tem lotação na seção ou no alcance dela (6.95, o que vale no dia da vaga) em algum momento do mês da vaga (ou só o militar pedido)
   // (uma consulta só, com o alcance e os externos em `union all`: o painel do dia conta as consultas)
@@ -248,11 +251,15 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     exigida = versao?.composicao.find((f) => f.funcaoId === v.funcaoId)?.cnhExigida ?? null;
   }
 
+  // 6.174: a faixa considera o voluntariado quando algum serviço dela o considera (a opção do cadastro, e não o tipo)
+  const faixaConsidera = turnos.some((t) => t.consideraVoluntariado);
   const avaliados = militares.map((m): Avaliado => {
+    // o voluntariado do militar nesta faixa: uma vez por militar, antes dos retornos antecipados (o "já escalado" também o tem, para o Acumulando)
+    const voluntario = !faixaConsidera || turnoCoberto((dia) => unirFaixas(disponibilidade.get(`${m.id}|${dia}`) ?? []), v.data, v.inicio, v.fim, flexibilidadeMin);
     const base = { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.equipe, jornada: m.jornada, ...(m.origem === 'alcance' ? { unidade: m.lotacao_sigla! } : {}) };
     const externo = m.origem === 'externo';
     let noTurno: AlocacaoDaJanela | undefined;
-    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), lotacaoUnidadeId: m.lotacao_unidade, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
+    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), lotacaoUnidadeId: m.lotacao_unidade, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
     if (!m.lotado_no_dia) return pronto(NAO_LOTADO);
     if (ehOficial(m.quadro)) return pronto(MOTIVO_OFICIAL);
     if (!m.ativo) return pronto(m.situacao);
@@ -289,9 +296,9 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
           }
           // RN-36: uma diária por dia para o mesmo militar
           else if (violacoesDiariaUnica([...existentes, { mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }], { tipos }).some((x) => x.chave === chaveAloc({ mat: m.id, dia: v.data, turno: turno.letra, servico: nomeNoMotor(regras, turno) }))) motivo = 'Já tem uma diária neste dia';
-          // por último: só o voluntariado pode ser contornado pelo escalante (com a flexibilidade do gestor já aplicada)
-          // (o externo não marca voluntariado: quem o gestor trouxe já veio para isso)
-          else if (turno.tipo !== 'ordinario' && !externo && !turnoCoberto((dia) => unirFaixas(disponibilidade.get(`${m.id}|${dia}`) ?? []), v.data, turno.inicio, turno.fim, flexibilidadeMin)) motivo = SEM_VOLUNTARIADO;
+          // por último: só o voluntariado pode ser contornado pelo escalante (com a flexibilidade do gestor já aplicada). Vale no serviço que considera o voluntariado (6.174) e para todos, o externo
+          // inclusive: o voluntariado é do militar (RN-124)
+          else if (turno.consideraVoluntariado && !voluntario) motivo = SEM_VOLUNTARIADO;
         }
         return { turno, motivo, ...(conflito ? { conflito } : {}) };
       }),
@@ -350,10 +357,10 @@ export const porAntiguidade = (x: Avaliado, y: Avaliado) =>
  * Quem já está escalado nesta faixa (desta escala, com vaga de guarnição) e pode acumular esta vaga: cumpre os requisitos dela
  * (a CNH é conferida antes de "já escalado") e ainda não ocupa essa função nessa guarnição, nem como posto nem como acúmulo.
  */
-async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avaliado[]): Promise<{ a: Avaliado; alocacaoId: string; vaga: string }[]> {
+async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avaliado[]): Promise<{ a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[]> {
   const doFaixa = (
-    await c.query<{ id: string; militar_id: string; guarnicao_id: string; funcao_id: string }>(
-      `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
+    await c.query<{ id: string; militar_id: string; turno_id: string; guarnicao_id: string; funcao_id: string }>(
+      `select a.id, a.militar_id, a.turno_id, a.guarnicao_id, a.funcao_id from alocacao a join turno t on t.id = a.turno_id
         where a.escala_id = $1 and a.unidade_id = $5 and a.data = $2::date and t.inicio = $3::time and t.fim = $4::time and a.guarnicao_id is not null and a.funcao_id is not null`,
       [v.escalaId, v.data, v.inicio, v.fim, v.unidadeId],
     )
@@ -368,7 +375,7 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
   const mes = v.data.slice(0, 7);
   // só conta como vaga de card a que ainda está vinculada a esta faixa neste mês (a original de quem ficou sem guarnição aparece em "Sem guarnição")
   const vinculo = (await vinculosDaEscala(c, v.escalaId!, { unidadeId: v.unidadeId, mes })).find((x) => x.vigencia <= mes);
-  const lista: { a: Avaliado; alocacaoId: string; vaga: string }[] = [];
+  const lista: { a: Avaliado; alocacaoId: string; turnoId: string; vaga: string }[] = [];
   const jaVistos = new Set<string>();
   for (const al of doFaixa) {
     const a = avaliados.find((x) => x.candidato.militarId === al.militar_id);
@@ -380,14 +387,14 @@ async function quemPodeAcumular(c: Consulta, v: VagaConsultada, avaliados: Avali
     const funcao = versao?.ativa ? versao.composicao.find((f) => f.funcaoId === al.funcao_id) : undefined;
     if (!versao || !funcao) continue;
     jaVistos.add(al.militar_id);
-    lista.push({ a, alocacaoId: al.id, vaga: nomeDaVaga(nomes.get(al.guarnicao_id) ?? '', funcao.funcao, versao.composicao.length) });
+    lista.push({ a, alocacaoId: al.id, turnoId: al.turno_id, vaga: nomeDaVaga(nomes.get(al.guarnicao_id) ?? '', funcao.funcao, versao.composicao.length) });
   }
   return lista.sort((x, y) => porAntiguidade(x.a, y.a));
 }
 
 /** Os que podem ocupar a vaga (a própria unidade antes do alcance, o Pronto antes do Adm, depois por posto e antiguidade), os que podem acumulá-la e quantos ficaram de fora, por motivo. */
 export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: { usuarioId: string; hoje: string }): Promise<Candidatos> {
-  const { avaliados } = await avaliarFaixa(c, v);
+  const { turnos, avaliados } = await avaliarFaixa(c, v);
   const acumulando = v.guarnicaoId && v.funcaoId ? await quemPodeAcumular(c, v, avaliados) : [];
   const idsAcumulando = new Set(acumulando.map((x) => x.a.candidato.militarId));
   // quem já está no turno sem guarnição vem primeiro (6.40); depois a própria unidade (e os trazidos) antes do alcance (6.95), o Pronto antes do Adm, por posto e antiguidade
@@ -401,14 +408,18 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   });
   // quem está no turno só serve se o turno em que ele já está passa em todas as regras da vaga
   const apto = (a: Avaliado) => motivoFinal(a) === null && (!a.noTurno || a.porTurno.find((t) => t.turno.turnoId === a.noTurno!.turnoId)?.motivo === null);
-  const aptos = avaliados.filter(apto).sort(ordem).map((a) => comServicos(a, null));
-  // sem turno livre, mas com ao menos um turno em que só falta o voluntariado
-  const semVoluntariado = avaliados
-    .filter((a) => a.militarMotivo === null && motivoFinal(a) !== null && a.porTurno.some((t) => t.motivo === SEM_VOLUNTARIADO))
+  // 6.174: quem tem turno livre e quem só tem turno "sem voluntariado" (todas as outras regras passam) ficam no mesmo grupo, numa ordem só; esse leva `voluntario: false` e o serviço dos turnos em que só
+  // falta marcar o horário. A tela decide, pela chave, qual das duas turmas mostra. O militar do Pronto (que não considera) numa faixa mista é apto no Pronto, e vem sem o campo.
+  const livres = avaliados.filter(apto);
+  const soSemVoluntariado = avaliados.filter((a) => !livres.includes(a) && a.militarMotivo === null && motivoFinal(a) !== null && a.porTurno.some((t) => t.motivo === SEM_VOLUNTARIADO));
+  const semVoluntariadoIds = new Set(soSemVoluntariado.map((a) => a.candidato.militarId));
+  const aptos: Candidato[] = [...livres, ...soSemVoluntariado]
     .sort(ordem)
-    .map((a) => comServicos(a, SEM_VOLUNTARIADO));
+    .map((a) => ({
+      ...(semVoluntariadoIds.has(a.candidato.militarId) ? { ...comServicos(a, SEM_VOLUNTARIADO), voluntario: false as const } : comServicos(a, null)),
+      ...(a.externo ? { externo: true as const } : {}),
+    }));
   // em choque (6.38): sem turno livre nem "só falta o voluntariado", e ao menos um turno que só não passa porque choca; aparece com o que choca
-  const semVoluntariadoIds = new Set(semVoluntariado.map((x) => x.militarId));
   const emChoqueAvaliados = avaliados.filter(
     (a) => a.militarMotivo === null && motivoFinal(a) !== null && !semVoluntariadoIds.has(a.candidato.militarId) && !idsAcumulando.has(a.candidato.militarId) && a.porTurno.some((t) => t.conflito),
   );
@@ -417,31 +428,34 @@ export async function avaliarCandidatos(c: Consulta, v: VagaConsultada, quem?: {
   const emChoque = await Promise.all(emChoqueAvaliados.sort(ordem).map((a) => comChoque(lembrada, v, a, quem)));
   const contagem = new Map<string, number>();
   for (const a of avaliados) {
-    if (idsAcumulando.has(a.candidato.militarId) || idsEmChoque.has(a.candidato.militarId)) continue; // quem pode acumular ou está em choque aparece nas outras listas, não como "de fora"
+    if (idsAcumulando.has(a.candidato.militarId) || idsEmChoque.has(a.candidato.militarId) || semVoluntariadoIds.has(a.candidato.militarId)) continue; // quem pode acumular, está em choque ou só não marcou o horário aparece nos grupos, não como "de fora"
     const m = motivoFinal(a);
     if (m) contagem.set(m, (contagem.get(m) ?? 0) + 1);
   }
   const fora = [...contagem.entries()].map(([motivo, quantidade]) => ({ motivo, quantidade })).sort((a, b) => b.quantidade - a.quantidade || a.motivo.localeCompare(b.motivo, 'pt-BR'));
-  const acumular = acumulando.map(({ a, alocacaoId, vaga }) => ({
-    alocacaoId, militarId: a.candidato.militarId, posto: a.candidato.posto, nomeGuerra: a.candidato.nomeGuerra, matricula: a.candidato.matricula, vaga,
+  // 6.174: quem acumula já tem um serviço nesta faixa, e o voluntariado que vale é o do serviço dele: só leva `voluntario: false` se esse serviço considera o voluntariado e ele não marcou o horário. Na faixa
+  // mista (o Pronto desligado e o Saldo ligado) quem está no Pronto acumula sem o campo. Sem o turno entre os da faixa (o serviço saiu da escala), vale o da faixa.
+  const consideraNoTurno = (turnoId: string) => turnos.find((t) => t.turnoId === turnoId)?.consideraVoluntariado ?? turnos.some((t) => t.consideraVoluntariado);
+  const acumular = acumulando.map(({ a, alocacaoId, turnoId, vaga }) => ({
+    alocacaoId, militarId: a.candidato.militarId, posto: a.candidato.posto, nomeGuerra: a.candidato.nomeGuerra, matricula: a.candidato.matricula, vaga, ...(!a.voluntario && consideraNoTurno(turnoId) ? { voluntario: false as const } : {}),
   }));
   // a lotação de quem é do alcance (6.95) pelo rótulo da 6.92 (6.114), lida de uma vez; sem ninguém do alcance, nenhuma consulta a mais
   const doAlcance = avaliados.filter((a) => a.origem === 'alcance');
   if (doAlcance.length) {
     const rotulos = await rotuloDaLotacao(c, doAlcance.map((a) => a.lotacaoUnidadeId), hojeRecife());
     const deQuem = new Map(doAlcance.map((a) => [a.candidato.militarId, rotulos.get(a.lotacaoUnidadeId)]));
-    for (const x of [...aptos, ...emChoque, ...semVoluntariado]) {
+    for (const x of [...aptos, ...emChoque]) {
       const rotulo = deQuem.get(x.militarId);
       if (rotulo) x.unidade = rotulo;
     }
   }
   // a cota de saldo do Adm à vista (6.38): só quem é do Adm, numa consulta só
-  const doAdm = [...aptos, ...emChoque, ...semVoluntariado].filter((x) => x.jornada === 'adm');
+  const doAdm = [...aptos, ...emChoque].filter((x) => x.jornada === 'adm');
   if (doAdm.length) {
     const cotas = await cotasDeSaldo(c, v.unidadeId, doAdm.map((x) => x.militarId), v.data.slice(0, 7));
     for (const x of doAdm) x.saldos = cotas.get(x.militarId)!;
   }
-  return { aptos, emChoque, semVoluntariado, fora, acumular };
+  return { aptos, emChoque, fora, acumular, ...(turnos.some((t) => t.consideraVoluntariado) ? { consideraVoluntariado: true as const } : {}) };
 }
 
 /**
@@ -478,7 +492,9 @@ async function comChoque(c: Consulta, v: VagaConsultada, a: Avaliado, quem?: { u
     }
     servicos.push({ servicoId: t.turno.servicoId, turnoId: t.turno.turnoId, nome: t.turno.nome, choque });
   }
-  return { ...a.candidato, servicos };
+  // 6.174: sem marcar o horário e só em serviços que consideram o voluntariado: `voluntario: false` (a chave da tela); o externo leva a marca dele
+  const semVoluntariado = !a.voluntario && a.porTurno.filter((x) => x.conflito).every((x) => x.turno.consideraVoluntariado);
+  return { ...a.candidato, ...(a.externo ? { externo: true as const } : {}), ...(semVoluntariado ? { voluntario: false as const } : {}), servicos };
 }
 
 /**

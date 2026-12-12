@@ -32,7 +32,8 @@ const ler = async (nome: string, data = DIA): Promise<PainelDoDia> => {
 const opcoes = (p: PainelDoDia, faixa: string) =>
   p.opcoes.filter((o) => `${o.inicio}-${o.fim}` === faixa).map((o) => [o.guarnicao ? `${o.funcao} ${o.guarnicao}` : 'Sem guarnição', o.servicos.map((s) => s.nome)]);
 const servicoComTurnos = async (nome: string, tipo: string, turnos: [string, string, string][]) => {
-  const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B' });
+  // 6.174: o voluntariado é a opção do serviço; neste cenário os PJES e as diárias a têm ligada (a regra fixa de antes) e os ordinários, desligada
+  const id = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome, tipo, cor: '#2F8F5B', considera_voluntariado: tipo !== 'ordinario' });
   const ids: Record<string, string> = {};
   for (const [letra, inicio, fim] of turnos) ids[letra.toLowerCase()] = await inserir(api.banco, 'turno', { servico_id: id, letra, inicio, fim });
   servico[nome] = { id, a: ids.a!, b: ids.b };
@@ -416,7 +417,7 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
     await adm('SOBRE2', '101383-3', true);
     await adm('SEMVOL', '101384-4');
     await adm('FERIAS', '101385-5');
-    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'pjes', cor: '#555555', sem_escala: true });
+    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Sobreaviso', tipo: 'pjes', cor: '#555555', sem_escala: true, considera_voluntariado: true });
     sobreaviso = { servico: s, turno: await inserir(api.banco, 'turno', { servico_id: s, letra: 'A', inicio: '18:00', fim: '23:00' }) };
     await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: api.ids.secao, servico_id: s, quantidade: 1, prioridade: 2 });
     const ferias = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Férias'")).rows[0]!.id;
@@ -470,7 +471,7 @@ describe('o serviço sem escala no painel do dia (6.106)', () => {
   });
 
   it('"Desfazer" a remoção de um serviço sem escala que não é o expediente confere de novo o choque e a cota, e ele volta lançado à mão', async () => {
-    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Plantão Extra', tipo: 'pjes', cor: '#444444', sem_escala: true });
+    const s = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Plantão Extra', tipo: 'pjes', cor: '#444444', sem_escala: true, considera_voluntariado: true });
     const turno = await inserir(api.banco, 'turno', { servico_id: s, letra: 'A', inicio: '08:00', fim: '14:00' });
     await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: api.ids.secao, servico_id: s, quantidade: 1, prioridade: 3 });
     const dia = `${MES}-08`;

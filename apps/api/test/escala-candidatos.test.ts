@@ -34,8 +34,11 @@ const nomes = (c: Candidatos) => c.aptos.map((a) => a.nomeGuerra).sort();
 const motivo = (nome: string, data: string, faixa: { inicio: string; fim: string }, turnoId: string, comMotorista = false) =>
   motivoDeFora(api.banco, { ...vaga(data, faixa, comMotorista), militarId: militar[nome]!, turnoId });
 
-async function criarServico(nome: string, tipo: string, letra: string, faixa: { inicio: string; fim: string }) {
-  const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string };
+const tipoDoServico: Record<string, string> = {};
+// 6.174: o serviço diz se considera o voluntariado; sem dizer, os PJES e as diárias deste cenário o consideram (como era a regra fixa de antes) e os ordinários, não
+async function criarServico(nome: string, tipo: string, letra: string, faixa: { inicio: string; fim: string }, considera = tipo !== 'ordinario') {
+  tipoDoServico[nome] = tipo;
+  const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: considera })).json()) as { id: string };
   const comTurno = await (await api.pedir('escalante', 'POST', `/api/servicos/${s.id}/turnos`, { letra, ...faixa })).json();
   servico[nome] = s.id;
   turno[`${nome} ${letra}`] = comTurno.turnos.find((t: { letra: string }) => t.letra === letra).id;
@@ -59,6 +62,9 @@ const alocar = (nome: string, servicoNome: string, letra: string, data: string) 
 // 6.71: o expediente do Adm é só o serviço Expediente lançado pela pré-escala (sem escala)
 const lancarExpediente = (nome: string, data: string) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: null, servico_id: servico.Expediente, turno_id: turno['Expediente A'], data, origem: 'pre_escala' });
+/** Liga ou desliga a opção "Considera o voluntariado" do serviço, pela rota do cadastro (6.174). */
+const opcaoDoServico = async (nome: string, ligada: boolean) =>
+  expect((await api.pedir('escalante', 'PATCH', `/api/servicos/${servico[nome]}`, { nome, tipo: tipoDoServico[nome], operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: ligada })).status).toBe(200);
 const amanha = (d: string) => new Date(new Date(`${d}T00:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10);
 const faixaMarcada = (nome: string, data: string, inicio: number, fim: number) =>
   inserir(api.banco, 'disponibilidade', { militar_id: militar[nome], data, inicio_min: inicio, fim_min: fim, origem: 'manual' });
@@ -172,7 +178,9 @@ describe('quem pode ocupar a vaga', () => {
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
     expect(await motivo('NAOJES', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário PJES');
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
-    expect(nomes(r)).toEqual(['JESVOL']);
+    // quem marcou o horário vem sem o campo; quem não marcou (JESSEM, ADMJES) vem no mesmo grupo com voluntario: false (6.174)
+    expect(r.aptos.filter((c) => c.voluntario !== false).map((c) => c.nomeGuerra)).toEqual(['JESVOL']);
+    expect(nomes(r)).toEqual(['ADMJES', 'JESSEM', 'JESVOL']);
   });
 
   it('6.115, Review Focus 3: o "Conferido" do voluntariado PJES não entra na elegibilidade: com ou sem ele, quem marcou o horário continua apto', async () => {
@@ -314,41 +322,116 @@ describe('regras do motor que a lista aplica: Saldo só para o Adm (RN-03) e uma
   });
 });
 
-describe('quem ficou de fora só por falta de voluntariado (o escalante pode combinar direto com o militar)', () => {
+describe('quem não marcou o horário, numa vaga de serviço que considera o voluntariado (o escalante pode combinar direto com o militar)', () => {
   const SEM_VOLUNTARIADO = 'Não marcou voluntariado neste horário';
 
-  it('vem em semVoluntariado, com o serviço do turno, e continua contado em "ficaram de fora"', async () => {
+  it('vem em aptos com voluntario: false, com o serviço do turno; quem marcou vem sem o campo; e ninguém mais é contado em "ficaram de fora" por isso', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
+    expect(r.consideraVoluntariado).toBe(true);
     // ADMJES (voluntário PJES e do Adm) também não marcou o dia: sem expediente calculado (6.71), ele é candidato como qualquer um
-    expect(r.semVoluntariado.map((c) => c.nomeGuerra).sort()).toEqual(['ADMJES', 'JESSEM']);
-    expect(r.semVoluntariado.find((c) => c.nomeGuerra === 'JESSEM')).toMatchObject({ servicos: [{ servicoId: servico.JES, turnoId: T('JES A'), nome: 'JES' }] });
-    expect(nomes(r)).toEqual(['JESVOL']);
-    expect(r.fora).toContainEqual({ motivo: SEM_VOLUNTARIADO, quantidade: 2 });
+    expect(r.aptos.filter((c) => c.voluntario === false).map((c) => c.nomeGuerra).sort()).toEqual(['ADMJES', 'JESSEM']);
+    expect(r.aptos.find((c) => c.nomeGuerra === 'JESSEM')).toMatchObject({ voluntario: false, servicos: [{ servicoId: servico.JES, turnoId: T('JES A'), nome: 'JES' }] });
+    const jesvol = r.aptos.find((c) => c.nomeGuerra === 'JESVOL')!;
+    expect(jesvol).not.toHaveProperty('voluntario');
+    expect(jesvol).not.toHaveProperty('externo');
+    expect(r).not.toHaveProperty('semVoluntariado');
+    expect(r.fora.map((f) => f.motivo)).not.toContain(SEM_VOLUNTARIADO);
   });
 
   it('quem não é voluntário PJES numa vaga de PJES não vem, mesmo sem ter marcado nada', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
-    expect(r.semVoluntariado.map((c) => c.nomeGuerra)).not.toContain('NAOJES');
+    expect(nomes(r)).not.toContain('NAOJES');
     expect(await motivo('NAOJES', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário PJES');
+    expect(r.fora).toContainEqual({ motivo: 'Não é voluntário PJES', quantidade: expect.any(Number) });
   });
 
-  it('quem não marcou e também tem choque de horário fica de fora de vez (Review Focus 3)', async () => {
+  it('quem não marcou e também tem choque de horário não vai para aptos: vai para "em choque", com voluntario: false; quem marcou vem em choque sem o campo (Review Focus 3)', async () => {
     const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD-C'")).rows[0]!.id;
     await criarMilitar('SEMCHOQUE', { posto, jes: true });
-    await alocar('SEMCHOQUE', 'Madrugada', 'A', dia(24));
+    await criarMilitar('CHOQUEMARC', { posto, jes: true });
+    for (const nome of ['SEMCHOQUE', 'CHOQUEMARC']) await alocar(nome, 'Madrugada', 'A', dia(24));
+    await faixaMarcada('CHOQUEMARC', dia(24), 540, 1020);
     expect(await motivo('SEMCHOQUE', dia(24), FAIXA.JES, T('JES A'))).toBe('Choque de horário');
     const r = await avaliarCandidatos(api.banco, vaga(dia(24), FAIXA.JES));
-    expect(r.semVoluntariado.map((c) => c.nomeGuerra)).not.toContain('SEMCHOQUE');
     expect(nomes(r)).not.toContain('SEMCHOQUE');
+    expect(nomes(r)).not.toContain('CHOQUEMARC');
+    expect(r.emChoque.find((c) => c.nomeGuerra === 'SEMCHOQUE')).toMatchObject({ voluntario: false });
+    expect(r.emChoque.find((c) => c.nomeGuerra === 'CHOQUEMARC')).not.toHaveProperty('voluntario');
   });
 
-  it('a rota devolve semVoluntariado junto dos aptos', async () => {
+  it('a rota devolve consideraVoluntariado e os aptos com voluntario: false, e não tem mais semVoluntariado', async () => {
     const q = `data=${D}&inicio=${FAIXA.JES.inicio}&fim=${FAIXA.JES.fim}&guarnicaoId=${abt}&funcaoId=${combatente}`;
     const corpo = await (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${atual}/candidatos?${q}`)).json();
-    const sem = corpo.semVoluntariado.map((c: { nomeGuerra: string }) => c.nomeGuerra);
+    expect(corpo.consideraVoluntariado).toBe(true);
+    expect(corpo).not.toHaveProperty('semVoluntariado');
+    const sem = corpo.aptos.filter((c: { voluntario?: false }) => c.voluntario === false).map((c: { nomeGuerra: string }) => c.nomeGuerra);
     expect(sem).toContain('JESSEM');
     expect(sem).not.toContain('JESVOL');
     expect(sem).not.toContain('NAOJES');
+  });
+});
+
+describe('a opção "Considera o voluntariado" do serviço decide o voluntariado (6.174)', () => {
+  const SEM_VOLUNTARIADO = 'Não marcou voluntariado neste horário';
+  const D26 = dia(26);
+
+  it('Review Focus 1: um ordinário com a opção ligada pelo usuário (o Saldo): o Adm que não marcou o horário vem em aptos com voluntario: false, e escalar mesmo assim grava (201)', async () => {
+    await opcaoDoServico('Saldo', true);
+    try {
+      const r = await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A));
+      expect(r.consideraVoluntariado).toBe(true);
+      // o Adm não tira o Pronto (RN-03): só o Saldo lhe serve nesta faixa, e ele não marcou o horário
+      expect(r.aptos.find((a) => a.nomeGuerra === 'ADMIN')).toMatchObject({ voluntario: false, servicos: [{ servicoId: servico.Saldo, turnoId: T('Saldo A'), nome: 'Saldo' }] });
+      expect(await motivo('ADMIN', D26, FAIXA.A, T('Saldo A'))).toBe(SEM_VOLUNTARIADO);
+      // quem marcou o horário vem sem o campo
+      await voluntariar('ADMIN', D26, 'A');
+      expect((await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A))).aptos.find((a) => a.nomeGuerra === 'ADMIN')).not.toHaveProperty('voluntario');
+      await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [militar.ADMIN, D26]);
+      // a API não recusa: só o voluntariado se contorna
+      const r201 = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar.ADMIN, data: D26, turnoId: T('Saldo A'), guarnicaoId: null, funcaoId: null });
+      expect([r201.status, r201.status === 201 ? null : ((await r201.json()) as { erro?: string }).erro]).toEqual([201, null]);
+      await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.ADMIN, D26]);
+    } finally {
+      await opcaoDoServico('Saldo', false);
+    }
+  });
+
+  it('com a opção desligada no Saldo (o padrão), o mesmo Adm não traz voluntario: false, e a resposta não tem consideraVoluntariado', async () => {
+    const r = await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A));
+    expect(r).not.toHaveProperty('consideraVoluntariado');
+    expect(r.aptos.find((a) => a.nomeGuerra === 'ADMIN')).not.toHaveProperty('voluntario');
+    expect(await motivo('ADMIN', D26, FAIXA.A, T('Saldo A'))).toBeNull();
+  });
+
+  it('Review Focus 2: a faixa mista (o Pronto desligado e o Saldo ligado): o militar do Pronto que não marcou o horário vem sem voluntario, só com o serviço do Pronto', async () => {
+    await opcaoDoServico('Saldo', true);
+    try {
+      const r = await avaliarCandidatos(api.banco, vaga(D26, FAIXA.A));
+      expect(r.consideraVoluntariado).toBe(true);
+      const apto = r.aptos.find((a) => a.nomeGuerra === 'APTO')!;
+      expect(apto).not.toHaveProperty('voluntario');
+      expect(apto.servicos).toEqual([{ servicoId: servico.Pronto, turnoId: T('Pronto A'), nome: 'Pronto' }]);
+      expect(await motivo('APTO', D26, FAIXA.A, T('Pronto A'))).toBeNull();
+    } finally {
+      await opcaoDoServico('Saldo', false);
+    }
+  });
+
+  it('Review Focus 5: desligar a opção vale na hora: a resposta vem sem consideraVoluntariado, ninguém traz voluntario: false e o motivo some; ligar de novo traz tudo de volta', async () => {
+    await opcaoDoServico('JES', false);
+    try {
+      const r = await avaliarCandidatos(api.banco, vaga(D26, FAIXA.JES));
+      expect(r).not.toHaveProperty('consideraVoluntariado');
+      expect([...r.aptos, ...r.emChoque].filter((c) => c.voluntario === false)).toEqual([]);
+      expect(nomes(r)).toEqual(expect.arrayContaining(['JESSEM', 'ADMJES', 'JESVOL']));
+      expect(await motivo('JESSEM', D26, FAIXA.JES, T('JES A'))).toBeNull();
+    } finally {
+      await opcaoDoServico('JES', true);
+    }
+    const volta = await avaliarCandidatos(api.banco, vaga(D26, FAIXA.JES));
+    expect(volta.consideraVoluntariado).toBe(true);
+    expect(volta.aptos.find((a) => a.nomeGuerra === 'JESSEM')).toMatchObject({ voluntario: false });
+    expect(await motivo('JESSEM', D26, FAIXA.JES, T('JES A'))).toBe(SEM_VOLUNTARIADO);
   });
 });
 
@@ -400,19 +483,39 @@ describe('o militar externo como candidato (6.33)', () => {
     await inserir(api.banco, 'alocacao', { militar_id: externo.EXTCHOQUE, escala_id: outraEscala, servico_id: s.id, turno_id: turnoDela, data: D, origem: 'manual' });
   });
 
-  it('o externo vigente aparece na vaga de JES, elegível sem voluntariado marcado, com a equipe Externa do cadastro; quem não é voluntário PJES fica de fora', async () => {
+  it('o externo vigente aparece na vaga de JES (com externo: true), com a equipe Externa do cadastro; sem marcar o horário, com voluntario: false (6.174); quem não é voluntário PJES fica de fora', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.JES));
     expect(nomes(r)).toEqual(expect.arrayContaining(['EXTJES', 'JESVOL']));
-    expect(r.aptos.find((a) => a.nomeGuerra === 'EXTJES')).toMatchObject({ equipe: 'Externa', jornada: 'pronto' });
+    expect(r.aptos.find((a) => a.nomeGuerra === 'EXTJES')).toMatchObject({ equipe: 'Externa', jornada: 'pronto', externo: true, voluntario: false });
     expect(nomes(r)).not.toContain('EXTNAO');
     expect(await motivoExt('EXTNAO', D, FAIXA.JES, T('JES A'))).toBe('Não é voluntário PJES');
-    expect(await motivoExt('EXTJES', D, FAIXA.JES, T('JES A'))).toBeNull();
+    // o voluntariado é do militar (RN-124): o externo também é conferido na escolha (antes o código o pulava)
+    expect(await motivoExt('EXTJES', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
   });
 
-  it('na vaga de Diária, o externo também é apto sem voluntariado marcado', async () => {
+  it('na vaga de Diária, o externo também é candidato, e sem marcar o horário vem com voluntario: false (6.174)', async () => {
     const r = await avaliarCandidatos(api.banco, vaga(D, FAIXA.BIOMA));
     expect(nomes(r)).toEqual(expect.arrayContaining(['EXTJES', 'EXTNAO']));
-    expect(await motivoExt('EXTNAO', D, FAIXA.BIOMA, T('Bioma A'))).toBeNull();
+    expect(r.aptos.find((a) => a.nomeGuerra === 'EXTNAO')).toMatchObject({ externo: true, voluntario: false });
+    expect(await motivoExt('EXTNAO', D, FAIXA.BIOMA, T('Bioma A'))).toBe('Não marcou voluntariado neste horário');
+  });
+
+  it('Review Focus 3 (6.174): na vaga de JES o externo que marcou o horário vem com externo: true e sem voluntario; na vaga do Pronto não aparece em grupo nenhum', async () => {
+    const d = dia(26);
+    const sem = await avaliarCandidatos(api.banco, vaga(d, FAIXA.JES));
+    expect(sem.aptos.find((a) => a.nomeGuerra === 'EXTJES')).toMatchObject({ externo: true, voluntario: false, servicos: [{ servicoId: servico.JES, turnoId: T('JES A'), nome: 'JES' }] });
+    await inserir(api.banco, 'disponibilidade', { militar_id: externo.EXTJES, data: d, inicio_min: 540, fim_min: 1020, origem: 'manual' });
+    const com = await avaliarCandidatos(api.banco, vaga(d, FAIXA.JES));
+    const marcado = com.aptos.find((a) => a.nomeGuerra === 'EXTJES')!;
+    expect(marcado).toMatchObject({ externo: true });
+    expect(marcado).not.toHaveProperty('voluntario');
+    // quem é da unidade não leva a marca de externo
+    expect(com.aptos.find((a) => a.nomeGuerra === 'JESSEM')).not.toHaveProperty('externo');
+    // no Pronto (ordinário) o externo fica fora, com o motivo fixo, e não está em nenhum dos grupos
+    const pronto = await avaliarCandidatos(api.banco, vaga(d, FAIXA.A));
+    for (const grupo of [pronto.aptos, pronto.emChoque, pronto.acumular]) expect(grupo.map((c) => c.nomeGuerra)).not.toContain('EXTJES');
+    expect(pronto.fora.map((f) => f.motivo)).toContain('Militar externo só entra em operações.');
+    await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [externo.EXTJES, d]);
   });
 
   it('6.64 (Review Focus 4): no Pronto e no Saldo (serviço ordinário) o externo não é candidato, com o motivo fixo; em PJES e Diária segue candidato (6.36)', async () => {
@@ -424,9 +527,9 @@ describe('o militar externo como candidato (6.33)', () => {
     expect(nomes(r)).not.toContain('EXTJES');
     expect(nomes(r)).not.toContain('EXTNAO');
     expect(r.fora.map((f) => f.motivo)).toContain(MOTIVO);
-    // nas operações ele continua apto
-    expect(await motivoExt('EXTJES', D, FAIXA.JES, T('JES A'))).toBeNull();
-    expect(await motivoExt('EXTNAO', D, FAIXA.BIOMA, T('Bioma A'))).toBeNull();
+    // nas operações ele continua candidato (6.36): só falta marcar o voluntariado (6.174)
+    expect(await motivoExt('EXTJES', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
+    expect(await motivoExt('EXTNAO', D, FAIXA.BIOMA, T('Bioma A'))).toBe('Não marcou voluntariado neste horário');
   });
 
   it('Review Focus 1: o serviço do externo na própria unidade conta: no mesmo horário ou por cima dele é choque, mesmo noutra seção', async () => {
@@ -434,12 +537,13 @@ describe('o militar externo como candidato (6.33)', () => {
     expect(await motivoExt('EXTCHOQUE', D, FAIXA.JES, T('JES A'))).toBe('Choque de horário');
     // e na mesma faixa (08h às 20h) é "já escalado neste horário"
     expect(await motivoExt('EXTCHOQUE', D, FAIXA.A, T('Pronto A'))).toBe('Já escalado neste horário');
-    // em outro dia ele está livre
-    expect(await motivoExt('EXTCHOQUE', dia(12), FAIXA.JES, T('JES A'))).toBeNull();
+    // em outro dia ele está livre (só falta marcar o voluntariado, que vale para o externo também, 6.174)
+    expect(await motivoExt('EXTCHOQUE', dia(12), FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
   });
 
   it('Review Focus 3: o vínculo tirado no meio do mês: antes da saída ele é candidato; depois, "Não está lotado na seção neste dia"', async () => {
-    expect(await motivoExt('EXTSAIU', dia(9), FAIXA.JES, T('JES A'))).toBeNull();
+    // antes da saída ele é candidato: só falta marcar o voluntariado (6.174)
+    expect(await motivoExt('EXTSAIU', dia(9), FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
     expect(await motivoExt('EXTSAIU', dia(11), FAIXA.JES, T('JES A'))).toBe('Não está lotado na seção neste dia');
     expect(nomes(await avaliarCandidatos(api.banco, vaga(dia(11), FAIXA.JES)))).not.toContain('EXTSAIU');
   });

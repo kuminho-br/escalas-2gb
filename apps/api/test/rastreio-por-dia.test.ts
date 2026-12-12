@@ -101,8 +101,8 @@ describe('o rastreio por dia', () => {
       const q = new URLSearchParams({ data, inicio: '08:00', fim: '20:00' });
       return (await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${MES}/candidatos?${q}`)).json();
     };
-    const no10 = [...(await candidatos(dia(11))).aptos, ...(await candidatos(dia(11))).semVoluntariado].find((c) => c.nomeGuerra === 'MUDA');
-    const no20 = [...(await candidatos(dia(21))).aptos, ...(await candidatos(dia(21))).semVoluntariado].find((c) => c.nomeGuerra === 'MUDA');
+    const no10 = (await candidatos(dia(11))).aptos.find((c) => c.nomeGuerra === 'MUDA');
+    const no20 = (await candidatos(dia(21))).aptos.find((c) => c.nomeGuerra === 'MUDA');
     expect(no10?.equipe).toBe('Alfa');
     expect(no20?.equipe).toBe('Bravo');
   });

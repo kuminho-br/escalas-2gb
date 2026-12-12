@@ -2,7 +2,7 @@
 
 As ferramentas em teste, as sessões no espelho e o retorno de quem testou. O espelho (schema laboratorio) repete todas as tabelas deste MER.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0093_escala_resumo_por_militar.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0094_servico_considera_voluntariado.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (3):** `ferramenta_teste`, `laboratorio_sessao`, `retorno_laboratorio`.
 - **De outros blocos, só como caixa:** `usuario`.

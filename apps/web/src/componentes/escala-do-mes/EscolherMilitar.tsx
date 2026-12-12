@@ -10,6 +10,7 @@ import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
+import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
@@ -17,7 +18,11 @@ import { frasesDeFora } from '@/lib/escala';
 import type { VagaDaTela } from './CardDaGuarnicao';
 import { Espera } from '@/componentes/resposta/Espera';
 
-/** "Escolher militar": só quem pode ocupar a vaga (CNH, choque, afastamento, voluntariado, lotação) e, no rodapé, quantos ficaram de fora e por quê. */
+/**
+ * "Escolher militar": quem pode ocupar a vaga (CNH, choque, afastamento, lotação) em quatro grupos (6.174): Da unidade, Externos, Acumulando e Em choque. Numa vaga de serviço que considera o voluntariado
+ * (`consideraVoluntariado`), a chave "Marcaram o voluntariado neste horário" vale para os quatro: marcada (o padrão), só quem marcou; desmarcada, só quem não marcou (RN-48), com "mesmo assim". No rodapé,
+ * quantos ficaram de fora e por quê.
+ */
 export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFechar }: { escalaId: string; /** a unidade de trabalho (6.98.4): os candidatos e a alocação são dela */ unidadeId: string; vaga: VagaDaTela; /** O motivo que o "Trocar militar" já pediu ao tirar quem estava na vaga (turno passado): vai junto ao escalar, para a pessoa não digitar de novo. */ justificativa?: string; /** `escolheu`: fechou porque escalou (ou acumulou) alguém; sem ele, a pessoa desistiu. */ aoFechar: (escolheu?: boolean) => void }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
@@ -25,7 +30,9 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const mes = vaga.data.slice(0, 7);
   const candidatos = useQuery(consultaCandidatos(escalaId, unidadeId, mes, { data: vaga.data, inicio: vaga.inicio, fim: vaga.fim, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId }));
   const [busca, setBusca] = useState('');
-  const [aba, setAba] = useState<string>('aptos');
+  const [aba, setAba] = useState<string>('unidade');
+  // 6.174: a chave de voluntariado abre marcada; só existe quando algum serviço da faixa considera o voluntariado
+  const [soVoluntarios, setSoVoluntarios] = useState(true);
   const [turnoDe, setTurnoDe] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const { salvando, travar } = useTrava();
@@ -88,18 +95,26 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
 
   const texto = busca.trim().toLowerCase();
   const combina = (c: { nomeGuerra: string; matricula: string }) => !texto || c.nomeGuerra.toLowerCase().includes(texto) || c.matricula.includes(texto);
-  const aptos = (candidatos.data?.aptos ?? []).filter(combina);
-  const semVoluntariado = (candidatos.data?.semVoluntariado ?? []).filter(combina);
-  const paraAcumular = (candidatos.data?.acumular ?? []).filter(combina);
-  const emChoque = (candidatos.data?.emChoque ?? []).filter(combina);
+  const considera = candidatos.data?.consideraVoluntariado === true;
+  // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou. Sem a chave (o serviço não considera), todos aparecem
+  const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
+  const visivel = (c: { nomeGuerra: string; matricula: string; voluntario?: false }) => combina(c) && passaNaChave(c);
+  const aptos = (candidatos.data?.aptos ?? []).filter(visivel);
+  const daUnidade = aptos.filter((c) => !c.externo);
+  const externos = aptos.filter((c) => c.externo);
+  const paraAcumular = (candidatos.data?.acumular ?? []).filter(visivel);
+  const emChoque = (candidatos.data?.emChoque ?? []).filter(visivel);
+  // com a chave desmarcada o botão diz que é "mesmo assim": o escalante combina direto com o militar
+  const mesmoAssim = considera && !soVoluntarios;
 
-  // as quatro abas, cada uma com a contagem de quem aparece nela (a busca vale para todas)
-  const ABAS: [string, string, number][] = [['aptos', 'Podem ocupar', aptos.length], ['semVoluntariado', 'Sem voluntariado', semVoluntariado.length], ['acumular', 'Acumular', paraAcumular.length], ['emChoque', 'Em choque', emChoque.length]];
+  // as quatro abas, cada uma com a contagem de quem aparece nela (a busca e a chave valem para todas)
+  const ABAS: [string, string, number][] = [['unidade', 'Da unidade', daUnidade.length], ['externos', 'Externos', externos.length], ['acumulando', 'Acumulando', paraAcumular.length], ['emChoque', 'Em choque', emChoque.length]];
   /** A aba sem ninguém não some: diz isso (e, com busca, que ninguém tem esse nome nela). */
   const lista = (vazia: boolean, filhos: ReactNode) => (vazia ? <p className="py-2 text-apagado">{texto ? 'Ninguém com esse nome nesta aba.' : 'Ninguém nesta aba.'}</p> : <div className="max-h-80 overflow-y-auto">{filhos}</div>);
 
-  /** Uma linha da lista (apto ou de quem só não marcou voluntariado): o botão de escolher e, havendo mais de um serviço, a troca de serviço. `acao` é o que o botão faz, quando não é só escolher. */
-  const itemDe = (c: Candidato, acao?: string) => {
+  /** Uma linha da lista (da unidade ou externo): o botão de escolher ("Escalar mesmo assim" com a chave desmarcada) e, havendo mais de um serviço, a troca de serviço. */
+  const itemDe = (c: Candidato) => {
+    const acao = mesmoAssim ? 'Escalar mesmo assim' : undefined;
     const turnoId = turnoDe[c.militarId] ?? c.servicos[0]!.turnoId;
     return (
       <li key={c.militarId} className="flex items-center gap-2">
@@ -150,6 +165,15 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
           </DialogDescription>
         </DialogHeader>
         <Input aria-label="Buscar por nome ou matrícula" placeholder="Buscar por nome ou matrícula" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        {considera && (
+          <div className="grid gap-1">
+            <label htmlFor="em-so-voluntarios" className="flex items-center gap-2 text-sm font-medium">
+              <Checkbox id="em-so-voluntarios" checked={soVoluntarios} onChange={(e) => setSoVoluntarios(e.target.checked)} aria-describedby={soVoluntarios ? undefined : 'em-so-voluntarios-ajuda'} />
+              Marcaram o voluntariado neste horário
+            </label>
+            {!soVoluntarios && <p id="em-so-voluntarios-ajuda" className="text-apoio text-apagado">Quem não marcou o voluntariado neste horário. Dá para escalar mesmo assim, combinando com o militar.</p>}
+          </div>
+        )}
         {candidatos.isPending && <Espera />}
         {candidatos.error && <p role="alert" className="text-alerta">{mensagemDe(candidatos.error)}</p>}
         {candidatos.data && (
@@ -162,9 +186,9 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                 </TabsTrigger>
               ))}
             </TabsList>
-            <TabsContent value="aptos">{lista(aptos.length === 0, <ul className="grid gap-1.5">{aptos.map((c) => itemDe(c))}</ul>)}</TabsContent>
-            <TabsContent value="semVoluntariado">{lista(semVoluntariado.length === 0, <ul className="grid gap-1.5">{semVoluntariado.map((c) => itemDe(c, 'Escalar mesmo assim'))}</ul>)}</TabsContent>
-            <TabsContent value="acumular">
+            <TabsContent value="unidade">{lista(daUnidade.length === 0, <ul className="grid gap-1.5">{daUnidade.map((c) => itemDe(c))}</ul>)}</TabsContent>
+            <TabsContent value="externos">{lista(externos.length === 0, <ul className="grid gap-1.5">{externos.map((c) => itemDe(c))}</ul>)}</TabsContent>
+            <TabsContent value="acumulando">
               {lista(paraAcumular.length === 0, (
                 <ul className="grid gap-1.5">
                   {paraAcumular.map((c) => (
@@ -179,7 +203,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
                         <span className="font-cond text-base font-semibold">{c.nomeGuerra}</span>
                         <span className="text-xs text-apagado">{c.matricula}</span>
                         <span className="text-xs text-apagado">hoje em {c.vaga}</span>
-                        <span className="ml-auto text-apoio font-medium text-vinho">Acumular</span>
+                        <span className="ml-auto text-apoio font-medium text-vinho">{mesmoAssim ? 'Acumular mesmo assim' : 'Acumular'}</span>
                       </button>
                     </li>
                   ))}

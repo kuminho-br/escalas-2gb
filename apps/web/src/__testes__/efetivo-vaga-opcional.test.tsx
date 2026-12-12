@@ -18,7 +18,7 @@ const guarnicao = (g: Partial<GuarnicaoNoEfetivo>): GuarnicaoNoEfetivo => ({ gua
 const efetivo = (g: GuarnicaoNoEfetivo): EfetivoDoDia => ({ data: DIA, meta: { origem: 'dia', total: 1, ativadas: 1 }, guarnicoes: [g], desativadas: [], cotas: [], semEscala: [], semFuncao: [] });
 const CANDIDATOS = {
   aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100099-9', equipe: null, jornada: 'pronto', servicos: [{ servicoId: 's-exp', turnoId: 't-a', nome: 'Expediente' }] }],
-  semVoluntariado: [], emChoque: [], fora: [], acumular: [],
+  emChoque: [], fora: [], acumular: [],
 };
 const ESCALA_VAZIA = { escalaId: 'e-ord', nome: 'Ordinário', mes: '2026-12', dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 } };
 function api(e: EfetivoDoDia, eu = EU_EXEMPLO) {

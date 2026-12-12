@@ -25,7 +25,7 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 const FLEX = 'FLEXIBILIDADE_VOLUNTARIADO_HORAS';
 
 async function criarServico(nome: string, tipo: string, letra: string, faixa: { inicio: string; fim: string }) {
-  const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string };
+  const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario' })).json()) as { id: string };
   const comTurno = await (await api.pedir('escalante', 'POST', `/api/servicos/${s.id}/turnos`, { letra, ...faixa })).json();
   servico[nome] = s.id;
   turno[`${nome} ${letra}`] = comTurno.turnos.find((t: { letra: string }) => t.letra === letra).id;
@@ -70,17 +70,18 @@ afterAll(async () => {
 });
 
 const SEM_VOLUNTARIADO = 'Não marcou voluntariado neste horário';
+// 6.174: quem não cobre o horário continua em aptos, com voluntario: false; "apto" aqui é quem cobre (sem o campo)
 
 describe('flexibilidade do voluntariado na lista "Escolher militar"', () => {
   it('sem a flexibilidade (padrão 0h), quem marcou 08–16 não cabe no turno das 07h às 15h', async () => {
     expect(await motivo('OITO16', D, ELEICOES, turno['Eleições A']!)).toBe(SEM_VOLUNTARIADO);
-    expect((await avaliarCandidatos(api.banco, vaga(D, ELEICOES))).aptos.map((a) => a.nomeGuerra)).not.toContain('OITO16');
+    expect((await avaliarCandidatos(api.banco, vaga(D, ELEICOES))).aptos.filter((a) => a.voluntario !== false).map((a) => a.nomeGuerra)).not.toContain('OITO16');
   });
 
   it('com 1h gravada no nível de cima (o GB), a seção herda e o militar aparece (Review Focus 2)', async () => {
     await flexibilidade(api.ids.gb, atual, 1);
     expect(await motivo('OITO16', D, ELEICOES, turno['Eleições A']!)).toBeNull();
-    expect((await avaliarCandidatos(api.banco, vaga(D, ELEICOES))).aptos.map((a) => a.nomeGuerra)).toContain('OITO16');
+    expect((await avaliarCandidatos(api.banco, vaga(D, ELEICOES))).aptos.filter((a) => a.voluntario !== false).map((a) => a.nomeGuerra)).toContain('OITO16');
   });
 
   it('uma mudança com vigência no mês seguinte não altera a lista deste mês (Review Focus 2)', async () => {

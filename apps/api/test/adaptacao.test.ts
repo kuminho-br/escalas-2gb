@@ -92,6 +92,13 @@ describe('6.98.6: adaptar', () => {
     expect(await linha('select funcao_id, minimo, maximo, cnh_exigida from composicao where guarnicao_versao_id = $1', [versoes[0]!.id])).toEqual([{ funcao_id: funcao, minimo: 1, maximo: 3, cnh_exigida: 'D' }]);
   });
 
+  it('o serviço copiado traz a opção "Considera o voluntariado" do original (6.174)', async () => {
+    const ligado = await criar(`/api/unidades/${api.ids.gb}/servicos`, { nome: 'Opção Ligada AD', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: true });
+    const desligado = await servico(api.ids.gb, 'Opção Desligada AD', 'ordinario');
+    expect(await linha('select considera_voluntariado from servico where id = $1', [await adaptado('servicos', ligado)])).toEqual([{ considera_voluntariado: true }]);
+    expect(await linha('select considera_voluntariado from servico where id = $1', [await adaptado('servicos', desligado)])).toEqual([{ considera_voluntariado: false }]);
+  });
+
   it('a escala adaptada tem a composição com os mesmos ids e os vínculos e a ordem em vigor, no mês de início', async () => {
     const copia = await adaptado('escalas', escala);
     expect(await linha('select servico_id, ordem from escala_servico where escala_id = $1', [copia])).toEqual([{ servico_id: origem, ordem: 1 }]);

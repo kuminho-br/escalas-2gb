@@ -11,8 +11,8 @@ fixarHoje(); // hoje fixo no mês em que o arquivo foi escrito: nada aqui depend
 const MES = '2026-12';
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const DIAS = Array.from({ length: 31 }, (_, i) => ({ data: dia(i + 1), diaDaSemana: (2 + i) % 7, feriado: null }));
-const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const };
-const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const };
+const JES = { id: 's-jes', nome: 'JES', cor: '#6E56A8', tipo: 'pjes' as const, consideraVoluntariado: true };
+const PRONTO = { id: 's-pronto', nome: 'Pronto', cor: '#2F8F5B', tipo: 'ordinario' as const, consideraVoluntariado: false };
 const bloco = (id: string, s: typeof JES | typeof PRONTO, letra: 'A' | 'B' = 'A', escalaNome?: string): BlocoDaGrade => ({ alocacaoId: id, servico: s, letra, inicio: '07:00', fim: '19:00', permuta: null, ...(escalaNome ? { escalaNome } : {}) });
 const linha = (nome: string, dias: LinhaDaGrade['dias'] = {}): LinhaDaGrade => ({
   militarId: `m-${nome}`, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', jornada: 'pronto', dias, choques: [], paresDeChoque: [], afastamentos: [], motorista: false, cnh: null, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', pjes: 0, diarias: 0, horasTiradas: 0, horasPedidas: 0,
