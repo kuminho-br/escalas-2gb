@@ -62,7 +62,8 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const caixa = useRef<HTMLInputElement>(null);
   const [texto, setTexto] = useState('');
   const [aberta, setAberta] = useState(false);
-  const [escolhida, setEscolhida] = useState(-1);
+  // a opção marcada pelo teclado ou pelo mouse, pela chave e não pela posição: quando chegam os militares (que vêm antes das escalas, dos documentos e dos sistemas) a marcação não pula para outra
+  const [escolhida, setEscolhida] = useState<string | null>(null);
   // 6.102.8: as últimas pesquisas ficam no navegador, por conta; sem acesso ao armazenamento a lista é vazia e a linha não aparece
   const [ultimas, setUltimas] = useState(() => lerUltimas(eu.usuario.id));
   const termo = texto.trim();
@@ -88,13 +89,13 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   // as outras fontes só saem com texto digitado; o que a conta não pode ler (403) ou não chegou conta como vazio, sem mensagem
   const comTexto = termo !== '';
   const mes = mesAtual();
-  const unidadeDosDocumentos = eu.lotacao?.id;
   const fonte = { enabled: comTexto, staleTime: FRESCOR_DAS_FONTES, retry: false };
   const escalasVisiveis = useQuery({ ...consultaEscalasVisiveis(mes), ...fonte });
-  const historico = useQuery({ ...consultaHistoricoDeDocumentos(unidadeDosDocumentos ?? ''), ...fonte, enabled: comTexto && !!unidadeDosDocumentos });
+  // os documentos são os da unidade de trabalho (a do seletor do Topo), que a conta sempre tem
+  const historico = useQuery({ ...consultaHistoricoDeDocumentos(eu.unidade.id), ...fonte });
   const meusLinks = useQuery({ ...consultaLinks, ...fonte });
   const linksDaUnidade = useQuery({ ...consultaLinksDaUnidade, ...fonte });
-  const fontesChegando = comTexto && (escalasVisiveis.isPending || (!!unidadeDosDocumentos && historico.isPending) || meusLinks.isPending || linksDaUnidade.isPending);
+  const fontesChegando = comTexto && (escalasVisiveis.isPending || historico.isPending || meusLinks.isPending || linksDaUnidade.isPending);
 
   const modulos: Opcao[] = modulosQueCasam(eu, termo, agora)
     .slice(0, MAXIMO)
@@ -128,7 +129,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
           ? 'Nenhum militar com esse nome.'
           : null;
   const mostrar = aberta && termo !== '' && (opcoes.length > 0 || aviso !== null);
-  const atual = mostrar ? opcoes[escolhida] : undefined;
+  const atual = mostrar ? opcoes.find((o) => o.chave === escolhida) : undefined;
   const idDaOpcao = (o: Opcao) => `${id}-${o.chave}`;
   // o PDF abre numa aba nova (a aba nasce no clique); se não abre, a tela diz
   const abrirPdf = (idDoDocumento: string) => abrirDocumento(idDoDocumento).catch((e: unknown) => avisar({ texto: mensagemDe(e), erro: true }));
@@ -141,7 +142,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const usarAtalho = (t: string) => {
     setTexto(t);
     setAberta(true);
-    setEscolhida(-1);
+    setEscolhida(null);
     caixa.current?.focus();
   };
   const escolher = (o: Opcao) => {
@@ -157,12 +158,14 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const teclas = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       setAberta(false);
-      setEscolhida(-1);
+      setEscolhida(null);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setAberta(true);
       const passo = e.key === 'ArrowDown' ? 1 : -1;
-      setEscolhida((n) => (opcoes.length === 0 ? -1 : n < 0 ? (passo > 0 ? 0 : opcoes.length - 1) : (n + passo + opcoes.length) % opcoes.length));
+      const de = opcoes.findIndex((o) => o.chave === escolhida);
+      const para = de < 0 ? (passo > 0 ? 0 : opcoes.length - 1) : (de + passo + opcoes.length) % opcoes.length;
+      setEscolhida(opcoes[para]?.chave ?? null);
     } else if (e.key === 'Enter' && atual) {
       e.preventDefault();
       escolher(atual);
@@ -180,7 +183,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
             role: 'option',
             'aria-selected': atual === o,
             tabIndex: -1,
-            onMouseMove: () => setEscolhida(opcoes.indexOf(o)),
+            onMouseMove: () => setEscolhida(o.chave),
             className: cn('flex min-h-[var(--altura-controle)] w-full flex-col justify-center px-3 py-1 text-left', atual === o && 'bg-passa'),
           };
           const rolar = (el: HTMLElement | null) => {
@@ -232,7 +235,7 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
               onChange={(e) => {
                 setTexto(e.target.value);
                 setAberta(true);
-                setEscolhida(-1);
+                setEscolhida(null);
               }}
               onFocus={() => setAberta(true)}
               onKeyDown={teclas}

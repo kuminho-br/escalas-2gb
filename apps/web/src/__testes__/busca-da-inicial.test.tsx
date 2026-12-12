@@ -222,6 +222,26 @@ describe('a busca unificada: escalas, documentos e sistemas (6.102.8)', () => {
     expect(document.getElementById(caixa.getAttribute('aria-activedescendant')!)!.closest('[role="group"]')).toBe(screen.getByRole('group', { name: 'Sistemas' }));
   });
 
+  // revisão final: a opção marcada pelo teclado é a mesma, e não a mesma posição, quando chegam os militares (que vêm antes dos sistemas na lista)
+  it('a opção marcada pela seta não muda quando os militares chegam depois, e o Enter abre a que estava marcada', async () => {
+    const abrirJanela = vi.fn(() => null);
+    vi.stubGlobal('open', abrirJanela);
+    const { espera, soltar } = trava();
+    const seixas = { ...militar(1), nomeGuerra: 'SEIXAS' };
+    const { caixa, router } = await abrirComFontes({ [ROTA]: { status: 200, corpo: { militares: [seixas], haMais: false }, espera } });
+    await userEvent.type(caixa, 'sei');
+    const sei = await within(await screen.findByRole('group', { name: 'Sistemas' })).findByRole('option', { name: /SEI/ });
+    await userEvent.keyboard('{ArrowDown}');
+    expect(caixa.getAttribute('aria-activedescendant')).toBe(sei.id);
+    soltar();
+    await screen.findByRole('group', { name: 'Militares' });
+    expect(caixa.getAttribute('aria-activedescendant')).toBe(sei.id);
+    expect(sei).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(abrirJanela).toHaveBeenCalledWith('https://sei.exemplo.test/', '_blank', 'noopener,noreferrer');
+    expect(router.state.location.pathname).toBe('/');
+  });
+
   it('Enter na escala escolhida pelas setas abre a escala', async () => {
     const { caixa, router } = await abrirComFontes();
     await userEvent.type(caixa, 'defen');
@@ -268,13 +288,22 @@ describe('a busca unificada: escalas, documentos e sistemas (6.102.8)', () => {
     expect(aba.close).toHaveBeenCalled();
   });
 
-  it('sem lotação não há documentos nem consulta a eles; as outras fontes seguem (Review Focus 1)', async () => {
+  // revisão final: a unidade dos documentos é a de trabalho (a do seletor do Topo, `eu.unidade`), sempre preenchida, e não a de lotação
+  it('os documentos são os da unidade de trabalho, mesmo sem lotação (Review Focus 1)', async () => {
     const { fetchFalso, caixa } = await abrirComFontes({}, { ...EU_EXEMPLO, papeis: [] });
     await userEvent.type(caixa, 'defen');
     await screen.findByRole('group', { name: 'Escalas' });
-    expect(grupo('Documentos')).toBeNull();
-    expect(chamadasA(fetchFalso, ROTA_DOCUMENTOS)).toBe(0);
-    expect(grupo('Sistemas')).not.toBeNull();
+    expect(await screen.findByRole('group', { name: 'Documentos' })).toBeInTheDocument();
+    expect(chamadasA(fetchFalso, ROTA_DOCUMENTOS)).toBe(1);
+  });
+
+  it('com a lotação numa unidade e o trabalho em outra, os documentos são os da unidade de trabalho', async () => {
+    const outra = { id: 'u-outra', sigla: '2º GB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB'], nivel: 3, tipo: 'batalhao', maeId: null };
+    const { fetchFalso, caixa } = await abrirComFontes({ 'GET /api/visualizacao/unidades/u-outra/documentos': { status: 200, corpo: [] } }, { ...COM_LOTACAO, lotacao: outra });
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Documentos' });
+    expect(chamadasA(fetchFalso, ROTA_DOCUMENTOS)).toBe(1);
+    expect(chamadasA(fetchFalso, 'GET /api/visualizacao/unidades/u-outra/documentos')).toBe(0);
   });
 
   it('uma fonte que a conta não pode ler (403) some em silêncio, sem estragar o resto (Review Focus 1)', async () => {
