@@ -27,7 +27,6 @@ const CANDIDATOS = {
     { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos },
     { militarId: 'm-alfa', posto: 'SD', nomeGuerra: 'ALFA', matricula: '100004-4', equipe: null, jornada: 'adm', unidade: 'DA', servicos },
   ],
-  semVoluntariado: [],
   emChoque: [{ militarId: 'm-bravo', posto: 'SD', nomeGuerra: 'BRAVO', matricula: '100005-5', equipe: null, jornada: 'adm', unidade: 'DA', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto', choque: { tipo: 'expediente', data: `${MES}-02`, podeResolver: false } }] }],
   fora: [], acumular: [],
 };
