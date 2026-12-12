@@ -11,14 +11,19 @@ import { EmailEmUso, garantirUsuario, MSG_EMAIL_EM_USO } from '../usuarios/rotas
 import { mensagemDoCodigo, resumir, sortearCodigo } from './codigo.ts';
 import { aposResponder, type EnviarEmail } from './enviar-email.ts';
 
-/** O código vale 24 horas (6.131, decisão do usuário de 06/12): o Brevo chega ao e-mail institucional com 1 a 2 horas de atraso. Continua de uso único, com as 5 tentativas e os limites de pedidos. */
-export const VALIDADE_DO_CODIGO_MS = 24 * 60 * 60_000;
+/**
+ * O código vale 7 dias, contados do pedido (6.177, decisão do usuário de 12/12; eram 24 horas desde a 6.131): o Brevo chega ao e-mail institucional com 1 a 2 horas de atraso, e a pessoa pede de novo
+ * antes de o primeiro e-mail chegar. Continua de uso único, com as 5 tentativas e os limites de pedidos.
+ */
+export const VALIDADE_DO_CODIGO_MS = 7 * 24 * 60 * 60_000;
+/** Até 3 códigos vivos por militar, e qualquer um serve (6.177): o pedido novo não mata o anterior, e o quarto pedido apaga o mais antigo. */
+const CODIGOS_VIVOS_POR_MILITAR = 3;
 const LIMITE_DO_ENDERECO_POR_HORA = 3;
 const LIMITE_DO_ENDERECO_POR_DIA = 6;
 const LIMITE_DA_ORIGEM_POR_HORA = 10;
 /** O plano gratuito do Brevo envia 300 por dia: com 280, o envio fica fora do ar até a meia-noite (Recife). */
 const COTA_DO_DIA = 280;
-/** Na quinta tentativa errada o código morre, e a pessoa pede outro. */
+/** Na quinta tentativa errada do militar, todos os códigos vivos dele morrem (6.177: o contador é do militar, e um pedido novo não o zera), e a pessoa pede de novo. */
 const TENTATIVAS_DO_CODIGO = 5;
 /** Tentativas de criar a senha por origem e por hora (soma de acertos e erros). */
 const LIMITE_DE_TENTATIVAS_POR_HORA = 20;
@@ -49,6 +54,12 @@ async function quemRecebe(c: Consulta, email: string): Promise<{ id: string; ema
 }
 
 const iguais = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+/**
+ * Um militar de cada vez (6.177): o pedido de um código e a tentativa de criar a senha esperam um pelo outro até o fim da transação, e o contador de tentativas do militar, que mora em todas as linhas
+ * vivas dele, não se desencontra. O pedido já trava o endereço antes; as duas rotas travam o militar na mesma ordem (o endereço, depois o militar), então não se prendem uma na outra.
+ */
+const travarMilitar = (c: Consulta, militarId: string) => c.query("select pg_advisory_xact_lock(hashtext('codigo_de_acesso:' || $1::text))", [militarId]);
 
 type Resultado = { tipo: 'limite' } | { tipo: 'fora-do-ar' } | { tipo: 'ok'; pedidoId: string; destino: { militarId: string; email: string; codigo: string } | null };
 
@@ -96,12 +107,26 @@ export function rotasAcessoPorEmail(dep: DependenciasDoAcessoPorEmail): Hono {
         [emailResumo, origemResumo, militar?.id ?? null, militar ? 'enviado' : 'nao_enviado', agoraEm.toISOString()],
       )).rows[0]!.id;
       if (!militar) return { tipo: 'ok', pedidoId, destino: null };
-      // um código vivo por militar: o pedido novo substitui o anterior
-      await tx.query(
-        `insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate, tentativas) values ($1, $2, $3, $4, 0)
-         on conflict (militar_id) do update set pedido_id = excluded.pedido_id, codigo_resumo = excluded.codigo_resumo, vale_ate = excluded.vale_ate, tentativas = 0`,
-        [militar.id, pedidoId, codigoResumo, new Date(agoraEm.getTime() + VALIDADE_DO_CODIGO_MS).toISOString()],
-      );
+      // um militar de cada vez, antes de ler ou gravar os códigos dele
+      await travarMilitar(tx, militar.id);
+      // os códigos vencidos saem; os vivos entram na conta (até 3, o mais antigo primeiro)
+      await tx.query('delete from codigo_de_acesso where militar_id = $1 and vale_ate < $2::timestamptz', [militar.id, agoraEm.toISOString()]);
+      const vivos = (await tx.query<{ pedido_id: string; tentativas: number }>(
+        'select pedido_id, tentativas from codigo_de_acesso where militar_id = $1 order by vale_ate, pedido_id for update',
+        [militar.id],
+      )).rows;
+      // o pedido novo não mata o anterior e NÃO zera o contador: nasce com o do militar (o maior das linhas vivas, ou 0 se não há nenhuma)
+      const tentativasDoMilitar = Math.max(0, ...vivos.map((v) => v.tentativas));
+      // com 3 vivos, o mais antigo (o de menor vale_ate) sai para dar lugar ao novo
+      const saem = vivos.slice(0, Math.max(0, vivos.length - (CODIGOS_VIVOS_POR_MILITAR - 1)));
+      if (saem.length) await tx.query('delete from codigo_de_acesso where pedido_id = any($1::uuid[])', [saem.map((v) => v.pedido_id)]);
+      await tx.query('insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate, tentativas) values ($1, $2, $3, $4, $5)', [
+        militar.id,
+        pedidoId,
+        codigoResumo,
+        new Date(agoraEm.getTime() + VALIDADE_DO_CODIGO_MS).toISOString(),
+        tentativasDoMilitar,
+      ]);
       return { tipo: 'ok', pedidoId, destino: { militarId: militar.id, email: militar.email, codigo } };
     });
 
@@ -110,7 +135,7 @@ export function rotasAcessoPorEmail(dep: DependenciasDoAcessoPorEmail): Hono {
     const { destino, pedidoId } = resultado;
     if (destino) {
       const enviar = dep.enviarEmail;
-      // o envio sai depois da resposta; se falhar, o pedido fica "falhou" (sem o código) e o código vivo some, porque ninguém o recebeu
+      // o envio sai depois da resposta; se falhar, o pedido fica "falhou" (sem o código) e o código DESTE pedido some, porque ninguém o recebeu (os dos pedidos de antes continuam vivos)
       aposResponder(
         (async () => {
           try {
@@ -153,16 +178,24 @@ export function rotasAcessoPorEmail(dep: DependenciasDoAcessoPorEmail): Hono {
       resultado = await banco.transacao(async (tx) => {
         const militar = await quemRecebe(tx, email);
         if (!militar) return 'invalido';
-        // um uso de cada vez: o código fica travado até o fim desta transação
-        const vivo = (await tx.query<{ pedido_id: string; codigo_resumo: string; tentativas: number; vale: boolean }>(
-          'select pedido_id, codigo_resumo, tentativas, vale_ate >= $2::timestamptz as vale from codigo_de_acesso where militar_id = $1 for update',
+        // um militar de cada vez: o pedido de um código novo e esta tentativa esperam um pelo outro, e as linhas dele ficam travadas até o fim desta transação (um uso de cada vez)
+        await travarMilitar(tx, militar.id);
+        const linhas = (await tx.query<{ pedido_id: string; codigo_resumo: string; tentativas: number; vale: boolean }>(
+          'select pedido_id, codigo_resumo, tentativas, vale_ate >= $2::timestamptz as vale from codigo_de_acesso where militar_id = $1 order by vale_ate for update',
           [militar.id, agoraEm.toISOString()],
-        )).rows[0];
-        if (!vivo || !vivo.vale || vivo.tentativas >= TENTATIVAS_DO_CODIGO) return 'invalido';
-        if (!iguais(vivo.codigo_resumo, resumir(codigo, segredo))) {
-          // a tentativa errada fica gravada (a transação termina normalmente); na quinta, o código morre
-          if (vivo.tentativas + 1 >= TENTATIVAS_DO_CODIGO) await tx.query('delete from codigo_de_acesso where militar_id = $1', [militar.id]);
-          else await tx.query('update codigo_de_acesso set tentativas = tentativas + 1 where militar_id = $1', [militar.id]);
+        )).rows;
+        const vivos = linhas.filter((l) => l.vale);
+        // o contador é do militar: o maior das linhas vivas (elas repetem o mesmo valor)
+        const contador = Math.max(0, ...vivos.map((v) => v.tentativas));
+        if (!vivos.length || contador >= TENTATIVAS_DO_CODIGO) return 'invalido';
+        const resumo = resumir(codigo, segredo);
+        // compara com todos os vivos, sem parar no primeiro que acerta
+        let certo: (typeof vivos)[number] | null = null;
+        for (const v of vivos) if (iguais(v.codigo_resumo, resumo) && !certo) certo = v;
+        if (!certo) {
+          // a tentativa errada fica gravada (a transação termina normalmente), em todos os códigos vivos do militar; na quinta, todos morrem
+          if (contador + 1 >= TENTATIVAS_DO_CODIGO) await tx.query('delete from codigo_de_acesso where militar_id = $1', [militar.id]);
+          else await tx.query('update codigo_de_acesso set tentativas = $2 where militar_id = $1 and vale_ate >= $3::timestamptz', [militar.id, contador + 1, agoraEm.toISOString()]);
           return 'invalido';
         }
         const hash = await hashPassword(novaSenha);
@@ -177,8 +210,9 @@ export function rotasAcessoPorEmail(dep: DependenciasDoAcessoPorEmail): Hono {
         // a senha provisória pendente deixa de valer, e quem tinha sessão aberta (com ela ou com a senha esquecida) sai
         await tx.query('update usuario set senha_provisoria_ate = null, atualizado_em = now() where id = $1', [usuarioId]);
         await tx.query('delete from sessao where usuario_id = $1', [usuarioId]);
+        // o acerto apaga todos os códigos do militar, e só o pedido do código que acertou fica concluído (os outros pedidos continuam "enviado")
         await tx.query('delete from codigo_de_acesso where militar_id = $1', [militar.id]);
-        await tx.query("update pedido_de_codigo set situacao = 'concluido', concluido_em = $2 where id = $1", [vivo.pedido_id, agoraEm.toISOString()]);
+        await tx.query("update pedido_de_codigo set situacao = 'concluido', concluido_em = $2 where id = $1", [certo.pedido_id, agoraEm.toISOString()]);
         return 'ok';
       });
     } catch (e) {

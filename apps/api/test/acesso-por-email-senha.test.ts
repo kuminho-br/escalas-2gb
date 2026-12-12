@@ -65,7 +65,17 @@ async function militar(estado: 'sem-acesso' | 'provisoria' | 'ativo' | 'desativa
   return { id, email, provisoria };
 }
 const pedido = async (id: string) => (await api.banco.query<{ situacao: string; concluido_em: Date | null }>('select situacao, concluido_em from pedido_de_codigo where militar_id = $1 order by criado_em desc limit 1', [id])).rows[0]!;
-const codigoVivo = async (id: string) => (await api.banco.query('select 1 from codigo_de_acesso where militar_id = $1', [id])).rows.length === 1;
+const codigoVivo = async (id: string) => (await api.banco.query('select 1 from codigo_de_acesso where militar_id = $1', [id])).rows.length >= 1;
+/** As linhas vivas do militar, a mais antiga primeiro: cada uma com o contador de tentativas (que é do militar e se repete nelas). */
+const vivas = async (id: string) => (await api.banco.query<{ tentativas: number }>('select tentativas from codigo_de_acesso where militar_id = $1 order by vale_ate', [id])).rows.map((r) => r.tentativas);
+/** Um código que não é nenhum dos dados. */
+const diferenteDe = (...codigos: string[]) => {
+  let c = Number(codigos[0]);
+  do c = (c + 1) % 1_000_000;
+  while (codigos.some((x) => Number(x) === c));
+  return String(c).padStart(6, '0');
+};
+const situacoesDosPedidos = async (id: string) => (await api.banco.query<{ situacao: string }>('select situacao from pedido_de_codigo where militar_id = $1 order by criado_em', [id])).rows.map((r) => r.situacao);
 
 describe('criar a senha com o código', () => {
   it('militar sem acesso: o código cria o usuário e a conta, e o login com a senha nova funciona', async () => {
@@ -90,7 +100,7 @@ describe('criar a senha com o código', () => {
     expect((await entrar(email, SENHA_NOVA)).status).toBe(200);
   });
 
-  it('criar a senha pela provisória (POST /api/eu/senha) apaga o código por e-mail pendente: com 24 horas de validade (6.131), ele não pode ficar vivo', async () => {
+  it('criar a senha pela provisória (POST /api/eu/senha) apaga o código por e-mail pendente: com 7 dias de validade (6.177), ele não pode ficar vivo', async () => {
     const { id, email, provisoria } = await militar('provisoria');
     const sessao = cookieDe(await entrar(email, provisoria!));
     const codigo = await pedirEObter(email);
@@ -128,21 +138,25 @@ describe('criar a senha com o código', () => {
     expect((await entrar(email, SENHA_NOVA)).status).toBe(200);
   });
 
-  it('Review Focus 1 (6.131): o código pedido há 23 horas ainda entra; o de 25 horas não entra', async () => {
+  it('o código vale 7 dias, contados do pedido: aos 6 dias e 23 horas ainda entra; aos 7 dias e 1 hora não entra (6.177)', async () => {
     const { email } = await militar('ativo');
     relogio = new Date('2026-12-03T12:00:00Z');
     const codigo = await pedirEObter(email);
-    relogio = new Date('2026-12-04T13:00:00Z');
+    relogio = new Date('2026-12-10T13:00:00Z');
     const r = await criarSenha(email, codigo);
     expect(r.status).toBe(400);
     expect(await r.json()).toMatchObject({ erro: MSG_CODIGO_INVALIDO });
     const outro = await (async () => {
-      relogio = new Date('2026-12-04T14:00:00Z');
+      relogio = new Date('2026-12-10T14:00:00Z');
       return pedirEObter(email);
     })();
-    relogio = new Date('2026-12-05T13:00:00Z');
+    relogio = new Date('2026-12-17T13:00:00Z');
     expect((await criarSenha(email, outro)).status).toBe(200);
     relogio = new Date();
+  });
+
+  it('a frase do código inválido manda usar o e-mail mais recente', () => {
+    expect(MSG_CODIGO_INVALIDO).toBe('Código inválido ou vencido. Use o do e-mail mais recente.');
   });
 
   it('a quinta tentativa errada mata o código, e o certo depois disso dá 400', async () => {
@@ -162,13 +176,92 @@ describe('criar a senha com o código', () => {
     expect((await criarSenha(email, codigo)).status).toBe(200);
   });
 
-  it('dois pedidos seguidos: só o código do segundo funciona', async () => {
+  // Review Focus 1 (6.177): o caso que motivou a entrega, o e-mail do primeiro pedido que chega depois do segundo
+  it('dois pedidos seguidos: os dois códigos servem, o do primeiro e-mail também', async () => {
     const { email } = await militar('ativo');
     const primeiro = await pedirEObter(email);
     const segundo = await pedirEObter(email);
     expect(segundo).not.toBe(primeiro);
-    expect((await criarSenha(email, primeiro)).status).toBe(400);
+    expect((await criarSenha(email, primeiro)).status).toBe(200);
+  });
+
+  it('o código que serve apaga os outros vivos do militar', async () => {
+    const { id, email } = await militar('ativo');
+    const primeiro = await pedirEObter(email);
+    const segundo = await pedirEObter(email);
     expect((await criarSenha(email, segundo)).status).toBe(200);
+    expect(await codigoVivo(id)).toBe(false);
+    expect((await criarSenha(email, primeiro, 'outra-senha-nova-456')).status).toBe(400);
+  });
+
+  // Review Focus 5 (6.177): o acerto com um dos três
+  it('o acerto com um dos três códigos apaga os três, e só o pedido daquele código fica concluído', async () => {
+    const { id, email } = await militar('ativo');
+    // o relógio dos testes fica parado: cada pedido anda um minuto, para a ordem dos pedidos ser a de verdade
+    const avancar = () => {
+      relogio = new Date(relogio.getTime() + 60_000);
+    };
+    await pedirEObter(email);
+    avancar();
+    const segundo = await pedirEObter(email);
+    avancar();
+    await pedirEObter(email);
+    expect(await vivas(id)).toHaveLength(3);
+    expect((await criarSenha(email, segundo)).status).toBe(200);
+    expect(await vivas(id)).toHaveLength(0);
+    expect(await situacoesDosPedidos(id)).toEqual(['enviado', 'concluido', 'enviado']);
+    relogio = new Date();
+  });
+
+  // Review Focus 2 (6.177): o ponto de segurança. Um pedido novo não zera o contador de tentativas do militar
+  it('Review Focus 2: o contador é do militar: com 4 erros, um pedido novo não o zera, e o próximo erro apaga todos os códigos', async () => {
+    const { id, email } = await militar('ativo');
+    const primeiro = await pedirEObter(email);
+    const errado = outroCodigo(primeiro);
+    for (let i = 0; i < 4; i++) expect((await criarSenha(email, errado)).status).toBe(400);
+    expect(await vivas(id)).toEqual([4]);
+    const segundo = await pedirEObter(email);
+    // o código novo nasce com o contador do militar, e não com zero
+    expect(await vivas(id)).toEqual([4, 4]);
+    const outroErrado = diferenteDe(primeiro, segundo);
+    expect((await criarSenha(email, outroErrado)).status).toBe(400);
+    expect(await codigoVivo(id)).toBe(false);
+    expect((await criarSenha(email, primeiro)).status).toBe(400);
+    expect((await criarSenha(email, segundo)).status).toBe(400);
+    expect((await entrar(email, SENHA_NOVA)).status).not.toBe(200);
+  });
+
+  it('com 4 erros e um pedido novo, o código certo do pedido novo ainda serve: o contador está em 4, abaixo do limite', async () => {
+    const { id, email } = await militar('ativo');
+    const primeiro = await pedirEObter(email);
+    for (let i = 0; i < 4; i++) await criarSenha(email, outroCodigo(primeiro));
+    const segundo = await pedirEObter(email);
+    // o código certo do segundo pedido ainda serve (o contador está em 4, abaixo do limite)
+    expect(await vivas(id)).toEqual([4, 4]);
+    expect((await criarSenha(email, segundo)).status).toBe(200);
+  });
+
+  it('a tentativa errada soma 1 em todos os códigos vivos do militar', async () => {
+    const { id, email } = await militar('ativo');
+    const primeiro = await pedirEObter(email);
+    const segundo = await pedirEObter(email);
+    const terceiro = await pedirEObter(email);
+    expect(await vivas(id)).toEqual([0, 0, 0]);
+    for (let i = 1; i <= 3; i++) {
+      expect((await criarSenha(email, diferenteDe(primeiro, segundo, terceiro))).status).toBe(400);
+      expect(await vivas(id)).toEqual([i, i, i]);
+    }
+  });
+
+  it('o 5º erro apaga todos os códigos vivos, e nenhum serve depois', async () => {
+    const { id, email } = await militar('ativo');
+    const primeiro = await pedirEObter(email);
+    const segundo = await pedirEObter(email);
+    const errado = diferenteDe(primeiro, segundo);
+    for (let i = 0; i < 5; i++) expect((await criarSenha(email, errado)).status).toBe(400);
+    expect(await vivas(id)).toEqual([]);
+    expect((await criarSenha(email, primeiro)).status).toBe(400);
+    expect((await criarSenha(email, segundo)).status).toBe(400);
   });
 
   it('gerar uma senha provisória pelo auxiliar invalida o código pendente', async () => {

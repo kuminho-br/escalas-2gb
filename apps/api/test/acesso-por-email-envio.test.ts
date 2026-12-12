@@ -9,10 +9,12 @@ import { bancoDeTeste } from './banco-teste.ts';
 // Dados fictícios (D7). Nenhum teste chama o Brevo: o `fetch` é falso.
 afterEach(() => vi.restoreAllMocks());
 
-describe('as tabelas do código de acesso (0051)', () => {
-  it('a migração vale em qualquer schema: sem "public." no texto', () => {
-    const sql = readFileSync(join(PASTA_MIGRACOES, '0051_codigo_de_acesso.sql'), 'utf8');
-    expect(sql).not.toMatch(/public\./i);
+describe('as tabelas do código de acesso (0051 e 0096)', () => {
+  it('as migrações valem em qualquer schema: sem "public." no texto', () => {
+    for (const arquivo of ['0051_codigo_de_acesso.sql', '0096_codigo_de_acesso_por_pedido.sql']) {
+      const sql = readFileSync(join(PASTA_MIGRACOES, arquivo), 'utf8');
+      expect(sql, arquivo).not.toMatch(/public\./i);
+    }
   });
 
   it('o gatilho de auditoria está em pedido_de_codigo e não está em codigo_de_acesso', async () => {
@@ -24,16 +26,27 @@ describe('as tabelas do código de acesso (0051)', () => {
     await banco.fechar();
   });
 
-  it('um militar tem um só código vivo: o pedido novo substitui, e a situação do pedido só aceita os quatro valores', async () => {
+  // 6.177: uma linha por pedido (a chave é o pedido); o militar pode ter vários códigos vivos
+  it('um militar tem um código por pedido: dois pedidos diferentes convivem, e o mesmo pedido não tem dois; a situação do pedido só aceita os quatro valores', async () => {
     const banco = await bancoDeTeste();
     const posto = (await banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
     const militar = (await banco.query<{ id: string }>("insert into militar (matricula, posto_grad_id, nome_guerra) values ('107301-1', $1, 'CODIGO') returning id", [posto])).rows[0]!.id;
     const pedido = async (situacao: string) =>
       (await banco.query<{ id: string }>("insert into pedido_de_codigo (email_resumo, situacao) values ('x', $1) returning id", [situacao])).rows[0]!.id;
-    const p = await pedido('enviado');
-    await banco.query("insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate) values ($1, $2, 'a', now())", [militar, p]);
-    await expect(banco.query("insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate) values ($1, $2, 'b', now())", [militar, p])).rejects.toThrow();
+    const p1 = await pedido('enviado');
+    const p2 = await pedido('enviado');
+    await banco.query("insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate) values ($1, $2, 'a', now())", [militar, p1]);
+    await banco.query("insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate) values ($1, $2, 'b', now())", [militar, p2]);
+    expect((await banco.query('select 1 from codigo_de_acesso where militar_id = $1', [militar])).rows).toHaveLength(2);
+    await expect(banco.query("insert into codigo_de_acesso (militar_id, pedido_id, codigo_resumo, vale_ate) values ($1, $2, 'c', now())", [militar, p2])).rejects.toThrow();
     await expect(pedido('qualquer')).rejects.toThrow();
+    await banco.fechar();
+  });
+
+  it('o índice por militar existe (a busca do código é por militar)', async () => {
+    const banco = await bancoDeTeste();
+    const indices = (await banco.query<{ indexname: string }>("select indexname from pg_indexes where tablename = 'codigo_de_acesso'")).rows.map((i) => i.indexname);
+    expect(indices).toContain('codigo_de_acesso_do_militar');
     await banco.fechar();
   });
 });
@@ -77,12 +90,13 @@ describe('resumir', () => {
 });
 
 describe('mensagemDoCodigo', () => {
-  it('tem o assunto e o texto fixos, sem link nem imagem; o e-mail diz "24 horas" (6.131)', () => {
+  it('tem o assunto e o texto fixos, sem link nem imagem; o e-mail diz "7 dias" (6.177)', () => {
     const m = mensagemDoCodigo('048213');
     expect(m.assunto).toBe('Seu código de acesso ao Sistema de Gestão - 2º GB');
-    expect(m.texto).toBe('Seu código é 048213. Ele vale por 24 horas e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.');
-    expect(m.html).toContain('vale por 24 horas');
-    expect(m.html).not.toContain('15 minutos');
+    expect(m.texto).toBe('Seu código é 048213. Ele vale por 7 dias e serve uma vez. Se você não pediu este código, ignore este e-mail: sua senha não muda.');
+    expect(m.html).toContain('Ele vale por 7 dias e serve uma vez.');
+    expect(m.html).not.toContain('24 horas');
+    expect(m.texto).not.toContain('24 horas');
     expect(m.html).toContain('048213');
     for (const parte of [m.texto, m.html]) expect(parte).not.toMatch(/https?:|<a |<img/i);
   });
