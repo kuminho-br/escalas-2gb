@@ -26,6 +26,8 @@ export interface EuDaApi {
   coletasAbertas?: string[];
   /** Os assuntos de que a pessoa cuida, por unidade em que tem nível de acesso (6.93); a API sempre manda, mas as respostas antigas não têm (valem os três para cada nível, a carga da 0061). */
   assuntos?: AssuntoDaUnidade[];
+  /** "Som e vibração" (6.102.9): a escolha da conta, que vale em todo aparelho; a API sempre manda, mas as respostas antigas não têm. */
+  somEVibracao?: boolean;
 }
 
 /**

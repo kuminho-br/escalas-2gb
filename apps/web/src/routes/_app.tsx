@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { JustificarPassado } from '@/componentes/JustificarPassado';
 import { PesquisaDoPeculio } from '@/componentes/peculio/EstadoDaPesquisa';
@@ -16,6 +17,8 @@ import { useTelaEstreita } from '@/lib/useTelaEstreita';
 import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useContarEntradas } from '@/lib/acessos';
+import { sincronizarSomEVibracao } from '@/lib/sensacao';
+import { useSomDoClique } from '@/lib/som-do-clique';
 import { moduloDoEndereco, TELAS_DE_LEITURA } from '@/lib/modulos';
 import { escolherUnidade, lerUnidadeDeConsulta, lerUnidadeGuardada } from '@/lib/unidade-de-trabalho';
 
@@ -52,6 +55,15 @@ function Casca() {
   const local = useLocation();
   // cada entrada numa carta da tela inicial é contada, por qualquer caminho (6.102.2)
   useContarEntradas();
+  // o clique que soa nos botões com peso (6.102.9)
+  useSomDoClique();
+  // "Som e vibração" (6.102.9): ao entrar vale o da conta, e o aparelho de quem tinha ligado antes grava a escolha na conta (uma vez)
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    void sincronizarSomEVibracao(eu.somEVibracao).then((naConta) => {
+      if (naConta !== undefined) queryClient.setQueryData(consultaEu.queryKey, (atual) => (atual ? { ...atual, somEVibracao: naConta } : atual));
+    });
+  }, [eu.usuario.id]);
   const modulo = moduloDoEndereco(local.pathname, local.search as Record<string, unknown>);
   // o trilho é do módulo em que a pessoa está; na tela inicial e na Minha ficha não há
   const comTrilho = modulo !== null && modulo.itens.length > 0;

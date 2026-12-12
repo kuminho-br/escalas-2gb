@@ -88,6 +88,14 @@ describe('o modo Laboratório e o prefixo dos pedidos', () => {
     expect(chamadas(f)[1]!.cabecalhos['x-laboratorio']).toBeUndefined();
   });
 
+  it('as preferências da conta (6.102.9) são do real, mesmo no Laboratório: a pessoa é a mesma', async () => {
+    const f = simularApi({ 'PUT /api/eu/preferencias': { status: 204 } });
+    entrarNoModo();
+    await pedir('PUT', '/api/eu/preferencias', { somEVibracao: true });
+    expect(chamadas(f).map((c) => c.caminho)).toEqual(['/api/eu/preferencias']);
+    expect(chamadas(f)[0]!.cabecalhos['x-laboratorio']).toBeUndefined();
+  });
+
   it('os links úteis (6.102.3) são do real, mesmo no Laboratório', async () => {
     const f = simularApi({ '/api/eu/links': { status: 200, corpo: [] }, 'DELETE /api/eu/links/abc': { status: 204 } });
     entrarNoModo();

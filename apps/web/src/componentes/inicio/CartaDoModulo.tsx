@@ -4,6 +4,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import type { TamanhoDaCarta } from '@/lib/cartas-da-inicial';
 import { entrar, podeAnimar, retratarCartas, type CartaAnimada } from '@/lib/entrada-no-modulo';
 import { COM_PESO, COM_PESO_LEVE } from '@/lib/com-peso';
+import { sentir } from '@/lib/sensacao';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -75,7 +76,10 @@ export function CartaDoModulo({ chave, nome, situacao, Icone, foto, corte, arte,
   if (!para) return <button type="button" title={dica} onClick={aoClicar} className={cn(classe, 'cursor-pointer')}>{corpo}</button>;
   // só o clique simples (e o Enter): com Ctrl, ⌘, Shift, Alt ou o botão do meio, o navegador age como sempre. A navegação não espera a animação
   const aoEntrar = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (!chave || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !podeAnimar()) return;
+    if (!chave || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    // o som é de entrar no módulo, e não da animação: quem pede menos movimento ouve do mesmo jeito (6.102.9; só a chave decide)
+    sentir('entrar');
+    if (!podeAnimar()) return;
     entrar({ carta: chave, nome, arte: { foto, corte, Icone }, origem: e.currentTarget.getBoundingClientRect(), retratos: retratarCartas() });
   };
   return <Link to={para} onClick={aoEntrar} title={dica} data-acao={destaque ? '' : undefined} className={classe}>{corpo}</Link>;
