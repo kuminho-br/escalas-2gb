@@ -56,8 +56,9 @@ async function quemRecebe(c: Consulta, email: string): Promise<{ id: string; ema
 const iguais = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /**
- * Um militar de cada vez (6.177): o pedido de um código e a tentativa de criar a senha esperam um pelo outro até o fim da transação, e o contador de tentativas do militar, que mora em todas as linhas
- * vivas dele, não se desencontra. O pedido já trava o endereço antes; as duas rotas travam o militar na mesma ordem (o endereço, depois o militar), então não se prendem uma na outra.
+ * Um militar de cada vez (6.177): o pedido de um código, a limpeza do envio que falha e a tentativa de criar a senha esperam umas pelas outras até o fim da transação, e o contador de tentativas do
+ * militar, que mora em todas as linhas vivas dele, não se desencontra. O pedido trava o endereço antes e depois o militar; a limpeza e o /acesso/senha travam só o militar. Como cada uma pega
+ * a trava do militar antes de mexer em `pedido_de_codigo` ou em `codigo_de_acesso`, nenhuma prende a outra (a ordem das duas tabelas é a mesma).
  */
 const travarMilitar = (c: Consulta, militarId: string) => c.query("select pg_advisory_xact_lock(hashtext('codigo_de_acesso:' || $1::text))", [militarId]);
 
@@ -144,6 +145,8 @@ export function rotasAcessoPorEmail(dep: DependenciasDoAcessoPorEmail): Hono {
             // o log diz o que o envio respondeu (a mensagem do erro não leva a chave, o código nem o endereço): sem ele, uma chave errada ficaria invisível
             console.error(e instanceof Error ? e.message : 'O envio do código falhou.');
             await banco.transacao(async (tx) => {
+              // o militar primeiro, na mesma ordem do /acesso/senha: se o e-mail chegou apesar do erro e a pessoa já digita o código, as duas não se prendem
+              await travarMilitar(tx, destino.militarId);
               await tx.query("update pedido_de_codigo set situacao = 'falhou' where id = $1", [pedidoId]);
               await tx.query('delete from codigo_de_acesso where militar_id = $1 and pedido_id = $2', [destino.militarId, pedidoId]);
             });
