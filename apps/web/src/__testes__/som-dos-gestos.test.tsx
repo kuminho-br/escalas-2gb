@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Carimbo } from '@/componentes/inicio/Carimbo';
@@ -95,17 +95,51 @@ describe('o clique', () => {
 });
 
 describe('o carimbo', () => {
-  it('soa um baque grave e vibra 20 ms quando a missão recebe o carimbo (o grande); o pequeno das cumpridas é mudo', () => {
+  const ABERTA = { id: 'm1', texto: 'Entregar o relatório', prazo: '2026-12-04', atrasada: false, modo: 'cada_um', autor: { posto: '1º SGT', nomeGuerra: 'FALCÃO' }, cumpridaEm: null, cumpridaPor: null, possoDesmarcar: false };
+  const minhas = (abertas: unknown[], cumpridas: unknown[] = []) => ({ abertas, cumpridas, podeCadastrar: false, cadastrei: false });
+  /** Marca a missão como cumprida no painel da tela inicial e espera o fim do gesto (a linha desce para as cumpridas). */
+  const cumprir = async () => {
+    const rotas: Parameters<typeof simularApi>[0] = {
+      '/api/eu': { status: 200, corpo: EU_EXEMPLO },
+      '/api/eu/acessos': { status: 200, corpo: { acessos: {} } },
+      'GET /api/missoes': { status: 200, corpo: minhas([ABERTA]) },
+      'GET /api/missoes/automaticas': { status: 200, corpo: [] },
+      'POST /api/missoes/m1/cumprir': { status: 204 },
+    };
+    simularApi(rotas);
+    abrir('/');
+    const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
+    rotas['GET /api/missoes'] = { status: 200, corpo: minhas([], [{ ...ABERTA, cumpridaEm: '2026-12-01T15:00:00.000Z', possoDesmarcar: true }]) };
+    await userEvent.click(within(painel).getByRole('button', { name: 'Marcar como cumprida' }));
+    await within(painel).findByRole('list', { name: 'Cumpridas nesta semana' }, { timeout: 3000 });
+  };
+
+  // o botão "Marcar como cumprida" tem o botão com peso: o clique vem antes, e o baque do carimbo uma vez só
+  it('soa um baque grave e vibra 20 ms uma vez quando a missão é cumprida', async () => {
     guardarNoAparelho(true);
-    render(<Carimbo tamanho="pequeno" />);
-    expect(toques).toHaveLength(0);
-    render(<Carimbo tamanho="grande" />);
-    expect(quais()).toEqual(['carimbo']);
-    expect(vibrate).toHaveBeenLastCalledWith(20);
+    await cumprir();
+    expect(quais()).toEqual(['clique', 'carimbo']);
+    expect(vibrate.mock.calls).toEqual([[5], [20]]);
   });
 
-  it('Review Focus 1: com a chave desligada o carimbo bate sem som', () => {
+  it('Review Focus 4: com menos movimento, em que o carimbo grande nem chega a ser desenhado, o baque soa do mesmo jeito', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('prefers-reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    guardarNoAparelho(true);
+    await cumprir();
+    expect(quais()).toEqual(['clique', 'carimbo']);
+    expect(vibrate.mock.calls).toEqual([[5], [20]]);
+  });
+
+  it('o desenho do carimbo é mudo: o grande e o pequeno não tocam por si', () => {
+    guardarNoAparelho(true);
+    render(<Carimbo tamanho="pequeno" />);
     render(<Carimbo tamanho="grande" />);
+    expect(toques).toHaveLength(0);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('Review Focus 1: com a chave desligada o carimbo bate sem som', async () => {
+    await cumprir();
     expect(AC).not.toHaveBeenCalled();
     expect(vibrate).not.toHaveBeenCalled();
   });
