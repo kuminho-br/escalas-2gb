@@ -69,7 +69,7 @@ describe('Nova escala (campo sem estado, não controlado)', () => {
       'GET /api/unidades/u-1sb/guarnicoes': { status: 200, corpo: [] },
       'GET /api/unidades/u-1sb/servicos': { status: 200, corpo: [] },
       'POST /api/unidades/u-1sb/escalas': { status: 201, corpo: { id: 'e9' } },
-      'GET /api/escalas/e9': { status: 200, corpo: { id: 'e9', nome: 'CPRH', titulo: 'T', militaresDoc: 'todos', diasDoc: 'todos', ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala', servicos: [], faixas: [], comLetra: false, vinculos: [] } },
+      'GET /api/escalas/e9': { status: 200, corpo: { id: 'e9', nome: 'CPRH', titulo: 'T', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala', servicos: [], faixas: [], comLetra: false, vinculos: [] } },
     });
     abrir('/escalas');
     await userEvent.click(await screen.findByRole('button', { name: 'Nova escala' }));

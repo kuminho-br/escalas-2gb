@@ -184,7 +184,7 @@ describe('as fichas da guarnição e da escala também (6.98.6)', () => {
   });
 
   it('a escala adaptada diz de quem é', async () => {
-    const e: Escala = { id: 'e1', nome: 'Ordinário', titulo: 'ESCALA', militaresDoc: 'todos', diasDoc: 'todos', ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala', servicos: [], faixas: [], comLetra: false, vinculos: [], adaptacao: { origemId: 'e9', origemNome: 'Ordinário do GB', de: '2º GB', desde: MES, ate: null } };
+    const e: Escala = { id: 'e1', nome: 'Ordinário', titulo: 'ESCALA', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala', servicos: [], faixas: [], comLetra: false, vinculos: [], adaptacao: { origemId: 'e9', origemNome: 'Ordinário do GB', de: '2º GB', desde: MES, ate: null } };
     api({ 'GET /api/escalas/e1': { status: 200, corpo: e } });
     abrir('/escalas/e1');
     expect(await screen.findByText(`Adaptado de Ordinário do GB (2º GB). Vale de ${mesPorExtenso(MES)} em diante.`)).toBeInTheDocument();

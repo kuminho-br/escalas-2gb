@@ -11,6 +11,11 @@ export const TEXTOS = {
   avisoDaPrevia: 'Prévia.',
   textoDoAviso: (sigla: string) => `Esta escala ainda pode mudar até o dia do serviço. Só quem é da ${sigla} ou das unidades de baixo recebe esta versão.`,
   continuacao: '· continuação',
+  // o resumo por militar (6.173)
+  resumo: 'Resumo por militar',
+  resumoQuantos: (n: number) => `${n} ${n === 1 ? 'militar' : 'militares'}, por antiguidade`,
+  colunasDoResumo: ['Militar', 'Matrícula', 'Total', 'Dias e turnos'] as const,
+  turnoDoServico: (turno: string) => `${turno} turno`,
   colunasDoMes: ['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
   colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
   vaga: 'vaga',

@@ -1,14 +1,16 @@
 // O documento em PDF da escala do mês (6.161): a escala de uma unidade num mês, como a conta pode vê-la, pelo cadastro do documento (6.160: o título, as vagas e os dias). "Militares no documento"
 // fala das vagas (6.161.2): com "todos", cada função sai com quem a ocupa e, até o mínimo dela, a vaga vazia com o traço; com "escalados", só as linhas com militar. A faixa sem nenhuma linha leva
-// uma linha só, com traço.
+// uma linha só, com traço. Com "Resumo por militar no documento" (6.173), depois da tabela vem o resumo: uma linha por militar escalado nesta escala no mês, por antiguidade, e não depende das vagas.
 import { diasDoDocumento, type DiaDaEscala, type FaixaDoDia } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { montarEscalaDoMes } from '../escala/leitura.ts';
 import { podeVerEscala } from '../escala/visibilidade.ts';
+import { antiguidadeDe } from '../enquete/quem.ts';
 import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
 import { comandanteDaUnidade } from './comandante.ts';
 import { dataDoInstante, geradoEm, horaCurta, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
+import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
 
 /** O turno da linha: "1º turno · 7h às 19h". */
 const textoDoTurno = (f: FaixaDoDia) => {
@@ -58,8 +60,8 @@ export async function documentoDaEscala(
   const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
   if (e.estado.estado === 'rascunho') return null;
   const cadastro = (
-    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; oficiais: boolean }>(
-      "select titulo, militares_doc, dias_doc, (distribuicao <> 'pre_escala') as oficiais from escala where id = $1",
+    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean }>(
+      "select titulo, militares_doc, dias_doc, resumo_por_militar, (distribuicao <> 'pre_escala') as oficiais from escala where id = $1",
       [escalaId],
     )
   ).rows[0]!;
@@ -67,6 +69,11 @@ export async function documentoDaEscala(
   const previa = e.estado.estado === 'previa';
   const { linha, sigla } = await linhaDaUnidade(c, unidadeId);
   const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: dias.map(paraAFolha(cadastro.militares_doc)) }];
+  // o resumo é dos serviços do mês (e não só dos dias do documento): sem ninguém escalado, nem o título sai
+  if (cadastro.resumo_por_militar) {
+    const linhas = resumoPorMilitar(e.dias, await antiguidadeDe(c, militaresDosDias(e.dias)));
+    if (linhas.length) blocos.push({ tipo: 'resumo', linhas });
+  }
   const comandante = await comandanteDaUnidade(c, unidadeId);
   const titulo = cadastro.titulo || e.nome;
   const pdf = await desenharFolhas({
