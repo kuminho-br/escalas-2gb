@@ -11,25 +11,35 @@ export const MSG_SO_NO_PROPRIO_DIA = 'Fora da gestão, a instrução só é regi
 export const MSG_ADJUNTO_DE_SERVICO = 'O adjunto precisa estar de serviço neste dia.';
 export const MSG_FORA_DA_LISTA = 'Alguém da lista não estava de serviço nesse horário. Atualize a lista.';
 
-export type DeServico = { militarId: string; nome: string; servico: string };
+export type DeServico = { militarId: string; nome: string; servico: string; afastamento?: string };
 /** Os turnos que cobrem o horário no dia: o que começa no dia e ainda não acabou, e o que começou no dia anterior e passa da meia-noite (fim <= início). */
 const COBRE = `((a.data = $2::date and ((t.inicio < t.fim and $3::time >= t.inicio and $3::time < t.fim) or (t.inicio >= t.fim and $3::time >= t.inicio)))
               or (a.data = $2::date - 1 and t.inicio >= t.fim and $3::time < t.fim))`;
+/** Só o adjunto pré-marcado e o aviso do adjunto (6.163) pulam quem está afastado no dia: quem está em curso não costuma estar no quartel para ser o adjunto de fato. O resto das listas conta quem manteve o serviço. */
 const SEM_AFASTADO = 'not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $2::date and f.fim >= $2::date)';
+/** O tipo do afastamento que cobre o dia do militar (6.175.1: o serviço mantido); com mais de um, o de início mais antigo e, no empate, o de menor id (a regra da leitura da Escala do mês). Sem afastamento, nulo. */
+const tipoDoAfastamento = (militar: string, dia: string) =>
+  `(select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id where f.militar_id = ${militar} and f.inicio <= ${dia} and f.fim >= ${dia} order by f.inicio, f.id limit 1)`;
+/** O campo `afastamento` só vai quando há tipo. */
+const comTipo = (afastamento: string | null) => (afastamento ? { afastamento } : {});
 
 /**
- * Quem estava de serviço na unidade (nas escalas ou no expediente lançado: o serviço é da unidade) no horário do dia, sem os afastados nesse dia, por antiguidade.
+ * Quem estava de serviço na unidade (nas escalas ou no expediente lançado: o serviço é da unidade) no horário do dia, por antiguidade; quem manteve o serviço num afastamento nesse dia entra, com o tipo.
  * Inclui o turno do dia anterior que passa da meia-noite (às 03:00 entra quem está no turno de 19h às 7h que começou ontem).
  */
 export async function deServicoNoHorario(c: Consulta, unidadeId: string, data: string, horario: string): Promise<DeServico[]> {
-  const { rows } = await c.query<{ militar_id: string; nome: string; servico: string; letra: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
-    `select distinct on (m.id) m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, s.nome as servico, t.letra, po.ordem, m.antiguidade, m.nome_guerra
+  const { rows } = await c.query<{ militar_id: string; nome: string; servico: string; letra: string; ordem: number; antiguidade: number | null; nome_guerra: string; afastamento: string | null }>(
+    `select distinct on (m.id) m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, s.nome as servico, t.letra, po.ordem, m.antiguidade, m.nome_guerra,
+            ${tipoDoAfastamento('m.id', '$2::date')} as afastamento
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where a.unidade_id = $1 and ${COBRE} and ${SEM_AFASTADO}
+      where a.unidade_id = $1 and ${COBRE}
       order by m.id`,
     [unidadeId, data, horario],
   );
-  return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, servico: `${r.servico} ${r.letra}`, ordem: r })).sort(porAntiguidade).map(({ militarId, nome, servico }) => ({ militarId, nome, servico }));
+  return rows
+    .map((r) => ({ militarId: r.militar_id, nome: r.nome, servico: `${r.servico} ${r.letra}`, ...comTipo(r.afastamento), ordem: r }))
+    .sort(porAntiguidade)
+    .map(({ ordem: _o, ...x }) => x);
 }
 type ComOrdem = { ordem: { ordem: number; antiguidade: number | null; nome_guerra: string } };
 const porAntiguidade = (x: ComOrdem, y: ComOrdem) => y.ordem.ordem - x.ordem.ordem || (x.ordem.antiguidade ?? 1e9) - (y.ordem.antiguidade ?? 1e9) || x.ordem.nome_guerra.localeCompare(y.ordem.nome_guerra, 'pt-BR');
@@ -44,15 +54,15 @@ export async function guarnicaoNoHorario(c: Consulta, unidadeId: string, militar
   return rows[0]?.nome ?? null;
 }
 
-/** Quem tem alocação na unidade no dia (ou no turno do dia anterior que ainda vale), sem os afastados do dia: de quem o adjunto pode ser e quem pode registrar. */
+/** Quem tem alocação na unidade no dia (ou no turno do dia anterior que ainda vale), inclusive quem manteve o serviço num afastamento (com o tipo): de quem o adjunto pode ser e quem pode registrar. */
 export async function deServicoNoDia(c: Consulta, unidadeId: string, data: string): Promise<PessoaDeServico[]> {
-  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
-    `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra
+  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string; afastamento: string | null }>(
+    `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra, ${tipoDoAfastamento('m.id', '$2::date')} as afastamento
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where a.unidade_id = $1 and (a.data = $2::date or (a.data = $2::date - 1 and t.inicio >= t.fim)) and ${SEM_AFASTADO}`,
+      where a.unidade_id = $1 and (a.data = $2::date or (a.data = $2::date - 1 and t.inicio >= t.fim))`,
     [unidadeId, data],
   );
-  return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade).map(({ militarId, nome }) => ({ militarId, nome }));
+  return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ...comTipo(r.afastamento), ordem: r })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
 }
 
 /**
@@ -113,19 +123,20 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
   const registro: RegistroDoAdjunto | null = guardado ? { horario: guardado.horario, quemMinistrou: guardado.quem_ministrou, adjuntoId: guardado.adjunto_id, observacao: guardado.observacao, registradaPor: guardado.registrada_por, enviadaEm: guardado.enviada_em } : null;
   let lista: ItemDaPresenca[] = [];
   const salvos = guardado
-    ? (await c.query<{ militar_id: string; nome: string; presente: boolean; motivo: string | null; ordem: number; antiguidade: number | null; nome_guerra: string }>(
-        `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, p.presente, p.motivo, po.ordem, m.antiguidade, m.nome_guerra
+    ? (await c.query<{ militar_id: string; nome: string; presente: boolean; motivo: string | null; ordem: number; antiguidade: number | null; nome_guerra: string; afastamento: string | null }>(
+        // o tipo do afastamento não fica no registro: é lido na hora, pelo dia da instrução
+        `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, p.presente, p.motivo, po.ordem, m.antiguidade, m.nome_guerra, ${tipoDoAfastamento('p.militar_id', '$2::date')} as afastamento
            from instrucao_participacao p join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id where p.aplicacao_id = $1`,
-        [guardado.id],
+        [guardado.id, d.data],
       )).rows
     : [];
   if (guardado && (!d.horario || d.horario === guardado.horario)) {
-    lista = salvos.map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
+    lista = salvos.map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ...comTipo(s.afastamento), ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
   } else if (d.horario || guardado) {
     const agora = await deServicoNoHorario(c, d.unidadeId, d.data, (d.horario ?? guardado!.horario));
     lista = agora.map((p) => {
       const antes = salvos.find((s) => s.militar_id === p.militarId);
-      return { militarId: p.militarId, nome: p.nome, servico: p.servico, presente: antes ? antes.presente : true, motivo: antes && !antes.presente ? antes.motivo : null };
+      return { militarId: p.militarId, nome: p.nome, servico: p.servico, presente: antes ? antes.presente : true, motivo: antes && !antes.presente ? antes.motivo : null, ...(p.afastamento ? { afastamento: p.afastamento } : {}) };
     });
   }
   return {

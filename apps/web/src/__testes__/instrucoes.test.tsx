@@ -134,12 +134,12 @@ describe('Registrar a instrução de hoje (6.88)', () => {
   const pessoa = (id: string, nome: string, servico = 'Pronto A') => ({ militarId: id, nome, servico, presente: true, motivo: null as string | null });
   const LISTA_A = [pessoa('m-fal', 'SD FALCAO'), pessoa('m-alm', 'SD ALMEIDA'), pessoa('m-cor', 'SD CORREIA')];
   const LISTA_B = [pessoa('m-vie', 'SD VIEIRA', 'Pronto B')];
-  const aplicacao = (lista: AplicacaoDoDia['lista']): AplicacaoDoDia => ({
-    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' },
-    deServicoNoDia: [{ militarId: 'm-alm', nome: 'SD ALMEIDA' }, { militarId: 'm-cor', nome: 'SD CORREIA' }, { militarId: 'm-fal', nome: 'SD FALCAO' }, { militarId: 'm-vie', nome: 'SD VIEIRA' }], registro: null, lista,
+  const NO_DIA: AplicacaoDoDia['deServicoNoDia'] = [{ militarId: 'm-alm', nome: 'SD ALMEIDA' }, { militarId: 'm-cor', nome: 'SD CORREIA' }, { militarId: 'm-fal', nome: 'SD FALCAO' }, { militarId: 'm-vie', nome: 'SD VIEIRA' }];
+  const aplicacao = (lista: AplicacaoDoDia['lista'], noDia = NO_DIA): AplicacaoDoDia => ({
+    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista,
   });
   /** A API simulada responde pela lista do horário pedido (10:00 e 12:00 são o turno A; 20:00, o B). */
-  function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}) {
+  function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}, daTurmaA: AplicacaoDoDia['lista'] = LISTA_A, noDia = NO_DIA) {
     const f = api({
       '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: false } }) },
       'PUT /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao([]) },
@@ -150,8 +150,8 @@ describe('Registrar a instrução de hoje (6.88)', () => {
       const url = new URL(String(e), 'http://localhost');
       if (url.pathname === '/api/lab/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
         const h = url.searchParams.get('horario');
-        const lista = !h ? [] : h >= '19:00' ? LISTA_B : LISTA_A;
-        return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })))), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        const lista = !h ? [] : h >= '19:00' ? LISTA_B : daTurmaA;
+        return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })), noDia)), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       return padrao(e, i);
     });
@@ -159,6 +159,23 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     return f;
   }
   const horario = () => screen.findByLabelText('Horário da instrução');
+
+  it('quem manteve o serviço num afastamento leva o tipo entre parênteses na lista de presença e nas opções do adjunto (6.175.1)', async () => {
+    abrirRegistro({}, [...LISTA_A, { ...pessoa('m-lim', 'SD LIMA'), afastamento: 'Curso' }], [...NO_DIA, { militarId: 'm-lim', nome: 'SD LIMA', afastamento: 'Curso' }]);
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    expect(await lista.findByText('SD LIMA (Curso)')).toBeInTheDocument();
+    // quem não tem afastamento no dia fica só com o nome
+    expect(lista.getByText('SD ALMEIDA')).toBeInTheDocument();
+    expect(lista.getAllByText(/\(/)).toHaveLength(1);
+    // desmarcar pede o motivo, e o rótulo do motivo continua só com o nome
+    await userEvent.click(lista.getByRole('checkbox', { name: /SD LIMA/ }));
+    expect(await screen.findByLabelText('Motivo da ausência de SD LIMA')).toBeInTheDocument();
+    // as opções do adjunto
+    const adjunto = within(screen.getByLabelText('Adjunto de dia'));
+    expect(adjunto.getByRole('option', { name: 'SD LIMA (Curso)' })).toBeInTheDocument();
+    expect(adjunto.getByRole('option', { name: 'SD ALMEIDA' })).toBeInTheDocument();
+  });
 
   it('o adjunto vê todos marcados; desmarcar pede o motivo; mudar o horário recarrega e mantém o desmarcado', async () => {
     abrirRegistro();
