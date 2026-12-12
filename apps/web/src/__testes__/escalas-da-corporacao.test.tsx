@@ -135,6 +135,21 @@ describe('as Escalas da corporação (7.5)', () => {
     expect(diaUm.queryAllByRole('button')).toEqual([]);
   });
 
+  // 6.175.1 (item 178): o serviço mantido num afastamento mostra o tipo para todos os níveis de acesso, ao lado do nome, entre parênteses
+  it('quem manteve o serviço num afastamento aparece com o tipo entre parênteses depois do nome; os outros, só com o nome', async () => {
+    const comTipo: CardDaGuarnicao = {
+      ...card,
+      funcoes: [{ funcaoId: 'f1', funcao: 'Combatente', minimo: 1, maximo: 2, cnhExigida: null, ocupantes: [{ ...ocupante('FULANA'), posto: '3º Sgt', afastamento: 'Curso' }, ocupante('COMBATE')] }],
+    };
+    const escala: EscalaDoMes = { ...ESCALA, dias: [{ ...dia, faixas: [{ ...faixa, guarnicoes: [comTipo] }] }] };
+    api({ [`GET /api/visualizacao/escalas/e3/mes/${MES}`]: { status: 200, corpo: escala } });
+    abrir('/escalas-da-corporacao/e3');
+    const diaUm = within(await screen.findByRole('region', { name: 'Dia 1' }));
+    expect(await diaUm.findByText('3º Sgt FULANA (Curso)')).toBeInTheDocument();
+    expect(diaUm.getByText('SD COMBATE')).toBeInTheDocument();
+    expect(diaUm.getAllByText(/\(/)).toHaveLength(1);
+  });
+
   it('(pool 27 d) enquanto as unidades carregam, a lista mostra a espera e não só a lotação da pessoa', async () => {
     let liberar!: () => void;
     const espera = new Promise<void>((r) => { liberar = r; });

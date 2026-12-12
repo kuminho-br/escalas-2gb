@@ -1,4 +1,4 @@
-import type { DiaDaEscala, FaixaDoDia, OcupanteDaVaga } from 'contratos';
+import { nomeComAfastamento, type DiaDaEscala, type FaixaDoDia, type OcupanteDaVaga } from 'contratos';
 import { cn } from '@/lib/utils';
 
 const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -7,7 +7,8 @@ const hora = (hhmm: string) => {
   const [h, m] = hhmm.split(':');
   return `${Number(h)}h${m && m !== '00' ? m : ''}`;
 };
-const quem = (o: OcupanteDaVaga) => `${o.posto} ${o.nomeGuerra}`;
+/** O posto e o nome; quem manteve o serviço num afastamento leva o tipo entre parênteses (6.175.1). */
+const quem = (o: OcupanteDaVaga) => nomeComAfastamento(`${o.posto} ${o.nomeGuerra}`, o.afastamento);
 
 /**
  * Uma linha do turno: a função, apagada, e quem está nela; sem ninguém, "Sem escalado". `servico`: só quando a faixa mistura serviços (o Pronto e o Saldo), o serviço de quem está nela,
