@@ -169,6 +169,32 @@ export async function baixarPorGet(caminho: string, nome: string): Promise<void>
   return entregarArquivo(r, caminho, nome);
 }
 
+/**
+ * Abre o arquivo de um GET numa aba nova, no leitor do navegador (o PDF de um documento, 6.102.8). A aba abre já no clique, antes da resposta, para o navegador não a bloquear; com o arquivo
+ * na mão ela vai para o endereço dele; se o pedido falha, a aba é fechada. (A API entrega o PDF como anexo: um link direto baixaria o arquivo.)
+ */
+export async function abrirPorGet(caminho: string): Promise<void> {
+  const aba = window.open('', '_blank');
+  try {
+    let r: Response;
+    try {
+      r = await buscar(caminho, { method: 'GET', credentials: 'include' });
+    } catch {
+      throw new ErroApi(SEM_CONEXAO, 0);
+    }
+    if (r.status === 401) sessaoTerminou(caminho);
+    if (!r.ok) return await resposta<void>(r);
+    const url = URL.createObjectURL(new Blob([await r.blob()], { type: 'application/pdf' }));
+    if (aba) aba.location.href = url;
+    else window.open(url, '_blank');
+    // o endereço fica de pé o bastante para a aba o carregar
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    aba?.close();
+    throw e;
+  }
+}
+
 /** Como `baixarArquivo`, para um pedido que envia um arquivo (a planilha das linhas com problema da importação, 6.57): reenvia o arquivo e baixa o que a API devolve. */
 export async function baixarEnvio(caminho: string, arquivo: File, nome: string): Promise<void> {
   const corpo = new FormData();

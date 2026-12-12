@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import type { LinhaDaConsulta } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
-import { abrir, chamadasA, EU_EXEMPLO, simularApi } from './apoio';
+import { mesAtual } from '@/lib/meses';
+import { abrir, chamadasA, EU_EXEMPLO, simularApi, trava } from './apoio';
 
 // 6.102.1, Tarefa 5: a busca da tela inicial. Nomes e matrículas fictícios.
 const ROTA = 'GET /api/consulta/militares';
@@ -14,7 +15,7 @@ const militar = (n: number): LinhaDaConsulta => ({
 const abrirBusca = async (rotas: Parameters<typeof simularApi>[0] = {}, eu: EuDaApi = EU_EXEMPLO) => {
   const fetchFalso = simularApi({ '/api/eu': { status: 200, corpo: eu }, ...rotas });
   const router = abrir('/');
-  const caixa = await screen.findByRole('combobox', { name: 'Buscar militar ou módulo' });
+  const caixa = await screen.findByRole('combobox', { name: 'Buscar militar, escala, documento ou sistema' });
   return { fetchFalso, router, caixa };
 };
 const comMilitares = (n: number) => ({ [ROTA]: { status: 200, corpo: { militares: Array.from({ length: n }, (_, i) => militar(i + 1)), haMais: false } } });
@@ -77,7 +78,8 @@ describe('a busca da tela inicial (6.102.1)', () => {
   it('sem militar com o texto, a frase diz', async () => {
     const { caixa } = await abrirBusca(comMilitares(0));
     await userEvent.type(caixa, 'zzz');
-    expect(await screen.findByText('Nenhum militar com esse nome.')).toBeInTheDocument();
+    // 6.102.8 (decisão D): sem resultado em nenhum grupo, uma frase só
+    expect(await screen.findByText('Nada encontrado com esse texto.')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Ver todos no Pecúlio Geral' })).toBeNull();
   });
 
@@ -95,7 +97,7 @@ describe('a busca da tela inicial (6.102.1)', () => {
     await userEvent.keyboard('{Control>}k{/Control}');
     expect(caixa).toHaveFocus();
     await act(() => router.navigate({ to: '/minha-ficha' }));
-    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Buscar militar ou módulo' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Buscar militar, escala, documento ou sistema' })).toBeNull());
     const evento = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true });
     window.dispatchEvent(evento);
     expect(evento.defaultPrevented).toBe(false);
@@ -136,7 +138,189 @@ describe('a busca da tela inicial (6.102.1)', () => {
   it('sem nível de acesso, "árvore" não acha módulo', async () => {
     const { caixa } = await abrirBusca(comMilitares(0), { ...EU_EXEMPLO, papeis: [] });
     await userEvent.type(caixa, 'arvore');
-    await screen.findByText('Nenhum militar com esse nome.');
+    await screen.findByText('Nada encontrado com esse texto.');
     expect(grupo('Módulos')).toBeNull();
+  });
+});
+
+// 6.102.8, Tarefa 1: a busca acha também escalas, documentos e sistemas. Tudo fictício. As fontes são as consultas que a conta já pode fazer; só saem com texto digitado.
+describe('a busca unificada: escalas, documentos e sistemas (6.102.8)', () => {
+  const MES = mesAtual();
+  const ICONE = { tipo: 'iniciais' as const, iniciais: 'SE', cor: '#8E1B1B' };
+  const COM_LOTACAO = { ...EU_EXEMPLO, lotacao: { id: 'u-1sb', sigla: '1ª SB', caminho: ['CBMPE', 'DGO', 'DInter/1', '2º GB', '1ª SB'], nivel: 4, tipo: 'secao', maeId: null } };
+  const escala = (id: string, nome: string) => ({ escalaId: id, nome, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', mes: MES, estado: 'publicada', emRetificacao: false, em: `${MES}-02T12:00:00.000Z`, dosOficiais: false });
+  const doc = (id: string, tipo: 'escala_do_mes' | 'efetivo_do_dia', titulo: string, referencia: string) => ({ id, tipo, titulo, referencia, previa: false, geradoEm: `${MES}-03T15:30:00.000Z`, por: 'SD ANDRADE' });
+  const ROTA_ESCALAS = `GET /api/visualizacao/escalas/${MES}`;
+  const ROTA_DOCUMENTOS = 'GET /api/visualizacao/unidades/u-1sb/documentos';
+  const ROTA_MEUS_LINKS = 'GET /api/eu/links';
+  const ROTA_LINKS_DA_UNIDADE = 'GET /api/links-da-unidade';
+  const FONTES: Parameters<typeof simularApi>[0] = {
+    ...comMilitares(0),
+    [ROTA_ESCALAS]: { status: 200, corpo: [escala('e-def', 'Escala Defensoria Pública'), escala('e-ord', 'Ordinário')] },
+    [ROTA_DOCUMENTOS]: { status: 200, corpo: [doc('d1', 'escala_do_mes', 'Escala Defensoria Pública', `${MES}-01`), doc('d2', 'efetivo_do_dia', 'Efetivo do dia', `${MES}-08`)] },
+    [ROTA_MEUS_LINKS]: { status: 200, corpo: [{ id: 'l1', nome: 'SEI', endereco: 'https://sei.exemplo.test/', icone: ICONE }] },
+    [ROTA_LINKS_DA_UNIDADE]: { status: 200, corpo: [{ id: 'lu1', nome: 'Portal da Defensoria', endereco: 'https://defensoria.exemplo.test/', icone: ICONE, unidadeId: 'u-1sb', unidadeSigla: '1ª SB', podeAlterar: false }] },
+  };
+  const abrirComFontes = (rotas: Parameters<typeof simularApi>[0] = {}, eu: EuDaApi = COM_LOTACAO) => abrirBusca({ ...FONTES, ...rotas }, eu);
+  const opcoesDe = (nome: string) => within(screen.getByRole('group', { name: nome })).getAllByRole('option');
+
+  it('"defen" acha a escala, o documento e o link da unidade, cada um no seu grupo, na ordem Escalas, Documentos e Sistemas', async () => {
+    const { caixa } = await abrirComFontes();
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Documentos' });
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Escalas', 'Documentos', 'Sistemas']);
+    expect(opcoesDe('Escalas').map((o) => o.textContent)).toEqual([expect.stringContaining('Escala Defensoria Pública')]);
+    expect(opcoesDe('Escalas')[0]).toHaveTextContent('1ª SB');
+    expect(opcoesDe('Documentos').map((o) => o.textContent)).toEqual([expect.stringMatching(/^Escala Defensoria Pública · /)]);
+    expect(opcoesDe('Sistemas').map((o) => o.textContent)).toEqual([expect.stringContaining('Portal da Defensoria')]);
+    expect(screen.queryByText('Ordinário')).toBeNull();
+  });
+
+  it('"sei" acha o link SEI, que abre numa aba nova sem tirar a pessoa da tela inicial (Review Focus 2)', async () => {
+    const { caixa, router } = await abrirComFontes();
+    await userEvent.type(caixa, 'sei');
+    const link = await within(await screen.findByRole('group', { name: 'Sistemas' })).findByRole('option', { name: /SEI/ });
+    expect(link).toHaveAttribute('href', 'https://sei.exemplo.test/');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link.getAttribute('rel')).toMatch(/noopener/);
+    await userEvent.click(link);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('Enter num sistema abre a aba nova com `window.open` e a tela inicial continua onde está', async () => {
+    const abrirJanela = vi.fn(() => null);
+    vi.stubGlobal('open', abrirJanela);
+    const { caixa, router } = await abrirComFontes();
+    await userEvent.type(caixa, 'sei');
+    await screen.findByRole('option', { name: /SEI/ });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(abrirJanela).toHaveBeenCalledWith('https://sei.exemplo.test/', '_blank', 'noopener,noreferrer');
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('escolher a escala abre a escala em leitura, com a unidade e o mês', async () => {
+    const { caixa, router } = await abrirComFontes();
+    await userEvent.type(caixa, 'defen');
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Escalas' })).findByRole('option', { name: /Escala Defensoria Pública/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/escalas-da-corporacao/e-def'));
+    expect(router.state.location.search).toEqual({ mes: MES, unidade: 'u-1sb' });
+  });
+
+  it('as setas passam de um grupo ao outro, até o fim, e voltam ao começo (Review Focus 3)', async () => {
+    const { caixa } = await abrirComFontes();
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Documentos' });
+    const ordem = ['Escalas', 'Documentos', 'Sistemas'];
+    for (const g of ordem) {
+      await userEvent.keyboard('{ArrowDown}');
+      const ativa = document.getElementById(caixa.getAttribute('aria-activedescendant')!)!;
+      expect(ativa.closest('[role="group"]')).toBe(screen.getByRole('group', { name: g }));
+    }
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.getElementById(caixa.getAttribute('aria-activedescendant')!)!.closest('[role="group"]')).toBe(screen.getByRole('group', { name: 'Escalas' }));
+    await userEvent.keyboard('{ArrowUp}');
+    expect(document.getElementById(caixa.getAttribute('aria-activedescendant')!)!.closest('[role="group"]')).toBe(screen.getByRole('group', { name: 'Sistemas' }));
+  });
+
+  it('Enter na escala escolhida pelas setas abre a escala', async () => {
+    const { caixa, router } = await abrirComFontes();
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Escalas' });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/escalas-da-corporacao/e-def'));
+  });
+
+  it('nenhuma fonte é consultada antes de haver texto, e cada uma sai uma vez só, não a cada letra', async () => {
+    const { fetchFalso, caixa } = await abrirComFontes();
+    await userEvent.click(caixa);
+    await new Promise((r) => setTimeout(r, 100));
+    for (const rota of [ROTA_ESCALAS, ROTA_DOCUMENTOS, ROTA_MEUS_LINKS]) expect(chamadasA(fetchFalso, rota), rota).toBe(0);
+    // a faixa de Links úteis da tela já carrega os links da unidade ao abrir: a busca usa essa lista, sem pedir outra
+    const linksDaUnidadeAntes = chamadasA(fetchFalso, ROTA_LINKS_DA_UNIDADE);
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Escalas' });
+    await screen.findByRole('group', { name: 'Sistemas' });
+    for (const rota of [ROTA_ESCALAS, ROTA_DOCUMENTOS, ROTA_MEUS_LINKS]) expect(chamadasA(fetchFalso, rota), rota).toBe(1);
+    expect(chamadasA(fetchFalso, ROTA_LINKS_DA_UNIDADE)).toBe(linksDaUnidadeAntes);
+  });
+
+  it('o documento do histórico abre o PDF numa aba nova', async () => {
+    const aba = { location: { href: '' }, close: vi.fn() };
+    const abrirJanela = vi.fn(() => aba);
+    vi.stubGlobal('open', abrirJanela);
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:pdf-fictício'), revokeObjectURL: vi.fn() }));
+    const { caixa, router } = await abrirComFontes({ 'GET /api/visualizacao/documentos/d1/pdf': { status: 200, corpo: {} } });
+    await userEvent.type(caixa, 'defen');
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Documentos' })).findByRole('option', { name: /Escala Defensoria Pública/ }));
+    expect(abrirJanela).toHaveBeenCalledWith('', '_blank');
+    await waitFor(() => expect(aba.location.href).toBe('blob:pdf-fictício'));
+    expect(aba.close).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('se o PDF não abre, a aba é fechada e a tela diz', async () => {
+    const aba = { location: { href: '' }, close: vi.fn() };
+    vi.stubGlobal('open', vi.fn(() => aba));
+    const { caixa } = await abrirComFontes({ 'GET /api/visualizacao/documentos/d1/pdf': { status: 404, corpo: { erro: 'Documento não encontrado.' } } });
+    await userEvent.type(caixa, 'defen');
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Documentos' })).findByRole('option', { name: /Escala Defensoria Pública/ }));
+    expect(await screen.findByText('Documento não encontrado.')).toBeInTheDocument();
+    expect(aba.close).toHaveBeenCalled();
+  });
+
+  it('sem lotação não há documentos nem consulta a eles; as outras fontes seguem (Review Focus 1)', async () => {
+    const { fetchFalso, caixa } = await abrirComFontes({}, { ...EU_EXEMPLO, papeis: [] });
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Escalas' });
+    expect(grupo('Documentos')).toBeNull();
+    expect(chamadasA(fetchFalso, ROTA_DOCUMENTOS)).toBe(0);
+    expect(grupo('Sistemas')).not.toBeNull();
+  });
+
+  it('uma fonte que a conta não pode ler (403) some em silêncio, sem estragar o resto (Review Focus 1)', async () => {
+    const { caixa } = await abrirComFontes({ [ROTA_DOCUMENTOS]: { status: 403, corpo: { erro: 'Sem permissão.' } }, [ROTA_ESCALAS]: { status: 403, corpo: { erro: 'Sem permissão.' } } });
+    await userEvent.type(caixa, 'defen');
+    await screen.findByRole('group', { name: 'Sistemas' });
+    expect(grupo('Escalas')).toBeNull();
+    expect(grupo('Documentos')).toBeNull();
+    expect(screen.queryByText('Sem permissão.')).toBeNull();
+  });
+
+  it('mostra até 5 de cada grupo', async () => {
+    const escalas = Array.from({ length: 7 }, (_, i) => escala(`e${i}`, `Escala Teste ${i + 1}`));
+    const { caixa } = await abrirComFontes({ [ROTA_ESCALAS]: { status: 200, corpo: escalas } });
+    await userEvent.type(caixa, 'escala teste');
+    await screen.findByRole('group', { name: 'Escalas' });
+    expect(opcoesDe('Escalas')).toHaveLength(5);
+  });
+
+  it('sem resultado em nenhum grupo: "Nada encontrado com esse texto."; com outro grupo e sem militar, "Nenhum militar com esse nome." fica', async () => {
+    const { caixa } = await abrirComFontes();
+    await userEvent.type(caixa, 'zzzz');
+    expect(await screen.findByText('Nada encontrado com esse texto.')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum militar com esse nome.')).toBeNull();
+    await userEvent.clear(caixa);
+    await userEvent.type(caixa, 'defen');
+    expect(await screen.findByText('Nenhum militar com esse nome.')).toBeInTheDocument();
+    expect(screen.queryByText('Nada encontrado com esse texto.')).toBeNull();
+  });
+
+  it('com menos de 3 letras e nada em lugar nenhum, a frase também é "Nada encontrado com esse texto."', async () => {
+    const { caixa } = await abrirComFontes();
+    await userEvent.type(caixa, 'zz');
+    expect(await screen.findByText('Nada encontrado com esse texto.')).toBeInTheDocument();
+  });
+
+  it('enquanto as fontes ainda chegam, "Nada encontrado" não pisca', async () => {
+    const { espera, soltar } = trava();
+    // "zeta" só existe na escala, que é a fonte que demora: as outras já responderam e não acham nada
+    const { caixa } = await abrirComFontes({ [ROTA_ESCALAS]: { status: 200, corpo: [escala('e-zeta', 'Escala Zeta')], espera } });
+    await userEvent.type(caixa, 'zeta');
+    // a pausa da busca de militares (300 ms) passa, e a consulta de militares (sem ninguém) também
+    await new Promise((r) => setTimeout(r, 700));
+    expect(screen.queryByText('Nada encontrado com esse texto.')).toBeNull();
+    soltar();
+    await screen.findByRole('group', { name: 'Escalas' });
+    expect(screen.queryByText('Nada encontrado com esse texto.')).toBeNull();
   });
 });

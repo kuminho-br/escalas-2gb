@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { AgrupamentoDaGrade, DocumentoNoHistorico, EfetivoDaCorporacao, EscalaDoMes, EscalaVisivel, GradeDoMes, LinhaDaGrade, MinhaEscala, PainelDoDiaVisto, PedidoDeDocumento, ProximosServicos } from 'contratos';
-import { baixarPorGet, pedir } from './cliente';
+import { abrirPorGet, baixarPorGet, pedir } from './cliente';
 
 /** Os serviços da própria conta no mês, nas escalas que já saíram do rascunho (7.3.1), com quem compõe cada guarnição. */
 export const consultaMinhaEscala = (mes: string) => queryOptions({ queryKey: ['minha-escala', mes], queryFn: () => pedir<MinhaEscala>('GET', `/api/eu/escala/${mes}`) });
@@ -47,3 +47,6 @@ export const consultaHistoricoDeDocumentos = (unidadeId: string) =>
 
 /** Baixa o PDF de um documento gerado. */
 export const baixarDocumento = (id: string, nome: string) => baixarPorGet(`/api/visualizacao/documentos/${id}/pdf`, nome);
+
+/** Abre o PDF de um documento gerado numa aba nova (a busca da tela inicial, 6.102.8). */
+export const abrirDocumento = (id: string) => abrirPorGet(`/api/visualizacao/documentos/${id}/pdf`);
