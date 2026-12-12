@@ -42,13 +42,14 @@ const escalar = (mes: string, d: number, turnoId: string, extra: Record<string, 
 beforeAll(async () => {
   api = await montarApi();
   sb2 = (await linha<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb]))[0]!.id;
-  const servico = async (nome: string, tipo: string, turnos: [string, string, string][]) => {
-    const id = await criar(`/api/unidades/${api.ids.gb}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B' });
+  // 6.174: os blocos do voluntariado vêm dos serviços que consideram o voluntariado (a opção, e não o tipo)
+  const servico = async (nome: string, tipo: string, turnos: [string, string, string][], consideraVoluntariado = false) => {
+    const id = await criar(`/api/unidades/${api.ids.gb}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado });
     for (const [letra, inicio, fim] of turnos) await criar(`/api/servicos/${id}/turnos`, { letra, inicio, fim });
     return id;
   };
   pronto = await servico('Pronto', 'ordinario', [['A', '07:00', '19:00'], ['B', '19:00', '07:00']]);
-  bioma = await servico('Bioma M', 'diaria', [['A', '00:00', '07:00']]);
+  bioma = await servico('Bioma M', 'diaria', [['A', '00:00', '07:00']], true);
   funcao = await criar(`/api/unidades/${api.ids.gb}/funcoes`, { nome: 'Combatente NM' });
   abt = await criar(`/api/unidades/${api.ids.gb}/guarnicoes`, { nome: 'ABT NM', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 1, ativa: true, composicao: [{ funcaoId: funcao, minimo: 0, maximo: 3, cnhExigida: null }] } });
   escala = await criar(`/api/unidades/${api.ids.gb}/escalas`, { nome: 'Ordinário NM' });

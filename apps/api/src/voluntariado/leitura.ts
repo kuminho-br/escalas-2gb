@@ -19,14 +19,14 @@ type LotadoNoCiclo = Lotado & { rotuloDoCiclo: string | null };
 export const horaDe = (min: number): string => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /**
- * Os blocos do dia da seção: cortados nos horários dos turnos dos serviços ativos que pedem voluntariado (PJES e diária) e estão em
+ * Os blocos do dia da seção: cortados nos horários dos turnos dos serviços ativos que consideram o voluntariado (a opção do cadastro do serviço, RN-141, e não o tipo) e estão em
  * alguma escala ativa que o gestor marcou para montar os blocos; sem nenhum, o dia é um bloco só.
  */
 export async function blocosDaSecao(c: Consulta, unidadeId: string, mes: string = hojeRecife().slice(0, 7)): Promise<Faixa[]> {
   const { rows } = await c.query<{ inicio: string; fim: string }>(
     `select to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim
        from turno t join servico s on s.id = t.servico_id
-      where s.id = any($1::uuid[]) and s.ativo and s.tipo in ('pjes', 'diaria')
+      where s.id = any($1::uuid[]) and s.ativo and s.considera_voluntariado
         and exists (
           select 1 from escala e cross join lateral servicos_da_escala(e.id, $3, $4::date) es
            where es.servico_id = s.id and e.id = any($2::uuid[]) and e.ativa and e.monta_blocos_voluntariado

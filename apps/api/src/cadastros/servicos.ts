@@ -17,7 +17,7 @@ const ORDEM_LETRAS: LetraTurno[] = ['A', 'B', 'C'];
 const NOME_DO_TIPO: Record<TipoServico, string> = { ordinario: 'Ordinário', pjes: 'PJES', diaria: 'Diária' };
 const MSG_MARCA_DO_EXPEDIENTE = 'O Expediente não usa escala: a marca não sai.';
 
-type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; ativo: boolean; fixo: boolean };
+type LinhaServico = { id: string; nome: string; tipo: Servico['tipo']; operacao: string | null; rotulo_impressao: string | null; cor: string; tira_do_expediente: boolean; sem_escala: boolean; considera_voluntariado: boolean; ativo: boolean; fixo: boolean };
 
 /** Turno como a tela mostra: duração e turnos padrão calculados pelo horário. */
 export function turnoSalvo(t: { id: string; letra: LetraTurno; inicio: string; fim: string }): TurnoSalvo {
@@ -35,7 +35,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
   const ids = 'unidadeId' in filtro ? vistos.map((v) => v.id) : filtro.ids;
   const leitora = vista ?? ('unidadeId' in filtro ? filtro.unidadeId : null);
   const { rows } = await c.query<LinhaServico & LinhaDaAdaptacao & { herdado_de: string | null }>(
-    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.ativo, x.fixo, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
+    `select x.id, x.nome, x.tipo, x.operacao, x.rotulo_impressao, x.cor, x.tira_do_expediente, x.sem_escala, x.considera_voluntariado, x.ativo, x.fixo, case when $2::uuid is null or x.unidade_id = $2 then null else u.sigla end as herdado_de, ${COLUNAS_DA_ADAPTACAO('servico').colunas}
        from servico x join unidade u on u.id = x.unidade_id where x.id = any($1::uuid[])`,
     [ids, leitora],
   );
@@ -57,6 +57,7 @@ export async function carregarServicos(c: Consulta, filtro: { unidadeId: string 
       cor: s.cor,
       tiraDoExpediente: s.tira_do_expediente,
       semEscala: s.sem_escala,
+      consideraVoluntariado: s.considera_voluntariado,
       ativo: s.ativo,
       fixo: s.fixo,
       herdadoDe: s.herdado_de,
@@ -123,8 +124,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
           await tx.query<{ id: string }>(
-            'insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente, sem_escala) values ($1, $2, $3, $4, $5, $6, coalesce($7, false), coalesce($8, false)) returning id',
-            [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null],
+            'insert into servico (unidade_id, nome, tipo, operacao, rotulo_impressao, cor, tira_do_expediente, sem_escala, considera_voluntariado) values ($1, $2, $3, $4, $5, $6, coalesce($7, false), coalesce($8, false), coalesce($9, false)) returning id',
+            [u, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null, d.consideraVoluntariado ?? null],
           )
         ).rows[0]!.id;
         await travarSeOTemaEstiver(tx, 'servicos', u, id);
@@ -177,8 +178,8 @@ export function rotasServicos(dep: { banco: Banco; auth: Auth }): Hono<AmbienteA
     }
     try {
       const s = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await tx.query('update servico set nome = $2, tipo = $3, operacao = $4, rotulo_impressao = $5, cor = $6, tira_do_expediente = coalesce($7, tira_do_expediente), sem_escala = coalesce($8, sem_escala) where id = $1', [
-          id, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null,
+        await tx.query('update servico set nome = $2, tipo = $3, operacao = $4, rotulo_impressao = $5, cor = $6, tira_do_expediente = coalesce($7, tira_do_expediente), sem_escala = coalesce($8, sem_escala), considera_voluntariado = coalesce($9, considera_voluntariado) where id = $1', [
+          id, d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente ?? null, d.semEscala ?? null, d.consideraVoluntariado ?? null,
         ]);
         await registrarMudanca(tx, 'servico', id, 'os dados', c.get('usuarioId'));
         return carregarServico(tx, id);

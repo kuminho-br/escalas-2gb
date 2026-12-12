@@ -109,5 +109,7 @@ describe('carga de exemplo', () => {
     ]);
     // 6.106: o Expediente nasce marcado "Não usa escala nem guarnição"; os outros, não
     expect((await banco.query<{ nome: string }>('select distinct nome from servico where sem_escala')).rows).toEqual([{ nome: 'Expediente' }]);
+    // 6.174: os PJES e as diárias do exemplo consideram o voluntariado, como a migração fez com os que já existiam; os ordinários, não
+    expect((await banco.query<{ nome: string }>('select nome from servico where considera_voluntariado order by nome')).rows.map((r) => r.nome)).toEqual(['Bioma', 'Defensoria', 'JES', 'PE Seguro']);
   });
 });

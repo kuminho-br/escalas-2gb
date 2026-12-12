@@ -25,7 +25,7 @@ const GRADE: GradeDoMes = {
   ],
 };
 const turno = (id: string) => ({ id, letra: 'A' as const, inicio: '08:00', fim: '20:00', duracaoMinutos: 720, turnosPadrao: [] });
-const servico = (id: string, nome: string, t: string): Servico => ({ id, nome, cor: '#2F8F5B', tipo: 'ordinario', operacao: null, rotuloImpressao: null, tiraDoExpediente: false, semEscala: false, ativo: true, fixo: true, turnos: [turno(t)] });
+const servico = (id: string, nome: string, t: string): Servico => ({ id, nome, cor: '#2F8F5B', tipo: 'ordinario', operacao: null, rotuloImpressao: null, tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: true, turnos: [turno(t)] });
 const escala = (id: string, nome: string, servicos: string[]): LinhaEscala => ({ id, nome, ativa: true, servicos, montaBlocosVoluntariado: false, distribuicao: 'pre_escala' });
 const E1 = escala('e-1', 'Ordinário', ['JES']);
 const E3 = escala('e-3', 'Ordinário 3ª', ['Pronto']);

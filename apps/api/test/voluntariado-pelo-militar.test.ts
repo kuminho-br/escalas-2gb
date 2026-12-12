@@ -40,7 +40,7 @@ beforeAll(async () => {
   posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
   ativa = await situacaoDoMilitar(api.banco, 'Ativa');
   outra = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SEC-COLETA', nome: 'Seção da outra coleta', mae_id: api.ids.gb, desde: '2026-11-01' });
-  const pe = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'PE Seguro', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#3C5F9C' })).json()) as { id: string };
+  const pe = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'PE Seguro', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#3C5F9C', consideraVoluntariado: true })).json()) as { id: string };
   for (const [letra, inicio, fim] of [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] as const) await api.pedir('escalante', 'POST', `/api/servicos/${pe.id}/turnos`, { letra, inicio, fim });
   const escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id as string;
   await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pe.id] });
