@@ -105,3 +105,23 @@ describe('afastamento: motivo e boletim', () => {
     expect(EdicaoAfastamento.safeParse({ motivo: 'a'.repeat(201) }).success).toBe(false);
   });
 });
+
+describe('afastamento: manter ou remover os serviços do período (6.175)', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const base = { tipoAfastamentoId: ID, inicio: '2026-12-05', fim: '2026-12-10' };
+  it('o campo é opcional: sem ele, a API remove (decisão A), e o contrato não o inventa', () => {
+    const r = NovoAfastamento.safeParse(base);
+    expect(r.success).toBe(true);
+    expect(r.success && 'servicos' in r.data).toBe(false);
+    const e = EdicaoAfastamento.safeParse({ fim: '2026-12-12' });
+    expect(e.success && 'servicos' in e.data).toBe(false);
+  });
+  it('aceita manter e remover, no lançar e no editar, e só isso', () => {
+    for (const servicos of ['manter', 'remover']) {
+      expect(NovoAfastamento.parse({ ...base, servicos }).servicos).toBe(servicos);
+      expect(EdicaoAfastamento.parse({ servicos }).servicos).toBe(servicos);
+    }
+    expect(NovoAfastamento.safeParse({ ...base, servicos: 'talvez' }).success).toBe(false);
+    expect(EdicaoAfastamento.safeParse({ servicos: true }).success).toBe(false);
+  });
+});

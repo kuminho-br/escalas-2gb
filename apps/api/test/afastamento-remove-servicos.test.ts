@@ -294,3 +294,139 @@ describe('o turno de hoje que já começou e quem recebe a pendência (6.107)', 
   });
 });
 
+
+// 6.175: quem lança (ou estende) o afastamento escolhe manter ou remover os serviços do período. Sem a escolha vale remover (a 6.107); manter não avisa o escalante, não abre vaga e não põe a escala em retificação.
+describe('manter os serviços do período (6.175)', () => {
+  const curso = async () => (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
+  const lancar = async (militarId: string, inicio: string, fim: string, servicos?: 'manter' | 'remover', tipo?: string) => {
+    const r = await api.pedir('gestorGb', 'POST', `/api/militares/${militarId}/afastamentos`, { tipoAfastamentoId: tipo ?? ferias, inicio, fim, ...(servicos ? { servicos } : {}) });
+    expect(r.status).toBe(201);
+    return (await r.json()) as { id: string; removidos: ServicoQueSai[] };
+  };
+  const estender = async (afastamento: string, corpo: Record<string, string>) => {
+    const r = await api.pedir('gestorGb', 'PATCH', `/api/afastamentos/${afastamento}`, corpo);
+    expect(r.status).toBe(200);
+    return (await r.json()) as { removidos: ServicoQueSai[] };
+  };
+  const remocoes = async (militarId: string) => (await api.banco.query('select 1 from remocao where militar_id = $1', [militarId])).rows.length;
+
+  it('o POST com servicos: "manter" deixa os serviços do período na vaga, devolve removidos: [] e não grava remoção nem pendência', async () => {
+    const m = await militar('AM1');
+    const e = await escalaNova('Manter 6.175', ['Pronto', 'Saldo']);
+    const a = await alocar(m, e, 'Pronto', dia(5));
+    const b = await alocar(m, e, 'Saldo', dia(9));
+    const r = await lancar(m, dia(5), dia(10), 'manter');
+    expect(r.removidos).toEqual([]);
+    expect([await existe(a), await existe(b)]).toEqual([true, true]);
+    expect(await remocoes(m)).toBe(0);
+    expect(await missoesDe('AM1')).toEqual([]);
+  });
+
+  it('o POST com servicos: "remover", ou sem o campo, faz o que a 6.107 faz (decisão A: a API sem a escolha remove)', async () => {
+    for (const [nome, servicos] of [['AM2', 'remover'], ['AM3', undefined]] as const) {
+      const m = await militar(nome);
+      const e = await escalaNova(`Remover ${nome}`, ['Pronto']);
+      const a = await alocar(m, e, 'Pronto', dia(6));
+      const r = await lancar(m, dia(5), dia(10), servicos);
+      expect(r.removidos.map((x) => x.alocacaoId), nome).toEqual([a]);
+      expect(await existe(a), nome).toBe(false);
+      expect(await missoesDe(nome), nome).toHaveLength(1);
+    }
+  });
+
+  it('um valor que não é manter nem remover é 400, e nada é gravado', async () => {
+    const m = await militar('AM4');
+    const r = await api.pedir('gestorGb', 'POST', `/api/militares/${m}/afastamentos`, { tipoAfastamentoId: ferias, inicio: dia(5), fim: dia(10), servicos: 'talvez' });
+    expect(r.status).toBe(400);
+    expect((await api.banco.query('select 1 from afastamento where militar_id = $1', [m])).rows).toEqual([]);
+  });
+
+  // Review Focus 1
+  it('estender um afastamento escolhendo manter: os serviços dos dias que o período ganhou ficam, e nenhuma pendência é criada para quem escala', async () => {
+    const m = await militar('AM5');
+    const e = await escalaNova('Estender manter 6.175', ['Pronto']);
+    const { id } = await lancar(m, dia(15), dia(20));
+    const antes = await alocar(m, e, 'Pronto', dia(13));
+    const depois = await alocar(m, e, 'Pronto', dia(22));
+    const r = await estender(id, { inicio: dia(12), fim: dia(25), servicos: 'manter' });
+    expect(r.removidos).toEqual([]);
+    expect([await existe(antes), await existe(depois)]).toEqual([true, true]);
+    expect(await remocoes(m)).toBe(0);
+    expect(await missoesDe('AM5')).toEqual([]);
+  });
+
+  it('estender escolhendo remover (ou sem o campo) tira só os dias novos, como na 6.107', async () => {
+    const m = await militar('AM6');
+    const e = await escalaNova('Estender remover 6.175', ['Pronto']);
+    const { id } = await lancar(m, dia(15), dia(20));
+    const antes = await alocar(m, e, 'Pronto', dia(13));
+    const depois = await alocar(m, e, 'Pronto', dia(22));
+    expect((await estender(id, { inicio: dia(12), fim: dia(20), servicos: 'remover' })).removidos.map((x) => x.data)).toEqual([dia(13)]);
+    expect((await estender(id, { fim: dia(25) })).removidos.map((x) => x.data)).toEqual([dia(22)]);
+    expect([await existe(antes), await existe(depois)]).toEqual([false, false]);
+  });
+
+  // Review Focus 2
+  it('manter numa escala publicada: a escala não entra em retificação, e o estado não muda', async () => {
+    const m = await militar('AM7');
+    const e = await escalaNova('Publicada manter 6.175', ['Pronto']);
+    const a = await alocar(m, e, 'Pronto', dia(6));
+    expect((await passar(e, 'publicar')).status).toBe(200);
+    expect(await estado(e)).toEqual({ estado: 'publicada', em_retificacao: false });
+    expect((await lancar(m, dia(5), dia(10), 'manter')).removidos).toEqual([]);
+    expect(await existe(a)).toBe(true);
+    expect(await estado(e)).toEqual({ estado: 'publicada', em_retificacao: false });
+  });
+
+  describe('a marca do tipo do afastamento no ocupante (Review Focus 3)', () => {
+    const ocupantes = async (escala: string, quem: string) => {
+      const r = await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/2026-12`);
+      expect(r.status).toBe(200);
+      const mes = (await r.json()) as { dias: { data: string; faixas: { semPosto: { nomeGuerra: string; afastamento?: string }[] }[] }[] };
+      return Object.fromEntries(mes.dias.flatMap((d) => d.faixas.flatMap((f) => f.semPosto.filter((o) => o.nomeGuerra === quem).map((o) => [d.data, o] as const))));
+    };
+
+    it('o ocupante do dia coberto traz afastamento: "<tipo>"; o do dia de fora, não; o campo nem vai sem afastamento', async () => {
+      const m = await militar('AM8');
+      const e = await escalaNova('Marca 6.175', ['Pronto']);
+      await alocar(m, e, 'Pronto', dia(8));
+      await alocar(m, e, 'Pronto', dia(12));
+      await lancar(m, dia(7), dia(10), 'manter', await curso());
+      const o = await ocupantes(e, 'AM8');
+      expect(o[dia(8)]!.afastamento).toBe('Curso');
+      expect(o[dia(12)]).toBeDefined();
+      expect(o[dia(12)]).not.toHaveProperty('afastamento');
+    });
+
+    it('o serviço lançado pelo painel do dia num dia de afastamento (com o aviso aceito) também traz a marca', async () => {
+      const m = await militar('AM9', api.ids.secao, 'pronto');
+      const e = await escalaNova('Marca painel 6.175', ['Pronto']);
+      await lancar(m, dia(14), dia(16), 'manter', await curso());
+      const r = await api.pedir('escalante', 'POST', `/api/escalas/${e}/alocacoes`, { militarId: m, data: dia(15), turnoId: servico.Pronto!.turno, guarnicaoId: null, funcaoId: null, mesmoAfastado: true });
+      expect(r.status).toBe(201);
+      expect((await ocupantes(e, 'AM9'))[dia(15)]!.afastamento).toBe('Curso');
+    });
+
+    it('o afastamento de outro militar não marca: a marca é de quem está afastado', async () => {
+      const afastado = await militar('AM10');
+      const outro = await militar('AM11');
+      const e = await escalaNova('Marca outro 6.175', ['Pronto']);
+      await alocar(afastado, e, 'Pronto', dia(18));
+      await alocar(outro, e, 'Pronto', dia(18));
+      await lancar(afastado, dia(17), dia(19), 'manter');
+      expect((await ocupantes(e, 'AM10'))[dia(18)]!.afastamento).toBe('Férias');
+      expect((await ocupantes(e, 'AM11'))[dia(18)]).not.toHaveProperty('afastamento');
+    });
+
+    it('o afastamento que acabou antes do dia não marca, e o que começa depois também não', async () => {
+      const m = await militar('AM12');
+      const e = await escalaNova('Marca borda 6.175', ['Pronto']);
+      await alocar(m, e, 'Pronto', dia(21));
+      await alocar(m, e, 'Pronto', dia(24));
+      await lancar(m, dia(22), dia(23), 'manter');
+      const o = await ocupantes(e, 'AM12');
+      expect(o[dia(21)]).not.toHaveProperty('afastamento');
+      expect(o[dia(24)]).not.toHaveProperty('afastamento');
+    });
+  });
+});

@@ -132,6 +132,21 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     const p = permutas.get(a.alocacaoId);
     if (p) a.permuta = { numero: p.numero, deixou: { posto: p.original.posto, nomeGuerra: p.original.nomeGuerra } };
   }
+  // 6.175: o afastamento que cobre o dia da alocação dá ao serviço que ficou a marca do tipo (uma consulta só, dos afastamentos dos escalados que tocam o mês); o acúmulo da mesma alocação a leva junto
+  if (alocacoes.length) {
+    const afastamentos = (
+      await c.query<{ militar_id: string; inicio: string; fim: string; tipo: string }>(
+        `select a.militar_id, to_char(a.inicio, 'YYYY-MM-DD') as inicio, to_char(a.fim, 'YYYY-MM-DD') as fim, t.nome as tipo
+           from afastamento a join tipo_afastamento t on t.id = a.tipo_afastamento_id
+          where a.militar_id = any($1::uuid[]) and a.inicio < ($2::date + interval '1 month') and a.fim >= $2::date order by a.inicio, a.id`,
+        [[...new Set(alocacoes.map((a) => a.militarId))], inicioDoMes],
+      )
+    ).rows;
+    for (const a of alocacoes) {
+      const cobre = afastamentos.find((x) => x.militar_id === a.militarId && x.inicio <= a.data && x.fim >= a.data);
+      if (cobre) a.afastamento = cobre.tipo;
+    }
+  }
   // acúmulos: cada um vira mais um ocupante (na vaga acumulada) do mesmo militar e da mesma alocação
   const acumulos = alocacoes.length
     ? (
