@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, type LinkProps } from '@tanstack/react-router';
 import { mesPorExtenso } from 'contratos';
-import { Search } from 'lucide-react';
+import { Clock, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaDaBusca } from '@/api/consulta';
@@ -13,6 +13,7 @@ import { useAviso } from '@/componentes/resposta/useAviso';
 import { documentosQueCasam, escalasQueCasam, modulosQueCasam, sistemasQueCasam } from '@/lib/busca-da-inicial';
 import { quandoFoiGerado, rotuloDoDocumento } from '@/lib/documento-pdf';
 import { mesAtual } from '@/lib/meses';
+import { guardarPesquisa, lerUltimas } from '@/lib/ultimas-pesquisas';
 import { cn } from '@/lib/utils';
 
 const LETRAS_PARA_MILITARES = 3;
@@ -62,6 +63,8 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const [texto, setTexto] = useState('');
   const [aberta, setAberta] = useState(false);
   const [escolhida, setEscolhida] = useState(-1);
+  // 6.102.8: as últimas pesquisas ficam no navegador, por conta; sem acesso ao armazenamento a lista é vazia e a linha não aparece
+  const [ultimas, setUltimas] = useState(() => lerUltimas(eu.usuario.id));
   const termo = texto.trim();
   const parado = useTextoParado(termo);
 
@@ -129,7 +132,20 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const idDaOpcao = (o: Opcao) => `${id}-${o.chave}`;
   // o PDF abre numa aba nova (a aba nasce no clique); se não abre, a tela diz
   const abrirPdf = (idDoDocumento: string) => abrirDocumento(idDoDocumento).catch((e: unknown) => avisar({ texto: mensagemDe(e), erro: true }));
+  // escolher um resultado, por qualquer caminho (clique ou Enter), guarda o texto buscado
+  const lembrar = () => {
+    guardarPesquisa(eu.usuario.id, termo);
+    setUltimas(lerUltimas(eu.usuario.id));
+  };
+  // o atalho das últimas põe o texto na busca e abre a lista
+  const usarAtalho = (t: string) => {
+    setTexto(t);
+    setAberta(true);
+    setEscolhida(-1);
+    caixa.current?.focus();
+  };
   const escolher = (o: Opcao) => {
+    lembrar();
     const a = o.acao;
     if (a.tipo === 'rota') return void navigate({ to: a.para, params: a.params as never, search: a.busca as never });
     // a lista fecha no instante seguinte: tirar o link do ar durante o clique poderia cancelar a aba nova
@@ -173,12 +189,12 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
           return (
             <li key={o.chave} role="presentation">
               {a.tipo === 'rota' ? (
-                <Link {...comum} to={a.para} params={a.params as never} search={a.busca as never} ref={rolar}>
+                <Link {...comum} to={a.para} params={a.params as never} search={a.busca as never} ref={rolar} onClick={lembrar}>
                   {o.corpo}
                 </Link>
               ) : a.tipo === 'aba' ? (
                 // o sistema abre numa aba nova e a tela inicial fica onde está
-                <a {...comum} href={a.endereco} target="_blank" rel="noopener noreferrer" ref={rolar} onClick={() => setTimeout(() => setAberta(false))}>
+                <a {...comum} href={a.endereco} target="_blank" rel="noopener noreferrer" ref={rolar} onClick={() => { lembrar(); setTimeout(() => setAberta(false)); }}>
                   {o.corpo}
                 </a>
               ) : (
@@ -194,46 +210,71 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
 
   return (
     // ao sair o foco de dentro (a caixa e a lista), a lista fecha
-    <div role="search" className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAberta(false)}>
-      <div className="focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-limao">
-        <label className="caixa-de-busca flex h-[50px] items-center gap-3 pr-3 pl-4 md:h-14">
-          <Search aria-hidden className="size-5 flex-none text-vinho" />
-          <input
-            ref={caixa}
-            type="text"
-            role="combobox"
-            aria-label="Buscar militar, escala, documento ou sistema"
-            aria-expanded={mostrar}
-            aria-controls={`${id}-lista`}
-            aria-activedescendant={atual ? idDaOpcao(atual) : undefined}
-            aria-autocomplete="list"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="Buscar militar, escala, documento ou sistema"
-            value={texto}
-            onChange={(e) => {
-              setTexto(e.target.value);
-              setAberta(true);
-              setEscolhida(-1);
-            }}
-            onFocus={() => setAberta(true)}
-            onKeyDown={teclas}
-            className="h-full min-w-0 flex-1 bg-transparent text-nome outline-none focus-visible:outline-hidden"
-          />
-          <kbd aria-hidden className="hidden flex-none rounded-controle border border-current/25 px-2 py-0.5 font-sans text-apoio font-semibold opacity-70 md:inline">Ctrl K</kbd>
-        </label>
-      </div>
-      {mostrar && (
-        // o clique numa opção não tira o foco da caixa (há navegadores que não focam um link clicado, e a lista fecharia antes do clique)
-        <div onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-full z-20 mt-1 max-h-[min(360px,60vh)] overflow-y-auto rounded-controle border border-linha bg-popover pb-1 text-popover-foreground shadow-por-cima">
-          <div id={`${id}-lista`} role="listbox" aria-label="Resultados">
-            {grupo('Módulos', modulos)}
-            {grupo('Militares', militares)}
-            {grupo('Escalas', escalas)}
-            {grupo('Documentos', documentos)}
-            {grupo('Sistemas', sistemas)}
+    <div role="search" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAberta(false)}>
+      {/* a lista abre logo abaixo da caixa, por cima da linha das últimas pesquisas */}
+      <div className="relative">
+        <div className="focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-limao">
+          <label className="caixa-de-busca flex h-[50px] items-center gap-3 pr-3 pl-4 md:h-14">
+            <Search aria-hidden className="size-5 flex-none text-vinho" />
+            <input
+              ref={caixa}
+              type="text"
+              role="combobox"
+              aria-label="Buscar militar, escala, documento ou sistema"
+              aria-expanded={mostrar}
+              aria-controls={`${id}-lista`}
+              aria-activedescendant={atual ? idDaOpcao(atual) : undefined}
+              aria-autocomplete="list"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Buscar militar, escala, documento ou sistema"
+              value={texto}
+              onChange={(e) => {
+                setTexto(e.target.value);
+                setAberta(true);
+                setEscolhida(-1);
+              }}
+              onFocus={() => setAberta(true)}
+              onKeyDown={teclas}
+              className="h-full min-w-0 flex-1 bg-transparent text-nome outline-none focus-visible:outline-hidden"
+            />
+            <kbd aria-hidden className="hidden flex-none rounded-controle border border-current/25 px-2 py-0.5 font-sans text-apoio font-semibold opacity-70 md:inline">Ctrl K</kbd>
+          </label>
+        </div>
+        {mostrar && (
+          // o clique numa opção não tira o foco da caixa (há navegadores que não focam um link clicado, e a lista fecharia antes do clique)
+          <div onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-full z-20 mt-1 max-h-[min(360px,60vh)] overflow-y-auto rounded-controle border border-linha bg-popover pb-1 text-popover-foreground shadow-por-cima">
+            <div id={`${id}-lista`} role="listbox" aria-label="Resultados">
+              {grupo('Módulos', modulos)}
+              {grupo('Militares', militares)}
+              {grupo('Escalas', escalas)}
+              {grupo('Documentos', documentos)}
+              {grupo('Sistemas', sistemas)}
+            </div>
+            {aviso && <p role="status" className="px-3 py-2 text-apoio text-apagado">{aviso}</p>}
           </div>
-          {aviso && <p role="status" className="px-3 py-2 text-apoio text-apagado">{aviso}</p>}
+        )}
+      </div>
+      {ultimas.length > 0 && (
+        // a linha do mockup (proposta F): o relógio e o rótulo, e até 4 atalhos em pílulas escuras; no celular o rótulo fica numa linha e as pílulas rolam para o lado
+        <div role="group" aria-labelledby={`${id}-ultimas`} className="mt-2.5 flex flex-wrap items-center gap-2 max-md:flex-col max-md:flex-nowrap max-md:items-stretch max-md:gap-1.5">
+          <span id={`${id}-ultimas`} className="inline-flex items-center gap-1.5 text-apoio font-medium text-white/90">
+            <Clock aria-hidden className="size-3.75" strokeWidth={2} />
+            Últimas pesquisas
+          </span>
+          <div className="contents max-md:flex max-md:gap-2 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+            {ultimas.map((t) => (
+              <button
+                key={t}
+                type="button"
+                title={t}
+                onClick={() => usarAtalho(t)}
+                className="inline-flex max-w-64 shrink-0 items-center rounded-2xl border border-white/22 bg-black/32 px-3 py-1.5 text-apoio leading-none font-medium whitespace-nowrap text-white hover:border-white/50 hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-limao max-md:min-h-11"
+              >
+                <span className="truncate">{t}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
