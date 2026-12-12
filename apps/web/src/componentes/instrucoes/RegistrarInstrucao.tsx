@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { nomeComAfastamento } from 'contratos';
 import { Camera, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -126,7 +127,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
             <Label htmlFor="registro-adjunto">Adjunto de dia</Label>
             <Selecao id="registro-adjunto" value={adjunto} onChange={(e) => setAdjunto(e.target.value)}>
               <option value="">Escolha o adjunto</option>
-              {adjuntos.map((p) => <option key={p.militarId} value={p.militarId}>{p.nome}</option>)}
+              {adjuntos.map((p) => <option key={p.militarId} value={p.militarId}>{nomeComAfastamento(p.nome, p.afastamento)}</option>)}
             </Selecao>
           </div>
         </div>
@@ -147,7 +148,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
                 <li key={x.militarId} className={cn('grid gap-1.5 rounded-controle px-2 py-1.5', estaFora(x.militarId) && 'bg-pendencia-fundo/50')}>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 md:min-h-9">
                     <Checkbox checked={!estaFora(x.militarId)} onChange={(e) => setFora((antes) => ({ ...antes, [x.militarId]: { fora: !e.target.checked, motivo: antes[x.militarId]?.motivo ?? '' } }))} />
-                    <span className="grid"><b className="font-cond text-nome font-semibold">{x.nome}</b>{x.servico && <small className="text-apoio text-apagado">{x.servico}</small>}</span>
+                    <span className="grid"><b className="font-cond text-nome font-semibold">{nomeComAfastamento(x.nome, x.afastamento)}</b>{x.servico && <small className="text-apoio text-apagado">{x.servico}</small>}</span>
                   </label>
                   {estaFora(x.militarId) && (
                     <Input aria-label={`Motivo da ausência de ${x.nome}`} placeholder="Motivo (opcional)" value={fora[x.militarId]?.motivo ?? ''} maxLength={300} onChange={(e) => setFora((antes) => ({ ...antes, [x.militarId]: { fora: true, motivo: e.target.value } }))} />
