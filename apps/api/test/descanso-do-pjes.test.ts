@@ -103,13 +103,15 @@ describe('o descanso depois do PJES (6.108)', () => {
     expect(ele.servicos.map((s) => s.choque)).toEqual([expect.objectContaining({ tipo: 'alocacao', servico: 'JES', data: dia(10), descanso: 'descanso' })]);
   });
 
-  it('na troca de militar, quem só tem o descanso curto fica de fora com a frase do descanso', async () => {
+  it('na troca de militar, quem só tem o descanso curto aparece em "Em choque", com o descanso, e não conta mais como "de fora" (6.174.1)', async () => {
     // a vaga é a Madrugada do dia 11; quem está nela é DELTA. CHARLIE tem o JES do dia 10, que termina às 20h
     const incumbente = await alocar('DELTA', 'Madrugada', dia(11));
     const r = await api.pedir('escalante', 'GET', `/api/alocacoes/${incumbente}/trocas`);
     expect(r.status).toBe(200);
-    const trocas = (await r.json()) as { livres: { fora: { motivo: string; quantidade: number }[] } };
-    expect(trocas.livres.fora).toContainEqual({ motivo: MSG_DESCANSO_DO_PJES, quantidade: expect.any(Number) });
+    const trocas = (await r.json()) as { livres: { fora: { motivo: string; quantidade: number }[]; emChoque: { nomeGuerra: string; servicos: { choque: unknown }[] }[] } };
+    const charlie = trocas.livres.emChoque.find((c) => c.nomeGuerra === 'CHARLIE')!;
+    expect(charlie.servicos.map((s) => s.choque)).toEqual([expect.objectContaining({ tipo: 'alocacao', servico: 'JES', descanso: 'descanso' })]);
+    expect(trocas.livres.fora.map((f) => f.motivo)).not.toContain(MSG_DESCANSO_DO_PJES);
   });
 
   it('o dado já gravado que fere a regra fica em vermelho na Grade, nos dois dias', async () => {

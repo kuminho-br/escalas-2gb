@@ -174,7 +174,7 @@ describe('dois escalantes ao mesmo tempo (revisão final da 6.70)', () => {
         return api.banco.query(sql, params as never);
       },
     };
-    const resultado = await trocarNoBanco(tx as never, id, { militarId: militar.LIVRE!, turnoId: servico.Pronto!.a }, api.usuarios.escalante).catch((e: unknown) => e);
+    const resultado = await trocarNoBanco(tx as never, id, { militarId: militar.LIVRE!, turnoId: servico.Pronto!.a }, api.usuarios.escalante, '2026-12-01').catch((e: unknown) => e);
     expect(resultado).toBeInstanceOf(Recusa);
     expect((resultado as Recusa).message).toBe('Este militar já está escalado neste turno.');
     expect((resultado as Recusa).militarId).toBe(militar.LIVRE);

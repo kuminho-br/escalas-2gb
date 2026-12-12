@@ -461,7 +461,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!unidadeId) return c.json({ erro: 'Alocação não encontrada.' }, 404);
     const negado = await exigirPapel(c, unidadeId, CADASTRO);
     if (negado) return negado;
-    const opcoes = await opcoesDeTroca(dep.banco, id);
+    const opcoes = await opcoesDeTroca(dep.banco, id, { usuarioId: c.get('usuarioId'), hoje: hojeRecife() });
     if (!opcoes) return c.json({ erro: 'Alocação não encontrada.' }, 404);
     return c.json(opcoes);
   });
@@ -478,20 +478,25 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (!corpo.ok) return corpo.resposta;
     try {
       const troca = corpo.dados;
-      // a troca toca a alocação, e o turno escolhido (o militar livre entra nele) ou a alocação com quem ela troca de lugar
+      // a troca toca a alocação, e o turno escolhido (o militar livre entra nele), a alocação com quem ela troca de lugar ou a de quem acumula a vaga
       const tocar = async (t: Consulta): Promise<Tocado[]> => {
         const a = await tocadoDaAlocacao(t, id);
         if ('comAlocacaoId' in troca) return [...a, ...(await tocadoDaAlocacao(t, troca.comAlocacaoId))];
+        // 6.174.1: quem acumula a vaga fica no turno dele (a faixa é a mesma): é a alocação dele que muda
+        if ('acumularEm' in troca) return [...a, ...(await tocadoDaAlocacao(t, troca.acumularEm))];
         // mudar de função fica no mesmo turno: só a própria alocação é tocada
         if ('paraVaga' in troca) return a;
-        return [...a, ...a.map((x) => ({ ...x, turnoId: troca.turnoId }))];
+        const daVaga = [...a, ...a.map((x) => ({ ...x, turnoId: troca.turnoId }))];
+        // 6.174.1: tirar o escolhido do serviço de lá toca o turno de lá
+        return troca.resolverChoque && 'alocacaoId' in troca.resolverChoque ? [...daVaga, ...(await tocadoDaAlocacao(t, troca.resolverChoque.alocacaoId))] : daVaga;
       };
-      const escalas = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, troca.justificativa, () => trocar(tx, id, troca, c.get('usuarioId'))));
+      const escalas = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, troca.justificativa, () => trocar(tx, id, troca, c.get('usuarioId'), hojeRecife())));
       return c.json({ escalas });
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;
       if (e instanceof NaoEncontrada) return c.json({ erro: 'Alocação não encontrada.' }, 404);
+      // 6.174.1: tirar o escolhido de lá sem poder lá (outra unidade, ou a de cima) é a `Proibida` do `escalarResolvendo`: `respostaDoPassado` acima já a responde com 403 e a frase
       // na troca, a recusa diz também qual militar impede (`militarId`): a Grade marca a linha dele no diálogo
       if (e instanceof Recusa) return c.json({ erro: e.message, ...(e.militarId ? { militarId: e.militarId } : {}) }, 409);
       return respostaDoErroDoBanco(c, e);
