@@ -247,9 +247,9 @@
 .saudacao-da-chegada[data-chegada='entrando'] h1 {
   animation: chegada-do-titulo 1.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-/* os cartões dos módulos sobem um depois do outro, durante o afastamento da câmera */
+/* depois do pouso, os grupos da tela sobem cada um no seu atraso (`--atraso-da-chegada`, de componentes/inicio/chegada.ts); sem atraso, sobem na hora */
 .cartao-da-chegada[data-chegada='entrando'] {
-  animation: chegada-do-cartao 0.48s ease-out both;
+  animation: chegada-do-cartao 0.48s ease-out var(--atraso-da-chegada, 0ms) both;
 }
 @keyframes chegada-aparece {
   from { opacity: 0; }

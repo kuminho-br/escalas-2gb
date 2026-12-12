@@ -7,6 +7,7 @@ import { consultaLinksDaUnidade, consultaUnidadesParaLink, tirarLinkDaUnidade } 
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { COM_PESO } from '@/lib/com-peso';
 import { cn } from '@/lib/utils';
+import { ATRASO_DA_CHEGADA, atrasoDaChegada, type Chegada } from './chegada';
 import { IconeDoLink } from './IconeDoLink';
 import { JanelaDoLink } from './JanelaDoLink';
 
@@ -15,7 +16,7 @@ import { JanelaDoLink } from './JanelaDoLink';
  * abaixo dela; quem tem alcance os cadastra. No modo de edição, cada link que a conta altera vira o botão que abre a edição e ganha o "×" (6.143), e os ícones tremem de leve. Os links pessoais estão escondidos
  * por enquanto (6.143): o cadastro e a API deles continuam, sem uso na tela. Sem resposta da API o painel some, sem mensagem; enquanto ela não chega, o lugar dele fica reservado.
  */
-export function LinksUteis({ chegada }: { chegada?: string }) {
+export function LinksUteis({ chegada }: { chegada?: Chegada }) {
   const daUnidade = useQuery(consultaLinksDaUnidade);
   const onde = useQuery(consultaUnidadesParaLink);
   if (daUnidade.isPending || onde.isPending) {
@@ -30,7 +31,7 @@ export function LinksUteis({ chegada }: { chegada?: string }) {
   const unidades = Array.isArray(onde.data) ? onde.data : [];
   if (links.length === 0 && unidades.length === 0) return null;
   return (
-    <div data-chegada={chegada} className="cartao-da-chegada grid min-w-0 gap-3 pt-5">
+    <div data-chegada={chegada} style={atrasoDaChegada(ATRASO_DA_CHEGADA.links, chegada)} className="cartao-da-chegada grid min-w-0 gap-3 pt-5">
       <PainelDaUnidade links={links} unidades={unidades} />
     </div>
   );
