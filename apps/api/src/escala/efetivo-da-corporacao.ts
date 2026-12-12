@@ -1,5 +1,6 @@
 // O Efetivo do dia da Visualização (6.158): todas as escalas de uma unidade num dia de serviço (das 08h de D às 08h de D+1), por turno, guarnição e função, só com o que a conta pode ver
-// (a regra de `visibilidade.ts`; o rascunho nunca entra) e sem quem está afastado. É a foto do dia: não é a montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
+// (a regra de `visibilidade.ts`; o rascunho nunca entra). Quem manteve o serviço num afastamento (6.175) continua no cartão, com o tipo do afastamento (6.175.1). É a foto do dia: não é a
+// montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
 import type { EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
@@ -17,25 +18,30 @@ type Ocupacao = {
   guarnicaoId: string; funcaoId: string;
   servico: string; cor: string;
   militarId: string; nomeGuerra: string; matricula: string; posto: string; ordemDoPosto: number; antiguidade: number | null;
+  /** o tipo do afastamento que cobre o dia da alocação (6.175.1: o serviço mantido); sem afastamento, nulo */
+  afastamento: string | null;
 };
 
 /**
  * O trecho `where` do dia de serviço (`$2` é o dia D): a alocação que começa (a data mais o início do turno) entre as 08h de D e as 08h de D+1, de escala (o serviço sem escala não entra), com
- * guarnição e função, sem o expediente, fora do rascunho (a linha do estado só existe fora dele) e sem o militar afastado no dia em que o serviço começa.
+ * guarnição e função, sem o expediente e fora do rascunho (a linha do estado só existe fora dele). O militar afastado no dia em que o serviço começa fica: é o serviço mantido (6.175), que conta
+ * como ocupado e leva o tipo do afastamento.
  */
 const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between $2::date and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
    and (a.data + t.inicio) >= ($2::date + time '08:00') and (a.data + t.inicio) < ($2::date + 1 + time '08:00')
-   and not (s.fixo and lower(btrim(s.nome)) = 'expediente')
-   and not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data)`;
+   and not (s.fixo and lower(btrim(s.nome)) = 'expediente')`;
 
 async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Promise<Ocupacao[]> {
   const { rows } = await c.query<{
     id: string; data: string; inicio: string; fim: string; letra: string; escala_id: string; escala: string; oficiais: boolean; estado: EstadoVisivel; em_retificacao: boolean;
     guarnicao_id: string; funcao_id: string; servico: string; cor: string; militar_id: string; nome_guerra: string; matricula: string; posto: string; ordem: number; antiguidade: number | null;
+    afastamento: string | null;
   }>(
     `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, t.letra,
             a.escala_id, e.nome as escala, (e.distribuicao <> 'pre_escala') as oficiais, k.estado, k.em_retificacao, a.guarnicao_id, a.funcao_id, s.nome as servico, s.cor,
-            m.id as militar_id, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem, m.antiguidade
+            m.id as militar_id, m.nome_guerra, m.matricula, p.sigla as posto, p.ordem, m.antiguidade,
+            (select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id
+              where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data order by f.inicio, f.id limit 1) as afastamento
        from alocacao a
        join escala e on e.id = a.escala_id
        join escala_estado k on k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date
@@ -52,7 +58,7 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
   ).rows;
   const da = (r: (typeof rows)[number], guarnicaoId: string, funcaoId: string): Ocupacao => ({
     alocacaoId: r.id, data: r.data, inicio: r.inicio, fim: r.fim, letra: r.letra, instante: `${r.data}T${r.inicio}`, escalaId: r.escala_id, escala: r.escala, oficiais: r.oficiais, estado: r.estado, emRetificacao: r.em_retificacao,
-    guarnicaoId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade,
+    guarnicaoId, funcaoId, servico: r.servico, cor: r.cor, militarId: r.militar_id, nomeGuerra: r.nome_guerra, matricula: r.matricula, posto: r.posto, ordemDoPosto: r.ordem, antiguidade: r.antiguidade, afastamento: r.afastamento,
   });
   return [...rows.map((r) => da(r, r.guarnicao_id, r.funcao_id)), ...acumulos.map((x) => da(rows.find((r) => r.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id))];
 }
@@ -142,6 +148,7 @@ export async function montarEfetivoComPrevias(
             const original = permutas.get(o.alocacaoId)?.original;
             linhas.push({
               funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor },
+              ...(o.afastamento ? { afastamento: o.afastamento } : {}),
               ...(original ? { saiu: { posto: original.posto, nomeGuerra: original.nomeGuerra, matricula: original.matricula } } : {}),
             });
           }

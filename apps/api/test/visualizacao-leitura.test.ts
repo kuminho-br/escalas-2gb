@@ -148,9 +148,9 @@ describe('o que a conta lê de cada estado', () => {
   });
 });
 
-// 6.175 (revisão final): o serviço mantido num afastamento leva o tipo dele na Escala do mês de quem monta, mas a corporação não vê o tipo (RN-133: o que a pessoa não vê não vem na resposta)
-describe('o tipo do afastamento não vai à leitura da corporação', () => {
-  it('quem monta vê afastamento: "Curso" no ocupante do dia coberto; a leitura da corporação não traz o campo', async () => {
+// 6.175.1 (item 178): o tipo do afastamento aparece para todos os níveis de acesso. A corporação continua sem a matrícula e sem os saldos (RN-133).
+describe('o tipo do afastamento vai à leitura da corporação', () => {
+  it('quem monta e a corporação veem afastamento: "Curso" no ocupante do dia coberto; a matrícula e os saldos continuam fora', async () => {
     const curso = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
     const af = await inserir(api.banco, 'afastamento', { militar_id: militar.COLEGA, tipo_afastamento_id: curso, inicio: dia(5), fim: dia(7) });
     try {
@@ -159,8 +159,12 @@ describe('o tipo do afastamento não vai à leitura da corporação', () => {
       const montagem = (await (await api.pedir('escalante', 'GET', `/api/escalas/${ordinario}/mes/${mes}`)).json()) as EscalaDoMes;
       expect(de(montagem).afastamento).toBe('Curso');
       const corporacao = (await (await daPrevia(pedro, ordinario)).json()) as EscalaDoMes;
-      expect(de(corporacao)).toBeDefined();
-      for (const o of ocupantes(corporacao)) expect(o, o.nomeGuerra).not.toHaveProperty('afastamento');
+      expect(de(corporacao).afastamento).toBe('Curso');
+      expect(de(corporacao).matricula).toBe('');
+      for (const o of ocupantes(corporacao)) expect(o, o.nomeGuerra).not.toHaveProperty('saldos');
+      // o dia que o afastamento não cobre sai sem o tipo, também para a corporação
+      const forasDoAfastamento = corporacao.dias.filter((d) => d.data < dia(5) || d.data > dia(7)).flatMap((d) => d.faixas.flatMap((f) => [...f.guarnicoes.flatMap((g) => g.funcoes.flatMap((fn) => fn.ocupantes)), ...f.semPosto]));
+      for (const o of forasDoAfastamento) expect(o, o.nomeGuerra).not.toHaveProperty('afastamento');
     } finally {
       await api.banco.query('delete from afastamento where id = $1', [af]);
     }
