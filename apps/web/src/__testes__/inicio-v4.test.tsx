@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Aviso, GestaoAVista, ListaDePublicacoes, LinkDaUnidade, MeuServico, MinhasMissoes, QuadroDeAvisos } from 'contratos';
+import type { Aviso, GestaoAVista, ListaDePublicacoes, LinkDaUnidade, MeuPedidoDaFicha, MeuServico, MinhasMissoes, QuadroDeAvisos } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { abrir, cartasProntas, EU_EXEMPLO, simularApi } from './apoio';
@@ -158,6 +158,8 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
   };
   const VISTA: GestaoAVista = { perfil: 'gestao', titulo: 'Gestão à vista', aoLado: '1ª SB, agora', numeros: [{ valor: '3', legenda: 'vagas vazias em dezembro', atencao: true }, { valor: '24', legenda: 'de serviço hoje', atencao: false }] };
 
+  const PEDIDO_ANALISADO: MeuPedidoDaFicha = { secoesEditaveis: ['contato'], aguardando: null, ultimo: null, analisadoNaoVisto: true };
+
   /** A tela inteira, com todos os grupos que entram depois do pouso. */
   const abrirCompleta = async () => {
     simularApi({
@@ -170,6 +172,9 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
       'GET /api/missoes/automaticas': { status: 200, corpo: [] },
       'GET /api/publicacoes': { status: 200, corpo: PUBLICACOES },
       'GET /api/inicio/gestao-a-vista': { status: 200, corpo: VISTA },
+      // as duas faixas de aviso da tela: a ficha analisada e a oferta de permuta que a pessoa pode atender
+      'GET /api/eu/ficha/pedido': { status: 200, corpo: PEDIDO_ANALISADO },
+      'GET /api/minhas-permutas/mural': { status: 200, corpo: { ofertas: [{}] } },
     });
     abrir('/');
     const titulo = await screen.findByRole('heading', { level: 1 });
@@ -187,18 +192,25 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
     await cartasProntas();
     const cartas = [...document.querySelectorAll<HTMLElement>('[data-carta]')];
     const rodape = document.querySelector<HTMLElement>('[data-rodape-da-inicial]')!;
-    return { titulo, grupos, cartas, rodape };
+    // as faixas de aviso (a ficha analisada e a oferta de permuta) ficam entre o alto e os próximos serviços
+    const faixas = [(await screen.findByText(/Sua atualização da ficha foi analisada\./)).closest<HTMLElement>('p')!, (await screen.findByRole('link', { name: 'Ver' })).closest<HTMLElement>('p')!];
+    return { titulo, grupos, cartas, rodape, faixas };
   };
   const atraso = (el: HTMLElement) => el.style.getPropertyValue('--atraso-da-chegada');
 
   it('no pouso, cada grupo entra no seu atraso, contado do pouso: avisos 150 ms, próximos serviços 300 ms, o resto 450 ms e as cartas em cascata', async () => {
     transicao.atual = { fase: 'pousou', entrando: false, cartoes: true };
-    const { titulo, grupos, cartas, rodape } = await abrirCompleta();
+    const { titulo, grupos, cartas, rodape, faixas } = await abrirCompleta();
     // a saudação e a busca entram na hora do pouso, como hoje
     expect(titulo.closest('[data-chegada]')).toHaveAttribute('data-chegada', 'entrando');
     expect(atraso(titulo.closest<HTMLElement>('[data-chegada]')!)).toBe('');
     expect(atraso(grupos.avisos)).toBe('150ms');
     expect(atraso(grupos.proximos)).toBe('300ms');
+    // as faixas de aviso entram junto dos próximos serviços, em cima dos quais ficam
+    for (const f of faixas) {
+      expect(f).toHaveAttribute('data-chegada', 'entrando');
+      expect(atraso(f)).toBe('300ms');
+    }
     expect(atraso(grupos.links)).toBe('450ms');
     expect(cartas.length).toBeGreaterThan(2);
     expect(cartas.slice(0, 3).map(atraso)).toEqual(['450ms', '585ms', '720ms']);
@@ -210,8 +222,8 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
 
   it('durante o afastamento da câmera, nada da tela entra: tudo fica escondido até o pouso', async () => {
     transicao.atual = { fase: 'afastando', entrando: false, cartoes: false };
-    const { titulo, grupos, cartas, rodape } = await abrirCompleta();
-    for (const el of [titulo.closest<HTMLElement>('[data-chegada]')!, ...Object.values(grupos), ...cartas, rodape]) expect(el).toHaveAttribute('data-chegada', 'escondida');
+    const { titulo, grupos, cartas, rodape, faixas } = await abrirCompleta();
+    for (const el of [titulo.closest<HTMLElement>('[data-chegada]')!, ...Object.values(grupos), ...cartas, ...faixas, rodape]) expect(el).toHaveAttribute('data-chegada', 'escondida');
   });
 
   it('sem a animação (por link, ao recarregar, ou na volta de um erro), tudo aparece de uma vez: nada escondido e nenhum atraso', async () => {

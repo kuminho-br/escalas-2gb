@@ -85,6 +85,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
   const { fase, cartoes } = useTransicao();
   const chegadaDaSaudacao = fase === 'pousou' ? 'entrando' : fase === 'parada' ? undefined : 'escondida';
   const chegadaDosCartoes = fase === 'parada' ? undefined : cartoes ? 'entrando' : 'escondida';
+  // as faixas de aviso entre o alto e os próximos serviços (permuta, ficha, endereço) esperam o pouso como o resto da tela e entram junto dos próximos serviços, em cima dos quais ficam
+  const daFaixa = { 'data-chegada': chegadaDosCartoes, style: atrasoDaChegada(ATRASO_DA_CHEGADA.proximos, chegadaDosCartoes) };
   // as missões (6.102.4): o painel na coluna da direita, e o losango nas cartas dos módulos que resolvem as automáticas
   const missoes = useMissoes(eu);
   // a gestão à vista (6.102.6): embaixo dos módulos, na coluna da esquerda; pedida à parte; sem resposta, ou com a resposta nula (conta sem nível e sem militar), a seção não aparece
@@ -111,26 +113,26 @@ export function TelaInicial({ eu }: { eu: Eu }) {
     <div className={cn('-mt-3', estadoDaEnquete === 'pendente' && '-mx-4 overflow-x-clip px-4 md:-mx-8 md:px-8')}>
       <AltoDaInicial eu={eu} agora={agora} avisos={avisos} painelDosAvisos={{ aoAbrirJanela: setJanelaDoAviso, mostrar: publicado }} chegadaDaSaudacao={chegadaDaSaudacao} chegadaDosCartoes={chegadaDosCartoes} busca={<BuscaDaInicial eu={eu} agora={agora} />} />
       {aviso === 'laboratorio-encerrado' && (
-        <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">O Laboratório foi encerrado.</p>
+        <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">O Laboratório foi encerrado.</p>
       )}
       {aviso === 'outro-papel' && (
-        <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
+        <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">Essa área é de outro nível de acesso.</p>
       )}
       {aceites + ofertas > 0 && (
-        <p role="status" className="mt-4 flex items-center gap-x-2.5 rounded-controle border border-pendencia/40 bg-pendencia-fundo px-3 py-2 text-corpo font-medium text-pendencia">
+        <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 flex items-center gap-x-2.5 rounded-controle border border-pendencia/40 bg-pendencia-fundo px-3 py-2 text-corpo font-medium text-pendencia">
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-brasa motion-safe:animate-lampada" />
           <span className="min-w-0 flex-1">{textoDaFaixa(aceites, ofertas)}</span>
           <Link to="/minha-escala" search={{ aba: 'permutas' }} className="shrink-0 font-semibold underline underline-offset-2">Ver</Link>
         </p>
       )}
       {fichaAnalisada && (
-        <p role="status" className="mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
+        <p role="status" {...daFaixa} className="cartao-da-chegada mt-4 rounded-controle bg-pendencia-fundo px-3 py-2 text-sm text-pendencia">
           Sua atualização da ficha foi analisada.{' '}
           <Link to="/minha-ficha" className="font-medium underline underline-offset-2">Ver em Minha ficha</Link>
         </p>
       )}
       {/* a sala do quiz aberta (6.118), só no Laboratório */}
-      {emLaboratorio && <AvisoDeSalaAberta />}
+      {emLaboratorio && <div {...daFaixa} className="cartao-da-chegada"><AvisoDeSalaAberta /></div>}
       {proximos && (
         <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.proximos, chegadaDosCartoes)} className="cartao-da-chegada pt-5">
           <ProximosServicos servicos={proximos} agora={agora} />
