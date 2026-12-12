@@ -232,7 +232,13 @@ export type Candidatos = {
  * de função, para outra vaga livre do mesmo turno (`paraVaga`, 6.74).
  */
 export const Troca = z.union([
-  z.object({ militarId: Id, turnoId: Id, justificativa: Justificativa }),
+  // 6.174.1: o escolhido está em choque (outro serviço no horário, ou o expediente): sai de lá e entra aqui, numa transação só. Vem ANTES da forma curta: o zod tenta na ordem, e a forma curta
+  // aceitaria o corpo jogando fora o `resolverChoque`
+  z.object({ militarId: Id, turnoId: Id, resolverChoque: ResolverChoque, justificativa: Justificativa }),
+  // `resolverChoque: z.never().optional()`: um `resolverChoque` malformado é recusado (400), em vez de a troca virar "por um livre" sem ele
+  z.object({ militarId: Id, turnoId: Id, resolverChoque: z.never().optional(), justificativa: Justificativa }),
+  // 6.174.1: o escolhido já está noutra vaga do mesmo turno: quem está na vaga sai e ele acumula a vaga
+  z.object({ acumularEm: Id, justificativa: Justificativa }),
   z.object({ comAlocacaoId: Id, justificativa: Justificativa }),
   z.object({ paraVaga: z.object({ guarnicaoId: Id, funcaoId: Id }), justificativa: Justificativa }),
 ]);

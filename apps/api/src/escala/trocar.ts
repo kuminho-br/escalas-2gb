@@ -6,8 +6,8 @@ import type { Consulta } from '../banco/banco.ts';
 import { vinculosDaEscala } from '../cadastros/escalas.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
-import { Recusa, cabeMaisUm, escalar, mudarDeVaga, ocupantesDaFuncao, remover } from './alocacoes.ts';
-import { avaliarCandidatos, BLOCO_DE_PJES, DE_EXPEDIENTE, DESCANSO_DO_PJES, JA_ESCALADO } from './elegibilidade.ts';
+import { Recusa, acumular, cabeMaisUm, escalar, escalarResolvendo, mudarDeVaga, ocupantesDaFuncao, remover } from './alocacoes.ts';
+import { avaliarCandidatos, JA_ESCALADO } from './elegibilidade.ts';
 
 export class NaoEncontrada extends Error {}
 
@@ -55,19 +55,6 @@ async function carregar(c: Consulta, id: string): Promise<Aloc | null> {
   return rows[0] ?? null;
 }
 
-/** A troca ainda não resolve choque (a 6.38 é só de escolher o militar da vaga): quem está em choque conta entre os que ficaram de fora, com o motivo. */
-function paraFora(emChoque: Candidatos['emChoque']): Candidatos['fora'] {
-  const contagem = new Map<string, number>();
-  for (const x of emChoque) {
-    // 6.108: quem só não tem o descanso depois do PJES (nenhum horário se cruza, em nenhum dos serviços da faixa) conta à parte, com a frase do descanso (ou a do bloco de PJES)
-    const descansos = x.servicos.map((s) => (s.choque.tipo === 'alocacao' ? s.choque.descanso : undefined));
-    const soDescanso = descansos.every((d) => !!d);
-    const motivo = x.servicos[0]!.choque.tipo === 'expediente' ? DE_EXPEDIENTE : !soDescanso ? 'Choque de horário' : descansos.every((d) => d === 'bloco') ? BLOCO_DE_PJES : DESCANSO_DO_PJES;
-    contagem.set(motivo, (contagem.get(motivo) ?? 0) + 1);
-  }
-  return [...contagem.entries()].map(([motivo, quantidade]) => ({ motivo, quantidade }));
-}
-
 /**
  * As vagas livres do mesmo turno (da mesma escala, do dia e da faixa da alocação) onde o militar cabe: a vaga existe na faixa neste mês, a função tem lugar e ele tem a CNH
  * que ela exige. Fica de fora a vaga em que ele já está. Quem tem acúmulo não muda de função (o acúmulo não vai junto): a lista vem vazia.
@@ -100,19 +87,23 @@ async function vagasDoTurno(c: Consulta, a: Aloc): Promise<VagaDoTurno[]> {
   return vagas;
 }
 
-/** Quem pode ocupar a vaga (sem o próprio militar), quem já está escalado no mesmo dia, com onde está, e as vagas livres do mesmo turno para ele mudar de função. */
-export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<OpcoesDeTroca | null> {
+/**
+ * Quem pode ocupar a vaga (sem o próprio militar), em quatro grupos (6.174.1): os livres, quem já está noutra vaga do turno (Acumulando) e quem está em choque, com o que choca (Em choque); quem
+ * já está escalado no mesmo dia, com onde está, e as vagas livres do mesmo turno para ele mudar de função. `quem`: sem ele, o choque nunca "pode resolver" (a tela não ofereceria o botão).
+ */
+export async function opcoesDeTroca(c: Consulta, alocacaoId: string, quem?: { usuarioId: string; hoje: string }): Promise<OpcoesDeTroca | null> {
   const a = await carregar(c, alocacaoId);
   if (!a) return null;
   // o expediente lançado pela pré-escala não tem escala (nem vaga): não há por quem trocar nem para onde ir
   if (!a.escala_id) return { livres: { aptos: [], emChoque: [], fora: [], acumular: [] }, escalados: [], vagas: [] };
-  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id });
+  const todos = await avaliarCandidatos(c, { escalaId: a.escala_id, unidadeId: a.unidade_id, data: a.data, inicio: a.inicio, fim: a.fim, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, quem);
   // o próprio militar está "já escalado neste horário": sai das listas e da contagem dos que ficaram de fora
   const livres: Candidatos = {
     aptos: todos.aptos.filter((x) => x.militarId !== a.militar_id),
-    fora: [...todos.fora.map((f) => (f.motivo === JA_ESCALADO ? { ...f, quantidade: f.quantidade - 1 } : f)).filter((f) => f.quantidade > 0), ...paraFora(todos.emChoque)],
-    acumular: [],
-    emChoque: [],
+    // quem acumula ou está em choque tem grupo próprio (6.174.1): não é "de fora"
+    fora: todos.fora.map((f) => (f.motivo === JA_ESCALADO ? { ...f, quantidade: f.quantidade - 1 } : f)).filter((f) => f.quantidade > 0),
+    acumular: todos.acumular.filter((x) => x.militarId !== a.militar_id),
+    emChoque: todos.emChoque.filter((x) => x.militarId !== a.militar_id),
     // 6.174: a chave de voluntariado da tela vale também no "Trocar"
     ...(todos.consideraVoluntariado ? { consideraVoluntariado: true as const } : {}),
   };
@@ -151,9 +142,9 @@ export async function opcoesDeTroca(c: Consulta, alocacaoId: string): Promise<Op
 }
 
 /** Faz a troca (dentro da transação do chamador: uma recusa desfaz tudo). Devolve as escalas mexidas. */
-export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usuarioId: string): Promise<ResultadoDaTroca['escalas']> {
+export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usuarioId: string, hoje: string): Promise<ResultadoDaTroca['escalas']> {
   // trava as alocações da troca (em ordem de id, para duas trocas opostas não se prenderem): se outra pessoa mexeu antes, elas já não existem
-  const ids = 'comAlocacaoId' in troca ? [alocacaoId, troca.comAlocacaoId] : [alocacaoId];
+  const ids = 'comAlocacaoId' in troca ? [alocacaoId, troca.comAlocacaoId] : 'acumularEm' in troca ? [alocacaoId, troca.acumularEm] : [alocacaoId];
   const travadas = (await tx.query('select id from alocacao where id = any($1::uuid[]) order by id for update', [ids])).rows.length;
   if (travadas !== new Set(ids).size) throw new NaoEncontrada();
   const a = await carregar(tx, alocacaoId);
@@ -166,11 +157,38 @@ export async function trocar(tx: Consulta, alocacaoId: string, troca: Troca, usu
     return [{ escalaId, mes }];
   }
 
+  if ('acumularEm' in troca) {
+    // 6.174.1: o escolhido já está noutra vaga do turno: quem está na vaga sai (com a marca de remoção, como na troca por um livre) e o escolhido acumula a vaga que ficou. As duas coisas numa transação
+    // só: uma recusa do acúmulo (a vaga sem guarnição, a CNH, a faixa) desfaz a saída. A vaga que quem saiu deixa já conta como livre para o acúmulo.
+    // Antes de tirar quem está na vaga, a alocação escolhida é conferida como a da troca de lugar: outra pessoa, da mesma escala e seção, do mesmo dia e do mesmo horário (a tela só oferece quem vale,
+    // mas um corpo à mão, ou uma tela desatualizada, levaria a vaga para outro dia ou horário e deixaria a daqui vazia)
+    const b = await carregar(tx, troca.acumularEm);
+    if (!b) throw new NaoEncontrada();
+    if (b.id === a.id || b.militar_id === a.militar_id) throw new Recusa('Escolha o serviço de outro militar para trocar.');
+    if (b.unidade_id !== a.unidade_id) throw new Recusa('As duas alocações precisam ser da mesma seção.');
+    if (b.escala_id !== a.escala_id) throw new Recusa('As duas alocações precisam ser da mesma escala.');
+    if (b.data !== a.data) throw new Recusa('A troca é entre serviços do mesmo dia.');
+    if (b.inicio !== a.inicio || b.fim !== a.fim) throw new Recusa('Quem acumula precisa estar no mesmo horário desta vaga.');
+    await remover(tx, a.id, usuarioId);
+    await acumular(tx, troca.acumularEm, { guarnicaoId: a.guarnicao_id!, funcaoId: a.funcao_id! });
+    return [{ escalaId: a.escala_id, mes }];
+  }
+
   if ('militarId' in troca) {
     // substituir: o atual sai (com a marca de remoção, como no "Remover") e o novo entra no turno escolhido, que precisa ser da faixa da vaga
     const turno = (await tx.query<{ servico_id: string; inicio: string; fim: string }>("select servico_id, to_char(inicio, 'HH24:MI') as inicio, to_char(fim, 'HH24:MI') as fim from turno where id = $1", [troca.turnoId])).rows[0];
     if (!turno || turno.inicio !== a.inicio || turno.fim !== a.fim) throw new Recusa('Este turno não é da faixa desta vaga.');
     await remover(tx, a.id, usuarioId);
+    if (troca.resolverChoque) {
+      // 6.174.1: o escolhido está em choque: sai de lá (remoção devolvível) ou do expediente e entra aqui, como em "Escalar" resolvendo o choque; a falta de poder lá é Proibida (403) e passa direto. A recusa
+      // leva o militar, para a tela marcar a linha dele
+      try {
+        await escalarResolvendo(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, troca.resolverChoque, usuarioId, hoje, a.unidade_id);
+      } catch (e) {
+        throw e instanceof Recusa ? new Recusa(e.message, troca.militarId) : e;
+      }
+      return [{ escalaId: a.escala_id, mes }];
+    }
     try {
       await escalar(tx, a.escala_id, { militarId: troca.militarId, data: a.data, turnoId: troca.turnoId, guarnicaoId: a.guarnicao_id, funcaoId: a.funcao_id }, a.unidade_id, { cotaJaContada: turno.servico_id === a.servico_id });
     } catch (e) {

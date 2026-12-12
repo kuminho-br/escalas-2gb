@@ -144,6 +144,9 @@ describe('com a prévia lançada', () => {
       ['escalar', () => escalar('escalante', 'M10', 14)],
       ['remover', () => api.pedir('escalante', 'DELETE', `/api/alocacoes/${id.M3}`)],
       ['trocar por livre', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M4}/trocar`, { militarId: militar.M11, turnoId: turnoA })],
+      // 6.174.1: as duas trocas novas do "Trocar" (o escolhido acumula a vaga; o escolhido é tirado de lá) passam pela mesma trava do passado
+      ['trocar acumulando', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/trocar`, { acumularEm: id.M6 })],
+      ['trocar tirando de lá', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M4}/trocar`, { militarId: militar.M11, turnoId: turnoA, resolverChoque: { alocacaoId: id.M6 } })],
       ['acumular', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/acumulos`, { guarnicaoId: ar, funcaoId: chefe })],
       ['tirar o acúmulo', () => api.pedir('escalante', 'DELETE', `/api/acumulos/${id.acumulo}`)],
       ['voltar ao turno', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M6}/voltar-ao-turno`, { guarnicaoId: abt, funcaoId: combatente })],
@@ -192,6 +195,23 @@ describe('com a prévia lançada', () => {
         expect(((await r.json()) as { campos: Record<string, string> }).campos.justificativa).toBe(MSG_MOTIVO);
       }
       expect(await quantas()).toBe(antes);
+    });
+
+    it('6.174.1 (Review Focus 5): as trocas novas (acumularEm e resolverChoque) sem justificativa ou com menos de 10 letras: 400, no campo "justificativa", e nada é gravado', async () => {
+      const antes = await quantas();
+      const novas = [
+        { acumularEm: id.M6 },
+        { militarId: militar.M11, turnoId: turnoA, resolverChoque: { alocacaoId: id.M6 } },
+      ];
+      for (const corpo of novas) {
+        for (const justificativa of [undefined, '   ', 'curta']) {
+          const r = await api.pedir('gestorGb', 'POST', `/api/alocacoes/${id.M5}/trocar`, { ...corpo, ...(justificativa === undefined ? {} : { justificativa }) });
+          expect([JSON.stringify(corpo), r.status]).toEqual([JSON.stringify(corpo), 400]);
+          expect(((await r.json()) as { campos: Record<string, string> }).campos.justificativa).toBe(MSG_MOTIVO);
+        }
+      }
+      expect(await quantas()).toBe(antes);
+      expect(await registros()).toEqual([]);
     });
 
     it('escalar: passa e grava uma linha com antes, depois, quem, quando e por quê, e a frase pronta', async () => {

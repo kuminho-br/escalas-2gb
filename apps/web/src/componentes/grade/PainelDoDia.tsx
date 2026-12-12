@@ -195,7 +195,7 @@ export function PainelDoDia({ unidadeId, daGrade, militarId, data, aoFechar, aoP
           </>
         )}
       </div>
-      {trocando && <TrocarServico alocacaoId={trocando.alocacaoId} acumulaCom={trocando.acumulaCom} nomeAtual={p?.militar.nomeGuerra ?? ''} aoFechar={() => setTrocando(null)} />}
+      {trocando && <TrocarServico alocacaoId={trocando.alocacaoId} acumulaCom={trocando.acumulaCom} nomeAtual={p?.militar.nomeGuerra ?? ''} data={data} aoFechar={() => setTrocando(null)} />}
     </aside>
   );
 }
