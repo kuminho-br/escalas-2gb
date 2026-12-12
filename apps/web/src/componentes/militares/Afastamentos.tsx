@@ -10,7 +10,7 @@ import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
-import { diasNovos } from '@/lib/afastamentos';
+import { diasNovos, servicosDaEscolha } from '@/lib/afastamentos';
 import { hoje } from '@/lib/meses';
 import { useAtrasado } from '@/lib/useAtrasado';
 import { CadeadoDaSecao } from '@/componentes/ficha-do-militar/CadeadoDaSecao';
@@ -69,7 +69,8 @@ export function Afastamentos({ ficha }: { ficha: FichaMilitar }) {
   const conferencia = useQuery({ ...consultaServicosDoAfastamento(ficha.id, parados), enabled: parados.length > 0 });
   const conferindo = periodos.length > 0 && (chave !== chaveParada || conferencia.isFetching || conferencia.isPending);
   const falhou = periodos.length > 0 && !conferindo && conferencia.isError;
-  const saem: ServicoQueSai[] = periodos.length > 0 && !conferindo && !falhou ? (conferencia.data ?? []) : [];
+  // 6.175: só os serviços de que se escolhe manter ou remover (o Expediente sem escala sai sempre, RN-19, e não entra na lista nem na escolha)
+  const saem: ServicoQueSai[] = servicosDaEscolha(periodos.length > 0 && !conferindo && !falhou ? (conferencia.data ?? []) : []);
   // o que já começou fica: os dias passados e, se o período pega hoje, o turno de hoje que já começou
   const passou = periodos.some((p) => p.inicio <= hoje());
 

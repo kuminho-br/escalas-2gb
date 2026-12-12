@@ -1,4 +1,4 @@
-import type { ServicoQueSai } from 'contratos';
+import { ehExpediente, type ServicoQueSai } from 'contratos';
 import { somarDias } from './meses';
 
 // 6.107: o que a janela do afastamento mostra antes de gravar.
@@ -11,6 +11,12 @@ export function diasNovos(antigo: Periodo, novo: Periodo): Periodo[] {
   const depois = novo.fim > antigo.fim ? { inicio: [novo.inicio, somarDias(antigo.fim, 1)].sort()[1]!, fim: novo.fim } : null;
   return [antes, depois].filter((p): p is Periodo => p !== null);
 }
+
+/**
+ * 6.175: os serviços do período que quem lança escolhe manter ou remover. O Expediente sem escala fica de fora: o expediente nunca cai em dia de afastamento (RN-19) e a API o tira de qualquer
+ * jeito; não é um serviço que se mantém.
+ */
+export const servicosDaEscolha = (servicos: ServicoQueSai[]): ServicoQueSai[] => servicos.filter((s) => s.escalaId !== null || !ehExpediente(s.servico));
 
 const lista = (itens: string[]) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}` : (itens[0] ?? ''));
 

@@ -241,6 +241,33 @@ describe('lançar e manter os serviços do período (6.175)', () => {
     expect(corpoEnviado(f, 'POST /api/militares/m1/afastamentos')).toMatchObject({ servicos: 'manter' });
   });
 
+  // revisão final (RN-19): o expediente nunca cai em dia de afastamento; não é um serviço que quem lança escolhe manter, e a API o tira de qualquer jeito
+  const semEscala = (data: string, servico: string, turno: string): ServicoQueSai => ({ ...sai(data, servico, turno), escalaId: null, estado: null });
+
+  it('o Expediente sem escala não entra na lista nem na escolha: com um Pronto, a lista traz só ele e manter diz "1 serviço mantido"', async () => {
+    const f = api({ '2026-12-15..2026-12-20': [sai('2026-12-15', 'Pronto', 'A'), semEscala('2026-12-16', 'Expediente', 'A'), semEscala('2026-12-17', 'Expediente', 'A')] });
+    await novo();
+    datas('2026-12-15', '2026-12-20');
+    const aviso = await screen.findByRole('group', { name: 'Serviços no período:' });
+    expect(within(aviso).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['15/12 Pronto A']);
+    await userEvent.click(screen.getByRole('button', { name: 'Lançar e manter serviços' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/militares/m1/afastamentos')).toMatchObject({ servicos: 'manter' }));
+    expect(await screen.findByText('Afastamento lançado. 1 serviço mantido.')).toBeInTheDocument();
+  });
+
+  it('só o Expediente sem escala no período: não há o que escolher, o botão é o único ("Lançar") e a tela não manda "servicos"', async () => {
+    const f = api({ '2026-12-15..2026-12-20': [semEscala('2026-12-16', 'Expediente', 'A')] });
+    await novo();
+    datas('2026-12-15', '2026-12-20');
+    await waitFor(() => expect(pedidos(f)).toContain('2026-12-15..2026-12-20'));
+    const lancar = await screen.findByRole('button', { name: 'Lançar' });
+    await waitFor(() => expect(lancar).toBeEnabled());
+    expect(screen.queryByRole('group', { name: 'Serviços no período:' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /manter serviços|remover serviços/ })).toBeNull();
+    await userEvent.click(lancar);
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/militares/m1/afastamentos')).toEqual({ tipoAfastamentoId: 't-ferias', inicio: '2026-12-15', fim: '2026-12-20' }));
+  });
+
   it('Enter no campo não grava quando há serviços: o escalante tem de escolher manter ou remover', async () => {
     const f = api({ '2026-12-15..2026-12-20': [sai('2026-12-15', 'Pronto', 'A')] });
     await novo();

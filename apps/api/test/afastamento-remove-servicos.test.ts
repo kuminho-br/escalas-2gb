@@ -334,6 +334,31 @@ describe('manter os serviços do período (6.175)', () => {
     }
   });
 
+  // revisão final (RN-19): o expediente nunca cai em dia de afastamento; ele não é serviço que quem lança escolhe manter
+  it('manter ainda tira o Expediente sem escala do período, sem pendência, e deixa os outros serviços (o Pronto e o Sobreaviso sem escala)', async () => {
+    const m = await militar('AM13');
+    const e = await escalaNova('Expediente 6.175', ['Pronto']);
+    const pronto = await alocar(m, e, 'Pronto', dia(9));
+    const expediente = await alocar(m, null, 'Expediente', dia(10));
+    const sobreaviso = await alocar(m, null, 'Sobreaviso', dia(11));
+    const r = await lancar(m, dia(8), dia(12), 'manter');
+    expect(r.removidos.map((x) => [x.alocacaoId, x.servico])).toEqual([[expediente, 'Expediente']]);
+    expect([await existe(pronto), await existe(expediente), await existe(sobreaviso)]).toEqual([true, false, true]);
+    expect(await missoesDe('AM13')).toEqual([]);
+  });
+
+  it('estender com manter também tira o Expediente dos dias novos, e só ele', async () => {
+    const m = await militar('AM14');
+    const e = await escalaNova('Expediente ao estender 6.175', ['Pronto']);
+    const pronto = await alocar(m, e, 'Pronto', dia(12));
+    const expediente = await alocar(m, null, 'Expediente', dia(13));
+    const { id } = await lancar(m, dia(8), dia(10), 'manter');
+    const r = await estender(id, { fim: dia(14), servicos: 'manter' });
+    expect(r.removidos.map((x) => x.alocacaoId)).toEqual([expediente]);
+    expect([await existe(pronto), await existe(expediente)]).toEqual([true, false]);
+    expect(await missoesDe('AM14')).toEqual([]);
+  });
+
   it('um valor que não é manter nem remover é 400, e nada é gravado', async () => {
     const m = await militar('AM4');
     const r = await api.pedir('gestorGb', 'POST', `/api/militares/${m}/afastamentos`, { tipoAfastamentoId: ferias, inicio: dia(5), fim: dia(10), servicos: 'talvez' });
