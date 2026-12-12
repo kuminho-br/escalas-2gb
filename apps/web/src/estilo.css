@@ -97,6 +97,9 @@
   /* o dia do mês nas placas dos próximos serviços */
   --text-placa: 2.125rem;
   --text-placa--line-height: 1;
+  /* os quatro números da Gestão à vista (6.102.6): 32 px, como no mockup (.d-nums b) */
+  --text-vista: 2rem;
+  --text-vista--line-height: 1;
   /* o dia grande do detalhe do próximo serviço (6.136): 48 px no celular, 58 no computador, como no mockup */
   --text-dia: clamp(3rem, 4.2vw, 3.625rem);
   --text-dia--line-height: 0.9;
@@ -754,6 +757,10 @@
 /* o chanfro menor, de 10 px: o ícone de um link útil (6.102.3) */
 .chanfrado-menor {
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+/* o chanfro de 8 px de cada número da Gestão à vista (6.102.6, .d-nums div do mockup) */
+.chanfrado-numero {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 /* no modo de edição dos links úteis, os ícones tremem de leve (quem pede menos movimento não vê: o componente nem liga a classe) */
 .icone-tremendo {
