@@ -189,22 +189,26 @@ describe('o que a conta vê do militar (Review Focus 3)', () => {
   });
 
   it('a lotação sai pela data do serviço: o militar que mudou de unidade aparece na unidade em que estava no dia', async () => {
-    // o ECO foi para a 2ª SB no dia 12: o serviço do dia 14 já é de lá, e o de 30/11 (fora do mês) não entra
-    await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.ECO, dia(11)]);
-    await inserir(api.banco, 'rastreio', { militar_id: militar.ECO, unidade_id: sb2, jornada: 'pronto', desde: dia(12) });
-    const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [diaria], colunas: ['NOME COMPLETO', 'LOTAÇÃO'] }));
-    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ECO')).toMatchObject({ 'LOTAÇÃO': '2ª SB' });
-    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'LOTAÇÃO': '1ª SB' });
-
-    // com um serviço dele também no dia 8 (ainda na 1ª SB), a linha por serviço traz cada lotação, e a linha por militar traz a do último serviço do mês
-    const doDia8 = await alocar('ECO', diaria, 'diaria', dia(8));
+    // o ECO foi para a 2ª SB no dia 12: o serviço do dia 14 já é de lá, e o de 30/11 (fora do mês) não entra. A mudança do rastreio é desfeita no fim, para não valer para os testes seguintes
+    let periodoNovo: string | undefined;
+    let doDia8: string | undefined;
     try {
+      await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.ECO, dia(11)]);
+      periodoNovo = await inserir(api.banco, 'rastreio', { militar_id: militar.ECO, unidade_id: sb2, jornada: 'pronto', desde: dia(12) });
+      const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [diaria], colunas: ['NOME COMPLETO', 'LOTAÇÃO'] }));
+      expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ECO')).toMatchObject({ 'LOTAÇÃO': '2ª SB' });
+      expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'LOTAÇÃO': '1ª SB' });
+
+      // com um serviço dele também no dia 8 (ainda na 1ª SB), a linha por serviço traz cada lotação, e a linha por militar traz a do último serviço do mês
+      doDia8 = await alocar('ECO', diaria, 'diaria', dia(8));
       const porServico = (await lerArquivo(await exportar('escalante', { servicoIds: [diaria], colunas: ['NOME COMPLETO', 'LOTAÇÃO'] }))).linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ECO');
       expect(porServico.map((l) => l['LOTAÇÃO'])).toEqual(['1ª SB', '2ª SB']);
       const porMilitar = (await lerArquivo(await exportar('escalante', { servicoIds: [diaria], forma: 'militar', colunas: ['NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇOS'] }))).linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ECO');
       expect(porMilitar).toEqual([expect.objectContaining({ 'LOTAÇÃO': '2ª SB', 'SERVIÇOS': '2' })]);
     } finally {
-      await api.banco.query('delete from alocacao where id = $1', [doDia8]);
+      if (doDia8) await api.banco.query('delete from alocacao where id = $1', [doDia8]);
+      if (periodoNovo) await api.banco.query('delete from rastreio where id = $1', [periodoNovo]);
+      await api.banco.query('update rastreio set ate = null where militar_id = $1 and desde = $2', [militar.ECO, '2026-01-01']);
     }
   });
 });

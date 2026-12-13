@@ -119,7 +119,7 @@ function Janela({ unidadeId, mes, cotas, aoFechar }: { unidadeId: string; mes: s
               const id = `${idDosGrupos}-${grupo}`;
               return (
                 <div key={grupo} className="rounded-controle border border-linha">
-                  <button type="button" aria-expanded={aberto} aria-controls={id} onClick={() => alternar(abertos, setAbertos, grupo)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
+                  <button type="button" aria-expanded={aberto} aria-controls={aberto ? id : undefined} onClick={() => alternar(abertos, setAbertos, grupo)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
                     <ChevronRight aria-hidden className={cn('size-4 shrink-0 transition-transform', aberto && 'rotate-90')} />
                     <span className={cn('font-cond text-corpo font-semibold', !liga && 'text-apagado')}>{titulo}</span>{' '}
                     <span className="text-apoio text-apagado">{liga ? `(${campos.filter((c) => marcadas.has(c.rotulo)).length} de ${campos.length})` : '(desligado)'}</span>
