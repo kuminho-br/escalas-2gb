@@ -1,4 +1,4 @@
-// Limite de tamanho do envio: 1 MB nas rotas comuns, 4 MB nas importações, no envio de material (6.88) e na capa e no anexo das publicações (6.102.5) (a planilha da sandbox inteira
+// Limite de tamanho do envio: 1 MB nas rotas comuns, 4 MB nas importações, no envio de material (6.88), na capa e no anexo das publicações (6.102.5) e na foto de um módulo da tela inicial (6.183) (a planilha da sandbox inteira
 // já chegou corrompida por ser grande demais; o modelo com só as abas cabe com folga). Os 4 MB ficam abaixo dos
 // 4,5 MB que a hospedagem aceita: acima disso ela recusa antes de a API ser chamada.
 import type { MiddlewareHandler } from 'hono';
@@ -47,4 +47,4 @@ export function limitarPorConta(opcoes: { max: number; janelaMs: number; mensage
 
 /** Aplica o limite da importação nas rotas de importação e o comum nas demais. */
 export const limiteDeEnvio: MiddlewareHandler = (c, next) =>
-  c.req.path.includes('/importacao/') ? importacao(c, next) : c.req.method === 'POST' && /\/(instrucoes\/[^/]+\/materiais|publicacoes\/[^/]+\/(capa|anexo))$/.test(c.req.path) ? material(c, next) : comum(c, next);
+  c.req.path.includes('/importacao/') ? importacao(c, next) : (c.req.method === 'POST' && /\/(instrucoes\/[^/]+\/materiais|publicacoes\/[^/]+\/(capa|anexo))$/.test(c.req.path)) || (c.req.method === 'PUT' && /\/unidades\/[^/]+\/imagens-dos-modulos\/[^/]+$/.test(c.req.path)) ? material(c, next) : comum(c, next);

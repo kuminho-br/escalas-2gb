@@ -22,6 +22,12 @@ O atalho que cada pessoa cadastra na própria tela inicial: nome (até 40), ende
 ### link_da_unidade
 O mesmo atalho, cadastrado para uma unidade: aparece a quem é dela e das de baixo. Migração `0084_link_da_unidade`.
 
+### modulo_em_evidencia
+Um módulo da tela inicial em evidência (6.183): unidade, `modulo` (a lista do contrato `MODULOS_DA_INICIAL`: os do mosaico, mais `missoes` e `publicacoes`), `ate` (a data, inclusive, pelo dia de Recife), quem pôs e quando. Uma linha por unidade e módulo (pôr de novo muda o "até"). Vale para a unidade e as de baixo; o mesmo módulo em duas unidades vale o da mais de cima. Vencida, a linha fica e a leitura a ignora. Migração `0100_evidencia_e_imagens_dos_modulos`.
+
+### imagem_do_modulo
+A foto que a unidade põe no lugar da arte do sistema de um módulo do mosaico (6.183): chave unidade e módulo, o arquivo no depósito (`arquivo`, apagado em cascata), quem pôs e quando. Vale para a unidade e as de baixo, até uma delas pôr a sua; vale a da unidade mais próxima, subindo a cadeia. Migração `0100_evidencia_e_imagens_dos_modulos`.
+
 ## Missões e notas do militar
 
 ### missao
