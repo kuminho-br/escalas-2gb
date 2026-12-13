@@ -136,7 +136,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
   const LISTA_B = [pessoa('m-vie', 'SD VIEIRA', 'Pronto B')];
   const NO_DIA: AplicacaoDoDia['deServicoNoDia'] = [{ militarId: 'm-alm', nome: 'SD ALMEIDA' }, { militarId: 'm-cor', nome: 'SD CORREIA' }, { militarId: 'm-fal', nome: 'SD FALCAO' }, { militarId: 'm-vie', nome: 'SD VIEIRA' }];
   const aplicacao = (lista: AplicacaoDoDia['lista'], noDia = NO_DIA, sairam: AplicacaoDoDia['sairamPorAfastamento'] = []): AplicacaoDoDia => ({
-    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista, sairamPorAfastamento: sairam,
+    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista, sairamPorAfastamento: sairam, adjuntoQueSaiu: null,
   });
   /** A API simulada responde pela lista do horário pedido (10:00 e 12:00 são o turno A; 20:00, o B). */
   function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}, daTurmaA: AplicacaoDoDia['lista'] = LISTA_A, noDia = NO_DIA, sairam: AplicacaoDoDia['sairamPorAfastamento'] = []) {
@@ -212,6 +212,25 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     const adjunto = within(screen.getByLabelText('Adjunto de dia'));
     expect(adjunto.getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha o adjunto', 'SD ALMEIDA', 'SD CORREIA', 'SD FALCAO', 'SD VIEIRA']);
     expect(adjunto.queryByRole('option', { name: /LIMA/ })).toBeNull();
+  });
+
+  it('a frase do adjunto que saiu aparece embaixo da lista', async () => {
+    const guardado: AplicacaoDoDia = {
+      ...aplicacao(LISTA_A.map((x) => ({ ...x }))), adjuntoQueSaiu: { posto: '3º Sgt', nomeGuerra: 'LIMA' },
+      registro: { horario: '10:00', quemMinistrou: 'O adjunto de dia', adjuntoId: 'm-lim', observacao: null, registradaPor: 'SD FALCAO', enviadaEm: '2026-12-03T13:00:00Z' },
+    };
+    api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: guardado }, '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: true } }) } });
+    abrir('/instrucoes/registrar');
+    await userEvent.click(await screen.findByRole('button', { name: 'Corrigir o registro' }));
+    const frase = await screen.findByText('O adjunto do registro, 3º Sgt LIMA, saiu por afastamento. Escolha outro.');
+    // embaixo da lista do adjunto, que mostra "Escolha o adjunto" (o id antigo não vale), e a lista a descreve
+    const lista = screen.getByLabelText('Adjunto de dia');
+    expect(lista.compareDocumentPosition(frase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(lista).toHaveValue('');
+    expect(lista).toHaveAccessibleDescription('O adjunto do registro, 3º Sgt LIMA, saiu por afastamento. Escolha outro.');
+    // escolhido outro adjunto, a frase some
+    await userEvent.selectOptions(screen.getByLabelText('Adjunto de dia'), 'm-alm');
+    expect(screen.queryByText(/saiu por afastamento. Escolha outro/)).toBeNull();
   });
 
   it('sem guarnição e função no horário (sem posto), o quadro mostra só a linha de quem saiu (decisão G)', async () => {
@@ -415,7 +434,7 @@ describe('a segunda volta (6.117)', () => {
 
   it('fora do próprio dia a tela diz o porquê e desliga o envio', async () => {
     const aplicacao: AplicacaoDoDia = {
-      data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null, sairamPorAfastamento: [],
+      data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: false, adjuntoEscalado: null, deServicoNoDia: [], registro: null, sairamPorAfastamento: [], adjuntoQueSaiu: null,
       lista: [{ militarId: 'm-alm', nome: 'SD ALMEIDA', servico: 'Pronto A', presente: true, motivo: null }],
     };
     api({ 'GET /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao } });
