@@ -21,6 +21,7 @@ import { registrarMudanca } from '../cadastros/mudanca.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
 import { gravarPadroes, PadraoInvalido, padroesDoMes } from './funcoes-padrao.ts';
 import { planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
+import { previaDoZerar, zerar } from './zerar.ts';
 import { NaoEncontrada, opcoesDeTroca, trocar } from './trocar.ts';
 
 const MSG_RODADA = 'Esta escala é uma rodada de cotas: os lançamentos dela são feitos em Oficiais.';
@@ -105,6 +106,27 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       return respostaDoErroDoBanco(c, e);
     }
     return c.json(await padroesDoMes(dep.banco, d.id, d.unidadeId, d.mes));
+  });
+
+  /**
+   * O "Zerar escala" (6.182): o que o Zerar faria no mês (GET) e o Zerar (POST, numa transação, com a trava da pré-escala). Quem pode é quem gera a pré-escala (CADASTRO); só nas escalas com pré-escala.
+   * Fora das condições (o mês já começou, a escala já tem prévia, nada para zerar) o POST responde 409 com o motivo.
+   */
+  r.get('/escalas/:id/mes/:mes/zerar', async (c) => {
+    const d = await daFuncaoPadrao(c);
+    if (d instanceof Response) return d;
+    return c.json(await previaDoZerar(dep.banco, d.id, d.unidadeId, d.mes));
+  });
+  r.post('/escalas/:id/mes/:mes/zerar', async (c) => {
+    const d = await daFuncaoPadrao(c);
+    if (d instanceof Response) return d;
+    try {
+      const { sairam } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => zerar(tx, d.id, d.unidadeId, d.mes));
+      return c.json({ escala: await montarEscalaDoMes(dep.banco, d.id, d.mes, c.get('usuarioId'), d.unidadeId), sairam });
+    } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
+      return respostaDoErroDoBanco(c, e);
+    }
   });
 
   /** A prévia da pré-escala do Pronto: o que a gravação criaria, o que ficaria de fora e a equipe do dia 1 (a escolhida em `?equipe=` ou a detectada). */

@@ -23,6 +23,13 @@ export type PadroesDoMes = {
   }[];
 };
 
+/**
+ * O que o "Zerar escala" faria no mês (6.182): `pode` e, quando não, o `motivo`; `saem` os serviços da pré-escala (o Pronto, inclusive o que já está numa função, e o expediente) que saem; `remocoes` as
+ * remoções do mês dos serviços do Pronto e do expediente da escala, que são esquecidas; `ficam` o que foi lançado à mão (o que não é da pré-escala, e a alocação de uma permuta vigente), por tipo: PJES,
+ * diárias e o resto ("trocas").
+ */
+export type PreviaDoZerar = { pode: boolean; motivo: string | null; saem: number; remocoes: number; ficam: { total: number; pjes: number; diarias: number; trocas: number } };
+
 /** O corpo do PUT: a lista completa do mês (quem não está nela fica sem padrão). */
 export const NovosPadroes = z.object({ padroes: z.array(z.object({ militarId: Id, guarnicaoId: Id, funcaoId: Id })).max(2000) });
 export type NovosPadroes = z.infer<typeof NovosPadroes>;

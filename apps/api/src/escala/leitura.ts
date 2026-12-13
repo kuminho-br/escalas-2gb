@@ -22,6 +22,7 @@ import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { cotasDeSaldo } from './cota-de-saldo.ts';
 import { ordemDoMes } from './ordem-do-mes.ts';
 import { estadoDoMes } from './estado.ts';
+import { previaDoZerar } from './zerar.ts';
 import { sequenciaDePreenchimento } from './ordem.ts';
 import { nomeDaVaga } from './vagas.ts';
 
@@ -264,11 +265,15 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
     return { data, diaDaSemana: diaDaSemana(data), feriado: feriados.get(data) ?? null, faixas: faixasDoDia, obrigatoriasVazias: vaziasDoDia, metasAbaixo: metasAbaixoPorDia.get(data) ?? [] };
   });
   const estado = await estadoDoMes(c, escalaId, mes, unidadeId);
+  // 6.182: nas escalas com pré-escala, os botões Zerar e Funções padrão precisam saber quanto a pré-escala pôs e se dá para zerar
+  const comPreEscala = (await c.query<{ distribuicao: string }>('select distribuicao from escala where id = $1', [escalaId])).rows[0]?.distribuicao === 'pre_escala';
+  const zerar = comPreEscala ? await previaDoZerar(c, escalaId, unidadeId, mes, estado) : null;
   // quem pede é do nível de gestão da unidade: publica, republica e altera o passado
   const ehGestor = usuarioId ? await temPapel(c, usuarioId, unidadeId, GESTAO, hojeRecife()) : false;
   return {
     escalaId, unidadeId, nome: escala.nome, mes, dias, resumo: { preenchidas, obrigatorias, obrigatoriasVazias },
     estado,
+    ...(zerar ? { preEscala: { gerados: zerar.saem, zerar: zerar.pode ? { pode: true as const } : { pode: false as const, motivo: zerar.motivo! } } } : {}),
     podePublicar: ehGestor,
     podeAlterarPassado: ehGestor,
   };
