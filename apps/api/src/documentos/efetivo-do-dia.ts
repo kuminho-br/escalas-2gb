@@ -2,7 +2,7 @@
 // B, 20h às 8h). A guarnição de outro horário entra no turno em que começa, com o horário dela; no turno, as da meta do dia vêm primeiro, na ordem da meta, e as outras pela hora de início. Cada
 // cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra. É prévia quando entra algum serviço de escala em prévia (no mês dele: na
 // virada do mês, o turno das 06h do dia 1 é do mês seguinte); a prévia leva só o carimbo e a marca d'água. Sem a lista das escalas e sem a assinatura: o documento termina no último turno.
-import { nomeComAfastamento, type GuarnicaoNaCorporacao } from 'contratos';
+import type { GuarnicaoNaCorporacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { montarEfetivoComPrevias, type PreviaNoEfetivo } from '../escala/efetivo-da-corporacao.ts';
 import { metaDoDia } from '../efetivo/meta.ts';
@@ -31,7 +31,7 @@ export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): Gu
     l.vaga
       ? { funcao: l.funcao, vaga: true }
       : {
-          funcao: l.funcao, vaga: false, posto: l.posto, nome: nomeComAfastamento(l.nomeGuerra, l.afastamento), matricula: l.matricula, servico: l.servico.nome,
+          funcao: l.funcao, vaga: false, posto: l.posto, nome: l.nomeGuerra, matricula: l.matricula, servico: l.servico.nome,
           saiu: l.saiu ? { posto: l.saiu.posto, nome: l.saiu.nomeGuerra, matricula: l.saiu.matricula } : null,
         },
   ),

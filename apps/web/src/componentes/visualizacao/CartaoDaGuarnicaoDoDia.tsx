@@ -29,13 +29,6 @@ function LinhaDaFuncao({ linha }: { linha: LinhaDaFuncaoNaCorporacao }) {
           <QuadradoDaCor cor={linha.servico.cor} className="size-2 rounded-xs" />
         </span>
         <span className="truncate">{linha.nomeGuerra}</span>
-        {/* quem manteve o serviço num afastamento (6.175.1): o tipo entre parênteses, inteiro (o nome é quem corta), na mesma fonte do nome; o espaço é para quem lê o texto */}
-        {linha.afastamento && (
-          <>
-            {' '}
-            <span className="shrink-0">({linha.afastamento})</span>
-          </>
-        )}
       </span>
       <span className="text-apoio text-apagado tabular-nums max-md:hidden">{linha.matricula}</span>
     </div>

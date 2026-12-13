@@ -12,8 +12,8 @@ const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-gb', sigla: '2º GB', nivel: 3, maeId: null }, { id: 'u-divop', sigla: 'DivOp', nivel: 4, maeId: 'u-gb' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' }, { id: 'u-3gb', sigla: '3º GB', nivel: 3, maeId: null },
 ];
 const PRONTO = { nome: 'Pronto', cor: '#2F8F5B' };
-const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'SD', servico = PRONTO, afastamento?: string): LinhaDaFuncaoNaCorporacao => ({
-  funcao, vaga: false, posto, nomeGuerra, matricula, servico, ...(afastamento ? { afastamento } : {}),
+const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'SD', servico = PRONTO): LinhaDaFuncaoNaCorporacao => ({
+  funcao, vaga: false, posto, nomeGuerra, matricula, servico,
 });
 const vaga = (funcao: string): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true });
 const guarnicao = (nome: string, extra: Partial<GuarnicaoNaCorporacao>): GuarnicaoNaCorporacao => ({
@@ -78,31 +78,6 @@ describe('o dia na tela', () => {
     expect(resumo).toHaveTextContent('4 guarnições ativadas');
     expect(resumo).toHaveTextContent('7 militares de serviço');
     expect(resumo).toHaveTextContent('1 vaga aberta');
-  });
-
-  it('quem manteve o serviço num afastamento leva o tipo entre parênteses depois do nome; o nome longo corta com reticências e o tipo fica inteiro (6.175.1, Review Focus 5)', async () => {
-    const dia: EfetivoDaCorporacao = {
-      ...DIA_8,
-      turnos: [{
-        letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false,
-        guarnicoes: [guarnicao('ABT-01', { linhas: [gente('Chefe', 'FULANA DE TAL DOS SANTOS BARRETO', '102300-0', '3º Sgt', PRONTO, 'Curso'), gente('Motorista', 'BELTRANO', '102337-7', 'CB')] })],
-      }],
-    };
-    api({ [rota('u-1sb', '2026-12-08')]: { status: 200, corpo: dia } });
-    abrir('/efetivo-da-corporacao?dia=2026-12-08');
-    const abt = within((await secaoDe('Turno A')).getByRole('article', { name: 'ABT-01' }));
-    const nome = abt.getByText('FULANA DE TAL DOS SANTOS BARRETO');
-    // para quem lê e para o leitor de tela, o texto é o nome, um espaço e o tipo entre parênteses
-    expect(nome.parentElement).toHaveTextContent(/^FULANA DE TAL DOS SANTOS BARRETO \(Curso\)$/);
-    // o nome corta; o tipo, num elemento próprio, não corta nem encolhe
-    expect(nome.className).toMatch(/\btruncate\b/);
-    const tipo = abt.getByText('(Curso)');
-    expect(tipo).not.toBe(nome);
-    expect(tipo.className).toMatch(/\bshrink-0\b/);
-    expect(tipo.className).not.toMatch(/truncate/);
-    // quem não tem afastamento no dia fica só com o nome
-    expect(abt.getByText('BELTRANO').parentElement).toHaveTextContent(/^BELTRANO$/);
-    expect(abt.getAllByText(/\(/)).toHaveLength(1);
   });
 
   it('sem vaga, a conta das vagas não aparece', async () => {
