@@ -17,8 +17,8 @@ let sb2: string;
 let pjes: string;
 let diaria: string;
 let semCota: string;
-let cotaDoPjes: Cota;
-let cotaDaDiaria: Cota;
+let cotaDoPjes: Cota & { id: string };
+let cotaDaDiaria: Cota & { id: string };
 const turno: Record<string, string> = {};
 const militar: Record<string, string> = {};
 const ROTA = () => `/api/unidades/${sb1}/cotas/exportar`;
@@ -56,7 +56,7 @@ async function lerPlanilha(arquivo: ArrayBuffer) {
   });
   return { cab, linhas, ws };
 }
-const cotaDe = async (servicoId: string, prioridade: number): Promise<Cota> => {
+const cotaDe = async (servicoId: string, prioridade: number): Promise<Cota & { id: string }> => {
   const r = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/cotas`, { mes: MES, servicoId, quantidade: 40, prioridade });
   expect(r.status).toBe(201);
   return r.json();

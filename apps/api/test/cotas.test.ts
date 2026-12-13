@@ -51,7 +51,8 @@ describe('cotas', () => {
   });
 
   it('a lista traz só o mês pedido (e o corrente quando o mês não vem)', async () => {
-    await criar(bioma, { mes: anterior, quantidade: 5 });
+    // com a opção desligada: a que acumula deixa a sobra (sem alocação, a cota inteira) no mês seguinte, o que a 6.178 mostra e `cota-sobra.test.ts` confere
+    await criar(bioma, { mes: anterior, quantidade: 5, acumula: false });
     expect((await lista(anterior)).map((c) => c.servico)).toEqual(['Bioma']);
     expect((await lista(atual)).map((c) => c.servico)).not.toContain('Bioma');
     const sem = await (await api.pedir('escalante', 'GET', `${secao()}/cotas`)).json();

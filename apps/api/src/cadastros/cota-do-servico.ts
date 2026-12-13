@@ -1,10 +1,42 @@
 // A cota de um serviço PJES ou diária num mês, lida do banco para conferir se cabe mais um militar (6.72). A regra em si é `conferirCota`, do motor; aqui só se
 // contam os escalados (as alocações do serviço no mês lançadas pela unidade, com escala ou sem ela (6.106): a mesma contagem das "distribuídas" da tela Cotas) e se escrevem as frases.
-import { mesParaData, mesPorExtenso, type DiaDaCota } from 'contratos';
+import { mesParaData, mesPorExtenso, somarMeses, type DiaDaCota } from 'contratos';
 import { conferirCota, type RecusaDaCota as MotivoDoMotor } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 
-export type CotaDoServico = { id: string; quantidade: number; dias: DiaDaCota[] };
+/** `id` é nulo quando o mês não tem cota do serviço e só a sobra do mês anterior vale (6.178); `quantidade` é o disponível: a recebida mais a sobra. */
+export type CotaDoServico = { id: string | null; quantidade: number; dias: DiaDaCota[] };
+
+/** O que sobrou da cota do mês anterior e entra no mês: `mes` é o mês anterior (`aaaa-mm`), e o resto é da cota dele. */
+export type SobraDaCota = { quantidade: number; mes: string; servicoId: string; servico: string; cor: string; prioridade: number };
+
+/**
+ * As sobras que entram no mês `mes` (RN-143): a cota do mês anterior com a opção "Acumula" ligada deixa o que faltou escalar (a quantidade recebida menos as alocações do mês anterior, pelo
+ * serviço que valia naquele mês), nunca negativa e sem encadear (a sobra que o mês anterior recebeu não passa adiante). A chave do mapa é o serviço em vigor em `mes`, onde a sobra vale (6.98.6);
+ * só entram as sobras maiores que zero e de serviço ativo (a cota de serviço desativado é recusada, RN-35). Com `servicoId`, só a do serviço em vigor desse serviço (a trava lê uma sobra por vez).
+ */
+export async function sobrasDoMesAnterior(c: Consulta, unidadeId: string, mes: string, servicoId?: string): Promise<Map<string, SobraDaCota>> {
+  const anterior = somarMeses(mes, -1);
+  const { rows } = await c.query<{ servico_id: string; quantidade: number; prioridade: number; servico: string; cor: string; vale_antes: string; vale_agora: string }>(
+    `select c.servico_id, c.quantidade, c.prioridade, s.nome as servico, s.cor,
+            servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as vale_antes, servico_em_vigor(c.servico_id, c.unidade_id, $3::date) as vale_agora
+       from cota c join servico s on s.id = c.servico_id
+       join servico sa on sa.id = servico_em_vigor(c.servico_id, c.unidade_id, $3::date) and sa.ativo
+      where c.unidade_id = $1 and c.mes = $2::date and c.acumula
+        and ($4::uuid is null or servico_em_vigor(c.servico_id, c.unidade_id, $3::date) = servico_em_vigor($4::uuid, c.unidade_id, $3::date))
+      order by c.prioridade, s.nome`,
+    [unidadeId, mesParaData(anterior), mesParaData(mes), servicoId ?? null],
+  );
+  const sobras = new Map<string, SobraDaCota>();
+  if (!rows.length) return sobras;
+  const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.vale_antes))], anterior);
+  for (const r of rows) {
+    const quantidade = Math.max(0, r.quantidade - (escalados.get(r.vale_antes)?.total ?? 0));
+    // duas cotas do mês anterior que dão no mesmo serviço de agora: vale a primeira, a de maior prioridade
+    if (quantidade > 0 && !sobras.has(r.vale_agora)) sobras.set(r.vale_agora, { quantidade, mes: anterior, servicoId: r.servico_id, servico: r.servico, cor: r.cor, prioridade: r.prioridade });
+  }
+  return sobras;
+}
 
 /** Os dias de cada cota, em ordem de data. */
 export async function diasDasCotas(c: Consulta, cotaIds: string[]): Promise<Map<string, DiaDaCota[]>> {
@@ -18,7 +50,10 @@ export async function diasDasCotas(c: Consulta, cotaIds: string[]): Promise<Map<
   return porCota;
 }
 
-/** A cota do serviço no mês (uma só por unidade, mês e serviço), com os dias; null se não há. */
+/**
+ * A cota do serviço no mês (uma só por unidade, mês e serviço), com os dias; `quantidade` é o disponível (a recebida mais a sobra do mês anterior, 6.178). Sem cota no mês e com sobra, a cota
+ * não tem id e só a sobra vale; sem cota e sem sobra, null.
+ */
 export async function cotaDoServico(c: Consulta, unidadeId: string, servicoId: string, mes: string): Promise<CotaDoServico | null> {
   // 6.98.6: a cota casa pelo serviço que vale para a unidade no mês (a lançada no de cima vale para o adaptado, e o contrário); a do próprio serviço pedido vem antes
   const cota = (
@@ -27,8 +62,9 @@ export async function cotaDoServico(c: Consulta, unidadeId: string, servicoId: s
       [unidadeId, servicoId, mesParaData(mes)],
     )
   ).rows[0];
-  if (!cota) return null;
-  return { ...cota, dias: (await diasDasCotas(c, [cota.id])).get(cota.id) ?? [] };
+  const sobra = [...(await sobrasDoMesAnterior(c, unidadeId, mes, servicoId)).values()][0]?.quantidade ?? 0;
+  if (!cota) return sobra > 0 ? { id: null, quantidade: sobra, dias: [] } : null;
+  return { ...cota, quantidade: cota.quantidade + sobra, dias: (await diasDasCotas(c, [cota.id])).get(cota.id) ?? [] };
 }
 
 /** Quantos já estão escalados em cada serviço no mês, e em cada dia (as alocações da unidade, também as do serviço sem escala). */

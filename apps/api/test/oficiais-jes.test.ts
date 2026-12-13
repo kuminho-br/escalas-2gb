@@ -27,8 +27,9 @@ const abrir = async (mes: string) => {
   return api.pedir('gestorGb', 'POST', rota(mes, '/abrir'));
 };
 const lancarJes = (mes: string, dia: string, letra: string, nome: string) => api.pedir('gestorGb', 'POST', rota(mes, '/lancamentos'), { dia, letra, servico: 'jes', militarId: ids[nome] });
-const cotaDeJes = (mes: string, quantidade: number, prioridade = 1) =>
-  inserir(api.banco, 'cota', { mes: `${mes}-01`, unidade_id: api.ids.gb, servico_id: rodada.jes, quantidade, prioridade });
+// `acumula` desligada nas cotas que só servem de pano de fundo: a que acumula deixaria a sobra no mês seguinte (6.178) e mudaria o total dos testes dele
+const cotaDeJes = (mes: string, quantidade: number, prioridade = 1, acumula = true) =>
+  inserir(api.banco, 'cota', { mes: `${mes}-01`, unidade_id: api.ids.gb, servico_id: rodada.jes, quantidade, prioridade, acumula });
 
 beforeAll(async () => {
   api = await montarApi();
@@ -67,7 +68,7 @@ describe('a cota de JES do mês', () => {
 
   it('com cota cadastrada: a cota é a do serviço JES da unidade no mês, e os usados contam os JES de todas as escalas da unidade', async () => {
     // uma cota de outro mês não entra
-    await cotaDeJes('2027-07', 99);
+    await cotaDeJes('2027-07', 99, 1, false);
     // um JES lançado em outra escala da unidade no mesmo mês (Review Focus 3)
     const turnoDoJes = rodada.jesA;
     await inserir(api.banco, 'alocacao', { militar_id: ids.b, escala_id: outraEscala, servico_id: rodada.jes, turno_id: turnoDoJes, data: '2027-06-10', origem: 'manual' });

@@ -9,30 +9,46 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { diasDasCotas, escaladosDosServicos } from './cota-do-servico.ts';
+import { diasDasCotas, escaladosDosServicos, sobrasDoMesAnterior } from './cota-do-servico.ts';
 import { exportarCotas } from './exportar-cotas.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_SERVICO = 'Use um serviço cadastrado nesta seção.';
 
-type LinhaCota = Omit<Cota, 'distribuidas' | 'dias'>;
+type LinhaCota = Omit<Cota, 'id' | 'distribuidas' | 'dias' | 'sobra' | 'disponivel'> & { id: string };
 
-/** Cotas do mês da unidade, por prioridade, com os dias e as alocações já feitas no serviço (as do mês, em escalas da unidade). */
+/**
+ * Cotas do mês da unidade, por prioridade, com os dias, as alocações já feitas no serviço (as do mês, em escalas da unidade) e a sobra do mês anterior (6.178, RN-143): `disponivel` é a quantidade
+ * recebida mais a sobra. O serviço com sobra e sem cota no mês ganha uma linha só da sobra (`id` nulo, `quantidade` 0, a prioridade da cota do mês anterior).
+ */
 export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Cota[]> {
   // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
   const { rows } = await c.query<LinhaCota & { valeId: string }>(
-    `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade,
+    `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id as "servicoId", c.quantidade, c.prioridade, c.acumula,
             s.nome as servico, s.cor, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
        from cota c join servico s on s.id = c.servico_id
       where c.unidade_id = $1 and c.mes = $2::date
       order by c.prioridade, s.nome`,
     [unidadeId, mesParaData(mes)],
   );
-  if (!rows.length) return [];
-  const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.valeId))], mes);
+  const sobras = await sobrasDoMesAnterior(c, unidadeId, mes);
+  const comCota = new Set(rows.map((r) => r.valeId));
+  const soSobra = [...sobras].filter(([valeId]) => !comCota.has(valeId));
+  if (!rows.length && !soSobra.length) return [];
+  const escalados = await escaladosDosServicos(c, unidadeId, [...comCota, ...soSobra.map(([valeId]) => valeId)], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
-  return rows.map(({ valeId, ...r }) => ({ ...r, distribuidas: escalados.get(valeId)?.total ?? 0, dias: dias.get(r.id) ?? [] }));
+  const cotas: Cota[] = rows.map(({ valeId, ...r }) => {
+    const sobra = sobras.get(valeId);
+    return { ...r, distribuidas: escalados.get(valeId)?.total ?? 0, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0) };
+  });
+  for (const [valeId, s] of soSobra) {
+    cotas.push({
+      id: null, mes, servicoId: valeId, quantidade: 0, prioridade: s.prioridade, acumula: false, servico: s.servico, cor: s.cor,
+      distribuidas: escalados.get(valeId)?.total ?? 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade,
+    });
+  }
+  return soSobra.length ? cotas.sort((a, b) => a.prioridade - b.prioridade || a.servico.localeCompare(b.servico, 'pt-BR')) : cotas;
 }
 
 async function cotaPorId(c: Consulta, unidadeId: string, id: string): Promise<Cota> {
@@ -125,8 +141,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
       const cota = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
           await tx.query<{ id: string }>(
-            'insert into cota (mes, unidade_id, servico_id, quantidade, prioridade) values ($1::date, $2, $3, $4, $5) returning id',
-            [mesParaData(d.mes), u, d.servicoId, d.quantidade, d.prioridade],
+            'insert into cota (mes, unidade_id, servico_id, quantidade, prioridade, acumula) values ($1::date, $2, $3, $4, $5, $6) returning id',
+            [mesParaData(d.mes), u, d.servicoId, d.quantidade, d.prioridade, d.acumula ?? true],
           )
         ).rows[0]!.id;
         return cotaPorId(tx, u, id);
@@ -168,9 +184,9 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     try {
       const cota = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query(
-          `update cota set servico_id = coalesce($2::uuid, servico_id), quantidade = coalesce($3::int, quantidade), prioridade = coalesce($4::int, prioridade)
+          `update cota set servico_id = coalesce($2::uuid, servico_id), quantidade = coalesce($3::int, quantidade), prioridade = coalesce($4::int, prioridade), acumula = coalesce($5::boolean, acumula)
             where id = $1`,
-          [id, d.servicoId ?? null, d.quantidade ?? null, d.prioridade ?? null],
+          [id, d.servicoId ?? null, d.quantidade ?? null, d.prioridade ?? null, d.acumula ?? null],
         );
         return cotaPorId(tx, acesso.unidadeId, id);
       });
@@ -230,8 +246,8 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
       const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<ResultadoDaCopiaDeCotas> => {
         // as do mês de origem de serviço ativo, menos as que o destino já tem (mesmo serviço); os dias não vão: são datas do mês de origem
         const feito = await tx.query(
-          `insert into cota (mes, unidade_id, servico_id, quantidade, prioridade)
-           select $3::date, o.unidade_id, o.servico_id, o.quantidade, o.prioridade
+          `insert into cota (mes, unidade_id, servico_id, quantidade, prioridade, acumula)
+           select $3::date, o.unidade_id, o.servico_id, o.quantidade, o.prioridade, o.acumula
              from cota o join servico s on s.id = o.servico_id and s.ativo
             where o.unidade_id = $1 and o.mes = $2::date
               and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and x.servico_id = o.servico_id)
