@@ -1,6 +1,7 @@
 import { diasDoMes } from 'dominio';
 import type { Cota } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cotaDoServico } from '../src/cadastros/cota-do-servico.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -173,12 +174,21 @@ describe('o cadastro da opção', () => {
     expect(((await (await api.pedir('escalante', 'PATCH', `/api/cotas/${c.id}`, { acumula: true })).json()) as Cota).acumula).toBe(true);
   });
 
-  it('"Copiar do mês anterior" leva a opção de cada cota', async () => {
-    await cota(NOV, 10);
-    await cota(NOV, 5, { acumula: false }, bioma);
-    expect((await api.pedir('escalante', 'POST', `${secao()}/cotas/copiar`, { de: NOV, para: DEZ })).status).toBe(200);
-    const de = (await lista(DEZ)).map((c) => [c.servicoId, c.acumula]).sort();
+  it('"Copiar do mês anterior" leva a opção de cada cota (de dezembro de 2026 em diante, a escolha é do usuário)', async () => {
+    await cota(DEZ, 10);
+    await cota(DEZ, 5, { acumula: false }, bioma);
+    expect((await api.pedir('escalante', 'POST', `${secao()}/cotas/copiar`, { de: DEZ, para: JAN })).status).toBe(200);
+    const de = (await lista(JAN)).filter((c) => c.id !== null).map((c) => [c.servicoId, c.acumula]).sort();
     expect(de).toEqual([[jes, true], [bioma, false]].sort());
+  });
+
+  it('copiar de um mês anterior a dezembro de 2026 não leva o "desligado" da migração (esses meses não foram escalados no sistema): a cota copiada nasce ligada, para a sobra do primeiro mês do sistema não se perder em silêncio', async () => {
+    await cota(NOV, 10);
+    // a migração deixa as cotas de novembro desligadas
+    await api.banco.query('update cota set acumula = false');
+    expect((await api.pedir('escalante', 'POST', `${secao()}/cotas/copiar`, { de: NOV, para: DEZ })).status).toBe(200);
+    expect((await doJes(DEZ)).acumula).toBe(true);
+    expect((await doJes(NOV)).acumula).toBe(false);
   });
 });
 
@@ -196,3 +206,49 @@ describe('as metas dos dias continuam medidas pela quantidade recebida (decisão
     expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 39 })).status).toBe(400);
   });
 });
+
+// Decisão G: o serviço casa pelo serviço em vigor de cada mês (6.98.6). A sobra de novembro conta as alocações de novembro pelo serviço que valia em novembro e entra em dezembro no serviço que vale em dezembro.
+describe('o serviço adaptado (decisão G, revisão final)', () => {
+  /** O JES adaptado na própria unidade a partir de `desde` (o serviço em vigor passa a ser ele). */
+  async function adaptar(desde: string) {
+    const y = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'JES adaptado', tipo: 'pjes', cor: '#6E56A8', adapta_id: jes, adaptacao_desde: desde });
+    const t = await inserir(api.banco, 'turno', { servico_id: y, letra: 'A', inicio: '08:00', fim: '20:00' });
+    return { y, t };
+  }
+  const desfazer = async (y: string) => {
+    await api.banco.query('delete from alocacao where servico_id = $1', [y]);
+    await api.banco.query('delete from turno where servico_id = $1', [y]);
+    await api.banco.query('delete from servico where id = $1', [y]);
+  };
+
+  it('a adaptação que já valia em novembro: as alocações de novembro no adaptado contam na sobra, que entra em dezembro no adaptado', async () => {
+    const { y, t } = await adaptar('2026-10-01');
+    try {
+      await cota(NOV, 40);
+      await alocar(NOV, 34, y, t);
+      const dezembro = (await lista(DEZ)).filter((c) => c.sobra);
+      expect(dezembro).toHaveLength(1);
+      expect(dezembro[0]).toMatchObject({ id: null, servicoId: y, quantidade: 0, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 6 });
+    } finally {
+      await desfazer(y);
+    }
+  });
+
+  it('a adaptação que começa em dezembro: a sobra de novembro (no serviço de antes) entra em dezembro no adaptado, e a trava vê a sobra pelos dois serviços', async () => {
+    const { y, t } = await adaptar('2026-12-01');
+    try {
+      await cota(NOV, 40);
+      await alocar(NOV, 34);
+      const dezembro = (await lista(DEZ)).filter((c) => c.sobra);
+      expect(dezembro).toHaveLength(1);
+      expect(dezembro[0]).toMatchObject({ id: null, servicoId: y, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 6 });
+      // pedir a cota pelo serviço de antes ou pelo adaptado dá a mesma sobra
+      expect(await cotaDoServico(api.banco, api.ids.secao, jes, DEZ)).toEqual({ id: null, quantidade: 6, dias: [] });
+      expect(await cotaDoServico(api.banco, api.ids.secao, y, DEZ)).toEqual({ id: null, quantidade: 6, dias: [] });
+      void t;
+    } finally {
+      await desfazer(y);
+    }
+  });
+});
+

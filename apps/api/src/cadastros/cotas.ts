@@ -247,7 +247,10 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
         // as do mês de origem de serviço ativo, menos as que o destino já tem (mesmo serviço); os dias não vão: são datas do mês de origem
         const feito = await tx.query(
           `insert into cota (mes, unidade_id, servico_id, quantidade, prioridade, acumula)
-           select $3::date, o.unidade_id, o.servico_id, o.quantidade, o.prioridade, o.acumula
+           select $3::date, o.unidade_id, o.servico_id, o.quantidade, o.prioridade,
+                  -- a opção vai junto (6.178), menos o "desligado" da migração 0097: as cotas de antes de dezembro de 2026 foram desligadas à força (esses meses não foram escalados no sistema), e a cópia
+                  -- delas nasce ligada, para a sobra do primeiro mês do sistema não se perder em silêncio
+                  case when o.mes < date '2026-12-01' then true else o.acumula end
              from cota o join servico s on s.id = o.servico_id and s.ativo
             where o.unidade_id = $1 and o.mes = $2::date
               and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and x.servico_id = o.servico_id)
