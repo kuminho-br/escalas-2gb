@@ -27,15 +27,49 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('os módulos em evidência no mosaico (6.183)', () => {
+  const ids = (cs: ReturnType<typeof cartasDaInicial>) => cs.map((c) => (typeof c.modulo === 'string' ? c.modulo : c.modulo.id));
+  const ev = (modulo: string, ate = '2026-12-20') => ({ modulo, ate }) as never;
+
+  it('o módulo em evidência vem antes dos blocos do uso, grande, com o "até"; o primeiro do uso continua grande (Review Focus 5)', () => {
+    const base = cartasDaInicial(EU_EXEMPLO as unknown as Eu, false, {});
+    const cs = cartasDaInicial(EU_EXEMPLO as unknown as Eu, false, {}, null, [ev('peculio', '2026-12-20')]);
+    expect(ids(cs)).toEqual(['peculio', ...ids(base).filter((i) => i !== 'peculio')]);
+    expect(cs[0]).toMatchObject({ tamanho: 'grande', emEvidenciaAte: '2026-12-20' });
+    // o resto segue a regra de hoje, sem a evidência: o primeiro grande, os dois seguintes largos
+    expect(cs.slice(1, 4).map((c) => c.tamanho)).toEqual(['grande', 'largo', 'largo']);
+    expect(cs.slice(1).every((c) => c.emEvidenciaAte === undefined)).toBe(true);
+  });
+
+  it('sem limite: vários em evidência, todos grandes e no alto, na ordem que o servidor mandou', () => {
+    const cs = cartasDaInicial(EU_EXEMPLO as unknown as Eu, false, {}, null, [ev('configuracoes'), ev('peculio'), ev('estrutura')]);
+    expect(cs.slice(0, 3).map((c) => [typeof c.modulo === 'string' ? c.modulo : c.modulo.id, c.tamanho])).toEqual([['configuracoes', 'grande'], ['peculio', 'grande'], ['estrutura', 'grande']]);
+  });
+
+  it('o módulo que a pessoa não vê não aparece em evidência; Missões e Publicações não têm bloco; no Laboratório, sem evidência', () => {
+    const comum = { ...EU_EXEMPLO, papeis: [] } as unknown as Eu;
+    expect(ids(cartasDaInicial(comum, false, {}, null, [ev('estrutura'), ev('missoes'), ev('publicacoes')]))).not.toContain('missoes');
+    expect(ids(cartasDaInicial(comum, false, {}, null, [ev('estrutura')])).includes('estrutura')).toBe(false);
+    const lab = cartasDaInicial(EU_EXEMPLO as unknown as Eu, true, {}, null, [ev('peculio')]);
+    expect(lab.every((c) => c.emEvidenciaAte === undefined)).toBe(true);
+  });
+
+  it('com a enquete pendente, a regra de hoje vale: a enquete primeiro, depois a evidência, e a grande do uso vira larga', () => {
+    const cs = cartasDaInicial(EU_EXEMPLO as unknown as Eu, false, {}, 'pendente', [ev('peculio')]);
+    expect(ids(cs).slice(0, 2)).toEqual(['enquete', 'peculio']);
+    expect(cs.slice(0, 5).map((c) => c.tamanho)).toEqual(['grande', 'grande', 'largo', 'largo', 'largo']);
+  });
+});
+
 describe('o mosaico dos módulos (6.102.1)', () => {
   it('o escalante vê as cartas da função primeiro, a primeira grande e as duas seguintes largas', async () => {
     const { itens, nomes } = await cartas();
     expect(nomes).toEqual(['Confecção de escalas', 'Pecúlio Digital', 'Árvore hierárquica', 'Visualização de escalas', 'Meu voluntariado', 'Minha ficha', 'Configurações', 'Laboratório']);
     expect(itens.map(tamanho)).toEqual(['grande', 'largo', 'largo', 'normal', 'normal', 'normal', 'normal', 'normal']);
     expect(itens[0]).toHaveClass('col-span-2', 'row-span-2');
-    // a grade: 2 colunas, 3 a partir de md e 4 a partir de lg, sem buracos
+    // a grade (6.183): quatro colunas e, na tela inicial estreita (até 720 px), duas, sem buracos: o CSS do mockup, `.v5-mosaico`
     const lista = itens[0]!.parentElement!;
-    expect(lista).toHaveClass('grid-cols-2', 'md:grid-cols-3', 'lg:grid-cols-4', 'grid-flow-row-dense', 'auto-rows-[104px]', 'md:auto-rows-[132px]');
+    expect(lista).toHaveClass('v5-mosaico');
   });
 
   it('o militar sem nível de acesso não vê a Árvore hierárquica e vê o Pecúlio Digital e o Meu voluntariado', async () => {
@@ -117,9 +151,14 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(anel.className).toMatch(/anel-chanfrado/);
     expect(anel.className).toMatch(/bg-limao/);
     expect(anel.className).toMatch(/group-focus-visible:block/);
-    // as três com foto do quartel
-    for (const nome of [/Confecção de escalas/, /Pecúlio Digital/]) expect(within(nav).getByRole('link', { name: nome }).querySelector('img')).toHaveAttribute('src', '/quartel.jpg');
-    expect(carta.querySelector('img')).toBeNull();
+    // 6.183: a borda (o anel e o fio de luz) e a arte do módulo, no lugar da foto do quartel
+    expect(carta.querySelector('.anel')).not.toBeNull();
+    expect(carta.querySelector('.luz')).not.toBeNull();
+    for (const nome of [/Confecção de escalas/, /Pecúlio Digital/, /Minha ficha/]) {
+      const c = within(nav).getByRole('link', { name: nome });
+      expect(c.querySelector('svg.arte-do-modulo')).not.toBeNull();
+      expect(c.querySelector('img')).toBeNull();
+    }
   });
 
   it('o nome em duas linhas cabe na carta pequena do celular: a entrelinha apertada vale', async () => {
@@ -145,6 +184,6 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     await waitFor(() => expect(carta).toHaveAttribute('data-acao'));
     expect(within(carta).getByLabelText('2 para ler')).toBeInTheDocument();
     expect(carta.querySelector('[data-destaque]')).not.toBeNull();
-    expect(carta.querySelector('img')).toHaveAttribute('src', '/quartel.jpg');
+    expect(carta.querySelector('svg.arte-do-modulo')).not.toBeNull();
   });
 });

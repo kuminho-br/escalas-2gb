@@ -143,14 +143,15 @@ describe('a Gestão à vista na tela inicial', () => {
     expect(document.querySelector('[data-lugar-da-vista]')).toBeNull();
   });
 
-  it('a seção fica embaixo dos módulos, na coluna da esquerda, com a chegada dos cartões', async () => {
+  it('a seção fica embaixo das três colunas (6.183), com a chegada dos cartões', async () => {
     await abrirInicio(DA_GESTAO);
     const s = await secao(/Gestão à vista/);
     const modulos = screen.getByRole('navigation', { name: 'Módulos' });
-    // o mesmo bloco (a coluna da esquerda) e depois dos módulos; a chegada é a dos cartões (o `data-chegada` só existe enquanto a animação do login pousa)
-    const chegada = s.closest('.cartao-da-chegada');
-    expect(chegada?.parentElement).toBe(modulos.parentElement);
-    expect(modulos.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // depois das colunas, e não dentro delas; a chegada é a dos cartões (o `data-chegada` só existe enquanto a animação do login pousa)
+    const colunas = modulos.closest('.v5-tela')!;
+    expect(colunas.contains(s)).toBe(false);
+    expect(s.closest('.cartao-da-chegada')).not.toBeNull();
+    expect(colunas.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
