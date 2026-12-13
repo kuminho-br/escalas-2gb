@@ -48,7 +48,10 @@ const gravar = async (padroes: [string, string, string][], m = mes) => {
   const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f]) => ({ militarId: militar[n]!, guarnicaoId: g, funcaoId: f })) });
   expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
 };
-const limpar = () => api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
+const limpar = async () => {
+  await api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
+  await api.banco.query('delete from funcao_padrao_mes where escala_id = $1', [escala]);
+};
 const planejar = (m = mes) => planejarPreEscala(api.banco, escala, m, equipe.Alfa!, api.ids.secao);
 const guarnicaoDe = (id: string | null) => (id === gd ? 'GD' : id === abt ? 'ABT' : id === salv ? 'SALV' : id === praia ? 'PRAIA' : id === null ? null : '?');
 const funcaoDe = (id: string | null) => (id === graduado ? 'graduado' : id === combatente ? 'combatente' : id === motorista ? 'motorista' : id === vigia ? 'vigia' : id === null ? null : '?');
@@ -199,6 +202,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
   it('o padrão que já não cabe (a guarnição saiu da escala) não quebra a pré-escala: entra sem função, com aviso', async () => {
     const fora = await inserir(api.banco, 'guarnicao', { unidade_id: api.ids.secao, nome: 'Tirada da escala' });
     await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, fora, combatente]);
+    await api.banco.query('insert into funcao_padrao_mes (escala_id, unidade_id, mes) values ($1, $2, $3::date)', [escala, api.ids.secao, `${mes}-01`]);
     try {
       const { novas, previa } = await planejar();
       expect(no(novas, diasDaAlfa[0]!, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', null, null]);
