@@ -4,6 +4,7 @@ import type { LinhaDaConsulta } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EuDaApi } from '@/api/eu';
 import { mesAtual } from '@/lib/meses';
+import { lerUltimas } from '@/lib/ultimas-pesquisas';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi, trava } from './apoio';
 
 // 6.102.1, Tarefa 5: a busca da tela inicial. Nomes e matrículas fictícios.
@@ -276,6 +277,42 @@ describe('a busca unificada: escalas, documentos e sistemas (6.102.8)', () => {
     await waitFor(() => expect(aba.location.href).toBe('blob:pdf-fictício'));
     expect(aba.close).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  // 6.176: a pesquisa só é guardada quando o documento abre
+  it('o documento que abre guarda a pesquisa; o PDF que falha, não (6.176, Review Focus 3)', async () => {
+    localStorage.clear();
+    const aba = { location: { href: '' }, close: vi.fn() };
+    vi.stubGlobal('open', vi.fn(() => aba));
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:pdf-fictício'), revokeObjectURL: vi.fn() }));
+    const { caixa } = await abrirComFontes({ 'GET /api/visualizacao/documentos/d1/pdf': { status: 404, corpo: { erro: 'Documento não encontrado.' } }, 'GET /api/visualizacao/documentos/d2/pdf': { status: 200, corpo: {} } });
+    await userEvent.type(caixa, 'defen');
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Documentos' })).findByRole('option', { name: /Escala Defensoria Pública/ }));
+    expect(await screen.findByText('Documento não encontrado.')).toBeInTheDocument();
+    expect(lerUltimas(EU_EXEMPLO.usuario.id)).toEqual([]);
+    // outro documento, que abre: aí a pesquisa é guardada
+    await userEvent.clear(caixa);
+    await userEvent.type(caixa, 'efetivo');
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Documentos' })).findByRole('option', { name: /Efetivo do dia/ }));
+    await waitFor(() => expect(aba.location.href).toBe('blob:pdf-fictício'));
+    await waitFor(() => expect(lerUltimas(EU_EXEMPLO.usuario.id)).toEqual(['efetivo']));
+  });
+
+  it('com a aba nova bloqueada, o PDF é baixado e a tela diz (6.176)', async () => {
+    localStorage.clear();
+    vi.stubGlobal('open', vi.fn(() => null));
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:pdf-fictício'), revokeObjectURL: vi.fn() }));
+    const baixados: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      baixados.push(this.download);
+    });
+    const { caixa } = await abrirComFontes({ 'GET /api/visualizacao/documentos/d1/pdf': { status: 200, corpo: {} } });
+    await userEvent.type(caixa, 'defen');
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Documentos' })).findByRole('option', { name: /Escala Defensoria Pública/ }));
+    expect(await screen.findByText('O navegador bloqueou a aba nova. O PDF foi baixado.')).toBeInTheDocument();
+    expect(baixados).toEqual(['documento.pdf']);
+    // baixou: a pesquisa é guardada, como em qualquer documento que abre
+    expect(lerUltimas(EU_EXEMPLO.usuario.id)).toEqual(['defen']);
   });
 
   it('se o PDF não abre, a aba é fechada e a tela diz', async () => {

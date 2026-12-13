@@ -131,8 +131,15 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
   const mostrar = aberta && termo !== '' && (opcoes.length > 0 || aviso !== null);
   const atual = mostrar ? opcoes.find((o) => o.chave === escolhida) : undefined;
   const idDaOpcao = (o: Opcao) => `${id}-${o.chave}`;
-  // o PDF abre numa aba nova (a aba nasce no clique); se não abre, a tela diz
-  const abrirPdf = (idDoDocumento: string) => abrirDocumento(idDoDocumento).catch((e: unknown) => avisar({ texto: mensagemDe(e), erro: true }));
+  // o PDF abre numa aba nova (a aba nasce no clique); se o navegador bloqueia a aba, o arquivo é baixado e a tela diz; se não abre, a tela diz. A pesquisa só é guardada quando o documento abre (6.176)
+  const abrirPdf = (idDoDocumento: string) =>
+    abrirDocumento(idDoDocumento).then(
+      (como) => {
+        lembrar();
+        if (como === 'baixado') avisar({ texto: 'O navegador bloqueou a aba nova. O PDF foi baixado.' });
+      },
+      (e: unknown) => avisar({ texto: mensagemDe(e), erro: true }),
+    );
   // escolher um resultado, por qualquer caminho (clique ou Enter), guarda o texto buscado
   const lembrar = () => {
     guardarPesquisa(eu.usuario.id, termo);
@@ -146,8 +153,9 @@ export function BuscaDaInicial({ eu, agora }: { eu: Eu; agora: Date }) {
     caixa.current?.focus();
   };
   const escolher = (o: Opcao) => {
-    lembrar();
     const a = o.acao;
+    // o documento guarda a pesquisa quando abre (`abrirPdf`); o resto guarda no clique
+    if (a.tipo !== 'documento') lembrar();
     if (a.tipo === 'rota') return void navigate({ to: a.para, params: a.params as never, search: a.busca as never });
     // a lista fecha no instante seguinte: tirar o link do ar durante o clique poderia cancelar a aba nova
     setTimeout(() => setAberta(false));

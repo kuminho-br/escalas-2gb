@@ -185,6 +185,25 @@ describe('o registro do adjunto (6.88)', () => {
     }
   });
 
+  it('o registro de outro dia que não é hoje traz o tipo pelo dia da instrução, e não por hoje (6.176, Review Focus 4)', async () => {
+    // hoje é o dia 3; o registro é do dia 6, e o afastamento do ALMEIDA cobre só o dia 6
+    const OUTRO = '2026-12-06';
+    const alocacao = await alocar('ALMEIDA', 'a', OUTRO);
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: OUTRO, fim: OUTRO });
+    try {
+      expect((await enviar('gestorGb', { participacao: participacaoDe('ALMEIDA') }, OUTRO)).status).toBe(200);
+      const reaberto = await ler('gestorGb', OUTRO);
+      expect(reaberto.registro).not.toBeNull();
+      expect(reaberto.lista.find((x) => x.nome === nome('ALMEIDA'))).toMatchObject({ presente: true, afastamento: 'Curso' });
+    } finally {
+      // o registro, o afastamento e o serviço são deste teste: os painéis dos outros contam os dias da semana
+      await api.banco.query('delete from instrucao_participacao where aplicacao_id in (select id from instrucao_aplicacao where data = $1::date)', [OUTRO]);
+      await api.banco.query('delete from instrucao_aplicacao where data = $1::date', [OUTRO]);
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+      await api.banco.query('delete from alocacao where id = $1', [alocacao]);
+    }
+  });
+
   it('o adjunto corrige no mesmo dia e é recusado no dia seguinte; o gestor corrige', async () => {
     // o registro de um dia que já passou: o adjunto daquele dia não corrige mais; o gestor sim
     const ontem = somarDias(hojeRecife(), -2);

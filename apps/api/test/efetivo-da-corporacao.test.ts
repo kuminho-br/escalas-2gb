@@ -182,21 +182,31 @@ describe('quem manteve o serviço num afastamento aparece, com o tipo (6.175.1)'
     await alocar('BARRETO', dia(14), { servico: 'Pronto', turno: 'A', funcao: chefe });
     await alocar('ALMEIDA', dia(14), { servico: 'Pronto', turno: 'A', funcao: motorista });
     expect(cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!.ativada).toBe(true);
-    await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoId('Férias'), inicio: dia(14), fim: dia(16) });
-    const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!;
-    // a guarnição continua ativada e nenhuma vaga abre no lugar do militar mantido
-    expect(a.ativada).toBe(true);
-    expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'BARRETO'], ['Motorista', 'ALMEIDA']]);
-    expect(linhaDe(a, 'ALMEIDA')).toMatchObject({ vaga: false, afastamento: 'Férias' });
-    expect(linhaDe(a, 'BARRETO')).not.toHaveProperty('afastamento');
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoId('Férias'), inicio: dia(14), fim: dia(16) });
+    try {
+      const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!;
+      // a guarnição continua ativada e nenhuma vaga abre no lugar do militar mantido
+      expect(a.ativada).toBe(true);
+      expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'BARRETO'], ['Motorista', 'ALMEIDA']]);
+      expect(linhaDe(a, 'ALMEIDA')).toMatchObject({ vaga: false, afastamento: 'Férias' });
+      expect(linhaDe(a, 'BARRETO')).not.toHaveProperty('afastamento');
+    } finally {
+      // o afastamento é do teste: não fica no banco para os outros (6.176)
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
   });
 
   it('o serviço do mesmo militar num dia que o afastamento não cobre sai sem o tipo (Review Focus 1)', async () => {
-    // o afastamento do teste anterior vai de dia(14) a dia(16): o dia(20) está fora
-    await alocar('ALMEIDA', dia(20), { servico: 'Pronto', turno: 'A', funcao: chefe });
-    const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(20)), 'A'), 'ABT')!;
-    expect(linhaDe(a, 'ALMEIDA')).toMatchObject({ vaga: false, nomeGuerra: 'ALMEIDA' });
-    expect(linhaDe(a, 'ALMEIDA')).not.toHaveProperty('afastamento');
+    // o afastamento é deste teste (de dia(14) a dia(16)), e o teste o tira no fim (6.176): o dia(20) está fora dele
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoId('Férias'), inicio: dia(14), fim: dia(16) });
+    try {
+      await alocar('ALMEIDA', dia(20), { servico: 'Pronto', turno: 'A', funcao: chefe });
+      const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(20)), 'A'), 'ABT')!;
+      expect(linhaDe(a, 'ALMEIDA')).toMatchObject({ vaga: false, nomeGuerra: 'ALMEIDA' });
+      expect(linhaDe(a, 'ALMEIDA')).not.toHaveProperty('afastamento');
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
   });
 
   it('com dois afastamentos que cobrem o dia, vale o de início mais antigo; no empate, o de menor id (decisão A)', async () => {

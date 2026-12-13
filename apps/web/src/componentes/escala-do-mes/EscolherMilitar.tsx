@@ -5,7 +5,6 @@ import { foiCancelado, mensagemDe } from '@/api/cliente';
 import { acumular, consultaCandidatos, desfazerResolucao, escalar, escalarResolvendoChoque, voltarAoTurno } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { CotaDeSaldo } from '@/componentes/CotaDeSaldo';
-import { Placa } from '@/componentes/Placa';
 import { useAviso } from '@/componentes/resposta/useAviso';
 import { useConfirmar } from '@/componentes/resposta/useConfirmar';
 import { Selecao } from '@/componentes/Selecao';

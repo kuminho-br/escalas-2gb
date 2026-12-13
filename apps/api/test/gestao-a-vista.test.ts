@@ -138,7 +138,26 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
     expect(numeros(um)?.[2]).toEqual(['0', 'permutas aguardando', false]);
     await permuta(3, 'aguardando_aprovacao');
     await permuta(4, 'aguardando_aprovacao');
-    expect(numeros(await gestao('escalante'))?.[2]).toEqual(['2', 'permutas aguardando', true]);
+    // quem aprova vê o âmbar; o escalante vê o número, sem ele (6.176)
+    expect(numeros(await gestao('escalante'))?.[2]).toEqual(['2', 'permutas aguardando', false]);
+    expect(numeros(await gestao('gestorGb'))?.[2]).toEqual(['2', 'permutas aguardando', true]);
+  });
+
+  it('as permutas aguardando só ficam em âmbar para quem pode aprovar: o gestor sim, o escalante não (6.176)', async () => {
+    await permuta(1, 'aguardando_aprovacao');
+    expect(numeros(await gestao('escalante'))?.[2]).toEqual(['1', 'permuta aguardando', false]);
+    expect(numeros(await gestao('gestorGb'))?.[2]).toEqual(['1', 'permuta aguardando', true]);
+  });
+
+  it('o âmbar segue o nível na unidade de trabalho: o escalante que é gestor só noutra unidade continua sem ele (6.176, Review Focus 1)', async () => {
+    const outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+    const papel = await inserir(api.banco, 'papel_usuario', { usuario_id: api.usuarios.escalante, unidade_id: outra, papel: 'gestor', desde: '2020-01-01' });
+    try {
+      await permuta(1, 'aguardando_aprovacao');
+      expect(numeros(await gestao('escalante'))?.[2]).toEqual(['1', 'permuta aguardando', false]);
+    } finally {
+      await api.banco.query('delete from papel_usuario where id = $1', [papel]);
+    }
   });
 
   it('sem instrução vigente: "—" e "sem instrução nesta semana"', async () => {

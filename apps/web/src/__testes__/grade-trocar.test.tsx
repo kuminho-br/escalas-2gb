@@ -257,6 +257,26 @@ describe('grade geral: trocar', () => {
       await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-hotel', turnoId: 't-a', resolverChoque: { alocacaoId: 'a-jes' } }));
     });
 
+    it('a recusa de um "Tirar e trocar" que diz quem impede contorna a linha dele no Em choque, e só a dele (6.176, Review Focus 4)', async () => {
+      api({
+        ...livres({ emChoque: [emChoque('hotel', 'HOTEL', 8), emChoque('india', 'INDIA', 10)] }),
+        [POST]: { status: 409, corpo: { erro: 'Não dá para trocar: HOTEL já tem outro serviço neste horário.', militarId: 'm-hotel' } },
+      });
+      abrir(ABERTA);
+      const d = await abrirTroca();
+      await userEvent.click(await within(d).findByRole('button', { name: 'Tirar e trocar: SD HOTEL' }));
+      await userEvent.click(within(d).getByRole('button', { name: 'Tirar e trocar' }));
+      expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para trocar: HOTEL já tem outro serviço neste horário.');
+      const choque = within(d).getByRole('region', { name: 'Em choque' });
+      const linhaDe = (nome: string) => within(choque).getByText(nome).closest('li')!;
+      expect(linhaDe('HOTEL')).toHaveAttribute('data-impede');
+      expect(linhaDe('HOTEL').className).toMatch(/\bborder-alerta\b/);
+      expect(linhaDe('HOTEL').className).toMatch(/\bring-2\b/);
+      expect(linhaDe('HOTEL').className).toMatch(/\bring-alerta\b/);
+      expect(linhaDe('INDIA')).not.toHaveAttribute('data-impede');
+      expect(linhaDe('INDIA').className).not.toMatch(/ring-alerta/);
+    });
+
     it('o choque com o expediente: a frase da confirmação e o corpo com { expediente: true }', async () => {
       const f = api(livres({ emChoque: [emChoque('adm', 'ADMEXP', 9, { tipo: 'expediente', data: DIA, podeResolver: true })] }));
       abrir(ABERTA);

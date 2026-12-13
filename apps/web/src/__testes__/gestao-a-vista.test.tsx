@@ -1,8 +1,9 @@
 import type { GestaoAVista as Dados } from 'contratos';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { consultaGestaoAVista } from '@/api/inicio';
 import { GestaoAVista } from '@/componentes/inicio/GestaoAVista';
-import { abrir, EU_EXEMPLO, simularApi, trava } from './apoio';
+import { abrir, chamadasA, EU_EXEMPLO, simularApi, trava } from './apoio';
 
 // 6.102.6, Tarefa 2: a "Gestão à vista" da tela inicial, embaixo dos módulos, na coluna da esquerda: quatro números grandes com legenda; em âmbar o que pede atenção. Dados fictícios.
 const ROTA = 'GET /api/inicio/gestao-a-vista';
@@ -150,5 +151,26 @@ describe('a Gestão à vista na tela inicial', () => {
     const chegada = s.closest('.cartao-da-chegada');
     expect(chegada?.parentElement).toBe(modulos.parentElement);
     expect(modulos.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+// 6.176: a Gestão à vista fica guardada por 60 s, e o que foi lido não sai da memória da página: ao voltar de outro módulo a seção aparece de pronto
+describe('a Gestão à vista guardada (6.176)', () => {
+  it('a consulta vale 60 s e não sai da memória da página', () => {
+    const q = consultaGestaoAVista('u-1sb');
+    expect(q.staleTime).toBe(60_000);
+    expect(q.gcTime).toBe(Infinity);
+  });
+
+  it('ao voltar de outro módulo, a seção aparece de pronto, sem o lugar reservado e sem pedir de novo', async () => {
+    const { fetchFalso, router } = await abrirInicio(DA_GESTAO);
+    await secao(/Gestão à vista/);
+    await act(() => router.navigate({ to: '/minha-ficha' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /Gestão à vista/ })).toBeNull());
+    await act(() => router.navigate({ to: '/' }));
+    // de pronto: já na primeira leitura da tela, sem esperar nada
+    expect(screen.getByRole('region', { name: /Gestão à vista/ })).toBeInTheDocument();
+    expect(document.querySelector('[data-lugar-da-vista]')).toBeNull();
+    expect(chamadasA(fetchFalso, ROTA)).toBe(1);
   });
 });
