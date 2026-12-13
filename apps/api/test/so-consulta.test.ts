@@ -41,6 +41,8 @@ const LEITURAS = [
   // 6.139: o Painel do mês, que lê quem lê a Grade
   '/api/unidades/:u/painel-do-mes/:mes',
 ];
+/** Leituras que são POST: a exportação das cotas (6.179) não grava nada e abre para quem lê a tela Cotas; a varredura "quem só vê não grava" não a conta como escrita. */
+const LEITURAS_POR_POST = ['/api/unidades/:u/cotas/exportar'];
 /** Os mesmos GET, com os endereços de verdade da seção alheia. */
 const enderecos = () => [
   `/api/unidades/${outra}/grade/${mes}`,
@@ -163,10 +165,23 @@ describe('a visão pela borda: o oficial e o militar comum', () => {
     expect(await statusDasLeituras(oficial)).toEqual(todas(403));
   });
 
+  it('a exportação das cotas (POST de leitura, 6.179) abre para quem lê a tela Cotas e só para ele: 403 com a borda inicial, e com a camada ligada para todos o comum chega até a conferência das cotas (400)', async () => {
+    const exportar = () => comum.pedir('POST', `/api/unidades/${outra}/cotas/exportar`, { mes, forma: 'servico', servicoIds: ['00000000-0000-4000-8000-000000000000'], colunas: ['SERVIÇO'] });
+    expect((await exportar()).status).toBe(403);
+    await marca('escala_em_montagem', 'todos', true);
+    try {
+      // lê a tela, então passa da permissão; o serviço pedido não é de cota, e a API diz isso
+      expect((await exportar()).status).toBe(400);
+    } finally {
+      await marca('escala_em_montagem', 'todos', false);
+    }
+    expect((await exportar()).status).toBe(403);
+  });
+
   it('quem só vê não grava: com a camada ligada para todos, todo pedido que não é leitura continua 403', async () => {
     await marca('escala_em_montagem', 'todos', true);
     try {
-      const fora = rotasDaVarredura(hono, ids, outra).filter((r) => !(r.metodo === 'GET' && LEITURAS.includes(r.modelo)));
+      const fora = rotasDaVarredura(hono, ids, outra).filter((r) => !(r.metodo === 'GET' && LEITURAS.includes(r.modelo)) && !(r.metodo === 'POST' && LEITURAS_POR_POST.includes(r.modelo)));
       const diferentes: string[] = [];
       for (const r of fora) {
         const resp = await comum.pedir(r.metodo, r.caminho, r.metodo === 'GET' || r.metodo === 'DELETE' ? undefined : {});
