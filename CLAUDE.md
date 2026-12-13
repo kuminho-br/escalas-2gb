@@ -29,11 +29,12 @@ Automação das escalas de serviço da 1ª SB / 2º GB (Corpo de Bombeiros Milit
 
 ## Sessões
 
-Cada sessão tem um papel; **só a DESENVOLVIMENTO altera código**.
+Cada sessão tem um papel; **só a DESENVOLVIMENTO e a DESENVOLVIMENTO 2 alteram código**.
 
 | Sessão | Papel |
 |---|---|
 | DESENVOLVIMENTO | Implementa e testa; ao fim da entrega, envia a branch e o resumo à PLANEJAMENTO |
+| DESENVOLVIMENTO 2 | O mesmo papel, em paralelo, na própria pasta (`C:/projetos/escalas-2gb-desenvolvimento-2`); a PLANEJAMENTO distribui as entregas entre as duas sem sobrepor arquivos nem migrações |
 | PLANEJAMENTO | Specs e planos de cada entrega; abre o PR e mescla; põe no roadmap as ideias vindas da CONCEPÇÃO |
 | VALIDAÇÃO | Recebe entregas prontas; o usuário testa à mão e dá o retorno |
 | SAC | Responde às dúvidas do usuário sobre o sistema e as regras; as decisões que surgem vão à PLANEJAMENTO (substituiu a DÚVIDAS) |
