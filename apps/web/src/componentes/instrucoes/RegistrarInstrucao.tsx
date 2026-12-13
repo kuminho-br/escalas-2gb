@@ -25,7 +25,7 @@ type Fora = Record<string, { fora: boolean; motivo: string }>;
  */
 function QuemSaiu({ s }: { s: SaiuPorAfastamento }) {
   const vaga = s.guarnicao && s.funcao ? { guarnicao: s.guarnicao, funcao: s.funcao } : null;
-  const rotulo = vaga ? `${vaga.funcao} do ${vaga.guarnicao} vago: saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}` : `Saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}`;
+  const rotulo = vaga ? `${vaga.funcao} de ${vaga.guarnicao} vago: saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}` : `Saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}`;
   return (
     <li aria-label={rotulo} className="grid gap-0.5 rounded-controle border border-dashed border-encaixe bg-passa px-2.5 pt-1.5 pb-2">
       {vaga && (

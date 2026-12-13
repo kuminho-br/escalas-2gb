@@ -167,7 +167,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     abrirRegistro({}, LISTA_A, NO_DIA, [LIMA]);
     fireEvent.change(await horario(), { target: { value: '10:00' } });
     const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
-    const quadro = lista.getByRole('listitem', { name: 'Chefe do Resgate vago: saiu 3º Sgt LIMA, Curso' });
+    const quadro = lista.getByRole('listitem', { name: 'Chefe de Resgate vago: saiu 3º Sgt LIMA, Curso' });
     // é o último da lista, tracejado, sem caixa de marcar
     expect(lista.getAllByRole('listitem').at(-1)).toBe(quadro);
     expect(quadro.className).toMatch(/border-dashed/);
@@ -190,7 +190,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     const f = abrirRegistro({}, LISTA_A, NO_DIA, [LIMA]);
     fireEvent.change(await horario(), { target: { value: '10:00' } });
     const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
-    await lista.findByRole('listitem', { name: /Chefe do Resgate vago/ });
+    await lista.findByRole('listitem', { name: /Chefe de Resgate vago/ });
     const contas = (texto: string) => screen.getByText((_, e) => e?.tagName === 'SPAN' && e.textContent === texto);
     expect(screen.getByText('3 militares, pela escala do dia')).toBeInTheDocument();
     expect(contas('3 presentes · 0 ausentes')).toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
   it('sem ninguém de serviço no horário, quem saiu ainda aparece, e a lista diz que ninguém estava de serviço', async () => {
     abrirRegistro({}, [], NO_DIA, [LIMA]);
     fireEvent.change(await horario(), { target: { value: '10:00' } });
-    expect(await screen.findByRole('listitem', { name: 'Chefe do Resgate vago: saiu 3º Sgt LIMA, Curso' })).toBeInTheDocument();
+    expect(await screen.findByRole('listitem', { name: 'Chefe de Resgate vago: saiu 3º Sgt LIMA, Curso' })).toBeInTheDocument();
     expect(screen.getByText('Ninguém estava de serviço neste horário.')).toBeInTheDocument();
     expect(screen.getByText('0 militares, pela escala do dia')).toBeInTheDocument();
   });

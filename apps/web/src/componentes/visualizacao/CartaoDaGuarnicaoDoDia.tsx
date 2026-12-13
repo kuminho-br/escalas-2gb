@@ -37,7 +37,7 @@ function LinhaDaFuncao({ linha }: { linha: LinhaDaFuncaoNaCorporacao }) {
           <b className="font-cond font-medium italic">(vago)</b>
         </div>
         <LinhaDeQuemSaiu posto={s.posto} matricula={s.matricula} icone={<SetaDeSaida />}>
-          <span className="sr-only">Saiu por afastamento: </span>saiu <b className="font-cond font-semibold line-through decoration-vinho decoration-[1.5px]">{s.nomeGuerra}</b>{' '}
+          <span className="sr-only">Por afastamento: </span>saiu <b className="font-cond font-semibold line-through decoration-vinho decoration-[1.5px]">{s.nomeGuerra}</b>{' '}
           <span>{motivoDoAfastamento(s.afastamento)}</span>
         </LinhaDeQuemSaiu>
       </>
