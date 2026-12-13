@@ -137,7 +137,7 @@ describe('o dia na tela', () => {
   });
 
   it('a permuta mostra "entrou por permuta" ao lado do nome e, embaixo, a linha de quem saiu com o ícone de troca em vinho (decisão E)', async () => {
-    const entrou: LinhaDaFuncaoNaCorporacao = { ...gente('Resgatista', 'FONSECA', '102744-8', 'Sd'), saiu: { posto: 'Sd', nomeGuerra: 'BRANDÃO', matricula: '102781-1' } };
+    const entrou: LinhaDaFuncaoNaCorporacao = { funcao: 'Resgatista', vaga: false, posto: 'Sd', nomeGuerra: 'FONSECA', matricula: '102744-8', servico: PRONTO, saiu: { posto: 'Sd', nomeGuerra: 'BRANDÃO', matricula: '102781-1' } };
     const cartao = await resgate([entrou, gente('Motorista', 'TAVARES', '102596-6', 'Sd')]);
     expect(cartao.getByText('entrou por permuta')).toBeInTheDocument();
     const linhaDoNome = cartao.getByText('FONSECA').closest('div')!;
