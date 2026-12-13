@@ -1,6 +1,7 @@
 import type { Cota, PedidoDeExportacaoDasCotas } from 'contratos';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sobrasDoMesAnterior } from '../src/cadastros/cota-do-servico.ts';
 import { exportarCotas } from '../src/cadastros/exportar-cotas.ts';
 import { inserir } from './banco-teste.ts';
 import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
@@ -389,8 +390,10 @@ describe('o serviço sai uma vez só, na cota do serviço adaptado (6.179.1)', (
   it('com sobra do mês anterior no serviço em vigor, as duas cotas do mês marcadas dão cada serviço uma vez', () =>
     comAdaptacao(
       async ({ deCima, adaptada }) => {
+        // a premissa: a sobra de novembro (40) existe e cai no serviço em vigor, a adaptação (um mapa por serviço em vigor: nunca uma linha só da sobra ao lado de uma cota do mês nele)
+        expect((await sobrasDoMesAnterior(api.banco, sb1, MES)).get(adaptada)).toMatchObject({ quantidade: 40, mes: '2026-11' });
         const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [deCima, adaptada], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
-        expect(linhas).toHaveLength(2);
+        expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO']])).toEqual([['Diária adaptada', 'Fulano ALFA'], ['Diária adaptada', 'Fulano BRAVO']]);
       },
       { sobraDeNovembro: true },
     ));
