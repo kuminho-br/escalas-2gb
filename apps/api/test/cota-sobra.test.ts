@@ -2,6 +2,7 @@ import { diasDoMes } from 'dominio';
 import type { Cota } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cotaDoServico } from '../src/cadastros/cota-do-servico.ts';
+import { mapaDoLote } from '../src/escala/lote.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -243,8 +244,8 @@ describe('o serviço adaptado (decisão G, revisão final)', () => {
       expect(dezembro).toHaveLength(1);
       expect(dezembro[0]).toMatchObject({ id: null, servicoId: y, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 6 });
       // pedir a cota pelo serviço de antes ou pelo adaptado dá a mesma sobra
-      expect(await cotaDoServico(api.banco, api.ids.secao, jes, DEZ)).toEqual({ id: null, quantidade: 6, dias: [] });
-      expect(await cotaDoServico(api.banco, api.ids.secao, y, DEZ)).toEqual({ id: null, quantidade: 6, dias: [] });
+      expect(await cotaDoServico(api.banco, api.ids.secao, jes, DEZ)).toEqual({ id: null, quantidade: 6, dias: [], limiteDoSeguinte: null });
+      expect(await cotaDoServico(api.banco, api.ids.secao, y, DEZ)).toEqual({ id: null, quantidade: 6, dias: [], limiteDoSeguinte: null });
       void t;
     } finally {
       await desfazer(y);
@@ -252,3 +253,121 @@ describe('o serviço adaptado (decisão G, revisão final)', () => {
   });
 });
 
+// 6.178.1, decisão 2: o mês cuja sobra o mês seguinte já usou não escala mais. O cenário fica em dezembro (M) e janeiro de 2027 (M+1): novembro já é passado em 05/12/2026 e escalar nele pede justificativa.
+// Dezembro tem 10 recebidas, "Acumula" ligado e 7 escalados, e por isso passa 3 a janeiro. Janeiro tem 10 recebidas e 12 escalados, e por isso usou 2 da sobra: dezembro escala até 8 e no 9º recusa.
+describe('o mês cuja sobra o seguinte já usou não escala mais (6.178.1)', () => {
+  const escalarDez = (quem: string, dia: number, turno = turnoJes) =>
+    api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turno, guarnicaoId: null, funcaoId: null });
+  const FRASE_ESCALAR = 'O que sobrou de JES em dezembro de 2026 já foi escalado em janeiro de 2027. Para escalar mais, aumente a cota de dezembro de 2026 na tela Cotas.';
+  const FRASE_DESFAZER = 'Não dá para desfazer: o que sobrou de JES em dezembro de 2026 já foi escalado em janeiro de 2027. Aumente a cota de dezembro de 2026 na tela Cotas.';
+  const erro = async (r: Response) => ((await r.json()) as { erro: string }).erro;
+  /** Dezembro com 10 e 7 escalados (a sobra é 3) e janeiro com 10 e `emJaneiro` escalados. */
+  async function cenario(emJaneiro = 12) {
+    await cota(DEZ, 10);
+    await alocar(DEZ, 7);
+    await cota(JAN, 10);
+    await alocar(JAN, emJaneiro);
+  }
+  const alocacaoDe = async (nome: string, mes: string, dia: number) =>
+    (await api.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date', [militar[nome], `${mes}-${String(dia).padStart(2, '0')}`])).rows[0]!.id;
+
+  it('dezembro escala até deixar a janeiro o que ele usou: o 8º passa e deixa a sobra em 2, e o 9º é recusado com a frase de escalar', async () => {
+    await cenario();
+    expect((await doJes(JAN))).toMatchObject({ distribuidas: 12, sobra: { quantidade: 3, mes: '2026-12' }, disponivel: 13 });
+    expect((await cotaDoServico(api.banco, api.ids.secao, jes, DEZ))!.limiteDoSeguinte).toBe(8);
+    expect((await escalarDez('A1', 20)).status).toBe(201);
+    expect((await doJes(JAN)).sobra).toEqual({ quantidade: 2, mes: '2026-12' });
+    const nono = await escalarDez('A2', 21);
+    expect(nono.status).toBe(409);
+    expect(await erro(nono)).toBe(FRASE_ESCALAR);
+    // os contadores não mudam (decisão E): dezembro ainda mostra o disponível dele, 10, com 8 escalados
+    expect(await doJes(DEZ)).toMatchObject({ distribuidas: 8, disponivel: 10 });
+  });
+
+  it('remover em janeiro libera dezembro: com 2 serviços a menos em janeiro, o 9º de dezembro passa', async () => {
+    await cenario();
+    expect((await escalarDez('A1', 20)).status).toBe(201);
+    expect((await escalarDez('A2', 21)).status).toBe(409);
+    await api.banco.query(`delete from alocacao where id in (select id from alocacao where escala_id = $1 and data >= $2::date order by data desc limit 2)`, [escalaId, `${JAN}-01`]);
+    expect((await doJes(JAN)).distribuidas).toBe(10);
+    expect((await escalarDez('A2', 21)).status).toBe(201);
+  });
+
+  it('sem uso da sobra em janeiro, dezembro escala até o disponível dele: 10, e a 11ª recusa pela cota acabada, e não pela sobra', async () => {
+    await cenario(10);
+    for (const [k, nome] of ['A1', 'A2', 'A3'].entries()) expect((await escalarDez(nome, 20 + k)).status, nome).toBe(201);
+    const onze = await escalarDez('A4', 24);
+    expect(onze.status).toBe(409);
+    expect(await erro(onze)).toBe('A cota de JES em dezembro de 2026 acabou. Para escalar mais, aumente a cota na tela Cotas.');
+  });
+
+  it('janeiro que ainda não usou a sobra (7 escalados de 10) não trava dezembro, com a sobra de novembro inclusive: dezembro vai até os 16 disponíveis', async () => {
+    await cota(NOV, 10);
+    await alocar(NOV, 4); // novembro deixa 6 para dezembro
+    await cota(DEZ, 10);
+    await alocar(DEZ, 7); // dezembro: 16 disponíveis e 7 escalados, deixa 3
+    await cota(JAN, 10);
+    await alocar(JAN, 7);
+    // o limite é calculado só quando janeiro usou a sobra: aqui ele ficou abaixo da cota dele, e usou zero (nunca negativo)
+    expect((await cotaDoServico(api.banco, api.ids.secao, jes, DEZ))!.limiteDoSeguinte).toBeNull();
+    for (const [k, nome] of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'].entries()) expect((await escalarDez(nome, 20 + k)).status, nome).toBe(201);
+    expect((await doJes(DEZ)).distribuidas).toBe(15);
+  });
+
+  it('o motivo do motor vale primeiro: com o dia no máximo, a recusa é a do máximo do dia, e não a da sobra usada', async () => {
+    await cota(DEZ, 10);
+    await alocar(DEZ, 8); // D1 nos dias 1 a 8; dezembro deixa 2
+    await cota(JAN, 10);
+    await alocar(JAN, 12); // janeiro usou os 2: dezembro está no limite
+    const dezembro = await doJes(DEZ);
+    expect((await api.pedir('escalante', 'PUT', `/api/cotas/${dezembro.id}/dias`, { dias: [{ data: `${DEZ}-07`, minimo: 1, maximo: 1 }] })).status).toBe(200);
+    const r = await escalarDez('A1', 7);
+    expect(r.status).toBe(409);
+    expect(await erro(r)).toBe('JES já tem o máximo da cota em 07/12.');
+    expect(await erro(await escalarDez('A1', 8))).toBe(FRASE_ESCALAR);
+  });
+
+  it('com "Acumula" desligado em dezembro, não há limite do seguinte: desligar a opção é aceito mesmo com janeiro passando do total, e o 9º passa', async () => {
+    await cenario();
+    expect((await escalarDez('A1', 20)).status).toBe(201);
+    expect((await escalarDez('A2', 21)).status).toBe(409);
+    const dezembro = await doJes(DEZ);
+    const r = await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { acumula: false });
+    expect(r.status).toBe(200);
+    expect((await doJes(JAN)).sobra).toBeNull();
+    expect((await escalarDez('A2', 21)).status).toBe(201);
+  });
+
+  it('baixar a quantidade e remover a cota de dezembro não são bloqueados', async () => {
+    await cenario();
+    const dezembro = await doJes(DEZ);
+    expect((await api.pedir('escalante', 'PATCH', `/api/cotas/${dezembro.id}`, { quantidade: 8 })).status).toBe(200);
+    expect((await api.pedir('escalante', 'DELETE', `/api/cotas/${dezembro.id}`)).status).toBe(204);
+  });
+
+  it('o lote para no limite: o mapa trava as células quando o limite chega, e de 3 serviços entra 1 e a recusa vem nos outros 2, com a frase', async () => {
+    await cenario();
+    const livre = async () => (await mapaDoLote(api.banco, escalaId, DEZ, turnoJes, api.ids.secao))!.celulas.find((c) => c.militarId === militar.A4 && c.data === `${DEZ}-25`)!.motivo;
+    expect(await livre()).toBeNull();
+    const resultados = [];
+    for (const [k, nome] of ['A1', 'A2', 'A3'].entries()) resultados.push(await escalarDez(nome, 20 + k));
+    expect(resultados.map((r) => r.status)).toEqual([201, 409, 409]);
+    expect(await erro(resultados[1]!)).toBe(FRASE_ESCALAR);
+    expect(await erro(resultados[2]!)).toBe(FRASE_ESCALAR);
+    expect(await livre()).toBe(FRASE_ESCALAR);
+  });
+
+  it('desfazer a remoção recusa com a frase do desfazer: dezembro volta ao limite, janeiro usa a sobra liberada e o militar removido não cabe mais', async () => {
+    await cenario();
+    expect((await escalarDez('A1', 20)).status).toBe(201);
+    const removida = await api.pedir('escalante', 'DELETE', `/api/alocacoes/${await alocacaoDe('A1', DEZ, 20)}`);
+    expect(removida.status).toBe(200);
+    const { remocaoId } = (await removida.json()) as { remocaoId: string };
+    // dezembro voltou a 7 escalados e a sobra a 3; janeiro, com mais um, usa os 3
+    await inserir(api.banco, 'alocacao', { militar_id: militar.D2, escala_id: escalaId, servico_id: jes, turno_id: turnoJes, data: `${JAN}-01`, origem: 'manual' });
+    const r = await api.pedir('escalante', 'POST', `/api/remocoes/${remocaoId}/desfazer`);
+    expect(r.status).toBe(409);
+    expect(await erro(r)).toBe(FRASE_DESFAZER);
+    expect((await api.banco.query('select 1 from alocacao where militar_id = $1 and data = $2::date', [militar.A1, `${DEZ}-20`])).rows).toHaveLength(0);
+  });
+});
