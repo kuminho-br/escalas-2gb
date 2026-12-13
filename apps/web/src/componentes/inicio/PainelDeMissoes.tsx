@@ -185,7 +185,7 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
               return (
                 <li key={m.id} className={cn('flex min-h-8 items-center gap-2 py-0.5', chegou === m.id && !calmo && 'linha-chega')}>
                   {/* o carimbo da lista diz a palavra (6.183.1); o grande, que bate na linha ao cumprir, segue desenho */}
-                  <span data-carimbo="pequeno" className="flex-none -rotate-[4deg] rounded-xs border-[1.5px] border-alerta px-1.5 font-cond text-[11px] leading-4 font-bold text-alerta">
+                  <span data-carimbo="pequeno" className="flex-none -rotate-[4deg] rounded-xs border-[1.5px] border-alerta px-1.5 font-cond text-apoio leading-4 font-bold text-alerta">
                     Cumprida
                   </span>
                   <span className="grid min-w-0 flex-1 text-apoio text-apagado">
