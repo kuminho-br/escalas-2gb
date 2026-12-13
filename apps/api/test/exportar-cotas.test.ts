@@ -17,8 +17,8 @@ let sb2: string;
 let pjes: string;
 let diaria: string;
 let semCota: string;
-let cotaDoPjes: Cota;
-let cotaDaDiaria: Cota;
+let cotaDoPjes: Cota & { id: string };
+let cotaDaDiaria: Cota & { id: string };
 const turno: Record<string, string> = {};
 const militar: Record<string, string> = {};
 const ROTA = () => `/api/unidades/${sb1}/cotas/exportar`;
@@ -56,7 +56,7 @@ async function lerPlanilha(arquivo: ArrayBuffer) {
   });
   return { cab, linhas, ws };
 }
-const cotaDe = async (servicoId: string, prioridade: number): Promise<Cota> => {
+const cotaDe = async (servicoId: string, prioridade: number): Promise<Cota & { id: string }> => {
   const r = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/cotas`, { mes: MES, servicoId, quantidade: 40, prioridade });
   expect(r.status).toBe(201);
   return r.json();
@@ -243,6 +243,31 @@ describe('o que a conta vê da ficha segue a lotação de hoje, e não a do dia 
   });
 });
 
+describe('a linha só da sobra (6.178)', () => {
+  it('o serviço sem cota no mês e com sobra do mês anterior pode ser exportado: sai com as alocações dele no mês', async () => {
+    // novembro: cota de 40 e nenhuma alocação, então dezembro (sem cota do serviço) recebe 40 de sobra
+    const servicoNovo = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária da sobra', tipo: 'diaria', cor: '#3C5F9C', sem_escala: true });
+    turno.sobra = await inserir(api.banco, 'turno', { servico_id: servicoNovo, letra: 'A', inicio: '07:00', fim: '19:00' });
+    const r = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/cotas`, { mes: '2026-11', servicoId: servicoNovo, quantidade: 40, prioridade: 5 });
+    expect(r.status).toBe(201);
+    const novembro = (await r.json()) as Cota & { id: string };
+    const alocacao = await alocar('ECO', servicoNovo, 'sobra', dia(14));
+    try {
+      const dezembro = (await (await api.pedir('escalante', 'GET', `/api/unidades/${sb1}/cotas?mes=${MES}`)).json()) as Cota[];
+      expect(dezembro.find((c) => c.servicoId === servicoNovo)).toMatchObject({ id: null, quantidade: 0, sobra: { quantidade: 40, mes: '2026-11' } });
+      const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [servicoNovo], colunas: ['NOME COMPLETO', 'SERVIÇO', 'INÍCIO'] }));
+      expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO'], l['INÍCIO']])).toEqual([['Diária da sobra', 'Fulano ECO', '14/12/2026 07:00']]);
+      // um serviço que não tem cota nem sobra no mês continua recusado
+      const semNada = await exportar('escalante', { servicoIds: [servicoNovo, '00000000-0000-4000-8000-000000000000'], colunas: ['SERVIÇO'] });
+      expect(semNada.status).toBe(400);
+      expect(((await semNada.json()) as { erro: string }).erro).toBe('Escolha cotas deste mês.');
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [alocacao]);
+      await api.banco.query('delete from cota where id = $1', [novembro.id]);
+    }
+  });
+});
+
 describe('o serviço mantido num afastamento (Review Focus 4)', () => {
   it('sai com AFASTADO NO DIA igual ao tipo; o mesmo militar num dia sem afastamento sai vazio', async () => {
     const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas: ['NOME COMPLETO', 'DATA', 'AFASTADO NO DIA'] }));
@@ -303,8 +328,8 @@ describe('o acesso e o pedido', () => {
       expect([servicoIds.length, r.status]).toEqual([servicoIds.length, 400]);
       expect(((await r.json()) as { erro: string }).erro).toBe('Escolha cotas deste mês.');
     }
-    // o mês pedido sem a cota: 400 também
-    const outroMes = await exportar('escalante', { mes: '2027-01', colunas: ['NOME COMPLETO'] });
+    // o mês pedido sem a cota e sem sobra: 400 também (janeiro de 2027 teria a sobra de dezembro — 6.178 —, e março não tem nem a de fevereiro, que não encadeia)
+    const outroMes = await exportar('escalante', { mes: '2027-03', colunas: ['NOME COMPLETO'] });
     expect(outroMes.status).toBe(400);
     expect(((await outroMes.json()) as { erro: string }).erro).toBe('Escolha cotas deste mês.');
   });

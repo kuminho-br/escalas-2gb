@@ -1,7 +1,7 @@
 import type { Cota, CotaRestante } from 'contratos';
 
 /**
- * As cotas do mês por serviço (desde a 6.72 há uma só por serviço), na ordem em que vêm (a de prioridade).
+ * As cotas do mês por serviço (desde a 6.72 há uma só por serviço), na ordem em que vêm (a de prioridade). `quantidade` é o total disponível: a recebida mais a sobra do mês anterior (6.178).
  * Com `servicoIds`, só os serviços dados (a Escala do mês mostra as cotas dos serviços dela).
  */
 export function restantesPorServico(cotas: Cota[], servicoIds?: string[]): CotaRestante[] {
@@ -9,7 +9,7 @@ export function restantesPorServico(cotas: Cota[], servicoIds?: string[]): CotaR
   for (const c of cotas) {
     if (servicoIds && !servicoIds.includes(c.servicoId)) continue;
     const atual = porServico.get(c.servicoId) ?? { servicoId: c.servicoId, servico: c.servico, cor: c.cor, quantidade: 0, usadas: 0 };
-    atual.quantidade += c.quantidade;
+    atual.quantidade += c.disponivel;
     atual.usadas += c.distribuidas;
     porServico.set(c.servicoId, atual);
   }

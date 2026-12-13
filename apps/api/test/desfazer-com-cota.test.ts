@@ -34,7 +34,7 @@ const alocar = (nome: string, servicoNome: string, data: string, guarnicaoId: st
     militar_id: militar[nome], escala_id: escalaId, servico_id: servico[servicoNome]!.id, turno_id: servico[servicoNome]!.turno, data,
     guarnicao_id: guarnicaoId, funcao_id: guarnicaoId ? funcao : null, origem: 'manual',
   });
-const criarCota = async (quantidade: number): Promise<Cota> => {
+const criarCota = async (quantidade: number): Promise<Cota & { id: string }> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: servico.JES!.id, quantidade, prioridade: 1 });
   expect(r.status).toBe(201);
   return r.json();
