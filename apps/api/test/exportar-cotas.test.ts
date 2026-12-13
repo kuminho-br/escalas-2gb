@@ -314,6 +314,84 @@ describe('a linha por militar em cada cota (Review Focus 5)', () => {
   });
 });
 
+// 6.179.1: duas cotas marcadas podem dar no mesmo serviço em vigor (uma no serviço de cima e outra na adaptação dele, 6.98.6). O serviço sai uma vez só, na cota do serviço mais adaptado: a planilha
+// serve para pagar, e a linha repetida viraria pagamento em dobro.
+describe('o serviço sai uma vez só, na cota do serviço adaptado (6.179.1)', () => {
+  /** Um serviço de diária do GB, a adaptação dele pela 1ª SB (em vigor em dezembro), as cotas de dezembro dos dois e duas alocações de militares fictícios na adaptação; desfeito no fim. */
+  async function comAdaptacao(teste: (c: { deCima: string; adaptada: string; cotaDeCima: Cota & { id: string } }) => Promise<void>, extra?: { sobraDeNovembro: boolean }) {
+    const deCima = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Diária do GB', tipo: 'diaria', cor: '#C08A1E', sem_escala: true });
+    const adaptada = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária adaptada', tipo: 'diaria', cor: '#C08A1E', sem_escala: true, adapta_id: deCima, adaptacao_desde: '2026-12-01' });
+    turno.deCima = await inserir(api.banco, 'turno', { servico_id: deCima, letra: 'A', inicio: '07:00', fim: '19:00' });
+    turno.adaptada = await inserir(api.banco, 'turno', { servico_id: adaptada, letra: 'A', inicio: '07:00', fim: '19:00' });
+    try {
+      if (extra?.sobraDeNovembro) {
+        // novembro: cota de 40 no serviço de cima e nenhuma alocação, então dezembro recebe 40 de sobra no serviço em vigor (a adaptação)
+        const r = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/cotas`, { mes: '2026-11', servicoId: deCima, quantidade: 40, prioridade: 1 });
+        expect(r.status).toBe(201);
+      }
+      const cotaDeCima = await cotaDe(deCima, 1);
+      await cotaDe(adaptada, 3);
+      await alocar('ALFA', adaptada, 'adaptada', dia(15));
+      await alocar('BRAVO', adaptada, 'adaptada', dia(16));
+      await teste({ deCima: deCima, adaptada, cotaDeCima });
+    } finally {
+      await api.banco.query('delete from alocacao where servico_id = any($1::uuid[])', [[deCima, adaptada]]);
+      await api.banco.query('delete from cota where servico_id = any($1::uuid[])', [[deCima, adaptada]]);
+      await api.banco.query('delete from turno where servico_id = any($1::uuid[])', [[deCima, adaptada]]);
+      await api.banco.query('delete from servico where id = $1', [adaptada]);
+      await api.banco.query('delete from servico where id = $1', [deCima]);
+    }
+  }
+
+  it('as duas cotas marcadas: cada serviço sai uma vez, na posição da cota da adaptação (prioridade 3) e não na da cota de cima (prioridade 1)', () =>
+    comAdaptacao(async ({ deCima, adaptada }) => {
+      const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [deCima, diaria, adaptada], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
+      expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO']])).toEqual([
+        ['Diária Teste', 'Fulano ALFA'],
+        ['Diária Teste', 'Fulano ECO'],
+        ['Diária adaptada', 'Fulano ALFA'], // o dia 15
+        ['Diária adaptada', 'Fulano BRAVO'], // o dia 16
+      ]);
+    }));
+
+  it('na linha por militar, o total de cotas e os serviços contam o serviço uma vez', () =>
+    comAdaptacao(async ({ deCima, adaptada }) => {
+      const { linhas } = await lerArquivo(await exportar('escalante', { forma: 'militar', servicoIds: [deCima, adaptada], colunas: ['NOME COMPLETO', 'TOTAL DE COTAS', 'SERVIÇOS'] }));
+      expect(linhas).toHaveLength(2);
+      expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toEqual([expect.objectContaining({ 'TOTAL DE COTAS': '1', 'SERVIÇOS': '1' })]);
+      expect(linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano BRAVO')).toEqual([expect.objectContaining({ 'TOTAL DE COTAS': '1', 'SERVIÇOS': '1' })]);
+    }));
+
+  it('só a cota do serviço de cima marcada: as linhas saem nela', () =>
+    comAdaptacao(async ({ deCima }) => {
+      const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [deCima], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
+      expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO']]).sort()).toEqual([['Diária adaptada', 'Fulano ALFA'], ['Diária adaptada', 'Fulano BRAVO']]);
+    }));
+
+  it('só a cota da adaptação marcada: as linhas saem nela', () =>
+    comAdaptacao(async ({ adaptada }) => {
+      const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [adaptada], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
+      expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO']]).sort()).toEqual([['Diária adaptada', 'Fulano ALFA'], ['Diária adaptada', 'Fulano BRAVO']]);
+    }));
+
+  it('o teto conta as linhas depois de tirar a repetição', () =>
+    comAdaptacao(async ({ deCima, adaptada }) => {
+      const pedido = { mes: MES, forma: 'servico' as const, servicoIds: [deCima, adaptada], colunas: ['NOME COMPLETO'] };
+      const cabe = await exportarCotas(api.banco, api.usuarios.escalante, sb1, pedido, '2026-12-05', 2);
+      expect(cabe.ok).toBe(true);
+      expect(await exportarCotas(api.banco, api.usuarios.escalante, sb1, pedido, '2026-12-05', 1)).toEqual({ ok: false, status: 400, erro: 'Mais de 1 linhas. Marque menos cotas.' });
+    }));
+
+  it('com sobra do mês anterior no serviço em vigor, as duas cotas do mês marcadas dão cada serviço uma vez', () =>
+    comAdaptacao(
+      async ({ deCima, adaptada }) => {
+        const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [deCima, adaptada], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
+        expect(linhas).toHaveLength(2);
+      },
+      { sobraDeNovembro: true },
+    ));
+});
+
 describe('o acesso e o pedido', () => {
   it('quem não lê a escala da unidade recebe 403; a unidade que não existe, 404', async () => {
     expect((await exportar('semPapel', { colunas: ['NOME COMPLETO'] })).status).toBe(403);

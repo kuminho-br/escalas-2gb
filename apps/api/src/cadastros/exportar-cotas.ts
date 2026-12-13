@@ -23,7 +23,8 @@ type Servico = LinhaDoMilitar & {
   /** a lotação do militar hoje (a que vale para a ficha dele, como na exportação do Pecúlio): é por ela que se decide o que a conta vê dos dados pessoais, e não pela lotação do dia do serviço */
   unidade_da_ficha: string | null;
 };
-type DaCota = { id: string | null; nome: string; valeId: string; prioridade: number };
+/** `profundidade`: quantas adaptações há acima do serviço da cota (o serviço original tem 0, a adaptação dele 1, a adaptação da adaptação 2): decide a cota que fica com o serviço quando duas dão nele (6.179.1). */
+type DaCota = { id: string | null; nome: string; valeId: string; prioridade: number; profundidade: number };
 
 const dmy = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
 const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
@@ -70,6 +71,20 @@ async function servicosDaCota(c: Consulta, unidadeId: string, servicoId: string,
   return rows;
 }
 
+/**
+ * Duas cotas marcadas podem dar no mesmo serviço em vigor (6.98.6): uma no serviço de cima e outra na adaptação dele. O serviço sai uma vez só, na cota do serviço mais adaptado (6.179.1, a decisão do
+ * usuário: a planilha serve para pagar, e a linha repetida viraria pagamento em dobro). Cotas que dão no mesmo serviço em vigor estão na mesma cadeia de adaptações, então a profundidade não empata; se
+ * empatasse, ficaria a primeira da ordem de entrada. As outras do grupo saem da lista, e a ordem de entrada se mantém.
+ */
+function umaCotaPorServico(cotas: DaCota[]): DaCota[] {
+  const fica = new Map<string, DaCota>();
+  for (const c of cotas) {
+    const atual = fica.get(c.valeId);
+    if (!atual || c.profundidade > atual.profundidade) fica.set(c.valeId, c);
+  }
+  return cotas.filter((c) => fica.get(c.valeId) === c);
+}
+
 /** O que sai de cada linha da planilha: o serviço prestado e a cota dele, mais, na linha por militar, as somas. */
 type Item = { s: Servico; cota: DaCota; qt: number; total?: number; servicos?: number };
 
@@ -92,7 +107,13 @@ export async function exportarCotas(
   const pedidos = [...new Set(pedido.servicoIds)];
   const cotas = (
     await c.query<DaCota>(
-      `select c.id, s.nome, c.prioridade, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
+      `with recursive cadeia (raiz, adapta_id, n) as (
+         select s.id, s.adapta_id, 0 from servico s where s.id = any($3::uuid[])
+         union all
+         select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
+       )
+       select c.id, s.nome, c.prioridade, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId",
+              (select max(k.n) from cadeia k where k.raiz = c.servico_id)::int as profundidade
          from cota c join servico s on s.id = c.servico_id
         where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[])`,
       [unidadeId, mesParaData(pedido.mes), pedidos],
@@ -100,14 +121,14 @@ export async function exportarCotas(
   ).rows;
   const comCota = new Set((await c.query<{ vale: string }>('select servico_em_vigor(servico_id, unidade_id, mes) as vale from cota where unidade_id = $1 and mes = $2::date', [unidadeId, mesParaData(pedido.mes)])).rows.map((r) => r.vale));
   for (const [valeId, s] of await sobrasDoMesAnterior(c, unidadeId, pedido.mes)) {
-    if (!comCota.has(valeId) && pedidos.includes(valeId)) cotas.push({ id: null, nome: s.servico, prioridade: s.prioridade, valeId });
+    if (!comCota.has(valeId) && pedidos.includes(valeId)) cotas.push({ id: null, nome: s.servico, prioridade: s.prioridade, valeId, profundidade: 0 });
   }
   if (cotas.length !== pedidos.length) return { ok: false, status: 400, erro: MSG_COTAS };
   cotas.sort((a, b) => a.prioridade - b.prioridade || ALFABETICA(a.nome, b.nome));
 
-  // as linhas, na ordem da planilha: a prioridade da cota e, dentro dela, a ordem da forma
+  // as linhas, na ordem da planilha: a prioridade da cota e, dentro dela, a ordem da forma; o serviço que duas cotas marcadas dão sai só na do serviço mais adaptado (6.179.1)
   const itens: Item[] = [];
-  for (const cota of cotas) {
+  for (const cota of umaCotaPorServico(cotas)) {
     const servicos = await servicosDaCota(c, unidadeId, cota.valeId, pedido.mes, hoje);
     const horas = (s: Servico) => duracaoMinutos(s.inicio, s.fim) / 60;
     if (pedido.forma === 'servico') {
