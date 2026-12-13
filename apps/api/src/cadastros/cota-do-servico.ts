@@ -75,14 +75,18 @@ async function limiteDoSeguinte(c: Consulta, unidadeId: string, servicoId: strin
   const sobra = [...(await sobrasDoMesAnterior(c, unidadeId, seguinte, servicoId)).values()][0]?.quantidade ?? 0;
   if (sobra <= 0) return null;
   // uma consulta só (o mapa do lote da Grade tem teto de consultas): o que o seguinte escalou no serviço em vigor nele, o que recebeu e o que este mês já escalou
-  const { rows } = await c.query<{ do_seguinte: number; recebida: number; do_mes: number }>(
+  const { rows } = await c.query<{ do_seguinte: number; recebida: number; do_mes: number; propria: number | null; acumula: boolean | null }>(
     `select (select count(*)::int from alocacao a where a.unidade_id = $1 and a.servico_id = v.vale and a.data >= $3::date and a.data < ($3::date + interval '1 month')) as do_seguinte,
             coalesce((select x.quantidade from cota x where x.unidade_id = $1 and x.mes = $3::date and servico_em_vigor(x.servico_id, $1, $3::date) = v.vale order by (x.servico_id = $2) desc limit 1), 0)::int as recebida,
-            (select count(*)::int from alocacao a where a.unidade_id = $1 and a.servico_id = $2 and a.data >= $4::date and a.data < ($4::date + interval '1 month')) as do_mes
-       from (select servico_em_vigor($2, $1, $3::date) as vale) v`,
+            (select count(*)::int from alocacao a where a.unidade_id = $1 and a.servico_id = $2 and a.data >= $4::date and a.data < ($4::date + interval '1 month')) as do_mes,
+            m.quantidade as propria, m.acumula
+       from (select servico_em_vigor($2, $1, $3::date) as vale) v
+       left join lateral (select x.quantidade, x.acumula from cota x where x.unidade_id = $1 and x.mes = $4::date and servico_em_vigor(x.servico_id, $1, $4::date) = servico_em_vigor($2, $1, $4::date) order by (x.servico_id = $2) desc limit 1) m on true`,
     [unidadeId, servicoId, mesParaData(seguinte), mesParaData(mes)],
   );
-  const { do_seguinte, recebida, do_mes } = rows[0]!;
+  const { do_seguinte, recebida, do_mes, propria, acumula } = rows[0]!;
+  // a sobra do seguinte soma as cotas do mês que passam para o mesmo serviço (decisão F), mas escalar este serviço só diminui a da cota dele: sem cota que acumule e sem sobra própria, nada a proteger
+  if (!acumula || (propria ?? 0) - do_mes <= 0) return null;
   const usado = Math.max(0, do_seguinte - recebida);
   return usado === 0 ? null : do_mes + Math.max(0, sobra - usado);
 }

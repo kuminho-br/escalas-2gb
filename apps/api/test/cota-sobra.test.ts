@@ -400,6 +400,58 @@ describe('o serviço adaptado na sobra (6.178.1, decisões F e G)', () => {
     }
   });
 
+  // revisão final da 6.178.1: o limite é só do serviço que tira da sobra. Dezembro tem o JES e a adaptação (que só vale em janeiro) com uma cota cada; a sobra que janeiro usou é a soma das duas (decisão F),
+  // mas escalar o JES só mexe na do JES: se ela não acumula ou não tem sobra própria, o JES não é travado pela sobra da adaptação.
+  describe('o par de cotas de dezembro que passa para o mesmo serviço em janeiro', () => {
+    const escalarDez = (quem: string, dia: number) =>
+      api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
+    async function adaptarEmJaneiro() {
+      const y = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'JES adaptado', tipo: 'pjes', cor: '#112233', adapta_id: jes, adaptacao_desde: '2027-01-01' });
+      const t = await inserir(api.banco, 'turno', { servico_id: y, letra: 'A', inicio: '08:00', fim: '20:00' });
+      return { y, t };
+    }
+    /** Janeiro usou os 3 de sobra da adaptação: 10 recebidas e 13 escalados no serviço adaptado. */
+    async function janeiroUsouAsTres(y: string, t: string) {
+      await cota(JAN, 10, {}, y);
+      await alocar(JAN, 13, y, t);
+    }
+
+    it('o JES que não acumula não é travado pela sobra da adaptação: o limite é nulo e o 5º passa', async () => {
+      const { y, t } = await adaptarEmJaneiro();
+      try {
+        await cota(DEZ, 10, { acumula: false });
+        await alocar(DEZ, 4);
+        await cota(DEZ, 3, { prioridade: 2 }, y); // a sobra de 3, que acumula e ninguém escalou em dezembro
+        await janeiroUsouAsTres(y, t);
+        expect((await cotaDoServico(api.banco, api.ids.secao, jes, DEZ))!.limiteDoSeguinte).toBeNull();
+        expect((await escalarDez('A1', 20)).status).toBe(201);
+      } finally {
+        await api.banco.query('delete from alocacao where servico_id = $1', [y]);
+        await api.banco.query('delete from cota where servico_id = $1', [y]);
+        await api.banco.query('delete from turno where servico_id = $1', [y]);
+        await api.banco.query('delete from servico where id = $1', [y]);
+      }
+    });
+
+    it('o JES que acumula mas já escalou a cota toda não tem sobra própria: o limite é nulo', async () => {
+      const { y, t } = await adaptarEmJaneiro();
+      try {
+        await cota(DEZ, 10);
+        await alocar(DEZ, 10);
+        await cota(DEZ, 3, { prioridade: 2 }, y);
+        await janeiroUsouAsTres(y, t);
+        expect((await cotaDoServico(api.banco, api.ids.secao, jes, DEZ))!.limiteDoSeguinte).toBeNull();
+        // o serviço que tem a sobra continua protegido: a adaptação, com 3 de sobra e 3 usados, não passa de 0 escalados em dezembro
+        expect((await cotaDoServico(api.banco, api.ids.secao, y, DEZ))!.limiteDoSeguinte).toBe(0);
+      } finally {
+        await api.banco.query('delete from alocacao where servico_id = $1', [y]);
+        await api.banco.query('delete from cota where servico_id = $1', [y]);
+        await api.banco.query('delete from turno where servico_id = $1', [y]);
+        await api.banco.query('delete from servico where id = $1', [y]);
+      }
+    });
+  });
+
   it('a linha só da sobra de um serviço adaptado mostra o nome e a cor do serviço em vigor, e não os da cota do mês anterior', async () => {
     const y = await adaptarEmDezembro('#112233');
     try {
