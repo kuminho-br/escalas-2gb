@@ -9,7 +9,7 @@ export type PadraoDoMilitar = { guarnicaoId: string; funcaoId: string };
  * Os padrões de um mês, para a janela "Funções padrão". `origem`: `gravado` (o mês tem linhas gravadas), `copiado` (sem linhas, mas o mês anterior tem: a janela abre com elas, e só grava em "Salvar padrões")
  * ou `primeiro` (nenhum mês tem). Fora do `gravado`, o mais antigo que não está afastado no dia 1 de cada equipe vem com o padrão do adjunto de dia (`sugestao`). As equipes seguem a ordem do ciclo; os
  * militares, do mais antigo ao mais moderno. `guarnicoes` são só as do Pronto desta escala no mês, com os turnos em que cada uma existe; `maximo` nulo é a função sem limite; `afastamento` é o texto do
- * afastamento que toca o mês ("férias de 1 a 15/1"); `avisoCnh` diz quando o padrão pede uma CNH que o militar não tem (ele entra sem função até a troca).
+ * afastamento que toca o mês ("férias de 1 a 15/1"); `motorista` e `cnh` (as categorias do cadastro) dizem se ele serve a uma função que pede CNH (só quem está no quadro de motoristas serve); `avisoCnh` diz quando o padrão pede uma CNH que o militar não tem (ele entra sem função até a troca).
  */
 export type PadroesDoMes = {
   mes: string;
@@ -19,7 +19,7 @@ export type PadroesDoMes = {
   equipes: {
     equipeId: string;
     nome: string;
-    militares: { militarId: string; posto: string; nomeGuerra: string; matricula: string; cnh: string[]; afastamento: string | null; padrao: PadraoDoMilitar | null; sugestao: boolean; avisoCnh: string | null }[];
+    militares: { militarId: string; posto: string; nomeGuerra: string; matricula: string; cnh: string[]; motorista: boolean; afastamento: string | null; padrao: PadraoDoMilitar | null; sugestao: boolean; avisoCnh: string | null }[];
   }[];
 };
 

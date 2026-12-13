@@ -100,7 +100,7 @@ describe('os padrões de um mês sem padrões gravados nem mês anterior', () =>
     expect(daEquipe(p, 'Alfa').map((x) => x.nomeGuerra)).toEqual(['LIMA', 'ROCHA', 'DIAS']);
     expect(resumo(p, 'Alfa')).toEqual([['LIMA', 'GD', true], ['ROCHA', null, false], ['DIAS', null, false]]);
     expect(resumo(p, 'Bravo')).toEqual([['SOUZA', 'GD', true], ['TAVARES', null, false]]);
-    expect(daEquipe(p, 'Alfa')[0]).toMatchObject({ posto: 'CB', matricula: expect.any(String), cnh: [], afastamento: null, padrao: { guarnicaoId: gd, funcaoId: graduado }, avisoCnh: null });
+    expect(daEquipe(p, 'Alfa')[0]).toMatchObject({ posto: 'CB', matricula: expect.any(String), cnh: [], motorista: false, afastamento: null, padrao: { guarnicaoId: gd, funcaoId: graduado }, avisoCnh: null });
   });
 
   it('a sugestão pula quem está afastado no dia 1, e a linha dele traz o afastamento', async () => {

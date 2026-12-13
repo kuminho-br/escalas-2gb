@@ -156,7 +156,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
       militares: militares
         .filter((m) => m.equipeId === e.id)
         .map((m) => ({
-          militarId: m.militarId, posto: m.posto, nomeGuerra: m.nomeGuerra, matricula: m.matricula, cnh: m.cnh,
+          militarId: m.militarId, posto: m.posto, nomeGuerra: m.nomeGuerra, matricula: m.matricula, cnh: m.cnh, motorista: m.motorista,
           afastamento: afastamentos.filter((a) => a.militar_id === m.militarId).map((a) => textoDoAfastamento(a.tipo, a.inicio, a.fim, mes)).join('; ') || null,
           padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)),
         })),
