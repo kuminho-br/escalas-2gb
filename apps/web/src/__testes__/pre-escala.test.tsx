@@ -145,3 +145,79 @@ describe('gerar pré-escala', () => {
   });
 });
 
+
+// 6.182: a prévia com a função padrão
+const COM_PADRAO = (extra: Partial<PreviaDaPreEscala> = {}) =>
+  previa({ entramNoTurno: 248, entramNoExpediente: 40, adjuntos: 16, funcaoDoAdjunto: 'Adjunto de dia', naFuncaoPadrao: 183, semFuncao: { total: 65, semPadrao: 8 }, ...extra });
+
+describe('gerar pré-escala com a função padrão (6.182)', () => {
+  it('a conta diz serviços (e não militares), quantos entram na função padrão e quantos sem função, com o botão para a janela', async () => {
+    api(COM_PADRAO());
+    const d = await abrirDialogo();
+    expect(await within(d).findByText('Entram 248 serviços no turno do Pronto e 40 no expediente.')).toBeInTheDocument();
+    expect(within(d).getByText(/Na função padrão: 183\. Sem função: 65, 8 deles de quem está sem padrão\./)).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Funções padrão' })).toBeInTheDocument();
+    expect(within(d).getByText(/cada um na sua função padrão/)).toBeInTheDocument();
+    expect(within(d).queryByText(/militares no turno/)).toBeNull();
+    // o adjunto de dia continua contando (6.163)
+    expect(within(d).getByText('16 dias com o adjunto de dia.')).toBeInTheDocument();
+  });
+
+  it('sem ninguém sem padrão, a conta não fala de "deles de quem está sem padrão"', async () => {
+    api(COM_PADRAO({ semFuncao: { total: 24, semPadrao: 0 } }));
+    const d = await abrirDialogo();
+    expect(await within(d).findByText(/Na função padrão: 183\. Sem função: 24\./)).toBeInTheDocument();
+    expect(within(d).queryByText(/deles de quem/)).toBeNull();
+  });
+
+  it('o quadro âmbar traz um item por motivo, com a primeira frase em negrito e os serviços; o "Adjunto trocado" lista os trechos', async () => {
+    api(COM_PADRAO({
+      naoCouberam: [
+        { motivo: 'sem_o_turno', texto: 'O Salvamento não tem o turno B. Cb LUIZ FERNANDO, Sd GALVÃO e Sd SIQUEIRA entram sem função nesse turno.', servicos: 24 },
+        { motivo: 'cnh', texto: 'Sem a CNH. Cb DANTAS está como Motorista do Resgate, que pede CNH C, e no cadastro tem B.', servicos: 16 },
+      ],
+      adjuntoTrocado: ['Dias 18 a 22: o 1º Sgt PRADO, adjunto padrão da DELTA, está afastado (Dispensa médica). O adjunto é o 2º Sgt FALCÃO.'],
+    }));
+    const d = await abrirDialogo();
+    const quadro = await within(d).findByRole('status', { name: /Entram sem função, por estes motivos/ });
+    const itens = within(quadro).getAllByRole('listitem');
+    expect(itens).toHaveLength(3);
+    expect(within(itens[0]!).getByText('O Salvamento não tem o turno B.').tagName).toBe('B');
+    expect(itens[0]).toHaveTextContent('Cb LUIZ FERNANDO, Sd GALVÃO e Sd SIQUEIRA entram sem função nesse turno. (24 serviços)');
+    expect(within(itens[1]!).getByText('Sem a CNH.').tagName).toBe('B');
+    expect(itens[1]).toHaveTextContent('(16 serviços)');
+    expect(within(quadro).getByRole('heading', { name: 'Adjunto trocado' })).toBeInTheDocument();
+    // o trecho do adjunto trocado é texto simples (só os motivos têm o título em negrito)
+    expect(within(itens[2]!).queryByRole('strong')).toBeNull();
+    expect(itens[2]!.querySelector('b')).toBeNull();
+    expect(itens[2]).toHaveTextContent('Dias 18 a 22: o 1º Sgt PRADO, adjunto padrão da DELTA, está afastado (Dispensa médica). O adjunto é o 2º Sgt FALCÃO.');
+  });
+
+  it('sem motivos nem adjunto trocado, o quadro não aparece', async () => {
+    api(COM_PADRAO());
+    const d = await abrirDialogo();
+    await within(d).findByText('Entram 248 serviços no turno do Pronto e 40 no expediente.');
+    expect(within(d).queryByText('Entram sem função, por estes motivos')).toBeNull();
+    expect(within(d).queryByText('Adjunto trocado')).toBeNull();
+  });
+
+  it('o botão "Funções padrão" da conta fecha a prévia e abre a janela das funções padrão', async () => {
+    api(COM_PADRAO(), {
+      [`GET /api/escalas/e1/mes/${MES}/funcoes-padrao`]: { status: 200, corpo: { mes: MES, origem: 'copiado', copiadoDe: null, guarnicoes: [], equipes: [] } },
+    });
+    const d = await abrirDialogo();
+    await userEvent.click(await within(d).findByRole('button', { name: 'Funções padrão' }));
+    expect(await screen.findByRole('dialog', { name: 'Funções padrão' })).toBeInTheDocument();
+    // com duas janelas abertas a de baixo ficaria só escondida (aria-hidden): confere também os elementos ocultos
+    expect(screen.queryByRole('dialog', { name: 'Gerar pré-escala', hidden: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gravar pré-escala', hidden: true })).toBeNull();
+  });
+
+  it('sem funções padrão no mês (a prévia de sempre), o texto e a conta ficam como eram', async () => {
+    api(previa());
+    const d = await abrirDialogo();
+    expect(await within(d).findByText('Entram 24 militares no turno do Pronto e 10 no expediente.')).toBeInTheDocument();
+    expect(within(d).queryByText(/Na função padrão/)).toBeNull();
+    expect(within(d).queryByRole('button', { name: 'Funções padrão' })).toBeNull();
+  });
+});
