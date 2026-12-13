@@ -65,6 +65,34 @@ describe('as três colunas (6.183)', () => {
   });
 });
 
+describe('a grade das colunas quando uma falta (revisão final, 6.183)', () => {
+  const colunas = async () => (await prontas()).closest('.v5-colunas')!;
+
+  it('sem publicações (a unidade não tem e a pessoa não publica), a grade fica sem a coluna da direita: os módulos não deixam um buraco', async () => {
+    montar({}, { 'GET /api/publicacoes': { status: 200, corpo: { publicacoes: [], ondePublicar: [] } } });
+    const c = await colunas();
+    await waitFor(() => expect(c).toHaveClass('v5-sem-publicacoes'));
+    expect(c).not.toHaveClass('v5-sem-missoes');
+    expect(c.querySelector('.v5-pub')).toBeNull();
+  });
+
+  it('sem missões (a consulta falhou), a grade fica sem a coluna da esquerda: os módulos não caem na coluna estreita', async () => {
+    montar({}, { 'GET /api/missoes': { status: 500, corpo: { erro: 'falhou' } } });
+    const c = await colunas();
+    await waitFor(() => expect(c).toHaveClass('v5-sem-missoes'));
+    expect(c).not.toHaveClass('v5-sem-publicacoes');
+    expect(c.querySelector('[data-coluna-de-missoes]')).toBeNull();
+  });
+
+  it('com as duas, a grade é a de três colunas', async () => {
+    montar();
+    const c = await colunas();
+    await screen.findByRole('region', { name: 'Publicações' });
+    expect(c).not.toHaveClass('v5-sem-missoes');
+    expect(c).not.toHaveClass('v5-sem-publicacoes');
+  });
+});
+
 describe('o módulo em evidência (6.183)', () => {
   it('vem primeiro, grande, com o selo "Em evidência até 20/12", e o resto segue o uso (Review Focus 5)', async () => {
     montar({ evidencias: [evid('peculio', '2026-12-20')] });
@@ -120,6 +148,15 @@ describe('o módulo em evidência (6.183)', () => {
     const semFoto = carta(nav, /Pecúlio/);
     expect(semFoto.querySelector('img')).toBeNull();
     expect(semFoto.querySelector('svg.arte-do-modulo')).not.toBeNull();
+  });
+
+  it('a foto do Laboratório também chega ao bloco dele (revisão final)', async () => {
+    const imagens = arte().map((i) => (i.modulo === 'laboratorio' ? { ...i, origem: 'herdada', daUnidade: { id: 'u-gb', sigla: '2º GB' }, postaPor: 'CAP MOURA', postaEm: '2026-12-13T12:00:00.000Z' } : i)) as ModulosDaInicial['imagens'];
+    montar({ imagens });
+    const nav = await prontas();
+    const lab = within(nav).getByRole('button', { name: /Laboratório/ });
+    expect(lab.querySelector('img')).toHaveAttribute('src', '/api/modulos/laboratorio/imagem?unidade=u-1sb&v=2026-12-13T12%3A00%3A00.000Z');
+    expect(lab.querySelector('.veu')).not.toBeNull();
   });
 
   it('o tom do módulo vem do `data-modulo` (o CSS do bloco guarda as cores)', async () => {

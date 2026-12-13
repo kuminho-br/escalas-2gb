@@ -1,4 +1,4 @@
-// As imagens dos módulos da tela inicial (6.183, RN-146): cada módulo tem uma arte do sistema, e a unidade pode trocá-la pela sua foto, que fica no depósito `arquivo`. A foto da unidade de cima vale para as de baixo, até
+// As imagens dos módulos da tela inicial (6.183, RN-145): cada módulo tem uma arte do sistema, e a unidade pode trocá-la pela sua foto, que fica no depósito `arquivo`. A foto da unidade de cima vale para as de baixo, até
 // uma delas pôr a sua: vale a da unidade mais próxima, subindo a cadeia (como o endereço da unidade). Só o gestor ou o administrador troca. A API confere o tipo pelo conteúdo, e não só pelo nome.
 import { MODULOS_COM_BLOCO, type ImagemDoModulo, type ModuloComBloco } from 'contratos';
 import { Hono } from 'hono';
@@ -11,6 +11,7 @@ import { unidadeValida } from './evidencia.ts';
 
 export const MSG_IMAGEM = 'Escolha uma imagem JPG, PNG ou WebP.';
 const IMAGEM = (m: string): m is ModuloComBloco => (MODULOS_COM_BLOCO as string[]).includes(m);
+const SINONIMOS: Record<string, string> = { 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg' };
 const PELA_EXTENSAO: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 
 /** O tipo da imagem pelo começo do conteúdo: PNG, JPEG ou WebP (RIFF....WEBP); qualquer outra coisa, nulo. */
@@ -73,7 +74,8 @@ export function rotasImagens(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const conteudo = new Uint8Array(await arquivo.arrayBuffer());
     // o conteúdo manda: o nome e o tipo declarado precisam dizer o mesmo que ele (um PDF renomeado para .jpg não passa)
     const tipo = tipoPeloConteudo(conteudo);
-    const declarado = arquivo.type && arquivo.type !== 'application/octet-stream' ? arquivo.type : tipo;
+    // os sinônimos antigos do JPEG (`image/jpg`, `image/pjpeg`) valem como `image/jpeg`
+    const declarado = arquivo.type && arquivo.type !== 'application/octet-stream' ? (SINONIMOS[arquivo.type.toLowerCase()] ?? arquivo.type.toLowerCase()) : tipo;
     if (!tipo || declarado !== tipo || PELA_EXTENSAO[arquivo.name.toLowerCase().split('.').at(-1) ?? ''] !== tipo) return c.json({ erro: MSG_IMAGEM }, 400);
     const usuarioId = c.get('usuarioId');
     await comUsuario(dep.banco, usuarioId, async (tx) => {
@@ -112,7 +114,7 @@ export function rotasImagens(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const a = f ? (await dep.banco.query<{ tipo: string; conteudo: Uint8Array }>('select tipo, conteudo from arquivo where id = $1', [f.arquivo_id])).rows[0] : undefined;
     if (!f || !a) return c.json({ erro: 'Imagem não encontrada.' }, 404);
     return new Response(new Uint8Array(a.conteudo), {
-      headers: { 'Content-Type': a.tipo, 'Content-Disposition': 'inline', 'Cache-Control': 'private, max-age=300', ETag: `"${f.arquivo_id}"`, 'X-Content-Type-Options': 'nosniff' },
+      headers: { 'Content-Type': a.tipo, 'Content-Disposition': 'inline', 'Cache-Control': 'private, max-age=300', ETag: `"${new Date(f.posta_em).getTime().toString(36)}"`, 'X-Content-Type-Options': 'nosniff' },
     });
   });
 

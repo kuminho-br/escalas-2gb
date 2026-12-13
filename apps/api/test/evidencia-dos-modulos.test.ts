@@ -128,8 +128,9 @@ describe('os módulos em evidência (6.183)', () => {
     await por('gestorGb', gb, 'quiz', '2027-03-20');
     const [q] = await lista(gb);
     await erro(await api.pedir('gestorGb', 'DELETE', `/api/unidades/${gb}/evidencias/00000000-0000-4000-8000-000000000000`), 404);
-    // o de um lugar que não é a unidade da rota nem uma de cima dela (a de baixo irmã) não existe para ela
+    // o do 2º GB (de cima) não se tira pela rota da 1ª SB: 403
     await erro(await gestorSb.pedir('DELETE', `/api/unidades/${sb}/evidencias/${q!.id}`), 403);
+    // o de uma unidade irmã (a 2ª SB) não existe para a rota da 1ª SB: 404
     const dela = await inserirDe(outra);
     await erro(await gestorSb.pedir('DELETE', `/api/unidades/${sb}/evidencias/${dela}`), 404);
   });

@@ -34,7 +34,7 @@ import { cartasDaInicial, type Carta, type TamanhoDaCarta } from '@/lib/cartas-d
 import { fotoDoModulo } from '@/lib/evidencia';
 import type { ArteDaCarta } from '@/lib/entrada-no-modulo';
 import { MODULOS } from '@/lib/modulos';
-import type { MissaoAutomatica } from 'contratos';
+import type { MissaoAutomatica, ModuloDaInicial } from 'contratos';
 import { useVoltaDoModulo } from '@/lib/volta-do-modulo';
 import { CartaDoModulo } from '@/componentes/inicio/CartaDoModulo';
 import { CartaDaEnquete } from '@/componentes/enquete/CartaDaEnquete';
@@ -151,7 +151,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
           (280 px), os módulos e as publicações (300 px); entre 720 e 1100 px de largura da tela inicial as publicações descem para baixo das outras duas, e no celular é uma coluna só, na mesma ordem. Sem missões
           nem publicações, o contêiner não tem grade */}
       <div className={cn(!emLaboratorio && 'v5-tela')}>
-      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comColuna ? 'v5-colunas' : 'contents'}>
+      <div data-colunas-do-laboratorio={emLaboratorio ? '' : undefined} className={emLaboratorio ? 'grid items-start md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-8' : comColuna ? cn('v5-colunas', !painelDeMissoes && 'v5-sem-missoes', !painelDePublicacoes && 'v5-sem-publicacoes') : 'contents'}>
       {/* a coluna das missões, à esquerda dos módulos (fora do Laboratório) */}
       {!emLaboratorio && comColuna && painelDeMissoes && <div data-coluna-de-missoes className="grid min-w-0 content-start pt-6">{painelDeMissoes}</div>}
       {/* o mosaico: uma carta por módulo que a pessoa pode usar, com o nome e uma linha do que está acontecendo nele */}
@@ -171,7 +171,7 @@ export function TelaInicial({ eu }: { eu: Eu }) {
                 </li>
               ) : (
                 <li key={chaveDaCarta(c)} data-carta={chaveDaCarta(c)} data-em-evidencia={c.emEvidenciaAte ? '' : undefined} data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.cartas + i * PASSO_DAS_CARTAS, chegadaDosCartoes)} className={cn('cartao-da-chegada relative min-w-0', CLASSE_DO_TAMANHO[c.tamanho])}>
-                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} pendentes={pendentesDaCarta(chaveDaCarta(c), missoes.automaticas)} foto={typeof c.modulo === 'string' ? undefined : fotoDoModulo(imagens, c.modulo.id, eu.unidade.id)} enquete={enquete && estadoDaEnquete ? { minha: enquete, estado: estadoDaEnquete, recem: acabouDeVotar } : null} />
+                  <CartaDaInicial carta={c} eu={eu} agora={agora} comDica={uso.acessos !== undefined} pendentes={pendentesDaCarta(chaveDaCarta(c), missoes.automaticas)} foto={fotoDoModulo(imagens, chaveDaCarta(c) as ModuloDaInicial, eu.unidade.id)} enquete={enquete && estadoDaEnquete ? { minha: enquete, estado: estadoDaEnquete, recem: acabouDeVotar } : null} />
                   {maisUm === chaveDaCarta(c) && <span aria-hidden="true" className="mais-um pointer-events-none absolute top-1 right-5 z-10 font-numero text-placa text-limao">+1</span>}
                 </li>
               ),

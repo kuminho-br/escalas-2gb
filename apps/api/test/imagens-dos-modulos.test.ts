@@ -89,6 +89,24 @@ describe('as imagens dos módulos (6.183)', () => {
     expect((await api.banco.query('select 1 from imagem_do_modulo')).rows).toEqual([]);
   });
 
+  it('o JPEG verdadeiro declarado como image/jpg ou image/pjpeg (navegadores e sistemas antigos) é aceito (revisão final)', async () => {
+    for (const tipo of ['image/jpg', 'image/pjpeg']) {
+      expect((await por('gestorGb', gb, 'quiz', form('foto.jpg', tipo, JPG))).status, tipo).toBe(204);
+    }
+    expect((await api.banco.query<{ tipo: string }>('select tipo from arquivo')).rows).toEqual([{ tipo: 'image/jpeg' }]);
+    // o tipo de outra imagem continua recusado
+    await erro(await por('gestorGb', gb, 'quiz', form('foto.jpg', 'image/png', JPG)), 400);
+  });
+
+  it('o ETag da foto não deixa à mostra o id do arquivo no depósito (revisão final)', async () => {
+    await por('gestorGb', gb, 'quiz', form('q.png', 'image/png', PNG));
+    const id = (await api.banco.query<{ id: string }>('select id from arquivo')).rows[0]!.id;
+    const r = await api.pedir('semPapel', 'GET', `/api/modulos/quiz/imagem?unidade=${gb}`);
+    const etag = r.headers.get('etag')!;
+    expect(etag).toBeTruthy();
+    expect(etag).not.toContain(id);
+  });
+
   it('o arquivo acima de 4 MB dá 400', async () => {
     const grande = new Uint8Array(4 * 1024 * 1024 + 1);
     grande.set(PNG);
