@@ -140,9 +140,8 @@ describe('a tela inicial e o painel geral (6.26)', () => {
 
   it('o endereço antigo das Enquetes continua levando aos Destaques (6.183)', async () => {
     api(ADMIN, { 'GET /api/enquetes': { status: 200, corpo: [] } });
-    abrir('/configuracoes?aba=enquetes');
-    await waitFor(() => expect(window.location.pathname + window.location.search).not.toContain('aba=enquetes'));
-    expect(screen.queryByRole('tab', { name: /Enquetes/ })).toBeNull();
+    const router = abrir('/configuracoes?aba=enquetes');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/destaques/enquetes'));
   });
 
   it('o menu é vertical, com a seção escolhida marcada; no celular a lista de opções fica no alto e muda a seção', async () => {

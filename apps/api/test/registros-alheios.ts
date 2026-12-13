@@ -82,6 +82,8 @@ export async function criarRegistrosAlheios(api: ApiDeTeste, outra: string): Pro
   // uma enquete aberta da unidade alheia (6.122): candidatos e voto são de quem vota nela, o acompanhamento é dos oficiais dela e o prazo é do administrador
   ids.enquetes = await inserir(api.banco, 'enquete', { unidade_id: outra, titulo: 'Alheia', abre_em: new Date(Date.now() - 86_400_000).toISOString(), fecha_em: new Date(Date.now() + 7 * 86_400_000).toISOString(), criada_por: api.usuarios.admin });
   await inserir(api.banco, 'enquete_categoria', { enquete_id: ids.enquetes, nome: 'Destaque operacional', ordem: 1, jornada: 'pronto', arte: 'operacional' });
+  // um módulo em evidência da unidade alheia (6.183): tirar da evidência é do gestor dela (ou de cima)
+  ids.evidencias = await inserir(api.banco, 'modulo_em_evidencia', { unidade_id: outra, modulo: 'quiz', ate: `${somarMeses(atual, 1)}-15` });
   // um pedido de atualização da ficha do militar da unidade alheia (6.116): aprovar e recusar o campo é de quem cuida do Pecúlio dela
   const pedido = await inserir(api.banco, 'pedido_de_atualizacao', { militar_id: militar.id });
   ids['pedidos-da-ficha'] = await inserir(api.banco, 'pedido_campo', { pedido_id: pedido, secao: 'contato', campo: 'telefone', valor_atual: 'null', valor_pedido: '"(81) 90000-0000"' });
@@ -106,6 +108,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.method === 'GET' && r.path === '/api/unidades/:u/ajuda') continue;
     // o rodapé da tela inicial (6.102.1) também é de qualquer conta com sessão: a sigla, o nome e o endereço do quartel
     if (r.method === 'GET' && r.path === '/api/unidades/:id/rodape') continue;
+    // 6.183: o que está em evidência e a imagem em vigor de cada módulo são o que a tela inicial mostra a toda conta da unidade (como o rodapé): só a escrita é da gestão (testes em evidencia-dos-modulos.test.ts e imagens-dos-modulos.test.ts)
+    if (r.method === 'GET' && (r.path === '/api/unidades/:u/evidencias' || r.path === '/api/unidades/:u/imagens-dos-modulos')) continue;
     // os links úteis (6.102.3) são da conta, e não de uma unidade: cada pessoa vê e tira só os seus (testes em links-uteis.test.ts)
     if (r.path.startsWith('/api/eu/links')) continue;
     // a leitura das publicações (6.102.5: marcar como aberta, a capa e o anexo) é de quem a vê; para os outros, 404 (testes em publicacoes.test.ts e publicacoes-arquivos.test.ts)
@@ -120,7 +124,8 @@ export function rotasDaVarredura(hono: Hono, ids: Record<string, string>, outra:
     if (r.path.startsWith('/api/minhas-permutas/mural')) continue;
     if (['/api/sistema', '/api/situacoes-do-militar', '/api/funcoes-do-militar', '/api/postos', '/api/quadros', '/api/consulta', '/api/tipos-de-unidade', '/api/visualizacao', '/api/laboratorio'].some((p) => r.path.startsWith(p))) continue;
     // `/api/pedidos-da-ficha/campos/:id/...` (6.116): o campo do pedido é do recurso `pedidos-da-ficha`
-    const recurso = /^\/api\/([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1];
+    // (e o recurso de `/api/unidades/:u/evidencias/:id` é o último trecho antes do `:id`)
+    const recurso = /^\/api\/([a-z-]+)\/(?:campos\/)?:id/.exec(r.path)?.[1] ?? /\/([a-z-]+)\/:id$/.exec(r.path)?.[1];
     if (r.path.includes(':id') && !(recurso && ids[recurso])) throw new Error(`recurso sem registro de teste: ${r.path}`);
     const caminho = r.path.replace(':u', outra).replace(':id', recurso ? ids[recurso]! : 'x').replace(':mes', mes).replace(':cadastro', 'feriados').replace(':chave', 'grade');
     rotas.push({ metodo: r.method, modelo: r.path, caminho });
