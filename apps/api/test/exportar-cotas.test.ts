@@ -1,0 +1,291 @@
+import type { Cota, PedidoDeExportacaoDasCotas } from 'contratos';
+import ExcelJS from 'exceljs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { exportarCotas } from '../src/cadastros/exportar-cotas.ts';
+import { inserir } from './banco-teste.ts';
+import { montarApi, type ApiDeTeste, type Quem } from './apoio-api.ts';
+import { fixarHoje } from './relogio-fixo.ts';
+
+// 6.179: a planilha das cotas do mês (POST /api/unidades/:u/cotas/exportar). Cenário fictício (D7), dezembro de 2026, na 1ª SB: a cota do PJES (prioridade 1) com turnos de 12 h (de dia e de noite)
+// e de 24 h, e a cota da diária (prioridade 2). Todo militar criado aqui leva a marca `de_teste`.
+fixarHoje('2026-12-05');
+const MES = '2026-12';
+const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
+let api: ApiDeTeste;
+let sb1: string;
+let sb2: string;
+let pjes: string;
+let diaria: string;
+let semCota: string;
+let cotaDoPjes: Cota;
+let cotaDaDiaria: Cota;
+const turno: Record<string, string> = {};
+const militar: Record<string, string> = {};
+const ROTA = () => `/api/unidades/${sb1}/cotas/exportar`;
+
+let seq = 0;
+async function criarMilitar(nome: string, o: { posto: string; antiguidade: number; unidade: string; cpf?: string }) {
+  seq++;
+  const posto = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [o.posto])).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', {
+    matricula: `10${String(9100 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, nome_completo: `Fulano ${nome}`, antiguidade: o.antiguidade, de_teste: true, ...(o.cpf ? { cpf: o.cpf } : {}),
+  });
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: o.unidade, jornada: 'pronto', desde: '2026-01-01' });
+}
+/** A alocação no serviço da cota, sem escala (o serviço de cota pode ser lançado assim, 6.106). */
+const alocar = (nome: string, servicoId: string, t: string, data: string, unidade = sb1) =>
+  inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: null, unidade_id: unidade, servico_id: servicoId, turno_id: turno[t], data, origem: 'manual' });
+
+const exportar = (quem: Quem, corpo: Partial<PedidoDeExportacaoDasCotas> & { colunas: string[] }) =>
+  api.pedir(quem, 'POST', ROTA(), { mes: MES, forma: 'servico', servicoIds: [pjes, diaria], ...corpo });
+/** O arquivo lido como uma lista de linhas { rótulo: texto }; a aba e o cabeçalho vão junto. */
+async function lerArquivo(r: Response) {
+  expect(r.status, await r.clone().text().catch(() => '')).toBe(200);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await r.arrayBuffer());
+  const ws = wb.getWorksheet('COTAS')!;
+  expect(ws).toBeTruthy();
+  const cab = (ws.getRow(1).values as unknown[]).slice(1).map(String);
+  const linhas: Record<string, string>[] = [];
+  ws.eachRow((row, i) => {
+    if (i === 1) return;
+    linhas.push(Object.fromEntries(cab.map((c, k) => [c, row.getCell(k + 1).text])));
+  });
+  return { cab, linhas, ws };
+}
+const cotaDe = async (servicoId: string, prioridade: number): Promise<Cota> => {
+  const r = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/cotas`, { mes: MES, servicoId, quantidade: 40, prioridade });
+  expect(r.status).toBe(201);
+  return r.json();
+};
+
+beforeAll(async () => {
+  api = await montarApi();
+  sb1 = api.ids.secao;
+  sb2 = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB'")).rows[0]!.id;
+  // dois postos só do teste: o TS-A é mais antigo que o TS-B
+  await inserir(api.banco, 'posto_grad', { sigla: 'TS-A', nome: 'Posto teste A', ordem: 960 });
+  await inserir(api.banco, 'posto_grad', { sigla: 'TS-B', nome: 'Posto teste B', ordem: 959 });
+  pjes = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'PJES Teste', tipo: 'pjes', cor: '#6E56A8', rotulo_impressao: 'PJ TESTE', sem_escala: true });
+  diaria = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária Teste', tipo: 'diaria', cor: '#C08A1E', sem_escala: true });
+  semCota = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária sem alocação', tipo: 'diaria', cor: '#3C5F9C', sem_escala: true });
+  const t = async (chave: string, servicoId: string, letra: string, inicio: string, fim: string) => (turno[chave] = await inserir(api.banco, 'turno', { servico_id: servicoId, letra, inicio, fim }));
+  await t('dia', pjes, 'A', '07:00', '19:00');
+  await t('noite', pjes, 'B', '19:00', '07:00');
+  await t('24h', pjes, 'C', '08:00', '08:00');
+  await t('diaria', diaria, 'A', '07:00', '19:00');
+  await t('vazia', semCota, 'A', '07:00', '19:00');
+  cotaDoPjes = await cotaDe(pjes, 1);
+  cotaDaDiaria = await cotaDe(diaria, 2);
+  await cotaDe(semCota, 3);
+  await criarMilitar('BRAVO', { posto: 'TS-A', antiguidade: 50, unidade: sb1 });
+  await criarMilitar('ALFA', { posto: 'TS-B', antiguidade: 10, unidade: sb1, cpf: '52998224725' });
+  await criarMilitar('DELTA', { posto: 'TS-B', antiguidade: 20, unidade: sb1 });
+  await criarMilitar('CHARLIE', { posto: 'TS-B', antiguidade: 30, unidade: sb2, cpf: '11144477735' });
+  await criarMilitar('ECO', { posto: 'TS-B', antiguidade: 40, unidade: sb1 });
+  // o PJES: dia 10 de dia (BRAVO e ALFA), dia 10 de noite (ALFA), dia 11 (DELTA, em afastamento), dia 12 de 24 h (CHARLIE, de outra unidade) e dia 13 (DELTA, fora do afastamento)
+  await alocar('ALFA', pjes, 'dia', dia(10));
+  await alocar('BRAVO', pjes, 'dia', dia(10));
+  await alocar('ALFA', pjes, 'noite', dia(10));
+  await alocar('DELTA', pjes, 'dia', dia(11));
+  await alocar('CHARLIE', pjes, '24h', dia(12));
+  await alocar('DELTA', pjes, 'dia', dia(13));
+  // a diária: ALFA no dia 10 e ECO no dia 14
+  await alocar('ALFA', diaria, 'diaria', dia(10));
+  await alocar('ECO', diaria, 'diaria', dia(14));
+  // fora do mês: não entra
+  await alocar('ECO', pjes, 'dia', '2026-11-30');
+  const curso = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
+  await inserir(api.banco, 'afastamento', { militar_id: militar.DELTA, tipo_afastamento_id: curso, inicio: dia(11), fim: dia(11) });
+}, 120000);
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('o arquivo', () => {
+  it('é uma planilha .xlsx de nome cotas-<mês>.xlsx, na aba COTAS, com o cabeçalho e uma linha por serviço prestado, a primeira coluna Nº de 1 a N', async () => {
+    const r = await exportar('escalante', { colunas: ['NOME COMPLETO', 'SERVIÇO'] });
+    expect(r.headers.get('Content-Type')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(r.headers.get('Content-Disposition')).toBe('attachment; filename="cotas-2026-12.xlsx"');
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+    const { cab, linhas } = await lerArquivo(r);
+    expect(cab).toEqual(['Nº', 'NOME COMPLETO', 'SERVIÇO']);
+    expect(linhas.map((l) => l['Nº'])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+  });
+
+  it('o número de linhas de cada cota é o das "Distribuídas" da tela (e a alocação de outro mês não entra)', async () => {
+    const lista = (await (await api.pedir('escalante', 'GET', `/api/unidades/${sb1}/cotas?mes=${MES}`)).json()) as Cota[];
+    const distribuidas = (id: string) => lista.find((x) => x.id === id)!.distribuidas;
+    const { linhas } = await lerArquivo(await exportar('escalante', { colunas: ['SERVIÇO'] }));
+    expect(linhas.filter((l) => l['SERVIÇO'] === 'PJES Teste')).toHaveLength(distribuidas(cotaDoPjes.id));
+    expect(linhas.filter((l) => l['SERVIÇO'] === 'Diária Teste')).toHaveLength(distribuidas(cotaDaDiaria.id));
+    expect(distribuidas(cotaDoPjes.id)).toBe(6);
+  });
+
+  it('os campos pedidos saem na ordem dos grupos e dos campos, e não na ordem do pedido; a cota não marcada não entra', async () => {
+    const r = await exportar('escalante', { servicoIds: [diaria], colunas: ['AFASTADO NO DIA', 'QT. COTAS', 'INÍCIO', 'SERVIÇO', 'NOME COMPLETO', 'MATRÍCULA', 'POSTO/GRAD'] });
+    const { cab, linhas } = await lerArquivo(r);
+    expect(cab).toEqual(['Nº', 'POSTO/GRAD', 'MATRÍCULA', 'NOME COMPLETO', 'SERVIÇO', 'INÍCIO', 'QT. COTAS', 'AFASTADO NO DIA']);
+    expect(linhas.map((l) => l['SERVIÇO'])).toEqual(['Diária Teste', 'Diária Teste']);
+  });
+
+  it('a ordem das linhas: a prioridade da cota, depois a data e a hora, depois o posto, a antiguidade e o nome', async () => {
+    const { linhas } = await lerArquivo(await exportar('escalante', { colunas: ['NOME COMPLETO', 'SERVIÇO', 'INÍCIO'] }));
+    expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO'], l['INÍCIO']])).toEqual([
+      ['PJES Teste', 'Fulano BRAVO', '10/12/2026 07:00'], // o posto mais antigo vem antes, no mesmo horário
+      ['PJES Teste', 'Fulano ALFA', '10/12/2026 07:00'],
+      ['PJES Teste', 'Fulano ALFA', '10/12/2026 19:00'],
+      ['PJES Teste', 'Fulano DELTA', '11/12/2026 07:00'],
+      ['PJES Teste', 'Fulano CHARLIE', '12/12/2026 08:00'],
+      ['PJES Teste', 'Fulano DELTA', '13/12/2026 07:00'],
+      ['Diária Teste', 'Fulano ALFA', '10/12/2026 07:00'],
+      ['Diária Teste', 'Fulano ECO', '14/12/2026 07:00'],
+    ]);
+  });
+
+  it('os rótulos do serviço, do turno e do dia: tipo, rótulo da impressão, letra, horas e data', async () => {
+    const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas: ['TIPO DO SERVIÇO', 'RÓTULO DA IMPRESSÃO', 'TURNO', 'HORAS', 'DATA'] }));
+    expect(linhas[0]).toMatchObject({ 'TIPO DO SERVIÇO': 'PJES', 'RÓTULO DA IMPRESSÃO': 'PJ TESTE', 'TURNO': 'A', 'HORAS': '12', 'DATA': '10/12/2026' });
+    const diarias = await lerArquivo(await exportar('escalante', { servicoIds: [diaria], colunas: ['TIPO DO SERVIÇO', 'RÓTULO DA IMPRESSÃO'] }));
+    expect(diarias.linhas[0]).toMatchObject({ 'TIPO DO SERVIÇO': 'DIÁRIA', 'RÓTULO DA IMPRESSÃO': '' });
+  });
+
+  it('sem nenhuma alocação nas cotas marcadas, a planilha sai só com o cabeçalho', async () => {
+    const { cab, linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [semCota], colunas: ['NOME COMPLETO', 'SERVIÇO'] }));
+    expect(cab).toEqual(['Nº', 'NOME COMPLETO', 'SERVIÇO']);
+    expect(linhas).toEqual([]);
+  });
+});
+
+describe('a quantidade de cotas e o turno (Review Focus 1 e 2)', () => {
+  it('Review Focus 1: o serviço de 24 h sai com QT. COTAS 2 e o de 12 h com 1, e o número de linhas continua o das distribuídas', async () => {
+    const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas: ['NOME COMPLETO', 'HORAS', 'QT. COTAS'] }));
+    expect(linhas).toHaveLength(6);
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano CHARLIE')).toMatchObject({ 'HORAS': '24', 'QT. COTAS': '2' });
+    expect(linhas.filter((l) => l['NOME COMPLETO'] !== 'Fulano CHARLIE').map((l) => [l['HORAS'], l['QT. COTAS']])).toEqual([['12', '1'], ['12', '1'], ['12', '1'], ['12', '1'], ['12', '1']]);
+  });
+
+  it('Review Focus 2: o turno das 19h às 07h do dia 10 sai de 10/12/2026 19:00 a 11/12/2026 07:00; o de 24 h termina no dia seguinte, na mesma hora', async () => {
+    const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas: ['NOME COMPLETO', 'TURNO', 'INÍCIO', 'TÉRMINO'] }));
+    expect(linhas.find((l) => l['TURNO'] === 'B')).toMatchObject({ 'INÍCIO': '10/12/2026 19:00', 'TÉRMINO': '11/12/2026 07:00' });
+    expect(linhas.find((l) => l['TURNO'] === 'C')).toMatchObject({ 'INÍCIO': '12/12/2026 08:00', 'TÉRMINO': '13/12/2026 08:00' });
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano BRAVO')).toMatchObject({ 'INÍCIO': '10/12/2026 07:00', 'TÉRMINO': '10/12/2026 19:00' });
+  });
+});
+
+describe('o que a conta vê do militar (Review Focus 3)', () => {
+  it('o escalante da 1ª SB leva o CPF de quem é da 1ª SB e não o de quem é de outra unidade; o gestor do GB leva os dois', async () => {
+    const colunas = ['NOME COMPLETO', 'LOTAÇÃO', 'CPF'];
+    const doEscalante = (await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas }))).linhas;
+    expect(doEscalante.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'CPF': '52998224725', 'LOTAÇÃO': '1ª SB' });
+    // a identificação (nome, lotação) sai; o CPF, que é da ficha completa, não
+    expect(doEscalante.find((l) => l['NOME COMPLETO'] === 'Fulano CHARLIE')).toMatchObject({ 'CPF': '', 'LOTAÇÃO': '2ª SB' });
+    const doGestor = (await lerArquivo(await exportar('gestorGb', { servicoIds: [pjes], colunas }))).linhas;
+    expect(doGestor.find((l) => l['NOME COMPLETO'] === 'Fulano CHARLIE')).toMatchObject({ 'CPF': '11144477735' });
+    expect(doGestor.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'CPF': '52998224725' });
+  });
+
+  it('a lotação sai pela data do serviço: o militar que mudou de unidade aparece na unidade em que estava no dia', async () => {
+    // o ECO foi para a 2ª SB no dia 12: o serviço do dia 14 já é de lá, e o de 30/11 (fora do mês) não entra
+    await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.ECO, dia(11)]);
+    await inserir(api.banco, 'rastreio', { militar_id: militar.ECO, unidade_id: sb2, jornada: 'pronto', desde: dia(12) });
+    const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [diaria], colunas: ['NOME COMPLETO', 'LOTAÇÃO'] }));
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ECO')).toMatchObject({ 'LOTAÇÃO': '2ª SB' });
+    expect(linhas.find((l) => l['NOME COMPLETO'] === 'Fulano ALFA')).toMatchObject({ 'LOTAÇÃO': '1ª SB' });
+
+    // com um serviço dele também no dia 8 (ainda na 1ª SB), a linha por serviço traz cada lotação, e a linha por militar traz a do último serviço do mês
+    const doDia8 = await alocar('ECO', diaria, 'diaria', dia(8));
+    try {
+      const porServico = (await lerArquivo(await exportar('escalante', { servicoIds: [diaria], colunas: ['NOME COMPLETO', 'LOTAÇÃO'] }))).linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ECO');
+      expect(porServico.map((l) => l['LOTAÇÃO'])).toEqual(['1ª SB', '2ª SB']);
+      const porMilitar = (await lerArquivo(await exportar('escalante', { servicoIds: [diaria], forma: 'militar', colunas: ['NOME COMPLETO', 'LOTAÇÃO', 'SERVIÇOS'] }))).linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano ECO');
+      expect(porMilitar).toEqual([expect.objectContaining({ 'LOTAÇÃO': '2ª SB', 'SERVIÇOS': '2' })]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [doDia8]);
+    }
+  });
+});
+
+describe('o serviço mantido num afastamento (Review Focus 4)', () => {
+  it('sai com AFASTADO NO DIA igual ao tipo; o mesmo militar num dia sem afastamento sai vazio', async () => {
+    const { linhas } = await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas: ['NOME COMPLETO', 'DATA', 'AFASTADO NO DIA'] }));
+    const doDelta = linhas.filter((l) => l['NOME COMPLETO'] === 'Fulano DELTA');
+    expect(doDelta.map((l) => [l['DATA'], l['AFASTADO NO DIA']])).toEqual([['11/12/2026', 'Curso'], ['13/12/2026', '']]);
+    expect(linhas.filter((l) => l['NOME COMPLETO'] !== 'Fulano DELTA').every((l) => l['AFASTADO NO DIA'] === '')).toBe(true);
+  });
+});
+
+describe('a linha por militar em cada cota (Review Focus 5)', () => {
+  const colunas = ['NOME COMPLETO', 'SERVIÇO', 'TOTAL DE COTAS', 'SERVIÇOS'];
+
+  it('uma linha por militar e por cota, com o total de cotas e a contagem de serviços; quem tirou PJES e diária fica com duas linhas', async () => {
+    const { cab, linhas } = await lerArquivo(await exportar('escalante', { forma: 'militar', colunas }));
+    expect(cab).toEqual(['Nº', 'NOME COMPLETO', 'SERVIÇO', 'TOTAL DE COTAS', 'SERVIÇOS']);
+    // a ordem: a prioridade da cota, depois o posto, a antiguidade e o nome
+    expect(linhas.map((l) => [l['SERVIÇO'], l['NOME COMPLETO'], l['TOTAL DE COTAS'], l['SERVIÇOS']])).toEqual([
+      ['PJES Teste', 'Fulano BRAVO', '1', '1'],
+      ['PJES Teste', 'Fulano ALFA', '2', '2'],
+      ['PJES Teste', 'Fulano DELTA', '2', '2'],
+      ['PJES Teste', 'Fulano CHARLIE', '2', '1'], // um serviço de 24 h: 2 cotas
+      ['Diária Teste', 'Fulano ALFA', '1', '1'],
+      ['Diária Teste', 'Fulano ECO', '1', '1'],
+    ]);
+    expect(linhas.map((l) => l['Nº'])).toEqual(['1', '2', '3', '4', '5', '6']);
+  });
+
+  it('o total de cotas de uma cota é a soma da QT. COTAS das linhas por serviço dela', async () => {
+    const porServico = (await lerArquivo(await exportar('escalante', { servicoIds: [pjes], colunas: ['NOME COMPLETO', 'QT. COTAS'] }))).linhas;
+    const somaDoServico = porServico.reduce((s, l) => s + Number(l['QT. COTAS']), 0);
+    const porMilitar = (await lerArquivo(await exportar('escalante', { servicoIds: [pjes], forma: 'militar', colunas: ['NOME COMPLETO', 'TOTAL DE COTAS'] }))).linhas;
+    expect(porMilitar.reduce((s, l) => s + Number(l['TOTAL DE COTAS']), 0)).toBe(somaDoServico);
+  });
+
+  it('um campo de Turno ou de Dia na linha por militar responde 400 com a frase; o de Soma na linha por serviço também', async () => {
+    for (const campo of ['DATA', 'INÍCIO', 'TURNO', 'QT. COTAS', 'AFASTADO NO DIA']) {
+      const r = await exportar('escalante', { forma: 'militar', colunas: ['NOME COMPLETO', campo] });
+      expect([campo, r.status]).toEqual([campo, 400]);
+      expect(((await r.json()) as { erro: string }).erro).toBe('Na linha por militar, a data e o turno variam: saem o total de cotas e o número de serviços.');
+    }
+    const soma = await exportar('escalante', { forma: 'servico', colunas: ['NOME COMPLETO', 'TOTAL DE COTAS'] });
+    expect(soma.status).toBe(400);
+    expect(((await soma.json()) as { erro: string }).erro).toBe('O total de cotas e o número de serviços só saem na linha por militar.');
+  });
+});
+
+describe('o acesso e o pedido', () => {
+  it('quem não lê a escala da unidade recebe 403; a unidade que não existe, 404', async () => {
+    expect((await exportar('semPapel', { colunas: ['NOME COMPLETO'] })).status).toBe(403);
+    const r = await api.pedir('escalante', 'POST', '/api/unidades/00000000-0000-4000-8000-000000000000/cotas/exportar', { mes: MES, forma: 'servico', servicoIds: [pjes], colunas: ['NOME COMPLETO'] });
+    expect(r.status).toBe(404);
+  });
+
+  it('um serviço que não é de cota deste mês da unidade responde 400 com "Escolha cotas deste mês."', async () => {
+    const ordinario = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Pronto de teste', tipo: 'ordinario', cor: '#2F8F5B' });
+    for (const servicoIds of [[ordinario], [pjes, '00000000-0000-4000-8000-000000000000']]) {
+      const r = await exportar('escalante', { servicoIds, colunas: ['NOME COMPLETO'] });
+      expect([servicoIds.length, r.status]).toEqual([servicoIds.length, 400]);
+      expect(((await r.json()) as { erro: string }).erro).toBe('Escolha cotas deste mês.');
+    }
+    // o mês pedido sem a cota: 400 também
+    const outroMes = await exportar('escalante', { mes: '2027-01', colunas: ['NOME COMPLETO'] });
+    expect(outroMes.status).toBe(400);
+    expect(((await outroMes.json()) as { erro: string }).erro).toBe('Escolha cotas deste mês.');
+  });
+
+  it('o corpo sem campo, sem cota ou com campo que não existe é recusado, com a frase de contratos', async () => {
+    const semCampo = await exportar('escalante', { colunas: [] });
+    expect(semCampo.status).toBe(400);
+    expect(JSON.stringify(await semCampo.json())).toContain('Marque ao menos um campo.');
+    const semCotas = await exportar('escalante', { servicoIds: [], colunas: ['SERVIÇO'] });
+    expect(semCotas.status).toBe(400);
+    expect(JSON.stringify(await semCotas.json())).toContain('Marque ao menos uma cota.');
+    expect((await exportar('escalante', { colunas: ['CAMPO INVENTADO'] })).status).toBe(400);
+  });
+
+  it('acima do limite de linhas, a frase pede menos cotas (o limite é de 5.000; aqui reduzido para 3)', async () => {
+    const r = await exportarCotas(api.banco, api.usuarios.escalante, sb1, { mes: MES, forma: 'servico', servicoIds: [pjes], colunas: ['NOME COMPLETO'] }, '2026-12-05', 3);
+    expect(r).toEqual({ ok: false, status: 400, erro: 'Mais de 3 linhas. Marque menos cotas.' });
+    const cabe = await exportarCotas(api.banco, api.usuarios.escalante, sb1, { mes: MES, forma: 'servico', servicoIds: [pjes], colunas: ['NOME COMPLETO'] }, '2026-12-05', 6);
+    expect(cabe.ok).toBe(true);
+  });
+});
