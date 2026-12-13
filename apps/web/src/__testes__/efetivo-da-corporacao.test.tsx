@@ -96,7 +96,7 @@ describe('o dia na tela', () => {
     const cartao = await resgate([saiuPorAfastamento('Chefe', 'MEDEIROS', '102633-7'), gente('Motorista', 'TAVARES', '102596-6', 'Sd')]);
     // em cima: a função e "(vago)", no tom da vaga, em itálico, sem o tracejado da vaga comum, sem graduação e sem matrícula
     const vago = cartao.getByText('(vago)');
-    expect(vago.className).toMatch(/\bitalic\b/);
+    expect(vago.className).toMatch(/(^|\s)italic(\s|$)/);
     expect(vago.closest('div')!.className).toMatch(/text-pendencia/);
     expect(vago.closest('div')!.querySelector('[class*="border-dashed"]')).toBeNull();
     expect(cartao.getAllByText('Chefe')).toHaveLength(1);

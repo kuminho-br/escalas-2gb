@@ -135,11 +135,11 @@ describe('Registrar a instrução de hoje (6.88)', () => {
   const LISTA_A = [pessoa('m-fal', 'SD FALCAO'), pessoa('m-alm', 'SD ALMEIDA'), pessoa('m-cor', 'SD CORREIA')];
   const LISTA_B = [pessoa('m-vie', 'SD VIEIRA', 'Pronto B')];
   const NO_DIA: AplicacaoDoDia['deServicoNoDia'] = [{ militarId: 'm-alm', nome: 'SD ALMEIDA' }, { militarId: 'm-cor', nome: 'SD CORREIA' }, { militarId: 'm-fal', nome: 'SD FALCAO' }, { militarId: 'm-vie', nome: 'SD VIEIRA' }];
-  const aplicacao = (lista: AplicacaoDoDia['lista'], noDia = NO_DIA): AplicacaoDoDia => ({
-    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista, sairamPorAfastamento: [],
+  const aplicacao = (lista: AplicacaoDoDia['lista'], noDia = NO_DIA, sairam: AplicacaoDoDia['sairamPorAfastamento'] = []): AplicacaoDoDia => ({
+    data: HOJE, instrucoes: [instrucao()], instrucaoId: 'i-1', podeCorrigir: true, adjuntoEscalado: { militarId: 'm-fal', nome: 'SD FALCAO' }, deServicoNoDia: noDia, registro: null, lista, sairamPorAfastamento: sairam,
   });
   /** A API simulada responde pela lista do horário pedido (10:00 e 12:00 são o turno A; 20:00, o B). */
-  function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}, daTurmaA: AplicacaoDoDia['lista'] = LISTA_A, noDia = NO_DIA) {
+  function abrirRegistro(extra: Parameters<typeof simularApi>[0] = {}, daTurmaA: AplicacaoDoDia['lista'] = LISTA_A, noDia = NO_DIA, sairam: AplicacaoDoDia['sairamPorAfastamento'] = []) {
     const f = api({
       '/api/minhas-instrucoes': { status: 200, corpo: minhas({ registrarHoje: { unidadeId: 'u-1sb', data: HOJE, enviado: false } }) },
       'PUT /api/unidades/u-1sb/aplicacao': { status: 200, corpo: aplicacao([]) },
@@ -151,7 +151,7 @@ describe('Registrar a instrução de hoje (6.88)', () => {
       if (url.pathname === '/api/lab/unidades/u-1sb/aplicacao' && (i?.method ?? 'GET').toUpperCase() === 'GET') {
         const h = url.searchParams.get('horario');
         const lista = !h ? [] : h >= '19:00' ? LISTA_B : daTurmaA;
-        return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })), noDia)), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify(aplicacao(lista.map((x) => ({ ...x })), noDia, h && h < '19:00' ? sairam : [])), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       return padrao(e, i);
     });
@@ -159,6 +159,77 @@ describe('Registrar a instrução de hoje (6.88)', () => {
     return f;
   }
   const horario = () => screen.findByLabelText('Horário da instrução');
+
+  // 6.181 (item 190): quem manteve o serviço num afastamento saiu da função e não está de serviço: sai da lista de presença e das opções do adjunto, e aparece no fim da lista, num quadro tracejado. Dados fictícios.
+  const LIMA: AplicacaoDoDia['sairamPorAfastamento'][number] = { militarId: 'm-lim', posto: '3º Sgt', nomeGuerra: 'LIMA', afastamento: 'Curso', guarnicao: 'Resgate', funcao: 'Chefe' };
+
+  it('quem saiu por afastamento aparece no fim da lista, num quadro sem caixa de marcar, com "(vago)", a guarnição e a função e a linha "saiu" (6.181)', async () => {
+    abrirRegistro({}, LISTA_A, NO_DIA, [LIMA]);
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    const quadro = lista.getByRole('listitem', { name: 'Chefe do Resgate vago: saiu 3º Sgt LIMA, Curso' });
+    // é o último da lista, tracejado, sem caixa de marcar
+    expect(lista.getAllByRole('listitem').at(-1)).toBe(quadro);
+    expect(quadro.className).toMatch(/border-dashed/);
+    expect(within(quadro).queryByRole('checkbox')).toBeNull();
+    // em cima: "(vago)" em itálico, a guarnição e a função, no tom da vaga
+    const vago = within(quadro).getByText('(vago)');
+    expect(vago.className).toMatch(/(^|\s)italic(\s|$)/);
+    expect(vago.parentElement!.className).toMatch(/text-pendencia/);
+    expect(within(quadro).getByText('Resgate · Chefe')).toBeInTheDocument();
+    // embaixo: a seta vermelha, "saiu 3º Sgt", o nome riscado em vinho e o motivo entre parênteses
+    const nome = within(quadro).getByText('LIMA');
+    expect(nome.className).toMatch(/line-through/);
+    expect(nome.className).toMatch(/decoration-vinho/);
+    expect(quadro).toHaveTextContent(/saiu 3º Sgt LIMA \(Curso\)/);
+    expect(within(quadro).getByText('(Curso)').className).not.toMatch(/line-through/);
+    expect(quadro.querySelector('svg')!.getAttribute('class')).toMatch(/text-alerta/);
+  });
+
+  it('o quadro não conta nos militares, nos presentes nem nos ausentes, e não vai no registro enviado', async () => {
+    const f = abrirRegistro({}, LISTA_A, NO_DIA, [LIMA]);
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    await lista.findByRole('listitem', { name: /Chefe do Resgate vago/ });
+    const contas = (texto: string) => screen.getByText((_, e) => e?.tagName === 'SPAN' && e.textContent === texto);
+    expect(screen.getByText('3 militares, pela escala do dia')).toBeInTheDocument();
+    expect(contas('3 presentes · 0 ausentes')).toBeInTheDocument();
+    // desmarcar alguém muda os números de quem está de serviço, e o quadro continua fora deles
+    await userEvent.click(lista.getByRole('checkbox', { name: /SD CORREIA/ }));
+    expect(contas('2 presentes · 1 ausente')).toBeInTheDocument();
+    expect(screen.getByText('3 militares, pela escala do dia')).toBeInTheDocument();
+    // o registro enviado leva só quem está de serviço
+    await userEvent.type(screen.getByLabelText('Quem ministrou'), 'O adjunto de dia');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar o registro' }));
+    await waitFor(() => expect(chamadasA(f, 'PUT /api/lab/unidades/u-1sb/aplicacao')).toBe(1));
+    expect((corpoEnviado(f, 'PUT /api/lab/unidades/u-1sb/aplicacao') as { participacao: { militarId: string }[] }).participacao.map((x) => x.militarId)).toEqual(['m-fal', 'm-alm', 'm-cor']);
+  });
+
+  it('quem saiu não está nas opções do adjunto', async () => {
+    abrirRegistro({}, LISTA_A, NO_DIA, [LIMA]);
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    await screen.findByRole('list', { name: 'Quem estava de serviço' });
+    const adjunto = within(screen.getByLabelText('Adjunto de dia'));
+    expect(adjunto.getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha o adjunto', 'SD ALMEIDA', 'SD CORREIA', 'SD FALCAO', 'SD VIEIRA']);
+    expect(adjunto.queryByRole('option', { name: /LIMA/ })).toBeNull();
+  });
+
+  it('sem guarnição e função no horário (sem posto), o quadro mostra só a linha de quem saiu (decisão G)', async () => {
+    abrirRegistro({}, LISTA_A, NO_DIA, [{ ...LIMA, guarnicao: null, funcao: null }]);
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    const lista = within(await screen.findByRole('list', { name: 'Quem estava de serviço' }));
+    const quadro = lista.getByRole('listitem', { name: 'Saiu 3º Sgt LIMA, Curso' });
+    expect(within(quadro).queryByText('(vago)')).toBeNull();
+    expect(quadro).toHaveTextContent(/saiu 3º Sgt LIMA \(Curso\)/);
+  });
+
+  it('sem ninguém de serviço no horário, quem saiu ainda aparece, e a lista diz que ninguém estava de serviço', async () => {
+    abrirRegistro({}, [], NO_DIA, [LIMA]);
+    fireEvent.change(await horario(), { target: { value: '10:00' } });
+    expect(await screen.findByRole('listitem', { name: 'Chefe do Resgate vago: saiu 3º Sgt LIMA, Curso' })).toBeInTheDocument();
+    expect(screen.getByText('Ninguém estava de serviço neste horário.')).toBeInTheDocument();
+    expect(screen.getByText('0 militares, pela escala do dia')).toBeInTheDocument();
+  });
 
   it('o adjunto vê todos marcados; desmarcar pede o motivo; mudar o horário recarrega e mantém o desmarcado', async () => {
     abrirRegistro();
