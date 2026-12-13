@@ -199,6 +199,35 @@ describe('o PDF da escala do mês', () => {
   });
 });
 
+// 6.180: na tabela da guarnição, a função lista quem a ocupa do mais antigo ao mais moderno (RN-101), e as vagas vazias vêm depois dos ocupantes.
+describe('a tabela da guarnição no PDF segue a ordem da antiguidade (6.180)', () => {
+  it('os militares da função saem do mais antigo ao mais moderno, e a vaga vazia da função seguinte vem depois', async () => {
+    const postoAlto = await inserir(api.banco, 'posto_grad', { sigla: 'ST-PDF', nome: 'Subtenente PDF', ordem: 951 });
+    const postoBaixo = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const novos: Record<string, string> = {};
+    // lançados na ordem inversa da esperada: o sem antiguidade, o mais moderno, o mais antigo do posto baixo e o de posto alto
+    for (const [nome, matricula, posto, antiguidade] of [['SEM', '102101-1', postoBaixo, null], ['MODERNO', '102102-2', postoBaixo, 30], ['ANTIGO', '102103-3', postoBaixo, 10], ['CHEFE', '102104-4', postoAlto, 99]] as const) {
+      novos[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: posto, nome_guerra: nome, antiguidade, de_teste: true });
+      await inserir(api.banco, 'rastreio', { militar_id: novos[nome], unidade_id: secao(), jornada: 'pronto', desde: '2026-01-01', situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+    }
+    const ids = [] as string[];
+    for (const nome of ['SEM', 'MODERNO', 'ANTIGO', 'CHEFE']) {
+      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinaria, servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno, data: dia(25), origem: 'manual', guarnicao_id: abt, funcao_id: funcao.Chefe }));
+    }
+    try {
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      const tabela = ultimo().blocos.find((b) => b.tipo === 'tabela-do-mes')!;
+      const linhas = tabela.tipo === 'tabela-do-mes' ? tabela.dias.find((x) => x.dia === 25)!.turnos[0]!.linhas : [];
+      expect(linhas.map((l) => [l.funcao, l.nome])).toEqual([['Chefe', 'CHEFE'], ['Chefe', 'ANTIGO'], ['Chefe', 'MODERNO'], ['Chefe', 'SEM'], ['Motorista', '']]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
+      await api.banco.query('delete from rastreio where militar_id = any($1::uuid[])', [Object.values(novos)]);
+      await api.banco.query('delete from militar where id = any($1::uuid[])', [Object.values(novos)]);
+      await api.banco.query('delete from posto_grad where id = $1', [postoAlto]);
+    }
+  });
+});
+
 describe('o resumo por militar no PDF da escala do mês (6.173)', () => {
   const linhasDoResumo = () => {
     const b = ultimo().blocos.find((x) => x.tipo === 'resumo');

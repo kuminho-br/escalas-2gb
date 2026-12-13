@@ -115,7 +115,9 @@ export async function montarEscalaDoMes(c: Consulta, escalaId: string, mes: stri
       `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.guarnicao_id, a.funcao_id,
               m.nome_guerra, m.matricula, p.sigla as posto, m.motorista, m.cnh
          from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
-        where a.escala_id = $1 and a.unidade_id = $3 and a.data >= $2::date and a.data < ($2::date + interval '1 month')`,
+        where a.escala_id = $1 and a.unidade_id = $3 and a.data >= $2::date and a.data < ($2::date + interval '1 month')
+        -- 6.180 (RN-101): na mesma guarnição e função, do mais antigo ao mais moderno: o posto mais antigo, a antiguidade menor (quem não tem número, no fim) e a matrícula. O acúmulo herda a posição do militar
+        order by p.ordem desc, m.antiguidade asc nulls last, m.matricula`,
       [escalaId, inicioDoMes, unidadeId],
     )
   ).rows.flatMap((a): AlocacaoDoMes[] => {

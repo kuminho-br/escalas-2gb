@@ -171,6 +171,36 @@ describe('o tipo do afastamento vai à leitura da corporação', () => {
   });
 });
 
+// 6.180: a leitura da corporação (a Visualização) segue a mesma ordem da montagem: o posto, a antiguidade e a matrícula (RN-101). Cenário fictício: quatro militares na mesma função, lançados na ordem
+// inversa da esperada.
+describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180)', () => {
+  it('a Visualização traz os ocupantes na mesma ordem da montagem: o posto, a antiguidade (quem não tem, no fim)', async () => {
+    const postoAlto = await inserir(api.banco, 'posto_grad', { sigla: 'ST-PV', nome: 'Subtenente PV', ordem: 943 });
+    const novos: Record<string, string> = {};
+    const criar = async (nome: string, matricula: string, postoId: string, antiguidade: number | null) => {
+      novos[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: postoId, nome_guerra: nome, antiguidade, de_teste: true });
+    };
+    await criar('SEM', '101901-1', posto, null);
+    await criar('MODERNO', '101902-2', posto, 30);
+    await criar('ANTIGO', '101903-3', posto, 10);
+    await criar('CHEFE', '101904-4', postoAlto, 99);
+    const servicoId = (await api.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [turnoA])).rows[0]!.servico_id;
+    const ids = [] as string[];
+    for (const nome of ['SEM', 'MODERNO', 'ANTIGO', 'CHEFE']) {
+      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinario, servico_id: servicoId, turno_id: turnoA, data: dia(21), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' }));
+    }
+    try {
+      const doCombatente = (e: EscalaDoMes) => e.dias[20]!.faixas[0]!.guarnicoes[0]!.funcoes.find((f) => f.funcao === 'Combatente')!.ocupantes.map((o) => o.nomeGuerra);
+      const daMontagem = (await (await api.pedir('escalante', 'GET', `/api/escalas/${ordinario}/mes/${mes}`)).json()) as EscalaDoMes;
+      const daCorporacao = (await (await daPrevia(pedro, ordinario)).json()) as EscalaDoMes;
+      expect(doCombatente(daMontagem)).toEqual(['CHEFE', 'ANTIGO', 'MODERNO', 'SEM']);
+      expect(doCombatente(daCorporacao)).toEqual(['CHEFE', 'ANTIGO', 'MODERNO', 'SEM']);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
+    }
+  });
+});
+
 describe('o registro das alterações no passado', () => {
   let usuario: string;
   beforeAll(async () => {

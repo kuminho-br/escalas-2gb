@@ -169,3 +169,68 @@ describe('leitura da escala do mês', () => {
     expect(proximoMes).toEqual(['ABT', 'Nova']);
   });
 });
+
+// 6.180: na mesma guarnição e função, do mais antigo ao mais moderno (RN-101): o posto mais antigo primeiro, depois a antiguidade menor (quem não tem número vai para o fim) e, por fim, a matrícula.
+// Os militares são lançados na ordem inversa da esperada, direto no banco (a leitura não confere o máximo da função).
+describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180)', () => {
+  const DIA = 20;
+  const dia20 = `${atual}-${DIA}`;
+  const novos: Record<string, string> = {};
+  /** O militar fictício da ordem (de teste); `posto` é o ST-L (mais antigo) ou o SD-L (mais baixo, o do cenário). */
+  const criar = async (nome: string, matricula: string, o: { posto: 'ST-L' | 'SD-L'; antiguidade: number | null }) => {
+    const postoId = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [o.posto])).rows[0]!.id;
+    novos[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: postoId, nome_guerra: nome, antiguidade: o.antiguidade, de_teste: true });
+  };
+  const escalar = (nome: string, turno: string, vaga: { guarnicao: string; funcao: string }) =>
+    inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: escalaId, servico_id: pronto.id, turno_id: turno, data: dia20, guarnicao_id: vaga.guarnicao, funcao_id: vaga.funcao, origem: 'manual' });
+  const doCombatente = (e: EscalaDoMes, guarnicao: string) => cardDe(e, DIA, FAIXA_A, guarnicao)!.funcoes.find((f) => f.funcao === 'Combatente')!.ocupantes;
+  const limpar = (ids: string[]) => api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
+
+  beforeAll(async () => {
+    await inserir(api.banco, 'posto_grad', { sigla: 'ST-L', nome: 'Subtenente L', ordem: 912 });
+    await criar('SEM', '101801-1', { posto: 'SD-L', antiguidade: null });
+    await criar('MODERNO', '101802-2', { posto: 'SD-L', antiguidade: 30 });
+    await criar('ANTIGO', '101803-3', { posto: 'SD-L', antiguidade: 10 });
+    await criar('CHEFE', '101804-4', { posto: 'ST-L', antiguidade: 99 });
+    // o mesmo posto e a mesma antiguidade: a matrícula decide (a menor, CEDO, vem primeiro)
+    await criar('TARDE', '101822-2', { posto: 'SD-L', antiguidade: 50 });
+    await criar('CEDO', '101821-1', { posto: 'SD-L', antiguidade: 50 });
+  });
+
+  it('o posto vem antes da antiguidade, e quem não tem antiguidade vai para o fim', async () => {
+    const ids = [] as string[];
+    for (const nome of ['SEM', 'MODERNO', 'ANTIGO', 'CHEFE']) ids.push(await escalar(nome, pronto.turnoA, { guarnicao: abt, funcao: combatente }));
+    try {
+      expect(doCombatente(await escalaDoMes(), 'ABT').map((o) => o.nomeGuerra)).toEqual(['CHEFE', 'ANTIGO', 'MODERNO', 'SEM']);
+    } finally {
+      await limpar(ids);
+    }
+  });
+
+  it('com o mesmo posto e a mesma antiguidade, decide a matrícula', async () => {
+    // lançados na ordem inversa: TARDE (a matrícula maior) primeiro
+    const ids = [await escalar('TARDE', pronto.turnoA, { guarnicao: abt, funcao: combatente }), await escalar('CEDO', pronto.turnoA, { guarnicao: abt, funcao: combatente })];
+    try {
+      expect(doCombatente(await escalaDoMes(), 'ABT').map((o) => o.nomeGuerra)).toEqual(['CEDO', 'TARDE']);
+    } finally {
+      await limpar(ids);
+    }
+  });
+
+  it('quem acumula entra na posição da antiguidade dele, e não no fim da função', async () => {
+    const ids = [] as string[];
+    for (const nome of ['SEM', 'MODERNO', 'ANTIGO']) ids.push(await escalar(nome, pronto.turnoA, { guarnicao: abt, funcao: combatente }));
+    // o CHEFE (o mais antigo) é da AR e acumula uma vaga de Combatente na ABT; foi lançado por último
+    const doChefe = await escalar('CHEFE', pronto.turnoA, { guarnicao: ar, funcao: combatente });
+    ids.push(doChefe);
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doChefe, guarnicao_id: abt, funcao_id: combatente });
+    try {
+      const e = await escalaDoMes();
+      const naAbt = doCombatente(e, 'ABT');
+      expect(naAbt.map((o) => [o.nomeGuerra, o.acumuloId !== null])).toEqual([['CHEFE', true], ['ANTIGO', false], ['MODERNO', false], ['SEM', false]]);
+      expect(doCombatente(e, 'AR').map((o) => o.nomeGuerra)).toEqual(['CHEFE']);
+    } finally {
+      await limpar(ids);
+    }
+  });
+});
