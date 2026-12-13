@@ -53,7 +53,7 @@ function Missoes() {
           ))}
         </span>
       </nav>
-      {aba === 'para-mim' ? <MissoesParaMim automaticas={automaticas} automaticasSabidas={automaticasSabidas} /> : <MissoesQueCadastrei eu={eu} />}
+      {aba === 'para-mim' ? <MissoesParaMim eu={eu} automaticas={automaticas} automaticasSabidas={automaticasSabidas} /> : <MissoesQueCadastrei eu={eu} />}
       {cadastrando && <JanelaDaMissao eu={eu} aoFechar={() => setCadastrando(false)} />}
     </Moldura>
   );
