@@ -12,8 +12,8 @@ const UNIDADES: UnidadeDaConsulta[] = [
   { id: 'u-gb', sigla: '2º GB', nivel: 3, maeId: null }, { id: 'u-divop', sigla: 'DivOp', nivel: 4, maeId: 'u-gb' }, { id: 'u-1sb', sigla: '1ª SB', nivel: 5, maeId: 'u-divop' }, { id: 'u-3gb', sigla: '3º GB', nivel: 3, maeId: null },
 ];
 const PRONTO = { nome: 'Pronto', cor: '#2F8F5B' };
-const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'SD', servico = PRONTO, afastamento?: string): LinhaDaFuncaoNaCorporacao => ({
-  funcao, vaga: false, posto, nomeGuerra, matricula, servico, ...(afastamento ? { afastamento } : {}),
+const gente = (funcao: string, nomeGuerra: string, matricula: string, posto = 'SD', servico = PRONTO): LinhaDaFuncaoNaCorporacao => ({
+  funcao, vaga: false, posto, nomeGuerra, matricula, servico,
 });
 const vaga = (funcao: string): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true });
 const guarnicao = (nome: string, extra: Partial<GuarnicaoNaCorporacao>): GuarnicaoNaCorporacao => ({
@@ -80,29 +80,90 @@ describe('o dia na tela', () => {
     expect(resumo).toHaveTextContent('1 vaga aberta');
   });
 
-  it('quem manteve o serviço num afastamento leva o tipo entre parênteses depois do nome; o nome longo corta com reticências e o tipo fica inteiro (6.175.1, Review Focus 5)', async () => {
-    const dia: EfetivoDaCorporacao = {
-      ...DIA_8,
-      turnos: [{
-        letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false,
-        guarnicoes: [guarnicao('ABT-01', { linhas: [gente('Chefe', 'FULANA DE TAL DOS SANTOS BARRETO', '102300-0', '3º Sgt', PRONTO, 'Curso'), gente('Motorista', 'BELTRANO', '102337-7', 'CB')] })],
-      }],
-    };
-    api({ [rota('u-1sb', '2026-12-08')]: { status: 200, corpo: dia } });
+  // 6.181 (item 190): o militar que manteve o serviço num afastamento sai da função como numa permuta: a função fica "(vago)" e, embaixo, a linha de quem saiu. Dados fictícios.
+  const saiuPorAfastamento = (funcao: string, nomeGuerra: string, matricula: string, posto = '3º Sgt', afastamento = 'Curso'): LinhaDaFuncaoNaCorporacao => ({ funcao, vaga: true, saiuPorAfastamento: { posto, nomeGuerra, matricula, afastamento } });
+  const RESGATE = (linhas: LinhaDaFuncaoNaCorporacao[]): EfetivoDaCorporacao => ({
+    ...DIA_8,
+    turnos: [{ letra: 'A', inicio: '08:00', fim: '20:00', fimNoDiaSeguinte: false, guarnicoes: [guarnicao('Resgate', { descricao: 'Auto Resgate', viatura: 'AR', ativada: false, linhas })] }],
+  });
+  const resgate = async (linhas: LinhaDaFuncaoNaCorporacao[]) => {
+    api({ [rota('u-1sb', '2026-12-08')]: { status: 200, corpo: RESGATE(linhas) } });
     abrir('/efetivo-da-corporacao?dia=2026-12-08');
-    const abt = within((await secaoDe('Turno A')).getByRole('article', { name: 'ABT-01' }));
-    const nome = abt.getByText('FULANA DE TAL DOS SANTOS BARRETO');
-    // para quem lê e para o leitor de tela, o texto é o nome, um espaço e o tipo entre parênteses
-    expect(nome.parentElement).toHaveTextContent(/^FULANA DE TAL DOS SANTOS BARRETO \(Curso\)$/);
-    // o nome corta; o tipo, num elemento próprio, não corta nem encolhe
-    expect(nome.className).toMatch(/\btruncate\b/);
-    const tipo = abt.getByText('(Curso)');
-    expect(tipo).not.toBe(nome);
-    expect(tipo.className).toMatch(/\bshrink-0\b/);
-    expect(tipo.className).not.toMatch(/truncate/);
-    // quem não tem afastamento no dia fica só com o nome
-    expect(abt.getByText('BELTRANO').parentElement).toHaveTextContent(/^BELTRANO$/);
-    expect(abt.getAllByText(/\(/)).toHaveLength(1);
+    return within((await secaoDe('Turno A')).getByRole('article', { name: 'Resgate' }));
+  };
+
+  it('quem saiu por afastamento: a função mostra "(vago)" e a linha de baixo traz a graduação, "saiu", o nome riscado e o motivo (6.181)', async () => {
+    const cartao = await resgate([saiuPorAfastamento('Chefe', 'MEDEIROS', '102633-7'), gente('Motorista', 'TAVARES', '102596-6', 'Sd')]);
+    // em cima: a função e "(vago)", no tom da vaga, em itálico, sem o tracejado da vaga comum, sem graduação e sem matrícula
+    const vago = cartao.getByText('(vago)');
+    expect(vago.className).toMatch(/(^|\s)italic(\s|$)/);
+    expect(vago.closest('div')!.className).toMatch(/text-pendencia/);
+    expect(vago.closest('div')!.querySelector('[class*="border-dashed"]')).toBeNull();
+    expect(cartao.getAllByText('Chefe')).toHaveLength(1);
+    // embaixo: a graduação, "saiu", o nome riscado em vinho e o motivo entre parênteses, sem risco
+    const nome = cartao.getByText('MEDEIROS');
+    expect(nome.className).toMatch(/\bline-through\b/);
+    expect(nome.className).toMatch(/decoration-vinho/);
+    const motivo = cartao.getByText('(Curso)');
+    expect(motivo.className).not.toMatch(/line-through/);
+    const linha = nome.closest('div')!;
+    expect(linha).toHaveTextContent(/saiu MEDEIROS \(Curso\)/);
+    expect(within(linha).getByText('3º Sgt')).toBeInTheDocument();
+    expect(within(linha).getByText('102633-7')).toBeInTheDocument();
+    // para o leitor de tela: o texto que diz o que o risco diz
+    expect(within(linha).getByText('Saiu por afastamento:').className).toMatch(/sr-only/);
+    // a seta vermelha, enfeite
+    const seta = linha.querySelector('svg')!;
+    expect(seta.getAttribute('aria-hidden')).toBe('true');
+    expect(seta.getAttribute('class')).toMatch(/text-alerta/);
+    // quem está de serviço continua como é
+    expect(cartao.getByText('TAVARES').className).not.toMatch(/line-through/);
+    expect(cartao.queryAllByText('vaga')).toHaveLength(0);
+  });
+
+  it('o resumo conta o "(vago)" como vaga aberta e não conta quem saiu nos militares de serviço; a vaga comum continua "vaga", sem a linha de baixo (Review Focus 1)', async () => {
+    api({ [rota('u-1sb', '2026-12-08')]: { status: 200, corpo: RESGATE([saiuPorAfastamento('Chefe', 'MEDEIROS', '102633-7'), gente('Motorista', 'TAVARES', '102596-6', 'Sd'), vaga('Socorrista')]) } });
+    abrir('/efetivo-da-corporacao?dia=2026-12-08');
+    const resumo = await screen.findByTestId('resumo-do-dia');
+    // o Chefe saiu (vago), o Motorista está de serviço, o Socorrista é vaga comum: 1 militar de serviço, 2 vagas abertas
+    expect(resumo).toHaveTextContent('1 militar de serviço');
+    expect(resumo).toHaveTextContent('2 vagas abertas');
+    const cartao = within((await secaoDe('Turno A')).getByRole('article', { name: 'Resgate' }));
+    // a vaga comum é uma linha só, "vaga", sem a linha de baixo; a de quem saiu aparece uma vez só (um "(vago)", uma linha de quem saiu)
+    expect(cartao.getAllByText('vaga')).toHaveLength(1);
+    expect(cartao.getAllByText('(vago)')).toHaveLength(1);
+    expect(cartao.getAllByText('MEDEIROS')).toHaveLength(1);
+    expect(cartao.getAllByText('102633-7')).toHaveLength(1);
+  });
+
+  it('a permuta mostra "entrou por permuta" ao lado do nome e, embaixo, a linha de quem saiu com o ícone de troca em vinho (decisão E)', async () => {
+    const entrou: LinhaDaFuncaoNaCorporacao = { funcao: 'Resgatista', vaga: false, posto: 'Sd', nomeGuerra: 'FONSECA', matricula: '102744-8', servico: PRONTO, saiu: { posto: 'Sd', nomeGuerra: 'BRANDÃO', matricula: '102781-1' } };
+    const cartao = await resgate([entrou, gente('Motorista', 'TAVARES', '102596-6', 'Sd')]);
+    expect(cartao.getByText('entrou por permuta')).toBeInTheDocument();
+    const linhaDoNome = cartao.getByText('FONSECA').closest('div')!;
+    expect(linhaDoNome).toHaveTextContent('FONSECA');
+    expect(within(linhaDoNome).getByText('entrou por permuta')).toBeInTheDocument();
+    // num cartão estreito, "entrou por permuta" quebra para baixo do nome em vez de cortar o nome (o nome é o que importa)
+    expect(cartao.getByText('FONSECA').parentElement!.className).toMatch(/\bflex-wrap\b/);
+    expect(cartao.getByText('entrou por permuta').className).toMatch(/\bshrink-0\b/);
+    const brandao = cartao.getByText('BRANDÃO');
+    expect(brandao.tagName).toBe('S');
+    const linha = brandao.closest('div')!;
+    expect(linha).toHaveTextContent(/saiu BRANDÃO/);
+    expect(within(linha).getByText('102781-1')).toBeInTheDocument();
+    expect(linha.querySelector('svg')!.getAttribute('class')).toMatch(/text-vinho/);
+    // quem não entrou por permuta não leva nada disso
+    expect(within(cartao.getByText('TAVARES').closest('div')!).queryByText('entrou por permuta')).toBeNull();
+  });
+
+  it('no celular, a matrícula da linha de quem saiu some, como a das outras linhas; a linha fica inteira', async () => {
+    const cartao = await resgate([saiuPorAfastamento('Chefe', 'MEDEIROS', '102633-7'), gente('Motorista', 'TAVARES', '102596-6', 'Sd')]);
+    expect(cartao.getByText('102633-7').className).toMatch(/max-md:hidden/);
+    expect(cartao.getByText('102596-6').className).toMatch(/max-md:hidden/);
+    // o resto da linha de quem saiu não some
+    const linha = cartao.getByText('MEDEIROS').closest('div')!;
+    expect(linha.className).not.toMatch(/max-md:hidden/);
+    expect(within(linha).getByText('3º Sgt').className).not.toMatch(/max-md:hidden/);
   });
 
   it('sem vaga, a conta das vagas não aparece', async () => {

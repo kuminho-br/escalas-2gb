@@ -46,12 +46,12 @@ export type ProximosServicos = { servicos: MeuServico[] };
 
 /**
  * Uma linha de função no cartão da guarnição (6.158): quem ocupa (com a matrícula, que o cartão mostra) ou a vaga que falta para o mínimo. `saiu`: quem deixou o serviço, quando a alocação está
- * numa permuta autorizada (6.161.3: o documento do dia mostra; a tela ignora). `afastamento` (6.175.1): o tipo do afastamento que cobre o dia do serviço mantido ("Curso"); sem afastamento, o
- * campo nem vai.
+ * numa permuta autorizada (6.161.3). `saiuPorAfastamento` (6.181, item 190): a vaga que quem manteve o serviço num afastamento deixou aberta, com quem saiu e o tipo do afastamento ("Curso"), como numa
+ * permuta; a vaga comum não leva o campo.
  */
 export type LinhaDaFuncaoNaCorporacao =
-  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string }; afastamento?: string; saiu?: { posto: string; nomeGuerra: string; matricula: string } }
-  | { funcao: string; vaga: true };
+  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string }; saiu?: { posto: string; nomeGuerra: string; matricula: string } }
+  | { funcao: string; vaga: true; saiuPorAfastamento?: { posto: string; nomeGuerra: string; matricula: string; afastamento: string } };
 /** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão), com o id (6.161: o documento do dia segue os "Dias no documento" dela). */
 export type GuarnicaoNaCorporacao = {
   guarnicaoId: string;
