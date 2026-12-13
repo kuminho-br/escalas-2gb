@@ -13,6 +13,7 @@ export * from './voluntariado.ts';
 export * from './visualizacao.ts';
 export * from './ordem-de-escalacao.ts';
 export * from './pre-escala.ts';
+export * from './funcoes-padrao.ts';
 export * from './meta.ts';
 export * from './efetivo-do-dia.ts';
 export * from './grade.ts';
