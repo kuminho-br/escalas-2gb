@@ -70,14 +70,25 @@ async function servicoDesativado(c: Consulta, servicoId: string): Promise<string
 
 const msgServicoDesativado = (nome: string) => ({ servicoId: `O serviço ${nome} está desativado. Reative-o na tela de Turnos ou escolha outro.` });
 
-/** A cota do mês com o mesmo serviço (fora a `exceto`), se houver. */
-async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId: string, exceto?: string): Promise<{ servico: string } | null> {
-  const { rows } = await c.query<{ id: string; servico: string }>(
-    `select c.id, s.nome as servico from cota c join servico s on s.id = c.servico_id
-      where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = $3`,
+/**
+ * A cota do mês que dá no mesmo serviço em vigor (fora a `exceto`), se houver (6.178.1, RN-35): o serviço de cima e a adaptação dele pela seção, a partir do mês em que ela vale, são um serviço só e têm
+ * uma cota só. A do próprio serviço vem antes, para a frase dizer "a mesma cota" quando é ela.
+ */
+async function cotaIgual(c: Consulta, unidadeId: string, mes: string, servicoId: string, exceto?: string): Promise<{ servico: string; servicoId: string } | null> {
+  const { rows } = await c.query<{ id: string; servico: string; servicoId: string }>(
+    `select c.id, s.nome as servico, c.servico_id as "servicoId" from cota c join servico s on s.id = c.servico_id
+      where c.unidade_id = $1 and c.mes = $2::date and servico_em_vigor(c.servico_id, c.unidade_id, c.mes) = servico_em_vigor($3, $1, $2::date)
+      order by (c.servico_id = $3) desc`,
     [unidadeId, mesParaData(mes), servicoId],
   );
   return rows.find((x) => x.id !== exceto) ?? null;
+}
+
+/** A frase do 409 de cota repetida: a de sempre para o mesmo serviço, e a que manda aumentar a outra cota quando é a adaptação (ou o serviço de cima) dele. */
+function fraseDaCotaRepetida(igual: { servico: string; servicoId: string }, servicoId: string, mes: string): string {
+  return igual.servicoId === servicoId
+    ? `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(mes)}.`
+    : `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(mes)}, que vale para o mesmo serviço. Aumente a quantidade dela.`;
 }
 
 const MSG_COTA_REPETIDA = { '23505': 'Já existe uma cota deste serviço neste mês.' };
@@ -136,7 +147,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const desativado = await servicoDesativado(dep.banco, d.servicoId);
     if (desativado) return c.json({ erro: 'Confira os campos destacados.', campos: msgServicoDesativado(desativado) }, 400);
     const igual = await cotaIgual(dep.banco, u, d.mes, d.servicoId);
-    if (igual) return c.json({ erro: `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(d.mes)}.` }, 409);
+    if (igual) return c.json({ erro: fraseDaCotaRepetida(igual, d.servicoId, d.mes) }, 409);
     try {
       const cota = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         const id = (
@@ -172,9 +183,10 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
       if (desativado) return c.json({ erro: 'Confira os campos destacados.', campos: msgServicoDesativado(desativado) }, 400);
     }
     if (d.servicoId) {
-      const atual = (await dep.banco.query<{ mes: string }>("select to_char(mes, 'YYYY-MM') as mes from cota where id = $1", [id])).rows[0]!;
-      const igual = await cotaIgual(dep.banco, acesso.unidadeId, atual.mes, d.servicoId, id);
-      if (igual) return c.json({ erro: `Já existe uma cota de ${igual.servico} em ${mesPorExtenso(atual.mes)}.` }, 409);
+      const atual = (await dep.banco.query<{ mes: string; servico_id: string }>("select to_char(mes, 'YYYY-MM') as mes, servico_id from cota where id = $1", [id])).rows[0]!;
+      // manter o serviço da própria cota (a tela sempre manda o servicoId) não confere: um par antigo no mesmo serviço em vigor continua editável (6.178.1)
+      const igual = d.servicoId === atual.servico_id ? null : await cotaIgual(dep.banco, acesso.unidadeId, atual.mes, d.servicoId, id);
+      if (igual) return c.json({ erro: fraseDaCotaRepetida(igual, d.servicoId, atual.mes) }, 409);
     }
     // 6.72: baixar a quantidade abaixo da soma das metas dos dias deixaria as metas impossíveis de cumprir
     if (d.quantidade !== undefined) {
@@ -244,16 +256,26 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const { de, para } = corpo.dados;
     try {
       const resultado = await comUsuario(dep.banco, c.get('usuarioId'), async (tx): Promise<ResultadoDaCopiaDeCotas> => {
-        // as do mês de origem de serviço ativo, menos as que o destino já tem (mesmo serviço); os dias não vão: são datas do mês de origem
+        // as do mês de origem de serviço ativo, menos as que o destino já tem no mesmo serviço em vigor no mês de destino (6.178.1); os dias não vão: são datas do mês de origem. Se a origem tem
+        // duas que dão no mesmo serviço do destino (dado antigo), vai só a do serviço mais adaptado e, no empate, a de menor prioridade
         const feito = await tx.query(
-          `insert into cota (mes, unidade_id, servico_id, quantidade, prioridade, acumula)
+          `with recursive cadeia (raiz, adapta_id, n) as (
+             select s.id, s.adapta_id, 0 from servico s where s.id in (select servico_id from cota where unidade_id = $1 and mes = $2::date)
+             union all
+             select k.raiz, x.adapta_id, k.n + 1 from cadeia k join servico x on x.id = k.adapta_id where k.n < 10
+           ), origem as (
+             select o.*, servico_em_vigor(o.servico_id, o.unidade_id, $3::date) as vale, (select max(k.n) from cadeia k where k.raiz = o.servico_id) as profundidade
+               from cota o join servico s on s.id = o.servico_id and s.ativo
+              where o.unidade_id = $1 and o.mes = $2::date
+           )
+           insert into cota (mes, unidade_id, servico_id, quantidade, prioridade, acumula)
            select $3::date, o.unidade_id, o.servico_id, o.quantidade, o.prioridade,
                   -- a opção vai junto (6.178), menos o "desligado" da migração 0097: as cotas de antes de dezembro de 2026 foram desligadas à força (esses meses não foram escalados no sistema), e a cópia
                   -- delas nasce ligada, para a sobra do primeiro mês do sistema não se perder em silêncio
                   case when o.mes < date '2026-12-01' then true else o.acumula end
-             from cota o join servico s on s.id = o.servico_id and s.ativo
-            where o.unidade_id = $1 and o.mes = $2::date
-              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and x.servico_id = o.servico_id)
+             from origem o
+            where not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and servico_em_vigor(x.servico_id, x.unidade_id, $3::date) = o.vale)
+              and not exists (select 1 from origem p where p.vale = o.vale and p.id <> o.id and (p.profundidade, -p.prioridade, p.id::text) > (o.profundidade, -o.prioridade, o.id::text))
            on conflict do nothing
            returning id`,
           [u, mesParaData(de), mesParaData(para)],
@@ -263,7 +285,7 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
           `select count(*)::int as n
              from cota o join servico s on s.id = o.servico_id and not s.ativo
             where o.unidade_id = $1 and o.mes = $2::date
-              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and x.servico_id = o.servico_id)`,
+              and not exists (select 1 from cota x where x.unidade_id = o.unidade_id and x.mes = $3::date and servico_em_vigor(x.servico_id, x.unidade_id, $3::date) = servico_em_vigor(o.servico_id, o.unidade_id, $3::date))`,
           [u, mesParaData(de), mesParaData(para)],
         );
         return { copiados: feito.rows.length, puladas: puladas.rows[0]!.n };

@@ -262,11 +262,12 @@ describe('o mapa do lote lendo o mês uma vez (6.103)', () => {
     expect(celula(await doMapa(servico.Pronto!.A), 'FOXTROT', dia(1))!.motivo).toBe(DESCANSO_DO_PJES);
   });
 
-  it('o mapa do lote faz no máximo 2 × dias + 12 consultas', async () => {
+  // 6.178.1: a trava da sobra que o mês seguinte já usou lê a cota do mês seguinte uma vez só, e não por dia: +3 consultas fixas (eram 12)
+  it('o mapa do lote faz no máximo 2 × dias + 15 consultas', async () => {
     let n = 0;
     const contador = { query: (sql: string, params?: unknown[]) => { n++; return api.banco.query(sql, params); }, exec: (sql: string) => api.banco.exec(sql) } as Consulta;
     expect(await mapaDoLote(contador, escalaId, mes, servico.JES!.A, api.ids.secao)).not.toBeNull();
-    expect(n).toBeLessThanOrEqual(2 * diasDoMes(mes).length + 12);
+    expect(n).toBeLessThanOrEqual(2 * diasDoMes(mes).length + 15);
   });
 });
 
