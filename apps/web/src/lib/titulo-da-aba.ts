@@ -13,7 +13,7 @@ const FORA_DO_MENU: Record<string, string> = {
   'sem-lotacao': 'Sem lotação',
   'efetivo-do-dia': 'Efetivo do dia',
   guarnicoes: 'Guarnições',
-  missoes: 'Missões que cadastrei',
+  missoes: 'Missões',
   publicacoes: 'Publicações',
   // a votação e o acompanhamento dos destaques (6.122); o cadastro tem o nome da seção
   destaques: 'Destaques do 2º GB',

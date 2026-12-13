@@ -108,10 +108,10 @@ describe('o carimbo', () => {
     };
     simularApi(rotas);
     abrir('/');
-    const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
+    const painel = await screen.findByRole('region', { name: 'Missões' });
     rotas['GET /api/missoes'] = { status: 200, corpo: minhas([], [{ ...ABERTA, cumpridaEm: '2026-12-01T15:00:00.000Z', possoDesmarcar: true }]) };
     await userEvent.click(within(painel).getByRole('button', { name: 'Marcar como cumprida' }));
-    await within(painel).findByRole('list', { name: 'Cumpridas nesta semana' }, { timeout: 3000 });
+    await within(painel).findByRole('list', { name: 'Cumpridas nas últimas 24 horas' }, { timeout: 3000 });
   };
 
   // o botão "Marcar como cumprida" tem o botão com peso: o clique vem antes, e o baque do carimbo uma vez só

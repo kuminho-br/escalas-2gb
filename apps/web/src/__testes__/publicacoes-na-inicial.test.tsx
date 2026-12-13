@@ -96,7 +96,7 @@ describe('as publicações na tela inicial (6.102.5)', () => {
   it('fica na coluna da direita, abaixo das missões', async () => {
     montar(lista([item(1)]), '/', { 'GET /api/missoes': { status: 200, corpo: { abertas: [], cumpridas: [], podeCadastrar: false, cadastrei: false } }, 'GET /api/missoes/automaticas': { status: 200, corpo: [] } });
     const p = await painel();
-    const missoes = await screen.findByRole('region', { name: /Missões pendentes/ });
+    const missoes = await screen.findByRole('region', { name: 'Missões' });
     expect(missoes.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(missoes.closest('[data-coluna-da-direita]')).toBe(p.closest('[data-coluna-da-direita]'));
     expect(p.closest('[data-coluna-da-direita]')).not.toBeNull();

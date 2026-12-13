@@ -1,4 +1,4 @@
-import type { AlcanceDaMissao, MinhasMissoes, PessoaDoAlcance } from 'contratos';
+import type { AlcanceDaMissao, MinhasMissoes, MissoesParaMim, PessoaDoAlcance } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.ts';
 import { inserir, equipePadrao } from './banco-teste.ts';
@@ -29,6 +29,7 @@ const criada = async (quem: string, destino: object, extra: Record<string, unkno
   return (await r.json()) as { id: string; destinatarios: number };
 };
 const minhas = async (quem: string) => (await (await gente[quem]!.pedir('GET', '/api/missoes')).json()) as MinhasMissoes;
+const todas = async (quem: string, situacao: string, periodo: string) => (await (await gente[quem]!.pedir('GET', `/api/missoes/todas?situacao=${situacao}&periodo=${periodo}`)).json()) as MissoesParaMim;
 const textos = async (quem: string) => (await minhas(quem)).abertas.map((x) => x.texto);
 const marcar = (quem: string, id: string, militarId?: string) => gente[quem]!.pedir('POST', `/api/missoes/${id}/cumprir`, militarId ? { militarId } : {});
 const desmarcar = (quem: string, id: string, militarId?: string) => gente[quem]!.pedir('POST', `/api/missoes/${id}/desmarcar`, militarId ? { militarId } : {});
@@ -206,11 +207,11 @@ describe('marcar e desmarcar (6.102.4)', () => {
     const { id } = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { prazo: '2027-03-12' });
     await marcar('ANA', id);
     relogio = dia('2027-03-12', '23:30');
-    expect((await minhas('ANA')).cumpridas[0]!.possoDesmarcar).toBe(true);
+    expect((await todas('ANA', 'cumpridas', 'tudo')).itens[0]!.possoDesmarcar).toBe(true);
     expect((await desmarcar('ANA', id)).status).toBe(204);
     await marcar('ANA', id);
     relogio = dia('2027-03-13', '00:30');
-    expect((await minhas('ANA')).cumpridas[0]!.possoDesmarcar).toBe(false);
+    expect((await todas('ANA', 'cumpridas', 'tudo')).itens[0]!.possoDesmarcar).toBe(false);
     await erro(await desmarcar('ANA', id), 409, 'O prazo já passou: não dá mais para desmarcar.');
     // sem prazo, sempre
     const semPrazo = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') });
@@ -238,19 +239,23 @@ describe('marcar e desmarcar (6.102.4)', () => {
     expect(await textos('ANA')).toEqual(['antes', 'depois', 'sem prazo nova', 'sem prazo velha']);
   });
 
-  it('cumpridas só as desta semana', async () => {
-    const sai = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { texto: 'do domingo anterior' });
-    const fica = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { texto: 'da segunda' });
-    const unica = await criada('CHEFE', { tipo: 'lista', militarIds: [m('ANA'), m('BETO')] }, { texto: 'do colega no domingo', modo: 'uma_vez' });
-    relogio = dia('2027-03-07', '23:30'); // domingo da semana passada
-    await marcar('ANA', sai.id);
-    relogio = dia('2027-03-08', '00:30'); // segunda desta semana
-    await marcar('ANA', fica.id);
-    relogio = dia('2027-03-14', '23:30'); // domingo desta semana
+  it('a coluna traz as cumpridas nas últimas 24 horas e não a de 25 horas atrás', async () => {
+    const velha = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { texto: 'de 25 horas atrás' });
+    const nova = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { texto: 'de 23 horas atrás' });
+    const unica = await criada('CHEFE', { tipo: 'lista', militarIds: [m('ANA'), m('BETO')] }, { texto: 'do colega, há 1 hora', modo: 'uma_vez' });
+    relogio = new Date('2027-03-09T14:00:00Z'); // 25 horas antes de 2027-03-10T15:00Z
+    await marcar('ANA', velha.id);
+    relogio = new Date('2027-03-09T16:00:00Z'); // 23 horas antes
+    await marcar('ANA', nova.id);
+    relogio = new Date('2027-03-10T14:00:00Z');
     await marcar('BETO', unica.id);
-    expect((await minhas('ANA')).cumpridas.map((x) => x.texto)).toEqual(['do colega no domingo', 'da segunda']);
+    relogio = new Date('2027-03-10T15:00:00Z');
+    expect((await minhas('ANA')).cumpridas.map((x) => x.texto)).toEqual(['do colega, há 1 hora', 'de 23 horas atrás']);
     expect(await textos('ANA')).toEqual([]);
-    relogio = dia('2027-03-15');
+    // 24 horas depois, a de 23 horas atrás já saiu; a de 1 hora fica
+    relogio = new Date('2027-03-10T16:30:00Z');
+    expect((await minhas('ANA')).cumpridas.map((x) => x.texto)).toEqual(['do colega, há 1 hora']);
+    relogio = new Date('2027-03-11T15:00:00Z');
     expect((await minhas('ANA')).cumpridas).toEqual([]);
   });
 
@@ -274,6 +279,121 @@ describe('marcar e desmarcar (6.102.4)', () => {
     expect(await minhas('CHEFE')).toMatchObject({ podeCadastrar: true, cadastrei: false });
     await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') });
     expect(await minhas('CHEFE')).toMatchObject({ cadastrei: true });
+  });
+});
+
+describe('a lista "Para mim" com os filtros (6.183.1)', () => {
+  // relogio: quarta, 10/03/2027, meio-dia em Recife. Os períodos contam o dia de hoje: 7 dias vão de 04/03 a 10/03, 30 dias de 09/02, o mês de 01/03.
+  // a API recusa prazo passado e a criação no passado: o cenário grava o prazo e a criação direto na missão
+  const paraAna = async (texto: string, extra: { prazo?: string; criadaEm?: string } = {}) => {
+    const r = await criada('CHEFE', { tipo: 'pessoa', militarId: m('ANA') }, { texto });
+    await api.banco.query('update missao set prazo = $2, criada_em = coalesce($3::timestamptz, criada_em) where id = $1', [r.id, extra.prazo ?? null, extra.criadaEm ?? null]);
+    return r;
+  };
+  const nomes = (r: MissoesParaMim) => r.itens.map((x) => x.texto).sort();
+  const noPassado = async (quando: string, f: () => Promise<unknown>) => {
+    relogio = new Date(quando);
+    await f();
+    relogio = new Date('2027-03-10T15:00:00Z');
+  };
+
+  it('pendentes inclui as atrasadas; atrasadas só as de prazo passado', async () => {
+    await paraAna('atrasada', { prazo: '2027-03-08' });
+    await paraAna('hoje', { prazo: '2027-03-10' });
+    await paraAna('futura', { prazo: '2027-03-20' });
+    await paraAna('sem prazo');
+    const feita = await paraAna('feita');
+    await marcar('ANA', feita.id);
+    expect(nomes(await todas('ANA', 'pendentes', 'tudo'))).toEqual(['atrasada', 'futura', 'hoje', 'sem prazo']);
+    const atrasadas = await todas('ANA', 'atrasadas', 'tudo');
+    expect(nomes(atrasadas)).toEqual(['atrasada']);
+    expect(atrasadas.itens[0]).toMatchObject({ atrasada: true, prazo: '2027-03-08' });
+    expect(nomes(await todas('ANA', 'cumpridas', 'tudo'))).toEqual(['feita']);
+    expect(nomes(await todas('ANA', 'todas', 'tudo'))).toEqual(['atrasada', 'feita', 'futura', 'hoje', 'sem prazo']);
+  });
+
+  it('a lista das pendentes vem na ordem da coluna e a das cumpridas, da mais recente', async () => {
+    await paraAna('sem prazo');
+    await paraAna('depois', { prazo: '2027-03-30' });
+    await paraAna('antes', { prazo: '2027-03-15' });
+    const a = await paraAna('feita primeiro');
+    const b = await paraAna('feita depois');
+    await noPassado('2027-03-10T13:00:00Z', () => marcar('ANA', a.id));
+    await noPassado('2027-03-10T14:00:00Z', () => marcar('ANA', b.id));
+    expect((await todas('ANA', 'pendentes', 'tudo')).itens.map((x) => x.texto)).toEqual(['antes', 'depois', 'sem prazo']);
+    expect((await todas('ANA', 'cumpridas', 'tudo')).itens.map((x) => x.texto)).toEqual(['feita depois', 'feita primeiro']);
+    expect((await todas('ANA', 'todas', 'tudo')).itens.map((x) => x.texto)).toEqual(['antes', 'depois', 'sem prazo', 'feita depois', 'feita primeiro']);
+  });
+
+  it('o período filtra pelo prazo nas pendentes e pela data do cumprimento nas cumpridas', async () => {
+    // criadas muito antes: o período não olha a criação
+    const criadaEm = '2027-01-05T15:00:00Z';
+    await paraAna('prazo antigo', { prazo: '2027-02-01', criadaEm });
+    await paraAna('prazo de 20/02', { prazo: '2027-02-20', criadaEm });
+    await paraAna('prazo de 01/03', { prazo: '2027-03-01', criadaEm });
+    await paraAna('prazo de 05/03', { prazo: '2027-03-05', criadaEm });
+    await paraAna('prazo futuro', { prazo: '2027-04-15', criadaEm });
+    const velha = await paraAna('cumprida em 02/03', { criadaEm });
+    const recente = await paraAna('cumprida em 08/03', { criadaEm });
+    const antiga = await paraAna('cumprida em 01/02', { criadaEm });
+    relogio = new Date('2027-03-02T15:00:00Z');
+    await marcar('ANA', velha.id);
+    relogio = new Date('2027-03-08T15:00:00Z');
+    await marcar('ANA', recente.id);
+    relogio = new Date('2027-02-01T15:00:00Z');
+    await marcar('ANA', antiga.id);
+    relogio = new Date('2027-03-10T15:00:00Z');
+    expect(nomes(await todas('ANA', 'pendentes', '7d'))).toEqual(['prazo de 05/03', 'prazo futuro']);
+    expect(nomes(await todas('ANA', 'cumpridas', '7d'))).toEqual(['cumprida em 08/03']);
+    expect(nomes(await todas('ANA', 'pendentes', 'mes'))).toEqual(['prazo de 01/03', 'prazo de 05/03', 'prazo futuro']);
+    expect(nomes(await todas('ANA', 'cumpridas', 'mes'))).toEqual(['cumprida em 02/03', 'cumprida em 08/03']);
+    expect(nomes(await todas('ANA', 'pendentes', '30d'))).toEqual(['prazo de 01/03', 'prazo de 05/03', 'prazo de 20/02', 'prazo futuro']);
+    expect(nomes(await todas('ANA', 'cumpridas', '30d'))).toEqual(['cumprida em 02/03', 'cumprida em 08/03']);
+    expect(nomes(await todas('ANA', 'atrasadas', '30d'))).toEqual(['prazo de 01/03', 'prazo de 05/03', 'prazo de 20/02']);
+    expect(nomes(await todas('ANA', 'pendentes', 'tudo'))).toHaveLength(5);
+    expect(nomes(await todas('ANA', 'cumpridas', 'tudo'))).toHaveLength(3);
+  });
+
+  it('o dia do cumprimento é o de Recife, não o de Greenwich', async () => {
+    const { id } = await paraAna('de madrugada');
+    // 01/03 às 01:00 em Greenwich ainda é 28/02, às 22:00, em Recife: fica fora de "Este mês" e dentro dos 30 dias
+    await noPassado('2027-03-01T01:00:00Z', () => marcar('ANA', id));
+    expect(nomes(await todas('ANA', 'cumpridas', 'mes'))).toEqual([]);
+    expect(nomes(await todas('ANA', 'cumpridas', '30d'))).toEqual(['de madrugada']);
+  });
+
+  it('a missão sem prazo entra nas pendentes de todo período', async () => {
+    await paraAna('sem prazo, de 2026', { criadaEm: '2026-06-01T15:00:00Z' });
+    for (const periodo of ['7d', '30d', 'mes', 'tudo']) expect(nomes(await todas('ANA', 'pendentes', periodo)), periodo).toEqual(['sem prazo, de 2026']);
+    expect(nomes(await todas('ANA', 'atrasadas', 'tudo'))).toEqual([]);
+  });
+
+  it('as contagens das quatro situações respeitam o período', async () => {
+    await paraAna('atrasada recente', { prazo: '2027-03-08' });
+    await paraAna('atrasada antiga', { prazo: '2027-01-08' });
+    await paraAna('futura', { prazo: '2027-03-20' });
+    await paraAna('sem prazo');
+    const a = await paraAna('feita agora');
+    const b = await paraAna('feita antes');
+    await marcar('ANA', a.id);
+    await noPassado('2027-02-01T15:00:00Z', () => marcar('ANA', b.id));
+    expect((await todas('ANA', 'pendentes', '7d')).contagens).toEqual({ pendentes: 3, atrasadas: 1, cumpridas: 1, todas: 4 });
+    expect((await todas('ANA', 'pendentes', '30d')).contagens).toEqual({ pendentes: 3, atrasadas: 1, cumpridas: 1, todas: 4 });
+    expect((await todas('ANA', 'atrasadas', 'tudo')).contagens).toEqual({ pendentes: 4, atrasadas: 2, cumpridas: 2, todas: 6 });
+    expect((await todas('ANA', 'todas', 'mes')).contagens).toEqual({ pendentes: 3, atrasadas: 1, cumpridas: 1, todas: 4 });
+  });
+
+  it('a missão de outro, cancelada ou tirada, não entra; filtro inválido é 400', async () => {
+    const { id } = await paraAna('cancelada');
+    await criada('CHEFE', { tipo: 'pessoa', militarId: m('BETO') }, { texto: 'do Beto' });
+    await gente.CHEFE!.pedir('POST', `/api/missoes/${id}/cancelar`, {});
+    expect(await todas('ANA', 'todas', 'tudo')).toEqual({ itens: [], contagens: { pendentes: 0, atrasadas: 0, cumpridas: 0, todas: 0 } });
+    expect((await gente.ANA!.pedir('GET', '/api/missoes/todas?situacao=quase&periodo=tudo')).status).toBe(400);
+    expect((await gente.ANA!.pedir('GET', '/api/missoes/todas?situacao=todas&periodo=ontem')).status).toBe(400);
+    // sem filtro, vale Pendentes nos últimos 30 dias
+    await paraAna('padrão', { prazo: '2027-03-20' });
+    await paraAna('antiga demais', { prazo: '2027-01-20' });
+    expect(nomes((await (await gente.ANA!.pedir('GET', '/api/missoes/todas')).json()) as MissoesParaMim)).toEqual(['padrão']);
   });
 });
 
