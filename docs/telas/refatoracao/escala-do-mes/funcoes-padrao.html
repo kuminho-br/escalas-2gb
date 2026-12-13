@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funções padrão e Zerar escala</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="funcoes-padrao.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="index.html">Escala do mês</a></p>
+  <h1>Funções padrão do Pronto e Zerar escala</h1>
+  <p>Cada militar do Pronto ganha uma guarnição e uma função padrão para o mês. A pré-escala passa a pôr cada um na função dele nos turnos A e B, em vez de deixar todos no turno sem função. Ao lado de "Gerar pré-escala" entra "Zerar escala", para recomeçar o mês antes de ele começar.</p>
+  <p class="menor">Prancha 3 da área, de 13/12/2026, item 196 do pool da VALIDAÇÃO, com a modelagem que você aprovou no mesmo dia. Hoje a pré-escala põe a equipe do dia nos turnos A e B do Pronto sem guarnição e sem função; só o mais antigo vai para a vaga do adjunto de dia (6.163). O exemplo é janeiro de 2027, o próximo mês, que ainda pode ser zerado. Nomes e matrículas são inventados. As peças respondem: troque a guarnição e a função, salve, gere e zere.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#barra">Os botões</a><a href="#padroes">A tela das funções padrão</a><a href="#listas">O que as listas oferecem</a><a href="#previa">A prévia da pré-escala</a><a href="#zerar">Zerar escala</a><a href="#regras">As regras</a><a href="#decidir">Para você decidir</a></nav>
+</header>
+
+<section class="bloco largo" id="barra">
+  <div class="regra">
+    <h2>Os botões na Escala do mês</h2>
+    <p>"Funções padrão" e "Zerar escala" entram antes de "Gerar pré-escala", que continua sendo o botão principal. "Zerar escala" tem o contorno vermelho, como as ações que apagam. Os dois só aparecem nas escalas que têm pré-escala, nunca na dos oficiais, e não aparecem para quem só consulta.</p>
+    <p>Quando não dá para zerar, o botão fica desligado e o motivo aparece logo abaixo, em uma linha. Escolha a situação para ver cada caso.</p>
+  </div>
+  <div class="mf-escolhas" data-fp-escolhas="barra"></div>
+  <figure><div class="fp-tela" data-fp-barra></div></figure>
+</section>
+
+<section class="bloco largo" id="padroes">
+  <div class="regra">
+    <h2>A tela das funções padrão</h2>
+    <p>É uma tela própria, aberta pelo botão, porque são dezenas de militares. As equipes vêm na ordem do ciclo; dentro de cada uma, do mais antigo ao mais moderno. Cada militar tem a lista da guarnição e a da função. "Sem padrão" deixa o militar no turno sem função, como hoje.</p>
+    <p>No mês novo, tudo vem copiado do mês anterior, e um aviso diz de onde veio. O mais antigo de cada equipe que não está afastado no início do mês já vem como adjunto de dia, com o selo "Sugestão", que some quando você troca. Trocar a guarnição limpa a função. Nada é gravado até "Salvar padrões".</p>
+    <p class="nota">Na BRAVO, o 1º Sgt CARDOSO está de férias no início de janeiro: a sugestão de adjunto foi para o 2º Sgt PAIVA. O Sd MACEDO entrou na equipe neste mês e não tinha padrão em novembro.</p>
+  </div>
+  <div class="mf-escolhas" data-fp-escolhas="padroes"></div>
+  <div class="fp-telas">
+    <figure><div class="fp-tela" data-fp-padroes="pc"></div><figcaption>Computador. A linha amarelada é a que você mudou e ainda não salvou.</figcaption></figure>
+    <figure><div class="fp-tela celular" data-fp-padroes="cel"></div><figcaption>Celular, 390 px: o nome em cima, as duas listas lado a lado. Só a ALFA, para encurtar.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="listas">
+  <div class="regra">
+    <h2>O que as listas oferecem</h2>
+    <p>A guarnição lista só as do Pronto nesta escala. A função lista só as da guarnição escolhida. As que não cabem aparecem desligadas, com o motivo ao lado: a CNH que o militar não tem ou a função já cheia na equipe ("cheia, 1 de 1"). A guarnição que não existe num dos turnos diz qual turno tem.</p>
+    <p class="nota">No site as listas são as do navegador, como em todo o sistema; o motivo vai no próprio texto da opção desligada. Aqui elas aparecem abertas, para você ver tudo de uma vez.</p>
+  </div>
+  <div class="fp-listas" data-fp-listas></div>
+</section>
+
+<section class="bloco largo" id="previa">
+  <div class="regra">
+    <h2>A prévia da pré-escala</h2>
+    <p>A janela de "Gerar pré-escala" não ganha campos: ganha a conta de quantos serviços entram na função padrão e, quando algum não cabe, os avisos agrupados pelo motivo. Quem não cabe entra no turno sem função, como hoje. Nos dias em que o adjunto padrão está afastado, o próximo mais antigo da equipe vai para o adjunto, e a prévia avisa.</p>
+    <p>O link "Funções padrão", na conta, leva à tela das funções padrão, para corrigir antes de gravar.</p>
+  </div>
+  <div class="mf-escolhas" data-fp-escolhas="previa"></div>
+  <figure><div data-fp-previa></div></figure>
+</section>
+
+<section class="bloco largo" id="zerar">
+  <div class="regra">
+    <h2>Zerar escala</h2>
+    <p>Apaga tudo o que a pré-escala gerou no mês, inclusive quem já foi posto numa função, e esquece as remoções do mês: na próxima pré-escala, quem foi removido volta. O que foi lançado à mão (PJES, diárias e trocas) fica. A confirmação diz quantos serviços saem e quantos ficam; depois, um aviso confirma.</p>
+  </div>
+  <div class="mf-escolhas" data-fp-escolhas="zerar"></div>
+  <figure><div data-fp-zerar></div></figure>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras</h2>
+    <ul class="mf-lista">
+      <li><b>Onde aparece:</b> só nas escalas que têm pré-escala, nunca na escala dos oficiais. Quem só consulta não vê os dois botões.</li>
+      <li><b>Os padrões valem para o mês e para a escala.</b> O mês novo vem com os do mês anterior: "Copiado de dezembro". Sem mês anterior, todos começam em "Sem padrão", fora as sugestões de adjunto.</li>
+      <li><b>A sugestão de adjunto:</b> o mais antigo da equipe que não está afastado no mês nem no início dele. É só uma sugestão: pode ser trocada como qualquer outra.</li>
+      <li><b>As listas:</b> a guarnição, só as do Pronto nesta escala; a função, só as da guarnição escolhida. Desligadas, com o motivo: "pede CNH D" e "cheia, 1 de 1" (contando a equipe). Trocar a guarnição limpa a função; guarnição sem função fica sem padrão.</li>
+      <li><b>A pré-escala:</b> põe cada um na guarnição e na função padrão nos dois turnos do Pronto. Quando não cabe (vaga cheia, CNH, guarnição inativa no dia, guarnição que não existe no turno), entra sem função e a prévia avisa por quê.</li>
+      <li><b>Zerar escala:</b> só em rascunho e antes de o mês começar. Fora disso, desligado, com o motivo: "Só dá para zerar antes de o mês começar.", "Só dá para zerar em rascunho. Esta escala já tem prévia." ou "Nada para zerar: a pré-escala ainda não foi gerada neste mês."</li>
+      <li><b>O texto da confirmação, exato:</b> "Zerar a escala de janeiro?", com quantos serviços saem e quantos ficam. O botão diz "Zerar escala"; o aviso depois diz "Escala de janeiro zerada: 248 serviços saíram."</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>Para você decidir</h2>
+  <ul>
+    <li><b>Tela própria ou janela:</b> proponho uma tela própria, com o "Voltar à Escala do mês", porque são 30 a 40 militares com duas listas cada, e numa janela tudo ficaria espremido. Alternativa: um painel lateral, que deixa a escala visível atrás, mas com uma lista por vez.</li>
+    <li><b>Salvar de uma vez ou a cada troca:</b> proponho a barra "Salvar padrões", com a conta das mudanças e "Descartar", porque você costuma mexer em vários de uma vez e pode desistir. Alternativa: gravar cada troca na hora, com um aviso curto.</li>
+    <li><b>Desfazer depois de zerar:</b> proponho não ter: a confirmação com a contagem basta, e o mês ainda não começou, então gerar de novo refaz a escala. Alternativa: um "Desfazer" no aviso, por alguns segundos, que custa guardar tudo o que saiu.</li>
+  </ul>
+  <p><a class="voltar" href="index.html">Voltar à área</a></p>
+</section>
+</div>
+<script src="funcoes-padrao.js"></script>
+</body>
+</html>
