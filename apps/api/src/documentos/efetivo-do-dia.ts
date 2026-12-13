@@ -29,7 +29,10 @@ export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): Gu
   horario,
   linhas: g.linhas.map((l) =>
     l.vaga
-      ? { funcao: l.funcao, vaga: true }
+      ? {
+          funcao: l.funcao, vaga: true,
+          ...(l.saiuPorAfastamento ? { saiuPorAfastamento: { posto: l.saiuPorAfastamento.posto, nome: l.saiuPorAfastamento.nomeGuerra, matricula: l.saiuPorAfastamento.matricula, motivo: l.saiuPorAfastamento.afastamento } } : {}),
+        }
       : {
           funcao: l.funcao, vaga: false, posto: l.posto, nome: l.nomeGuerra, matricula: l.matricula, servico: l.servico.nome,
           saiu: l.saiu ? { posto: l.saiu.posto, nome: l.saiu.nomeGuerra, matricula: l.saiu.matricula } : null,
@@ -59,7 +62,8 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
     const inicio = t.inicio < '08:00' ? `1${t.inicio}` : `0${t.inicio}`;
     return t.guarnicoes
       .map((g, ordem) => ({ g, turno, inicio, bloco, ordem, horario: horarioProprio(t.inicio, t.fim, turno) }))
-      .filter((x) => x.g.ativada || regra.get(x.g.escala.escalaId) === 'todos');
+      // 6.181: a guarnição abaixo do mínimo por quem saiu por afastamento continua no PDF (a linha "(vago)" mostra no papel por que falta gente); as outras incompletas saem, nas escalas dos dias com escalados
+      .filter((x) => x.g.ativada || regra.get(x.g.escala.escalaId) === 'todos' || x.g.linhas.some((l) => l.vaga && l.saiuPorAfastamento));
   });
   const blocos: BlocoDaFolha[] = (['A', 'B'] as const).flatMap((turno) => {
     const doTurno = entradas

@@ -9,6 +9,21 @@ const cartao = (linhas: GuarnicaoNaCorporacao['linhas']): GuarnicaoNaCorporacao 
 });
 
 describe('paraAFolha: quem saiu por afastamento', () => {
+  it('paraAFolha leva quem saiu por afastamento na vaga, com o motivo; a vaga comum não leva o campo', () => {
+    const folha = paraAFolha(
+      cartao([
+        { funcao: 'Chefe', vaga: true, saiuPorAfastamento: { posto: '3º SGT', nomeGuerra: 'FULANA', matricula: '100001-1', afastamento: 'Curso' } },
+        { funcao: 'Motorista', vaga: true },
+        { funcao: 'Auxiliar', vaga: false, posto: 'CB', nomeGuerra: 'BELTRANO', matricula: '100002-2', servico: SERVICO },
+      ]),
+      null,
+    );
+    const [chefe, motorista, auxiliar] = folha.linhas;
+    expect(chefe).toEqual({ funcao: 'Chefe', vaga: true, saiuPorAfastamento: { posto: '3º SGT', nome: 'FULANA', matricula: '100001-1', motivo: 'Curso' } });
+    expect(motorista).toEqual({ funcao: 'Motorista', vaga: true });
+    expect(auxiliar).toMatchObject({ vaga: false, nome: 'BELTRANO' });
+  });
+
   it('quem deixou o serviço pela permuta (saiu) leva quem saiu, e a vaga continua vaga', () => {
     const folha = paraAFolha(
       cartao([

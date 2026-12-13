@@ -4,6 +4,7 @@
 // guarnição do efetivo do dia nunca se partem (o que não cabe nem numa folha inteira é a exceção). Entre os dias, o fio preto; entre os turnos do mesmo dia, o cinza médio mais grosso (6.161.2);
 // entre as linhas, o cinza-claro. O efetivo do dia (6.161.3, mockup `efetivo-em-pdf`) é uma tabela por turno, da largura da folha, com a guarnição na coluna da esquerda e nada cortado: o texto
 // quebra a linha. O rodapé (quem gerou e "Página p de n") é desenhado depois de todas as folhas existirem.
+import { motivoDoAfastamento } from 'contratos';
 import { degrees, LineCapStyle, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import { BRASAO_CBMPE_PNG } from './brasao.ts';
 import type { LinhaDoResumo } from './resumo-por-militar.ts';
@@ -16,9 +17,12 @@ export type Assinatura = { nome: string | null; posto: string | null; cargo: str
 /** Uma linha da tabela da escala do mês; a vazia tem `posto`, `nome` e `matricula` com '', que saem como traço. */
 export type LinhaDoMes = { funcao: string; posto: string; nome: string; matricula: string };
 export type DiaNaFolha = { dia: number; semana: string; feriado: string | null; cinza: boolean; turnos: { turno: string; linhas: LinhaDoMes[] }[] };
-/** Uma linha de função no turno do efetivo do dia: a vaga ou quem ocupa; `saiu`: quem deixou o serviço pela permuta autorizada (a linha de baixo, com o nome riscado). */
+/**
+ * Uma linha de função no turno do efetivo do dia: a vaga ou quem ocupa; `saiu`: quem deixou o serviço pela permuta autorizada (a linha de baixo, com o nome riscado). `saiuPorAfastamento` (6.181): a
+ * vaga que quem manteve o serviço num afastamento deixou aberta: a função sai "(vago)" e, embaixo, a linha de quem saiu (a seta vermelha, "saiu", o nome riscado e o motivo, o tipo do afastamento).
+ */
 export type LinhaDaGuarnicao =
-  | { funcao: string; vaga: true }
+  | { funcao: string; vaga: true; saiuPorAfastamento?: { posto: string; nome: string; matricula: string; motivo: string } }
   | { funcao: string; vaga: false; posto: string; nome: string; matricula: string; servico: string; saiu: { posto: string; nome: string; matricula: string } | null };
 /** `viatura`: a sigla na plaquinha; `horario`: o da guarnição que não é o do turno ("8h às 16h"), embaixo do nome. */
 export type GuarnicaoNaFolha = { nome: string; viatura: string | null; horario: string | null; linhas: LinhaDaGuarnicao[] };
@@ -31,6 +35,8 @@ export type BlocoDaFolha =
 export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number; tamanho: number; largura: number; italico: boolean; cor: RGB };
 /** Um fio horizontal desenhado (para os testes e a conferência): `pagina` começa em 0. */
 export type FioNaFolha = { pagina: number; x1: number; x2: number; y: number; espessura: number; cor: RGB };
+/** Um ícone desenhado (para os testes): a troca da permuta (vinho) ou a seta para baixo de quem saiu por afastamento (vermelho); `x` e `y` são o canto de cima à esquerda. */
+export type IconeNaFolha = { pagina: number; tipo: 'troca' | 'saida'; x: number; y: number; cor: RGB };
 /** Um fundo de cor desenhado (para os testes): onde está o retângulo, com `y` o de baixo. */
 export type FundoNaFolha = { pagina: number; x: number; y: number; largura: number; altura: number; cor: RGB };
 /** `assinatura`: nula no efetivo do dia (6.161.3), que termina no último turno. */
@@ -51,6 +57,8 @@ const cor = (hex: string): RGB => rgb(parseInt(hex.slice(1, 3), 16) / 255, parse
 const C = {
   preto: cor('#111111'), t333: cor('#333333'), t444: cor('#444444'), t555: cor('#555555'), t666: cor('#666666'), t777: cor('#777777'),
   apagado: cor('#B5B5B5'), fio: cor('#E6E6E6'), rodape: cor('#CCCCCC'), cinza: cor('#F2F3F5'), vinho: cor('#8E1B1B'), pendencia: cor('#8A5A00'), notaFundo: cor('#FFF8E6'),
+  // 6.181: a seta de quem saiu por afastamento (o vermelho de alerta do sistema) e o "(vago)" da função
+  alerta: cor('#B3261E'), vago: cor('#8A8A8A'),
   // entre os turnos do mesmo dia (6.161.2): mais escuro e mais grosso que o fio das linhas
   entreTurnos: cor('#8C8C8C'),
   // o efetivo do dia (6.161.3): o fio entre as linhas, a coluna da guarnição, a vaga e o fundo da plaquinha
@@ -96,6 +104,8 @@ const E = {
   funcao: { tamanho: 11 * PX, cor: C.t333 }, posto: { tamanho: 11 * PX, cor: C.t333 }, nome: { tamanho: 11 * PX, negrito: true, cor: C.preto },
   matricula: { tamanho: 11 * PX, cor: C.t333 }, servico: { tamanho: 10.5 * PX, cor: C.t555 }, vaga: { tamanho: 11 * PX, italico: true, cor: C.vaga },
   entrou: { tamanho: 9.5 * PX, cor: C.t555 }, saiu: { tamanho: 10.5 * PX, cor: C.t444 }, riscado: { tamanho: 10.5 * PX, cor: C.t666 },
+  // 6.181: a função "(vago)" (itálico cinza, como a vaga) e o motivo de quem saiu por afastamento (cinza, sem risco)
+  vago: { tamanho: 11 * PX, italico: true, cor: C.vago }, motivo: { tamanho: 10.5 * PX, cor: C.t555 },
   cabecalho: { tamanho: 10 * PX, negrito: true, cor: C.t777 },
   guarnicao: { tamanho: 13 * PX, negrito: true, cor: C.preto }, placa: { tamanho: 9.5 * PX, negrito: true, cor: C.preto }, hora: { tamanho: 10.5 * PX, negrito: true, cor: C.vinho },
 };
@@ -127,10 +137,10 @@ const linhaDeBase = (topo: number, alta: number, tamanho: number) => topo - (alt
 
 type Fontes = { normal: PDFFont; negrito: PDFFont; italico: PDFFont };
 type Estilo = { tamanho: number; negrito?: boolean; italico?: boolean; cor?: RGB };
-/** Um texto de uma célula do turno, já quebrado: `dx` a partir do começo do texto da coluna; `desde`: a linha (da célula) em que começa; `riscar`: o nome de quem saiu. */
-type Celula = { coluna: number; linhas: string[]; e: Estilo; dx?: number; desde?: number; riscar?: boolean };
+/** Um texto de uma célula do turno, já quebrado: `dx` a partir do começo do texto da coluna; `desde`: a linha (da célula) em que começa; `riscar`: o nome de quem saiu (`'vinho'`: o risco em vinho de 1,5 px, o de quem saiu por afastamento). */
+type Celula = { coluna: number; linhas: string[]; e: Estilo; dx?: number; desde?: number; riscar?: true | 'vinho' };
 /** Uma linha da tabela do turno, medida: a altura conta o fio de baixo; `fio`: a linha de quem entrou pela permuta não tem. */
-type LinhaDoTurno = { celulas: Celula[]; alta: number; padCima: number; altura: number; fio: boolean; icone: boolean };
+type LinhaDoTurno = { celulas: Celula[]; alta: number; padCima: number; altura: number; fio: boolean; icone: 'troca' | 'saida' | null };
 /** As colunas do resumo (x do pdf-lib): o militar alinhado pela direita em `militarDireita`, a matrícula, o total (centralizado em 24 px) e os dias e turnos, até `diasDireita`. */
 type ColunasDoResumo = { militarX: number; militarDireita: number; matriculaX: number; totalX: number; diasX: number; diasDireita: number };
 /** Uma linha do resumo, medida: onde cai cada etiqueta (`x` e a linha dela), e a altura, que decide se a linha cabe na folha. */
@@ -165,8 +175,9 @@ class Folhas {
   readonly registro: TextoNaFolha[] | undefined;
   readonly fios: FioNaFolha[] | undefined;
   readonly fundos: FundoNaFolha[] | undefined;
+  readonly icones: IconeNaFolha[] | undefined;
 
-  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[], fundos?: FundoNaFolha[]) {
+  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[], fundos?: FundoNaFolha[], icones?: IconeNaFolha[]) {
     this.doc = doc;
     this.fontes = fontes;
     this.brasao = brasao;
@@ -174,6 +185,7 @@ class Folhas {
     this.registro = registro;
     this.fios = fios;
     this.fundos = fundos;
+    this.icones = icones;
     this.permitidos = new Set(fontes.normal.getCharacterSet());
   }
 
@@ -467,17 +479,44 @@ class Folhas {
     return COLUNAS_DO_TURNO.larguras[coluna]! - TURNO.padEsquerda - TURNO.padDireita;
   }
   /** Uma linha da tabela, medida pela célula mais alta. */
-  private linhaDoTurno(celulas: Celula[], o: { alta?: number; padCima?: number; fio?: boolean; icone?: boolean } = {}): LinhaDoTurno {
+  private linhaDoTurno(celulas: Celula[], o: { alta?: number; padCima?: number; fio?: boolean; icone?: 'troca' | 'saida' } = {}): LinhaDoTurno {
     const alta = o.alta ?? TURNO.linha;
     const padCima = o.padCima ?? TURNO.padCima;
     const linhas = Math.max(1, ...celulas.map((c) => (c.desde ?? 0) + c.linhas.length));
-    return { celulas, alta, padCima, altura: padCima + linhas * alta + TURNO.padBaixo + TURNO.fio, fio: o.fio ?? true, icone: o.icone ?? false };
+    return { celulas, alta, padCima, altura: padCima + linhas * alta + TURNO.padBaixo + TURNO.fio, fio: o.fio ?? true, icone: o.icone ?? null };
   }
   /** As linhas de uma guarnição e a coluna dela, medidas (o texto já quebrado na largura de cada coluna). */
   private medirGuarnicao(g: GuarnicaoNaFolha): GuarnicaoMedida {
     const linhas: LinhaDoTurno[] = [];
     for (const l of g.linhas) {
       const funcao: Celula = { coluna: 1, linhas: this.quebrar(l.funcao, this.util(1), E.funcao), e: E.funcao };
+      if (l.vaga && l.saiuPorAfastamento) {
+        // 6.181: a função "(vago)", sem o fio de baixo, e a linha de quem saiu, no desenho da permuta: a graduação, a seta vermelha para baixo, "saiu", o nome riscado em vinho, o motivo e a matrícula
+        const s = l.saiuPorAfastamento;
+        linhas.push(this.linhaDoTurno([funcao, { coluna: 3, linhas: [TEXTOS.vago], e: E.vago }], { fio: false }));
+        const antes = 12 * PX + 5 * PX;
+        const depoisDoSaiu = antes + this.largura(`${TEXTOS.saiu} `, E.saiu);
+        const nome = this.quebrar(s.nome, this.util(3) - depoisDoSaiu, E.riscado);
+        const motivo = motivoDoAfastamento(s.motivo);
+        // o motivo, 1 espaço depois do nome, na mesma linha quando cabe; senão, na linha de baixo, alinhado ao nome
+        const dx = depoisDoSaiu + this.largura(`${nome.at(-1) ?? ''} `, E.riscado);
+        const cabeAoLado = dx + this.largura(motivo, E.motivo) <= this.util(3);
+        linhas.push(
+          this.linhaDoTurno(
+            [
+              { coluna: 2, linhas: this.quebrar(s.posto, this.util(2), E.saiu), e: E.saiu },
+              { coluna: 3, linhas: [TEXTOS.saiu], e: E.saiu, dx: antes },
+              { coluna: 3, linhas: nome, e: E.riscado, dx: depoisDoSaiu, riscar: 'vinho' },
+              cabeAoLado
+                ? { coluna: 3, linhas: [motivo], e: E.motivo, dx, desde: Math.max(0, nome.length - 1) }
+                : { coluna: 3, linhas: this.quebrar(motivo, this.util(3) - depoisDoSaiu, E.motivo), e: E.motivo, dx: depoisDoSaiu, desde: nome.length },
+              { coluna: 4, linhas: this.quebrar(s.matricula, this.util(4), E.saiu), e: E.saiu },
+            ],
+            { alta: TURNO.linhaDoSaiu, padCima: 0, icone: 'saida' },
+          ),
+        );
+        continue;
+      }
       if (l.vaga) {
         linhas.push(this.linhaDoTurno([funcao, { coluna: 3, linhas: [TEXTOS.vaga], e: E.vaga }]));
         continue;
@@ -508,7 +547,7 @@ class Folhas {
               { coluna: 3, linhas: this.quebrar(l.saiu.nome, this.util(3) - depoisDoSaiu, E.riscado), e: E.riscado, dx: depoisDoSaiu, riscar: true },
               { coluna: 4, linhas: this.quebrar(l.saiu.matricula, this.util(4), E.saiu), e: E.saiu },
             ],
-            { alta: TURNO.linhaDoSaiu, padCima: 0, icone: true },
+            { alta: TURNO.linhaDoSaiu, padCima: 0, icone: 'troca' },
           ),
         );
       } else linhas.push(this.linhaDoTurno(celulas));
@@ -560,6 +599,13 @@ class Folhas {
   private iconeDeTroca(x: number, y: number) {
     for (const d of ['M7 4 3 8l4 4', 'M3 8h14', 'm17 20 4-4-4-4', 'M21 16H7'])
       this.pagina.drawSvgPath(d, { x, y, scale: (12 * PX) / 24, borderColor: C.vinho, borderWidth: 2, borderLineCap: LineCapStyle.Round });
+    this.icones?.push({ pagina: this.paginas.indexOf(this.pagina), tipo: 'troca', x, y, cor: C.vinho });
+  }
+  /** A seta para baixo de quem saiu por afastamento (6.181; 12 px, traço vermelho de 2,4 sobre 24: o haste `M12 4v15` e a ponta `m6 13 6 6 6-6`), com o canto de cima à esquerda em (x, y). */
+  private iconeDeSaida(x: number, y: number) {
+    for (const d of ['M12 4v15', 'm6 13 6 6 6-6'])
+      this.pagina.drawSvgPath(d, { x, y, scale: (12 * PX) / 24, borderColor: C.alerta, borderWidth: 2.4, borderLineCap: LineCapStyle.Round });
+    this.icones?.push({ pagina: this.paginas.indexOf(this.pagina), tipo: 'saida', x, y, cor: C.alerta });
   }
   /** Uma linha da tabela a partir de `topo`; `altura` pode ser maior que a dela (a última da guarnição, quando a coluna da guarnição é mais alta). */
   private desenharLinha(l: LinhaDoTurno, topo: number, altura: number) {
@@ -568,11 +614,16 @@ class Folhas {
       c.linhas.forEach((t, i) => {
         const y = linhaDeBase(topo - l.padCima - ((c.desde ?? 0) + i) * l.alta, l.alta, c.e.tamanho);
         const w = this.texto(t, x, y, c.e);
-        // o risco no meio das minúsculas
-        if (c.riscar) this.fio(x, y + 0.26 * c.e.tamanho, x + w, 1 * PX, C.t666);
+        // o risco no meio das minúsculas (o de quem saiu por afastamento é vinho, de 1,5 px)
+        if (c.riscar) this.fio(x, y + 0.26 * c.e.tamanho, x + w, c.riscar === 'vinho' ? 1.5 * PX : 1 * PX, c.riscar === 'vinho' ? C.vinho : C.t666);
       });
     }
-    if (l.icone) this.iconeDeTroca(COLUNAS_DO_TURNO.x[3]! + TURNO.padEsquerda, topo - l.padCima - (l.alta - 12 * PX) / 2);
+    if (l.icone) {
+      const x = COLUNAS_DO_TURNO.x[3]! + TURNO.padEsquerda;
+      const y = topo - l.padCima - (l.alta - 12 * PX) / 2;
+      if (l.icone === 'saida') this.iconeDeSaida(x, y);
+      else this.iconeDeTroca(x, y);
+    }
     if (l.fio) this.fio(COLUNAS_DO_TURNO.x[1]!, topo - altura + TURNO.fio / 2, DIREITA, TURNO.fio, C.fioDoTurno);
   }
   /**
@@ -819,15 +870,15 @@ class Folhas {
   }
 }
 
-/** Desenha o documento inteiro e devolve o PDF. `registro`, `fios` e `fundos` (para os testes e a conferência) recebem cada texto, cada fio horizontal e cada fundo de cor desenhado. */
-export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[]; fundos?: FundoNaFolha[] } = {}): Promise<Uint8Array> {
+/** Desenha o documento inteiro e devolve o PDF. `registro`, `fios`, `fundos` e `icones` (para os testes e a conferência) recebem cada texto, cada fio horizontal, cada fundo de cor e cada ícone desenhado. */
+export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[]; fundos?: FundoNaFolha[]; icones?: IconeNaFolha[] } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(d.titulo);
   doc.setProducer('Sistema de Escalas');
   doc.setCreator('Sistema de Escalas');
   const fontes = { normal: await doc.embedFont(StandardFonts.Helvetica), negrito: await doc.embedFont(StandardFonts.HelveticaBold), italico: await doc.embedFont(StandardFonts.HelveticaOblique) };
   const brasao = await doc.embedPng(BRASAO_CBMPE_PNG);
-  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos);
+  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos, opcoes.icones);
   f.novaPagina();
   d.blocos.forEach((b) => {
     // o resumo leva o espaço dele (22 px) e a conta de caber: o título e o cabeçalho não ficam sozinhos no pé
