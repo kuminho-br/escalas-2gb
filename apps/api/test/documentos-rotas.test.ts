@@ -210,6 +210,14 @@ describe('o PDF da escala do mês', () => {
       await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
       expect(ultimo().assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
     });
+    it('a escala que desce da unidade de cima não imprime o assinante da dona na de baixo: lá sai "Comandante da {sigla}" (revisão final)', async () => {
+      const dela = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome: 'Ordinária do GB', titulo: 'Escala do GB', militares_doc: 'escalados', dias_doc: 'todos', assinante_id: assina, assinante_funcao: 'Comandante do 2º GB' });
+      await inserir(api.banco, 'escala_servico', { escala_id: dela, servico_id: servico.Pronto!.id, ordem: 1 }, 'escala_id');
+      await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao, unidade_id) values ($1, $2::date, 'publicada', false, $3)", [dela, `${mes}-01`, secao()]);
+      const r = await api.pedir('escalante', 'POST', '/api/visualizacao/documentos', { tipo: 'escala_do_mes', escalaId: dela, mes, unidadeId: secao() });
+      expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+      expect(ultimo().assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
+    });
     it('a escala dos oficiais também imprime o assinante dela (Review Focus 5)', async () => {
       await assinante(oficiais, assina, 'Presidente da rodada');
       // a prévia dos oficiais não abre para o soldado: quem gera é o escalante, pelo nível dele

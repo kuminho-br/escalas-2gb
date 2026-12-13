@@ -59,11 +59,11 @@ export async function documentoDaEscala(
   const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
   if (e.estado.estado === 'rascunho') return null;
   const cadastro = (
-    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean; assinante_nome: string | null; assinante_posto: string | null; assinante_funcao: string | null }>(
-      `select e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, (e.distribuicao <> 'pre_escala') as oficiais, e.assinante_funcao,
+    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean; da_unidade: boolean; assinante_nome: string | null; assinante_posto: string | null; assinante_funcao: string | null }>(
+      `select e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, (e.distribuicao <> 'pre_escala') as oficiais, (e.unidade_id = $2) as da_unidade, e.assinante_funcao,
               upper(coalesce(nullif(btrim(m.nome_completo), ''), m.nome_guerra)) as assinante_nome, p.sigla as assinante_posto
          from escala e left join militar m on m.id = e.assinante_id left join posto_grad p on p.id = m.posto_grad_id where e.id = $1`,
-      [escalaId],
+      [escalaId, unidadeId],
     )
   ).rows[0]!;
   const dias = diasDoDocumento(e.dias, cadastro.dias_doc);
@@ -81,8 +81,8 @@ export async function documentoDaEscala(
     titulo,
     subtitulo: `${mesComMaiuscula(mes)} · ${cadastro.dias_doc === 'todos' ? 'todos os dias do mês' : `${dias.length} ${dias.length === 1 ? 'dia' : 'dias'} com escalados`}`,
     blocos,
-    // 6.161.1: a assinatura é de quem o cadastro da escala indica (o nome completo e o posto da ficha, e a função digitada); sem ninguém indicado, a linha com "Comandante da {sigla}"
-    assinatura: cadastro.assinante_nome ? { nome: cadastro.assinante_nome, posto: cadastro.assinante_posto, cargo: cadastro.assinante_funcao } : { nome: null, posto: null, cargo: `Comandante da ${sigla}` },
+    // 6.161.1: a assinatura é de quem o cadastro da escala indica (o nome completo e o posto da ficha, e a função digitada); sem ninguém indicado (ou na unidade de baixo, onde a escala desce: quem assina é da dona, e a de baixo mantém a linha da própria unidade), a linha com "Comandante da {sigla}"
+    assinatura: cadastro.da_unidade && cadastro.assinante_nome ? { nome: cadastro.assinante_nome, posto: cadastro.assinante_posto, cargo: cadastro.assinante_funcao } : { nome: null, posto: null, cargo: `Comandante da ${sigla}` },
     rodape: { geradoEm: geradoEm(agora), por: await quemGerou(c, usuarioId) },
   });
   return { pdf, previa, titulo, unidadeId, previas: previa ? [{ escalaId, mes, oficiais: cadastro.oficiais }] : [] };
