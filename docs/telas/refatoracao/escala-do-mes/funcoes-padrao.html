@@ -16,8 +16,8 @@
   <p class="de-quem"><a class="voltar" href="index.html">Escala do mês</a></p>
   <h1>Funções padrão do Pronto e Zerar escala</h1>
   <p>Cada militar do Pronto ganha uma guarnição e uma função padrão para o mês. A pré-escala passa a pôr cada um na função dele nos turnos A e B, em vez de deixar todos no turno sem função. Ao lado de "Gerar pré-escala" entra "Zerar escala", para recomeçar o mês antes de ele começar.</p>
-  <p class="menor">Prancha 3 da área, de 13/12/2026, item 196 do pool da VALIDAÇÃO, com a modelagem que você aprovou no mesmo dia. Hoje a pré-escala põe a equipe do dia nos turnos A e B do Pronto sem guarnição e sem função; só o mais antigo vai para a vaga do adjunto de dia (6.163). O exemplo é janeiro de 2027, o próximo mês, que ainda pode ser zerado. Nomes e matrículas são inventados. As peças respondem: troque a guarnição e a função, salve, gere e zere.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#barra">Os botões</a><a href="#padroes">A tela das funções padrão</a><a href="#listas">O que as listas oferecem</a><a href="#previa">A prévia da pré-escala</a><a href="#zerar">Zerar escala</a><a href="#regras">As regras</a><a href="#decidir">Para você decidir</a></nav>
+  <p class="menor">Prancha 3 da área, de 13/12/2026, item 196 do pool da VALIDAÇÃO, com a modelagem que você aprovou no mesmo dia. Hoje a pré-escala põe a equipe do dia nos turnos A e B do Pronto sem guarnição e sem função; só o mais antigo vai para a vaga do adjunto de dia (6.163). O exemplo é janeiro de 2027, o próximo mês, que ainda pode ser zerado. Nomes e matrículas são inventados. As peças respondem: abra e feche as equipes, troque a guarnição e a função, salve, descarte e zere. Aprovada por você em 13/12/2026, com a janela por cima e as equipes fechadas, e enviada à PLANEJAMENTO, com urgência, para a próxima entrega.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#barra">Os botões</a><a href="#padroes">A janela das funções padrão</a><a href="#listas">O que as listas oferecem</a><a href="#previa">A prévia da pré-escala</a><a href="#zerar">Zerar escala</a><a href="#regras">As regras</a><a href="#decidido">O que você decidiu</a></nav>
 </header>
 
 <section class="bloco largo" id="barra">
@@ -32,15 +32,17 @@
 
 <section class="bloco largo" id="padroes">
   <div class="regra">
-    <h2>A tela das funções padrão</h2>
-    <p>É uma tela própria, aberta pelo botão, porque são dezenas de militares. As equipes vêm na ordem do ciclo; dentro de cada uma, do mais antigo ao mais moderno. Cada militar tem a lista da guarnição e a da função. "Sem padrão" deixa o militar no turno sem função, como hoje.</p>
-    <p>No mês novo, tudo vem copiado do mês anterior, e um aviso diz de onde veio. O mais antigo de cada equipe que não está afastado no início do mês já vem como adjunto de dia, com o selo "Sugestão", que some quando você troca. Trocar a guarnição limpa a função. Nada é gravado até "Salvar padrões".</p>
-    <p class="nota">Na BRAVO, o 1º Sgt CARDOSO está de férias no início de janeiro: a sugestão de adjunto foi para o 2º Sgt PAIVA. O Sd MACEDO entrou na equipe neste mês e não tinha padrão em novembro.</p>
+    <h2>A janela das funções padrão</h2>
+    <p>Abre por cima da Escala do mês, com o fundo escurecido, como a de "Gerar pré-escala", só que mais larga. Cada equipe é um painel que abre e fecha, na ordem do ciclo; dentro, do mais antigo ao mais moderno. Cada militar tem a lista da guarnição e a da função. "Sem padrão" deixa o militar no turno sem função, como hoje.</p>
+    <p>As equipes vêm fechadas. O cabeçalho diz quantos militares há e quantos têm função padrão. A equipe que tem algo a ver abre sozinha e mostra o motivo no cabeçalho: alguém sem padrão ("2 sem padrão") ou um padrão que pede uma CNH que o militar não tem ("1 aviso de CNH"). Assim, quem abre a janela vê primeiro só o que pede atenção.</p>
+    <p>No mês novo, tudo vem copiado do mês anterior, e um aviso diz de onde veio. O mais antigo de cada equipe que não está afastado no início do mês já vem como adjunto de dia, com o selo "Sugestão", que some quando você troca. Trocar a guarnição limpa a função.</p>
+    <p>Nada é gravado até "Salvar padrões", no pé da janela, ao lado de "Descartar" e da conta das mudanças. Salvar grava e fecha a janela, com o aviso "Padrões de janeiro salvos.". "Descartar" volta ao que estava salvo e deixa a janela aberta. Fechar com mudanças sem salvar pergunta antes: "Sair sem salvar? As 2 mudanças se perdem."</p>
+    <p class="nota">Na BRAVO, o 1º Sgt CARDOSO está de férias no início de janeiro: a sugestão de adjunto foi para o 2º Sgt PAIVA. O Sd MACEDO entrou na equipe neste mês e não tinha padrão em dezembro. Na DELTA, o Cb DANTAS está como Motorista do Resgate, que pede CNH C, e no cadastro tem B. Por isso as duas abrem sozinhas.</p>
   </div>
   <div class="mf-escolhas" data-fp-escolhas="padroes"></div>
   <div class="fp-telas">
-    <figure><div class="fp-tela" data-fp-padroes="pc"></div><figcaption>Computador. A linha amarelada é a que você mudou e ainda não salvou.</figcaption></figure>
-    <figure><div class="fp-tela celular" data-fp-padroes="cel"></div><figcaption>Celular, 390 px: o nome em cima, as duas listas lado a lado. Só a ALFA, para encurtar.</figcaption></figure>
+    <figure><div data-fp-padroes="pc"></div><figcaption>Computador. A linha amarelada é a que você mudou e ainda não salvou.</figcaption></figure>
+    <figure><div data-fp-padroes="cel"></div><figcaption>Celular, 390 px: a janela ocupa a tela, o nome vai em cima e as duas listas lado a lado.</figcaption></figure>
   </div>
 </section>
 
@@ -57,7 +59,7 @@
   <div class="regra">
     <h2>A prévia da pré-escala</h2>
     <p>A janela de "Gerar pré-escala" não ganha campos: ganha a conta de quantos serviços entram na função padrão e, quando algum não cabe, os avisos agrupados pelo motivo. Quem não cabe entra no turno sem função, como hoje. Nos dias em que o adjunto padrão está afastado, o próximo mais antigo da equipe vai para o adjunto, e a prévia avisa.</p>
-    <p>O link "Funções padrão", na conta, leva à tela das funções padrão, para corrigir antes de gravar.</p>
+    <p>O link "Funções padrão", na conta, fecha esta janela e abre a das funções padrão, para corrigir antes de gravar.</p>
   </div>
   <div class="mf-escolhas" data-fp-escolhas="previa"></div>
   <figure><div data-fp-previa></div></figure>
@@ -77,6 +79,7 @@
     <h2>As regras</h2>
     <ul class="mf-lista">
       <li><b>Onde aparece:</b> só nas escalas que têm pré-escala, nunca na escala dos oficiais. Quem só consulta não vê os dois botões.</li>
+      <li><b>A janela:</b> por cima da Escala do mês, com o fundo escurecido. As equipes são painéis que abrem e fecham; vêm fechadas, e abre sozinha a que tem alguém sem padrão ou um aviso de CNH, com o motivo no cabeçalho. "Salvar padrões" grava tudo de uma vez e fecha; "Descartar" volta ao que estava salvo; fechar com mudanças pergunta antes.</li>
       <li><b>Os padrões valem para o mês e para a escala.</b> O mês novo vem com os do mês anterior: "Copiado de dezembro". Sem mês anterior, todos começam em "Sem padrão", fora as sugestões de adjunto.</li>
       <li><b>A sugestão de adjunto:</b> o mais antigo da equipe que não está afastado no mês nem no início dele. É só uma sugestão: pode ser trocada como qualquer outra.</li>
       <li><b>As listas:</b> a guarnição, só as do Pronto nesta escala; a função, só as da guarnição escolhida. Desligadas, com o motivo: "pede CNH D" e "cheia, 1 de 1" (contando a equipe). Trocar a guarnição limpa a função; guarnição sem função fica sem padrão.</li>
@@ -87,12 +90,13 @@
   </div>
 </section>
 
-<section class="fecho" id="decidir">
-  <h2>Para você decidir</h2>
+<section class="fecho" id="decidido">
+  <h2>O que você decidiu (13/12/2026)</h2>
   <ul>
-    <li><b>Tela própria ou janela:</b> proponho uma tela própria, com o "Voltar à Escala do mês", porque são 30 a 40 militares com duas listas cada, e numa janela tudo ficaria espremido. Alternativa: um painel lateral, que deixa a escala visível atrás, mas com uma lista por vez.</li>
-    <li><b>Salvar de uma vez ou a cada troca:</b> proponho a barra "Salvar padrões", com a conta das mudanças e "Descartar", porque você costuma mexer em vários de uma vez e pode desistir. Alternativa: gravar cada troca na hora, com um aviso curto.</li>
-    <li><b>Desfazer depois de zerar:</b> proponho não ter: a confirmação com a contagem basta, e o mês ainda não começou, então gerar de novo refaz a escala. Alternativa: um "Desfazer" no aviso, por alguns segundos, que custa guardar tudo o que saiu.</li>
+    <li><b>Uma janela por cima da Escala do mês</b>, com o fundo escurecido, e não uma tela própria. As equipes são painéis que abrem e fecham: vêm fechadas, e abre sozinha a que tem alguém sem padrão ou um aviso de CNH.</li>
+    <li><b>Salvar de uma vez</b>, pela barra "Salvar padrões", com "Descartar".</li>
+    <li><b>Sem "Desfazer" depois de zerar:</b> a confirmação com a contagem basta, e gerar de novo refaz a escala.</li>
+    <li><b>Aprovada</b> e enviada à PLANEJAMENTO, com urgência, para a próxima entrega; a VALIDAÇÃO foi avisada.</li>
   </ul>
   <p><a class="voltar" href="index.html">Voltar à área</a></p>
 </section>

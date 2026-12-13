@@ -4,7 +4,7 @@
 .fp-tela{position:relative;container-type:inline-size;min-width:0;padding:20px 24px 24px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--fundo);color:var(--tinta);color-scheme:light;font:400 var(--t15)/22px var(--texto)}
 .fp-tela :focus-visible{outline-color:var(--tinta)}
 .fp-tela.celular{width:min(390px,100%);padding:14px 12px 18px;outline:8px solid #2A313B;outline-offset:0}
-.fp-telas{display:grid;gap:24px;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.fp-telas{display:grid;gap:24px;grid-template-columns:minmax(0,1fr);align-items:start}
 @media (max-width:1100px){.fp-telas{grid-template-columns:minmax(0,1fr)}}
 .fp-telas figcaption,.fp-leg{margin-top:8px;font-size:var(--t13);line-height:18px;color:var(--pg-apagado)}
 
@@ -101,3 +101,39 @@
 .fp-depois{display:grid;gap:14px;justify-items:center;padding:28px 16px;border-radius:var(--raio-sup);background:var(--fundo);border:1px solid var(--pg-linha)}
 .fp-depois .aviso{animation:sobe .18s ease-out}
 .fp-depois p{font-size:var(--t13);color:var(--apagado)}
+
+/* ---------- a janela das funções padrão (decidido em 13/12: janela por cima, com o fundo escurecido) ---------- */
+.fp-palco-jan{padding:32px 24px}
+.fp-palco .fp-jan,.fp-cel .fp-jan{width:min(940px,100%)}
+.fp-jan{container-type:inline-size;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;width:min(940px,100%);max-height:760px;padding:0;overflow:hidden;color:var(--tinta);font:400 var(--t15)/22px var(--texto)}
+.fp-jan :focus-visible{outline-color:var(--tinta)}
+.fp-jan select{width:100%;height:var(--h);padding:0 30px 0 10px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6675' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/16px;color:var(--tinta);font:inherit;appearance:none;-webkit-appearance:none;cursor:pointer}
+.fp-jan select:hover{border-color:var(--tinta)}
+.fp-jan select:disabled{background-color:var(--passa);color:var(--apagado);border-color:var(--linha);cursor:not-allowed}
+.fp-jan select.sem{color:var(--apagado)}
+.fp-jan-cab{display:flex;align-items:flex-start;gap:12px;padding:20px 20px 12px 24px;border-bottom:1px solid var(--linha)}
+.fp-jan-cab > div{flex:1;min-width:0}
+.fp-jan-cab h4{font:600 var(--t20)/26px var(--cond)}
+.fp-jan-corpo{min-height:0;overflow:auto;padding:4px 24px 20px;background:var(--fundo)}
+.fp-jan-pe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 24px;border-top:1px solid var(--linha);background:var(--superficie)}
+.fp-jan-pe .conta{font-weight:500}
+.fp-jan-pe .ate-o-fim{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.fp-jan-pe.sair{background:var(--alerta-fundo)}
+.fp-jan .fp-equipe{margin-top:12px}
+.fp-jan .fp-equipe h4{font:inherit}
+.fp-eq-bt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;width:100%;padding:10px 14px;border:0;background:var(--passa);color:var(--tinta);text-align:left;cursor:pointer}
+.fp-eq-bt:hover{background:color-mix(in srgb,var(--tinta) 6%,var(--passa))}
+.fp-eq-bt .i{align-self:center;transform:rotate(-90deg);transition:transform .15s;color:var(--apagado)}
+.fp-eq-bt[aria-expanded="true"] .i{transform:none}
+.fp-eq-bt b{font:600 var(--t20)/26px var(--cond)}
+.fp-eq-bt span{font-size:var(--t13);color:var(--apagado)}
+.fp-eq-bt .fp-marca{padding:0 8px;border-radius:999px;background:var(--pendencia-fundo);color:var(--pendencia);font-weight:500}
+.fp-equipe.aberta .fp-eq-bt{border-bottom:1px solid var(--linha)}
+.fp-cel{width:min(390px,100%);height:780px;display:grid;padding:24px 0 0;background:var(--veu);border-radius:var(--raio-sup);outline:8px solid #2A313B;overflow:hidden}
+.fp-cel .fp-jan{width:100%;max-height:none;border-radius:var(--raio-sup) var(--raio-sup) 0 0}
+.fp-cel .fp-jan-cab{padding:14px 12px 10px 16px}
+.fp-cel .fp-jan-corpo{padding:2px 12px 16px}
+.fp-cel .fp-jan-pe{padding:10px 12px}
+.fp-fechada{display:grid;gap:14px;justify-items:center;padding:40px 16px;border:1px solid var(--pg-linha);border-radius:var(--raio-sup);background:var(--fundo);color:var(--tinta)}
+.fp-fechada p{color:var(--apagado)}
+@container (max-width:640px){.fp-jan-pe .ate-o-fim{margin-left:0}}

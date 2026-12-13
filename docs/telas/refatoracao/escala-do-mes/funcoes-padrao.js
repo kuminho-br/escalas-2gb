@@ -87,9 +87,19 @@
       else if (E.inicio === 'primeiro') SUG[adj.id] = true;
     });
     P = {}; for (var k in INI) P[k] = INI[k] ? INI[k].slice() : null;
-    salvo = false;
+    salvo = false; sair = false; fechada = false;
+    ABERTA = {}; EQ.forEach(function (e) { ABERTA[e.nome] = pede(e).length > 0; });
   }
-  var salvo = false;
+  var salvo = false, sair = false, fechada = false, ABERTA = {};
+  // a equipe abre sozinha quando tem algo a ver: alguém sem padrão ou um padrão que pede uma CNH que o militar não tem
+  function pede(e) {
+    var sem = e.mil.filter(function (m) { return !P[m.id] || !P[m.id][1]; }).length;
+    var cnh = e.mil.filter(function (m) { var p = P[m.id]; return p && p[1] && !habilita(m.cnh, fu(p[0], p[1])[3]); }).length;
+    var out = [];
+    if (sem) out.push(sem === 1 ? '1 sem padrão' : sem + ' sem padrão');
+    if (cnh) out.push(cnh === 1 ? '1 aviso de CNH' : cnh + ' avisos de CNH');
+    return out;
+  }
   var igual = function (a, b) { return (!a && !b) || (a && b && a[0] === b[0] && a[1] === b[1]); };
   var mudancas = function () { return TODOS.filter(function (m) { return !igual(P[m.id], INI[m.id]); }).length; };
   function ocupadas(m, g, f) { return m.eq.mil.filter(function (o) { return o !== m && P[o.id] && P[o.id][0] === g && P[o.id][1] === f; }).length; }
@@ -149,22 +159,31 @@
     var n = mudancas();
     document.querySelectorAll('[data-fp-padroes]').forEach(function (el) {
       var cel = el.dataset.fpPadroes === 'cel', pre = 'fp-' + el.dataset.fpPadroes;
-      var eqs = cel ? EQ.slice(0, 1) : EQ;
+      if (fechada) {
+        el.innerHTML = '<div class="fp-fechada"><p>A janela fechou e a Escala do mês volta a ficar livre.</p>' + (salvo ? '<div class="aviso" role="status"><span class="dito">Padrões de janeiro salvos.</span></div>' : '') +
+          '<button type="button" class="botao secundario" data-fp="abrir">Funções padrão</button></div>';
+        return;
+      }
       var copia = E.inicio === 'copiado'
         ? '<p class="fp-copia" role="status">' + IC.info + '<span><b>Copiado de dezembro.</b> O que você mudar aqui vale só para janeiro e para esta escala.</span></p>'
         : '<p class="fp-copia" role="status">' + IC.info + '<span><b>Primeiro mês com funções padrão.</b> Todos começam sem padrão, fora o adjunto de dia sugerido em cada equipe.</span></p>';
-      el.innerHTML =
-        '<a class="fp-voltar" href="#barra">' + IC.volta + 'Voltar à Escala do mês</a>' +
-        '<div class="fp-topo" style="margin-top:8px"><h3>Funções padrão</h3></div>' +
-        '<p class="fp-de">Ordinário, janeiro de 2027. A pré-escala põe cada militar nesta guarnição e nesta função nos turnos A e B do Pronto.</p>' + copia +
-        eqs.map(function (e) {
-          var com = e.mil.filter(function (m) { return P[m.id] && P[m.id][1]; }).length;
-          return '<section class="fp-equipe" aria-labelledby="' + pre + '-' + e.nome + '"><header><h4 id="' + pre + '-' + e.nome + '">' + e.nome + '</h4><span>' + e.mil.length + ' militares, ' + com + ' com função padrão</span></header>' +
-            '<div class="fp-cols" aria-hidden="true"><span>Militar</span><span>Guarnição</span><span>Função</span></div>' +
-            e.mil.map(function (m) { return linha(m, pre); }).join('') + '</section>';
-        }).join('') +
-        (n ? '<div class="fp-salvar"><div class="barra-de-salvar"><span class="conta">' + (n === 1 ? '1 mudança' : n + ' mudanças') + ' sem salvar</span><span class="ate-o-fim"><button type="button" class="botao secundario" data-fp="descartar">Descartar</button><button type="button" class="botao principal" data-fp="salvar">Salvar padrões</button></span></div></div>'
-          : salvo ? '<div class="fp-salvo"><div class="aviso" role="status"><span class="dito">Padrões de janeiro salvos.</span></div></div>' : '');
+      var eqs = EQ.map(function (e) {
+        var com = e.mil.filter(function (m) { return P[m.id] && P[m.id][1]; }).length, ab = ABERTA[e.nome], cid = pre + '-eq-' + e.nome;
+        var marcas = pede(e).map(function (t) { return '<span class="fp-marca">' + t + '</span>'; }).join('');
+        return '<section class="fp-equipe' + (ab ? ' aberta' : '') + '"><h4><button type="button" class="fp-eq-bt" data-eq="' + e.nome + '" aria-expanded="' + ab + '" aria-controls="' + cid + '">' + IC.seta +
+            '<b>' + e.nome + '</b><span>' + e.mil.length + ' militares, ' + com + ' com função padrão</span>' + marcas + '</button></h4>' +
+          '<div id="' + cid + '"' + (ab ? '' : ' hidden') + '><div class="fp-cols" aria-hidden="true"><span>Militar</span><span>Guarnição</span><span>Função</span></div>' +
+            e.mil.map(function (m) { return linha(m, pre); }).join('') + '</div></section>';
+      }).join('');
+      var pe = sair
+        ? '<p class="conta">Sair sem salvar? ' + (n === 1 ? 'A mudança se perde.' : 'As ' + n + ' mudanças se perdem.') + '</p><span class="ate-o-fim"><button type="button" class="botao secundario" data-fp="ficar">Continuar editando</button><button type="button" class="botao perigoso cheio" data-fp="sair">Sair sem salvar</button></span>'
+        : '<p class="conta">' + (n ? (n === 1 ? '1 mudança sem salvar' : n + ' mudanças sem salvar') : 'Nenhuma mudança') + '</p><span class="ate-o-fim"><button type="button" class="botao secundario" data-fp="descartar"' + (n ? '' : ' disabled') + '>Descartar</button><button type="button" class="botao principal" data-fp="salvar"' + (n ? '' : ' disabled') + '>Salvar padrões</button></span>';
+      var jan = '<div class="dialogo fp-jan" role="dialog" aria-modal="true" aria-labelledby="' + pre + '-t">' +
+        '<header class="fp-jan-cab"><div><h4 id="' + pre + '-t">Funções padrão</h4><p class="fp-de">Ordinário, janeiro de 2027. A pré-escala põe cada militar nesta guarnição e nesta função nos turnos A e B do Pronto.</p></div>' +
+          '<button type="button" class="botao discreto so-icone" data-fp="fechar" aria-label="Fechar">' + IC.fecha + '</button></header>' +
+        '<div class="fp-jan-corpo">' + copia + eqs + '</div>' +
+        '<footer class="fp-jan-pe' + (sair ? ' sair' : '') + '">' + pe + '</footer></div>';
+      el.innerHTML = cel ? '<div class="fp-cel">' + jan + '</div>' : '<div class="fp-palco fp-palco-jan">' + jan + '</div>';
     });
   }
 
@@ -252,9 +271,17 @@
     if (t && !t.disabled) { if (t.dataset.ir === 'zerar') { E.zerar = 'confirmar'; zerar(); escolhas(); } document.getElementById(t.dataset.ir).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     t = ev.target.closest('[data-fp]');
     if (t) {
-      if (t.dataset.fp === 'descartar') { comecar(); }
-      else { for (var k in P) INI[k] = P[k] ? P[k].slice() : null; SUG = Object.keys(SUG).reduce(function (o, id) { if (igual(P[id], ['apoio', 'adj'])) o[id] = true; return o; }, {}); salvo = true; }
+      var a = t.dataset.fp;
+      if (a === 'descartar') { var ab = ABERTA; comecar(); ABERTA = ab; }
+      else if (a === 'salvar') { for (var k in P) INI[k] = P[k] ? P[k].slice() : null; SUG = Object.keys(SUG).reduce(function (o, id) { if (igual(P[id], ['apoio', 'adj'])) o[id] = true; return o; }, {}); salvo = true; fechada = true; }
+      else if (a === 'fechar') { if (mudancas()) sair = true; else { fechada = true; salvo = false; } }
+      else if (a === 'ficar') sair = false;
+      else if (a === 'sair') { comecar(); fechada = true; }
+      else if (a === 'abrir') { var sv = salvo; comecar(); salvo = sv; }
       padroes(); return;
+    }
+    t = ev.target.closest('[data-eq]');
+    if (t) { ABERTA[t.dataset.eq] = !ABERTA[t.dataset.eq]; var f = t.dataset.eq, alvo = t.closest('[data-fp-padroes]').dataset.fpPadroes; padroes(); var b = document.querySelector('[data-fp-padroes="' + alvo + '"] [data-eq="' + f + '"]'); if (b) b.focus(); return;
     }
     t = ev.target.closest('[data-fp-z]');
     if (t) { E.zerar = t.dataset.fpZ === 'zerar' ? 'depois' : 'confirmar'; zerar(); escolhas(); }
@@ -264,7 +291,7 @@
     if (t.dataset.g) { P[t.dataset.g] = t.value ? [t.value, null] : null; delete SUG[t.dataset.g]; }
     else if (t.dataset.f) { var p = P[t.dataset.f]; P[t.dataset.f] = [p[0], t.value || null]; delete SUG[t.dataset.f]; }
     else return;
-    salvo = false; padroes();
+    salvo = false; sair = false; padroes();
     var de = document.getElementById(foco); if (de) de.focus();
   });
   comecar(); tudo();
