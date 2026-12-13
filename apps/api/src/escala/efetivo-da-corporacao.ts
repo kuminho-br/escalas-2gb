@@ -1,5 +1,5 @@
 // O Efetivo do dia da Visualização (6.158): todas as escalas de uma unidade num dia de serviço (das 08h de D às 08h de D+1), por turno, guarnição e função, só com o que a conta pode ver
-// (a regra de `visibilidade.ts`; o rascunho nunca entra). Quem manteve o serviço num afastamento (6.175) continua no cartão, com o tipo do afastamento (6.175.1). É a foto do dia: não é a
+// (a regra de `visibilidade.ts`; o rascunho nunca entra). Quem manteve o serviço num afastamento (6.175) sai da função como numa permuta: a função fica vaga, com quem saiu e o tipo do afastamento (6.181). É a foto do dia: não é a
 // montagem da Confecção (`efetivo/efetivo-do-dia.ts`, o dia do calendário).
 import type { EfetivoDaCorporacao, EstadoVisivel, GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao, TurnoNaCorporacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
@@ -24,8 +24,8 @@ type Ocupacao = {
 
 /**
  * O trecho `where` do dia de serviço (`$2` é o dia D): a alocação que começa (a data mais o início do turno) entre as 08h de D e as 08h de D+1, de escala (o serviço sem escala não entra), com
- * guarnição e função, sem o expediente e fora do rascunho (a linha do estado só existe fora dele). O militar afastado no dia em que o serviço começa fica: é o serviço mantido (6.175), que conta
- * como ocupado e leva o tipo do afastamento.
+ * guarnição e função, sem o expediente e fora do rascunho (a linha do estado só existe fora dele). O militar afastado no dia em que o serviço começa fica na consulta: é o serviço mantido (6.175), que leva o tipo do afastamento
+ * e que a montagem do cartão tira da função (6.181).
  */
 const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between $2::date and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
    and (a.data + t.inicio) >= ($2::date + time '08:00') and (a.data + t.inicio) < ($2::date + 1 + time '08:00')
@@ -143,17 +143,22 @@ export async function montarEfetivoComPrevias(
         const linhas: LinhaDaFuncaoNaCorporacao[] = [];
         let ativada = Boolean(versao?.ativa) && composicao.length > 0;
         for (const f of [...composicao.map((x) => ({ funcaoId: x.funcaoId, funcao: x.funcao, minimo: x.minimo })), ...foraDaComposicao.map((id) => ({ funcaoId: id, funcao: nomesDasFuncoes.get(id) ?? '', minimo: 0 }))]) {
-          const ocupantes = dela.filter((o) => o.funcaoId === f.funcaoId).sort(porAntiguidade);
-          for (const o of ocupantes) {
+          // 6.181: quem manteve o serviço num afastamento saiu da função, como numa permuta: a função fica vaga, com quem saiu; ele não conta como de serviço nem preenche o mínimo. Na função, primeiro quem
+          // está de serviço, depois as vagas de quem saiu (cada uma no lugar de uma vaga comum) e, por último, as vagas comuns que faltam para o mínimo; os dois grupos, pela antiguidade
+          const doDia = dela.filter((o) => o.funcaoId === f.funcaoId).sort(porAntiguidade);
+          const presentes = doDia.filter((o) => !o.afastamento);
+          const sairam = doDia.filter((o) => o.afastamento);
+          for (const o of presentes) {
             const original = permutas.get(o.alocacaoId)?.original;
             linhas.push({
               funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor },
-              ...(o.afastamento ? { afastamento: o.afastamento } : {}),
               ...(original ? { saiu: { posto: original.posto, nomeGuerra: original.nomeGuerra, matricula: original.matricula } } : {}),
             });
           }
-          for (let i = ocupantes.length; i < f.minimo; i++) linhas.push({ funcao: f.funcao, vaga: true });
-          if (ocupantes.length < f.minimo) ativada = false;
+          // quem saiu por afastamento e entrou por permuta mostra só o afastamento (a linha da permuta não vem)
+          for (const o of sairam) linhas.push({ funcao: f.funcao, vaga: true, saiuPorAfastamento: { posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, afastamento: o.afastamento! } });
+          for (let i = presentes.length + sairam.length; i < f.minimo; i++) linhas.push({ funcao: f.funcao, vaga: true });
+          if (presentes.length < f.minimo) ativada = false;
         }
         return { guarnicaoId, nome: nomesDasGuarnicoes.get(guarnicaoId) ?? '', descricao: versao?.tipoViatura ?? null, viatura: versao?.viatura ?? null, ativada, escala: escalaDoCartao(dela), linhas };
       });

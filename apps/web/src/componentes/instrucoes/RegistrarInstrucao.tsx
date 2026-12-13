@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { nomeComAfastamento } from 'contratos';
+import { motivoDoAfastamento, type SaiuPorAfastamento } from 'contratos';
 import { Camera, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { foiCancelado, mensagemDe } from '@/api/cliente';
@@ -13,10 +13,36 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
 import { Textarea } from '@/componentes/ui/textarea';
+import { SetaDeSaida } from '@/componentes/visualizacao/IconesDaLinhaQueSaiu';
 import { periodoCurto } from '@/lib/instrucoes';
 import { cn } from '@/lib/utils';
 
 type Fora = Record<string, { fora: boolean; motivo: string }>;
+
+/**
+ * Quem saiu da função por afastamento (6.181, mockup `.vz-af-saiu`): no fim da lista de presença, num quadro tracejado, sem caixa de marcar e fora das contas. Em cima, "(vago)", a guarnição e a função
+ * (só quando há as duas: sem posto, o quadro mostra só a linha de quem saiu); embaixo, a seta vermelha e "saiu <posto> <nome> (<tipo>)", com o nome riscado em vinho. O nome acessível diz o que a vista diz.
+ */
+function QuemSaiu({ s }: { s: SaiuPorAfastamento }) {
+  const vaga = s.guarnicao && s.funcao ? { guarnicao: s.guarnicao, funcao: s.funcao } : null;
+  const rotulo = vaga ? `${vaga.funcao} do ${vaga.guarnicao} vago: saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}` : `Saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}`;
+  return (
+    <li aria-label={rotulo} className="grid gap-0.5 rounded-controle border border-dashed border-encaixe bg-passa px-2.5 pt-1.5 pb-2">
+      {vaga && (
+        <span className="flex flex-wrap items-baseline gap-x-1.5 text-apoio font-medium text-pendencia">
+          <i className="font-semibold italic">(vago)</i>
+          <span>{vaga.guarnicao} · {vaga.funcao}</span>
+        </span>
+      )}
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-apoio text-apagado">
+        <SetaDeSaida />
+        <span>
+          saiu {s.posto} <b className="font-cond text-corpo leading-[18px] font-semibold line-through decoration-vinho decoration-[1.5px]">{s.nomeGuerra}</b> <span>{motivoDoAfastamento(s.afastamento)}</span>
+        </span>
+      </span>
+    </li>
+  );
+}
 
 /**
  * "Registrar a instrução de hoje" (6.88): tudo numa tela só. Em cima, a instrução da semana, o horário, quem ministrou e o adjunto de dia (pré-marcado com o escalado, e dá para trocar por outro militar de serviço no dia).
@@ -127,7 +153,7 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
             <Label htmlFor="registro-adjunto">Adjunto de dia</Label>
             <Selecao id="registro-adjunto" value={adjunto} onChange={(e) => setAdjunto(e.target.value)}>
               <option value="">Escolha o adjunto</option>
-              {adjuntos.map((p) => <option key={p.militarId} value={p.militarId}>{nomeComAfastamento(p.nome, p.afastamento)}</option>)}
+              {adjuntos.map((p) => <option key={p.militarId} value={p.militarId}>{p.nome}</option>)}
             </Selecao>
           </div>
         </div>
@@ -138,23 +164,23 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
           <h3 id="registro-presenca" className="font-cond text-nome font-semibold">De serviço às {horario || '—'} <small className="font-sans text-apoio font-normal text-apagado">{d.lista.length} militares, pela escala do dia</small></h3>
           <span className="text-corpo"><b>{presentes}</b> presentes · <b>{ausentes}</b> {ausentes === 1 ? 'ausente' : 'ausentes'}</span>
         </div>
-        {d.lista.length === 0 ? (
-          <p className="text-corpo text-apagado">{horario ? 'Ninguém estava de serviço neste horário.' : 'Escreva o horário da instrução para ver quem estava de serviço.'}</p>
-        ) : (
+        {d.lista.length === 0 && <p className="text-corpo text-apagado">{horario ? 'Ninguém estava de serviço neste horário.' : 'Escreva o horário da instrução para ver quem estava de serviço.'}</p>}
+        {d.lista.length > 0 && <p className="text-apoio text-apagado">Todos começam marcados. Desmarque quem não participou.</p>}
+        {(d.lista.length > 0 || d.sairamPorAfastamento.length > 0) && (
           <>
-            <p className="text-apoio text-apagado">Todos começam marcados. Desmarque quem não participou.</p>
             <ul aria-label="Quem estava de serviço" className="grid gap-1">
               {d.lista.map((x) => (
                 <li key={x.militarId} className={cn('grid gap-1.5 rounded-controle px-2 py-1.5', estaFora(x.militarId) && 'bg-pendencia-fundo/50')}>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 md:min-h-9">
                     <Checkbox checked={!estaFora(x.militarId)} onChange={(e) => setFora((antes) => ({ ...antes, [x.militarId]: { fora: !e.target.checked, motivo: antes[x.militarId]?.motivo ?? '' } }))} />
-                    <span className="grid"><b className="font-cond text-nome font-semibold">{nomeComAfastamento(x.nome, x.afastamento)}</b>{x.servico && <small className="text-apoio text-apagado">{x.servico}</small>}</span>
+                    <span className="grid"><b className="font-cond text-nome font-semibold">{x.nome}</b>{x.servico && <small className="text-apoio text-apagado">{x.servico}</small>}</span>
                   </label>
                   {estaFora(x.militarId) && (
                     <Input aria-label={`Motivo da ausência de ${x.nome}`} placeholder="Motivo (opcional)" value={fora[x.militarId]?.motivo ?? ''} maxLength={300} onChange={(e) => setFora((antes) => ({ ...antes, [x.militarId]: { fora: true, motivo: e.target.value } }))} />
                   )}
                 </li>
               ))}
+              {d.sairamPorAfastamento.map((s) => <QuemSaiu key={s.militarId} s={s} />)}
             </ul>
           </>
         )}

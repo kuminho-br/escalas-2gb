@@ -63,8 +63,11 @@ export type OcupanteDaVaga = {
   afastamento?: string;
 };
 
+/** O motivo de quem saiu ou manteve o serviço num afastamento: o nome do tipo do afastamento entre parênteses ("(Curso)"). É o único lugar que monta esse texto (6.181). */
+export const motivoDoAfastamento = (tipo: string): string => `(${tipo})`;
+
 /** O nome com o tipo do afastamento entre parênteses ("3º Sgt FULANA (Curso)"), para o serviço mantido num afastamento (6.175.1); sem tipo, o nome como veio. */
-export const nomeComAfastamento = (nome: string, afastamento?: string): string => (afastamento ? `${nome} (${afastamento})` : nome);
+export const nomeComAfastamento = (nome: string, afastamento?: string): string => (afastamento ? `${nome} ${motivoDoAfastamento(afastamento)}` : nome);
 
 export type FuncaoNoCard = {
   funcaoId: string;

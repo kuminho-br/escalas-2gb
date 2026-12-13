@@ -19,6 +19,7 @@ export const TEXTOS = {
   colunasDoMes: ['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
   colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
   vaga: 'vaga',
+  vago: '(vago)',
   entrouPorPermuta: 'entrou por permuta',
   saiu: 'saiu',
   geradoPeloSistema: 'Gerado pelo Sistema de Escalas em ',

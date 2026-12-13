@@ -1,12 +1,48 @@
-import type { GuarnicaoNaCorporacao, LinhaDaFuncaoNaCorporacao } from 'contratos';
+import { motivoDoAfastamento, type GuarnicaoNaCorporacao, type LinhaDaFuncaoNaCorporacao } from 'contratos';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Etiqueta } from '@/componentes/ui/etiqueta';
+import { IconeDeTroca, SetaDeSaida } from '@/componentes/visualizacao/IconesDaLinhaQueSaiu';
 import { cn } from '@/lib/utils';
 
 // as colunas de uma linha de função: a função, a patente, o nome (com o serviço) e a matrícula; no celular a matrícula sai
 const COLUNAS = 'grid grid-cols-[5.25rem_auto_minmax(0,1fr)] items-baseline gap-x-2 md:grid-cols-[5.75rem_auto_minmax(0,1fr)_auto]';
 
+/**
+ * A linha de quem saiu (6.181, mockup `.vz-lug-saiu`): logo abaixo da função, nas mesmas colunas, menor e em cinza: o vazio da função, a graduação, o ícone (a seta vermelha de quem saiu por afastamento, a
+ * troca em vinho de quem saiu numa permuta), "saiu", o nome riscado e a matrícula, que some no celular. `children` é o texto depois do ícone.
+ */
+function LinhaDeQuemSaiu({ posto, matricula, icone, children }: { posto: string; matricula: string; icone: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className={cn(COLUNAS, '-mx-1.5 -mt-0.5 items-center px-1.5 pb-1 text-apoio text-apagado')}>
+      <span />
+      <span className="font-cond font-medium">{posto}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        {icone}
+        <span>{children}</span>
+      </span>
+      <span className="tabular-nums max-md:hidden">{matricula}</span>
+    </div>
+  );
+}
+
 function LinhaDaFuncao({ linha }: { linha: LinhaDaFuncaoNaCorporacao }) {
+  if (linha.vaga && linha.saiuPorAfastamento) {
+    // quem manteve o serviço num afastamento saiu da função, como numa permuta (6.181): a função aparece "(vago)", no tom da vaga mas sem o tracejado (a vaga comum é a tracejada), e embaixo vem quem saiu
+    const s = linha.saiuPorAfastamento;
+    return (
+      <>
+        <div className={cn(COLUNAS, '-mx-1.5 rounded-controle px-1.5 py-1 text-corpo text-pendencia')}>
+          <span className="text-apoio">{linha.funcao}</span>
+          <span />
+          <b className="font-cond font-medium italic">(vago)</b>
+        </div>
+        <LinhaDeQuemSaiu posto={s.posto} matricula={s.matricula} icone={<SetaDeSaida />}>
+          <span className="sr-only">Saiu por afastamento: </span>saiu <b className="font-cond font-semibold line-through decoration-vinho decoration-[1.5px]">{s.nomeGuerra}</b>{' '}
+          <span>{motivoDoAfastamento(s.afastamento)}</span>
+        </LinhaDeQuemSaiu>
+      </>
+    );
+  }
   if (linha.vaga) {
     // a vaga que falta para o mínimo: tracejada e em âmbar; é ela que deixa a guarnição sem ativar
     return (
@@ -21,24 +57,26 @@ function LinhaDaFuncao({ linha }: { linha: LinhaDaFuncaoNaCorporacao }) {
     );
   }
   return (
-    <div className={cn(COLUNAS, '-mx-1.5 rounded-controle px-1.5 py-1 text-corpo hover:bg-passa')}>
-      <span className="text-apoio font-medium text-apagado">{linha.funcao}</span>
-      <span className="font-cond text-apoio font-medium text-apagado">{linha.posto}</span>
-      <span className="flex min-w-0 items-center gap-1.5 font-cond font-semibold">
-        <span role="img" aria-label={linha.servico.nome} title={linha.servico.nome} className="flex">
-          <QuadradoDaCor cor={linha.servico.cor} className="size-2 rounded-xs" />
+    <>
+      <div className={cn(COLUNAS, '-mx-1.5 rounded-controle px-1.5 py-1 text-corpo hover:bg-passa')}>
+        <span className="text-apoio font-medium text-apagado">{linha.funcao}</span>
+        <span className="font-cond text-apoio font-medium text-apagado">{linha.posto}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-cond font-semibold">
+          <span role="img" aria-label={linha.servico.nome} title={linha.servico.nome} className="flex">
+            <QuadradoDaCor cor={linha.servico.cor} className="size-2 rounded-xs" />
+          </span>
+          <span className="truncate">{linha.nomeGuerra}</span>
+          {/* quem entrou por permuta (6.181, decisão E): o documento já dizia; a tela passa a dizer ao lado do nome (13 px: nenhum texto do sistema fica abaixo disso) */}
+          {linha.saiu && <span className="shrink-0 font-sans text-apoio font-medium text-apagado">entrou por permuta</span>}
         </span>
-        <span className="truncate">{linha.nomeGuerra}</span>
-        {/* quem manteve o serviço num afastamento (6.175.1): o tipo entre parênteses, inteiro (o nome é quem corta), na mesma fonte do nome; o espaço é para quem lê o texto */}
-        {linha.afastamento && (
-          <>
-            {' '}
-            <span className="shrink-0">({linha.afastamento})</span>
-          </>
-        )}
-      </span>
-      <span className="text-apoio text-apagado tabular-nums max-md:hidden">{linha.matricula}</span>
-    </div>
+        <span className="text-apoio text-apagado tabular-nums max-md:hidden">{linha.matricula}</span>
+      </div>
+      {linha.saiu && (
+        <LinhaDeQuemSaiu posto={linha.saiu.posto} matricula={linha.saiu.matricula} icone={<IconeDeTroca />}>
+          saiu <s>{linha.saiu.nomeGuerra}</s>
+        </LinhaDeQuemSaiu>
+      )}
+    </>
   );
 }
 

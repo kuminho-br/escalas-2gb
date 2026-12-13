@@ -118,13 +118,13 @@ describe('a Gestão à vista de quem tem nível de acesso (6.102.6)', () => {
     ]);
   });
 
-  it('quem manteve o serviço num afastamento hoje conta como de serviço hoje (6.175.1)', async () => {
-    // o EXTRA está de serviço hoje (dia 10); com um afastamento que cobre hoje, o serviço mantido continua contando
+  it('quem manteve o serviço num afastamento hoje não conta como de serviço hoje (6.181)', async () => {
+    // o EXTRA está de serviço hoje (dia 10); com um afastamento que cobre hoje, ele saiu da função e deixa de contar
     await alocarSemEscala(militar.EXTRA!, extra, dia(10));
     const tipo = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
     const af = await inserir(api.banco, 'afastamento', { militar_id: militar.EXTRA!, tipo_afastamento_id: tipo, inicio: dia(9), fim: dia(11) });
     try {
-      expect(numeros(await gestao('gestorGb'))?.[1]).toEqual(['1', 'de serviço hoje', false]);
+      expect(numeros(await gestao('gestorGb'))?.[1]).toEqual(['0', 'de serviço hoje', false]);
     } finally {
       await api.banco.query('delete from afastamento where id = $1', [af]);
     }
