@@ -164,7 +164,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     return c.json({ ...paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)), documento: { titulo: doc.titulo, militares: doc.militares_doc, dias: doc.dias_doc } });
   });
 
-  /** O efetivo do dia de serviço da unidade (6.158), de toda conta e só para leitura: o que a conta pode ver das escalas dela. Quem manteve o serviço num afastamento fica, com o tipo (6.175.1). */
+  /** O efetivo do dia de serviço da unidade (6.158), de toda conta e só para leitura: o que a conta pode ver das escalas dela. Quem manteve o serviço num afastamento sai da função: ela fica "(vago)", com quem saiu e o tipo (6.181). */
   r.get('/visualizacao/unidades/:u/efetivo/:dia', async (c) => {
     const dia = c.req.param('dia');
     if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);

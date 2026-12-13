@@ -137,18 +137,22 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
   const guardado = instrucaoId ? await registroGuardado(c, d.unidadeId, instrucaoId, d.data) : null;
   const gestor = await temPapel(c, d.usuarioId, d.unidadeId, GESTAO, hojeRecife());
   const registro: RegistroDoAdjunto | null = guardado ? { horario: guardado.horario, quemMinistrou: guardado.quem_ministrou, adjuntoId: guardado.adjunto_id, observacao: guardado.observacao, registradaPor: guardado.registrada_por, enviadaEm: guardado.enviada_em } : null;
+  // o horário da lista: o pedido ou, sem ele, o do registro guardado; sem nenhum, a lista e quem saiu vêm vazios
+  const horarioDaLista = d.horario ?? guardado?.horario ?? null;
+  const sairam = horarioDaLista ? await sairamPorAfastamento(c, d.unidadeId, d.data, horarioDaLista) : [];
   let lista: ItemDaPresenca[] = [];
   const salvos = guardado
     ? (await c.query<{ militar_id: string; nome: string; presente: boolean; motivo: string | null; ordem: number; antiguidade: number | null; nome_guerra: string }>(
-        // quem saiu da função por um afastamento no dia da instrução não volta à lista (6.181, decisão F: a regra vale na leitura, também para o registro já guardado); se o registro for enviado de novo, ele sai dele
         `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, p.presente, p.motivo, po.ordem, m.antiguidade, m.nome_guerra
-           from instrucao_participacao p join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
-          where p.aplicacao_id = $1 and not exists (select 1 from afastamento f where f.militar_id = p.militar_id and f.inicio <= $2::date and f.fim >= $2::date)`,
-        [guardado.id, d.data],
+           from instrucao_participacao p join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id where p.aplicacao_id = $1`,
+        [guardado.id],
       )).rows
     : [];
   if (guardado && (!d.horario || d.horario === guardado.horario)) {
-    lista = salvos.map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
+    // quem saiu da função por um afastamento no dia da instrução vai para o quadro e não volta à lista (6.181, decisão F: a regra vale na leitura, também para o registro já guardado; se o registro for enviado
+    // de novo, ele sai dele). Só quem ainda cobre o horário na escala: quem teve o serviço removido pelo afastamento não "saiu da função", e a presença que ele tinha no registro continua
+    const naoSaiu = (id: string) => !sairam.some((x) => x.militarId === id);
+    lista = salvos.filter((s) => naoSaiu(s.militar_id)).map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
   } else if (d.horario || guardado) {
     const agora = await deServicoNoHorario(c, d.unidadeId, d.data, (d.horario ?? guardado!.horario));
     lista = agora.map((p) => {
@@ -156,13 +160,11 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
       return { militarId: p.militarId, nome: p.nome, servico: p.servico, presente: antes ? antes.presente : true, motivo: antes && !antes.presente ? antes.motivo : null };
     });
   }
-  // o horário da lista: o pedido ou, sem ele, o do registro guardado; sem nenhum, a lista e quem saiu vêm vazios
-  const horarioDaLista = d.horario ?? guardado?.horario ?? null;
   return {
     // fora da gestão, só no próprio dia (6.117), com registro ou sem ele
     data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || hojeRecife() === d.data,
     adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
-    sairamPorAfastamento: horarioDaLista ? await sairamPorAfastamento(c, d.unidadeId, d.data, horarioDaLista) : [],
+    sairamPorAfastamento: sairam,
   };
 }
 

@@ -222,6 +222,22 @@ describe('o registro do adjunto (6.88)', () => {
     }
   });
 
+  it('o registro guardado de quem teve o serviço removido pelo afastamento: ele continua na lista, com a presença que tinha, e fora do quadro (revisão final)', async () => {
+    // o registro é enviado com o ALMEIDA presente; à tarde lançam um afastamento para o dia e escolhem "remover os serviços": o serviço sai, e ele já não cobre o horário (não "saiu da função": nunca a mantém)
+    expect((await enviar('gestorGb', { participacao: participacaoDe('ALMEIDA', 'CORREIA') })).status).toBe(200);
+    await api.banco.query('delete from alocacao where militar_id = $1 and data = $2::date', [militar.ALMEIDA, DATA]);
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: DATA, fim: DATA });
+    try {
+      const reaberto = await ler('gestorGb', DATA);
+      expect(nomes(reaberto.lista).sort()).toEqual([nome('ALMEIDA'), nome('CORREIA')]);
+      // só o LIMA, que ainda cobre o horário com o serviço mantido, vem no quadro; o ALMEIDA, não
+      expect(reaberto.sairamPorAfastamento.map((x) => x.nomeGuerra)).toEqual(['LIMA']);
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+      await alocar('ALMEIDA', 'a', DATA);
+    }
+  });
+
   it('o registro de outro dia que não é hoje vale pelo dia da instrução, e não por hoje (6.176, Review Focus 4)', async () => {
     // hoje é o dia 3; o registro é do dia 6, e o afastamento do ALMEIDA cobre só o dia 6
     const OUTRO = '2026-12-06';
