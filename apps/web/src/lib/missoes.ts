@@ -10,6 +10,12 @@ export function prazoPorExtenso(prazo: string, hoje: string): string {
   return prazo.slice(0, 7) === hoje.slice(0, 7) ? `${DIAS[new Date(`${prazo}T12:00:00Z`).getUTCDay()]}, ${dia}` : `${dia}/${Number(prazo.slice(5, 7))}`;
 }
 
+/** "13/12" de "2026-12-13". */
+export const diaEMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+
+/** O dia de Recife de um instante, como "13/12" (o cumprimento vem em UTC). */
+export const diaEMesDoInstante = (instante: string) => new Date(instante).toLocaleDateString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit' });
+
 /** De onde veio a missão cadastrada. */
 export const origemDaMissao = (m: Pick<MissaoCadastrada, 'autor' | 'prazo'>, hoje: string) => `Cadastrada por ${m.autor.posto} ${m.autor.nomeGuerra}, ${m.prazo ? `até ${prazoPorExtenso(m.prazo, hoje)}` : 'sem prazo'}`;
 

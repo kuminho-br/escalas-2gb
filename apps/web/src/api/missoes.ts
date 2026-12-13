@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlcanceDaMissao, MinhasMissoes, MissaoAutomatica, MissaoEnviada, MudarMissao, NovaMissao, PessoaDoAlcance } from 'contratos';
+import type { AlcanceDaMissao, FiltroDasMissoes, MinhasMissoes, MissaoAutomatica, MissaoEnviada, MissoesParaMim, MudarMissao, NovaMissao, PessoaDoAlcance } from 'contratos';
 import { pedir } from './cliente';
 
 /** As missões cadastradas que a pessoa recebeu (6.102.4). Guardadas enquanto a aba vive: ao voltar de um módulo, o painel já está no lugar. */
@@ -12,6 +12,14 @@ export const consultaMissoesAutomaticas = (unidadeId: string) =>
     queryFn: () => pedir<MissaoAutomatica[]>('GET', `/api/missoes/automaticas?unidade=${encodeURIComponent(unidadeId)}`),
     retry: false,
     gcTime: Infinity,
+  });
+
+/** A tela de Missões, aba "Para mim" (6.183.1): as da situação e do período pedidos, com as contagens das quatro situações. */
+export const consultaMissoesParaMim = (filtro: FiltroDasMissoes) =>
+  queryOptions({
+    queryKey: ['missoes', 'todas', filtro.situacao, filtro.periodo],
+    queryFn: () => pedir<MissoesParaMim>('GET', `/api/missoes/todas?situacao=${filtro.situacao}&periodo=${filtro.periodo}`),
+    retry: false,
   });
 
 const doMilitar = (militarId?: string) => (militarId ? { militarId } : {});
