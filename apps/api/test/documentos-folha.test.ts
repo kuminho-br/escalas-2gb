@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { LinhaDoResumo } from '../src/documentos/resumo-por-militar.ts';
-import { desenharFolhas, type Assinatura, type BlocoDaFolha, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
+import { desenharFolhas, type Assinatura, type BlocoDaFolha, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type IconeNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
 
 // 6.161, Task 2: a folha A4 do documento, desenhada com o pdf-lib, sem banco. Os textos desenhados vão para um registro (página, texto, posição): é por ele que o teste lê a folha. Nomes fictícios.
 const CABECALHO_PUBLICADA = { linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: false as const, em: '28/11/2026' } };
@@ -19,16 +19,20 @@ const dias = (n: number, linhas = 4): DiaNaFolha[] =>
 async function desenhar(blocos: BlocoDaFolha[], previa = false, o: { aviso?: boolean; assinatura?: Assinatura | null } = {}) {
   const registro: TextoNaFolha[] = [];
   const fios: FioNaFolha[] = [];
+  const icones: IconeNaFolha[] = [];
   const cabecalho = previa ? CABECALHO_PREVIA(o.aviso ?? true) : CABECALHO_PUBLICADA;
   const assinatura = o.assinatura === undefined ? ASSINATURA : o.assinatura;
-  const pdf = await desenharFolhas({ cabecalho, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura, rodape: RODAPE }, { registro, fios });
-  return { pdf, registro, fios, doc: await PDFDocument.load(pdf) };
+  const pdf = await desenharFolhas({ cabecalho, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura, rodape: RODAPE }, { registro, fios, icones });
+  return { pdf, registro, fios, icones, doc: await PDFDocument.load(pdf) };
 }
 const textosDaPagina = (r: TextoNaFolha[], p: number) => r.filter((t) => t.pagina === p).map((t) => t.texto);
 // o efetivo do dia (6.161.3): a linha ocupada, a vaga e a guarnição com a sigla da viatura
 const ocupada = (funcao: string, nome: string, extra: Partial<Extract<LinhaDaGuarnicao, { vaga: false }>> = {}): LinhaDaGuarnicao =>
   ({ funcao, vaga: false, posto: 'SD', nome, matricula: '102300-0', servico: 'Pronto', saiu: null, ...extra });
 const vaga = (funcao: string): LinhaDaGuarnicao => ({ funcao, vaga: true });
+// 6.181: a vaga aberta por quem saiu por afastamento (a linha "(vago)" e, embaixo, a de quem saiu)
+const vago = (funcao: string, nome: string, extra: Partial<{ posto: string; matricula: string; motivo: string }> = {}): LinhaDaGuarnicao =>
+  ({ funcao, vaga: true, saiuPorAfastamento: { posto: '3º SGT', nome, matricula: '102633-7', motivo: 'Curso', ...extra } });
 const guarnicao = (nome: string, linhas: LinhaDaGuarnicao[], extra: Partial<GuarnicaoNaFolha> = {}): GuarnicaoNaFolha => ({ nome, viatura: 'ABT', horario: null, linhas, ...extra });
 const rgb255 = (c: { red: number; green: number; blue: number }) => [c.red, c.green, c.blue].map((x) => Math.round(x * 255));
 
@@ -205,6 +209,93 @@ describe('a folha A4 do documento', () => {
     expect(risco).toBeDefined();
     expect(risco!.y).toBeGreaterThan(vieira.y);
     expect(risco!.y).toBeLessThan(vieira.y + vieira.tamanho * 0.6);
+  });
+
+  // 6.181 (item 190): o afastado que manteve o serviço sai como numa permuta: em cima, a função "(vago)"; embaixo, a seta vermelha para baixo, "saiu", o nome riscado e o motivo
+  describe('quem saiu por afastamento (6.181)', () => {
+    const turno = (guarnicoes: GuarnicaoNaFolha[]): BlocoDaFolha[] => [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes }];
+    const normais = (prefixo: string, n: number) => Array.from({ length: n }, (_, k) => ocupada('Chefe', `${prefixo}${k}`));
+    const FIO_DA_LINHA = '228,228,228';
+
+    it('o texto: "(vago)" em itálico cinza na função, a graduação em cinza, "saiu", o nome no cinza da permuta, o motivo entre parênteses em cinza e a matrícula', async () => {
+      const { registro } = await desenhar(turno([guarnicao('Resgate', [vago('Chefe', 'MEDEIROS'), ocupada('Motorista', 'TAVARES')])]));
+      const v = registro.find((t) => t.texto === '(vago)')!;
+      expect(v.italico).toBe(true);
+      expect(rgb255(v.cor)).toEqual([138, 138, 138]);
+      const saiu = registro.find((t) => t.texto === 'saiu')!;
+      expect(rgb255(saiu.cor)).toEqual([68, 68, 68]);
+      const nome = registro.find((t) => t.texto === 'MEDEIROS')!;
+      expect(rgb255(nome.cor)).toEqual([102, 102, 102]);
+      const motivo = registro.find((t) => t.texto === '(Curso)')!;
+      expect(rgb255(motivo.cor)).toEqual([85, 85, 85]);
+      // o motivo vem depois do nome, na mesma linha
+      expect(motivo.x).toBeGreaterThanOrEqual(nome.x + nome.largura);
+      expect(Math.abs(motivo.y - nome.y)).toBeLessThan(1);
+      // a linha de quem saiu fica abaixo da função, com a graduação e a matrícula nas colunas delas
+      expect(saiu.y).toBeLessThan(v.y);
+      expect(rgb255(registro.find((t) => t.texto === '3º SGT')!.cor)).toEqual([68, 68, 68]);
+      expect(rgb255(registro.find((t) => t.texto === '102633-7')!.cor)).toEqual([68, 68, 68]);
+      // quem está de serviço continua como é
+      expect(registro.find((t) => t.texto === 'TAVARES')!.italico).toBe(false);
+    });
+
+    it('o nome sai riscado em vinho (1,5 px), e o motivo sem risco', async () => {
+      const { registro, fios } = await desenhar(turno([guarnicao('Resgate', [vago('Chefe', 'MEDEIROS')])]));
+      const nome = registro.find((t) => t.texto === 'MEDEIROS')!;
+      const risco = fios.find((f) => Math.abs(f.espessura - 1.5 * 0.75) < 1e-6 && rgb255(f.cor).join() === '142,27,27' && Math.abs(f.x1 - nome.x) < 0.01 && Math.abs(f.x2 - (nome.x + nome.largura)) < 0.01);
+      expect(risco).toBeDefined();
+      expect(risco!.y).toBeGreaterThan(nome.y);
+      expect(risco!.y).toBeLessThan(nome.y + nome.tamanho * 0.6);
+      const motivo = registro.find((t) => t.texto === '(Curso)')!;
+      expect(fios.some((f) => rgb255(f.cor).join() === '142,27,27' && f.x1 < motivo.x + motivo.largura && f.x2 > motivo.x && Math.abs(f.y - motivo.y) < motivo.tamanho)).toBe(false);
+    });
+
+    it('a seta é vermelha (#B3261E), aponta para baixo (o ícone "saida") e fica na coluna do nome, antes do "saiu"', async () => {
+      const { registro, icones } = await desenhar(turno([guarnicao('Resgate', [vago('Chefe', 'MEDEIROS')])]));
+      expect(icones).toHaveLength(1);
+      expect(icones[0]).toMatchObject({ tipo: 'saida', pagina: 0 });
+      expect(rgb255(icones[0]!.cor)).toEqual([179, 38, 30]);
+      const saiu = registro.find((t) => t.texto === 'saiu')!;
+      expect(icones[0]!.x).toBeLessThan(saiu.x);
+    });
+
+    it('a permuta e o afastado no mesmo documento: a permuta com o ícone de troca em vinho e o afastado com a seta vermelha', async () => {
+      const { registro, icones } = await desenhar(turno([guarnicao('Resgate', [vago('Chefe', 'MEDEIROS'), ocupada('Resgatista', 'FONSECA', { saiu: { posto: 'SD', nome: 'BRANDÃO', matricula: '102781-1' } })])]));
+      expect(icones.map((i) => [i.tipo, rgb255(i.cor).join()]).sort()).toEqual([['saida', '179,38,30'], ['troca', '142,27,27']]);
+      expect(registro.map((t) => t.texto)).toEqual(expect.arrayContaining(['entrou por permuta', '(vago)', 'BRANDÃO', 'MEDEIROS']));
+    });
+
+    it('a linha "(vago)" não tem o fio de baixo, e a de quem saiu tem', async () => {
+      const { registro, fios } = await desenhar(turno([guarnicao('Resgate', [vago('Chefe', 'MEDEIROS'), ocupada('Motorista', 'TAVARES')])]));
+      const v = registro.find((t) => t.texto === '(vago)')!;
+      const saiu = registro.find((t) => t.texto === 'saiu')!;
+      const tavares = registro.find((t) => t.texto === 'TAVARES')!;
+      const fiosDaLinha = fios.filter((f) => f.espessura === 0.75 && rgb255(f.cor).join() === FIO_DA_LINHA);
+      // entre o "(vago)" e o "saiu": nenhum fio
+      expect(fiosDaLinha.filter((f) => f.y < v.y && f.y > saiu.y)).toEqual([]);
+      // embaixo do "saiu" (antes da linha seguinte): um fio
+      expect(fiosDaLinha.filter((f) => f.y < saiu.y && f.y > tavares.y + tavares.tamanho)).toHaveLength(1);
+    });
+
+    it('o "(vago)" e a linha de quem saiu não se separam na quebra, em nenhuma posição da folha', async () => {
+      for (let antes = 36; antes <= 52; antes++) {
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [...normais('N', antes), vago('Chefe', 'MEDEIROS'), ...normais('M', 30)])]));
+        const v = registro.find((t) => t.texto === '(vago)')!;
+        const saiu = registro.find((t) => t.texto === 'saiu')!;
+        expect(saiu.pagina, `${antes} linhas antes do "(vago)"`).toBe(v.pagina);
+      }
+    });
+
+    it('o nome longo quebra e o motivo nunca se sobrepõe ao nome: vem ao lado, se couber, ou na linha de baixo', async () => {
+      const nomeLongo = 'LUIZ FERNANDO DE ALBUQUERQUE CAVALCANTI NETO';
+      const { registro } = await desenhar(turno([guarnicao('Resgate', [vago('Chefe', nomeLongo, { motivo: 'Licença para tratamento de saúde' })])]));
+      const pedacos = registro.filter((t) => nomeLongo.includes(t.texto) && t.texto.length > 2);
+      expect(pedacos.map((t) => t.texto).join(' ')).toBe(nomeLongo);
+      const motivo = registro.filter((t) => 'Licença para tratamento de saúde'.includes(t.texto.replace(/[()]/g, '')) && t.texto.length > 2 && !nomeLongo.includes(t.texto));
+      expect(motivo.map((t) => t.texto.replace(/[()]/g, '')).join(' ')).toBe('Licença para tratamento de saúde');
+      expect(registro.find((t) => t.texto.startsWith('(Licença'))).toBeDefined();
+      for (const m of motivo) for (const n of pedacos) expect(Math.abs(m.y - n.y) > 1 || m.x >= n.x + n.largura - 0.01 || n.x >= m.x + m.largura - 0.01).toBe(true);
+    });
   });
 
   it('o fio de 2 px entre as guarnições, e não antes da primeira (6.161.3)', async () => {

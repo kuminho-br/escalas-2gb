@@ -174,24 +174,76 @@ describe('o dia de serviço da unidade: turnos, guarnições e funções', () =>
   });
 });
 
-describe('quem manteve o serviço num afastamento aparece, com o tipo (6.175.1)', () => {
+// 6.175.1 trouxe o serviço mantido para o cartão, com o tipo; 6.181 (item 190) o tira da função: a função fica vaga, com quem saiu (`saiuPorAfastamento`), e a vaga conta como falta.
+describe('quem manteve o serviço num afastamento abre a vaga da função, com quem saiu (6.181)', () => {
   const tipoId = async (nome: string) => (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [nome])).rows[0]!.id;
   const linhaDe = (cartao: GuarnicaoNaCorporacao, nome: string) => cartao.linhas.find((l) => !l.vaga && l.nomeGuerra === nome);
+  /** A vaga aberta por quem saiu por afastamento. */
+  const saiuDe = (cartao: GuarnicaoNaCorporacao, nome: string) => cartao.linhas.find((l) => l.vaga && l.saiuPorAfastamento?.nomeGuerra === nome);
+  const resumoDe = (cartao: GuarnicaoNaCorporacao) => cartao.linhas.map((l) => (l.vaga ? [l.funcao, l.saiuPorAfastamento ? `(vago) ${l.saiuPorAfastamento.nomeGuerra}` : 'vaga'] : [l.funcao, l.nomeGuerra]));
 
-  it('o afastamento lançado depois da alocação mantém o militar no cartão, com o tipo, e não abre vaga (Review Focus 2)', async () => {
+  it('o afastamento lançado depois da alocação abre a vaga da função, com quem saiu, e a guarnição deixa de estar ativada', async () => {
     await alocar('BARRETO', dia(14), { servico: 'Pronto', turno: 'A', funcao: chefe });
     await alocar('ALMEIDA', dia(14), { servico: 'Pronto', turno: 'A', funcao: motorista });
     expect(cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!.ativada).toBe(true);
     const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoId('Férias'), inicio: dia(14), fim: dia(16) });
     try {
       const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(14)), 'A'), 'ABT')!;
-      // a guarnição continua ativada e nenhuma vaga abre no lugar do militar mantido
-      expect(a.ativada).toBe(true);
-      expect(a.linhas.map((l) => (l.vaga ? [l.funcao, 'vaga'] : [l.funcao, l.nomeGuerra]))).toEqual([['Chefe', 'BARRETO'], ['Motorista', 'ALMEIDA']]);
-      expect(linhaDe(a, 'ALMEIDA')).toMatchObject({ vaga: false, afastamento: 'Férias' });
+      // a função fica vaga e a guarnição não está mais ativada; quem saiu vai na vaga, com o tipo
+      expect(a.ativada).toBe(false);
+      expect(resumoDe(a)).toEqual([['Chefe', 'BARRETO'], ['Motorista', '(vago) ALMEIDA']]);
+      expect(saiuDe(a, 'ALMEIDA')).toEqual({ funcao: 'Motorista', vaga: true, saiuPorAfastamento: { posto: 'SD', nomeGuerra: 'ALMEIDA', matricula: expect.any(String), afastamento: 'Férias' } });
+      expect(linhaDe(a, 'ALMEIDA')).toBeUndefined();
       expect(linhaDe(a, 'BARRETO')).not.toHaveProperty('afastamento');
     } finally {
       // o afastamento é do teste: não fica no banco para os outros (6.176)
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
+  });
+
+  it('a função com mínimo 1 e duas pessoas: uma sai, a guarnição continua ativada e o "(vago)" vem depois de quem ficou (Review Focus 2)', async () => {
+    await alocar('BARRETO', dia(3), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('FARIAS', dia(3), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(3), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.FARIAS, tipo_afastamento_id: await tipoId('Curso'), inicio: dia(3), fim: dia(3) });
+    try {
+      const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(3)), 'A'), 'ABT')!;
+      expect(a.ativada).toBe(true);
+      expect(resumoDe(a)).toEqual([['Chefe', 'BARRETO'], ['Chefe', '(vago) FARIAS'], ['Motorista', 'ALMEIDA']]);
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
+  });
+
+  it('o "(vago)" ocupa o lugar da vaga comum: mínimo 2, uma pessoa de serviço e uma que saiu dão duas linhas, sem vaga comum a mais', async () => {
+    const dupla = ((await (await api.pedir('escalante', 'POST', `/api/unidades/${secao()}/guarnicoes`, { nome: 'Dupla', vigencia: mes, versao: { viatura: 'Dupla 01', tipoViatura: null, prioridade: 3, ativa: true, composicao: [{ funcaoId: socorrista, minimo: 2, maximo: 2, cnhExigida: null }] } })).json()) as { id: string }).id;
+    await alocar('MORAES', dia(4), { servico: 'Pronto', turno: 'A', guarnicao: dupla, funcao: socorrista });
+    await alocar('VIEIRA', dia(4), { servico: 'Pronto', turno: 'A', guarnicao: dupla, funcao: socorrista });
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.VIEIRA, tipo_afastamento_id: await tipoId('Curso'), inicio: dia(4), fim: dia(4) });
+    try {
+      const d = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(4)), 'A'), 'Dupla')!;
+      expect(d.ativada).toBe(false);
+      expect(resumoDe(d)).toEqual([['Socorrista', 'MORAES'], ['Socorrista', '(vago) VIEIRA']]);
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
+  });
+
+  it('quem saiu por afastamento e entrou por permuta mostra só o afastamento: a linha da permuta não vem (decisão D)', async () => {
+    const entrou = await alocar('BARRETO', dia(6), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(6), { servico: 'Pronto', turno: 'A', funcao: motorista });
+    const devolvida = await alocar('VIEIRA', dia(7), { servico: 'Pronto', turno: 'A', funcao: chefe });
+    await api.banco.transacao(async (tx) => {
+      const p = await inserir(tx, 'permuta', { mes: `${mes}-01`, unidade_id: secao(), numero: 63, ano: Number(mes.slice(0, 4)), motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: entrou, militar_original_id: militar.VIEIRA, militar_novo_id: militar.BARRETO, data: dia(6), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno.A });
+      await inserir(tx, 'permuta_item', { permuta_id: p, alocacao_id: devolvida, militar_original_id: militar.BARRETO, militar_novo_id: militar.VIEIRA, data: dia(7), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno.A });
+    });
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.BARRETO, tipo_afastamento_id: await tipoId('Curso'), inicio: dia(6), fim: dia(6) });
+    try {
+      const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(6)), 'A'), 'ABT')!;
+      expect(a.linhas[0]).toEqual({ funcao: 'Chefe', vaga: true, saiuPorAfastamento: { posto: 'SD', nomeGuerra: 'BARRETO', matricula: expect.any(String), afastamento: 'Curso' } });
+      expect(JSON.stringify(a.linhas)).not.toContain('VIEIRA');
+    } finally {
       await api.banco.query('delete from afastamento where id = $1', [af]);
     }
   });
@@ -204,6 +256,7 @@ describe('quem manteve o serviço num afastamento aparece, com o tipo (6.175.1)'
       const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(20)), 'A'), 'ABT')!;
       expect(linhaDe(a, 'ALMEIDA')).toMatchObject({ vaga: false, nomeGuerra: 'ALMEIDA' });
       expect(linhaDe(a, 'ALMEIDA')).not.toHaveProperty('afastamento');
+      expect(a.linhas.some((l) => l.vaga && l.saiuPorAfastamento)).toBe(false);
     } finally {
       await api.banco.query('delete from afastamento where id = $1', [af]);
     }
@@ -221,7 +274,7 @@ describe('quem manteve o serviço num afastamento aparece, com o tipo (6.175.1)'
       criados.push(await inserir(api.banco, 'afastamento', { militar_id: militar.DUPLO, tipo_afastamento_id: await tipoId('LTS'), inicio: dia(21), fim: dia(23) }));
       criados.push(await inserir(api.banco, 'afastamento', { militar_id: militar.DUPLO, tipo_afastamento_id: await tipoId('Curso'), inicio: dia(20), fim: dia(25) }));
       const a = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(22)), 'A'), 'ABT')!;
-      expect(linhaDe(a, 'DUPLO')).toMatchObject({ afastamento: 'Curso' });
+      expect(saiuDe(a, 'DUPLO')).toMatchObject({ saiuPorAfastamento: { afastamento: 'Curso' } });
 
       // no empate de início, o de menor id
       await criarMilitar('EMPATE');
@@ -231,7 +284,7 @@ describe('quem manteve o serviço num afastamento aparece, com o tipo (6.175.1)'
       criados.push(a1, a2);
       const doMenorId = (a1 < a2 ? 'Curso' : 'Outro');
       const b = cartaoDe(turnoDe(await efetivoDe(daUnidade, dia(26)), 'A'), 'ABT')!;
-      expect(linhaDe(b, 'EMPATE')).toMatchObject({ afastamento: doMenorId });
+      expect(saiuDe(b, 'EMPATE')).toMatchObject({ saiuPorAfastamento: { afastamento: doMenorId } });
     } finally {
       await api.banco.query('delete from afastamento where id = any($1::uuid[])', [criados]);
       await api.banco.query(`alter table afastamento add constraint ${RESTRICAO} ${definicao}`);

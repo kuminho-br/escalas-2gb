@@ -314,6 +314,38 @@ describe('o PDF do efetivo do dia', () => {
     expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
   });
 
+  // 6.181 (decisão B, ajustada pela DESIGN em 13/12): a guarnição abaixo do mínimo por quem saiu por afastamento continua no PDF, com todas as linhas, mesmo na escala dos "dias com escalados";
+  // as outras guarnições incompletas continuam fora
+  it('a guarnição abaixo do mínimo por quem saiu por afastamento continua no PDF, com todas as linhas, inclusive as vagas comuns', async () => {
+    const curso = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
+    // dia 26: só o ROCHA, na função Motorista da ABT (a Chefe fica sem ninguém), afastado por Curso; a escala Ordinária mostra só os dias com escalados
+    const a = await alocar('ROCHA', ordinaria, 'Pronto', dia(26), 'Motorista');
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ROCHA, tipo_afastamento_id: curso, inicio: dia(26), fim: dia(26) });
+    try {
+      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(26) })).status).toBe(201);
+      const guarnicoes = ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []));
+      expect(guarnicoes.map((g) => g.nome)).toEqual(['ABT']);
+      expect(guarnicoes[0]!.linhas).toEqual([
+        { funcao: 'Chefe', vaga: true },
+        { funcao: 'Motorista', vaga: true, saiuPorAfastamento: { posto: 'SD', nome: 'ROCHA', matricula: expect.any(String), motivo: 'Curso' } },
+      ]);
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+      await api.banco.query('delete from alocacao where id = $1', [a]);
+    }
+  });
+
+  it('a guarnição incompleta sem ninguém que saiu continua fora do PDF, nas escalas dos dias com escalados', async () => {
+    // dia 27: só o SOUSA, na Chefe da ABT; falta o Motorista, e ninguém saiu por afastamento
+    const a = await alocar('SOUSA', ordinaria, 'Pronto', dia(27), 'Chefe');
+    try {
+      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(27) })).status).toBe(201);
+      expect(ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))).toEqual([]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [a]);
+    }
+  });
+
   it('o efetivo com a prévia dos oficiais, gerado por quem a vê, não abre para o soldado da unidade (revisão final, achado 1)', async () => {
     const r = await api.pedir('escalante', 'POST', '/api/visualizacao/documentos', { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(22) });
     expect(r.status).toBe(201);

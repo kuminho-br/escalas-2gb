@@ -1,8 +1,8 @@
 // O documento em PDF do efetivo do dia (6.161; versão 2 na 6.161.3): o Efetivo do dia da Visualização (6.158), com o que a conta pode ver, em dois turnos só, os do dia de serviço (A, 8h às 20h;
 // B, 20h às 8h). A guarnição de outro horário entra no turno em que começa, com o horário dela; no turno, as da meta do dia vêm primeiro, na ordem da meta, e as outras pela hora de início. Cada
-// cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra. É prévia quando entra algum serviço de escala em prévia (no mês dele: na
+// cartão obedece aos "Dias no documento" da escala dele: com "só os dias com escalados", só a guarnição ativada entra, e a que tem uma vaga aberta por quem saiu por afastamento (6.181). É prévia quando entra algum serviço de escala em prévia (no mês dele: na
 // virada do mês, o turno das 06h do dia 1 é do mês seguinte); a prévia leva só o carimbo e a marca d'água. Sem a lista das escalas e sem a assinatura: o documento termina no último turno.
-import { nomeComAfastamento, type GuarnicaoNaCorporacao } from 'contratos';
+import type { GuarnicaoNaCorporacao } from 'contratos';
 import type { Consulta } from '../banco/banco.ts';
 import { montarEfetivoComPrevias, type PreviaNoEfetivo } from '../escala/efetivo-da-corporacao.ts';
 import { metaDoDia } from '../efetivo/meta.ts';
@@ -29,9 +29,12 @@ export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): Gu
   horario,
   linhas: g.linhas.map((l) =>
     l.vaga
-      ? { funcao: l.funcao, vaga: true }
+      ? {
+          funcao: l.funcao, vaga: true,
+          ...(l.saiuPorAfastamento ? { saiuPorAfastamento: { posto: l.saiuPorAfastamento.posto, nome: l.saiuPorAfastamento.nomeGuerra, matricula: l.saiuPorAfastamento.matricula, motivo: l.saiuPorAfastamento.afastamento } } : {}),
+        }
       : {
-          funcao: l.funcao, vaga: false, posto: l.posto, nome: nomeComAfastamento(l.nomeGuerra, l.afastamento), matricula: l.matricula, servico: l.servico.nome,
+          funcao: l.funcao, vaga: false, posto: l.posto, nome: l.nomeGuerra, matricula: l.matricula, servico: l.servico.nome,
           saiu: l.saiu ? { posto: l.saiu.posto, nome: l.saiu.nomeGuerra, matricula: l.saiu.matricula } : null,
         },
   ),
@@ -59,7 +62,8 @@ export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: 
     const inicio = t.inicio < '08:00' ? `1${t.inicio}` : `0${t.inicio}`;
     return t.guarnicoes
       .map((g, ordem) => ({ g, turno, inicio, bloco, ordem, horario: horarioProprio(t.inicio, t.fim, turno) }))
-      .filter((x) => x.g.ativada || regra.get(x.g.escala.escalaId) === 'todos');
+      // 6.181: a guarnição abaixo do mínimo por quem saiu por afastamento continua no PDF (a linha "(vago)" mostra no papel por que falta gente); as outras incompletas saem, nas escalas dos dias com escalados
+      .filter((x) => x.g.ativada || regra.get(x.g.escala.escalaId) === 'todos' || x.g.linhas.some((l) => l.vaga && l.saiuPorAfastamento));
   });
   const blocos: BlocoDaFolha[] = (['A', 'B'] as const).flatMap((turno) => {
     const doTurno = entradas
