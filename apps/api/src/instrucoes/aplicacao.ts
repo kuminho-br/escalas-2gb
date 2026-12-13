@@ -1,5 +1,5 @@
 // O registro do adjunto de dia (6.88): quem estava de serviço no horário, quem é o adjunto, e o envio do registro com a lista de presença (guardada como estava ao enviar).
-import type { AplicacaoDoDia, Instrucao, ItemDaPresenca, NovoRegistroDoAdjunto, PessoaDeServico, RegistroDoAdjunto } from 'contratos';
+import type { AplicacaoDoDia, Instrucao, ItemDaPresenca, NovoRegistroDoAdjunto, PessoaDeServico, RegistroDoAdjunto, SaiuPorAfastamento } from 'contratos';
 import { GESTAO, temPapel } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
@@ -11,33 +11,49 @@ export const MSG_SO_NO_PROPRIO_DIA = 'Fora da gestão, a instrução só é regi
 export const MSG_ADJUNTO_DE_SERVICO = 'O adjunto precisa estar de serviço neste dia.';
 export const MSG_FORA_DA_LISTA = 'Alguém da lista não estava de serviço nesse horário. Atualize a lista.';
 
-export type DeServico = { militarId: string; nome: string; servico: string; afastamento?: string };
+export type DeServico = { militarId: string; nome: string; servico: string };
 /** Os turnos que cobrem o horário no dia: o que começa no dia e ainda não acabou, e o que começou no dia anterior e passa da meia-noite (fim <= início). */
 const COBRE = `((a.data = $2::date and ((t.inicio < t.fim and $3::time >= t.inicio and $3::time < t.fim) or (t.inicio >= t.fim and $3::time >= t.inicio)))
               or (a.data = $2::date - 1 and t.inicio >= t.fim and $3::time < t.fim))`;
-/** Só o adjunto pré-marcado e o aviso do adjunto (6.163) pulam quem está afastado no dia: quem está em curso não costuma estar no quartel para ser o adjunto de fato. O resto das listas conta quem manteve o serviço. */
-const SEM_AFASTADO = 'not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $2::date and f.fim >= $2::date)';
-/** O tipo do afastamento que cobre o dia do militar (6.175.1: o serviço mantido); com mais de um, o de início mais antigo e, no empate, o de menor id (a regra da leitura da Escala do mês). Sem afastamento, nulo. */
-const tipoDoAfastamento = (militar: string, dia: string) =>
-  `(select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id where f.militar_id = ${militar} and f.inicio <= ${dia} and f.fim >= ${dia} order by f.inicio, f.id limit 1)`;
-/** O campo `afastamento` só vai quando há tipo. */
-const comTipo = (afastamento: string | null) => (afastamento ? { afastamento } : {});
-
 /**
- * Quem estava de serviço na unidade (nas escalas ou no expediente lançado: o serviço é da unidade) no horário do dia, por antiguidade; quem manteve o serviço num afastamento nesse dia entra, com o tipo.
+ * Quem está afastado no dia da instrução (`$2`) não está de serviço (6.181, item 190: o serviço mantido num afastamento sai da função, como numa permuta): fica fora da lista de presença, do adjunto, de quem
+ * pode registrar, do "de serviço hoje" e do quiz. Vale o dia da instrução, e no turno que vira o dia, o dia D.
+ */
+const SEM_AFASTADO = 'not exists (select 1 from afastamento f where f.militar_id = a.militar_id and f.inicio <= $2::date and f.fim >= $2::date)';
+/**
+ * Quem estava de serviço na unidade (nas escalas ou no expediente lançado: o serviço é da unidade) no horário do dia, por antiguidade, sem quem saiu da função por um afastamento nesse dia (6.181).
  * Inclui o turno do dia anterior que passa da meia-noite (às 03:00 entra quem está no turno de 19h às 7h que começou ontem).
  */
 export async function deServicoNoHorario(c: Consulta, unidadeId: string, data: string, horario: string): Promise<DeServico[]> {
-  const { rows } = await c.query<{ militar_id: string; nome: string; servico: string; letra: string; ordem: number; antiguidade: number | null; nome_guerra: string; afastamento: string | null }>(
-    `select distinct on (m.id) m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, s.nome as servico, t.letra, po.ordem, m.antiguidade, m.nome_guerra,
-            ${tipoDoAfastamento('m.id', '$2::date')} as afastamento
+  const { rows } = await c.query<{ militar_id: string; nome: string; servico: string; letra: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
+    `select distinct on (m.id) m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, s.nome as servico, t.letra, po.ordem, m.antiguidade, m.nome_guerra
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where a.unidade_id = $1 and ${COBRE}
+      where a.unidade_id = $1 and ${COBRE} and ${SEM_AFASTADO}
       order by m.id`,
     [unidadeId, data, horario],
   );
   return rows
-    .map((r) => ({ militarId: r.militar_id, nome: r.nome, servico: `${r.servico} ${r.letra}`, ...comTipo(r.afastamento), ordem: r }))
+    .map((r) => ({ militarId: r.militar_id, nome: r.nome, servico: `${r.servico} ${r.letra}`, ordem: r }))
+    .sort(porAntiguidade)
+    .map(({ ordem: _o, ...x }) => x);
+}
+
+/**
+ * Quem cobre o horário na escala e está afastado no dia da instrução (6.181): saiu da função, como numa permuta. Cada um com o tipo do afastamento (com mais de um que cubra o dia, o de início mais antigo e, no
+ * empate, o de menor id: a regra da leitura da Escala do mês) e a guarnição e a função da alocação dele no horário (nulas sem guarnição, quando ele está sem posto); por antiguidade.
+ */
+export async function sairamPorAfastamento(c: Consulta, unidadeId: string, data: string, horario: string): Promise<SaiuPorAfastamento[]> {
+  const { rows } = await c.query<{ militar_id: string; posto: string; nome_guerra: string; afastamento: string; guarnicao: string | null; funcao: string | null; ordem: number; antiguidade: number | null }>(
+    `select distinct on (m.id) m.id as militar_id, po.sigla as posto, m.nome_guerra, po.ordem, m.antiguidade, g.nome as guarnicao, fu.nome as funcao,
+            (select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id where f.militar_id = m.id and f.inicio <= $2::date and f.fim >= $2::date order by f.inicio, f.id limit 1) as afastamento
+       from alocacao a join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
+       left join guarnicao g on g.id = a.guarnicao_id left join funcao fu on fu.id = a.funcao_id
+      where a.unidade_id = $1 and ${COBRE} and not (${SEM_AFASTADO})
+      order by m.id, t.inicio, g.nome`,
+    [unidadeId, data, horario],
+  );
+  return rows
+    .map((r) => ({ militarId: r.militar_id, posto: r.posto, nomeGuerra: r.nome_guerra, afastamento: r.afastamento, guarnicao: r.guarnicao, funcao: r.funcao, ordem: { ordem: r.ordem, antiguidade: r.antiguidade, nome_guerra: r.nome_guerra } }))
     .sort(porAntiguidade)
     .map(({ ordem: _o, ...x }) => x);
 }
@@ -54,15 +70,15 @@ export async function guarnicaoNoHorario(c: Consulta, unidadeId: string, militar
   return rows[0]?.nome ?? null;
 }
 
-/** Quem tem alocação na unidade no dia (ou no turno do dia anterior que ainda vale), inclusive quem manteve o serviço num afastamento (com o tipo): de quem o adjunto pode ser e quem pode registrar. */
+/** Quem tem alocação na unidade no dia (ou no turno do dia anterior que ainda vale), sem quem saiu da função por um afastamento no dia (6.181): de quem o adjunto pode ser e quem pode registrar. */
 export async function deServicoNoDia(c: Consulta, unidadeId: string, data: string): Promise<PessoaDeServico[]> {
-  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string; afastamento: string | null }>(
-    `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra, ${tipoDoAfastamento('m.id', '$2::date')} as afastamento
+  const { rows } = await c.query<{ militar_id: string; nome: string; ordem: number; antiguidade: number | null; nome_guerra: string }>(
+    `select distinct m.id as militar_id, po.sigla || ' ' || m.nome_guerra as nome, po.ordem, m.antiguidade, m.nome_guerra
        from alocacao a join servico s on s.id = a.servico_id join turno t on t.id = a.turno_id join militar m on m.id = a.militar_id join posto_grad po on po.id = m.posto_grad_id
-      where a.unidade_id = $1 and (a.data = $2::date or (a.data = $2::date - 1 and t.inicio >= t.fim))`,
+      where a.unidade_id = $1 and (a.data = $2::date or (a.data = $2::date - 1 and t.inicio >= t.fim)) and ${SEM_AFASTADO}`,
     [unidadeId, data],
   );
-  return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ...comTipo(r.afastamento), ordem: r })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
+  return rows.map((r) => ({ militarId: r.militar_id, nome: r.nome, ordem: r })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
 }
 
 /**
@@ -123,26 +139,30 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
   const registro: RegistroDoAdjunto | null = guardado ? { horario: guardado.horario, quemMinistrou: guardado.quem_ministrou, adjuntoId: guardado.adjunto_id, observacao: guardado.observacao, registradaPor: guardado.registrada_por, enviadaEm: guardado.enviada_em } : null;
   let lista: ItemDaPresenca[] = [];
   const salvos = guardado
-    ? (await c.query<{ militar_id: string; nome: string; presente: boolean; motivo: string | null; ordem: number; antiguidade: number | null; nome_guerra: string; afastamento: string | null }>(
-        // o tipo do afastamento não fica no registro: é lido na hora, pelo dia da instrução
-        `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, p.presente, p.motivo, po.ordem, m.antiguidade, m.nome_guerra, ${tipoDoAfastamento('p.militar_id', '$2::date')} as afastamento
-           from instrucao_participacao p join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id where p.aplicacao_id = $1`,
+    ? (await c.query<{ militar_id: string; nome: string; presente: boolean; motivo: string | null; ordem: number; antiguidade: number | null; nome_guerra: string }>(
+        // quem saiu da função por um afastamento no dia da instrução não volta à lista (6.181, decisão F: a regra vale na leitura, também para o registro já guardado); se o registro for enviado de novo, ele sai dele
+        `select p.militar_id, po.sigla || ' ' || m.nome_guerra as nome, p.presente, p.motivo, po.ordem, m.antiguidade, m.nome_guerra
+           from instrucao_participacao p join militar m on m.id = p.militar_id join posto_grad po on po.id = m.posto_grad_id
+          where p.aplicacao_id = $1 and not exists (select 1 from afastamento f where f.militar_id = p.militar_id and f.inicio <= $2::date and f.fim >= $2::date)`,
         [guardado.id, d.data],
       )).rows
     : [];
   if (guardado && (!d.horario || d.horario === guardado.horario)) {
-    lista = salvos.map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ...comTipo(s.afastamento), ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
+    lista = salvos.map((s) => ({ militarId: s.militar_id, nome: s.nome, servico: null, presente: s.presente, motivo: s.motivo, ordem: s })).sort(porAntiguidade).map(({ ordem: _o, ...x }) => x);
   } else if (d.horario || guardado) {
     const agora = await deServicoNoHorario(c, d.unidadeId, d.data, (d.horario ?? guardado!.horario));
     lista = agora.map((p) => {
       const antes = salvos.find((s) => s.militar_id === p.militarId);
-      return { militarId: p.militarId, nome: p.nome, servico: p.servico, presente: antes ? antes.presente : true, motivo: antes && !antes.presente ? antes.motivo : null, ...(p.afastamento ? { afastamento: p.afastamento } : {}) };
+      return { militarId: p.militarId, nome: p.nome, servico: p.servico, presente: antes ? antes.presente : true, motivo: antes && !antes.presente ? antes.motivo : null };
     });
   }
+  // o horário da lista: o pedido ou, sem ele, o do registro guardado; sem nenhum, a lista e quem saiu vêm vazios
+  const horarioDaLista = d.horario ?? guardado?.horario ?? null;
   return {
     // fora da gestão, só no próprio dia (6.117), com registro ou sem ele
     data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || hojeRecife() === d.data,
     adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
+    sairamPorAfastamento: horarioDaLista ? await sairamPorAfastamento(c, d.unidadeId, d.data, horarioDaLista) : [],
   };
 }
 

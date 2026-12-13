@@ -87,10 +87,15 @@ export const LeituraPorOutro = z.object({ militarId: Id });
 export type LeituraPorOutro = z.infer<typeof LeituraPorOutro>;
 
 // ---- O registro do adjunto de dia e o painel ----
-/** `afastamento` (6.175.1): o tipo do afastamento que cobre o dia, de quem manteve o serviço ("Curso"); sem afastamento, o campo nem vai. O `nome` continua sendo o posto e o nome de guerra. */
-export type PessoaDeServico = { militarId: string; nome: string; afastamento?: string };
-/** Uma linha da lista de presença: quem estava de serviço no horário (o serviço só vem da escala de agora, e não do registro guardado). `afastamento`: como em `PessoaDeServico`, lido pelo dia da instrução. */
-export type ItemDaPresenca = { militarId: string; nome: string; servico: string | null; presente: boolean; motivo: string | null; afastamento?: string };
+/** Quem está de serviço no dia (o `nome` é o posto e o nome de guerra). Quem manteve o serviço num afastamento no dia não está de serviço (6.181): sai daqui e vem em `sairamPorAfastamento`. */
+export type PessoaDeServico = { militarId: string; nome: string };
+/** Uma linha da lista de presença: quem estava de serviço no horário (o serviço só vem da escala de agora, e não do registro guardado). */
+export type ItemDaPresenca = { militarId: string; nome: string; servico: string | null; presente: boolean; motivo: string | null };
+/**
+ * Quem cobre o horário na escala, mas saiu da função por um afastamento no dia da instrução (6.181, item 190): não está de serviço, não entra na lista de presença nem na do adjunto, e a tela o mostra no fim
+ * da lista, num quadro, com a função "(vago)". `afastamento` é o nome do tipo ("Curso"); `guarnicao` e `funcao` são os da alocação dele no horário, nulos quando ele está sem posto.
+ */
+export type SaiuPorAfastamento = { militarId: string; posto: string; nomeGuerra: string; afastamento: string; guarnicao: string | null; funcao: string | null };
 export type RegistroDoAdjunto = { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string };
 
 /** A tela "Registrar a instrução de hoje": as instruções vigentes no dia, o registro já enviado (se há) e a lista de presença no horário. */
@@ -107,6 +112,8 @@ export type AplicacaoDoDia = {
   deServicoNoDia: PessoaDeServico[];
   registro: RegistroDoAdjunto | null;
   lista: ItemDaPresenca[];
+  /** Quem saiu da função por afastamento no horário da lista (vazia sem horário): fora da lista, da contagem e do adjunto. */
+  sairamPorAfastamento: SaiuPorAfastamento[];
 };
 
 export const NovoRegistroDoAdjunto = z.object({
