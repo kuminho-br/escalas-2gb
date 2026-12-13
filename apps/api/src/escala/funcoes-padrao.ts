@@ -83,7 +83,7 @@ export type ContextoDosPadroes = PadroesDoMes & {
   /** o padrão do adjunto de dia: a primeira guarnição do Pronto que tem a função cadastrada nas Instruções (nulo sem a função ou sem guarnição com ela) */
   adjunto: PadraoDoMilitar | null;
   /** o padrão guardado de quem não cabe mais na escala (a guarnição ou a função saiu): a janela o mostra "sem padrão", e a pré-escala o põe sem função, com o aviso */
-  invalidos: Set<string>;
+  invalidos: Map<string, PadraoDoMilitar>;
 };
 
 /**
@@ -126,7 +126,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
     } else origem = 'primeiro';
   }
   const valido = (p: PadraoDoMilitar) => guarnicoes.find((g) => g.guarnicaoId === p.guarnicaoId)?.funcoes.some((f) => f.funcaoId === p.funcaoId) ?? false;
-  const invalidos = new Set([...brutos].filter(([id, p]) => ids.includes(id) && !valido(p)).map(([id]) => id));
+  const invalidos = new Map([...brutos].filter(([id, p]) => ids.includes(id) && !valido(p)));
   const padrao = new Map([...brutos].filter(([id, p]) => ids.includes(id) && valido(p)));
   const sugeridos = new Set<string>();
   if (origem !== 'gravado' && adjunto) {
