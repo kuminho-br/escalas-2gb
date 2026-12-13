@@ -4,6 +4,8 @@
 > - **Telas (Tarefas 3 a 5):** ative também a skill `frontend-design:frontend-design`.
 > - **Mockup aprovado:** `docs/telas/refatoracao/inicio-v5/index.html`, com `inicio-v5.css` e `inicio-v5.js`. Ele é quase gabarito: siga com fidelidade máxima e liste os desvios. As artes dos dez módulos estão em `ARTE` e os tons em `MOD`, no `inicio-v5.js`. Copie de lá.
 
+> **Dividida em 13/12:** a Tarefa 2, a Tarefa 4 e a coluna de missões da Tarefa 3 (sem o fogo) saem antes, na **6.183.1** (`2026-12-13-fase6-183-1-missoes-da-inicial-v5.md`, sem migração). Quando a 6.183 começar, elas já estarão na main: faça só o resto.
+
 **Objetivo:** a tela inicial passa a ter três colunas: as missões à esquerda, os módulos no centro e as publicações à direita.
 - Os blocos ganham arte própria, o tom do módulo e uma borda que se vê com pouca luz.
 - O gestor pode pôr um módulo em evidência: o bloco pega fogo, como a carta da enquete, e sobe para o alto.
