@@ -51,7 +51,7 @@ O ID RS-XX segue a mesma disciplina do RN-XX e nunca é reaproveitado.
 
 | ID | Requisito | Situação | No sistema novo |
 |---|---|---|---|
-| RS-01 | Documentos em .xlsx e PDF, a partir de um modelo .xlsx editável pelo escalante: escala do mês publicada, escala do dia (atravessa todas as escalas do dia) e escala executada. Formato, campos e ordem da escala do dia em aberto (P-32). | Confirmada | Fase 8 (Gerar documento); escala executada, fase 9 |
+| RS-01 | Documentos em .xlsx e PDF, a partir de um modelo .xlsx editável pelo escalante: escala do mês publicada, escala do dia (atravessa todas as escalas do dia) e escala executada. Formato, campos e ordem da escala do dia em aberto (P-32). A assinatura da escala do mês é de quem o cadastro da escala indica (o militar e a função digitada); sem ninguém indicado, sai a linha com "Comandante da {sigla}" (decisão do usuário de 13/12/2026, provisória até o QOD; 6.161.1). | Confirmada | Fase 8 (Gerar documento); escala executada, fase 9 |
 | RS-02 | Tela de permutas: o militar pede a troca e o escalante registra a permuta aprovada (RN-86 a RN-88). | Confirmada | Fase 9 |
 | RS-03 | Página que mostra ao usuário as regras fixas no código e as regras configuradas por ele, lado a lado, cada uma com o ID do catálogo. | Confirmada | Sem fase (a tela de Ajuda da fase 10 pode recebê-la) |
 | RS-04 | Desempenho: otimizar as rotinas mais lentas quando o código estabilizar. Hoje o caso medido é o painel do dia da Grade geral (42 consultas com três faixas). | Confirmada | Fase 8 |
