@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voluntariado sem coleta</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@600;700&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="../inicio-v5/inicio-v5.css">
+<link rel="stylesheet" href="voluntariado.css">
+</head>
+<body>
+<div class="pagina">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
+  <h1>Voluntariado sem coleta</h1>
+  <p>O voluntariado deixa de depender do abrir e fechar do gestor: o militar marca quando quiser, de hoje até o fim do mês seguinte. O calendário passa a saber dos serviços em que ele já está escalado: o horário ocupado não se marca, e a marca usada por um serviço voluntário fica travada. E qualquer um vê o voluntariado de qualquer militar, pelo campo "Ver o voluntariado de".</p>
+  <p class="menor">Prancha 1, de 13/12/2026, item 197 do pool da VALIDAÇÃO, com a modelagem que você aprovou no mesmo dia. A base é a tela em produção (o calendário em blocos da 7.2). No exemplo, hoje é 13/12/2026 e quem abre a tela é o 2º Sgt BARRETO, escalante da 1ª SB. Nomes e matrículas são inventados; as cores dos serviços são as do cadastro do exemplo. O calendário responde: marque, salve, troque o mês e veja o de outro militar.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#calendario">O calendário</a><a href="#horarios">Os horários de perto</a><a href="#ver">Ver o de outro militar</a><a href="#correcoes">As correções</a><a href="#inicial">O lembrete da tela inicial</a><a href="#config">O que sai das Configurações</a><a href="#regras">As regras</a><a href="#decidir">Para você decidir</a></nav>
+</header>
+
+<section class="bloco largo" id="calendario">
+  <div class="regra">
+    <h2>O calendário</h2>
+    <p>É o de hoje, com três coisas novas. A frase do alto diz até quando dá para mudar, no lugar de "A coleta está aberta". Os dias que passaram ficam apagados e não mudam; o de hoje leva a marca "hoje". E os serviços do militar aparecem no dia, com o nome e o horário, ocupando os blocos deles.</p>
+    <p>"Salvar" grava só os dias que mudaram, e a barra diz quantos são. Os atalhos e o "Limpar" só mexem nos dias que ainda se editam e pulam os horários ocupados e as marcas travadas.</p>
+    <p class="nota">Em dezembro, o BARRETO tira o Pronto a cada quatro dias, um PJES no dia 18 e uma diária no dia 22, os dois marcados por ele, e um PJES no dia 30, que ele não tinha marcado. Em janeiro, a escala ainda está em rascunho e já ocupa os horários. Clique num bloco cinza ou num cadeado para ver o recado.</p>
+  </div>
+  <div class="mf-escolhas" data-vo-escolhas></div>
+  <div class="vo-quadros">
+    <figure><div data-vo-tela="pc"></div><figcaption>Computador. Passe o mouse num bloco para ver o horário.</figcaption></figure>
+    <figure class="vo-cel"><div data-vo-tela="cel"></div><figcaption>Celular, 390 px: um dia por linha, com a régua das horas parada no alto e o "Salvar" parado embaixo, como hoje.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="horarios">
+  <div class="regra">
+    <h2>Os horários de perto</h2>
+    <p>O bloco ocupado é cinza, com um fio na cor do serviço, e o nome do serviço vai escrito embaixo da barra: "Pronto 08h–08h". O bloco travado continua vinho, que é a cor da marca, e ganha o cadeado e o mesmo fio. A cor nunca fala sozinha: o nome do serviço está sempre escrito, e quem usa leitor de tela ouve "ocupado" ou "marcado e travado".</p>
+    <p>Ao clicar num cadeado, a tela diz: "Escalado em PJES 16h–00h: tire o serviço antes." Ao clicar num bloco cinza: "Você já está escalado: Pronto 08h–08h. Este horário não se marca."</p>
+  </div>
+  <div class="vo-perto" data-vo-perto></div>
+  <div class="vo-antes" data-vo-antes></div>
+</section>
+
+<section class="bloco largo" id="ver">
+  <div class="regra">
+    <h2>Ver o voluntariado de outro militar</h2>
+    <p>O campo "Ver o voluntariado de" fica ao lado do mês, no Meu voluntariado. Ele busca qualquer militar, por nome ou matrícula, e cada resultado já diz se você pode editar ou só ver. Ao escolher, o calendário é o dele, e uma linha embaixo do nome diz por que você pode editar, ou que é só para ver. O "X" ao lado do nome volta para o seu.</p>
+    <p>Editar o de outro pede a confirmação antes de salvar: "Alterar o voluntariado de Sd FONSECA? A sua alteração fica no registro, com o seu nome."</p>
+    <p class="nota">No calendário do alto, troque "De quem" para ver os três casos funcionando.</p>
+  </div>
+  <figure class="vo-fig"><div data-vo-ver></div><figcaption class="vo-leg-pg">A busca aberta e as três linhas que aparecem embaixo do nome.</figcaption></figure>
+</section>
+
+<section class="bloco largo" id="correcoes">
+  <div class="regra">
+    <h2>As correções</h2>
+    <p>O quadro "Correções" continua embaixo do calendário, quando há alguma. Cada linha diz o dia, o que mudou, quem mudou e quando. Entra também o que um serviço apagou, para o militar saber por que a marca dele sumiu.</p>
+  </div>
+  <figure class="vo-fig" style="max-width:640px"><div data-vo-correcoes></div></figure>
+</section>
+
+<section class="bloco largo" id="inicial">
+  <div class="regra">
+    <h2>O lembrete da tela inicial</h2>
+    <p>O aviso de coleta aberta, no bloco do módulo, vira um lembrete: no início do mês, quem ainda não marcou nada para o mês seguinte vê a frase e o selo "Lembrete". Quando ele marca, o lembrete some. O bloco é o da tela inicial versão 5, aprovada hoje.</p>
+  </div>
+  <div class="vo-inicial" data-vo-inicial></div>
+</section>
+
+<section class="bloco largo" id="config">
+  <div class="regra">
+    <h2>O que sai das Configurações da escala</h2>
+    <p>O quadro da coleta, com um mês por linha, deixa de existir. O resto da seção Voluntariado fica como está.</p>
+  </div>
+  <div class="vo-cfg" data-vo-cfg></div>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras</h2>
+    <ul class="mf-lista">
+      <li><b>Sem coleta:</b> o voluntariado se edita de hoje até o último dia do mês seguinte. Dia que passou nunca muda. O mês depois do seguinte só se vê: "Fevereiro ainda não dá para marcar. Abre em 1º de janeiro."</li>
+      <li><b>Salvar grava só os dias que mudaram.</b> A barra diz "Alterações não salvas: 3 dias"; depois, "Voluntariado de dezembro salvo: 3 dias mudados."</li>
+      <li><b>Horário ocupado:</b> o serviço em que o militar está escalado, com a escala em qualquer estado (rascunho também), ocupa os blocos que ele toca, mesmo em parte, e os do dia seguinte quando vira a meia-noite. O "Outro horário" também não aceita horário que bata com o serviço.</li>
+      <li><b>Serviço que não considera o voluntariado</b> (Pronto, Saldo, Expediente): apaga as marcas do horário, que não se marca de novo. Se o serviço sair, o horário volta a ficar livre, sem as marcas.</li>
+      <li><b>Serviço voluntário</b> (PJES, diária): a marca fica e trava, com o cadeado. Quem foi escalado sem ter marcado fica com o horário ocupado, sem marca.</li>
+      <li><b>Atalhos e "Limpar":</b> só nos dias que ainda se editam; pulam os horários ocupados e deixam as marcas travadas.</li>
+      <li><b>Todos veem o de todos.</b> Editam: o próprio militar; o escalante, o gestor, o coordenador e o administrador da seção dele ou de uma unidade acima; e o escalante ou o gestor da unidade que o escala, mesmo sendo ele de fora.</li>
+      <li><b>Não mudam:</b> os blocos do dia, o "Outro horário", a flexibilidade em horas, a opção "Considera o voluntariado" do serviço e a tela Voluntariado da Confecção, com a lista dos militares, que ganha o mesmo calendário.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>Para você decidir</h2>
+  <ul>
+    <li><b>Quanto tempo o lembrete fica:</b> proponho do dia 1º ao dia 10, só para quem não marcou nada no mês seguinte, porque quem não quer serviço extra nunca vai marcar e ficaria com o lembrete o mês inteiro. Alternativa: o mês todo, até ele marcar.</li>
+    <li><b>A frase da marca travada para o próprio militar:</b> a modelagem diz "Escalado em PJES 16h–00h: tire o serviço antes.", mas o militar não tira o próprio serviço. Proponho, só para ele: "Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir." Alternativa: a mesma frase para todos, como está no mockup.</li>
+    <li><b>O que entra nas Correções:</b> proponho o que outra pessoa mudou e o que um serviço apagou; o que o próprio militar muda não entra, como hoje. Alternativa: tudo, inclusive as mudanças dele.</li>
+    <li><b>A confirmação ao editar o de outro:</b> hoje ela só aparece quando o mês foi preenchido pelo militar. Proponho que apareça sempre que alguém salva o voluntariado de outro, porque agora os dois mexem no mesmo mês. Alternativa: sem confirmação, só o registro.</li>
+  </ul>
+  <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
+</section>
+</div>
+<script src="voluntariado.js"></script>
+</body>
+</html>
