@@ -183,6 +183,23 @@ describe('o mês copiado do anterior', () => {
   });
 });
 
+describe('o mês copiado do anterior', () => {
+  it('o mês anterior sem padrões gravados (ninguém abriu e salvou): copia do último mês que tem, e a cópia não se perde mês a mês (revisão final)', async () => {
+    expect((await gravar([{ militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }], atual)).status).toBe(200);
+    try {
+      // `mes` (o seguinte ao atual) não tem nada gravado; o mês depois dele copia do atual, e não cai em "primeiro"
+      const dois = somarMeses(mes, 1);
+      const p = await ler(dois);
+      expect(p).toMatchObject({ origem: 'copiado', copiadoDe: atual });
+      expect(resumo(p, 'Alfa').find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', 'ABT', false]);
+      // um mês anterior a todos os gravados não copia de um mês de depois
+      expect(await ler(somarMeses(atual, -1))).toMatchObject({ origem: 'primeiro', copiadoDe: null });
+    } finally {
+      await api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
+    }
+  });
+});
+
 describe('o aviso de CNH', () => {
   it('vem quando o padrão pede uma CNH que o militar não tem (com o que ele tem, ou "não tem CNH"), e some quando ele a tem', async () => {
     expect((await gravar([

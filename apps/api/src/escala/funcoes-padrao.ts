@@ -116,9 +116,15 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
   let copiadoDe: string | null = null;
   let brutos = await linhasDoMes(c, escalaId, unidadeId, mes);
   if (!brutos.size) {
-    const anterior = somarMeses(mes, -1);
-    const doAnterior = await linhasDoMes(c, escalaId, unidadeId, anterior);
-    if (doAnterior.size) {
+    // o último mês anterior que tem padrões gravados (e não só o imediatamente anterior: o mês copiado que ninguém salvou não quebra a cadeia)
+    const anterior = (
+      await c.query<{ mes: string }>(
+        `select to_char(max(mes), 'YYYY-MM') as mes from funcao_padrao where escala_id = $1 and unidade_id = $2 and mes < $3::date`,
+        [escalaId, unidadeId, mesParaData(mes)],
+      )
+    ).rows[0]?.mes;
+    const doAnterior = anterior ? await linhasDoMes(c, escalaId, unidadeId, anterior) : new Map<string, PadraoDoMilitar>();
+    if (anterior && doAnterior.size) {
       origem = 'copiado';
       copiadoDe = anterior;
       // a cópia leva tudo, menos o padrão de adjunto: a sugestão do mês novo o refaz

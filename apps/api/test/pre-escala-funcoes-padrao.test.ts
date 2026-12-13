@@ -168,6 +168,23 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     }
   });
 
+  it('o adjunto de dia já posto à mão em outra guarnição que tem a função: o dono do padrão não vira o segundo adjunto do dia (revisão final, 6.163)', async () => {
+    await gravar([['LIMA', gd, graduado]]);
+    const d = diasDaAlfa[1]!;
+    // a mesma função do adjunto numa segunda guarnição da unidade, com o ocupante à mão (da Alfa, como no teste anterior)
+    const gd2 = ((await (await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, { nome: 'GD2', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 9, ativa: true, composicao: [{ funcaoId: graduado, minimo: 1, maximo: 1, cnhExigida: null }] } })).json()) as { id: string }).id;
+    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: gd2, funcao_id: graduado, origem: 'manual' });
+    try {
+      const { novas, previa } = await planejar();
+      expect(no(novas, d, turnoA).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', null, null]);
+      expect(no(novas, d, turnoB).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', 'GD', 'graduado']);
+      expect(previa.naoCouberam.map((x) => [x.motivo, x.servicos])).toEqual([['vaga_ocupada', 1]]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [manual]);
+      await limpar();
+    }
+  });
+
   it('sem a CNH: sem função, com o aviso cnh (Review Focus 4)', async () => {
     await gravar([['ROCHA', abt, motorista]]);
     try {

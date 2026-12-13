@@ -166,7 +166,7 @@ describe('a janela Funções padrão (6.182)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funções padrão' })).toBeNull());
   });
 
-  it('salvar um mês copiado, sem mudança nenhuma, é possível: o mês copiado só vira gravado quando a pessoa salva', async () => {
+  it('abrir um mês copiado não grava nada: sem mudança, Salvar padrões fica desligado (a cópia vale como está, e o mês só vira gravado quando a pessoa muda algo e salva)', async () => {
     const f = api();
     const d = await abrirJanela();
     // sem mudança, Salvar padrões fica desligado (a cópia é só a janela aberta); nada foi gravado

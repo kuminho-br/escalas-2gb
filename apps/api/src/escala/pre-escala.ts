@@ -343,6 +343,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const funcaoDe = (p: PadraoDoMilitar) => guarnicoes.get(p.guarnicaoId)?.funcoes.find((f) => f.funcaoId === p.funcaoId);
   // quem a pré-escala já ocupou em cada vaga (as alocações e os acúmulos da escala), por dia, faixa, guarnição e função
   const ocupacao = new Map<string, number>();
+  const ocupacaoDaFuncao = new Map<string, number>();
   for (const r of (
     await c.query<{ data: string; inicio: string; fim: string; g: string; f: string; n: number }>(
       `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, q.g, q.f, count(*)::int as n
@@ -353,7 +354,12 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         group by 1, 2, 3, 4, 5`,
       [escalaId, unidadeId, inicio, fim],
     )
-  ).rows) ocupacao.set(`${r.data}|${chaveDaFaixa(r.inicio, r.fim)}|${r.g}|${r.f}`, r.n);
+  ).rows) {
+    ocupacao.set(`${r.data}|${chaveDaFaixa(r.inicio, r.fim)}|${r.g}|${r.f}`, r.n);
+    // a função do adjunto de dia é uma só por dia e faixa, em qualquer guarnição da unidade (RN-139): quem já a ocupa, à mão ou por acúmulo, fecha a vaga do adjunto
+    const daFuncao = `${r.data}|${chaveDaFaixa(r.inicio, r.fim)}|${r.f}`;
+    ocupacaoDaFuncao.set(daFuncao, (ocupacaoDaFuncao.get(daFuncao) ?? 0) + r.n);
+  }
   // o que a pré-escala já tinha posto sem função (e não está afastado): entra na fila de quem pode ir para a vaga padrão
   const jaPostos = new Map<string, CandidatoAoAdjunto[]>();
   for (const r of (
@@ -427,12 +433,18 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       avisar(`cheia|${p.guarnicaoId}|${p.funcaoId}`, 'vaga_ocupada', (dias, quem) => `Vaga já ocupada. ${f.funcao} ${doDa(g.nome)} ${g.nome}, nos dias ${dias}: ${quem} entram sem função.`, data, x, servico);
       return false;
     }
+    const daFuncao = `${data}|${chaveDaFaixa(t.inicio, t.fim)}|${p.funcaoId}`;
+    if (ctx.adjunto && p.funcaoId === ctx.adjunto.funcaoId && (ocupacaoDaFuncao.get(daFuncao) ?? 0) > 0) {
+      avisar(`cheia|${p.guarnicaoId}|${p.funcaoId}`, 'vaga_ocupada', (dias, quem) => `Vaga já ocupada. ${f.funcao} ${doDa(g.nome)} ${g.nome}, nos dias ${dias}: ${quem} entram sem função.`, data, x, servico);
+      return false;
+    }
     if (f.cnhExigida && !x.cnh.includes(f.cnhExigida)) {
       const tem = ctx.equipes.flatMap((e) => e.militares).find((m) => m.militarId === x.militarId)?.cnh ?? [];
       avisar(`cnh|${x.militarId}|${p.guarnicaoId}|${p.funcaoId}`, 'cnh', () => `Sem a CNH. ${x.nome} está como ${f.funcao} ${doDa(g.nome)} ${g.nome}, que pede CNH ${f.cnhExigida}, e no cadastro ${tem.length ? `tem ${tem.join(', ')}` : 'não tem CNH'}.`, data, x, servico);
       return false;
     }
     ocupacao.set(chave, (ocupacao.get(chave) ?? 0) + 1);
+    ocupacaoDaFuncao.set(daFuncao, (ocupacaoDaFuncao.get(daFuncao) ?? 0) + 1);
     return true;
   };
 
@@ -447,7 +459,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       if (adj && !adjunto) {
         const dono = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares.find((m) => mesmoPadrao(m.padrao, adj));
         const fAdj = funcaoDe(adj);
-        const vagaLivre = fAdj && cabeMaisUm(ocupacao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.guarnicaoId}|${adj.funcaoId}`) ?? 0, fAdj.maximo);
+        const vagaLivre = fAdj && cabeMaisUm(ocupacao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.guarnicaoId}|${adj.funcaoId}`) ?? 0, fAdj.maximo) && (ocupacaoDaFuncao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.funcaoId}`) ?? 0) === 0;
         if (dono && vagaLivre) {
           const substituto = fila.find((x) => x.militarId !== dono.militarId && (!fAdj.cnhExigida || x.cnh.includes(fAdj.cnhExigida)));
           if (substituto) {
