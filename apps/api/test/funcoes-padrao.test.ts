@@ -306,6 +306,41 @@ describe('o aviso de CNH', () => {
   });
 });
 
+describe('a guarnição do padrão que saiu da escala (6.182.1)', () => {
+  const TEXTO = 'A guarnição do padrão (Fora da escala) não está mais nesta escala. Ele fica sem padrão até você trocar.';
+  /** Grava direto no banco o que o PUT recusaria: o padrão de uma guarnição que já não é do Pronto da escala (ela saiu depois de o padrão ser salvo). */
+  async function gravarForaDaEscala(m: string, nome: string) {
+    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${m}-01`, militar[nome], outra, combatente]);
+    await api.banco.query('insert into funcao_padrao_mes (escala_id, unidade_id, mes) values ($1, $2, $3::date) on conflict do nothing', [escala, api.ids.secao, `${m}-01`]);
+  }
+
+  it('o militar volta sem padrão, com o aviso da guarnição que saiu; os outros não trazem aviso', async () => {
+    await gravarForaDaEscala(mes, 'ROCHA');
+    try {
+      const p = await ler();
+      const rocha = daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')!;
+      expect(rocha).toMatchObject({ padrao: null, avisoGuarnicao: TEXTO });
+      expect(p.equipes.flatMap((e) => e.militares).filter((x) => x.avisoGuarnicao).map((x) => x.nomeGuerra)).toEqual(['ROCHA']);
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('no mês copiado o aviso também vem; e quem ganhou outro padrão (a sugestão do adjunto) não traz o aviso', async () => {
+    await gravarForaDaEscala(atual, 'ROCHA');
+    await gravarForaDaEscala(atual, 'LIMA');
+    try {
+      const p = await ler();
+      expect(p.origem).toBe('copiado');
+      // o ROCHA segue sem padrão, com o aviso; o LIMA, o mais antigo, ganha a sugestão do adjunto e já tem padrão
+      expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')).toMatchObject({ padrao: null, avisoGuarnicao: TEXTO });
+      expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'LIMA')).toMatchObject({ sugestao: true, avisoGuarnicao: null });
+    } finally {
+      await limpar();
+    }
+  });
+});
+
 describe('quem pode e em que escala', () => {
   it('quem só consulta recebe 403 (no GET e no PUT); a escala dos oficiais recebe 409', async () => {
     expect((await api.pedir('semPapel', 'GET', rota())).status).toBe(403);

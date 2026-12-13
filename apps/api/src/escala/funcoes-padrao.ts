@@ -151,6 +151,14 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
     }
   }
 
+  // a guarnição do padrão guardado que saiu do Pronto da escala: o militar volta sem padrão, e a linha dele diz qual era (só quando não ficou com outro padrão, como a sugestão do adjunto)
+  const idsDeFora = [...new Set([...invalidos.values()].map((p) => p.guarnicaoId).filter((g) => !guarnicoes.some((x) => x.guarnicaoId === g)))];
+  const nomesDeFora = new Map(idsDeFora.length ? (await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [idsDeFora])).rows.map((g) => [g.id, g.nome]) : []);
+  const avisoGuarnicao = (m: MilitarDoPronto): string | null => {
+    const guardado = invalidos.get(m.militarId);
+    if (!guardado || padrao.has(m.militarId) || guarnicoes.some((g) => g.guarnicaoId === guardado.guarnicaoId)) return null;
+    return `A guarnição do padrão (${nomesDeFora.get(guardado.guarnicaoId) ?? 'sem nome'}) não está mais nesta escala. Ele fica sem padrão até você trocar.`;
+  };
   const avisoCnh = (m: MilitarDoPronto, p: PadraoDoMilitar | undefined): string | null => {
     const exigida = p ? guarnicoes.find((g) => g.guarnicaoId === p.guarnicaoId)?.funcoes.find((f) => f.funcaoId === p.funcaoId)?.cnhExigida : null;
     if (!exigida) return null;
@@ -170,7 +178,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
         .map((m) => ({
           militarId: m.militarId, posto: m.posto, nomeGuerra: m.nomeGuerra, matricula: m.matricula, cnh: m.cnh, motorista: m.motorista,
           afastamento: afastamentos.filter((a) => a.militar_id === m.militarId).map((a) => textoDoAfastamento(a.tipo, a.inicio, a.fim, mes)).join('; ') || null,
-          padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)),
+          padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)), avisoGuarnicao: avisoGuarnicao(m),
         })),
     })),
   };

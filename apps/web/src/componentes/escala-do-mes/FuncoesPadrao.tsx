@@ -184,6 +184,8 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                               <span className="inline-flex items-center gap-1 justify-self-start rounded-full border border-linha bg-passa px-1.5 text-apoio text-apagado"><Lightbulb aria-hidden className="size-3.5" />Sugestão: o mais antigo</span>
                             ) : g && !c.f ? (
                               <span className="text-apoio text-pendencia">Escolha a função, ou ele fica sem padrão.</span>
+                            ) : !c.g && m.avisoGuarnicao ? (
+                              <span className="text-apoio text-pendencia">{m.avisoGuarnicao}</span>
                             ) : null}
                           </div>
                         </div>
@@ -198,22 +200,20 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
 
         {erro && <p role="alert" className="border-t border-linha bg-superficie px-6 py-2 text-apoio text-alerta">{erro}</p>}
         <DialogFooter className={cn('flex-row flex-wrap items-center gap-x-3 gap-y-2 border-t border-linha px-3 py-3 sm:justify-start sm:px-6', saindo ? 'bg-alerta-fundo' : 'bg-superficie')}>
+          {/* uma região só, que muda de texto: a troca para "Sair sem salvar?" é anunciada ao leitor de tela */}
+          <p role="status" className="font-medium">
+            {saindo ? `Sair sem salvar? ${mudancas === 1 ? 'A mudança se perde.' : `As ${mudancas} mudanças se perdem.`}` : mudancas === 0 ? 'Nenhuma mudança' : mudancas === 1 ? '1 mudança sem salvar' : `${mudancas} mudanças sem salvar`}
+          </p>
           {saindo ? (
-            <>
-              <p className="font-medium">Sair sem salvar? {mudancas === 1 ? 'A mudança se perde.' : `As ${mudancas} mudanças se perdem.`}</p>
-              <span className="flex flex-wrap gap-2 sm:ml-auto">
-                <Button type="button" variant="secundario" onClick={() => setSaindo(false)}>Continuar editando</Button>
-                <Button type="button" variant="perigoso-cheio" onClick={aoFechar}>Sair sem salvar</Button>
-              </span>
-            </>
+            <span className="flex flex-wrap gap-2 sm:ml-auto">
+              <Button type="button" variant="secundario" onClick={() => setSaindo(false)}>Continuar editando</Button>
+              <Button type="button" variant="perigoso-cheio" onClick={aoFechar}>Sair sem salvar</Button>
+            </span>
           ) : (
-            <>
-              <p className="font-medium">{mudancas === 0 ? 'Nenhuma mudança' : mudancas === 1 ? '1 mudança sem salvar' : `${mudancas} mudanças sem salvar`}</p>
-              <span className="flex flex-wrap gap-2 sm:ml-auto">
-                <Button type="button" variant="secundario" disabled={mudancas === 0 || salvando} onClick={() => setEscolhas(new Map(inicial))}>Descartar</Button>
-                <Button type="button" disabled={mudancas === 0 || salvando} onClick={() => void salvar()}>Salvar padrões</Button>
-              </span>
-            </>
+            <span className="flex flex-wrap gap-2 sm:ml-auto">
+              <Button type="button" variant="secundario" disabled={mudancas === 0 || salvando} onClick={() => setEscolhas(new Map(inicial))}>Descartar</Button>
+              <Button type="button" disabled={mudancas === 0 || salvando} onClick={() => void salvar()}>Salvar padrões</Button>
+            </span>
           )}
         </DialogFooter>
       </DialogContent>
