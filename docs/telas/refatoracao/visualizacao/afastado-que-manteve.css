@@ -1,0 +1,53 @@
+/* O afastado que manteve o serviço (13/12/2026, item 190): a função em "(vago)" e, embaixo, quem saiu, como na permuta.
+   Prefixo vz-af- em tudo novo; a folha e a tabela são as de efetivo-em-pdf.css. */
+.vz-af .vz-folha{height:auto;min-height:0}
+.vz-af-fila{display:flex;justify-content:flex-start}
+
+/* o PDF: a linha "(vago)" e a linha de quem saiu */
+.vz-ef-tab tr.vago td{border-bottom:0}
+.vz-ef-tab tr.vago td.nm{font-weight:400;font-style:italic;color:#8A8A8A}
+.vz-ef-tab tr.saiu-af td{padding-top:0;color:#444;font-size:10.5px;line-height:13px}
+.vz-ef-tab tr.saiu-af td.oque{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.vz-ef-tab tr.saiu-af svg{flex:none;width:12px;height:12px;stroke:var(--alerta);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* o nome no cinza de quem saiu na permuta, com o risco em vinho; o motivo sem risco */
+.vz-af-risco{color:#666;text-decoration:line-through;text-decoration-color:var(--vinho);text-decoration-thickness:1.5px}
+.vz-af-motivo{color:#555}
+/* o "hoje" (6.175.1): o tipo entre parênteses no nome */
+.vz-af-hoje-tipo{font-weight:700}
+
+/* a tela do Efetivo do dia */
+.vz-af-telas{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.vz-af-telas figure{margin:0;display:grid;gap:8px;min-width:0}
+.vz-af-telas figcaption{font-size:var(--t13);color:var(--pg-apagado)}
+.vz-af-pc{width:min(100%,560px);padding:18px 20px;display:grid;gap:14px}
+.vz-af-cel.vz-cel{height:auto;padding:16px 14px 22px;display:grid;gap:12px;align-content:start}
+.vz-af .vz-card{animation:none}
+.vz-lug.vago{color:var(--pendencia)}
+.vz-lug.vago .fn{color:var(--pendencia)}
+.vz-lug.vago b{font-weight:500;font-style:italic;color:var(--pendencia)}
+.vz-lug-saiu{display:grid;grid-template-columns:92px auto minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:0 6px 4px;margin:-2px -6px 0;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.vz-lug-saiu .pat{font:500 var(--t13)/18px var(--cond)}
+.vz-lug-saiu .oque{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0}
+.vz-lug-saiu .oque b{font:600 var(--t13)/18px var(--cond)}
+.vz-lug-saiu svg{flex:none;width:14px;height:14px;stroke:var(--alerta);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.vz-lug-saiu svg.troca{stroke:var(--vinho);stroke-width:2}
+.vz-lug-saiu .mat{font-size:12px;font-variant-numeric:tabular-nums}
+.vz-cel .vz-lug-saiu{grid-template-columns:84px auto minmax(0,1fr)}
+.vz-cel .vz-lug-saiu .mat{display:none}
+.vz-lug .ent{margin-left:6px;font:500 11px/1 var(--texto);color:var(--apagado)}
+.vz-af-selo{display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;border-radius:3px;background:var(--pendencia-fundo);color:var(--pendencia);font:500 12px/16px var(--texto)}
+.vz-af-dia{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.vz-af-dia b{font:600 var(--t20)/1.1 var(--cond)}
+.vz-af-dia span{font-size:var(--t13);color:var(--apagado)}
+
+/* as Instruções */
+.vz-af-in{width:min(100%,760px);padding:18px 20px 20px}
+.in-checks li.vz-af-saiu{border:1px dashed var(--encaixe);background:var(--passa);gap:2px;padding:6px 10px 8px}
+.vz-af-saiu .vago{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font:500 var(--t13)/18px var(--texto);color:var(--pendencia)}
+.vz-af-saiu .vago i{font-style:italic;font-weight:600}
+.vz-af-saiu .linha{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:var(--t13);line-height:18px;color:var(--apagado)}
+.vz-af-saiu .linha b{font:600 var(--t15)/18px var(--cond)}
+.vz-af-saiu svg{flex:none;width:14px;height:14px;stroke:var(--alerta);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.vz-af-in .in-checks li{min-width:0}
+@media (max-width:640px){.vz-af-in .in-dados{grid-template-columns:minmax(0,1fr)}}
+.vz-af-in select{width:100%;height:var(--h);padding:0 10px;border:1px solid var(--encaixe);border-radius:var(--raio);background:var(--superficie);font:400 var(--t15)/1 var(--texto);color:var(--tinta)}

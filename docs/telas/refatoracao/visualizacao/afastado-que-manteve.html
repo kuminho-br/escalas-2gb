@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O afastado que manteve o serviço</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../pecas.css">
+<link rel="stylesheet" href="../minha-ficha/minha-ficha.css">
+<link rel="stylesheet" href="../instrucoes/instrucoes.css">
+<link rel="stylesheet" href="visualizacao.css">
+<link rel="stylesheet" href="efetivo-em-pdf.css">
+<link rel="stylesheet" href="afastado-que-manteve.css">
+</head>
+<body>
+<div class="pagina vz vz-ef vz-af">
+
+<header class="abre">
+  <p class="de-quem"><a class="voltar" href="index.html">Visualização de escalas e o documento</a></p>
+  <h1>O afastado que manteve o serviço</h1>
+  <p>Quando um militar se afasta (curso, férias, licença) e mantém o serviço que já tinha, a função dele aparece como uma permuta: em cima, a função "(vago)"; embaixo, a seta vermelha e "saiu", com o nome riscado e o motivo do afastamento entre parênteses. A função conta como vaga.</p>
+  <p class="menor">Prancha 4 da área, de 13/12/2026, item 190 do pool da VALIDAÇÃO, com as suas decisões do mesmo dia. Aprovada por você em 13/12/2026, como desenhada, e enviada à PLANEJAMENTO, com prioridade. Hoje (6.175.1, em produção desde 12/12) o militar fica na função com o tipo entre parênteses, "3º Sgt MEDEIROS (Curso)", e a função não conta como vaga. A foto do PDF que você mandou tem nomes reais e não entrou aqui: os nomes e as matrículas são inventados. Troque entre "Como está hoje" e "Proposta" em cada peça.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#pdf">O PDF</a><a href="#tela">A tela do Efetivo do dia</a><a href="#instrucoes">As Instruções</a><a href="#regras">As regras</a><a href="#decidido">O que você decidiu</a></nav>
+</header>
+
+<section class="bloco largo" id="pdf">
+  <div class="regra">
+    <h2>O PDF do Efetivo do dia</h2>
+    <p>A primeira linha é a função, com "(vago)" no lugar do nome, sem graduação nem matrícula. A segunda é a de quem saiu, no desenho da permuta: a seta vermelha para baixo, "saiu", o nome de guerra riscado em vinho e o motivo entre parênteses, sem risco. A graduação e a matrícula ficam nas colunas delas, em cinza, como o "saiu" da permuta.</p>
+    <p class="nota">No Resgate estão os dois casos lado a lado: o Chefe saiu por afastamento (seta vermelha para baixo); o Resgatista entrou por permuta (as duas setas em vinho). No Salvamento, a vaga comum continua "vaga", sem a linha de baixo.</p>
+  </div>
+  <div class="mf-escolhas" data-af-escolhas="pdf"></div>
+  <figure><div data-af-pdf></div><figcaption style="margin-top:8px;font-size:var(--t13);color:var(--pg-apagado)">O turno A da folha, em tamanho real reduzido. A folha inteira continua como a versão 2 aprovada em 10/12.</figcaption></figure>
+</section>
+
+<section class="bloco largo" id="tela">
+  <div class="regra">
+    <h2>A tela do Efetivo do dia</h2>
+    <p>O cartão da guarnição faz o mesmo: a função em "(vago)", no tom da vaga, e logo abaixo a linha de quem saiu, menor e em cinza, com a seta vermelha e o nome riscado em vinho. O resumo do alto passa a contar a função como vaga aberta e deixa de contar o militar como de serviço.</p>
+  </div>
+  <div class="mf-escolhas" data-af-escolhas="tela"></div>
+  <div class="vz-af-telas">
+    <figure><div class="vz-moldura vz-af-pc" data-af-tela="pc"></div><figcaption>Computador. O resumo e o cartão do Resgate.</figcaption></figure>
+    <figure><div class="vz-moldura vz-cel vz-af-cel" data-af-tela="cel"></div><figcaption>Celular, 390 px. A matrícula some, como hoje; a linha de quem saiu fica inteira.</figcaption></figure>
+  </div>
+</section>
+
+<section class="bloco largo" id="instrucoes">
+  <div class="regra">
+    <h2>As Instruções</h2>
+    <p>Na lista de presença, quem saiu por afastamento não está de serviço: não tem a caixa de marcar e não conta nos militares, nos presentes nem nos ausentes. Ele aparece no fim da lista, num quadro tracejado, com a função em "(vago)" e a linha de quem saiu. Também sai da lista do adjunto de dia.</p>
+  </div>
+  <div class="mf-escolhas" data-af-escolhas="instrucoes"></div>
+  <figure><div class="vz-moldura vz-af-in" data-af-instrucoes></div><figcaption>Registrar a instrução de hoje, às 15h, com o adjunto de dia.</figcaption></figure>
+</section>
+
+<section class="bloco" id="regras">
+  <div class="regra">
+    <h2>As regras</h2>
+    <ul class="mf-lista">
+      <li><b>Onde muda:</b> o PDF do Efetivo do dia, a tela do Efetivo do dia e as Instruções.</li>
+      <li><b>A função fica vaga.</b> Conta na falta da guarnição e no resumo do dia, como qualquer vaga aberta. Isso muda a decisão de 11/12 (item 175), em que o serviço mantido ocupava a vaga.</li>
+      <li><b>O texto, exato:</b> em cima, "(vago)"; embaixo, a seta vermelha para baixo e "saiu NOME (Motivo)". O motivo é o tipo do afastamento como está no cadastro ("Curso", "Férias").</li>
+      <li><b>As cores:</b> a seta em vermelho (o vermelho de alerta do sistema); o nome riscado no cinza de quem saiu na permuta, com o risco em vinho; o motivo em cinza, sem risco.</li>
+      <li><b>A vaga comum não muda:</b> continua "vaga", sem a linha de baixo. "(vago)" só aparece quando alguém saiu.</li>
+      <li><b>Ficam como estão:</b> a Grade da Visualização e o painel do dia dela ("Afastado", sem o tipo), o PDF da Escala do mês (sem o tipo) e a Escala do mês da Visualização (o nome com o tipo entre parênteses, da 6.175.1).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="fecho" id="decidido">
+  <h2>O que você decidiu (13/12/2026)</h2>
+  <ul>
+    <li><b>Aprovada como desenhada</b>, com os três pontos abaixo como propostos: quem saiu deixa a lista de presença e a do adjunto nas Instruções; o Efetivo por dia da Confecção fica como está; a matrícula de quem saiu aparece, em cinza.</li>
+    <li><b>Enviada direto à PLANEJAMENTO</b>, para implementar com prioridade; a VALIDAÇÃO foi avisada.</li>
+  </ul>
+</section>
+
+<section class="fecho" id="decidir">
+  <h2>O que estava em aberto</h2>
+  <ul>
+    <li><b>As Instruções, com a função vaga:</b> proponho que quem saiu deixe a lista de presença e a do adjunto, como mostra a peça acima, porque deixou de estar de serviço. Isso desfaz a decisão B da 6.175.1 (quem manteve o serviço entrava nas listas). Alternativa: continuar na lista, marcável, só com a linha "saiu" embaixo do nome.</li>
+    <li><b>O Efetivo por dia da Confecção</b> (a tela de quem monta a escala): proponho deixar como está, com o militar na função e o selo do tipo, porque é ali que o escalante decide se põe alguém no lugar. Alternativa: o mesmo "(vago)" com a linha "saiu", e a vaga pronta para receber outro militar.</li>
+    <li><b>A matrícula de quem saiu:</b> proponho mostrá-la, em cinza, como no "saiu" da permuta. Alternativa: só o nome e o motivo.</li>
+  </ul>
+  <p><a class="voltar" href="index.html">Voltar à área</a></p>
+</section>
+</div>
+<script src="afastado-que-manteve.js"></script>
+</body>
+</html>
