@@ -9,13 +9,13 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responde
 const mes = mesAtual();
 const anterior = somarMeses(mes, -1);
 const cota = (c: Partial<Cota>): Cota => ({
-  id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], ...c,
+  id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c,
 });
 const COTAS: Cota[] = [
   cota({}),
   cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', cor: '#3C5F9C', quantidade: 10, prioridade: 2, distribuidas: 13 }),
 ];
-const servico = (s: Partial<Servico>): Servico => ({ id: 'x', nome: 'X', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#000000', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false, turnos: [], ...s });
+const servico = (s: Partial<Servico>): Servico => ({ id: 'x', nome: 'X', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#000000', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: true, ativo: true, fixo: false, turnos: [], ...s });
 const SERVICOS = [
   servico({ id: 'sv-jes', nome: 'JES', tipo: 'pjes' }),
   servico({ id: 'sv-pe', nome: 'PE Seguro', tipo: 'diaria' }),
@@ -144,6 +144,72 @@ describe('cotas', () => {
     expect(await screen.findByText('Nenhuma cota copiada: 1 de serviço desativado ficou de fora. Reative o serviço na tela de Turnos para copiá-la.')).toBeInTheDocument();
   });
 
+  // 6.178: a sobra do mês anterior
+  it('a cota com sobra mostra o total disponível ("34 de 46") e, embaixo, a separação ("40 do mês + 6 de novembro"); sem sobra, só "34 de 40"', async () => {
+    api({}, [
+      cota({ quantidade: 40, distribuidas: 34, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 }),
+      cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 40, distribuidas: 34, prioridade: 2 }),
+    ]);
+    abrir('/cotas');
+    const jes = await linhaDe('JES');
+    expect(within(jes).getByText('34 de 46')).toBeInTheDocument();
+    expect(within(jes).getByText('40 do mês + 6 de novembro')).toBeInTheDocument();
+    const barra = within(jes).getByRole('progressbar');
+    expect(barra).toHaveAttribute('aria-valuemax', '46');
+    expect(barra).toHaveAttribute('aria-valuenow', '34');
+    const pe = await linhaDe('PE Seguro');
+    expect(within(pe).getByText('34 de 40')).toBeInTheDocument();
+    expect(within(pe).queryByText(/do mês \+/)).toBeNull();
+  });
+
+  it('passar do total disponível (e não só da quantidade do mês) enche a barra e avisa', async () => {
+    api({}, [cota({ quantidade: 40, distribuidas: 44, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 }), cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 40, distribuidas: 47, disponivel: 46, prioridade: 2 })]);
+    abrir('/cotas');
+    // 44 de 46: ainda cabe; passar da quantidade de 40 não avisa, porque a sobra vale
+    const jes = await linhaDe('JES');
+    expect(within(jes).getByRole('progressbar')).not.toHaveAttribute('aria-valuetext');
+    expect(within(await linhaDe('PE Seguro')).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '47 de 46: passou da cota');
+  });
+
+  it('a linha só da sobra (sem cota no mês) mostra "0 do mês + 6 de dezembro" e não tem editar, remover nem o calendário dos dias', async () => {
+    api({}, [cota({ id: null, quantidade: 0, distribuidas: 2, acumula: false, sobra: { quantidade: 6, mes: '2026-12' }, disponivel: 6 })]);
+    abrir('/cotas');
+    const linha = await linhaDe('JES');
+    expect(within(linha).getByText('2 de 6')).toBeInTheDocument();
+    expect(within(linha).getByText('0 do mês + 6 de dezembro')).toBeInTheDocument();
+    expect(within(linha).queryByRole('button', { name: /Editar cota|Remover cota/ })).toBeNull();
+    expect(within(linha).queryByRole('button', { name: /dias/i })).toBeNull();
+    expect(within(linha).getByText('Só o total')).toBeInTheDocument();
+  });
+
+  it('adicionar cota vem com "Acumula para o mês seguinte" marcada e manda acumula: true; desmarcada, manda false', async () => {
+    const f = api({ 'POST /api/unidades/u-1sb/cotas': { status: 201, corpo: cota({ id: 'c3' }) } });
+    abrir('/cotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar cota' }));
+    const dialogo = await screen.findByRole('dialog');
+    const caixa = within(dialogo).getByRole('checkbox', { name: 'Acumula para o mês seguinte' });
+    expect(caixa).toBeChecked();
+    expect(within(dialogo).getByText('O que faltar escalar neste mês entra no mês seguinte.')).toBeInTheDocument();
+    fireEvent.change(await within(dialogo).findByLabelText('Serviço'), { target: { value: 'sv-pe' } });
+    await userEvent.type(within(dialogo).getByLabelText('Quantidade'), '8');
+    await userEvent.click(caixa);
+    expect(caixa).not.toBeChecked();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/cotas')).toMatchObject({ servicoId: 'sv-pe', quantidade: 8, acumula: false }));
+  });
+
+  it('editar uma cota com a opção desligada abre a caixa desmarcada, e religar manda acumula: true', async () => {
+    const f = api({ 'PATCH /api/cotas/c1': { status: 200, corpo: cota({}) } }, [cota({ acumula: false })]);
+    abrir('/cotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar cota de JES' }));
+    const dialogo = await screen.findByRole('dialog');
+    const caixa = within(dialogo).getByRole('checkbox', { name: 'Acumula para o mês seguinte' });
+    expect(caixa).not.toBeChecked();
+    await userEvent.click(caixa);
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/cotas/c1')).toEqual({ servicoId: 'sv-jes', quantidade: 30, prioridade: 1, acumula: true }));
+  });
+
   it('adicionar cota envia o mês, o serviço, a quantidade e a prioridade (sem origem)', async () => {
     const f = api({ 'POST /api/unidades/u-1sb/cotas': { status: 201, corpo: cota({ id: 'c3' }) } });
     abrir('/cotas');
@@ -156,7 +222,7 @@ describe('cotas', () => {
     expect(within(dialogo).queryByText('Origem')).toBeNull();
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
-      expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/cotas')).toEqual({ mes, servicoId: 'sv-pe', quantidade: 8, prioridade: 3 }),
+      expect(corpoEnviado(f, 'POST /api/unidades/u-1sb/cotas')).toEqual({ mes, servicoId: 'sv-pe', quantidade: 8, prioridade: 3, acumula: true }),
     );
   });
 
@@ -199,7 +265,7 @@ describe('cotas', () => {
     await userEvent.type(qtd, '40');
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
-      expect(corpoEnviado(f, 'PATCH /api/cotas/c1')).toEqual({ servicoId: 'sv-jes', quantidade: 40, prioridade: 1 }),
+      expect(corpoEnviado(f, 'PATCH /api/cotas/c1')).toEqual({ servicoId: 'sv-jes', quantidade: 40, prioridade: 1, acumula: true }),
     );
   });
 

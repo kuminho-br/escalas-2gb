@@ -33,7 +33,7 @@ import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
 import { faixasDoMes, unidadeDoMilitarNoMes, voluntariadoDoMilitar } from '../voluntariado/leitura.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { removerServicosDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
+import { removerServicosDoAfastamento, removerSoOExpedienteDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
 import { temVotoDeVerdade } from '../enquete/quem.ts';
 import { apagarMilitar, oQueVaiJunto } from './apagar-militar.ts';
 import { aplicarAlteracaoDeSituacao, conferirAlteracaoDeSituacao, corpoDaRecusa, RecusaDaAlteracao, unidadeAtualDoMilitar, unidadesDoAcesso } from './alterar-situacao.ts';
@@ -781,7 +781,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
           'insert into afastamento (militar_id, tipo_afastamento_id, inicio, fim, motivo, boletim) values ($1, $2, $3, $4, $5, $6) returning id',
           [id, d.tipoAfastamentoId, d.inicio, d.fim, d.motivo ?? null, d.boletim ?? null],
         )).rows[0]!;
-        return { ...criado, removidos: await removerServicosDoAfastamento(tx, id, d.inicio, d.fim, c.get('usuarioId'), d.tipoAfastamentoId) };
+        // 6.175: manter deixa os serviços na vaga (sem remoção, sem pendência, sem retificação); remover, ou sem a escolha, é o que a 6.107 faz
+        return { ...criado, removidos: await (d.servicos === 'manter' ? removerSoOExpedienteDoAfastamento : removerServicosDoAfastamento)(tx, id, d.inicio, d.fim, c.get('usuarioId'), d.tipoAfastamentoId) };
       });
       return c.json(novo, 201);
     } catch (e) {
@@ -818,8 +819,8 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     try {
       const removidos = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('update afastamento set tipo_afastamento_id = $2, inicio = $3, fim = $4, motivo = $5, boletim = $6 where id = $1', [id, novo.tipo, novo.inicio, novo.fim, novo.motivo, novo.boletim]);
-        // 6.107: só os dias que o período ganhou; encurtar não devolve
-        return removerServicosDoAfastamento(tx, militarId, novo.inicio, novo.fim, c.get('usuarioId'), novo.tipo, { inicio: atual.inicio, fim: atual.fim });
+        // 6.107: só os dias que o período ganhou; encurtar não devolve. 6.175: manter não tira nenhum
+        return (corpo.dados.servicos === 'manter' ? removerSoOExpedienteDoAfastamento : removerServicosDoAfastamento)(tx, militarId, novo.inicio, novo.fim, c.get('usuarioId'), novo.tipo, { inicio: atual.inicio, fim: atual.fim });
       });
       return c.json({ id, tipoAfastamentoId: novo.tipo, inicio: novo.inicio, fim: novo.fim, motivo: novo.motivo, boletim: novo.boletim, removidos });
     } catch (e) {

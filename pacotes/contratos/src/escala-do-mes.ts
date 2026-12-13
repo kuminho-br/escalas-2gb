@@ -1,6 +1,7 @@
 // Escala do mês: o que a tela lê (dia > faixa > cards de guarnição) e o que ela grava (uma alocação).
 import { z } from 'zod';
 import { Data, Id } from './comum.ts';
+import type { DiasDoc, MilitaresDoc } from './escalas.ts';
 import type { CategoriaCnh as Categoria } from './militares.ts';
 import type { LetraTurno } from './servicos.ts';
 
@@ -58,7 +59,12 @@ export type OcupanteDaVaga = {
   acumulaCom: string[];
   /** o serviço está numa permuta autorizada (6.97): o número dela e quem o deixou (o ocupante é quem entrou); sem permuta, o campo nem vai */
   permuta?: { numero: string; deixou: { posto: string; nomeGuerra: string } };
+  /** 6.175: o nome do tipo do afastamento que cobre o dia da alocação ("Curso"): o serviço mantido na vaga leva essa marca; sem afastamento, o campo nem vai */
+  afastamento?: string;
 };
+
+/** O nome com o tipo do afastamento entre parênteses ("3º Sgt FULANA (Curso)"), para o serviço mantido num afastamento (6.175.1); sem tipo, o nome como veio. */
+export const nomeComAfastamento = (nome: string, afastamento?: string): string => (afastamento ? `${nome} (${afastamento})` : nome);
 
 export type FuncaoNoCard = {
   funcaoId: string;
@@ -111,8 +117,10 @@ export type DiaDaEscala = {
 /** A resposta de remover da vaga: a escala do mês e o id da remoção que ficou (o "Desfazer" do aviso usa). */
 export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
 
+/** O que escalar à mão devolve: a escala do mês, o id da alocação criada (6.84) e, sem travar, o aviso de quem é mais antigo que o adjunto de dia (6.163). */
+export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; aviso?: string };
 /** A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação nova e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). */
-export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null } };
+export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null }; aviso?: string };
 
 /** "Desfazer" a resolução: tira a alocação nova e devolve a de lá. */
 export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), justificativa: Justificativa });
@@ -132,7 +140,27 @@ export type EscalaDoMes = {
   podePublicar: boolean;
   /** quem pede é gestor ou administrador da unidade: só esses alteram um turno que já começou, numa escala que não é rascunho */
   podeAlterarPassado: boolean;
+  /** o cadastro do documento da escala (6.160): o título, os militares e os dias; só a leitura da Visualização o traz, e a escala aberta obedece a ele */
+  documento?: DocumentoDaEscala;
 };
+
+/** A faixa tem escalado: alguém numa função de uma guarnição, ou no turno sem posto. */
+const faixaComEscalado = (f: FaixaDoDia) => f.semPosto.length > 0 || f.guarnicoes.some((g) => g.funcoes.some((fn) => fn.ocupantes.length > 0));
+
+/**
+ * Os dias que a escala aberta mostra (e o documento, na 6.161), pela regra "Dias no documento" do cadastro (6.160): com "todos", a lista igual; com "com_escalados", o dia sem escalado some e,
+ * no dia que fica, a faixa sem ninguém também. A faixa só com quem está no turno sem posto conta como faixa com serviço.
+ */
+export function diasDoDocumento(dias: DiaDaEscala[], regra: z.infer<typeof DiasDoc>): DiaDaEscala[] {
+  if (regra === 'todos') return dias;
+  return dias.flatMap((d) => {
+    const faixas = d.faixas.filter(faixaComEscalado);
+    return faixas.length ? [{ ...d, faixas }] : [];
+  });
+}
+
+/** "Título no documento", "Militares no documento" e "Dias no documento" do cadastro da escala (6.160). */
+export type DocumentoDaEscala = { titulo: string; militares: z.infer<typeof MilitaresDoc>; dias: z.infer<typeof DiasDoc> };
 
 /** Os cinco estados da escala de um mês: sem linha no banco é rascunho (só quem monta a escala vê). */
 export const EstadoDaEscala = z.enum(['rascunho', 'previa', 'publicada', 'retificada', 'remessada']);
@@ -153,9 +181,32 @@ export type Candidato = {
   saldos?: SaldosDoMes;
   /** a pré-escala o pôs no turno sem guarnição (6.40): escolhê-lo para a vaga MOVE a alocação dele (`alocacaoId`) para ela, em vez de criar outra */
   noTurno?: { alocacaoId: string };
+  /** só em quem vem pelo vínculo externo (6.33): o grupo "Externos" do Escolher militar (6.174) */
+  externo?: true;
+  /** só em quem não marcou o voluntariado neste horário, numa vaga de serviço que considera o voluntariado (6.174): `servicos` traz os serviços em que só falta isso; sem o campo, marcou (ou o serviço não considera) */
+  voluntario?: false;
   /** serviços da escala em que ele pode entrar nesta faixa, na ordem da escala */
   servicos: { servicoId: string; turnoId: string; nome: string }[];
 };
+
+/**
+ * As recusas do descanso depois do PJES (RN-24, 6.108): o ordinário (ou outro PJES não colado) que começa a menos de 12h do fim de um PJES, e os PJES colados que passam de 24h. Os horários
+ * não se cruzam, e por isso a frase não é "Choque de horário". São frases fixas porque também são a chave com que a API agrupa e conta os motivos, e a tela as lê em frase corrida.
+ */
+export const MSG_DESCANSO_DO_PJES = 'Menos de 12h de descanso depois do PJES';
+export const MSG_BLOCO_DE_PJES = 'PJES seguidos passam de 24h';
+
+/**
+ * O aviso, sem travar, de que o militar escalado no dia é praça mais antiga que o adjunto de dia (6.163, RN-139). `funcao` é o nome cadastrado da função do adjunto (na SB, "Graduado de dia"):
+ * a frase nunca diz "adjunto" fixo. `militar` e `adjunto` vêm com o posto ("CB Lima").
+ */
+export const avisoMaisAntigoQueOAdjunto = (militar: string, funcao: string, adjunto: string): string => `${militar} é mais antigo que o ${funcao.toLowerCase()} (${adjunto}).`;
+/** A pré-escala sem a função do adjunto no cadastro das Instruções (nem na unidade nem nas de cima): ninguém é posto nela (6.163). */
+export const SEM_FUNCAO_DO_ADJUNTO = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+/** A pré-escala com a função cadastrada, mas sem nenhuma guarnição da escala que a tenha na composição: ninguém é posto nela (6.163). */
+export const nenhumaGuarnicaoComAFuncao = (funcao: string): string => `Nenhuma guarnição desta escala tem a função ${funcao.toLowerCase()}: ninguém foi posto nela.`;
+/** Os dias em que a vaga do adjunto, coberta pela guarnição, ainda ficou vazia depois da pré-escala: ninguém do Pronto no turno, ou ninguém que caiba nela (6.163). */
+export const vagaDoAdjuntoVazia = (dias: number, funcao: string): string => `Em ${dias} ${dias === 1 ? 'dia' : 'dias'} a vaga do ${funcao.toLowerCase()} ficou vazia.`;
 
 /**
  * O que choca com a vaga (6.38). `alocacao`: o serviço em que o militar já está (a escala e a unidade dele); `expediente`: o militar está de expediente no dia.
@@ -163,7 +214,8 @@ export type Candidato = {
  * expediente: o serviço da vaga pode tirar o militar do expediente e quem pede tem poder na lotação dele).
  */
 export type ChoqueDoCandidato =
-  | { tipo: 'alocacao'; alocacaoId: string; servico: string; data: string; inicio: string; fim: string; escala: string; unidadeSigla: string; podeResolver: boolean }
+  // `descanso` (6.108): nenhum horário se cruza; falta o descanso de 12h depois do PJES (`descanso`) ou os PJES colados passam de 24h (`bloco`). Não é sobreposição
+  | { tipo: 'alocacao'; alocacaoId: string; servico: string; data: string; inicio: string; fim: string; escala: string; unidadeSigla: string; podeResolver: boolean; descanso?: 'descanso' | 'bloco' }
   | { tipo: 'expediente'; data: string; podeResolver: boolean };
 
 /** Quem só não pode porque choca: cada serviço da faixa em que o choque acontece traz o seu choque (o Saldo pode tirar do expediente; o Pronto, não). */
@@ -173,11 +225,11 @@ export type Candidatos = {
   aptos: Candidato[];
   /** estão em choque com a vaga (outro serviço no mesmo horário, ou o expediente): aparecem com o que choca e, quando dá, o botão de resolver */
   emChoque: CandidatoEmChoque[];
-  /** só não marcaram o horário no voluntariado (todas as outras regras passam): o escalante pode escalá-los combinando direto */
-  semVoluntariado: Candidato[];
   fora: { motivo: string; quantidade: number }[];
-  /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam */
-  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string }[];
+  /** já escalados nesta faixa, com guarnição e função, que cumprem os requisitos desta vaga; `vaga` = a vaga que já ocupam; `voluntario: false`: não marcaram o horário (6.174) */
+  acumular: { alocacaoId: string; militarId: string; posto: string; nomeGuerra: string; matricula: string; vaga: string; voluntario?: false }[];
+  /** algum serviço da faixa considera o voluntariado (6.174): a tela mostra a chave "Marcaram o voluntariado neste horário"; sem o campo, não há chave e todos aparecem. Quem não marcou vem com `voluntario: false` nos quatro grupos (RN-48). */
+  consideraVoluntariado?: true;
 };
 
 /**
@@ -185,7 +237,13 @@ export type Candidatos = {
  * de função, para outra vaga livre do mesmo turno (`paraVaga`, 6.74).
  */
 export const Troca = z.union([
-  z.object({ militarId: Id, turnoId: Id, justificativa: Justificativa }),
+  // 6.174.1: o escolhido está em choque (outro serviço no horário, ou o expediente): sai de lá e entra aqui, numa transação só. Vem ANTES da forma curta: o zod tenta na ordem, e a forma curta
+  // aceitaria o corpo jogando fora o `resolverChoque`
+  z.object({ militarId: Id, turnoId: Id, resolverChoque: ResolverChoque, justificativa: Justificativa }),
+  // `resolverChoque: z.never().optional()`: um `resolverChoque` malformado é recusado (400), em vez de a troca virar "por um livre" sem ele
+  z.object({ militarId: Id, turnoId: Id, resolverChoque: z.never().optional(), justificativa: Justificativa }),
+  // 6.174.1: o escolhido já está noutra vaga do mesmo turno: quem está na vaga sai e ele acumula a vaga
+  z.object({ acumularEm: Id, justificativa: Justificativa }),
   z.object({ comAlocacaoId: Id, justificativa: Justificativa }),
   z.object({ paraVaga: z.object({ guarnicaoId: Id, funcaoId: Id }), justificativa: Justificativa }),
 ]);

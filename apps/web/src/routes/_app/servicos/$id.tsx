@@ -83,17 +83,19 @@ function Identificacao({ s }: { s: Servico }) {
   const [cor, setCor] = useState(s.cor);
   const [tira, setTira] = useState(s.tiraDoExpediente);
   const [semEscala, setSemEscala] = useState(s.semEscala);
+  // 6.174: considera o voluntariado (RN-141): a opção é do cadastro do serviço, de qualquer tipo
+  const [considera, setConsidera] = useState(s.consideraVoluntariado);
   // o Expediente da pré-escala é sempre sem escala (a API recusa tirar a marca). Fora do ordinário a caixa não liga; a marcada que muda de tipo ainda se desliga (sem desligar, a API recusa)
   const soOrdinario = tipo !== 'ordinario';
   const marcaTravada = (s.fixo && ehExpediente(s.nome)) || (soOrdinario && !semEscala);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira, semEscala });
-  const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente, d.semEscala]);
+  const dados = () => ({ nome: nome.trim(), tipo, operacao: tipo === 'diaria' ? operacao.trim() || null : null, rotuloImpressao: rotulo.trim() || null, cor, tiraDoExpediente: tira, semEscala, consideraVoluntariado: considera });
+  const assinatura = (d: ReturnType<typeof dados>) => JSON.stringify([d.nome, d.tipo, d.operacao, d.rotuloImpressao, d.cor, d.tiraDoExpediente, d.semEscala, d.consideraVoluntariado]);
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente
-  const [salvo, setSalvo] = useState(() => assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala }));
+  const [salvo, setSalvo] = useState(() => assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala, consideraVoluntariado: s.consideraVoluntariado }));
   const sujo = assinatura(dados()) !== salvo;
   usePendencia('identificacao', sujo);
-  const doServidor = assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala });
+  const doServidor = assinatura({ nome: s.nome, tipo: s.tipo, operacao: s.operacao, rotuloImpressao: s.rotuloImpressao, cor: s.cor, tiraDoExpediente: s.tiraDoExpediente, semEscala: s.semEscala, consideraVoluntariado: s.consideraVoluntariado });
   useSincronizar(doServidor, sujo, () => {
     setNome(s.nome);
     setTipo(s.tipo);
@@ -102,6 +104,7 @@ function Identificacao({ s }: { s: Servico }) {
     setCor(s.cor);
     setTira(s.tiraDoExpediente);
     setSemEscala(s.semEscala);
+    setConsidera(s.consideraVoluntariado);
     setSalvo(doServidor);
   });
 
@@ -164,6 +167,13 @@ function Identificacao({ s }: { s: Servico }) {
             Pode tirar o militar do ADM do expediente
           </label>
           <p id="sv-tira-ajuda" className="text-apoio text-apagado">Ligada: lançar este serviço no horário do expediente tira o militar do expediente do dia, depois de confirmar. Desligada: é choque.</p>
+        </div>
+        <div className="grid gap-1">
+          <label htmlFor="sv-considera" className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox id="sv-considera" checked={considera} onChange={(e) => setConsidera(e.target.checked)} aria-describedby="sv-considera-ajuda" />
+            Considera o voluntariado
+          </label>
+          <p id="sv-considera-ajuda" className="text-apoio text-apagado">Ligada: na escolha do militar, quem não marcou o horário no voluntariado fica à parte, e os horários deste serviço cortam os blocos do dia nas escalas marcadas. Desligada: o voluntariado não conta.</p>
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} aviso={aviso} />
       </form>

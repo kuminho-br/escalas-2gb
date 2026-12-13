@@ -37,14 +37,14 @@ const matriculaDaCarga = (n: number) => `100${String(n).padStart(3, '0')}-${n % 
  */
 export const MILITARES_DA_CARGA: { matricula: string; nomeGuerra: string }[] = NOMES.map((nomeGuerra, i) => ({ matricula: matriculaDaCarga(i + 1), nomeGuerra }));
 
-const SERVICOS: { nome: string; tipo: string; operacao: string | null; cor: string; turnos: [string, string, string][] }[] = [
+const SERVICOS: { nome: string; tipo: string; operacao: string | null; voluntariado?: true; cor: string; turnos: [string, string, string][] }[] = [
   { nome: 'Pronto', tipo: 'ordinario', operacao: null, cor: '#2F8F5B', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
   { nome: 'Expediente', tipo: 'ordinario', operacao: null, cor: '#8A94A1', turnos: [['A', '08:00', '16:00']] },
-  { nome: 'JES', tipo: 'pjes', operacao: null, cor: '#6E56A8', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
+  { nome: 'JES', tipo: 'pjes', operacao: null, voluntariado: true, cor: '#6E56A8', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
   { nome: 'Saldo', tipo: 'ordinario', operacao: null, cor: '#2B7BB9', turnos: [['A', '08:00', '20:00'], ['B', '20:00', '08:00']] },
-  { nome: 'Bioma', tipo: 'diaria', operacao: 'Guardiões do Bioma', cor: '#C08A1E', turnos: [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] },
-  { nome: 'PE Seguro', tipo: 'diaria', operacao: 'PE Seguro', cor: '#3C5F9C', turnos: [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] },
-  { nome: 'Defensoria', tipo: 'pjes', operacao: null, cor: '#8C4A7A', turnos: [['A', '07:00', '19:00']] },
+  { nome: 'Bioma', tipo: 'diaria', operacao: 'Guardiões do Bioma', voluntariado: true, cor: '#C08A1E', turnos: [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] },
+  { nome: 'PE Seguro', tipo: 'diaria', operacao: 'PE Seguro', voluntariado: true, cor: '#3C5F9C', turnos: [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] },
+  { nome: 'Defensoria', tipo: 'pjes', operacao: null, voluntariado: true, cor: '#8C4A7A', turnos: [['A', '07:00', '19:00']] },
 ];
 
 // quem é motorista (posição na ordem de criação) e com qual CNH; quem é voluntário PJES
@@ -117,8 +117,8 @@ export async function cargaExemploEm(tx: Consulta, mes: string, opcoes: { deTest
   for (const s of SERVICOS) {
     const servico = await id(
       tx,
-      'insert into servico (unidade_id, nome, tipo, operacao, cor) values ($1, $2, $3, $4, $5) returning id',
-      [secao, s.nome, s.tipo, s.operacao, s.cor],
+      'insert into servico (unidade_id, nome, tipo, operacao, cor, considera_voluntariado) values ($1, $2, $3, $4, $5, $6) returning id',
+      [secao, s.nome, s.tipo, s.operacao, s.cor, s.voluntariado ?? false],
     );
     for (const [letra, inicio, fim] of s.turnos) {
       await tx.query('insert into turno (servico_id, letra, inicio, fim) values ($1, $2, $3, $4)', [servico, letra, inicio, fim]);

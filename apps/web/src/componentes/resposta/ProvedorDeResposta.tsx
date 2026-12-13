@@ -14,19 +14,21 @@ const TEMPO_SEM_DESFAZER = 4000;
 type AvisoNoAr = PedidoDeAviso & { id: number };
 
 /**
- * O aviso de resultado: embaixo, no meio da área de trabalho, a 16 px da borda. Fundo `tinta`, texto branco; o de erro é de superfície, com borda de `alerta`.
- * Some em 8 s com "Desfazer" e em 4 s sem; não some com o mouse em cima nem com o foco dentro; o de erro espera a pessoa.
+ * O aviso de resultado: embaixo, no meio da área de trabalho, a 16 px da borda. Fundo `tinta`, texto branco; o de erro é de superfície, com borda de `alerta`; o de atenção (6.163),
+ * de superfície com borda de `pendencia`. Some em 8 s com "Desfazer" e em 4 s sem; não some com o mouse em cima nem com o foco dentro; o de erro e o de atenção esperam a pessoa.
  */
 function AvisoNaTela({ aviso, aoFechar, aoDesfazer }: { aviso: AvisoNoAr; aoFechar: () => void; aoDesfazer: () => void }) {
   const [parado, setParado] = useState(false);
   useEffect(() => {
-    if (aviso.erro || parado) return;
+    if (aviso.erro || aviso.atencao || parado) return;
     const t = setTimeout(aoFechar, aviso.desfazer ? TEMPO_COM_DESFAZER : TEMPO_SEM_DESFAZER);
     return () => clearTimeout(t);
-  }, [aviso.id, aviso.erro, aviso.desfazer, parado, aoFechar]);
+  }, [aviso.id, aviso.erro, aviso.atencao, aviso.desfazer, parado, aoFechar]);
+  const claro = aviso.erro || aviso.atencao;
   return (
     <div
       role="status"
+      data-tom={aviso.erro ? 'erro' : aviso.atencao ? 'atencao' : undefined}
       onMouseEnter={() => setParado(true)}
       onMouseLeave={() => setParado(false)}
       onFocus={() => setParado(true)}
@@ -34,13 +36,14 @@ function AvisoNaTela({ aviso, aoFechar, aoDesfazer }: { aviso: AvisoNoAr; aoFech
       className={cn(
         'fixed bottom-4 left-1/2 z-60 flex min-h-11 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-controle py-1.5 pr-2 pl-4 text-corpo shadow-por-cima',
         // a cor do texto é a do fundo dos quadros: o contrário da tinta nos dois temas (na tela inicial, escura, a tinta é clara)
-        aviso.erro ? 'border border-alerta bg-superficie text-tinta' : 'bg-tinta text-superficie',
+        aviso.erro ? 'border border-alerta bg-superficie text-tinta' : aviso.atencao ? 'border border-pendencia bg-superficie text-tinta' : 'bg-tinta text-superficie',
       )}
     >
       {aviso.erro && <CircleAlert aria-hidden className="size-5 shrink-0 text-alerta" strokeWidth={1.75} />}
+      {!aviso.erro && aviso.atencao && <CircleAlert aria-hidden className="size-5 shrink-0 text-pendencia" strokeWidth={1.75} />}
       <span className="min-w-0">{aviso.texto}</span>
       {!aviso.erro && aviso.desfazer && (
-        <button type="button" onClick={aoDesfazer} className="min-h-9 shrink-0 rounded-controle px-3 font-medium underline underline-offset-2 hover:bg-superficie/10 focus-visible:outline-superficie">
+        <button type="button" onClick={aoDesfazer} className={cn('min-h-9 shrink-0 rounded-controle px-3 font-medium underline underline-offset-2', claro ? 'hover:bg-passa' : 'hover:bg-superficie/10 focus-visible:outline-superficie')}>
           Desfazer
         </button>
       )}
@@ -57,7 +60,7 @@ function AvisoNaTela({ aviso, aoFechar, aoDesfazer }: { aviso: AvisoNoAr; aoFech
           Tentar de novo
         </Button>
       )}
-      {aviso.erro && (
+      {claro && (
         <Button type="button" variant="discreto" size="icon-sm" aria-label="Fechar" onClick={aoFechar}>
           <X aria-hidden />
         </Button>

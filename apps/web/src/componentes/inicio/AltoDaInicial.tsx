@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { QuadroDeAvisos as Quadro } from 'contratos';
 import type { Eu } from '@/api/eu';
+import { ATRASO_DA_CHEGADA, atrasoDaChegada, type Chegada } from '@/componentes/inicio/chegada';
 import { QuadroDeAvisos, type PainelDosAvisos } from '@/componentes/inicio/QuadroDeAvisos';
 import { dataPorExtenso, saudacao } from '@/lib/saudacao';
 import { POSICAO_HORIZONTAL_ESTREITA, POSICAO_VERTICAL } from '@/lib/transicao-login/recorte';
@@ -9,8 +10,6 @@ import { cn } from '@/lib/utils';
 const porCento = (f: number) => `${f * 100}%`;
 // o mesmo recorte da animação do login (recorte.ts): quem muda um muda o outro
 const CORTE = { '--corte-largo': `center ${porCento(POSICAO_VERTICAL)}`, '--corte-estreito': `${porCento(POSICAO_HORIZONTAL_ESTREITA)} ${porCento(POSICAO_VERTICAL)}` } as CSSProperties;
-
-type Chegada = 'entrando' | 'escondida' | undefined;
 
 /**
  * O alto da tela inicial (6.102.1): a foto com a saudação em cima e a busca embaixo, e o painel de avisos ao lado (a partir de 1024 px, na mesma altura;
@@ -50,7 +49,7 @@ export function AltoDaInicial({ eu, agora, avisos, painelDosAvisos, chegadaDaSau
         </div>
       </div>
       {comPainel && (
-        <div data-chegada={chegadaDosCartoes} className="cartao-da-chegada relative flex min-w-0 flex-col lg:min-h-0">
+        <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.avisos, chegadaDosCartoes)} className="cartao-da-chegada relative flex min-w-0 flex-col lg:min-h-0">
           {/* ao lado da foto, o painel ocupa a altura dela e rola por dentro, sem esticar a linha */}
           <QuadroDeAvisos quadro={avisos} {...painelDosAvisos} className="max-h-[420px] lg:absolute lg:inset-0 lg:max-h-none" />
         </div>

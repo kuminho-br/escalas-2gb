@@ -441,6 +441,17 @@ describe('configurações: blocos do voluntariado', () => {
     expect(screen.queryByRole('checkbox', { name: /Velha/ })).not.toBeInTheDocument();
   });
 
+  it('o texto do painel diz que os blocos vêm dos serviços que consideram o voluntariado, nas escalas marcadas (6.174)', async () => {
+    api({ [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA } }, GESTOR);
+    await aba();
+    await interruptor('Ordinário');
+    const texto = screen.getByText(/Os blocos do dia no voluntariado vêm dos horários/);
+    expect(texto).toHaveTextContent('Os blocos do dia no voluntariado vêm dos horários dos serviços que consideram o voluntariado, nas escalas marcadas aqui. Tire a marca de uma escala para os horários dela deixarem de cortar o dia.');
+    expect(texto).not.toHaveTextContent('PJES e diária');
+    // o resto do texto de hoje fica
+    expect(texto).toHaveTextContent('A flexibilidade do voluntariado fica em “Regras do processo”.');
+  });
+
   it('o gestor desliga uma escala: manda o PATCH com montaBlocos falso e refaz a lista', async () => {
     const f = api({
       [`GET ${ESCALAS}`]: { status: 200, corpo: ESCALAS_LISTA },

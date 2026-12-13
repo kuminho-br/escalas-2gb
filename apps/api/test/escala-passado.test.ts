@@ -23,6 +23,8 @@ let motorista: string;
 let combatente: string;
 let chefe: string;
 let expediente: { servicoId: string; turnoId: string };
+/** o Saldo, outro serviço da mesma faixa 08h–20h do Pronto (6.176): a troca que acumula pode levar a vaga de um turno para o do outro */
+let saldo: { servicoId: string; turnoId: string };
 let coordenador: Pessoa;
 let equipe: string;
 let posto: string;
@@ -86,6 +88,8 @@ beforeAll(async () => {
   pronto = p.id;
   turnoA = p.turnoA;
   turnoB = (await (await api.pedir('escalante', 'POST', `/api/servicos/${pronto}/turnos`, { letra: 'B', ...B })).json()).turnos.find((t: { letra: string }) => t.letra === 'B').id;
+  const sd = await servico('Saldo', A.inicio, A.fim);
+  saldo = { servicoId: sd.id, turnoId: sd.turnoA };
   const e = await servico('Expediente', '08:00', '16:00');
   expediente = { servicoId: e.id, turnoId: e.turnoA };
   const guarnicao = async (nome: string, prioridade: number, composicao: unknown[]) =>
@@ -93,7 +97,7 @@ beforeAll(async () => {
   abt = await guarnicao('ABT', 1, [{ funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: 'D' }, { funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }]);
   ar = await guarnicao('AR', 2, [{ funcaoId: chefe, minimo: 1, maximo: 1, cnhExigida: null }]);
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
-  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto] })).status).toBe(200);
+  expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto, saldo.servicoId] })).status).toBe(200);
   const vinculos = [{ guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: ar, ...A }, { guarnicaoId: ar, ...B }];
   expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${mes}`, { itens: vinculos })).status).toBe(200);
   for (let n = 1; n <= 20; n++) await criarMilitar(`M${n}`);
@@ -144,6 +148,9 @@ describe('com a prévia lançada', () => {
       ['escalar', () => escalar('escalante', 'M10', 14)],
       ['remover', () => api.pedir('escalante', 'DELETE', `/api/alocacoes/${id.M3}`)],
       ['trocar por livre', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M4}/trocar`, { militarId: militar.M11, turnoId: turnoA })],
+      // 6.174.1: as duas trocas novas do "Trocar" (o escolhido acumula a vaga; o escolhido é tirado de lá) passam pela mesma trava do passado
+      ['trocar acumulando', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/trocar`, { acumularEm: id.M6 })],
+      ['trocar tirando de lá', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M4}/trocar`, { militarId: militar.M11, turnoId: turnoA, resolverChoque: { alocacaoId: id.M6 } })],
       ['acumular', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M5}/acumulos`, { guarnicaoId: ar, funcaoId: chefe })],
       ['tirar o acúmulo', () => api.pedir('escalante', 'DELETE', `/api/acumulos/${id.acumulo}`)],
       ['voltar ao turno', () => api.pedir('escalante', 'POST', `/api/alocacoes/${id.M6}/voltar-ao-turno`, { guarnicaoId: abt, funcaoId: combatente })],
@@ -192,6 +199,23 @@ describe('com a prévia lançada', () => {
         expect(((await r.json()) as { campos: Record<string, string> }).campos.justificativa).toBe(MSG_MOTIVO);
       }
       expect(await quantas()).toBe(antes);
+    });
+
+    it('6.174.1 (Review Focus 5): as trocas novas (acumularEm e resolverChoque) sem justificativa ou com menos de 10 letras: 400, no campo "justificativa", e nada é gravado', async () => {
+      const antes = await quantas();
+      const novas = [
+        { acumularEm: id.M6 },
+        { militarId: militar.M11, turnoId: turnoA, resolverChoque: { alocacaoId: id.M6 } },
+      ];
+      for (const corpo of novas) {
+        for (const justificativa of [undefined, '   ', 'curta']) {
+          const r = await api.pedir('gestorGb', 'POST', `/api/alocacoes/${id.M5}/trocar`, { ...corpo, ...(justificativa === undefined ? {} : { justificativa }) });
+          expect([JSON.stringify(corpo), r.status]).toEqual([JSON.stringify(corpo), 400]);
+          expect(((await r.json()) as { campos: Record<string, string> }).campos.justificativa).toBe(MSG_MOTIVO);
+        }
+      }
+      expect(await quantas()).toBe(antes);
+      expect(await registros()).toEqual([]);
     });
 
     it('escalar: passa e grava uma linha com antes, depois, quem, quando e por quê, e a frase pronta', async () => {
@@ -528,5 +552,22 @@ describe('achado da revisão da 7.3.1: a gestão só é exigida onde algum turno
     expect(r.registro?.alvos.map((a) => a.escalaId).sort()).toEqual([escala, escalaY].sort());
     // sem gestão onde o turno começou, continua 403
     await expect(conferirPassado(api.banco, api.usuarios.escalante, tocados, MOTIVO, relogio.agora)).rejects.toThrow('Este turno já começou. Só o gestor altera o passado.');
+  });
+});
+
+// 6.176: por último, porque cada teste de cima lê a lista inteira do registro, que só cresce
+describe('a troca que acumula, no passado (6.174.1)', () => {
+  it('6.176: trocar acumulando com quem está noutro turno da mesma faixa: o registro tem a saída de quem estava na vaga e a entrada de quem acumula, as duas alocações cobertas pela justificativa', async () => {
+    // este describe é o último do arquivo: põe a escala em prévia e a hora em 12:00 do dia 15, como no começo
+    await poNoEstado('previa');
+    agora(15, 12);
+    // dia 8, já passado: o M12 está no Pronto, na vaga do Combatente da ABT; o MOT, no Saldo (outro turno, mesma faixa), no Motorista da ABT
+    const doM12 = await inserir(api.banco, 'alocacao', { militar_id: militar.M12, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: dia(8), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' });
+    const doMot = await inserir(api.banco, 'alocacao', { militar_id: militar.MOT, escala_id: escala, servico_id: saldo.servicoId, turno_id: saldo.turnoId, data: dia(8), guarnicao_id: abt, funcao_id: motorista, origem: 'manual' });
+    const { r, novos } = await sozinho(() => api.pedir('gestorGb', 'POST', `/api/alocacoes/${doM12}/trocar`, { acumularEm: doMot, justificativa: MOTIVO }));
+    expect(r.status).toBe(200);
+    // uma linha por vaga que mudou: a de quem saiu (no turno do Pronto) e a de quem entrou acumulando (no turno do Saldo, onde está a alocação dele)
+    expect(novos.map((x) => x.texto).sort()).toEqual(['Pôs SD-PS MOT em ABT (Combatente), dia 08, 08:00', 'Tirou SD-PS M12 de ABT (Combatente), dia 08, 08:00']);
+    expect(novos.every((x) => x.justificativa === MOTIVO)).toBe(true);
   });
 });

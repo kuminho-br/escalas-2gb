@@ -91,7 +91,7 @@ describe('a ajuda aberta não tira o Esc da Grade (6.91)', () => {
 describe('a ajuda da pré-escala (6.91)', () => {
   const MES_ATUAL = mesAtual();
   const PREVIA: PreviaDaPreEscala = {
-    mes: MES_ATUAL, equipes: [{ id: 'q1', nome: 'Alfa' }], equipeDetectada: { equipeId: 'q1', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q1', nome: 'Alfa' }, entramNoTurno: 4, entramNoExpediente: 2, removidosQueNaoVoltam: 0, avisos: [],
+    mes: MES_ATUAL, equipes: [{ id: 'q1', nome: 'Alfa' }], equipeDetectada: { equipeId: 'q1', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q1', nome: 'Alfa' }, entramNoTurno: 4, entramNoExpediente: 2, removidosQueNaoVoltam: 0, adjuntos: 0, funcaoDoAdjunto: null, avisos: [],
   };
   const ESCALA: EscalaDoMes = { escalaId: 'e1', nome: 'Ordinário', mes: MES_ATUAL, dias: [], resumo: { preenchidas: 0, obrigatorias: 0, obrigatoriasVazias: 0 }, estado: { estado: 'rascunho', emRetificacao: false } as never } as unknown as EscalaDoMes;
   const pre = {

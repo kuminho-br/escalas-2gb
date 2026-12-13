@@ -1,6 +1,6 @@
 import type { GrupoDaGrade } from 'contratos';
 import type { ReactNode } from 'react';
-import { estiloDaCor } from '@/lib/cores';
+import { estiloDaCor, estiloDaPrevia } from '@/lib/cores';
 import { servicosDosGrupos, type FiltroDaLegenda } from '@/lib/resumo-do-dia';
 import { cn } from '@/lib/utils';
 import { MarcaDePermuta } from './MarcaDePermuta';
@@ -24,13 +24,15 @@ export function LegendaDaGrade({ grupos, filtro = null, aoFiltrar }: {
   const blocos = todos.filter((b) => !b.deOutraUnidade);
   const temDeOutra = todos.some((b) => b.deOutraUnidade);
   const temEmRascunho = todos.some((b) => b.deOutraUnidade?.emRascunho);
+  // a escala em prévia (6.159, na Grade da Visualização): o quadrado vazado, na cor do primeiro serviço em prévia
+  const emPrevia = blocos.find((b) => b.previa);
   const naTela = servicosDosGrupos(grupos);
   const filtrado = filtro?.tipo === 'servico' && !naTela.some((s) => s.nome === filtro.nome) ? [{ id: filtro.servicoId, nome: filtro.nome, cor: filtro.cor }] : [];
   const servicos = [...naTela, ...filtrado].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const temPermuta = blocos.some((b) => b.permuta) || filtro?.tipo === 'permuta';
   const temChoque = grupos.some((g) => g.linhas.some((l) => l.choques.length > 0));
   const temAfastado = grupos.some((g) => g.linhas.some((l) => l.afastamentos.length > 0)) || filtro?.tipo === 'afastado';
-  if (!servicos.length && !temChoque && !temAfastado && !temPermuta && !temDeOutra) return null;
+  if (!servicos.length && !temChoque && !temAfastado && !temPermuta && !temDeOutra && !emPrevia) return null;
   /** O item que filtra: um botão marcado ou não; clicar no marcado tira o filtro. */
   const queFiltra = (item: FiltroDaLegenda, conteudo: ReactNode) => {
     if (!aoFiltrar) return <span className="inline-flex items-center gap-1.5">{conteudo}</span>;
@@ -56,6 +58,12 @@ export function LegendaDaGrade({ grupos, filtro = null, aoFiltrar }: {
           </>)}
         </li>
       ))}
+      {emPrevia && (
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden data-quadrado-da-previa className="bloco-em-previa h-[18px] w-5 rounded-[3px]" style={estiloDaPrevia(emPrevia.servico.cor)} />
+          Em prévia
+        </li>
+      )}
       {temAfastado && (
         <li className="inline-flex">
           {queFiltra({ tipo: 'afastado' }, <>

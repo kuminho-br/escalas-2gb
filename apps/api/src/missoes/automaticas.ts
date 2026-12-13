@@ -9,13 +9,22 @@ import { minhasInstrucoes } from '../instrucoes/cronograma.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * As vagas obrigatórias do mês, somando as escalas ativas da unidade (as da pré-escala que valem no mês, como na Escala do mês; a rodada de cotas é montada na dos oficiais). No mês corrente, só há
- * missão se algum dia de hoje em diante tem vaga vazia; o link vai à escala com mais vagas vazias (no corrente, de hoje em diante).
+ * As escalas ativas da unidade que valem no mês (as da pré-escala, como na Escala do mês; a rodada de cotas é montada na dos oficiais), já montadas, e quantas vagas obrigatórias vazias cada uma tem
+ * de hoje em diante (no mês corrente, só os dias de hoje em diante contam; num mês que ainda vem, todos). É a conta das vagas, num lugar só: a missão `vagas` e a "Gestão à vista" (6.102.6) a usam.
  */
-async function vagasDoMes(c: Consulta, usuarioId: string, unidadeId: string, mes: string, hoje: string): Promise<MissaoAutomatica | null> {
+export async function vagasDaUnidadeNoMes(c: Consulta, usuarioId: string, unidadeId: string, mes: string, hoje: string) {
   const escalas = (await listaDeEscalas(c, unidadeId, mes)).filter((e) => e.ativa && e.distribuicao === 'pre_escala' && (!e.adaptacao || (e.adaptacao.desde <= mes && (!e.adaptacao.ate || mes <= e.adaptacao.ate))));
   const montadas = await Promise.all(escalas.map((e) => montarEscalaDoMes(c, e.id, mes, usuarioId, unidadeId)));
   const porVir = montadas.map((m) => ({ escalaId: m.escalaId, vazias: m.dias.filter((d) => mes > hoje.slice(0, 7) || d.data >= hoje).reduce((s, d) => s + d.obrigatoriasVazias, 0) }));
+  return { montadas, porVir };
+}
+
+/**
+ * As vagas obrigatórias do mês, somando as escalas ativas da unidade. No mês corrente, só há missão se algum dia de hoje em diante tem vaga vazia; o link vai à escala com mais vagas vazias (no
+ * corrente, de hoje em diante).
+ */
+async function vagasDoMes(c: Consulta, usuarioId: string, unidadeId: string, mes: string, hoje: string): Promise<MissaoAutomatica | null> {
+  const { montadas, porVir } = await vagasDaUnidadeNoMes(c, usuarioId, unidadeId, mes, hoje);
   const alvo = porVir.reduce<(typeof porVir)[number] | null>((a, b) => (b.vazias > (a?.vazias ?? 0) ? b : a), null);
   if (!alvo) return null;
   const obrigatorias = montadas.reduce((s, m) => s + m.resumo.obrigatorias, 0);
@@ -24,7 +33,7 @@ async function vagasDoMes(c: Consulta, usuarioId: string, unidadeId: string, mes
 }
 
 /** As permutas que aguardam aprovação na unidade, as dos meses mais antigos primeiro. */
-async function permutasAguardando(c: Consulta, unidadeId: string): Promise<MissaoAutomatica[]> {
+export async function permutasAguardando(c: Consulta, unidadeId: string): Promise<MissaoAutomatica[]> {
   const { rows } = await c.query<{ id: string; numero: number; mes: string }>(
     "select id, numero, to_char(mes, 'YYYY-MM') as mes from permuta where unidade_id = $1 and situacao = 'aguardando_aprovacao' order by mes, numero",
     [unidadeId],

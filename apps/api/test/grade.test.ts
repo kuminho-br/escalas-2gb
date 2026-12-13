@@ -16,7 +16,7 @@ const servico: Record<string, { id: string; cor: string; a: string; b?: string }
 const militar: Record<string, string> = {};
 const MES = '2026-12';
 // quantas consultas a Grade deste cenário faz: 16 medidas antes da 6.110, que não acrescenta nenhuma; a 6.121 acrescenta a dos rótulos das origens (item 105), só quando há linha com origem
-const CONSULTAS_DA_GRADE = 17;
+const CONSULTAS_DA_GRADE = 16; // a 6.147 (item 90) tirou a leitura do parâmetro da emenda do começo da Grade: ela só o lê quando há emenda a decidir
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const secao = () => `/api/unidades/${api.ids.secao}`;
 

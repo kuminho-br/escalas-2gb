@@ -2,6 +2,7 @@
 import type { EscalaDosOficiais, EtapaDosOficiais, OficialDoMes, OficialNoSaldo } from 'contratos';
 import { diasDoMes, normalizar, ordemDeEscolha, rotuloDoTurno } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
+import { sobrasDoMesAnterior } from '../cadastros/cota-do-servico.ts';
 import { hojeRecife } from '../datas.ts';
 import { afastamentosDoMes, elegiveisDoMes, limitesDoMes, marcasDoMes, postoCurto, type AfastamentoDoMes } from './participantes.ts';
 
@@ -98,13 +99,17 @@ export async function lancamentosDoMes(c: Consulta, escalaId: string, mes: strin
   return rows.map((r) => ({ id: r.id, dia: r.dia, letra: r.letra, servicoId: r.servico_id, turnoId: r.turno_id, militarId: r.militar_id, saiuMilitarId: r.saiu, ordinario: r.ordinario }));
 }
 
-/** A cota de JES da unidade no mês e quantos JES já foram lançados nele, em todas as escalas da unidade (só informa; nada bloqueia). */
+/**
+ * A cota de JES da unidade no mês (a recebida mais a sobra do mês anterior, 6.178; sem cota e com sobra, a sobra) e quantos JES já foram lançados nele, em todas as escalas da unidade (só informa;
+ * nada bloqueia). Sem cota e sem sobra, `cota` é nulo.
+ */
 export async function jesDoMes(c: Consulta, unidadeId: string, servicoJesId: string | null, mes: string): Promise<{ cota: number | null; usados: number }> {
   if (!servicoJesId) return { cota: null, usados: 0 };
   const { inicio, fim } = limitesDoMes(mes);
   const cota = (await c.query<{ total: string | null }>('select sum(quantidade)::text as total from cota where unidade_id = $1 and servico_id = $2 and mes = $3::date', [unidadeId, servicoJesId, inicio])).rows[0]!.total;
+  const sobra = [...(await sobrasDoMesAnterior(c, unidadeId, mes, servicoJesId)).values()][0]?.quantidade ?? 0;
   const usados = (await c.query<{ n: number }>('select count(*)::int as n from alocacao where servico_id = $1 and data between $2::date and $3::date', [servicoJesId, inicio, fim])).rows[0]!.n;
-  return { cota: cota === null ? null : Number(cota), usados };
+  return { cota: cota === null && sobra === 0 ? null : Number(cota ?? 0) + sobra, usados };
 }
 
 /** Os dias vermelhos da escala no mês, em ordem (6.98.3: os da unidade). */

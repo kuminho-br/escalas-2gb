@@ -73,10 +73,10 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
   const alocacoes = (
     await c.query<{
       id: string; militar_id: string; guarnicao_id: string; funcao_id: string; inicio: string; fim: string; escala_id: string; motorista: boolean; cnh: Entrada['cnh'];
-      servico_id: string; servico: string; cor: string; nome_guerra: string; matricula: string; posto: string; vem: string | null;
+      servico_id: string; servico: string; cor: string; nome_guerra: string; matricula: string; posto: string; vem: string | null; posto_ordem: number; antiguidade: number | null;
     }>(
       `select a.id, a.militar_id, a.guarnicao_id, a.funcao_id, a.escala_id, ${INICIO_NO_DIA} as inicio, to_char(t.fim, 'HH24:MI') as fim, ${VEM_DO_DIA} as vem,
-              s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.matricula, m.motorista, m.cnh, p.sigla as posto
+              s.id as servico_id, s.nome as servico, s.cor, m.nome_guerra, m.matricula, m.motorista, m.cnh, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade
          from alocacao a
          join escala e on e.id = a.escala_id
          join turno t on t.id = a.turno_id
@@ -100,10 +100,18 @@ async function entradasDoDia(c: Consulta, unidadeId: string, data: string): Prom
     inicio: a.inicio, fim: a.fim, escalaId: a.escala_id, motorista: a.motorista, cnh: a.cnh, ...(permutas.get(a.id) ? { permutaDe: { posto: permutas.get(a.id)!.original.posto, nomeGuerra: permutas.get(a.id)!.original.nomeGuerra } } : {}), servico: { id: a.servico_id, nome: a.servico, cor: a.cor }, intervalo: intervaloDoTurno(a.inicio, a.fim),
     ...(a.vem ? { vemDoDia: a.vem } : {}),
   });
+  // 6.180 (RN-101): a ordem das entradas é a do mais antigo ao mais moderno (o posto mais antigo, a antiguidade menor, com quem não tem número por último, e a matrícula), e o acúmulo entra na posição do
+  // militar. A linha do tempo manda pela hora de início; o empate segue a ordem daqui (o `sort` de `distribuir` é estável), então no mesmo horário o mais antigo fica na linha de cima.
+  const chaves = new Map(alocacoes.map((a) => [a.militar_id, { posto: a.posto_ordem, antiguidade: a.antiguidade ?? Number.MAX_SAFE_INTEGER }]));
+  const doMaisAntigo = (a: Entrada, b: Entrada) => {
+    const x = chaves.get(a.militarId)!;
+    const y = chaves.get(b.militarId)!;
+    return y.posto - x.posto || (x.antiguidade < y.antiguidade ? -1 : x.antiguidade > y.antiguidade ? 1 : 0) || (a.matricula < b.matricula ? -1 : a.matricula > b.matricula ? 1 : 0);
+  };
   return [
     ...alocacoes.map((a) => entrada(a, a.guarnicao_id, a.funcao_id, null)),
     ...acumulos.map((x) => entrada(alocacoes.find((a) => a.id === x.alocacao_id)!, x.guarnicao_id, x.funcao_id, x.id)),
-  ];
+  ].sort(doMaisAntigo);
 }
 
 /**
@@ -171,12 +179,12 @@ async function semEscalaDoDia(c: Consulta, unidadeId: string, data: string): Pro
   return [...grupos.values()];
 }
 
-/** Soma, por serviço, as cotas do mês (interna e externa) e as alocações já distribuídas nelas, na ordem de prioridade. */
+/** Soma, por serviço, as cotas disponíveis do mês (a recebida mais a sobra do mês anterior, 6.178; interna e externa) e as alocações já distribuídas nelas, na ordem de prioridade. */
 async function cotasRestantes(c: Consulta, unidadeId: string, mes: string): Promise<CotaRestante[]> {
   const porServico = new Map<string, CotaRestante>();
   for (const cota of await cotasDoMes(c, unidadeId, mes)) {
     const atual = porServico.get(cota.servicoId) ?? { servicoId: cota.servicoId, servico: cota.servico, cor: cota.cor, quantidade: 0, usadas: 0 };
-    atual.quantidade += cota.quantidade;
+    atual.quantidade += cota.disponivel;
     atual.usadas += cota.distribuidas;
     porServico.set(cota.servicoId, atual);
   }

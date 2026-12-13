@@ -12,11 +12,11 @@ const LISTA: LinhaEscala[] = [
   { id: 'e2', nome: 'Nova', ativa: true, servicos: [], montaBlocosVoluntariado: true, distribuicao: 'pre_escala' },
 ];
 const escala = (e: Partial<Escala>): Escala => ({
-  id: 'e1', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
+  id: 'e1', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
   servicos: [{ id: 's1', nome: 'Pronto', cor: '#2F8F5B', ativo: true }], faixas: [], comLetra: true, vinculos: [], ...e,
 });
 const BIOMA: Servico = {
-  id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false,
+  id: 's3', nome: 'Bioma', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#C08A1E', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: true, ativo: true, fixo: false,
   turnos: [{ id: 't1', letra: 'A', inicio: '00:00', fim: '08:00', duracaoMinutos: 480, turnosPadrao: [] }],
 };
 

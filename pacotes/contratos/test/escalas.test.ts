@@ -14,3 +14,17 @@ describe('tituloPadraoEscala', () => {
     expect(tituloPadraoEscala('  Ordinário ')).toBe('ESCALA ORDINÁRIO');
   });
 });
+
+describe('DadosEscala: o resumo por militar (6.173)', () => {
+  const base = { nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos' };
+  it('o campo é opcional: sem ele, a edição não muda o resumo', () => {
+    const r = DadosEscala.safeParse(base);
+    expect(r.success).toBe(true);
+    expect(r.success && 'resumoPorMilitar' in r.data).toBe(false);
+  });
+  it('aceita sim e não, e só isso', () => {
+    expect(DadosEscala.parse({ ...base, resumoPorMilitar: false }).resumoPorMilitar).toBe(false);
+    expect(DadosEscala.parse({ ...base, resumoPorMilitar: true }).resumoPorMilitar).toBe(true);
+    expect(DadosEscala.safeParse({ ...base, resumoPorMilitar: 'sim' }).success).toBe(false);
+  });
+});

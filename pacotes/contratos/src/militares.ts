@@ -164,8 +164,11 @@ export const EdicaoMilitar = z.object({
 export type EdicaoMilitar = z.infer<typeof EdicaoMilitar>;
 
 const MSG_FIM = 'O fim precisa ser no mesmo dia do início ou depois.';
+/** 6.175: o que fazer com os serviços do período ao lançar ou estender o afastamento: mantê-los (a marca do tipo vai com eles) ou removê-los (a 6.107). Sem o campo, a API remove. */
+export const ServicosDoAfastamento = z.enum(['manter', 'remover']);
+export type ServicosDoAfastamento = z.infer<typeof ServicosDoAfastamento>;
 export const NovoAfastamento = z
-  .object({ tipoAfastamentoId: Id, inicio: Data, fim: Data, motivo: MotivoDoAfastamento.nullable().optional(), boletim: BoletimDoAfastamento.nullable().optional() })
+  .object({ tipoAfastamentoId: Id, inicio: Data, fim: Data, motivo: MotivoDoAfastamento.nullable().optional(), boletim: BoletimDoAfastamento.nullable().optional(), servicos: ServicosDoAfastamento.optional() })
   .refine((a) => a.fim >= a.inicio, { path: ['fim'], message: MSG_FIM });
 export type NovoAfastamento = z.infer<typeof NovoAfastamento>;
 export const EdicaoAfastamento = z.object({
@@ -174,6 +177,7 @@ export const EdicaoAfastamento = z.object({
   fim: Data.optional(),
   motivo: MotivoDoAfastamento.nullable().optional(),
   boletim: BoletimDoAfastamento.nullable().optional(),
+  servicos: ServicosDoAfastamento.optional(),
 });
 export type EdicaoAfastamento = z.infer<typeof EdicaoAfastamento>;
 export const MENSAGEM_FIM_ANTES_DO_INICIO = MSG_FIM;

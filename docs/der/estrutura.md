@@ -2,7 +2,7 @@
 
 A árvore de unidades e o que cada unidade recebe por competência; contas, sessões, níveis de acesso e o que cada camada vê; as configurações herdadas de cima e a auditoria.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0089_gestor_delegado.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0097_cota_acumula.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (19):** `unidade`, `tipo_unidade`, `competencia`, `parametro`, `feriado`, `usuario`, `conta`, `sessao`, `verificacao`, `codigo_de_acesso`, `pedido_de_codigo`, `papel_usuario`, `acesso_a_modulo`, `visao_bloco`, `trava`, `mudanca_de_cima`, `aviso_de_mudanca`, `adaptacao_guardada`, `auditoria`.
 - **De outros blocos, só como caixa:** `militar`.
@@ -26,6 +26,8 @@ erDiagram
         text bairro
         text cidade
         bpchar uf
+        numeric latitude
+        numeric longitude
     }
     tipo_unidade {
         text codigo PK
@@ -70,6 +72,7 @@ erDiagram
         uuid militar_id FK,UK
         bool ativo
         timestamptz senha_provisoria_ate
+        bool som_e_vibracao
     }
     conta {
         uuid id PK
@@ -105,8 +108,8 @@ erDiagram
         timestamptz atualizado_em
     }
     codigo_de_acesso {
-        uuid militar_id PK,FK
-        uuid pedido_id FK
+        uuid militar_id FK
+        uuid pedido_id PK,FK
         text codigo_resumo
         timestamptz vale_ate
         int4 tentativas

@@ -49,7 +49,7 @@ function api(escala: EscalaDoMes = ESCALA, extra: Parameters<typeof simularApi>[
     ...extra,
   });
 }
-/** Vai para a aba da janela "Escolher militar" (6.76: Podem ocupar, Sem voluntariado, Acumular, Em choque). */
+/** Vai para a aba da janela "Escolher militar" (6.174: Da unidade, Externos, Acumulando, Em choque). */
 const irParaAba = async (dialogo: HTMLElement, nome: RegExp) => userEvent.click(await within(dialogo).findByRole('tab', { name: nome }));
 const secaoDoDia = (n: number) => screen.getByRole('region', { name: `Dia ${n}` });
 /** Abre o menu da placa (os três pontos) e escolhe a ação. */
@@ -458,7 +458,6 @@ describe('escolher militar e remover', () => {
       { militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] },
       { militarId: 'm-yuri', posto: 'CB', nomeGuerra: 'YURI', matricula: '100003-3', equipe: null, jornada: 'adm', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }, { servicoId: 's2', turnoId: 't-jes', nome: 'JES' }] },
     ],
-    semVoluntariado: [],
     emChoque: [],
     fora: [{ motivo: 'Afastado', quantidade: 3 }, { motivo: 'Sem a CNH exigida', quantidade: 2 }, { motivo: 'Choque de horário', quantidade: 1 }], acumular: [],
   };
@@ -486,15 +485,15 @@ describe('escolher militar e remover', () => {
     expect(Object.fromEntries(chamada.searchParams)).toEqual({ unidade: 'u-1sb', data: `${MES}-02`, inicio: '08:00', fim: '20:00', guarnicaoId: 'g-abt', funcaoId: 'f-comb' });
   });
 
-  it('a janela tem quatro abas com a contagem; a inicial é "Podem ocupar" (6.76)', async () => {
+  it('a janela tem quatro abas com a contagem; a inicial é "Da unidade" (6.76, 6.174)', async () => {
     api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS } });
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     const abas = await within(dialogo).findAllByRole('tab');
-    expect(abas.map((a) => a.textContent?.replace(/[0-9]+$/, ''))).toEqual(['Podem ocupar', 'Sem voluntariado', 'Acumular', 'Em choque']);
+    expect(abas.map((a) => a.textContent?.replace(/[0-9]+$/, ''))).toEqual(['Da unidade', 'Externos', 'Acumulando', 'Em choque']);
     expect(abas[0]).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialogo).getByRole('tab', { name: /^Podem ocupar\s*2$/ })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('tab', { name: /^Da unidade\s*2$/ })).toBeInTheDocument();
     // o conteúdo de cada aba só aparece quando ela é a escolhida
     expect(within(dialogo).getByRole('button', { name: /ZULU/ })).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: /CHEFE/ })).toBeNull();
@@ -534,6 +533,30 @@ describe('escolher militar e remover', () => {
     expect(within(secaoDoDia(2)).getAllByText('ZULU').length).toBeGreaterThan(0);
   });
 
+  describe('o aviso do adjunto de dia (6.163)', () => {
+    const FRASE = 'SD ZULU é mais antigo que o graduado de dia (SD YURI).';
+    it('a resposta com aviso mostra a frase no aviso de atenção, sem travar: a alocação é feita e o diálogo fecha', async () => {
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, aviso: FRASE } } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
+      const aviso = await screen.findByText(FRASE);
+      expect(aviso.closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('sem aviso na resposta, nada aparece', async () => {
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: COM_ZULU } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByText(/graduado de dia/)).toBeNull();
+    });
+  });
+
   describe('mover do turno para a vaga (6.40)', () => {
     const NO_TURNO = {
       ...CANDIDATOS,
@@ -568,6 +591,17 @@ describe('escolher militar e remover', () => {
       expect(await screen.findByText('SD NOTURNO saiu do turno sem função e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
       await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-turno/voltar-ao-turno')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    });
+
+    it('quem sai do turno sem função e é mais antigo que o adjunto: o aviso junta as duas frases e mantém o "Desfazer" (6.163)', async () => {
+      const FRASE = 'SD NOTURNO é mais antigo que o graduado de dia (SD YURI).';
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: NO_TURNO }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, aviso: FRASE } } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /NOTURNO/ }));
+      expect(await screen.findByText(`SD NOTURNO saiu do turno sem função e foi para a vaga de Combatente na ABT. ${FRASE}`)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
     });
 
     it('escolher alguém que não estava no turno não ganha aviso nem "Desfazer" (a escolha de sempre)', async () => {
@@ -770,71 +804,12 @@ describe('escolher militar e remover', () => {
   });
 
   it('sem ninguém apto, o diálogo diz isso e ainda mostra por que os outros ficaram de fora', async () => {
-    api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: { aptos: [], semVoluntariado: [], fora: [{ motivo: 'Afastado', quantidade: 1 }], acumular: [] } } });
+    api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: { aptos: [], fora: [{ motivo: 'Afastado', quantidade: 1 }], acumular: [] } } });
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     expect(await within(dialogo).findByText('Ninguém nesta aba.')).toBeInTheDocument();
     expect(within(dialogo).getByText('Ficaram de fora 1: 1 afastado')).toBeInTheDocument();
-  });
-
-  describe('quem só não marcou o voluntariado (o escalante pode combinar direto)', () => {
-    const SEM_VOL = 'Não marcou voluntariado neste horário';
-    const dantas = { militarId: 'm-dantas', posto: 'SD', nomeGuerra: 'DANTAS', matricula: '100004-4', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's2', turnoId: 't-jes', nome: 'JES' }] };
-    const COM_GRUPO = { ...CANDIDATOS, semVoluntariado: [dantas], fora: [{ motivo: SEM_VOL, quantidade: 1 }] };
-
-    it('sem ninguém nesse grupo, a aba "Sem voluntariado" tem contagem zero e diz "Ninguém nesta aba."', async () => {
-      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS } });
-      abrir('/escala-do-mes');
-      await screen.findByRole('region', { name: 'Dia 2' });
-      const dialogo = await abrirVaga();
-      await within(dialogo).findByRole('button', { name: /ZULU/ });
-      expect(within(dialogo).getByRole('tab', { name: /^Sem voluntariado\s*0$/ })).toBeInTheDocument();
-      await irParaAba(dialogo, /^Sem voluntariado/);
-      expect(within(dialogo).getByText('Ninguém nesta aba.')).toBeInTheDocument();
-    });
-
-    it('com gente no grupo, a aba mostra a contagem e quem é; o rodapé diz "Ficaram de fora 1"; as outras abas não o mostram', async () => {
-      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: COM_GRUPO } });
-      abrir('/escala-do-mes');
-      await screen.findByRole('region', { name: 'Dia 2' });
-      const dialogo = await abrirVaga();
-      await within(dialogo).findByRole('button', { name: /ZULU/ });
-      expect(within(dialogo).getByText('Ficaram de fora 1: 1 sem voluntariado neste horário')).toBeInTheDocument();
-      expect(within(dialogo).getByRole('tab', { name: /^Sem voluntariado\s*1$/ })).toBeInTheDocument();
-      // DANTAS só aparece na aba dele; a ação diz o que o botão faz
-      expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).not.toBeInTheDocument();
-      await irParaAba(dialogo, /^Sem voluntariado/);
-      const dantas = within(dialogo).getByRole('button', { name: /DANTAS/ });
-      expect(dantas).toHaveTextContent('Escalar mesmo assim');
-      await irParaAba(dialogo, /^Podem ocupar/);
-      expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).not.toBeInTheDocument();
-    });
-
-    it('escolher alguém do grupo manda a mesma alocação dos aptos, com o serviço do turno dele', async () => {
-      const f = api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: COM_GRUPO }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: COM_ZULU } });
-      abrir('/escala-do-mes');
-      await screen.findByRole('region', { name: 'Dia 2' });
-      const dialogo = await abrirVaga();
-      await irParaAba(dialogo, /^Sem voluntariado/);
-      await userEvent.click(within(dialogo).getByRole('button', { name: /DANTAS/ }));
-      await waitFor(() =>
-        expect(corpoEnviado(f, 'POST /api/escalas/e1/alocacoes')).toEqual({ militarId: 'm-dantas', data: `${MES}-02`, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }),
-      );
-    });
-
-    it('a busca vale para todas as abas, e a contagem acompanha', async () => {
-      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: COM_GRUPO } });
-      abrir('/escala-do-mes');
-      await screen.findByRole('region', { name: 'Dia 2' });
-      const dialogo = await abrirVaga();
-      await irParaAba(dialogo, /^Sem voluntariado/);
-      await userEvent.type(within(dialogo).getByLabelText('Buscar por nome ou matrícula'), 'zulu');
-      expect(within(dialogo).queryByRole('button', { name: /DANTAS/ })).not.toBeInTheDocument();
-      expect(within(dialogo).getByText('Ninguém com esse nome nesta aba.')).toBeInTheDocument();
-      expect(within(dialogo).getByRole('tab', { name: /^Sem voluntariado\s*0$/ })).toBeInTheDocument();
-      expect(within(dialogo).getByRole('tab', { name: /^Podem ocupar\s*1$/ })).toBeInTheDocument();
-    });
   });
 
   it('a busca filtra por nome ou matrícula', async () => {
@@ -1015,7 +990,6 @@ describe('acumular funções', () => {
   const sgt = { alocacaoId: 'a-CHEFE', militarId: 'm-chefe', posto: 'SGT', nomeGuerra: 'CHEFE', matricula: '100010-1', vaga: 'Chefe ABT' };
   const CANDIDATOS = {
     aptos: [{ militarId: 'm-zulu', posto: 'SD', nomeGuerra: 'ZULU', matricula: '100002-2', equipe: 'Alfa', jornada: 'pronto', servicos: [{ servicoId: 's1', turnoId: 't-a', nome: 'Pronto' }] }],
-    semVoluntariado: [],
     fora: [],
     acumular: [sgt],
   };
@@ -1033,12 +1007,12 @@ describe('acumular funções', () => {
     ),
   };
 
-  it('a aba "Acumular" oferece quem já está na faixa, com a vaga que o militar já ocupa', async () => {
+  it('a aba "Acumulando" oferece quem já está na faixa, com a vaga que o militar já ocupa', async () => {
     api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: CANDIDATOS } });
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
-    await irParaAba(dialogo, /^Acumular/);
+    await irParaAba(dialogo, /^Acumulando/);
     const linha = await within(dialogo).findByRole('button', { name: /CHEFE/ });
     expect(linha).toHaveTextContent('hoje em Chefe ABT');
   });
@@ -1049,18 +1023,18 @@ describe('acumular funções', () => {
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
     await within(dialogo).findByRole('button', { name: /ZULU/ });
-    expect(within(dialogo).getByRole('tab', { name: /^Acumular\s*0$/ })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('tab', { name: /^Acumulando\s*0$/ })).toBeInTheDocument();
   });
 
-  it('só com gente para acumular (nenhum apto), a aba "Acumular" mostra a contagem e quem é', async () => {
+  it('só com gente para acumular (nenhum apto), a aba "Acumulando" mostra a contagem e quem é', async () => {
     api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: { ...CANDIDATOS, aptos: [] } } });
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
-    await irParaAba(dialogo, /^Acumular/);
+    await irParaAba(dialogo, /^Acumulando/);
     await within(dialogo).findByRole('button', { name: /CHEFE/ });
-    expect(within(dialogo).getByRole('tab', { name: /^Acumular\s*1$/ })).toBeInTheDocument();
-    expect(within(dialogo).getByRole('tab', { name: /^Podem ocupar\s*0$/ })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('tab', { name: /^Acumulando\s*1$/ })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('tab', { name: /^Da unidade\s*0$/ })).toBeInTheDocument();
   });
 
   it('clicar em quem acumula manda o POST, o diálogo fecha e o card mostra "acumula com Chefe ABT"', async () => {
@@ -1068,7 +1042,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
-    await irParaAba(dialogo, /^Acumular/);
+    await irParaAba(dialogo, /^Acumulando/);
     await userEvent.click(await within(dialogo).findByRole('button', { name: /CHEFE/ }));
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-CHEFE/acumulos')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1082,7 +1056,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
-    await irParaAba(dialogo, /^Acumular/);
+    await irParaAba(dialogo, /^Acumulando/);
     const chefe = await within(dialogo).findByRole('button', { name: /CHEFE/ });
     fireEvent.click(chefe);
     fireEvent.click(chefe);
@@ -1095,7 +1069,7 @@ describe('acumular funções', () => {
     abrir('/escala-do-mes');
     await screen.findByRole('region', { name: 'Dia 2' });
     const dialogo = await abrirVaga();
-    await irParaAba(dialogo, /^Acumular/);
+    await irParaAba(dialogo, /^Acumulando/);
     await userEvent.click(await within(dialogo).findByRole('button', { name: /CHEFE/ }));
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
   });
@@ -1133,7 +1107,7 @@ describe('acumular funções', () => {
 });
 
 describe('cotas restantes na escala do mês', () => {
-  const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 's-jes', quantidade: 40, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, dias: [], ...c });
+  const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 's-jes', quantidade: 40, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 40, ...c });
   const COTAS = [cota({}), cota({ id: 'c2', servicoId: 's-bioma', servico: 'Bioma', cor: '#C08A1E', quantidade: 20, distribuidas: 0 })];
   // a escala tem Pronto e JES nos turnos; o Bioma não faz parte dela
   const comJes = (): EscalaDoMes => {
@@ -1149,6 +1123,19 @@ describe('cotas restantes na escala do mês', () => {
     abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
     expect(await screen.findByText('JES: restam 38 de 40')).toBeInTheDocument();
     expect(screen.queryByText(/Bioma/)).toBeNull();
+  });
+
+  it('6.178: a cota disponível (a recebida mais a sobra do mês anterior) é o total: "JES: restam 32 de 46"; passando dele, "2 acima da cota de 46"', async () => {
+    const comSobra = cota({ quantidade: 40, distribuidas: 14, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 });
+    api(comJes(), { 'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [comSobra] } });
+    abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
+    expect(await screen.findByText('JES: restam 32 de 46')).toBeInTheDocument();
+  });
+
+  it('6.178: passar do total disponível aparece como "2 acima da cota de 46"', async () => {
+    api(comJes(), { 'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [cota({ quantidade: 40, distribuidas: 48, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 })] } });
+    abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
+    expect(await screen.findByText('JES: 2 acima da cota de 46')).toBeInTheDocument();
   });
 
   it('depois de remover alguém da escala, as cotas são buscadas de novo (o que sobra mudou)', async () => {

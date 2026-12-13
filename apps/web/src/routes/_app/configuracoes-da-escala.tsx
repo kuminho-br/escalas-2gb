@@ -133,7 +133,7 @@ function BlocosDoVoluntariado({ unidadeId, podeMudar }: { unidadeId: string; pod
   return (
     <div className="rounded-xl border border-linha bg-superficie">
       <p className="border-b border-linha px-4 py-3 text-sm text-apagado">
-        Os blocos do dia no voluntariado vêm dos horários dos serviços de PJES e diária das escalas marcadas aqui. Tire a marca de uma escala para os horários dela deixarem de cortar o dia.
+        Os blocos do dia no voluntariado vêm dos horários dos serviços que consideram o voluntariado, nas escalas marcadas aqui. Tire a marca de uma escala para os horários dela deixarem de cortar o dia.
         A flexibilidade do voluntariado fica em “Regras do processo”.{podeMudar ? '' : ' Só o gestor ou o administrador muda.'}
       </p>
       {ativas.length === 0 && <p className="px-4 py-6 text-apagado">Nenhuma escala ativa nesta seção.</p>}

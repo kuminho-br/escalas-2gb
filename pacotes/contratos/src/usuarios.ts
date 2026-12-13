@@ -66,9 +66,9 @@ export const MSG_MUITOS_PEDIDOS = 'Muitos pedidos de código. Tente de novo daqu
 export const MSG_MUITAS_TENTATIVAS = 'Muitas tentativas. Tente de novo daqui a uma hora.';
 export const MSG_ENVIO_FORA_DO_AR = 'O envio de códigos está fora do ar agora. Procure a Seção de Pessoal.';
 /** O aviso das duas telas, sempre à vista depois do pedido. */
-export const AVISO_DO_CODIGO = 'Se o código não chegar em 5 minutos, procure no spam. Se ainda assim não chegar, procure a Seção de Pessoal.';
+export const AVISO_DO_CODIGO = 'O e-mail pode levar até 2 horas para chegar. Procure também no spam. Se não chegar, procure a Seção de Pessoal.';
 
-export const MSG_CODIGO_INVALIDO = 'Código inválido ou vencido. Peça outro.';
+export const MSG_CODIGO_INVALIDO = 'Código inválido ou vencido. Use o do e-mail mais recente.';
 /** Criar a senha com o código que chegou por e-mail. O código é de 6 números; a senha segue as regras da `NovaSenha`. */
 export const SenhaPeloCodigo = z.object({
   email: z.string().trim().email('Digite o e-mail institucional completo.'),
@@ -125,3 +125,7 @@ export type MinhaFicha = {
   funcao: string | null;
   abonoPermanencia: boolean;
 };
+
+/** As preferências da própria conta (6.102.9): hoje, "Som e vibração", que vale em todo aparelho em que a pessoa entrar. Desligado por padrão. */
+export const PreferenciasDaConta = z.object({ somEVibracao: z.boolean() });
+export type PreferenciasDaConta = z.infer<typeof PreferenciasDaConta>;

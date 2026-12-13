@@ -41,7 +41,7 @@ beforeAll(async () => {
   expect(uteis.length).toBeGreaterThan(10);
   const defs: [string, string, string, string][] = [['Pronto', 'ordinario', '08:00', '20:00'], ['JES', 'pjes', '08:00', '20:00'], ['Saldo', 'ordinario', '08:00', '20:00'], ['Expediente', 'ordinario', '08:00', '16:00']];
   for (const [nome, tipo, inicio, fim] of defs) {
-    const id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string }).id;
+    const id = ((await (await api.pedir('admin', 'POST', `/api/unidades/${api.ids.secao}/servicos`, { nome, tipo, operacao: null, rotuloImpressao: null, cor: '#2F8F5B', consideraVoluntariado: tipo !== 'ordinario' })).json()) as { id: string }).id;
     const turno = (await (await api.pedir('admin', 'POST', `/api/servicos/${id}/turnos`, { letra: 'A', inicio, fim })).json()).turnos[0].id as string;
     servico[nome] = { id, turno };
   }

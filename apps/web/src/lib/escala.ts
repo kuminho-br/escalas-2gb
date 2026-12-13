@@ -1,3 +1,5 @@
+import { MSG_BLOCO_DE_PJES, MSG_DESCANSO_DO_PJES } from 'contratos';
+
 /** "Ficaram de fora: 3 afastados, 2 sem a CNH exigida, 1 com choque de horário" — o motivo da API em frase corrida. */
 const COMO_SE_LE: Record<string, [singular: string, plural: string]> = {
   Afastado: ['afastado', 'afastados'],
@@ -5,6 +7,9 @@ const COMO_SE_LE: Record<string, [singular: string, plural: string]> = {
   'Sem a CNH exigida': ['sem a CNH exigida', 'sem a CNH exigida'],
   'Fora do quadro de motoristas': ['fora do quadro de motoristas', 'fora do quadro de motoristas'],
   'Choque de horário': ['com choque de horário', 'com choque de horário'],
+  // 6.108: as frases fixas da API do descanso depois do PJES (RN-24) viram, em frase corrida, o que aconteceu
+  [MSG_DESCANSO_DO_PJES]: ['com menos de 12h de descanso depois do PJES', 'com menos de 12h de descanso depois do PJES'],
+  [MSG_BLOCO_DE_PJES]: ['com mais de 24h de PJES seguidas', 'com mais de 24h de PJES seguidas'],
   'Já escalado neste horário': ['já escalado neste horário', 'já escalados neste horário'],
   'Não é voluntário PJES': ['sem ser voluntário PJES', 'sem ser voluntários PJES'],
   'Não marcou voluntariado neste horário': ['sem voluntariado neste horário', 'sem voluntariado neste horário'],

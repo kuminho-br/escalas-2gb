@@ -1,21 +1,34 @@
 // A visualização de escalas para a corporação (fases 7.3 e 7.3.1): a lista do mês, a escala em leitura, o registro das alterações no passado e a escala do próprio militar. Quem vê cada
 // estado está em `visibilidade.ts`; não toca nas camadas de visão da "escala em montagem": o rascunho continua só de quem já via.
-import { LIMITE_DE_PROXIMOS, Mes, mesParaData, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
+import { Data, Id, LIMITE_DE_PROXIMOS, Mes, mesParaData, PedidoDeDocumento, type DocumentoNoHistorico, type EscalaDoMes, type EscalaVisivel, type MeuServico, type MinhaEscala, type ProximosServicos } from 'contratos';
 import { Hono } from 'hono';
 import { exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
-import type { Banco } from '../banco/banco.ts';
+import type { Banco, Consulta } from '../banco/banco.ts';
 import { agoraRecife, hojeRecife, somarDias } from '../datas.ts';
 import { lerRegistro } from '../registro.ts';
+import { paraArquivo, quemGerou } from '../documentos/comum.ts';
+import { NADA_NO_DIA, documentoDoDia } from '../documentos/efetivo-do-dia.ts';
+import { documentoDaEscala } from '../documentos/escala-do-mes.ts';
+import { documentoParaAbrir, guardarDocumento, historicoDaUnidade } from '../documentos/historico.ts';
+import { lerCorpo } from '../erros.ts';
+import { gradeVista, linhasVistas, painelVisto, soPorEscalaQueNaoVe } from '../grade/grade-vista.ts';
+import { buscarNaGrade } from '../grade/busca.ts';
+import { montarPainelDoDia, temLugarSemEscala } from '../grade/dia.ts';
+import { montarGradeDoMes } from '../grade/grade.ts';
+import { montarEfetivoDaCorporacao } from './efetivo-da-corporacao.ts';
 import { montarEscalaDoMes } from './leitura.ts';
-import { unidadeDoMes } from './unidade-do-mes.ts';
+import { MSG_ESCALA_FORA, resolverUnidadeDoMes, unidadeDoMes } from './unidade-do-mes.ts';
 import { podeVerEscala, visibilidadeDoMes } from './visibilidade.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const NAO_ABERTA = 'Esta escala não está aberta para você.';
+const DIA_INVALIDO = 'Dia inválido: use o formato aaaa-mm-dd.';
+const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
+const DOCUMENTO_INEXISTENTE = 'Documento não encontrado.';
 
-/** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). */
+/** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). O tipo do afastamento fica (6.175.1). */
 function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
   const sem = <T extends { matricula: string; saldos?: unknown }>(o: T): T => {
     const { saldos: _saldos, ...resto } = o;
@@ -41,7 +54,7 @@ function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
 
 const MSG_NAO_E_MILITAR = 'Esta conta não é de um militar.';
 
-type LinhaDoServico = {
+export type LinhaDoServico = {
   id: string; data: string; inicio: string; fim: string; servico: string; cor: string; turno: MeuServico['turno']; escala: string | null; sigla: string; unidade_id: string; escala_id: string | null; turno_id: string;
   guarnicao_id: string | null; guarnicao: string | null; funcao: string | null; estado: MeuServico['estado']; em_retificacao: boolean; oficiais: boolean;
 };
@@ -69,6 +82,20 @@ function jaAcabou(x: { data: string; inicio: string; fim: string }, agora: { dia
 /** O militar da conta, ou null (a conta não é de um militar). */
 async function militarDaConta(banco: Banco, usuarioId: string): Promise<string | null> {
   return (await banco.query<{ militar_id: string }>('select militar_id from usuario where id = $1 and ativo', [usuarioId])).rows[0]?.militar_id ?? null;
+}
+
+/**
+ * Os serviços do militar no mês que a Minha escala mostra (os das escalas que não são rascunho e os lançados sem escala, menos o Expediente), em ordem de dia e hora. A regra de visibilidade é esta, num
+ * lugar só: a Minha escala e a "Gestão à vista" da tela inicial (6.102.6) contam a partir dela.
+ */
+export async function servicosDaMinhaEscala(banco: Consulta, militarId: string, mes: string): Promise<LinhaDoServico[]> {
+  const { rows } = await banco.query<LinhaDoServico>(
+    `${SERVICOS_DO_MILITAR}
+      where a.militar_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month') and ${VISIVEL}
+      order by a.data, t.inicio, s.nome`,
+    [militarId, mesParaData(mes)],
+  );
+  return rows;
 }
 
 /** Cada linha como serviço do militar, com quem compõe a guarnição daquele turno. */
@@ -132,7 +159,106 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     const doMes = await unidadeDoMes(c, dep.banco, id);
     if (doMes instanceof Response) return doMes;
     if (!(await podeVerEscala(dep.banco, c.get('usuarioId'), id, mes, doMes.unidadeId))) return c.json({ erro: NAO_ABERTA }, 404);
-    return c.json(paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)));
+    // 6.160: o cadastro do documento da escala da rota (a adaptada de outra unidade também vale pelo dela)
+    const doc = (await dep.banco.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados' }>('select titulo, militares_doc, dias_doc from escala where id = $1', [id])).rows[0]!;
+    return c.json({ ...paraACorporacao(await montarEscalaDoMes(dep.banco, id, mes, undefined, doMes.unidadeId)), documento: { titulo: doc.titulo, militares: doc.militares_doc, dias: doc.dias_doc } });
+  });
+
+  /** O efetivo do dia de serviço da unidade (6.158), de toda conta e só para leitura: o que a conta pode ver das escalas dela. Quem manteve o serviço num afastamento fica, com o tipo (6.175.1). */
+  r.get('/visualizacao/unidades/:u/efetivo/:dia', async (c) => {
+    const dia = c.req.param('dia');
+    if (!Data.safeParse(dia).success) return c.json({ erro: DIA_INVALIDO }, 400);
+    const unidadeId = c.req.param('u');
+    if (!Id.safeParse(unidadeId).success || !(await dep.banco.query('select 1 from unidade where id = $1', [unidadeId])).rows.length) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    return c.json(await montarEfetivoDaCorporacao(dep.banco, c.get('usuarioId'), unidadeId, dia));
+  });
+
+  /** 6.159: a unidade da rota existe? (o id inválido também é "não encontrada") */
+  const unidadeExiste = async (u: string) => Id.safeParse(u).success && (await dep.banco.query('select 1 from unidade where id = $1', [u])).rows.length > 0;
+
+  /** A Grade geral da unidade no mês, só para ler (6.159): toda conta; só o que a regra de visibilidade deixa ver; `?abaixo=1` e `?agrupar=equipe` como na Grade da Confecção. */
+  r.get('/visualizacao/unidades/:u/grade/:mes', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    const grade = await montarGradeDoMes(dep.banco, u, mes, { abaixo: c.req.query('abaixo') === '1', agrupar: c.req.query('agrupar') === 'equipe' ? 'equipe' : 'unidade', marcarSoPorEscala: true });
+    return c.json(await gradeVista(dep.banco, c.get('usuarioId'), grade));
+  });
+
+  /** Quem não está no mês da Grade, pelo nome de guerra ou pela matrícula (6.159), com as mesmas regras da Grade da Visualização. */
+  r.get('/visualizacao/unidades/:u/grade/:mes/busca', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const mes = c.req.param('mes');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    return c.json(await linhasVistas(dep.banco, c.get('usuarioId'), await buscarNaGrade(dep.banco, u, mes, c.req.query('texto') ?? '', hojeRecife())));
+  });
+
+  /** O dia de um militar na Grade da Visualização (6.159): o militar, o dia, "afastado" e os serviços que a conta vê. */
+  r.get('/visualizacao/unidades/:u/grade/:mes/militares/:militarId/dias/:data', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    const mes = c.req.param('mes');
+    const data = c.req.param('data');
+    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
+    if (!Data.safeParse(data).success) return c.json({ erro: DIA_INVALIDO }, 400);
+    if (data.slice(0, 7) !== mes) return c.json({ erro: 'A data precisa ser do mês da grade.' }, 400);
+    const militarId = c.req.param('militarId');
+    const painel = Id.safeParse(militarId).success ? await montarPainelDoDia(dep.banco, u, militarId, data) : null;
+    // quem só está ligado aqui por escala que a conta não vê também não é achado (6.159): senão o painel diria que ele foi escalado aqui
+    if (!painel || (await soPorEscalaQueNaoVe(dep.banco, c.get('usuarioId'), u, militarId, mes, () => temLugarSemEscala(dep.banco, u, militarId, data)))) return c.json({ erro: 'Militar não encontrado nesta unidade.' }, 404);
+    return c.json(await painelVisto(dep.banco, c.get('usuarioId'), painel));
+  });
+
+  /**
+   * Gera o documento em PDF (6.161) e o guarda no histórico da unidade: a escala do mês (de quem a vê, fora do rascunho) ou o efetivo do dia (de toda conta, com o que ela vê). 201 com o documento;
+   * 404 quando a conta não vê a escala; 400 no dia sem nada aberto para ela.
+   */
+  r.post('/visualizacao/documentos', async (c) => {
+    const corpo = await lerCorpo(c, PedidoDeDocumento);
+    if (!corpo.ok) return corpo.resposta;
+    const p = corpo.dados;
+    const usuarioId = c.get('usuarioId');
+    const agora = dep.agora?.() ?? new Date();
+    let guardado: { id: string; geradoEm: string };
+    let documento: Pick<DocumentoNoHistorico, 'tipo' | 'titulo' | 'referencia' | 'previa'>;
+    if (p.tipo === 'escala_do_mes') {
+      const doMes = await resolverUnidadeDoMes(dep.banco, p.escalaId, p.unidadeId);
+      if (doMes === 'nao-encontrada') return c.json({ erro: 'Escala não encontrada.' }, 404);
+      if (doMes === 'fora') return c.json({ erro: MSG_ESCALA_FORA }, 400);
+      const d = await documentoDaEscala(dep.banco, usuarioId, p.escalaId, p.mes, doMes.unidadeId, agora);
+      if (!d) return c.json({ erro: NAO_ABERTA }, 404);
+      documento = { tipo: 'escala_do_mes', titulo: d.titulo, referencia: `${p.mes}-01`, previa: d.previa };
+      guardado = await guardarDocumento(dep.banco, { documento: 'escala_publicada', unidadeId: d.unidadeId, escalaId: p.escalaId, referencia: documento.referencia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });
+    } else {
+      if (!(await unidadeExiste(p.unidadeId))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+      const d = await documentoDoDia(dep.banco, usuarioId, p.unidadeId, p.dia, agora);
+      if (d === 'vazio') return c.json({ erro: NADA_NO_DIA }, 400);
+      documento = { tipo: 'efetivo_do_dia', titulo: d.titulo, referencia: p.dia, previa: d.previa };
+      guardado = await guardarDocumento(dep.banco, { documento: 'efetivo_dia', unidadeId: p.unidadeId, escalaId: null, referencia: p.dia, previa: d.previa, titulo: d.titulo, pdf: d.pdf, geradoPor: usuarioId, geradoEm: agora, previas: d.previas });
+    }
+    const resposta: DocumentoNoHistorico = { id: guardado.id, ...documento, geradoEm: guardado.geradoEm, por: await quemGerou(dep.banco, usuarioId) };
+    return c.json(resposta, 201);
+  });
+
+  /** O histórico dos documentos gerados da unidade (6.161): os 20 mais novos que a conta pode ver. */
+  r.get('/visualizacao/unidades/:u/documentos', async (c) => {
+    const u = c.req.param('u');
+    if (!(await unidadeExiste(u))) return c.json({ erro: UNIDADE_INEXISTENTE }, 404);
+    return c.json(await historicoDaUnidade(dep.banco, c.get('usuarioId'), u));
+  });
+
+  /** O PDF de um documento do histórico (6.161), como anexo: "escala-{nome}-{aaaa-mm}.pdf" ou "efetivo-{sigla}-{aaaa-mm-dd}.pdf"; 404 se não existe ou se a conta não o vê. */
+  r.get('/visualizacao/documentos/:id/pdf', async (c) => {
+    const id = c.req.param('id');
+    const d = Id.safeParse(id).success ? await documentoParaAbrir(dep.banco, c.get('usuarioId'), id) : null;
+    if (!d) return c.json({ erro: DOCUMENTO_INEXISTENTE }, 404);
+    const nome =
+      d.documento.tipo === 'escala_do_mes'
+        ? `escala-${paraArquivo((await dep.banco.query<{ nome: string }>('select nome from escala where id = $1', [d.escalaId])).rows[0]?.nome ?? 'escala')}-${d.documento.referencia.slice(0, 7)}.pdf`
+        : `efetivo-${paraArquivo((await dep.banco.query<{ sigla: string }>('select sigla from unidade where id = $1', [d.unidadeId])).rows[0]?.sigla ?? 'unidade')}-${d.documento.referencia}.pdf`;
+    return c.body(d.pdf, 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"` });
   });
 
   /** As alterações no passado da escala no mês, da mais nova para a mais velha: de quem lê a escala da unidade (nível de acesso nela ou acima, ou a camada de visão da escala em montagem); o militar comum não lê. */
@@ -154,13 +280,7 @@ export function rotasVisualizacao(dep: { banco: Banco; auth: Auth; agora?: () =>
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
     const militarId = await militarDaConta(dep.banco, c.get('usuarioId'));
     if (!militarId) return c.json({ erro: MSG_NAO_E_MILITAR }, 404);
-    const { rows } = await dep.banco.query<LinhaDoServico>(
-      `${SERVICOS_DO_MILITAR}
-        where a.militar_id = $1 and a.data >= $2::date and a.data < ($2::date + interval '1 month') and ${VISIVEL}
-        order by a.data, t.inicio, s.nome`,
-      [militarId, mesParaData(mes)],
-    );
-    const minha: MinhaEscala = { mes, servicos: await comComposicao(dep.banco, militarId, rows) };
+    const minha: MinhaEscala = { mes, servicos: await comComposicao(dep.banco, militarId, await servicosDaMinhaEscala(dep.banco, militarId, mes)) };
     return c.json(minha);
   });
 

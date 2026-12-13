@@ -13,12 +13,12 @@ const AVISO = 'Cadastrado em GB. Só quem cuida de GB muda.';
 const GESTOR = { ...EU_EXEMPLO, papeis: [{ papel: 'gestor' as const, unidadeId: 'u-1sb', unidadeSigla: '1ª SB' }] };
 
 const servico = (s: Partial<Servico> = {}): Servico => ({
-  id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, ativo: true, fixo: false,
+  id: 's9', nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B', tiraDoExpediente: false, semEscala: false, consideraVoluntariado: false, ativo: true, fixo: false,
   turnos: [{ id: 't0', letra: 'A', inicio: '08:00', fim: '20:00', duracaoMinutos: 720, turnosPadrao: [{ dia: 0, turno: 'A' }] }], ...s,
 });
 const linhaEscala = (e: Partial<LinhaEscala> = {}): LinhaEscala => ({ id: 'e9', nome: 'Ordinário', ativa: true, servicos: ['Pronto'], montaBlocosVoluntariado: true, distribuicao: 'pre_escala', ...e });
 const escala = (e: Partial<Escala> = {}): Escala => ({
-  id: 'e9', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
+  id: 'e9', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
   servicos: [{ id: 's9', nome: 'Pronto', cor: '#2F8F5B', ativo: true }], faixas: [{ inicio: '08:00', fim: '20:00', letras: ['A'], servicos: ['Pronto'] }], comLetra: true, vinculos: [], ...e,
 });
 const linhaGuarnicao = (g: Partial<LinhaGuarnicao> = {}): LinhaGuarnicao => ({ id: 'g9', nome: 'Auto Bomba', viatura: null, prioridade: 1, ativa: true, minimo: 2, maximo: 4, aPartirDe: null, ...g });

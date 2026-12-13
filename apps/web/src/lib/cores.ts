@@ -65,6 +65,15 @@ export function estiloDaCor(cor: string): { backgroundColor: string; color: stri
   return { backgroundColor: fundo, color: texto };
 }
 
+/**
+ * O serviço de escala em prévia (6.159): o quadrado fica vazado, com o contorno tracejado na cor do serviço e a letra nela, sobre o fundo claro. Da cor que não dá contraste
+ * com o fundo claro (a que pede texto escuro), a letra vai na tinta e só o contorno fica na cor.
+ */
+export function estiloDaPrevia(cor: string): { borderColor: string; color: string } {
+  const { fundo, texto } = corLegivel(cor);
+  return { borderColor: fundo, color: texto === TEXTO_CLARO ? fundo : TINTA };
+}
+
 /** As cores da grade do Google Planilhas: 8 linhas de 10 (tons de cinza, cores vivas e quatro níveis de tom). */
 export const PALETA_PLANILHAS: string[][] = [
   ['#000000', '#434343', '#666666', '#999999', '#B7B7B7', '#CCCCCC', '#D9D9D9', '#EFEFEF', '#F3F3F3', '#FFFFFF'],

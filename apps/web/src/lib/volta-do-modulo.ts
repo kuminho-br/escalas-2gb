@@ -3,6 +3,7 @@
 import type { CartaContada } from 'contratos';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CURVA, ENCOLHE, SOME } from '@/componentes/inicio/EntradaNoModulo';
+import { sentir } from './sensacao';
 import { esquecerSaida, estadoDaEntrada, naJanela, naPagina, podeAnimar, pousar, terminar, voltar, type ArteDaCarta, type Lugar } from './entrada-no-modulo';
 
 const MAIS_UM = 500;
@@ -50,6 +51,11 @@ export function useVoltaDoModulo(pronto: boolean, desenhoDa: (carta: CartaContad
     const { cartaAnterior, retratos } = estadoDaEntrada();
     return cartaAnterior && podeAnimar() ? { carta: cartaAnterior, retratos } : null;
   });
+  // o som de voltar é da volta, e não da animação: quem pede menos movimento ouve do mesmo jeito (6.102.9; só a chave decide). Lido ao montar, antes de `esquecerSaida` limpar a carta de onde se veio
+  const [veioDeModulo] = useState(() => estadoDaEntrada().cartaAnterior !== null);
+  useEffect(() => {
+    if (veioDeModulo) sentir('voltar');
+  }, []);
   const [maisUm, setMaisUm] = useState<CartaContada | null>(null);
   const feito = useRef(false);
   const relogios = useRef<ReturnType<typeof setTimeout>[]>([]);

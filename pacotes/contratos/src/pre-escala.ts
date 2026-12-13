@@ -23,5 +23,9 @@ export type PreviaDaPreEscala = {
   semExpediente?: string;
   /** militares (do Pronto ou do expediente) que o escalante removeu e que a geração não devolve */
   removidosQueNaoVoltam: number;
+  /** os dias em que a gravação põe o adjunto de dia (o mais antigo do Pronto) na vaga dele (6.163, RN-139) */
+  adjuntos: number;
+  /** o nome cadastrado da função do adjunto (na SB, "Graduado de dia"); nulo sem a função no cadastro das Instruções */
+  funcaoDoAdjunto: string | null;
   avisos: string[];
 };

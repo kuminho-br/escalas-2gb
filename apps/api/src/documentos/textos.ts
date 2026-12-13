@@ -1,0 +1,28 @@
+// Os textos fixos do documento em PDF (6.161), num lugar só, como em permutas/texto-do-documento.ts.
+export const TEXTOS = {
+  estado: 'Estado de Pernambuco',
+  secretaria: 'Secretaria de Defesa Social',
+  corporacao: 'Corpo de Bombeiros Militar de Pernambuco',
+  publicada: 'Publicada',
+  publicadaEm: (data: string) => `em ${data}`,
+  carimbo: 'Prévia',
+  podeMudar: 'pode mudar até o dia do serviço',
+  marcaDagua: 'PRÉVIA',
+  avisoDaPrevia: 'Prévia.',
+  textoDoAviso: (sigla: string) => `Esta escala ainda pode mudar até o dia do serviço. Só quem é da ${sigla} ou das unidades de baixo recebe esta versão.`,
+  continuacao: '· continuação',
+  // o resumo por militar (6.173)
+  resumo: 'Resumo por militar',
+  resumoQuantos: (n: number) => `${n} ${n === 1 ? 'militar' : 'militares'}, por antiguidade`,
+  colunasDoResumo: ['Militar', 'Matrícula', 'Total', 'Dias e turnos'] as const,
+  turnoDoServico: (turno: string) => `${turno} turno`,
+  colunasDoMes: ['Dia', 'Turno', 'Função', 'Grad.', 'Nome', 'Matrícula'] as const,
+  colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
+  vaga: 'vaga',
+  entrouPorPermuta: 'entrou por permuta',
+  saiu: 'saiu',
+  geradoPeloSistema: 'Gerado pelo Sistema de Escalas em ',
+  porQuem: (por: string) => `, por ${por}`,
+  pagina: (p: number, n: number) => `Página ${p} de ${n}`,
+  traco: '—',
+};

@@ -1,0 +1,842 @@
+// A folha A4 do documento em PDF (6.161), desenhada com o pdf-lib, sem banco. Retrato, preto e branco com o vinho como acento (o âmbar só na prévia), Helvetica e Helvetica-Bold do próprio
+// pdf-lib. As medidas são as do mockup aprovado (classes `vz-folha*`, `vz-tab` e `vz-doc-*`), de px para pt na proporção da folha dele (794 px de largura = 595,28 pt: 0,75 pt por px).
+// O conteúdo corre de cima para baixo; o que não cabe vai para a folha seguinte, que repete o cabeçalho, o título (com "· continuação") e o cabeçalho da tabela. Um dia da escala do mês e uma
+// guarnição do efetivo do dia nunca se partem (o que não cabe nem numa folha inteira é a exceção). Entre os dias, o fio preto; entre os turnos do mesmo dia, o cinza médio mais grosso (6.161.2);
+// entre as linhas, o cinza-claro. O efetivo do dia (6.161.3, mockup `efetivo-em-pdf`) é uma tabela por turno, da largura da folha, com a guarnição na coluna da esquerda e nada cortado: o texto
+// quebra a linha. O rodapé (quem gerou e "Página p de n") é desenhado depois de todas as folhas existirem.
+import { degrees, LineCapStyle, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
+import { BRASAO_CBMPE_PNG } from './brasao.ts';
+import type { LinhaDoResumo } from './resumo-por-militar.ts';
+import { TEXTOS } from './textos.ts';
+
+/** `aviso`: na prévia, a caixa de explicação e "pode mudar até o dia do serviço" (a escala do mês); sem ele ficam o carimbo e a marca d'água (o efetivo do dia, 6.161.3). */
+export type Cabecalho = { linhaDaUnidade: string; estado: { previa: true; sigla: string; aviso: boolean } | { previa: false; em: string } };
+export type Rodape = { geradoEm: string; por: string };
+export type Assinatura = { nome: string | null; posto: string | null; cargo: string };
+/** Uma linha da tabela da escala do mês; a vazia tem `posto`, `nome` e `matricula` com '', que saem como traço. */
+export type LinhaDoMes = { funcao: string; posto: string; nome: string; matricula: string };
+export type DiaNaFolha = { dia: number; semana: string; feriado: string | null; cinza: boolean; turnos: { turno: string; linhas: LinhaDoMes[] }[] };
+/** Uma linha de função no turno do efetivo do dia: a vaga ou quem ocupa; `saiu`: quem deixou o serviço pela permuta autorizada (a linha de baixo, com o nome riscado). */
+export type LinhaDaGuarnicao =
+  | { funcao: string; vaga: true }
+  | { funcao: string; vaga: false; posto: string; nome: string; matricula: string; servico: string; saiu: { posto: string; nome: string; matricula: string } | null };
+/** `viatura`: a sigla na plaquinha; `horario`: o da guarnição que não é o do turno ("8h às 16h"), embaixo do nome. */
+export type GuarnicaoNaFolha = { nome: string; viatura: string | null; horario: string | null; linhas: LinhaDaGuarnicao[] };
+export type BlocoDaFolha =
+  | { tipo: 'tabela-do-mes'; dias: DiaNaFolha[] }
+  | { tipo: 'turno'; titulo: string; horario: string; guarnicoes: GuarnicaoNaFolha[] }
+  /** O resumo por militar (6.173): depois da tabela do mês e antes da assinatura; sem linhas, nada é desenhado. */
+  | { tipo: 'resumo'; linhas: LinhaDoResumo[] };
+/** Um texto desenhado: `pagina` começa em 0; `x` e `y` são os do pdf-lib (a origem embaixo, à esquerda). */
+export type TextoNaFolha = { pagina: number; texto: string; x: number; y: number; tamanho: number; largura: number; italico: boolean; cor: RGB };
+/** Um fio horizontal desenhado (para os testes e a conferência): `pagina` começa em 0. */
+export type FioNaFolha = { pagina: number; x1: number; x2: number; y: number; espessura: number; cor: RGB };
+/** Um fundo de cor desenhado (para os testes): onde está o retângulo, com `y` o de baixo. */
+export type FundoNaFolha = { pagina: number; x: number; y: number; largura: number; altura: number; cor: RGB };
+/** `assinatura`: nula no efetivo do dia (6.161.3), que termina no último turno. */
+export type Documento = { cabecalho: Cabecalho; titulo: string; subtitulo: string; blocos: BlocoDaFolha[]; assinatura: Assinatura | null; rodape: Rodape };
+
+const PX = 0.75;
+const A4: [number, number] = [595.28, 841.89];
+const MARGEM = 40;
+const ESQUERDA = MARGEM;
+const DIREITA = A4[0] - MARGEM;
+const LARGURA = DIREITA - ESQUERDA;
+/** O conteúdo não desce abaixo daqui: embaixo fica o rodapé. */
+const CHAO = 50;
+/** O espaço entre os blocos da folha (o `gap` de 18 px). */
+const VAO = 18 * PX;
+
+const cor = (hex: string): RGB => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+const C = {
+  preto: cor('#111111'), t333: cor('#333333'), t444: cor('#444444'), t555: cor('#555555'), t666: cor('#666666'), t777: cor('#777777'),
+  apagado: cor('#B5B5B5'), fio: cor('#E6E6E6'), rodape: cor('#CCCCCC'), cinza: cor('#F2F3F5'), vinho: cor('#8E1B1B'), pendencia: cor('#8A5A00'), notaFundo: cor('#FFF8E6'),
+  // entre os turnos do mesmo dia (6.161.2): mais escuro e mais grosso que o fio das linhas
+  entreTurnos: cor('#8C8C8C'),
+  // o efetivo do dia (6.161.3): o fio entre as linhas, a coluna da guarnição, a vaga e o fundo da plaquinha
+  fioDoTurno: cor('#E4E4E4'), colunaDaGuarnicao: cor('#F4F4F5'), vaga: cor('#9A9A9A'), branco: cor('#FFFFFF'),
+  // o resumo por militar (6.173): o fundo de uma linha sim, outra não, o fio entre as linhas e o contorno da etiqueta
+  linhaPar: cor('#F5F5F6'), fioDoResumo: cor('#DADADA'), etiqueta: cor('#BDBDBD'),
+};
+
+/**
+ * As colunas da tabela da escala do mês (larguras do mockup); o nome fica com o que sobra. A da função cresce até 160 px quando o texto pede (a função com o nome da guarnição, "ABT-01 · Socorrista").
+ */
+function colunasDoMes(funcao = 92 * PX) {
+  const dia = 74 * PX, tur = 150 * PX, pat = 64 * PX, mat = 84 * PX;
+  const nome = LARGURA - dia - tur - funcao - pat - mat;
+  const x = [ESQUERDA, ESQUERDA + dia, ESQUERDA + dia + tur, ESQUERDA + dia + tur + funcao, ESQUERDA + dia + tur + funcao + pat, ESQUERDA + dia + tur + funcao + pat + nome];
+  return { x, larguras: [dia, tur, funcao, pat, nome, mat] };
+}
+const PAD = 8 * PX;
+const ALTO_DO_CABECALHO_DA_TABELA = 13 * PX + 10 * PX;
+
+/** As colunas do turno do efetivo do dia (6.161.3, larguras do mockup): Guarnição, Função, Grad., Nome, Matrícula e Serviço; o Nome fica com o resto. */
+const COLUNAS_DO_TURNO = (() => {
+  const fixas = [112 * PX, 118 * PX, 50 * PX, 0, 72 * PX, 76 * PX];
+  const larguras = fixas.map((l, i) => (i === 3 ? LARGURA - fixas.reduce((a, b) => a + b, 0) : l));
+  return { x: larguras.map((_, i) => ESQUERDA + larguras.slice(0, i).reduce((a, b) => a + b, 0)), larguras };
+})();
+/** As medidas do turno, do CSS do mockup (`vz-ef-*`). */
+const TURNO = {
+  /** a célula: 3 px em cima e embaixo, 8 px à esquerda e 6 px à direita; o fio de baixo, 1 px */
+  padCima: 3 * PX, padBaixo: 3 * PX, padEsquerda: 8 * PX, padDireita: 6 * PX, fio: 1 * PX,
+  /** a linha do texto: 14 px; a da linha de quem saiu, 13 px */
+  linha: 14 * PX, linhaDoSaiu: 13 * PX,
+  /** o título: a linha de 22 px (20 px × 1,1), 5 px até o fio vinho de 2 px */
+  alturaDoTitulo: 22 * PX + 5 * PX + 2 * PX,
+  /** o cabeçalho da tabela: 6 px em cima, a linha de 12 px, 4 px embaixo e o fio preto de 1 px */
+  alturaDoCabecalho: 6 * PX + 12 * PX + 4 * PX + 1 * PX,
+  /** o fio preto entre uma guarnição e outra (2 px: 1 px a mais que o fio da linha que ele cobre) */
+  separador: 2 * PX, alemDoSeparador: 1 * PX,
+  /** a coluna da guarnição: 5 px em cima e embaixo, 8 px dos lados */
+  padDaGuarnicao: 5 * PX, ladoDaGuarnicao: 8 * PX,
+};
+const E = {
+  funcao: { tamanho: 11 * PX, cor: C.t333 }, posto: { tamanho: 11 * PX, cor: C.t333 }, nome: { tamanho: 11 * PX, negrito: true, cor: C.preto },
+  matricula: { tamanho: 11 * PX, cor: C.t333 }, servico: { tamanho: 10.5 * PX, cor: C.t555 }, vaga: { tamanho: 11 * PX, italico: true, cor: C.vaga },
+  entrou: { tamanho: 9.5 * PX, cor: C.t555 }, saiu: { tamanho: 10.5 * PX, cor: C.t444 }, riscado: { tamanho: 10.5 * PX, cor: C.t666 },
+  cabecalho: { tamanho: 10 * PX, negrito: true, cor: C.t777 },
+  guarnicao: { tamanho: 13 * PX, negrito: true, cor: C.preto }, placa: { tamanho: 9.5 * PX, negrito: true, cor: C.preto }, hora: { tamanho: 10.5 * PX, negrito: true, cor: C.vinho },
+};
+/** As medidas do resumo por militar, do CSS do mockup (`rm-*`, 6.173). */
+const RESUMO = {
+  /** o espaço entre a tabela e o resumo (o `gap` de 22 px) */
+  espaco: 22 * PX,
+  /** o título: a linha de 17,6 px (16 px × 1,1), 5 px até o fio preto de 2 px */
+  alturaDoTitulo: 17.6 * PX + 5 * PX + 2 * PX,
+  /** o cabeçalho das colunas: 5 px em cima, a linha de 12 px, 4 px embaixo e o fio preto de 1 px */
+  alturaDoCabecalho: 5 * PX + 12 * PX + 4 * PX + 1 * PX,
+  /** a linha do militar: 7 px em cima e embaixo, 6 px dos lados, 8 px entre as colunas, a linha de texto de 16 px e o fio de baixo de 1 px */
+  padVertical: 7 * PX, lado: 6 * PX, vao: 8 * PX, linha: 16 * PX, fio: 1 * PX,
+  /** a matrícula (50 px, ou a maior, se passar) e o total (24 px) */
+  matricula: 50 * PX, total: 24 * PX,
+  /** a coluna do militar mede o nome mais longo da escala, até 45% da largura da folha; o que passa disso é cortado com "…" */
+  maxDoMilitar: 0.45,
+  /** a etiqueta do serviço: o contorno de 1 px, os cantos de 3 px, 6 px dos lados e a linha de 15 px; 5 px entre as etiquetas e 4 px entre as linhas */
+  etiqueta: { borda: 1 * PX, raio: 3 * PX, lado: 6 * PX, linha: 15 * PX, entre: 5 * PX, entreLinhas: 4 * PX },
+};
+const ER = {
+  titulo: { tamanho: 16 * PX, negrito: true, cor: C.preto }, quantos: { tamanho: 11.5 * PX, cor: C.t555 },
+  cabecalho: { tamanho: 10 * PX, negrito: true, cor: C.t777 },
+  posto: { tamanho: 11 * PX, cor: C.t333 }, nome: { tamanho: 11 * PX, negrito: true, cor: C.preto }, matricula: { tamanho: 11 * PX, cor: C.t444 }, total: { tamanho: 12 * PX, negrito: true, cor: C.preto },
+  dia: { tamanho: 11 * PX, negrito: true, cor: C.preto }, turno: { tamanho: 11 * PX, cor: C.t444 },
+};
+/** A linha de base do texto numa linha de altura `alta` que começa em `topo`: as maiúsculas no meio da linha. */
+const linhaDeBase = (topo: number, alta: number, tamanho: number) => topo - (alta + 0.72 * tamanho) / 2;
+
+type Fontes = { normal: PDFFont; negrito: PDFFont; italico: PDFFont };
+type Estilo = { tamanho: number; negrito?: boolean; italico?: boolean; cor?: RGB };
+/** Um texto de uma célula do turno, já quebrado: `dx` a partir do começo do texto da coluna; `desde`: a linha (da célula) em que começa; `riscar`: o nome de quem saiu. */
+type Celula = { coluna: number; linhas: string[]; e: Estilo; dx?: number; desde?: number; riscar?: boolean };
+/** Uma linha da tabela do turno, medida: a altura conta o fio de baixo; `fio`: a linha de quem entrou pela permuta não tem. */
+type LinhaDoTurno = { celulas: Celula[]; alta: number; padCima: number; altura: number; fio: boolean; icone: boolean };
+/** As colunas do resumo (x do pdf-lib): o militar alinhado pela direita em `militarDireita`, a matrícula, o total (centralizado em 24 px) e os dias e turnos, até `diasDireita`. */
+type ColunasDoResumo = { militarX: number; militarDireita: number; matriculaX: number; totalX: number; diasX: number; diasDireita: number };
+/** Uma linha do resumo, medida: onde cai cada etiqueta (`x` e a linha dela), e a altura, que decide se a linha cabe na folha. */
+type LinhaDoResumoMedida = { l: LinhaDoResumo; etiquetas: { x: number; linha: number; dia: string; turno: string; largura: number; larguraDoDia: number; larguraDoEspaco: number }[]; altura: number };
+type GuarnicaoMedida = { g: GuarnicaoNaFolha; linhas: LinhaDoTurno[]; nome: string[]; placa: string[]; hora: string[]; alturaDaColuna: number; altura: number };
+
+/** As linhas da guarnição como unidades de quebra: a "entrou por permuta" (sem o fio de baixo) e a "saiu" logo abaixo dela são uma só (6.161.4). */
+function unidadesDe(linhas: LinhaDoTurno[]): { n: number; altura: number }[] {
+  const unidades: { n: number; altura: number }[] = [];
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i]!;
+    const seguinte = linhas[i + 1];
+    if (!l.fio && seguinte) {
+      unidades.push({ n: 2, altura: l.altura + seguinte.altura });
+      i++;
+    } else unidades.push({ n: 1, altura: l.altura });
+  }
+  return unidades;
+}
+
+class Folhas {
+  readonly paginas: PDFPage[] = [];
+  pagina!: PDFPage;
+  /** o alto do espaço livre na folha de agora */
+  y = 0;
+  private readonly permitidos: Set<number>;
+
+  readonly doc: PDFDocument;
+  readonly fontes: Fontes;
+  readonly brasao: PDFImage;
+  readonly d: Documento;
+  readonly registro: TextoNaFolha[] | undefined;
+  readonly fios: FioNaFolha[] | undefined;
+  readonly fundos: FundoNaFolha[] | undefined;
+
+  constructor(doc: PDFDocument, fontes: Fontes, brasao: PDFImage, d: Documento, registro?: TextoNaFolha[], fios?: FioNaFolha[], fundos?: FundoNaFolha[]) {
+    this.doc = doc;
+    this.fontes = fontes;
+    this.brasao = brasao;
+    this.d = d;
+    this.registro = registro;
+    this.fios = fios;
+    this.fundos = fundos;
+    this.permitidos = new Set(fontes.normal.getCharacterSet());
+  }
+
+  /** O que a Helvetica não desenha (fora do WinAnsi: o emoji, por exemplo) vira "?". */
+  limpo(t: string): string {
+    return Array.from(t.replace(/[\r\n\t]+/g, ' ')).map((ch) => (this.permitidos.has(ch.codePointAt(0)!) ? ch : '?')).join('');
+  }
+  fonte(e: Estilo): PDFFont {
+    return e.italico ? this.fontes.italico : e.negrito ? this.fontes.negrito : this.fontes.normal;
+  }
+  largura(t: string, e: Estilo): number {
+    return this.fonte(e).widthOfTextAtSize(this.limpo(t), e.tamanho);
+  }
+  /** O texto que cabe na largura; o que passa é cortado com "…". */
+  cortar(t: string, max: number, e: Estilo): string {
+    const limpo = this.limpo(t);
+    if (this.largura(limpo, e) <= max) return limpo;
+    let corte = limpo;
+    while (corte.length > 0 && this.largura(`${corte}…`, e) > max) corte = corte.slice(0, -1);
+    return `${corte.trimEnd()}…`;
+  }
+  /** As linhas de um texto quebrado na largura, pelas palavras; a palavra maior que a largura inteira se parte pelas letras (nada sai cortado, 6.161.3). */
+  quebrar(t: string, max: number, e: Estilo): string[] {
+    const linhas: string[] = [];
+    let atual = '';
+    for (const palavra of this.limpo(t).split(' ')) {
+      for (const pedaco of this.partir(palavra, max, e)) {
+        const tentativa = atual ? `${atual} ${pedaco}` : pedaco;
+        if (atual && this.largura(tentativa, e) > max) {
+          linhas.push(atual);
+          atual = pedaco;
+        } else atual = tentativa;
+      }
+    }
+    if (atual) linhas.push(atual);
+    return linhas;
+  }
+  private partir(palavra: string, max: number, e: Estilo): string[] {
+    if (this.largura(palavra, e) <= max) return [palavra];
+    const pedacos: string[] = [];
+    let atual = '';
+    for (const ch of Array.from(palavra)) {
+      if (atual && this.largura(atual + ch, e) > max) {
+        pedacos.push(atual);
+        atual = ch;
+      } else atual += ch;
+    }
+    if (atual) pedacos.push(atual);
+    return pedacos;
+  }
+  texto(t: string, x: number, y: number, e: Estilo & { rotacao?: number; opacidade?: number; pagina?: PDFPage }): number {
+    const limpo = this.limpo(t);
+    const fonte = this.fonte(e);
+    const pagina = e.pagina ?? this.pagina;
+    const largura = fonte.widthOfTextAtSize(limpo, e.tamanho);
+    pagina.drawText(limpo, { x, y, size: e.tamanho, font: fonte, color: e.cor ?? C.preto, ...(e.rotacao ? { rotate: degrees(e.rotacao) } : {}), ...(e.opacidade !== undefined ? { opacity: e.opacidade } : {}) });
+    this.registro?.push({ pagina: this.paginas.indexOf(pagina), texto: limpo, x, y, tamanho: e.tamanho, largura, italico: Boolean(e.italico), cor: e.cor ?? C.preto });
+    return largura;
+  }
+  /** O texto alinhado pela direita em `xDireita`. */
+  aDireita(t: string, xDireita: number, y: number, e: Estilo, pagina?: PDFPage) {
+    this.texto(t, xDireita - this.largura(t, e), y, { ...e, pagina });
+  }
+  centro(t: string, y: number, e: Estilo) {
+    this.texto(t, ESQUERDA + (LARGURA - this.largura(t, e)) / 2, y, e);
+  }
+  fio(x1: number, y: number, x2: number, espessura: number, c: RGB, pagina?: PDFPage) {
+    const p = pagina ?? this.pagina;
+    p.drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness: espessura, color: c });
+    this.fios?.push({ pagina: this.paginas.indexOf(p), x1, x2, y, espessura, cor: c });
+  }
+  fioVertical(x: number, y1: number, y2: number, espessura: number, c: RGB) {
+    this.pagina.drawLine({ start: { x, y: y1 }, end: { x, y: y2 }, thickness: espessura, color: c });
+  }
+  fundo(x: number, y: number, largura: number, altura: number, c: RGB) {
+    this.pagina.drawRectangle({ x, y, width: largura, height: altura, color: c });
+    this.fundos?.push({ pagina: this.paginas.indexOf(this.pagina), x, y, largura, altura, cor: c });
+  }
+  cabe(altura: number): boolean {
+    return this.y - altura >= CHAO;
+  }
+  /** Uma folha nova: o cabeçalho, o título e, só na primeira, o aviso da prévia (quando o documento o pede). */
+  novaPagina() {
+    this.pagina = this.doc.addPage(A4);
+    this.paginas.push(this.pagina);
+    const primeira = this.paginas.length === 1;
+    this.y = A4[1] - MARGEM;
+    this.cabecalho();
+    this.titulo(!primeira);
+    // o que cabe numa folha inteira (o cabeçalho e o título têm a mesma altura em toda folha)
+    this.alturaUtil = this.y - CHAO;
+    const { estado } = this.d.cabecalho;
+    if (primeira && estado.previa && estado.aviso) this.aviso(estado.sigla);
+    this.inicioDaPagina = this.y;
+  }
+  /** A marca d'água da prévia, por cima de tudo (como no mockup), bem clara. */
+  private marcaDagua(pagina: PDFPage) {
+    const e = { tamanho: 112, negrito: true };
+    const t = TEXTOS.marcaDagua;
+    const w = this.largura(t, e);
+    const alto = e.tamanho * 0.72;
+    const r = (35 * Math.PI) / 180;
+    // o centro do texto no centro da folha: a origem do texto (embaixo, à esquerda) recua o meio do texto já girado
+    const x = A4[0] / 2 - ((w / 2) * Math.cos(r) - (alto / 2) * Math.sin(r));
+    const y = A4[1] / 2 - ((w / 2) * Math.sin(r) + (alto / 2) * Math.cos(r));
+    this.texto(t, x, y, { ...e, cor: C.pendencia, rotacao: 35, opacidade: 0.08, pagina });
+  }
+  private cabecalho() {
+    const lado = 56 * PX;
+    const topo = this.y;
+    this.pagina.drawImage(this.brasao, { x: ESQUERDA, y: topo - lado, width: lado, height: lado });
+    const { estado } = this.d.cabecalho;
+    // à direita: "Publicada em" ou o carimbo da prévia
+    const larguraDoQuando = 130;
+    if (estado.previa) {
+      const e = { tamanho: 13 * PX, negrito: true, cor: C.pendencia };
+      const w = this.largura(TEXTOS.carimbo, e) + 20 * PX;
+      const h = e.tamanho + 8 * PX;
+      const x0 = DIREITA - w - 2;
+      const y0 = topo - lado / 2 - 2;
+      const giro = -4;
+      const rad = (giro * Math.PI) / 180;
+      this.pagina.drawRectangle({ x: x0, y: y0, width: w, height: h, borderColor: C.pendencia, borderWidth: 2 * PX, rotate: degrees(giro) });
+      const dx = 10 * PX;
+      const dy = 4 * PX + 1;
+      this.texto(TEXTOS.carimbo, x0 + dx * Math.cos(rad) - dy * Math.sin(rad), y0 + dx * Math.sin(rad) + dy * Math.cos(rad), { ...e, rotacao: giro });
+      if (estado.aviso) this.aDireita(TEXTOS.podeMudar, DIREITA, y0 - 13 * PX, { tamanho: 10.5 * PX, cor: C.t444 });
+    } else {
+      this.aDireita(TEXTOS.publicada, DIREITA, topo - lado / 2 + 2, { tamanho: 12 * PX, negrito: true });
+      this.aDireita(TEXTOS.publicadaEm(estado.em), DIREITA, topo - lado / 2 - 10 * PX, { tamanho: 10.5 * PX, cor: C.t444 });
+    }
+    // a instituição, ao lado do brasão
+    const x = ESQUERDA + lado + 16 * PX;
+    const max = DIREITA - larguraDoQuando - x;
+    let y = topo - 9 * PX;
+    this.texto(this.cortar(TEXTOS.estado.toUpperCase(), max, { tamanho: 10.5 * PX }), x, y, { tamanho: 10.5 * PX, cor: C.t444 });
+    y -= 13 * PX;
+    this.texto(this.cortar(TEXTOS.secretaria.toUpperCase(), max, { tamanho: 10.5 * PX }), x, y, { tamanho: 10.5 * PX, cor: C.t444 });
+    y -= 15 * PX;
+    this.texto(this.cortar(TEXTOS.corporacao, max, { tamanho: 13 * PX, negrito: true }), x, y, { tamanho: 13 * PX, negrito: true });
+    y -= 15 * PX;
+    this.texto(this.cortar(this.d.cabecalho.linhaDaUnidade, max, { tamanho: 12 * PX, negrito: true }), x, y, { tamanho: 12 * PX, negrito: true });
+    const base = topo - lado - 12 * PX;
+    this.fio(ESQUERDA, base, DIREITA, 1 * PX, C.preto);
+    this.y = base - VAO;
+  }
+  private titulo(continuacao: boolean) {
+    const topo = this.y;
+    const xTexto = ESQUERDA + 6 * PX + 14 * PX;
+    const max = DIREITA - xTexto;
+    const tamanho = 24 * PX;
+    let y = topo - 4 * PX - tamanho * 0.8;
+    this.texto(this.cortar(this.d.titulo, max, { tamanho, negrito: true }), xTexto, y, { tamanho, negrito: true });
+    y -= 2 * PX + 18 * PX;
+    // a linha de baixo: a primeira parte em tinta e o resto (depois do primeiro " · ") apagado; na continuação, o resto é "· continuação"
+    const [cabeca = '', ...resto] = this.d.subtitulo.split(' · ');
+    const e = { tamanho: 14 * PX };
+    const w = this.texto(this.cortar(cabeca, max, e), xTexto, y, { ...e, cor: C.t333 });
+    const complemento = continuacao ? TEXTOS.continuacao : resto.length ? `· ${resto.join(' · ')}` : '';
+    if (complemento) this.texto(this.cortar(complemento, max - w - 4, e), xTexto + w + 4, y, { ...e, cor: C.t666 });
+    const base = y - 5 * PX;
+    this.pagina.drawRectangle({ x: ESQUERDA, y: base, width: 6 * PX, height: topo - base, color: C.vinho });
+    this.y = base - VAO;
+  }
+  private aviso(sigla: string) {
+    const e = { tamanho: 11 * PX };
+    const eb = { ...e, negrito: true };
+    const pad = 8 * PX;
+    const inicio = this.largura(TEXTOS.avisoDaPrevia, eb) + 8 * PX;
+    const linhas = this.quebrar(TEXTOS.textoDoAviso(sigla), LARGURA - 2 * pad - inicio, e);
+    const altura = linhas.length * 14 * PX + 2 * pad;
+    const base = this.y - altura;
+    this.pagina.drawRectangle({ x: ESQUERDA, y: base, width: LARGURA, height: altura, color: C.notaFundo, borderColor: C.pendencia, borderWidth: 1 * PX });
+    let y = this.y - pad - e.tamanho * 0.8;
+    this.texto(TEXTOS.avisoDaPrevia, ESQUERDA + pad, y, { ...eb, cor: C.pendencia });
+    for (const l of linhas) {
+      this.texto(l, ESQUERDA + pad + inicio, y, { ...e, cor: C.pendencia });
+      y -= 14 * PX;
+    }
+    this.y = base - VAO;
+  }
+  // ---------- a escala do mês ----------
+  private cabecalhoDaTabela() {
+    const e = { tamanho: 11 * PX, negrito: true, cor: C.t333 };
+    const altura = ALTO_DO_CABECALHO_DA_TABELA;
+    const y = this.y - 5 * PX - e.tamanho * 0.8;
+    TEXTOS.colunasDoMes.forEach((t, i) => this.texto(t, this.col.x[i]! + PAD, y, e));
+    this.fio(ESQUERDA, this.y - altura, DIREITA, 2 * PX, C.preto);
+    this.y -= altura;
+  }
+  /**
+   * A tabela da escala do mês: um bloco por dia, que não se parte entre folhas. O dia que não cabe nem numa folha inteira (muitas faixas e guarnições) é a exceção: continua na folha seguinte,
+   * com o número do dia e "(cont.)", e o turno repetido na primeira linha da continuação.
+   */
+  tabelaDoMes(dias: DiaNaFolha[]) {
+    const linhaAlta = 15 * PX + 6 * PX;
+    const t = { tamanho: 11.5 * PX };
+    type LinhaDoDia = { l: LinhaDoMes; turno: string; primeiraDoTurno: boolean; fimDoTurno: boolean };
+    const linhasDe = (d: DiaNaFolha): LinhaDoDia[] => d.turnos.flatMap((x) => x.linhas.map((l, i) => ({ l, turno: x.turno, primeiraDoTurno: i === 0, fimDoTurno: i === x.linhas.length - 1 })));
+    const maiorFuncao = Math.max(0, ...dias.flatMap((d) => d.turnos.flatMap((x) => x.linhas.map((l) => this.largura(l.funcao, t)))));
+    this.col = colunasDoMes(Math.min(Math.max(92 * PX, maiorFuncao + 2 * PAD + 1), 160 * PX));
+    const altoDoDia = (d: DiaNaFolha) => 5 * PX + 20 * PX + 12 * PX + (d.feriado ? 12 * PX : 0) + 4 * PX;
+    const alturaDe = (d: DiaNaFolha, linhas: number) => Math.max(Math.max(linhas, 1) * linhaAlta, altoDoDia(d));
+    // o cabeçalho da tabela não fica sozinho no pé da folha
+    if (dias.length && !this.cabe(ALTO_DO_CABECALHO_DA_TABELA + alturaDe(dias[0]!, linhasDe(dias[0]!).length)) && this.paginaTemConteudo()) this.novaPagina();
+    this.cabecalhoDaTabela();
+    let inicio = this.y;
+    let ultimoFim: number | null = null;
+    const virarAFolha = () => {
+      if (ultimoFim !== null) this.fio(ESQUERDA, ultimoFim, DIREITA, 1 * PX, C.fio);
+      this.novaPagina();
+      this.cabecalhoDaTabela();
+      inicio = this.y;
+    };
+    /** Uma parte do dia (o dia inteiro, quase sempre): o bloco do dia à esquerda e as linhas. */
+    const desenharParte = (d: DiaNaFolha, linhas: LinhaDoDia[], continuacao: boolean) => {
+      const altura = alturaDe(d, linhas.length);
+      const topo = this.y;
+      const base = topo - altura;
+      if (d.cinza) this.fundo(ESQUERDA, base, LARGURA, altura, C.cinza);
+      // o dia: o número grande, o dia da semana e o feriado; o fio preto em cima e à direita
+      this.fio(ESQUERDA, topo, DIREITA, 1 * PX, C.preto);
+      this.fioVertical(this.col.x[1]!, topo, base, 1 * PX, C.preto);
+      const larguraDoDia = this.col.larguras[0]! - 2 * PAD;
+      let y = topo - 5 * PX - 20 * PX * 0.78;
+      this.texto(String(d.dia), ESQUERDA + PAD, y, { tamanho: 20 * PX, negrito: true });
+      y -= 12 * PX + 2;
+      const semana = `${d.semana.charAt(0).toUpperCase()}${d.semana.slice(1)}${continuacao ? ' (cont.)' : ''}`;
+      this.texto(this.cortar(semana, larguraDoDia, { tamanho: 10 * PX }), ESQUERDA + PAD, y, { tamanho: 10 * PX, cor: C.t555 });
+      if (d.feriado) {
+        y -= 12 * PX;
+        this.texto(this.cortar(d.feriado, larguraDoDia, { tamanho: 10 * PX, negrito: true }), ESQUERDA + PAD, y, { tamanho: 10 * PX, negrito: true, cor: C.vinho });
+      }
+      linhas.forEach(({ l, turno, primeiraDoTurno, fimDoTurno }, i) => {
+        const topoDaLinha = topo - i * linhaAlta;
+        const yTexto = topoDaLinha - 3 * PX - t.tamanho * 0.8 - 1;
+        if (primeiraDoTurno || i === 0) this.texto(this.cortar(turno, this.col.larguras[1]! - 2 * PAD, t), this.col.x[1]! + PAD, yTexto, { ...t, cor: C.t333 });
+        this.texto(this.cortar(l.funcao, this.col.larguras[2]! - 2 * PAD, t), this.col.x[2]! + PAD, yTexto, { ...t, cor: C.t333 });
+        const vazio = !l.nome;
+        const celula = (valor: string, coluna: number, e: Estilo) =>
+          this.texto(vazio ? TEXTOS.traco : this.cortar(valor, this.col.larguras[coluna]! - 2 * PAD, e), this.col.x[coluna]! + PAD, yTexto, vazio ? { ...t, cor: C.apagado } : e);
+        celula(l.posto, 3, { ...t, cor: C.t333 });
+        celula(l.nome, 4, { ...t, negrito: true });
+        celula(l.matricula, 5, { ...t, cor: C.t333 });
+        // entre dois turnos do mesmo dia, o fio cinza médio mais grosso, da coluna do Turno; entre as linhas, o cinza-claro. Só entre duas linhas desta parte: nunca no pé nem no topo da folha
+        if (i < linhas.length - 1) {
+          if (fimDoTurno) this.fio(this.col.x[1]!, topoDaLinha - linhaAlta, DIREITA, 1.5 * PX, C.entreTurnos);
+          else this.fio(this.col.x[2]!, topoDaLinha - linhaAlta, DIREITA, 1 * PX, C.fio);
+        }
+      });
+      this.y = base;
+      ultimoFim = base;
+    };
+    for (const d of dias) {
+      let resto = linhasDe(d);
+      let continuacao = false;
+      for (;;) {
+        if (!this.cabe(alturaDe(d, resto.length)) && this.y !== inicio) virarAFolha();
+        // numa folha que acabou de abrir, o que não cabe nela inteira vai em partes
+        const quantas = this.cabe(alturaDe(d, resto.length)) ? resto.length : Math.max(1, Math.floor((this.y - CHAO) / linhaAlta));
+        desenharParte(d, resto.slice(0, quantas), continuacao);
+        resto = resto.slice(quantas);
+        if (!resto.length) break;
+        continuacao = true;
+        virarAFolha();
+      }
+    }
+    if (ultimoFim !== null) this.fio(ESQUERDA, ultimoFim, DIREITA, 1 * PX, C.fio);
+  }
+
+  // ---------- o efetivo do dia (6.161.3) ----------
+  /** O título do turno: "Turno A" em vinho e o horário ao lado; o fio vinho embaixo. */
+  private tituloDoTurno(titulo: string, horario: string) {
+    const e = { tamanho: 20 * PX, negrito: true, cor: C.vinho };
+    const topo = this.y;
+    const y = linhaDeBase(topo, 22 * PX, e.tamanho);
+    const w = this.texto(titulo, ESQUERDA, y, e);
+    this.texto(horario, ESQUERDA + w + 10 * PX, y, { tamanho: 13 * PX, negrito: true, cor: C.t333 });
+    this.fio(ESQUERDA, topo - TURNO.alturaDoTitulo + 1 * PX, DIREITA, 2 * PX, C.vinho);
+    this.y = topo - TURNO.alturaDoTitulo;
+  }
+  /** Os títulos das colunas, com o fio preto embaixo. */
+  private cabecalhoDoTurno() {
+    const topo = this.y;
+    const y = linhaDeBase(topo - 6 * PX, 12 * PX, E.cabecalho.tamanho);
+    TEXTOS.colunasDoTurno.forEach((t, i) => this.texto(t, COLUNAS_DO_TURNO.x[i]! + (i === 0 ? 8 : 6) * PX, y, E.cabecalho));
+    this.fio(ESQUERDA, topo - TURNO.alturaDoCabecalho + 0.5 * PX, DIREITA, 1 * PX, C.preto);
+    this.y = topo - TURNO.alturaDoCabecalho;
+  }
+  private util(coluna: number) {
+    return COLUNAS_DO_TURNO.larguras[coluna]! - TURNO.padEsquerda - TURNO.padDireita;
+  }
+  /** Uma linha da tabela, medida pela célula mais alta. */
+  private linhaDoTurno(celulas: Celula[], o: { alta?: number; padCima?: number; fio?: boolean; icone?: boolean } = {}): LinhaDoTurno {
+    const alta = o.alta ?? TURNO.linha;
+    const padCima = o.padCima ?? TURNO.padCima;
+    const linhas = Math.max(1, ...celulas.map((c) => (c.desde ?? 0) + c.linhas.length));
+    return { celulas, alta, padCima, altura: padCima + linhas * alta + TURNO.padBaixo + TURNO.fio, fio: o.fio ?? true, icone: o.icone ?? false };
+  }
+  /** As linhas de uma guarnição e a coluna dela, medidas (o texto já quebrado na largura de cada coluna). */
+  private medirGuarnicao(g: GuarnicaoNaFolha): GuarnicaoMedida {
+    const linhas: LinhaDoTurno[] = [];
+    for (const l of g.linhas) {
+      const funcao: Celula = { coluna: 1, linhas: this.quebrar(l.funcao, this.util(1), E.funcao), e: E.funcao };
+      if (l.vaga) {
+        linhas.push(this.linhaDoTurno([funcao, { coluna: 3, linhas: [TEXTOS.vaga], e: E.vaga }]));
+        continue;
+      }
+      const nome = this.quebrar(l.nome, this.util(3), E.nome);
+      const celulas: Celula[] = [
+        funcao,
+        { coluna: 2, linhas: this.quebrar(l.posto, this.util(2), E.posto), e: E.posto },
+        { coluna: 3, linhas: nome, e: E.nome },
+        { coluna: 4, linhas: this.quebrar(l.matricula, this.util(4), E.matricula), e: E.matricula },
+        { coluna: 5, linhas: this.quebrar(l.servico, this.util(5), E.servico), e: E.servico },
+      ];
+      if (l.saiu) {
+        // "entrou por permuta" 6 px depois do nome, na mesma linha quando cabe; senão, na linha de baixo
+        const ultima = nome.at(-1) ?? '';
+        const dx = this.largura(ultima, E.nome) + 6 * PX;
+        const cabeAoLado = dx + this.largura(TEXTOS.entrouPorPermuta, E.entrou) <= this.util(3);
+        celulas.push({ coluna: 3, linhas: [TEXTOS.entrouPorPermuta], e: E.entrou, dx: cabeAoLado ? dx : 0, desde: cabeAoLado ? Math.max(0, nome.length - 1) : nome.length });
+        linhas.push(this.linhaDoTurno(celulas, { fio: false }));
+        // quem saiu: a graduação, o ícone de troca, "saiu" e o nome riscado, a matrícula
+        const antes = 12 * PX + 5 * PX;
+        const depoisDoSaiu = antes + this.largura(`${TEXTOS.saiu} `, E.saiu);
+        linhas.push(
+          this.linhaDoTurno(
+            [
+              { coluna: 2, linhas: this.quebrar(l.saiu.posto, this.util(2), E.saiu), e: E.saiu },
+              { coluna: 3, linhas: [TEXTOS.saiu], e: E.saiu, dx: antes },
+              { coluna: 3, linhas: this.quebrar(l.saiu.nome, this.util(3) - depoisDoSaiu, E.riscado), e: E.riscado, dx: depoisDoSaiu, riscar: true },
+              { coluna: 4, linhas: this.quebrar(l.saiu.matricula, this.util(4), E.saiu), e: E.saiu },
+            ],
+            { alta: TURNO.linhaDoSaiu, padCima: 0, icone: true },
+          ),
+        );
+      } else linhas.push(this.linhaDoTurno(celulas));
+    }
+    const util = COLUNAS_DO_TURNO.larguras[0]! - 2 * TURNO.ladoDaGuarnicao;
+    const nome = this.quebrar(g.nome, util, E.guarnicao);
+    const placa = g.viatura ? this.quebrar(g.viatura, util - 10 * PX, E.placa) : [];
+    const hora = g.horario ? this.quebrar(g.horario, util, E.hora) : [];
+    const alturaDaColuna =
+      2 * TURNO.padDaGuarnicao + nome.length * 15 * PX + (placa.length ? 3 * PX + placa.length * 13 * PX + 2 * PX : 0) + (hora.length ? 3 * PX + hora.length * 13 * PX : 0);
+    const altura = Math.max(alturaDaColuna, linhas.reduce((s, l) => s + l.altura, 0));
+    return { g, linhas, nome, placa, hora, alturaDaColuna, altura };
+  }
+  /**
+   * A coluna da guarnição: o fundo cinza claro, o nome, a plaquinha da viatura e o horário próprio. No pedaço de uma guarnição partida entre folhas (6.161.4), `altura` pode ser menor que a coluna
+   * inteira: o nome vem sempre (o pedaço nunca é mais baixo que ele), e a plaquinha e o horário só se couberem no fundo daquele pedaço.
+   */
+  private colunaDaGuarnicao(m: GuarnicaoMedida, topo: number, altura: number) {
+    const x = ESQUERDA + TURNO.ladoDaGuarnicao;
+    this.fundo(ESQUERDA, topo - altura, COLUNAS_DO_TURNO.larguras[0]!, altura, C.colunaDaGuarnicao);
+    let y = topo - TURNO.padDaGuarnicao;
+    // o chão da coluna: o fundo menos o respiro de baixo
+    const chao = topo - altura + TURNO.padDaGuarnicao - 0.01;
+    for (const l of m.nome) {
+      this.texto(l, x, linhaDeBase(y, 15 * PX, E.guarnicao.tamanho), E.guarnicao);
+      y -= 15 * PX;
+    }
+    if (m.placa.length && y - 3 * PX - (m.placa.length * 13 * PX + 2 * PX) >= chao) {
+      y -= 3 * PX;
+      const alto = m.placa.length * 13 * PX + 2 * PX;
+      const largo = Math.max(...m.placa.map((l) => this.largura(l, E.placa))) + 10 * PX;
+      this.pagina.drawRectangle({ x, y: y - alto, width: largo, height: alto, color: C.branco, borderColor: C.preto, borderWidth: 1 * PX });
+      let yp = y - 1 * PX;
+      for (const l of m.placa) {
+        this.texto(l, x + 5 * PX, linhaDeBase(yp, 13 * PX, E.placa.tamanho), E.placa);
+        yp -= 13 * PX;
+      }
+      y -= alto;
+    }
+    if (m.hora.length && y - 3 * PX - m.hora.length * 13 * PX >= chao) {
+      y -= 3 * PX;
+      for (const l of m.hora) {
+        this.texto(l, x, linhaDeBase(y, 13 * PX, E.hora.tamanho), E.hora);
+        y -= 13 * PX;
+      }
+    }
+  }
+  /** O ícone de troca do mockup (12 px, traço vinho de 2 sobre 24), com o canto de cima à esquerda em (x, y). */
+  private iconeDeTroca(x: number, y: number) {
+    for (const d of ['M7 4 3 8l4 4', 'M3 8h14', 'm17 20 4-4-4-4', 'M21 16H7'])
+      this.pagina.drawSvgPath(d, { x, y, scale: (12 * PX) / 24, borderColor: C.vinho, borderWidth: 2, borderLineCap: LineCapStyle.Round });
+  }
+  /** Uma linha da tabela a partir de `topo`; `altura` pode ser maior que a dela (a última da guarnição, quando a coluna da guarnição é mais alta). */
+  private desenharLinha(l: LinhaDoTurno, topo: number, altura: number) {
+    for (const c of l.celulas) {
+      const x = COLUNAS_DO_TURNO.x[c.coluna]! + TURNO.padEsquerda + (c.dx ?? 0);
+      c.linhas.forEach((t, i) => {
+        const y = linhaDeBase(topo - l.padCima - ((c.desde ?? 0) + i) * l.alta, l.alta, c.e.tamanho);
+        const w = this.texto(t, x, y, c.e);
+        // o risco no meio das minúsculas
+        if (c.riscar) this.fio(x, y + 0.26 * c.e.tamanho, x + w, 1 * PX, C.t666);
+      });
+    }
+    if (l.icone) this.iconeDeTroca(COLUNAS_DO_TURNO.x[3]! + TURNO.padEsquerda, topo - l.padCima - (l.alta - 12 * PX) / 2);
+    if (l.fio) this.fio(COLUNAS_DO_TURNO.x[1]!, topo - altura + TURNO.fio / 2, DIREITA, TURNO.fio, C.fioDoTurno);
+  }
+  /**
+   * O turno: o título e a tabela. O turno inteiro vai para a folha seguinte quando não cabe no que resta e cabe numa folha inteira; o maior que uma folha começa onde está e se parte entre as
+   * guarnições, com o título e o cabeçalho da tabela repetidos. A guarnição que não cabe nem numa folha inteira é a exceção: parte-se entre as linhas, com a coluna dela repetida.
+   */
+  turno(b: Extract<BlocoDaFolha, { tipo: 'turno' }>) {
+    const medidas = b.guarnicoes.map((g) => this.medirGuarnicao(g));
+    const topoDaTabela = TURNO.alturaDoTitulo + TURNO.alturaDoCabecalho;
+    const total = topoDaTabela + medidas.reduce((s, m, i) => s + m.altura + (i ? TURNO.alemDoSeparador : 0), 0);
+    if (!this.cabe(total) && this.paginaTemConteudo() && total <= this.alturaUtil) this.novaPagina();
+    let aberta = false;
+    const abrir = () => {
+      this.tituloDoTurno(b.titulo, b.horario);
+      this.cabecalhoDoTurno();
+      aberta = true;
+    };
+    if (!medidas.length) abrir();
+    for (const m of medidas) {
+      const precisa = (aberta ? TURNO.alemDoSeparador : topoDaTabela) + m.altura;
+      if (!this.cabe(precisa) && (aberta || this.paginaTemConteudo())) {
+        this.novaPagina();
+        aberta = false;
+      }
+      if (aberta) {
+        // o fio preto entre uma guarnição e outra, de ponta a ponta, por cima do fio da linha de cima
+        this.fio(ESQUERDA, this.y, DIREITA, TURNO.separador, C.preto);
+        this.y -= TURNO.alemDoSeparador;
+      } else abrir();
+      this.desenharGuarnicao(m, abrir);
+    }
+  }
+  private desenharGuarnicao(m: GuarnicaoMedida, abrir: () => void) {
+    let resto = m.linhas;
+    // o pedaço de uma guarnição partida nunca é mais baixo que o nome dela (6.161.4)
+    const doNome = 2 * TURNO.padDaGuarnicao + m.nome.length * 15 * PX;
+    for (;;) {
+      // as linhas que cabem nesta folha (todas, quase sempre); a linha "entrou por permuta" e a "saiu" logo abaixo dela contam como uma só (6.161.4)
+      const unidades = unidadesDe(resto);
+      let cabem = 0;
+      let soma = 0;
+      for (const u of unidades) {
+        if (!this.cabe(Math.max(soma + u.altura, doNome))) break;
+        soma += u.altura;
+        cabem += u.n;
+      }
+      // nenhuma cabe no resto da folha: desenha só a primeira (6.161.4), em vez de todas passando do pé. O turno já abre uma folha nova para a guarnição que não cabe no resto, e cada pedaço
+      // seguinte começa numa folha nova: aqui a primeira unidade só deixa de caber quando é mais alta que uma folha inteira
+      if (cabem === 0) cabem = unidades[0]!.n;
+      const parte = resto.slice(0, cabem);
+      const inteira = parte.length === m.linhas.length;
+      const altura = inteira ? m.altura : Math.max(parte.reduce((s, l) => s + l.altura, 0), doNome);
+      const topo = this.y;
+      this.colunaDaGuarnicao(m, topo, altura);
+      let y = topo;
+      parte.forEach((l, i) => {
+        this.desenharLinha(l, y, i === parte.length - 1 ? y - (topo - altura) : l.altura);
+        y -= l.altura;
+      });
+      this.y = topo - altura;
+      resto = resto.slice(cabem);
+      if (!resto.length) return;
+      this.novaPagina();
+      abrir();
+    }
+  }
+
+  // ---------- o resumo por militar (6.173) ----------
+  /** As colunas: a do militar mede o posto e o nome mais longos desta escala (até 45% da folha), a da matrícula, 50 px ou a maior matrícula. */
+  private colunasDoResumo(linhas: LinhaDoResumo[]): ColunasDoResumo {
+    const R = RESUMO;
+    const espaco = this.largura(' ', ER.posto);
+    const doMilitar = (l: LinhaDoResumo) => this.largura(l.posto.toUpperCase(), ER.posto) + espaco + this.largura(l.nome, ER.nome);
+    const militar = Math.min(Math.max(...linhas.map(doMilitar)), R.maxDoMilitar * LARGURA);
+    const matricula = Math.max(R.matricula, ...linhas.map((l) => this.largura(l.matricula, ER.matricula)));
+    const militarX = ESQUERDA + R.lado;
+    const matriculaX = militarX + militar + R.vao;
+    const totalX = matriculaX + matricula + R.vao;
+    return { militarX, militarDireita: militarX + militar, matriculaX, totalX, diasX: totalX + R.total + R.vao, diasDireita: DIREITA - R.lado };
+  }
+  /** A linha de um militar, medida: as etiquetas vão da esquerda para a direita e a que não cabe no resto da linha começa a seguinte; a altura é a das linhas de etiquetas mais os 7 px de cima e de baixo. */
+  private medirLinhaDoResumo(l: LinhaDoResumo, c: ColunasDoResumo): LinhaDoResumoMedida {
+    const E = RESUMO.etiqueta;
+    const larguraDoEspaco = this.largura(' ', ER.turno);
+    let x = c.diasX;
+    let linha = 0;
+    const etiquetas = l.servicos.map((s) => {
+      const dia = String(s.dia).padStart(2, '0');
+      const turno = TEXTOS.turnoDoServico(s.turno);
+      const larguraDoDia = this.largura(dia, ER.dia);
+      const largura = 2 * (E.borda + E.lado) + larguraDoDia + larguraDoEspaco + this.largura(turno, ER.turno);
+      if (x > c.diasX && x + largura > c.diasDireita + 0.01) {
+        linha++;
+        x = c.diasX;
+      }
+      const posicao = { x, linha, dia, turno, largura, larguraDoDia, larguraDoEspaco };
+      x += largura + E.entre;
+      return posicao;
+    });
+    const linhas = linha + 1;
+    const alta = E.linha + 2 * E.borda;
+    const altura = 2 * RESUMO.padVertical + Math.max(RESUMO.linha, linhas * alta + (linhas - 1) * E.entreLinhas) + RESUMO.fio;
+    return { l, etiquetas, altura };
+  }
+  /** O título: "Resumo por militar" e, a 10 px, a quantidade e a ordem (na folha seguinte, "· continuação"); o fio preto de 2 px embaixo. */
+  private tituloDoResumo(quantos: number, continuacao: boolean) {
+    const topo = this.y;
+    const y = linhaDeBase(topo, 17.6 * PX, ER.titulo.tamanho);
+    const w = this.texto(TEXTOS.resumo, ESQUERDA, y, ER.titulo);
+    this.texto(continuacao ? TEXTOS.continuacao : TEXTOS.resumoQuantos(quantos), ESQUERDA + w + 10 * PX, y, ER.quantos);
+    this.fio(ESQUERDA, topo - RESUMO.alturaDoTitulo + 1 * PX, DIREITA, 2 * PX, C.preto);
+    this.y = topo - RESUMO.alturaDoTitulo;
+  }
+  private cabecalhoDoResumo(c: ColunasDoResumo) {
+    const topo = this.y;
+    const y = linhaDeBase(topo - 5 * PX, 12 * PX, ER.cabecalho.tamanho);
+    const [militar, matricula, total, dias] = TEXTOS.colunasDoResumo;
+    this.aDireita(militar, c.militarDireita, y, ER.cabecalho);
+    this.texto(matricula, c.matriculaX, y, ER.cabecalho);
+    this.texto(total, c.totalX + (RESUMO.total - this.largura(total, ER.cabecalho)) / 2, y, ER.cabecalho);
+    this.texto(dias, c.diasX, y, ER.cabecalho);
+    this.fio(ESQUERDA, topo - RESUMO.alturaDoCabecalho + 0.5 * PX, DIREITA, 1 * PX, C.preto);
+    this.y = topo - RESUMO.alturaDoCabecalho;
+  }
+  /** O contorno da etiqueta: retângulo de cantos arredondados com fundo branco, o canto de cima à esquerda em (x, y). A borda de 1 px fica por dentro da caixa, como no CSS. */
+  private etiqueta(x: number, y: number, largura: number, altura: number) {
+    const { borda, raio } = RESUMO.etiqueta;
+    const meia = borda / 2;
+    const w = largura - borda;
+    const h = altura - borda;
+    const r = raio - meia;
+    const d = `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w} ${r} V ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 0 ${h - r} V ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`;
+    this.pagina.drawSvgPath(d, { x: x + meia, y: y - meia, color: C.branco, borderColor: C.etiqueta, borderWidth: borda });
+  }
+  /** Uma linha do resumo a partir de `topo`: o fundo (na sombreada), o militar, a matrícula, o total, as etiquetas e o fio de baixo. */
+  private desenharLinhaDoResumo(m: LinhaDoResumoMedida, c: ColunasDoResumo, topo: number, sombreada: boolean) {
+    const R = RESUMO;
+    const base = topo - m.altura;
+    if (sombreada) this.fundo(ESQUERDA, base, LARGURA, m.altura, C.linhaPar);
+    const dentro = topo - R.padVertical;
+    const yDe = (e: Estilo) => linhaDeBase(dentro, R.linha, e.tamanho);
+    // o militar alinhado pela direita: o nome encosta na matrícula e o posto vem antes dele; o nome que passa da coluna é cortado, e o posto fica
+    const posto = m.l.posto.toUpperCase();
+    const espaco = this.largura(' ', ER.posto);
+    // 0,01 pt de folga: a coluna do nome mais longo é a soma das três larguras, e a subtração devolve esse nome com erro de ponto flutuante, que o `cortar` tomaria por falta de lugar
+    const nome = this.cortar(m.l.nome, Math.max(0, c.militarDireita - c.militarX - this.largura(posto, ER.posto) - espaco) + 0.01, ER.nome);
+    const xNome = c.militarDireita - this.largura(nome, ER.nome);
+    this.texto(nome, xNome, yDe(ER.nome), ER.nome);
+    this.texto(posto, xNome - espaco - this.largura(posto, ER.posto), yDe(ER.posto), ER.posto);
+    this.texto(m.l.matricula, c.matriculaX, yDe(ER.matricula), ER.matricula);
+    const total = String(m.l.servicos.length);
+    this.texto(total, c.totalX + (R.total - this.largura(total, ER.total)) / 2, yDe(ER.total), ER.total);
+    const E = R.etiqueta;
+    for (const e of m.etiquetas) {
+      const topoDaEtiqueta = dentro - e.linha * (E.linha + 2 * E.borda + E.entreLinhas);
+      this.etiqueta(e.x, topoDaEtiqueta, e.largura, E.linha + 2 * E.borda);
+      const y = linhaDeBase(topoDaEtiqueta - E.borda, E.linha, ER.dia.tamanho);
+      const x = e.x + E.borda + E.lado;
+      this.texto(e.dia, x, y, ER.dia);
+      this.texto(e.turno, x + e.larguraDoDia + e.larguraDoEspaco, y, ER.turno);
+    }
+    this.fio(ESQUERDA, base + R.fio / 2, DIREITA, R.fio, C.fioDoResumo);
+  }
+  /**
+   * O resumo por militar, depois da tabela: o título, o cabeçalho das colunas e uma linha por militar. A linha nunca se parte: a que não cabe no resto da folha vai inteira para a seguinte, com o
+   * título "· continuação" e o cabeçalho das colunas; o título e o cabeçalho não ficam sozinhos no pé (vão com a primeira linha). Sem linhas, nada é desenhado.
+   */
+  resumo(linhas: LinhaDoResumo[]) {
+    if (!linhas.length) return;
+    const c = this.colunasDoResumo(linhas);
+    const medidas = linhas.map((l) => this.medirLinhaDoResumo(l, c));
+    if (this.paginaTemConteudo()) {
+      if (this.cabe(RESUMO.espaco + RESUMO.alturaDoTitulo + RESUMO.alturaDoCabecalho + medidas[0]!.altura)) this.y -= RESUMO.espaco;
+      else this.novaPagina();
+    }
+    this.tituloDoResumo(linhas.length, false);
+    this.cabecalhoDoResumo(c);
+    let inicio = this.y;
+    // o fundo vai na 2ª, 4ª… linha de cada trecho (como no mockup, onde o cabeçalho conta como a 1ª)
+    let naFolha = 0;
+    for (const m of medidas) {
+      // uma folha que acabou de abrir não abre outra: a linha que não cabe nela é desenhada assim mesmo
+      if (!this.cabe(m.altura) && this.y !== inicio) {
+        this.novaPagina();
+        this.tituloDoResumo(linhas.length, true);
+        this.cabecalhoDoResumo(c);
+        inicio = this.y;
+        naFolha = 0;
+      }
+      this.desenharLinhaDoResumo(m, c, this.y, naFolha % 2 === 1);
+      this.y -= m.altura;
+      naFolha++;
+    }
+  }
+
+  assinatura(a: Assinatura) {
+    const e = { tamanho: 11.5 * PX };
+    const alto = 40 * PX + 6 * PX + 15 * PX * 2 + 4;
+    if (!this.cabe(alto)) this.novaPagina();
+    const yLinha = this.y - 40 * PX;
+    this.fio(ESQUERDA + (LARGURA - 300 * PX) / 2, yLinha, ESQUERDA + (LARGURA + 300 * PX) / 2, 1 * PX, C.preto);
+    let y = yLinha - 6 * PX - e.tamanho * 0.85;
+    // 6.161.4: o nome e o cargo não têm largura garantida: passam de uma linha cortados com "…"
+    if (a.nome) {
+      const eNome = { ...e, negrito: true };
+      this.centro(this.cortar(`${a.nome}${a.posto ? ` · ${a.posto}` : ''}`, LARGURA, eNome), y, eNome);
+      y -= 15 * PX;
+    }
+    const eCargo = { ...e, cor: C.t444 };
+    this.centro(this.cortar(a.cargo, LARGURA, eCargo), y, eCargo);
+    this.y = y - 6 * PX;
+  }
+
+  /** O rodapé de cada folha, com o total de folhas já conhecido, e a marca d'água da prévia. */
+  rodapes(r: Rodape) {
+    const n = this.paginas.length;
+    const e = { tamanho: 9.5 * PX, cor: C.t666 };
+    const eb = { tamanho: 9.5 * PX, negrito: true, cor: C.t333 };
+    this.paginas.forEach((pagina, i) => {
+      const yFio = 26 * PX + 12 * PX + 6 * PX;
+      this.fio(ESQUERDA, yFio, DIREITA, 1 * PX, C.rodape, pagina);
+      const y = 26 * PX + 3;
+      let x = ESQUERDA;
+      x += this.texto(TEXTOS.geradoPeloSistema, x, y, { ...e, pagina });
+      x += this.texto(r.geradoEm, x, y, { ...eb, pagina });
+      // 6.161.4: o "por …" leva o que sobra da linha, depois de deixar o "Página p de N" à direita; passando, termina em "…"
+      const paginaTexto = TEXTOS.pagina(i + 1, n);
+      const sobra = DIREITA - this.largura(paginaTexto, e) - 8 * PX - x;
+      this.texto(this.cortar(TEXTOS.porQuem(r.por), sobra, e), x, y, { ...e, pagina });
+      this.aDireita(paginaTexto, DIREITA, y, e, pagina);
+      if (this.d.cabecalho.estado.previa) this.marcaDagua(pagina);
+    });
+  }
+
+  /** As colunas da tabela da escala do mês que está sendo desenhada. */
+  private col = colunasDoMes();
+  /** Onde o conteúdo começa na folha de agora (depois do título e do aviso). */
+  private inicioDaPagina = 0;
+  /** A altura do conteúdo de uma folha inteira, sem o aviso (do fim do título ao chão). */
+  private alturaUtil = 0;
+  /** A folha de agora já tem conteúdo depois do título? Uma folha sem nada não abre outra: o que não cabe nela inteira é desenhado assim mesmo. */
+  paginaTemConteudo(): boolean {
+    return this.y < this.inicioDaPagina;
+  }
+}
+
+/** Desenha o documento inteiro e devolve o PDF. `registro`, `fios` e `fundos` (para os testes e a conferência) recebem cada texto, cada fio horizontal e cada fundo de cor desenhado. */
+export async function desenharFolhas(d: Documento, opcoes: { registro?: TextoNaFolha[]; fios?: FioNaFolha[]; fundos?: FundoNaFolha[] } = {}): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(d.titulo);
+  doc.setProducer('Sistema de Escalas');
+  doc.setCreator('Sistema de Escalas');
+  const fontes = { normal: await doc.embedFont(StandardFonts.Helvetica), negrito: await doc.embedFont(StandardFonts.HelveticaBold), italico: await doc.embedFont(StandardFonts.HelveticaOblique) };
+  const brasao = await doc.embedPng(BRASAO_CBMPE_PNG);
+  const f = new Folhas(doc, fontes, brasao, d, opcoes.registro, opcoes.fios, opcoes.fundos);
+  f.novaPagina();
+  d.blocos.forEach((b) => {
+    // o resumo leva o espaço dele (22 px) e a conta de caber: o título e o cabeçalho não ficam sozinhos no pé
+    if (b.tipo === 'resumo') return f.resumo(b.linhas);
+    if (f.paginaTemConteudo()) f.y -= VAO;
+    if (b.tipo === 'tabela-do-mes') f.tabelaDoMes(b.dias);
+    else f.turno(b);
+  });
+  if (d.assinatura) f.assinatura(d.assinatura);
+  f.rodapes(d.rodape);
+  return doc.save();
+}

@@ -87,9 +87,10 @@ export const LeituraPorOutro = z.object({ militarId: Id });
 export type LeituraPorOutro = z.infer<typeof LeituraPorOutro>;
 
 // ---- O registro do adjunto de dia e o painel ----
-export type PessoaDeServico = { militarId: string; nome: string };
-/** Uma linha da lista de presença: quem estava de serviço no horário (o serviço só vem da escala de agora, e não do registro guardado). */
-export type ItemDaPresenca = { militarId: string; nome: string; servico: string | null; presente: boolean; motivo: string | null };
+/** `afastamento` (6.175.1): o tipo do afastamento que cobre o dia, de quem manteve o serviço ("Curso"); sem afastamento, o campo nem vai. O `nome` continua sendo o posto e o nome de guerra. */
+export type PessoaDeServico = { militarId: string; nome: string; afastamento?: string };
+/** Uma linha da lista de presença: quem estava de serviço no horário (o serviço só vem da escala de agora, e não do registro guardado). `afastamento`: como em `PessoaDeServico`, lido pelo dia da instrução. */
+export type ItemDaPresenca = { militarId: string; nome: string; servico: string | null; presente: boolean; motivo: string | null; afastamento?: string };
 export type RegistroDoAdjunto = { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null; enviadaEm: string };
 
 /** A tela "Registrar a instrução de hoje": as instruções vigentes no dia, o registro já enviado (se há) e a lista de presença no horário. */

@@ -26,7 +26,7 @@ async function criar(nome: string): Promise<string> {
 }
 const escalarNo = (militarId: string, nome: string, data: string) =>
   api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId, data, turnoId: servico[nome]!.turno, guarnicaoId: null, funcaoId: null });
-const criarCota = async (nome: string, quantidade: number, prioridade = 1): Promise<Cota> => {
+const criarCota = async (nome: string, quantidade: number, prioridade = 1): Promise<Cota & { id: string }> => {
   const r = await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes: atual, servicoId: servico[nome]!.id, quantidade, prioridade });
   expect(r.status).toBe(201);
   return r.json();

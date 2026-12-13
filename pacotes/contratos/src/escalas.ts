@@ -11,8 +11,8 @@ export const DiasDoc = z.enum(['todos', 'com_escalados']);
 export const Distribuicao = z.enum(['pre_escala', 'rodada_de_cotas']);
 export type Distribuicao = z.infer<typeof Distribuicao>;
 
-/** `distribuicao` é opcional na edição: sem ele, o jeito de distribuir não muda. */
-export const DadosEscala = z.object({ nome: Nome, titulo: Nome, militaresDoc: MilitaresDoc, diasDoc: DiasDoc, distribuicao: Distribuicao.optional() });
+/** `distribuicao` e `resumoPorMilitar` são opcionais na edição: sem eles, o jeito de distribuir e o resumo do documento não mudam. */
+export const DadosEscala = z.object({ nome: Nome, titulo: Nome, militaresDoc: MilitaresDoc, diasDoc: DiasDoc, resumoPorMilitar: z.boolean().optional(), distribuicao: Distribuicao.optional() });
 export type DadosEscala = z.infer<typeof DadosEscala>;
 
 export const NovaEscala = z.object({ nome: Nome });
@@ -59,6 +59,8 @@ export type Escala = NaFicha & {
   titulo: string;
   militaresDoc: z.infer<typeof MilitaresDoc>;
   diasDoc: z.infer<typeof DiasDoc>;
+  /** o PDF da escala do mês leva, depois da tabela, uma linha por militar escalado com os serviços dele (6.173) */
+  resumoPorMilitar: boolean;
   ativa: boolean;
   distribuicao: Distribuicao;
   /** os serviços desta escala que pedem voluntariado cortam o dia em blocos no voluntariado */

@@ -238,6 +238,47 @@ describe('serviços fixos', () => {
   });
 });
 
+describe('a opção "Considera o voluntariado" (6.174)', () => {
+  it('o serviço novo nasce desligado, para qualquer tipo; com a opção no corpo, nasce ligado; a leitura devolve', async () => {
+    for (const tipo of ['ordinario', 'pjes', 'diaria']) expect((await criar(`Sem opção ${tipo}`, { tipo })).consideraVoluntariado).toBe(false);
+    const ligado = await criar('Com opção', { tipo: 'ordinario', consideraVoluntariado: true });
+    expect(ligado.consideraVoluntariado).toBe(true);
+    expect(((await (await api.pedir('escalante', 'GET', `/api/servicos/${ligado.id}`)).json()) as Servico).consideraVoluntariado).toBe(true);
+    const lista: Servico[] = await (await api.pedir('escalante', 'GET', `${secao()}/servicos`)).json();
+    expect(lista.find((x) => x.id === ligado.id)?.consideraVoluntariado).toBe(true);
+  });
+
+  it('Review Focus 4: o PATCH com a opção liga e desliga; sem o campo, não muda', async () => {
+    const s = await criar('Opção Editada', { tipo: 'diaria', consideraVoluntariado: true });
+    const desliga = await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados('Opção Editada', { tipo: 'diaria', consideraVoluntariado: false }));
+    expect(desliga.status).toBe(200);
+    expect(((await desliga.json()) as Servico).consideraVoluntariado).toBe(false);
+    // sem o campo (tela antiga, planilha): a opção fica como está, desligada e ligada
+    const semCampo = await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados('Opção Editada', { tipo: 'diaria', cor: '#112233' }));
+    expect(((await semCampo.json()) as Servico).consideraVoluntariado).toBe(false);
+    await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados('Opção Editada', { tipo: 'diaria', consideraVoluntariado: true }));
+    const outra = await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados('Opção Editada', { tipo: 'diaria', cor: '#223344' }));
+    expect(((await outra.json()) as Servico).consideraVoluntariado).toBe(true);
+  });
+
+  it('um valor que não é sim ou não é 400, e a opção não muda', async () => {
+    const s = await criar('Opção Recusada', { consideraVoluntariado: true });
+    expect((await api.pedir('escalante', 'PATCH', `/api/servicos/${s.id}`, dados('Opção Recusada', { consideraVoluntariado: 'talvez' }))).status).toBe(400);
+    expect(((await (await api.pedir('escalante', 'GET', `/api/servicos/${s.id}`)).json()) as Servico).consideraVoluntariado).toBe(true);
+  });
+
+  it('o serviço fixo também escolhe: o Saldo (ordinário), na unidade do GB, liga a opção, e o nome e o tipo seguem fixos', async () => {
+    const criado = await api.pedir('admin', 'POST', `/api/unidades/${api.ids.gb}/servicos`, dados('Saldo'));
+    expect(criado.status).toBe(201);
+    const saldo = (await criado.json()) as Servico;
+    expect(saldo.consideraVoluntariado).toBe(false);
+    const r = await api.pedir('admin', 'PATCH', `/api/servicos/${saldo.id}`, dados('Saldo', { consideraVoluntariado: true }));
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as Servico).consideraVoluntariado).toBe(true);
+    expect((await api.pedir('admin', 'PATCH', `/api/servicos/${saldo.id}`, dados('Outro nome', { consideraVoluntariado: false }))).status).toBe(409);
+  });
+});
+
 describe('a opção "Pode tirar o militar do Adm do expediente" (6.37)', () => {
   it('o serviço novo nasce com a opção desligada; ligar e desligar grava e a leitura devolve', async () => {
     const s = await criar('Operação Opção');

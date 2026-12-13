@@ -76,11 +76,12 @@ describe('a sala', () => {
   it('entra quem está de serviço no horário, na equipe da guarnição dele; os outros ouvem a frase', async () => {
     for (const nome of ['ALFA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECO', 'FOX', 'GOLF']) expect((await gente[nome]!.pedir('POST', `/api/quiz/sessoes/${sala}/entrar`)).status, nome).toBe(204);
     expect(await erro(await gente.FORA!.pedir('POST', `/api/quiz/sessoes/${sala}/entrar`))).toEqual([403, MSG_SO_DE_SERVICO]);
-    expect(await erro(await gente.FERIAS!.pedir('POST', `/api/quiz/sessoes/${sala}/entrar`))).toEqual([403, MSG_SO_DE_SERVICO]);
+    // FERIAS tem serviço no horário e um afastamento hoje: quem manteve o serviço está de serviço (6.175.1)
+    expect((await gente.FERIAS!.pedir('POST', `/api/quiz/sessoes/${sala}/entrar`)).status).toBe(204);
     expect((await ler(gente.ALFA!, 'militar')).eu).toMatchObject({ equipe: 'ABT', pontos: 0 });
     expect((await ler(gente.CHARLIE!, 'militar')).eu).toMatchObject({ equipe: 'Sem guarnição' });
     const projetada = await ler('conduz', 'projetar');
-    expect(projetada.jogadores).toBe(7);
+    expect(projetada.jogadores).toBe(8);
     expect(projetada.sala).toContainEqual({ nome: 'SD ALFA', equipe: 'ABT' });
     const salas = (await (await gente.ALFA!.pedir('GET', '/api/quiz/salas-abertas')).json()) as SalaAberta[];
     expect(salas).toEqual([expect.objectContaining({ id: sala, baralho: 'Abordagem', unidadeSigla: '1ª SB', conduzo: false, entrei: true })]);
@@ -131,8 +132,8 @@ describe('a pergunta no ar', () => {
     expect(p.placar).toHaveLength(5);
     expect(p.placar[0]).toMatchObject({ posicao: 1, nome: 'SD ALFA', pontos: 950, emLinha: false });
     const abt = p.equipes.find((x) => x.nome === 'ABT')!;
-    // ALFA 950, DELTA/ECO/FOX 750, BRAVO e GOLF 0: média da ABT
-    expect(abt).toMatchObject({ jogadores: 6, pressao: Math.round((950 + 750 * 3) / 6) });
+    // ALFA 950, DELTA/ECO/FOX 750, BRAVO, GOLF e FERIAS (que manteve o serviço, 6.175.1, e não respondeu) 0: média da ABT
+    expect(abt).toMatchObject({ jogadores: 7, pressao: Math.round((950 + 750 * 3) / 7) });
     expect(p.equipes.find((x) => x.nome === 'Sem guarnição')).toMatchObject({ jogadores: 1, pressao: 750 });
     const meu = await ler(gente.BRAVO!, 'militar');
     expect(meu.eu).toMatchObject({ pontos: 0, posicao: expect.any(Number), acertos: 0 });

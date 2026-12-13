@@ -25,6 +25,7 @@ export * from './consulta.ts';
 export * from './lote.ts';
 export * from './externos.ts';
 export * from './exportacao.ts';
+export * from './exportacao-das-cotas.ts';
 export * from './avisos.ts';
 export * from './laboratorio.ts';
 export * from './instrucoes.ts';

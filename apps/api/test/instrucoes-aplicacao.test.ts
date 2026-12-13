@@ -6,7 +6,8 @@ import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api
 import { fixarHoje } from './relogio-fixo.ts';
 
 // 6.88, Task 3: o registro do adjunto e o painel. Dados fictícios (D7), dezembro de 2026: Pronto A (07–19) e B (19–07) na 1ª SB, abaixo do 2º GB (gestorGb).
-// Dia 3: o adjunto FALCAO (vaga "Adjunto de dia"), ALMEIDA e CORREIA no A; VIEIRA no B; DUARTE no B do dia 2 (vira o dia às 07h); LIMA no A, mas afastado; FOLGA não está escalado.
+// Dia 3: o adjunto FALCAO (vaga "Adjunto de dia"), ALMEIDA e CORREIA no A; VIEIRA no B; DUARTE no B do dia 2 (vira o dia às 07h); LIMA no A, num afastamento do tipo Curso que manteve o serviço
+// (6.175.1: ele conta como de serviço e leva o tipo); FOLGA não está escalado.
 fixarHoje('2026-12-03'); // hoje é o dia 3, o dos registros: fora da gestão só se registra no próprio dia (6.117)
 
 let api: ApiDeTeste;
@@ -15,6 +16,7 @@ let servico: { id: string; a: string; b: string };
 let funcaoAdjunto: string;
 let funcaoComum: string;
 let instrucao: string;
+let tipoDeAfastamento: (nome: string) => Promise<string>;
 const pessoa: Record<string, Pessoa> = {};
 const militar: Record<string, string> = {};
 const DATA = '2026-12-03';
@@ -23,9 +25,9 @@ const nome = (n: string) => `SD ${n}`;
 
 const alocar = (quem: string, letra: 'a' | 'b', data: string, funcao: string | null = funcaoComum) =>
   inserir(api.banco, 'alocacao', { militar_id: militar[quem], escala_id: escala, servico_id: servico.id, turno_id: servico[letra], data, funcao_id: funcao, origem: 'manual' });
-type Lista = { militarId: string; nome: string; presente: boolean; motivo: string | null }[];
+type Lista = { militarId: string; nome: string; presente: boolean; motivo: string | null; afastamento?: string }[];
 type Resposta = {
-  instrucoes: Instrucao[]; instrucaoId: string | null; podeCorrigir: boolean; adjuntoEscalado: { militarId: string; nome: string } | null; deServicoNoDia: { militarId: string; nome: string }[];
+  instrucoes: Instrucao[]; instrucaoId: string | null; podeCorrigir: boolean; adjuntoEscalado: { militarId: string; nome: string } | null; deServicoNoDia: { militarId: string; nome: string; afastamento?: string }[];
   registro: { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null } | null; lista: Lista;
 };
 const ler = async (quem: Pessoa | 'gestorGb', data = DATA, horario = ''): Promise<Resposta> => {
@@ -60,8 +62,8 @@ beforeAll(async () => {
   await alocar('LIMA', 'a', DATA);
   await alocar('VIEIRA', 'b', DATA);
   await alocar('DUARTE', 'b', '2026-12-02');
-  const tipoAfastamento = (await api.banco.query<{ id: string }>('select id from tipo_afastamento limit 1')).rows[0]!.id;
-  await inserir(api.banco, 'afastamento', { militar_id: militar.LIMA, tipo_afastamento_id: tipoAfastamento, inicio: DATA, fim: DATA });
+  tipoDeAfastamento = async (nome) => (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [nome])).rows[0]!.id;
+  await inserir(api.banco, 'afastamento', { militar_id: militar.LIMA, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: DATA, fim: DATA });
   instrucao = (await (await api.pedir('gestorGb', 'POST', `${secao()}/instrucoes`, { titulo: 'Salvamento aquático', objetivo: '', inicio: '2026-12-01', fim: '2026-12-06', quemMinistra: 'O adjunto de dia' })).json() as Instrucao).id;
   expect((await api.pedir('gestorGb', 'PUT', `${secao()}/instrucoes/config`, { funcaoAdjuntoId: funcaoAdjunto })).status).toBe(200);
 });
@@ -71,7 +73,8 @@ afterAll(async () => {
 
 describe('quem estava de serviço no horário (6.88)', () => {
   it('a lista das 10:00 traz o turno A; a das 20:00, o B', async () => {
-    expect(nomes((await ler('gestorGb', DATA, '10:00')).lista)).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('FALCAO')]);
+    // o LIMA manteve o serviço num afastamento (6.175.1): está de serviço e entra
+    expect(nomes((await ler('gestorGb', DATA, '10:00')).lista)).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('FALCAO'), nome('LIMA')]);
     expect(nomes((await ler('gestorGb', DATA, '20:00')).lista)).toEqual([nome('VIEIRA')]);
     // o limite: às 19:00 em ponto já é o B
     expect(nomes((await ler('gestorGb', DATA, '19:00')).lista)).toEqual([nome('VIEIRA')]);
@@ -85,8 +88,27 @@ describe('quem estava de serviço no horário (6.88)', () => {
     expect(nomes((await ler('gestorGb', DATA, '07:00')).lista)).not.toContain(nome('DUARTE'));
   });
 
-  it('o afastado no dia não entra na lista', async () => {
-    expect(nomes((await ler('gestorGb', DATA, '10:00')).lista)).not.toContain(nome('LIMA'));
+  it('quem manteve o serviço num afastamento entra na lista de presença, com o tipo do afastamento (6.175.1)', async () => {
+    const lista = (await ler('gestorGb', DATA, '10:00')).lista;
+    expect(nomes(lista)).toContain(nome('LIMA'));
+    expect(lista.find((x) => x.nome === nome('LIMA'))).toMatchObject({ afastamento: 'Curso', presente: true });
+    // só ele leva o tipo: os outros nem trazem o campo
+    for (const x of lista.filter((y) => y.nome !== nome('LIMA'))) expect(x, x.nome).not.toHaveProperty('afastamento');
+  });
+
+  it('o turno que vira o dia: às 03:00, quem está no turno que começou na véspera e tem afastamento no dia leva o tipo (Review Focus 3); num dia que o afastamento não cobre, sem tipo (Review Focus 1)', async () => {
+    // DUARTE está no B de 02/12, que passa da meia-noite; o afastamento dele cobre só 03/12 (e sai ao fim do teste, para não mudar os outros)
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.DUARTE, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: DATA, fim: DATA });
+    try {
+      // às 03:00 de 03/12 ele está de serviço, e o afastamento cobre 03/12
+      expect((await ler('gestorGb', DATA, '03:00')).lista.find((x) => x.nome === nome('DUARTE'))).toMatchObject({ afastamento: 'Curso' });
+      // às 23:00 de 02/12 o mesmo turno vale para o dia 02/12, que o afastamento não cobre
+      const naVespera = (await ler('gestorGb', '2026-12-02', '23:00')).lista.find((x) => x.nome === nome('DUARTE'));
+      expect(naVespera).toBeDefined();
+      expect(naVespera).not.toHaveProperty('afastamento');
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
   });
 
   it('sem registro, todos vêm marcados; sem horário, a lista vem vazia', async () => {
@@ -101,7 +123,8 @@ describe('quem estava de serviço no horário (6.88)', () => {
 
 describe('o registro do adjunto (6.88)', () => {
   it('quem estava de serviço registra; militar de folga recebe 403; o gestor registra', async () => {
-    expect((await ler(pessoa.FALCAO!, DATA, '10:00')).lista).toHaveLength(3);
+    // FALCAO, ALMEIDA e CORREIA, e LIMA, que manteve o serviço num afastamento (6.175.1)
+    expect((await ler(pessoa.FALCAO!, DATA, '10:00')).lista).toHaveLength(4);
     expect((await pessoa.FOLGA!.pedir('GET', `${secao()}/aplicacao?data=${DATA}`)).status).toBe(403);
     expect((await enviar(pessoa.FOLGA!, { participacao: participacaoDe('ALMEIDA') })).status).toBe(403);
     expect((await api.pedir('escalante', 'PUT', `${secao()}/aplicacao`, { instrucaoId: instrucao, data: DATA, horario: '10:00', quemMinistrou: 'x', adjuntoId: null, participacao: [] })).status).toBe(403);
@@ -112,8 +135,10 @@ describe('o registro do adjunto (6.88)', () => {
   it('o adjunto escalado vem pré-marcado e pode ser trocado por outro militar de serviço no dia', async () => {
     const r = await ler(pessoa.FALCAO!, DATA, '10:00');
     expect(r.adjuntoEscalado).toEqual({ militarId: militar.FALCAO, nome: nome('FALCAO') });
-    // de serviço no dia: quem tem alocação nele (e o turno do dia anterior que ainda vale de madrugada), sem o afastado
-    expect(r.deServicoNoDia.map((x) => x.nome).sort()).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('DUARTE'), nome('FALCAO'), nome('VIEIRA')]);
+    // de serviço no dia: quem tem alocação nele (e o turno do dia anterior que ainda vale de madrugada), inclusive quem manteve o serviço num afastamento (6.175.1), com o tipo
+    expect(r.deServicoNoDia.map((x) => x.nome).sort()).toEqual([nome('ALMEIDA'), nome('CORREIA'), nome('DUARTE'), nome('FALCAO'), nome('LIMA'), nome('VIEIRA')]);
+    expect(r.deServicoNoDia.find((x) => x.nome === nome('LIMA'))).toMatchObject({ afastamento: 'Curso' });
+    expect(r.deServicoNoDia.find((x) => x.nome === nome('ALMEIDA'))).not.toHaveProperty('afastamento');
     // trocar por outro militar de serviço no dia (VIEIRA está no B do mesmo dia)
     expect((await enviar(pessoa.FALCAO!, { adjuntoId: militar.VIEIRA, participacao: participacaoDe('ALMEIDA') })).status).toBe(200);
     expect((await ler(pessoa.FALCAO!, DATA)).registro).toMatchObject({ adjuntoId: militar.VIEIRA });
@@ -133,7 +158,7 @@ describe('o registro do adjunto (6.88)', () => {
     expect(guardado.lista.map((x) => [x.nome, x.presente, x.motivo]).sort()).toEqual([[nome('ALMEIDA'), false, 'Consulta médica'], [nome('CORREIA'), true, null], [nome('FALCAO'), true, null]]);
     // outro horário recalcula pela escala de agora; quem já estava desmarcado e continua na lista fica desmarcado (o ALMEIDA saiu da escala: não volta)
     const novo = await ler(pessoa.FALCAO!, DATA, '12:00');
-    expect(novo.lista.map((x) => [x.nome, x.presente])).toEqual([[nome('CORREIA'), true], [nome('FALCAO'), true]]);
+    expect(novo.lista.map((x) => [x.nome, x.presente])).toEqual([[nome('CORREIA'), true], [nome('FALCAO'), true], [nome('LIMA'), true]]);
     await alocar('ALMEIDA', 'a', DATA);
     const volta = await ler(pessoa.FALCAO!, DATA, '12:00');
     expect(volta.lista.find((x) => x.nome === nome('ALMEIDA'))).toMatchObject({ presente: false, motivo: 'Consulta médica' });
@@ -144,6 +169,39 @@ describe('o registro do adjunto (6.88)', () => {
   it('o participante que não está na lista do horário é recusado', async () => {
     const r = await enviar(pessoa.FALCAO!, { horario: '10:00', participacao: participacaoDe('VIEIRA') });
     expect(r.status).toBe(400);
+  });
+
+  it('o registro enviado com quem manteve o serviço é aceito, e ao reabri-lo o tipo vem pelo dia da instrução, sem ficar guardado (Review Focus 4)', async () => {
+    expect((await enviar('gestorGb', { participacao: participacaoDe('ALMEIDA', 'LIMA') })).status).toBe(200);
+    const guardada = (await ler('gestorGb', DATA)).lista;
+    expect(guardada.find((x) => x.nome === nome('LIMA'))).toMatchObject({ presente: true, afastamento: 'Curso' });
+    expect(guardada.find((x) => x.nome === nome('ALMEIDA'))).not.toHaveProperty('afastamento');
+    // o tipo não fica no registro: mudando o tipo do afastamento, a leitura seguinte já traz o novo
+    await api.banco.query('update afastamento set tipo_afastamento_id = $2 where militar_id = $1', [militar.LIMA, await tipoDeAfastamento('LTS')]);
+    try {
+      expect((await ler('gestorGb', DATA)).lista.find((x) => x.nome === nome('LIMA'))).toMatchObject({ afastamento: 'LTS' });
+    } finally {
+      await api.banco.query('update afastamento set tipo_afastamento_id = $2 where militar_id = $1', [militar.LIMA, await tipoDeAfastamento('Curso')]);
+    }
+  });
+
+  it('o registro de outro dia que não é hoje traz o tipo pelo dia da instrução, e não por hoje (6.176, Review Focus 4)', async () => {
+    // hoje é o dia 3; o registro é do dia 6, e o afastamento do ALMEIDA cobre só o dia 6
+    const OUTRO = '2026-12-06';
+    const alocacao = await alocar('ALMEIDA', 'a', OUTRO);
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.ALMEIDA, tipo_afastamento_id: await tipoDeAfastamento('Curso'), inicio: OUTRO, fim: OUTRO });
+    try {
+      expect((await enviar('gestorGb', { participacao: participacaoDe('ALMEIDA') }, OUTRO)).status).toBe(200);
+      const reaberto = await ler('gestorGb', OUTRO);
+      expect(reaberto.registro).not.toBeNull();
+      expect(reaberto.lista.find((x) => x.nome === nome('ALMEIDA'))).toMatchObject({ presente: true, afastamento: 'Curso' });
+    } finally {
+      // o registro, o afastamento e o serviço são deste teste: os painéis dos outros contam os dias da semana
+      await api.banco.query('delete from instrucao_participacao where aplicacao_id in (select id from instrucao_aplicacao where data = $1::date)', [OUTRO]);
+      await api.banco.query('delete from instrucao_aplicacao where data = $1::date', [OUTRO]);
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+      await api.banco.query('delete from alocacao where id = $1', [alocacao]);
+    }
   });
 
   it('o adjunto corrige no mesmo dia e é recusado no dia seguinte; o gestor corrige', async () => {
@@ -309,8 +367,8 @@ describe('a segunda volta (6.117)', () => {
     expect((await minhas('VIEIRA')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
     // o turno que começou ontem e passa da meia-noite
     expect((await minhas('DUARTE')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
-    // afastado hoje não conta; de folga também não
-    expect((await minhas('LIMA')).deServicoHoje).toBeNull();
+    // quem manteve o serviço num afastamento hoje conta como de serviço (6.175.1); de folga não
+    expect((await minhas('LIMA')).deServicoHoje).toEqual({ unidadeId: api.ids.secao });
     expect((await minhas('FOLGA')).deServicoHoje).toBeNull();
     // de serviço noutra unidade que não a da lotação: nada (Review Focus 4)
     const gb = (await api.pedir('gestorGb', 'POST', `/api/unidades/${api.ids.gb}/escalas`, { nome: 'Do GB' }));

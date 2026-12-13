@@ -21,6 +21,7 @@ import { Route as AppConfiguracoesDaEscalaRouteImport } from './routes/_app/conf
 import { Route as AppConsultaRouteImport } from './routes/_app/consulta'
 import { Route as AppCotasRouteImport } from './routes/_app/cotas'
 import { Route as AppDestaquesRouteImport } from './routes/_app/destaques'
+import { Route as AppEfetivoDaCorporacaoRouteImport } from './routes/_app/efetivo-da-corporacao'
 import { Route as AppEfetivoDoDiaRouteImport } from './routes/_app/efetivo-do-dia'
 import { Route as AppEfetivoPorDiaRouteImport } from './routes/_app/efetivo-por-dia'
 import { Route as AppEscalaDoMesRouteImport } from './routes/_app/escala-do-mes'
@@ -29,6 +30,7 @@ import { Route as AppEscalasDaCorporacaoRouteImport } from './routes/_app/escala
 import { Route as AppEstruturaRouteImport } from './routes/_app/estrutura'
 import { Route as AppFeriadosRouteImport } from './routes/_app/feriados'
 import { Route as AppGradeRouteImport } from './routes/_app/grade'
+import { Route as AppGradeDaCorporacaoRouteImport } from './routes/_app/grade-da-corporacao'
 import { Route as AppInstrucoesRouteImport } from './routes/_app/instrucoes'
 import { Route as AppMeuVoluntariadoRouteImport } from './routes/_app/meu-voluntariado'
 import { Route as AppMilitaresRouteImport } from './routes/_app/militares'
@@ -131,6 +133,11 @@ const AppDestaquesRoute = AppDestaquesRouteImport.update({
   path: '/destaques',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEfetivoDaCorporacaoRoute = AppEfetivoDaCorporacaoRouteImport.update({
+  id: '/efetivo-da-corporacao',
+  path: '/efetivo-da-corporacao',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEfetivoDoDiaRoute = AppEfetivoDoDiaRouteImport.update({
   id: '/efetivo-do-dia',
   path: '/efetivo-do-dia',
@@ -169,6 +176,11 @@ const AppFeriadosRoute = AppFeriadosRouteImport.update({
 const AppGradeRoute = AppGradeRouteImport.update({
   id: '/grade',
   path: '/grade',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGradeDaCorporacaoRoute = AppGradeDaCorporacaoRouteImport.update({
+  id: '/grade-da-corporacao',
+  path: '/grade-da-corporacao',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInstrucoesRoute = AppInstrucoesRouteImport.update({
@@ -398,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
   '/destaques': typeof AppDestaquesRoute
+  '/efetivo-da-corporacao': typeof AppEfetivoDaCorporacaoRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -406,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/estrutura': typeof AppEstruturaRoute
   '/feriados': typeof AppFeriadosRoute
   '/grade': typeof AppGradeRoute
+  '/grade-da-corporacao': typeof AppGradeDaCorporacaoRoute
   '/instrucoes': typeof AppInstrucoesRoute
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/militares': typeof AppMilitaresRouteWithChildren
@@ -460,6 +474,7 @@ export interface FileRoutesByTo {
   '/consulta': typeof AppConsultaRoute
   '/cotas': typeof AppCotasRoute
   '/destaques': typeof AppDestaquesRoute
+  '/efetivo-da-corporacao': typeof AppEfetivoDaCorporacaoRoute
   '/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -467,6 +482,7 @@ export interface FileRoutesByTo {
   '/estrutura': typeof AppEstruturaRoute
   '/feriados': typeof AppFeriadosRoute
   '/grade': typeof AppGradeRoute
+  '/grade-da-corporacao': typeof AppGradeDaCorporacaoRoute
   '/instrucoes': typeof AppInstrucoesRoute
   '/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/minha-escala': typeof AppMinhaEscalaRoute
@@ -521,6 +537,7 @@ export interface FileRoutesById {
   '/_app/consulta': typeof AppConsultaRoute
   '/_app/cotas': typeof AppCotasRoute
   '/_app/destaques': typeof AppDestaquesRoute
+  '/_app/efetivo-da-corporacao': typeof AppEfetivoDaCorporacaoRoute
   '/_app/efetivo-do-dia': typeof AppEfetivoDoDiaRoute
   '/_app/efetivo-por-dia': typeof AppEfetivoPorDiaRoute
   '/_app/escala-do-mes': typeof AppEscalaDoMesRoute
@@ -529,6 +546,7 @@ export interface FileRoutesById {
   '/_app/estrutura': typeof AppEstruturaRoute
   '/_app/feriados': typeof AppFeriadosRoute
   '/_app/grade': typeof AppGradeRoute
+  '/_app/grade-da-corporacao': typeof AppGradeDaCorporacaoRoute
   '/_app/instrucoes': typeof AppInstrucoesRoute
   '/_app/meu-voluntariado': typeof AppMeuVoluntariadoRoute
   '/_app/militares': typeof AppMilitaresRouteWithChildren
@@ -586,6 +604,7 @@ export interface FileRouteTypes {
     | '/consulta'
     | '/cotas'
     | '/destaques'
+    | '/efetivo-da-corporacao'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -594,6 +613,7 @@ export interface FileRouteTypes {
     | '/estrutura'
     | '/feriados'
     | '/grade'
+    | '/grade-da-corporacao'
     | '/instrucoes'
     | '/meu-voluntariado'
     | '/militares'
@@ -648,6 +668,7 @@ export interface FileRouteTypes {
     | '/consulta'
     | '/cotas'
     | '/destaques'
+    | '/efetivo-da-corporacao'
     | '/efetivo-do-dia'
     | '/efetivo-por-dia'
     | '/escala-do-mes'
@@ -655,6 +676,7 @@ export interface FileRouteTypes {
     | '/estrutura'
     | '/feriados'
     | '/grade'
+    | '/grade-da-corporacao'
     | '/instrucoes'
     | '/meu-voluntariado'
     | '/minha-escala'
@@ -708,6 +730,7 @@ export interface FileRouteTypes {
     | '/_app/consulta'
     | '/_app/cotas'
     | '/_app/destaques'
+    | '/_app/efetivo-da-corporacao'
     | '/_app/efetivo-do-dia'
     | '/_app/efetivo-por-dia'
     | '/_app/escala-do-mes'
@@ -716,6 +739,7 @@ export interface FileRouteTypes {
     | '/_app/estrutura'
     | '/_app/feriados'
     | '/_app/grade'
+    | '/_app/grade-da-corporacao'
     | '/_app/instrucoes'
     | '/_app/meu-voluntariado'
     | '/_app/militares'
@@ -855,6 +879,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDestaquesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/efetivo-da-corporacao': {
+      id: '/_app/efetivo-da-corporacao'
+      path: '/efetivo-da-corporacao'
+      fullPath: '/efetivo-da-corporacao'
+      preLoaderRoute: typeof AppEfetivoDaCorporacaoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/efetivo-do-dia': {
       id: '/_app/efetivo-do-dia'
       path: '/efetivo-do-dia'
@@ -909,6 +940,13 @@ declare module '@tanstack/react-router' {
       path: '/grade'
       fullPath: '/grade'
       preLoaderRoute: typeof AppGradeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/grade-da-corporacao': {
+      id: '/_app/grade-da-corporacao'
+      path: '/grade-da-corporacao'
+      fullPath: '/grade-da-corporacao'
+      preLoaderRoute: typeof AppGradeDaCorporacaoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/instrucoes': {
@@ -1271,6 +1309,7 @@ interface AppRouteChildren {
   AppConsultaRoute: typeof AppConsultaRoute
   AppCotasRoute: typeof AppCotasRoute
   AppDestaquesRoute: typeof AppDestaquesRoute
+  AppEfetivoDaCorporacaoRoute: typeof AppEfetivoDaCorporacaoRoute
   AppEfetivoDoDiaRoute: typeof AppEfetivoDoDiaRoute
   AppEfetivoPorDiaRoute: typeof AppEfetivoPorDiaRoute
   AppEscalaDoMesRoute: typeof AppEscalaDoMesRoute
@@ -1279,6 +1318,7 @@ interface AppRouteChildren {
   AppEstruturaRoute: typeof AppEstruturaRoute
   AppFeriadosRoute: typeof AppFeriadosRoute
   AppGradeRoute: typeof AppGradeRoute
+  AppGradeDaCorporacaoRoute: typeof AppGradeDaCorporacaoRoute
   AppInstrucoesRoute: typeof AppInstrucoesRoute
   AppMeuVoluntariadoRoute: typeof AppMeuVoluntariadoRoute
   AppMilitaresRoute: typeof AppMilitaresRouteWithChildren
@@ -1322,6 +1362,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConsultaRoute: AppConsultaRoute,
   AppCotasRoute: AppCotasRoute,
   AppDestaquesRoute: AppDestaquesRoute,
+  AppEfetivoDaCorporacaoRoute: AppEfetivoDaCorporacaoRoute,
   AppEfetivoDoDiaRoute: AppEfetivoDoDiaRoute,
   AppEfetivoPorDiaRoute: AppEfetivoPorDiaRoute,
   AppEscalaDoMesRoute: AppEscalaDoMesRoute,
@@ -1330,6 +1371,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEstruturaRoute: AppEstruturaRoute,
   AppFeriadosRoute: AppFeriadosRoute,
   AppGradeRoute: AppGradeRoute,
+  AppGradeDaCorporacaoRoute: AppGradeDaCorporacaoRoute,
   AppInstrucoesRoute: AppInstrucoesRoute,
   AppMeuVoluntariadoRoute: AppMeuVoluntariadoRoute,
   AppMilitaresRoute: AppMilitaresRouteWithChildren,

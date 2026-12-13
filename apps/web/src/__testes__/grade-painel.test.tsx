@@ -280,6 +280,23 @@ describe('grade geral: adicionar serviço neste dia', () => {
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
   });
 
+  it('a resposta com o aviso do adjunto de dia (6.163) mostra a frase no aviso de atenção', async () => {
+    const FRASE = 'SD CABO é mais antigo que o graduado de dia (SD ROCHA).';
+    const { p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: { ...ESCALA, aviso: FRASE } } });
+    await userEvent.click(within(linhaDe(p, '20h–08h')).getByRole('button', { name: /^Escalar/ }));
+    expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+  });
+
+  it('o serviço lançado sem escala também mostra o aviso do adjunto de dia, no aviso de atenção (6.163.1)', async () => {
+    const FRASE = 'SD CABO é mais antigo que o graduado de dia (SD ROCHA).';
+    const POST_SEM = 'POST /api/unidades/u-1sb/alocacoes-sem-escala';
+    const sobreaviso = opcao({ escalaId: null, escala: 'Sem escala', semEscala: true, inicio: '21:00', fim: '23:00', servicos: [{ servicoId: 's-sobre', turnoId: 't-sobre', nome: 'Sobreaviso', letra: 'A', semVoluntariado: false }] });
+    const { f, p } = await abrirAdicionar({ ...PAINEL, opcoes: [sobreaviso] }, { [POST_SEM]: { status: 201, corpo: { alocacaoId: 'a-nova', aviso: FRASE } } });
+    await userEvent.click(within(linhaDe(p, '21h–23h')).getByRole('button', { name: /^Escalar/ }));
+    expect((await screen.findByText(FRASE)).closest('[role="status"]')).toHaveAttribute('data-tom', 'atencao');
+    expect(corpoEnviado(f, POST_SEM)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-sobre' });
+  });
+
   it('a lista do serviço acompanha a vaga, e "não marcou" segue o serviço marcado (Review Focus 4)', async () => {
     const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
     const linha = linhaDe(p, '08h–20h');

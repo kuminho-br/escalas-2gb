@@ -2,7 +2,7 @@
 // das rotas, desenha. O relógio da cena anda aqui, e não no componente, para a cena continuar enquanto o site troca /entrar por /.
 import { useSyncExternalStore } from 'react';
 import { prepararRecortes } from './cena';
-import { inicioDaAgua, inicioDasBoasVindas, inicioDoRecuo, mostraEntrando, quadroEm, TEMPOS, type Resposta } from './linha-do-tempo';
+import { inicioDasBoasVindas, inicioDoRecuo, mostraEntrando, quadroEm, TEMPOS, type Resposta } from './linha-do-tempo';
 import { marcarInteira } from './regra';
 
 /** O relógio da cena, num objeto para os testes poderem conduzir o tempo. */
@@ -14,7 +14,8 @@ export const relogio = {
 
 /**
  * O que as telas precisam saber: `cobrindo` (a cena cobre a tela toda), `afastando` (a câmera se afasta e a tela inicial aparece em volta),
- * `pousou` (a cena virou a faixa de boas-vindas; a saudação entra) e `parada`.
+ * `pousou` (a cena virou a faixa de boas-vindas; a saudação entra, e o resto da tela vem atrás, no atraso de cada grupo) e `parada`. `cartoes` (o resto da tela pode
+ * entrar) só é verdadeiro a partir do pouso.
  */
 export type Transicao = { fase: 'parada' | 'cobrindo' | 'afastando' | 'pousou'; entrando: boolean; cartoes: boolean };
 /** O que a camada desenha num quadro; null = limpar e esconder o `canvas`. */
@@ -128,8 +129,8 @@ function tique() {
     publicar({ fase: 'pousou', entrando: false, cartoes: true });
     fim = t >= inicioDasBoasVindas(resposta)! + TEMPOS.brasas;
   } else if (quadro === 'afastamento') {
-    const z0 = inicioDaAgua(resposta)! + TEMPOS.afastamentoInicio;
-    publicar({ fase: 'afastando', entrando: false, cartoes: t >= z0 + 0.55 * TEMPOS.afastamento });
+    // enquanto a câmera se afasta, a tela inicial ainda não entra: tudo espera o pouso, e só aí vem a ordem da spec (a saudação, os avisos, os próximos serviços, o resto)
+    publicar({ fase: 'afastando', entrando: false, cartoes: false });
   } else if (quadro === 'fim-do-erro') {
     // o cartão volta (as telas deixam de estar travadas antes de a promessa se cumprir); o escuro ainda clareia por um instante
     publicar(PARADA);

@@ -1,0 +1,635 @@
+import { PDFDocument } from 'pdf-lib';
+import { describe, expect, it } from 'vitest';
+import type { LinhaDoResumo } from '../src/documentos/resumo-por-militar.ts';
+import { desenharFolhas, type Assinatura, type BlocoDaFolha, type DiaNaFolha, type FioNaFolha, type FundoNaFolha, type GuarnicaoNaFolha, type LinhaDaGuarnicao, type TextoNaFolha } from '../src/documentos/folha.ts';
+
+// 6.161, Task 2: a folha A4 do documento, desenhada com o pdf-lib, sem banco. Os textos desenhados vão para um registro (página, texto, posição): é por ele que o teste lê a folha. Nomes fictícios.
+const CABECALHO_PUBLICADA = { linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: false as const, em: '28/11/2026' } };
+const CABECALHO_PREVIA = (aviso = true) => ({ linhaDaUnidade: '1ª SB / 2º GB · Caruaru · DInter 1', estado: { previa: true as const, sigla: '1ª SB', aviso } });
+const RODAPE = { geradoEm: '09/12/2026 às 14:32', por: '2º SGT FICTICIO' };
+const ASSINATURA = { nome: null, posto: null, cargo: 'Comandante da 1ª SB' };
+
+const linha = (funcao: string, nome = 'ALMEIDA') => ({ funcao, posto: 'SD', nome, matricula: '102300-0' });
+const dias = (n: number, linhas = 4): DiaNaFolha[] =>
+  Array.from({ length: n }, (_, i) => ({
+    dia: (i % 31) + 1, semana: 'terça', feriado: i === 24 ? 'Natal' : null, cinza: i % 7 === 5,
+    turnos: [{ turno: '1º turno · 7h às 19h', linhas: Array.from({ length: linhas }, (_, k) => linha(['Chefe', 'Motorista', 'Socorrista', 'Auxiliar'][k % 4]!, `NOME${i}X${k}`)) }],
+  }));
+
+async function desenhar(blocos: BlocoDaFolha[], previa = false, o: { aviso?: boolean; assinatura?: Assinatura | null } = {}) {
+  const registro: TextoNaFolha[] = [];
+  const fios: FioNaFolha[] = [];
+  const cabecalho = previa ? CABECALHO_PREVIA(o.aviso ?? true) : CABECALHO_PUBLICADA;
+  const assinatura = o.assinatura === undefined ? ASSINATURA : o.assinatura;
+  const pdf = await desenharFolhas({ cabecalho, titulo: 'Escala Defensoria Pública Caruaru', subtitulo: 'Dezembro de 2026 · 21 dias com escalados', blocos, assinatura, rodape: RODAPE }, { registro, fios });
+  return { pdf, registro, fios, doc: await PDFDocument.load(pdf) };
+}
+const textosDaPagina = (r: TextoNaFolha[], p: number) => r.filter((t) => t.pagina === p).map((t) => t.texto);
+// o efetivo do dia (6.161.3): a linha ocupada, a vaga e a guarnição com a sigla da viatura
+const ocupada = (funcao: string, nome: string, extra: Partial<Extract<LinhaDaGuarnicao, { vaga: false }>> = {}): LinhaDaGuarnicao =>
+  ({ funcao, vaga: false, posto: 'SD', nome, matricula: '102300-0', servico: 'Pronto', saiu: null, ...extra });
+const vaga = (funcao: string): LinhaDaGuarnicao => ({ funcao, vaga: true });
+const guarnicao = (nome: string, linhas: LinhaDaGuarnicao[], extra: Partial<GuarnicaoNaFolha> = {}): GuarnicaoNaFolha => ({ nome, viatura: 'ABT', horario: null, linhas, ...extra });
+const rgb255 = (c: { red: number; green: number; blue: number }) => [c.red, c.green, c.blue].map((x) => Math.round(x * 255));
+
+describe('a folha A4 do documento', () => {
+  it('é A4 em retrato, e o PDF começa com %PDF', async () => {
+    const { pdf, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(3) }]);
+    expect(new TextDecoder().decode(pdf.slice(0, 4))).toBe('%PDF');
+    const { width, height } = doc.getPage(0).getSize();
+    expect(width).toBeCloseTo(595.28, 1);
+    expect(height).toBeCloseTo(841.89, 1);
+  });
+
+  it('40 dias de 4 linhas passam de uma folha, sem partir dia nenhum; o título e o cabeçalho da tabela se repetem, com "· continuação"', async () => {
+    const { registro, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(40) }]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < 40; i++) {
+      const paginas = new Set(registro.filter((t) => t.texto.startsWith(`NOME${i}X`)).map((t) => t.pagina));
+      expect(paginas.size, `o dia ${i} ficou partido`).toBe(1);
+    }
+    for (let p = 1; p < doc.getPageCount(); p++) {
+      const textos = textosDaPagina(registro, p);
+      // como no mockup: o título se repete, e a linha de baixo diz "· continuação"
+      expect(textos).toContain('Escala Defensoria Pública Caruaru');
+      expect(textos).toContain('· continuação');
+      expect(textos).toContain('Matrícula');
+      expect(textos).toContain('Corpo de Bombeiros Militar de Pernambuco');
+    }
+  });
+
+  it('o rodapé "Página p de N" e quem gerou estão em toda página', async () => {
+    const { registro, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(40) }]);
+    const n = doc.getPageCount();
+    for (let p = 0; p < n; p++) {
+      expect(textosDaPagina(registro, p)).toContain(`Página ${p + 1} de ${n}`);
+      // a data e a hora vão em negrito, como no mockup: são três trechos na mesma linha
+      expect(textosDaPagina(registro, p).join('|')).toContain('Gerado pelo Sistema de Escalas em |09/12/2026 às 14:32|, por 2º SGT FICTICIO');
+    }
+  });
+
+  it('a prévia desenha o carimbo, a marca d\'água em toda página e o aviso; a publicada, não', async () => {
+    const previa = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(40) }], true);
+    for (let p = 0; p < previa.doc.getPageCount(); p++) expect(textosDaPagina(previa.registro, p)).toContain('PRÉVIA');
+    const todos = previa.registro.map((t) => t.texto).join(' ');
+    expect(todos).toContain('Prévia');
+    expect(todos).toContain('Esta escala ainda pode mudar até o dia do serviço. Só quem é da 1ª SB ou das unidades de baixo recebe esta versão.');
+    const publicada = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(3) }]);
+    const textos = publicada.registro.map((t) => t.texto);
+    expect(textos).not.toContain('PRÉVIA');
+    expect(textos.join(' ')).not.toContain('Esta escala ainda pode mudar');
+    expect(textos).toContain('Publicada');
+    expect(textos).toContain('em 28/11/2026');
+  });
+
+  it('acentos e símbolos saem como são; o que está fora da fonte (o emoji) vira "?" e o desenho não quebra', async () => {
+    const { registro } = await desenhar([{ tipo: 'tabela-do-mes', dias: [{ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [linha('Chefe', 'CONCEIÇÃO 🚒')] }] }] }]);
+    const textos = registro.map((t) => t.texto);
+    expect(textos).toContain('CONCEIÇÃO ?');
+    expect(textos).toContain('1º turno · 7h às 19h');
+  });
+
+  it('o nome que não cabe na coluna é cortado com "…"', async () => {
+    const comprido = 'NOMEDEGUERRAMUITOMUITOMUITOCOMPRIDODEMAISPARAACOLUNA';
+    const { registro } = await desenhar([{ tipo: 'tabela-do-mes', dias: [{ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [linha('Chefe', comprido)] }] }] }]);
+    const nome = registro.find((t) => t.texto.startsWith('NOMEDEGUERRA'))!;
+    expect(nome.texto.endsWith('…')).toBe(true);
+    const matricula = registro.find((t) => t.texto === '102300-0')!;
+    expect(nome.x + nome.largura).toBeLessThan(matricula.x);
+  });
+
+  it('a função com o nome da guarnição ("ABT-01 · Socorrista") cabe inteira: a coluna da função cresce e o nome cede', async () => {
+    const { registro } = await desenhar([{ tipo: 'tabela-do-mes', dias: [{ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [linha('ABT-01 · Socorrista', 'ALMEIDA')] }] }] }]);
+    const funcao = registro.find((t) => t.texto.startsWith('ABT-01'))!;
+    expect(funcao.texto).toBe('ABT-01 · Socorrista');
+    const posto = registro.find((t) => t.texto === 'SD' && Math.abs(t.y - funcao.y) < 1)!;
+    expect(funcao.x + funcao.largura).toBeLessThan(posto.x);
+  });
+
+  it('o dia que não cabe nem numa folha inteira continua na seguinte, com "(cont.)", e nada passa do pé da folha (revisão final, achado 3)', async () => {
+    const { registro, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(1, 70) }]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    const linhas = registro.filter((t) => t.texto.startsWith('NOME0X'));
+    expect(linhas).toHaveLength(70);
+    for (const t of linhas) expect(t.y, t.texto).toBeGreaterThanOrEqual(50);
+    expect(registro.filter((t) => t.pagina === 1).map((t) => t.texto)).toContain('Terça (cont.)');
+  });
+
+  it('entre dois turnos do mesmo dia, o fio é cinza médio e mais grosso que o das linhas; num dia de um turno só, não há esse fio (6.161.2)', async () => {
+    const turno = (nome: string, k: number) => ({ turno: nome, linhas: [linha('Chefe', `T${k}A`), linha('Motorista', `T${k}B`)] });
+    const { registro, fios } = await desenhar([{ tipo: 'tabela-do-mes', dias: [
+      { dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [turno('1º turno · 0h às 8h', 1), turno('2º turno · 8h às 16h', 2), turno('3º turno · 16h às 0h', 3)] },
+      { dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [turno('1º turno · 8h às 20h', 4)] },
+    ] }]);
+    const grossos = fios.filter((f) => f.espessura === 1.5 * 0.75);
+    expect(grossos).toHaveLength(2); // só os dois do 1º dia
+    for (const f of grossos) expect([f.cor.red, f.cor.green, f.cor.blue].map((c) => Math.round(c * 255))).toEqual([140, 140, 140]);
+    const yTurno = (n: string) => registro.find((t) => t.texto.startsWith(n))!.y;
+    expect(grossos.every((f) => f.y < yTurno('1º turno · 0h') && f.y > yTurno('3º turno'))).toBe(true);
+  });
+
+  it('o dia partido entre folhas não leva o fio grosso no pé nem no topo da folha (6.161.2)', async () => {
+    const turno = (nome: string, k: number) => ({ turno: nome, linhas: Array.from({ length: 35 }, (_, i) => linha('Chefe', `P${k}X${i}`)) });
+    const { registro, fios, doc } = await desenhar([{ tipo: 'tabela-do-mes', dias: [{ dia: 1, semana: 'terça', feriado: null, cinza: false, turnos: [turno('1º turno · 0h às 12h', 1), turno('2º turno · 12h às 0h', 2)] }] }]);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    const grossos = fios.filter((f) => f.espessura === 1.5 * 0.75);
+    expect(grossos.length).toBeGreaterThan(0);
+    for (const f of grossos) {
+      expect(f.y).toBeGreaterThanOrEqual(50);
+      const linhasDaPagina = registro.filter((t) => t.pagina === f.pagina && /^P\dX/.test(t.texto)).map((t) => t.y);
+      expect(f.y).toBeLessThan(Math.max(...linhasDaPagina));
+      expect(f.y).toBeGreaterThan(Math.min(...linhasDaPagina));
+    }
+  });
+
+  it('o dia vazio sai com o traço; o efetivo do dia também desenha, e não há a lista dos militares (6.161.2)', async () => {
+    const { registro } = await desenhar([
+      { tipo: 'tabela-do-mes', dias: [{ dia: 2, semana: 'quarta', feriado: null, cinza: false, turnos: [{ turno: '1º turno · 7h às 19h', linhas: [{ funcao: 'Chefe', posto: '', nome: '', matricula: '' }] }] }] },
+      { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('ABT-01', [ocupada('Chefe', 'BARRETO'), vaga('Socorrista')])] },
+    ]);
+    const textos = registro.map((t) => t.texto);
+    expect(textos).toContain('—');
+    expect(textos).toEqual(expect.arrayContaining(['Turno A', '8h às 20h', 'ABT-01', 'vaga', 'Comandante da 1ª SB']));
+    expect(textos).not.toContain('Militares da escala');
+  });
+
+  it('o turno é uma tabela da largura da folha: os títulos das colunas, a guarnição com a plaquinha e o horário próprio (6.161.3)', async () => {
+    const { registro } = await desenhar([{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [
+      guarnicao('Incêndio', [ocupada('Chefe', 'BARRETO'), ocupada('Motorista', 'MORAES')]),
+      guarnicao('PE-Seguro', [ocupada('Socorrista', 'XAVIER')], { viatura: 'AR', horario: '8h às 16h' }),
+    ] }]);
+    const textos = registro.map((t) => t.texto);
+    expect(textos).toEqual(expect.arrayContaining(['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço', '8h às 16h']));
+    expect(textos).not.toContain('ATIVADA');
+    expect(textos).not.toContain('NÃO ATIVADA');
+    const nome = registro.find((t) => t.texto === 'Incêndio')!;
+    const sigla = registro.find((t) => t.texto === 'ABT')!;
+    const funcao = registro.find((t) => t.texto === 'Chefe')!;
+    expect(sigla.x + sigla.largura).toBeLessThan(funcao.x);
+    expect(sigla.y).toBeLessThan(nome.y);
+    // a tabela vai até a borda direita: a coluna Serviço fica no fim da folha
+    expect(registro.find((t) => t.texto === 'Serviço')!.x).toBeGreaterThan(470);
+  });
+
+  it('nada é cortado: o nome e a função longos quebram a linha (6.161.3)', async () => {
+    const funcaoLonga = 'Auxiliar de Linha de Combate a Incêndio';
+    const nomeLongo = 'LUIZ FERNANDO DE ALBUQUERQUE CAVALCANTI';
+    const { registro } = await desenhar([{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('Resgate', [ocupada(funcaoLonga, nomeLongo), ocupada('Chefe', 'BARRETO')])] }]);
+    expect(registro.filter((t) => t.texto.endsWith('…'))).toEqual([]);
+    const pedacos = (inteiro: string) => {
+      const primeiro = registro.find((t) => inteiro.startsWith(t.texto) && t.texto.length > 1)!;
+      return registro.filter((t) => Math.abs(t.x - primeiro.x) < 0.01 && inteiro.includes(t.texto)).sort((a, b) => b.y - a.y);
+    };
+    const daFuncao = pedacos(funcaoLonga);
+    expect(daFuncao.length).toBeGreaterThan(1);
+    expect(daFuncao.map((t) => t.texto).join(' ')).toBe(funcaoLonga);
+    expect(pedacos(nomeLongo).map((t) => t.texto).join(' ')).toBe(nomeLongo);
+    // a linha cresce: a seguinte começa abaixo do último pedaço
+    expect(registro.find((t) => t.texto === 'BARRETO')!.y).toBeLessThan(daFuncao.at(-1)!.y);
+  });
+
+  it('a permuta: entrou por permuta ao lado do nome e, embaixo, saiu com o nome riscado (6.161.3)', async () => {
+    const { registro, fios } = await desenhar([{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [
+      guarnicao('Incêndio', [ocupada('Motorista', 'MORAES', { saiu: { posto: '3º SGT', nome: 'VIEIRA', matricula: '102448-8' } }), ocupada('Chefe', 'BARRETO')]),
+    ] }]);
+    const textos = registro.map((t) => t.texto);
+    expect(textos).toEqual(expect.arrayContaining(['entrou por permuta', 'saiu', 'VIEIRA', '3º SGT', '102448-8']));
+    const moraes = registro.find((t) => t.texto === 'MORAES')!;
+    const entrou = registro.find((t) => t.texto === 'entrou por permuta')!;
+    expect(entrou.x).toBeGreaterThan(moraes.x + moraes.largura);
+    expect(Math.abs(entrou.y - moraes.y)).toBeLessThan(1);
+    const vieira = registro.find((t) => t.texto === 'VIEIRA')!;
+    expect(vieira.y).toBeLessThan(moraes.y);
+    expect(vieira.y).toBeGreaterThan(registro.find((t) => t.texto === 'BARRETO')!.y);
+    const risco = fios.find((f) => f.espessura === 0.75 && Math.abs(f.x1 - vieira.x) < 0.01 && Math.abs(f.x2 - (vieira.x + vieira.largura)) < 0.01);
+    expect(risco).toBeDefined();
+    expect(risco!.y).toBeGreaterThan(vieira.y);
+    expect(risco!.y).toBeLessThan(vieira.y + vieira.tamanho * 0.6);
+  });
+
+  it('o fio de 2 px entre as guarnições, e não antes da primeira (6.161.3)', async () => {
+    const { fios } = await desenhar([{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [
+      guarnicao('Incêndio', [ocupada('Chefe', 'BARRETO')]), guarnicao('Resgate', [ocupada('Chefe', 'MEDEIROS')]), guarnicao('Salvamento', [vaga('Chefe')]),
+    ] }]);
+    const pretos = fios.filter((f) => f.espessura === 2 * 0.75 && rgb255(f.cor).join() === '17,17,17');
+    expect(pretos).toHaveLength(2);
+  });
+
+  it('a vaga sai em itálico cinza (6.161.3)', async () => {
+    const { registro } = await desenhar([{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('Resgate', [ocupada('Chefe', 'MEDEIROS'), vaga('Resgatista')])] }]);
+    const v = registro.find((t) => t.texto === 'vaga')!;
+    expect(v.italico).toBe(true);
+    expect(rgb255(v.cor)).toEqual([154, 154, 154]);
+    expect(registro.find((t) => t.texto === 'MEDEIROS')!.italico).toBe(false);
+  });
+
+  it('sem assinatura, o documento termina no último turno (6.161.3)', async () => {
+    const blocos: BlocoDaFolha[] = [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('Resgate', [ocupada('Chefe', 'MEDEIROS')])] }];
+    expect((await desenhar(blocos, false, { assinatura: null })).registro.map((t) => t.texto)).not.toContain('Comandante da 1ª SB');
+    expect((await desenhar(blocos)).registro.map((t) => t.texto)).toContain('Comandante da 1ª SB');
+  });
+
+  it('a prévia sem aviso: o carimbo e a marca d\'água, sem a caixa nem "pode mudar…" (6.161.3)', async () => {
+    const blocos: BlocoDaFolha[] = [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('Resgate', [ocupada('Chefe', 'MEDEIROS')])] }];
+    const sem = (await desenhar(blocos, true, { aviso: false })).registro.map((t) => t.texto);
+    expect(sem).toEqual(expect.arrayContaining(['Prévia', 'PRÉVIA']));
+    expect(sem).not.toContain('pode mudar até o dia do serviço');
+    expect(sem.join(' ')).not.toContain('Esta escala ainda pode mudar');
+    const com = (await desenhar(blocos, true, { aviso: true })).registro.map((t) => t.texto);
+    expect(com).toContain('pode mudar até o dia do serviço');
+    expect(com.join(' ')).toContain('Esta escala ainda pode mudar');
+  });
+
+  it('um turno que não cabe no resto da folha vai inteiro para a seguinte; o maior que uma folha se parte entre guarnições, com o título e o cabeçalho repetidos (6.161.3)', async () => {
+    const guarnicoes = (turno: string, n: number, linhas: number) =>
+      Array.from({ length: n }, (_, g) => guarnicao(`G${turno}${g}`, Array.from({ length: linhas }, (_, k) => ocupada('Chefe', `${turno}${g}X${k}`))));
+    // o A enche boa parte da 1ª folha; o B não cabe no resto, mas cabe numa folha: vai inteiro para a 2ª
+    const um = await desenhar([
+      { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: guarnicoes('A', 5, 6) },
+      { tipo: 'turno', titulo: 'Turno B', horario: '20h às 8h', guarnicoes: guarnicoes('B', 3, 6) },
+    ]);
+    expect(new Set(um.registro.filter((t) => /^B\dX/.test(t.texto)).map((t) => t.pagina))).toEqual(new Set([1]));
+    expect(um.registro.filter((t) => t.texto === 'Turno B').map((t) => t.pagina)).toEqual([1]);
+    // o C, maior que uma folha, começa onde está e se parte entre as guarnições
+    const dois = await desenhar([
+      { tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: guarnicoes('A', 1, 3) },
+      { tipo: 'turno', titulo: 'Turno C', horario: '8h às 16h', guarnicoes: guarnicoes('C', 12, 6) },
+    ]);
+    expect(dois.doc.getPageCount()).toBeGreaterThanOrEqual(2);
+    expect(dois.registro.find((t) => t.texto === 'Turno C')!.pagina).toBe(0);
+    for (let g = 0; g < 12; g++) expect(new Set(dois.registro.filter((t) => t.texto.startsWith(`C${g}X`)).map((t) => t.pagina)).size, `a guarnição ${g} ficou partida`).toBe(1);
+    const paginasDoC = new Set(dois.registro.filter((t) => /^C\d+X/.test(t.texto)).map((t) => t.pagina));
+    for (const p of paginasDoC) {
+      expect(textosDaPagina(dois.registro, p)).toContain('Turno C');
+      expect(textosDaPagina(dois.registro, p)).toContain('Guarnição');
+    }
+    // nada do turno passa do pé da folha (o rodapé fica embaixo do chão)
+    const doTurno = [...um.registro, ...dois.registro].filter((x) => /^([ABC]\d+X|G[ABC]\d|Turno |Guarnição$|Chefe$|SD$|102300-0$|Pronto$)/.test(x.texto));
+    expect(doTurno.length).toBeGreaterThan(100);
+    for (const t of doTurno) expect(t.y, t.texto).toBeGreaterThanOrEqual(50);
+  });
+
+  // 6.161.4 (decisão C): a guarnição mais alta que uma folha (só com dados fora do normal) não passa do pé nem parte o que não se parte
+  describe('os acabamentos da guarnição mais alta que uma folha (6.161.4)', () => {
+    const CHAO = 50;
+    const turno = (guarnicoes: GuarnicaoNaFolha[]): BlocoDaFolha[] => [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes }];
+    const normais = (prefixo: string, n: number) => Array.from({ length: n }, (_, k) => ocupada('Chefe', `${prefixo}${k}`));
+
+    it('uma linha mais alta que uma folha inteira não leva as outras junto: as que vêm depois passam para a folha seguinte, e nenhuma passa do pé', async () => {
+      // o nome de 6000 letras quebra em muitas linhas: a linha é mais alta que a folha
+      const gigante = ocupada('Chefe', Array.from({ length: 700 }, (_, i) => `PALAVRA${i}`).join(' '));
+      const { registro, doc } = await desenhar(turno([guarnicao('ABT-01', [gigante, ...normais('DEPOIS', 3)])]));
+      expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+      const depois = registro.filter((t) => /^DEPOIS\d$/.test(t.texto));
+      expect(depois).toHaveLength(3);
+      for (const t of depois) expect(t.y, `${t.texto} na folha ${t.pagina}`).toBeGreaterThanOrEqual(CHAO);
+      expect(Math.min(...depois.map((t) => t.pagina))).toBeGreaterThanOrEqual(1);
+    });
+
+    it('a linha mais alta que o resto da folha, mas que cabe numa folha inteira, vai para a folha seguinte em vez de passar do pé', async () => {
+      // varia a altura do que vem antes, para a linha alta cair em todas as posições possíveis na folha
+      for (let antes = 14; antes <= 40; antes++) {
+        const alta = ocupada('Chefe', Array.from({ length: 80 }, (_, i) => `ALTA${i}`).join(' '));
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [...normais('ANTES', antes), alta, ...normais('DEPOIS', 40)])]));
+        const doTurno = registro.filter((t) => /^(ANTES|DEPOIS)\d+$|^ALTA\d+$/.test(t.texto));
+        for (const t of doTurno) expect(t.y, `${antes} antes: ${t.texto} na folha ${t.pagina}`).toBeGreaterThanOrEqual(CHAO);
+      }
+    });
+
+    it('a guarnição partida entre folhas: nada da coluna dela fica fora do fundo cinza de cada pedaço (o nome sempre; a plaquinha e o horário, só se couberem)', async () => {
+      let pedacoCurto = 0;
+      for (let linhas = 20; linhas <= 100; linhas++) {
+        const g = guarnicao('Resgate Salvamento Aquático', normais('X', linhas), { viatura: 'ABT 01', horario: '8h às 16h' });
+        const registro: TextoNaFolha[] = [];
+        const fundos: FundoNaFolha[] = [];
+        const doc = { cabecalho: CABECALHO_PUBLICADA, titulo: 'Escala', subtitulo: 'Dezembro', blocos: turno([g]), assinatura: null, rodape: RODAPE };
+        await desenharFolhas(doc, { registro, fios: [], fundos });
+        const paginas = new Set(registro.map((t) => t.pagina));
+        for (const p of paginas) {
+          const fundo = fundos.find((f) => f.pagina === p && f.largura > 80 && f.largura < 140 && f.altura > 5);
+          if (!fundo) continue;
+          if (fundo.altura < 70) pedacoCurto++;
+          const daColuna = registro.filter((t) => t.pagina === p && t.x >= fundo.x && t.x < fundo.x + fundo.largura && /^(Resgate|Salvamento|Aquático|ABT 01|8h às 16h)$/.test(t.texto));
+          for (const t of daColuna) {
+            expect(t.y, `${linhas} linhas, folha ${p}: ${t.texto} abaixo do fundo`).toBeGreaterThanOrEqual(fundo.y);
+            expect(t.y, `${linhas} linhas, folha ${p}: ${t.texto} acima do fundo`).toBeLessThanOrEqual(fundo.y + fundo.altura);
+          }
+          // o nome vem sempre
+          expect(daColuna.some((t) => t.texto === 'Resgate'), `${linhas} linhas, folha ${p}: o nome`).toBe(true);
+        }
+      }
+      // a varredura passou por pedaços mais baixos que a coluna inteira (senão o teste não provaria nada)
+      expect(pedacoCurto).toBeGreaterThan(0);
+    });
+
+    // revisão final: uma folha de prévia com o aviso tem menos espaço que a conta do turno supõe; a linha que não cabe no resto não pode deixar o título e o cabeçalho do turno sozinhos no fim da folha
+    it('com o aviso da prévia na folha, o título e o cabeçalho do turno nunca ficam sozinhos no fim dela', async () => {
+      for (let palavras = 40; palavras <= 400; palavras += 6) {
+        const alta = ocupada('Chefe', Array.from({ length: palavras }, (_, i) => `ALTA${i}`).join(' '));
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [alta, ...normais('DEPOIS', 80)])]), true, { aviso: true });
+        const naPrimeira = registro.filter((t) => t.pagina === 0);
+        expect(naPrimeira.some((t) => t.texto === 'Turno A'), `${palavras} palavras`).toBe(true);
+        expect(naPrimeira.some((t) => /^(ALTA|DEPOIS)/.test(t.texto)), `${palavras} palavras: o título do turno ficou sem linha embaixo`).toBe(true);
+      }
+    });
+
+    it('a linha "entrou por permuta" e a linha "saiu" não se separam na quebra, em nenhuma posição da folha', async () => {
+      for (let antes = 36; antes <= 52; antes++) {
+        const permuta = ocupada('Motorista', 'LIMA', { saiu: { posto: 'CB', nome: 'MOURA', matricula: '102301-1' } });
+        const { registro } = await desenhar(turno([guarnicao('ABT-01', [...normais('N', antes), permuta, ...normais('M', 30)])]));
+        const entrou = registro.find((t) => t.texto === 'entrou por permuta')!;
+        const saiu = registro.find((t) => t.texto === 'saiu')!;
+        expect(saiu.pagina, `${antes} linhas antes da permuta`).toBe(entrou.pagina);
+      }
+    });
+  });
+
+  // 6.161.4 (decisão D): os dois textos sem largura garantida são cortados com "…" na largura que têm
+  it('a assinatura com um nome muito longo e o "por" do rodapé muito longo terminam em "…" e cabem na largura', async () => {
+    const nome = 'ANTONIO CARLOS DE ALBUQUERQUE CAVALCANTI '.repeat(3).trim();
+    const { registro } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(2) }], false, { assinatura: { nome, posto: 'MAJ BM', cargo: 'Comandante da 1ª SB' } });
+    const assinatura = registro.find((t) => t.texto.startsWith('ANTONIO CARLOS') && t.texto.endsWith('…'))!;
+    expect(assinatura, 'o nome da assinatura cortado').toBeDefined();
+    expect(assinatura.largura).toBeLessThanOrEqual(515.28);
+    // o rodapé: o "por" de 120 letras
+    const doc = { cabecalho: CABECALHO_PUBLICADA, titulo: 'Escala', subtitulo: 'Dezembro', blocos: [{ tipo: 'tabela-do-mes' as const, dias: dias(2) }], assinatura: null, rodape: { geradoEm: '09/12/2026 às 14:32', por: 'MARIA DAS GRACAS '.repeat(8).trim() } };
+    const registro2: TextoNaFolha[] = [];
+    await desenharFolhas(doc, { registro: registro2, fios: [] });
+    const por = registro2.find((t) => t.texto.startsWith(', por MARIA') )!;
+    expect(por.texto.endsWith('…')).toBe(true);
+    const pagina = registro2.find((t) => /^Página 1 de/.test(t.texto))!;
+    expect(por.x + por.largura, 'o "por" não chega ao "Página 1 de 1"').toBeLessThanOrEqual(pagina.x);
+  });
+});
+
+// 6.173: o resumo por militar depois da tabela do mês. As medidas são as do mockup `resumo-por-militar` (classes `rm-*`), de px para pt.
+describe('o resumo por militar na folha (6.173)', () => {
+  const PX = 0.75;
+  const ESQUERDA = 40;
+  const DIREITA = 595.28 - 40;
+  const LARGURA = DIREITA - ESQUERDA;
+  const militar = (nome: string, n: number, servicos: { dia: number; turno: string }[] = [{ dia: 2, turno: '1º' }], posto = '3º Sgt'): LinhaDoResumo => ({ posto, nome, matricula: `10${String(2000 + n)}-${n % 10}`, servicos });
+  /** n serviços em dias e turnos que se alternam (01 1º, 02 2º, 03 1º…). */
+  const muitos = (n: number) => Array.from({ length: n }, (_, i) => ({ dia: (i % 28) + 1, turno: i % 2 ? '2º' : '1º' }));
+  const resumo = (linhas: LinhaDoResumo[]): BlocoDaFolha => ({ tipo: 'resumo', linhas });
+  const tabela = (n: number): BlocoDaFolha => ({ tipo: 'tabela-do-mes', dias: dias(n) });
+  async function renderizar(blocos: BlocoDaFolha[], o: { previa?: boolean } = {}) {
+    const registro: TextoNaFolha[] = [];
+    const fios: FioNaFolha[] = [];
+    const fundos: FundoNaFolha[] = [];
+    const pdf = await desenharFolhas(
+      { cabecalho: o.previa ? CABECALHO_PREVIA() : CABECALHO_PUBLICADA, titulo: 'Escala JES', subtitulo: 'Dezembro de 2026 · 3 dias com escalados', blocos, assinatura: ASSINATURA, rodape: RODAPE },
+      { registro, fios, fundos },
+    );
+    return { registro, fios, fundos, doc: await PDFDocument.load(pdf) };
+  }
+  const texto = (r: TextoNaFolha[], t: string) => r.find((x) => x.texto === t)!;
+  const doFio = (f: FioNaFolha) => rgb255(f.cor).join(',');
+  /** Os fios que fecham as linhas dos militares (cinza #DADADA), de cima para baixo, numa folha. */
+  const fiosDasLinhas = (fios: FioNaFolha[], pagina: number) => fios.filter((f) => f.pagina === pagina && doFio(f) === '218,218,218').sort((a, b) => b.y - a.y);
+  /** O que o rodapé desenha (abaixo do chão do conteúdo, y < 30): fica fora das contas do que passa do pé. */
+  const doCorpo = (r: TextoNaFolha[]) => r.filter((t) => t.y >= 30);
+
+  it('depois da tabela: o título com a quantidade e a ordem, os quatro títulos das colunas e uma linha por militar, com o posto em maiúsculas', async () => {
+    const { registro } = await renderizar([tabela(2), resumo([militar('BARRETO', 1, [{ dia: 2, turno: '1º' }, { dia: 14, turno: '2º' }], '2º Sgt'), militar('LIMA', 2), militar('PINTO', 3)])]);
+    const textos = registro.map((t) => t.texto);
+    expect(textos).toEqual(expect.arrayContaining(['Resumo por militar', '3 militares, por antiguidade', 'Militar', 'Matrícula', 'Total', 'Dias e turnos', '2º SGT', 'BARRETO', 'LIMA', 'PINTO']));
+    expect(textos).not.toContain('2º Sgt');
+    // é depois da tabela (a última linha dela) e as linhas seguem a ordem recebida, de cima para baixo
+    const doMes = registro.filter((t) => /^NOME\dX\d$/.test(t.texto));
+    const fim = doMes.reduce((a, b) => (a.pagina > b.pagina || (a.pagina === b.pagina && a.y < b.y) ? a : b));
+    const titulo = texto(registro, 'Resumo por militar');
+    expect(titulo.pagina > fim.pagina || (titulo.pagina === fim.pagina && titulo.y < fim.y)).toBe(true);
+    const ordem = ['BARRETO', 'LIMA', 'PINTO'].map((n) => texto(registro, n).y);
+    expect(ordem[0]).toBeGreaterThan(ordem[1]!);
+    expect(ordem[1]).toBeGreaterThan(ordem[2]!);
+  });
+
+  it('com um militar só, o título diz "1 militar, por antiguidade"', async () => {
+    const um = await renderizar([resumo([militar('BARRETO', 1)])]);
+    expect(um.registro.map((t) => t.texto)).toContain('1 militar, por antiguidade');
+    expect(um.registro.map((t) => t.texto)).not.toContain('1 militares, por antiguidade');
+  });
+
+  it('o título tem 16 px em negrito e, ao lado, 11,5 px cinza; o fio de baixo é preto de 2 px, e o cabeçalho das colunas, 10 px cinza #777 com o fio de 1 px', async () => {
+    const { registro, fios } = await renderizar([resumo([militar('BARRETO', 1)])]);
+    const titulo = texto(registro, 'Resumo por militar');
+    const quantos = texto(registro, '1 militar, por antiguidade');
+    expect([titulo.tamanho, quantos.tamanho]).toEqual([16 * PX, 11.5 * PX]);
+    expect(quantos.y).toBeCloseTo(titulo.y, 5);
+    expect(quantos.x - (titulo.x + titulo.largura)).toBeCloseTo(10 * PX, 1);
+    expect(rgb255(quantos.cor)).toEqual([85, 85, 85]);
+    const fioDoTitulo = fios.find((f) => f.espessura === 2 * PX && doFio(f) === '17,17,17' && f.y < titulo.y && f.y > titulo.y - 12)!;
+    expect(fioDoTitulo, 'o fio preto de 2 px embaixo do título').toBeDefined();
+    for (const c of ['Militar', 'Matrícula', 'Total', 'Dias e turnos']) {
+      const t = texto(registro, c);
+      expect([t.tamanho, rgb255(t.cor).join(',')]).toEqual([10 * PX, '119,119,119']);
+    }
+    const cabecalho = texto(registro, 'Total');
+    expect(fios.some((f) => f.espessura === 1 * PX && doFio(f) === '17,17,17' && f.y < cabecalho.y && f.y > cabecalho.y - 12)).toBe(true);
+  });
+
+  it('o militar fica alinhado à direita: o nome de cada um termina no mesmo x, o posto vem antes dele e a coluna tem a largura do nome mais longo', async () => {
+    const { registro } = await renderizar([resumo([militar('BARRETO', 1), militar('LIMA', 2), militar('LUIZ FERNANDO', 3, [{ dia: 5, turno: '1º' }], '2º Sgt')])]);
+    const fins = ['BARRETO', 'LIMA', 'LUIZ FERNANDO'].map((n) => texto(registro, n).x + texto(registro, n).largura);
+    expect(Math.max(...fins) - Math.min(...fins)).toBeLessThan(0.01);
+    // o posto e o nome mais longos encostam na esquerda da coluna (6 px da margem): não sobra espaço
+    expect(texto(registro, '2º SGT').x).toBeCloseTo(ESQUERDA + 6 * PX, 1);
+    // o posto vem antes do nome, na mesma linha, com um espaço
+    const posto = texto(registro, '3º SGT');
+    const barreto = texto(registro, 'BARRETO');
+    expect(posto.x + posto.largura).toBeLessThan(barreto.x);
+    expect(posto.y).toBeCloseTo(barreto.y, 5);
+    expect(rgb255(posto.cor)).toEqual([51, 51, 51]);
+    // a matrícula começa 8 px depois da coluna do militar
+    expect(texto(registro, '102001-1').x - fins[0]!).toBeCloseTo(8 * PX, 1);
+  });
+
+  it('o total é o número de serviços, em negrito de 12 px, centralizado na coluna de 24 px sob o título "Total"', async () => {
+    const { registro } = await renderizar([resumo([militar('BARRETO', 1, muitos(7)), militar('LIMA', 2, muitos(3))])]);
+    const total = texto(registro, 'Total');
+    const centro = (t: TextoNaFolha) => t.x + t.largura / 2;
+    const sete = texto(registro, '7');
+    const tres = texto(registro, '3');
+    expect([sete.tamanho, tres.tamanho]).toEqual([12 * PX, 12 * PX]);
+    expect(centro(sete)).toBeCloseTo(centro(total), 1);
+    expect(centro(tres)).toBeCloseTo(centro(total), 1);
+  });
+
+  it('cada serviço é uma etiqueta "02 1º turno": o dia com dois algarismos e em negrito, o turno ao lado em cinza; a primeira começa na coluna "Dias e turnos"', async () => {
+    const { registro } = await renderizar([resumo([militar('BARRETO', 1, [{ dia: 2, turno: '1º' }, { dia: 14, turno: '2º' }])])]);
+    const coluna = texto(registro, 'Dias e turnos');
+    const dia = texto(registro, '02');
+    const turno = texto(registro, '1º turno');
+    // o dia sai com dois algarismos: nenhuma etiqueta diz "2" (o "2" da coluna Total, mais à esquerda, é o total)
+    expect(registro.filter((t) => t.texto === '2' && t.x >= coluna.x)).toEqual([]);
+    // o contorno de 1 px e os 6 px de folga: o texto da etiqueta fica 7 px depois da coluna
+    expect(dia.x - coluna.x).toBeCloseTo(7 * PX, 1);
+    expect(turno.x).toBeGreaterThan(dia.x + dia.largura);
+    expect(turno.y).toBeCloseTo(dia.y, 5);
+    expect([dia.tamanho, turno.tamanho]).toEqual([11 * PX, 11 * PX]);
+    expect([rgb255(dia.cor).join(','), rgb255(turno.cor).join(',')]).toEqual(['17,17,17', '68,68,68']);
+    // a segunda etiqueta, 5 px depois da primeira (do contorno de uma ao contorno da outra)
+    const dia2 = texto(registro, '14');
+    expect(texto(registro, '2º turno').x).toBeGreaterThan(dia2.x);
+    expect(dia2.x - 7 * PX - (turno.x + turno.largura + 7 * PX)).toBeCloseTo(5 * PX, 1);
+  });
+
+  it('o militar com 25 serviços quebra as etiquetas em linhas dentro da coluna, e a linha dele é mais alta pela conta das linhas de etiquetas', async () => {
+    const { registro, fios } = await renderizar([resumo([militar('BARRETO', 1), militar('PINTO', 2, muitos(25)), militar('LIMA', 3)])]);
+    const turnos = registro.filter((t) => /^[12]º turno$/.test(t.texto));
+    expect(turnos).toHaveLength(27);
+    // nenhuma etiqueta passa da coluna: o texto termina 7 px antes do contorno, que termina 6 px antes da margem
+    for (const t of turnos) expect(t.x + t.largura, t.texto).toBeLessThanOrEqual(DIREITA - 13 * PX + 0.01);
+    const linhasDeEtiquetas = new Set(registro.filter((t) => /^\d\d$/.test(t.texto) && t.x > texto(registro, 'Dias e turnos').x - 0.01).map((t) => t.y.toFixed(2)));
+    // o BARRETO e o LIMA têm uma linha; o PINTO, mais de uma
+    const nLinhas = linhasDeEtiquetas.size - 2;
+    expect(nLinhas).toBeGreaterThanOrEqual(2);
+    // a altura da linha: 7 px + as linhas de etiquetas (17 px cada, 4 px entre elas) + 7 px + o fio de 1 px
+    const fim = fios.filter((f) => doFio(f) === '218,218,218').sort((a, b) => b.y - a.y);
+    const cabecalho = fios.find((f) => f.espessura === 1 * PX && doFio(f) === '17,17,17' && f.y < texto(registro, 'Total').y)!;
+    const alturas = [cabecalho.y - fim[0]!.y, fim[0]!.y - fim[1]!.y, fim[1]!.y - fim[2]!.y];
+    expect(alturas[0]).toBeCloseTo((7 + 17 + 7 + 1) * PX, 1);
+    expect(alturas[1]).toBeCloseTo((7 + nLinhas * 17 + (nLinhas - 1) * 4 + 7 + 1) * PX, 1);
+    expect(alturas[2]).toBeCloseTo(alturas[0]!, 1);
+  });
+
+  it('Review Focus 3: o nome muito longo cresce a coluna até 45% da folha; passando disso, é cortado com "…" e o posto fica inteiro', async () => {
+    const comprido = 'ALBUQUERQUE CAVALCANTI DE MENDONCA FILHO NETO JUNIOR SEGUNDO';
+    const { registro } = await renderizar([resumo([militar(comprido, 1), militar('LIMA', 2)])]);
+    const nome = registro.find((t) => t.texto.startsWith('ALBUQUERQUE'))!;
+    expect(nome.texto.endsWith('…')).toBe(true);
+    expect(nome.texto.length).toBeLessThan(comprido.length);
+    // o nome cortado deixa, no máximo, a folga de uma letra: o posto fica inteiro e encostado na esquerda da coluna
+    const posto = texto(registro, '3º SGT');
+    expect(posto.x - (ESQUERDA + 6 * PX)).toBeGreaterThanOrEqual(-0.01);
+    expect(posto.x - (ESQUERDA + 6 * PX)).toBeLessThan(8);
+    // a coluna: da margem de 6 px até o fim do nome; no máximo 45% da largura da folha
+    expect(nome.x + nome.largura - (ESQUERDA + 6 * PX)).toBeLessThanOrEqual(0.45 * LARGURA + 0.01);
+    expect(nome.x + nome.largura - (ESQUERDA + 6 * PX)).toBeGreaterThan(0.45 * LARGURA - 8);
+    // o outro nome termina no mesmo x e a matrícula fica depois, sem encostar
+    const lima = texto(registro, 'LIMA');
+    expect(lima.x + lima.largura).toBeCloseTo(nome.x + nome.largura, 1);
+    expect(texto(registro, '102001-1').x).toBeGreaterThan(nome.x + nome.largura);
+  });
+
+  it('um nome que cabe nos 45% não é cortado, e a coluna é só do tamanho dele', async () => {
+    const { registro } = await renderizar([resumo([militar('LUIZ FERNANDO DE ALBUQUERQUE', 1, [{ dia: 5, turno: '1º' }], '2º Sgt')])]);
+    const nome = registro.find((t) => t.texto.startsWith('LUIZ'))!;
+    expect(nome.texto).toBe('LUIZ FERNANDO DE ALBUQUERQUE');
+    expect(nome.x + nome.largura - (ESQUERDA + 6 * PX)).toBeLessThan(0.45 * LARGURA);
+  });
+
+  it('Review Focus 4: sem nenhum militar escalado não há resumo nem título, e a assinatura vem logo depois da tabela, onde estaria sem o bloco', async () => {
+    const sem = await renderizar([tabela(3)]);
+    const vazio = await renderizar([tabela(3), resumo([])]);
+    expect(vazio.registro.map((t) => t.texto)).not.toContain('Resumo por militar');
+    expect(vazio.registro).toEqual(sem.registro);
+    expect(vazio.fios).toEqual(sem.fios);
+    expect(vazio.doc.getPageCount()).toBe(sem.doc.getPageCount());
+  });
+
+  it('o fundo cinza de uma linha sim, outra não, como no mockup: a 2ª e a 4ª de cada folha, de ponta a ponta da folha', async () => {
+    const { fundos, fios, registro } = await renderizar([resumo([militar('A', 1), militar('B', 2), militar('C', 3), militar('D', 4)])]);
+    const pares = fundos.filter((f) => rgb255(f.cor).join(',') === '245,245,246').sort((a, b) => b.y - a.y);
+    expect(pares).toHaveLength(2);
+    for (const f of pares) expect([f.x, f.largura]).toEqual([ESQUERDA, LARGURA]);
+    const fim = fiosDasLinhas(fios, 0);
+    // o fundo vai do fio de uma linha ao fio da outra: cobre a 2ª (entre o 1º e o 2º fio) e a 4ª (entre o 3º e o 4º)
+    expect(pares[0]!.y + pares[0]!.altura).toBeCloseTo(fim[0]!.y - 0.5 * PX, 1);
+    expect(pares[0]!.y).toBeCloseTo(fim[1]!.y - 0.5 * PX, 1);
+    expect(pares[1]!.y + pares[1]!.altura).toBeCloseTo(fim[2]!.y - 0.5 * PX, 1);
+    expect(texto(registro, 'B').y).toBeLessThan(pares[0]!.y + pares[0]!.altura);
+    expect(texto(registro, 'A').y).toBeGreaterThan(pares[0]!.y + pares[0]!.altura);
+  });
+
+  it('o fio entre as linhas é cinza #DADADA de 1 px, de ponta a ponta', async () => {
+    const { fios } = await renderizar([resumo([militar('A', 1), militar('B', 2)])]);
+    const linhas = fiosDasLinhas(fios, 0);
+    expect(linhas).toHaveLength(2);
+    for (const f of linhas) expect([f.x1, f.x2, f.espessura]).toEqual([ESQUERDA, DIREITA, 1 * PX]);
+  });
+
+  it('a prévia leva o resumo com o carimbo e a marca d\'água em toda folha', async () => {
+    const { registro, doc } = await renderizar([tabela(2), resumo([militar('BARRETO', 1), militar('LIMA', 2)])], { previa: true });
+    expect(registro.map((t) => t.texto)).toEqual(expect.arrayContaining(['Resumo por militar', '2 militares, por antiguidade', 'Prévia', 'BARRETO']));
+    for (let p = 0; p < doc.getPageCount(); p++) expect(textosDaPagina(registro, p)).toContain('PRÉVIA');
+  });
+
+  describe('a paginação (Review Focus 5)', () => {
+    /** n militares, M01…, cada um com 1 a 4 serviços (e a cada 5º, 12, que passam de uma linha de etiquetas). */
+    const grupo = (n: number) => Array.from({ length: n }, (_, k) => militar(`M${String(k + 1).padStart(2, '0')}`, k + 1, muitos(k % 5 === 4 ? 12 : (k % 4) + 1)));
+
+    /** Confere uma folha desenhada: nada passa do pé, a linha não se parte, o título e o cabeçalho não ficam sozinhos e a assinatura vem depois da última linha. Devolve se a assinatura foi para folha nova. */
+    function conferir(r: Awaited<ReturnType<typeof renderizar>>, quem: LinhaDoResumo[], rotulo: string): boolean {
+      const { registro, fios, doc } = r;
+      for (const t of doCorpo(registro)) expect(t.y, `${rotulo}: "${t.texto}" passou do pé`).toBeGreaterThanOrEqual(50 - 0.01);
+      const nomes = new Map(quem.map((l) => [l.nome, l.servicos.length]));
+      const colunaDosDias = registro.find((t) => t.texto === 'Dias e turnos')!.x;
+      let vistos = 0;
+      for (let p = 0; p < doc.getPageCount(); p++) {
+        const naFolha = registro.filter((t) => t.pagina === p);
+        const tituloDoResumo = naFolha.filter((t) => t.texto === 'Resumo por militar');
+        const dosNomes = naFolha.filter((t) => nomes.has(t.texto)).sort((a, b) => b.y - a.y);
+        // o título e o cabeçalho não ficam sozinhos no pé: se a folha tem o título, tem ao menos uma linha de militar
+        if (tituloDoResumo.length) expect(dosNomes.length, `${rotulo}: o título ficou sozinho na folha ${p}`).toBeGreaterThan(0);
+        if (!dosNomes.length) continue;
+        // a continuação: a segunda folha em diante diz "· continuação" na altura do título, e repete o cabeçalho das colunas
+        if (vistos > 0) {
+          expect(naFolha.some((t) => t.texto === '· continuação' && Math.abs(t.y - tituloDoResumo[0]!.y) < 0.01), `${rotulo}: a folha ${p} sem a continuação`).toBe(true);
+          expect(naFolha.map((t) => t.texto)).toContain('Dias e turnos');
+        } else expect(naFolha.some((t) => /militar(es)?, por antiguidade$/.test(t.texto)), `${rotulo}: o título com a quantidade na primeira folha do resumo (folha ${p})`).toBe(true);
+        vistos += dosNomes.length;
+        // as linhas: cada militar tem o fio dele na folha, e as etiquetas dentro da caixa dele, tantas quanto o total
+        const fim = fiosDasLinhas(fios, p);
+        expect(fim.length, `${rotulo}: fios e militares da folha ${p}`).toBe(dosNomes.length);
+        const cabecalho = fios.find((f) => f.pagina === p && f.espessura === 1 * 0.75 && doFio(f) === '17,17,17' && f.y < naFolha.find((t) => t.texto === 'Dias e turnos')!.y)!;
+        dosNomes.forEach((nome, i) => {
+          const topo = i === 0 ? cabecalho.y : fim[i - 1]!.y;
+          const dias = naFolha.filter((t) => /^\d\d$/.test(t.texto) && t.x > colunaDosDias - 0.01 && t.y < topo && t.y > fim[i]!.y);
+          expect(dias.length, `${rotulo}: as etiquetas de ${nome.texto} na folha ${p}`).toBe(nomes.get(nome.texto));
+          expect(nome.y, rotulo).toBeLessThan(topo);
+          expect(nome.y, rotulo).toBeGreaterThan(fim[i]!.y);
+        });
+      }
+      expect(vistos, `${rotulo}: todos os militares desenhados, uma vez cada`).toBe(quem.length);
+      // a assinatura depois da última linha: na mesma folha, abaixo do último fio, ou numa folha seguinte
+      const ultimo = registro.filter((t) => nomes.has(t.texto)).reduce((a, b) => (a.pagina > b.pagina || (a.pagina === b.pagina && a.y < b.y) ? a : b));
+      const cargo = registro.find((t) => t.texto === 'Comandante da 1ª SB')!;
+      const fimDaUltima = fiosDasLinhas(fios, ultimo.pagina).at(-1)!;
+      expect(cargo.pagina > ultimo.pagina || (cargo.pagina === ultimo.pagina && cargo.y < fimDaUltima.y), `${rotulo}: a assinatura depois do resumo`).toBe(true);
+      expect(cargo.y, `${rotulo}: a assinatura passou do pé`).toBeGreaterThanOrEqual(50 - 0.01);
+      return cargo.pagina > ultimo.pagina;
+    }
+
+    it('de 1 a 70 militares: nada passa do pé, nenhuma linha se parte, o título não fica sozinho, a continuação aparece e a assinatura vem depois, indo para a folha seguinte quando não cabe', async () => {
+      let foiParaAFolhaSeguinte = false;
+      let ficouNaMesma = false;
+      let folhas = 0;
+      for (let n = 1; n <= 70; n++) {
+        const quem = grupo(n);
+        const r = await renderizar([resumo(quem)]);
+        const moveu = conferir(r, quem, `${n} militares`);
+        foiParaAFolhaSeguinte ||= moveu;
+        ficouNaMesma ||= !moveu;
+        folhas = Math.max(folhas, r.doc.getPageCount());
+      }
+      expect(folhas).toBeGreaterThanOrEqual(3);
+      expect(foiParaAFolhaSeguinte, 'algum tamanho obriga a assinatura a ir para a folha seguinte').toBe(true);
+      expect(ficouNaMesma).toBe(true);
+    }, 120_000);
+
+    it('depois de uma tabela de qualquer tamanho: o título do resumo vai com a primeira linha, nunca sozinho no pé, e abre folha nova (sem o título de continuação) quando a primeira linha não cabe', async () => {
+      for (let k = 1; k <= 16; k++) {
+        const quem = grupo(4);
+        const r = await renderizar([tabela(k), resumo(quem)]);
+        conferir(r, quem, `${k} dias na tabela`);
+        const titulo = texto(r.registro, 'Resumo por militar');
+        const primeiro = texto(r.registro, 'M01');
+        expect(titulo.pagina, `${k} dias na tabela: o título e a primeira linha na mesma folha`).toBe(primeiro.pagina);
+        // o resumo que abre a folha tem o título "normal" (a quantidade), e não o de continuação
+        expect(r.registro.some((t) => t.texto === '4 militares, por antiguidade' && t.pagina === titulo.pagina)).toBe(true);
+      }
+    }, 120_000);
+  });
+});

@@ -140,5 +140,10 @@ export async function gravarEnderecoDaUnidade(c: Consulta, usuarioId: string, ho
   await c.query('update unidade set cep = $2, logradouro = $3, numero = $4, complemento = $5, bairro = $6, cidade = $7, uf = $8 where id = $1', [
     un.id, endereco?.cep ?? null, endereco?.logradouro ?? null, endereco?.numero ?? null, endereco?.complemento ?? null, endereco?.bairro ?? null, endereco?.cidade ?? null, endereco?.uf ?? null,
   ]);
+  // a posição no mapa (6.102.7) anda com o endereço próprio: tirar o endereço a tira; gravar sem as duas chaves (a planilha da Estrutura) a deixa como está
+  if (!endereco) await c.query('update unidade set latitude = null, longitude = null where id = $1', [un.id]);
+  else if (endereco.latitude !== undefined || endereco.longitude !== undefined) {
+    await c.query('update unidade set latitude = $2, longitude = $3 where id = $1', [un.id, endereco.latitude ?? null, endereco.longitude ?? null]);
+  }
   return feito(null);
 }

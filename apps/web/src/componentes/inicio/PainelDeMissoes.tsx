@@ -13,6 +13,7 @@ import { Button } from '@/componentes/ui/button';
 import { hoje } from '@/lib/meses';
 import { chaveDaAutomatica, linkDaAutomatica, origemDaMissao, textoDaAutomatica } from '@/lib/missoes';
 import { MODULOS } from '@/lib/modulos';
+import { sentir } from '@/lib/sensacao';
 import { pedeMenosMovimento } from '@/lib/transicao-login/regra';
 import { cn } from '@/lib/utils';
 import { Carimbo } from './Carimbo';
@@ -69,6 +70,8 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
     setVoz('');
     try {
       await marcarMissao(m.id);
+      // o baque do carimbo (6.102.9) é de cumprir a missão, e não do desenho: com menos movimento o carimbo grande nem chega a aparecer, e o som sai do mesmo jeito (só a chave decide)
+      sentir('carimbo');
       setBatida(m.id);
       if (!pedeMenosMovimento()) await espera(TEMPO_DO_CARIMBO);
       await queryClient.cancelQueries({ queryKey: consultaMissoes.queryKey });

@@ -16,6 +16,13 @@ describe('os textos iniciais da ajuda', () => {
     expect(t).not.toMatch(/Escala fechada|fechar a escala|encerrar o mês/i);
   });
 
+  // 6.174 pôs no serviço a opção "Considera o voluntariado"; o texto de Turnos já não diz que o voluntariado vem do tipo (6.175, Tarefa 3)
+  it('a ajuda de Turnos diz que o voluntariado vale no serviço com a opção "Considera o voluntariado" ligada', () => {
+    const t = TEXTOS_INICIAIS.turnos;
+    expect(t).toContain('O voluntariado vale no serviço com a opção "Considera o voluntariado" ligada, na ficha dele.');
+    expect(t).not.toContain('cota e voluntariado');
+  });
+
   it('nenhum texto passa de 1200 caracteres (e todos cabem no limite do banco)', () => {
     for (const chave of CHAVES_DE_AJUDA) {
       expect(TEXTOS_INICIAIS[chave].length, chave).toBeLessThanOrEqual(1200);

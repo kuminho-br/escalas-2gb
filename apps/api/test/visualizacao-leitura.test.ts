@@ -148,6 +148,59 @@ describe('o que a conta lê de cada estado', () => {
   });
 });
 
+// 6.175.1 (item 178): o tipo do afastamento aparece para todos os níveis de acesso. A corporação continua sem a matrícula e sem os saldos (RN-133).
+describe('o tipo do afastamento vai à leitura da corporação', () => {
+  it('quem monta e a corporação veem afastamento: "Curso" no ocupante do dia coberto; a matrícula e os saldos continuam fora', async () => {
+    const curso = (await api.banco.query<{ id: string }>("select id from tipo_afastamento where nome = 'Curso'")).rows[0]!.id;
+    const af = await inserir(api.banco, 'afastamento', { militar_id: militar.COLEGA, tipo_afastamento_id: curso, inicio: dia(5), fim: dia(7) });
+    try {
+      const ocupantes = (e: EscalaDoMes) => e.dias.flatMap((d) => d.faixas.flatMap((f) => [...f.guarnicoes.flatMap((g) => g.funcoes.flatMap((fn) => fn.ocupantes)), ...f.semPosto]));
+      const de = (e: EscalaDoMes) => ocupantes(e).find((o) => o.nomeGuerra === 'COLEGA')!;
+      const montagem = (await (await api.pedir('escalante', 'GET', `/api/escalas/${ordinario}/mes/${mes}`)).json()) as EscalaDoMes;
+      expect(de(montagem).afastamento).toBe('Curso');
+      const corporacao = (await (await daPrevia(pedro, ordinario)).json()) as EscalaDoMes;
+      expect(de(corporacao).afastamento).toBe('Curso');
+      expect(de(corporacao).matricula).toBe('');
+      for (const o of ocupantes(corporacao)) expect(o, o.nomeGuerra).not.toHaveProperty('saldos');
+      // o dia que o afastamento não cobre sai sem o tipo, também para a corporação
+      const forasDoAfastamento = corporacao.dias.filter((d) => d.data < dia(5) || d.data > dia(7)).flatMap((d) => d.faixas.flatMap((f) => [...f.guarnicoes.flatMap((g) => g.funcoes.flatMap((fn) => fn.ocupantes)), ...f.semPosto]));
+      for (const o of forasDoAfastamento) expect(o, o.nomeGuerra).not.toHaveProperty('afastamento');
+    } finally {
+      await api.banco.query('delete from afastamento where id = $1', [af]);
+    }
+  });
+});
+
+// 6.180: a leitura da corporação (a Visualização) segue a mesma ordem da montagem: o posto, a antiguidade e a matrícula (RN-101). Cenário fictício: quatro militares na mesma função, lançados na ordem
+// inversa da esperada.
+describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180)', () => {
+  it('a Visualização traz os ocupantes na mesma ordem da montagem: o posto, a antiguidade (quem não tem, no fim)', async () => {
+    const postoAlto = await inserir(api.banco, 'posto_grad', { sigla: 'ST-PV', nome: 'Subtenente PV', ordem: 943 });
+    const novos: Record<string, string> = {};
+    const criar = async (nome: string, matricula: string, postoId: string, antiguidade: number | null) => {
+      novos[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: postoId, nome_guerra: nome, antiguidade, de_teste: true });
+    };
+    await criar('SEM', '101901-1', posto, null);
+    await criar('MODERNO', '101902-2', posto, 30);
+    await criar('ANTIGO', '101903-3', posto, 10);
+    await criar('CHEFE', '101904-4', postoAlto, 99);
+    const servicoId = (await api.banco.query<{ servico_id: string }>('select servico_id from turno where id = $1', [turnoA])).rows[0]!.servico_id;
+    const ids = [] as string[];
+    for (const nome of ['SEM', 'MODERNO', 'ANTIGO', 'CHEFE']) {
+      ids.push(await inserir(api.banco, 'alocacao', { militar_id: novos[nome], escala_id: ordinario, servico_id: servicoId, turno_id: turnoA, data: dia(21), guarnicao_id: abt, funcao_id: combatente, origem: 'manual' }));
+    }
+    try {
+      const doCombatente = (e: EscalaDoMes) => e.dias[20]!.faixas[0]!.guarnicoes[0]!.funcoes.find((f) => f.funcao === 'Combatente')!.ocupantes.map((o) => o.nomeGuerra);
+      const daMontagem = (await (await api.pedir('escalante', 'GET', `/api/escalas/${ordinario}/mes/${mes}`)).json()) as EscalaDoMes;
+      const daCorporacao = (await (await daPrevia(pedro, ordinario)).json()) as EscalaDoMes;
+      expect(doCombatente(daMontagem)).toEqual(['CHEFE', 'ANTIGO', 'MODERNO', 'SEM']);
+      expect(doCombatente(daCorporacao)).toEqual(['CHEFE', 'ANTIGO', 'MODERNO', 'SEM']);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
+    }
+  });
+});
+
 describe('o registro das alterações no passado', () => {
   let usuario: string;
   beforeAll(async () => {
@@ -303,5 +356,26 @@ describe('quem vê cada estado (Review Focus 3)', () => {
     await poNoEstado(ordinario, 'previa');
     expect((await api.pedir('escalante', 'GET', `/api/visualizacao/escalas/${ordinario}/mes/${mes}`)).status).toBe(200);
     expect((await api.pedir('escalante', 'GET', `/api/visualizacao/escalas/${rascunho}/mes/${mes}`)).status).toBe(200);
+  });
+});
+
+describe('o cadastro do documento na escala aberta (6.160)', () => {
+  it('a leitura devolve o título, os militares e os dias do documento do cadastro da escala, como estão gravados', async () => {
+    const defensoria = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Defensoria', titulo: 'ESCALA DEFENSORIA PÚBLICA', militares_doc: 'escalados', dias_doc: 'com_escalados' });
+    await api.banco.query("insert into escala_estado (escala_id, mes, estado, em_retificacao) values ($1, $2::date, 'publicada', false)", [defensoria, `${mes}-01`]);
+    const r = await daPrevia(pedro, defensoria);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as EscalaDoMes).documento).toEqual({ titulo: 'ESCALA DEFENSORIA PÚBLICA', militares: 'escalados', dias: 'com_escalados' });
+  });
+
+  // 6.160.1 (Review Focus 3 da 6.160): a escala do 2º GB adaptada pela 1ª SB, lida com ?unidade= da 1ª SB, traz o cadastro da escala da rota
+  it('a escala adaptada, lida com ?unidade= de uma unidade de baixo, devolve o documento da escala do id da rota', async () => {
+    const doGb = await inserir(api.banco, 'escala', { unidade_id: api.ids.gb, nome: 'Plantão do GB', titulo: 'ESCALA DE PLANTÃO DO 2º GB', militares_doc: 'todos', dias_doc: 'todos' });
+    await api.banco.query("insert into escala_estado (escala_id, unidade_id, mes, estado, em_retificacao) values ($1, $2, $3::date, 'publicada', false)", [doGb, api.ids.secao, `${mes}-01`]);
+    const r = await pedro.pedir('GET', `/api/visualizacao/escalas/${doGb}/mes/${mes}?unidade=${api.ids.secao}`);
+    expect(r.status).toBe(200);
+    const lida = (await r.json()) as EscalaDoMes;
+    expect(lida.unidadeId).toBe(api.ids.secao);
+    expect(lida.documento).toEqual({ titulo: 'ESCALA DE PLANTÃO DO 2º GB', militares: 'todos', dias: 'todos' });
   });
 });

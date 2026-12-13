@@ -3,7 +3,6 @@
 import { candidatos, paraLeitura } from '../cadastros/heranca.ts';
 import { montarHorarios, type Horarios } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
-import { parametroEmVigor } from '../cadastros/configuracoes.ts';
 
 export type Tipo = 'ordinario' | 'pjes' | 'diaria';
 export const NOME_DO_TIPO: Record<Tipo, string> = { ordinario: 'Ordinário', pjes: 'PJES', diaria: 'Diária' };
@@ -16,15 +15,15 @@ export type HorariosDeChoque = {
   tiramDoExpediente: string[];
   /** os ids dos serviços que a unidade lê pelo nome (6.98.5): um serviço gravado que não está aqui entra no motor com a sigla da dona */
   lidos: Set<string>;
-  /** a emenda proibida (RN-24, 6.83): os nomes dos serviços PJES ("de") e dos ordinários, menos o Expediente ("para"); `null` com o parâmetro "Permitir PJES antes do Pronto ou do Saldo?" em Sim */
-  emenda: { de: string[]; para: string[] } | null;
+  /** o descanso depois do PJES (RN-24, 6.108): os nomes dos serviços PJES e dos ordinários, menos o Expediente. A regra é fixa, em toda unidade: não há parâmetro que a desligue */
+  descansoDoPjes: { pjes: string[]; ordinarios: string[] };
 };
 
 const ehExpediente = (nome: string) => nome.trim().toLowerCase() === 'expediente';
 
 /**
- * Os horários de todos os turnos dos serviços da seção (mais o expediente), o tipo de cada serviço pelo nome, quais deles tiram o militar do expediente e a emenda proibida pelo tipo
- * do serviço. O parâmetro da emenda vale pelo valor em vigor da unidade no mês `mes` ('aaaa-mm', o do serviço): o da própria unidade ou o herdado de cima.
+ * Os horários de todos os turnos dos serviços da seção (mais o expediente), o tipo de cada serviço pelo nome, quais deles tiram o militar do expediente e as listas do descanso depois do
+ * PJES pelo tipo do serviço (6.108).
  */
 export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: string): Promise<HorariosDeChoque> {
   // 6.98.5: os serviços da unidade e os que descem, numa consulta só (o `left join` deixa o serviço sem turnos encobrir o de cima de mesmo nome)
@@ -37,10 +36,9 @@ export async function horariosDaUnidade(c: Consulta, unidadeId: string, mes: str
   const horarios = montarHorarios(doUnidade.map((t) => ({ servico: t.nome, turno: t.letra, inicio: t.inicio, fim: t.fim }))).porChave;
   const tipos = Object.fromEntries(doUnidade.map((t) => [t.nome, NOME_DO_TIPO[t.tipo]]));
   const tiramDoExpediente = [...new Set(doUnidade.filter((t) => t.tira_do_expediente).map((t) => t.nome))];
-  const permitida = (await parametroEmVigor(c, unidadeId, 'PERMITIR_PJES_ANTES_DO_PRONTO', mes)) === true;
   const nomesDo = (serve: (t: { nome: string; tipo: Tipo }) => boolean) => [...new Set(doUnidade.filter(serve).map((t) => t.nome))];
-  const emenda = permitida ? null : { de: nomesDo((t) => t.tipo === 'pjes'), para: nomesDo((t) => t.tipo === 'ordinario' && !ehExpediente(t.nome)) };
-  return { horarios, tipos, tiramDoExpediente, emenda, lidos: new Set(lidas.map((l) => l.id)) };
+  const descansoDoPjes = { pjes: nomesDo((t) => t.tipo === 'pjes'), ordinarios: nomesDo((t) => t.tipo === 'ordinario' && !ehExpediente(t.nome)) };
+  return { horarios, tipos, tiramDoExpediente, descansoDoPjes, lidos: new Set(lidas.map((l) => l.id)) };
 }
 
 /**
@@ -88,9 +86,9 @@ function somar(base: HorariosDeChoque, nome: string, s: Omit<ServicoNoChoque, 's
   for (const [k, h] of Object.entries(montarHorarios([{ servico: nome, turno: s.letra, inicio: s.inicio, fim: s.fim }]).porChave)) base.horarios[k] ??= h;
   base.tipos[nome] ??= NOME_DO_TIPO[s.tipo];
   if (s.tira && !base.tiramDoExpediente.includes(nome)) base.tiramDoExpediente.push(nome);
-  // a emenda vale pelo tipo também nos serviços que entram com a sigla (a regra da unidade de trabalho)
-  if (base.emenda && s.tipo === 'pjes' && !base.emenda.de.includes(nome)) base.emenda.de.push(nome);
-  if (base.emenda && s.tipo === 'ordinario' && !ehExpediente(s.servicoNome) && !base.emenda.para.includes(nome)) base.emenda.para.push(nome);
+  // o descanso depois do PJES vale pelo tipo também nos serviços que entram com a sigla (os de outra unidade e os encobertos)
+  if (s.tipo === 'pjes' && !base.descansoDoPjes.pjes.includes(nome)) base.descansoDoPjes.pjes.push(nome);
+  if (s.tipo === 'ordinario' && !ehExpediente(s.servicoNome) && !base.descansoDoPjes.ordinarios.includes(nome)) base.descansoDoPjes.ordinarios.push(nome);
 }
 
 /**

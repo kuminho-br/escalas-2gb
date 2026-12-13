@@ -1,0 +1,88 @@
+// O documento em PDF da escala do mês (6.161): a escala de uma unidade num mês, como a conta pode vê-la, pelo cadastro do documento (6.160: o título, as vagas e os dias). "Militares no documento"
+// fala das vagas (6.161.2): com "todos", cada função sai com quem a ocupa e, até o mínimo dela, a vaga vazia com o traço; com "escalados", só as linhas com militar. A faixa sem nenhuma linha leva
+// uma linha só, com traço. Com "Resumo por militar no documento" (6.173), depois da tabela vem o resumo: uma linha por militar escalado nesta escala no mês, por antiguidade, e não depende das vagas.
+import { diasDoDocumento, type DiaDaEscala, type FaixaDoDia } from 'contratos';
+import type { Consulta } from '../banco/banco.ts';
+import { montarEscalaDoMes } from '../escala/leitura.ts';
+import { podeVerEscala } from '../escala/visibilidade.ts';
+import { antiguidadeDe } from '../enquete/quem.ts';
+import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
+import { comandanteDaUnidade } from './comandante.ts';
+import { dataDoInstante, geradoEm, horaCurta, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
+import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
+import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
+
+/** O turno da linha: "1º turno · 7h às 19h". */
+const textoDoTurno = (f: FaixaDoDia) => {
+  const letra = f.turnos[0]?.letra ?? '';
+  return `${ORDEM_DO_TURNO[letra] ?? letra} turno · ${horaCurta(f.inicio)} às ${horaCurta(f.fim)}`;
+};
+
+const VAZIA: LinhaDoMes = { funcao: '', posto: '', nome: '', matricula: '' };
+
+/**
+ * As linhas de uma faixa, guarnição por guarnição e função por função, na ordem da composição (com mais de uma guarnição na faixa, a função leva o nome da guarnição): quem ocupa a função e, com
+ * "todos", uma linha vazia por vaga que falta até o mínimo dela (a regra do Efetivo do dia); depois, quem está sem posto. A faixa que fica sem nenhuma linha leva uma linha só, vazia.
+ */
+export function linhasDaFaixa(f: FaixaDoDia, militares: 'todos' | 'escalados'): LinhaDoMes[] {
+  const varias = f.guarnicoes.length > 1;
+  const rotulo = (guarnicao: string, funcao: string) => (varias ? `${guarnicao} · ${funcao}` : funcao);
+  const linhas: LinhaDoMes[] = [
+    ...f.guarnicoes.flatMap((g) =>
+      g.funcoes.flatMap((fn) => [
+        ...fn.ocupantes.map((o) => ({ funcao: rotulo(g.nome, fn.funcao), posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
+        ...(militares === 'todos' ? Array.from({ length: Math.max(0, fn.minimo - fn.ocupantes.length) }, () => ({ ...VAZIA, funcao: rotulo(g.nome, fn.funcao) })) : []),
+      ]),
+    ),
+    ...f.semPosto.map((o) => ({ funcao: 'Sem posto', posto: o.posto, nome: o.nomeGuerra, matricula: o.matricula })),
+  ];
+  return linhas.length ? linhas : [VAZIA];
+}
+
+const paraAFolha = (militares: 'todos' | 'escalados') => (d: DiaDaEscala): DiaNaFolha => ({
+  dia: Number(d.data.slice(8, 10)),
+  semana: semanaSemFeira(d.data),
+  feriado: d.feriado,
+  cinza: d.diaDaSemana === 0 || d.diaDaSemana === 6 || Boolean(d.feriado),
+  turnos: d.faixas.map((f) => ({ turno: textoDoTurno(f), linhas: linhasDaFaixa(f, militares) })),
+});
+
+/** O PDF da escala do mês na unidade do mês; null quando a conta não vê a escala (ou ela ainda é rascunho). */
+export async function documentoDaEscala(
+  c: Consulta,
+  usuarioId: string,
+  escalaId: string,
+  mes: string,
+  unidadeId: string,
+  agora: Date = new Date(),
+): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; unidadeId: string; previas: { escalaId: string; mes: string; oficiais: boolean }[] } | null> {
+  if (!(await podeVerEscala(c, usuarioId, escalaId, mes, unidadeId))) return null;
+  const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
+  if (e.estado.estado === 'rascunho') return null;
+  const cadastro = (
+    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean }>(
+      "select titulo, militares_doc, dias_doc, resumo_por_militar, (distribuicao <> 'pre_escala') as oficiais from escala where id = $1",
+      [escalaId],
+    )
+  ).rows[0]!;
+  const dias = diasDoDocumento(e.dias, cadastro.dias_doc);
+  const previa = e.estado.estado === 'previa';
+  const { linha, sigla } = await linhaDaUnidade(c, unidadeId);
+  const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: dias.map(paraAFolha(cadastro.militares_doc)) }];
+  // o resumo é dos serviços do mês (e não só dos dias do documento): sem ninguém escalado, nem o título sai
+  if (cadastro.resumo_por_militar) {
+    const linhas = resumoPorMilitar(e.dias, await antiguidadeDe(c, militaresDosDias(e.dias)));
+    if (linhas.length) blocos.push({ tipo: 'resumo', linhas });
+  }
+  const comandante = await comandanteDaUnidade(c, unidadeId);
+  const titulo = cadastro.titulo || e.nome;
+  const pdf = await desenharFolhas({
+    cabecalho: { linhaDaUnidade: linha, estado: previa ? { previa: true, sigla, aviso: true } : { previa: false, em: e.estado.em ? dataDoInstante(e.estado.em) : '' } },
+    titulo,
+    subtitulo: `${mesComMaiuscula(mes)} · ${cadastro.dias_doc === 'todos' ? 'todos os dias do mês' : `${dias.length} ${dias.length === 1 ? 'dia' : 'dias'} com escalados`}`,
+    blocos,
+    assinatura: { nome: comandante?.nome ?? null, posto: comandante?.posto ?? null, cargo: `Comandante da ${sigla}` },
+    rodape: { geradoEm: geradoEm(agora), por: await quemGerou(c, usuarioId) },
+  });
+  return { pdf, previa, titulo, unidadeId, previas: previa ? [{ escalaId, mes, oficiais: cadastro.oficiais }] : [] };
+}

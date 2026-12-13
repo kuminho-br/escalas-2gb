@@ -195,7 +195,7 @@ describe('os trechos', () => {
   });
 
   it('sem ninguém pego, a vaga vazia segue o caminho de sempre: abre a escolha de militar', async () => {
-    api(EFETIVO(), { [`GET /api/escalas/e1/mes/2026-12/candidatos`]: { status: 200, corpo: { aptos: [], semVoluntariado: [], fora: [], acumular: [], emChoque: [] } } });
+    api(EFETIVO(), { [`GET /api/escalas/e1/mes/2026-12/candidatos`]: { status: 200, corpo: { aptos: [], fora: [], acumular: [], emChoque: [] } } });
     abrir(`/efetivo-por-dia?data=${DIA}`);
     await userEvent.click(await within(await cartao()).findByRole('button', { name: /^Chefe: vaga/ }));
     expect(await screen.findByRole('dialog', { name: 'Escolher militar' })).toBeInTheDocument();

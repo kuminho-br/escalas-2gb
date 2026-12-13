@@ -31,7 +31,7 @@ describe('o endereço da unidade (6.87)', () => {
   });
 
   it('sem endereço em toda a cadeia, nada em vigor', async () => {
-    expect(await tela(api.ids.secao)).toEqual({ proprio: null, emVigor: null, daUnidade: null });
+    expect(await tela(api.ids.secao)).toEqual({ proprio: null, emVigor: null, daUnidade: null, posicao: null });
     expect(await enderecoEmVigor(api.banco, api.ids.secao)).toEqual({ endereco: null, daUnidade: null });
   });
 

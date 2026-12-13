@@ -51,7 +51,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Nível de acesso | O poder dado a uma pessoa numa unidade, por período: auxiliar administrativo, gestor ou administrador. Vale no espaço da unidade; fora dele, vale o perfil (RN-115). | Em uso |
 | Auxiliar administrativo | Opera os assuntos: escalar, remover, cadastrar, editar e excluir. Nos textos de ajuda, é **o escalante**; no banco, `escalante`. Não trava configurações. | Em uso |
 | Gestor | O que o auxiliar faz, mais as configurações do módulo, a estrutura, os níveis de acesso, as competências e as travas. Só ele publica a escala, altera o passado, abre a coleta e autoriza a permuta. | Em uso |
-| Gestor delegado | Auxiliar administrativo que recebe do gestor titular os poderes de gestor numa unidade, com início e fim opcional, menos o de mexer no nível de gestor. Acaba junto com o poder que a originou (RN-138). | Entrega 6.100 |
+| Gestor delegado | Auxiliar administrativo que recebe do gestor titular os poderes de gestor numa unidade, com início e fim opcional, menos o de mexer no nível de gestor. Acaba junto com o poder que a originou (RN-138). | Funciona (6.100) |
 | Administrador (Admin do Sistema) | A equipe de TI. Nível dado na raiz, com espaço na corporação inteira; cuida dos catálogos únicos e nunca é travado. Os poderes a mais são o atalho para o que só se faria direto no banco. | Em uso |
 | Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
 | Camada de visão | De onde vem o direito de **ver** o que a pessoa não edita: todos e oficial. As camadas se somam (RN-133). | Em uso |
@@ -79,7 +79,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Rastreio | O histórico do militar por período: lotação, equipe, jornada, quadro e situação. A escala de um dia usa o período daquele dia (RN-136). A mudança que ainda não vale pode ser editada ou cancelada. | Em uso |
 | Lotação | Só a unidade em que o militar está, em qualquer ponto da árvore. Escreve-se pelo rótulo da lotação. | Em uso |
 | Situação do militar | Ativa, Reserva, Agregado, Adido…: catálogo com "pode ser escalado". Não é o tipo de afastamento. | Em uso |
-| Afastamento | Período em que o militar não é escalado: tipo, início e fim, motivo curto (sem diagnóstico) e boletim. Lançar ou estender remove os serviços dos dias que não passaram ("Lançar e remover"). | Em uso; os tipos do normativo, Em aberto (G4) |
+| Afastamento | Período em que o militar não é escalado: tipo, início e fim, motivo curto (sem diagnóstico) e boletim. Lançar ou estender pergunta se os serviços do período ficam ("Lançar e manter serviços") ou saem ("Lançar e remover serviços"); o que fica leva a marca do tipo (RN-142). | Em uso; os tipos do normativo, Em aberto (G4) |
 | Jornada | O regime do militar no período: Pronto ou ADM. | Em uso |
 | Pronto | Efetivo operacional, em equipes de 24 h de serviço por 72 h de folga. Na situação padrão emenda os turnos A e B: 08h do dia D às 08h de D+1 (RN-44). | Em uso |
 | ADM | Efetivo administrativo, de expediente em dia útil (hoje 08h às 16h). Não tira Pronto; cobre o turno do Pronto pelo Saldo (RN-03). Por ora, o oficial segue a mesma jornada (P-37). | Em uso; o Adm fora do Pronto, ainda não |
@@ -128,7 +128,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Alocados sem função | Quem está no turno sem vaga. Recebe função arrastando (ou tocando) para uma vaga onde cabe. | Em uso |
 | Pré-escala | A sugestão automática do mês: a equipe do dia nos turnos do Pronto e o ADM no expediente (também o ADM do alcance sem pré-escala própria); o escalante distribui nas vagas. Gerar de novo só completa lacunas e respeita as remoções (RN-22, RN-112, RN-113). | Em uso |
 | Choque | Dois serviços do mesmo militar com horários sobrepostos, em qualquer unidade. Trava a alocação, não o fechamento da escala (RN-23). | Em uso |
-| PJES antes do Pronto | Tirar um PJES e emendar em seguida com Pronto ou Saldo. Parâmetro "Permitir PJES antes do Pronto ou do Saldo?", hoje "Não"; o inverso é permitido. Substitui a emenda proibida da RN-24. O dado já gravado que fere a regra fica marcado em vermelho. | Em uso |
+| Descanso depois do PJES | Depois de um PJES, o Pronto, o Saldo e os outros ordinários só começam 12h depois do fim dele; outro PJES pode vir colado, num bloco de no máximo 24h, ou 12h depois; a Diária e o Expediente, a qualquer hora. O inverso é livre. Regra fixa, sem parâmetro (RN-24, 6.108). O dado já gravado que fere a regra fica marcado em vermelho. | Em uso |
 | Carga horária mensal | 160 h do Pronto no mês, parâmetro (RN-15); quem a usa são as distribuições. | Fase 8 |
 | Escala do mês | Tela de montagem de uma escala, dia a dia, com um cartão por guarnição em cada turno. | Em uso |
 | Efetivo por dia | Tela do dia: a meta de ativação e as guarnições ativadas. | Em uso |
@@ -143,9 +143,10 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 
 | Termo | Definição | Situação |
 |---|---|---|
-| Cota | Quantas vezes a unidade pode (e deve) escalar militares num serviço PJES ou diária no mês. Cada vaga preenchida consome uma (RN-33, RN-82); acabada, bloqueia escalar mais (RN-126). Uma por serviço, unidade e mês; sem cadastro, vale zero. Não confundir com a cota de saldo. | Em uso |
+| Cota | Quantas vezes a unidade pode (e deve) escalar militares num serviço PJES ou diária no mês. Cada vaga preenchida consome uma (RN-33, RN-82); acabada, bloqueia escalar mais (RN-126). Uma por serviço, unidade e mês; sem cadastro e sem sobra do mês anterior, vale zero. O que faltou escalar num mês passa para o seguinte, se a cota acumula (sobra da cota, RN-143). Não confundir com a cota de saldo. | Em uso |
 | Dias da cota | A lista opcional de dias de uma cota, cada um com a meta (o mínimo de militares) e um máximo. O resto do total vale nos outros dias (RN-125). | Em uso |
-| Cota restante | Quantidade do mês menos as alocações no serviço ("JES: restam 26 de 40") (RN-114). | Em uso |
+| Cota restante | Cota disponível do mês (a recebida mais a sobra do mês anterior) menos as alocações no serviço ("JES: restam 32 de 46") (RN-114). | Em uso |
+| Sobra da cota | O que faltou escalar de uma cota no mês anterior e entra na cota do mês: só da cota que acumula, só do mês imediatamente anterior (não encadeia) e nunca negativa. A tela Cotas mostra "40 do mês + 6 de novembro" (RN-143). | Em uso |
 | Voluntariado | Em que faixas de horário de cada dia o militar aceita tirar JES e diárias, por mês. É do militar e vale em todas as seções que o escalam (RN-105, RN-124). | Em uso |
 | Bloco do dia | Faixa de horário pronta para marcar, vinda dos turnos dos serviços que pedem voluntariado (RN-107). | Em uso |
 | Outro horário | Botão do dia para marcar faixas fora dos blocos. | Em uso |
@@ -215,7 +216,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 |---|---|---|
 | Instrução | Um tema com vigência (em geral uma semana), material e quem ministra (texto livre). Cadastrada no cronograma pela SICT. | Em uso, no Laboratório |
 | Material da instrução | Arquivo (no depósito de arquivos) ou link, que o militar lê e marca como lido. Quem não tem conta, a SICT registra por ele. | Em uso, no Laboratório |
-| Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; o afastado sai sozinho. | Em uso, no Laboratório |
+| Aplicação | O registro do adjunto de dia: o horário e quem ministrou. A participação é de quem estava de serviço no horário; quem manteve o serviço num afastamento entra, com o tipo entre parênteses (6.175.1). | Em uso, no Laboratório |
 | Quiz da instrução | Competição ao vivo no fim da instrução: o instrutor libera as perguntas, cada militar responde pelo próprio sistema e a tela projetada mostra o placar. Equipes pela guarnição do dia. | Em uso, no Laboratório |
 | Baralho e cartão | O baralho é um conjunto de perguntas (cartões) de um tema do acervo; a SICT carrega por planilha. Pegar o baralho de uma unidade de baixo faz uma cópia que guarda a origem. | Em uso, no Laboratório |
 

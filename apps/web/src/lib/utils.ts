@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
-      "font-size": [{ text: ["apoio", "corpo", "nome", "bloco", "titulo", "abertura", "saudacao", "entrada", "placa", "palco-mini", "palco-apoio", "palco-corpo", "palco-nome", "palco-alternativa", "palco-subtitulo", "palco-titulo", "palco-numero", "palco-degrau"] }],
+      "font-size": [{ text: ["apoio", "corpo", "nome", "bloco", "titulo", "abertura", "saudacao", "entrada", "placa", "vista", "palco-mini", "palco-apoio", "palco-corpo", "palco-nome", "palco-alternativa", "palco-subtitulo", "palco-titulo", "palco-numero", "palco-degrau"] }],
       rounded: [{ rounded: ["controle", "superficie"] }],
       shadow: [{ shadow: ["apoiada", "por-cima"] }],
     },

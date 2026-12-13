@@ -1,5 +1,5 @@
 import { hashPassword } from 'better-auth/crypto';
-import { ASSUNTOS, NovaSenha, NovoAcesso, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
+import { ASSUNTOS, NovaSenha, NovoAcesso, PreferenciasDaConta, type AcessosDaPessoa, type AssuntoDaUnidade, type CartaContada, type MinhaFicha, type UnidadeDeTrabalho } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 import { Hono } from 'hono';
 import { alcancesDe, papeisVigentes, type Papel } from '../acesso.ts';
@@ -36,6 +36,8 @@ export interface Eu {
   coletasAbertas: string[];
   /** Os alcances da pessoa por assunto (6.93.1): a hierarquia e as competências, somadas. O site decide os módulos e a lista do Pecúlio por eles. */
   assuntos: AssuntoDaUnidade[];
+  /** "Som e vibração" (6.102.9): a escolha da conta, que vale em todo aparelho. Desligada até a pessoa ligar. */
+  somEVibracao: boolean;
 }
 
 /**
@@ -136,8 +138,8 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
   r.get('/', async (c) => {
     const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
-    const { rows } = await banco.query<{ id: string; militar_id: string; nome: string; email: string; matricula: string; posto: string; nome_guerra: string; trocar_senha: boolean }>(
-      `select u.id, u.militar_id, u.nome, u.email, m.matricula, p.sigla as posto, m.nome_guerra, u.senha_provisoria_ate is not null as trocar_senha
+    const { rows } = await banco.query<{ id: string; militar_id: string; nome: string; email: string; matricula: string; posto: string; nome_guerra: string; trocar_senha: boolean; som_e_vibracao: boolean }>(
+      `select u.id, u.militar_id, u.nome, u.email, m.matricula, p.sigla as posto, m.nome_guerra, u.senha_provisoria_ate is not null as trocar_senha, u.som_e_vibracao
          from usuario u join militar m on m.id = u.militar_id join posto_grad p on p.id = m.posto_grad_id
         where u.id = $1 and u.ativo`,
       [sessao.user.id],
@@ -162,8 +164,19 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       nivelSoEmUnidadeExtinta: papeis.length > 0 && dosPapeis.length === 0,
       coletasAbertas: await coletasAbertasDoMilitar(banco, u.militar_id, `${hoje.slice(0, 7)}`),
       assuntos: await assuntosDaPessoa(banco, u.id, hoje),
+      somEVibracao: u.som_e_vibracao,
     };
     return c.json(eu);
+  });
+
+  // as preferências da própria conta (6.102.9): "Som e vibração", que vale em todo aparelho. A gravação é auditada como as outras da conta (`comUsuario`)
+  r.put('/preferencias', async (c) => {
+    const sessao = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!sessao) return c.json({ erro: 'Não autenticado' }, 401);
+    const corpo = await lerCorpo(c, PreferenciasDaConta);
+    if (!corpo.ok) return corpo.resposta;
+    const gravou = await comUsuario(banco, sessao.user.id, async (tx) => (await tx.query('update usuario set som_e_vibracao = $2, atualizado_em = now() where id = $1 and ativo returning 1 as ok', [sessao.user.id, corpo.dados.somEVibracao])).rows.length > 0);
+    return gravou ? c.body(null, 204) : c.json({ erro: 'Não autenticado' }, 401);
   });
 
   // a própria ficha: confere a sessão aqui, como no GET (não passa pelo `exigirSessao`, que barra quem ainda não trocou a senha provisória)
@@ -225,7 +238,7 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       await tx.query('update usuario set senha_provisoria_ate = null, atualizado_em = now() where id = $1', [sessao.user.id]);
       // quem entrou com a senha provisória e guardou a sessão não fica com o acesso de quem criou a senha: só esta sessão continua
       await tx.query('delete from sessao where usuario_id = $1 and token <> $2', [sessao.user.id, sessao.session.token]);
-      // quem criou a senha não fica com um código por e-mail esquecido, ainda valendo (ele vive 24 horas desde a 6.131): a mesma regra da troca pelo better-auth
+      // quem criou a senha não fica com um código por e-mail esquecido, ainda valendo (ele vive 7 dias desde a 6.177): a mesma regra da troca pelo better-auth
       await tx.query('delete from codigo_de_acesso where militar_id = (select militar_id from usuario where id = $1)', [sessao.user.id]);
       return 'ok' as const;
     });

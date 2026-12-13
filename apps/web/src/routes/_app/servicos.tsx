@@ -136,7 +136,7 @@ function NovoServicoDialogo({ unidadeId, aoFechar }: { unidadeId: string; aoFech
     setErro(null);
     setSalvando(true);
     try {
-      const s = await criarServico(unidadeId, { nome, tipo: TipoServico.parse(f.get('tipo')), operacao: null, rotuloImpressao: null, cor: corSugerida(nome) });
+      const s = await criarServico(unidadeId, { nome, tipo: TipoServico.parse(f.get('tipo')), operacao: null, rotuloImpressao: null, cor: corSugerida(nome), consideraVoluntariado: f.get('considera') === 'on' });
       atualizarServicos(queryClient);
       aoFechar();
       await navigate({ to: '/servicos/$id', params: { id: s.id } });
@@ -165,6 +165,11 @@ function NovoServicoDialogo({ unidadeId, aoFechar }: { unidadeId: string; aoFech
               {TipoServico.options.map((t) => <option key={t} value={t}>{NOME_TIPO[t]}</option>)}
             </Selecao>
           </div>
+          {/* 6.174: a opção do voluntariado nasce desligada, para qualquer tipo: quem cadastra escolhe */}
+          <label htmlFor="ns-considera" className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox id="ns-considera" name="considera" />
+            Considera o voluntariado
+          </label>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>
             <Button type="submit" disabled={salvando}>Criar</Button>

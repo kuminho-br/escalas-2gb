@@ -34,8 +34,8 @@ const secao = () => `/api/unidades/${api.ids.secao}`;
 const FAIXA_A = { inicio: '08:00', fim: '20:00' };
 const FAIXA_B = { inicio: '20:00', fim: '08:00' };
 const FAIXA_DIARIA = { inicio: '08:00', fim: '16:00' };
-// 6.106: o que o painel desse dia fazia antes (medido na base) mais duas: o bloco "Sem escala" e o rótulo da lotação
-const TETO_DE_CONSULTAS = 33 + 2;
+// 6.106: o que o painel desse dia fazia antes (medido na base) mais duas: o bloco "Sem escala" e o rótulo da lotação; 6.178: mais três, para a sobra da cota do mês anterior (medido: 35 passou a 38 neste painel)
+const TETO_DE_CONSULTAS = 33 + 2 + 3;
 
 const efetivo = (data: string, quem: 'escalante' | 'semPapel' = 'escalante', unidade = api.ids.secao) => api.pedir(quem, 'GET', `/api/unidades/${unidade}/efetivo-do-dia/${data}`);
 const ler = async (data: string): Promise<EfetivoDoDia> => {
@@ -356,6 +356,36 @@ describe('cotas restantes', () => {
     await alocar('COTA-1', ordinario, jes.id, jes.a, d, null, null);
     await alocar('COTA-2', ordinario, jes.id, jes.a, d, null, null);
     expect((await ler(d)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 40, usadas: 2 }]);
+  });
+});
+
+// 6.178: a cota restante do painel é o total disponível (a recebida mais a sobra do mês anterior); o mês sem cota e com sobra também traz o serviço
+describe('cotas restantes com a sobra (6.178)', () => {
+  const [A, B, C] = ['2028-03', '2028-04', '2028-05'];
+  /** `n` alocações do JES no mês, gravadas direto: dois militares dão até 56 (cada um ocupa um dia só uma vez). */
+  const jesNoMes = async (mes: string, n: number) => {
+    const dias = Array.from({ length: 28 }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`);
+    for (let k = 0; k < n; k++) await alocar(k < 28 ? 'COTA-1' : 'COTA-2', ordinario, jes.id, jes.a, dias[k % 28]!, null, null);
+  };
+  const cotaDoMes = async (mes: string, quantidade: number) =>
+    expect((await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: jes.id, quantidade, prioridade: 1 })).status).toBe(201);
+  const limpar = async () => {
+    await api.banco.query("delete from alocacao where servico_id = $1 and data >= '2028-03-01' and data < '2028-06-01'", [jes.id]);
+    await api.banco.query("delete from cota where mes >= '2028-03-01' and mes < '2028-06-01'");
+  };
+
+  it('a cota de abril (40) com 6 de sobra de março traz 46 e as usadas do mês; maio, sem cota e com a sobra de abril (6), traz o JES com 6', async () => {
+    try {
+      await cotaDoMes(A, 40);
+      await jesNoMes(A, 34);
+      await cotaDoMes(B, 40);
+      await jesNoMes(B, 34);
+      expect((await ler(`${B}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 46, usadas: 34 }]);
+      // a sobra de abril é a da cota recebida (40 − 34): não encadeia a de março
+      expect((await ler(`${C}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 6, usadas: 0 }]);
+    } finally {
+      await limpar();
+    }
   });
 });
 
@@ -740,5 +770,80 @@ describe('a permuta de quem está sem função (6.138)', () => {
     const hoje = await semFuncaoDe(dia(15));
     expect(hoje.map((m) => m.nomeGuerra)).toEqual(['SEM-PERM']);
     expect(hoje[0]).not.toHaveProperty('permutaDe');
+  });
+});
+
+// 6.180: o Efetivo por dia é uma linha do tempo, e a hora de início manda; no mesmo horário, o mais antigo fica na linha de cima (RN-101: o posto, a antiguidade e a matrícula). Os militares são lançados
+// na ordem inversa da esperada, direto no banco.
+describe('no mesmo horário, o mais antigo na linha de cima (6.180)', () => {
+  const novos = ['MODERNO', 'SEM', 'ANTIGO', 'CHEFE'];
+  /** [nome, início] dos trechos ocupados da função Auxiliar do Resgate, na ordem das linhas. */
+  const auxiliares = (g: GuarnicaoNoEfetivo) => resumo(g).filter((r) => r[0] === 'Auxiliar').map((r) => [r[1], r[2], r[5]]);
+
+  beforeAll(async () => {
+    await inserir(api.banco, 'posto_grad', { sigla: 'ST-E', nome: 'Subtenente E', ordem: 921 });
+    const posto = async (sigla: string) => (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [sigla])).rows[0]!.id;
+    const criar = async (nome: string, matricula: string, sigla: string, antiguidade: number | null) => {
+      militares[nome] = await inserir(api.banco, 'militar', { matricula, posto_grad_id: await posto(sigla), nome_guerra: nome, antiguidade, de_teste: true });
+    };
+    await criar('MODERNO', '101701-1', 'SD-E', 30);
+    await criar('SEM', '101702-2', 'SD-E', null);
+    await criar('ANTIGO', '101703-3', 'SD-E', 10);
+    await criar('CHEFE', '101704-4', 'ST-E', 99);
+    // o mesmo posto e a mesma antiguidade: a matrícula decide (a menor, CEDO, vem primeiro)
+    await criar('TARDE', '101722-2', 'SD-E', 50);
+    await criar('CEDO', '101721-1', 'SD-E', 50);
+  });
+
+  it('quatro militares no mesmo turno e na mesma função saem por antiguidade: o posto, o número (quem não tem, por último)', async () => {
+    const d = dia(800);
+    await definirMeta(d, [resgate]);
+    for (const nome of novos) await alocar(nome, ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    const g = card(await ler(d), 'Resgate');
+    expect(auxiliares(g).map((r) => r[0])).toEqual(['CHEFE', 'ANTIGO', 'MODERNO', 'SEM']);
+  });
+
+  it('o horário continua mandando: o trecho das 08h vem antes do das 20h na mesma linha, mesmo com o mais antigo no turno B', async () => {
+    const d = dia(810); // longe do 800: o turno B do CHEFE atravessa a meia-noite e apareceria no dia seguinte
+    await definirMeta(d, [resgate]);
+    // o MODERNO no turno A (08h às 20h) e o CHEFE (o mais antigo) no turno B (20h às 08h): um emenda no outro, na mesma linha
+    await alocar('CHEFE', ordinario, pronto.id, pronto.b, d, resgate, auxiliar);
+    await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    const g = card(await ler(d), 'Resgate');
+    const linhas = g.funcoes.find((f) => f.funcao === 'Auxiliar')!.linhas.map((l) => l.filter((t) => t.ocupante).map((t) => [t.ocupante!.nomeGuerra, t.inicio])).filter((l) => l.length);
+    expect(linhas).toEqual([[['MODERNO', 480], ['CHEFE', 1200]]]);
+  });
+
+  it('dois no turno A e dois no turno B: a primeira linha leva o mais antigo do A e o mais antigo do B, a segunda os seguintes', async () => {
+    const d = dia(840);
+    await definirMeta(d, [resgate]);
+    // lançados misturados: o SEM e o CHEFE (o mais antigo de todos) no B; o MODERNO e o ANTIGO no A
+    await alocar('SEM', ordinario, pronto.id, pronto.b, d, resgate, auxiliar);
+    await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    await alocar('CHEFE', ordinario, pronto.id, pronto.b, d, resgate, auxiliar);
+    await alocar('ANTIGO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    const g = card(await ler(d), 'Resgate');
+    const linhas = g.funcoes.find((f) => f.funcao === 'Auxiliar')!.linhas.map((l) => l.filter((t) => t.ocupante).map((t) => [t.ocupante!.nomeGuerra, t.inicio])).filter((l) => l.length);
+    expect(linhas).toEqual([[['ANTIGO', 480], ['CHEFE', 1200]], [['MODERNO', 480], ['SEM', 1200]]]);
+  });
+
+  it('com o mesmo posto e a mesma antiguidade, decide a matrícula', async () => {
+    const d = dia(830);
+    await definirMeta(d, [resgate]);
+    // lançados na ordem inversa: TARDE (a matrícula maior) primeiro
+    await alocar('TARDE', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    await alocar('CEDO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    expect(auxiliares(card(await ler(d), 'Resgate')).map((r) => r[0])).toEqual(['CEDO', 'TARDE']);
+  });
+
+  it('quem acumula a função entra na posição da antiguidade dele, e não no fim: o CHEFE (o mais antigo) fica na linha de cima', async () => {
+    const d = dia(820);
+    await definirMeta(d, [resgate]);
+    await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    // o CHEFE é Motorista do Resgate e acumula uma vaga de Auxiliar; foi lançado depois
+    const doChefe = await alocar('CHEFE', ordinario, pronto.id, pronto.a, d, resgate, motorista);
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doChefe, guarnicao_id: resgate, funcao_id: auxiliar });
+    const g = card(await ler(d), 'Resgate');
+    expect(auxiliares(g)).toEqual([['CHEFE', 480, true], ['MODERNO', 480, false]]);
   });
 });

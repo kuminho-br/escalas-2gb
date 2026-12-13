@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { UFS, type Endereco, type EnderecoDaUnidade as Gravacao, type EnderecoDaUnidadeNaTela, type NoDaArvore } from 'contratos';
+import { MSG_POSICAO_PELA_METADE, UFS, type Endereco, type EnderecoDaUnidade as Gravacao, type EnderecoDaUnidadeNaTela, type NoDaArvore, type PosicaoNoMapa } from 'contratos';
 import { useState, type FormEvent } from 'react';
 import { camposDe, mensagemDe } from '@/api/cliente';
 import { consultaEnderecoDaUnidade, gravarEnderecoDaUnidade, tirarEnderecoDaUnidade } from '@/api/estrutura';
@@ -14,15 +14,28 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/componentes/ui/input';
 import { mascararCep } from '@/lib/militares';
 
-type Valores = { cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string };
-const VAZIO: Valores = { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' };
-const paraValores = (e: Endereco | null): Valores => (e ? { cep: e.cep ?? '', logradouro: e.logradouro ?? '', numero: e.numero ?? '', complemento: e.complemento ?? '', bairro: e.bairro ?? '', cidade: e.cidade ?? '', uf: e.uf ?? '' } : VAZIO);
+type Valores = { cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string; latitude: string; longitude: string };
+const VAZIO: Valores = { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', latitude: '', longitude: '' };
+const paraValores = (e: Endereco | null, p: PosicaoNoMapa | null = null): Valores => ({
+  ...(e ? { cep: e.cep ?? '', logradouro: e.logradouro ?? '', numero: e.numero ?? '', complemento: e.complemento ?? '', bairro: e.bairro ?? '', cidade: e.cidade ?? '', uf: e.uf ?? '' } : VAZIO),
+  latitude: p ? String(p.latitude) : '',
+  longitude: p ? String(p.longitude) : '',
+});
+/** A coordenada digitada (6.102.7): aceita a vírgula do teclado brasileiro e vai com ponto; vazia é null. */
+const coordenada = (t: string): number | null | 'invalida' => {
+  const s = t.trim().replace(',', '.');
+  if (s === '') return null;
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : 'invalida';
+};
+const MSG_NAO_E_NUMERO = 'Use um número, como -8,283271.';
+const DICA_DA_POSICAO = 'No Google Maps, toque e segure no ponto: os dois números aparecem em cima.';
 const vazioComoNulo = (v: string) => (v.trim() === '' ? null : v.trim());
 const umaLinha = (e: Endereco) => [[e.logradouro, e.numero].filter(Boolean).join(', '), e.bairro, [e.cidade, e.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
 
 /**
  * O endereço de uma unidade (6.87, na Estrutura): os sete campos, como no endereço do militar, com a máscara do CEP e a UF em lista. Sem endereço próprio, a janela diz de que unidade vem o que vale
  * ("Usando o endereço da unidade de cima (2º GB).") e oferece "Cadastrar o próprio"; sem nenhum na cadeia, avisa que o documento da permuta sai sem a cidade. Só a gestão grava; quem só lê vê o texto.
+ * Junto do endereço próprio, a posição no mapa (6.102.7): latitude e longitude, as duas ou nenhuma, com a vírgula aceita.
  */
 export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -45,14 +58,28 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
   };
 
   const iniciar = () => {
-    setV(paraValores(d?.proprio ?? null));
+    setV(paraValores(d?.proprio ?? null, d?.posicao ?? null));
     setEditando(true);
   };
   const salvar = travar(async () => {
     setCampos({});
     setErro(null);
+    // a posição no mapa (6.102.7): as duas ou nenhuma, conferidas antes de ir à API
+    const latitude = coordenada(v.latitude);
+    const longitude = coordenada(v.longitude);
+    const naPosicao: Record<string, string> = {};
+    if (latitude === 'invalida') naPosicao.latitude = MSG_NAO_E_NUMERO;
+    if (longitude === 'invalida') naPosicao.longitude = MSG_NAO_E_NUMERO;
+    if (!Object.keys(naPosicao).length && (latitude === null) !== (longitude === null)) naPosicao[latitude === null ? 'latitude' : 'longitude'] = MSG_POSICAO_PELA_METADE;
+    if (Object.keys(naPosicao).length || latitude === 'invalida' || longitude === 'invalida') {
+      setCampos(naPosicao);
+      return;
+    }
     try {
-      const resposta = await gravarEnderecoDaUnidade(no.id, { cep: vazioComoNulo(v.cep), logradouro: vazioComoNulo(v.logradouro), numero: vazioComoNulo(v.numero), complemento: vazioComoNulo(v.complemento), bairro: vazioComoNulo(v.bairro), cidade: v.cidade, uf: v.uf as Gravacao['uf'] });
+      const resposta = await gravarEnderecoDaUnidade(no.id, {
+        cep: vazioComoNulo(v.cep), logradouro: vazioComoNulo(v.logradouro), numero: vazioComoNulo(v.numero), complemento: vazioComoNulo(v.complemento), bairro: vazioComoNulo(v.bairro), cidade: v.cidade, uf: v.uf as Gravacao['uf'],
+        latitude, longitude,
+      });
       aoTerminar(resposta);
       aoFechar();
     } catch (e) {
@@ -75,7 +102,7 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
   const [preenchido, setPreenchido] = useState(false);
   if (d?.proprio && !preenchido && !editando) {
     setPreenchido(true);
-    setV(paraValores(d.proprio));
+    setV(paraValores(d.proprio, d.posicao ?? null));
   }
 
   return (
@@ -120,6 +147,13 @@ export function EnderecoDaUnidade({ no, aoFechar }: { no: NoDaArvore; aoFechar: 
                   {UFS.map((u) => <option key={u} value={u}>{u}</option>)}
                 </Selecao>
               </Campo>
+            </div>
+            <div className="grid gap-1.5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Campo id="eu-latitude" rotulo="Latitude" erro={campos.latitude}><Input id="eu-latitude" inputMode="decimal" aria-describedby="eu-posicao-dica" value={v.latitude} onChange={(e) => mudar('latitude', e.target.value)} /></Campo>
+                <Campo id="eu-longitude" rotulo="Longitude" erro={campos.longitude}><Input id="eu-longitude" inputMode="decimal" aria-describedby="eu-posicao-dica" value={v.longitude} onChange={(e) => mudar('longitude', e.target.value)} /></Campo>
+              </div>
+              <p id="eu-posicao-dica" className="text-apoio text-apagado">{DICA_DA_POSICAO}</p>
             </div>
             {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
             <DialogFooter className="gap-2 sm:justify-between">

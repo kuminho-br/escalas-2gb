@@ -42,6 +42,8 @@ export const DadosServico = z
     tiraDoExpediente: z.boolean().optional(),
     /** 6.106: "Não usa escala nem guarnição": lançado direto no dia, sem escala; só no serviço ordinário. No Expediente a marca não sai. Sem o campo: no cadastro novo, desligada (o Expediente já nasce marcado); na edição, não muda. */
     semEscala: z.boolean().optional(),
+    /** 6.174: "Considera o voluntariado": decide se a escolha do militar confere o voluntariado (RN-48) e se os horários do serviço cortam os blocos do dia nas escalas marcadas (RN-107). Sem o campo: no cadastro novo, desligada; na edição, não muda. */
+    consideraVoluntariado: z.boolean().optional(),
   })
   .refine((s) => s.operacao === null || s.tipo === 'diaria', { path: ['operacao'], message: 'Operação só existe em serviço de diária.' });
 export type DadosServico = z.infer<typeof DadosServico>;
@@ -76,6 +78,8 @@ export type Servico = NaFicha & {
   tiraDoExpediente: boolean;
   /** 6.106: "Não usa escala nem guarnição" (a marca do Expediente, e de quem mais a ligar) */
   semEscala: boolean;
+  /** 6.174: considera o voluntariado (RN-141): quem não marcou o horário fica à parte na escolha do militar, e os horários do serviço cortam os blocos do dia nas escalas marcadas */
+  consideraVoluntariado: boolean;
   ativo: boolean;
   /** serviço fixo do sistema (Pronto, Saldo, Expediente e JES): nome, tipo e situação não mudam */
   fixo: boolean;

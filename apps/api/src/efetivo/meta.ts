@@ -3,7 +3,7 @@ import type { DesfazerDesativacao, ItemDaMeta, MetaDoDia, VersaoDaMetaPadrao } f
 import type { Consulta } from '../banco/banco.ts';
 import { naArvore } from '../cadastros/heranca.ts';
 import { acumular, escalar, JA_ESCALADO_NO_TURNO, Recusa, RecusaDaCota, remover, vagaTemLugar } from '../escala/alocacoes.ts';
-import { fraseDoDesfazerSemCota } from '../cadastros/cota-do-servico.ts';
+import { fraseDoDesfazer } from '../cadastros/cota-do-servico.ts';
 
 /** Os dados do "Desfazer" não batem com esta seção (400). */
 export class DadosInvalidos extends Error {}
@@ -190,7 +190,7 @@ export async function desfazerDesativacao(tx: Consulta, unidadeId: string, data:
   // a recusa de uma regra de escalar vira a frase do "Desfazer"; o lugar já ocupado pelo mesmo militar tem a frase própria
   const comoRecusaDoDesfazer = (e: unknown): never => {
     // o serviço de volta passa pela conferência da cota, como no escalar (6.81)
-    if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazerSemCota(e.servico, e.mes));
+    if (e instanceof RecusaDaCota) throw new Recusa(fraseDoDesfazer(e));
     if (e instanceof Recusa) {
       const jaDiz = e.message.startsWith('Não deu para desfazer') || e.message === ESCALA_MUDOU;
       throw new Recusa(e.message === JA_ESCALADO_NO_TURNO ? NAO_DEU_PARA_DESFAZER : jaDiz ? e.message : `Não deu para desfazer: ${e.message}`);

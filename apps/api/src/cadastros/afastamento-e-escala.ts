@@ -25,7 +25,7 @@ type Agora = ReturnType<typeof agoraRecife>;
  * Os serviços do militar com data no período cujo turno ainda não começou em `agora`, numa consulta só; `exceto`: o período que o afastamento já tinha (ao estender, só os dias novos
  * entram). O turno que começa na véspera e passa da meia-noite é do dia em que começa. `travar`: prende as alocações até o fim da transação.
  */
-async function ler(c: Consulta, militarId: string, p: Periodo, agora: Agora, exceto: Periodo | undefined, travar: boolean): Promise<Linha[]> {
+async function ler(c: Consulta, militarId: string, p: Periodo, agora: Agora, exceto: Periodo | undefined, travar: boolean, soExpediente = false): Promise<Linha[]> {
   const { rows } = await c.query<{ id: string; data: string; inicio: string; servico: string; turno: string; unidade_id: string; unidade: string; escala_id: string | null; estado: ServicoQueSai['estado'] }>(
     `select a.id, to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, s.nome as servico, t.letra as turno, a.unidade_id, u.sigla as unidade, a.escala_id,
             case when a.escala_id is null then null else coalesce(k.estado, 'rascunho') end as estado
@@ -37,6 +37,8 @@ async function ler(c: Consulta, militarId: string, p: Periodo, agora: Agora, exc
   );
   return rows
     .filter((r) => !jaComecou(r.data, r.inicio, agora))
+    // 6.175: ao manter os serviços só o Expediente sem escala sai (RN-19)
+    .filter((r) => !soExpediente || (r.escala_id === null && ehExpediente(r.servico)))
     .map((r) => ({ alocacaoId: r.id, data: r.data, servico: r.servico, turno: r.turno, unidade: r.unidade, unidadeId: r.unidade_id, escalaId: r.escala_id, estado: r.estado }));
 }
 
@@ -54,9 +56,9 @@ type Quem = { posto: string; nome: string; tipo: string };
  * a pendência de quem escala. Devolve o que saiu, com o estado que cada escala tinha.
  */
 export async function removerServicosDoAfastamento(
-  tx: Consulta, militarId: string, inicio: string, fim: string, usuarioId: string, tipoAfastamentoId: string, exceto?: Periodo, agora: Agora = agoraRecife(),
+  tx: Consulta, militarId: string, inicio: string, fim: string, usuarioId: string, tipoAfastamentoId: string, exceto?: Periodo, agora: Agora = agoraRecife(), soExpediente = false,
 ): Promise<ServicoQueSai[]> {
-  const linhas = await ler(tx, militarId, { inicio, fim }, agora, exceto, true);
+  const linhas = await ler(tx, militarId, { inicio, fim }, agora, exceto, true, soExpediente);
   if (!linhas.length) return [];
   // uma passagem de estado (publicar, republicar) em curso espera a remoção, e o estado devolvido é o lido já com a trava
   const escalas = new Map<string, { escalaId: string; unidadeId: string; mes: string }>();
@@ -75,6 +77,13 @@ export async function removerServicosDoAfastamento(
   await avisarQuemEscala(tx, militarId, linhas, usuarioId, agora.dia, quem);
   return linhas.map(soOQueSai);
 }
+
+/**
+ * 6.175: o que o afastamento faz quando quem lança escolhe manter os serviços: o Expediente sem escala sai do mesmo jeito (RN-19: o expediente nunca cai em dia de afastamento; ele não é um
+ * serviço que se escolhe manter). Não deixa vaga, então não há pendência; os outros serviços ficam.
+ */
+export const removerSoOExpedienteDoAfastamento = (tx: Consulta, militarId: string, inicio: string, fim: string, usuarioId: string, tipoAfastamentoId: string, exceto?: Periodo, agora: Agora = agoraRecife()): Promise<ServicoQueSai[]> =>
+  removerServicosDoAfastamento(tx, militarId, inicio, fim, usuarioId, tipoAfastamentoId, exceto, agora, true);
 
 type Item = { data: string; servico: string; letras: string[] };
 

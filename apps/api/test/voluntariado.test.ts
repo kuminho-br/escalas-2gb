@@ -44,10 +44,10 @@ beforeAll(async () => {
   const s = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string };
   pronto = s.id;
   turnoA = (await (await api.pedir('escalante', 'POST', `/api/servicos/${pronto}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' })).json()).turnos[0].id;
-  // os serviços que pedem voluntariado: eles dão os cortes do dia
-  const pe = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'PE Seguro', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#3C5F9C' })).json()) as { id: string };
+  // os serviços que consideram o voluntariado (a opção do cadastro, 6.174): eles dão os cortes do dia
+  const pe = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'PE Seguro', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#3C5F9C', consideraVoluntariado: true })).json()) as { id: string };
   for (const [letra, inicio, fim] of [['A', '00:00', '08:00'], ['B', '08:00', '16:00'], ['C', '16:00', '00:00']] as const) await api.pedir('escalante', 'POST', `/api/servicos/${pe.id}/turnos`, { letra, inicio, fim });
-  const cprh = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'CPRH', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#4A5562' })).json()) as { id: string };
+  const cprh = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'CPRH', tipo: 'pjes', operacao: null, rotuloImpressao: null, cor: '#4A5562', consideraVoluntariado: true })).json()) as { id: string };
   await api.pedir('escalante', 'POST', `/api/servicos/${cprh.id}/turnos`, { letra: 'A', inicio: '08:00', fim: '20:00' });
   escala = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Ordinário' })).json()).id;
   await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/servicos`, { servicoIds: [pronto, pe.id, cprh.id] });
@@ -97,9 +97,9 @@ describe('voluntariado do mês', () => {
     expect(r.blocos).toEqual([{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }]);
   });
 
-  it('os blocos saem dos serviços ativos que pedem voluntariado: ordinário não corta; serviço desativado também não; sem nenhum, o dia é um bloco só', async () => {
+  it('os blocos saem dos serviços ativos que consideram o voluntariado: o ordinário desligado não corta; o serviço desativado também não, mesmo ligado; sem nenhum, o dia é um bloco só', async () => {
     // um serviço ativo ordinário (Pronto) e um desativado com turno das 06h às 12h não mudam os cortes
-    const velho = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária antiga', tipo: 'diaria', cor: '#111111', ativo: false });
+    const velho = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária antiga', tipo: 'diaria', cor: '#111111', ativo: false, considera_voluntariado: true });
     await inserir(api.banco, 'turno', { servico_id: velho, letra: 'A', inicio: '06:00', fim: '12:00' });
     expect(await blocosDaSecao(api.banco, api.ids.secao)).toHaveLength(4);
     const vazia = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: 'SEC-Z', nome: 'Seção sem serviços', mae_id: api.ids.gb, desde: '2026-11-01' });
@@ -112,7 +112,7 @@ describe('voluntariado do mês', () => {
     const QUATRO = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }];
 
     it('uma escala marcada acrescenta os cortes dos serviços dela; desmarcada ou desativada, eles somem e os quatro blocos voltam', async () => {
-      const eleicoes = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'Eleições', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#8A5A00' })).json()) as { id: string };
+      const eleicoes = (await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'Eleições', tipo: 'diaria', operacao: null, rotuloImpressao: null, cor: '#8A5A00', consideraVoluntariado: true })).json()) as { id: string };
       await api.pedir('escalante', 'POST', `/api/servicos/${eleicoes.id}/turnos`, { letra: 'A', inicio: '07:00', fim: '15:00' });
       const nova = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Eleições' })).json()).id as string;
       await api.pedir('escalante', 'PUT', `/api/escalas/${nova}/servicos`, { servicoIds: [eleicoes.id] });
@@ -130,7 +130,7 @@ describe('voluntariado do mês', () => {
     });
 
     it('um serviço que não está em nenhuma escala não corta o dia', async () => {
-      const solto = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária solta', tipo: 'diaria', cor: '#222222' });
+      const solto = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária solta', tipo: 'diaria', cor: '#222222', considera_voluntariado: true });
       await inserir(api.banco, 'turno', { servico_id: solto, letra: 'A', inicio: '06:00', fim: '12:00' });
       expect(await blocos()).toEqual(QUATRO);
     });

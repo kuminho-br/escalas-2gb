@@ -35,9 +35,14 @@ export function mesParaData(mes: string): string {
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
+/** '2026-12' -> 'dezembro' */
+export function nomeDoMes(mes: string): string {
+  return MESES[Number(mes.slice(5, 7)) - 1]!;
+}
+
 /** '2026-12' -> 'dezembro de 2026' */
 export function mesPorExtenso(mes: string): string {
-  return `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+  return `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`;
 }
 
 /** '2026-12' + 1 -> '2027-01' */

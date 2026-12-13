@@ -40,6 +40,8 @@ export type PropsDaPlaca = {
    * linha tracejada o separa de quem assume (patente, nome e matrícula, embaixo). `numero` vai na dica ("Permuta nº 12/2026").
    */
   permuta?: { deixou: string; numero?: string };
+  /** O nome do tipo do afastamento que cobre o dia do serviço mantido (6.175: "Curso"): um selo no tom de aviso, na linha da patente, antes do selo do serviço, e na dica. */
+  afastamento?: string;
   /** Na frente da matrícula (a barra da cota de saldo do Adm, 6.38). */
   antesDaMatricula?: ReactNode;
   /** Dentro do selo do serviço, depois do nome (o "2/6" da cota de saldo, 6.38). */
@@ -59,10 +61,10 @@ export const ehServicoPronto = (nome: string) => nome.trim().toLowerCase() === '
  * Nada é cortado com reticências: o nome comprido quebra entre as palavras (no meio, só se a palavra sozinha não couber) e a placa cresce para baixo. A ordem no documento é a que o leitor de
  * tela lê (patente, nome, permuta, matrícula e serviço); a ordem na tela vem de `order`.
  */
-export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
+export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 'normal', choque, acoes, rotuloDasAcoes, aoClicar, rotuloAcessivel, dica: dicaDeFora, servicoSoSeAmplo, horarioEmbaixo, extra, nota, semNomeDoServico, permuta, afastamento, antesDaMatricula, depoisDoServico, role, className, style }: PropsDaPlaca) {
   const idDoChoque = useId();
   const semQuemAssume = !patente && !nome;
-  const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, acumulaCom && `acumula com ${acumulaCom}`, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
+  const dica = dicaDeFora ?? [`${patente} ${nome}`.trim(), matricula, servico?.nome, afastamento && `afastamento: ${afastamento}`, acumulaCom && `acumula com ${acumulaCom}`, permuta && `no lugar de ${permuta.deixou}${permuta.numero ? ` (permuta nº ${permuta.numero})` : ''}`].filter(Boolean).join(', ');
   // o selo do serviço aparece sempre que a placa tem o serviço e não o dispensa (6.125: o Pronto também, e o acúmulo não toma mais o lugar dele)
   const comSeloDoServico = !!servico && !semNomeDoServico;
   const com = estado === 'choque' && choque;
@@ -117,14 +119,25 @@ export function Placa({ patente, nome, matricula, servico, acumulaCom, estado = 
         )}
         {extra && <span data-linha className="order-6 min-w-0 basis-full break-words text-apoio text-apagado">{extra}</span>}
         {nota && <span data-linha data-nota className="order-7 min-w-0 basis-full break-words text-apoio font-medium text-tinta">{nota}</span>}
-        {/* o selo do serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). A cota de saldo fica dentro dele, depois do nome */}
-        {comSeloDoServico && (
-          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', permuta && temAcoes ? 'mr-0' : temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
-            <span data-selo-servico className="inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-linha bg-superficie px-1.5 py-px text-apoio leading-3.5 font-medium text-tinta">
-              <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor }} />
-              <span className="min-w-0 break-words">{servico.nome}</span>
-              {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
-            </span>
+        {/* o selo do serviço divide a primeira linha com a patente, à direita; sem espaço, desce uma linha (6.112). A cota de saldo fica dentro dele, depois do nome. O selo do afastamento (6.175) vai
+            no mesmo bloco, antes do selo do serviço: os dois quebram entre si, à direita, e descem juntos */}
+        {(comSeloDoServico || afastamento) && (
+          <span data-linha className={cn('order-2 ml-auto flex max-w-full min-w-0 items-center text-right', afastamento && 'flex-wrap justify-end gap-x-1 gap-y-0.5', permuta && temAcoes ? 'mr-0' : temAcoes ? 'mr-7' : 'mr-1', servicoSoSeAmplo && 'hidden @min-[14rem]:flex')}>
+            {afastamento && (
+              <span data-selo-afastamento className="inline-flex max-w-full min-h-5 min-w-0 items-center rounded-sm bg-pendencia-fundo px-1.5 py-px text-left text-apoio leading-3.5 font-medium text-pendencia">
+                <span className="min-w-0 break-words">
+                  <span className="sr-only">afastamento: </span>
+                  {afastamento}
+                </span>
+              </span>
+            )}
+            {comSeloDoServico && (
+              <span data-selo-servico className="inline-flex max-w-full min-h-5 min-w-0 items-center gap-1 rounded-sm border border-linha bg-superficie px-1.5 py-px text-apoio leading-3.5 font-medium text-tinta">
+                <i aria-hidden data-quadradinho className="size-[7px] shrink-0 rounded-xs" style={{ backgroundColor: servico.cor }} />
+                <span className="min-w-0 break-words">{servico.nome}</span>
+                {depoisDoServico && <span className="shrink-0">{depoisDoServico}</span>}
+              </span>
+            )}
           </span>
         )}
       </span>

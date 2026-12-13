@@ -31,6 +31,8 @@ export const NovaCota = z.object({
   servicoId: Id,
   quantidade: z.number().int('Use um número inteiro.').min(1, 'Use um número a partir de 1.').max(10000, 'Use no máximo 10000.'),
   prioridade: z.number().int('Use um número inteiro.').min(1, 'Use um número a partir de 1.').max(1000, 'Use no máximo 1000.'),
+  /** "Acumula para o mês seguinte" (6.178): sem o campo, vale `true`. Só a cota com a opção ligada passa adiante o que faltou escalar no mês (a sobra, RN-143). */
+  acumula: z.boolean().optional(),
 });
 export type NovaCota = z.infer<typeof NovaCota>;
 export const EdicaoCota = NovaCota.omit({ mes: true }).partial();
@@ -55,12 +57,19 @@ export type DiaDaCota = z.infer<typeof DiaDaCota>;
 export const DiasDaCota = z.object({ dias: z.array(DiaDaCota).max(31, 'Use no máximo 31 dias.') });
 export type DiasDaCota = z.infer<typeof DiasDaCota>;
 
-export type Cota = NovaCota & {
-  id: string;
+export type Cota = Omit<NovaCota, 'acumula'> & {
+  /** `null` na linha só da sobra (6.178): o mês não tem cota do serviço, mas veio sobra do mês anterior; essa linha tem `quantidade` 0 e não se edita nem se remove */
+  id: string | null;
   servico: string;
   cor: string;
+  /** a opção "Acumula para o mês seguinte"; na linha só da sobra, sempre `false` */
+  acumula: boolean;
   /** alocações do serviço no mês, em escalas da unidade */
   distribuidas: number;
+  /** o que faltou escalar no mês anterior e entra neste (`mes` é o mês anterior, `aaaa-mm`); `null` sem sobra (RN-143) */
+  sobra: { quantidade: number; mes: string } | null;
+  /** a cota disponível no mês: a quantidade recebida mais a sobra; é por ela que a trava da cota acabada (RN-126) conta */
+  disponivel: number;
   /** os dias com meta, em ordem de data; vazio quando só o total do mês vale */
   dias: DiaDaCota[];
 };

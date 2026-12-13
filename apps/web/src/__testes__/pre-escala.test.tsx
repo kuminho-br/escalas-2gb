@@ -12,7 +12,7 @@ const ESCALA: EscalaDoMes = { escalaId: 'e1', unidadeId: 'u-1sb', nome: 'Ordiná
 const EQUIPES = [{ id: 'q1', nome: 'Alfa' }, { id: 'q2', nome: 'Bravo' }, { id: 'q3', nome: 'Charlie' }, { id: 'q4', nome: 'Delta' }];
 const previa = (extra: Partial<PreviaDaPreEscala> = {}): PreviaDaPreEscala => ({
   mes: MES, equipes: EQUIPES, equipeDetectada: { equipeId: 'q2', motivo: '' }, equipeNoMes: null, equipeUsada: { id: 'q2', nome: 'Bravo' }, entramNoTurno: 24, entramNoExpediente: 10,
-  removidosQueNaoVoltam: 0, avisos: [], ...extra,
+  removidosQueNaoVoltam: 0, adjuntos: 0, funcaoDoAdjunto: null, avisos: [], ...extra,
 });
 const ROTA = `/api/escalas/e1/mes/${MES}/pre-escala`;
 
@@ -104,6 +104,20 @@ describe('gerar pré-escala', () => {
     expect(await within(d).findByText('2 removidos não voltam.')).toBeInTheDocument();
     expect(within(d).getByText(/A equipe Charlie não tem militares/)).toBeInTheDocument();
     expect(within(d).getByText('Sem o serviço Expediente na unidade: o expediente não foi gerado.')).toBeInTheDocument();
+  });
+
+  it('com o adjunto de dia, a prévia diz em quantos dias ele sai, com o nome da função cadastrada (6.163)', async () => {
+    api(previa({ adjuntos: 30, funcaoDoAdjunto: 'Graduado de dia' }));
+    const d = await abrirDialogo();
+    expect(await within(d).findByText('30 dias com o graduado de dia.')).toBeInTheDocument();
+  });
+
+  it('sem a função do adjunto, a linha não aparece: o aviso da API já diz (6.163)', async () => {
+    const SEM = 'Sem a função do adjunto de dia no cadastro das Instruções: ninguém foi posto nela.';
+    api(previa({ adjuntos: 0, funcaoDoAdjunto: null, avisos: [SEM] }));
+    const d = await abrirDialogo();
+    expect(await within(d).findByText(SEM)).toBeInTheDocument();
+    expect(within(d).queryByText(/dias? com o/)).toBeNull();
   });
 
   it('com o Pronto do mês já gravado, a frase diz a equipe do mês (gerar de novo não troca de equipe)', async () => {

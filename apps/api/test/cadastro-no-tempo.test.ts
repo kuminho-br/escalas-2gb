@@ -51,7 +51,7 @@ afterAll(async () => {
 const candidatos = async (data: string): Promise<string[]> => {
   const q = new URLSearchParams({ data, inicio: '08:00', fim: '20:00' });
   const c: Candidatos = await (await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/${MES}/candidatos?${q}`)).json();
-  return [...c.aptos, ...c.semVoluntariado].map((x) => x.nomeGuerra).sort();
+  return c.aptos.map((x) => x.nomeGuerra).sort();
 };
 const grade = async (mes = MES): Promise<GradeDoMes> => (await api.pedir('escalante', 'GET', `${secao()}/grade/${mes}`)).json();
 const nomesDaGrade = (g: GradeDoMes) => g.grupos.flatMap((x) => x.linhas.map((l) => l.nomeGuerra)).sort();

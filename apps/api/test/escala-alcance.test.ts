@@ -33,7 +33,7 @@ const candidatos = async (data: string): Promise<Candidatos> => {
   return r.json();
 };
 const apto = (c: Candidatos, nome: string) => c.aptos.find((a) => a.nomeGuerra === nome);
-const emAlgumaLista = (c: Candidatos, nome: string) => [...c.aptos, ...c.emChoque, ...c.semVoluntariado].some((a) => a.nomeGuerra === nome);
+const emAlgumaLista = (c: Candidatos, nome: string) => [...c.aptos, ...c.emChoque].some((a) => a.nomeGuerra === nome);
 const motivoNoSaldo = async (nome: string, data: string) => {
   const unidadeId = api.ids.secao;
   const { avaliados } = await avaliarFaixa(api.banco, { escalaId, unidadeId, data, inicio: '08:00', fim: '20:00', guarnicaoId: abt, funcaoId: combatente }, militar[nome]);
@@ -192,7 +192,7 @@ describe('escalar o efetivo do alcance', () => {
     const secaoDaDa = await inserir(api.banco, 'unidade', { mae_id: da, sigla: 'SPR', nome: 'Seção do rótulo', tipo: 'secao', desde: '2026-01-01' });
     await criar('NASECAO', 90, { unidade: secaoDaDa, jornada: 'adm' });
     const c = await candidatos(dia(10));
-    const quem = [...c.aptos, ...c.emChoque, ...c.semVoluntariado].find((a) => a.nomeGuerra === 'NASECAO');
+    const quem = [...c.aptos, ...c.emChoque].find((a) => a.nomeGuerra === 'NASECAO');
     expect(quem?.unidade).toBe('SPR / 2º GB');
     // quem é da DA mesmo (a divisão, que não aparece na lotação) continua só com a sigla dela
     expect(apto(c, 'ALFA')!.unidade).toBe('DA');

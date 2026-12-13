@@ -14,7 +14,7 @@ Regras trazidas do catálogo que a programação montou a partir da Portaria 314
 | RN-55 | Militar com licença ou restrição médica tem o número de cotas recalculado proporcionalmente. (Portaria 314, art. 7º, III; ex-R-04) | A esclarecer | — | Automação |
 | RN-56 | Para tirar PJES o militar precisa da qualificação técnica do serviço; quem é qualificado para a jornada especial numa OME é qualificado para o PJES dela. (Portaria 314, art. 7º, V; ex-R-06) | A esclarecer | — | Ambas |
 | RN-57 | Jornada especial (Pronto): 1 hora de trabalho para 3 de descanso e no máximo 24 horas ininterruptas, salvo autorização do Comandante da OME. Detalha a RN-26. (Portaria 314, art. 4º; ex-R-11) | A esclarecer | Fase 10 | Ambas |
-| RN-58 | Jornada extraordinária: mínimo de 12 horas de descanso antes de outra jornada. (Portaria 314, art. 5º; ex-R-12) | A esclarecer | Fase 10 | Ambas |
+| RN-58 | Jornada extraordinária: mínimo de 12 horas de descanso antes de outra jornada. (Portaria 314, art. 5º; ex-R-12) | A esclarecer | Em parte: o PJES (RN-24, 6.108) | Ambas |
 | RN-59 | Jornada regular (Adm): 40 horas semanais; excesso compensado e déficit complementado na semana seguinte. Quem faz PJES cumpre as 40 horas. Relaciona-se com a RN-91. (Portaria 314, art. 3º; ex-R-14) | A esclarecer | — | Suporte |
 | RN-60 | Horas excedentes em qualquer jornada podem ser compensadas, a pedido do militar e agendadas pelo Comandante; o sistema mostra o saldo de horas. (Portaria 314, art. 22; ex-R-16) | A esclarecer | — | Suporte |
 | RN-61 | Quantidade e valor das cotas por tipo são fixados em decreto (ex.: praça R$ 200,00; oficial R$ 300,00). (Decreto 46.331/2018; ex-R-20 e R-21) | A esclarecer | — | Base |
