@@ -1,7 +1,7 @@
 // Cotas das operações: por mês e por serviço (PJES ou diária), com prioridade e, opcionalmente, os dias (meta e máximo; 6.72).
 // A chave é (mês, unidade, serviço): o índice único do banco a impõe, e a API confere antes para dar a frase.
 import { naArvore } from './heranca.ts';
-import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, type Cota, type ResultadoDaCopiaDeCotas } from 'contratos';
+import { CopiaDeCotas, DiasDaCota, EdicaoCota, mesParaData, mesPorExtenso, NovaCota, Mes, PedidoDeExportacaoDasCotas, type Cota, type ResultadoDaCopiaDeCotas } from 'contratos';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
@@ -10,6 +10,7 @@ import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { diasDasCotas, escaladosDosServicos } from './cota-do-servico.ts';
+import { exportarCotas } from './exportar-cotas.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
@@ -89,6 +90,20 @@ export function rotasCotas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi>
     const mes = c.req.query('mes') ?? hojeRecife().slice(0, 7);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     return c.json(await cotasDoMes(dep.banco, u, mes));
+  });
+
+  // 6.179: a planilha (.xlsx) dos serviços prestados nas cotas do mês, para quem vê a tela Cotas; sem cache
+  r.post('/unidades/:u/cotas/exportar', async (c) => {
+    const u = c.req.param('u');
+    const negado = await exigirLeituraDaEscala(c, u);
+    if (negado) return negado;
+    const corpo = await lerCorpo(c, PedidoDeExportacaoDasCotas);
+    if (!corpo.ok) return corpo.resposta;
+    const resposta = await exportarCotas(dep.banco, c.get('usuarioId'), u, corpo.dados, hojeRecife());
+    if (!resposta.ok) return c.json({ erro: resposta.erro }, resposta.status);
+    return new Response(resposta.arquivo, {
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="cotas-${corpo.dados.mes}.xlsx"`, 'Cache-Control': 'no-store' },
+    });
   });
 
   r.post('/unidades/:u/cotas', async (c) => {
