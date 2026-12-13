@@ -1,6 +1,6 @@
 // As missões da tela inicial (6.102.4): GET /api/missoes (as minhas), POST (cadastrar), marcar e desmarcar, e o alcance de quem cadastra. As gravações levam a conta à auditoria (`comUsuario`).
 import {
-  Id, MarcarMissao, MSG_DATA_PASSADA, MSG_FORA_DO_ALCANCE, MSG_JA_CUMPRIDA, MSG_MISSAO_NAO_ENCONTRADA, MSG_NINGUEM_NO_DESTINO, MSG_PRAZO_PASSOU, MSG_SEM_NIVEL_NA_UNIDADE, MSG_SO_QUEM_MARCOU,
+  FiltroDasMissoes, Id, MarcarMissao, MSG_DATA_PASSADA, MSG_FORA_DO_ALCANCE, MSG_JA_CUMPRIDA, MSG_MISSAO_NAO_ENCONTRADA, MSG_NINGUEM_NO_DESTINO, MSG_PRAZO_PASSOU, MSG_SEM_NIVEL_NA_UNIDADE, MSG_SO_QUEM_MARCOU,
   MSG_TIRAR_TODOS, MudarMissao, NovaMissao, type ModoDaMissao,
 } from 'contratos';
 import { Hono, type Context } from 'hono';
@@ -12,7 +12,7 @@ import { lerCorpo } from '../erros.ts';
 import { missoesAutomaticas } from './automaticas.ts';
 import { militaresDoDestino, nomesFora } from './destinos.ts';
 import { gravarMissao } from './gravar.ts';
-import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes, missoesEnviadas } from './missoes.ts';
+import { alcanceDaMissao, iso, militaresDoAlcance, minhasMissoes, missoesEnviadas, missoesParaMim } from './missoes.ts';
 
 const MSG_PESSOA_SUMIU = 'Uma das pessoas escolhidas não existe mais. Escolha de novo.';
 
@@ -28,7 +28,14 @@ export function rotasMissoes(dep: { banco: Banco; auth: Auth; agora?: () => Date
   const hoje = () => hojeRecife(agora());
   const naoAchada = (c: Context) => c.json({ erro: MSG_MISSAO_NAO_ENCONTRADA }, 404);
 
-  r.get('/missoes', async (c) => c.json(await minhasMissoes(dep.banco, c.get('usuarioId'), hoje())));
+  r.get('/missoes', async (c) => c.json(await minhasMissoes(dep.banco, c.get('usuarioId'), hoje(), agora())));
+
+  // a tela de Missões, aba "Para mim": `?situacao=pendentes|atrasadas|cumpridas|todas&periodo=7d|30d|mes|tudo` (sem nada, Pendentes nos últimos 30 dias)
+  r.get('/missoes/todas', async (c) => {
+    const filtro = FiltroDasMissoes.safeParse({ situacao: c.req.query('situacao') ?? undefined, periodo: c.req.query('periodo') ?? undefined });
+    if (!filtro.success) return c.json({ erro: 'Filtro inválido.' }, 400);
+    return c.json(await missoesParaMim(dep.banco, c.get('usuarioId'), filtro.data, hoje()));
+  });
 
   // à parte das cadastradas: cada mês de cada escala monta a escala inteira, e a tela não espera por isso
   r.get('/missoes/automaticas', async (c) => c.json(await missoesAutomaticas(dep.banco, c.get('usuarioId'), c.req.query('unidade'), hoje())));

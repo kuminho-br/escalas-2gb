@@ -1,5 +1,5 @@
 // As missões cadastradas (6.102.4): o que a pessoa recebe, e o alcance de quem cadastra.
-import type { AlcanceDaMissao, MinhasMissoes, MissaoCadastrada, MissaoEnviada, ModoDaMissao, PessoaDoAlcance } from 'contratos';
+import type { AlcanceDaMissao, FiltroDasMissoes, MinhasMissoes, MissaoCadastrada, MissaoEnviada, MissoesParaMim, ModoDaMissao, PessoaDoAlcance } from 'contratos';
 import { alcanceDeCadastro, CADASTRO, ehAdministrador } from '../acesso.ts';
 import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../arvore.ts';
 import { podePublicarEmAlgumaUnidade } from '../avisos/avisos.ts';
@@ -16,28 +16,22 @@ export const iso = (coluna: string) => `to_char(${coluna} at time zone 'UTC', 'Y
 export const podeDesmarcar = (cumpridaEm: string | null, marcadaPor: string | null, prazo: string | null, usuarioId: string, hoje: string) =>
   cumpridaEm !== null && marcadaPor === usuarioId && (prazo === null || hoje <= prazo);
 
-/** A segunda e o domingo da semana de `hoje`. */
-function semanaDe(hoje: string): [string, string] {
-  const segunda = somarDias(hoje, -((new Date(`${hoje}T12:00:00Z`).getUTCDay() + 6) % 7));
-  return [segunda, somarDias(segunda, 6)];
-}
-
 type Linha = {
-  id: string; texto: string; prazo: string | null; modo: ModoDaMissao; criada_em: string; cumprida_em: string | null; marcada_por: string | null; autor_posto: string; autor_nome: string;
+  id: string; texto: string; prazo: string | null; modo: ModoDaMissao; criada_em: string; cumprida_em: string | null; cumprida_dia: string | null; marcada_por: string | null; autor_posto: string; autor_nome: string;
   por_id: string | null; por_posto: string | null; por_nome: string | null;
 };
 
 /** O cumprimento que vale para a pessoa: o da missão no "uma vez basta", o dela no "cada um". */
 const CUMPRIDA = "(case when m.modo = 'uma_vez' then m.cumprida_em else d.cumprida_em end)";
 
-/**
- * As missões da conta: as abertas (as com prazo primeiro, da mais próxima à mais distante; depois as sem prazo, da mais nova à mais velha) e as cumpridas nesta semana (segunda a domingo, em Recife).
- * Cancelada e tirada não aparecem.
- */
-export async function minhasMissoes(c: Consulta, usuarioId: string, hoje: string): Promise<MinhasMissoes> {
-  const [segunda, domingo] = semanaDe(hoje);
+/** As horas que a coluna da tela inicial guarda as cumpridas. */
+const HORAS_DAS_CUMPRIDAS_NA_COLUNA = 24;
+
+/** As abertas e as cumpridas da conta: as cumpridas só a partir de `cumpridasDesde` (null: todas). Cancelada e tirada não aparecem. */
+async function missoesDaConta(c: Consulta, usuarioId: string, hoje: string, cumpridasDesde: Date | null) {
   const { rows } = await c.query<Linha>(
     `select m.id, m.texto, to_char(m.prazo, 'YYYY-MM-DD') as prazo, m.modo, ${iso('m.criada_em')} as criada_em, ${iso(CUMPRIDA)} as cumprida_em,
+            to_char((${CUMPRIDA} at time zone 'America/Recife')::date, 'YYYY-MM-DD') as cumprida_dia,
             case when m.modo = 'uma_vez' then m.marcada_por else d.marcada_por end as marcada_por,
             ap.sigla as autor_posto, am.nome_guerra as autor_nome, cm.id as por_id, cp.sigla as por_posto, cm.nome_guerra as por_nome
        from usuario eu
@@ -45,8 +39,8 @@ export async function minhasMissoes(c: Consulta, usuarioId: string, hoje: string
        join missao m on m.id = d.missao_id and m.cancelada_em is null
        join usuario au on au.id = m.autor_id join militar am on am.id = au.militar_id join posto_grad ap on ap.id = am.posto_grad_id
        left join militar cm on cm.id = m.cumprida_por left join posto_grad cp on cp.id = cm.posto_grad_id
-      where eu.id = $1 and (${CUMPRIDA} is null or (${CUMPRIDA} at time zone 'America/Recife')::date between $2::date and $3::date)`,
-    [usuarioId, segunda, domingo],
+      where eu.id = $1 and (${CUMPRIDA} is null or $2::timestamptz is null or ${CUMPRIDA} >= $2::timestamptz)`,
+    [usuarioId, cumpridasDesde],
   );
   const paraMissao = (x: Linha): MissaoCadastrada => ({
     id: x.id,
@@ -64,8 +58,38 @@ export async function minhasMissoes(c: Consulta, usuarioId: string, hoje: string
     .filter((x) => x.cumprida_em === null)
     .sort((a, b) => (a.prazo && b.prazo ? texto(a.prazo, b.prazo) || texto(b.criada_em, a.criada_em) : a.prazo ? -1 : b.prazo ? 1 : texto(b.criada_em, a.criada_em)));
   const cumpridas = rows.filter((x) => x.cumprida_em !== null).sort((a, b) => texto(b.cumprida_em!, a.cumprida_em!));
+  return { abertas: abertas.map((x) => ({ linha: x, missao: paraMissao(x) })), cumpridas: cumpridas.map((x) => ({ linha: x, missao: paraMissao(x) })) };
+}
+
+/**
+ * As missões da conta para a coluna da tela inicial: as abertas (as com prazo primeiro, da mais próxima à mais distante; depois as sem prazo, da mais nova à mais velha) e as cumpridas nas últimas 24 horas
+ * (contadas do instante do cumprimento). Cancelada e tirada não aparecem.
+ */
+export async function minhasMissoes(c: Consulta, usuarioId: string, hoje: string, agora: Date): Promise<MinhasMissoes> {
+  const { abertas, cumpridas } = await missoesDaConta(c, usuarioId, hoje, new Date(agora.getTime() - HORAS_DAS_CUMPRIDAS_NA_COLUNA * 3600_000));
   const cadastrei = (await c.query('select 1 from missao where autor_id = $1 and cancelada_em is null limit 1', [usuarioId])).rows.length > 0;
-  return { abertas: abertas.map(paraMissao), cumpridas: cumpridas.map(paraMissao), podeCadastrar: await podePublicarEmAlgumaUnidade(c, usuarioId, hoje), cadastrei };
+  return { abertas: abertas.map((x) => x.missao), cumpridas: cumpridas.map((x) => x.missao), podeCadastrar: await podePublicarEmAlgumaUnidade(c, usuarioId, hoje), cadastrei };
+}
+
+/** O primeiro dia do período (o dia de hoje conta): 7 dias vão de hoje-6 a hoje, 30 de hoje-29, "este mês" do dia 1. `null`: todo o período. */
+function inicioDoPeriodo(periodo: FiltroDasMissoes['periodo'], hoje: string): string | null {
+  if (periodo === 'tudo') return null;
+  if (periodo === 'mes') return `${hoje.slice(0, 7)}-01`;
+  return somarDias(hoje, periodo === '7d' ? -6 : -29);
+}
+
+/**
+ * A tela de Missões, aba "Para mim" (6.183.1): as da conta na situação pedida e as contagens das quatro situações, no período. O período olha o prazo nas pendentes e nas atrasadas (a que não tem prazo
+ * entra em todo período, e a de prazo futuro também: o período só corta as vencidas há mais tempo) e o dia do cumprimento, em Recife, nas cumpridas. `pendentes` inclui as atrasadas.
+ */
+export async function missoesParaMim(c: Consulta, usuarioId: string, filtro: FiltroDasMissoes, hoje: string): Promise<MissoesParaMim> {
+  const { abertas, cumpridas } = await missoesDaConta(c, usuarioId, hoje, null);
+  const desde = inicioDoPeriodo(filtro.periodo, hoje);
+  const pendentes = abertas.filter((x) => desde === null || x.linha.prazo === null || x.linha.prazo >= desde).map((x) => x.missao);
+  const atrasadas = pendentes.filter((x) => x.atrasada);
+  const feitas = cumpridas.filter((x) => desde === null || x.linha.cumprida_dia! >= desde).map((x) => x.missao);
+  const itens = { pendentes, atrasadas, cumpridas: feitas, todas: [...pendentes, ...feitas] }[filtro.situacao];
+  return { itens, contagens: { pendentes: pendentes.length, atrasadas: atrasadas.length, cumpridas: feitas.length, todas: pendentes.length + feitas.length } };
 }
 
 /** As missões que a conta cadastrou e não cancelou, da mais nova para a mais velha, cada uma com a lista (sem os tirados): quem falta primeiro, por posto e nome. */
