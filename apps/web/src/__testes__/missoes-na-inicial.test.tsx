@@ -34,7 +34,7 @@ function montar(cadastradas: MinhasMissoes | Rotas[string], automaticas: MissaoA
   const router = abrir('/');
   return { rotas, fetchFalso, router };
 }
-const painel = () => screen.findByRole('region', { name: /Missões pendentes/ });
+const painel = () => screen.findByRole('region', { name: 'Missões' });
 const menosMovimento = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 afterEach(() => {
@@ -87,6 +87,31 @@ describe('o painel das missões (6.102.4)', () => {
     expect(within(linhas[0]!).getByText('Cadastrada por 1º SGT FALCÃO, até 30/11')).toBeInTheDocument();
   });
 
+  it('o título Missões com o losango', async () => {
+    montar(minhas({ abertas: [aberta(), aberta({ id: 'm2', texto: 'Conferir o material', prazo: null })] }), [{ tipo: 'telefone' }]);
+    const p = await painel();
+    const titulo = within(p).getByRole('heading', { level: 2, name: 'Missões' });
+    expect(titulo).toHaveTextContent(/^Missões$/);
+    // o losango fica ao lado do título, no mesmo cabeçalho, com as três pendentes (uma automática e duas cadastradas)
+    await waitFor(() => expect(within(titulo.parentElement!).getByRole('img', { name: '3 missões pendentes' })).toHaveTextContent('3'));
+    expect(within(p).queryByText(/Missões pendentes/)).toBeNull();
+  });
+
+  it('Cumpridas nas últimas 24 horas, cada uma com o carimbo Cumprida', async () => {
+    montar(minhas({ cumpridas: [aberta({ id: 'm5', texto: 'Ler o aviso', cumpridaEm: '2026-12-01T11:00:00.000Z' }), aberta({ id: 'm6', texto: 'Lavar a viatura', cumpridaEm: '2026-12-01T10:00:00.000Z' })] }), []);
+    const p = await painel();
+    const lista = within(p).getByRole('list', { name: 'Cumpridas nas últimas 24 horas' });
+    expect(within(p).getByRole('heading', { level: 3, name: 'Cumpridas nas últimas 24 horas' })).toBeInTheDocument();
+    for (const item of within(lista).getAllByRole('listitem')) expect(within(item).getByText('Cumprida', { selector: '[data-carimbo="pequeno"]' })).toBeInTheDocument();
+    expect(within(p).queryByText(/nesta semana/)).toBeNull();
+  });
+
+  it('Ver todas as missões leva à tela', async () => {
+    montar(minhas(), []);
+    const p = await painel();
+    expect(within(p).getByRole('link', { name: 'Ver todas as missões' })).toHaveAttribute('href', '/missoes');
+  });
+
   it('cumprir carimba, tira do contador e leva às cumpridas', async () => {
     const outra = aberta({ id: 'm2', texto: 'Conferir o material', prazo: null });
     const { rotas, fetchFalso } = montar(minhas({ abertas: [aberta(), outra] }), [], { 'POST /api/missoes/m1/cumprir': { status: 204 } });
@@ -96,7 +121,7 @@ describe('o painel das missões (6.102.4)', () => {
     await waitFor(() => expect(p.querySelector('[data-carimbo="grande"]')).not.toBeNull());
     expect(corpoEnviado(fetchFalso, 'POST /api/missoes/m1/cumprir')).toEqual({});
     await waitFor(() => expect(within(p).getByRole('img', { name: '1 missão pendente' })).toBeInTheDocument(), { timeout: 3000 });
-    const cumpridas = within(p).getByRole('list', { name: 'Cumpridas nesta semana' });
+    const cumpridas = within(p).getByRole('list', { name: 'Cumpridas nas últimas 24 horas' });
     expect(within(cumpridas).getByText('Entregar o relatório')).toBeInTheDocument();
     expect(cumpridas.querySelector('[data-carimbo="pequeno"]')).not.toBeNull();
     expect(within(cumpridas).getByRole('button', { name: 'Desmarcar' })).toBeInTheDocument();
@@ -146,7 +171,7 @@ describe('o painel das missões (6.102.4)', () => {
     await screen.findByRole('heading', { name: 'Módulos' });
     await waitFor(() => expect(chamadasA(fetchFalso, GET)).toBe(1));
     await waitFor(() => expect(document.querySelector('[data-lugar-das-missoes]')).toBeNull());
-    expect(screen.queryByRole('region', { name: /Missões pendentes/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Missões' })).toBeNull();
     expect(screen.queryByText('Falhou.')).toBeNull();
   });
 
@@ -166,7 +191,7 @@ describe('o painel das missões (6.102.4)', () => {
     const minha = aberta({ id: 'm4', texto: 'Ler o aviso', cumpridaEm: '2026-12-01T11:00:00.000Z', possoDesmarcar: true });
     const { rotas, fetchFalso } = montar(minhas({ cumpridas: [minha, dele] }), [], { 'POST /api/missoes/m4/desmarcar': { status: 204 } });
     const p = await painel();
-    const lista = within(p).getByRole('list', { name: 'Cumpridas nesta semana' });
+    const lista = within(p).getByRole('list', { name: 'Cumpridas nas últimas 24 horas' });
     const [primeira, segunda] = within(lista).getAllByRole('listitem');
     expect(within(segunda!).getByText('Cumprida por CB ALMEIDA')).toBeInTheDocument();
     expect(within(segunda!).queryByRole('button')).toBeNull();

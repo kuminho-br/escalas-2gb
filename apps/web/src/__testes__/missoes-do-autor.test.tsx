@@ -56,7 +56,7 @@ function rotas(extra: Rotas = {}, quadro: MinhasMissoes = minhas()): Rotas {
 async function abrirJanela(extra: Rotas = {}) {
   const fetchFalso = simularApi(rotas(extra));
   abrir('/');
-  const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
+  const painel = await screen.findByRole('region', { name: 'Missões' });
   await userEvent.click(within(painel).getByRole('button', { name: 'Nova missão' }));
   const janela = await screen.findByRole('dialog', { name: 'Nova missão' });
   await waitFor(() => expect(within(janela).getByRole('combobox', { name: 'Em nome de' })).toHaveTextContent('1ª SB'));
@@ -162,7 +162,7 @@ describe('a janela "Nova missão" (6.102.4)', () => {
   it('quem não pode cadastrar não vê Nova missão', async () => {
     simularApi(rotas({}, minhas({ podeCadastrar: false })));
     abrir('/');
-    const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
+    const painel = await screen.findByRole('region', { name: 'Missões' });
     expect(within(painel).queryByRole('button', { name: 'Nova missão' })).toBeNull();
     expect(within(painel).queryByRole('link', { name: 'Acompanhar as que cadastrei' })).toBeNull();
   });
@@ -170,8 +170,8 @@ describe('a janela "Nova missão" (6.102.4)', () => {
   it('quem cadastrou acompanha pelo painel', async () => {
     simularApi(rotas({}, minhas({ cadastrei: true })));
     abrir('/');
-    const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
-    expect(within(painel).getByRole('link', { name: 'Acompanhar as que cadastrei' })).toHaveAttribute('href', '/missoes');
+    const painel = await screen.findByRole('region', { name: 'Missões' });
+    expect(within(painel).getByRole('link', { name: 'Acompanhar as que cadastrei' })).toHaveAttribute('href', '/missoes?aba=cadastrei');
   });
 });
 

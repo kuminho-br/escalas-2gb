@@ -38,8 +38,9 @@ export function useMissoes(eu: Eu) {
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * O painel "Missões pendentes": o losango com o número; as automáticas, que levam à tela que as resolve; as cadastradas, com a origem e "Marcar como cumprida"; e as cumpridas da semana. Ao cumprir, o
- * carimbo bate na linha, ela treme, o número desce e a missão vai para as cumpridas; quando tudo zera, "Tudo em dia" e a faixa refletiva passa uma vez.
+ * A coluna "Missões" (6.183.1): o título com o losango do número; as automáticas, que levam à tela que as resolve; as cadastradas, com a origem, o selo "Atrasada" e "Marcar como cumprida"; as cumpridas nas
+ * últimas 24 horas, cada uma com o carimbo "Cumprida"; e "Ver todas as missões", que abre a tela de Missões. Ao cumprir, o carimbo bate na linha, ela treme, o número desce e a missão vai para as cumpridas;
+ * quando tudo zera, "Tudo em dia" e a faixa refletiva passa uma vez.
  */
 export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: { eu: Eu; dados: MinhasMissoes; automaticas: MissaoAutomatica[]; automaticasSabidas: boolean }) {
   const queryClient = useQueryClient();
@@ -110,7 +111,7 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
   /** "Cumprida por …", na "uma vez basta" cumprida por outra pessoa (sem o nome, se o militar foi apagado). */
   const quemCumpriu = (m: MissaoCadastrada) => {
     if (m.modo !== 'uma_vez') return null;
-    if (!m.cumpridaPor) return m.possoDesmarcar ? null : 'Cumprida';
+    if (!m.cumpridaPor) return null;
     const euMesmo = m.cumpridaPor.posto === eu.militar.postoGrad && m.cumpridaPor.nomeGuerra === eu.militar.nomeGuerra;
     return euMesmo ? null : `Cumprida por ${m.cumpridaPor.posto} ${m.cumpridaPor.nomeGuerra}`;
   };
@@ -119,7 +120,7 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
     // o carimbo bate ampliado: o painel corta o que passa dele (sem isso a página ganharia rolagem para o lado por um instante)
     <section ref={secao} tabIndex={-1} aria-labelledby={titulo} className="quinas-vermelhas chanfrado grid min-w-0 content-start gap-1 overflow-clip bg-casco px-4 py-3.5 outline-offset-[-4px]">
       <header className="flex min-h-[var(--altura-controle)] items-center gap-2">
-        <h2 id={titulo} className="font-cond text-nome font-semibold">Missões pendentes</h2>
+        <h2 id={titulo} className="font-cond text-nome font-semibold">Missões</h2>
         {total > 0 && <Losango key={total} n={total} className={chegou && !calmo ? 'losango-pop' : undefined} />}
         {dados.podeCadastrar && (
           <Button type="button" variant="link" className="ml-auto min-h-[var(--altura-controle)] px-1 text-apoio text-apagado hover:text-tinta" onClick={() => setCadastrando(true)}>
@@ -177,13 +178,16 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
 
       {dados.cumpridas.length > 0 && (
         <div className="mt-1 border-t border-dashed border-linha pt-2">
-          <h3 id={cumpridasTitulo} className="text-apoio text-apagado">Cumpridas nesta semana</h3>
+          <h3 id={cumpridasTitulo} className="text-apoio text-apagado">Cumpridas nas últimas 24 horas</h3>
           <ul aria-labelledby={cumpridasTitulo} className="grid">
             {dados.cumpridas.map((m) => {
               const por = quemCumpriu(m);
               return (
                 <li key={m.id} className={cn('flex min-h-8 items-center gap-2 py-0.5', chegou === m.id && !calmo && 'linha-chega')}>
-                  <Carimbo tamanho="pequeno" />
+                  {/* o carimbo da lista diz a palavra (6.183.1); o grande, que bate na linha ao cumprir, segue desenho */}
+                  <span data-carimbo="pequeno" className="flex-none -rotate-[4deg] rounded-xs border-[1.5px] border-alerta px-1.5 font-cond text-[11px] leading-4 font-bold text-alerta">
+                    Cumprida
+                  </span>
                   <span className="grid min-w-0 flex-1 text-apoio text-apagado">
                     <span className="[overflow-wrap:anywhere]">{m.texto}</span>
                     {por && <small className="text-apoio">{por}</small>}
@@ -200,10 +204,13 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
         </div>
       )}
       {dados.cadastrei && (
-        <Link to="/missoes" className="inline-flex min-h-[var(--altura-controle)] items-center justify-self-start rounded-xs text-apoio text-apagado underline underline-offset-4 hover:text-tinta">
+        <Link to="/missoes" search={{ aba: 'cadastrei' }} className="inline-flex min-h-[var(--altura-controle)] items-center justify-self-start rounded-xs text-apoio text-apagado underline underline-offset-4 hover:text-tinta">
           Acompanhar as que cadastrei
         </Link>
       )}
+      <Link to="/missoes" className="inline-flex min-h-[var(--altura-controle)] items-center justify-self-start rounded-xs text-apoio text-apagado underline underline-offset-4 hover:text-tinta">
+        Ver todas as missões
+      </Link>
       <span role="status" className="sr-only">{voz}</span>
       {cadastrando && <JanelaDaMissao eu={eu} aoFechar={() => setCadastrando(false)} />}
     </section>

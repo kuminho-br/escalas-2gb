@@ -183,7 +183,7 @@ describe('a ordem da chegada depois do login (6.102.10)', () => {
       avisos: await regiao('Avisos'),
       proximos: await regiao('Seus próximos serviços'),
       links: await regiao('Links úteis'),
-      missoes: await regiao(/Missões pendentes/),
+      missoes: await regiao('Missões'),
       publicacoes: await regiao('Publicações'),
       vista: await regiao(/Gestão à vista/),
       // o título "Módulos" entra junto da primeira carta: sozinho na tela, sem cartas embaixo, ficaria solto

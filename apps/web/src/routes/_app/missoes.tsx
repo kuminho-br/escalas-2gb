@@ -15,7 +15,7 @@ import { hoje } from '@/lib/meses';
 import { prazoPorExtenso } from '@/lib/missoes';
 import { cn } from '@/lib/utils';
 
-export const Route = createFileRoute('/_app/missoes')({ component: MissoesQueCadastrei });
+export const Route = createFileRoute('/_app/missoes')({ component: MissoesQueCadastrei, validateSearch: (s: Record<string, unknown>): { aba?: 'cadastrei' } => ({ aba: s.aba === 'cadastrei' ? 'cadastrei' : undefined }) });
 
 /** "Missões que cadastrei" (6.102.4): para quem foi cada uma, quanto andou e quem falta; o autor marca por alguém, tira da lista, edita o texto e o prazo ou cancela. */
 function MissoesQueCadastrei() {
