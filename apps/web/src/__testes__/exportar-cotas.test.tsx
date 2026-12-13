@@ -116,6 +116,24 @@ describe('a janela', () => {
   });
 });
 
+describe('o botão de cada grupo de campos (6.179.1)', () => {
+  it('aponta para o painel só quando ele está aberto: fechado, sem aria-controls; aberto, com o id do painel, que está na janela', async () => {
+    api();
+    abrir(`/cotas?mes=${MES}`);
+    const d = await abrirJanela();
+    expect(grupo(d, 'Militar')).not.toHaveAttribute('aria-controls');
+    await userEvent.click(grupo(d, 'Militar'));
+    const id = grupo(d, 'Militar').getAttribute('aria-controls');
+    expect(id).toBeTruthy();
+    const painel = document.getElementById(id!);
+    expect(painel).not.toBeNull();
+    expect(d.contains(painel)).toBe(true);
+    await userEvent.click(grupo(d, 'Militar'));
+    expect(grupo(d, 'Militar')).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById(id!)).toBeNull();
+  });
+});
+
 describe('a linha por militar em cada cota', () => {
   it('desliga as caixas de Turno e de Dia e mostra a nota; o grupo Soma fica ligado; o pedido não leva campo de Turno nem de Dia', async () => {
     const f = api();
@@ -163,7 +181,7 @@ describe('Baixar planilha', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('só as cotas marcadas saem; sem nenhuma cota marcada, o botão fica desligado', async () => {
+  it('só as cotas marcadas saem', async () => {
     const f = api();
     abrir(`/cotas?mes=${MES}`);
     const d = await abrirJanela();
