@@ -8,7 +8,7 @@
 
 **Branch:** `fase6-182-1-acabamentos-das-funcoes-padrao`.
 
-**Migração:** o próximo número livre na hora de começar. A PLANEJAMENTO diz qual no envio. Se ao começar a main já tiver o número, use o seguinte e avise.
+**Migração:** `0101_funcao_padrao_mes.sql`, depois da 0100 da 6.183 aplicada. Se a main já tiver uma 0101, use o próximo número livre e avise.
 
 ## Decisões da PLANEJAMENTO (leves)
 
