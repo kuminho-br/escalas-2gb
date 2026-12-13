@@ -814,6 +814,19 @@ describe('no mesmo horário, o mais antigo na linha de cima (6.180)', () => {
     expect(linhas).toEqual([[['MODERNO', 480], ['CHEFE', 1200]]]);
   });
 
+  it('dois no turno A e dois no turno B: a primeira linha leva o mais antigo do A e o mais antigo do B, a segunda os seguintes', async () => {
+    const d = dia(840);
+    await definirMeta(d, [resgate]);
+    // lançados misturados: o SEM e o CHEFE (o mais antigo de todos) no B; o MODERNO e o ANTIGO no A
+    await alocar('SEM', ordinario, pronto.id, pronto.b, d, resgate, auxiliar);
+    await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    await alocar('CHEFE', ordinario, pronto.id, pronto.b, d, resgate, auxiliar);
+    await alocar('ANTIGO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    const g = card(await ler(d), 'Resgate');
+    const linhas = g.funcoes.find((f) => f.funcao === 'Auxiliar')!.linhas.map((l) => l.filter((t) => t.ocupante).map((t) => [t.ocupante!.nomeGuerra, t.inicio])).filter((l) => l.length);
+    expect(linhas).toEqual([[['ANTIGO', 480], ['CHEFE', 1200]], [['MODERNO', 480], ['SEM', 1200]]]);
+  });
+
   it('com o mesmo posto e a mesma antiguidade, decide a matrícula', async () => {
     const d = dia(830);
     await definirMeta(d, [resgate]);
