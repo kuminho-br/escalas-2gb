@@ -638,7 +638,7 @@ describe('configurações: quem vê o quê (6.11)', () => {
     for (const [eu, aparece] of [[EU_EXEMPLO, false], [GESTOR, false], [ADMIN, true]] as const) {
       comBorda({}, eu);
       abrir('/configuracoes');
-      await screen.findByRole('tab', { name: 'Minhas preferências' });
+      await screen.findByRole('tab', { name: 'Preferências' });
       expect(screen.queryAllByRole('tab', { name: 'Quem vê o quê' }), String(eu.papeis[0]?.papel)).toHaveLength(aparece ? 1 : 0);
       cleanup();
     }
