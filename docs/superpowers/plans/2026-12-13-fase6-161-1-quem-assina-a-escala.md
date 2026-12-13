@@ -13,7 +13,7 @@ O PDF da escala do mês imprime os dois na assinatura. Hoje a folha sai com a li
 - O modelo completo só fica pronto quando o QOD for implementado.
 - Por enquanto, fica um campo na escala: quem assina. Ele tem a escolha do militar e um campo para digitar a função dele, e a função é impressa no PDF da escala.
 
-**Branch:** `fase6-161-1-quem-assina-a-escala`. **Migração:** `0098_escala_assinante.sql`. Se a main já tiver uma 0098, use o próximo número livre.
+**Branch:** `fase6-161-1-quem-assina-a-escala`. **Migração:** `0099_escala_assinante.sql`. Se a main já tiver uma 0099, use o próximo número livre.
 
 ## Decisões da PLANEJAMENTO (leves, listadas para o usuário)
 
@@ -58,7 +58,7 @@ O PDF da escala do mês imprime os dois na assinatura. Hoje a folha sai com a li
 ### Tarefa 1: a migração, o cadastro e o PDF (API)
 
 **Arquivos:**
-- Criar: `apps/api/banco/migracoes/0098_escala_assinante.sql`. A guarda é a da 0097: só age se a coluna ainda não existe. Sem o prefixo do esquema.
+- Criar: `apps/api/banco/migracoes/0099_escala_assinante.sql`. A guarda é a da 0097: só age se a coluna ainda não existe. Sem o prefixo do esquema.
 - `pacotes/contratos/src/escalas.ts`: o contrato do Global Constraints.
 - `apps/api/src/cadastros/escalas.ts`:
   - a leitura (linhas 108-120) traz o assinante, com o posto e o nome de guerra;
@@ -84,7 +84,7 @@ O PDF da escala do mês imprime os dois na assinatura. Hoje a folha sai com a li
   - a segunda linha sempre desenhada;
   - a migração sem a guarda.
 - [ ] **Passo 4:** regenere o DER e atualize a spec do esquema. Faça o commit.
-  `git commit -m "6.161.1: quem assina a escala (migração 0098) e a assinatura do PDF"`
+  `git commit -m "6.161.1: quem assina a escala (migração 0099) e a assinatura do PDF"`
 
 ### Tarefa 2: o formulário da escala (skill frontend-design)
 
