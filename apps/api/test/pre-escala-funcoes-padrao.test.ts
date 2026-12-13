@@ -3,7 +3,7 @@ import { diasDoMes } from 'dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
-import { planejarPreEscala } from '../src/escala/pre-escala.ts';
+import { planejarPreEscala, textoDosDias } from '../src/escala/pre-escala.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
 
@@ -134,7 +134,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
       for (const t of [turnoA, turnoB]) expect(no(novas, d, t).filter((x) => x[0] !== 'LIMA')).toEqual([['DIAS', null, null], ['ROCHA', null, null]]);
       // os outros dias, sem meta própria, não têm restrição
       expect(no(novas, diasDaAlfa[2]!, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', 'ABT', 'combatente']);
-      expect(previa.naoCouberam).toEqual([{ motivo: 'inativa_no_dia', texto: expect.stringContaining(`ABT está inativo nos dias ${Number(d.slice(8))}.`), servicos: 4 }]);
+      expect(previa.naoCouberam).toEqual([{ motivo: 'inativa_no_dia', texto: `ABT está inativo no dia ${Number(d.slice(8))}. SD ROCHA e SD DIAS entram sem função nesse dia.`, servicos: 4 }]);
     } finally {
       await api.banco.query('delete from meta_dia where unidade_id = $1', [api.ids.secao]);
       await limpar();
@@ -148,7 +148,8 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
       for (const d of diasDaAlfa) {
         for (const t of [turnoA, turnoB]) expect(no(novas, d, t).filter((x) => x[0] !== 'LIMA'), `${d} ${t}`).toEqual([['DIAS', null, null], ['ROCHA', 'PRAIA', 'vigia']]);
       }
-      expect(previa.naoCouberam).toEqual([{ motivo: 'vaga_ocupada', texto: expect.stringContaining('Vaga já ocupada.'), servicos: diasDaAlfa.length * 2 }]);
+      // um item só para os dois turnos (os mesmos dias, o mesmo ocupante e o mesmo que fica sem função)
+      expect(previa.naoCouberam).toEqual([{ motivo: 'vaga_ocupada', texto: `Vaga já ocupada. ${textoDosDias(diasDaAlfa.map((x) => Number(x.slice(8))))}, turnos A e B: Vigia da PRAIA já tem o SD ROCHA, posto pela pré-escala. SD DIAS entra sem função.`, servicos: diasDaAlfa.length * 2 }]);
       expect(previa.semFuncao.semPadrao).toBeGreaterThan(0);
     } finally {
       await limpar();
@@ -169,6 +170,61 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
       await api.banco.query('delete from alocacao where id = $1', [manual]);
       await limpar();
     }
+  });
+
+  it('vaga já ocupada traz o dia, o turno e quem ocupa', async () => {
+    await gravar([['LIMA', praia, vigia]]);
+    const d = diasDaAlfa[1]!;
+    const manual = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: praia, funcao_id: vigia, origem: 'manual' });
+    try {
+      const { previa } = await planejar();
+      expect(previa.naoCouberam).toEqual([{ motivo: 'vaga_ocupada', texto: `Vaga já ocupada. Dia ${Number(d.slice(8))}, turno A: Vigia da PRAIA já tem o SD DIAS, posto à mão. CB LIMA entra sem função.`, servicos: 1 }]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [manual]);
+      await limpar();
+    }
+  });
+
+  it('o quadro âmbar não traz motivo com zero: o que já estava sem função e continua sem caber não entra de novo na prévia', async () => {
+    // o ROCHA (CNH B) com padrão que pede CNH D, e todos da Alfa e da Bravo já postos pela pré-escala sem função: nada novo entra, e o motivo da CNH seria "(0 serviços)"
+    await gravar([['ROCHA', abt, motorista]]);
+    const ids: string[] = [];
+    for (const d of [...diasDaAlfa, ...diasDaBravo]) {
+      for (const t of [turnoA, turnoB]) for (const nome of ['LIMA', 'ROCHA', 'DIAS', 'SOUZA']) {
+        if ((diasDaAlfa.includes(d) && nome === 'SOUZA') || (diasDaBravo.includes(d) && nome !== 'SOUZA')) continue;
+        ids.push(await inserir(api.banco, 'alocacao', { militar_id: militar[nome], escala_id: escala, servico_id: pronto, turno_id: t, data: d, origem: 'pre_escala' }));
+      }
+    }
+    try {
+      const { previa, novas } = await planejar();
+      expect(novas.filter((x) => x.turnoId === turnoA || x.turnoId === turnoB)).toEqual([]);
+      expect(previa.naoCouberam).toEqual([]);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [ids]);
+      await limpar();
+    }
+  });
+
+  it('Adjunto trocado separa os dias não seguidos: a Alfa trabalha de quatro em quatro dias, e o texto lista cada um', async () => {
+    await gravar([['LIMA', gd, graduado], ['ROCHA', abt, combatente]]);
+    const quatro = diasDaAlfa.slice(0, 4).map((x) => Number(x.slice(8)));
+    await comAfastamento('LIMA', dia(mes, 1), dia(mes, quatro[3]!), 'Férias', async () => {
+      try {
+        const { previa } = await planejar();
+        expect(previa.adjuntoTrocado).toEqual([`Dias ${quatro[0]}, ${quatro[1]}, ${quatro[2]} e ${quatro[3]}: o CB LIMA, adjunto padrão da Alfa, está afastado (Férias). O adjunto é o SD ROCHA.`]);
+      } finally {
+        await limpar();
+      }
+    });
+  });
+
+  it('o texto dos dias junta só os dias seguidos: "Dia 9", "Dias 18 a 22", "Dias 3, 5 e 7" e "Dias 3 a 5 e 9"', () => {
+    expect(textoDosDias([9])).toBe('Dia 9');
+    expect(textoDosDias([18, 19, 20, 21, 22])).toBe('Dias 18 a 22');
+    expect(textoDosDias([3, 5, 7])).toBe('Dias 3, 5 e 7');
+    expect(textoDosDias([3, 4, 5, 9])).toBe('Dias 3 a 5 e 9');
+    expect(textoDosDias([18, 19])).toBe('Dias 18 a 19');
+    expect(textoDosDias([7, 3, 5])).toBe('Dias 3, 5 e 7');
   });
 
   it('o adjunto de dia já posto à mão em outra guarnição que tem a função: o dono do padrão não vira o segundo adjunto do dia (revisão final, 6.163)', async () => {
@@ -213,7 +269,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     }
   });
 
-  it('o adjunto padrão afastado nos dias 5 a 9: o próximo mais antigo da equipe vai para o adjunto só nesses dias, e a prévia avisa', async () => {
+  it('o adjunto padrão afastado nos dias 5 a 9 (a Alfa trabalha nos dias 5 e 9): o próximo mais antigo da equipe vai para o adjunto só nesses dias, e a prévia avisa', async () => {
     await gravar([['LIMA', gd, graduado], ['ROCHA', abt, combatente]]);
     await comAfastamento('LIMA', dia(mes, 5), dia(mes, 9), 'Férias', async () => {
       try {
@@ -223,7 +279,7 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
         }
         // fora do afastamento, tudo como o padrão manda
         expect(no(novas, dia(mes, 1), turnoA)).toEqual([['DIAS', null, null], ['LIMA', 'GD', 'graduado'], ['ROCHA', 'ABT', 'combatente']]);
-        expect(previa.adjuntoTrocado).toEqual(['Dias 5 a 9: o CB LIMA, adjunto padrão da Alfa, está afastado (Férias). O adjunto é o SD ROCHA.']);
+        expect(previa.adjuntoTrocado).toEqual(['Dias 5 e 9: o CB LIMA, adjunto padrão da Alfa, está afastado (Férias). O adjunto é o SD ROCHA.']);
       } finally {
         await limpar();
       }

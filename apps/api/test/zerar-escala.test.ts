@@ -34,6 +34,8 @@ const doMes = (extra = '') => `select a.id from alocacao a where a.unidade_id = 
 const ler = async (id = escala, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'GET', rota(id));
 const zerar = (id = escala, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'POST', rota(id));
 const hoje = (data: string) => vi.setSystemTime(new Date(`${data}T15:00:00Z`));
+/** Um instante exato (UTC): Recife está 3 horas atrás, e é aí que o dia de lá e o dia de UTC diferem. */
+const agora = (instante: string) => vi.setSystemTime(new Date(instante));
 
 beforeAll(async () => {
   api = await montarApi();
@@ -92,7 +94,7 @@ describe('o que o Zerar apaga e o que fica', () => {
     try {
       const r = await ler();
       expect(r.status).toBe(200);
-      expect((await r.json()) as PreviaDoZerar).toEqual({ pode: true, motivo: null, saem: 5, remocoes: 2, ficam: { total: 4, pjes: 1, diarias: 2, trocas: 1 } });
+      expect((await r.json()) as PreviaDoZerar).toEqual({ pode: true, motivo: null, saem: 5, remocoes: 2, expedienteFica: false, ficam: { total: 4, pjes: 1, diarias: 2, trocas: 1 } });
     } finally {
       await limpar();
     }
@@ -145,6 +147,61 @@ describe('o que o Zerar apaga e o que fica', () => {
   });
 });
 
+describe('o expediente é de todas as escalas da unidade (6.182.1)', () => {
+  /** Uma segunda escala de pré-escala da unidade, com o Pronto dela; `comPreEscala` põe nela um serviço da pré-escala no mês. */
+  async function outraEscala(comPreEscala: boolean) {
+    const id = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome: 'Extra' })).json()).id as string;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: [servico.pronto] })).status).toBe(200);
+    const alocacaoDela = comPreEscala ? await alocar('ALFA4', 'pronto', 'B', dia(8), { origem: 'pre_escala', escalaId: id }) : null;
+    return { id, alocacaoDela };
+  }
+  const apagar = async (id: string) => {
+    await limpar();
+    await api.banco.query('delete from escala_servico where escala_id = $1', [id]);
+    await api.banco.query('delete from escala where id = $1', [id]);
+  };
+
+  it('com outra escala de pré-escala na unidade, o Zerar deixa o expediente e as remoções dele, e diz por quê', async () => {
+    const ids = await montarMes();
+    const outra = await outraEscala(true);
+    try {
+      // sai só o Pronto desta escala (3) e a remoção dele; o expediente (2) e a remoção dele ficam, e a outra escala não é tocada
+      expect((await (await ler()).json()) as PreviaDoZerar).toEqual({ pode: true, motivo: null, saem: 3, remocoes: 1, expedienteFica: true, ficam: { total: 4, pjes: 1, diarias: 2, trocas: 1 } });
+      const r = await zerar();
+      expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+      expect(((await r.json()) as { sairam: number }).sairam).toBe(3);
+      const resto = (await api.banco.query<{ id: string }>(doMes("and a.origem = 'pre_escala'"))).rows.map((x) => x.id).sort();
+      expect(resto).toEqual([ids.e1, ids.e2, outra.alocacaoDela!].sort());
+      expect((await api.banco.query<{ id: string }>('select id from remocao where unidade_id = $1', [api.ids.secao])).rows.map((x) => x.id).sort()).toEqual([ids.r2, ids.r3].sort());
+    } finally {
+      await apagar(outra.id);
+    }
+  });
+
+  it('sozinha, a escala leva o expediente: a outra escala da unidade ainda sem pré-escala no mês não o segura', async () => {
+    const ids = await montarMes();
+    const outra = await outraEscala(false);
+    try {
+      expect((await (await ler()).json()) as PreviaDoZerar).toMatchObject({ saem: 5, remocoes: 2, expedienteFica: false });
+      expect((await zerar()).status).toBe(200);
+      expect(await total('select 1 from alocacao where id = any($1::uuid[])', [[ids.e1, ids.e2]])).toBe(0);
+      expect(await total('select 1 from remocao where id = $1', [ids.r2])).toBe(0);
+    } finally {
+      await apagar(outra.id);
+    }
+  });
+
+  it('sem expediente da pré-escala no mês, a prévia não diz que o expediente fica', async () => {
+    await alocar('ALFA1', 'pronto', 'A', dia(1), { origem: 'pre_escala' });
+    const outra = await outraEscala(true);
+    try {
+      expect((await (await ler()).json()) as PreviaDoZerar).toMatchObject({ saem: 1, expedienteFica: false });
+    } finally {
+      await apagar(outra.id);
+    }
+  });
+});
+
 describe('as condições do Zerar', () => {
   it('fora do rascunho: 409 com "Só dá para zerar em rascunho. Esta escala já tem prévia."', async () => {
     await montarMes();
@@ -168,7 +225,12 @@ describe('as condições do Zerar', () => {
       const r = await zerar();
       expect(r.status).toBe(409);
       expect(((await r.json()) as { erro: string }).erro).toBe('Só dá para zerar antes de o mês começar.');
-      hoje('2026-12-31');
+      // 00:30 do dia 1 em Recife já é o mês começado (03:30 em UTC)
+      agora('2027-01-01T03:30:00Z');
+      expect(await (await ler()).json()).toMatchObject({ pode: false, motivo: 'Só dá para zerar antes de o mês começar.' });
+      expect((await zerar()).status).toBe(409);
+      // 23:30 do último dia do mês anterior em Recife já é dia 1 em UTC (02:30), e ainda passa
+      agora('2027-01-01T02:30:00Z');
       expect(await (await ler()).json()).toMatchObject({ pode: true });
       expect((await zerar()).status).toBe(200);
     } finally {
