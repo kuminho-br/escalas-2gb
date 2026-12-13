@@ -13,6 +13,9 @@ Parte do [esquema do banco](../2026-11-16-esquema-banco.md). Cotas, voluntariado
 | servico_id | uuid FK | serviço de tipo `pjes` ou `diaria` (não há cota de ordinário) |
 | quantidade | int | `> 0` |
 | prioridade | int | 1 é preenchida primeiro |
+| acumula | boolean | `not null`, padrão `true`. "Acumula para o mês seguinte" (6.178, `0097_cota_acumula`): só a cota com a opção ligada passa a sobra adiante. As cotas de meses anteriores a dezembro de 2026 foram desligadas na migração |
+
+A sobra da cota (RN-143) não tem tabela: é calculada da cota e das alocações do mês anterior (a recebida menos as alocações, com piso zero, só do mês imediatamente anterior e sem encadear).
 
 A operação deixa de existir na cota (resolve Q14): ela é atributo do serviço do tipo diária. A origem (interna ou externa) saiu na `0053_cota_com_dias`: há uma cota por unidade, mês e serviço, com os dias em `cota_dia`.
 

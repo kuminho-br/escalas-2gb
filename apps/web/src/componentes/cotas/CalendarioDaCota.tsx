@@ -26,7 +26,7 @@ const igual = (a: DiaDaCota[], b: DiaDaCota[]) => JSON.stringify(a) === JSON.str
  * o "− n +" da meta e o máximo (opcional). O "−" até zero tira a meta e o máximo do dia. O que se muda fica no rascunho e grava ao fechar (clicar fora ou Esc), só se algo mudou:
  * com erro, o calendário continua aberto com a frase do servidor. O fim de semana e o feriado da unidade aparecem marcados; a soma das metas passar do total só deixa o "Metas" âmbar.
  */
-export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota: Cota }) {
+export function CalendarioDaCota({ unidadeId, cota }: { unidadeId: string; cota: Cota & { id: string } }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const [aberto, setAberto] = useState(false);

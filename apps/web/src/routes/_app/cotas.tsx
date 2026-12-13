@@ -2,7 +2,7 @@ import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { mesPorExtenso, somarMeses, type Cota, Mes } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, Mes } from 'contratos';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { mensagemComCampo, mensagemDe } from '@/api/cliente';
@@ -17,6 +17,7 @@ import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
 import { Selecao } from '@/componentes/Selecao';
 import { useDescartarDigitado } from '@/componentes/DescartarDigitado';
 import { Button } from '@/componentes/ui/button';
+import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { Label } from '@/componentes/ui/label';
@@ -66,7 +67,7 @@ function Cotas() {
     }
   });
 
-  async function remover(c: Cota) {
+  async function remover(c: Cota & { id: string }) {
     if (!(await confirmar({ titulo: 'Remover a cota?', texto: `Cota de ${c.servico} de ${mesPorExtenso(mes)}.`, verbo: 'Remover', perigoso: true }))) return;
     try {
       await removerCota(c.id);
@@ -132,7 +133,7 @@ function Cotas() {
                 </tr>
               </thead>
               <tbody>
-                {cotas.data.map((c) => <LinhaCota key={c.id} c={c} aoEditar={soConsulta ? undefined : () => setDialogo({ cota: c })} aoRemover={soConsulta ? undefined : () => void remover(c)} unidadeId={soConsulta ? undefined : eu.unidade.id} />)}
+                {cotas.data.map((c) => <LinhaCota key={c.id ?? `sobra-${c.servicoId}`} c={c} comAcoes={!soConsulta} aoEditar={soConsulta || c.id === null ? undefined : () => setDialogo({ cota: c })} aoRemover={soConsulta || c.id === null ? undefined : () => void remover(c as Cota & { id: string })} unidadeId={soConsulta ? undefined : eu.unidade.id} />)}
               </tbody>
             </table>
           </div>
@@ -153,9 +154,12 @@ function Cotas() {
   );
 }
 
-/** Sem `aoEditar` e `aoRemover` (unidade só de consulta) a linha não tem a coluna dos botões. */
-function LinhaCota({ c, aoEditar, aoRemover, unidadeId }: { c: Cota; aoEditar?: () => void; aoRemover?: () => void; /** só quem grava (fora da consulta) tem o calendário dos dias */ unidadeId?: string }) {
-  const passou = c.distribuidas > c.quantidade;
+/**
+ * Uma cota do mês. `comAcoes`: a tabela tem a coluna dos botões (quem grava); a linha só da sobra (sem `id`, 6.178) deixa a célula vazia, sem editar, remover nem o calendário dos dias. A barra e o
+ * "34 de 46" contam pelo total disponível (a recebida mais a sobra do mês anterior), e a separação ("40 do mês + 6 de novembro") vem embaixo quando há sobra.
+ */
+function LinhaCota({ c, comAcoes, aoEditar, aoRemover, unidadeId }: { c: Cota; comAcoes: boolean; aoEditar?: () => void; aoRemover?: () => void; /** só quem grava (fora da consulta) tem o calendário dos dias */ unidadeId?: string }) {
+  const passou = c.distribuidas > c.disponivel;
   const nome = c.servico;
   return (
     <tr className="border-b border-linha/60 last:border-0">
@@ -167,40 +171,45 @@ function LinhaCota({ c, aoEditar, aoRemover, unidadeId }: { c: Cota; aoEditar?: 
         </span>
       </td>
       <td className="px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <div
-            role="progressbar"
-            aria-label={`Distribuídas de ${c.servico}`}
-            aria-valuemin={0}
-            aria-valuemax={c.quantidade}
-            aria-valuenow={Math.min(c.distribuidas, c.quantidade)}
-            aria-valuetext={passou ? `${c.distribuidas} de ${c.quantidade}: passou da cota` : undefined}
-            className="h-2 w-40 overflow-hidden rounded-full bg-fundo"
-          >
+        <div className="grid gap-1">
+          <div className="flex items-center gap-3">
             <div
-              className={passou ? 'h-full bg-alerta' : 'h-full'}
-              style={{ width: `${Math.min(100, (c.distribuidas / c.quantidade) * 100)}%`, backgroundColor: passou ? undefined : c.cor }}
-            />
+              role="progressbar"
+              aria-label={`Distribuídas de ${c.servico}`}
+              aria-valuemin={0}
+              aria-valuemax={c.disponivel}
+              aria-valuenow={Math.min(c.distribuidas, c.disponivel)}
+              aria-valuetext={passou ? `${c.distribuidas} de ${c.disponivel}: passou da cota` : undefined}
+              className="h-2 w-40 overflow-hidden rounded-full bg-fundo"
+            >
+              <div
+                className={passou ? 'h-full bg-alerta' : 'h-full'}
+                style={{ width: `${Math.min(100, (c.distribuidas / c.disponivel) * 100)}%`, backgroundColor: passou ? undefined : c.cor }}
+              />
+            </div>
+            <span className={passou ? 'font-medium text-alerta' : ''}>{c.distribuidas} de {c.disponivel}</span>
           </div>
-          <span className={passou ? 'font-medium text-alerta' : ''}>{c.distribuidas} de {c.quantidade}</span>
+          {c.sobra && <span className="text-apoio text-apagado">{`${c.quantidade} do mês + ${c.sobra.quantidade} de ${nomeDoMes(c.sobra.mes)}`}</span>}
         </div>
       </td>
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span className="text-apagado">{c.dias.length === 0 ? 'Só o total' : `${c.dias.length} ${c.dias.length === 1 ? 'dia' : 'dias'} com meta`}</span>
-          {unidadeId && <CalendarioDaCota unidadeId={unidadeId} cota={c} />}
+          {unidadeId && c.id !== null && <CalendarioDaCota unidadeId={unidadeId} cota={c as Cota & { id: string }} />}
         </div>
       </td>
-      {aoEditar && aoRemover && (
+      {comAcoes && (
         <td className="px-4 py-2.5">
-          <span className="flex justify-end gap-1">
-            <Button type="button" size="icon" variant="discreto" aria-label={`Editar cota de ${nome}`} onClick={aoEditar}>
-              <Pencil aria-hidden />
-            </Button>
-            <Button type="button" size="icon" variant="discreto" aria-label={`Remover cota de ${nome}`} onClick={aoRemover}>
-              <Trash2 aria-hidden />
-            </Button>
-          </span>
+          {aoEditar && aoRemover && (
+            <span className="flex justify-end gap-1">
+              <Button type="button" size="icon" variant="discreto" aria-label={`Editar cota de ${nome}`} onClick={aoEditar}>
+                <Pencil aria-hidden />
+              </Button>
+              <Button type="button" size="icon" variant="discreto" aria-label={`Remover cota de ${nome}`} onClick={aoRemover}>
+                <Trash2 aria-hidden />
+              </Button>
+            </span>
+          )}
         </td>
       )}
     </tr>
@@ -216,6 +225,8 @@ function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { un
   const [servicoId, setServicoId] = useState(cota?.servicoId ?? '');
   const [quantidade, setQuantidade] = useState(cota ? String(cota.quantidade) : '');
   const [prioridade, setPrioridade] = useState(String(cota?.prioridade ?? proximaPrioridade));
+  // a cota nova nasce com a opção ligada (6.178): o que faltar escalar neste mês entra no mês seguinte
+  const [acumula, setAcumula] = useState(cota?.acumula ?? true);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const escolhido = servicoId || opcoes[0]?.id || '';
@@ -224,9 +235,9 @@ function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { un
     e.preventDefault();
     setErro(null);
     setSalvando(true);
-    const dados = { servicoId: escolhido, quantidade: Number(quantidade), prioridade: Number(prioridade) };
+    const dados = { servicoId: escolhido, quantidade: Number(quantidade), prioridade: Number(prioridade), acumula };
     try {
-      if (cota) await editarCota(cota.id, dados);
+      if (cota?.id) await editarCota(cota.id, dados);
       else await criarCota(unidadeId, { mes, ...dados });
       atualizarCotas(queryClient);
       aoFechar();
@@ -261,6 +272,13 @@ function CotaDialogo({ unidadeId, mes, cota, proximaPrioridade, aoFechar }: { un
               <Label htmlFor="ct-prioridade">Prioridade</Label>
               <Input id="ct-prioridade" type="number" min={1} max={1000} value={prioridade} onChange={(e) => setPrioridade(e.target.value)} required />
             </div>
+          </div>
+          <div className="grid gap-1">
+            <label className="flex items-center gap-2 text-corpo">
+              <Checkbox checked={acumula} aria-describedby="ct-acumula-apoio" onChange={(e) => setAcumula(e.target.checked)} />
+              Acumula para o mês seguinte
+            </label>
+            <p id="ct-acumula-apoio" className="pl-7 text-apoio text-apagado">O que faltar escalar neste mês entra no mês seguinte.</p>
           </div>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
           <DialogFooter>

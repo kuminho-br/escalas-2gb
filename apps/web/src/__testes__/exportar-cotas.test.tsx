@@ -6,7 +6,7 @@ import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.179: o botão "Exportar" da tela Cotas e a janela dos campos. Dados fictícios (D7), dezembro de 2026.
 const MES = '2026-12';
-const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], ...c });
+const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c });
 const COTAS: Cota[] = [cota({}), cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', cor: '#3C5F9C', quantidade: 10, prioridade: 2, distribuidas: 13 })];
 const EXPORTAR = '/api/unidades/u-1sb/cotas/exportar';
 const SO_CONSULTA = { ...EU_EXEMPLO, unidadesSoConsulta: EU_EXEMPLO.unidades };

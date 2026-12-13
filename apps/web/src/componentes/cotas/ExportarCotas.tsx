@@ -99,7 +99,7 @@ function Janela({ unidadeId, mes, cotas, aoFechar }: { unidadeId: string; mes: s
           <legend className="mb-1 font-cond text-base font-semibold">Cotas do mês</legend>
           <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
             {cotas.map((c) => (
-              <label key={c.id} className="flex min-w-0 items-center gap-2 text-corpo">
+              <label key={c.servicoId} className="flex min-w-0 items-center gap-2 text-corpo">
                 <Checkbox checked={escolhidas.has(c.servicoId)} onChange={() => alternar(escolhidas, setEscolhidas, c.servicoId)} />
                 <QuadradoDaCor cor={c.cor} className="size-2.5" />
                 <span className="min-w-0 truncate">{c.servico}</span>

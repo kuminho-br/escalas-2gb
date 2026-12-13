@@ -1107,7 +1107,7 @@ describe('acumular funções', () => {
 });
 
 describe('cotas restantes na escala do mês', () => {
-  const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 's-jes', quantidade: 40, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, dias: [], ...c });
+  const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 's-jes', quantidade: 40, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 40, ...c });
   const COTAS = [cota({}), cota({ id: 'c2', servicoId: 's-bioma', servico: 'Bioma', cor: '#C08A1E', quantidade: 20, distribuidas: 0 })];
   // a escala tem Pronto e JES nos turnos; o Bioma não faz parte dela
   const comJes = (): EscalaDoMes => {
@@ -1123,6 +1123,19 @@ describe('cotas restantes na escala do mês', () => {
     abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
     expect(await screen.findByText('JES: restam 38 de 40')).toBeInTheDocument();
     expect(screen.queryByText(/Bioma/)).toBeNull();
+  });
+
+  it('6.178: a cota disponível (a recebida mais a sobra do mês anterior) é o total: "JES: restam 32 de 46"; passando dele, "2 acima da cota de 46"', async () => {
+    const comSobra = cota({ quantidade: 40, distribuidas: 14, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 });
+    api(comJes(), { 'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [comSobra] } });
+    abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
+    expect(await screen.findByText('JES: restam 32 de 46')).toBeInTheDocument();
+  });
+
+  it('6.178: passar do total disponível aparece como "2 acima da cota de 46"', async () => {
+    api(comJes(), { 'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [cota({ quantidade: 40, distribuidas: 48, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 46 })] } });
+    abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
+    expect(await screen.findByText('JES: 2 acima da cota de 46')).toBeInTheDocument();
   });
 
   it('depois de remover alguém da escala, as cotas são buscadas de novo (o que sobra mudou)', async () => {
