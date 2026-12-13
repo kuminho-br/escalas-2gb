@@ -10,6 +10,7 @@ import { atualizarCotas, consultaCotas, copiarCotas, criarCota, editarCota, remo
 import { consultaServicos } from '@/api/servicos';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
 import { CalendarioDaCota } from '@/componentes/cotas/CalendarioDaCota';
+import { ExportarCotas } from '@/componentes/cotas/ExportarCotas';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { ImportarPlanilha } from '@/componentes/ImportarPlanilha';
 import { QuadradoDaCor } from '@/componentes/QuadradoDaCor';
@@ -82,18 +83,22 @@ function Cotas() {
       ajuda="cotas"
       aviso={<AvisoDeTrava assunto="cotas" unidadeId={eu.unidade.id} />}
       acaoPrincipal={
-        <>
+        <div className="flex flex-wrap gap-2">
           {!soConsulta && (
-              <div className="flex flex-wrap gap-2">
-                <ImportarPlanilha cadastro="cotas" rotulo="as cotas" aoConcluir={() => atualizarCotas(queryClient)} />
-                <Button variant="secundario" disabled={copiando} onClick={() => void copiar()}>Copiar do mês anterior</Button>
-                <Button onClick={() => setDialogo({})}>
-                  <Plus aria-hidden />
-                  Adicionar cota
-                </Button>
-              </div>
-            )}
-        </>
+            <>
+              <ImportarPlanilha cadastro="cotas" rotulo="as cotas" aoConcluir={() => atualizarCotas(queryClient)} />
+              <Button variant="secundario" disabled={copiando} onClick={() => void copiar()}>Copiar do mês anterior</Button>
+            </>
+          )}
+          {/* quem só consulta também exporta (a planilha é de leitura) */}
+          <ExportarCotas unidadeId={eu.unidade.id} mes={mes} cotas={cotas.data} />
+          {!soConsulta && (
+            <Button onClick={() => setDialogo({})}>
+              <Plus aria-hidden />
+              Adicionar cota
+            </Button>
+          )}
+        </div>
       }
     >
 
