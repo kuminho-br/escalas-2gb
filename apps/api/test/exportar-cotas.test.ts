@@ -41,8 +41,11 @@ const exportar = (quem: Quem, corpo: Partial<PedidoDeExportacaoDasCotas> & { col
 /** O arquivo lido como uma lista de linhas { rótulo: texto }; a aba e o cabeçalho vão junto. */
 async function lerArquivo(r: Response) {
   expect(r.status, await r.clone().text().catch(() => '')).toBe(200);
+  return lerPlanilha(await r.arrayBuffer());
+}
+async function lerPlanilha(arquivo: ArrayBuffer) {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await r.arrayBuffer());
+  await wb.xlsx.load(arquivo);
   const ws = wb.getWorksheet('COTAS')!;
   expect(ws).toBeTruthy();
   const cab = (ws.getRow(1).values as unknown[]).slice(1).map(String);
@@ -202,6 +205,40 @@ describe('o que a conta vê do militar (Review Focus 3)', () => {
       expect(porMilitar).toEqual([expect.objectContaining({ 'LOTAÇÃO': '2ª SB', 'SERVIÇOS': '2' })]);
     } finally {
       await api.banco.query('delete from alocacao where id = $1', [doDia8]);
+    }
+  });
+});
+
+describe('o que a conta vê da ficha segue a lotação de hoje, e não a do dia do serviço (revisão final)', () => {
+  it('quem saiu da unidade depois do serviço leva o CPF vazio para o escalante de antes, e quem chegou depois leva o CPF; a coluna LOTAÇÃO continua a do dia do serviço', async () => {
+    const servicoNovo = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária da mudança', tipo: 'diaria', cor: '#3C5F9C', sem_escala: true });
+    turno.mudanca = await inserir(api.banco, 'turno', { servico_id: servicoNovo, letra: 'A', inicio: '07:00', fim: '19:00' });
+    const cotaNova = await cotaDe(servicoNovo, 9);
+    // o MUDOU serviu na 1ª SB e foi para a 2ª SB em janeiro; o CHEGOU serviu como emprestado da 2ª SB e foi para a 1ª SB em dezembro
+    await criarMilitar('MUDOU', { posto: 'TS-B', antiguidade: 60, unidade: sb1, cpf: '12345678909' });
+    await criarMilitar('CHEGOU', { posto: 'TS-B', antiguidade: 70, unidade: sb2, cpf: '98765432100' });
+    await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.MUDOU, '2026-12-31']);
+    await inserir(api.banco, 'rastreio', { militar_id: militar.MUDOU, unidade_id: sb2, jornada: 'pronto', desde: '2027-01-01' });
+    await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.CHEGOU, '2026-12-19']);
+    await inserir(api.banco, 'rastreio', { militar_id: militar.CHEGOU, unidade_id: sb1, jornada: 'pronto', desde: '2026-12-20' });
+    const alocacoes = [await alocar('MUDOU', servicoNovo, 'mudanca', dia(10)), await alocar('CHEGOU', servicoNovo, 'mudanca', dia(10))];
+    try {
+      const pedido = { mes: MES, forma: 'servico' as const, servicoIds: [servicoNovo], colunas: ['NOME COMPLETO', 'LOTAÇÃO', 'CPF'] };
+      // hoje é 15/01/2027: o MUDOU já é da 2ª SB, e o CHEGOU, da 1ª SB
+      const deQuem = async (usuarioId: string) => {
+        const r = await exportarCotas(api.banco, usuarioId, sb1, pedido, '2027-01-15');
+        expect(r.ok).toBe(true);
+        return (await lerPlanilha((r as { ok: true; arquivo: ArrayBuffer }).arquivo)).linhas;
+      };
+      const doEscalante = await deQuem(api.usuarios.escalante);
+      expect(doEscalante.find((l) => l['NOME COMPLETO'] === 'Fulano MUDOU')).toMatchObject({ 'LOTAÇÃO': '1ª SB', 'CPF': '' });
+      expect(doEscalante.find((l) => l['NOME COMPLETO'] === 'Fulano CHEGOU')).toMatchObject({ 'LOTAÇÃO': '2ª SB', 'CPF': '98765432100' });
+      // o gestor do GB vê as duas unidades: os dois CPFs saem
+      const doGestor = await deQuem(api.usuarios.gestorGb);
+      expect(doGestor.map((l) => l['CPF']).sort()).toEqual(['12345678909', '98765432100']);
+    } finally {
+      await api.banco.query('delete from alocacao where id = any($1::uuid[])', [alocacoes]);
+      await api.banco.query('delete from cota where id = $1', [cotaNova.id]);
     }
   });
 });

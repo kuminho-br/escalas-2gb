@@ -19,6 +19,8 @@ const ABA = 'COTAS';
 /** Uma alocação no serviço da cota: o militar como a exportação do Pecúlio o lê (com a lotação e o resto do período vigente no dia do serviço) e o que é do serviço, do turno e do dia. */
 type Servico = LinhaDoMilitar & {
   data: string; letra: string; inicio: string; fim: string; servico: string; tipo: 'pjes' | 'diaria' | 'ordinario'; rotulo_impressao: string | null; ordem_do_posto: number; afastamento: string | null;
+  /** a lotação do militar hoje (a que vale para a ficha dele, como na exportação do Pecúlio): é por ela que se decide o que a conta vê dos dados pessoais, e não pela lotação do dia do serviço */
+  unidade_da_ficha: string | null;
 };
 type DaCota = { id: string; nome: string; valeId: string };
 
@@ -28,15 +30,18 @@ const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
 const porAntiguidade = (a: Servico, b: Servico) => b.ordem_do_posto - a.ordem_do_posto || (a.antiguidade ?? 1e9) - (b.antiguidade ?? 1e9) || ALFABETICA(a.nome_guerra, b.nome_guerra);
 const porDataEHora = (a: Servico, b: Servico) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0);
 
-/** As alocações da unidade no serviço da cota no mês (as mesmas que a tela Cotas conta em "Distribuídas"), cada uma com o militar como ele estava no dia do serviço. */
-async function servicosDaCota(c: Consulta, unidadeId: string, servicoId: string, mes: string): Promise<Servico[]> {
+/**
+ * As alocações da unidade no serviço da cota no mês (as mesmas que a tela Cotas conta em "Distribuídas"), cada uma com o militar como ele estava no dia do serviço (lotação, quadro, situação,
+ * jornada e equipe) e a lotação de hoje, que decide o que a conta vê dos dados pessoais (`unidade_da_ficha`).
+ */
+async function servicosDaCota(c: Consulta, unidadeId: string, servicoId: string, mes: string, hoje: string): Promise<Servico[]> {
   const { rows } = await c.query<Servico>(
     `select m.id, m.matricula, p.sigla as posto, m.nome_completo, m.nome_guerra, m.antiguidade, m.sexo, m.nascimento_dia, m.nascimento_mes, m.nascimento_ano, m.cpf, m.cep, m.logradouro,
             m.numero, m.complemento, m.bairro, m.cidade, m.uf, m.telefone, m.email, m.email_pessoal, m.comportamento, m.comportamento_boletim, m.motorista, m.cnh, m.voluntario_pjes,
             fm.nome as funcao, m.abono_permanencia, l.unidade_id, un.sigla as unidade_sigla, mae.sigla as unidade_mae,
             aq.sigla as quadro, asm.nome as situacao, l.jornada, ae.nome as equipe,
             to_char(a.data, 'YYYY-MM-DD') as data, t.letra, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim,
-            s.nome as servico, s.tipo, s.rotulo_impressao, p.ordem as ordem_do_posto,
+            s.nome as servico, s.tipo, s.rotulo_impressao, p.ordem as ordem_do_posto, lh.unidade_id as unidade_da_ficha,
             (select t2.nome from afastamento f join tipo_afastamento t2 on t2.id = f.tipo_afastamento_id
               where f.militar_id = a.militar_id and f.inicio <= a.data and f.fim >= a.data order by f.inicio, f.id limit 1) as afastamento
        from alocacao a
@@ -49,13 +54,17 @@ async function servicosDaCota(c: Consulta, unidadeId: string, servicoId: string,
          select r.unidade_id, r.jornada, r.equipe_id, r.quadro_id, r.situacao_id from rastreio r where r.militar_id = m.id
           order by (r.desde <= a.data and (r.ate is null or r.ate >= a.data)) desc, r.desde desc limit 1
        ) l on true
+       left join lateral (
+         select r.unidade_id from rastreio r where r.militar_id = m.id
+          order by (r.desde <= $4::date and (r.ate is null or r.ate >= $4::date)) desc, r.desde desc limit 1
+       ) lh on true
        left join unidade un on un.id = l.unidade_id
        left join unidade mae on mae.id = un.mae_id
        left join equipe ae on ae.id = l.equipe_id
        left join quadro aq on aq.id = l.quadro_id
        left join situacao_militar asm on asm.id = l.situacao_id
       where a.unidade_id = $1 and a.servico_id = $2 and a.data >= $3::date and a.data < ($3::date + interval '1 month')`,
-    [unidadeId, servicoId, mesParaData(mes)],
+    [unidadeId, servicoId, mesParaData(mes), mesParaData(hoje.slice(0, 7))],
   );
   return rows;
 }
@@ -93,7 +102,7 @@ export async function exportarCotas(
   // as linhas, na ordem da planilha: a prioridade da cota e, dentro dela, a ordem da forma
   const itens: Item[] = [];
   for (const cota of cotas) {
-    const servicos = await servicosDaCota(c, unidadeId, cota.valeId, pedido.mes);
+    const servicos = await servicosDaCota(c, unidadeId, cota.valeId, pedido.mes, hoje);
     const horas = (s: Servico) => duracaoMinutos(s.inicio, s.fim) / 60;
     if (pedido.forma === 'servico') {
       servicos.sort((a, b) => porDataEHora(a, b) || porAntiguidade(a, b));
@@ -134,7 +143,7 @@ export async function exportarCotas(
       case 'AFASTADO NO DIA': return s.afastamento ?? '';
       case 'TOTAL DE COTAS': return i.total ?? 0;
       case 'SERVIÇOS': return i.servicos ?? 0;
-      default: return bloco && (await vê(s.unidade_id, bloco as Parameters<typeof vê>[1])) ? celulaDoMilitar(s, rotulo, rotuloDe) : '';
+      default: return bloco && (await vê(s.unidade_da_ficha, bloco as Parameters<typeof vê>[1])) ? celulaDoMilitar(s, rotulo, rotuloDe) : '';
     }
   };
 
