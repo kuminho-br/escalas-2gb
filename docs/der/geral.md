@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 106 tabelas e as 240 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 106 tabelas e as 241 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0098_funcao_padrao.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -170,6 +170,7 @@ erDiagram
     equipe ||--o{ equipe_desligada : "equipe_id"
     unidade ||--o{ equipe_desligada : "unidade_id"
     escala |o--o{ escala : "adapta_id"
+    militar |o--o{ escala : "assinante_id"
     unidade ||--o{ escala : "unidade_id"
     escala ||--o{ escala_estado : "escala_id"
     usuario |o--o{ escala_estado : "mudou_por"

@@ -13,7 +13,8 @@ import { TEXTOS } from './textos.ts';
 /** `aviso`: na prévia, a caixa de explicação e "pode mudar até o dia do serviço" (a escala do mês); sem ele ficam o carimbo e a marca d'água (o efetivo do dia, 6.161.3). */
 export type Cabecalho = { linhaDaUnidade: string; estado: { previa: true; sigla: string; aviso: boolean } | { previa: false; em: string } };
 export type Rodape = { geradoEm: string; por: string };
-export type Assinatura = { nome: string | null; posto: string | null; cargo: string };
+/** `cargo` nulo: a assinante não tem função digitada, e a segunda linha não é desenhada (6.161.1). */
+export type Assinatura = { nome: string | null; posto: string | null; cargo: string | null };
 /** Uma linha da tabela da escala do mês; a vazia tem `posto`, `nome` e `matricula` com '', que saem como traço. */
 export type LinhaDoMes = { funcao: string; posto: string; nome: string; matricula: string };
 export type DiaNaFolha = { dia: number; semana: string; feriado: string | null; cinza: boolean; turnos: { turno: string; linhas: LinhaDoMes[] }[] };
@@ -821,7 +822,7 @@ class Folhas {
 
   assinatura(a: Assinatura) {
     const e = { tamanho: 11.5 * PX };
-    const alto = 40 * PX + 6 * PX + 15 * PX * 2 + 4;
+    const alto = 40 * PX + 6 * PX + 15 * PX * (a.cargo ? 2 : 1) + 4;
     if (!this.cabe(alto)) this.novaPagina();
     const yLinha = this.y - 40 * PX;
     this.fio(ESQUERDA + (LARGURA - 300 * PX) / 2, yLinha, ESQUERDA + (LARGURA + 300 * PX) / 2, 1 * PX, C.preto);
@@ -832,8 +833,10 @@ class Folhas {
       this.centro(this.cortar(`${a.nome}${a.posto ? ` · ${a.posto}` : ''}`, LARGURA, eNome), y, eNome);
       y -= 15 * PX;
     }
-    const eCargo = { ...e, cor: C.t444 };
-    this.centro(this.cortar(a.cargo, LARGURA, eCargo), y, eCargo);
+    if (a.cargo) {
+      const eCargo = { ...e, cor: C.t444 };
+      this.centro(this.cortar(a.cargo, LARGURA, eCargo), y, eCargo);
+    }
     this.y = y - 6 * PX;
   }
 

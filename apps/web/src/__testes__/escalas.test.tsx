@@ -19,7 +19,7 @@ const GUARNICOES = [guarnicao({}), guarnicao({ id: 'g2', nome: 'APH', prioridade
 const DIA = { inicio: '08:00', fim: '20:00', letras: ['A' as const], servicos: ['Pronto', 'JES'] };
 const NOITE = { inicio: '20:00', fim: '08:00', letras: ['B' as const], servicos: ['Pronto'] };
 const escala = (e: Partial<Escala> = {}): Escala => ({
-  id: 'e1', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
+  id: 'e1', nome: 'Ordinário', titulo: 'ESCALA ORDINÁRIO', militaresDoc: 'todos', diasDoc: 'todos', resumoPorMilitar: true, assinante: null, assinanteFuncao: null, ativa: true, montaBlocosVoluntariado: true, distribuicao: 'pre_escala',
   servicos: [{ id: 's1', nome: 'Pronto', cor: '#2F8F5B', ativo: true }, { id: 's2', nome: 'JES', cor: '#6E56A8', ativo: true }],
   faixas: [DIA, NOITE],
   comLetra: true,
@@ -219,6 +219,95 @@ describe('ficha da escala em painel único', () => {
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e1')).toMatchObject({ resumoPorMilitar: false }));
+  });
+
+  describe('"Quem assina a escala" (6.161.1)', () => {
+    const SILVA = { id: 'm-silva', postoGrad: 'MAJ BM', nomeGuerra: 'SILVA', nomeCompleto: 'JOAO DA SILVA', matricula: '100123-4', lotacao: '1ª SB / 2º GB', quadro: 'QOC' };
+    const RAMOS = { id: 'm-ramos', postoGrad: 'CB', nomeGuerra: 'RAMOS', nomeCompleto: null, matricula: '100456-7', lotacao: null, quadro: null };
+    const BUSCA = { 'GET /api/consulta/militares': { status: 200, corpo: { militares: [SILVA, RAMOS], haMais: false } } };
+    const grupo = () => screen.findByRole('group', { name: 'Quem assina a escala' });
+
+    it('o grupo vem depois dos campos do documento, com o apoio e o exemplo da função', async () => {
+      api(escala(), BUSCA);
+      abrir('/escalas/e1');
+      const g = await grupo();
+      expect(within(g).getByLabelText('Militar')).toBeInTheDocument();
+      expect(within(g).getByLabelText('Função')).toHaveAttribute('placeholder', 'Comandante da 1ª SB');
+      expect(within(g).getByLabelText('Função')).toHaveAttribute('maxlength', '80');
+      expect(within(g).getByText('Sai no PDF da escala, abaixo da linha da assinatura.')).toBeInTheDocument();
+      const depois = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(depois(screen.getByLabelText('Jeito de distribuir'), g)).toBe(true);
+    });
+
+    it('escolher o militar e digitar a função manda assinanteId e assinanteFuncao no salvar', async () => {
+      const f = api(escala(), { ...BUSCA, 'PATCH /api/escalas/e1': { status: 200, corpo: escala({ assinante: { militarId: 'm-silva', posto: 'MAJ BM', nomeGuerra: 'SILVA' }, assinanteFuncao: 'Comandante da 1ª SB' }) } });
+      abrir('/escalas/e1');
+      const g = await grupo();
+      await userEvent.type(within(g).getByLabelText('Militar'), 'silva');
+      await userEvent.click(await within(g).findByRole('button', { name: /MAJ BM SILVA/ }));
+      // escolhido: a busca some e fica o militar, com "Tirar"
+      expect(within(g).queryByLabelText('Militar')).toBeNull();
+      expect(within(g).getByText('MAJ BM SILVA')).toBeInTheDocument();
+      expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
+      await userEvent.type(within(g).getByLabelText('Função'), 'Comandante da 1ª SB');
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e1')).toMatchObject({ assinanteId: 'm-silva', assinanteFuncao: 'Comandante da 1ª SB' }));
+      expect(await screen.findByText('Alterações salvas.')).toBeInTheDocument();
+    });
+
+    it('tirar a escolha manda assinanteId: null; a função apagada manda assinanteFuncao: null', async () => {
+      const assinada = escala({ assinante: { militarId: 'm-silva', posto: 'MAJ BM', nomeGuerra: 'SILVA' }, assinanteFuncao: 'Comandante da 1ª SB' });
+      const f = api(assinada, { ...BUSCA, 'PATCH /api/escalas/e1': { status: 200, corpo: escala() } });
+      abrir('/escalas/e1');
+      const g = await grupo();
+      await userEvent.click(within(g).getByRole('button', { name: 'Tirar MAJ BM SILVA' }));
+      expect(within(g).getByLabelText('Militar')).toBeInTheDocument();
+      await userEvent.clear(within(g).getByLabelText('Função'));
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(corpoEnviado(f, 'PATCH /api/escalas/e1')).toMatchObject({ assinanteId: null, assinanteFuncao: null }));
+    });
+
+    it('a escala com assinante abre com o militar e a função preenchidos, e sem mudança não há o que salvar', async () => {
+      api(escala({ assinante: { militarId: 'm-silva', posto: 'MAJ BM', nomeGuerra: 'SILVA' }, assinanteFuncao: 'Comandante da 1ª SB' }), BUSCA);
+      abrir('/escalas/e1');
+      const g = await grupo();
+      expect(within(g).getByText('MAJ BM SILVA')).toBeInTheDocument();
+      expect(within(g).getByLabelText('Função')).toHaveValue('Comandante da 1ª SB');
+      expect(screen.queryByText('Alterações não salvas')).toBeNull();
+    });
+
+    it('com menos de 3 letras não busca (e diz o que fazer); com 3 busca e lista, e Enter na busca não salva o formulário', async () => {
+      const f = api(escala(), { ...BUSCA, 'PATCH /api/escalas/e1': { status: 200, corpo: escala() } });
+      abrir('/escalas/e1');
+      const g = await grupo();
+      const campo = within(g).getByLabelText('Militar');
+      await userEvent.type(campo, 'si');
+      expect(await within(g).findByText('Digite pelo menos 3 letras.')).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 500));
+      expect(chamadasA(f, 'GET /api/consulta/militares')).toBe(0);
+      // com uma mudança pendente (o Salvar ligado), o Enter na busca não pode enviar o formulário
+      await userEvent.type(within(g).getByLabelText('Função'), 'Comandante');
+      await userEvent.type(campo, 'lv{Enter}');
+      const lista = await within(g).findByRole('list', { name: 'Resultado da busca' });
+      expect(within(lista).getAllByRole('button').map((b) => b.textContent)).toEqual(['MAJ BM SILVA100123-4 · 1ª SB / 2º GB', 'CB RAMOS100456-7 · sem lotação hoje']);
+      expect(chamadasA(f, 'PATCH /api/escalas/e1')).toBe(0);
+    });
+
+    it('sem resultado diz que ninguém foi achado', async () => {
+      api(escala(), { 'GET /api/consulta/militares': { status: 200, corpo: { militares: [], haMais: false } } });
+      abrir('/escalas/e1');
+      const g = await grupo();
+      await userEvent.type(within(g).getByLabelText('Militar'), 'zzz');
+      expect(await within(g).findByText('Nenhum militar encontrado. Confira o nome ou a matrícula.')).toBeInTheDocument();
+    });
+
+    it('"Há mais" pede para refinar a busca', async () => {
+      api(escala(), { 'GET /api/consulta/militares': { status: 200, corpo: { militares: [SILVA], haMais: true } } });
+      abrir('/escalas/e1');
+      const g = await grupo();
+      await userEvent.type(within(g).getByLabelText('Militar'), 'silva');
+      expect(await within(g).findByText('Há mais militares. Refine a busca.')).toBeInTheDocument();
+    });
   });
 
   it('escala ativa só mostra Desativar, e pergunta antes', async () => {

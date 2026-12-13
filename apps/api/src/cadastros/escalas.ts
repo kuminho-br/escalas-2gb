@@ -105,8 +105,10 @@ export async function vinculosDaEscala(c: Consulta, escalaId: string, vista?: { 
 
 async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
   const e = (
-    await c.query<{ id: string; nome: string; titulo: string; militares_doc: Escala['militaresDoc']; dias_doc: Escala['diasDoc']; resumo_por_militar: boolean; ativa: boolean; monta_blocos_voluntariado: boolean; distribuicao: Escala['distribuicao'] }>(
-      'select id, nome, titulo, militares_doc, dias_doc, resumo_por_militar, ativa, monta_blocos_voluntariado, distribuicao from escala where id = $1',
+    await c.query<{ id: string; nome: string; titulo: string; militares_doc: Escala['militaresDoc']; dias_doc: Escala['diasDoc']; resumo_por_militar: boolean; ativa: boolean; monta_blocos_voluntariado: boolean; distribuicao: Escala['distribuicao']; assinante_funcao: string | null; assinante_id: string | null; assinante_posto: string | null; assinante_nome_guerra: string | null }>(
+      `select e.id, e.nome, e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, e.ativa, e.monta_blocos_voluntariado, e.distribuicao, e.assinante_funcao,
+              m.id as assinante_id, p.sigla as assinante_posto, m.nome_guerra as assinante_nome_guerra
+         from escala e left join militar m on m.id = e.assinante_id left join posto_grad p on p.id = m.posto_grad_id where e.id = $1`,
       [id],
     )
   ).rows[0]!;
@@ -118,6 +120,8 @@ async function carregarEscala(c: Consulta, id: string): Promise<Escala> {
     militaresDoc: e.militares_doc,
     diasDoc: e.dias_doc,
     resumoPorMilitar: e.resumo_por_militar,
+    assinante: e.assinante_id ? { militarId: e.assinante_id, posto: e.assinante_posto!, nomeGuerra: e.assinante_nome_guerra! } : null,
+    assinanteFuncao: e.assinante_funcao,
     ativa: e.ativa,
     distribuicao: e.distribuicao,
     montaBlocosVoluntariado: e.monta_blocos_voluntariado,
@@ -268,6 +272,10 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     const d = corpo.dados;
     const igual = await escalaComNome(dep.banco, acesso.unidadeId, d.nome, id);
     if (igual) return c.json({ erro: `Já existe a escala "${igual}".` }, 409);
+    // 6.161.1: quem assina é qualquer militar da lista (o oficial pode ser de uma unidade de cima)
+    if (d.assinanteId && !(await dep.banco.query('select 1 from militar where id = $1', [d.assinanteId])).rows.length) {
+      return c.json({ erro: 'Escolha um militar da lista.', campos: { assinanteId: 'Escolha um militar da lista.' } }, 400);
+    }
     // o jeito de distribuir só muda enquanto a escala está vazia: com militares escalados (ou um mês dos oficiais gravado), trocar mudaria o que as telas fazem com eles
     if (d.distribuicao) {
       const atual = (await dep.banco.query<{ distribuicao: string; em_uso: boolean }>(
@@ -276,7 +284,13 @@ export function rotasEscalas(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     }
     try {
       const e = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await tx.query('update escala set nome = $2, titulo = $3, militares_doc = $4, dias_doc = $5, distribuicao = coalesce($6, distribuicao), resumo_por_militar = coalesce($7, resumo_por_militar) where id = $1', [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null, d.resumoPorMilitar ?? null]);
+        // 6.161.1: quem assina. Ausente no corpo não muda nada; `null` tira (por isso não é um `coalesce`, que não deixaria tirar). A função só com espaços vira null.
+        const funcao = d.assinanteFuncao === undefined ? null : d.assinanteFuncao?.trim() || null;
+        await tx.query(
+          `update escala set nome = $2, titulo = $3, militares_doc = $4, dias_doc = $5, distribuicao = coalesce($6, distribuicao), resumo_por_militar = coalesce($7, resumo_por_militar),
+                  assinante_id = case when $8::boolean then $9::uuid else assinante_id end, assinante_funcao = case when $10::boolean then $11::text else assinante_funcao end where id = $1`,
+          [id, d.nome, d.titulo, d.militaresDoc, d.diasDoc, d.distribuicao ?? null, d.resumoPorMilitar ?? null, d.assinanteId !== undefined, d.assinanteId ?? null, d.assinanteFuncao !== undefined, funcao],
+        );
         await registrarMudanca(tx, 'escala', id, 'os dados', c.get('usuarioId'));
         return carregarEscala(tx, id);
       });

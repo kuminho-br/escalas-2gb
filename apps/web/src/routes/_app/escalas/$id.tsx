@@ -8,6 +8,7 @@ import { mensagemDe } from '@/api/cliente';
 import { atualizarEscalas, consultaEscala, editarEscala, mudarSituacaoEscala } from '@/api/escalas';
 import { AcoesDoBloco, ProvedorDePendencias, usePendencia, useTrava, useSincronizar } from '@/componentes/AlteracoesPendentes';
 import { Matriz } from '@/componentes/escalas/Matriz';
+import { QuemAssina, type Assinante } from '@/componentes/escalas/QuemAssina';
 import { FichaPainel } from '@/componentes/ListaDetalhe';
 import { ServicosDaEscala } from '@/componentes/escalas/ServicosDaEscala';
 import { AcoesDoItem, AvisosDaAdaptacao } from '@/componentes/Adaptacao';
@@ -85,13 +86,15 @@ function Identificacao({ e }: { e: Escala }) {
   const [diasDoc, setDias] = useState(e.diasDoc);
   const [resumoPorMilitar, setResumo] = useState(e.resumoPorMilitar);
   const [distribuicao, setDistribuicao] = useState(e.distribuicao);
+  const [assinante, setAssinante] = useState<Assinante | null>(e.assinante);
+  const [assinanteFuncao, setAssinanteFuncao] = useState(e.assinanteFuncao ?? '');
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
-  const assinatura = () => JSON.stringify([nome.trim(), titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao]);
+  const assinatura = () => JSON.stringify([nome.trim(), titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao, assinante?.militarId ?? null, assinanteFuncao.trim() || null]);
   // o último gravado (começa com o que veio do servidor): o que difere dele é alteração pendente
-  const [salvo, setSalvo] = useState(() => JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao]));
+  const [salvo, setSalvo] = useState(() => JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao, e.assinante?.militarId ?? null, e.assinanteFuncao?.trim() || null]));
   const sujo = assinatura() !== salvo;
   usePendencia('identificacao', sujo);
-  const doServidor = JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao]);
+  const doServidor = JSON.stringify([e.nome, e.titulo, e.militaresDoc, e.diasDoc, e.resumoPorMilitar, e.distribuicao, e.assinante?.militarId ?? null, e.assinanteFuncao?.trim() || null]);
   useSincronizar(doServidor, sujo, () => {
     setNome(e.nome);
     setTitulo(e.titulo);
@@ -99,6 +102,8 @@ function Identificacao({ e }: { e: Escala }) {
     setDias(e.diasDoc);
     setResumo(e.resumoPorMilitar);
     setDistribuicao(e.distribuicao);
+    setAssinante(e.assinante);
+    setAssinanteFuncao(e.assinanteFuncao ?? '');
     setSalvo(doServidor);
   });
 
@@ -107,7 +112,7 @@ function Identificacao({ e }: { e: Escala }) {
   async function gravar() {
     setAviso(null);
     try {
-      await editarEscala(e.id, { nome: nome.trim(), titulo: titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao });
+      await editarEscala(e.id, { nome: nome.trim(), titulo: titulo.trim(), militaresDoc, diasDoc, resumoPorMilitar, distribuicao, assinanteId: assinante?.militarId ?? null, assinanteFuncao: assinanteFuncao.trim() || null });
       setSalvo(assinatura());
       atualizarEscalas(queryClient);
       setAviso({ erro: false, texto: 'Alterações salvas.' });
@@ -171,6 +176,7 @@ function Identificacao({ e }: { e: Escala }) {
               {distribuicao === 'rodada_de_cotas' ? 'Esta escala é montada na Escala dos oficiais: o JES é lançado à mão e o que sobra vai pela rodada, como Saldo. Ela não tem pré-escala.' : 'Esta escala é montada na Escala do mês, com a pré-escala.'}
             </p>
           </div>
+          <QuemAssina assinante={assinante} funcao={assinanteFuncao} aoEscolher={setAssinante} aoMudarFuncao={setAssinanteFuncao} />
         </div>
         <AcoesDoBloco salvando={salvando} sujo={sujo} aviso={aviso} />
       </form>

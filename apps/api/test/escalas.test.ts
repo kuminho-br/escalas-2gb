@@ -90,6 +90,43 @@ describe('escalas', () => {
     expect(await lido()).toBe(true);
   });
 
+  it('quem assina a escala (6.161.1): o PATCH grava o assinante e a função, e a leitura os devolve com o posto e o nome de guerra; sem os campos, a edição não os apaga; null tira; a função só com espaços vira null', async () => {
+    const e = await criar('Com assinante');
+    expect(e).toMatchObject({ assinante: null, assinanteFuncao: null });
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    const militarId = await inserir(api.banco, 'militar', { matricula: '107501-1', posto_grad_id: posto, nome_guerra: 'ASSINA', nome_completo: 'JOAO DA SILVA ASSINA', de_teste: true });
+    const base = { nome: 'Com assinante', titulo: 'ESCALA COM ASSINANTE', militaresDoc: 'escalados', diasDoc: 'todos' };
+    const editar = (extra: object) => api.pedir('escalante', 'PATCH', `/api/escalas/${e.id}`, { ...base, ...extra });
+    const lido = async () => (await (await api.pedir('escalante', 'GET', `/api/escalas/${e.id}`)).json()) as Escala;
+    const gravada = await editar({ assinanteId: militarId, assinanteFuncao: '  Comandante da 1ª SB ' });
+    expect(gravada.status).toBe(200);
+    expect(await gravada.json()).toMatchObject({ assinante: { militarId, posto: 'SD', nomeGuerra: 'ASSINA' }, assinanteFuncao: 'Comandante da 1ª SB' });
+    expect(await lido()).toMatchObject({ assinante: { militarId, posto: 'SD', nomeGuerra: 'ASSINA' }, assinanteFuncao: 'Comandante da 1ª SB' });
+    // Review Focus 1: o PATCH de antes (sem os campos novos) não apaga o assinante nem a função
+    expect((await editar({})).status).toBe(200);
+    expect(await lido()).toMatchObject({ assinante: { militarId }, assinanteFuncao: 'Comandante da 1ª SB' });
+    // Review Focus 2: a função só com espaços vira null
+    expect((await editar({ assinanteFuncao: '   ' })).status).toBe(200);
+    expect(await lido()).toMatchObject({ assinante: { militarId }, assinanteFuncao: null });
+    // tirar a escolha: null apaga o militar (a função, se mandada, segue o que veio)
+    expect((await editar({ assinanteId: null, assinanteFuncao: 'Chefe da seção' })).status).toBe(200);
+    expect(await lido()).toMatchObject({ assinante: null, assinanteFuncao: 'Chefe da seção' });
+    // a função passa de 80 caracteres: 400
+    expect((await editar({ assinanteFuncao: 'x'.repeat(81) })).status).toBe(400);
+    // Review Focus 3: o militar apagado deixa a escala sem assinante
+    expect((await editar({ assinanteId: militarId })).status).toBe(200);
+    await api.banco.query('delete from militar where id = $1', [militarId]);
+    expect(await lido()).toMatchObject({ assinante: null });
+  });
+
+  it('quem assina a escala: o militar que não existe dá 400 no campo, e nada é gravado', async () => {
+    const e = await criar('Assinante inexistente');
+    const r = await api.pedir('escalante', 'PATCH', `/api/escalas/${e.id}`, { nome: 'Assinante inexistente', titulo: 'ESCALA X', militaresDoc: 'escalados', diasDoc: 'todos', assinanteId: '00000000-0000-4000-8000-000000000000', assinanteFuncao: 'Comandante' });
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ campos: { assinanteId: 'Escolha um militar da lista.' } });
+    expect(await (await api.pedir('escalante', 'GET', `/api/escalas/${e.id}`)).json()).toMatchObject({ assinante: null, assinanteFuncao: null, titulo: expect.not.stringMatching(/^ESCALA X$/) });
+  });
+
   it('o jeito de distribuir (6.27): editar sem ele não muda; com ele, grava e aparece na lista; um valor que não existe é 400', async () => {
     const e = await criar('Rodada');
     const base = { nome: 'Rodada', titulo: 'ESCALA RODADA', militaresDoc: 'escalados', diasDoc: 'todos' };
