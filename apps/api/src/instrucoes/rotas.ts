@@ -7,7 +7,7 @@ import { comUsuario, type Banco } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { Recusa } from '../escala/alocacoes.ts';
-import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, podeRegistrar } from './aplicacao.ts';
+import { adjuntoEscalado, deServicoNoDia, gravarAplicacao, lerAplicacao, podeRegistrar, RecusaDoAdjuntoQueSaiu } from './aplicacao.ts';
 import { painelDaSemana } from './painel.ts';
 import { apagarArquivo, guardarArquivo, lerArquivo, RecusaDoArquivo, TAMANHO_MAXIMO, MSG_ARQUIVO_GRANDE, respostaDoArquivo } from './arquivos.ts';
 import { cadeiaDaUnidade, configDoAdjunto, instrucoesDaUnidade, lerInstrucao, lotacaoVigente, militarVeAUnidade, minhasInstrucoes, unidadeDaInstrucao, vigentesNaUnidade } from './cronograma.ts';
@@ -249,6 +249,7 @@ export function rotasInstrucoes(dep: { banco: Banco; auth: Auth }): Hono<Ambient
     try {
       await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarAplicacao(tx, unidadeId, c.get('usuarioId'), d, gestor));
     } catch (e) {
+      if (e instanceof RecusaDoAdjuntoQueSaiu) return c.json({ erro: e.message, campos: { adjuntoId: e.message } }, 400);
       if (e instanceof Recusa) return c.json({ erro: e.message }, e.message.startsWith('O registro só pode') ? 409 : 400);
       throw e;
     }

@@ -25,7 +25,7 @@ type Fora = Record<string, { fora: boolean; motivo: string }>;
  */
 function QuemSaiu({ s }: { s: SaiuPorAfastamento }) {
   const vaga = s.guarnicao && s.funcao ? { guarnicao: s.guarnicao, funcao: s.funcao } : null;
-  const rotulo = vaga ? `${vaga.funcao} do ${vaga.guarnicao} vago: saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}` : `Saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}`;
+  const rotulo = vaga ? `${vaga.funcao} de ${vaga.guarnicao} vago: saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}` : `Saiu ${s.posto} ${s.nomeGuerra}, ${s.afastamento}`;
   return (
     <li aria-label={rotulo} className="grid gap-0.5 rounded-controle border border-dashed border-encaixe bg-passa px-2.5 pt-1.5 pb-2">
       {vaga && (
@@ -74,7 +74,8 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
     if (d.registro) {
       setHorario(d.registro.horario);
       setQuem(d.registro.quemMinistrou);
-      setAdjunto(d.registro.adjuntoId ?? '');
+      // o adjunto guardado que saiu por afastamento não está nas opções: o campo fica em "Escolha o adjunto", e a frase abaixo pede outro
+      setAdjunto(d.adjuntoQueSaiu ? '' : (d.registro.adjuntoId ?? ''));
       setObservacao(d.registro.observacao ?? '');
       setFora(Object.fromEntries(d.lista.filter((x) => !x.presente).map((x) => [x.militarId, { fora: true, motivo: x.motivo ?? '' }])));
     } else {
@@ -90,6 +91,8 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
   const estaFora = (id: string) => fora[id]?.fora ?? false;
   const ausentes = d.lista.filter((x) => estaFora(x.militarId)).length;
   const presentes = d.lista.length - ausentes;
+  // o adjunto guardado no registro saiu por afastamento: a frase fica até escolherem outro
+  const fraseDoAdjunto = d.adjuntoQueSaiu && !adjunto ? `O adjunto do registro, ${d.adjuntoQueSaiu.posto} ${d.adjuntoQueSaiu.nomeGuerra}, saiu por afastamento. Escolha outro.` : null;
   const adjuntos = [...(d.adjuntoEscalado && !d.deServicoNoDia.some((p) => p.militarId === d.adjuntoEscalado!.militarId) ? [d.adjuntoEscalado] : []), ...d.deServicoNoDia];
 
   const enviar = travar(async () => {
@@ -151,10 +154,11 @@ export function RegistrarInstrucao({ unidadeId, data }: { unidadeId: string; dat
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="registro-adjunto">Adjunto de dia</Label>
-            <Selecao id="registro-adjunto" value={adjunto} onChange={(e) => setAdjunto(e.target.value)}>
+            <Selecao id="registro-adjunto" value={adjunto} aria-describedby={fraseDoAdjunto ? 'registro-adjunto-saiu' : undefined} onChange={(e) => setAdjunto(e.target.value)}>
               <option value="">Escolha o adjunto</option>
               {adjuntos.map((p) => <option key={p.militarId} value={p.militarId}>{p.nome}</option>)}
             </Selecao>
+            {fraseDoAdjunto && <p id="registro-adjunto-saiu" className="text-apoio text-pendencia">{fraseDoAdjunto}</p>}
           </div>
         </div>
       </section>

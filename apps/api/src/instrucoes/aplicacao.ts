@@ -11,6 +11,11 @@ export const MSG_SO_NO_PROPRIO_DIA = 'Fora da gestão, a instrução só é regi
 export const MSG_ADJUNTO_DE_SERVICO = 'O adjunto precisa estar de serviço neste dia.';
 export const MSG_FORA_DA_LISTA = 'Alguém da lista não estava de serviço nesse horário. Atualize a lista.';
 
+/** A frase de quem foi guardado como adjunto e hoje saiu por afastamento no dia (6.184): vai à tela, ao reabrir, e ao 400 do envio com ele. */
+export const fraseDoAdjuntoQueSaiu = (a: { posto: string; nomeGuerra: string }) => `O adjunto do registro, ${a.posto} ${a.nomeGuerra}, saiu por afastamento. Escolha outro.`;
+/** A recusa do envio com o adjunto guardado que saiu: a rota a devolve no campo do adjunto. */
+export class RecusaDoAdjuntoQueSaiu extends Recusa {}
+
 export type DeServico = { militarId: string; nome: string; servico: string };
 /** Os turnos que cobrem o horário no dia: o que começa no dia e ainda não acabou, e o que começou no dia anterior e passa da meia-noite (fim <= início). */
 const COBRE = `((a.data = $2::date and ((t.inicio < t.fim and $3::time >= t.inicio and $3::time < t.fim) or (t.inicio >= t.fim and $3::time >= t.inicio)))
@@ -68,6 +73,20 @@ export async function guarnicaoNoHorario(c: Consulta, unidadeId: string, militar
     [unidadeId, data, horario, militarId],
   );
   return rows[0]?.nome ?? null;
+}
+
+/**
+ * O adjunto guardado no registro que hoje não está de serviço no dia por causa de um afastamento (6.184): o posto e o nome de guerra dele, ou null (sem adjunto, adjunto de serviço, ou fora do dia por outro motivo).
+ * Vale o dia da instrução, como o resto: o afastamento que cobre o dia.
+ */
+export async function adjuntoQueSaiu(c: Consulta, unidadeId: string, data: string, adjuntoId: string | null): Promise<{ posto: string; nomeGuerra: string } | null> {
+  if (!adjuntoId || (await deServicoNoDia(c, unidadeId, data)).some((p) => p.militarId === adjuntoId)) return null;
+  const { rows } = await c.query<{ posto: string; nome_guerra: string }>(
+    `select po.sigla as posto, m.nome_guerra from militar m join posto_grad po on po.id = m.posto_grad_id
+      where m.id = $1 and exists (select 1 from afastamento f where f.militar_id = m.id and f.inicio <= $2::date and f.fim >= $2::date)`,
+    [adjuntoId, data],
+  );
+  return rows[0] ? { posto: rows[0].posto, nomeGuerra: rows[0].nome_guerra } : null;
 }
 
 /** Quem tem alocação na unidade no dia (ou no turno do dia anterior que ainda vale), sem quem saiu da função por um afastamento no dia (6.181): de quem o adjunto pode ser e quem pode registrar. */
@@ -164,7 +183,7 @@ export async function lerAplicacao(c: Consulta, d: { unidadeId: string; data: st
     // fora da gestão, só no próprio dia (6.117), com registro ou sem ele
     data: d.data, instrucoes, instrucaoId, podeCorrigir: gestor || hojeRecife() === d.data,
     adjuntoEscalado: await adjuntoEscalado(c, d.unidadeId, d.data), deServicoNoDia: await deServicoNoDia(c, d.unidadeId, d.data), registro, lista,
-    sairamPorAfastamento: sairam,
+    sairamPorAfastamento: sairam, adjuntoQueSaiu: await adjuntoQueSaiu(c, d.unidadeId, d.data, guardado?.adjunto_id ?? null),
   };
 }
 
@@ -176,7 +195,11 @@ export async function gravarAplicacao(tx: Consulta, unidadeId: string, usuarioId
   const existente = await registroGuardado(tx, unidadeId, d.instrucaoId, d.data);
   if (existente && !gestor && hojeRecife() > d.data) throw new Recusa(MSG_CORRIGIR_ATE_O_FIM_DO_DIA);
   if (!gestor && hojeRecife() !== d.data) throw new Recusa(MSG_SO_NO_PROPRIO_DIA);
-  if (d.adjuntoId && !(await deServicoNoDia(tx, unidadeId, d.data)).some((p) => p.militarId === d.adjuntoId)) throw new Recusa(MSG_ADJUNTO_DE_SERVICO);
+  if (d.adjuntoId && !(await deServicoNoDia(tx, unidadeId, d.data)).some((p) => p.militarId === d.adjuntoId)) {
+    // o adjunto que o registro já guardava e saiu por afastamento: a frase que a tela mostra ao reabrir (6.184)
+    const saiu = existente?.adjunto_id === d.adjuntoId ? await adjuntoQueSaiu(tx, unidadeId, d.data, d.adjuntoId) : null;
+    throw saiu ? new RecusaDoAdjuntoQueSaiu(fraseDoAdjuntoQueSaiu(saiu)) : new Recusa(MSG_ADJUNTO_DE_SERVICO);
+  }
   const naLista = new Set((await deServicoNoHorario(tx, unidadeId, d.data, d.horario)).map((p) => p.militarId));
   if (d.participacao.some((p) => !naLista.has(p.militarId))) throw new Recusa(MSG_FORA_DA_LISTA);
   const aplicacaoId = (

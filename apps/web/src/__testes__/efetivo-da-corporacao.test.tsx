@@ -111,7 +111,9 @@ describe('o dia na tela', () => {
     expect(within(linha).getByText('3º Sgt')).toBeInTheDocument();
     expect(within(linha).getByText('102633-7')).toBeInTheDocument();
     // para o leitor de tela: o texto que diz o que o risco diz
-    expect(within(linha).getByText('Saiu por afastamento:').className).toMatch(/sr-only/);
+    // lido "Por afastamento: saiu MEDEIROS (Curso)": o "saiu" do texto visível vem logo depois, e não se repete
+    expect(within(linha).getByText('Por afastamento:').className).toMatch(/sr-only/);
+    expect(within(linha).queryByText('Saiu por afastamento:')).toBeNull();
     // a seta vermelha, enfeite
     const seta = linha.querySelector('svg')!;
     expect(seta.getAttribute('aria-hidden')).toBe('true');
