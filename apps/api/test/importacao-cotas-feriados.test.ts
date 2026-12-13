@@ -253,6 +253,62 @@ describe('importação de cotas', () => {
   });
 });
 
+// 6.178.1: uma cota só por serviço em vigor no mês. O serviço do GB e a adaptação dele pela seção dão no mesmo serviço a partir de maio de 2028.
+describe('importação de cotas: o serviço em vigor (6.178.1)', () => {
+  let deCima: string;
+  let adaptada: string;
+  const mes = '2028-05';
+  beforeAll(async () => {
+    deCima = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Diária do GB', tipo: 'diaria', cor: '#C08A1E' });
+    adaptada = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária adaptada', tipo: 'diaria', cor: '#C08A1E', adapta_id: deCima, adaptacao_desde: `${mes}-01` });
+  });
+
+  it('a linha de um serviço que vale para o mesmo serviço de uma cota do sistema é recusada, com a frase e a solução', async () => {
+    expect((await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/cotas`, { mes, servicoId: deCima, quantidade: 5, prioridade: 1 })).status).toBe(201);
+    const previa = await importarCotas([[mes, '', '', 'Diária adaptada', 8, 1]]);
+    expect(previa.problemas).toEqual([
+      {
+        aba: 'COTAS',
+        linha: 2,
+        mensagem: `Já existe uma cota de Diária do GB em ${mesPorExtenso(mes)}, que vale para o mesmo serviço`,
+        solucao: 'Some as quantidades numa linha só, na cota de Diária do GB.',
+      },
+    ]);
+    expect(previa.novos).toEqual([]);
+    expect(previa.alterados).toEqual([]);
+  });
+
+  it('a linha do mesmo serviço da cota do sistema continua sendo uma alteração', async () => {
+    await api.banco.query('delete from cota where unidade_id = $1 and mes = $2::date', [api.ids.secao, `${mes}-01`]);
+    expect((await api.pedir('escalante', 'POST', `/api/unidades/${api.ids.secao}/cotas`, { mes, servicoId: adaptada, quantidade: 5, prioridade: 1 })).status).toBe(201);
+    const previa = await importarCotas([[mes, '', '', 'Diária adaptada', 8, 1]]);
+    expect(previa.problemas).toEqual([]);
+    expect(previa.alterados).toEqual([{ chave: `${mes}|Diária adaptada`, descricao: `Diária adaptada em ${mesPorExtenso(mes)}`, mudancas: ['quantidade: 5 → 8'] }]);
+  });
+});
+
+describe('importação de cotas: duas linhas no mesmo serviço em vigor (6.178.1)', () => {
+  it('a segunda linha é recusada com a frase, citando a primeira', async () => {
+    const base = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária base', tipo: 'diaria', cor: '#C08A1E' });
+    await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária base adaptada', tipo: 'diaria', cor: '#C08A1E', adapta_id: base, adaptacao_desde: '2028-08-01' });
+    const previa = await importarCotas([
+      ['2028-08', '', '', 'Diária base', 5, 1],
+      ['2028-08', '', '', 'Diária base adaptada', 6, 2],
+      ['2028-07', '', '', 'Diária base adaptada', 6, 2],
+    ]);
+    expect(previa.problemas).toEqual([
+      {
+        aba: 'COTAS',
+        linha: 3,
+        mensagem: `Já existe uma cota de Diária base em ${mesPorExtenso('2028-08')}, que vale para o mesmo serviço`,
+        solucao: 'Some as quantidades numa linha só, na cota de Diária base.',
+      },
+    ]);
+    // a adaptação só vale a partir de agosto: em julho a linha é de outro serviço e entra
+    expect(previa.novos.map((n: { chave: string }) => n.chave)).toEqual(['2028-08|Diária base', '2028-07|Diária base adaptada']);
+  });
+});
+
 describe('importação de feriados', () => {
   it('data de um dígito (2026-9-7), dd/mm/aa e a data do Excel são lidas', async () => {
     const previa = await importarFeriados([['2026-9-7', 'Um dígito'], ['08/09/26', 'Dois dígitos'], [new Date(Date.UTC(2026, 8, 9)), 'Do Excel']]);

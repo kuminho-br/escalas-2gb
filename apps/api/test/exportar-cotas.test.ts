@@ -335,7 +335,8 @@ describe('o serviço sai uma vez só, na cota do serviço adaptado (6.179.1)', (
         expect(r.status).toBe(201);
       }
       const cotaDeCima = await cotaDe(deCima, 1);
-      await cotaDe(adaptada, 3);
+      // gravada direto: a API não aceita mais as duas cotas no mesmo serviço em vigor (6.178.1), e esta é a que já existia antes da regra (decisão B do plano)
+      await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: sb1, servico_id: adaptada, quantidade: 40, prioridade: 3 });
       await alocar('ALFA', adaptada, 'adaptada', dia(15));
       await alocar('BRAVO', adaptada, 'adaptada', dia(16));
       await teste({ deCima: deCima, adaptada, cotaDeCima });
