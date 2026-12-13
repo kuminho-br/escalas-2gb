@@ -6,6 +6,7 @@ import { duracaoMinutos } from 'dominio';
 import ExcelJS from 'exceljs';
 import type { Consulta } from '../banco/banco.ts';
 import { somarDias } from '../datas.ts';
+import { sobrasDoMesAnterior } from './cota-do-servico.ts';
 import { rotulosDoBanco } from '../importacao/caminho-da-unidade.ts';
 import { cabecalho } from '../importacao/modelo.ts';
 import { COLUNAS } from '../importacao/peculio.ts';
@@ -22,7 +23,7 @@ type Servico = LinhaDoMilitar & {
   /** a lotação do militar hoje (a que vale para a ficha dele, como na exportação do Pecúlio): é por ela que se decide o que a conta vê dos dados pessoais, e não pela lotação do dia do serviço */
   unidade_da_ficha: string | null;
 };
-type DaCota = { id: string; nome: string; valeId: string };
+type DaCota = { id: string | null; nome: string; valeId: string; prioridade: number };
 
 const dmy = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
 const ALFABETICA = (a: string, b: string) => a.localeCompare(b, 'pt-BR');
@@ -86,18 +87,23 @@ export async function exportarCotas(
   if (pedido.forma === 'militar' && (grupos.has('turno') || grupos.has('dia'))) return { ok: false, status: 400, erro: MSG_FORMA_MILITAR };
   if (pedido.forma === 'servico' && grupos.has('soma')) return { ok: false, status: 400, erro: MSG_FORMA_SERVICO };
 
-  // as cotas marcadas têm de ser as deste mês na unidade; o serviço que vale é o em vigor (6.98.6)
+  // as cotas marcadas têm de ser as deste mês na unidade; o serviço que vale é o em vigor (6.98.6). O serviço sem cota no mês e com sobra do mês anterior (6.178) também vale: é a linha só da
+  // sobra, cujo `servicoId` é o serviço em vigor no mês
   const pedidos = [...new Set(pedido.servicoIds)];
   const cotas = (
     await c.query<DaCota>(
-      `select c.id, s.nome, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
+      `select c.id, s.nome, c.prioridade, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as "valeId"
          from cota c join servico s on s.id = c.servico_id
-        where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[])
-        order by c.prioridade, s.nome`,
+        where c.unidade_id = $1 and c.mes = $2::date and c.servico_id = any($3::uuid[])`,
       [unidadeId, mesParaData(pedido.mes), pedidos],
     )
   ).rows;
+  const comCota = new Set((await c.query<{ vale: string }>('select servico_em_vigor(servico_id, unidade_id, mes) as vale from cota where unidade_id = $1 and mes = $2::date', [unidadeId, mesParaData(pedido.mes)])).rows.map((r) => r.vale));
+  for (const [valeId, s] of await sobrasDoMesAnterior(c, unidadeId, pedido.mes)) {
+    if (!comCota.has(valeId) && pedidos.includes(valeId)) cotas.push({ id: null, nome: s.servico, prioridade: s.prioridade, valeId });
+  }
   if (cotas.length !== pedidos.length) return { ok: false, status: 400, erro: MSG_COTAS };
+  cotas.sort((a, b) => a.prioridade - b.prioridade || ALFABETICA(a.nome, b.nome));
 
   // as linhas, na ordem da planilha: a prioridade da cota e, dentro dela, a ordem da forma
   const itens: Item[] = [];

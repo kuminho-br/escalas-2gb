@@ -89,3 +89,25 @@ describe('a cota de JES do mês', () => {
     expect((await ler('2027-08')).jes).toEqual({ cota: 1, usados: 1 });
   });
 });
+
+// 6.178: a cota de JES da escala dos oficiais é o total disponível: a recebida mais a sobra do mês anterior
+describe('a cota de JES com a sobra do mês anterior (6.178)', () => {
+  const jesNoMes = async (mes: string, n: number) => {
+    for (let k = 0; k < n; k++) {
+      await inserir(api.banco, 'alocacao', { militar_id: k % 2 ? ids.a : ids.b, escala_id: outraEscala, servico_id: rodada.jes, turno_id: rodada.jesA, data: `${mes}-${String(k + 1).padStart(2, '0')}`, origem: 'manual' });
+    }
+  };
+
+  it('com 10 recebidas e 2 de sobra, a cota é 12; sem cota no mês e com a sobra, a cota é a sobra, e não "sem cota"', async () => {
+    await cotaDeJes('2027-10', 10);
+    await jesNoMes('2027-10', 8);
+    await cotaDeJes('2027-11', 10);
+    await jesNoMes('2027-11', 3);
+    expect((await abrir('2027-11')).status).toBe(200);
+    expect((await ler('2027-11')).jes).toEqual({ cota: 12, usados: 3 });
+    // dezembro não tem cota, mas novembro deixou 7 (10 recebidas − 3 escaladas)
+    expect((await abrir('2027-12')).status).toBe(200);
+    expect((await ler('2027-12')).jes).toEqual({ cota: 7, usados: 0 });
+  });
+});
+

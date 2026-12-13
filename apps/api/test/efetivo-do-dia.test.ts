@@ -359,6 +359,36 @@ describe('cotas restantes', () => {
   });
 });
 
+// 6.178: a cota restante do painel é o total disponível (a recebida mais a sobra do mês anterior); o mês sem cota e com sobra também traz o serviço
+describe('cotas restantes com a sobra (6.178)', () => {
+  const [A, B, C] = ['2028-03', '2028-04', '2028-05'];
+  /** `n` alocações do JES no mês, gravadas direto: dois militares dão até 56 (cada um ocupa um dia só uma vez). */
+  const jesNoMes = async (mes: string, n: number) => {
+    const dias = Array.from({ length: 28 }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`);
+    for (let k = 0; k < n; k++) await alocar(k < 28 ? 'COTA-1' : 'COTA-2', ordinario, jes.id, jes.a, dias[k % 28]!, null, null);
+  };
+  const cotaDoMes = async (mes: string, quantidade: number) =>
+    expect((await api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId: jes.id, quantidade, prioridade: 1 })).status).toBe(201);
+  const limpar = async () => {
+    await api.banco.query("delete from alocacao where servico_id = $1 and data >= '2028-03-01' and data < '2028-06-01'", [jes.id]);
+    await api.banco.query("delete from cota where mes >= '2028-03-01' and mes < '2028-06-01'");
+  };
+
+  it('a cota de abril (40) com 6 de sobra de março traz 46 e as usadas do mês; maio, sem cota e com a sobra de abril (6), traz o JES com 6', async () => {
+    try {
+      await cotaDoMes(A, 40);
+      await jesNoMes(A, 34);
+      await cotaDoMes(B, 40);
+      await jesNoMes(B, 34);
+      expect((await ler(`${B}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 46, usadas: 34 }]);
+      // a sobra de abril é a da cota recebida (40 − 34): não encadeia a de março
+      expect((await ler(`${C}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 6, usadas: 0 }]);
+    } finally {
+      await limpar();
+    }
+  });
+});
+
 describe('quem está sem função e o que a tela precisa para dar função (6.76)', () => {
   const d = dia(6);
   it('o efetivo do dia traz quem está sem função, por escala e faixa, em ordem de início', async () => {
