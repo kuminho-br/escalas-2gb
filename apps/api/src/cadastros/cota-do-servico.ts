@@ -10,7 +10,7 @@ import type { Consulta } from '../banco/banco.ts';
  */
 export type CotaDoServico = { id: string | null; quantidade: number; dias: DiaDaCota[]; limiteDoSeguinte: number | null };
 
-/** O que sobrou da cota do mês anterior e entra no mês: `mes` é o mês anterior (`aaaa-mm`), e o resto é da cota dele. */
+/** O que sobrou da cota do mês anterior e entra no mês: `mes` é o mês anterior (`aaaa-mm`), `servicoId` e `prioridade` são os da cota dele, e `servico` e `cor` são os do serviço em vigor no mês (6.178.1). */
 export type SobraDaCota = { quantidade: number; mes: string; servicoId: string; servico: string; cor: string; prioridade: number };
 
 /**
@@ -21,7 +21,7 @@ export type SobraDaCota = { quantidade: number; mes: string; servicoId: string; 
 export async function sobrasDoMesAnterior(c: Consulta, unidadeId: string, mes: string, servicoId?: string): Promise<Map<string, SobraDaCota>> {
   const anterior = somarMeses(mes, -1);
   const { rows } = await c.query<{ servico_id: string; quantidade: number; prioridade: number; servico: string; cor: string; vale_antes: string; vale_agora: string }>(
-    `select c.servico_id, c.quantidade, c.prioridade, s.nome as servico, s.cor,
+    `select c.servico_id, c.quantidade, c.prioridade, sa.nome as servico, sa.cor,
             servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as vale_antes, servico_em_vigor(c.servico_id, c.unidade_id, $3::date) as vale_agora
        from cota c join servico s on s.id = c.servico_id
        join servico sa on sa.id = servico_em_vigor(c.servico_id, c.unidade_id, $3::date) and sa.ativo
@@ -35,8 +35,10 @@ export async function sobrasDoMesAnterior(c: Consulta, unidadeId: string, mes: s
   const escalados = await escaladosDosServicos(c, unidadeId, [...new Set(rows.map((r) => r.vale_antes))], anterior);
   for (const r of rows) {
     const quantidade = Math.max(0, r.quantidade - (escalados.get(r.vale_antes)?.total ?? 0));
-    // duas cotas do mês anterior que dão no mesmo serviço de agora: vale a primeira, a de maior prioridade
-    if (quantidade > 0 && !sobras.has(r.vale_agora)) sobras.set(r.vale_agora, { quantidade, mes: anterior, servicoId: r.servico_id, servico: r.servico, cor: r.cor, prioridade: r.prioridade });
+    // duas cotas do mês anterior que dão no mesmo serviço de agora somam as sobras (6.178.1); o resto (a cota de origem e a prioridade) é o da primeira, a de maior prioridade
+    const antes = sobras.get(r.vale_agora);
+    if (antes) antes.quantidade += quantidade;
+    else if (quantidade > 0) sobras.set(r.vale_agora, { quantidade, mes: anterior, servicoId: r.servico_id, servico: r.servico, cor: r.cor, prioridade: r.prioridade });
   }
   return sobras;
 }
