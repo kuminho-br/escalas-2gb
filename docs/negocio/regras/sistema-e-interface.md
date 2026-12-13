@@ -43,7 +43,7 @@ Quem cuida: DOCUMENTAÇÃO. Conferido contra o sistema novo em 21/11/2026; segun
 |---|---|---|---|---|
 | RN-29 | Os painéis são sucintos, com pouca informação na tela, e os textos não usam jargão. | Confirmada | Funciona (princípio de design) | Suporte |
 | RN-30 | A interface não usa o termo "matriz" nem "papel" (diz "nível de acesso"); a jornada Adm é escrita "ADM". As telas de trabalho da escala são Escala do mês, Efetivo por dia e Grade geral; o militar vê a Minha escala e as Escalas (RN-121); a Escala por militar entra na fase 8. | Confirmada | Funciona | Suporte |
-| RN-101 | Nas grades e listas de militares, a ordem é do mais antigo ao mais moderno: posto/graduação, depois a antiguidade (RN-116). Na lista "Escolher militar", quem já está no turno vem primeiro, e o Pronto vem antes do Adm. | Confirmada | Funciona; o último desempate é a matrícula nas telas de escala e o nome de guerra nas listas de Militares e do Pecúlio | Suporte |
+| RN-101 | Nas grades e listas de militares, a ordem é do mais antigo ao mais moderno: posto/graduação, depois a antiguidade (RN-116). Na mesma guarnição e função, os militares também aparecem nessa ordem na Escala do mês (montagem, Visualização e PDF), no Efetivo do dia e no Efetivo por dia; neste, a hora de início e a duração do trecho vêm antes, e a antiguidade decide quando o horário é o mesmo (decisão do usuário de 13/12/2026, item 188). Na lista "Escolher militar", quem já está no turno vem primeiro, e o Pronto vem antes do Adm. | Confirmada | Funciona; o último desempate é a matrícula nas telas de escala e o nome de guerra nas listas de Militares e do Pecúlio | Suporte |
 
 ## Requisitos do sistema
 
