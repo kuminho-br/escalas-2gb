@@ -27,5 +27,13 @@ export type PreviaDaPreEscala = {
   adjuntos: number;
   /** o nome cadastrado da função do adjunto (na SB, "Graduado de dia"); nulo sem a função no cadastro das Instruções */
   funcaoDoAdjunto: string | null;
+  /** 6.182: os serviços do Pronto que a gravação põe já na guarnição e na função padrão do militar (os novos e os que a pré-escala já tinha posto sem função); sem funções padrão no mês nem no anterior, 0 */
+  naFuncaoPadrao: number;
+  /** 6.182: os serviços do Pronto que entram sem função; `semPadrao` são os de quem não tem padrão (os outros não couberam: ver `naoCouberam`) */
+  semFuncao: { total: number; semPadrao: number };
+  /** 6.182: por que o padrão não coube, um item por motivo e por guarnição, função ou militar; `texto` é a frase inteira (a primeira oração é o título) e `servicos` quantos serviços entram sem função por isso */
+  naoCouberam: { motivo: 'sem_o_turno' | 'inativa_no_dia' | 'vaga_ocupada' | 'cnh'; texto: string; servicos: number }[];
+  /** 6.182: os dias em que o adjunto padrão não está disponível e o próximo mais antigo da equipe o substitui, um texto por trecho de dias */
+  adjuntoTrocado: string[];
   avisos: string[];
 };

@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PreviaDaPreEscala, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
+import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
 import { pedir } from './cliente';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
@@ -200,6 +200,37 @@ export async function gravarPreEscala(queryClient: QueryClient, escalaId: string
   } catch (e) {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     throw e;
+  }
+}
+
+/** As funções padrão do Pronto no mês (6.182): os gravados, os do mês anterior ou só a sugestão do adjunto. Sempre busca de novo (ler não grava). */
+export const consultaFuncoesPadrao = (escalaId: string, unidadeId: string, mes: string) =>
+  queryOptions({ queryKey: ['funcoes-padrao', escalaId, unidadeId, mes], queryFn: () => pedir<PadroesDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}/funcoes-padrao?unidade=${unidadeId}`), gcTime: 0, staleTime: 0, retry: false });
+
+/** Grava o mês inteiro: `padroes` é a lista completa de quem tem guarnição e função padrão (quem não está nela fica sem padrão). A prévia da pré-escala lê os padrões: ela é refeita. */
+export async function gravarFuncoesPadrao(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, padroes: { militarId: string; guarnicaoId: string; funcaoId: string }[]): Promise<PadroesDoMes> {
+  const r = await pedir<PadroesDoMes>('PUT', `/api/escalas/${escalaId}/mes/${mes}/funcoes-padrao?unidade=${unidadeId}`, { padroes });
+  void queryClient.invalidateQueries({ queryKey: ['funcoes-padrao'] });
+  void queryClient.invalidateQueries({ queryKey: ['pre-escala'] });
+  return r;
+}
+
+/** O que o "Zerar escala" faria no mês (6.182): quantos serviços saem, as remoções esquecidas e o que fica. Sempre busca de novo (ler não grava). */
+export const consultaPreviaDoZerar = (escalaId: string, unidadeId: string, mes: string) =>
+  queryOptions({ queryKey: ['zerar', escalaId, unidadeId, mes], queryFn: () => pedir<PreviaDoZerar>('GET', `/api/escalas/${escalaId}/mes/${mes}/zerar?unidade=${unidadeId}`), gcTime: 0, staleTime: 0, retry: false });
+
+/** Zera a escala do mês (6.182): a API devolve a escala já sem a pré-escala e quantos serviços saíram. A prévia da pré-escala e os padrões voltam a ser lidos. */
+export async function zerarEscala(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string): Promise<number> {
+  try {
+    const r = await pedir<{ escala: EscalaDoMes; sairam: number }>('POST', `/api/escalas/${escalaId}/mes/${mes}/zerar?unidade=${unidadeId}`);
+    guardar(queryClient, r.escala);
+    return r.sairam;
+  } catch (e) {
+    void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
+    throw e;
+  } finally {
+    void queryClient.invalidateQueries({ queryKey: ['pre-escala'] });
+    void queryClient.invalidateQueries({ queryKey: ['zerar'] });
   }
 }
 

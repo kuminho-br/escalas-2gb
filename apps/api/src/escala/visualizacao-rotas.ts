@@ -29,7 +29,7 @@ const UNIDADE_INEXISTENTE = 'Unidade não encontrada.';
 const DOCUMENTO_INEXISTENTE = 'Documento não encontrado.';
 
 /** A escala como a corporação a vê: só quem está onde, sem a matrícula, a cota de saldo, as remoções nem o que falta para a montagem (esses vêm vazios). O tipo do afastamento fica (6.175.1). */
-function paraACorporacao(e: EscalaDoMes): EscalaDoMes {
+function paraACorporacao({ preEscala: _preEscala, ...e }: EscalaDoMes): EscalaDoMes {
   const sem = <T extends { matricula: string; saldos?: unknown }>(o: T): T => {
     const { saldos: _saldos, ...resto } = o;
     return { ...resto, matricula: '' } as T;

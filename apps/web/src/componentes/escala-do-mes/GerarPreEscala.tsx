@@ -17,7 +17,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * expediente) e a gravação. Não aloca guarnições: o escalante move cada um do turno para uma vaga, à mão. Gerar de novo só completa lacunas: ninguém é tirado e quem foi
  * removido não volta.
  */
-export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar }: { escalaId: string; unidadeId: string; mes: string; aoFechar: () => void; aoGravar: (gravadas: number) => void }) {
+export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, aoAbrirPadroes }: { escalaId: string; unidadeId: string; mes: string; aoFechar: () => void; aoGravar: (gravadas: number) => void; aoAbrirPadroes: () => void }) {
   const queryClient = useQueryClient();
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -26,6 +26,8 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar }:
   const p = previa.data;
   const equipeDoDia1 = escolhida ?? p?.equipeUsada?.id ?? '';
   const nomeDetectada = p?.equipes.find((e) => e.id === p.equipeDetectada.equipeId)?.nome;
+  // 6.182: com funções padrão no mês (gravadas ou copiadas), a conta é de serviços e fala da função padrão; sem elas, a prévia é a de sempre
+  const comPadrao = p ? p.naFuncaoPadrao + p.semFuncao.total > 0 : false;
 
   const gravar = travar(async () => {
     setErro(null);
@@ -46,7 +48,11 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar }:
             <DialogTitle>Gerar pré-escala</DialogTitle>
             <BotaoDeAjuda chave="pre-escala" dentro />
           </div>
-          <DialogDescription>Coloca a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, e cada um vai para uma vaga depois, à mão.</DialogDescription>
+          <DialogDescription>
+            {comPadrao
+              ? 'Coloca a equipe de cada dia nos turnos do Pronto, cada um na sua função padrão, e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido.'
+              : 'Coloca a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem já está escalado não é mexido, e cada um vai para uma vaga depois, à mão.'}
+          </DialogDescription>
         </DialogHeader>
         {previa.isPending && <Espera />}
         {previa.error && <p role="alert" className="text-alerta">{mensagemDe(previa.error)}</p>}
@@ -68,10 +74,36 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar }:
             </div>
             {p.equipeUsada && (
               <div className="grid gap-1 text-sm">
-                <p>Entram {plural(p.entramNoTurno, 'militar', 'militares')} no turno do Pronto e {p.entramNoExpediente} no expediente.</p>
+                <p>Entram {comPadrao ? plural(p.entramNoTurno, 'serviço', 'serviços') : plural(p.entramNoTurno, 'militar', 'militares')} no turno do Pronto e {p.entramNoExpediente} no expediente.</p>
+                {comPadrao && (
+                  <p>
+                    Na função padrão: {p.naFuncaoPadrao}. Sem função: {p.semFuncao.total}{p.semFuncao.semPadrao > 0 && `, ${p.semFuncao.semPadrao} deles de quem está sem padrão`}.{' '}
+                    <button type="button" onClick={aoAbrirPadroes} className="font-medium text-tinta underline underline-offset-3">Funções padrão</button>
+                  </p>
+                )}
                 {/* 6.163 (RN-139): os dias em que o mais antigo do Pronto sai na vaga do adjunto de dia, com o nome da função cadastrada; sem a função, o aviso da API já diz */}
                 {p.adjuntos > 0 && p.funcaoDoAdjunto && <p>{`${plural(p.adjuntos, 'dia', 'dias')} com o ${p.funcaoDoAdjunto.toLowerCase()}.`}</p>}
                 {p.removidosQueNaoVoltam > 0 && <p>{plural(p.removidosQueNaoVoltam, 'removido não volta', 'removidos não voltam')}.</p>}
+              </div>
+            )}
+            {(p.naoCouberam.length > 0 || p.adjuntoTrocado.length > 0) && (
+              <div role="status" aria-labelledby={p.naoCouberam.length > 0 ? 'pe-motivos' : 'pe-adjunto'} className="grid gap-2 rounded-controle bg-pendencia-fundo px-3 py-2.5 text-apoio leading-[18px]">
+                {p.naoCouberam.length > 0 && (
+                  <>
+                    <h5 id="pe-motivos" className="text-corpo font-semibold text-pendencia">Entram sem função, por estes motivos</h5>
+                    <ul className="grid gap-2">
+                      {p.naoCouberam.map((n) => <ItemDoQuadro key={n.texto} texto={n.texto} servicos={n.servicos} />)}
+                    </ul>
+                  </>
+                )}
+                {p.adjuntoTrocado.length > 0 && (
+                  <>
+                    <h5 id="pe-adjunto" className="text-corpo font-semibold text-pendencia">Adjunto trocado</h5>
+                    <ul className="grid gap-2">
+                      {p.adjuntoTrocado.map((t) => <ItemDoQuadro key={t} texto={t} comTitulo={false} />)}
+                    </ul>
+                  </>
+                )}
               </div>
             )}
             {previa.isPlaceholderData && <p role="status" className="text-sm text-apagado">Atualizando…</p>}
@@ -85,5 +117,19 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar }:
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Um item do quadro âmbar: nos motivos, a primeira frase em negrito (o título) e, depois, o resto; o trecho do adjunto trocado vai em texto simples; `servicos` é a contagem de quem entra sem função por causa dele. */
+function ItemDoQuadro({ texto, servicos, comTitulo = true }: { texto: string; servicos?: number; comTitulo?: boolean }) {
+  const corte = comTitulo ? texto.indexOf('. ') : -1;
+  const titulo = corte === -1 ? texto : texto.slice(0, corte + 1);
+  const resto = corte === -1 ? '' : texto.slice(corte + 2);
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 before:mt-[7px] before:size-[5px] before:rounded-full before:bg-pendencia before:content-['']">
+      <span>
+        {comTitulo ? <b className="font-semibold">{titulo}</b> : titulo}{resto && ` ${resto}`}{servicos !== undefined && ` (${plural(servicos, 'serviço', 'serviços')})`}
+      </span>
+    </li>
   );
 }

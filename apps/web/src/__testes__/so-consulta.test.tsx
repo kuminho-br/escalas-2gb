@@ -215,6 +215,9 @@ describe('as cinco telas numa unidade só de consulta', () => {
     expect(within(secao).getByText('Vaga opcional')).toBeInTheDocument();
     // o resto da tela continua: o filtro das guarnições completas e quem foi removido (6.125: no "N removidos" do cabeçalho do turno, a lista só com os nomes)
     expect(screen.getByRole('button', { name: 'Ocultar guarnições completas' })).toBeInTheDocument();
+    // 6.182: quem só consulta também não vê Funções padrão nem Zerar escala
+    expect(screen.queryByRole('button', { name: 'Funções padrão' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zerar escala' })).toBeNull();
     await userEvent.click(within(secao).getByRole('button', { name: '1 removido' }));
     expect(within(await screen.findByRole('dialog', { name: /^Removidos das/ })).getByText('REMOVIDO')).toBeInTheDocument();
     semBotaoDeAlterar();

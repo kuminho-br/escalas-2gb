@@ -1,5 +1,5 @@
 // Escala do mês: leitura (aqui) e, nas tarefas seguintes, candidatos, escalar e remover.
-import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaAlocacaoSemEscala, type AlocacaoSemEscalaCriada, NovaPreEscala, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
+import { DesfazerEscalada, DesfazerResolucao, Data, Hora, Id, Justificativa, Mes, NovaAlocacao, NovaAlocacaoSemEscala, type AlocacaoSemEscalaCriada, NovaPreEscala, NovosPadroes, Movimentos, NovoAcumulo, OrdemDeEscalacaoEntrada, Troca, mesPorExtenso } from 'contratos';
 import { z } from 'zod';
 import { Hono, type Context } from 'hono';
 import { CADASTRO, exigirPapel, exigirSessao, GESTAO, temPapel, unidadeDoRegistro, type AmbienteApi } from '../acesso.ts';
@@ -19,7 +19,9 @@ import { comPassado, justificativaDoCorpo, lerRemocaoParaORegistro, registrarPer
 import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_MONTA_OFICIAIS, MSG_SO_GESTOR_PUBLICA } from './estado.ts';
 import { registrarMudanca } from '../cadastros/mudanca.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
+import { gravarPadroes, PadraoInvalido, padroesDoMes } from './funcoes-padrao.ts';
 import { planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
+import { previaDoZerar, zerar } from './zerar.ts';
 import { NaoEncontrada, opcoesDeTroca, trocar } from './trocar.ts';
 
 const MSG_RODADA = 'Esta escala é uma rodada de cotas: os lançamentos dela são feitos em Oficiais.';
@@ -71,6 +73,61 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       return c.json(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId));
     });
   }
+
+  /**
+   * As funções padrão do Pronto no mês (6.182): a guarnição e a função em que a pré-escala põe cada militar nos turnos A e B. Quem pode é quem pode gerar a pré-escala (CADASTRO); só nas escalas com pré-escala
+   * (a dos oficiais, de rodada de cotas, é 409). O GET lê (os gravados, os do mês anterior ou só a sugestão do adjunto) e nunca grava; o PUT recebe a lista completa e substitui o mês, numa transação.
+   */
+  const daFuncaoPadrao = async (c: Context<AmbienteApi>) => {
+    const id = c.req.param('id')!;
+    const doMes = await unidadeDoMes(c, dep.banco, id);
+    if (doMes instanceof Response) return doMes;
+    const negado = await exigirPapel(c, doMes.unidadeId, CADASTRO);
+    if (negado) return negado;
+    const mes = c.req.param('mes')!;
+    if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
+    if (await daRodada(id)) return c.json({ erro: 'Esta escala é uma rodada de cotas: ela é montada em Oficiais, e não tem funções padrão.' }, 409);
+    return { id, unidadeId: doMes.unidadeId, mes };
+  };
+  r.get('/escalas/:id/mes/:mes/funcoes-padrao', async (c) => {
+    const d = await daFuncaoPadrao(c);
+    if (d instanceof Response) return d;
+    return c.json(await padroesDoMes(dep.banco, d.id, d.unidadeId, d.mes));
+  });
+  r.put('/escalas/:id/mes/:mes/funcoes-padrao', async (c) => {
+    const d = await daFuncaoPadrao(c);
+    if (d instanceof Response) return d;
+    const corpo = await lerCorpo(c, NovosPadroes);
+    if (!corpo.ok) return corpo.resposta;
+    try {
+      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarPadroes(tx, d.id, d.unidadeId, d.mes, corpo.dados));
+    } catch (e) {
+      if (e instanceof PadraoInvalido) return c.json({ erro: e.message, campos: e.campos }, 400);
+      return respostaDoErroDoBanco(c, e);
+    }
+    return c.json(await padroesDoMes(dep.banco, d.id, d.unidadeId, d.mes));
+  });
+
+  /**
+   * O "Zerar escala" (6.182): o que o Zerar faria no mês (GET) e o Zerar (POST, numa transação, com a trava da pré-escala). Quem pode é quem gera a pré-escala (CADASTRO); só nas escalas com pré-escala.
+   * Fora das condições (o mês já começou, a escala já tem prévia, nada para zerar) o POST responde 409 com o motivo.
+   */
+  r.get('/escalas/:id/mes/:mes/zerar', async (c) => {
+    const d = await daFuncaoPadrao(c);
+    if (d instanceof Response) return d;
+    return c.json(await previaDoZerar(dep.banco, d.id, d.unidadeId, d.mes));
+  });
+  r.post('/escalas/:id/mes/:mes/zerar', async (c) => {
+    const d = await daFuncaoPadrao(c);
+    if (d instanceof Response) return d;
+    try {
+      const { sairam } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => zerar(tx, d.id, d.unidadeId, d.mes));
+      return c.json({ escala: await montarEscalaDoMes(dep.banco, d.id, d.mes, c.get('usuarioId'), d.unidadeId), sairam });
+    } catch (e) {
+      if (e instanceof Recusa) return c.json({ erro: e.message }, 409);
+      return respostaDoErroDoBanco(c, e);
+    }
+  });
 
   /** A prévia da pré-escala do Pronto: o que a gravação criaria, o que ficaria de fora e a equipe do dia 1 (a escolhida em `?equipe=` ou a detectada). */
   r.get('/escalas/:id/mes/:mes/pre-escala', async (c) => {
