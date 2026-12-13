@@ -48,7 +48,7 @@
   
   A pré-marcação do adjunto e o aviso da 6.163 já o pulavam e continuam assim. O painel da instrução (quem lê) não muda: é sobre quem está lotado, e não sobre quem está de serviço.
 - **B. A guarnição e o mínimo:** o militar que saiu não preenche o mínimo da função. Se a função fica abaixo do mínimo, a guarnição deixa de estar ativada, como com qualquer vaga.
-  - **Consequência no PDF:** numa escala cujo documento mostra só os dias com escalados (`dias_doc = 'com_escalados'`), a guarnição que fica abaixo do mínimo sai do PDF, como já acontece com qualquer guarnição incompleta (`documentos/efetivo-do-dia.ts:62`). Nas escalas com todos os dias, ela aparece, com o "(vago)".
+  - **No PDF (decisão do usuário de 13/12, pela DESIGN):** a guarnição que fica abaixo do mínimo **continua no PDF** quando uma das vagas dela é de quem saiu por afastamento. Ela sai com todas as linhas, inclusive as vagas comuns, mesmo nas escalas cujo documento mostra só os dias com escalados (`dias_doc = 'com_escalados'`). O motivo é que a linha "(vago)" existe para mostrar no papel por que falta gente: se a guarnição some, a informação some junto. As outras guarnições incompletas, sem ninguém que saiu por afastamento, continuam saindo do PDF como hoje (`documentos/efetivo-do-dia.ts:62`).
 - **C. A ordem dentro da função:** primeiro os militares de serviço, pela antiguidade; depois as linhas "(vago)" de quem saiu, pela antiguidade de quem saiu; por último as vagas comuns que faltam para o mínimo. Cada "(vago)" ocupa o lugar de uma vaga comum: a vaga não conta duas vezes.
 - **D. Quem saiu por afastamento e entrou por permuta:** a linha de quem saiu mostra o afastamento, e a linha da permuta não aparece. O caso é raro e o afastamento é o que vale no dia.
 - **E. A tela do Efetivo do dia passa a mostrar a permuta também.** Hoje a tela ignora o campo `saiu`, e só o PDF desenha a permuta. O mockup aprovado mostra, nos dois desenhos, "entrou por permuta" ao lado do nome e a linha de quem saiu com as setas em vinho. A peça é a mesma da linha do afastado, e a tela passa a seguir o mockup.
@@ -121,6 +121,7 @@
   - um ícone novo, `iconeDeSaida`, ao lado de `iconeDeTroca`.
 - `apps/api/src/documentos/textos.ts`: `vago: '(vago)'`.
 - `apps/api/src/documentos/efetivo-do-dia.ts:26-38`: `paraAFolha` leva `saiuPorAfastamento` e deixa de usar `nomeComAfastamento` no nome.
+- `apps/api/src/documentos/efetivo-do-dia.ts:62`: o filtro passa a manter a guarnição que tem alguma linha com `saiuPorAfastamento`, além das ativadas e das escalas com todos os dias (decisão B).
 - Testes:
   - `apps/api/test/documentos-efetivo-do-dia.test.ts:11-32`: o describe da 6.175.1 vira `paraAFolha: quem saiu por afastamento`;
   - `apps/api/test/documentos-folha.test.ts`, ao lado dos testes do par da permuta (linhas 191, 218 e 336).
@@ -138,7 +139,10 @@
   - em `documentos-folha.test.ts`, no padrão dos testes do par da permuta:
     - `o "(vago)" e a linha de quem saiu ficam juntos na quebra de página`;
     - `a linha "(vago)" não tem fio, e a de quem saiu tem`;
-    - `o texto da folha traz "(vago)", "saiu", o nome e "(Curso)"`.
+    - `o texto da folha traz "(vago)", "saiu", o nome e "(Curso)"`;
+  - no teste do documento do dia (`documentoDoDia`), numa escala com `dias_doc = 'com_escalados'`:
+    - `a guarnição abaixo do mínimo por quem saiu por afastamento continua no PDF, com todas as linhas, inclusive as vagas comuns`;
+    - `a guarnição incompleta sem ninguém que saiu continua fora do PDF`.
 - [ ] **Passo 2:** rode e veja falhar. Implemente. Rode e veja passar.
 - [ ] **Passo 3: confira o PDF.** Gere um PDF com dados fictícios: o Resgate com o Chefe afastado por Curso e o Resgatista entrando por permuta, como no mockup. Compare com a peça "O PDF do Efetivo do dia" da prancha e liste os desvios no resumo.
 - [ ] **Passo 4:** commit.
