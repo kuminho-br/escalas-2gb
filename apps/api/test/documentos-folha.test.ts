@@ -314,6 +314,20 @@ describe('a folha A4 do documento', () => {
     expect(registro.find((t) => t.texto === 'MEDEIROS')!.italico).toBe(false);
   });
 
+  it('a assinatura sem a função (cargo null) desenha só a primeira linha, e a de cima fica onde estava (6.161.1)', async () => {
+    const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: dias(2) }];
+    const com = await desenhar(blocos, false, { assinatura: { nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: 'Comandante da 1ª SB' } });
+    const sem = await desenhar(blocos, false, { assinatura: { nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: null } });
+    const textos = (r: typeof com) => r.registro.map((t) => t.texto);
+    expect(textos(com)).toContain('Comandante da 1ª SB');
+    expect(textos(sem)).toContain('JOAO DA SILVA ASSINA · SD');
+    expect(textos(sem)).not.toContain('Comandante da 1ª SB');
+    // a segunda linha não é desenhada: sem a função, sai exatamente um texto a menos
+    expect(sem.registro.length).toBe(com.registro.length - 1);
+    const nome = (r: typeof com) => r.registro.find((t) => t.texto === 'JOAO DA SILVA ASSINA · SD')!;
+    expect(nome(sem).y).toBe(nome(com).y);
+  });
+
   it('sem assinatura, o documento termina no último turno (6.161.3)', async () => {
     const blocos: BlocoDaFolha[] = [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('Resgate', [ocupada('Chefe', 'MEDEIROS')])] }];
     expect((await desenhar(blocos, false, { assinatura: null })).registro.map((t) => t.texto)).not.toContain('Comandante da 1ª SB');

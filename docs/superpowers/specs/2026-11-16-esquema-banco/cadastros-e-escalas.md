@@ -101,6 +101,8 @@ Vagas obrigatórias = `minimo`; vagas acima do mínimo = `maximo - minimo` (sem 
 | ativa | boolean | |
 | monta_blocos_voluntariado | boolean | `default true`; se os blocos do dia do voluntariado são montados pelos horários desta escala (migração 0019) |
 | distribuicao | text | `pre_escala` (`default`: as escalas do Pronto, com pré-escala) ou `rodada_de_cotas` (a escala dos oficiais: o JES é lançado à mão e o que sobra vai pela rodada, como Saldo; migração 0036) |
+| assinante_id | uuid FK null | `on delete set null`; o militar que assina o PDF da escala do mês (6.161.1, migração 0099); o PDF lê o nome completo e o posto da ficha na hora de gerar. Estrutura provisória, até o QOD |
+| assinante_funcao | text null | a função dele, digitada: até 80 caracteres, sem espaços nas pontas e nunca vazia (migração 0099); só vale com `assinante_id` |
 
 ### escala_servico
 Troca a lista em texto `ESCALAS.SERVIÇOS` (RN-100).

@@ -166,6 +166,59 @@ describe('o PDF da escala do mês', () => {
     expect(d.cabecalho.estado).toEqual({ previa: false, em: '28/11/2026' });
   });
 
+  // 6.161.1: a assinatura é de quem o cadastro da escala indica
+  describe('quem assina (6.161.1)', () => {
+    let assina: string;
+    const assinante = (id: string, militarId: string | null, funcao: string | null) => api.banco.query('update escala set assinante_id = $2, assinante_funcao = $3 where id = $1', [id, militarId, funcao]);
+    beforeAll(async () => {
+      await lotado('ASSINA');
+      assina = militar.ASSINA!;
+      await api.banco.query("update militar set nome_completo = 'JOAO DA SILVA ASSINA' where id = $1", [assina]);
+    });
+    afterAll(async () => {
+      for (const e of [ordinaria, oficiais]) await assinante(e, null, null);
+    });
+    it('com o militar e a função, a assinatura traz "NOME COMPLETO · Posto" e a função', async () => {
+      await assinante(ordinaria, assina, 'Comandante da 1ª SB');
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(ultimo().assinatura).toEqual({ nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: 'Comandante da 1ª SB' });
+    });
+    it('com o militar e sem a função, só a primeira linha', async () => {
+      await assinante(ordinaria, assina, null);
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(ultimo().assinatura).toEqual({ nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: null });
+    });
+    it('sem o militar, "Comandante da {sigla}", e a função digitada é ignorada', async () => {
+      await assinante(ordinaria, null, 'Chefe da seção');
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(ultimo().assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
+    });
+    it('o militar sem nome completo assina pelo nome de guerra', async () => {
+      await api.banco.query('update militar set nome_completo = null where id = $1', [assina]);
+      try {
+        await assinante(ordinaria, assina, null);
+        await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+        expect(ultimo().assinatura).toMatchObject({ nome: 'ASSINA', posto: 'SD' });
+      } finally {
+        await api.banco.query("update militar set nome_completo = 'JOAO DA SILVA ASSINA' where id = $1", [assina]);
+      }
+    });
+    it('o militar apagado deixa a escala sem assinante, e o PDF volta a "Comandante da {sigla}" (Review Focus 3)', async () => {
+      const apagado = await inserir(api.banco, 'militar', { matricula: '107777-7', posto_grad_id: (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id, nome_guerra: 'APAGADO', de_teste: true });
+      await assinante(ordinaria, apagado, 'Comandante');
+      await api.banco.query('delete from militar where id = $1', [apagado]);
+      await gerar(daA, { tipo: 'escala_do_mes', escalaId: ordinaria, mes });
+      expect(ultimo().assinatura).toEqual({ nome: null, posto: null, cargo: 'Comandante da 1ª SB' });
+    });
+    it('a escala dos oficiais também imprime o assinante dela (Review Focus 5)', async () => {
+      await assinante(oficiais, assina, 'Presidente da rodada');
+      // a prévia dos oficiais não abre para o soldado: quem gera é o escalante, pelo nível dele
+      const r = await api.pedir('escalante', 'POST', '/api/visualizacao/documentos', { tipo: 'escala_do_mes', escalaId: oficiais, mes });
+      expect(r.status).toBe(201);
+      expect(ultimo().assinatura).toEqual({ nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: 'Presidente da rodada' });
+    });
+  });
+
   it('o cabeçalho diz a unidade e a de cima, a cidade e a próxima unidade de cima que aparece (achada pela posição na árvore, não pelo tipo)', async () => {
     await api.banco.query("update unidade set cidade = 'Caruaru', uf = 'PE' where id = $1", [secao()]);
     const acima = (await api.banco.query<{ sigla: string }>('select m.sigla from unidade g join unidade m on m.id = g.mae_id where g.id = $1', [api.ids.gb])).rows[0]!.sigla;
