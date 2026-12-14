@@ -1,6 +1,6 @@
 import type { EfeitoDeMover, NoDaArvore } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hojeRecife } from '../src/datas.ts';
+import { hojeRecife, somarDias } from '../src/datas.ts';
 import { inserir } from './banco-teste.ts';
 import { criarMilitar, divisoesDoGb, entrarComo, montarApi, type ApiDeTeste, type Pessoa, type Quem } from './apoio-api.ts';
 
@@ -345,6 +345,29 @@ describe('excluir', () => {
       "insert into papel_usuario (usuario_id, unidade_id, papel, desde, ate) values ($1, $2, 'escalante', '2025-01-01', '2025-06-30')", [api.usuarios.semPapel, nivel]);
     expect((await (await excluir(nivel)).json()).erro).toBe('Esta unidade tem histórico (1 nível de acesso). Extinga em vez de excluir.');
     for (const id of [militar, escala, nivel]) expect(await existe(id)).toBe(true);
+  });
+
+  it('6.195: a evidência vencida não é histórico: só as vigentes (até hoje) prendem a unidade, e as vencidas saem com ela', async () => {
+    const id = await nova('EXC-EV', da);
+    const evidencia = (modulo: string, ate: string) => inserir(api.banco, 'modulo_em_evidencia', { unidade_id: id, modulo, ate });
+    const linhas = async () => (await api.banco.query<{ modulo: string }>('select modulo from modulo_em_evidencia where unidade_id = $1 order by modulo', [id])).rows.map((l) => l.modulo);
+    const historico = async () => ((await (await arvore('gestorGb', `?raiz=${id}`)).json()) as NoDaArvore).ligados.historico;
+    await evidencia('quiz', somarDias(hojeRecife(), -1));
+    await evidencia('escalas', '2025-01-31');
+    await evidencia('visualizacao', hojeRecife());
+    expect(await historico()).toEqual(['1 módulo em evidência na tela inicial']);
+    const presa = await excluir(id);
+    expect(presa.status).toBe(409);
+    expect((await presa.json()).erro).toBe('Esta unidade tem histórico (1 módulo em evidência na tela inicial). Extinga em vez de excluir.');
+    // a recusa não apaga nada
+    expect(await linhas()).toEqual(['escalas', 'quiz', 'visualizacao']);
+    await api.banco.query("delete from modulo_em_evidencia where unidade_id = $1 and modulo = 'visualizacao'", [id]);
+    // só vencidas: a tela da Estrutura não vê histórico (e oferece "Excluir"), e a exclusão passa
+    expect(await historico()).toEqual([]);
+    const r = await excluir(id);
+    expect(r.status, await r.clone().text()).toBe(204);
+    expect(await existe(id)).toBe(false);
+    expect(await linhas()).toEqual([]);
   });
 
   it('a raiz não se exclui, o gestor não exclui a própria unidade, e o 404 vale para a que não existe', async () => {

@@ -1,5 +1,5 @@
 // Os módulos em evidência da tela inicial (6.183, RN-145): o gestor (ou o administrador) põe um módulo em evidência até uma data, inclusive, pelo dia de Recife. Vale para a unidade e as de baixo; o que veio de cima
-// só se tira lá. A leitura é a soma das linhas da unidade e das de cima, e o mesmo módulo em duas unidades vale o da mais de cima, por ser o que não se pode tirar. Nada é apagado quando vence: a leitura filtra.
+// só se tira lá. A leitura é a soma das linhas da unidade e das de cima, e o mesmo módulo em duas unidades vale o da mais de cima, por ser o que não se pode tirar. Nada é apagado quando vence: a leitura filtra (a vencida só sai junto com a unidade excluída, 6.195).
 import { MODULOS_DA_INICIAL, NovaEvidencia, type ModuloEmEvidencia } from 'contratos';
 import { Hono } from 'hono';
 import { GESTAO, exigirPapel, exigirSessao, temPapel, type AmbienteApi } from '../acesso.ts';

@@ -126,6 +126,15 @@ describe('a tela inicial e o painel geral (6.26)', () => {
     expect([...lista.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Minhas preferências', 'Configurações do Sistema']);
   });
 
+  it('no computador o leitor de tela lê o título de cada bloco do menu: no texto e na descrição de cada seção dele (6.195)', async () => {
+    api(ADMIN);
+    abrir('/configuracoes');
+    const menu = await screen.findByRole('tablist', { name: 'Seção das configurações' });
+    for (const titulo of ['Minhas preferências', 'Configurações do Sistema']) expect(within(menu).getByText(titulo).closest('[aria-hidden="true"]')).toBeNull();
+    expect(within(menu).getByRole('tab', { name: 'Preferências' })).toHaveAccessibleDescription('Minhas preferências');
+    for (const nome of ['Patentes', 'Quem vê o quê', 'Imagens dos módulos Nova']) expect(within(menu).getByRole('tab', { name: nome })).toHaveAccessibleDescription('Configurações do Sistema');
+  });
+
   it('as duas seções novas só aparecem para o gestor e o administrador: o auxiliar (escalante) não as vê, nem pelo endereço (6.183)', async () => {
     api(AUXILIAR);
     abrir('/configuracoes?aba=evidencias');

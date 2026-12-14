@@ -1,6 +1,7 @@
 import type { ImagemDoModulo } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.ts';
+import type { Banco } from '../src/banco/banco.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.183, Tarefa 1: as imagens dos módulos. Cenário fictício (D7): o 2º GB (gestorGb) e a 1ª SB embaixo dele (gestorSb); o escalante da 1ª SB e o militar comum. O relógio é injetado.
@@ -9,6 +10,8 @@ let relogio = new Date('2027-03-10T15:00:00Z');
 let gestorSb: Pessoa;
 let gb: string;
 let sb: string;
+/** Os comandos que as transações mandaram ao banco, na ordem. */
+const comandos: { sql: string; params: unknown[] }[] = [];
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
@@ -32,7 +35,10 @@ const erro = async (r: Response, status: number, frase?: string) => {
 };
 
 beforeAll(async () => {
-  api = await montarApi(({ banco, auth }) => criarApp({ banco, auth, limiteDeBuscas: Infinity, agora: () => relogio }));
+  api = await montarApi(({ banco, auth }) => {
+    const registrando: Banco = { ...banco, transacao: (fn) => banco.transacao((tx) => fn({ ...tx, query: ((sql: string, params?: unknown[]) => { comandos.push({ sql, params: params ?? [] }); return tx.query(sql, params); }) as typeof tx.query })) };
+    return criarApp({ banco: registrando, auth, limiteDeBuscas: Infinity, agora: () => relogio });
+  });
   gb = api.ids.gb;
   sb = api.ids.secao;
   gestorSb = await entrarComo(api, { matricula: '100951-1', nome: 'GESTORSB2', nivel: { papel: 'gestor', unidadeId: sb } });
@@ -75,6 +81,29 @@ describe('as imagens dos módulos (6.183)', () => {
     await por('gestorGb', gb, 'quiz', form('dois.webp', 'image/webp', WEBP));
     expect(await arquivos()).toBe(1);
     expect((await api.banco.query<{ tipo: string }>('select tipo from arquivo')).rows[0]!.tipo).toBe('image/webp');
+  });
+
+  it('o envio trava a unidade e o módulo antes de ler a foto atual (o banco de teste não corre em paralelo: a trava só se prova pelo comando) (6.195)', async () => {
+    // o id da unidade em maiúsculas no endereço cai na mesma trava
+    for (const u of [gb, gb.toUpperCase()]) {
+      comandos.length = 0;
+      expect((await por('gestorGb', u, 'quiz', form('q.png', 'image/png', PNG))).status).toBe(204);
+      const trava = comandos.findIndex((c) => c.sql.includes('pg_advisory_xact_lock'));
+      const leitura = comandos.findIndex((c) => /from imagem_do_modulo/.test(c.sql));
+      const escrita = comandos.findIndex((c) => /^\s*(insert|update|delete)/i.test(c.sql));
+      expect(trava).toBeGreaterThanOrEqual(0);
+      expect(trava).toBeLessThan(leitura);
+      expect(trava).toBeLessThan(escrita);
+      expect(comandos[trava]!.params).toEqual([`imagem:${gb}:quiz`]);
+    }
+  });
+
+  it('dois envios ao mesmo tempo terminam com uma foto só e nenhum arquivo sem dono (6.195)', async () => {
+    const respostas = await Promise.all([por('gestorGb', gb, 'quiz', form('um.png', 'image/png', PNG)), por('gestorGb', gb, 'quiz', form('dois.webp', 'image/webp', WEBP))]);
+    expect(respostas.map((r) => r.status)).toEqual([204, 204]);
+    expect((await api.banco.query('select 1 from imagem_do_modulo')).rows).toHaveLength(1);
+    expect(await arquivos()).toBe(1);
+    expect((await api.banco.query('select 1 from arquivo a where not exists (select 1 from imagem_do_modulo i where i.arquivo_id = a.id)')).rows).toEqual([]);
   });
 
   it('o arquivo que não é JPG, PNG ou WebP dá 400, mesmo com o nome e o tipo de imagem (Review Focus 3)', async () => {
