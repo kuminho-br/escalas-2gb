@@ -23,7 +23,7 @@ describe('o item Oficiais e a rota', () => {
   });
   const SEM_ESCALA: EscalaDosOficiais = {
     mes: MES, etapa: 'nao-aberto', abertaEm: null, fechadaEm: null, encerradaEm: null, escala: { id: 'e-of', nome: 'Oficiais de operações' }, escalas: [{ id: 'e-of', nome: 'Oficiais de operações' }],
-    servicos: { jes: null, saldo: null }, turnosDoServico: [], oficiais: [], vez: null, turnos: [], lugaresDeSaldo: 0, jes: { cota: null, usados: 0 }, diasVermelhos: [], avisos: [],
+    servicos: { jes: null, saldo: null }, turnosDoServico: [], oficiais: [], vez: null, turnos: [], lugaresDeSaldo: 0, jes: { cota: null, usados: 0, usadaPeloSeguinte: 0 }, diasVermelhos: [], avisos: [],
   };
   const rotas = (eu: EuDaApi) => ({
     '/api/eu': { status: 200, corpo: eu },
@@ -110,7 +110,7 @@ const escala = (e: Partial<EscalaDosOficiais> = {}): EscalaDosOficiais => ({
   mes: MES, etapa: 'escolhas', abertaEm: '2026-12-28T10:12:00', fechadaEm: null, encerradaEm: null,
   escala: { id: 'e-of', nome: 'Oficiais de operações' }, escalas: [{ id: 'e-of', nome: 'Oficiais de operações' }],
   servicos: { jes: { id: 's-jes', nome: 'JES' }, saldo: { id: 's-op', nome: 'Saldo' } }, turnosDoServico: TURNOS_DO_SERVICO,
-  oficiais: [O1, O2, O3], vez: 'm-1', turnos: vazios(), lugaresDeSaldo: 62, jes: { cota: 30, usados: 4 }, diasVermelhos: [], avisos: [], ...e,
+  oficiais: [O1, O2, O3], vez: 'm-1', turnos: vazios(), lugaresDeSaldo: 62, jes: { cota: 30, usados: 4, usadaPeloSeguinte: 0 }, diasVermelhos: [], avisos: [], ...e,
 });
 const URL_MES = `/api/unidades/u-gb/oficiais/${MES}`;
 function abrirEscala(e: EscalaDosOficiais, extra: Record<string, { status: number; corpo?: unknown; espera?: Promise<unknown> }> = {}) {
@@ -253,7 +253,7 @@ describe('a aba Escala do mês', () => {
     }
 
     it('"Escalar: JES | Saldo" no alto do calendário, com o Saldo escolhido de começo; escolhendo JES, mostra o que resta da cota de JES da unidade', async () => {
-      abrirEscala(escala({ jes: { cota: 30, usados: 4 } }));
+      abrirEscala(escala({ jes: { cota: 30, usados: 4, usadaPeloSeguinte: 0 } }));
       const grupo = await screen.findByRole('radiogroup', { name: 'Escalar:' });
       expect(within(grupo).getAllByRole('radio').map((r) => r.textContent)).toEqual(['JES', 'Saldo']);
       expect(servico('Saldo')).toBeChecked();
@@ -263,8 +263,14 @@ describe('a aba Escala do mês', () => {
       expect(screen.getByText(/JES restam/).closest('p')).toHaveTextContent('JES restam 26 de 30');
     });
 
+    it('6.200: a sobra que o mês seguinte já usou sai do que resta da cota de JES', async () => {
+      abrirEscala(escala({ jes: { cota: 30, usados: 4, usadaPeloSeguinte: 1 } }));
+      await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
+      expect(screen.getByText(/JES restam/).closest('p')).toHaveTextContent('JES restam 25 de 30');
+    });
+
     it('sem cota de JES cadastrada, diz "Sem cota de JES cadastrada no mês."; só aparece com o JES escolhido', async () => {
-      abrirEscala(escala({ jes: { cota: null, usados: 3 } }));
+      abrirEscala(escala({ jes: { cota: null, usados: 3, usadaPeloSeguinte: 0 } }));
       await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
       expect(await screen.findByText('Sem cota de JES cadastrada no mês.')).toBeInTheDocument();
       await userEvent.click(servico('Saldo'));
@@ -272,7 +278,7 @@ describe('a aba Escala do mês', () => {
     });
 
     it('com a cota de JES acabada, o número fica âmbar e diz "A cota de JES do mês acabou."; lançar continua permitido', async () => {
-      const { f, lancados } = servidorVivo(escala({ jes: { cota: 4, usados: 4 } }));
+      const { f, lancados } = servidorVivo(escala({ jes: { cota: 4, usados: 4, usadaPeloSeguinte: 0 } }));
       await userEvent.click(await screen.findByRole('radio', { name: 'JES' }));
       expect(await screen.findByText('A cota de JES do mês acabou.')).toBeInTheDocument();
       expect(within(screen.getByText(/JES restam/).closest('p')!).getByText('0')).toHaveClass('text-pendencia', 'bg-pendencia-fundo');

@@ -66,6 +66,8 @@ export type Cota = Omit<NovaCota, 'acumula'> & {
   acumula: boolean;
   /** alocações do serviço no mês, em escalas da unidade */
   distribuidas: number;
+  /** quanto da sobra própria deste mês o seguinte já usou (6.200): não resta mais aqui, e as telas descontam */
+  usadaPeloSeguinte: number;
   /** o que faltou escalar no mês anterior e entra neste (`mes` é o mês anterior, `aaaa-mm`); `null` sem sobra (RN-143) */
   sobra: { quantidade: number; mes: string } | null;
   /** a cota disponível no mês: a quantidade recebida mais a sobra; é por ela que a trava da cota acabada (RN-126) conta */

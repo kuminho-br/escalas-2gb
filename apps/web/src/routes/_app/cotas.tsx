@@ -160,6 +160,8 @@ function Cotas() {
  */
 function LinhaCota({ c, comAcoes, aoEditar, aoRemover, unidadeId }: { c: Cota; comAcoes: boolean; aoEditar?: () => void; aoRemover?: () => void; /** só quem grava (fora da consulta) tem o calendário dos dias */ unidadeId?: string }) {
   const passou = c.distribuidas > c.disponivel;
+  // 6.200: a sobra que o mês seguinte já usou não resta mais aqui: conta na barra, e a linha de baixo separa
+  const usadas = c.distribuidas + c.usadaPeloSeguinte;
   const nome = c.servico;
   return (
     <tr className="border-b border-linha/60 last:border-0">
@@ -178,18 +180,21 @@ function LinhaCota({ c, comAcoes, aoEditar, aoRemover, unidadeId }: { c: Cota; c
               aria-label={`Distribuídas de ${c.servico}`}
               aria-valuemin={0}
               aria-valuemax={c.disponivel}
-              aria-valuenow={Math.min(c.distribuidas, c.disponivel)}
+              aria-valuenow={Math.min(usadas, c.disponivel)}
               aria-valuetext={passou ? `${c.distribuidas} de ${c.disponivel}: passou da cota` : undefined}
               className="h-2 w-40 overflow-hidden rounded-full bg-fundo"
             >
               <div
                 className={passou ? 'h-full bg-alerta' : 'h-full'}
-                style={{ width: `${Math.min(100, (c.distribuidas / c.disponivel) * 100)}%`, backgroundColor: passou ? undefined : c.cor }}
+                style={{ width: `${Math.min(100, (usadas / c.disponivel) * 100)}%`, backgroundColor: passou ? undefined : c.cor }}
               />
             </div>
-            <span className={passou ? 'font-medium text-alerta' : ''}>{c.distribuidas} de {c.disponivel}</span>
+            <span className={passou ? 'font-medium text-alerta' : ''}>{usadas} de {c.disponivel}</span>
           </div>
           {c.sobra && <span className="text-apoio text-apagado">{`${c.quantidade} do mês + ${c.sobra.quantidade} de ${nomeDoMes(c.sobra.mes)}`}</span>}
+          {c.usadaPeloSeguinte > 0 && (
+            <span className="text-apoio text-apagado">{`${c.distribuidas} em ${nomeDoMes(c.mes)} + ${c.usadaPeloSeguinte} ${c.usadaPeloSeguinte === 1 ? 'usada' : 'usadas'} em ${nomeDoMes(somarMeses(c.mes, 1))}`}</span>
+          )}
         </div>
       </td>
       <td className="px-4 py-2.5">

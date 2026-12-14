@@ -134,6 +134,6 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
   };
   const celulas: MapaDoLote['celulas'] = [];
   for (let i = 0; i < dias.length; i += 6) celulas.push(...(await Promise.all(dias.slice(i, i + 6).map(doDia))).flat());
-  const cota: MapaDoLote['cota'] = daCota ? { quantidade: daCota.quantidade, usadas: escalados.total } : null;
+  const cota: MapaDoLote['cota'] = daCota ? { quantidade: daCota.quantidade, usadas: escalados.total + daCota.usadaPeloSeguinte } : null;
   return { turnoId, servico: turno.servico, cota, celulas, vagas };
 }

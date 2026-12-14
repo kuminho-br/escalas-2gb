@@ -63,7 +63,7 @@ describe('a cota de JES do mês', () => {
     const r = await lancarJes('2027-09', '2027-09-02', 'A', 'a');
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toBe(`Não há cota de JES em ${mesPorExtenso('2027-09')}. Cadastre na tela Cotas.`);
-    expect((await ler('2027-09')).jes).toEqual({ cota: null, usados: 0 });
+    expect((await ler('2027-09')).jes).toEqual({ cota: null, usados: 0, usadaPeloSeguinte: 0 });
   });
 
   it('com cota cadastrada: a cota é a do serviço JES da unidade no mês, e os usados contam os JES de todas as escalas da unidade', async () => {
@@ -75,7 +75,7 @@ describe('a cota de JES do mês', () => {
     // e um em outro mês, que não conta
     await inserir(api.banco, 'alocacao', { militar_id: ids.b, escala_id: outraEscala, servico_id: rodada.jes, turno_id: turnoDoJes, data: '2027-07-10', origem: 'manual' });
     const e = await ler('2027-06');
-    expect(e.jes).toEqual({ cota: 15, usados: 2 });
+    expect(e.jes).toEqual({ cota: 15, usados: 2, usadaPeloSeguinte: 0 });
   });
 
   it('com a cota acabada, o próximo JES é 409 com a frase da cota; trocar o nome de um lugar já tomado passa, e o total não muda (6.72.1)', async () => {
@@ -86,7 +86,7 @@ describe('a cota de JES do mês', () => {
     expect(recusado.status).toBe(409);
     expect((await recusado.json()).erro).toBe(`A cota de JES em ${mesPorExtenso('2027-08')} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
     expect((await lancarJes('2027-08', '2027-08-02', 'A', 'b')).status).toBe(200);
-    expect((await ler('2027-08')).jes).toEqual({ cota: 1, usados: 1 });
+    expect((await ler('2027-08')).jes).toEqual({ cota: 1, usados: 1, usadaPeloSeguinte: 0 });
   });
 });
 
@@ -104,10 +104,10 @@ describe('a cota de JES com a sobra do mês anterior (6.178)', () => {
     await cotaDeJes('2027-11', 10);
     await jesNoMes('2027-11', 3);
     expect((await abrir('2027-11')).status).toBe(200);
-    expect((await ler('2027-11')).jes).toEqual({ cota: 12, usados: 3 });
-    // dezembro não tem cota, mas novembro deixou 7 (10 recebidas − 3 escaladas)
+    expect((await ler('2027-11')).jes).toEqual({ cota: 12, usados: 3, usadaPeloSeguinte: 0 });
+    // dezembro não tem cota; novembro gastou as 2 de outubro e 1 das próprias 10: deixou 9 (6.200)
     expect((await abrir('2027-12')).status).toBe(200);
-    expect((await ler('2027-12')).jes).toEqual({ cota: 7, usados: 0 });
+    expect((await ler('2027-12')).jes).toEqual({ cota: 9, usados: 0, usadaPeloSeguinte: 0 });
   });
 });
 
