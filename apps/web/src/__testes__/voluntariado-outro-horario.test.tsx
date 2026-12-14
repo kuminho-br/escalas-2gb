@@ -5,25 +5,27 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { diasDoMes } from 'dominio';
 import { mesAtual } from '@/lib/meses';
-import { abrir, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { abrir, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi } from './apoio';
 
 // Cenário fictício: o militar ANDRADE (m3) e os blocos de sempre (00–08, 08–16, 16–20, 20–24). O mês é o seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
 const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVoluntariado> = {}): MilitarDoVoluntariado => ({
   militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
 });
-const LISTA: VoluntariadoDoMes = { mes: MES, coletaAberta: false, militares: [militar('m3', 'ANDRADE')] };
+const LISTA: VoluntariadoDoMes = { mes: MES, militares: [militar('m3', 'ANDRADE')] };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }];
-const doMilitar = (extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: 'm3', mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, ...extra });
+const doMilitar = (extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: 'm3', mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES}-01`, ate: `${MES}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
+// o corpo do PATCH: só os dias que mudaram, cada um com as faixas dele (6.186.1)
+const porDia = (fs: FaixaDeDisponibilidade[]) => ({ dias: [...new Set(fs.map((f) => f.data))].map((data) => ({ data, faixas: fs.filter((f) => f.data === data).map(({ inicio, fim }) => ({ inicio, fim })) })) });
 
 function api(extra: Parameters<typeof simularApi>[0] = {}, dados: VoluntariadoDoMilitar = doMilitar()) {
   return simularApi({
     '/api/eu': { status: 200, corpo: EU_EXEMPLO },
     [`GET /api/unidades/u-1sb/voluntariado/${MES}`]: { status: 200, corpo: LISTA },
     [`GET /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: dados },
-    [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: LISTA },
+    [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar() },
     ...extra,
   });
 }
@@ -90,16 +92,18 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
     expect(bloco(5, '08h', '16h')).toHaveAttribute('data-estado', 'parcial');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '09:30', '11:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '09:30', '11:00')])));
   });
 
   it('Review Focus 2: a faixa fora dos blocos já gravada aparece no dia e não some ao salvar outra mudança', async () => {
     const f = api({}, doMilitar({ faixas: [faixa(dia(12), '09:30', '11:00')] }));
     await abrirOMilitar();
     expect(within(celaDoDia(12)).getByText('09:30 às 11:00')).toBeInTheDocument();
-    await userEvent.click(bloco(5, '20h', '24h'));
+    await userEvent.click(bloco(5, '20h', '00h'));
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '20:00', '24:00'), faixa(dia(12), '09:30', '11:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '20:00', '24:00')])));
   });
 
   it('um horário que é exatamente um bloco vira o bloco marcado, sem linha de texto repetida', async () => {
@@ -123,7 +127,8 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
     expect(within(celaDoDia(5)).getByText('07:00 às 16:00')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '07:00', '16:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '07:00', '16:00')])));
   });
 
   describe('Review Focus 4: horário inválido', () => {
@@ -138,7 +143,7 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
       await userEvent.keyboard('{Escape}');
       await userEvent.click(salvar());
       expect(await screen.findByText(/Corrija os horários/)).toBeInTheDocument();
-      expect(f.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+      expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
     });
 
     it('uma hora que não existe (25:00) também: o erro diz como escrever, e corrigir libera o salvar', async () => {
@@ -152,7 +157,8 @@ describe('o botão do dia: "Outro horário" (7.2)', () => {
       expect(painel.queryByRole('alert')).toBeNull();
       await userEvent.keyboard('{Escape}');
       await userEvent.click(salvar());
-      await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '09:00', '11:00')] }));
+      await responderConfirmacao('Alterar');
+      await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '09:00', '11:00')])));
     });
   });
 
@@ -198,7 +204,8 @@ describe('achados da revisão da 7.2', () => {
     expect(painel.queryByRole('alert')).toBeNull();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '09:30', '11:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '09:30', '11:00')])));
   });
 
   it('I1: Enter dentro do painel não salva o mês', async () => {
@@ -208,13 +215,13 @@ describe('achados da revisão da 7.2', () => {
     await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
     await userEvent.type(painel.getByLabelText('Início do horário 1'), '0930{Enter}');
     await userEvent.type(painel.getByLabelText('Fim do horário 1'), '1100{Enter}');
-    expect(f.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
     // e o Enter no botão do relógio abre o painel, em vez de salvar
     await userEvent.keyboard('{Escape}');
     botaoDoDia(6).focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('dialog', { name: 'Horários extras do dia 6' })).toBeInTheDocument();
-    expect(f.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
   });
 
   it('I2: "Limpar" desfaz também os outros horários e o erro que ficou num painel: o salvar sai e o painel reabre vazio', async () => {
@@ -227,7 +234,8 @@ describe('achados da revisão da 7.2', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
     expect(within(celaDoDia(12)).queryByText('09:30 às 11:00')).toBeNull();
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual({ dias: [{ data: dia(12), faixas: [] }] }));
     const reaberto = await abrirOPainel(12);
     expect(reaberto.queryByLabelText('Início do horário 1')).toBeNull();
   });
@@ -271,7 +279,8 @@ describe('achados do pool (6.53, item 20): o fim "00:00" e a linha só com o in�
     await preencher(painel, 1, '20:00', '00:00');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '20:00', '24:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '20:00', '24:00')])));
   });
 
   it('a linha só com o início (o fim vazio) mostra o erro no campo do fim ao sair do início, e o painel não deixa a pessoa achar que está tudo certo', async () => {

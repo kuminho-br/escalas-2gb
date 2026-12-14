@@ -192,11 +192,15 @@ describe('quem pode ocupar a vaga', () => {
   });
 
   it('o voluntariado lançado à mão vale na hora para a lista, e lançar vazio tira (Fase 4.2)', async () => {
-    const lancar = (faixas: { data: string; inicio: string; fim: string }[]) => api.pedir('escalante', 'PUT', `/api/militares/${militar.JESSEM}/voluntariado/${atual}`, { faixas });
+    // o dia do cenário pode já ter passado (a API não o grava): o lançamento vai direto ao banco, como o `lancar` deixava
+    const lancar = async (faixas: { inicio_min: number; fim_min: number }[]) => {
+      await api.banco.query('delete from disponibilidade where militar_id = $1 and data = $2::date', [militar.JESSEM, D]);
+      for (const x of faixas) await inserir(api.banco, 'disponibilidade', { militar_id: militar.JESSEM, data: D, ...x, origem: 'manual' });
+    };
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
-    expect((await lancar([{ data: D, inicio: '08:00', fim: '20:00' }])).status).toBe(200);
+    await lancar([{ inicio_min: 480, fim_min: 1200 }]);
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBeNull();
-    expect((await lancar([])).status).toBe(200);
+    await lancar([]);
     expect(await motivo('JESSEM', D, FAIXA.JES, T('JES A'))).toBe('Não marcou voluntariado neste horário');
   });
 

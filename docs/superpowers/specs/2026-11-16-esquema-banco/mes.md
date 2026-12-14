@@ -176,6 +176,12 @@ Quem respondeu a uma oferta do mural, com o serviço que daria em troca (`alocac
 - **`voluntariado_lancamento`** ganha `pelo_militar` (`boolean not null default false`): o lançamento do mês foi feito pelo próprio militar. Só a correção do escalante sobre um mês com `pelo_militar` vai para o registro.
 - **`registro_de_alteracao`:** o registro das exceções, só de acréscimo (a aplicação não atualiza nem apaga; por isso não tem gatilho de auditoria, ele próprio é o histórico). Colunas: `em`, `usuario_id`, `unidade_id`, `tipo` (`voluntariado_corrigido` ou `escala_no_passado`), `militar_id`, `escala_id`, `mes` (dia 1), `data`, `antes` e `depois` (`jsonb`) e `justificativa`. Checks: `escala_no_passado` exige a escala e a justificativa com pelo menos 10 letras; `voluntariado_corrigido` exige o militar. Índices por `(escala_id, mes)` e por `(militar_id, mes)`.
 
+### Voluntariado sem coleta (6.186, migração `0102_voluntariado_sem_coleta`)
+
+- **`registro_de_alteracao`:** o `tipo` aceita `voluntariado_apagado` (a marca que um serviço apagou: `antes` são as partes apagadas e `depois`, o serviço e o horário do turno), que exige o militar e é o único em que `usuario_id` pode ficar vazio (carga, importação). O `voluntariado_corrigido` passa a ser uma linha por dia (`data`), de quem muda o voluntariado de outra pessoa.
+- **Gatilho `alocacao_apaga_voluntariado`** (depois de inserir, ou de mudar o militar, o dia, o serviço ou o turno): o serviço que não considera o voluntariado corta as faixas de `disponibilidade` do militar no horário do turno, de hoje em diante (o que passa da meia-noite, nos dois dias), e grava a linha do registro. Tirar a alocação não devolve a marca.
+- **`voluntariado_coleta`** não vale mais (não há coleta); a tabela sai na 6.186.1.
+
 ### Fase 7.3 e 7.3.1: escala_previa, que virou escala_estado (migrações `0045_escala_previa` e `0046_escala_estado`)
 
 - **`escala_previa`** (0045) guardava a prévia lançada de uma escala num mês (existir a linha era estar lançada). A 0046 copiou as linhas para `escala_estado`, como prévias, e apagou a tabela.

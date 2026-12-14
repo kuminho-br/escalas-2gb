@@ -17,6 +17,8 @@ type Props = {
   chave?: CartaAnimada;
   nome: string;
   situacao: string;
+  /** 6.186.1: a frase que não pode ser cortada (o lembrete diz o mês no fim): uma linha a mais */
+  situacaoInteira?: boolean;
   Icone: LucideIcon;
   foto: 'quartel' | null;
   /** o ponto da foto que fica à mostra (`object-position`) */
@@ -45,7 +47,7 @@ const dicaDosAcessos = (n: number) => (n === 0 ? 'Nenhum acesso seu nos últimos
  * claro por dentro do chanfro e um fio de luz no alto. Em evidência, pega fogo (o mesmo da carta da enquete), com o fundo laranja escuro, o anel laranja e o selo "Em evidência até …".
  * O chanfro (`clip-path`) cortaria o contorno do foco: o anel é por dentro. Sem rota e sem clique, a carta não é link e fica tracejada.
  */
-export function CartaDoModulo({ chave, nome, situacao, Icone, foto, corte, modulo, fotoDaUnidade, emEvidenciaAte, tamanho, acessos, suaFuncao, marca, destaque, para, aoClicar }: Props) {
+export function CartaDoModulo({ chave, nome, situacao, situacaoInteira, Icone, foto, corte, modulo, fotoDaUnidade, emEvidenciaAte, tamanho, acessos, suaFuncao, marca, destaque, para, aoClicar }: Props) {
   const dica = acessos === undefined ? undefined : dicaDosAcessos(acessos);
   const calmo = pedeMenosMovimento();
   const queima = Boolean(emEvidenciaAte) && !calmo;
@@ -84,7 +86,7 @@ export function CartaDoModulo({ chave, nome, situacao, Icone, foto, corte, modul
         <span className="grid min-w-0 gap-0.5">
           {/* o leading depois do tamanho: ao juntar as classes, o tamanho posto depois leva a entrelinha dele */}
           <b className={cn('line-clamp-2 font-cond font-semibold', tamanho === 'grande' ? 'text-bloco' : 'text-nome', 'leading-5')}>{nome}</b>
-          <small className={cn('line-clamp-1 text-apoio md:line-clamp-2', foto ? 'text-white/85' : 'text-apagado')}>{situacao}</small>
+          <small className={cn('text-apoio', situacaoInteira ? 'line-clamp-2 md:line-clamp-3' : 'line-clamp-1 md:line-clamp-2', foto ? 'text-white/85' : 'text-apagado')}>{situacao}</small>
         </span>
         <span className="flex items-start gap-2">
           <Icone aria-hidden className="size-5 flex-none md:size-6" />

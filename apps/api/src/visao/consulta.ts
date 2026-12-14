@@ -9,6 +9,10 @@ import { noAlcanceNoDia } from '../escala/alcance-de-escalas.ts';
 import type { Consulta } from '../banco/banco.ts';
 import { blocosDaUnidade } from './visao.ts';
 
+/** A recusa da busca sem texto suficiente e a do limite por minuto (a consulta e o "Ver o voluntariado de"). */
+export const MSG_BUSCA = 'Digite pelo menos 3 letras ou escolha uma unidade.';
+export const MSG_MUITAS_BUSCAS = 'Muitas buscas em pouco tempo. Espere um minuto e tente de novo.';
+
 /** A busca traz no máximo isto; com mais, avisa (a pessoa refina). */
 export const LIMITE_DA_BUSCA = 50;
 const MAXIMO_DE_PALAVRAS = 8;

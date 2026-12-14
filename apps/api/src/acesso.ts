@@ -155,6 +155,20 @@ export async function alcancesDe(c: Consulta, usuarioId: string, assunto: Assunt
   return rows.map((r) => ({ unidadeId: r.unidade_id, incluiAbaixo: r.inclui_abaixo, origem: r.origem }));
 }
 
+/** A sigla da unidade dona da competência que dá à pessoa o assunto sobre a unidade do alvo (a mais de baixo, se há mais de uma); null se nenhuma. Os níveis são os de cadastro. */
+export async function donaDaCompetencia(c: Consulta, usuarioId: string, assunto: Assunto, unidadeAlvo: string, hoje: string): Promise<string | null> {
+  const { rows } = await c.query<{ sigla: string }>(
+    `select uk.sigla
+       from papel_usuario pu join unidade n on n.id = pu.unidade_id
+       join competencia k on k.assunto = $6 and ${VIGENTE_K} join unidade uk on uk.id = k.unidade_id join unidade al on al.id = k.alcance_unidade_id and ${poderDaCompetenciaChega('n', 'uk', 'al')}
+       join unidade t on t.id = $5 and (case when k.inclui_abaixo then al.caminho @> t.caminho else al.id = t.id end)
+      where pu.usuario_id = $1 and ${VIGENTE} and pu.papel = any($4)
+      order by nlevel(uk.caminho) desc, uk.sigla limit 1`,
+    [usuarioId, hoje, hoje, CADASTRO, unidadeAlvo, assunto],
+  );
+  return rows[0]?.sigla ?? null;
+}
+
 /**
  * O alcance de quem cadastra missão (6.102.4, e publicação na 6.102.5): a soma da hierarquia e das competências vigentes em qualquer assunto, uma linha por unidade (com as de baixo, se algum poder
  * as incluir). Vazio para quem não tem nível de acesso; o administrador alcança a raiz com tudo abaixo.

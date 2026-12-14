@@ -135,14 +135,11 @@ export const MODULOS: Modulo[] = [
       { nome: 'Efetivo do dia', icone: Users, para: '/efetivo-da-corporacao' },
     ]],
   },
-  // o Meu voluntariado é carta própria de todo militar (6.113): a coleta aberta, ou o que fazer
+  // o Meu voluntariado é carta própria de todo militar (6.113): o lembrete de quem não marcou o mês seguinte (6.186.1), ou o que fazer
   {
     id: 'meu-voluntariado',
     nome: 'Meu voluntariado',
-    situacao: (eu) => {
-      const aberta = eu.coletasAbertas?.[0];
-      return aberta ? `O voluntariado de ${nomeDoMes(aberta)} está aberto` : 'Marque os dias em que pode trabalhar';
-    },
+    situacao: (eu) => (eu.lembreteVoluntariado ? `Você ainda não marcou nada para ${nomeDoMes(eu.lembreteVoluntariado)}` : 'Marque os dias em que pode trabalhar'),
     rota: '/meu-voluntariado',
     icone: CalendarCheck,
     ve: (eu) => Boolean(eu.militar),

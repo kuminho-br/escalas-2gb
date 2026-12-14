@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 109 tabelas e as 249 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 108 tabelas e as 247 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0101_funcao_padrao_mes.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0103_fim_da_coleta.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -113,7 +113,6 @@ erDiagram
     verificacao
     vinculo_externo
     visao_bloco
-    voluntariado_coleta
     voluntariado_lancamento
     usuario ||--o{ acesso_a_modulo : "usuario_id"
     mudanca_de_cima ||--o{ adaptacao_guardada : "mudanca_id"
@@ -332,7 +331,7 @@ erDiagram
     escala |o--o{ registro_de_alteracao : "escala_id"
     militar |o--o{ registro_de_alteracao : "militar_id"
     unidade ||--o{ registro_de_alteracao : "unidade_id"
-    usuario ||--o{ registro_de_alteracao : "usuario_id"
+    usuario |o--o{ registro_de_alteracao : "usuario_id"
     escala |o--o{ remocao : "escala_id"
     funcao |o--o{ remocao : "funcao_id"
     guarnicao |o--o{ remocao : "guarnicao_id"
@@ -360,8 +359,6 @@ erDiagram
     militar ||--o{ usuario : "militar_id"
     militar ||--o{ vinculo_externo : "militar_id"
     unidade ||--o{ vinculo_externo : "unidade_id"
-    usuario |o--o{ voluntariado_coleta : "aberta_por"
-    unidade ||--o{ voluntariado_coleta : "unidade_id"
     usuario |o--o{ voluntariado_lancamento : "lancado_por"
     militar ||--o{ voluntariado_lancamento : "militar_id"
 ```

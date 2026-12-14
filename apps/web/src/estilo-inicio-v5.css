@@ -64,6 +64,10 @@
 .v5-carta.evid.calmo .fundo { box-shadow: inset 0 0 0 3px #FF8A3D, inset 0 0 34px rgba(255, 138, 61, .5); }
 .v5-evid-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; background: var(--color-sinal, #E2483A); color: #fff; font-weight: 600; font-size: 0.8125rem; line-height: 18px; white-space: nowrap; }
 
+/* o lembrete do voluntariado (6.186.1), no canto do alto do bloco "Meu voluntariado" (mockup do voluntariado) */
+.v5-lembra { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 3px; background: #E7A33E; color: #2a1a02; font-weight: 600; font-size: 0.8125rem; line-height: 18px; white-space: nowrap; }
+.v5-lembra i { width: 6px; height: 6px; border-radius: 50%; background: #2a1a02; }
+
 /* ---------- o alto da coluna pegando fogo (Missões e Publicações não têm bloco) ---------- */
 .v5-painel.evid > section { box-shadow: inset 0 0 0 2px rgba(255, 138, 61, .9), inset 0 30px 40px -20px rgba(255, 120, 40, .35); background: linear-gradient(180deg, #25140C, var(--color-casco) 120px); }
 .v5-painel .fogo-fora, .v5-carta .fogo-fora { position: absolute; z-index: -1; max-width: none; pointer-events: none; }

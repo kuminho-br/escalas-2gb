@@ -22,28 +22,8 @@ afterAll(async () => {
   await banco.fechar();
 });
 
-const coleta = (mes: string, extra: Record<string, unknown> = {}) => inserir(banco, 'voluntariado_coleta', { unidade_id: unidade, mes, ...extra });
 const registro = (extra: Record<string, unknown>) =>
   inserir(banco, 'registro_de_alteracao', { usuario_id: usuario, unidade_id: unidade, mes: '2026-12-01', antes: '[]', depois: '[]', ...extra });
-
-describe('migração 0044: a coleta do voluntariado', () => {
-  it('a mesma unidade e mês não entram duas vezes', async () => {
-    await coleta('2026-12-01');
-    await expect(coleta('2026-12-01')).rejects.toMatchObject({ code: '23505' });
-    await coleta('2027-01-01');
-  });
-
-  it('o mês precisa ser o dia 1', async () => {
-    await expect(coleta('2026-12-15')).rejects.toMatchObject({ code: '23514' });
-  });
-
-  it('abrir e fechar a coleta entram na auditoria', async () => {
-    const id = await coleta('2027-02-01', { aberta_por: usuario });
-    await banco.query('delete from voluntariado_coleta where id = $1', [id]);
-    const acoes = (await banco.query<{ acao: string }>("select acao from auditoria where tabela = 'voluntariado_coleta' and registro_id = $1 order by id", [id])).rows.map((r) => r.acao);
-    expect(acoes).toEqual(['insert', 'delete']);
-  });
-});
 
 describe('migração 0044: o lançamento pelo militar', () => {
   it('o lançamento nasce como feito pelo escalante (pelo_militar falso)', async () => {

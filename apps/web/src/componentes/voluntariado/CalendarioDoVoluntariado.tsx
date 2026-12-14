@@ -1,12 +1,17 @@
-import { mesPorExtenso, somarMeses, type FaixaDeDisponibilidade, type MilitarDoVoluntariado, type VoluntariadoDoMilitar } from 'contratos';
+import { nomeDoMes, somarMeses, type DiaDoVoluntariado, type MilitarDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMilitar } from 'contratos';
 import type { ReactNode } from 'react';
-import { diaDaSemana, diasDoMes, type Faixa } from 'dominio';
-import { useEffect, useRef, useState } from 'react';
+import { diaDaSemana, diasDoMes, unirFaixas, type Faixa } from 'dominio';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Eye, Lock, Pencil } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { mensagemDe } from '@/api/cliente';
-import { EtiquetaPendente, usePendencia, useSincronizar, useTrava } from '@/componentes/AlteracoesPendentes';
+import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
 import { Button } from '@/componentes/ui/button';
-import { copiarDoMes, cortesDosBlocos, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasParaEnviar, fimDeSemana, horaDe, juntar, marcarBloco, marcarDias, marcasDoServidor, textoDoRodape, tirarBloco, type Estado, type Marcas } from '@/lib/voluntariado';
+import {
+  copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
+  situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
+} from '@/lib/voluntariado';
+import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
 import { useEhCelular } from '@/lib/useEhCelular';
 import { CLASSE_DA_TECLA, GuiaComoMarcar } from './GuiaComoMarcar';
@@ -17,15 +22,24 @@ const hh = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}h`;
 const minutosDe = (hora: string): number => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
 const fmt = (f: { inicio: string; fim: string }) => `${hh(minutosDe(f.inicio))} às ${hh(minutosDe(f.fim))}`;
 
+/** O recado do bloco que não se marca (6.186.1): o próprio militar e quem edita o de outro leem coisas diferentes. */
+function recadoDe(situacao: 'ocupado' | 'travado', servico: ServicoNoVoluntariado, proprio: boolean): string {
+  if (situacao === 'travado') return proprio ? `Você está escalado em ${servico.rotulo}: a marca fica enquanto o serviço existir.` : `Escalado em ${servico.rotulo}: tire o serviço antes.`;
+  return `${proprio ? 'Você já está escalado' : 'Ele já está escalado'}: ${servico.rotulo}. Este horário não se marca.`;
+}
+
 /**
  * O mês do militar em blocos: cada dia tem uma faixa com os blocos do dia (tirados dos serviços que pedem voluntariado), em largura
  * proporcional à duração. Clicar no bloco marca só ele; no número, marca o dia inteiro; arrastar pelos blocos aplica a ação do primeiro.
+ * 6.186.1 (sem coleta): só se mexe nos dias da janela (`dados.editavel`, de hoje ao fim do mês seguinte). O serviço em que o militar está escalado ocupa o bloco que toca (cinza, não se marca) e, se
+ * considera o voluntariado, trava a marca que houver (cadeado). "Salvar" manda só os dias que mudaram.
  */
 export function CalendarioDoVoluntariado({
   militar,
   mes,
   dados,
   aoSalvar,
+  aoAlterar,
   focarAoAbrir = false,
   aoAbrir,
   guiaAberto = true,
@@ -33,6 +47,7 @@ export function CalendarioDoVoluntariado({
   aoFecharGuia,
   soLeitura = false,
   proprio = false,
+  seguirParaOProximo = false,
   avisoDoCabecalho,
   naFicha = false,
 }: {
@@ -40,8 +55,10 @@ export function CalendarioDoVoluntariado({
   militar: Pick<MilitarDoVoluntariado, 'posto' | 'nomeGuerra' | 'equipe' | 'jornada' | 'voluntarioPjes'>;
   mes: string;
   dados: VoluntariadoDoMilitar;
-  /** grava e segue; `soltarPendencia` tira o aviso de alteração pendente antes de navegar */
-  aoSalvar: (faixas: FaixaDeDisponibilidade[], soltarPendencia: () => void) => Promise<void>;
+  /** grava os dias que mudaram (na Confecção, sem mudança, uma lista vazia só passa ao próximo); `soltarPendencia` tira o aviso de alteração pendente antes de navegar */
+  aoSalvar: (dias: DiaDoVoluntariado[], soltarPendencia: () => void) => Promise<void>;
+  /** o mês passou a ter mudança por salvar: a tela tira o aviso de "salvo" */
+  aoAlterar?: () => void;
   /** veio de "Salvar e ir para o próximo": o foco vai para o dia 1, e o teclado segue de onde parou */
   focarAoAbrir?: boolean;
   aoAbrir?: () => void;
@@ -51,8 +68,10 @@ export function CalendarioDoVoluntariado({
   aoFecharGuia?: () => void;
   /** Unidade só de consulta: o mês se vê e não se marca (sem guia, atalhos, "Limpar" nem "Salvar"). */
   soLeitura?: boolean;
-  /** O militar marcando o próprio mês (Meu voluntariado): o botão é só "Salvar" (não há "próximo militar"), e o cabeçalho diz o que a tela pede. */
+  /** O militar no próprio mês: muda o que o recado e o atalho das folgas dizem. */
   proprio?: boolean;
+  /** A Confecção lança um militar atrás do outro: o botão é "Salvar e ir para o próximo" e vale mesmo sem mudança. Nas outras telas, "Salvar", só com mudança. */
+  seguirParaOProximo?: boolean;
   /** O texto sob o nome, no lugar do da equipe (Meu voluntariado diz a unidade e o aviso do voluntário PJES). */
   avisoDoCabecalho?: ReactNode;
   /** Dentro da ficha do militar (6.115): sem o cabeçalho com o nome dele nem a moldura de cartão, que a seção da ficha já tem. */
@@ -63,9 +82,16 @@ export function CalendarioDoVoluntariado({
   const doServidor = dividirMarcas(marcasDoServidor(dados.faixas), blocos);
   const [par, setPar] = useState<Par>(doServidor);
   const efetivas = juntar(par.marcas, par.extras);
-  const assinatura = (p: Par) => JSON.stringify(faixasParaEnviar(juntar(p.marcas, p.extras)));
-  const [salvo, setSalvo] = useState(assinatura(doServidor));
-  const sujo = assinatura(par) !== salvo;
+  // o mês como o servidor tem: o que difere dele é o que ainda não foi salvo, e só esses dias vão no `PATCH`
+  const [salvo, setSalvo] = useState<Marcas>(() => juntar(doServidor.marcas, doServidor.extras));
+  const mudados = diasMudados(salvo, efetivas);
+  const sujo = mudados.length > 0;
+  const [recado, setRecado] = useState<string | null>(null);
+  const [piscando, setPiscando] = useState<string | null>(null);
+  const servicos = dados.servicos ?? [];
+  const hojeData = hoje();
+  // a janela do mês: só nela se mexe; sem ela (mês passado, depois do seguinte, ou quem só consulta), o mês é só para ver
+  const editavelNoDia = (d: string) => !soLeitura && dados.podeEditar && dados.editavel != null && d >= dados.editavel.de && d <= dados.editavel.ate;
   // os dias com um "outro horário" que ainda tem erro: enquanto houver, o mês não se salva
   const [comErroNoDia, setComErroNoDia] = useState<Set<string>>(new Set());
   // a versão dos painéis: Limpar, Copiar e a sincronização com o servidor refazem os painéis do zero (o rascunho que ficou nele não volta)
@@ -75,11 +101,25 @@ export function CalendarioDoVoluntariado({
     setVersao((v) => v + 1);
   };
   usePendencia('voluntariado', sujo);
-  useSincronizar(JSON.stringify(dados.faixas), sujo, () => {
-    setPar(doServidor);
-    setSalvo(assinatura(doServidor));
+  useEffect(() => {
+    if (sujo) aoAlterar?.();
+    // só quando passa a ter mudança
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sujo]);
+  // o servidor trouxe outro conteúdo (gravação, volta à janela, recusa): sem mudança por salvar, o mês vem dele; com mudança, os dois se juntam (ver `mesclarComOServidor`)
+  const doServidorAgora = JSON.stringify([dados.faixas, servicos, dados.editavel]);
+  const [visto, setVisto] = useState(doServidorAgora);
+  const [mesclas, setMesclas] = useState(0);
+  if (doServidorAgora !== visto) {
+    const servidor = juntar(doServidor.marcas, doServidor.extras);
+    setVisto(doServidorAgora);
+    setPar(sujo ? dividirMarcas(mesclarComOServidor(efetivas, salvo, servidor, blocos, servicos, editavelNoDia), blocos) : doServidor);
+    setSalvo(servidor);
+    setMesclas((n) => n + 1);
     reiniciarPaineis();
-  });
+  }
+  const vezDoServidor = useRef(mesclas);
+  vezDoServidor.current = mesclas;
   const { salvando, travar } = useTrava();
   const [erro, setErro] = useState<string | null>(null);
 
@@ -89,8 +129,13 @@ export function CalendarioDoVoluntariado({
       setErro('Corrija os horários com erro antes de salvar.');
       return;
     }
+    // sem mudança não há o que salvar (o botão fica desligado, e o Enter não grava); na Confecção o "Salvar e ir para o próximo" passa adiante mesmo assim
+    if (!seguirParaOProximo && mudados.length === 0) return;
+    setRecado(null);
+    const vez = vezDoServidor.current;
     try {
-      await aoSalvar(faixasParaEnviar(efetivas), () => flushSync(() => setSalvo(assinatura(par))));
+      // se o mês do servidor já chegou enquanto gravava, a base é ele: não se volta à de antes
+      await aoSalvar(mudados, () => flushSync(() => vezDoServidor.current === vez && setSalvo(efetivas)));
     } catch (e) {
       setErro(mensagemDe(e));
     }
@@ -111,6 +156,38 @@ export function CalendarioDoVoluntariado({
     };
   }, []);
   const dias = diasDoMes(mes);
+  const algumEditavel = dias.some(editavelNoDia);
+  const amostraDe = (considera: boolean) => {
+    const cor = servicos.find((x) => x.consideraVoluntariado === considera)?.cor;
+    return (cor ? { '--serv': cor } : {}) as CSSProperties;
+  };
+  const servicosDoDia = (d: string) => servicos.filter((x) => x.data === d);
+  const livresNoDia = (d: string) => blocos.filter((b) => servicosDoBloco(servicos, d, b).length === 0);
+  /** Troca os dias editáveis do mês pelo que `novo` disser (só os blocos sem serviço mudam: o que está no bloco ocupado ou travado fica). */
+  const trocarDias = (novo: (d: string, atual: Faixa[]) => Faixa[]) => {
+    setRecado(null);
+    setPar((p) => {
+      const juntas = juntar(p.marcas, p.extras);
+      const tudo: Marcas = new Map(juntas);
+      for (const d of dias.filter(editavelNoDia)) tudo.set(d, novo(d, juntas.get(d) ?? []));
+      return dividirMarcas(tudo, blocos);
+    });
+    reiniciarPaineis();
+  };
+  const marcarLivres = (alvos: string[]) => trocarDias((d, atual) => (alvos.includes(d) ? unirFaixas([...atual, ...livresNoDia(d)]) : atual));
+  const limpar = () => trocarDias((d, atual) => faixasSoNosServicos(atual, blocos, d, servicos));
+  const copiarDoAnterior = () => {
+    const anteriores = copiarDoMes(dados.doMesAnterior, mes);
+    trocarDias((d, atual) => {
+      let doMesDeAntes = new Map([[d, anteriores.get(d) ?? []]]) as Marcas;
+      for (const b of blocos) if (servicosDoBloco(servicos, d, b).length > 0) doMesDeAntes = tirarBloco(doMesDeAntes, d, b);
+      return unirFaixas([...faixasSoNosServicos(atual, blocos, d, servicos), ...(doMesDeAntes.get(d) ?? [])]);
+    });
+  };
+  const avisarBloco = (d: string, k: number, situacao: 'ocupado' | 'travado', servico: ServicoNoVoluntariado) => {
+    setRecado(recadoDe(situacao, servico, proprio));
+    setPiscando(`${d}|${k}`);
+  };
   const irPara = (dia: string) => grade.current?.querySelector<HTMLElement>(`[data-dia="${dia}"]`)?.focus();
   useEffect(() => {
     if (!focarAoAbrir) return;
@@ -131,182 +208,218 @@ export function CalendarioDoVoluntariado({
   const equipe = militar.jornada === 'adm' ? 'ADM.' : militar.equipe ? `Equipe ${militar.equipe}.` : 'Sem equipe.';
   const aviso = militar.voluntarioPjes ? '' : ' Não é voluntário PJES: os horários valem só para diárias.';
   const cortes = cortesDosBlocos(blocos);
-  const rotuloDoBloco = (dia: number, b: Faixa) => `Dia ${dia}, ${hh(b.inicio)} às ${hh(b.fim === 1440 ? 1440 : b.fim)}`;
+  const rotuloDoBloco = (dia: number, b: Faixa) => `Dia ${dia}, ${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
   // celular: um dia por linha, só toque (o arrasto não vale: deslizar o dedo rola a página)
   const celular = useEhCelular();
 
   return (
-    <section className={cn('grid content-start gap-4', !naFicha && 'rounded-xl border border-linha bg-superficie p-4')}>
+    <section className={cn('grid content-start gap-3.5', !naFicha && 'rounded-xl border border-linha bg-superficie p-4')}>
       {!naFicha && (
-      <header className="grid gap-1">
-        <h2 className="font-cond text-2xl leading-tight font-semibold">{`${militar.posto} ${militar.nomeGuerra}`}</h2>
-        <p className="text-sm text-apagado">{avisoDoCabecalho ?? `${equipe}${aviso}`}</p>
-        {!soLeitura && <button type="button" onClick={() => aoAbrirGuia?.()} className="justify-self-start rounded text-sm text-vinho underline underline-offset-2">Como marcar</button>}
-      </header>
+        <header className="grid gap-1">
+          <h2 className="font-cond text-2xl leading-tight font-semibold">{`${militar.posto} ${militar.nomeGuerra}`}</h2>
+          <p className="text-apoio text-apagado">{avisoDoCabecalho ?? `${equipe}${aviso}`}</p>
+          {algumEditavel && <button type="button" onClick={() => aoAbrirGuia?.()} className="justify-self-start rounded text-apoio text-vinho underline underline-offset-2">Como marcar</button>}
+        </header>
       )}
 
-      {guiaAberto && !soLeitura && <GuiaComoMarcar blocos={blocos} celular={celular} aoFechar={() => aoFecharGuia?.()} />}
+      {/* 6.186.1: por que se pode (ou não) editar o voluntariado de outro */}
+      {dados.motivoDaEdicao && (
+        <p className={cn('flex items-start gap-2 rounded-controle bg-passa px-2.5 py-2 text-apoio', dados.podeEditar ? 'text-tinta' : 'text-apagado')}>
+          {dados.podeEditar ? <Pencil aria-hidden className="mt-0.5 size-3.5 shrink-0 text-apagado" /> : <Eye aria-hidden className="mt-0.5 size-3.5 shrink-0 text-apagado" />}
+          <span>{dados.motivoDaEdicao}</span>
+        </p>
+      )}
+
+      {guiaAberto && algumEditavel && <GuiaComoMarcar blocos={blocos} celular={celular} aoFechar={() => aoFecharGuia?.()} />}
 
       {/* só no celular: a régua dos cortes, parada no topo da rolagem, com as mesmas colunas e bordas das linhas dos dias (no computador, o horário aparece ao passar o mouse e no guia) */}
       {celular && (
-      <div aria-hidden className="sticky top-0 z-10 grid gap-1 bg-superficie">
-        <div className="grid grid-cols-[3.5rem_1fr_2.75rem] gap-x-2 rounded-md border border-transparent p-1.5">
-          <span />
-          <div data-rotulos-dos-cortes className="relative h-4 border border-transparent text-xs text-apagado">
-            {cortes.map((c, i) => {
-              // as pontas ficam na borda da faixa (o último corte é a meia-noite do dia seguinte: "00h"); os do meio, centrados no corte
-              const ultimo = i === cortes.length - 1;
-              return (
-                <span key={c} className={cn('absolute', i > 0 && !ultimo && '-translate-x-1/2')} style={ultimo ? { right: 0 } : { left: `${(c / 1440) * 100}%` }}>{hh(c % 1440)}</span>
-              );
-            })}
+        <div aria-hidden className="sticky top-0 z-10 grid gap-1 bg-superficie">
+          <div className="grid grid-cols-[3.5rem_1fr_2.75rem] gap-x-2 rounded-md border border-transparent p-1.5">
+            <span />
+            <div data-rotulos-dos-cortes className="relative h-4 border border-transparent text-xs text-apagado">
+              {cortes.map((c, i) => {
+                // as pontas ficam na borda da faixa (o último corte é a meia-noite do dia seguinte: "00h"); os do meio, centrados no corte
+                const ultimo = i === cortes.length - 1;
+                return (
+                  <span key={c} className={cn('absolute', i > 0 && !ultimo && '-translate-x-1/2')} style={ultimo ? { right: 0 } : { left: `${(c / 1440) * 100}%` }}>{hh(c % 1440)}</span>
+                );
+              })}
+            </div>
+            <span />
           </div>
-          <span />
         </div>
-      </div>
       )}
 
-      <div ref={grade} role="group" aria-label="Calendário do voluntariado" data-disposicao={celular ? 'linhas' : 'calendario'} onKeyDown={soLeitura ? undefined : (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).closest('[data-dia],[data-estado]')) { e.preventDefault(); void gravar(); } }} className={cn(celular ? 'grid gap-2' : 'grid grid-cols-7 gap-2')}>
+      <div ref={grade} role="group" aria-label="Calendário do voluntariado" data-disposicao={celular ? 'linhas' : 'calendario'} onKeyDown={!algumEditavel ? undefined : (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).closest('[data-dia],[data-estado]')) { e.preventDefault(); void gravar(); } }} className={cn(celular ? 'grid gap-2' : 'grid grid-cols-7 gap-2')}>
         {!celular && SEMANA.map((s) => <span key={s} aria-hidden className="text-center text-xs text-apagado">{s}</span>)}
         {!celular && Array.from({ length: brancos }, (_, i) => <span key={`b${i}`} aria-hidden />)}
         {dias.map((d) => {
           const n = Number(d.slice(8));
           const fds = [0, 6].includes(diaDaSemana(d));
-          const todos = blocos.map((b) => estadoDoBloco(efetivas, d, b));
-          const algum = todos.some((e) => e !== 'vazio');
+          const editavel = editavelNoDia(d);
+          const passado = d < hojeData;
+          const situacoes = blocos.map((b) => situacaoDoBloco(d, b, efetivas, servicos));
+          const livres = livresNoDia(d);
+          const cheioNosLivres = livres.length > 0 && livres.every((b) => estadoDoBloco(efetivas, d, b) === 'cheio');
+          const algum = situacoes.some((x) => x.situacao === 'marcado' || x.situacao === 'travado');
+          const doDia = servicos.filter((x) => x.data === d).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+          const numero = (
+            <>
+              {n}
+              {celular && <span data-diasemana className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d)]}</span>}
+              {d === hojeData && !celular && <span className="ml-1 rounded-xs bg-vinho px-1 text-xs font-semibold text-white @max-[7rem]:sr-only">hoje</span>}
+            </>
+          );
           return (
             <div
               key={d}
               data-linha-do-dia={d}
               className={cn(
-                celular ? 'grid grid-cols-[3.5rem_1fr_2.75rem] items-center gap-x-2 gap-y-1 rounded-md border p-1.5' : 'grid gap-1.5 rounded-md border p-1.5',
+                celular ? 'grid grid-cols-[3.5rem_1fr_2.75rem] items-center gap-x-2 gap-y-1 rounded-md border p-1.5' : '@container grid content-start gap-1.5 rounded-md border p-1.5',
                 fds && 'bg-black/[0.03]',
                 algum ? 'border-tinta' : 'border-linha',
+                passado && 'opacity-50',
+                d === hojeData && 'shadow-[inset_0_3px_0_var(--color-vinho)]',
               )}
             >
               {/* o número do dia e, do lado oposto, o botão "Outro horário" (no celular a linha tem três colunas: número, blocos, botão) */}
               <div className={cn(celular ? 'contents' : 'flex items-center justify-between gap-1')}>
-              {soLeitura ? (
-                <span data-dia={d} className={cn('justify-self-start font-cond text-base font-semibold', celular ? 'col-start-1 row-start-1 flex h-10 items-center' : 'min-h-7 min-w-8 px-1')}>
-                  {n}
-                  {celular && <span data-diasemana className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d)]}</span>}
-                </span>
-              ) : (
-              <button
-                type="button"
-                data-dia={d}
-                aria-label={`Dia ${n}: ${todos.every((e) => e === 'cheio') ? 'desmarcar' : 'marcar'} o dia inteiro`}
-                title={`${todos.every((e) => e === 'cheio') ? 'Desmarcar' : 'Marcar'} o dia inteiro`}
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  ponteiro.current = e.pointerType;
-                  arrasto.current = null;
-                  if (e.pointerType !== 'mouse') return;
-                  const acao = todos.every((x) => x === 'cheio') ? 'desmarcar' : 'marcar';
-                  arrasto.current = acao;
-                  setPar((p) => marcarOuTirar(p, d, blocos, acao));
-                }}
-                onPointerEnter={(ev) => {
-                  const acao = arrasto.current;
-                  if (acao && ev.pointerType === 'mouse') setPar((p) => marcarOuTirar(p, d, blocos, acao));
-                }}
-                // o clique do mouse já foi tratado ao apertar; o do toque, do teclado e dos leitores de tela marca aqui
-                onClick={(e) => (e.detail === 0 || ponteiro.current !== 'mouse') && setPar((p) => marcarOuTirar(p, d, blocos, todos.every((x) => x === 'cheio') ? 'desmarcar' : 'marcar'))}
-                onKeyDown={(e) => aoTeclar(e, d)}
-                className={cn(
-                  // uma tecla: igual em qualquer estado do dia; ao apertar "afunda"
-                  CLASSE_DA_TECLA,
-                  'justify-self-start hover:border-apagado hover:bg-accent active:translate-y-px active:shadow-none',
-                  celular ? 'col-start-1 row-start-1 h-10' : 'min-h-7 min-w-8',
+                {!editavel ? (
+                  <span data-dia={d} className={cn('justify-self-start font-cond text-base font-semibold', celular ? 'col-start-1 row-start-1 flex h-10 items-center' : 'flex min-h-7 min-w-8 items-center px-1')}>
+                    {numero}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-dia={d}
+                    aria-label={`Dia ${n}: ${cheioNosLivres ? 'desmarcar' : 'marcar'} o dia inteiro`}
+                    title={`${cheioNosLivres ? 'Desmarcar' : 'Marcar'} o dia inteiro`}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      ponteiro.current = e.pointerType;
+                      arrasto.current = null;
+                      if (e.pointerType !== 'mouse') return;
+                      const acao = cheioNosLivres ? 'desmarcar' : 'marcar';
+                      arrasto.current = acao;
+                      setRecado(null);
+                      setPar((p) => marcarOuTirar(p, d, livres, acao));
+                    }}
+                    onPointerEnter={(ev) => {
+                      const acao = arrasto.current;
+                      if (acao && ev.pointerType === 'mouse') setPar((p) => marcarOuTirar(p, d, livres, acao));
+                    }}
+                    // o clique do mouse já foi tratado ao apertar; o do toque, do teclado e dos leitores de tela marca aqui
+                    onClick={(e) => (e.detail === 0 || ponteiro.current !== 'mouse') && (setRecado(null), setPar((p) => marcarOuTirar(p, d, livres, cheioNosLivres ? 'desmarcar' : 'marcar')))}
+                    onKeyDown={(e) => aoTeclar(e, d)}
+                    className={cn(
+                      // uma tecla: igual em qualquer estado do dia; ao apertar "afunda"
+                      CLASSE_DA_TECLA,
+                      'inline-flex items-center justify-self-start hover:border-apagado hover:bg-accent active:translate-y-px active:shadow-none',
+                      celular ? 'col-start-1 row-start-1 h-10' : 'min-h-7 min-w-8',
+                    )}
+                  >
+                    {numero}
+                  </button>
                 )}
-              >
-                {n}
-                {celular && <span data-diasemana className="ml-1 text-xs font-normal text-apagado">{SEMANA[diaDaSemana(d)]}</span>}
-              </button>
-              )}
-              <div className={cn(celular && 'col-start-3 row-start-1')}>
-                <OutroHorario
-                  key={`${d}|${versao}`}
-                  dia={n}
-                  celular={celular}
-                  soLeitura={soLeitura}
-                  faixas={par.extras.get(d) ?? []}
-                  aoMudar={(outras, comErro) => {
-                    setPar((p) => {
-                      const extras = new Map(p.extras);
-                      if (outras.length) extras.set(d, outras);
-                      else extras.delete(d);
-                      return { ...p, extras };
-                    });
-                    setComErroNoDia((s) => {
-                      const novo = new Set(s);
-                      if (comErro) novo.add(d);
-                      else novo.delete(d);
-                      return novo;
-                    });
-                  }}
-                />
-              </div>
+                <div className={cn(celular && 'col-start-3 row-start-1')}>
+                  <OutroHorario
+                    key={`${d}|${versao}`}
+                    dia={n}
+                    celular={celular}
+                    soLeitura={!editavel}
+                    faixas={par.extras.get(d) ?? []}
+                    servicos={servicosDoDia(d)}
+                    conflito={(f) => {
+                      const s = servicosDoBloco(servicos, d, f)[0];
+                      return s ? recadoDe('ocupado', s, proprio) : null;
+                    }}
+                    aoMudar={(outras, comErro) => {
+                      setRecado(null);
+                      setPar((p) => {
+                        const extras = new Map(p.extras);
+                        if (outras.length) extras.set(d, outras);
+                        else extras.delete(d);
+                        return { ...p, extras };
+                      });
+                      setComErroNoDia((s) => {
+                        const novo = new Set(s);
+                        if (comErro) novo.add(d);
+                        else novo.delete(d);
+                        return novo;
+                      });
+                    }}
+                  />
+                </div>
               </div>
               <div className={cn('flex h-7 rounded border border-linha', celular && 'col-start-2 row-start-1')} style={{ touchAction: 'manipulation' }}>
                 {blocos.map((b, k) => {
-                  const e = todos[k]!;
-                  if (soLeitura) {
+                  const { situacao, servico } = situacoes[k]!;
+                  const e = estadoDoBloco(efetivas, d, b);
+                  const horario = `${hh(b.inicio)} às ${hh(b.fim % 1440)}`;
+                  const nome = `${rotuloDoBloco(n, b)}${situacao === 'ocupado' ? `: ocupado, ${servico!.rotulo}` : situacao === 'travado' ? `: marcado e travado, ${servico!.rotulo}` : ''}`;
+                  const comum = cn(
+                    'min-w-0 border-r border-linha first:rounded-l last:rounded-r last:border-r-0',
+                    situacao === 'ocupado' && 'bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-[var(--serv)]',
+                    situacao === 'travado' && 'bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-[var(--serv)]',
+                    situacao === 'marcado' && e === 'cheio' && 'bg-vinho',
+                    situacao === 'marcado' && e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,#fff_4px_8px)]',
+                    situacao === 'livre' && 'bg-superficie',
+                    'relative',
+                    piscando === `${d}|${k}` && 'pisca-bloco',
+                  );
+                  const estilo = { flex: b.fim - b.inicio, ...(servico ? { '--serv': servico.cor } : {}) } as CSSProperties;
+                  if (!editavel) {
                     // só para ver: o mesmo desenho do bloco, sem botão; o estado vai no nome (a cor sozinha não diz nada ao leitor de tela)
-                    const estado = e === 'cheio' ? 'marcado' : e === 'parcial' ? 'marcado em parte' : 'não marcado';
+                    const estado = situacao === 'ocupado' ? '' : situacao === 'travado' ? '' : e === 'cheio' ? ': marcado' : e === 'parcial' ? ': marcado em parte' : ': não marcado';
                     return (
-                      <div
-                        key={k}
-                        role="img"
-                        aria-label={`${rotuloDoBloco(n, b)}: ${estado}`}
-                        title={`${hh(b.inicio)} às ${hh(b.fim)}`}
-                        data-estado={e}
-                        style={{ flex: b.fim - b.inicio }}
-                        className={cn(
-                          'min-w-0 border-r border-linha first:rounded-l last:rounded-r last:border-r-0',
-                          e === 'cheio' && 'bg-vinho',
-                          e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,#fff_4px_8px)]',
-                          e === 'vazio' && 'bg-superficie',
-                        )}
-                      />
+                      <div key={k} role="img" aria-label={`${nome}${estado}`} title={servico?.rotulo ?? horario} data-estado={e} style={estilo} className={comum}>
+                        {situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-2px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />}
+                      </div>
                     );
                   }
                   return (
                     <button
                       key={k}
                       type="button"
-                      aria-label={rotuloDoBloco(n, b)}
-                      aria-pressed={e === 'cheio' ? true : e === 'parcial' ? 'mixed' : false}
-                      title={`${hh(b.inicio)} às ${hh(b.fim)}`}
+                      aria-label={nome}
+                      aria-disabled={situacao === 'ocupado' || situacao === 'travado' ? true : undefined}
+                      aria-pressed={situacao === 'travado' ? true : situacao === 'ocupado' ? undefined : e === 'cheio' ? true : e === 'parcial' ? 'mixed' : false}
+                      title={situacao === 'travado' ? `Escalado em ${servico!.rotulo}` : situacao === 'ocupado' ? servico!.rotulo : horario}
                       data-estado={e}
+                      onAnimationEnd={() => setPiscando(null)}
                       onPointerDown={(ev) => {
                         if (ev.button !== 0) return;
                         ponteiro.current = ev.pointerType;
                         arrasto.current = null;
                         // no toque, a marcação vem no clique (se o dedo rolar a página, nada é marcado)
-                        if (ev.pointerType !== 'mouse') return;
+                        if (ev.pointerType !== 'mouse' || situacao === 'ocupado' || situacao === 'travado') return;
                         const acao: 'marcar' | 'desmarcar' = e === 'cheio' ? 'desmarcar' : 'marcar';
                         arrasto.current = acao;
+                        setRecado(null);
                         setPar((p) => alternarSe(p, d, b, acao));
                       }}
                       onPointerEnter={(ev) => {
                         const acao = arrasto.current;
-                        if (acao && ev.pointerType === 'mouse') setPar((p) => alternarSe(p, d, b, acao));
+                        if (acao && ev.pointerType === 'mouse' && situacao !== 'ocupado' && situacao !== 'travado') setPar((p) => alternarSe(p, d, b, acao));
                       }}
-                      onClick={(ev) => (ev.detail === 0 || ponteiro.current !== 'mouse') && setPar((p) => alternarSe(p, d, b, 'alternar'))}
+                      onClick={(ev) => {
+                        if (situacao === 'ocupado' || situacao === 'travado') return avisarBloco(d, k, situacao, servico!);
+                        if (ev.detail === 0 || ponteiro.current !== 'mouse') {
+                          setRecado(null);
+                          setPar((p) => alternarSe(p, d, b, 'alternar'));
+                        }
+                      }}
                       onKeyDown={(ev) => aoTeclar(ev, d)}
-                      style={{ flex: b.fim - b.inicio }}
-                      className={cn(
-                        'group relative min-w-0 border-r border-linha first:rounded-l last:rounded-r last:border-r-0',
-                        e === 'cheio' && 'bg-vinho',
-                        e === 'parcial' && 'bg-[repeating-linear-gradient(135deg,var(--color-vinho)_0_4px,#fff_4px_8px)]',
-                        e === 'vazio' && 'bg-superficie',
-                        'hover:brightness-95 focus-visible:z-10',
-                      )}
+                      style={estilo}
+                      className={cn('group', comum, situacao === 'ocupado' || situacao === 'travado' ? 'cursor-not-allowed focus-visible:z-10' : 'hover:brightness-95 focus-visible:z-10')}
                     >
-                      <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block">
-                        {`${hh(b.inicio)} às ${hh(b.fim)}`}
-                      </span>
+                      {situacao === 'travado' && <Lock aria-hidden className="absolute top-[calc(50%-2px)] left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 text-white" />}
+                      {situacao !== 'ocupado' && situacao !== 'travado' && (
+                        <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 rounded bg-tinta px-1.5 py-0.5 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block">
+                          {horario}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -316,40 +429,63 @@ export function CalendarioDoVoluntariado({
                   {faixasForaDosBlocos(efetivas, d, cortes).map((f) => <span key={f.inicio}>{`${horaDe(f.inicio)} às ${horaDe(f.fim)}`}</span>)}
                 </p>
               )}
+              {doDia.length > 0 && (
+                <p className={cn('grid gap-px text-xs leading-4 text-tinta', celular && 'col-span-2 col-start-2 row-start-3 grid-flow-col justify-start gap-2.5')}>
+                  {doDia.map((x) => (
+                    <span key={`${x.inicio}|${x.rotulo}`} data-servico style={{ '--serv': x.cor } as CSSProperties} className="flex items-start gap-1.5">
+                      <i aria-hidden className="mt-1 size-2 shrink-0 rounded-xs bg-[var(--serv)]" />
+                      <span className="min-w-0">{x.rotulo}</span>
+                    </span>
+                  ))}
+                </p>
+              )}
             </div>
           );
         })}
       </div>
 
-      {!soLeitura && (
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="secundario" onClick={() => setPar((p) => ({ ...p, marcas: marcarDias(p.marcas, fimDeSemana(mes)) }))}>Todos os sábados e domingos</Button>
-        {dados.folgas && (proprio || militar.equipe) && (
-          <Button type="button" size="sm" variant="secundario" onClick={() => setPar((p) => ({ ...p, marcas: marcarDias(p.marcas, dados.folgas!) }))}>{proprio ? 'Dias de folga da minha equipe' : `Dias de folga da equipe ${militar.equipe}`}</Button>
-        )}
-        <Button type="button" size="sm" variant="secundario" disabled={dados.doMesAnterior.length === 0} onClick={() => {
-          setPar(dividirMarcas(copiarDoMes(dados.doMesAnterior, mes), blocos));
-          reiniciarPaineis();
-        }}>
-          {`Copiar de ${mesPorExtenso(anterior)}`}
-        </Button>
-      </div>
+      {/* a legenda; o fio das duas últimas amostras leva a cor cadastrada de um serviço do mês */}
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-apoio text-apagado">
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-5.5 rounded-xs bg-vinho" />Marcado</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(false)} className="relative h-3.5 w-5.5 overflow-hidden rounded-xs bg-ocupado after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]" />Ocupado por um serviço</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden style={amostraDe(true)} className="relative grid h-3.5 w-5.5 place-items-center overflow-hidden rounded-xs bg-vinho after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[var(--serv)]"><Lock className="size-2.5 text-white" /></span>Marcado e travado pelo serviço</span>
+      </p>
+      {recado && (
+        <p role="status" aria-label="Aviso do calendário" className="flex items-start gap-2 rounded-controle bg-pendencia-fundo px-2.5 py-2 text-apoio font-medium text-pendencia">
+          <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span>{recado}</span>
+        </p>
+      )}
+
+      {algumEditavel && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="secundario" onClick={() => marcarLivres(fimDeSemana(mes))}>Todos os sábados e domingos</Button>
+          {dados.folgas && (proprio || militar.equipe || dados.motivoDaEdicao) && (
+            <Button type="button" size="sm" variant="secundario" onClick={() => marcarLivres(dados.folgas!.filter((d) => !servicos.some((x) => x.data === d)))}>
+              {proprio ? 'Dias de folga da minha equipe' : militar.equipe ? `Dias de folga da equipe ${militar.equipe}` : 'Dias de folga da equipe dele'}
+            </Button>
+          )}
+          <Button type="button" size="sm" variant="secundario" disabled={dados.doMesAnterior.length === 0} onClick={copiarDoAnterior}>
+            {`Copiar de ${nomeDoMes(anterior)}`}
+          </Button>
+        </div>
       )}
       {/* no celular o resumo e o Salvar ficam numa barra fixa embaixo: o botão não fica depois das 31 linhas */}
       <div data-barra-de-salvar className={cn('grid gap-2', celular && 'sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-linha bg-superficie px-4 py-3')}>
-        <p className="text-sm break-words text-apagado">{textoDoRodape(efetivas)}</p>
-        {!soLeitura && (
+        <p className="text-apoio break-words text-apagado">{textoDoRodape(efetivas)}</p>
+        {algumEditavel && (
           <>
-            {!celular && <p className="text-xs text-apagado">{proprio ? 'Atalhos de teclado: setas movem, espaço marca, Enter salva.' : 'Atalhos de teclado: setas movem, espaço marca, Enter salva e passa ao próximo.'}</p>}
+            {!celular && <p className="text-xs text-apagado">{seguirParaOProximo ? 'Atalhos de teclado: setas movem, espaço marca, Enter salva e passa ao próximo.' : 'Atalhos de teclado: setas movem, espaço marca, Enter salva.'}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="secundario" onClick={() => {
-                setPar({ marcas: new Map(), extras: new Map() });
-                reiniciarPaineis();
-              }} disabled={salvando}>Limpar</Button>
-              <Button type="button" onClick={() => void gravar()} disabled={salvando}>{celular || proprio ? 'Salvar' : 'Salvar e ir para o próximo'}</Button>
-              <EtiquetaPendente sujo={sujo} />
+              <Button type="button" variant="secundario" onClick={limpar} disabled={salvando}>Limpar</Button>
+              <Button type="button" onClick={() => void gravar()} disabled={salvando || (!seguirParaOProximo && !sujo)}>{seguirParaOProximo && !celular ? 'Salvar e ir para o próximo' : 'Salvar'}</Button>
+              {sujo && (
+                <span role="status" aria-label="Alterações" className="text-xs text-pendencia">
+                  {`Alterações não salvas: ${mudados.length} ${mudados.length === 1 ? 'dia' : 'dias'}`}
+                </span>
+              )}
             </div>
-            {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}
+            {erro && <p role="alert" className="text-apoio text-alerta">{erro}</p>}
           </>
         )}
       </div>

@@ -40,6 +40,14 @@ describe('o limite de buscas por minuto', () => {
     expect((await api.pedir('semPapel', 'GET', '/api/consulta/unidades')).status).toBe(200);
   });
 
+  it('6.186: a busca "Ver o voluntariado de" tem o mesmo limite, contado à parte', async () => {
+    const voluntariado = () => api.pedir('escalante', 'GET', '/api/voluntariado/militares?texto=abc');
+    for (let i = 0; i < 30; i++) expect((await voluntariado()).status, `busca ${i + 1}`).toBe(200);
+    const r = await voluntariado();
+    expect(r.status).toBe(429);
+    expect((await r.json()).erro).toBe(FRASE);
+  });
+
   it('passado um minuto, a conta volta a buscar', async () => {
     const agora = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(agora + 61_000);

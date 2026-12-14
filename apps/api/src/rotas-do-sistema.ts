@@ -96,7 +96,7 @@ export function montarRotasDoSistema(app: Hono, comAuth: { banco: Banco; auth: A
   app.route(prefixo, rotasGrade(comAuth));
   app.route(prefixo, rotasPainelDoMes(comAuth));
   app.route(prefixo, rotasOficiais(comAuth));
-  app.route(prefixo, rotasVoluntariado(comAuth));
+  app.route(prefixo, rotasVoluntariado({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));
   app.route(prefixo, rotasVisao({ ...comAuth, limiteDeBuscas: opcoes.limiteDeBuscas }));
   app.route(prefixo, rotasImportacao(comAuth, IMPORTADORES));
 }

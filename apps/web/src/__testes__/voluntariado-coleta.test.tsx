@@ -13,7 +13,7 @@ const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVolunta
   militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 8, dias: 1, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
-  mes: MES, coletaAberta: true,
+  mes: MES,
   militares: [
     militar('m1', 'CABRAL', { peloMilitar: true, correcoes: 2 }),
     militar('m2', 'ESTEVES', { peloMilitar: true, correcoes: 1 }),
@@ -24,7 +24,9 @@ const LISTA: VoluntariadoDoMes = {
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
-const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [faixa(dia(5), '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, ...extra });
+// o corpo do PATCH: só os dias que mudaram, cada um com as faixas dele (6.186.1)
+const porDia = (fs: FaixaDeDisponibilidade[]) => ({ dias: [...new Set(fs.map((f) => f.data))].map((data) => ({ data, faixas: fs.filter((f) => f.data === data).map(({ inicio, fim }) => ({ inicio, fim })) })) });
+const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [faixa(dia(5), '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES}-01`, ate: `${MES}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
 const REGISTRO: RegistroDeAlteracao[] = [
   { id: 'r2', em: '2026-11-25T14:30:00.000Z', por: { patente: 'SD', nomeGuerra: 'ESCALANTE' }, tipo: 'voluntariado_corrigido', data: null, antes: [], depois: [], justificativa: null, texto: 'Pôs 1 faixa em 1 dia' },
   { id: 'r1', em: '2026-11-24T12:00:00.000Z', por: { patente: 'CAP', nomeGuerra: 'LINS' }, tipo: 'voluntariado_corrigido', data: null, antes: [], depois: [], justificativa: null, texto: 'Tirou 2 faixas e pôs 2 em 3 dias' },
@@ -88,44 +90,55 @@ describe('as correções de um militar (7.2)', () => {
     expect(itens[1]).toHaveTextContent('por CAP LINS');
   });
 
-  it('quem nunca foi corrigido não tem a seção (e a tela não busca o registro dele)', async () => {
-    const f = api();
+  it('sem linhas no registro, a seção não aparece (6.186.1: o que um serviço apagou não conta nas correções da lista, então o registro é sempre buscado)', async () => {
+    const f = api({ [`GET /api/militares/m4/voluntariado/${MES}/registro`]: { status: 200, corpo: [] } });
     await abrirOMilitar('m4', 'DANTAS');
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('/m4/voluntariado/') && String(u).includes('/registro'))).toBe(true));
     expect(screen.queryByRole('region', { name: 'Correções' })).toBeNull();
-    expect(f.mock.calls.some(([u]) => String(u).includes('/registro'))).toBe(false);
   });
 });
 
 describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
   it('ao salvar um mês preenchido pelo militar, o aviso diz que a alteração fica registrada; cancelar não salva', async () => {
-    const f = api({ [`PUT /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: LISTA } });
+    const f = api({ [`PATCH /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m1') } });
     await abrirOMilitar('m1', 'CABRAL');
-    await userEvent.click(bloco(6, '16h', '24h'));
+    await userEvent.click(bloco(6, '16h', '00h'));
     await userEvent.click(salvar());
     const dialogo = await screen.findByRole('dialog');
-    expect(dialogo).toHaveTextContent('Este mês foi preenchido pelo militar. A sua alteração fica registrada.');
+    expect(dialogo).toHaveTextContent('Alterar o voluntariado de SD CABRAL?');
+    expect(dialogo).toHaveTextContent('A sua alteração fica no registro, com o seu nome.');
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(f.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+    expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
     // a marcação continua na tela, para a pessoa decidir de novo
-    expect(bloco(6, '16h', '24h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(6, '16h', '00h')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('"Alterar" salva', async () => {
-    const f = api({ [`PUT /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: LISTA } });
+    const f = api({ [`PATCH /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m1') } });
     await abrirOMilitar('m1', 'CABRAL');
-    await userEvent.click(bloco(6, '16h', '24h'));
+    await userEvent.click(bloco(6, '16h', '00h'));
     await userEvent.click(salvar());
     await responderConfirmacao('Alterar');
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m1/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '08:00', '16:00'), faixa(dia(6), '16:00', '24:00')] }));
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m1/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(6), '16:00', '24:00')])));
   });
 
-  it('um mês que o escalante lançou sozinho salva sem aviso', async () => {
-    const f = api({ [`PUT /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: LISTA } });
+  it('o mês que o escalante lançou também pede confirmação: a alteração é no voluntariado de outro (6.186.1)', async () => {
+    const f = api({ [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } });
     await abrirOMilitar('m4', 'DANTAS');
-    await userEvent.click(bloco(6, '16h', '24h'));
+    await userEvent.click(bloco(6, '16h', '00h'));
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m4/voluntariado/${MES}`)).toBeTruthy());
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toBeTruthy());
+  });
+
+  it('o próprio voluntariado, lançado pela tela da Confecção, não pede confirmação', async () => {
+    const lista = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm4' ? { ...m, matricula: EU_EXEMPLO.militar.matricula } : m)) };
+    const f = api({ [`GET /api/unidades/u-1sb/voluntariado/${MES}`]: { status: 200, corpo: lista }, [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } });
+    await abrirOMilitar('m4', 'DANTAS');
+    await userEvent.click(bloco(6, '16h', '00h'));
+    await userEvent.click(salvar());
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toBeTruthy());
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
