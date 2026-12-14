@@ -192,6 +192,18 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
 
   // a guarnição do padrão guardado que saiu do Pronto da escala: o militar volta sem padrão, e a linha dele diz qual era (só quando não ficou com outro padrão, como a sugestão do adjunto)
   const fora = (g: string) => !guarnicoes.some((x) => x.guarnicaoId === g);
+  // 6.197: os acúmulos que saíram da lista e que a linha precisa dizer: os da principal que deixou de valer e os que não se aplicam mais (os de guarnição que saiu, com a principal válida, já têm o aviso dela)
+  const saidas = new Map<string, VagaDoPadrao[]>();
+  for (const [id, p] of invalidos) {
+    const ficam = padrao.get(id)?.acumulos ?? [];
+    saidas.set(id, p.acumulos.filter((a) => !ficam.some((b) => b.guarnicaoId === a.guarnicaoId && b.funcaoId === a.funcaoId)));
+  }
+  for (const [id, lista] of acumulosDeFora) saidas.set(id, [...(saidas.get(id) ?? []), ...lista.filter((a) => !fora(a.guarnicaoId))]);
+  const todas = [...saidas.values()].flat();
+  const nomesDe = async (tabela: 'guarnicao' | 'funcao', ids: string[]) =>
+    new Map(ids.length ? (await c.query<{ id: string; nome: string }>(`select id, nome from ${tabela} where id = any($1::uuid[])`, [[...new Set(ids)]])).rows.map((r) => [r.id, r.nome]) : []);
+  const guarnicaoDasSaidas = await nomesDe('guarnicao', todas.map((a) => a.guarnicaoId));
+  const funcaoDasSaidas = await nomesDe('funcao', todas.map((a) => a.funcaoId));
   const idsDeFora = [...new Set([...invalidos.values(), ...[...acumulosDeFora.values()].flat()].map((p) => p.guarnicaoId).filter(fora))];
   const nomesDeFora = new Map(idsDeFora.length ? (await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [idsDeFora])).rows.map((g) => [g.id, g.nome]) : []);
   const avisoGuarnicao = (m: MilitarDoPronto): string | null => {
@@ -221,6 +233,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
           afastamento: afastamentos.filter((a) => a.militar_id === m.militarId).map((a) => textoDoAfastamento(a.tipo, a.inicio, a.fim, mes)).join('; ') || null,
           afastadoOMesInteiro: afastadoOMesInteiro(m.militarId),
           padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)), avisoGuarnicao: avisoGuarnicao(m),
+          acumulosQueSairam: (saidas.get(m.militarId) ?? []).map((a) => `${funcaoDasSaidas.get(a.funcaoId) ?? 'sem nome'}, ${guarnicaoDasSaidas.get(a.guarnicaoId) ?? 'sem nome'}`),
         })),
     })),
   };

@@ -18,7 +18,7 @@ const GUARNICOES: PadroesDoMes['guarnicoes'] = [
 ];
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 const mil = (id: string, posto: string, nomeGuerra: string, matricula: string, cnh: string[], padrao: [string, string] | null, extra: Partial<Militar> = {}): Militar => ({
-  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
+  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1], acumulos: [], reservaId: null } : null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const PADROES = (origem: PadroesDoMes['origem'] = 'copiado'): PadroesDoMes => ({
   mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, funcaoDoAdjuntoId: 'f-adj', guarnicoes: GUARNICOES,
@@ -366,10 +366,10 @@ describe('o quadro das vagas descobertas (6.192)', () => {
   it('diz o que falta, muda na hora e, sem faltar nada, avisa que todas as vagas do mínimo têm alguém', async () => {
     api(pequeno());
     const d = await abrirJanela();
-    expect(quadro(d)).toHaveTextContent('Faltam: Chefe, Despachante (Incêndio), 2 Despachante (Apoio)');
+    expect(quadro(d)).toHaveTextContent('Faltam: Chefe, Despachante (Incêndio), Despachante (Apoio) (2)');
     await escolher(guarnicaoDe(d, 'Sd PINTO'), 'Incêndio (ABT)');
     await escolher(funcaoDe(d, 'Sd PINTO'), 'Chefe');
-    expect(quadro(d)).toHaveTextContent('Faltam: Despachante (Incêndio), 2 Despachante (Apoio)');
+    expect(quadro(d)).toHaveTextContent('Faltam: Despachante (Incêndio), Despachante (Apoio) (2)');
     await userEvent.click(maisUma(d, 'Sd PINTO'));
     await escolher(guarnicaoDoAcumulo(d, 1, 'Sd PINTO'), 'Apoio');
     await escolher(funcaoDoAcumulo(d, 1, 'Sd PINTO'), 'Despachante');
@@ -472,5 +472,42 @@ describe('a lista Reserva na janela Funções padrão (6.193)', () => {
     expect(within(d).getByText('Nenhuma mudança')).toBeInTheDocument();
     // o BRANDÃO é Motorista do ABT (CNH D) e o LUIZ FERNANDO só tem B
     expect(within(d).getByText('Sem a CNH D: não cobre esta vaga.')).toBeInTheDocument();
+  });
+});
+
+describe('o acúmulo que saiu (6.197)', () => {
+  const comSaidas = (saidas: string[], origem: PadroesDoMes['origem'] = 'gravado'): PadroesDoMes => {
+    const base = PADROES(origem);
+    const bravo = base.equipes[1]!;
+    return { ...base, equipes: [base.equipes[0]!, { ...bravo, militares: bravo.militares.map((m) => (m.militarId === 'b2' ? { ...m, acumulosQueSairam: saidas } : m)) }] };
+  };
+
+  it('a linha diz qual acúmulo não vale mais, e "Salvar padrões" liga mesmo sem outra mudança', async () => {
+    const f = api(comSaidas(['Resgatista, Resgate', 'Despachante, Apoio Aquartelado']));
+    const d = await abrirJanela();
+    expect(within(d).getByText('O acúmulo Resgatista, Resgate não vale mais e sai ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByText('O acúmulo Despachante, Apoio Aquartelado não vale mais e sai ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByText('Nenhuma mudança sua. 2 acúmulos saem ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Descartar' })).toBeDisabled();
+    await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
+    await waitFor(() => expect(chamadasA(f, `PUT ${ROTA}`)).toBe(1));
+  });
+
+  it('um só no singular; sem nenhum, o rodapé e o botão ficam como antes', async () => {
+    api(comSaidas(['Resgatista, Resgate']));
+    const d = await abrirJanela();
+    expect(within(d).getByText('Nenhuma mudança sua. 1 acúmulo sai ao salvar.')).toBeInTheDocument();
+    await userEvent.click(within(d).getByRole('button', { name: 'Fechar' }));
+    // sair sem mudança própria não pergunta
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funções padrão' })).toBeNull());
+  });
+});
+
+describe('o quadro Faltam com mais de um (6.197)', () => {
+  it('a quantidade vem depois do nome', async () => {
+    const base = PADROES('gravado');
+    api({ ...base, guarnicoes: [{ guarnicaoId: 'g-abt', nome: 'Incêndio', sigla: 'ABT', turnos: ['A', 'B'], funcoes: [fn('f-cl', 'Combatente', 3, null, 2)] }], equipes: [{ equipeId: 'q-alfa', nome: 'ALFA', militares: [mil('a1', 'Sd', 'PINTO', '102485-5', [], null)] }] });
+    const d = await abrirJanela();
+    expect(within(d).getByRole('group', { name: 'Vagas descobertas da ALFA' })).toHaveTextContent('Faltam: Combatente (2)');
   });
 });
