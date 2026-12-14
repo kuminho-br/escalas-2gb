@@ -161,13 +161,15 @@ export const horaCurta = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' 
 
 /**
  * Os serviços em que o militar está escalado no mês, recortados por dia (o que passa da meia-noite dá uma parte em cada dia, e o do último dia do mês anterior entra no dia 1). Em qualquer unidade
- * e em qualquer estado da escala (rascunho também), e a alocação de expediente, sem escala.
+ * e só o que conta: a escala já saiu do rascunho no mês (tem linha em `escala_estado`, da unidade e do mês da alocação; a mesma regra do gatilho da 0102) ou a alocação não tem escala (expediente, 6.106).
+ * Vale para todos, o escalante inclusive: no voluntariado o serviço só existe a partir da prévia.
  */
 export async function servicosDoMilitarNoMes(c: Consulta, militarId: string, mes: string): Promise<ServicoNoVoluntariado[]> {
   const { rows } = await c.query<{ data: string; inicio: string; fim: string; servico: string; cor: string; considera: boolean }>(
     `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor, s.considera_voluntariado as considera
        from alocacao a join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id
-      where a.militar_id = $1 and a.data >= $2::date - 1 and a.data < ($2::date + interval '1 month')`,
+      where a.militar_id = $1 and a.data >= $2::date - 1 and a.data < ($2::date + interval '1 month')
+        and (a.escala_id is null or exists (select 1 from escala_estado k where k.escala_id = a.escala_id and k.unidade_id = a.unidade_id and k.mes = date_trunc('month', a.data)::date))`,
     [militarId, mesParaData(mes)],
   );
   const partes = rows.flatMap((r): ServicoNoVoluntariado[] => {

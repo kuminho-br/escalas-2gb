@@ -8,7 +8,7 @@ import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.186: o voluntariado sem coleta. Cenário fictício (D7): a 1ª SB (o escalante do `montarApi`) e uma seção de fora, no mesmo grupamento. O MILITAR é da 1ª SB e o DEFORA da outra;
-// o AVULSO não tem nível de acesso nenhum. Os serviços são postos direto no banco, numa escala em rascunho (sem linha em `escala_estado`).
+// o AVULSO não tem nível de acesso nenhum. Os serviços são postos direto no banco, em escalas com a prévia lançada nos meses usados (no voluntariado o serviço só existe a partir da prévia); `rascunho` é uma escala sem prévia.
 let api: ApiDeTeste;
 let outra: string;
 let militar: Pessoa;
@@ -16,6 +16,7 @@ let deFora: Pessoa;
 let avulso: Pessoa;
 let escala: string;
 let escalaDeFora: string;
+let rascunho: string;
 const hoje = hojeRecife();
 const atual = hoje.slice(0, 7);
 const mes = somarMeses(atual, 1);
@@ -49,6 +50,11 @@ beforeAll(async () => {
   const novaEscala = async (unidade: string, nome: string) => ((await (await api.pedir('admin', 'POST', `/api/unidades/${unidade}/escalas`, { nome })).json()) as { id: string }).id;
   escala = await novaEscala(api.ids.secao, 'Ordinário');
   escalaDeFora = await novaEscala(outra, 'Ordinário de fora');
+  rascunho = await novaEscala(api.ids.secao, 'Em rascunho');
+  // a prévia vem antes das alocações: o gatilho da alocação já as conta
+  for (const [e, unidade_id] of [[escala, api.ids.secao], [escalaDeFora, outra]] as const) {
+    for (const n of [-1, 0, 1, 2]) await inserir(api.banco, 'escala_estado', { escala_id: e, unidade_id, mes: `${somarMeses(atual, n)}-01`, estado: 'previa' });
+  }
   pronto = await servico('Pronto', '08:00', '08:00', { cor: '#B5482A' });
   pjes = await servico('PJES', '16:00', '00:00', { considera: true });
   tarde = await servico('Guarda', '08:30', '12:00');
@@ -76,12 +82,13 @@ describe('os serviços do militar no mês', () => {
     ]);
   });
 
-  it('a alocação em escala rascunho, a de outra unidade (como externo) e a de expediente, sem escala, aparecem; a meia-noite em ponto não passa para o dia seguinte', async () => {
+  it('a alocação de outra unidade (como externo) e a de expediente, sem escala, aparecem, e a de escala em rascunho não; a meia-noite em ponto não passa para o dia seguinte', async () => {
     await escalar(militar.militarId, pjes, dia(3));
     await escalar(militar.militarId, pjesDeFora, dia(4), escalaDeFora);
     await escalar(militar.militarId, expediente, dia(5), null);
     await escalar(militar.militarId, tarde, dia(5));
-    expect((await api.banco.query('select 1 from escala_estado where escala_id = $1', [escala])).rows).toEqual([]);
+    const escondido = await servico('Em montagem', '08:00', '12:00', { escala: rascunho });
+    await escalar(militar.militarId, escondido, dia(6), rascunho);
     const lista = await servicosDoMilitarNoMes(api.banco, militar.militarId, mes);
     expect(so(lista).filter((x) => x < dia(10))).toEqual([
       `${dia(3)} 16:00-24:00 PJES 16h–00h`,

@@ -58,7 +58,7 @@ export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[
 export const ColetaDoVoluntariado = z.object({ aberta: z.boolean() });
 export type ColetaDoVoluntariado = z.infer<typeof ColetaDoVoluntariado>;
 
-/** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). */
+/** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). Só a partir da prévia da escala (RN-146): o rascunho não aparece. */
 export type ServicoNoVoluntariado = {
   data: string;
   /** "HH:MM" */
