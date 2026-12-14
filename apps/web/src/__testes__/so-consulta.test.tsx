@@ -93,7 +93,7 @@ const MES_DO_VOLUNTARIADO = (() => {
   return `${proximo.getFullYear()}-${String(proximo.getMonth() + 1).padStart(2, '0')}`;
 })();
 const BLOCOS = [{ inicio: '00:00', fim: '12:00' }, { inicio: '12:00', fim: '24:00' }];
-const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, militares: MILITARES, coletaAberta: false };
+const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, militares: MILITARES };
 const DO_MILITAR: VoluntariadoDoMilitar = {
   militarId: 'm1', mes: MES_DO_VOLUNTARIADO, faixas: [{ data: `${MES_DO_VOLUNTARIADO}-05`, inicio: '00:00', fim: '12:00' }], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES_DO_VOLUNTARIADO}-01`, ate: `${MES_DO_VOLUNTARIADO}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
 };

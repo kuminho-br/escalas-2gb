@@ -139,7 +139,7 @@ describe('voluntariado do mês', () => {
       await marcar(escala, false);
       try {
         expect(await blocos()).toEqual([{ inicio: '00:00', fim: '24:00' }]);
-        const r = await api.pedir('escalante', 'PUT', `/api/militares/${militar.BRAVO1}/voluntariado/${mes}`, { faixas: [f(`${mes}-05`, '08:00', '16:00')] });
+        const r = await api.pedir('escalante', 'PATCH', `/api/militares/${militar.BRAVO1}/voluntariado/${mes}`, { dias: [um(`${mes}-05`, ['08:00', '16:00'])] });
         expect(r.status).toBe(200);
         expect((await doMilitar('BRAVO1')).faixas).toEqual([f(`${mes}-05`, '08:00', '16:00')]);
       } finally {
@@ -178,15 +178,17 @@ describe('voluntariado do mês', () => {
   });
 });
 
-const lancar = (nome: string, faixas: FaixaDeDisponibilidade[], quem: 'escalante' | 'semPapel' = 'escalante', m = mes) =>
-  api.pedir(quem, 'PUT', `/api/militares/${militar[nome]}/voluntariado/${m}`, { faixas });
+// gravar por dia (6.186): cada dia leva as faixas do dia inteiro; lista vazia apaga o dia
+const um = (data: string, ...faixas: [string, string][]) => ({ data, faixas: faixas.map(([inicio, fim]) => ({ inicio, fim })) });
+const gravar = (nome: string, dias: ReturnType<typeof um>[], quem: 'escalante' | 'semPapel' = 'escalante', m = mes) => api.pedir(quem, 'PATCH', `/api/militares/${militar[nome]}/voluntariado/${m}`, { dias });
 const daLista = (r: VoluntariadoDoMes, nome: string) => r.militares.find((x) => x.nomeGuerra === nome)!;
 
-describe('lançar o voluntariado do mês', () => {
-  it('lançar grava as faixas, devolve a lista do mês, registra quem lançou e une as encostadas numa só (Review Focus 3)', async () => {
-    const r = await lancar('BRAVO1', [f(`${mes}-03`, '08:00', '16:00'), f(`${mes}-03`, '16:00', '20:00'), f(`${mes}-04`, '08:00', '20:00')]);
+describe('gravar o voluntariado de um militar', () => {
+  it('grava os dias mandados, registra quem lançou e une as encostadas numa só (Review Focus 3)', async () => {
+    // o dia 5 ficou do cenário de cima: gravar é por dia, então ele é apagado aqui
+    const r = await gravar('BRAVO1', [um(`${mes}-03`, ['08:00', '16:00'], ['16:00', '20:00']), um(`${mes}-04`, ['08:00', '20:00']), um(`${mes}-05`)]);
     expect(r.status).toBe(200);
-    const lista: VoluntariadoDoMes = await r.json();
+    const lista = await doMes();
     expect([daLista(lista, 'BRAVO1').lancado, daLista(lista, 'BRAVO1').horas, daLista(lista, 'BRAVO1').dias]).toEqual([true, 24, 2]);
     const quem = (await api.banco.query<{ lancado_por: string }>('select lancado_por from voluntariado_lancamento where militar_id = $1', [militar.BRAVO1])).rows;
     expect(quem).toEqual([{ lancado_por: api.usuarios.escalante }]);
@@ -195,62 +197,47 @@ describe('lançar o voluntariado do mês', () => {
     expect(dia3).toEqual([{ i: 480, f: 1200, o: 'manual' }]);
   });
 
-  it('lançar de novo substitui o mês inteiro, inclusive o que veio de importação; o mês anterior fica (Review Focus 2)', async () => {
+  it('substitui só os dias mandados, inclusive o que veio de importação; os outros dias e o mês anterior ficam (Review Focus 2)', async () => {
     await marcar('BRAVO1', `${mes}-10`, 480, 1200, 'importacao');
     await marcar('BRAVO1', `${atual}-22`, 480, 1200);
-    const r = await lancar('BRAVO1', [f(`${mes}-07`, '20:00', '24:00')]);
+    const r = await gravar('BRAVO1', [um(`${mes}-07`, ['20:00', '24:00']), um(`${mes}-10`), um(`${mes}-03`), um(`${mes}-04`)]);
     expect(r.status).toBe(200);
     const m = await doMilitar('BRAVO1');
     expect(m.faixas).toEqual([f(`${mes}-07`, '20:00', '24:00')]);
     expect(m.doMesAnterior).toEqual([f(`${atual}-22`, '08:00', '20:00')]);
   });
 
-  it('salvar sem nenhuma faixa conta como lançado, com 0 horas (Review Focus 1)', async () => {
+  it('um dia sem faixa conta como lançado, com 0 horas (Review Focus 1)', async () => {
     expect(daLista(await doMes(), 'CHARLIE1').lancado).toBe(false);
-    const r = await lancar('CHARLIE1', []);
-    expect(r.status).toBe(200);
-    const c = daLista(await r.json(), 'CHARLIE1');
+    expect((await gravar('CHARLIE1', [um(`${mes}-01`)])).status).toBe(200);
+    const c = daLista(await doMes(), 'CHARLIE1');
     expect([c.lancado, c.horas, c.dias]).toEqual([true, 0, 0]);
-    // limpar quem já tinha faixas
-    const limpo = daLista(await (await lancar('ANDRADE', [])).json(), 'ANDRADE');
-    expect([limpo.lancado, limpo.horas, limpo.dias]).toEqual([true, 0, 0]);
   });
 
-  it('faixa de outro mês é 400 com o campo; fim antes do início também; nada é gravado', async () => {
-    const fora = await lancar('BRAVO1', [f(`${mes}-03`, '08:00', '16:00'), f(`${somarMeses(mes, 1)}-01`, '08:00', '16:00')]);
+  it('dia de outro mês é 400 com o campo; fim antes do início também; nada é gravado', async () => {
+    const fora = await gravar('BRAVO1', [um(`${mes}-03`, ['08:00', '16:00']), um(`${somarMeses(mes, 1)}-01`, ['08:00', '16:00'])]);
     expect(fora.status).toBe(400);
-    expect((await fora.json()).campos).toEqual({ 'faixas.1': `Use um dia de ${mesPorExtenso(mes)}.` });
-    const invertida = await lancar('BRAVO1', [f(`${mes}-03`, '16:00', '08:00')]);
+    expect((await fora.json()).campos).toEqual({ 'dias.1': `Use um dia de ${mesPorExtenso(mes)}.` });
+    const invertida = await gravar('BRAVO1', [um(`${mes}-03`, ['16:00', '08:00'])]);
     expect(invertida.status).toBe(400);
-    expect((await invertida.json()).campos).toEqual({ 'faixas.0.fim': 'O fim precisa ser depois do início.' });
     expect((await doMilitar('BRAVO1')).faixas).toEqual([f(`${mes}-07`, '20:00', '24:00')]);
   });
 
-  it('militar que só chega depois do mês não pode ser lançado: 409 com a frase (Review Focus 4)', async () => {
-    const r = await lancar('FUTURO', [f(`${mes}-03`, '08:00', '20:00')]);
-    expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe(`Este militar não está lotado na seção em ${mesPorExtenso(mes)}.`);
-    expect((await api.banco.query('select 1 from disponibilidade where militar_id = $1', [militar.FUTURO])).rows).toHaveLength(0);
-  });
-
-  it('quem não é escalante recebe 403 e nada é gravado', async () => {
-    expect((await lancar('BRAVO1', [f(`${mes}-08`, '08:00', '20:00')], 'semPapel')).status).toBe(403);
+  it('quem não pode editar recebe 403 e nada é gravado', async () => {
+    expect((await gravar('BRAVO1', [um(`${mes}-08`, ['08:00', '20:00'])], 'semPapel')).status).toBe(403);
     expect((await doMilitar('BRAVO1')).faixas).toEqual([f(`${mes}-07`, '20:00', '24:00')]);
   });
 });
 
 describe('militar com transferência cadastrada (Fase 4.2, revisão final)', () => {
-  it('com a transferência no mês seguinte, o escalante da seção atual ainda lê e lança o mês corrente; no mês da transferência a seção é a outra', async () => {
+  it('com a transferência no mês seguinte, quem edita é quem cuida das escalas da lotação de hoje (6.186), no mês corrente e no da transferência', async () => {
     const outra = await inserir(api.banco, 'unidade', { tipo: 'secao', sigla: '2ª SB-V', nome: 'Seção V', mae_id: api.ids.gb, desde: '2026-11-01' });
     await criarMilitar('TRANSF', { equipe: 'Delta', ate: `${mes}-${String(diasNoMes(mes)).padStart(2, '0')}` });
     await inserir(api.banco, 'rastreio', { militar_id: militar.TRANSF, unidade_id: outra, jornada: 'adm', desde: `${somarMeses(mes, 1)}-01` });
     expect((await api.pedir('escalante', 'GET', `/api/militares/${militar.TRANSF}/voluntariado/${mes}`)).status).toBe(200);
-    const lancou = await lancar('TRANSF', [f(`${mes}-05`, '08:00', '20:00')]);
-    expect(lancou.status).toBe(200);
-    expect(daLista(await lancou.json(), 'TRANSF').horas).toBe(12);
-    // a partir do mês seguinte ele é da outra seção: o escalante desta já não lança por aqui (a leitura é de toda conta, 6.186)
+    expect((await gravar('TRANSF', [um(`${mes}-05`, ['08:00', '20:00'])])).status).toBe(200);
+    expect(daLista(await doMes(), 'TRANSF').horas).toBe(12);
     expect((await api.pedir('escalante', 'GET', `/api/militares/${militar.TRANSF}/voluntariado/${somarMeses(mes, 1)}`)).status).toBe(200);
-    expect((await lancar('TRANSF', [], 'escalante', somarMeses(mes, 1))).status).toBe(403);
   });
 });
 

@@ -21,7 +21,7 @@ const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidad
 const porDia = (fs: FaixaDeDisponibilidade[]) => ({ dias: [...new Set(fs.map((f) => f.data))].map((data) => ({ data, faixas: fs.filter((f) => f.data === data).map(({ inicio, fim }) => ({ inicio, fim })) })) });
 const meu = (extra: Partial<MeuVoluntariado> = {}, mes = MES): MeuVoluntariado => ({
   militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${mes}-01`, ate: `${mes}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
-  coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
+  podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
 });
 const AINDA_NAO = 'Fevereiro ainda não dá para marcar. Abre em 1º de janeiro.';
 

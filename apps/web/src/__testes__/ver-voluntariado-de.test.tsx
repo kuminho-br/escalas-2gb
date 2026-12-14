@@ -19,7 +19,7 @@ const base = (extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar
   militarId: 'm-eu', mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: dia(13), ate: dia(31) }, podeEditar: true, motivoDaEdicao: null,
   militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: EU_EXEMPLO.militar.matricula, lotacao: '1ª SB / 2º GB' }, ...extra,
 });
-const MEU: MeuVoluntariado = { ...base(), coletaAberta: false, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB / 2º GB' };
+const MEU: MeuVoluntariado = { ...base(), podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB / 2º GB' };
 const FONSECA = base({
   militarId: 'm2', faixas: [faixa(20, '08:00', '16:00')], folgas: [dia(14)], motivoDaEdicao: 'Você pode editar: o Sd FONSECA é da sua seção.',
   militar: { posto: 'Sd', nomeGuerra: 'FONSECA', matricula: '102744-8', lotacao: '1ª SB / 2º GB' },

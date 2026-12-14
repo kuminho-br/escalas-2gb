@@ -1,5 +1,5 @@
-// Gravar o voluntariado de um militar num mês: os dias que mudaram (6.186, com as travas do serviço) ou o mês inteiro (as telas de antes, até a 6.186.1).
-import { mesParaData, type DiaDoVoluntariado, type FaixaDeDisponibilidade } from 'contratos';
+// Gravar o voluntariado de um militar num mês: os dias que mudaram (6.186), com as travas do serviço.
+import { mesParaData, type DiaDoVoluntariado } from 'contratos';
 import { unirFaixas, type Faixa } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { mesmasFaixas, minutosDoDia, registrar, subtrairFaixas } from '../registro.ts';
@@ -58,14 +58,6 @@ export async function recusaPeloServico(tx: Consulta, militarId: string, mes: st
   return null;
 }
 
-/** Os dias em que o mês inteiro mandado difere do que está gravado, com as faixas novas de cada um. */
-export function diasQueMudam(atuais: FaixaDeDisponibilidade[], novas: FaixaDeDisponibilidade[]): DiaDoVoluntariado[] {
-  const datas = [...new Set([...atuais, ...novas].map((f) => f.data))].sort();
-  return datas
-    .map((data) => ({ data, faixas: novas.filter((f) => f.data === data).map(({ inicio, fim }) => ({ inicio, fim })) }))
-    .filter((d) => JSON.stringify(unidas(d.faixas)) !== JSON.stringify(unidas(atuais.filter((f) => f.data === d.data))));
-}
-
 /**
  * Grava só os dias dados: de cada um apaga o que havia e põe as faixas novas, unidas (origem `militar` se é ele quem grava, senão `manual`), e anota quem lançou o mês. Quando não é o próprio
  * militar, cada dia que mudou de verdade vai para o registro. As recusas (janela, serviço) são de quem chama.
@@ -83,18 +75,4 @@ export async function alterarDias(tx: Consulta, militarId: string, mes: string, 
     const [doAntes, doDepois] = [antes.filter((f) => f.data === data), depois.filter((f) => f.data === data)];
     if (!mesmasFaixas(doAntes, doDepois)) await registrar(tx, { usuarioId, unidadeId, tipo: 'voluntariado_corrigido', militarId, mes, data, antes: doAntes, depois: doDepois });
   }
-}
-
-/**
- * Na mesma transação: apaga todas as faixas do militar no mês (de qualquer origem, inclusive importação), grava as novas com a origem dada — `manual`
- * (o escalante lançou) ou `militar` (ele mesmo marcou), as de um mesmo dia que se tocam viram uma só — e registra quem lançou e quando. Lista vazia vale:
- * o militar passa a "já lançado" com 0 horas. `pelo_militar` vira verdadeiro quando o militar marca e nunca volta a falso: quem corrige depois é o escalante,
- * e o registro da correção é de quem chama.
- */
-export async function lancar(tx: Consulta, militarId: string, mes: string, faixas: FaixaDeDisponibilidade[], usuarioId: string, origem: 'manual' | 'militar' = 'manual'): Promise<void> {
-  await travarMes(tx, militarId, mes);
-  await tx.query(`delete from disponibilidade where militar_id = $1 and data >= $2::date and data < ($2::date + interval '1 month')`, [militarId, mesParaData(mes)]);
-  const porDia = [...new Set(faixas.map((f) => f.data))].flatMap((data) => unidas(faixas.filter((f) => f.data === data)).map((f) => ({ data, ...f })));
-  await inserirFaixas(tx, militarId, porDia, origem);
-  await anotarLancamento(tx, militarId, mes, usuarioId, origem === 'militar');
 }

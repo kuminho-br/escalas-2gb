@@ -24,7 +24,7 @@ const SERVICOS = [
 const meu = (extra: Partial<MeuVoluntariado> = {}): MeuVoluntariado => ({
   militarId: 'm-eu', mes: MES, faixas: [faixa(10, '08:00', '16:00'), faixa(18, '16:00', '24:00'), faixa(20, '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: SERVICOS,
   editavel: { de: dia(13), ate: dia(31) }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '100200-1', lotacao: '1ª SB / 2º GB' },
-  coletaAberta: false, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
+  podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
 });
 function api(dados: MeuVoluntariado = meu(), extra: Parameters<typeof simularApi>[0] = {}) {
   return simularApi({ '/api/eu': { status: 200, corpo: COMUM }, [`GET /api/eu/voluntariado/${MES}`]: { status: 200, corpo: dados }, ...extra });

@@ -6,7 +6,6 @@ import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MeuVoluntari
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { coletaAberta } from './coleta.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
@@ -65,9 +64,8 @@ export async function lotadosNoMes(c: Consulta, unidadeId: string, mes: string, 
 }
 
 export async function voluntariadoDoMes(c: Consulta, unidadeId: string, mes: string): Promise<VoluntariadoDoMes> {
-  const aberta = await coletaAberta(c, unidadeId, mes);
   const lotados = await lotadosNoMes(c, unidadeId, mes);
-  if (!lotados.length) return { mes, militares: [], coletaAberta: aberta };
+  if (!lotados.length) return { mes, militares: [] };
   const ids = lotados.map((m) => m.militarId);
   const inicio = mesParaData(mes);
   const { rows: faixas } = await c.query<{ militar_id: string; data: string; inicio_min: number; fim_min: number }>(
@@ -94,7 +92,6 @@ export async function voluntariadoDoMes(c: Consulta, unidadeId: string, mes: str
   );
   return {
     mes,
-    coletaAberta: aberta,
     militares: lotados.map(
       (m): MilitarDoVoluntariado => ({
         ...m,
@@ -228,24 +225,6 @@ export async function unidadeDoMilitarNoMes(c: Consulta, militarId: string, mes:
 }
 
 /**
- * Os meses (aaaa-mm), do `aPartirDe` em diante, em que o militar pode marcar o próprio voluntariado: a coleta está aberta na seção em que ele fica no mês
- * (a mesma conta de `unidadeDoMilitarNoMes` e `lotadosNoMes`, a da tela do escalante) e ele está lotado nela. Em ordem.
- */
-export async function coletasAbertasDoMilitar(c: Consulta, militarId: string, aPartirDe: string): Promise<string[]> {
-  const { rows } = await c.query<{ mes: string; unidade_id: string }>(
-    `select distinct to_char(k.mes, 'YYYY-MM') as mes, k.unidade_id
-       from voluntariado_coleta k join rastreio l on l.unidade_id = k.unidade_id and l.militar_id = $1
-      where k.mes >= $2::date order by 1`,
-    [militarId, mesParaData(aPartirDe)],
-  );
-  const abertos = new Set<string>();
-  for (const r of rows) {
-    if ((await unidadeDoMilitarNoMes(c, militarId, r.mes)) === r.unidade_id && (await lotadosNoMes(c, r.unidade_id, r.mes, militarId)).length) abertos.add(r.mes);
-  }
-  return [...abertos].sort();
-}
-
-/**
  * O que o militar vê do próprio voluntariado no mês, na seção em que ele fica nele. `podeMarcar` é o mês ter janela de edição; sem ela, `motivo` é o texto pronto para a tela.
  */
 export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, usuarioId: string): Promise<MeuVoluntariado> {
@@ -253,8 +232,6 @@ export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId:
   const { rows } = await c.query<{ voluntario_pjes: boolean }>('select voluntario_pjes from militar where id = $1', [militarId]);
   return {
     ...base,
-    // não há mais coleta: o campo sai junto com as telas de hoje (6.186.1)
-    coletaAberta: false,
     podeMarcar: base.editavel !== null,
     motivo: base.editavel ? null : mensagemSemJanela(mes, hojeRecife()),
     voluntarioPjes: rows[0]?.voluntario_pjes ?? false,

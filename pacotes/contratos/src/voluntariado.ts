@@ -12,10 +12,6 @@ export const FaixaDeDisponibilidade = z
   .refine((f) => minutos(f.fim) > minutos(f.inicio), { message: 'O fim precisa ser depois do início.', path: ['fim'] });
 export type FaixaDeDisponibilidade = z.infer<typeof FaixaDeDisponibilidade>;
 
-/** O mês inteiro de um militar: substitui o que havia. Lista vazia é aceita ("lancei: nenhum horário"); faixas que se tocam viram uma só ao gravar. */
-export const LancamentoDeVoluntariado = z.object({ faixas: z.array(FaixaDeDisponibilidade) });
-export type LancamentoDeVoluntariado = z.infer<typeof LancamentoDeVoluntariado>;
-
 /** Um dia que mudou: as faixas novas do dia inteiro (lista vazia apaga o dia). */
 export const DiaDoVoluntariado = z.object({
   data: Data,
@@ -52,11 +48,7 @@ export type MilitarDoVoluntariado = {
   correcoes: number;
 };
 
-export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[]; /** a unidade aceita o preenchimento do militar neste mês */ coletaAberta: boolean };
-
-/** Abre (true) ou fecha (false) a coleta do voluntariado da unidade num mês. */
-export const ColetaDoVoluntariado = z.object({ aberta: z.boolean() });
-export type ColetaDoVoluntariado = z.infer<typeof ColetaDoVoluntariado>;
+export type VoluntariadoDoMes = { mes: string; militares: MilitarDoVoluntariado[] };
 
 /** Um serviço em que o militar está escalado, recortado no dia (o que passa da meia-noite aparece nos dois dias). Só a partir da prévia da escala (RN-146): o rascunho não aparece. */
 export type ServicoNoVoluntariado = {
@@ -98,8 +90,6 @@ export type MilitarParaVerVoluntariado = { militarId: string; posto: string; nom
 
 /** O que o militar vê do próprio voluntariado na área pessoal. `podeMarcar` é "o mês tem janela de edição" (6.186); falso vem com o `motivo` em texto pronto. */
 export type MeuVoluntariado = VoluntariadoDoMilitar & {
-  /** sempre false a partir da 6.186 (não há coleta); sai na 6.186.1 */
-  coletaAberta: boolean;
   podeMarcar: boolean;
   motivo: string | null;
   voluntarioPjes: boolean;

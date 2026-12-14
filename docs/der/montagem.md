@@ -2,11 +2,11 @@
 
 O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0102_voluntariado_sem_coleta.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0103_fim_da_coleta.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (15):** `alocacao`, `alocacao_acumulo`, `funcao_padrao`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_coleta`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
+- **Tabelas do bloco (14):** `alocacao`, `alocacao_acumulo`, `funcao_padrao`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 63. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 61. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -86,13 +86,6 @@ erDiagram
         jsonb antes
         jsonb depois
         text justificativa
-    }
-    voluntariado_coleta {
-        uuid id UK
-        uuid unidade_id PK,FK
-        date mes PK
-        uuid aberta_por FK
-        timestamptz aberta_em
     }
     voluntariado_lancamento {
         uuid id PK
@@ -245,8 +238,6 @@ erDiagram
     alocacao ||--o{ resposta_a_oferta : "alocacao_id"
     militar ||--o{ resposta_a_oferta : "militar_id"
     oferta_de_permuta ||--o{ resposta_a_oferta : "oferta_id"
-    usuario |o--o{ voluntariado_coleta : "aberta_por"
-    unidade ||--o{ voluntariado_coleta : "unidade_id"
     usuario |o--o{ voluntariado_lancamento : "lancado_por"
     militar ||--o{ voluntariado_lancamento : "militar_id"
 ```

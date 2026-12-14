@@ -145,7 +145,6 @@ describe('as rotas que gravam um assunto recusam a trava de cima', () => {
       const doMes: [string, string, unknown][] = [
         ['POST', `/api/escalas/${ids.escalas}/alocacoes`, {}],
         ['POST', `/api/escalas/${ids.escalas}/mes/${mes}/pre-escala`, {}],
-        ['PUT', `/api/unidades/${api.ids.secao}/voluntariado/${mes}/coleta`, {}],
         ['PUT', `/api/escalas/${ids.escalas}/ordem/${mes}`, {}],
       ];
       for (const [metodo, caminho, corpo] of doMes) expect(await travado(await api.pedir('gestorGb', metodo, caminho, corpo)), `${metodo} ${caminho}`).not.toMatch(/Travado por/);

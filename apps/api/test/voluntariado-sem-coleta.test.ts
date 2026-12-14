@@ -196,11 +196,10 @@ describe('a leitura de um militar', () => {
 describe('o Meu voluntariado sem coleta', () => {
   const meu = async (m: string): Promise<MeuVoluntariado> => (await militar.pedir('GET', `/api/eu/voluntariado/${m}`)).json();
 
-  it('com a coleta fechada, o mês de hoje e o seguinte se marcam', async () => {
-    expect((await api.banco.query('select 1 from voluntariado_coleta')).rows).toEqual([]);
+  it('o mês de hoje e o seguinte se marcam, sem abrir nada', async () => {
     const v = await meu(atual);
-    expect(v).toMatchObject({ coletaAberta: false, podeMarcar: true, motivo: null, podeEditar: true, motivoDaEdicao: null, editavel: { de: hoje }, lotacao: '1ª SB / 2º GB' });
-    expect(await meu(mes)).toMatchObject({ coletaAberta: false, podeMarcar: true, motivo: null });
+    expect(v).toMatchObject({ podeMarcar: true, motivo: null, podeEditar: true, motivoDaEdicao: null, editavel: { de: hoje }, lotacao: '1ª SB / 2º GB' });
+    expect(await meu(mes)).toMatchObject({ podeMarcar: true, motivo: null });
   });
 
   it('o mês que passou e o depois do seguinte são só para ver, com o motivo', async () => {
@@ -360,50 +359,6 @@ describe('o registro do voluntariado', () => {
     expect((await avulso.pedir('GET', `/api/militares/00000000-0000-4000-8000-000000000000/voluntariado/${mes}/registro`)).status).toBe(404);
     const semSessao = await api.app.request(`http://localhost:8787/api/militares/${deFora.militarId}/voluntariado/${mes}/registro`, { headers: { Origin: 'http://localhost:8787' } });
     expect(semSessao.status).toBe(401);
-  });
-});
-
-describe('o PUT do Meu voluntariado, das telas de hoje, com as mesmas travas', () => {
-  let antigo: Pessoa;
-  const put = (m: string, faixas: { data: string; inicio: string; fim: string }[]) => antigo.pedir('PUT', `/api/eu/voluntariado/${m}`, { faixas });
-  const x = (data: string, inicio = '08:00', fim = '12:00') => ({ data, inicio, fim });
-
-  beforeAll(async () => {
-    antigo = await entrarComo(api, { matricula: '107112-2', nome: 'ANTIGO' });
-    await lotar(antigo.militarId, api.ids.secao);
-  });
-
-  it('grava sem coleta', async () => {
-    expect((await api.banco.query('select 1 from voluntariado_coleta')).rows).toEqual([]);
-    expect((await put(mes, [x(dia(5))])).status).toBe(200);
-  });
-
-  it('o dia que passou fica como está: igual passa, mudado é 409', async () => {
-    const ontem = somarDias(hoje, -1);
-    // no dia 1 o mês de hoje não tem dia passado: não há o que conferir
-    if (ontem.slice(0, 7) !== atual) return;
-    await marcar(antigo.militarId, ontem, 8, 12);
-    expect((await put(atual, [x(ontem), x(hoje)])).status).toBe(200);
-    for (const faixas of [[x(hoje)], [x(ontem, '08:00', '13:00'), x(hoje)]]) {
-      const r = await put(atual, faixas);
-      expect(r.status).toBe(409);
-      // a tela de hoje grava o mês inteiro: a recusa diz qual dia
-      expect(((await r.json()) as { erro: string }).erro).toBe(`Dia ${Number(ontem.slice(8))}: Dia que passou não muda.`);
-    }
-  });
-
-  it('o mês depois do seguinte é 409', async () => {
-    const depois = somarMeses(atual, 2);
-    const r = await put(depois, [x(`${depois}-01`)]);
-    expect(r.status).toBe(409);
-    expect(((await r.json()) as { erro: string }).erro).toContain('ainda não dá para marcar');
-  });
-
-  it('o horário do serviço também trava', async () => {
-    await escalar(antigo.militarId, pronto, dia(6));
-    const r = await put(mes, [x(dia(5)), x(dia(6))]);
-    expect(r.status).toBe(409);
-    expect(((await r.json()) as { erro: string }).erro).toBe('Dia 6: Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
   });
 });
 

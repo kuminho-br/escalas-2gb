@@ -13,7 +13,7 @@ const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVolunta
   militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: true, horas: 8, dias: 1, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
-  mes: MES, coletaAberta: true,
+  mes: MES,
   militares: [
     militar('m1', 'CABRAL', { peloMilitar: true, correcoes: 2 }),
     militar('m2', 'ESTEVES', { peloMilitar: true, correcoes: 1 }),

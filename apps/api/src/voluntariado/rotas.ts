@@ -1,22 +1,24 @@
-// Voluntariado: ler a lista do mês e as marcações de um militar, e gravar (os dias que mudaram, 6.186; ou o mês inteiro, nas telas de antes).
-import { AlteracaoDoVoluntariado, ColetaDoVoluntariado, LancamentoDeVoluntariado, Mes, mesParaData, mesPorExtenso, type DiaDoVoluntariado, type FaixaDeDisponibilidade } from 'contratos';
+// Voluntariado: ler a lista do mês e as marcações de um militar, e gravar os dias que mudaram (6.186).
+import { AlteracaoDoVoluntariado, Mes, mesPorExtenso, type DiaDoVoluntariado } from 'contratos';
 import { Hono, type Context } from 'hono';
-import { CADASTRO, GESTAO, exigirPapel, exigirSessao, type AmbienteApi } from '../acesso.ts';
+import { exigirSessao, type AmbienteApi } from '../acesso.ts';
 import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { limitarPorConta } from '../limites.ts';
-import { lerRegistro, mesmasFaixas, registrar } from '../registro.ts';
+import { lerRegistro } from '../registro.ts';
 import { MSG_BUSCA, MSG_MUITAS_BUSCAS } from '../visao/consulta.ts';
-import { mensagemNaoLotado, mensagemSemEscala, mensagemSoAPartirDe, mudarColeta } from './coleta.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
-import { alterarDias, diasQueMudam, lancar, recusaPeloServico, travarMes } from './lancamento.ts';
-import { faixasDoMes, lotadosNoMes, meuVoluntariado, militaresParaVer, temLotacaoNoMes, unidadeDoMilitarNoMes, voluntariadoDoMes, voluntariadoDoMilitar } from './leitura.ts';
+import { alterarDias, recusaPeloServico, travarMes } from './lancamento.ts';
+import { lotadosNoMes, meuVoluntariado, militaresParaVer, temLotacaoNoMes, unidadeDoMilitarNoMes, voluntariadoDoMes, voluntariadoDoMilitar } from './leitura.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const DIA_PASSADO = 'Dia que passou não muda.';
+// os textos que o militar lê quando não pode marcar (fixos: as telas e os testes os repetem)
+const mensagemNaoLotado = (mes: string) => `Você não está lotado em nenhuma seção em ${mesPorExtenso(mes)}.`;
+const mensagemSemEscala = (mes: string) => `A sua situação em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do seu cadastro.`;
 
 /** As recusas dos dias de uma gravação (6.186): de outro mês que não o do endereço (400), que já passou ou de depois do mês seguinte (409); null se pode. */
 function recusaDosDias(c: Context<AmbienteApi>, dias: DiaDoVoluntariado[], mes: string): Response | null {
@@ -28,15 +30,6 @@ function recusaDosDias(c: Context<AmbienteApi>, dias: DiaDoVoluntariado[], mes: 
   const hoje = hojeRecife();
   if (dias.some((d) => d.data < hoje)) return c.json({ erro: DIA_PASSADO }, 409);
   return janelaDeEdicao(mes, hoje) ? null : c.json({ erro: mensagemSemJanela(mes, hoje) }, 409);
-}
-
-/** As faixas fora do mês pedido: o texto por faixa, no formato do `campos` das respostas 400. */
-function faixasForaDoMes(faixas: FaixaDeDisponibilidade[], mes: string): Record<string, string> {
-  const campos: Record<string, string> = {};
-  faixas.forEach((f, i) => {
-    if (f.data.slice(0, 7) !== mes) campos[`faixas.${i}`] = `Use um dia de ${mesPorExtenso(mes)}.`;
-  });
-  return campos;
 }
 
 /** Sem poder ser escalado no mês: a frase certa (sem lotação na seção, ou lotado mas com uma situação que não permite escala); null se pode. */
@@ -101,37 +94,6 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
     return c.json(await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes, c.get('usuarioId')));
   });
 
-  /** Lança o mês inteiro do militar (substitui o que havia) e devolve a lista do mês para a tela passar ao próximo. */
-  r.put('/militares/:id/voluntariado/:mes', async (c) => {
-    const id = c.req.param('id');
-    const mes = c.req.param('mes');
-    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    const unidadeId = await unidadeDoMilitarNoMes(dep.banco, id, mes);
-    if (!unidadeId) return c.json({ erro: 'Militar não encontrado.' }, 404);
-    const negado = await exigirPapel(c, unidadeId, CADASTRO);
-    if (negado) return negado;
-    const corpo = await lerCorpo(c, LancamentoDeVoluntariado);
-    if (!corpo.ok) return corpo.resposta;
-    const campos = faixasForaDoMes(corpo.dados.faixas, mes);
-    if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
-    if (!(await lotadosNoMes(dep.banco, unidadeId, mes, id)).length) return c.json({ erro: `Este militar não está lotado na seção em ${mesPorExtenso(mes)}.` }, 409);
-    try {
-      await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await travarMes(tx, id, mes);
-        // o mês que o próprio militar preencheu só é corrigido com registro (e só se a correção muda alguma faixa); o que o escalante lançou ele mesmo segue sem registro
-        const peloMilitar = (await tx.query<{ pelo_militar: boolean }>('select pelo_militar from voluntariado_lancamento where militar_id = $1 and mes = $2::date', [id, mesParaData(mes)])).rows[0]?.pelo_militar === true;
-        const antes = peloMilitar ? await faixasDoMes(tx, id, mes) : [];
-        await lancar(tx, id, mes, corpo.dados.faixas, c.get('usuarioId'));
-        if (!peloMilitar) return;
-        const depois = await faixasDoMes(tx, id, mes);
-        if (!mesmasFaixas(antes, depois)) await registrar(tx, { usuarioId: c.get('usuarioId'), unidadeId, tipo: 'voluntariado_corrigido', militarId: id, mes, antes, depois });
-      });
-    } catch (e) {
-      return respostaDoErroDoBanco(c, e);
-    }
-    return c.json(await voluntariadoDoMes(dep.banco, unidadeId, mes));
-  });
-
   /** Grava só os dias que mudaram no voluntariado de um militar (6.186) e devolve o voluntariado dele no mês. */
   r.patch('/militares/:id/voluntariado/:mes', async (c) => {
     const id = c.req.param('id');
@@ -158,27 +120,7 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
     return c.json(await lerRegistro(dep.banco, { militarId: id, mes, tipo: ['voluntariado_corrigido', 'voluntariado_apagado'] }));
   });
 
-  /** O gestor (ou o administrador) abre e fecha a coleta do mês da unidade; devolve a lista do mês. */
-  r.put('/unidades/:u/voluntariado/:mes/coleta', async (c) => {
-    const unidadeId = c.req.param('u');
-    const negado = await exigirPapel(c, unidadeId, GESTAO);
-    if (negado) return negado;
-    const mes = c.req.param('mes');
-    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    const corpo = await lerCorpo(c, ColetaDoVoluntariado);
-    if (!corpo.ok) return corpo.resposta;
-    const mesAtual = hojeRecife().slice(0, 7);
-    // abrir mês que passou não vale; fechar vale sempre (uma coleta esquecida precisa poder ser fechada)
-    if (corpo.dados.aberta && mes < mesAtual) return c.json({ erro: `A coleta só abre a partir de ${mesPorExtenso(mesAtual)}.` }, 409);
-    try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => mudarColeta(tx, unidadeId, mes, corpo.dados.aberta, c.get('usuarioId')));
-    } catch (e) {
-      return respostaDoErroDoBanco(c, e);
-    }
-    return c.json(await voluntariadoDoMes(dep.banco, unidadeId, mes));
-  });
-
-  /** O próprio voluntariado do militar no mês: as marcações, os blocos da seção dele e se a coleta está aberta. */
+  /** O próprio voluntariado do militar no mês: as marcações, os blocos da seção dele, os serviços e a janela que se edita. */
   r.get('/eu/voluntariado/:mes', async (c) => {
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
@@ -205,45 +147,6 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
     if (semPatch) return c.json({ erro: semPatch }, 409);
     const recusa = await gravarDias(c, conta.militarId, mes, corpo.dados.dias, true);
     return recusa ?? c.json(await meuVoluntariado(dep.banco, conta.militarId, conta.unidadeId, mes, c.get('usuarioId')));
-  });
-
-  /** O militar manda o próprio mês inteiro (as telas de antes da 6.186.1): sem coleta, com a mesma janela e as mesmas travas nos dias que mudam. */
-  r.put('/eu/voluntariado/:mes', async (c) => {
-    const mes = c.req.param('mes');
-    if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
-    const corpo = await lerCorpo(c, LancamentoDeVoluntariado);
-    if (!corpo.ok) return corpo.resposta;
-    const campos = faixasForaDoMes(corpo.dados.faixas, mes);
-    if (Object.keys(campos).length) return c.json({ erro: 'Confira os campos destacados.', campos }, 400);
-    const mesAtual = hojeRecife().slice(0, 7);
-    if (mes < mesAtual) return c.json({ erro: mensagemSoAPartirDe(mesAtual) }, 409);
-    const conta = await contaNoMes(c, dep.banco, mes);
-    if (conta instanceof Response) return conta;
-    const semPut = await semEscala(dep.banco, conta, mes);
-    if (semPut) return c.json({ erro: semPut }, 409);
-    const hoje = hojeRecife();
-    if (!janelaDeEdicao(mes, hoje)) return c.json({ erro: mensagemSemJanela(mes, hoje) }, 409);
-    try {
-      const recusa = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
-        await travarMes(tx, conta.militarId, mes);
-        const dias = diasQueMudam(await faixasDoMes(tx, conta.militarId, mes), corpo.dados.faixas);
-        // a tela de hoje grava o mês inteiro e não mostra os serviços: a recusa diz o dia (o PATCH grava dia a dia e não precisa)
-        let frase: string | null = null;
-        for (const d of dias) {
-          const motivo = d.data < hoje ? DIA_PASSADO : await recusaPeloServico(tx, conta.militarId, mes, [d], true);
-          if (motivo) {
-            frase = `Dia ${Number(d.data.slice(8))}: ${motivo}`;
-            break;
-          }
-        }
-        if (!frase) await lancar(tx, conta.militarId, mes, corpo.dados.faixas, c.get('usuarioId'), 'militar');
-        return frase;
-      });
-      if (recusa) return c.json({ erro: recusa }, 409);
-    } catch (e) {
-      return respostaDoErroDoBanco(c, e);
-    }
-    return c.json(await meuVoluntariado(dep.banco, conta.militarId, conta.unidadeId, mes, c.get('usuarioId')));
   });
 
   return r;

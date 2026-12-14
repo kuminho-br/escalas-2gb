@@ -14,7 +14,7 @@ const militar = (id: string, nomeGuerra: string, extra: Partial<MilitarDoVolunta
   militarId: id, posto: 'SD', nomeGuerra, matricula: `10002${id.slice(1)}-1`, equipe: 'Alfa', jornada: 'pronto', voluntarioPjes: true, lancado: false, horas: 0, dias: 0, peloMilitar: false, correcoes: 0, ...extra,
 });
 const LISTA: VoluntariadoDoMes = {
-  mes: MES, coletaAberta: false,
+  mes: MES,
   militares: [
     militar('m3', 'ANDRADE', { voluntarioPjes: false }),
     militar('m1', 'CABRAL', { lancado: true, horas: 48, dias: 9 }),
@@ -117,7 +117,7 @@ describe('voluntariado: calendário e salvar', () => {
   });
 
   it('sem militares na seção no mês, a tela diz isso', async () => {
-    api({}, { mes: MES, militares: [], coletaAberta: false });
+    api({}, { mes: MES, militares: [] });
     abrir('/voluntariado');
     expect(await screen.findByText('Nenhum militar neste mês')).toBeInTheDocument();
   });
