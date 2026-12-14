@@ -458,6 +458,30 @@ describe('o PDF do efetivo do dia', () => {
     expect(horarioProprio('08:00', '16:00', 'A')).toBe('8h às 16h');
   });
 
+  it('6.196: o número do SEI da permuta vai à linha do PDF e não à tela; a permuta sem número não o leva', async () => {
+    const entrou = await alocar('SOUSA', ordinaria, 'Pronto', dia(24), 'Chefe');
+    await alocar('ROCHA', ordinaria, 'Pronto', dia(24), 'Motorista');
+    // a permuta tem sempre dois itens: o outro é o serviço que o LIMA ganhou em troca, noutro dia
+    const devolvida = await alocar('LIMA', ordinaria, 'Pronto', dia(25));
+    const permuta = await api.banco.transacao(async (tx) => {
+      const id = await inserir(tx, 'permuta', { mes: `${mes}-01`, unidade_id: secao(), numero: 71, ano: Number(mes.slice(0, 4)), motivo: 'teste', situacao: 'autorizada', registrada_como: 'gestor' });
+      await inserir(tx, 'permuta_item', { permuta_id: id, alocacao_id: entrou, militar_original_id: militar.LIMA, militar_novo_id: militar.SOUSA, data: dia(24), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno });
+      await inserir(tx, 'permuta_item', { permuta_id: id, alocacao_id: devolvida, militar_original_id: militar.SOUSA, militar_novo_id: militar.LIMA, data: dia(25), servico_id: servico.Pronto!.id, turno_id: servico.Pronto!.turno });
+      return id;
+    });
+    const doChefe = async () => {
+      expect((await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(24) })).status).toBe(201);
+      return ultimo().blocos.flatMap((b) => (b.tipo === 'turno' ? b.guarnicoes : []))[0]!.linhas[0]!;
+    };
+    expect(await doChefe()).toMatchObject({ nome: 'SOUSA', saiu: { nome: 'LIMA', sei: null } });
+    await api.banco.query("update permuta set numero_sei = '9999999999.000000/2026-00' where id = $1", [permuta]);
+    expect(await doChefe()).toMatchObject({ nome: 'SOUSA', saiu: { nome: 'LIMA', sei: '9999999999.000000/2026-00' } });
+    const tela = await daA.pedir('GET', `/api/visualizacao/unidades/${secao()}/efetivo/${dia(24)}`);
+    const corpo = await tela.text();
+    expect(corpo).toContain('LIMA');
+    expect(corpo).not.toContain('9999999999');
+  });
+
   it('o arquivo do efetivo se chama efetivo-{sigla}-{dia}.pdf', async () => {
     const doc = (await (await gerar(daA, { tipo: 'efetivo_do_dia', unidadeId: secao(), dia: dia(14) })).json()) as DocumentoNoHistorico;
     const r = await daA.pedir('GET', `/api/visualizacao/documentos/${doc.id}/pdf`);
