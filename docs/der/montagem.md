@@ -2,11 +2,11 @@
 
 O que o escalante lança no mês: alocações, acúmulos, as funções padrão do Pronto e remoções, o estado da escala, o registro das alterações, o voluntariado, as permutas e os documentos gerados.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0105_funcao_padrao_acumulo.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0106_funcao_padrao_reserva.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (16):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 67. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 68. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -45,6 +45,7 @@ erDiagram
         uuid militar_id PK,FK
         uuid guarnicao_id FK
         uuid funcao_id FK
+        uuid reserva_militar_id FK
     }
     funcao_padrao_acumulo {
         uuid id UK
@@ -221,6 +222,7 @@ erDiagram
     funcao ||--o{ funcao_padrao : "funcao_id"
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
     militar ||--o{ funcao_padrao : "militar_id"
+    militar |o--o{ funcao_padrao : "reserva_militar_id"
     unidade ||--o{ funcao_padrao : "unidade_id"
     funcao_padrao ||--o{ funcao_padrao_acumulo : "escala_id,unidade_id,mes,militar_id"
     funcao ||--o{ funcao_padrao_acumulo : "funcao_id"
