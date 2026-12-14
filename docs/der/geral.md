@@ -1,6 +1,6 @@
 # DER: visão geral
 
-Todas as 109 tabelas e as 250 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 110 tabelas e as 253 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
 Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0105_funcao_padrao_acumulo.sql`. Não edite à mão: rode o script de novo.
 
@@ -12,6 +12,7 @@ erDiagram
     ajuda_texto
     alocacao
     alocacao_acumulo
+    alocacao_acumulo_retirado
     ancora_do_ciclo
     arquivo
     atividade
@@ -133,6 +134,9 @@ erDiagram
     alocacao ||--o{ alocacao_acumulo : "alocacao_id"
     funcao ||--o{ alocacao_acumulo : "funcao_id"
     guarnicao ||--o{ alocacao_acumulo : "guarnicao_id"
+    alocacao ||--o{ alocacao_acumulo_retirado : "alocacao_id"
+    funcao ||--o{ alocacao_acumulo_retirado : "funcao_id"
+    guarnicao ||--o{ alocacao_acumulo_retirado : "guarnicao_id"
     usuario |o--o{ ancora_do_ciclo : "definida_por"
     unidade ||--o{ ancora_do_ciclo : "unidade_id"
     usuario |o--o{ arquivo : "enviado_por"

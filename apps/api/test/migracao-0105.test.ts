@@ -56,6 +56,18 @@ describe('migração 0105: funcao_padrao_acumulo', () => {
     expect(n).toBeGreaterThan(0);
   });
 
+  it('o acúmulo tirado à mão é guardado enquanto a alocação existir', async () => {
+    const servico = await inserir(banco, 'servico', { unidade_id: ids.unidade, nome: 'S', tipo: 'ordinario', cor: '#000000' });
+    const turno = await inserir(banco, 'turno', { servico_id: servico, letra: 'A', inicio: '08:00', fim: '20:00' });
+    await banco.query('insert into escala_servico (escala_id, servico_id, ordem) values ($1, $2, 1)', [ids.escala, servico]);
+    const alocacao = await inserir(banco, 'alocacao', { militar_id: ids.militar, escala_id: ids.escala, unidade_id: ids.unidade, servico_id: servico, turno_id: turno, data: '2027-01-04', origem: 'pre_escala' });
+    const retirado = { alocacao_id: alocacao, guarnicao_id: ids.guarnicao, funcao_id: ids.funcao };
+    await inserir(banco, 'alocacao_acumulo_retirado', retirado);
+    await expect(inserir(banco, 'alocacao_acumulo_retirado', retirado)).rejects.toMatchObject({ code: '23505' });
+    await banco.query('delete from alocacao where id = $1', [alocacao]);
+    expect((await banco.query('select 1 from alocacao_acumulo_retirado')).rows).toEqual([]);
+  });
+
   it('some com a principal, com a guarnição e com a função', async () => {
     await banco.query('delete from funcao_padrao where militar_id = $1', [ids.militar]);
     expect((await linhas()).rows).toEqual([]);

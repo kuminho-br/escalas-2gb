@@ -16,3 +16,15 @@ create table if not exists funcao_padrao_acumulo (
 drop trigger if exists auditoria_registro on funcao_padrao_acumulo;
 create trigger auditoria_registro after insert or update or delete on funcao_padrao_acumulo
   for each row execute function registrar_auditoria();
+
+-- O acúmulo tirado à mão não volta quando a pré-escala é gerada de novo (como o militar removido). A linha vive enquanto a alocação viver: zerada a escala, as alocações saem e o registro sai junto.
+create table if not exists alocacao_acumulo_retirado (
+  id uuid not null unique default gen_random_uuid(),
+  alocacao_id uuid not null references alocacao (id) on delete cascade,
+  guarnicao_id uuid not null references guarnicao (id) on delete cascade,
+  funcao_id uuid not null references funcao (id) on delete cascade,
+  primary key (alocacao_id, guarnicao_id, funcao_id)
+);
+drop trigger if exists auditoria_registro on alocacao_acumulo_retirado;
+create trigger auditoria_registro after insert or update or delete on alocacao_acumulo_retirado
+  for each row execute function registrar_auditoria();

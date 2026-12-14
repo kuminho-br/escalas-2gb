@@ -4,9 +4,9 @@ O que o escalante lança no mês: alocações, acúmulos, as funções padrão d
 
 Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0105_funcao_padrao_acumulo.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (15):** `alocacao`, `alocacao_acumulo`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
+- **Tabelas do bloco (16):** `alocacao`, `alocacao_acumulo`, `alocacao_acumulo_retirado`, `funcao_padrao`, `funcao_padrao_acumulo`, `funcao_padrao_mes`, `remocao`, `escala_estado`, `registro_de_alteracao`, `voluntariado_lancamento`, `permuta`, `permuta_item`, `oferta_de_permuta`, `resposta_a_oferta`, `modelo_impressao`, `documento_gerado`.
 - **De outros blocos, só como caixa:** `escala`, `funcao`, `guarnicao`, `militar`, `servico`, `turno`, `unidade`, `usuario`.
-- **Relações:** 64. A legenda está no [índice do DER](LEIAME.md).
+- **Relações:** 67. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -30,6 +30,12 @@ erDiagram
         uuid alocacao_id FK
         uuid guarnicao_id FK
         uuid funcao_id FK
+    }
+    alocacao_acumulo_retirado {
+        uuid id UK
+        uuid alocacao_id PK,FK
+        uuid guarnicao_id PK,FK
+        uuid funcao_id PK,FK
     }
     funcao_padrao {
         uuid id UK
@@ -201,6 +207,9 @@ erDiagram
     alocacao ||--o{ alocacao_acumulo : "alocacao_id"
     funcao ||--o{ alocacao_acumulo : "funcao_id"
     guarnicao ||--o{ alocacao_acumulo : "guarnicao_id"
+    alocacao ||--o{ alocacao_acumulo_retirado : "alocacao_id"
+    funcao ||--o{ alocacao_acumulo_retirado : "funcao_id"
+    guarnicao ||--o{ alocacao_acumulo_retirado : "guarnicao_id"
     escala |o--o{ documento_gerado : "escala_id"
     usuario |o--o{ documento_gerado : "gerado_por"
     modelo_impressao |o--o{ documento_gerado : "modelo_id"

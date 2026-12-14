@@ -487,6 +487,26 @@ describe('a pré-escala acumula o que foi configurado (6.192)', () => {
     }
   });
 
+  it('o acúmulo tirado à mão não volta ao gerar de novo; zerada a escala (as alocações saem), volta', async () => {
+    const d = diasDaAlfa[1]!;
+    await gravar([['ROCHA', abt, combatente, [[praia, vigia]]]]);
+    try {
+      await gerar();
+      const todos = diasDaAlfa.length * 2;
+      expect(await noBanco()).toHaveLength(todos);
+      const id = (await api.banco.query<{ id: string }>('select x.id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.escala_id = $1 and a.data = $2::date and a.turno_id = $3', [escala, d, turnoA])).rows[0]!.id;
+      const r = await api.pedir('escalante', 'DELETE', `/api/acumulos/${id}`);
+      expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+      expect((await planejar()).previa.acumulos).toBe(0);
+      expect(await gerar()).toMatchObject({ gravadas: 0, acumulos: 0 });
+      expect(await noBanco()).toHaveLength(todos - 1);
+      await api.banco.query('delete from alocacao where escala_id = $1', [escala]);
+      expect(await gerar()).toMatchObject({ acumulos: todos });
+    } finally {
+      await desfazer();
+    }
+  });
+
   it('a função do adjunto de dia não se acumula, mesmo com o acúmulo gravado antes de ela virar a do adjunto', async () => {
     await gravar([['ROCHA', abt, combatente]]);
     await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, gd, graduado]);

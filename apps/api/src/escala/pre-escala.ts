@@ -414,12 +414,13 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   }
   // 6.192: quem a pré-escala já tinha posto na vaga principal do próprio padrão (e não está afastado), por dia e turno: recebe o acúmulo que faltar
   const naPrincipal = new Map<string, CandidatoAoAdjunto[]>();
-  // os acúmulos que cada militar já tem no dia e turno (postos antes, pela pré-escala ou à mão): não se repetem
+  // os acúmulos que cada militar já tem no dia e turno (postos antes, pela pré-escala ou à mão) e os que foram tirados à mão: a pré-escala não os põe de novo
   const jaAcumula = new Set<string>();
   for (const r of (
     await c.query<{ militar_id: string; data: string; turno_id: string; matricula: string; nome_guerra: string; posto: string; posto_ordem: number; antiguidade: number | null; motorista: boolean; cnh: string[]; g: string; f: string; acumulos: string[] }>(
       `select a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, m.matricula, m.nome_guerra, p.sigla as posto, p.ordem as posto_ordem, m.antiguidade, m.motorista, m.cnh, a.guarnicao_id as g, a.funcao_id as f,
-              array(select x.guarnicao_id::text || '|' || x.funcao_id::text from alocacao_acumulo x where x.alocacao_id = a.id) as acumulos
+              array(select x.guarnicao_id::text || '|' || x.funcao_id::text from alocacao_acumulo x where x.alocacao_id = a.id
+                    union select y.guarnicao_id::text || '|' || y.funcao_id::text from alocacao_acumulo_retirado y where y.alocacao_id = a.id) as acumulos
          from alocacao a join militar m on m.id = a.militar_id join posto_grad p on p.id = m.posto_grad_id
         where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date and a.turno_id = any($5::uuid[])
           and a.origem = 'pre_escala' and a.guarnicao_id is not null
