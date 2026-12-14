@@ -29,7 +29,7 @@ type Lista = { militarId: string; nome: string; presente: boolean; motivo: strin
 type Saiu = { militarId: string; posto: string; nomeGuerra: string; afastamento: string; guarnicao: string | null; funcao: string | null };
 type Resposta = {
   instrucoes: Instrucao[]; instrucaoId: string | null; podeCorrigir: boolean; adjuntoEscalado: { militarId: string; nome: string } | null; deServicoNoDia: { militarId: string; nome: string }[];
-  registro: { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null } | null; lista: Lista; sairamPorAfastamento: Saiu[];
+  registro: { horario: string; quemMinistrou: string; adjuntoId: string | null; observacao: string | null; registradaPor: string | null } | null; lista: Lista; sairamPorAfastamento: Saiu[]; adjuntoQueSaiu: { posto: string; nomeGuerra: string } | null;
 };
 const ler = async (quem: Pessoa | 'gestorGb', data = DATA, horario = ''): Promise<Resposta> => {
   const caminho = `${secao()}/aplicacao?data=${data}${horario ? `&horario=${horario}` : ''}`;
@@ -219,6 +219,33 @@ describe('o registro do adjunto (6.88)', () => {
       expect((await api.banco.query('select 1 from instrucao_participacao where aplicacao_id = $1 and militar_id = $2', [aplicacao, militar.LIMA])).rows).toEqual([]);
     } finally {
       await api.banco.query('delete from instrucao_participacao where aplicacao_id = $1 and militar_id = $2', [aplicacao, militar.LIMA]);
+    }
+  });
+
+  it('o registro guardado com o adjunto que saiu traz adjuntoQueSaiu, e o envio com ele dá 400 com a frase', async () => {
+    const frase = 'O adjunto do registro, SD LIMA, saiu por afastamento. Escolha outro.';
+    // um registro feito antes da 6.181: o adjunto guardado é o LIMA, que hoje saiu por afastamento no dia (a API de hoje não o aceitaria: o registro é gravado direto)
+    expect((await enviar('gestorGb', { adjuntoId: militar.FALCAO, participacao: participacaoDe('ALMEIDA', 'CORREIA') })).status).toBe(200);
+    const aplicacao = (await api.banco.query<{ id: string }>('select id from instrucao_aplicacao where data = $1::date', [DATA])).rows[0]!.id;
+    try {
+      // com o adjunto de serviço, nada a dizer
+      expect((await ler('gestorGb', DATA)).adjuntoQueSaiu).toBeNull();
+      await api.banco.query('update instrucao_aplicacao set adjunto_id = $2 where id = $1', [aplicacao, militar.LIMA]);
+      const reaberto = await ler('gestorGb', DATA);
+      expect(reaberto.registro?.adjuntoId).toBe(militar.LIMA);
+      expect(reaberto.adjuntoQueSaiu).toEqual({ posto: 'SD', nomeGuerra: 'LIMA' });
+      // sem registro guardado (outro dia), não há adjunto que saiu
+      expect((await ler('gestorGb', '2026-12-04')).adjuntoQueSaiu).toBeNull();
+      // o envio com ele: 400 com a frase, no campo do adjunto, e o registro continua como estava
+      const r = await enviar('gestorGb', { adjuntoId: militar.LIMA, participacao: participacaoDe('ALMEIDA', 'CORREIA') });
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ erro: frase, campos: { adjuntoId: frase } });
+      // trocando o adjunto, passa, e a frase some
+      expect((await enviar('gestorGb', { adjuntoId: militar.FALCAO, participacao: participacaoDe('ALMEIDA', 'CORREIA') })).status).toBe(200);
+      expect((await ler('gestorGb', DATA)).adjuntoQueSaiu).toBeNull();
+    } finally {
+      await api.banco.query('delete from instrucao_participacao where aplicacao_id = $1', [aplicacao]);
+      await api.banco.query('delete from instrucao_aplicacao where id = $1', [aplicacao]);
     }
   });
 

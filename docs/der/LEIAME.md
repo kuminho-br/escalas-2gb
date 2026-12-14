@@ -19,8 +19,8 @@ Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0
 | [Cadastros da escala](cadastros.md) | 20 | 33 |
 | [Montagem da escala](montagem.md) | 15 | 63 |
 | [Escala dos oficiais](oficiais.md) | 6 | 14 |
-| [Comunicação, instrução e enquete](comunicacao.md) | 25 | 71 |
+| [Comunicação, instrução e enquete](comunicacao.md) | 27 | 76 |
 | [Laboratório](laboratorio.md) | 3 | 3 |
-| [Visão geral](geral.md) | 107 | 244 |
+| [Visão geral](geral.md) | 109 | 249 |
 
 O agrupamento fica em [blocos.json](../ferramentas/der/blocos.json). A página publicada, com os mesmos diagramas e botões para copiar o Mermaid, está em [Páginas publicadas](../LEIAME.md#páginas-publicadas).

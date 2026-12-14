@@ -169,13 +169,13 @@ describe('tela inicial no Laboratório (6.90)', () => {
     expect(lista).not.toHaveClass('md:grid-cols-3');
   });
 
-  it('fora do Laboratório a tela não tem coluna de ferramentas, e os módulos seguem em três colunas (quatro a partir de lg)', async () => {
+  it('fora do Laboratório a tela não tem coluna de ferramentas, e os módulos seguem o mosaico do mockup (quatro colunas; duas na tela estreita)', async () => {
     simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
     abrir('/');
     const modulos = await screen.findByRole('navigation', { name: 'Módulos' });
     expect(document.querySelector('[data-colunas-do-laboratorio]')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Ferramentas em teste' })).toBeNull();
-    expect(modulos.querySelector('ul')).toHaveClass('grid-cols-2', 'md:grid-cols-3');
+    expect(modulos.querySelector('ul')).toHaveClass('v5-mosaico');
   });
 
   it('as ferramentas em teste continuam com Abrir e Deixar retorno', async () => {

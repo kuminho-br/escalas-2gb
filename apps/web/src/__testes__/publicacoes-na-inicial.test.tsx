@@ -93,13 +93,16 @@ describe('as publicações na tela inicial (6.102.5)', () => {
     expect(screen.queryByText('Falhou.')).toBeNull();
   });
 
-  it('fica na coluna da direita, abaixo das missões', async () => {
+  it('fica na coluna da direita, depois dos módulos; as missões vão à esquerda deles (6.183)', async () => {
     montar(lista([item(1)]), '/', { 'GET /api/missoes': { status: 200, corpo: { abertas: [], cumpridas: [], podeCadastrar: false, cadastrei: false } }, 'GET /api/missoes/automaticas': { status: 200, corpo: [] } });
     const p = await painel();
     const missoes = await screen.findByRole('region', { name: 'Missões' });
-    expect(missoes.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(missoes.closest('[data-coluna-da-direita]')).toBe(p.closest('[data-coluna-da-direita]'));
+    const modulos = screen.getByRole('navigation', { name: 'Módulos' });
+    expect(missoes.compareDocumentPosition(modulos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(modulos.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(missoes.closest('[data-coluna-de-missoes]')).not.toBeNull();
     expect(p.closest('[data-coluna-da-direita]')).not.toBeNull();
+    expect(missoes.closest('[data-coluna-da-direita]')).toBeNull();
   });
 
   it('no Laboratório a capa vem pela API do Laboratório', async () => {

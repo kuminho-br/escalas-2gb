@@ -131,7 +131,9 @@ describe('a volta do módulo (6.102.2)', () => {
     await router.navigate({ to: '/grade' });
     await waitFor(() => expect(estadoDaEntrada().cartaAnterior).toBe('escalas'));
     act(() => router.history.back());
-    await waitFor(() => expect(camada()?.querySelector('img')).toHaveAttribute('src', '/quartel.jpg'));
+    // 6.183: a arte do módulo no lugar da foto do quartel: a camada leva o ícone da carta, sem foto
+    await waitFor(() => expect(camada()?.querySelector('svg')).not.toBeNull());
+    expect(camada()?.querySelector('img')).toBeNull();
     await terminou();
   });
 

@@ -233,4 +233,19 @@ describe('na mesma guarnição e função, do mais antigo ao mais moderno (6.180
       await limpar(ids);
     }
   });
+
+  it('quem acumula no meio da função fica no meio, entre o mais antigo e o mais moderno (6.184)', async () => {
+    // o MODERNO (antiguidade 30) é da AR e acumula uma vaga de Combatente na ABT, onde o ANTIGO (10) e o SEM (sem número) são da vaga; o acúmulo foi lançado antes de todos e não é o mais antigo
+    const doModerno = await escalar('MODERNO', pronto.turnoA, { guarnicao: ar, funcao: combatente });
+    const ids = [doModerno];
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doModerno, guarnicao_id: abt, funcao_id: combatente });
+    for (const nome of ['SEM', 'ANTIGO']) ids.push(await escalar(nome, pronto.turnoA, { guarnicao: abt, funcao: combatente }));
+    try {
+      const e = await escalaDoMes();
+      expect(doCombatente(e, 'ABT').map((o) => [o.nomeGuerra, o.acumuloId !== null])).toEqual([['ANTIGO', false], ['MODERNO', true], ['SEM', false]]);
+      expect(doCombatente(e, 'AR').map((o) => o.nomeGuerra)).toEqual(['MODERNO']);
+    } finally {
+      await limpar(ids);
+    }
+  });
 });

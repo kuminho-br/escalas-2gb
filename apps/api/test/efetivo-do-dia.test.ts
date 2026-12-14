@@ -846,4 +846,16 @@ describe('no mesmo horário, o mais antigo na linha de cima (6.180)', () => {
     const g = card(await ler(d), 'Resgate');
     expect(auxiliares(g)).toEqual([['CHEFE', 480, true], ['MODERNO', 480, false]]);
   });
+
+  it('quem acumula a função no meio dela fica no meio: entre o mais antigo e o mais moderno (6.184)', async () => {
+    const d = dia(850);
+    await definirMeta(d, [resgate]);
+    // o MODERNO (antiguidade 30) é Motorista do Resgate e acumula uma vaga de Auxiliar, onde o ANTIGO (10) e o SEM (sem número) são da vaga; o acúmulo foi lançado antes dos dois
+    const doModerno = await alocar('MODERNO', ordinario, pronto.id, pronto.a, d, resgate, motorista);
+    await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doModerno, guarnicao_id: resgate, funcao_id: auxiliar });
+    await alocar('SEM', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    await alocar('ANTIGO', ordinario, pronto.id, pronto.a, d, resgate, auxiliar);
+    const g = card(await ler(d), 'Resgate');
+    expect(auxiliares(g)).toEqual([['ANTIGO', 480, false], ['MODERNO', 480, true], ['SEM', 480, false]]);
+  });
 });

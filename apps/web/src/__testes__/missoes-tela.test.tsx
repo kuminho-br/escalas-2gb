@@ -131,6 +131,56 @@ describe('a tela de Missões (6.183.1)', () => {
     await waitFor(() => expect(chamadasA(fetchFalso, TODAS)).toBeGreaterThan(1));
   });
 
+  // 6.184 (decisão D): a aba Para mim anuncia ao leitor de tela e leva o foco, como a coluna da tela inicial
+  it('marcar anuncia e leva o foco ao botão seguinte', async () => {
+    const { rotas } = montar('/missoes', { 'POST /api/missoes/m1/cumprir': { status: 204 }, 'POST /api/missoes/m2/cumprir': { status: 204 } });
+    const m2 = feita({ id: 'm2', texto: 'Entregar o relatório', prazo: '2026-12-12', atrasada: true });
+    await screen.findByText('Conferir o efetivo do Natal');
+    // marcar a primeira: o aviso sai no status (só para o leitor de tela) e o foco vai ao botão da segunda
+    rotas[TODAS] = { status: 200, corpo: lista([m2], { pendentes: 1, atrasadas: 1, cumpridas: 3, todas: 5 }) };
+    await userEvent.click(within(screen.getByText('Conferir o efetivo do Natal').closest('li')!).getByRole('button', { name: 'Marcar como cumprida' }));
+    const aviso = await screen.findByText('Missão cumprida: Conferir o efetivo do Natal.');
+    expect(aviso.closest('[role="status"]')).not.toBeNull();
+    expect(aviso.closest('[role="status"]')!.className).toMatch(/sr-only/);
+    await waitFor(() => expect(within(screen.getByText('Entregar o relatório').closest('li')!).getByRole('button', { name: 'Marcar como cumprida' })).toHaveFocus());
+    // marcar a última: sem botão seguinte, o foco vai ao título da lista
+    rotas[TODAS] = { status: 200, corpo: lista([], { pendentes: 0, atrasadas: 0, cumpridas: 4, todas: 5 }) };
+    await userEvent.click(within(screen.getByText('Entregar o relatório').closest('li')!).getByRole('button', { name: 'Marcar como cumprida' }));
+    expect(await screen.findByText('Missão cumprida: Entregar o relatório.')).toBeInTheDocument();
+    await screen.findByText('Nenhuma missão nesta situação e neste período.');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Missões pendentes' })).toHaveFocus());
+  });
+
+  it('desmarcar anuncia, e o foco vai ao botão seguinte', async () => {
+    const dasDuas = [feita({ id: 'm3', texto: 'Assinar o termo', cumpridaEm: '2026-12-05T14:00:00.000Z', possoDesmarcar: true }), feita({ id: 'm4', texto: 'Devolver o colete', cumpridaEm: '2026-12-06T14:00:00.000Z', possoDesmarcar: true })];
+    const { rotas } = montar('/missoes', { 'POST /api/missoes/m3/desmarcar': { status: 204 } }, minhas(), lista(dasDuas));
+    await screen.findByText('Assinar o termo');
+    rotas[TODAS] = { status: 200, corpo: lista([dasDuas[1]!]) };
+    await userEvent.click(within(screen.getByText('Assinar o termo').closest('li')!).getByRole('button', { name: 'Desmarcar' }));
+    const aviso = await screen.findByText('Missão desmarcada: Assinar o termo.');
+    expect(aviso.closest('[role="status"]')).not.toBeNull();
+    await waitFor(() => expect(within(screen.getByText('Devolver o colete').closest('li')!).getByRole('button', { name: 'Desmarcar' })).toHaveFocus());
+  });
+
+  it('o botão de situação é lido com o número separado', async () => {
+    montar();
+    await screen.findByText('Conferir o efetivo do Natal');
+    for (const nome of ['Pendentes, 3', 'Atrasadas, 1', 'Cumpridas, 2', 'Todas, 5']) expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
+    // o texto visível continua como está: o nome e o número lado a lado
+    expect(screen.getByRole('button', { name: 'Pendentes, 3' })).toHaveTextContent('Pendentes3');
+  });
+
+  it('a cumprida pela própria pessoa não diz por com o nome dela', async () => {
+    const minha = feita({ id: 'm5', texto: 'Assinar o termo', modo: 'uma_vez', cumpridaEm: '2026-12-05T14:00:00.000Z', cumpridaPor: { militarId: 'm-eu', posto: 'SD', nomeGuerra: 'ANDRADE' }, possoDesmarcar: true });
+    const deOutro = feita({ id: 'm6', texto: 'Devolver o colete', modo: 'uma_vez', cumpridaEm: '2026-12-06T14:00:00.000Z', cumpridaPor: { militarId: 'm-ana', posto: 'CB', nomeGuerra: 'ANA' }, possoDesmarcar: false });
+    montar('/missoes', {}, minhas(), lista([minha, deOutro]));
+    const dela = (await screen.findByText('Assinar o termo')).closest('li')!;
+    expect(within(dela).getByText('cumprida em 05/12')).toBeInTheDocument();
+    expect(dela).not.toHaveTextContent(/por SD ANDRADE/);
+    // cumprida por outra pessoa, o "por" continua
+    expect(within(screen.getByText('Devolver o colete').closest('li')!).getByText('cumprida em 06/12, por CB ANA')).toBeInTheDocument();
+  });
+
   it('Que cadastrei mostra as missões cadastradas, como hoje', async () => {
     const enviada = { id: '11111111-1111-4111-8111-111111111111', texto: 'Conferir os extintores', prazo: '2026-12-18', atrasada: false, modo: 'cada_um', paraQuem: '3 pessoas', criadaEm: '2026-12-01T12:00:00.000Z', cumpridaEm: null, cumpridaPor: null, possoDesmarcar: false, destinatarios: [{ militarId: 'm-ana', posto: 'SD', nomeGuerra: 'ANA', cumpridaEm: null, possoDesmarcar: false }] };
     const { fetchFalso, router } = montar('/missoes?aba=cadastrei', { 'GET /api/missoes/enviadas': { status: 200, corpo: [enviada] } });

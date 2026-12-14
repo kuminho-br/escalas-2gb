@@ -74,7 +74,9 @@ describe('entrar no módulo (6.102.2)', () => {
       await clicarNoRelogioFalso(carta);
       expect(estadoDaEntrada().origem).toMatchObject({ top: 100, left: 40 });
       expect(Object.keys(estadoDaEntrada().retratos ?? {})).toEqual(expect.arrayContaining(['escalas', 'minha-ficha', 'configuracoes']));
-      expect(camada()!.querySelector('img')).toHaveAttribute('src', '/quartel.jpg');
+      // 6.183: a arte do módulo no lugar da foto do quartel: a camada leva o ícone da carta, sem foto
+      expect(camada()!.querySelector('svg')).not.toBeNull();
+      expect(camada()!.querySelector('img')).toBeNull();
       const quadros = animate.mock.calls[0]![0];
       expect(quadros[0]!.clipPath).toContain('100px');
       expect(quadros[0]!.clipPath).toContain('40px');

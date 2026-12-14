@@ -48,6 +48,16 @@ afterEach(() => vi.unstubAllGlobals());
 describe('excluir a enquete (6.123)', () => {
   const item = async (indice = 0) => within(within(await screen.findByRole('list', { name: 'Enquetes cadastradas' })).getAllByRole('listitem')[indice]!);
 
+  it('as Enquetes saíram do menu das Configurações (6.183), mas a página delas mostra a seção marcada, também na lista de opções do celular', async () => {
+    api(ADMIN, [ABERTA]);
+    abrir('/destaques/enquetes');
+    await item();
+    expect(screen.getByRole('tab', { name: 'Enquetes' })).toHaveAttribute('aria-selected', 'true');
+    const lista = screen.getByRole('combobox', { name: 'Seção das configurações' });
+    expect(lista).toHaveValue('enquetes');
+    expect(within(lista).getByRole('option', { name: 'Enquetes' })).toBeInTheDocument();
+  });
+
   it('toda linha tem "Excluir", ao lado de "Editar": também a da enquete terminada, que só se exclui', async () => {
     api(ADMIN, [ABERTA, TERMINADA]);
     abrir('/destaques/enquetes');
@@ -239,15 +249,20 @@ describe('o cadastro da enquete', () => {
     expect(chamadasA(fetchFalso, 'GET /api/enquetes')).toBe(0);
     cleanup();
     api(ADMIN);
-    const router = abrir('/configuracoes');
-    await userEvent.click(await screen.findByRole('tab', { name: 'Enquetes' }));
+    // 6.183: as Enquetes saíram do menu das Configurações; o endereço continua valendo, e o antigo (?aba=enquetes) leva a ele
+    abrir('/configuracoes');
+    await screen.findAllByRole('tab');
+    expect(screen.queryByRole('tab', { name: 'Enquetes' })).toBeNull();
+    cleanup();
+    api(ADMIN);
+    const router = abrir('/configuracoes?aba=enquetes');
     await waitFor(() => expect(router.state.location.pathname).toBe('/destaques/enquetes'));
     expect(await screen.findByRole('form', { name: 'Nova enquete' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Configurações');
     expect(screen.getByRole('tab', { name: 'Enquetes' })).toHaveAttribute('aria-selected', 'true');
     // a tela é clara, com o cabeçalho do sistema
     expect(document.documentElement.dataset.tema).toBeUndefined();
-    await userEvent.click(screen.getByRole('tab', { name: 'Minhas preferências' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Preferências' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/configuracoes'));
   });
 

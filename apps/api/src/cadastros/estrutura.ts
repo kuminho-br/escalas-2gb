@@ -37,6 +37,8 @@ const ROTULOS: Record<string, [string, string]> = {
   escala: ['escala', 'escalas'],
   cota: ['cota', 'cotas'],
   equipe: ['equipe', 'equipes'],
+  modulo_em_evidencia: ['módulo em evidência na tela inicial', 'módulos em evidência na tela inicial'],
+  imagem_do_modulo: ['foto de módulo da tela inicial', 'fotos de módulos da tela inicial'],
   documento_gerado: ['documento gerado', 'documentos gerados'],
   modelo_impressao: ['modelo de impressão', 'modelos de impressão'],
   meta_dia: ['meta do dia', 'metas do dia'],
