@@ -630,6 +630,69 @@ describe('revisão final: guarnição', () => {
   });
 });
 
+describe('subir e descer as funções na composição (6.189)', () => {
+  const funcao = (funcaoId: string, nome: string) => ({ funcaoId, funcao: nome, minimo: 1, maximo: 1, cnhExigida: null });
+  const CHEFE = funcao('f-chefe', 'Chefe de linha');
+  const AUX = funcao('f-aux', 'Auxiliar de linha');
+  const MOT = funcao('f-mot', 'Motorista');
+  const comOrdem = (...composicao: (typeof CHEFE)[]): FichaGuarnicao => ({ ...FICHA, versoes: [{ ...FICHA.versoes[0]!, composicao }] });
+  const rotas = (): Parameters<typeof simularApi>[0] => ({
+    'GET /api/unidades/u-1sb/funcoes': { status: 200, corpo: [CHEFE, AUX, MOT].map((f) => ({ id: f.funcaoId, nome: f.funcao, unidadeSigla: '1ª SB', herdada: false })) },
+    'GET /api/guarnicoes/g1': { status: 200, corpo: comOrdem(CHEFE, AUX, MOT) },
+  });
+  const ordem = () => screen.getAllByRole('combobox', { name: /^Função \d+$/ }).map((s) => (s as HTMLSelectElement).value);
+  const botao = (nome: string) => screen.getByRole('button', { name: nome });
+  const abrirFicha = async (mapa = rotas()) => {
+    const f = api(mapa);
+    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    await screen.findByRole('button', { name: 'Remover Chefe de linha' });
+    return f;
+  };
+
+  it('"Descer" e "Subir" trocam a função com a vizinha, com o que estava marcado nela', async () => {
+    await abrirFicha();
+    await userEvent.click(screen.getByLabelText('Exige CNH para Chefe de linha'));
+    await userEvent.click(botao('Descer Chefe de linha'));
+    expect(ordem()).toEqual(['f-aux', 'f-chefe', 'f-mot']);
+    expect(screen.getByLabelText('CNH exigida de Chefe de linha')).toHaveValue('D');
+    await userEvent.click(botao('Subir Motorista'));
+    expect(ordem()).toEqual(['f-aux', 'f-mot', 'f-chefe']);
+    expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
+  });
+
+  it('a primeira função não tem "Subir" ativo e a última não tem "Descer" (Review Focus 4)', async () => {
+    await abrirFicha();
+    expect(botao('Subir Chefe de linha')).toBeDisabled();
+    expect(botao('Descer Chefe de linha')).toBeEnabled();
+    expect(botao('Subir Auxiliar de linha')).toBeEnabled();
+    expect(botao('Descer Auxiliar de linha')).toBeEnabled();
+    expect(botao('Subir Motorista')).toBeEnabled();
+    expect(botao('Descer Motorista')).toBeDisabled();
+    // quem chega à ponta passa a ter a seta apagada
+    await userEvent.click(botao('Descer Auxiliar de linha'));
+    expect(botao('Descer Auxiliar de linha')).toBeDisabled();
+    expect(botao('Descer Motorista')).toBeEnabled();
+  });
+
+  it('salvar manda a composição na ordem nova, e a ficha recarregada a mostra sem alteração pendente', async () => {
+    const mapa = { ...rotas(), 'PUT /api/guarnicoes/g1/versoes/2099-03': { status: 200, corpo: FICHA } };
+    const f = await abrirFicha(mapa);
+    await userEvent.click(botao('Descer Chefe de linha'));
+    mapa['GET /api/guarnicoes/g1'] = { status: 200, corpo: comOrdem(AUX, CHEFE, MOT) };
+    await salvarEm('2099-03', 'março de 2099');
+    await waitFor(() =>
+      expect((corpoEnviado(f, 'PUT /api/guarnicoes/g1/versoes/2099-03') as { composicao: { funcaoId: string }[] }).composicao.map((c) => c.funcaoId)).toEqual(['f-aux', 'f-chefe', 'f-mot']),
+    );
+    await waitFor(() => expect(chamadasA(f, 'GET /api/guarnicoes/g1')).toBeGreaterThan(1));
+    cleanup();
+    api(mapa);
+    abrir('/configuracoes/modelos-de-guarnicao/g1');
+    await screen.findByRole('button', { name: 'Remover Chefe de linha' });
+    expect(ordem()).toEqual(['f-aux', 'f-chefe', 'f-mot']);
+    expect(screen.queryByText('Alterações não salvas')).toBeNull();
+  });
+});
+
 describe('revisão 3: menores da tela de guarnições', () => {
   const comMaximo = (maximo: number): FichaGuarnicao => ({
     ...FICHA, id: 'g11',
