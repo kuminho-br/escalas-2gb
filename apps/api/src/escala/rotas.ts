@@ -323,7 +323,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       const { resolverChoque, justificativa, ...vaga } = d;
       // 6.163 (RN-139): depois de gravar, o aviso de quem é mais antigo que o adjunto de dia (não trava; vai na resposta dos dois caminhos)
       const avisoDoDia = async () => {
-        const aviso = await avisoDoAdjunto(dep.banco, unidadeId, vaga.data, vaga.militarId, vaga.turnoId);
+        const aviso = await avisoDoAdjunto(dep.banco, vaga.data, vaga.militarId, vaga.turnoId);
         return aviso ? { aviso } : {};
       };
       // os turnos que a mudança toca: o da vaga e, se tira o militar de outro serviço, o de lá
@@ -359,7 +359,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     try {
       const alocacaoId = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => escalarSemEscala(tx, corpo.dados, u));
       // 6.163.1 (RN-139): o aviso de quem é mais antigo que o adjunto de dia, como no lançamento com escala; o expediente que volta por esta rota não avisa
-      const aviso = await avisoDoAdjunto(dep.banco, u, corpo.dados.data, corpo.dados.militarId, corpo.dados.turnoId);
+      const aviso = await avisoDoAdjunto(dep.banco, corpo.dados.data, corpo.dados.militarId, corpo.dados.turnoId);
       return c.json({ alocacaoId, ...(aviso ? { aviso } : {}) } satisfies AlocacaoSemEscalaCriada, 201);
     } catch (e) {
       if (e instanceof UsaEscala) return c.json({ erro: e.message }, 400);
