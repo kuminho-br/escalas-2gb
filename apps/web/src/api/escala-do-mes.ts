@@ -97,7 +97,7 @@ export async function lancarSemEscala(queryClient: QueryClient, unidadeId: strin
 }
 /** Escalar tirando o militar do serviço que choca (ou por cima do expediente): a API faz as duas coisas numa transação só e devolve o que o "Desfazer" precisa. */
 export async function escalarResolvendoChoque(queryClient: QueryClient, escalaId: string, unidadeId: string, d: NovaAlocacao): Promise<{ escala: EscalaDoMes; desfazer: AlocacaoResolvida['desfazer']; aviso?: string }> {
-  let desfazer: AlocacaoResolvida['desfazer'] = { alocacaoId: '', remocaoId: null };
+  let desfazer: AlocacaoResolvida['desfazer'] = { alocacaoId: '', remocaoId: null, movida: null };
   let aviso: string | undefined;
   const escala = await gravando(
     queryClient,
