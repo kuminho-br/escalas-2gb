@@ -463,7 +463,8 @@ describe('o lembrete do voluntariado', () => {
       vi.setSystemTime(new Date(`${atual}-05T15:00:00Z`));
       const eu = async () => ((await (await esquecido.pedir('GET', '/api/eu')).json()) as { lembreteVoluntariado: string | null }).lembreteVoluntariado;
       expect(await eu()).toBe(mes);
-      vi.setSystemTime(new Date(`${atual}-11T15:00:00Z`));
+      // com uma marca no mês seguinte, some (o limite do dia 10 está no teste acima)
+      await marcar(esquecido.militarId, dia(2), 8, 12);
       expect(await eu()).toBeNull();
     } finally {
       vi.useRealTimers();
