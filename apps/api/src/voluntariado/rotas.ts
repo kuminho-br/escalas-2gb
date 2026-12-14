@@ -105,8 +105,12 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
     if (!quem.podeEditar) return c.json({ erro: quem.motivo }, 403);
     const corpo = await lerCorpo(c, AlteracaoDoVoluntariado);
     if (!corpo.ok) return corpo.resposta;
+    const foraDaJanela = recusaDosDias(c, corpo.dados.dias, mes);
+    if (foraDaJanela) return foraDaJanela;
+    // quem está na seção no mês com situação que não permite escala não tem voluntariado a gravar (6.191); a lotação não é conferida: o voluntariado é do militar, e quem não está na seção grava
+    if (!(await lotadosNoMes(dep.banco, unidadeId, mes, id)).length && (await temLotacaoNoMes(dep.banco, unidadeId, mes, id))) return c.json({ erro: mensagemSemEscala(mes) }, 409);
     // sem linha de motivo, quem grava é o próprio militar
-    const recusa = recusaDosDias(c, corpo.dados.dias, mes) ?? (await gravarDias(c, id, mes, corpo.dados.dias, quem.motivo === null));
+    const recusa = (await gravarDias(c, id, mes, corpo.dados.dias, quem.motivo === null));
     return recusa ?? c.json(await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes, c.get('usuarioId')));
   });
 

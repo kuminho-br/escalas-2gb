@@ -322,7 +322,8 @@ type AvisoDoPadrao = { motivo: MotivoDoPadrao; frase: (dias: number[], pessoas: 
 /** Quem ocupa uma vaga num dia e faixa: o nome (com o posto) e se foi a pré-escala que o pôs (senão, foi à mão). */
 type Ocupante = { nome: string; daPreEscala: boolean };
 /** A vaga que já estava ocupada, por turno: um item por quem ocupa e por quem entra sem função (os turnos com os mesmos dias se juntam na prévia). */
-type VagaOcupada = { sujeito: string; ocupantes: string; pessoa: string; letra: string; dias: Set<number>; servicos: number };
+/** `ocupantes` nulo: ninguém na vaga, e mesmo assim não cabe (a função que não aceita ninguém, máximo 0). */
+type VagaOcupada = { sujeito: string; ocupantes: string | null; pessoa: string; letra: string; dias: Set<number>; servicos: number };
 
 const feminino = (nome: string) => /a$/i.test(nome.trim());
 const doDa = (nome: string) => (feminino(nome) ? 'da' : 'do');
@@ -336,7 +337,9 @@ export function textoDosDias(dias: number[]): string {
   for (let i = 0; i < ordem.length; ) {
     let j = i;
     while (j + 1 < ordem.length && ordem[j + 1] === ordem[j]! + 1) j++;
-    partes.push(j > i ? `${ordem[i]} a ${ordem[j]}` : String(ordem[i]));
+    // dois seguidos se dizem um a um ("18 e 19"); o intervalo é de três em diante
+    if (j > i + 1) partes.push(`${ordem[i]} a ${ordem[j]}`);
+    else partes.push(...ordem.slice(i, j + 1).map(String));
     i = j + 1;
   }
   return `${ordem.length === 1 ? 'Dia' : 'Dias'} ${listaE(partes)}`;
@@ -437,7 +440,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const ocupadas = new Map<string, VagaOcupada>();
   const avisarVagaOcupada = (sujeito: string, quem: Ocupante[], data: string, letra: string, x: CandidatoAoAdjunto, servico: boolean) => {
     if (!servico) return;
-    const ocupantesTexto = quem.length ? listaE(quem.map((o) => `o ${o.nome}, posto ${o.daPreEscala ? 'pela pré-escala' : 'à mão'}`)) : 'a vaga ocupada';
+    const ocupantesTexto = quem.length ? listaE(quem.map((o) => `o ${o.nome}, posto ${o.daPreEscala ? 'pela pré-escala' : 'à mão'}`)) : null;
     const chave = `${sujeito}|${letra}|${ocupantesTexto}|${x.militarId}`;
     const a = ocupadas.get(chave) ?? { sujeito, ocupantes: ocupantesTexto, pessoa: x.nome, letra, dias: new Set<number>(), servicos: 0 };
     a.dias.add(Number(data.slice(8, 10)));
@@ -540,7 +543,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         servicos: a.servicos,
       }));
       // a vaga já ocupada: os turnos que têm os mesmos dias, o mesmo ocupante e quem fica sem função viram um item só ("turnos A e B")
-      const juntas = new Map<string, { sujeito: string; ocupantes: string; pessoa: string; letras: string[]; dias: number[]; servicos: number }>();
+      const juntas = new Map<string, { sujeito: string; ocupantes: string | null; pessoa: string; letras: string[]; dias: number[]; servicos: number }>();
       for (const o of ocupadas.values()) {
         const dias = [...o.dias].sort((x, y) => x - y);
         const chave = `${o.sujeito}|${o.ocupantes}|${o.pessoa}|${dias.join(',')}`;
@@ -551,7 +554,8 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       }
       const daVaga = [...juntas.values()].map((j) => ({
         motivo: 'vaga_ocupada' as const,
-        texto: `Vaga já ocupada. ${textoDosDias(j.dias)}, ${j.letras.length === 1 ? 'turno' : 'turnos'} ${listaE(j.letras.sort())}: ${j.sujeito} já tem ${j.ocupantes}. ${j.pessoa} entra sem função.`,
+        // sem ninguém na vaga, a frase é a do painel do dia: a função está completa
+        texto: `${j.ocupantes ? 'Vaga já ocupada' : 'Função completa'}. ${textoDosDias(j.dias)}, ${j.letras.length === 1 ? 'turno' : 'turnos'} ${listaE(j.letras.sort())}: ${j.ocupantes ? `${j.sujeito} já tem ${j.ocupantes}` : `a função ${j.sujeito} já está completa`}. ${j.pessoa} entra sem função.`,
         servicos: j.servicos,
       }));
       // na ordem do mockup: o turno que a guarnição não tem, a guarnição inativa, a vaga ocupada e a CNH

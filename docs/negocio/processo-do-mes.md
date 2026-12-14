@@ -96,7 +96,7 @@ Cruzamento com a `main` depois da 7.5. Não muda o fluxo da seção 2, que é o 
 
 | # | Atividade | No sistema novo | Situação |
 |---|---|---|---|
-| 1 | Disparo do formulário | O gestor abre a coleta do voluntariado do mês (RN-122); a tela inicial avisa os militares | Feito (7.1 e 7.2) |
+| 1 | Disparo do formulário | Deixa de existir: cada militar marca o próprio voluntariado quando quiser, de hoje até o fim do mês seguinte (RN-122); do dia 1º ao 10, a tela inicial lembra quem não marcou o mês seguinte. O serviço escalado ocupa o horário a partir da prévia (RN-146) | Feito (6.186) |
 | 2 | Militares preenchem o voluntariado | Meu voluntariado, na área pessoal (RN-39) | Feito (7.2) |
 | 3 | Meta de ativação | Meta padrão e meta do dia, no Efetivo por dia (RN-108) | Feito |
 | 4 | Transcrição dos voluntários | Deixa de existir para quem marca; o escalante lança por quem não marcou, e a correção do que o militar marcou fica no registro (RN-123) | Feito |
@@ -115,7 +115,6 @@ Cruzamento com a `main` depois da 7.5. Não muda o fluxo da seção 2, que é o 
 
 Pontos que não podem ser afirmados sem confirmação do usuário:
 
-- **E1 — Disparo do formulário (dia 20):** no sistema novo, quem abre a coleta é o gestor da unidade (RN-122, decisão de 25/11/2026). Fica em aberto se o dia 20 continua sendo a data (a coleta não tem prazo automático).
 - **E2 — Momento da assinatura do Chefe da SB:** no sistema novo, quem publica é o gestor (RN-119). Fica em aberto se a assinatura acompanha a publicação, a escala final ao fim do mês, ou as duas.
 - **E3 — Permutas:** o diagrama as coloca depois da publicação da pré-escala; confirmar. Também não foi dito o que acontece quando o Chefe reprova (o desenho devolve ao militar, mas isso é suposição) nem quem registra a permuta aprovada na planilha (desenhado como Escalante, em "Realoca, corrige e altera").
 - **E4 — Envio às instâncias superiores:** quem envia (Escalante ou Chefe da SB) e quais são as instâncias.

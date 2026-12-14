@@ -50,7 +50,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Oficial | Perfil de quem é de um quadro de oficiais (QOC ou QOA): vê mais que o militar comum em qualquer unidade, pela camada de visão do oficial. | Em uso |
 | Nível de acesso | O poder dado a uma pessoa numa unidade, por período: auxiliar administrativo, gestor ou administrador. Vale no espaço da unidade; fora dele, vale o perfil (RN-115). | Em uso |
 | Auxiliar administrativo | Opera os assuntos: escalar, remover, cadastrar, editar e excluir. Nos textos de ajuda, é **o escalante**; no banco, `escalante`. Não trava configurações. | Em uso |
-| Gestor | O que o auxiliar faz, mais as configurações do módulo, a estrutura, os níveis de acesso, as competências e as travas. Só ele publica a escala, altera o passado, abre a coleta e autoriza a permuta. | Em uso |
+| Gestor | O que o auxiliar faz, mais as configurações do módulo, a estrutura, os níveis de acesso, as competências e as travas. Só ele publica a escala, altera o passado e autoriza a permuta. | Em uso |
 | Gestor delegado | Auxiliar administrativo que recebe do gestor titular os poderes de gestor numa unidade, com início e fim opcional, menos o de mexer no nível de gestor. Acaba junto com o poder que a originou (RN-138). | Funciona (6.100) |
 | Administrador (Admin do Sistema) | A equipe de TI. Nível dado na raiz, com espaço na corporação inteira; cuida dos catálogos únicos e nunca é travado. Os poderes a mais são o atalho para o que só se faria direto no banco. | Em uso |
 | Coordenador | O antigo quinto nível (`gestor_lateral`). Saiu em 30/11/2026: quem o tinha virou gestor na mesma unidade. | Fora de uso |
@@ -68,7 +68,7 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Matrícula | O identificador do militar. Não diz se o militar é de teste (a faixa `990xxx-x` é de militares reais); no banco, quem diz é a marca `de_teste`. | Em uso |
 | Pecúlio | A ficha do militar e o assunto de quem cuida dela; é a origem dos dados do militar (RN-135). A planilha do Pecúlio importa tudo, e só a matrícula é obrigatória. | Em uso |
 | Pecúlio Digital | O módulo do Pecúlio, uma carta só na tela inicial, aberta a todo militar: Pecúlio da unidade, Pecúlio Geral e Aniversários. Quem cuida do Pecúlio entra pelo da unidade (com "Sua função"); os outros, direto no Pecúlio Geral. | Em uso (Entrega 6.113) |
-| Meu voluntariado | Carta própria de todo militar na tela inicial, com o voluntariado do mês (coleta aberta, ou "Marque os dias em que pode trabalhar"). Antes ficava dentro da Visualização de escalas. | Em uso (Entrega 6.113) |
+| Meu voluntariado | Carta própria de todo militar na tela inicial: nela ele marca o voluntariado de hoje até o fim do mês seguinte. Do dia 1º ao 10, quem não marcou nada no mês seguinte vê o selo "Lembrete". Antes ficava dentro da Visualização de escalas. | Em uso (Entrega 6.113; sem coleta desde a 6.186) |
 | Pecúlio da unidade | A lista de fichas da unidade, para quem cuida do Pecúlio (a carta leva a marca "Sua função"). | Em uso |
 | Pecúlio Geral | A pesquisa de qualquer militar da corporação, com critérios, exportar, importar e a atualização em lote. Antes "Pesquisar militares". | Em uso |
 | Atualização pedida | Mudança na própria ficha que o militar pede em Minha ficha; quem tem o Pecúlio na unidade dele ou acima aprova ou recusa, campo a campo. | Entrega 6.116 |
@@ -152,7 +152,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 | Voluntariado | Em que faixas de horário de cada dia o militar aceita tirar JES e diárias, por mês. É do militar e vale em todas as seções que o escalam (RN-105, RN-124). | Em uso |
 | Bloco do dia | Faixa de horário pronta para marcar, vinda dos turnos dos serviços que pedem voluntariado (RN-107). | Em uso |
 | Outro horário | Botão do dia para marcar faixas fora dos blocos. | Em uso |
-| Coleta | O período em que o militar pode marcar o próprio voluntariado de um mês, aberto e fechado pelo gestor da unidade (RN-122). | Em uso |
+| Coleta | O período que o gestor abria e fechava para o militar marcar o voluntariado de um mês. Não existe mais: o voluntariado se edita de hoje até o fim do mês seguinte (RN-122). | Saiu (6.186) |
+| Janela de edição | Os dias em que o voluntariado se muda: de hoje até o último dia do mês seguinte. Dia que passou não muda. O serviço em que o militar está escalado ocupa o horário a partir da prévia da escala (RN-146). | Em uso (6.186) |
 | Fase voluntária e compulsória | Os extras vão primeiro a quem marcou voluntariado, depois de forma compulsória, até cumprir as cotas (RN-40, RN-41). | Fase 8 |
 | Situação boa ou ruim | A qualidade de um serviço pela combinação com os outros do militar, para equilibrar a compulsória (RN-42, RN-43). | Fase 10 |
 
