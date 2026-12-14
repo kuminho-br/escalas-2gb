@@ -347,6 +347,15 @@ describe('gravar só os dias que mudaram', () => {
   });
 });
 
+describe('o registro do voluntariado', () => {
+  it('é de toda conta com sessão: quem não tem nível nenhum lê o de outro militar (200); o militar que não existe é 404; sem sessão, 401', async () => {
+    expect((await avulso.pedir('GET', `/api/militares/${deFora.militarId}/voluntariado/${mes}/registro`)).status).toBe(200);
+    expect((await avulso.pedir('GET', `/api/militares/00000000-0000-4000-8000-000000000000/voluntariado/${mes}/registro`)).status).toBe(404);
+    const semSessao = await api.app.request(`http://localhost:8787/api/militares/${deFora.militarId}/voluntariado/${mes}/registro`, { headers: { Origin: 'http://localhost:8787' } });
+    expect(semSessao.status).toBe(401);
+  });
+});
+
 describe('o PUT do Meu voluntariado, das telas de hoje, com as mesmas travas', () => {
   let antigo: Pessoa;
   const put = (m: string, faixas: { data: string; inicio: string; fim: string }[]) => antigo.pedir('PUT', `/api/eu/voluntariado/${m}`, { faixas });

@@ -65,7 +65,9 @@ const statusDasLeituras = async (quem: Parameters<typeof ler>[0]) => {
   for (const e of enderecos()) r[e.replace(outra, 'OUTRA').replace(ids.escalas!, 'ESCALA').replace(ids.militares!, 'MILITAR')] = (await ler(quem, e)).status;
   return r;
 };
-const todas = (status: number) => Object.fromEntries(enderecos().map((e) => [e.replace(outra, 'OUTRA').replace(ids.escalas!, 'ESCALA').replace(ids.militares!, 'MILITAR'), status]));
+// 6.186: o voluntariado de um militar e o registro dele são de toda conta com sessão (todos veem o de todos): essas duas leituras respondem 200 a qualquer um
+const DE_TODA_CONTA = /^\/api\/militares\/[^/]+\/voluntariado\//;
+const todas = (status: number) => Object.fromEntries(enderecos().map((e) => [e.replace(outra, 'OUTRA').replace(ids.escalas!, 'ESCALA').replace(ids.militares!, 'MILITAR'), DE_TODA_CONTA.test(e) ? 200 : status]));
 const marca = (bloco: string, camada: string, valor: boolean) => api.banco.query('update visao_bloco set ve = $3 where bloco = $1 and camada = $2', [bloco, camada, valor]);
 
 beforeAll(async () => {
