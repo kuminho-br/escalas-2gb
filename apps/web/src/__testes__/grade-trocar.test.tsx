@@ -510,6 +510,42 @@ describe('grade geral: trocar, a busca e os grupos recolhíveis (6.189)', () => 
     expect(cabecalho(d, 'Já escalados neste dia')).toHaveAttribute('aria-expanded', 'true');
     expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toHaveAttribute('data-impede');
   });
+
+  it('a busca acha a matrícula digitada sem o hífen, também em "Já escalados neste dia" (6.194)', async () => {
+    const { d } = await abrirCheia();
+    const busca = within(d).getByRole('textbox', { name: BUSCA });
+    for (const digitado of ['1000088', '100008-8']) {
+      await userEvent.clear(busca);
+      await userEvent.type(busca, digitado);
+      expect(contagens(d)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (0)', 'Em choque (1)', 'Já escalados neste dia (0)']);
+    }
+    await userEvent.clear(busca);
+    await userEvent.type(busca, '1000022');
+    expect(contagens(d)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)', 'Já escalados neste dia (1)']);
+  });
+
+  it('com a busca preenchida, quem impede a troca continua à vista no grupo dele, mesmo sem bater com a busca (6.194)', async () => {
+    // a mesma resposta nas duas recusas; o corpo muda entre uma e outra
+    const recusa = { status: 409, corpo: { erro: 'Não dá para trocar: BRAVO já tem outro serviço neste horário.', militarId: 'm-bravo' } };
+    const { d } = await abrirCheia({ [POST]: recusa });
+    await userEvent.type(within(d).getByRole('textbox', { name: BUSCA }), 'charlie');
+    const trocarPorCharlie = async () => {
+      await userEvent.click(await within(d).findByRole('button', { name: /CHARLIE/ }));
+      await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+      await within(d).findByRole('alert');
+    };
+    // em "Já escalados neste dia"
+    await trocarPorCharlie();
+    expect(within(d).getByRole('textbox', { name: BUSCA })).toHaveValue('charlie');
+    expect(contagens(d)).toEqual(['Da unidade (1)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)', 'Já escalados neste dia (1)']);
+    expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toHaveAttribute('data-impede');
+    // e num grupo de quem está livre
+    recusa.corpo = { erro: 'Não dá para trocar: HOTEL já tem outro serviço neste horário.', militarId: 'm-hotel' };
+    await trocarPorCharlie();
+    await waitFor(() => expect(cabecalho(d, 'Em choque').textContent).toBe('Em choque (1)'));
+    expect(within(d).getByText('HOTEL').closest('li')).toHaveAttribute('data-impede');
+    expect(cabecalho(d, 'Já escalados neste dia').textContent).toBe('Já escalados neste dia (0)');
+  });
 });
 
 describe('grade geral: trocar, "Por outra função" (6.74)', () => {

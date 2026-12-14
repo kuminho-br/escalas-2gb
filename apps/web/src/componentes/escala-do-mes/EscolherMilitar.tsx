@@ -13,7 +13,7 @@ import { Checkbox } from '@/componentes/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { Input } from '@/componentes/ui/input';
 import { frasesDeFora } from '@/lib/escala';
-import { achaMilitar } from '@/lib/texto';
+import { correspondeABusca } from '@/lib/texto';
 import type { VagaDaTela } from './CardDaGuarnicao';
 import { ItemEmChoque } from './ItemEmChoque';
 import { Espera } from '@/componentes/resposta/Espera';
@@ -95,7 +95,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const considera = candidatos.data?.consideraVoluntariado === true;
   // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou. Sem a chave (o serviço não considera), todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
-  const visivel = (c: { nomeGuerra: string; matricula: string; voluntario?: false }) => achaMilitar(c, busca) && passaNaChave(c);
+  const visivel = (c: { nomeGuerra: string; matricula: string; voluntario?: false }) => correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca) && passaNaChave(c);
   const aptos = (candidatos.data?.aptos ?? []).filter(visivel);
   const daUnidade = aptos.filter((c) => !c.externo);
   const externos = aptos.filter((c) => c.externo);

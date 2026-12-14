@@ -173,6 +173,18 @@ describe('o "Escolher militar" com os quatro grupos (6.174)', () => {
     expect(within(dialogo).queryByRole('button', { name: /ZULU/ })).toBeNull();
   });
 
+  it('a busca acha a matrícula com e sem o hífen (6.194)', async () => {
+    const { dialogo } = await abrirVaga(SEM_CHAVE);
+    await within(dialogo).findByRole('button', { name: /ZULU/ });
+    const busca = within(dialogo).getByLabelText('Buscar por nome ou matrícula');
+    for (const digitado of ['1000088', '100008-8']) {
+      await userEvent.clear(busca);
+      await userEvent.type(busca, digitado);
+      expect(contagens(dialogo)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (0)', 'Em choque (1)']);
+      expect(aparece(dialogo, 'Em choque', /^BRAVO$/)).toBe(true);
+    }
+  });
+
   it('escolher quem não marcou, com a chave desmarcada, manda a mesma alocação dos aptos (a API deixa passar só o voluntariado)', async () => {
     const { f, dialogo } = await abrirVaga(COM_CHAVE, { 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: ESCALA } });
     await userEvent.click(await within(dialogo).findByRole('checkbox', { name: CHAVE }));
