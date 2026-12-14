@@ -44,7 +44,7 @@ const ler = async (m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escal
   return r.json();
 };
 type Vaga = { guarnicaoId: string; funcaoId: string };
-const gravar = (padroes: (Vaga & { militarId: string; acumulos?: Vaga[] })[], m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'PUT', rota(id, m), { padroes });
+const gravar = (padroes: (Vaga & { militarId: string; acumulos?: Vaga[]; reservaId?: string | null })[], m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'PUT', rota(id, m), { padroes });
 const daEquipe = (p: PadroesDoMes, nome: string) => p.equipes.find((e) => e.nome === nome)!.militares;
 /** O que o teste gravou sai no fim: os padrões e a marca do mês salvo (6.182.1), para não mudar os outros. */
 async function limpar() {
@@ -222,7 +222,7 @@ describe('o mês copiado do anterior', () => {
 });
 
 describe('o mês salvo vazio (6.182.1)', () => {
-  const umPadrao = (nome: string) => ({ militarId: militar[nome]!, guarnicaoId: abt, funcaoId: combatente, acumulos: [] });
+  const umPadrao = (nome: string) => ({ militarId: militar[nome]!, guarnicaoId: abt, funcaoId: combatente, acumulos: [], reservaId: null });
 
   it('esvaziar todos os padrões de um mês copiado e salvar fica gravado: o GET volta gravado e vazio, e o mês seguinte copia o vazio', async () => {
     expect((await gravar([umPadrao('ROCHA')], atual)).status).toBe(200);
@@ -378,7 +378,7 @@ describe('os acúmulos do padrão (6.192)', () => {
       expect((await gravar([lima(acumulos), { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }])).status).toBe(200);
       const p = await ler();
       expect(p.funcaoDoAdjuntoId).toBe(graduado);
-      expect((await doLima()).padrao).toEqual({ guarnicaoId: abt, funcaoId: combatente, acumulos });
+      expect((await doLima()).padrao).toEqual({ guarnicaoId: abt, funcaoId: combatente, acumulos, reservaId: null });
       expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')!.padrao!.acumulos).toEqual([]);
       // salvar de novo, sem acúmulo, tira os que havia
       expect((await gravar([lima([])])).status).toBe(200);
@@ -414,7 +414,7 @@ describe('os acúmulos do padrão (6.192)', () => {
       expect((await gravar([{ militarId: militar.LIMA!, guarnicaoId: gd, funcaoId: graduado, acumulos }, { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente, acumulos }], atual)).status).toBe(200);
       const p = await ler();
       expect(p).toMatchObject({ origem: 'copiado', copiadoDe: atual });
-      expect((await doLima()).padrao).toEqual({ guarnicaoId: gd, funcaoId: graduado, acumulos });
+      expect((await doLima()).padrao).toEqual({ guarnicaoId: gd, funcaoId: graduado, acumulos, reservaId: null });
       expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')!.padrao!.acumulos).toEqual(acumulos);
       expect(daEquipe(p, 'Bravo').find((x) => x.nomeGuerra === 'SOUZA')!.padrao!.acumulos).toEqual([]);
     } finally {
@@ -430,6 +430,46 @@ describe('os acúmulos do padrão (6.192)', () => {
         padrao: { guarnicaoId: abt, funcaoId: combatente, acumulos: [] },
         avisoGuarnicao: 'A guarnição de um acúmulo (Fora da escala) não está mais nesta escala. Ele sai no próximo salvamento.',
       });
+    } finally {
+      await limpar();
+    }
+  });
+});
+
+describe('a reserva do padrão (6.193)', () => {
+  const com = (nome: string, reserva: string | null) => ({ militarId: militar[nome]!, guarnicaoId: abt, funcaoId: combatente, reservaId: reserva ? militar[reserva]! : null });
+  const doNome = async (nome: string, m = mes) => (await ler(m)).equipes.flatMap((e) => e.militares).find((x) => x.nomeGuerra === nome)!;
+
+  it('grava e lê a reserva; sem ela, vem nula', async () => {
+    try {
+      expect((await gravar([com('LIMA', 'ROCHA'), com('DIAS', null)])).status).toBe(200);
+      expect((await doNome('LIMA')).padrao!.reservaId).toBe(militar.ROCHA);
+      expect((await doNome('DIAS')).padrao!.reservaId).toBeNull();
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('recusa a de outra equipe, a própria pessoa e a da vaga do adjunto; nada é gravado', async () => {
+    const recusa = async (padrao: Parameters<typeof gravar>[0][number], frase: string) => {
+      const r = await gravar([padrao]);
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as { campos: Record<string, string> }).campos[militar.LIMA!]).toBe(frase);
+    };
+    await recusa(com('LIMA', 'SOUZA'), 'A reserva precisa ser da mesma equipe.');
+    await recusa(com('LIMA', 'LIMA'), 'A reserva precisa ser outro militar.');
+    await recusa({ militarId: militar.LIMA!, guarnicaoId: gd, funcaoId: graduado, reservaId: militar.ROCHA! }, 'A vaga do adjunto de dia não tem reserva.');
+    expect((await api.banco.query('select 1 from funcao_padrao where escala_id = $1', [escala])).rows).toEqual([]);
+  });
+
+  it('o mês seguinte copia a reserva; quem já não é da mesma equipe não vem', async () => {
+    try {
+      expect((await gravar([com('ROCHA', 'DIAS')], atual)).status).toBe(200);
+      // uma reserva de outra equipe gravada direto (quem trocou de equipe depois de o mês ser salvo)
+      await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, reserva_militar_id) values ($1, $2, $3::date, $4, $5, $6, $7)', [escala, api.ids.secao, `${atual}-01`, militar.DIAS, abt, combatente, militar.SOUZA]);
+      expect(await ler()).toMatchObject({ origem: 'copiado' });
+      expect((await doNome('ROCHA')).padrao!.reservaId).toBe(militar.DIAS);
+      expect((await doNome('DIAS')).padrao).toMatchObject({ funcaoId: combatente, reservaId: null });
     } finally {
       await limpar();
     }

@@ -16,13 +16,13 @@ import { temACnh, vagasDescobertas, type LinhaDoPadrao, type VagaDescoberta } fr
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 /** O padrão de um militar na tela: `g` e `f` vazios são "sem padrão". Guarnição sem função conta como sem padrão (não vai na lista), e o acúmulo sem função também não. */
 type Escolha = LinhaDoPadrao;
-const SEM: Escolha = { g: '', f: '', acumulos: [] };
+const SEM: Escolha = { g: '', f: '', acumulos: [], r: '' };
 const completos = (a: Escolha) => a.acumulos.filter((x) => x.g && x.f);
-const igual = (a: Escolha, b: Escolha) => a.g === b.g && a.f === b.f && JSON.stringify(completos(a)) === JSON.stringify(completos(b));
-const doPadrao = (p: Militar['padrao']): Escolha => (p ? { g: p.guarnicaoId, f: p.funcaoId, acumulos: p.acumulos.map((a) => ({ g: a.guarnicaoId, f: a.funcaoId })) } : SEM);
+const igual = (a: Escolha, b: Escolha) => a.g === b.g && a.f === b.f && (a.r ?? '') === (b.r ?? '') && JSON.stringify(completos(a)) === JSON.stringify(completos(b));
+const doPadrao = (p: Militar['padrao']): Escolha => (p ? { g: p.guarnicaoId, f: p.funcaoId, acumulos: p.acumulos.map((a) => ({ g: a.guarnicaoId, f: a.funcaoId })), r: p.reservaId ?? '' } : SEM);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const COLUNAS = 'grid grid-cols-2 items-start gap-x-3 gap-y-1.5 md:grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem]';
-const BOTAO_DO_ACUMULO = 'inline-flex size-11 shrink-0 items-center justify-center rounded-controle border border-linha bg-superficie text-tinta hover:bg-passa disabled:pointer-events-none disabled:text-apagado disabled:opacity-50 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end md:size-9';
+const COLUNAS = 'grid grid-cols-2 items-start gap-x-3 gap-y-1.5 md:grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem] lg:grid-cols-[minmax(10rem,1.1fr)_minmax(11rem,1.1fr)_minmax(9.5rem,1fr)_minmax(9.5rem,1fr)_2.75rem]';
+const BOTAO_DO_ACUMULO = 'inline-flex size-11 shrink-0 items-center justify-center rounded-controle border border-linha bg-superficie text-tinta hover:bg-passa disabled:pointer-events-none disabled:text-apagado disabled:opacity-50 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end md:col-start-4 md:row-start-1 md:size-9 lg:col-start-5';
 
 /** O rótulo da guarnição na lista: "Incêndio (ABT)", e ", só turno A" quando ela só existe numa das faixas. */
 const rotuloDaGuarnicao = (g: PadroesDoMes['guarnicoes'][number]) => `${g.nome}${g.sigla ? ` (${g.sigla})` : ''}${g.turnos.length === 1 ? `, só turno ${g.turnos[0]}` : ''}`;
@@ -32,6 +32,7 @@ const rotuloDaGuarnicao = (g: PadroesDoMes['guarnicoes'][number]) => `${g.nome}$
  * celular ocupa a tela). As equipes são painéis que abrem e fecham, na ordem do ciclo, e dentro de cada uma os militares vêm do mais antigo ao mais moderno. Tudo se salva de uma vez, pela barra do pé; fechar
  * com mudanças pergunta antes. Num mês sem padrões gravados, a janela abre com os do mês anterior ("Copiado de dezembro"): só vale quando a pessoa salva.
  * 6.192: o "+" no fim da linha acrescenta as funções que o militar acumula, e o alto de cada equipe mostra as vagas do mínimo sem ninguém, com quem pode cobrir cada uma.
+ * 6.193: a lista "Reserva" diz quem da equipe assume a vaga principal nos dias em que o titular está afastado.
  */
 export function FuncoesPadrao({ escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { escalaId: string; unidadeId: string; mes: string; nomeDaEscala: string; aoFechar: () => void }) {
   const dados = useQuery(consultaFuncoesPadrao(escalaId, unidadeId, mes));
@@ -81,7 +82,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
 
   const trocar = (m: Militar, novo: Escolha) => setEscolhas((antes) => new Map(antes).set(m.militarId, novo));
   // "sem padrão" leva os acúmulos junto; a vaga que passa a ser a principal deixa de ser acúmulo
-  const trocarPrincipal = (m: Militar, g: string, f: string) => trocar(m, g ? { g, f, acumulos: escolha(m).acumulos.filter((a) => !(a.g === g && a.f === f)) } : SEM);
+  const trocarPrincipal = (m: Militar, g: string, f: string) => trocar(m, g ? { g, f, acumulos: escolha(m).acumulos.filter((a) => !(a.g === g && a.f === f)), r: f === dados.funcaoDoAdjuntoId ? '' : escolha(m).r } : SEM);
   const trocarAcumulo = (m: Militar, i: number, novo: { g: string; f: string } | null) =>
     trocar(m, { ...escolha(m), acumulos: novo ? escolha(m).acumulos.map((a, j) => (j === i ? novo : a)) : escolha(m).acumulos.filter((_, j) => j !== i) });
 
@@ -103,7 +104,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
     try {
       const padroes = militares.flatMap((m) => {
         const e = escolha(m);
-        return e.g && e.f ? [{ militarId: m.militarId, guarnicaoId: e.g, funcaoId: e.f, acumulos: completos(e).map((a) => ({ guarnicaoId: a.g, funcaoId: a.f })) }] : [];
+        return e.g && e.f ? [{ militarId: m.militarId, guarnicaoId: e.g, funcaoId: e.f, acumulos: completos(e).map((a) => ({ guarnicaoId: a.g, funcaoId: a.f })), reservaId: e.r || null }] : [];
       });
       await gravarFuncoesPadrao(queryClient, escalaId, unidadeId, mes, padroes);
       avisar({ texto: `Padrões de ${nomeDoMesNovo} salvos.` });
@@ -115,7 +116,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
 
   return (
     <Dialog open onOpenChange={(v) => !v && tentarFechar()}>
-      <DialogContent className="max-h-[88dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[58.75rem] max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none">
+      <DialogContent className="max-h-[88dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[58.75rem] lg:max-w-[min(70rem,calc(100%-2rem))] max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none">
         <DialogHeader className="border-b border-linha px-4 pt-4 pr-12 pb-3 sm:px-6 sm:pt-5">
           <DialogTitle className="font-cond text-bloco font-semibold">Funções padrão</DialogTitle>
           <DialogDescription>
@@ -163,10 +164,11 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                 {aberta && (
                   <div id={painel} className="border-t border-linha">
                     <VagasDaEquipe equipe={e.nome} vagas={vagasDescobertas(e.militares, dados.guarnicoes, escolhas)} />
-                    <div aria-hidden className="hidden grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem] gap-x-3 border-b border-linha px-3.5 py-1.5 text-apoio font-semibold text-apagado md:grid">
+                    <div aria-hidden className="hidden grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem] gap-x-3 border-b border-linha px-3.5 py-1.5 text-apoio font-semibold text-apagado md:grid lg:grid-cols-[minmax(10rem,1.1fr)_minmax(11rem,1.1fr)_minmax(9.5rem,1fr)_minmax(9.5rem,1fr)_2.75rem]">
                       <span>Militar</span>
                       <span>Guarnição</span>
                       <span>Função</span>
+                      <span className="hidden lg:block">Reserva</span>
                     </div>
                     {e.militares.map((m) => {
                       const c = escolha(m);
@@ -174,6 +176,10 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                       const f = funcaoEscolhida(m);
                       const quem = `${m.posto} ${m.nomeGuerra}`;
                       const faltaCnh = f && !temACnh(m, f.cnhExigida) ? f.cnhExigida : null;
+                      // 6.193: a vaga do adjunto de dia não tem reserva; e a reserva sem a CNH da vaga não a cobre
+                      const doAdjunto = !!c.g && c.f === dados.funcaoDoAdjuntoId;
+                      const reserva = e.militares.find((o) => o.militarId === c.r);
+                      const reservaSemCnh = reserva && f && !temACnh(reserva, f.cnhExigida) ? f.cnhExigida : null;
                       return (
                         <div key={m.militarId} className={cn('grid gap-1.5 border-t border-linha px-3 py-2.5 first:border-t-0 md:px-3.5 md:py-2', mudou(m) && 'bg-pendencia-fundo/55')}>
                           <div className={COLUNAS}>
@@ -210,6 +216,19 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                                 <span className="text-apoio text-pendencia">Escolha a função, ou ele fica sem padrão.</span>
                               ) : m.avisoGuarnicao && (m.padrao || !c.g) ? (
                                 <span className="text-apoio text-pendencia">{m.avisoGuarnicao}</span>
+                              ) : null}
+                            </div>
+                            {/* no celular e no tablet, a reserva vai numa linha própria, com o nome dela em cima */}
+                            <div className="col-span-2 grid min-w-0 gap-1 md:col-span-1 md:col-start-2 md:row-start-2 lg:col-start-4 lg:row-start-1">
+                              <span aria-hidden className="text-apoio text-apagado lg:hidden">Reserva</span>
+                              <Selecao aria-label={`Reserva de ${quem}`} value={doAdjunto ? '' : (c.r ?? '')} disabled={!c.g || !c.f || doAdjunto} onChange={(ev) => trocar(m, { ...c, r: ev.target.value })} className={cn(!c.r && 'text-apagado')}>
+                                <option value="">Sem reserva</option>
+                                {e.militares.filter((o) => o.militarId !== m.militarId).map((o) => <option key={o.militarId} value={o.militarId}>{o.posto} {o.nomeGuerra}</option>)}
+                              </Selecao>
+                              {doAdjunto ? (
+                                <span className="text-apoio text-apagado">O adjunto sai pela antiguidade, sem reserva.</span>
+                              ) : reservaSemCnh ? (
+                                <span className="text-apoio text-pendencia">Sem a CNH {reservaSemCnh}: não cobre esta vaga.</span>
                               ) : null}
                             </div>
                             <button type="button" aria-label={`Acumular outra função para ${quem}`} title="Acumular outra função" disabled={!c.g || !c.f || c.acumulos.length >= MAXIMO_DE_ACUMULOS} onClick={() => trocar(m, { ...c, acumulos: [...c.acumulos, { g: '', f: '' }] })} className={BOTAO_DO_ACUMULO}>
