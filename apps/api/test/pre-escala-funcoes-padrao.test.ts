@@ -44,9 +44,9 @@ async function criarMilitar(nome: string, o: { posto: string; equipe: string; an
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: equipe[o.equipe], jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 }
 const nomeDe = (id: string) => Object.entries(militar).find(([, v]) => v === id)![0];
-/** Cada padrão: nome, guarnição e função principais e, se houver, os acúmulos (guarnição e função). */
-const gravar = async (padroes: [string, string, string, [string, string][]?][], m = mes) => {
-  const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f, acumulos = []]) => ({ militarId: militar[n]!, guarnicaoId: g, funcaoId: f, acumulos: acumulos.map(([ag, af]) => ({ guarnicaoId: ag, funcaoId: af })) })) });
+/** Cada padrão: nome, guarnição e função principais e, se houver, os acúmulos (guarnição e função) e a reserva (nome). */
+const gravar = async (padroes: [string, string, string, [string, string][]?, string?][], m = mes) => {
+  const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f, acumulos = [], reserva]) => ({ militarId: militar[n]!, guarnicaoId: g, funcaoId: f, acumulos: acumulos.map(([ag, af]) => ({ guarnicaoId: ag, funcaoId: af })), reservaId: reserva ? militar[reserva]! : null })) });
   expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
 };
 const limpar = async () => {
@@ -513,6 +513,127 @@ describe('a pré-escala acumula o que foi configurado (6.192)', () => {
     try {
       expect((await planejar()).acumulos).toEqual([]);
     } finally {
+      await limpar();
+    }
+  });
+});
+
+describe('a reserva na vaga do titular afastado (6.193)', () => {
+  const d1 = diasDaAlfa[1]!;
+  const d2 = diasDaAlfa[2]!;
+  const n = (d: string) => Number(d.slice(8));
+  const dias = () => textoDosDias([n(d1), n(d2)]);
+  /** O titular fica afastado no segundo e no terceiro dia da Alfa (e nos dias entre eles, em que a equipe não trabalha). */
+  const afastado = (nome: string, teste: () => Promise<void>) => comAfastamento(nome, d1, d2, 'Férias', teste);
+  const nosDoisTurnos = (novas: Parameters<typeof no>[0], d: string) => [no(novas, d, turnoA), no(novas, d, turnoB)];
+
+  it('a reserva entra na vaga do titular e sai da própria, que fica vazia, com o aviso; fora do afastamento, tudo como o padrão', async () => {
+    await gravar([['ROCHA', abt, combatente, [], 'DIAS'], ['DIAS', praia, vigia]]);
+    try {
+      await afastado('ROCHA', async () => {
+        const { novas, previa } = await planejar();
+        for (const d of [d1, d2]) for (const turno of nosDoisTurnos(novas, d)) expect(turno.filter((x) => x[0] !== 'LIMA')).toEqual([['DIAS', 'ABT', 'combatente']]);
+        expect(no(novas, diasDaAlfa[0]!, turnoA).filter((x) => x[0] !== 'LIMA')).toEqual([['DIAS', 'PRAIA', 'vigia'], ['ROCHA', 'ABT', 'combatente']]);
+        expect(previa.avisos).toContain(`${dias()}: SD DIAS cobriu Combatente, ABT de SD ROCHA, afastado; a vaga Vigia, PRAIA de SD DIAS ficou sem ninguém.`);
+      });
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('a reserva sem padrão cobre o titular, e o aviso não cita vaga dela', async () => {
+    await gravar([['ROCHA', abt, combatente, [], 'DIAS']]);
+    try {
+      await afastado('ROCHA', async () => {
+        const { novas, previa } = await planejar();
+        expect(no(novas, d1, turnoA).find((x) => x[0] === 'DIAS')).toEqual(['DIAS', 'ABT', 'combatente']);
+        expect(previa.avisos).toContain(`${dias()}: SD DIAS cobriu Combatente, ABT de SD ROCHA, afastado.`);
+      });
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('o titular e a reserva afastados: a vaga fica vazia, com o aviso', async () => {
+    await gravar([['ROCHA', abt, combatente, [], 'DIAS']]);
+    try {
+      await afastado('ROCHA', () => afastado('DIAS', async () => {
+        const { novas, previa } = await planejar();
+        expect(no(novas, d1, turnoA).map((x) => x[0])).toEqual(['LIMA']);
+        expect(previa.avisos).toContain(`${dias()}: SD ROCHA e a reserva SD DIAS afastados; Combatente, ABT ficou sem ninguém.`);
+      }));
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('a reserva leva só a principal do titular: os acúmulos dele e os dela ficam sem ninguém no dia, com o aviso', async () => {
+    await gravar([['ROCHA', abt, combatente, [[salv, combatente]], 'DIAS'], ['DIAS', abt, combatente, [[praia, vigia]]]]);
+    try {
+      await afastado('ROCHA', async () => {
+        const { acumulos, previa } = await planejar();
+        expect(acumulos.filter((x) => x.data === d1)).toEqual([]);
+        expect(previa.avisos).toContain(`${dias()}: Combatente, SALV ficou sem ninguém: é acúmulo de SD ROCHA, que está afastado.`);
+        expect(previa.avisos).toContain(`${dias()}: Vigia, PRAIA ficou sem ninguém: é acúmulo de SD DIAS, que está na vaga de SD ROCHA.`);
+      });
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('duas pessoas com a mesma reserva, as duas afastadas: ela cobre a mais antiga, e a outra vaga fica vazia, com o aviso', async () => {
+    // o ROCHA é mais antigo que o DIAS; o LIMA é a reserva dos dois
+    await gravar([['ROCHA', praia, vigia, [], 'LIMA'], ['DIAS', abt, combatente, [], 'LIMA']]);
+    try {
+      await afastado('ROCHA', () => afastado('DIAS', async () => {
+        const { novas, previa } = await planejar();
+        expect(no(novas, d1, turnoA)).toEqual([['LIMA', 'PRAIA', 'vigia']]);
+        expect(previa.avisos).toContain(`${dias()}: SD DIAS afastado e a reserva CB LIMA já cobre SD ROCHA; Combatente, ABT ficou sem ninguém.`);
+      }));
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('a reserva que é o adjunto de dia continua adjunto, e a vaga do titular fica vazia, com o aviso', async () => {
+    await gravar([['LIMA', gd, graduado], ['ROCHA', abt, combatente, [], 'LIMA']]);
+    try {
+      await afastado('ROCHA', async () => {
+        const { novas, previa } = await planejar();
+        expect(no(novas, d1, turnoA).find((x) => x[0] === 'LIMA')).toEqual(['LIMA', 'GD', 'graduado']);
+        expect(previa.avisos).toContain(`${dias()}: SD ROCHA afastado e a reserva CB LIMA é o adjunto de dia; Combatente, ABT ficou sem ninguém.`);
+      });
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('a reserva sem a CNH da vaga fica na própria, e a prévia avisa', async () => {
+    await gravar([['ROCHA', abt, motorista, [], 'DIAS'], ['DIAS', praia, vigia]]);
+    try {
+      await afastado('ROCHA', async () => {
+        const { novas, previa } = await planejar();
+        expect(no(novas, d1, turnoA).find((x) => x[0] === 'DIAS')).toEqual(['DIAS', 'PRAIA', 'vigia']);
+        expect(previa.avisos).toContain(`${dias()}: SD ROCHA afastado e a reserva SD DIAS não tem a CNH D; Motorista, ABT ficou sem ninguém.`);
+      });
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('gerar de novo não mexe em quem já cobre nem avisa de novo que ficou vazia', async () => {
+    await gravar([['ROCHA', abt, combatente, [], 'DIAS']]);
+    try {
+      await afastado('ROCHA', async () => {
+        const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/mes/${mes}/pre-escala`, { equipeDia1Id: equipe.Alfa });
+        expect(r.status).toBe(201);
+        const { novas, atualizar, previa } = await planejar();
+        expect(novas.filter((x) => x.data === d1)).toEqual([]);
+        expect(atualizar).toEqual([]);
+        expect(previa.avisos.filter((a) => a.includes('ficou sem ninguém') || a.includes('cobriu'))).toEqual([]);
+      });
+    } finally {
+      await api.banco.query('delete from alocacao where escala_id = $1', [escala]);
       await limpar();
     }
   });

@@ -364,6 +364,8 @@ const mesmoPadrao = (a: VagaDoPadrao | undefined | null, b: VagaDoPadrao | null)
  *
  * 6.192: depois de todas as principais do dia e turno, os acúmulos do padrão, militar por militar do mais antigo ao mais moderno, cada um na ordem gravada, com as mesmas conferências; o que não cabe deixa o
  * militar só na principal, com o aviso. Só acumula quem está na vaga principal do próprio padrão: o que a pré-escala põe agora e o que ela mesma já tinha posto (nunca o lançado ou movido à mão).
+ *
+ * 6.193: antes das principais dos outros (e depois do adjunto), a reserva do titular afastado no dia entra na vaga dele e sai da própria, sem acumular; o que fica sem ninguém por isso vai nos avisos da prévia.
  */
 async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string, mes: string, turnos: TurnoDoPronto[]) {
   const ctx: ContextoDosPadroes = await padroesDoMesComContexto(c, escalaId, unidadeId, mes);
@@ -378,9 +380,11 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const ocupacaoDaFuncao = new Map<string, number>();
   const ocupantes = new Map<string, Ocupante[]>();
   const ocupantesDaFuncao = new Map<string, Ocupante[]>();
+  /** "data|faixa|guarnição|função|militar" de quem já está na vaga */
+  const naVagaDe = new Set<string>();
   for (const r of (
-    await c.query<{ data: string; inicio: string; fim: string; g: string; f: string; nome: string; origem: string }>(
-      `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, q.g, q.f, p.sigla || ' ' || m.nome_guerra as nome, a.origem
+    await c.query<{ data: string; inicio: string; fim: string; g: string; f: string; nome: string; origem: string; militar_id: string }>(
+      `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, q.g, q.f, p.sigla || ' ' || m.nome_guerra as nome, a.origem, a.militar_id
          from (select a.id, a.guarnicao_id as g, a.funcao_id as f from alocacao a where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date and a.guarnicao_id is not null
                union all
                select a.id, x.guarnicao_id, x.funcao_id from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date) q
@@ -391,6 +395,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   ).rows) {
     const chave = `${r.data}|${chaveDaFaixa(r.inicio, r.fim)}|${r.g}|${r.f}`;
     ocupacao.set(chave, (ocupacao.get(chave) ?? 0) + 1);
+    naVagaDe.add(`${chave}|${r.militar_id}`);
     ocupantes.set(chave, [...(ocupantes.get(chave) ?? []), { nome: r.nome, daPreEscala: r.origem === 'pre_escala' }]);
     // a função do adjunto de dia é uma só por dia e faixa, em qualquer guarnição da unidade (RN-139): quem já a ocupa, à mão ou por acúmulo, fecha a vaga do adjunto
     const daFuncao = `${r.data}|${chaveDaFaixa(r.inicio, r.fim)}|${r.f}`;
@@ -439,15 +444,19 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   );
   // os afastamentos de quem tem o padrão do adjunto: o texto da prévia diz o tipo
   const donos = ctx.adjunto ? ctx.equipes.flatMap((e) => e.militares.filter((m) => mesmoPadrao(m.padrao, ctx.adjunto))).map((m) => m.militarId) : [];
-  const afastamentos = donos.length
+  // 6.193: e os dos titulares com reserva e das reservas
+  const comReserva = ctx.equipes.flatMap((e) => e.militares).flatMap((m) => (m.padrao?.reservaId ? [m.militarId, m.padrao.reservaId] : []));
+  const dosAfastamentos = [...new Set([...donos, ...comReserva])];
+  const afastamentos = dosAfastamentos.length
     ? (
         await c.query<{ militar_id: string; tipo: string; inicio: string; fim: string }>(
           `select f.militar_id, t.nome as tipo, to_char(f.inicio, 'YYYY-MM-DD') as inicio, to_char(f.fim, 'YYYY-MM-DD') as fim
              from afastamento f join tipo_afastamento t on t.id = f.tipo_afastamento_id where f.militar_id = any($1::uuid[]) and f.inicio < $3::date and f.fim >= $2::date order by f.inicio, f.id`,
-          [donos, inicio, fim],
+          [dosAfastamentos, inicio, fim],
         )
       ).rows
     : [];
+  const afastadoNo = (militarId: string, data: string) => afastamentos.some((a) => a.militar_id === militarId && a.inicio <= data && a.fim >= data);
   const metas = new Map<string, Set<string> | null>();
   const naMeta = async (data: string) => {
     if (!metas.has(data)) {
@@ -484,6 +493,23 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
   const diasComAVagaVazia = new Set<string>();
   let naFuncao = 0;
   const semFuncao = { total: 0, semPadrao: 0 };
+  // 6.193: os avisos da reserva, pela frase sem os dias; cada dia guarda o fim dela (o que ficou sem ninguém), e um turno que ficou vazio vale o dia
+  const daReserva = new Map<string, Map<number, string>>();
+  const avisarReserva = (frase: string, data: string, fim = '') => {
+    const dias = daReserva.get(frase) ?? new Map<number, string>();
+    const dia = Number(data.slice(8, 10));
+    dias.set(dia, fim || dias.get(dia) || '');
+    daReserva.set(frase, dias);
+  };
+  /** A guarnição da vaga existe neste dia e turno? (tem o turno e não está inativa pela meta) */
+  const existeNoTurno = async (p: VagaDoPadrao, data: string, t: TurnoDoPronto) => {
+    const g = guarnicoes.get(p.guarnicaoId);
+    if (!g || !funcaoDe(p) || !g.turnos.includes(t.letra as 'A' | 'B')) return false;
+    const meta = await naMeta(data);
+    return !meta || meta.has(p.guarnicaoId);
+  };
+  const nomeDaVaga = (p: VagaDoPadrao) => `${funcaoDe(p)!.funcao}, ${guarnicoes.get(p.guarnicaoId)!.nome}`;
+  const quantosNaVaga = (p: VagaDoPadrao, data: string, t: TurnoDoPronto) => ocupacao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${p.guarnicaoId}|${p.funcaoId}`) ?? 0;
 
   /** A vaga (a principal ou um acúmulo) cabe neste dia e turno? Se cabe, é ocupada (para o próximo da fila contar); se não, o motivo já vai para a prévia. */
   const conferir = async (x: CandidatoAoAdjunto, p: VagaDoPadrao, data: string, t: TurnoDoPronto, servico: boolean, acumulo = false): Promise<boolean> => {
@@ -530,6 +556,8 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     async colocar(data: string, t: TurnoDoPronto, equipeId: string | null, candidatos: CandidatoAoAdjunto[], foraDoTurno: Map<string, string>) {
       const novas: { militarId: string; guarnicaoId: string | null; funcaoId: string | null }[] = [];
       const atualizar: AtualizacaoDoAdjunto[] = [];
+      /** as vagas "guarnição|função" que existem neste turno, das que a reserva pode deixar vazias */
+      const existentes = new Set<string>();
       const fila = [...candidatos, ...(jaPostos.get(`${data}|${t.turno_id}`) ?? [])].sort(porAntiguidadeDoCandidato);
       const adj = ctx.adjunto;
       // o adjunto: quem tem o padrão do adjunto de dia e está disponível; senão, o próximo mais antigo da equipe, com a CNH da vaga, só nos dias dele (a vaga padrão de quem assumiu fica sem ele)
@@ -548,16 +576,13 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
           } else diasComAVagaVazia.add(data);
         }
       }
-      const ordem = adjunto ? [adjunto, ...fila.filter((x) => x !== adjunto)] : fila;
       // 6.192: quem fica na vaga principal do próprio padrão neste turno; `novo` é o que ainda não está nela (o aviso do acúmulo que não cabe só sai para ele)
       const acumulam: { x: CandidatoAoAdjunto; novo: boolean }[] = (naPrincipal.get(`${data}|${t.turno_id}`) ?? []).map((x) => ({ x, novo: false }));
-      for (const x of ordem) {
-        const p = x === adjunto ? adj! : padraoDe.get(x.militarId) ?? ctx.invalidos.get(x.militarId);
+      /** Grava o que a conferência decidiu: na vaga (`p`) ou, se não coube, no turno sem função. `daPropria` é a vaga principal do padrão dele, a única que acumula. */
+      const registrar = (x: CandidatoAoAdjunto, p: VagaDoPadrao | undefined, cabe: boolean, daPropria: boolean) => {
         const novo = !x.alocacaoId;
-        const cabe = p ? await conferir(x, p, data, t, novo) : false;
         if (cabe && p) {
-          // o substituto do adjunto não está na vaga do próprio padrão: não acumula
-          if (mesmoPadrao(padraoDe.get(x.militarId), p)) acumulam.push({ x, novo: true });
+          if (daPropria) acumulam.push({ x, novo: true });
           naFuncao++;
           if (x === adjunto) diasComAdjunto.add(data);
           if (novo) novas.push({ militarId: x.militarId, guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId });
@@ -567,7 +592,61 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
           if (!p) semFuncao.semPadrao++;
           novas.push({ militarId: x.militarId, guarnicaoId: null, funcaoId: null });
         }
+      };
+      const porNaVagaDoPadrao = async (x: CandidatoAoAdjunto) => {
+        const p = x === adjunto ? adj! : padraoDe.get(x.militarId) ?? ctx.invalidos.get(x.militarId);
+        // o substituto do adjunto não está na vaga do próprio padrão: não acumula
+        registrar(x, p, p ? await conferir(x, p, data, t, !x.alocacaoId) : false, mesmoPadrao(padraoDe.get(x.militarId), p ?? null));
+      };
+      if (adjunto) await porNaVagaDoPadrao(adjunto);
+
+      // 6.193: as reservas dos titulares afastados, do titular mais antigo ao mais moderno, antes das principais dos outros
+      const cobrindo = new Map<string, string>();
+      const depois: (() => void)[] = [];
+      const equipeHoje = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares ?? [];
+      const nomeDe = (militarId: string) => {
+        const m = equipeHoje.find((x) => x.militarId === militarId);
+        return m ? `${m.posto} ${m.nomeGuerra}` : 'o militar';
+      };
+      for (const titular of equipeHoje) {
+        const p = titular.padrao;
+        if (!p?.reservaId || !afastadoNo(titular.militarId, data) || !(await existeNoTurno(p, data, t))) continue;
+        const reservaId = p.reservaId;
+        const f = funcaoDe(p)!;
+        // a vaga está cheia, ou a reserva já está nela: não há o que cobrir
+        if (!cabeMaisUm(quantosNaVaga(p, data, t), f.maximo) || naVagaDe.has(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${p.guarnicaoId}|${p.funcaoId}|${reservaId}`)) continue;
+        const dono = nomeDe(titular.militarId);
+        const reserva = nomeDe(reservaId);
+        const x = fila.find((y) => y.militarId === reservaId);
+        const outro = cobrindo.get(reservaId);
+        let porque: string | null = null;
+        if (afastadoNo(reservaId, data)) porque = `${dono} e a reserva ${reserva} afastados`;
+        else if (x && x === adjunto) porque = `${dono} afastado e a reserva ${reserva} é o adjunto de dia`;
+        else if (outro) porque = `${dono} afastado e a reserva ${reserva} já cobre ${outro}`;
+        else if (!x) porque = `${dono} afastado e a reserva ${reserva} não está disponível (${foraDoTurno.get(reservaId) ?? 'já escalado'})`;
+        else if (f.cnhExigida && !x.cnh.includes(f.cnhExigida)) porque = `${dono} afastado e a reserva ${reserva} não tem a CNH ${f.cnhExigida}`;
+        else if (await conferir(x, p, data, t, false)) {
+          cobrindo.set(reservaId, dono);
+          registrar(x, p, true, false);
+          const dela = padraoDe.get(reservaId);
+          // o que ficou sem ninguém só se sabe depois de todos colocados
+          depois.push(() => {
+            const saiu = dela && !mesmoPadrao(dela, p) && existentes.has(`${dela.guarnicaoId}|${dela.funcaoId}`) && quantosNaVaga(dela, data, t) === 0;
+            avisarReserva(`${reserva} cobriu ${nomeDaVaga(p)} de ${dono}, afastado`, data, saiu ? `; a vaga ${nomeDaVaga(dela!)} de ${reserva} ficou sem ninguém` : '');
+            for (const [acumulos, de, onde] of [[p.acumulos, dono, 'está afastado'], [dela?.acumulos ?? [], reserva, `está na vaga de ${dono}`]] as const) {
+              for (const a of acumulos) {
+                if (existentes.has(`${a.guarnicaoId}|${a.funcaoId}`) && quantosNaVaga(a, data, t) === 0) avisarReserva(`${nomeDaVaga(a)} ficou sem ninguém: é acúmulo de ${de}, que ${onde}`, data);
+              }
+            }
+          });
+          // as vagas que existem neste turno, entre as que a cobertura pode deixar vazias
+          for (const v of [dela, ...(dela?.acumulos ?? []), ...p.acumulos]) if (v && (await existeNoTurno(v, data, t))) existentes.add(`${v.guarnicaoId}|${v.funcaoId}`);
+        }
+        if (porque) depois.push(() => avisarReserva(`${porque}; ${nomeDaVaga(p)} ficou ${quantosNaVaga(p, data, t) === 0 ? 'sem ninguém' : 'com um a menos'}`, data));
       }
+
+      for (const x of fila) if (x !== adjunto && !cobrindo.has(x.militarId)) await porNaVagaDoPadrao(x);
+      for (const avisar of depois) avisar();
       // 6.192: os acúmulos, só depois de todas as principais; a vaga do adjunto de dia não recebe acúmulo de ninguém
       const acumulos: AcumuloPlanejado[] = [];
       for (const { x, novo } of acumulam.sort((a, b) => porAntiguidadeDoCandidato(a.x, b.x))) {
@@ -583,6 +662,10 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     /** Escreve na prévia o que o mês deu: as contas, os motivos do que não coube e o adjunto trocado. */
     fechar(previa: PreviaDaPreEscala, funcaoDoAdjunto: string | null) {
       previa.naFuncaoPadrao = naFuncao;
+      // 6.193: um aviso por frase, com os dias juntos
+      for (const [frase, dias] of daReserva) {
+        for (const resto of new Set(dias.values())) previa.avisos.push(`${textoDosDias([...dias].filter(([, r]) => r === resto).map(([d]) => d))}: ${frase}${resto}.`);
+      }
       previa.semFuncao = semFuncao;
       const doMotivo = [...avisos.values()].map((a) => ({
         motivo: a.motivo,
