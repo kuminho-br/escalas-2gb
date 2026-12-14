@@ -34,7 +34,6 @@
 | Revisões antes da fase 4 | Pendências, testes com pessoas e revisão de código | Você e alguns usuários | concluídas |
 | 4. Montagem da escala | Montar e conferir a escala do mês à mão, nas telas de trabalho | Você e os escalantes | concluída |
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
-| 6.193 | Funções padrão: a reserva (item 200, parte 3): na linha do titular, a reserva da mesma equipe; nos dias de afastamento do titular, a pré-escala põe a reserva na vaga dele, e ela sai da própria vaga, que fica descoberta com aviso (decisão do usuário de 14/12); sem reserva da reserva; não vale para o adjunto. Migração 0106; depois da 6.192 | Plano pronto: [2026-12-14-fase6-193-reserva-das-funcoes-padrao.md](2026-12-14-fase6-193-reserva-das-funcoes-padrao.md) |
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
 | 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento** (o piloto de dezembro) |
@@ -57,9 +56,9 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 
 **A fila agora** (14/12/2026; o usuário saiu à tarde: "cuida da pipeline e crie/implemente o máximo de planos possíveis", com as duas sessões de desenvolvimento em paralelo):
 
-1. **6.193** Funções padrão: a reserva (item 200; migração 0106): com a DESENVOLVIMENTO desde 14/12, pronta; recebe a decisão do usuário de 14/12 (gerar de novo tira o titular afastado e põe a reserva, só no que a pré-escala pôs e não começou).
+A fila está vazia (14/12/2026, à noite). As duas sessões de desenvolvimento estão livres. Os próximos assuntos grandes esperam a modelagem com o usuário: a 6.82 (a escala dos oficiais refeita e o serviço do saldo no cadastro da escala, com a VALIDAÇÃO) e o item 195 (o tema claro e escuro).
 
-Em produção em 14/12: a 6.188 (#677), a 6.189 (#678), a 6.191 (#679, migração 0104), a 6.195 (#682), a 6.194 (#680) e a 6.192 (#683, migração 0105).
+Em produção em 14/12: a 6.188 (#677), a 6.189 (#678), a 6.191 (#679, migração 0104), a 6.195 (#682), a 6.194 (#680) a 6.192 (#683, migração 0105), a 6.193 (#685, migração 0106), a 6.196 (#686), a 6.198 (#687), a 6.197 (#688), a 6.199 (#689), a 6.201 (#690), a 6.200 (#691), a 6.203 (#693) e a 6.202 (#694).
 
 A 6.190 (o teste da permuta sempre no mesmo mês, que travava a CI de 14 a 17/12) está em produção desde 14/12 (#670).
 

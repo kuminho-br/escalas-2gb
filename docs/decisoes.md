@@ -117,3 +117,5 @@ Siglas dos documentos:
 | 14/12/2026 | Sons (itens 184 A e 185 B): o som de clique fica só na tela inicial; a conta não recebe mais o "ligado" do navegador (todos começam desligados) | plano da 6.196 |
 | 14/12/2026 | Lote da Grade (item 199): com uma vaga de função, quem a pré-escala pôs no turno sem guarnição vai para a vaga com o clique, sem gastar cota; "Desfazer" o devolve sem função. Escolha do usuário contra a recomendação de manter | plano da 6.196 |
 | 14/12/2026 | PDF do Efetivo do dia (item 201): "entrou por permuta (nº SEI)" quando a permuta tem o número | plano da 6.196 |
+| 14/12/2026 | O aviso "mais antigo que o graduado de dia" (item 172): usa a unidade em que o militar é lotado quando ela é a de quem lança ou está abaixo dela (a Grade de cima lançando quem é das seções); nos outros casos, a unidade de quem lança. Decisão leve da PLANEJAMENTO sobre a decisão do usuário, seguindo a revisão | plano da 6.202; RN-139 |
+| 14/12/2026 | As cotas das unidades de baixo (item 202) pedem o nível de acesso na unidade de cima; quem só consulta a de cima não as vê nem exporta | plano da 6.202; RN-114 |
