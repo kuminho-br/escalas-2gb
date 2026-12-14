@@ -4,7 +4,7 @@ Avisos, publicações e leituras, arquivos e links, missões, instruções com a
 
 Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0101_funcao_padrao_mes.sql`. Não edite à mão: rode o script de novo.
 
-- **Tabelas do bloco (27):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`.
+- **Tabelas do bloco (29):** `aviso`, `publicacao`, `publicacao_leitura`, `arquivo`, `link_util`, `link_da_unidade`, `modulo_em_evidencia`, `imagem_do_modulo`, `ajuda_texto`, `missao`, `missao_destinatario`, `instrucao`, `instrucao_config`, `instrucao_material`, `instrucao_aplicacao`, `instrucao_participacao`, `instrucao_leitura`, `quiz_tema`, `quiz_baralho`, `quiz_cartao`, `quiz_sessao`, `quiz_jogador`, `quiz_resposta`, `enquete`, `enquete_categoria`, `enquete_voto`, `enquete_visto`, `modulo_em_evidencia`, `imagem_do_modulo`.
 - **De outros blocos, só como caixa:** `equipe`, `funcao`, `militar`, `unidade`, `usuario`.
 - **Relações:** 76. A legenda está no [índice do DER](LEIAME.md).
 
@@ -287,6 +287,22 @@ erDiagram
         uuid usuario_id PK,FK
         int8 ate_ordem
         timestamptz visto_em
+    }
+    modulo_em_evidencia {
+        uuid id PK
+        uuid unidade_id FK
+        text modulo
+        date ate
+        uuid posto_por FK
+        timestamptz posto_em
+    }
+    imagem_do_modulo {
+        uuid id UK
+        uuid unidade_id PK,FK
+        text modulo PK
+        uuid arquivo_id FK
+        uuid posta_por FK
+        timestamptz posta_em
     }
     equipe
     funcao
