@@ -1,0 +1,80 @@
+import type { ServicoNoVoluntariado } from 'contratos';
+import { describe, expect, it } from 'vitest';
+import { diasMudados, faixasSoNosServicos, fimDoMesSeguinte, situacaoDoBloco, type Marcas, diaParaLancarSemMudanca } from '@/lib/voluntariado';
+
+// 6.186.1: o que o serviço faz com o horário do voluntariado (ocupa, trava). Dados fictícios.
+const B1 = { inicio: 0, fim: 480 };
+const B2 = { inicio: 480, fim: 960 };
+const B3 = { inicio: 960, fim: 1440 };
+const servico = (data: string, inicio: string, fim: string, consideraVoluntariado = false, rotulo = 'Pronto 08h–08h'): ServicoNoVoluntariado => ({ data, inicio, fim, servico: rotulo.split(' ')[0]!, cor: 'x', rotulo, consideraVoluntariado });
+const marcas = (data: string, ...f: { inicio: number; fim: number }[]): Marcas => new Map([[data, f]]);
+const D = '2026-12-16';
+
+describe('a situação do bloco (6.186.1)', () => {
+  it('sem serviço: marcado se há marca (mesmo que parcial), livre se não', () => {
+    expect(situacaoDoBloco(D, B2, new Map(), []).situacao).toBe('livre');
+    expect(situacaoDoBloco(D, B2, marcas(D, { inicio: 600, fim: 660 }), []).situacao).toBe('marcado');
+  });
+
+  it('o serviço que toca o bloco, mesmo em parte, ocupa o bloco inteiro (Review Focus 1)', () => {
+    // 10h–14h num bloco 08h–16h
+    expect(situacaoDoBloco(D, B2, new Map(), [servico(D, '10:00', '14:00')]).situacao).toBe('ocupado');
+    // o Pronto 08h–08h: o dia seguinte começa com a parte dele até 08h, que toca o bloco 00h–08h
+    expect(situacaoDoBloco('2026-12-17', B1, new Map(), [servico('2026-12-17', '00:00', '08:00')]).situacao).toBe('ocupado');
+    expect(situacaoDoBloco(D, B2, new Map(), [servico(D, '16:00', '24:00')]).situacao).toBe('livre');
+    // o de outro dia não conta
+    expect(situacaoDoBloco(D, B2, new Map(), [servico('2026-12-15', '08:00', '16:00')]).situacao).toBe('livre');
+  });
+
+  it('travado: marca no bloco e um serviço que considera o voluntariado; o que não considera só ocupa', () => {
+    const pjes = servico(D, '16:00', '24:00', true, 'PJES 16h–00h');
+    const r = situacaoDoBloco(D, B3, marcas(D, B3), [pjes]);
+    expect([r.situacao, r.servico?.rotulo]).toEqual(['travado', 'PJES 16h–00h']);
+    // sem marca: ocupado; com serviço que não considera: ocupado, mesmo marcado
+    expect(situacaoDoBloco(D, B3, new Map(), [pjes]).situacao).toBe('ocupado');
+    expect(situacaoDoBloco(D, B3, marcas(D, B3), [servico(D, '16:00', '24:00')]).situacao).toBe('ocupado');
+    // marca em outro bloco não trava este
+    expect(situacaoDoBloco(D, B3, marcas(D, B1), [pjes]).situacao).toBe('ocupado');
+  });
+});
+
+describe('o corpo do PATCH e a janela (6.186.1)', () => {
+  it('diasMudados leva só os dias cujas faixas mudaram, com o dia apagado como lista vazia', () => {
+    const antes: Marcas = new Map([['2026-12-20', [B1]], ['2026-12-21', [B2]], ['2026-12-22', [B3]]]);
+    const depois: Marcas = new Map([['2026-12-20', [B1]], ['2026-12-21', [B2, B3]], ['2026-12-23', [B1]]]);
+    expect(diasMudados(antes, depois)).toEqual([
+      { data: '2026-12-21', faixas: [{ inicio: '08:00', fim: '24:00' }] },
+      { data: '2026-12-22', faixas: [] },
+      { data: '2026-12-23', faixas: [{ inicio: '00:00', fim: '08:00' }] },
+    ]);
+    expect(diasMudados(antes, new Map(antes))).toEqual([]);
+    // um dia sem chave e um dia com lista vazia são o mesmo
+    expect(diasMudados(new Map(), new Map([['2026-12-20', []]]))).toEqual([]);
+  });
+
+  it('faixasSoNosServicos guarda só o que cai nos blocos com serviço (o que o "Limpar" e o "Copiar" não podem tirar)', () => {
+    expect(faixasSoNosServicos([{ inicio: 0, fim: 1440 }], [B1, B2, B3], D, [servico(D, '16:00', '24:00', true)])).toEqual([B3]);
+    expect(faixasSoNosServicos([{ inicio: 480, fim: 1100 }], [B1, B2, B3], D, [servico(D, '16:00', '24:00', true)])).toEqual([{ inicio: 960, fim: 1100 }]);
+    expect(faixasSoNosServicos([B1], [B1, B2, B3], D, [])).toEqual([]);
+  });
+
+  it('o fim do mês seguinte', () => {
+    expect(fimDoMesSeguinte('2026-12-13')).toBe('2027-01-31');
+    expect(fimDoMesSeguinte('2027-01-05')).toBe('2027-02-28');
+    expect(fimDoMesSeguinte('2026-11-30')).toBe('2026-12-31');
+  });
+});
+
+describe('lançar sem mudança (6.186.1)', () => {
+  const janela = { de: '2026-12-13', ate: '2026-12-31' };
+  const servico = (data: string) => ({ data, inicio: '08:00', fim: '16:00', servico: 'PJES', cor: '#6E56A8', rotulo: 'PJES 08h–16h', consideraVoluntariado: true });
+
+  it('vai o primeiro dia da janela sem serviço e sem marca, como está', () => {
+    expect(diaParaLancarSemMudanca({ editavel: janela, servicos: [servico('2026-12-13')], faixas: [{ data: '2026-12-14', inicio: '08:00', fim: '16:00' }] })).toEqual([{ data: '2026-12-15', faixas: [] }]);
+  });
+
+  it('sem janela, não vai nada', () => {
+    expect(diaParaLancarSemMudanca({ editavel: null, servicos: [], faixas: [] })).toEqual([]);
+  });
+});
+

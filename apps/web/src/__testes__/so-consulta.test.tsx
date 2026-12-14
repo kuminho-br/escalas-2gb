@@ -95,7 +95,7 @@ const MES_DO_VOLUNTARIADO = (() => {
 const BLOCOS = [{ inicio: '00:00', fim: '12:00' }, { inicio: '12:00', fim: '24:00' }];
 const LISTA: VoluntariadoDoMes = { mes: MES_DO_VOLUNTARIADO, militares: MILITARES, coletaAberta: false };
 const DO_MILITAR: VoluntariadoDoMilitar = {
-  militarId: 'm1', mes: MES_DO_VOLUNTARIADO, faixas: [{ data: `${MES_DO_VOLUNTARIADO}-05`, inicio: '00:00', fim: '12:00' }], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
+  militarId: 'm1', mes: MES_DO_VOLUNTARIADO, faixas: [{ data: `${MES_DO_VOLUNTARIADO}-05`, inicio: '00:00', fim: '12:00' }], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES_DO_VOLUNTARIADO}-01`, ate: `${MES_DO_VOLUNTARIADO}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
 };
 
 // o jsdom não tem scrollIntoView (a Grade rola até a coluna de hoje)
@@ -264,7 +264,7 @@ describe('as cinco telas numa unidade só de consulta', () => {
     const calendario = await screen.findByRole('group', { name: 'Calendário do voluntariado' });
     // o bloco marcado e o que não está marcado, ditos no nome (a cor sozinha não diz nada ao leitor de tela)
     expect(within(calendario).getByRole('img', { name: 'Dia 5, 00h às 12h: marcado' })).toBeInTheDocument();
-    expect(within(calendario).getByRole('img', { name: 'Dia 5, 12h às 24h: não marcado' })).toBeInTheDocument();
+    expect(within(calendario).getByRole('img', { name: 'Dia 5, 12h às 00h: não marcado' })).toBeInTheDocument();
     expect(within(calendario).queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByText(/Como marcar|Atalhos de teclado/)).toBeNull();
     // o militar aberto não está "lançando": a lista só diz quantos dias ele tem

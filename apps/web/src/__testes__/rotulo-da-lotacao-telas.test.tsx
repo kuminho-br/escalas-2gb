@@ -56,7 +56,7 @@ describe('Meu voluntariado', () => {
       coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '8ª SB / 2º GB',
     };
     simularApi({ '/api/eu': { status: 200, corpo: comum }, [`GET /api/eu/voluntariado/${mes}`]: { status: 200, corpo: dados } });
-    abrir('/meu-voluntariado');
+    abrir(`/meu-voluntariado?mes=${mes}`);
     await screen.findByRole('group', { name: 'Calendário do voluntariado' });
     expect(screen.getByText('8ª SB / 2º GB.')).toBeInTheDocument();
   });

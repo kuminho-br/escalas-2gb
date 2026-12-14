@@ -1,24 +1,29 @@
 import type { FaixaDeDisponibilidade, MeuVoluntariado } from 'contratos';
-import { mesPorExtenso, somarMeses } from 'contratos';
+import { nomeDoMes, somarMeses } from 'contratos';
 import { afterEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { EuDaApi } from '@/api/eu';
 import { mesAtual } from '@/lib/meses';
 import { abrir, corpoEnviado, EU_EXEMPLO, simularApi, cartasProntas } from './apoio';
+import { fixarHoje } from './relogio-fixo';
 
-// Cenário fictício: o militar comum (sem nível de acesso), lotado na 1ª SB, com a coleta de MES aberta.
+fixarHoje('2026-12-13');
+
+// Cenário fictício: o militar comum (sem nível de acesso), lotado na 1ª SB. Hoje é 13/12/2026, e MES (o mês seguinte) se edita inteiro.
 const MES = somarMeses(mesAtual(), 1);
 const UNIDADE = EU_EXEMPLO.unidades[0]!;
 const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [], unidades: [UNIDADE], lotacao: UNIDADE, coletasAbertas: [MES] };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
 const dia = (n: number, mes = MES) => `${mes}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
+// o corpo do PATCH: só os dias que mudaram, cada um com as faixas dele (6.186.1)
+const porDia = (fs: FaixaDeDisponibilidade[]) => ({ dias: [...new Set(fs.map((f) => f.data))].map((data) => ({ data, faixas: fs.filter((f) => f.data === data).map(({ inicio, fim }) => ({ inicio, fim })) })) });
 const meu = (extra: Partial<MeuVoluntariado> = {}, mes = MES): MeuVoluntariado => ({
-  militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
+  militarId: 'm-eu', mes, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${mes}-01`, ate: `${mes}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' },
   coletaAberta: true, podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
 });
-const FECHADA = (mes = MES) => `A coleta de ${mesPorExtenso(mes)} está fechada. Fale com o escalante da sua seção.`;
+const AINDA_NAO = 'Fevereiro ainda não dá para marcar. Abre em 1º de janeiro.';
 
 function api(extra: Parameters<typeof simularApi>[0] = {}, eu: EuDaApi = COMUM, dados: MeuVoluntariado = meu()) {
   return simularApi({
@@ -44,51 +49,44 @@ afterEach(() => {
 });
 
 describe('Meu voluntariado (7.2)', () => {
-  it('abre no primeiro mês com coleta aberta, diz que está aberta e mostra o calendário com os blocos e o que já foi marcado', async () => {
-    api({}, COMUM, meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }));
-    abrir('/meu-voluntariado');
-    await carregada();
-    expect(screen.getByLabelText('Mês')).toHaveValue(MES);
-    expect(screen.getByText(`A coleta de ${mesPorExtenso(MES)} está aberta. Marque os dias e horários em que você aceita tirar serviço extra.`)).toBeInTheDocument();
-    expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(5, '00h', '08h')).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  it('sem coleta aberta em nenhum mês, abre no mês atual', async () => {
+  it('abre no mês de hoje, diz até quando dá para mudar e mostra o calendário com os blocos e o que já foi marcado', async () => {
     const mes = mesAtual();
-    simularApi({ '/api/eu': { status: 200, corpo: { ...COMUM, coletasAbertas: [] } }, [`GET /api/eu/voluntariado/${mes}`]: { status: 200, corpo: meu({ coletaAberta: false, podeMarcar: false, motivo: FECHADA(mes) }, mes) } });
+    simularApi({ '/api/eu': { status: 200, corpo: COMUM }, [`GET /api/eu/voluntariado/${mes}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(20, mes), '08:00', '16:00')] }, mes) } });
     abrir('/meu-voluntariado');
     await carregada();
     expect(screen.getByLabelText('Mês')).toHaveValue(mes);
+    expect(screen.getByText('Marque os dias e horários em que você aceita tirar serviço extra. Dá para mudar de hoje, 13/12, até 31 de janeiro. Dia que passou não muda.')).toBeInTheDocument();
+    expect(bloco(20, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(20, '00h', '08h')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('marcar e salvar manda o mês pelo PUT /api/eu/voluntariado e diz que salvou; o botão é só "Salvar"', async () => {
-    const f = api({ [`PUT /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
-    abrir('/meu-voluntariado');
+  it('marcar e salvar manda só o dia mudado pelo PATCH /api/eu/voluntariado e diz que salvou; o botão é só "Salvar"', async () => {
+    const f = api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [faixa(dia(5), '08:00', '16:00')] }) } });
+    abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
     await userEvent.click(bloco(5, '08h', '16h'));
     expect(screen.queryByRole('button', { name: 'Salvar e ir para o próximo' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/eu/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '08:00', '16:00')] }));
-    expect(await screen.findByRole('status')).toHaveTextContent(`Voluntariado de ${mesPorExtenso(MES)} salvo.`);
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
+    expect(await screen.findByRole('status')).toHaveTextContent(`Voluntariado de ${nomeDoMes(MES)} salvo: 1 dia mudado.`);
   });
 
-  it('o erro da API aparece e as marcações ficam (por exemplo, a coleta fechou enquanto a pessoa marcava)', async () => {
-    api({ [`PUT /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: FECHADA() } } });
-    abrir('/meu-voluntariado');
+  it('o erro da API aparece e as marcações ficam (por exemplo, o militar foi escalado enquanto marcava)', async () => {
+    api({ [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 08h–08h. Este horário não se marca.' } } });
+    abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
     await userEvent.click(bloco(5, '08h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(FECHADA());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
     expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('Review Focus 1: com a coleta fechada, o militar vê o que marcou, tudo desabilitado, com a frase do motivo e sem botão de salvar', async () => {
-    api({}, COMUM, meu({ coletaAberta: false, podeMarcar: false, motivo: FECHADA(), faixas: [faixa(dia(5), '08:00', '16:00')] }));
-    abrir('/meu-voluntariado');
+  it('Review Focus 1: no mês que ainda não se edita, o militar vê o que marcou, sem nada para clicar, com a frase do motivo e sem botão de salvar', async () => {
+    api({}, COMUM, meu({ editavel: null, podeMarcar: false, motivo: AINDA_NAO, faixas: [faixa(dia(5), '08:00', '16:00')] }));
+    abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
-    expect(screen.getByText(FECHADA())).toBeInTheDocument();
-    expect(screen.queryByText(/está aberta\. Marque/)).toBeNull();
+    expect(screen.getByText(AINDA_NAO)).toBeInTheDocument();
+    expect(screen.queryByText(/Dá para mudar/)).toBeNull();
     expect(screen.getByRole('img', { name: 'Dia 5, 08h às 16h: marcado' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Salvar/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Limpar' })).toBeNull();
@@ -97,26 +95,26 @@ describe('Meu voluntariado (7.2)', () => {
 
   it('quem não tem o atributo de voluntário PJES lê o aviso (o que marcar vale para diárias)', async () => {
     api({}, COMUM, meu({ voluntarioPjes: false }));
-    abrir('/meu-voluntariado');
+    abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
     expect(screen.getByText('Você não tem o atributo de voluntário PJES: o que marcar vale para diárias. Para os serviços do tipo PJES, fale com quem cuida do seu cadastro.')).toBeInTheDocument();
   });
 
   it('quem é voluntário PJES não vê o aviso', async () => {
     api();
-    abrir('/meu-voluntariado');
+    abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
     expect(screen.queryByText(/atributo de voluntário PJES/)).toBeNull();
   });
 
   it('outro mês: a seta muda o mês e a tela pede o mês novo', async () => {
     const seguinte = somarMeses(MES, 1);
-    const f = api({ [`GET /api/eu/voluntariado/${seguinte}`]: { status: 200, corpo: meu({ coletaAberta: false, podeMarcar: false, motivo: FECHADA(seguinte) }, seguinte) } });
-    abrir('/meu-voluntariado');
+    const f = api({ [`GET /api/eu/voluntariado/${seguinte}`]: { status: 200, corpo: meu({ editavel: null, podeMarcar: false, motivo: AINDA_NAO }, seguinte) } });
+    abrir(`/meu-voluntariado?mes=${MES}`);
     await carregada();
     await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
     await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes(`/api/eu/voluntariado/${seguinte}`))).toBe(true));
-    expect(await screen.findByText(FECHADA(seguinte))).toBeInTheDocument();
+    expect(await screen.findByText(AINDA_NAO)).toBeInTheDocument();
   });
 
   it('o militar comum abre a tela e continua sem ver o módulo de escalas: o endereço do voluntariado do escalante volta ao início', async () => {

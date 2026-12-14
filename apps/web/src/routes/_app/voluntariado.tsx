@@ -3,7 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { Mes, somarMeses } from 'contratos';
 import { useEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
-import { consultaVoluntariadoDoMes, consultaVoluntariadoDoMilitar, lancarVoluntariado } from '@/api/voluntariado';
+import { alterarVoluntariado, consultaVoluntariadoDoMes, consultaVoluntariadoDoMilitar } from '@/api/voluntariado';
 import { ProvedorDePendencias } from '@/componentes/AlteracoesPendentes';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { Label } from '@/componentes/ui/label';
@@ -14,7 +14,7 @@ import { guiaJaFechado, lembrarGuiaFechado } from '@/componentes/voluntariado/Gu
 import { ListaDoVoluntariado } from '@/componentes/voluntariado/ListaDoVoluntariado';
 import { mesAtual } from '@/lib/meses';
 import { useEhCelular } from '@/lib/useEhCelular';
-import { proximoQueFalta } from '@/lib/voluntariado';
+import { diaParaLancarSemMudanca, proximoQueFalta } from '@/lib/voluntariado';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { Vazio } from '@/componentes/resposta/Vazio';
@@ -91,12 +91,15 @@ function Voluntariado() {
                     setGuiaAberto(false);
                     lembrarGuiaFechado();
                   }}
-                  aoSalvar={async (faixas, soltarPendencia) => {
-                    // o mês que o próprio militar preencheu só se altera sabendo que a alteração fica registrada; cancelar deixa a marcação na tela
-                    if (aberto.peloMilitar && !(await confirmar({ titulo: 'Alterar o voluntariado do militar?', texto: 'Este mês foi preenchido pelo militar. A sua alteração fica registrada.', verbo: 'Alterar' }))) return;
+                  aoSalvar={async (mudados, soltarPendencia) => {
+                    // mudar o voluntariado de outro fica registrado: a confirmação vem antes; cancelar deixa a marcação na tela
+                    if (mudados.length > 0 && aberto.matricula !== eu.militar.matricula && !(await confirmar({ titulo: `Alterar o voluntariado de ${aberto.posto} ${aberto.nomeGuerra}?`, texto: 'A sua alteração fica no registro, com o seu nome.', verbo: 'Alterar' }))) return;
                     setTodosLancados(false);
-                    const nova = await lancarVoluntariado(queryClient, eu.unidade.id, aberto.militarId, mes, faixas);
+                    // sem mudança, quem ainda falta lançar vai para "Já lançados" mandando um dia como está (nada muda, e nada entra nas Correções)
+                    const dias = mudados.length > 0 ? mudados : aberto.lancado ? [] : diaParaLancarSemMudanca(dados.data!);
+                    if (dias.length > 0) await alterarVoluntariado(queryClient, aberto.militarId, mes, dias);
                     soltarPendencia();
+                    const nova = queryClient.getQueryData(consultaVoluntariadoDoMes(eu.unidade.id, mes).queryKey) ?? lista.data!;
                     const proximo = proximoQueFalta(nova.militares, aberto.militarId);
                     if (celular) {
                       // celular: salvar volta à lista; o próximo que falta fica no alto de "Faltam lançar"

@@ -1,12 +1,12 @@
 import type { FaixaDeDisponibilidade, MilitarDoVoluntariado, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
-import { mesPorExtenso, somarMeses } from 'contratos';
+import { nomeDoMes, somarMeses } from 'contratos';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { diasDoMes } from 'dominio';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MENSAGEM_PENDENTE } from '@/componentes/AlteracoesPendentes';
 import { mesAtual } from '@/lib/meses';
-import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava } from './apoio';
+import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, responderConfirmacao, simularApi, trava } from './apoio';
 
 // Cenário fictício: 5 militares, 2 já lançados; o mês de lançamento é o mês seguinte ao atual.
 const MES = somarMeses(mesAtual(), 1);
@@ -26,9 +26,11 @@ const LISTA: VoluntariadoDoMes = {
 const DEPOIS_DO_ANDRADE: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm3' ? { ...m, lancado: true, horas: 12, dias: 1 } : m)) };
 // os blocos do dia da 1ª SB de hoje: 00–08, 08–16, 16–20 e 20–24 (cortes de PE Seguro, Bioma e CPRH)
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '20:00' }, { inicio: '20:00', fim: '24:00' }];
-const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: null, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
+const doMilitar = (id: string, extra: Partial<VoluntariadoDoMilitar> = {}): VoluntariadoDoMilitar => ({ militarId: id, mes: MES, faixas: [], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: [], editavel: { de: `${MES}-01`, ate: `${MES}-31` }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '000000-0', lotacao: '1ª SB' }, ...extra });
 const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
+// o corpo do PATCH: só os dias que mudaram, cada um com as faixas dele (6.186.1)
+const porDia = (fs: FaixaDeDisponibilidade[]) => ({ dias: [...new Set(fs.map((f) => f.data))].map((data) => ({ data, faixas: fs.filter((f) => f.data === data).map(({ inicio, fim }) => ({ inicio, fim })) })) });
 
 function api(extra: Parameters<typeof simularApi>[0] = {}, lista: VoluntariadoDoMes = LISTA) {
   return simularApi({
@@ -39,6 +41,17 @@ function api(extra: Parameters<typeof simularApi>[0] = {}, lista: VoluntariadoDo
     [`GET /api/militares/m1/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m1', { faixas: [faixa(dia(5), '08:00', '20:00')] }) },
     ...extra,
   });
+}
+// a lista do mês que a API passa a responder depois que o PATCH grava (a tela busca de novo)
+function depoisDeGravar(f: ReturnType<typeof simularApi>, lista: VoluntariadoDoMes) {
+  const antes = f.getMockImplementation()!;
+  let gravado = false;
+  f.mockImplementation(async (entrada, init) => {
+    if (init?.method === 'PATCH') gravado = true;
+    else if (gravado && String(entrada).includes(`/unidades/u-1sb/voluntariado/${MES}`)) return new Response(JSON.stringify(lista), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return antes(entrada, init);
+  });
+  return f;
 }
 const calendario = () => screen.getByRole('group', { name: 'Calendário do voluntariado' });
 // o bloco de um dia: o nome acessível diz o dia e o horário ("Dia 5, 08h às 16h")
@@ -90,12 +103,13 @@ describe('voluntariado: lista e cabeçalho', () => {
 
 describe('voluntariado: calendário e salvar', () => {
   it('"Salvar e ir para o próximo" manda o mês do militar e abre o próximo que falta lançar', async () => {
-    const f = api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE } });
+    const f = depoisDeGravar(api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } }), DEPOIS_DO_ANDRADE);
     const router = abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     await userEvent.click(bloco(5, '08h', '16h'));
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '08:00', '16:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     expect((router.state.location.search as { militar?: string }).militar).toBe('m4');
     const lancados = screen.getByRole('region', { name: 'Já lançados' });
@@ -139,14 +153,14 @@ describe('voluntariado: blocos por horário (computador)', () => {
     expect(within(calendario()).getByRole('button', { name: /^Dia 24: / })).toHaveClass('justify-self-start');
   });
 
-  it('cada dia mostra os blocos do dia com o horário no nome: 00h às 08h, 08h às 16h, 16h às 20h e 20h às 24h', async () => {
+  it('cada dia mostra os blocos do dia com o horário no nome: 00h às 08h, 08h às 16h, 16h às 20h e 20h às 00h', async () => {
     api();
     abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     expect(bloco(5, '00h', '08h')).toBeInTheDocument();
     expect(bloco(5, '08h', '16h')).toBeInTheDocument();
     expect(bloco(5, '16h', '20h')).toBeInTheDocument();
-    expect(bloco(5, '20h', '24h')).toBeInTheDocument();
+    expect(bloco(5, '20h', '00h')).toBeInTheDocument();
   });
 
   it('no computador, a régua do topo saiu e o guia "Como marcar" mostra os blocos com os horários', async () => {
@@ -201,7 +215,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
       throw new Error('sem armazenamento');
     });
     try {
-      api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE } });
+      api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } });
       abrir('/voluntariado');
       await screen.findByRole('heading', { name: 'SD ANDRADE' });
       await userEvent.click(screen.getByRole('button', { name: 'Entendi' }));
@@ -252,14 +266,15 @@ describe('voluntariado: blocos por horário (computador)', () => {
   });
 
   it('dois blocos encostados (08–16 e 16–20) viram "12 horas" e são enviados como uma faixa só', async () => {
-    const f = api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE } });
+    const f = api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } });
     abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     await userEvent.click(bloco(5, '08h', '16h'));
     await userEvent.click(bloco(5, '16h', '20h'));
     expect(screen.getByText('12 horas em 1 dia.')).toBeInTheDocument();
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '08:00', '20:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '20:00')])));
   });
 
   it('um bloco coberto só em parte aparece como parcial; clicar nele marca o bloco inteiro (Review Focus 4)', async () => {
@@ -276,7 +291,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
     await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 7: marcar o dia inteiro' }));
-    for (const b of [{ de: '00h', ate: '08h' }, { de: '08h', ate: '16h' }, { de: '16h', ate: '20h' }, { de: '20h', ate: '24h' }]) expect(bloco(7, b.de, b.ate)).toHaveAttribute('aria-pressed', 'true');
+    for (const b of [{ de: '00h', ate: '08h' }, { de: '08h', ate: '16h' }, { de: '16h', ate: '20h' }, { de: '20h', ate: '00h' }]) expect(bloco(7, b.de, b.ate)).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('24 horas em 1 dia.')).toBeInTheDocument();
     await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 7: desmarcar o dia inteiro' }));
     expect(screen.getByText('Nenhum horário marcado.')).toBeInTheDocument();
@@ -318,7 +333,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     const sabado = diasDoMes(MES).find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 6)!;
     const util = diasDoMes(MES).find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2)!;
     for (const d of [sabado, util]) {
-      for (const [de, ate] of [['00h', '08h'], ['08h', '16h'], ['16h', '20h'], ['20h', '24h']]) {
+      for (const [de, ate] of [['00h', '08h'], ['08h', '16h'], ['16h', '20h'], ['20h', '00h']]) {
         const b = bloco(Number(d.slice(8)), de!, ate!);
         if (b.getAttribute('aria-pressed') === 'false') expect(b).toHaveClass('bg-superficie');
       }
@@ -333,7 +348,7 @@ describe('voluntariado: blocos por horário (computador)', () => {
     await screen.findByRole('heading', { name: 'SD CABRAL' });
     expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
     expect(bloco(5, '16h', '20h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(5, '20h', '24h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(5, '20h', '00h')).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -518,13 +533,14 @@ describe('voluntariado: modo foco no celular', () => {
 
   it('o botão é "Salvar": grava e volta à lista, com o militar já lançado (no computador seria "Salvar e ir para o próximo")', async () => {
     emCelular(true);
-    const f = api({ [`PUT /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_DANTAS } });
+    const f = depoisDeGravar(api({ [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } }), DEPOIS_DO_DANTAS);
     abrir(`/voluntariado?militar=m4`);
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     expect(screen.queryByRole('button', { name: 'Salvar e ir para o próximo' })).not.toBeInTheDocument();
     await userEvent.click(bloco(5, '08h', '16h'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m4/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(5), '08:00', '16:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(5), '08:00', '16:00')])));
     const lancados = await screen.findByRole('region', { name: 'Já lançados' });
     expect(within(lancados).getByText('DANTAS').closest('li')).toHaveTextContent('1 dia');
     expect(screen.queryByRole('group', { name: 'Calendário do voluntariado' })).not.toBeInTheDocument();
@@ -586,7 +602,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   const numero = (n: number) => within(calendario()).getByRole('button', { name: new RegExp(`^Dia ${n}: `) });
   const mouse = { pointerType: 'mouse', pointerId: 1, button: 0 } as const;
   const anterior = somarMeses(MES, -1);
-  const todosOsBlocos = (n: number) => [['00h', '08h'], ['08h', '16h'], ['16h', '20h'], ['20h', '24h']].map(([de, ate]) => bloco(n, de!, ate!));
+  const todosOsBlocos = (n: number) => [['00h', '08h'], ['08h', '16h'], ['16h', '20h'], ['20h', '00h']].map(([de, ate]) => bloco(n, de!, ate!));
   const abrirAndrade = async (rota = '/voluntariado') => {
     abrir(rota);
     await screen.findByRole('heading', { name: 'SD ANDRADE' });
@@ -600,36 +616,37 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     expect(screen.getByText('Nenhum horário marcado.')).toBeInTheDocument();
   });
 
-  it('salvar sem nenhum horário também lança (lista vazia)', async () => {
-    const f = api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE } });
+  it('salvar sem nenhum horário também lança: vai um dia como está, sem confirmação (6.186.1)', async () => {
+    const f = api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } });
     await abrirAndrade();
     await userEvent.click(salvar());
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [] }));
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual({ dias: [{ data: dia(1), faixas: [] }] }));
   });
 
   it('dois cliques em Salvar mandam um pedido só', async () => {
     const { espera, soltar } = trava();
-    const f = api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE, espera } });
+    const f = api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3'), espera } });
     await abrirAndrade();
     const botao = salvar();
     fireEvent.click(botao);
     fireEvent.click(botao);
     soltar();
-    await waitFor(() => expect(chamadasA(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toBe(1));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toBe(1));
   });
 
   it('o erro da API aparece e as marcações ficam', async () => {
-    api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Este militar não está lotado na seção.' } } });
+    api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Este militar não está lotado na seção.' } } });
     await abrirAndrade();
     await userEvent.click(bloco(5, '08h', '16h'));
     await userEvent.click(salvar());
+    await responderConfirmacao('Alterar');
     expect(await screen.findByRole('alert')).toHaveTextContent('Este militar não está lotado na seção.');
     expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('quando não sobra ninguém para lançar, a tela diz isso e fica no militar', async () => {
     const todos: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => ({ ...m, lancado: true })) };
-    api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: todos } }, { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm3' ? m : { ...m, lancado: true })) });
+    api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } }, { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm3' ? m : { ...m, lancado: true })) });
     await abrirAndrade('/voluntariado?militar=m3');
     await userEvent.click(salvar());
     expect(await screen.findByText('Todos os militares deste mês foram lançados.')).toBeInTheDocument();
@@ -684,17 +701,17 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
     api(doMilitarComo('m3', { doMesAnterior: [faixa(`${anterior}-10`, '08:00', '16:00'), faixa(`${anterior}-12`, '20:00', '24:00')] }));
     await abrirAndrade();
     await userEvent.click(bloco(5, '08h', '16h'));
-    await userEvent.click(await screen.findByRole('button', { name: `Copiar de ${mesPorExtenso(anterior)}` }));
+    await userEvent.click(await screen.findByRole('button', { name: `Copiar de ${nomeDoMes(anterior)}` }));
     expect(bloco(5, '08h', '16h')).toHaveAttribute('aria-pressed', 'false');
     expect(bloco(10, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
-    expect(bloco(12, '20h', '24h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(12, '20h', '00h')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('12 horas em 2 dias.')).toBeInTheDocument();
   });
 
   it('sem marcações no mês anterior, "Copiar de …" fica desabilitado', async () => {
     api();
     await abrirAndrade();
-    expect(await screen.findByRole('button', { name: `Copiar de ${mesPorExtenso(anterior)}` })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: `Copiar de ${nomeDoMes(anterior)}` })).toBeDisabled();
   });
 
   it('arrastar do dia 3 ao dia 5 com o mouse aplica a mesma ação aos três dias; depois de soltar, passar por cima não marca', async () => {
@@ -735,13 +752,14 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   });
 
   it('espaço no número alterna o dia inteiro; Enter salva e passa ao próximo, sem alternar o dia', async () => {
-    const f = api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE } });
+    const f = api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } });
     await abrirAndrade();
     numero(12).focus();
     await userEvent.keyboard(' ');
     for (const b of todosOsBlocos(12)) expect(b).toHaveAttribute('aria-pressed', 'true');
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(corpoEnviado(f, `PUT /api/militares/m3/voluntariado/${MES}`)).toEqual({ faixas: [faixa(dia(12), '00:00', '24:00')] }));
+    await responderConfirmacao('Alterar');
+    await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m3/voluntariado/${MES}`)).toEqual(porDia([faixa(dia(12), '00:00', '24:00')])));
     await screen.findByRole('heading', { name: 'SD DANTAS' });
   });
 
@@ -752,7 +770,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   });
 
   it('depois de salvar e ir para o próximo, o foco vai para o dia 1 do próximo militar (o teclado segue)', async () => {
-    api({ [`PUT /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: DEPOIS_DO_ANDRADE } });
+    api({ [`PATCH /api/militares/m3/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m3') } });
     await abrirAndrade();
     numero(5).focus();
     await userEvent.keyboard('{Enter}');
@@ -763,7 +781,7 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   it('abrir sem ?militar= e lançar o último que falta: a tela fica nele, com o aviso (não pula para outro militar)', async () => {
     const soDantas: VoluntariadoDoMes = { ...LISTA, militares: LISTA.militares.map((m) => ({ ...m, lancado: m.militarId !== 'm4', horas: m.militarId === 'm4' ? 0 : 24, dias: m.militarId === 'm4' ? 0 : 2 })) };
     const todos: VoluntariadoDoMes = { ...soDantas, militares: soDantas.militares.map((m) => ({ ...m, lancado: true })) };
-    api({ [`PUT /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: todos } }, soDantas);
+    api({ [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } }, soDantas);
     const router = abrir('/voluntariado');
     await screen.findByRole('heading', { name: 'SD DANTAS' });
     await waitFor(() => expect((router.state.location.search as { militar?: string }).militar).toBe('m4'));
@@ -785,16 +803,16 @@ describe('voluntariado: comportamentos da entrega 2 sobre os blocos', () => {
   });
 
   it('arrastar para desmarcar sobre um bloco parcial tira o pedaço, em vez de marcar o bloco inteiro (M1)', async () => {
-    // os serviços mudaram: o bloco das 16h às 24h agora é um só, e o dia 6 só tem 16h às 20h marcado (parcial)
+    // os serviços mudaram: o bloco das 16h às 00h agora é um só, e o dia 6 só tem 16h às 20h marcado (parcial)
     const blocosNovos = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
     api(doMilitarComo('m3', { blocos: blocosNovos, faixas: [faixa(dia(5), '16:00', '24:00'), faixa(dia(6), '16:00', '20:00')] }));
     await abrirAndrade();
-    expect(bloco(6, '16h', '24h')).toHaveAttribute('aria-pressed', 'mixed');
-    fireEvent.pointerDown(bloco(5, '16h', '24h'), mouse); // cheio: a ação é "desmarcar"
-    fireEvent.pointerEnter(bloco(6, '16h', '24h'), mouse);
+    expect(bloco(6, '16h', '00h')).toHaveAttribute('aria-pressed', 'mixed');
+    fireEvent.pointerDown(bloco(5, '16h', '00h'), mouse); // cheio: a ação é "desmarcar"
+    fireEvent.pointerEnter(bloco(6, '16h', '00h'), mouse);
     fireEvent.pointerUp(window, mouse);
-    expect(bloco(5, '16h', '24h')).toHaveAttribute('aria-pressed', 'false');
-    expect(bloco(6, '16h', '24h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(5, '16h', '00h')).toHaveAttribute('aria-pressed', 'false');
+    expect(bloco(6, '16h', '00h')).toHaveAttribute('aria-pressed', 'false');
   });
 });
 

@@ -1,6 +1,6 @@
 // Voluntariado lançado à mão por faixa de horário: a disponibilidade do mês como um mapa "aaaa-mm-dd" → faixas do dia (em minutos,
 // [início, fim)). Os blocos são os do dia (vêm da API, tirados dos serviços que pedem voluntariado); aqui só se marca, desmarca e conta.
-import type { FaixaDeDisponibilidade, MilitarDoVoluntariado } from 'contratos';
+import type { DiaDoVoluntariado, FaixaDeDisponibilidade, MilitarDoVoluntariado, ServicoNoVoluntariado, VoluntariadoDoMilitar } from 'contratos';
 import { diaDaSemana, diasDoMes, unirFaixas, type Faixa } from 'dominio';
 
 export type Marcas = Map<string, Faixa[]>;
@@ -46,13 +46,6 @@ export function alternarBloco(c: Marcas, dia: string, bloco: Faixa): Marcas {
 export function tirarBloco(c: Marcas, dia: string, bloco: Faixa): Marcas {
   const novo: Marcas = new Map(c);
   novo.set(dia, unirFaixas(semOBloco(novo.get(dia) ?? [], bloco)));
-  return novo;
-}
-
-/** Marca o dia inteiro (0h–24h). */
-export function marcarDias(c: Marcas, dias: string[]): Marcas {
-  const novo: Marcas = new Map(c);
-  for (const d of dias) novo.set(d, unirFaixas([...(novo.get(d) ?? []), { inicio: 0, fim: DIA }]));
   return novo;
 }
 
@@ -162,3 +155,60 @@ export function validarHorario(inicio: string, fim: string): { erroInicio: strin
   if (faixa.fim <= faixa.inicio) return { erroInicio: null, erroFim: 'O fim precisa ser depois do início.', faixa: null };
   return { erroInicio: null, erroFim: null, faixa };
 }
+
+/** Como o serviço pega o bloco (6.186.1): livre, marcado, ocupado por um serviço, ou marcado e travado (a marca fica porque um serviço que considera o voluntariado a usa). */
+export type SituacaoDoBloco = 'livre' | 'marcado' | 'ocupado' | 'travado';
+
+const fimEmMinutos = (hora: string) => (hora === '24:00' ? DIA : minutosDe(hora));
+const toca = (a: Faixa, b: Faixa) => a.inicio < b.fim && b.inicio < a.fim;
+
+/** Os serviços do dia que tocam o bloco, mesmo em parte. */
+export const servicosDoBloco = (servicos: ServicoNoVoluntariado[], dia: string, bloco: Faixa): ServicoNoVoluntariado[] =>
+  servicos.filter((s) => s.data === dia && toca({ inicio: minutosDe(s.inicio), fim: fimEmMinutos(s.fim) }, bloco));
+
+/**
+ * A situação do bloco no dia: com serviço que o toque, travado se há marca no bloco e um dos serviços considera o voluntariado; senão ocupado; sem serviço, marcado (mesmo que em parte) ou livre. `servico` é o que explica:
+ * o que considera, no travado; o primeiro que toca, no ocupado.
+ */
+export function situacaoDoBloco(dia: string, bloco: Faixa, marcas: Marcas, servicos: ServicoNoVoluntariado[]): { situacao: SituacaoDoBloco; servico?: ServicoNoVoluntariado } {
+  const marcado = estadoDoBloco(marcas, dia, bloco) !== 'vazio';
+  const dele = servicosDoBloco(servicos, dia, bloco);
+  if (dele.length === 0) return { situacao: marcado ? 'marcado' : 'livre' };
+  const voluntario = dele.find((s) => s.consideraVoluntariado);
+  return marcado && voluntario ? { situacao: 'travado', servico: voluntario } : { situacao: 'ocupado', servico: dele[0] };
+}
+
+const assinaturaDoDia = (c: Marcas, dia: string) => JSON.stringify(faixasParaEnviar(new Map([[dia, c.get(dia) ?? []]])));
+
+/** Só os dias cujas faixas mudaram, com as faixas novas do dia inteiro (vazio apaga o dia): o corpo do `PATCH`. */
+export function diasMudados(antes: Marcas, depois: Marcas): DiaDoVoluntariado[] {
+  return [...new Set([...antes.keys(), ...depois.keys()])]
+    .sort()
+    .filter((d) => assinaturaDoDia(antes, d) !== assinaturaDoDia(depois, d))
+    .map((data) => ({ data, faixas: faixasParaEnviar(new Map([[data, depois.get(data) ?? []]])).map(({ inicio, fim }) => ({ inicio, fim })) }));
+}
+
+/** A parte das faixas que cai nos blocos em que há serviço no dia: o "Limpar" e o "Copiar" não a tiram (a marca travada fica; o resto do bloco com serviço não tem marca). */
+export function faixasSoNosServicos(faixas: Faixa[], blocos: Faixa[], dia: string, servicos: ServicoNoVoluntariado[]): Faixa[] {
+  const comServico = blocos.filter((b) => servicosDoBloco(servicos, dia, b).length > 0);
+  return unirFaixas(faixas.flatMap((f) => comServico.filter((b) => toca(f, b)).map((b) => ({ inicio: Math.max(f.inicio, b.inicio), fim: Math.min(f.fim, b.fim) }))));
+}
+
+/** O último dia do mês seguinte ao de `hoje` ("aaaa-mm-dd"): até onde se edita. */
+export function fimDoMesSeguinte(hoje: string): string {
+  const [a, m] = hoje.split('-').map(Number) as [number, number];
+  const fim = new Date(Date.UTC(a, m + 1, 0));
+  return fim.toISOString().slice(0, 10);
+}
+
+/**
+ * "Salvar e ir para o próximo" sem mudança, para quem ainda falta lançar: a API grava por dia e pede pelo menos um, então vai um dia da janela sem serviço e sem marca, como está (nada muda).
+ * Lista vazia quando o mês não tem um dia assim.
+ */
+export function diaParaLancarSemMudanca(dados: Pick<VoluntariadoDoMilitar, 'editavel' | 'servicos' | 'faixas'>): DiaDoVoluntariado[] {
+  const janela = dados.editavel;
+  if (!janela) return [];
+  const livre = diasDoMes(janela.de.slice(0, 7)).find((d) => d >= janela.de && d <= janela.ate && !dados.servicos.some((x) => x.data === d) && !dados.faixas.some((f) => f.data === d));
+  return livre ? [{ data: livre, faixas: [] }] : [];
+}
+
