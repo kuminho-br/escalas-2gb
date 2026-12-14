@@ -9,18 +9,18 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
-import { diasDasCotas, escaladosDosServicos, sobrasDoMesAnterior } from './cota-do-servico.ts';
+import { diasDasCotas, escaladosDosServicos, lerContaDasCotas } from './cota-do-servico.ts';
 import { exportarCotas } from './exportar-cotas.ts';
 import { exigirSemTrava } from '../travas/travas.ts';
 
 type Ctx = Context<AmbienteApi>;
 const MSG_SERVICO = 'Use um serviço cadastrado nesta seção.';
 
-type LinhaCota = Omit<Cota, 'id' | 'distribuidas' | 'dias' | 'sobra' | 'disponivel'> & { id: string };
+type LinhaCota = Omit<Cota, 'id' | 'distribuidas' | 'dias' | 'sobra' | 'disponivel' | 'usadaPeloSeguinte'> & { id: string };
 
 /**
  * Cotas do mês da unidade, por prioridade, com os dias, as alocações já feitas no serviço (as do mês, em escalas da unidade) e a sobra do mês anterior (6.178, RN-143): `disponivel` é a quantidade
- * recebida mais a sobra. O serviço com sobra e sem cota no mês ganha uma linha só da sobra (`id` nulo, `quantidade` 0, a prioridade da cota do mês anterior).
+ * recebida mais a sobra; `usadaPeloSeguinte` (6.200) é quanto da sobra própria o mês seguinte já usou. O serviço com sobra e sem cota no mês ganha uma linha só da sobra (`id` nulo, `quantidade` 0, a prioridade da cota do mês anterior).
  */
 export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): Promise<Cota[]> {
   // `valeId` (6.98.6): o serviço que vale para a unidade no mês; as distribuídas se contam nele
@@ -32,20 +32,23 @@ export async function cotasDoMes(c: Consulta, unidadeId: string, mes: string): P
       order by c.prioridade, s.nome`,
     [unidadeId, mesParaData(mes)],
   );
-  const sobras = await sobrasDoMesAnterior(c, unidadeId, mes);
+  const conta = await lerContaDasCotas(c, unidadeId);
+  const sobras = conta.sobras(mes);
   const comCota = new Set(rows.map((r) => r.valeId));
   const soSobra = [...sobras].filter(([valeId]) => !comCota.has(valeId));
   if (!rows.length && !soSobra.length) return [];
   const escalados = await escaladosDosServicos(c, unidadeId, [...comCota, ...soSobra.map(([valeId]) => valeId)], mes);
   const dias = await diasDasCotas(c, rows.map((r) => r.id));
-  const cotas: Cota[] = rows.map(({ valeId, ...r }) => {
+  const cotas: Cota[] = [];
+  for (const { valeId, ...r } of rows) {
     const sobra = sobras.get(valeId);
-    return { ...r, distribuidas: escalados.get(valeId)?.total ?? 0, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0) };
-  });
+    const distribuidas = escalados.get(valeId)?.total ?? 0;
+    cotas.push({ ...r, distribuidas, usadaPeloSeguinte: conta.doSeguinte(valeId, mes, r.servicoId).usada, dias: dias.get(r.id) ?? [], sobra: sobra ? { quantidade: sobra.quantidade, mes: sobra.mes } : null, disponivel: r.quantidade + (sobra?.quantidade ?? 0) });
+  }
   for (const [valeId, s] of soSobra) {
     cotas.push({
       id: null, mes, servicoId: valeId, quantidade: 0, prioridade: s.prioridade, acumula: false, servico: s.servico, cor: s.cor,
-      distribuidas: escalados.get(valeId)?.total ?? 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade,
+      distribuidas: escalados.get(valeId)?.total ?? 0, usadaPeloSeguinte: 0, dias: [], sobra: { quantidade: s.quantidade, mes: s.mes }, disponivel: s.quantidade,
     });
   }
   return soSobra.length ? cotas.sort((a, b) => a.prioridade - b.prioridade || a.servico.localeCompare(b.servico, 'pt-BR')) : cotas;

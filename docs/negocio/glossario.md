@@ -147,8 +147,8 @@ Perguntas em aberto: [glossario-pendencias.md](glossario-pendencias.md). Regras:
 |---|---|---|
 | Cota | Quantas vezes a unidade pode (e deve) escalar militares num serviço PJES ou diária no mês. Cada vaga preenchida consome uma (RN-33, RN-82); acabada, bloqueia escalar mais (RN-126). Uma por serviço, unidade e mês; sem cadastro e sem sobra do mês anterior, vale zero. O que faltou escalar num mês passa para o seguinte, se a cota acumula (sobra da cota, RN-143). Não confundir com a cota de saldo. | Em uso |
 | Dias da cota | A lista opcional de dias de uma cota, cada um com a meta (o mínimo de militares) e um máximo. O resto do total vale nos outros dias (RN-125). | Em uso |
-| Cota restante | Cota disponível do mês (a recebida mais a sobra do mês anterior) menos as alocações no serviço ("JES: restam 32 de 46") (RN-114). | Em uso |
-| Sobra da cota | O que faltou escalar de uma cota no mês anterior e entra na cota do mês: só da cota que acumula, só do mês imediatamente anterior (não encadeia) e nunca negativa. A tela Cotas mostra "40 do mês + 6 de novembro" (RN-143). | Em uso |
+| Cota restante | Cota disponível do mês (a recebida mais a sobra do mês anterior) menos as alocações no serviço e o que o mês seguinte já usou da sobra dele ("JES: restam 32 de 46") (RN-114). | Em uso |
+| Sobra da cota | O que restou da cota própria do mês anterior (que gasta primeiro a sobra que recebeu) e entra na cota do mês: só da cota que acumula, só do mês imediatamente anterior (não encadeia) e nunca negativa. A tela Cotas mostra "40 do mês + 6 de novembro" (RN-143). | Em uso |
 | Voluntariado | Em que faixas de horário de cada dia o militar aceita tirar JES e diárias, por mês. É do militar e vale em todas as seções que o escalam (RN-105, RN-124). | Em uso |
 | Bloco do dia | Faixa de horário pronta para marcar, vinda dos turnos dos serviços que pedem voluntariado (RN-107). | Em uso |
 | Outro horário | Botão do dia para marcar faixas fora dos blocos. | Em uso |

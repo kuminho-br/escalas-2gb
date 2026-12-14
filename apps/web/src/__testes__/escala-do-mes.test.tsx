@@ -1125,7 +1125,7 @@ describe('acumular funções', () => {
 });
 
 describe('cotas restantes na escala do mês', () => {
-  const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 's-jes', quantidade: 40, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 40, ...c });
+  const cota = (c: Partial<Cota>): Cota => ({ id: 'c1', mes: MES, servicoId: 's-jes', quantidade: 40, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 2, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 40, ...c });
   const COTAS = [cota({}), cota({ id: 'c2', servicoId: 's-bioma', servico: 'Bioma', cor: '#C08A1E', quantidade: 20, distribuidas: 0 })];
   // a escala tem Pronto e JES nos turnos; o Bioma não faz parte dela
   const comJes = (): EscalaDoMes => {
@@ -1148,6 +1148,12 @@ describe('cotas restantes na escala do mês', () => {
     api(comJes(), { 'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [comSobra] } });
     abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
     expect(await screen.findByText('JES: restam 32 de 46')).toBeInTheDocument();
+  });
+
+  it('6.200: a sobra que o mês seguinte já usou não resta: "JES: restam 0 de 166", e não "acima da cota"', async () => {
+    api(comJes(), { 'GET /api/unidades/u-1sb/cotas': { status: 200, corpo: [cota({ quantidade: 166, distribuidas: 165, usadaPeloSeguinte: 1 })] } });
+    abrir(`/escala-do-mes?escala=e1&mes=${MES}`);
+    expect(await screen.findByText('JES: restam 0 de 166')).toBeInTheDocument();
   });
 
   it('6.178: passar do total disponível aparece como "2 acima da cota de 46"', async () => {

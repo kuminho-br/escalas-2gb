@@ -3,6 +3,7 @@ import type { Cota } from 'contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cotaDoServico, sobrasDoMesAnterior } from '../src/cadastros/cota-do-servico.ts';
 import { mapaDoLote } from '../src/escala/lote.ts';
+import { jesDoMes } from '../src/oficiais/leitura.ts';
 import { montarApi, type ApiDeTeste } from './apoio-api.ts';
 import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { fixarHoje } from './relogio-fixo.ts';
@@ -85,14 +86,16 @@ describe('a sobra passa para o mês seguinte', () => {
     expect(await doJes(DEZ)).toMatchObject({ quantidade: 40, sobra: null, disponivel: 40 });
   });
 
-  it('Review Focus 2: não encadeia — dezembro com 46 disponíveis e 44 escaladas não passa 2 para janeiro, porque a sobra de janeiro é a da cota recebida em dezembro (40 − 44 < 0)', async () => {
+  it('Review Focus 2: não encadeia — a sobra recebida não passa adiante; dezembro gasta primeiro as 6 de novembro, e só a própria que resta vai a janeiro (6.200)', async () => {
     await cota(NOV, 40);
     await alocar(NOV, 34);
     await cota(DEZ, 40);
     expect((await doJes(DEZ)).disponivel).toBe(46);
-    await alocar(DEZ, 44);
     await cota(JAN, 40);
-    expect(await doJes(JAN)).toMatchObject({ quantidade: 40, sobra: null, disponivel: 40 });
+    // sem gastar nada em dezembro, passam as 40 da própria, e não 46
+    expect(await doJes(JAN)).toMatchObject({ sobra: { quantidade: 40, mes: '2026-12' }, disponivel: 80 });
+    await alocar(DEZ, 44); // 6 de novembro e 38 da própria: passam 2
+    expect(await doJes(JAN)).toMatchObject({ quantidade: 40, sobra: { quantidade: 2, mes: '2026-12' }, disponivel: 42 });
   });
 
   it('Review Focus 3: a virada do ano — a sobra de dezembro de 2026 entra em janeiro de 2027', async () => {
@@ -244,8 +247,8 @@ describe('o serviço adaptado (decisão G, revisão final)', () => {
       expect(dezembro).toHaveLength(1);
       expect(dezembro[0]).toMatchObject({ id: null, servicoId: y, sobra: { quantidade: 6, mes: '2026-11' }, disponivel: 6 });
       // pedir a cota pelo serviço de antes ou pelo adaptado dá a mesma sobra
-      expect(await cotaDoServico(api.banco, api.ids.secao, jes, DEZ)).toEqual({ id: null, quantidade: 6, dias: [], limiteDoSeguinte: null });
-      expect(await cotaDoServico(api.banco, api.ids.secao, y, DEZ)).toEqual({ id: null, quantidade: 6, dias: [], limiteDoSeguinte: null });
+      expect(await cotaDoServico(api.banco, api.ids.secao, jes, DEZ)).toEqual({ id: null, quantidade: 6, dias: [], limiteDoSeguinte: null, usadaPeloSeguinte: 0 });
+      expect(await cotaDoServico(api.banco, api.ids.secao, y, DEZ)).toEqual({ id: null, quantidade: 6, dias: [], limiteDoSeguinte: null, usadaPeloSeguinte: 0 });
       void t;
     } finally {
       await desfazer(y);
@@ -461,5 +464,172 @@ describe('o serviço adaptado na sobra (6.178.1, decisões F e G)', () => {
     } finally {
       await desfazer(y);
     }
+  });
+});
+
+// 6.200: o "restam" de um mês desconta a sobra que o mês seguinte já usou (decisão do usuário de 14/12, opção A)
+describe('o restam do mês desconta a sobra que o seguinte já usou (6.200)', () => {
+  const restamNoDia = async (servicoId = jes) => {
+    const r = await api.pedir('escalante', 'GET', `${secao()}/efetivo-do-dia/${DEZ}-21`);
+    expect(r.status).toBe(200);
+    const c = ((await r.json()) as { cotas: { servicoId: string; quantidade: number; usadas: number }[] }).cotas.find((x) => x.servicoId === servicoId)!;
+    return [c.quantidade - c.usadas, c.quantidade];
+  };
+  const escalar = async (quem: string, mes: string, dia: number) => {
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${mes}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null });
+    return r.status;
+  };
+
+  it('janeiro sem cota própria usou 1: dezembro mostra restam 0 de 3, na leitura da cota, no Efetivo do dia, no lote e nos oficiais', async () => {
+    await cota(DEZ, 3);
+    await alocar(DEZ, 2);
+    expect(await doJes(DEZ)).toMatchObject({ distribuidas: 2, disponivel: 3, usadaPeloSeguinte: 0 });
+    expect(await restamNoDia()).toEqual([1, 3]);
+    expect(await escalar('A1', JAN, 5)).toBe(201);
+    // as distribuídas e o disponível são os do próprio mês; o que janeiro usou vem à parte
+    expect(await doJes(DEZ)).toMatchObject({ distribuidas: 2, disponivel: 3, usadaPeloSeguinte: 1 });
+    expect(await restamNoDia()).toEqual([0, 3]);
+    expect((await mapaDoLote(api.banco, escalaId, DEZ, turnoJes, api.ids.secao))!.cota).toEqual({ quantidade: 3, usadas: 3 });
+    expect(await jesDoMes(api.banco, api.ids.secao, jes, DEZ)).toEqual({ cota: 3, usados: 2, usadaPeloSeguinte: 1 });
+    // e a trava concorda: dezembro não escala mais
+    expect(await escalar('A2', DEZ, 22)).toBe(409);
+  });
+
+  it('janeiro com cota própria ainda não esgotada gasta a dele: dezembro continua restam 1 de 3', async () => {
+    await cota(DEZ, 3);
+    await alocar(DEZ, 2);
+    await cota(JAN, 2);
+    expect(await escalar('A1', JAN, 5)).toBe(201);
+    expect(await doJes(DEZ)).toMatchObject({ usadaPeloSeguinte: 0 });
+    expect(await restamNoDia()).toEqual([1, 3]);
+  });
+
+  it('com "Acumula" desligado, nada muda', async () => {
+    await cota(DEZ, 3, { acumula: false });
+    await alocar(DEZ, 2);
+    await cota(JAN, 2);
+    for (const [quem, dia] of [['A1', 5], ['A2', 6]] as const) expect(await escalar(quem, JAN, dia)).toBe(201);
+    expect(await doJes(DEZ)).toMatchObject({ usadaPeloSeguinte: 0 });
+    expect(await restamNoDia()).toEqual([1, 3]);
+  });
+
+  it('duas cotas de dezembro que passam para o mesmo serviço: o que janeiro usou só desconta quando a outra sobra não cobre (a conta da trava)', async () => {
+    const y = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'JES adaptado', tipo: 'pjes', cor: '#112233', adapta_id: jes, adaptacao_desde: '2027-01-01' });
+    const t = await inserir(api.banco, 'turno', { servico_id: y, letra: 'A', inicio: '08:00', fim: '20:00' });
+    try {
+      await cota(DEZ, 10);
+      await alocar(DEZ, 4); // sobra 6
+      await cota(DEZ, 3, { prioridade: 2 }, y); // sobra 3
+      await alocar(JAN, 3, y, t); // usou 3 das 9: cada cota ainda tem onde escalar tudo o que é dela
+      expect((await lista(DEZ)).map((c) => c.usadaPeloSeguinte)).toEqual([0, 0]);
+      // passa a 7 usadas (o `alocar` recomeça do dia 1: sai o que ele tinha posto)
+      await api.banco.query('delete from alocacao where servico_id = $1', [y]);
+      await alocar(JAN, 7, y, t);
+      // agora só restam 2 das 9 para janeiro: cada cota de dezembro mostra o que a trava ainda deixa nela
+      const linhas = await lista(DEZ);
+      expect(linhas.map((c) => [c.servicoId === jes, c.usadaPeloSeguinte])).toEqual([[true, 4], [false, 1]]);
+      expect((await cotaDoServico(api.banco, api.ids.secao, jes, DEZ))!.limiteDoSeguinte).toBe(6);
+    } finally {
+      await api.banco.query('delete from alocacao where servico_id = $1', [y]);
+      await api.banco.query('delete from cota where servico_id = $1', [y]);
+      await api.banco.query('delete from turno where servico_id = $1', [y]);
+      await api.banco.query('delete from servico where id = $1', [y]);
+    }
+  });
+
+  it('a linha só da sobra não desconta nada; com sobra recebida, o mês gasta ela primeiro e o que o seguinte usa sai do que resta da própria', async () => {
+    await cota(NOV, 10);
+    await alocar(NOV, 4);
+    expect(await doJes(DEZ)).toMatchObject({ id: null, usadaPeloSeguinte: 0 });
+    await cota(DEZ, 10);
+    await alocar(DEZ, 10); // as 6 de novembro e 4 da própria: sobram 6
+    await alocar(JAN, 1);
+    expect(await doJes(DEZ)).toMatchObject({ disponivel: 16, usadaPeloSeguinte: 1 });
+    expect(await restamNoDia()).toEqual([5, 16]);
+  });
+});
+
+// Decisão do usuário de 14/12 (opção c): o que se escala num mês conta primeiro contra a sobra recebida do anterior (que vence no fim do mês), e só depois contra a cota própria; passa adiante o que
+// resta da própria.
+describe('o mês gasta primeiro a sobra recebida (6.200, RN-143)', () => {
+  const OUT = '2026-10';
+  const escalarDez = async (quem: string, dia: number) =>
+    (await api.pedir('escalante', 'POST', `/api/escalas/${escalaId}/alocacoes`, { militarId: militar[quem], data: `${DEZ}-${String(dia).padStart(2, '0')}`, turnoId: turnoJes, guarnicaoId: null, funcaoId: null })).status;
+  const restam = async () => {
+    const d = await doJes(DEZ);
+    return [d.disponivel - d.distribuidas - d.usadaPeloSeguinte, d.disponivel];
+  };
+
+  it('novembro deixa 6; dezembro tem 10 e 7 escalados; janeiro usou 2 da sobra: restam 7 de 16, entram 7 e o oitavo é recusado', async () => {
+    await cota(NOV, 10);
+    await alocar(NOV, 4);
+    await cota(DEZ, 10);
+    await alocar(DEZ, 7); // gastam as 6 de novembro e 1 da própria: sobram 9
+    await cota(JAN, 10);
+    await alocar(JAN, 12); // 2 além da cota de janeiro
+    expect((await doJes(JAN)).sobra).toEqual({ quantidade: 9, mes: '2026-12' });
+    expect(await restam()).toEqual([7, 16]);
+    for (const [k, quem] of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'].entries()) expect(await escalarDez(quem, 20 + k), quem).toBe(201);
+    expect(await escalarDez('A8', 28)).toBe(409);
+    expect(await restam()).toEqual([0, 16]);
+    expect((await doJes(JAN)).sobra).toEqual({ quantidade: 2, mes: '2026-12' });
+  });
+
+  it('sem sobra recebida, nada muda: a própria menos os escalados passa adiante', async () => {
+    await cota(DEZ, 10);
+    await alocar(DEZ, 7);
+    await cota(JAN, 10);
+    expect((await doJes(JAN)).sobra).toEqual({ quantidade: 3, mes: '2026-12' });
+    expect(await restam()).toEqual([3, 10]);
+  });
+
+  it('com "Acumula" desligado em dezembro, nada passa a janeiro, gaste o que gastar', async () => {
+    await cota(NOV, 10);
+    await alocar(NOV, 4);
+    await cota(DEZ, 10, { acumula: false });
+    await alocar(DEZ, 7);
+    await cota(JAN, 10);
+    expect((await doJes(JAN)).sobra).toBeNull();
+    expect(await restam()).toEqual([9, 16]);
+  });
+
+  it('três meses em cadeia: o que cada um recebeu é gasto antes da própria, e só a própria passa adiante', async () => {
+    await cota(OUT, 10);
+    await alocar(OUT, 4); // outubro deixa 6
+    await cota(NOV, 10);
+    await alocar(NOV, 7); // novembro gasta 6 de outubro e 1 da própria: deixa 9 (pela conta antiga, 3)
+    await cota(DEZ, 10);
+    await alocar(DEZ, 12); // gasta as 9 de novembro e 3 da própria: deixa 7
+    await cota(JAN, 10);
+    expect((await doJes(NOV)).sobra).toEqual({ quantidade: 6, mes: '2026-10' });
+    expect(await doJes(DEZ)).toMatchObject({ sobra: { quantidade: 9, mes: '2026-11' }, disponivel: 19 });
+    expect((await doJes(JAN)).sobra).toEqual({ quantidade: 7, mes: '2026-12' });
+  });
+
+  it('o serviço desativado não passa sobra, e por isso nada dele aparece como usado nem trava o mês (revisão final)', async () => {
+    await cota(DEZ, 10, {}, bioma);
+    await alocar(DEZ, 6, bioma, turnoBioma);
+    await alocar(JAN, 2, bioma, turnoBioma);
+    await api.banco.query('update servico set ativo = false where id = $1', [bioma]);
+    try {
+      expect((await lista(DEZ)).find((c) => c.servicoId === bioma)).toMatchObject({ distribuidas: 6, usadaPeloSeguinte: 0 });
+      expect((await cotaDoServico(api.banco, api.ids.secao, bioma, DEZ))!.limiteDoSeguinte).toBeNull();
+    } finally {
+      await api.banco.query('update servico set ativo = true where id = $1', [bioma]);
+    }
+  });
+
+  it('dezembro não quebra fevereiro através de janeiro: o que fevereiro já usou da sobra de janeiro também fica protegido', async () => {
+    const FEV = '2027-02';
+    await cota(DEZ, 10);
+    await alocar(DEZ, 7); // deixa 3 a janeiro
+    await cota(JAN, 10);
+    await alocar(JAN, 2); // gasta 2 das 3: deixa as 10 a fevereiro
+    await cota(FEV, 1);
+    await alocar(FEV, 11); // usa as 10 de janeiro
+    // se dezembro escalar os 3, janeiro passa a gastar os 2 da própria e deixa 8: fevereiro, que precisa de 10, quebraria
+    expect(await restam()).toEqual([1, 10]);
+    expect(await escalarDez('A1', 20)).toBe(201);
+    expect(await escalarDez('A2', 21)).toBe(409);
   });
 });
