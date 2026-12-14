@@ -106,6 +106,23 @@ describe('os módulos em evidência (6.183)', () => {
     expect((await gestorSb.pedir('DELETE', `/api/unidades/${sb}/evidencias/${dela.id}`)).status).toBe(204);
   });
 
+  it('a de baixo, escondida pela de cima posta depois, volta quando a de cima vence ou é tirada (6.195)', async () => {
+    const daSb = async () => (await (await gestorSb.pedir('GET', `/api/unidades/${sb}/evidencias`)).json()) as ModuloEmEvidencia[];
+    const aDaSb = [{ modulo: 'visualizacao', ate: '2027-03-20', daUnidade: { id: sb, sigla: '1ª SB' }, podeTirar: true }];
+    expect((await gestorSb.pedir('POST', `/api/unidades/${sb}/evidencias`, { modulo: 'visualizacao', ate: '2027-03-20' })).status).toBe(201);
+    expect((await por('gestorGb', gb, 'visualizacao', '2027-03-11')).status).toBe(201);
+    expect(await daSb()).toMatchObject([{ modulo: 'visualizacao', ate: '2027-03-11', daUnidade: { id: gb }, podeTirar: false }]);
+    // venceu a de cima: a de baixo volta a aparecer
+    relogio = new Date('2027-03-12T15:00:00Z');
+    expect(await daSb()).toMatchObject(aDaSb);
+    // a de cima é posta de novo e depois tirada: a de baixo volta a aparecer
+    expect((await por('gestorGb', gb, 'visualizacao', '2027-03-25')).status).toBe(201);
+    const [doGb] = await lista(gb);
+    expect(await daSb()).toMatchObject([{ daUnidade: { id: gb } }]);
+    expect((await api.pedir('gestorGb', 'DELETE', `/api/unidades/${gb}/evidencias/${doGb!.id}`)).status).toBe(204);
+    expect(await daSb()).toMatchObject(aDaSb);
+  });
+
   it('o escalante e o militar comum recebem 403 no POST e no DELETE; a unidade que não existe, 404', async () => {
     await por('gestorGb', gb, 'quiz', '2027-03-20');
     const [q] = await lista(sb);
