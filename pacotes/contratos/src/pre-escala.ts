@@ -32,7 +32,9 @@ export type PreviaDaPreEscala = {
   /** 6.182: os serviços do Pronto que entram sem função; `semPadrao` são os de quem não tem padrão (os outros não couberam: ver `naoCouberam`) */
   semFuncao: { total: number; semPadrao: number };
   /** 6.182: por que o padrão não coube, um item por motivo e por guarnição, função ou militar; `texto` é a frase inteira (a primeira oração é o título) e `servicos` quantos serviços entram sem função por isso */
-  naoCouberam: { motivo: 'sem_o_turno' | 'inativa_no_dia' | 'vaga_ocupada' | 'cnh'; texto: string; servicos: number }[];
+  naoCouberam: { motivo: 'sem_o_turno' | 'inativa_no_dia' | 'vaga_ocupada' | 'cnh'; texto: string; servicos: number; /** 6.192: o que não coube é um acúmulo (o militar fica na principal) */ acumulo?: true }[];
+  /** 6.192: os acúmulos das funções padrão que a gravação põe (nas alocações novas e nas que a pré-escala já tinha posto na vaga principal) */
+  acumulos: number;
   /** 6.182: os dias em que o adjunto padrão não está disponível e o próximo mais antigo da equipe o substitui, um texto por trecho de dias */
   adjuntoTrocado: string[];
   avisos: string[];

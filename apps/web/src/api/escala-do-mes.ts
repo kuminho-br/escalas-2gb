@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
+import type { AlocacaoCriada, AlocacaoResolvida, AlocacaoSemEscalaCriada, Candidatos, DesfazerResolucao, EscalaDoMes, Movimentos, NovaAlocacao, NovoAcumulo, NovosPadroes, OpcoesDeTroca, PadroesDoMes, PreviaDaPreEscala, PreviaDoZerar, RegistroDeAlteracao, RemocaoFeita, ResultadoDaTroca, Troca, NovaAlocacaoSemEscala } from 'contratos';
 import { pedir } from './cliente';
 
 /** 6.98.4: a escala do mês é da escala, da unidade e do mês: toda chamada manda a unidade de trabalho em `?unidade=` e a chave do cache a leva (sem isso, a tela mostraria o mês de outra unidade). */
@@ -192,11 +192,11 @@ export const consultaPreEscala = (escalaId: string, unidadeId: string, mes: stri
   });
 
 /** Grava a pré-escala: a escala do mês inteira entra no lugar da que estava e a lista de candidatos é refeita. */
-export async function gravarPreEscala(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, equipeDia1Id: string): Promise<number> {
+export async function gravarPreEscala(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, equipeDia1Id: string): Promise<{ gravadas: number; acumulos: number }> {
   try {
-    const r = await pedir<{ escala: EscalaDoMes; gravadas: number }>('POST', `/api/escalas/${escalaId}/mes/${mes}/pre-escala?unidade=${unidadeId}`, { equipeDia1Id });
+    const r = await pedir<{ escala: EscalaDoMes; gravadas: number; acumulos?: number }>('POST', `/api/escalas/${escalaId}/mes/${mes}/pre-escala?unidade=${unidadeId}`, { equipeDia1Id });
     guardar(queryClient, r.escala);
-    return r.gravadas;
+    return { gravadas: r.gravadas, acumulos: r.acumulos ?? 0 };
   } catch (e) {
     void queryClient.invalidateQueries({ queryKey: ['escala-do-mes'] });
     throw e;
@@ -208,7 +208,7 @@ export const consultaFuncoesPadrao = (escalaId: string, unidadeId: string, mes: 
   queryOptions({ queryKey: ['funcoes-padrao', escalaId, unidadeId, mes], queryFn: () => pedir<PadroesDoMes>('GET', `/api/escalas/${escalaId}/mes/${mes}/funcoes-padrao?unidade=${unidadeId}`), gcTime: 0, staleTime: 0, retry: false });
 
 /** Grava o mês inteiro: `padroes` é a lista completa de quem tem guarnição e função padrão (quem não está nela fica sem padrão). A prévia da pré-escala lê os padrões: ela é refeita. */
-export async function gravarFuncoesPadrao(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, padroes: { militarId: string; guarnicaoId: string; funcaoId: string }[]): Promise<PadroesDoMes> {
+export async function gravarFuncoesPadrao(queryClient: QueryClient, escalaId: string, unidadeId: string, mes: string, padroes: NovosPadroes['padroes']): Promise<PadroesDoMes> {
   const r = await pedir<PadroesDoMes>('PUT', `/api/escalas/${escalaId}/mes/${mes}/funcoes-padrao?unidade=${unidadeId}`, { padroes });
   void queryClient.invalidateQueries({ queryKey: ['funcoes-padrao'] });
   void queryClient.invalidateQueries({ queryKey: ['pre-escala'] });

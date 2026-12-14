@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { mesPorExtenso, nomeDoMes, somarMeses, type PadroesDoMes } from 'contratos';
-import { cnhHabilitadas } from 'dominio';
-import { ChevronDown, Info, Lightbulb } from 'lucide-react';
-import { useId, useState } from 'react';
+import { MAXIMO_DE_ACUMULOS, mesPorExtenso, nomeDoMes, somarMeses, type PadroesDoMes } from 'contratos';
+import { ChevronDown, Info, Lightbulb, Plus, X } from 'lucide-react';
+import { Fragment, useId, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaFuncoesPadrao, gravarFuncoesPadrao } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
@@ -12,16 +11,18 @@ import { Selecao } from '@/componentes/Selecao';
 import { Button } from '@/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/componentes/ui/dialog';
 import { cn } from '@/lib/utils';
+import { temACnh, vagasDescobertas, type LinhaDoPadrao, type VagaDescoberta } from '@/lib/vagas-descobertas';
 
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
-/** O padrão de um militar na tela: `g` e `f` vazios são "sem padrão". Guarnição sem função conta como sem padrão (não vai na lista). */
-type Escolha = { g: string; f: string };
-const SEM: Escolha = { g: '', f: '' };
-const igual = (a: Escolha, b: Escolha) => a.g === b.g && a.f === b.f;
+/** O padrão de um militar na tela: `g` e `f` vazios são "sem padrão". Guarnição sem função conta como sem padrão (não vai na lista), e o acúmulo sem função também não. */
+type Escolha = LinhaDoPadrao;
+const SEM: Escolha = { g: '', f: '', acumulos: [] };
+const completos = (a: Escolha) => a.acumulos.filter((x) => x.g && x.f);
+const igual = (a: Escolha, b: Escolha) => a.g === b.g && a.f === b.f && JSON.stringify(completos(a)) === JSON.stringify(completos(b));
+const doPadrao = (p: Militar['padrao']): Escolha => (p ? { g: p.guarnicaoId, f: p.funcaoId, acumulos: p.acumulos.map((a) => ({ g: a.guarnicaoId, f: a.funcaoId })) } : SEM);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-
-/** Serve à função que pede CNH: quem está no quadro de motoristas e tem a categoria (a hierarquia do CTB, fixa no código). */
-const temACnh = (m: Militar, pede: string) => m.motorista && cnhHabilitadas(m.cnh).includes(pede);
+const COLUNAS = 'grid grid-cols-2 items-start gap-x-3 gap-y-1.5 md:grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem]';
+const BOTAO_DO_ACUMULO = 'inline-flex size-11 shrink-0 items-center justify-center rounded-controle border border-linha bg-superficie text-tinta hover:bg-passa disabled:pointer-events-none disabled:text-apagado disabled:opacity-50 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end md:size-9';
 
 /** O rótulo da guarnição na lista: "Incêndio (ABT)", e ", só turno A" quando ela só existe numa das faixas. */
 const rotuloDaGuarnicao = (g: PadroesDoMes['guarnicoes'][number]) => `${g.nome}${g.sigla ? ` (${g.sigla})` : ''}${g.turnos.length === 1 ? `, só turno ${g.turnos[0]}` : ''}`;
@@ -30,6 +31,7 @@ const rotuloDaGuarnicao = (g: PadroesDoMes['guarnicoes'][number]) => `${g.nome}$
  * "Funções padrão" (6.182): a guarnição e a função em que a pré-escala põe cada militar do Pronto nos turnos A e B do mês. Uma janela por cima da Escala do mês (modal, como "Gerar pré-escala", mais larga; no
  * celular ocupa a tela). As equipes são painéis que abrem e fecham, na ordem do ciclo, e dentro de cada uma os militares vêm do mais antigo ao mais moderno. Tudo se salva de uma vez, pela barra do pé; fechar
  * com mudanças pergunta antes. Num mês sem padrões gravados, a janela abre com os do mês anterior ("Copiado de dezembro"): só vale quando a pessoa salva.
+ * 6.192: o "+" no fim da linha acrescenta as funções que o militar acumula, e o alto de cada equipe mostra as vagas do mínimo sem ninguém, com quem pode cobrir cada uma.
  */
 export function FuncoesPadrao({ escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { escalaId: string; unidadeId: string; mes: string; nomeDaEscala: string; aoFechar: () => void }) {
   const dados = useQuery(consultaFuncoesPadrao(escalaId, unidadeId, mes));
@@ -56,7 +58,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
   const { salvando, travar } = useTrava();
   const id = useId();
   const militares = dados.equipes.flatMap((e) => e.militares);
-  const inicial = new Map<string, Escolha>(militares.map((m) => [m.militarId, m.padrao ? { g: m.padrao.guarnicaoId, f: m.padrao.funcaoId } : SEM]));
+  const inicial = new Map<string, Escolha>(militares.map((m) => [m.militarId, doPadrao(m.padrao)]));
   const [escolhas, setEscolhas] = useState<Map<string, Escolha>>(() => new Map(inicial));
   const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -78,11 +80,31 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
   };
 
   const trocar = (m: Militar, novo: Escolha) => setEscolhas((antes) => new Map(antes).set(m.militarId, novo));
+  // "sem padrão" leva os acúmulos junto; a vaga que passa a ser a principal deixa de ser acúmulo
+  const trocarPrincipal = (m: Militar, g: string, f: string) => trocar(m, g ? { g, f, acumulos: escolha(m).acumulos.filter((a) => !(a.g === g && a.f === f)) } : SEM);
+  const trocarAcumulo = (m: Militar, i: number, novo: { g: string; f: string } | null) =>
+    trocar(m, { ...escolha(m), acumulos: novo ? escolha(m).acumulos.map((a, j) => (j === i ? novo : a)) : escolha(m).acumulos.filter((_, j) => j !== i) });
+
+  // a função do adjunto de dia não se acumula: não é oferecida, nem a guarnição que só tem ela
+  const acumulaveis = (g: PadroesDoMes['guarnicoes'][number]) => g.funcoes.filter((f) => f.funcaoId !== dados.funcaoDoAdjuntoId);
+
+  /** Por que o acúmulo não serve: "já é dele", "pede CNH D" ou "cheia, 1 de 1" (aqui contam os da equipe que a têm como principal ou acumulada). */
+  const motivoDoAcumulo = (m: Militar, equipeId: string, i: number, guarnicaoId: string, f: PadroesDoMes['guarnicoes'][number]['funcoes'][number]): string | null => {
+    const e = escolha(m);
+    const mesma = (a: { g: string; f: string }) => a.g === guarnicaoId && a.f === f.funcaoId;
+    if (mesma(e) || e.acumulos.some((a, j) => j !== i && mesma(a))) return 'já é dele';
+    if (!temACnh(m, f.cnhExigida)) return `pede CNH ${f.cnhExigida}`;
+    const doutros = dados.equipes.find((x) => x.equipeId === equipeId)!.militares.filter((o) => o.militarId !== m.militarId && (mesma(escolha(o)) || escolha(o).acumulos.some(mesma))).length;
+    return f.maximo !== null && doutros >= f.maximo ? `cheia, ${doutros} de ${f.maximo}` : null;
+  };
   const tentarFechar = () => (mudancas > 0 ? setSaindo(true) : aoFechar());
   const salvar = travar(async () => {
     setErro(null);
     try {
-      const padroes = militares.flatMap((m) => (escolha(m).g && escolha(m).f ? [{ militarId: m.militarId, guarnicaoId: escolha(m).g, funcaoId: escolha(m).f }] : []));
+      const padroes = militares.flatMap((m) => {
+        const e = escolha(m);
+        return e.g && e.f ? [{ militarId: m.militarId, guarnicaoId: e.g, funcaoId: e.f, acumulos: completos(e).map((a) => ({ guarnicaoId: a.g, funcaoId: a.f })) }] : [];
+      });
       await gravarFuncoesPadrao(queryClient, escalaId, unidadeId, mes, padroes);
       avisar({ texto: `Padrões de ${nomeDoMesNovo} salvos.` });
       aoFechar();
@@ -140,7 +162,8 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                 </h4>
                 {aberta && (
                   <div id={painel} className="border-t border-linha">
-                    <div aria-hidden className="hidden grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)] gap-x-3 border-b border-linha px-3.5 py-1.5 text-apoio font-semibold text-apagado md:grid">
+                    <VagasDaEquipe equipe={e.nome} vagas={vagasDescobertas(e.militares, dados.guarnicoes, escolhas)} />
+                    <div aria-hidden className="hidden grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)_2.75rem] gap-x-3 border-b border-linha px-3.5 py-1.5 text-apoio font-semibold text-apagado md:grid">
                       <span>Militar</span>
                       <span>Guarnição</span>
                       <span>Função</span>
@@ -150,44 +173,81 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                       const g = guarnicaoDe.get(c.g);
                       const f = funcaoEscolhida(m);
                       const quem = `${m.posto} ${m.nomeGuerra}`;
-                      const faltaCnh = f?.cnhExigida && !temACnh(m, f.cnhExigida) ? f.cnhExigida : null;
+                      const faltaCnh = f && !temACnh(m, f.cnhExigida) ? f.cnhExigida : null;
                       return (
-                        <div key={m.militarId} className={cn('grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-t border-linha px-3 py-2.5 first:border-t-0 md:grid-cols-[minmax(11.875rem,1.1fr)_minmax(12.5rem,1.15fr)_minmax(11.25rem,1fr)] md:px-3.5 md:py-2', mudou(m) && 'bg-pendencia-fundo/55')}>
-                          <div className="col-span-2 grid min-w-0 md:col-span-1">
-                            <b className="truncate font-cond text-nome font-semibold"><small className="mr-1.5 font-sans text-corpo font-medium text-apagado">{m.posto}</small>{m.nomeGuerra}</b>
-                            <span className="text-apoio text-apagado">
-                              {m.matricula} · {m.cnh.length ? `CNH ${m.cnh.join(' ')}` : 'sem CNH'}
-                              {m.afastamento && <> · <span className="font-medium text-pendencia">{m.afastamento}</span></>}
-                            </span>
-                          </div>
-                          <Selecao aria-label={`Guarnição padrão de ${quem}`} value={c.g} onChange={(ev) => trocar(m, { g: ev.target.value, f: '' })} className={cn(!c.g && 'text-apagado')}>
-                            <option value="">Sem padrão</option>
-                            {dados.guarnicoes.map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
-                          </Selecao>
-                          <div className="grid min-w-0 gap-1">
-                            <Selecao aria-label={`Função padrão de ${quem}`} value={c.f} disabled={!g} onChange={(ev) => trocar(m, { g: c.g, f: ev.target.value })} className={cn(g && !c.f && 'text-apagado')}>
-                              {!g ? (
-                                <option value="">Sem função</option>
-                              ) : (
-                                <>
-                                  <option value="">Escolha a função</option>
-                                  {g.funcoes.map((x) => {
-                                    const motivo = x.funcaoId === c.f ? null : motivoDaFuncao(m, e.equipeId, g.guarnicaoId, x);
-                                    return <option key={x.funcaoId} value={x.funcaoId} disabled={motivo !== null}>{x.funcao}{motivo ? ` (${motivo})` : ''}</option>;
-                                  })}
-                                </>
-                              )}
+                        <div key={m.militarId} className={cn('grid gap-1.5 border-t border-linha px-3 py-2.5 first:border-t-0 md:px-3.5 md:py-2', mudou(m) && 'bg-pendencia-fundo/55')}>
+                          <div className={COLUNAS}>
+                            <div className="col-span-2 col-start-1 row-start-1 grid min-w-0 pr-14 md:col-span-1 md:pr-0">
+                              <b className="truncate font-cond text-nome font-semibold"><small className="mr-1.5 font-sans text-corpo font-medium text-apagado">{m.posto}</small>{m.nomeGuerra}</b>
+                              <span className="text-apoio text-apagado">
+                                {m.matricula} · {m.cnh.length ? `CNH ${m.cnh.join(' ')}` : 'sem CNH'}
+                                {m.afastamento && <> · <span className="font-medium text-pendencia">{m.afastamento}</span></>}
+                              </span>
+                            </div>
+                            <Selecao aria-label={`Guarnição padrão de ${quem}`} value={c.g} onChange={(ev) => trocarPrincipal(m, ev.target.value, '')} className={cn(!c.g && 'text-apagado')}>
+                              <option value="">Sem padrão</option>
+                              {dados.guarnicoes.map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
                             </Selecao>
-                            {faltaCnh ? (
-                              <span className="text-apoio text-pendencia">Pede CNH {faltaCnh}; no cadastro {m.cnh.length ? (m.motorista ? `ele tem ${m.cnh.join(', ')}` : 'ele tem a CNH, mas não está no quadro de motoristas') : 'ele não tem CNH'}. Entra sem função até você trocar.</span>
-                            ) : m.sugestao && !mudou(m) ? (
-                              <span className="inline-flex items-center gap-1 justify-self-start rounded-full border border-linha bg-passa px-1.5 text-apoio text-apagado"><Lightbulb aria-hidden className="size-3.5" />Sugestão: o mais antigo</span>
-                            ) : g && !c.f ? (
-                              <span className="text-apoio text-pendencia">Escolha a função, ou ele fica sem padrão.</span>
-                            ) : !c.g && m.avisoGuarnicao ? (
-                              <span className="text-apoio text-pendencia">{m.avisoGuarnicao}</span>
-                            ) : null}
+                            <div className="grid min-w-0 gap-1">
+                              <Selecao aria-label={`Função padrão de ${quem}`} value={c.f} disabled={!g} onChange={(ev) => trocarPrincipal(m, c.g, ev.target.value)} className={cn(g && !c.f && 'text-apagado')}>
+                                {!g ? (
+                                  <option value="">Sem função</option>
+                                ) : (
+                                  <>
+                                    <option value="">Escolha a função</option>
+                                    {g.funcoes.map((x) => {
+                                      const motivo = x.funcaoId === c.f ? null : motivoDaFuncao(m, e.equipeId, g.guarnicaoId, x);
+                                      return <option key={x.funcaoId} value={x.funcaoId} disabled={motivo !== null}>{x.funcao}{motivo ? ` (${motivo})` : ''}</option>;
+                                    })}
+                                  </>
+                                )}
+                              </Selecao>
+                              {faltaCnh ? (
+                                <span className="text-apoio text-pendencia">Pede CNH {faltaCnh}; no cadastro {m.cnh.length ? (m.motorista ? `ele tem ${m.cnh.join(', ')}` : 'ele tem a CNH, mas não está no quadro de motoristas') : 'ele não tem CNH'}. Entra sem função até você trocar.</span>
+                              ) : m.sugestao && !mudou(m) ? (
+                                <span className="inline-flex items-center gap-1 justify-self-start rounded-full border border-linha bg-passa px-1.5 text-apoio text-apagado"><Lightbulb aria-hidden className="size-3.5" />Sugestão: o mais antigo</span>
+                              ) : g && !c.f ? (
+                                <span className="text-apoio text-pendencia">Escolha a função, ou ele fica sem padrão.</span>
+                              ) : m.avisoGuarnicao && (m.padrao || !c.g) ? (
+                                <span className="text-apoio text-pendencia">{m.avisoGuarnicao}</span>
+                              ) : null}
+                            </div>
+                            <button type="button" aria-label={`Acumular outra função para ${quem}`} title="Acumular outra função" disabled={!c.g || !c.f || c.acumulos.length >= MAXIMO_DE_ACUMULOS} onClick={() => trocar(m, { ...c, acumulos: [...c.acumulos, { g: '', f: '' }] })} className={BOTAO_DO_ACUMULO}>
+                              <Plus aria-hidden className="size-4" />
+                            </button>
                           </div>
+                          {c.acumulos.map((a, i) => {
+                            const ga = guarnicaoDe.get(a.g);
+                            const fa = ga?.funcoes.find((x) => x.funcaoId === a.f);
+                            return (
+                              <div key={i} className={COLUNAS}>
+                                <span className="col-start-1 row-start-1 self-center text-apoio text-apagado md:self-start md:justify-self-end md:pt-2">Acumula</span>
+                                <Selecao aria-label={`Guarnição do acúmulo ${i + 1} de ${quem}`} value={a.g} onChange={(ev) => trocarAcumulo(m, i, { g: ev.target.value, f: '' })} className={cn(!a.g && 'text-apagado')}>
+                                  <option value="">Escolha</option>
+                                  {dados.guarnicoes.filter((x) => acumulaveis(x).length > 0).map((x) => <option key={x.guarnicaoId} value={x.guarnicaoId}>{rotuloDaGuarnicao(x)}</option>)}
+                                </Selecao>
+                                <div className="grid min-w-0 gap-1">
+                                  <Selecao aria-label={`Função do acúmulo ${i + 1} de ${quem}`} value={a.f} disabled={!ga} onChange={(ev) => trocarAcumulo(m, i, { g: a.g, f: ev.target.value })} className={cn(!a.f && 'text-apagado')}>
+                                    <option value="">{ga ? 'Escolha a função' : 'Sem função'}</option>
+                                    {ga && acumulaveis(ga).map((x) => {
+                                      const motivo = x.funcaoId === a.f ? null : motivoDoAcumulo(m, e.equipeId, i, ga.guarnicaoId, x);
+                                      return <option key={x.funcaoId} value={x.funcaoId} disabled={motivo !== null}>{x.funcao}{motivo ? ` (${motivo})` : ''}</option>;
+                                    })}
+                                  </Selecao>
+                                  {!a.f ? (
+                                    <span className="text-apoio text-pendencia">Escolha a função, ou o acúmulo não é salvo.</span>
+                                  ) : fa && !temACnh(m, fa.cnhExigida) ? (
+                                    <span className="text-apoio text-pendencia">Pede CNH {fa.cnhExigida}, que ele não tem para esta vaga. Fica sem o acúmulo até você trocar.</span>
+                                  ) : null}
+                                </div>
+                                <button type="button" aria-label={ga && fa ? `Tirar o acúmulo ${fa.funcao}, ${ga.nome}` : 'Tirar o acúmulo ainda sem função'} title="Tirar o acúmulo" onClick={() => trocarAcumulo(m, i, null)} className={BOTAO_DO_ACUMULO}>
+                                  <X aria-hidden className="size-4" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                          {/* 6.192 (decisão de 14/12): o acúmulo trava a permuta e a troca, e a janela avisa onde ele é posto */}
+                          {c.acumulos.length > 0 && <p className="text-apoio text-apagado md:text-right">Com acúmulo, a permuta e a troca pedem que o acúmulo saia antes.</p>}
                         </div>
                       );
                     })}
@@ -221,6 +281,45 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
   );
 }
 
+/** O alto da equipe: as vagas do mínimo sem ninguém, pelo que está na janela (6.192). Tocar numa vaga abre, colada nela, a lista de quem da equipe pode cobri-la (só leitura). */
+function VagasDaEquipe({ equipe, vagas }: { equipe: string; vagas: VagaDescoberta[] }) {
+  const id = useId();
+  const [aberta, setAberta] = useState<string | null>(null);
+  const chave = (v: VagaDescoberta) => `${v.guarnicaoId}|${v.funcaoId}`;
+  const vaga = vagas.find((v) => chave(v) === aberta);
+  return (
+    <div role="group" aria-label={`Vagas descobertas da ${equipe}`} className="border-b border-linha px-3 py-1.5 text-apoio md:px-3.5">
+      {vagas.length === 0 ? (
+        <p className="py-0.5 text-apagado">Todas as vagas do mínimo têm alguém.</p>
+      ) : (
+        <p className="leading-8">
+          <b className="font-semibold text-pendencia">Faltam:</b>{' '}
+          {vagas.map((v, i) => (
+            <Fragment key={chave(v)}>
+              {i > 0 && ', '}
+              <button type="button" aria-expanded={aberta === chave(v)} aria-controls={aberta === chave(v) ? id : undefined} onClick={() => setAberta(aberta === chave(v) ? null : chave(v))} className={cn('rounded-controle py-1 font-medium text-tinta underline underline-offset-3 hover:bg-passa', aberta === chave(v) && 'bg-pendencia-fundo')}>
+                {v.faltam > 1 ? `${v.faltam} ${v.rotulo}` : v.rotulo}
+              </button>
+            </Fragment>
+          ))}
+        </p>
+      )}
+      {vaga && (
+        <div id={id} className="mb-1 rounded-controle border border-linha bg-passa px-3 py-2">
+          <h5 id={`${id}-titulo`} className="font-semibold">Podem cobrir {vaga.funcao}, {vaga.guarnicao}</h5>
+          {vaga.podem.length ? (
+            <ul aria-labelledby={`${id}-titulo`} className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5">
+              {vaga.podem.map((nome, i) => <li key={i}>{nome}</li>)}
+            </ul>
+          ) : (
+            <p className="text-apagado">Ninguém da equipe pode cobrir esta vaga.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Lê as escolhas de um mapa como função (para a contagem das pendências). */
 const escolha_de = (m: Map<string, Escolha>) => (x: Militar) => m.get(x.militarId) ?? SEM;
 
@@ -228,8 +327,8 @@ const escolha_de = (m: Map<string, Escolha>) => (x: Militar) => m.get(x.militarI
 function pendenciasDe(militares: Militar[], escolha: (m: Militar) => Escolha, guarnicoes: Map<string, PadroesDoMes['guarnicoes'][number]>): string[] {
   const sem = militares.filter((m) => !(escolha(m).g && escolha(m).f)).length;
   const cnh = militares.filter((m) => {
-    const exigida = guarnicoes.get(escolha(m).g)?.funcoes.find((f) => f.funcaoId === escolha(m).f)?.cnhExigida;
-    return exigida ? !temACnh(m, exigida) : false;
+    const e = escolha(m);
+    return [e, ...e.acumulos].some((v) => !temACnh(m, guarnicoes.get(v.g)?.funcoes.find((f) => f.funcaoId === v.f)?.cnhExigida ?? null));
   }).length;
   return [...(sem ? [sem === 1 ? '1 sem padrão' : `${sem} sem padrão`] : []), ...(cnh ? [cnh === 1 ? '1 aviso de CNH' : `${cnh} avisos de CNH`] : [])];
 }

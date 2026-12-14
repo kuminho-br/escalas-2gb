@@ -412,6 +412,8 @@ export async function tirarAcumulo(tx: Consulta, acumuloId: string): Promise<{ e
       [acumuloId],
     )
   ).rows[0]!;
+  // o que foi tirado à mão fica guardado: gerar a pré-escala de novo não o devolve (6.192)
+  await tx.query('insert into alocacao_acumulo_retirado (alocacao_id, guarnicao_id, funcao_id) select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where id = $1 on conflict do nothing', [acumuloId]);
   await tx.query('delete from alocacao_acumulo where id = $1', [acumuloId]);
   return { escalaId: a.escala_id, mes: a.data.slice(0, 7) };
 }

@@ -235,7 +235,7 @@ describe('trocar de lugar com quem já está escalado', () => {
     expect(await de('SEMCNH2', d)).toEqual([expect.objectContaining({ id: doOutro, turno_id: servico.Pronto!.b, funcao_id: motorista })]);
   });
 
-  it('com acúmulo em qualquer dos dois é 409 "Tire os acúmulos antes de trocar."', async () => {
+  it('com acúmulo em qualquer dos dois é 409 "Tire os acúmulos na escala antes de trocar."', async () => {
     const d = dia(10);
     const a = await alocar('F2', 'Pronto', 'a', d, { funcao: combatente });
     await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: a, guarnicao_id: abt, funcao_id: motorista });
@@ -243,7 +243,7 @@ describe('trocar de lugar com quem já está escalado', () => {
     for (const [x, y] of [[a, b], [b, a]] as const) {
       const r = await trocar(x, { comAlocacaoId: y });
       expect(r.status).toBe(409);
-      expect((await r.json()).erro).toBe('Tire os acúmulos antes de trocar.');
+      expect((await r.json()).erro).toBe('Tire os acúmulos na escala antes de trocar.');
     }
     expect(await de('F2', d)).toEqual([expect.objectContaining({ id: a })]);
   });

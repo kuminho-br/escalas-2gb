@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 108 tabelas e as 247 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 110 tabelas e as 253 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0104_acabamentos_do_voluntariado.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0105_funcao_padrao_acumulo.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -12,6 +12,7 @@ erDiagram
     ajuda_texto
     alocacao
     alocacao_acumulo
+    alocacao_acumulo_retirado
     ancora_do_ciclo
     arquivo
     atividade
@@ -43,6 +44,7 @@ erDiagram
     funcao
     funcao_militar
     funcao_padrao
+    funcao_padrao_acumulo
     funcao_padrao_mes
     guarnicao
     guarnicao_versao
@@ -132,6 +134,9 @@ erDiagram
     alocacao ||--o{ alocacao_acumulo : "alocacao_id"
     funcao ||--o{ alocacao_acumulo : "funcao_id"
     guarnicao ||--o{ alocacao_acumulo : "guarnicao_id"
+    alocacao ||--o{ alocacao_acumulo_retirado : "alocacao_id"
+    funcao ||--o{ alocacao_acumulo_retirado : "funcao_id"
+    guarnicao ||--o{ alocacao_acumulo_retirado : "guarnicao_id"
     usuario |o--o{ ancora_do_ciclo : "definida_por"
     unidade ||--o{ ancora_do_ciclo : "unidade_id"
     usuario |o--o{ arquivo : "enviado_por"
@@ -189,6 +194,9 @@ erDiagram
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
     militar ||--o{ funcao_padrao : "militar_id"
     unidade ||--o{ funcao_padrao : "unidade_id"
+    funcao_padrao ||--o{ funcao_padrao_acumulo : "escala_id,unidade_id,mes,militar_id"
+    funcao ||--o{ funcao_padrao_acumulo : "funcao_id"
+    guarnicao ||--o{ funcao_padrao_acumulo : "guarnicao_id"
     escala ||--o{ funcao_padrao_mes : "escala_id"
     usuario |o--o{ funcao_padrao_mes : "salvo_por"
     unidade ||--o{ funcao_padrao_mes : "unidade_id"

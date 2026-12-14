@@ -13,7 +13,7 @@ import { comMemoria, JA_ESCALADO, lerLeiturasDoMes, motivoDeFora, SEM_VOLUNTARIA
 export const MSG_ESCALA_MUDOU_DESDE_O_REGISTRO = 'A escala mudou desde o registro. Registre a permuta de novo.';
 export const MSG_NAO_DA_PARA_DESFAZER = 'Alguém mexeu num dos dois serviços depois da permuta. Não dá para desfazer.';
 export const MSG_JA_NUMA_PERMUTA = 'Este serviço já está numa permuta.';
-const MSG_ACUMULOS = 'Tire os acúmulos antes de permutar.';
+const MSG_ACUMULOS = 'Tire os acúmulos na escala antes de permutar.';
 const MSG_SO_AUTORIZADA = 'Só se desfaz uma permuta autorizada.';
 const MSG_JA_DECIDIDA = 'Esta permuta já foi decidida.';
 const MSG_SERVICO_PASSADO = 'Este serviço já passou. Peça ao gestor, que registra pela Grade.';

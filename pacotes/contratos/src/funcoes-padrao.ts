@@ -2,24 +2,29 @@
 import { z } from 'zod';
 import { Id } from './comum.ts';
 
-/** A guarnição e a função padrão de um militar; "sem padrão" é `null`. */
-export type PadraoDoMilitar = { guarnicaoId: string; funcaoId: string };
+/** Uma vaga: a guarnição e a função. */
+export type VagaDoPadrao = { guarnicaoId: string; funcaoId: string };
+/** A guarnição e a função padrão de um militar, e as que ele acumula (6.192, na ordem em que foram postas); "sem padrão" é `null`. */
+export type PadraoDoMilitar = VagaDoPadrao & { acumulos: VagaDoPadrao[] };
+/** Até quantas funções um militar acumula além da principal (6.192). */
+export const MAXIMO_DE_ACUMULOS = 3;
 
 /**
  * Os padrões de um mês, para a janela "Funções padrão". `origem`: `gravado` (o mês tem linhas gravadas), `copiado` (sem linhas, mas o mês anterior tem: a janela abre com elas, e só grava em "Salvar padrões")
  * ou `primeiro` (nenhum mês tem). Fora do `gravado`, o mais antigo que não está afastado no dia 1 de cada equipe vem com o padrão do adjunto de dia (`sugestao`). As equipes seguem a ordem do ciclo; os
- * militares, do mais antigo ao mais moderno. `guarnicoes` são só as do Pronto desta escala no mês, com os turnos em que cada uma existe; `maximo` nulo é a função sem limite; `afastamento` é o texto do
- * afastamento que toca o mês ("férias de 1 a 15/1"); `motorista` e `cnh` (as categorias do cadastro) dizem se ele serve a uma função que pede CNH (só quem está no quadro de motoristas serve); `avisoCnh` diz quando o padrão pede uma CNH que o militar não tem (ele entra sem função até a troca); `avisoGuarnicao` diz quando o padrão guardado era de uma guarnição que saiu do Pronto da escala (ele volta sem padrão até a troca).
+ * militares, do mais antigo ao mais moderno. `guarnicoes` são só as do Pronto desta escala no mês, com os turnos em que cada uma existe; `minimo` é quantos a função pede e `maximo` nulo é a função sem limite; `afastamento` é o texto do
+ * afastamento que toca o mês ("férias de 1 a 15/1"), e `afastadoOMesInteiro` diz se os afastamentos cobrem todos os dias dele; `funcaoDoAdjuntoId` é a função do adjunto de dia cadastrada nas Instruções (nula sem ela): ela não se acumula (6.192); `motorista` e `cnh` (as categorias do cadastro) dizem se ele serve a uma função que pede CNH (só quem está no quadro de motoristas serve); `avisoCnh` diz quando o padrão pede uma CNH que o militar não tem (ele entra sem função até a troca); `avisoGuarnicao` diz quando o padrão guardado era de uma guarnição que saiu do Pronto da escala (ele volta sem padrão até a troca).
  */
 export type PadroesDoMes = {
   mes: string;
   origem: 'gravado' | 'copiado' | 'primeiro';
   copiadoDe: string | null;
-  guarnicoes: { guarnicaoId: string; nome: string; sigla: string | null; turnos: ('A' | 'B')[]; funcoes: { funcaoId: string; funcao: string; maximo: number | null; cnhExigida: string | null }[] }[];
+  funcaoDoAdjuntoId: string | null;
+  guarnicoes: { guarnicaoId: string; nome: string; sigla: string | null; turnos: ('A' | 'B')[]; funcoes: { funcaoId: string; funcao: string; minimo: number; maximo: number | null; cnhExigida: string | null }[] }[];
   equipes: {
     equipeId: string;
     nome: string;
-    militares: { militarId: string; posto: string; nomeGuerra: string; matricula: string; cnh: string[]; motorista: boolean; afastamento: string | null; padrao: PadraoDoMilitar | null; sugestao: boolean; avisoCnh: string | null; avisoGuarnicao: string | null }[];
+    militares: { militarId: string; posto: string; nomeGuerra: string; matricula: string; cnh: string[]; motorista: boolean; afastamento: string | null; afastadoOMesInteiro: boolean; padrao: PadraoDoMilitar | null; sugestao: boolean; avisoCnh: string | null; avisoGuarnicao: string | null }[];
   }[];
 };
 
@@ -31,5 +36,9 @@ export type PadroesDoMes = {
 export type PreviaDoZerar = { pode: boolean; motivo: string | null; saem: number; remocoes: number; expedienteFica: boolean; ficam: { total: number; pjes: number; diarias: number; trocas: number } };
 
 /** O corpo do PUT: a lista completa do mês (quem não está nela fica sem padrão). */
-export const NovosPadroes = z.object({ padroes: z.array(z.object({ militarId: Id, guarnicaoId: Id, funcaoId: Id })).max(2000) });
+export const NovosPadroes = z.object({
+  padroes: z
+    .array(z.object({ militarId: Id, guarnicaoId: Id, funcaoId: Id, acumulos: z.array(z.object({ guarnicaoId: Id, funcaoId: Id })).max(MAXIMO_DE_ACUMULOS, `Até ${MAXIMO_DE_ACUMULOS} acúmulos por militar.`).default([]) }))
+    .max(2000),
+});
 export type NovosPadroes = z.infer<typeof NovosPadroes>;
