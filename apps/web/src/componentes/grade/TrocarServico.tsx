@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/componentes/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/componentes/ui/tabs';
 import { frasesDeFora, listaComE } from '@/lib/escala';
-import { achaMilitar } from '@/lib/texto';
+import { correspondeABusca } from '@/lib/texto';
 import { Espera } from '@/componentes/resposta/Espera';
 import { ItemEmChoque } from '@/componentes/escala-do-mes/ItemEmChoque';
 
@@ -71,7 +71,9 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   const considera = opcoes.data?.livres.consideraVoluntariado === true;
   // a chave: marcada, só quem marcou o horário (sem `voluntario: false`); desmarcada, só quem não marcou (o escalante pode escalar mesmo assim). Sem a chave, todos aparecem
   const passaNaChave = (c: { voluntario?: false }) => !considera || (soVoluntarios ? c.voluntario !== false : c.voluntario === false);
-  const visivel = (c: { nomeGuerra: string; matricula: string; voluntario?: false }) => achaMilitar(c, busca) && passaNaChave(c);
+  // quem a recusa disse que impede a troca fica à vista no grupo dele, bata ou não com a busca (6.194)
+  const naBusca = (c: { militarId: string; nomeGuerra: string; matricula: string }) => c.militarId === impede || correspondeABusca(`${c.nomeGuerra} ${c.matricula}`, busca);
+  const visivel = (c: { militarId: string; nomeGuerra: string; matricula: string; voluntario?: false }) => naBusca(c) && passaNaChave(c);
   const livres = (opcoes.data?.livres.aptos ?? []).filter(visivel);
   const daUnidade = livres.filter((c) => !c.externo);
   const externos = livres.filter((c) => c.externo);
@@ -79,7 +81,7 @@ export function TrocarServico({ alocacaoId, nomeAtual, acumulaCom, data, aoFecha
   const acumulando = (opcoes.data?.livres.acumular ?? []).filter(visivel);
   const emChoque = (opcoes.data?.livres.emChoque ?? []).filter(visivel);
   // quem já está escalado no dia: só a busca vale (a chave do voluntariado é de quem está livre)
-  const escalados = (opcoes.data?.escalados ?? []).filter((e) => achaMilitar(e, busca));
+  const escalados = (opcoes.data?.escalados ?? []).filter(naBusca);
   /** O cabeçalho e o estado de um grupo. O grupo de quem impede a troca abre sozinho, para o contorno dele aparecer. */
   const grupo = (titulo: string, itens: { militarId: string }[], abreAberto = true) => ({
     titulo,

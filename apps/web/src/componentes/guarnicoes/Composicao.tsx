@@ -2,7 +2,7 @@ import { useTravadoPor } from '@/api/travas';
 import { useQueryClient } from '@tanstack/react-query';
 import { CategoriaCnh, QuantidadeDeMilitares, type Funcao } from 'contratos';
 import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { criarFuncao, renomearFuncao } from '@/api/guarnicoes';
 import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
@@ -50,8 +50,20 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
     if (de < 0 || para < 0 || para >= linhas.length) return;
     const nova = [...linhas];
     [nova[de], nova[para]] = [nova[para]!, nova[de]!];
+    movida.current = { chave, passo };
     aoMudar(nova);
   };
+  // o foco segue a função movida (6.194): a mesma seta na posição nova; na ponta ela apaga, e o foco vai à outra
+  const lista = useRef<HTMLUListElement>(null);
+  const movida = useRef<{ chave: number; passo: -1 | 1 } | null>(null);
+  useLayoutEffect(() => {
+    const m = movida.current;
+    if (!m) return;
+    movida.current = null;
+    const seta = (passo: number) => lista.current?.querySelector<HTMLButtonElement>(`[data-seta="${m.chave}:${passo}"]`);
+    const mesma = seta(m.passo);
+    (mesma && !mesma.disabled ? mesma : seta(-m.passo))?.focus();
+  }, [linhas]);
   // a linha some com o que estava aberto nela (nome novo, renomear): um número de linha reaproveitado não herda a caixa de ninguém
   const remover = (chave: number) => {
     if (criando === chave) {
@@ -92,7 +104,7 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
 
   return (
     <div className="grid gap-3">
-      <ul className="grid gap-2">
+      <ul ref={lista} className="grid gap-2">
         {linhas.map((l, i) => {
           const funcao = funcaoDe(l);
           const nome = funcao?.nome ?? `linha ${i + 1}`;
@@ -169,10 +181,10 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                 {/* no computador as setas ficam em cima do "Remover": lado a lado, a linha ficava mais larga que o cartão (achado da foto, a 1440 px) */}
                 <span className="flex items-center justify-end gap-0.5 sm:flex-col sm:items-end">
                   <span className="inline-flex">
-                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Subir ${nome}`} disabled={i === 0} onClick={() => mover(l.chave, -1)}>
+                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Subir ${nome}`} data-seta={`${l.chave}:-1`} disabled={i === 0} onClick={() => mover(l.chave, -1)}>
                       <ArrowUp aria-hidden />
                     </Button>
-                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Descer ${nome}`} disabled={i === linhas.length - 1} onClick={() => mover(l.chave, 1)}>
+                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Descer ${nome}`} data-seta={`${l.chave}:1`} disabled={i === linhas.length - 1} onClick={() => mover(l.chave, 1)}>
                       <ArrowDown aria-hidden />
                     </Button>
                   </span>
