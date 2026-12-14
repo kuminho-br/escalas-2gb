@@ -1,9 +1,9 @@
-import { mesPorExtenso, nomeDoMes, somarMeses, type FichaMilitar, type MeuVoluntariado, type RegistroDeAlteracao, type ServicoNoVoluntariado, type VoluntariadoDoMilitar } from 'contratos';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mesPorExtenso, nomeDoMes, somarMeses, type FichaMilitar, type MeuVoluntariado, type MilitarParaVerVoluntariado, type RegistroDeAlteracao, type ServicoNoVoluntariado, type VoluntariadoDoMilitar } from 'contratos';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { podeNoAssunto } from '../src/acesso.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from '../src/voluntariado/edicao.ts';
-import { servicosDoMilitarNoMes } from '../src/voluntariado/leitura.ts';
+import { lembreteDoVoluntariado, servicosDoMilitarNoMes } from '../src/voluntariado/leitura.ts';
 import { inserir } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
@@ -387,5 +387,77 @@ describe('o PUT do Meu voluntariado, das telas de hoje, com as mesmas travas', (
     const r = await put(mes, [x(dia(5)), x(dia(6))]);
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+  });
+});
+
+describe('a busca "Ver o voluntariado de"', () => {
+  const MSG = 'Digite pelo menos 3 letras ou escolha uma unidade.';
+  const achar = (quem: Pessoa, texto: string) => quem.pedir('GET', `/api/voluntariado/militares?texto=${encodeURIComponent(texto)}`);
+
+  it('pede pelo menos 3 letras ou a matrícula, e sessão', async () => {
+    for (const texto of ['', 'fo', '  le  ']) {
+      const r = await achar(avulso, texto);
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as { erro: string }).erro).toBe(MSG);
+    }
+    const semSessao = await api.app.request('http://localhost:8787/api/voluntariado/militares?texto=fonseca', { headers: { Origin: 'http://localhost:8787' } });
+    expect(semSessao.status).toBe(401);
+  });
+
+  it('acha por nome ou matrícula e diz quem a conta pode editar, igual ao `quemEdita`', async () => {
+    const escalante = (quem: string) => api.pedir('escalante', 'GET', `/api/voluntariado/militares?texto=${quem}`);
+    expect(await (await escalante('fonseca')).json()).toEqual([{ militarId: militar.militarId, posto: 'SD', nomeGuerra: 'FONSECA', matricula: '107101-1', lotacao: '1ª SB / 2º GB', podeEditar: true }]);
+    expect(await (await escalante('107102')).json()).toEqual([{ militarId: deFora.militarId, posto: 'SD', nomeGuerra: 'LEMOS', matricula: '107102-2', lotacao: 'SEC-FORA / 2º GB', podeEditar: false }]);
+    expect(((await (await achar(avulso, 'fonseca')).json()) as MilitarParaVerVoluntariado[])[0]).toMatchObject({ militarId: militar.militarId, podeEditar: false });
+    expect(((await (await achar(avulso, 'avulso')).json()) as MilitarParaVerVoluntariado[])[0]).toMatchObject({ militarId: avulso.militarId, podeEditar: true });
+    expect(await (await achar(avulso, 'ninguem com esse nome')).json()).toEqual([]);
+  });
+
+  it('traz até 20, só de quem tem o voluntariado para abrir (já teve alguma lotação)', async () => {
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'SD'")).rows[0]!.id;
+    for (let i = 0; i < 23; i++) {
+      const id = await inserir(api.banco, 'militar', { matricula: `108${String(100 + i)}-${i % 10}`, posto_grad_id: posto, nome_guerra: `MUITOS${String(i).padStart(2, '0')}` });
+      // os dois primeiros da ordem não têm lotação nenhuma
+      if (i >= 2) await lotar(id, api.ids.secao);
+    }
+    const lista = (await (await achar(avulso, 'muitos')).json()) as MilitarParaVerVoluntariado[];
+    expect(lista.map((m) => m.nomeGuerra)).toEqual(Array.from({ length: 20 }, (_, i) => `MUITOS${String(i + 2).padStart(2, '0')}`));
+    for (const m of lista.slice(0, 1)) expect((await avulso.pedir('GET', `/api/militares/${m.militarId}/voluntariado/${mes}`)).status).toBe(200);
+  });
+});
+
+describe('o lembrete do voluntariado', () => {
+  let esquecido: Pessoa;
+  beforeAll(async () => {
+    esquecido = await entrarComo(api, { matricula: '107121-1', nome: 'ESQUECIDO' });
+    await lotar(esquecido.militarId, api.ids.secao);
+  });
+
+  it('do dia 1º ao 10, quem não marcou nada no mês seguinte', async () => {
+    const lembrete = (em: string) => lembreteDoVoluntariado(api.banco, esquecido.militarId, em);
+    expect(await lembrete('2027-01-05')).toBe('2027-02');
+    expect(await lembrete('2027-01-01')).toBe('2027-02');
+    expect(await lembrete('2027-01-10')).toBe('2027-02');
+    expect(await lembrete('2027-01-11')).toBeNull();
+    expect(await lembrete('2026-12-05')).toBe('2027-01');
+    // uma marca no mês atual não conta; uma no seguinte tira o lembrete
+    await marcar(esquecido.militarId, '2027-01-20', 8, 12);
+    expect(await lembrete('2027-01-05')).toBe('2027-02');
+    await marcar(esquecido.militarId, '2027-02-28', 8, 12);
+    expect(await lembrete('2027-01-05')).toBeNull();
+  });
+
+  it('vem em /eu', async () => {
+    await api.banco.query('delete from disponibilidade where militar_id = $1', [esquecido.militarId]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(`${atual}-05T15:00:00Z`));
+      const eu = async () => ((await (await esquecido.pedir('GET', '/api/eu')).json()) as { lembreteVoluntariado: string | null }).lembreteVoluntariado;
+      expect(await eu()).toBe(mes);
+      vi.setSystemTime(new Date(`${atual}-11T15:00:00Z`));
+      expect(await eu()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

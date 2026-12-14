@@ -10,7 +10,7 @@ import { lerCorpo } from '../erros.ts';
 import { hojeRecife } from '../datas.ts';
 import { limitarPorConta } from '../limites.ts';
 import { buscarComFiltros } from './busca.ts';
-import { buscarMilitares, fichaDeConsulta, unidadesDaConsulta } from './consulta.ts';
+import { buscarMilitares, fichaDeConsulta, MSG_BUSCA, MSG_MUITAS_BUSCAS, unidadesDaConsulta } from './consulta.ts';
 import { exportarMilitares } from './exportar.ts';
 import { carregarBorda, lerBorda } from './visao.ts';
 
@@ -63,12 +63,10 @@ export function rotasVisao(dep: { banco: Banco; auth: Auth; limiteDeBuscas?: num
   });
 
   // --- a consulta de militares: para toda pessoa com conta; o que cada uma vê vem da borda (visao.ts), e nenhuma rota daqui grava ---
-  const MSG_BUSCA = 'Digite pelo menos 3 letras ou escolha uma unidade.';
-
   r.get('/consulta/unidades', async (c) => c.json(await unidadesDaConsulta(c.get('banco'), hojeRecife())));
 
   // a busca é a rota que se varre (a ficha pede um militar por vez): 30 por minuto por conta; a exportação completa do banco não passa por aqui
-  const limiteDaBusca = limitarPorConta({ max: dep.limiteDeBuscas ?? 30, janelaMs: 60_000, mensagem: 'Muitas buscas em pouco tempo. Espere um minuto e tente de novo.' });
+  const limiteDaBusca = limitarPorConta({ max: dep.limiteDeBuscas ?? 30, janelaMs: 60_000, mensagem: MSG_MUITAS_BUSCAS });
   r.get('/consulta/militares', limiteDaBusca, async (c) => {
     const texto = (c.req.query('texto') ?? '').trim();
     const unidadeId = c.req.query('unidadeId') || null;

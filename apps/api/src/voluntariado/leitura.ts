@@ -2,7 +2,7 @@
 import { hojeRecife, somarDias } from '../datas.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
-import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
+import { mesParaData, somarMeses, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type MilitarParaVerVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
@@ -10,6 +10,7 @@ import { coletaAberta } from './coleta.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
+import { buscarMilitares } from '../visao/consulta.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
 
 type Lotado = Omit<MilitarDoVoluntariado, 'lancado' | 'horas' | 'dias' | 'peloMilitar' | 'correcoes'>;
@@ -257,4 +258,23 @@ export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId:
     voluntarioPjes: rows[0]?.voluntario_pjes ?? false,
     lotacao: base.militar.lotacao,
   };
+}
+
+/** "Ver o voluntariado de": até 20 da busca da consulta, só de quem já teve alguma lotação (dos outros não há o que abrir), cada um com o que a conta pode. */
+export async function militaresParaVer(c: Consulta, usuarioId: string, texto: string, hoje: string): Promise<MilitarParaVerVoluntariado[]> {
+  const lista: MilitarParaVerVoluntariado[] = [];
+  for (const m of (await buscarMilitares(c, { texto, unidadeId: null, hoje })).militares) {
+    if (lista.length === 20) break;
+    if (!(await unidadeDoRegistro(c, 'militar', m.id))) continue;
+    const { podeEditar } = await quemEdita(c, usuarioId, m.id, hoje);
+    lista.push({ militarId: m.id, posto: m.postoGrad, nomeGuerra: m.nomeGuerra, matricula: m.matricula, lotacao: m.lotacao ?? '', podeEditar });
+  }
+  return lista;
+}
+
+/** O mês (aaaa-mm) do lembrete: do dia 1º ao 10, o mês seguinte, se o militar não marcou nada nele; senão, null. */
+export async function lembreteDoVoluntariado(c: Consulta, militarId: string, hoje: string): Promise<string | null> {
+  if (Number(hoje.slice(8, 10)) > 10) return null;
+  const seguinte = somarMeses(hoje.slice(0, 7), 1);
+  return (await faixasDoMes(c, militarId, seguinte)).length ? null : seguinte;
 }

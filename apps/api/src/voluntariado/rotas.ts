@@ -7,11 +7,13 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
+import { limitarPorConta } from '../limites.ts';
 import { lerRegistro, mesmasFaixas, registrar } from '../registro.ts';
+import { MSG_BUSCA, MSG_MUITAS_BUSCAS } from '../visao/consulta.ts';
 import { mensagemNaoLotado, mensagemSemEscala, mensagemSoAPartirDe, mudarColeta } from './coleta.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { alterarDias, diasQueMudam, lancar, recusaPeloServico, travarMes } from './lancamento.ts';
-import { faixasDoMes, lotadosNoMes, meuVoluntariado, temLotacaoNoMes, unidadeDoMilitarNoMes, voluntariadoDoMes, voluntariadoDoMilitar } from './leitura.ts';
+import { faixasDoMes, lotadosNoMes, meuVoluntariado, militaresParaVer, temLotacaoNoMes, unidadeDoMilitarNoMes, voluntariadoDoMes, voluntariadoDoMilitar } from './leitura.ts';
 
 const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const DIA_PASSADO = 'Dia que passou não muda.';
@@ -53,7 +55,7 @@ async function contaNoMes(c: Context<AmbienteApi>, banco: Consulta, mes: string)
   return { militarId, unidadeId };
 }
 
-export function rotasVoluntariado(dep: { banco: Banco; auth: Auth }): Hono<AmbienteApi> {
+export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBuscas?: number }): Hono<AmbienteApi> {
   const r = new Hono<AmbienteApi>();
 
   /** Grava os dias, se nenhum serviço do militar impede; devolve a recusa, ou null. */
@@ -71,7 +73,15 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     }
   }
   const sessao = exigirSessao(dep.banco, dep.auth);
-  for (const caminho of ['/unidades/:u/voluntariado/*', '/militares/:id/voluntariado/*', '/eu/voluntariado/*']) r.use(caminho, sessao);
+  for (const caminho of ['/unidades/:u/voluntariado/*', '/militares/:id/voluntariado/*', '/eu/voluntariado/*', '/voluntariado/militares']) r.use(caminho, sessao);
+
+  // "Ver o voluntariado de" (6.186): para toda conta, pelo nome ou a matrícula, com o mesmo limite por minuto da consulta de militares
+  const limiteDaBusca = limitarPorConta({ max: dep.limiteDeBuscas ?? 30, janelaMs: 60_000, mensagem: MSG_MUITAS_BUSCAS });
+  r.get('/voluntariado/militares', limiteDaBusca, async (c) => {
+    const texto = (c.req.query('texto') ?? '').trim();
+    if (texto.length < 3) return c.json({ erro: MSG_BUSCA }, 400);
+    return c.json(await militaresParaVer(c.get('banco'), c.get('usuarioId'), texto, hojeRecife()));
+  });
 
   r.get('/unidades/:u/voluntariado/:mes', async (c) => {
     const negado = await exigirLeituraDaEscala(c, c.req.param('u'));

@@ -10,7 +10,7 @@ import { COM_CAMINHO, paraUnidade, porCaminho, type LinhaDaUnidade } from '../ar
 import { hojeRecife } from '../datas.ts';
 import { lerCorpo } from '../erros.ts';
 import { unidadesComEscalaEmMontagem } from '../visao/visao.ts';
-import { coletasAbertasDoMilitar } from '../voluntariado/leitura.ts';
+import { coletasAbertasDoMilitar, lembreteDoVoluntariado } from '../voluntariado/leitura.ts';
 import { MSG_CRIE_A_SENHA, MSG_SENHA_VENCIDA } from '../usuarios/mensagens.ts';
 import { rotasLinksUteis } from './links-uteis.ts';
 
@@ -165,8 +165,7 @@ export function rotasEu(banco: Banco, auth: Auth): Hono {
       trocarSenha: u.trocar_senha,
       nivelSoEmUnidadeExtinta: papeis.length > 0 && dosPapeis.length === 0,
       coletasAbertas: await coletasAbertasDoMilitar(banco, u.militar_id, `${hoje.slice(0, 7)}`),
-      // ainda não há lembrete: a conta dele é da Task 5 do plano da 6.186
-      lembreteVoluntariado: null,
+      lembreteVoluntariado: await lembreteDoVoluntariado(banco, u.militar_id, hoje),
       assuntos: await assuntosDaPessoa(banco, u.id, hoje),
       somEVibracao: u.som_e_vibracao,
     };
