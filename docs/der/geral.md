@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 108 tabelas e as 246 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 109 tabelas e as 249 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0100_evidencia_e_imagens_dos_modulos.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0101_funcao_padrao_mes.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -43,6 +43,7 @@ erDiagram
     funcao
     funcao_militar
     funcao_padrao
+    funcao_padrao_mes
     guarnicao
     guarnicao_versao
     imagem_do_modulo
@@ -189,6 +190,9 @@ erDiagram
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
     militar ||--o{ funcao_padrao : "militar_id"
     unidade ||--o{ funcao_padrao : "unidade_id"
+    escala ||--o{ funcao_padrao_mes : "escala_id"
+    usuario |o--o{ funcao_padrao_mes : "salvo_por"
+    unidade ||--o{ funcao_padrao_mes : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
     unidade ||--o{ guarnicao : "unidade_id"

@@ -18,7 +18,7 @@ const GUARNICOES: PadroesDoMes['guarnicoes'] = [
 ];
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 const mil = (id: string, posto: string, nomeGuerra: string, matricula: string, cnh: string[], padrao: [string, string] | null, extra: Partial<Militar> = {}): Militar => ({
-  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1] } : null, sugestao: false, avisoCnh: null, ...extra,
+  militarId: id, posto, nomeGuerra, matricula, cnh, motorista: cnh.length > 0, afastamento: null, padrao: padrao ? { guarnicaoId: padrao[0], funcaoId: padrao[1] } : null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const PADROES = (origem: PadroesDoMes['origem'] = 'copiado'): PadroesDoMes => ({
   mes: MES, origem, copiadoDe: origem === 'copiado' ? '2026-12' : null, guarnicoes: GUARNICOES,
@@ -191,6 +191,38 @@ describe('a janela Funções padrão (6.182)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Sair sem salvar' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funções padrão' })).toBeNull());
     expect(chamadasA(f, `PUT ${ROTA}`)).toBe(0);
+  });
+
+  it('a guarnição do padrão que saiu da escala aparece com o aviso e abre o painel (6.182.1)', async () => {
+    const base = PADROES();
+    const saiu = 'A guarnição do padrão (Praia) não está mais nesta escala. Ele fica sem padrão até você trocar.';
+    const alfa = base.equipes[0]!;
+    // a ALFA, sem pendência, vem fechada; com o TAVARES sem padrão por causa da guarnição que saiu, abre sozinha e conta como sem padrão
+    api({ ...base, equipes: [{ ...alfa, militares: [...alfa.militares, mil('a4', 'Sd', 'TAVARES', '102900-0', [], null, { avisoGuarnicao: saiu })] }, base.equipes[1]!] });
+    const d = await abrirJanela();
+    expect(equipe(d, 'ALFA')).toHaveAttribute('aria-expanded', 'true');
+    expect(equipe(d, 'ALFA')).toHaveTextContent('4 militares, 3 com função padrão');
+    expect(equipe(d, 'ALFA')).toHaveTextContent('1 sem padrão');
+    expect(within(d).getByText(saiu)).toBeInTheDocument();
+    expect(guarnicaoDe(d, 'Sd TAVARES')).toHaveValue('');
+    // escolhida a guarnição nova, o aviso sai: ele já não fica sem padrão
+    await escolher(guarnicaoDe(d, 'Sd TAVARES'), 'Resgate (AR)');
+    expect(within(d).queryByText(saiu)).toBeNull();
+  });
+
+  it('a troca do rodapé para Sair sem salvar tem role status: a conta é uma região que anuncia a mudança (6.182.1)', async () => {
+    api();
+    const d = await abrirJanela();
+    await escolher(guarnicaoDe(d, 'Cb LUIZ FERNANDO'), 'Resgate (AR)');
+    await escolher(funcaoDe(d, 'Cb LUIZ FERNANDO'), 'Resgatista');
+    const conta = within(d).getByText('1 mudança sem salvar');
+    expect(conta).toHaveAttribute('role', 'status');
+    await userEvent.click(within(d).getByRole('button', { name: 'Fechar' }));
+    // a mesma região muda de texto (uma região nova não seria anunciada)
+    expect(conta).toBeInTheDocument();
+    expect(conta).toHaveTextContent('Sair sem salvar? A mudança se perde.');
+    await userEvent.click(within(d).getByRole('button', { name: 'Continuar editando' }));
+    expect(conta).toHaveTextContent('1 mudança sem salvar');
   });
 
   it('sem mudança, Esc e Fechar fecham direto', async () => {

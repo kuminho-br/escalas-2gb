@@ -100,7 +100,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const corpo = await lerCorpo(c, NovosPadroes);
     if (!corpo.ok) return corpo.resposta;
     try {
-      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarPadroes(tx, d.id, d.unidadeId, d.mes, corpo.dados));
+      await comUsuario(dep.banco, c.get('usuarioId'), (tx) => gravarPadroes(tx, c.get('usuarioId'), d.id, d.unidadeId, d.mes, corpo.dados));
     } catch (e) {
       if (e instanceof PadraoInvalido) return c.json({ erro: e.message, campos: e.campos }, 400);
       return respostaDoErroDoBanco(c, e);

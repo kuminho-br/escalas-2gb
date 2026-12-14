@@ -13,7 +13,7 @@ const escala = (preEscala: EscalaDoMes['preEscala']): EscalaDoMes => ({
   estado: { estado: 'rascunho', emRetificacao: false, em: null, por: null }, podePublicar: false, podeAlterarPassado: false, preEscala,
 });
 const PODE: EscalaDoMes['preEscala'] = { gerados: 248, zerar: { pode: true } };
-const PREVIA = (extra: Partial<PreviaDoZerar> = {}): PreviaDoZerar => ({ pode: true, motivo: null, saem: 248, remocoes: 12, ficam: { total: 9, pjes: 4, diarias: 3, trocas: 2 }, ...extra });
+const PREVIA = (extra: Partial<PreviaDoZerar> = {}): PreviaDoZerar => ({ pode: true, motivo: null, saem: 248, remocoes: 12, expedienteFica: false, ficam: { total: 9, pjes: 4, diarias: 3, trocas: 2 }, ...extra });
 const ROTA = `/api/escalas/e1/mes/${MES}/zerar`;
 
 function api(preEscala: EscalaDoMes['preEscala'] = PODE, extra: Parameters<typeof simularApi>[0] = {}, lista: LinhaEscala[] = [ORDINARIO]) {
@@ -75,6 +75,25 @@ describe('Zerar escala (6.182)', () => {
     await waitFor(() => expect(chamadasA(f, `POST ${ROTA}`)).toBe(1));
     expect(await screen.findByText('Escala de janeiro zerada: 248 serviços saíram.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it('com outra escala da unidade que também gera o expediente, a confirmação diz, depois do quadro cinza, que o expediente fica (6.182.1)', async () => {
+    api(PODE, { [`GET ${ROTA}`]: { status: 200, corpo: PREVIA({ expedienteFica: true }) } });
+    await barra();
+    await userEvent.click(screen.getByRole('button', { name: 'Zerar escala' }));
+    const d = await screen.findByRole('alertdialog');
+    const aviso = await within(d).findByText('O expediente fica, porque outra escala da unidade também o gera.');
+    const quadro = within(d).getByText('Ficam os 9 serviços lançados à mão: 4 de PJES, 3 diárias e 2 trocas.');
+    expect(quadro.compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('sozinha, a escala não traz a frase do expediente', async () => {
+    api();
+    await barra();
+    await userEvent.click(screen.getByRole('button', { name: 'Zerar escala' }));
+    const d = await screen.findByRole('alertdialog');
+    await within(d).findByText(/serviços gerados pela pré-escala saem/);
+    expect(within(d).queryByText(/O expediente fica/)).toBeNull();
   });
 
   it('Cancelar fecha sem zerar', async () => {
