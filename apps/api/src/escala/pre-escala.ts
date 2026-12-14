@@ -9,7 +9,7 @@ import { metaDoDia } from '../efetivo/meta.ts';
 import { configDoAdjunto } from '../instrucoes/cronograma.ts';
 import { alcancesQueCobrem, competenciasDeEscalas, noAlcance } from './alcance-de-escalas.ts';
 import { cabeMaisUm } from './alocacoes.ts';
-import { avaliarFaixa, porAntiguidade, type Avaliado } from './elegibilidade.ts';
+import { avaliarFaixa, JA_ESCALADO, porAntiguidade, type Avaliado } from './elegibilidade.ts';
 import { padroesDoMesComContexto, type ContextoDosPadroes } from './funcoes-padrao.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
 import { ancoraQueVale } from './ancora-do-ciclo.ts';
@@ -613,17 +613,30 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         if (!p?.reservaId || !afastadoNo(titular.militarId, data) || !(await existeNoTurno(p, data, t))) continue;
         const reservaId = p.reservaId;
         const f = funcaoDe(p)!;
-        // a vaga está cheia, ou a reserva já está nela: não há o que cobrir
-        if (!cabeMaisUm(quantosNaVaga(p, data, t), f.maximo) || naVagaDe.has(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${p.guarnicaoId}|${p.funcaoId}|${reservaId}`)) continue;
+        const naVaga = (militarId: string) => naVagaDe.has(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${p.guarnicaoId}|${p.funcaoId}|${militarId}`);
         const dono = nomeDe(titular.militarId);
         const reserva = nomeDe(reservaId);
         const x = fila.find((y) => y.militarId === reservaId);
+        // o afastamento lançado depois de o titular já estar escalado: nada é movido, e a prévia diz o que fazer
+        if (naVaga(titular.militarId)) {
+          const ficaCom = afastadoNo(reservaId, data) ? `; a reserva ${reserva} também está afastada`
+            : x ? ` e gere de novo para a reserva ${reserva} entrar`
+              : ` e ponha a reserva ${reserva} no lugar, à mão`;
+          depois.push(() => avisarReserva(`${dono} está afastado e continua na vaga ${nomeDaVaga(p)}: tire-o${ficaCom}`, data));
+          continue;
+        }
+        // a reserva já está na vaga, ou ela está cheia: não há o que cobrir
+        if (naVaga(reservaId) || !cabeMaisUm(quantosNaVaga(p, data, t), f.maximo)) continue;
         const outro = cobrindo.get(reservaId);
+        const motivo = foraDoTurno.get(reservaId) ?? JA_ESCALADO;
         let porque: string | null = null;
         if (afastadoNo(reservaId, data)) porque = `${dono} e a reserva ${reserva} afastados`;
         else if (x && x === adjunto) porque = `${dono} afastado e a reserva ${reserva} é o adjunto de dia`;
         else if (outro) porque = `${dono} afastado e a reserva ${reserva} já cobre ${outro}`;
-        else if (!x) porque = `${dono} afastado e a reserva ${reserva} não está disponível (${foraDoTurno.get(reservaId) ?? 'já escalado'})`;
+        else if (!x && motivo === JA_ESCALADO) porque = `${dono} afastado e a reserva ${reserva} já está escalada neste horário (mova-a à mão)`;
+        else if (!x) porque = `${dono} afastado e a reserva ${reserva} não está disponível (${motivo.charAt(0).toLowerCase()}${motivo.slice(1)})`;
+        // a reserva que já tem essa função como principal não sai do lugar (nem perde os acúmulos dela): a função fica com um a menos
+        else if (mesmoPadrao(padraoDe.get(reservaId), p)) porque = `${dono} afastado e a reserva ${reserva} já está nessa função`;
         else if (f.cnhExigida && !x.cnh.includes(f.cnhExigida)) porque = `${dono} afastado e a reserva ${reserva} não tem a CNH ${f.cnhExigida}`;
         else if (await conferir(x, p, data, t, false)) {
           cobrindo.set(reservaId, dono);
