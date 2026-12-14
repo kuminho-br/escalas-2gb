@@ -8,6 +8,8 @@ import { ehAdministrador, ehMilitarComum } from '@/api/eu';
 import { AnimacaoDeEntrada } from '@/componentes/configuracoes/AnimacaoDeEntrada';
 import { SomEVibracao } from '@/componentes/configuracoes/SomEVibracao';
 import { FuncoesDoMilitar } from '@/componentes/configuracoes/FuncoesDoMilitar';
+import { ImagensDosModulos } from '@/componentes/configuracoes/ImagensDosModulos';
+import { ModulosEmEvidencia } from '@/componentes/configuracoes/ModulosEmEvidencia';
 import { Postos } from '@/componentes/configuracoes/Postos';
 import { QuemVeOQue } from '@/componentes/configuracoes/QuemVeOQue';
 import { SituacoesDoMilitar } from '@/componentes/configuracoes/SituacoesDoMilitar';
@@ -88,6 +90,16 @@ function Configuracoes() {
         {admin && (
           <TabsContent value="quem-ve-o-que">
             <QuemVeOQue />
+          </TabsContent>
+        )}
+        {secoes.some((x) => x.valor === 'evidencias') && (
+          <TabsContent value="evidencias">
+            <ModulosEmEvidencia unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} />
+          </TabsContent>
+        )}
+        {secoes.some((x) => x.valor === 'imagens') && (
+          <TabsContent value="imagens">
+            <ImagensDosModulos unidadeId={eu.unidade.id} sigla={eu.unidade.sigla} />
           </TabsContent>
         )}
       </PainelComMenu>

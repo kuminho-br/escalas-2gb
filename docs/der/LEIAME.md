@@ -2,7 +2,7 @@
 
 O diagrama entidade-relacionamento do banco do sistema: tabelas, colunas e chaves, tirados das próprias migrações. Mostra o schema `public`; o espelho do Laboratório (schema `laboratorio`) repete as mesmas tabelas. O que cada tabela significa fica no [esquema do banco](../superpowers/specs/2026-11-16-esquema-banco.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0100_evidencia_e_imagens_dos_modulos.sql`. Não edite à mão: rode o script de novo.
 
 ## Como ler
 
@@ -19,8 +19,8 @@ Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0
 | [Cadastros da escala](cadastros.md) | 20 | 33 |
 | [Montagem da escala](montagem.md) | 14 | 60 |
 | [Escala dos oficiais](oficiais.md) | 6 | 14 |
-| [Comunicação, instrução e enquete](comunicacao.md) | 25 | 71 |
+| [Comunicação, instrução e enquete](comunicacao.md) | 27 | 76 |
 | [Laboratório](laboratorio.md) | 3 | 3 |
-| [Visão geral](geral.md) | 106 | 241 |
+| [Visão geral](geral.md) | 108 | 246 |
 
 O agrupamento fica em [blocos.json](../ferramentas/der/blocos.json). A página publicada, com os mesmos diagramas e botões para copiar o Mermaid, está em [Páginas publicadas](../LEIAME.md#páginas-publicadas).

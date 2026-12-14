@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 106 tabelas e as 241 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 108 tabelas e as 246 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0100_evidencia_e_imagens_dos_modulos.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -45,6 +45,7 @@ erDiagram
     funcao_padrao
     guarnicao
     guarnicao_versao
+    imagem_do_modulo
     instrucao
     instrucao_aplicacao
     instrucao_config
@@ -62,6 +63,7 @@ erDiagram
     missao
     missao_destinatario
     modelo_impressao
+    modulo_em_evidencia
     mudanca_de_cima
     nota_do_militar
     nota_lembrete
@@ -191,6 +193,9 @@ erDiagram
     atividade |o--o{ guarnicao : "atividade_id"
     unidade ||--o{ guarnicao : "unidade_id"
     guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
+    arquivo ||--o{ imagem_do_modulo : "arquivo_id"
+    usuario |o--o{ imagem_do_modulo : "posta_por"
+    unidade ||--o{ imagem_do_modulo : "unidade_id"
     usuario |o--o{ instrucao : "cadastrada_por"
     unidade ||--o{ instrucao : "unidade_id"
     militar |o--o{ instrucao_aplicacao : "adjunto_id"
@@ -232,6 +237,8 @@ erDiagram
     usuario |o--o{ missao_destinatario : "tirado_por"
     usuario |o--o{ modelo_impressao : "enviado_por"
     unidade ||--o{ modelo_impressao : "unidade_id"
+    usuario |o--o{ modulo_em_evidencia : "posto_por"
+    unidade ||--o{ modulo_em_evidencia : "unidade_id"
     usuario ||--o{ mudanca_de_cima : "feita_por"
     usuario |o--o{ mudanca_de_cima : "forcada_por"
     unidade ||--o{ mudanca_de_cima : "unidade_id"

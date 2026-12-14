@@ -1,3 +1,4 @@
+import { SeloDeEvidencia } from '@/componentes/inicio/SeloDeEvidencia';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { MinhasMissoes, MissaoAutomatica, MissaoCadastrada } from 'contratos';
@@ -42,7 +43,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * últimas 24 horas, cada uma com o carimbo "Cumprida"; e "Ver todas as missões", que abre a tela de Missões. Ao cumprir, o carimbo bate na linha, ela treme, o número desce e a missão vai para as cumpridas;
  * quando tudo zera, "Tudo em dia" e a faixa refletiva passa uma vez.
  */
-export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: { eu: Eu; dados: MinhasMissoes; automaticas: MissaoAutomatica[]; automaticasSabidas: boolean }) {
+export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas, emEvidenciaAte }: { eu: Eu; dados: MinhasMissoes; automaticas: MissaoAutomatica[]; automaticasSabidas: boolean; /** 6.183: a coluna está em evidência até este dia: o selo vai no cabeçalho (o fogo é do invólucro) */ emEvidenciaAte?: string }) {
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const titulo = useId();
@@ -119,9 +120,10 @@ export function PainelDeMissoes({ eu, dados, automaticas, automaticasSabidas }: 
   return (
     // o carimbo bate ampliado: o painel corta o que passa dele (sem isso a página ganharia rolagem para o lado por um instante)
     <section ref={secao} tabIndex={-1} aria-labelledby={titulo} className="quinas-vermelhas chanfrado grid min-w-0 content-start gap-1 overflow-clip bg-casco px-4 py-3.5 outline-offset-[-4px]">
-      <header className="flex min-h-[var(--altura-controle)] items-center gap-2">
+      <header className="flex min-h-[var(--altura-controle)] flex-wrap items-center gap-2">
         <h2 id={titulo} className="font-cond text-nome font-semibold">Missões</h2>
         {total > 0 && <Losango key={total} n={total} className={chegou && !calmo ? 'losango-pop' : undefined} />}
+        {emEvidenciaAte && <SeloDeEvidencia ate={emEvidenciaAte} />}
         {dados.podeCadastrar && (
           <Button type="button" variant="link" className="ml-auto min-h-[var(--altura-controle)] px-1 text-apoio text-apagado hover:text-tinta" onClick={() => setCadastrando(true)}>
             Nova missão
