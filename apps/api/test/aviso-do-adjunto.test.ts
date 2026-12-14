@@ -91,40 +91,47 @@ describe('o aviso ao escalar à mão (decisão 4)', () => {
 
 describe('quem não dispara o aviso (Review Focus 4)', () => {
   it('o oficial (QOC) não conta: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, dia(5), militar.TENENTE!, operacao.turno)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.TENENTE!, operacao.turno)).toBeNull();
   });
 
   it('o serviço que acabou de entrar é o expediente: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, dia(5), militar.LIMA!, expediente.turno)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, expediente.turno)).toBeNull();
   });
 
   it('o próprio adjunto: sem aviso', async () => {
-    expect(await avisoDoAdjunto(api.banco, dia(5), militar.ROCHA!, operacao.turno)).toBeNull();
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.ROCHA!, operacao.turno)).toBeNull();
   });
 
   it('a mesma pessoa e o mesmo dia, num serviço que não é o expediente: o aviso sai', async () => {
-    expect(await avisoDoAdjunto(api.banco, dia(5), militar.LIMA!, operacao.turno)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), militar.LIMA!, operacao.turno)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
   });
 });
 
-// 6.202 (item 172): a unidade do aviso é a da lotação do militar no dia, e não a de quem lança (a Grade de cima lança militares das seções)
-describe('o aviso procura o graduado de dia da unidade do militar', () => {
+// 6.202 (item 172): a unidade do aviso é a da lotação do militar no dia quando ela é a de quem lança ou está abaixo dela (a Grade de cima lança quem é das seções); nos outros casos, a de quem lança
+describe('de que unidade é o graduado de dia do aviso', () => {
+  const deFora = async (nome: string, matricula: string, lotacao: string | null) => {
+    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'CB'")).rows[0]!.id;
+    const id = await inserir(api.banco, 'militar', { matricula, posto_grad_id: posto, nome_guerra: nome, antiguidade: 1, de_teste: true });
+    if (lotacao) await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: lotacao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+    return id;
+  };
+  const outraSecao = async () => (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
+  const frase = (quem: string) => `CB ${quem} é mais antigo que o graduado de dia (SD ROCHA).`;
+
   it('lançado pela unidade de cima, o militar da seção é comparado com o graduado de dia da seção dele', async () => {
-    expect(await avisoDoAdjunto(api.banco, dia(5), militar.LIMA!, operacao.turno)).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
+    expect(await avisoDoAdjunto(api.banco, api.ids.gb, dia(5), militar.LIMA!, operacao.turno)).toBe(frase('LIMA'));
   });
 
-  it('o militar de uma unidade sem graduado de dia escalado não dá aviso, ainda que lançado onde há um', async () => {
-    const outra = (await api.banco.query<{ id: string }>("select id from unidade where sigla = '2ª SB' and mae_id = $1", [api.ids.gb])).rows[0]!.id;
-    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'CB'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: '106490-0', posto_grad_id: posto, nome_guerra: 'DEFORA', antiguidade: 1, de_teste: true });
-    await inserir(api.banco, 'rastreio', { militar_id: id, unidade_id: outra, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
-    expect(await avisoDoAdjunto(api.banco, dia(5), id, operacao.turno)).toBeNull();
+  it('a seção do militar sem graduado de dia escalado não dá aviso, lançado de cima', async () => {
+    const id = await deFora('SEMGRADUADO', '106490-0', await outraSecao());
+    expect(await avisoDoAdjunto(api.banco, api.ids.gb, dia(5), id, operacao.turno)).toBeNull();
   });
 
-  it('sem lotação no dia, não há com quem comparar', async () => {
-    const posto = (await api.banco.query<{ id: string }>("select id from posto_grad where sigla = 'CB'")).rows[0]!.id;
-    const id = await inserir(api.banco, 'militar', { matricula: '106491-1', posto_grad_id: posto, nome_guerra: 'SEMLOTACAO', antiguidade: 1, de_teste: true });
-    expect(await avisoDoAdjunto(api.banco, dia(5), id, operacao.turno)).toBeNull();
+  it('o militar de outra seção, de uma unidade de cima ou sem lotação é comparado com o graduado de quem lança', async () => {
+    for (const [nome, matricula, lotacao] of [['DEOUTRA', '106491-1', await outraSecao()], ['DECIMA', '106492-2', api.ids.gb], ['SEMLOTACAO', '106493-3', null]] as const) {
+      const id = await deFora(nome, matricula, lotacao);
+      expect(await avisoDoAdjunto(api.banco, api.ids.secao, dia(5), id, operacao.turno), nome).toBe(frase(nome));
+    }
   });
 });
 
@@ -138,17 +145,17 @@ describe('o aviso do adjunto vai pouco ao banco (6.163.1)', () => {
 
   it('o caso que devolve a frase: a mesma frase, em no máximo 5 consultas (o turno e o serviço; a cadeia e a config; o adjunto com a função; os dois militares)', async () => {
     const { c, vistas } = contada();
-    const aviso = await avisoDoAdjunto(c, dia(5), militar.LIMA!, operacao.turno);
+    const aviso = await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.LIMA!, operacao.turno);
     expect(aviso).toBe('CB LIMA é mais antigo que o graduado de dia (SD ROCHA).');
     expect(vistas.length, vistas.map((v) => v.replace(/\s+/g, ' ').slice(0, 60)).join('\n')).toBeLessThanOrEqual(5);
   });
 
   it('o expediente, o dia sem adjunto e o mais moderno seguem sem aviso, e sem mais consultas que o caso da frase', async () => {
     const { c, vistas } = contada();
-    expect(await avisoDoAdjunto(c, dia(5), militar.ADMIN!, expediente.turno)).toBeNull();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.ADMIN!, expediente.turno)).toBeNull();
     expect(vistas.length).toBe(1); // o expediente para na primeira consulta
-    expect(await avisoDoAdjunto(c, dia(11), militar.LIMA!, operacao.turno)).toBeNull();
-    expect(await avisoDoAdjunto(c, dia(5), militar.NOVATO!, operacao.turno)).toBeNull();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(11), militar.LIMA!, operacao.turno)).toBeNull();
+    expect(await avisoDoAdjunto(c, api.ids.secao, dia(5), militar.NOVATO!, operacao.turno)).toBeNull();
     expect(vistas.length).toBeLessThanOrEqual(1 + 4 + 5);
   });
 });
