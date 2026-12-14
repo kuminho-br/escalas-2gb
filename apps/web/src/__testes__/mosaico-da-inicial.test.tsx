@@ -101,10 +101,14 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     const carta = within(lembrando.nav).getByRole('link', { name: /Meu voluntariado/ });
     expect(carta).toHaveAttribute('href', '/meu-voluntariado');
     expect(carta).toHaveTextContent('Você ainda não marcou nada para janeiro');
+    // o selo âmbar no alto do bloco (mockup do voluntariado)
+    expect(within(carta).getByText('Lembrete')).toHaveClass('v5-lembra');
+    expect(within(lembrando.nav).queryAllByText('Lembrete')).toHaveLength(1);
     expect(within(lembrando.nav).getByRole('link', { name: /Visualização de escalas/ })).toHaveTextContent('Sua escala e as da corporação');
     cleanup();
     const semLembrete = await cartas({ ...EU_EXEMPLO, lembreteVoluntariado: null });
     expect(within(semLembrete.nav).getByRole('link', { name: /Meu voluntariado/ })).toHaveTextContent('Marque os dias em que pode trabalhar');
+    expect(within(semLembrete.nav).queryByText('Lembrete')).toBeNull();
   });
 
   it('a conta sem militar (o administrador de instalação) não tem a carta Meu voluntariado, e o resto continua', () => {
