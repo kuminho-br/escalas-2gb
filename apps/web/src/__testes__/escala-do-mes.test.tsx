@@ -705,7 +705,7 @@ describe('escolher militar e remover', () => {
 
     it('o botão pede a confirmação com a frase fixa; Cancelar não manda nada; confirmar manda o pedido, fecha e o aviso tem "Desfazer", que desfaz as duas pontas', async () => {
       const { f, dialogo } = await abrirComChoque({
-        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: 'r-1' } } },
+        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: 'r-1', movida: { guarnicaoId: 'g-abt', funcaoId: 'f-comb' } } } },
         'POST /api/resolucoes/desfazer': { status: 200, corpo: ESCALA },
       });
       await userEvent.click(within(linhaDe(dialogo, 'XAVIER')).getByRole('button', { name: /^Tirar de JES e escalar aqui/ }));
@@ -720,12 +720,12 @@ describe('escolher militar e remover', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escolher militar' })).toBeNull());
       expect(await screen.findByText('SD XAVIER saiu de JES e foi escalado aqui.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/resolucoes/desfazer')).toEqual({ alocacaoId: 'a-nova', remocaoId: 'r-1' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/resolucoes/desfazer')).toEqual({ alocacaoId: 'a-nova', remocaoId: 'r-1', movida: { guarnicaoId: 'g-abt', funcaoId: 'f-comb' } }));
     });
 
     it('do expediente: o botão do Saldo manda o turno do Saldo com `expediente`, e o "Desfazer" vai sem remoção', async () => {
       const { f, dialogo } = await abrirComChoque({
-        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: null } } },
+        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, desfazer: { alocacaoId: 'a-nova', remocaoId: null, movida: null } } },
         'POST /api/resolucoes/desfazer': { status: 200, corpo: ESCALA },
       });
       await userEvent.click(within(linhaDe(dialogo, 'ADMIR')).getByRole('button', { name: /^Tirar do expediente e escalar aqui/ }));
@@ -737,7 +737,7 @@ describe('escolher militar e remover', () => {
       );
       expect(await screen.findByText('CB ADMIR saiu do expediente e foi escalado em Saldo.')).toBeInTheDocument();
       await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-      await waitFor(() => expect(corpoEnviado(f, 'POST /api/resolucoes/desfazer')).toEqual({ alocacaoId: 'a-nova', remocaoId: null }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/resolucoes/desfazer')).toEqual({ alocacaoId: 'a-nova', remocaoId: null, movida: null }));
     });
 
     it('a recusa da API (a vaga foi ocupada, a escala mudou) aparece no diálogo, e nada fecha', async () => {
