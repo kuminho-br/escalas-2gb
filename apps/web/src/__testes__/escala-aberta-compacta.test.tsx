@@ -24,8 +24,9 @@ const escala = (dias: DiaDaEscala[]): EscalaDoMes => ({
   estado: { estado: 'publicada', emRetificacao: false, em: '2026-11-28T15:00:00.000Z', por: null }, podePublicar: false, podeAlterarPassado: false,
   documento: { titulo: 'Escala Defensoria Pública', militares: 'todos', dias: 'todos' },
 });
-const abrirCom = (dias: DiaDaEscala[]) => {
-  simularApi({ '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/consulta/unidades': { status: 200, corpo: [] }, [`GET /api/visualizacao/escalas/e9/mes/${MES}`]: { status: 200, corpo: escala(dias) } });
+const abrirCom = (dias: DiaDaEscala[], militares: 'todos' | 'escalados' = 'todos') => {
+  const corpo = { ...escala(dias), documento: { titulo: 'Escala Defensoria Pública', militares, dias: 'todos' as const } };
+  simularApi({ '/api/eu': { status: 200, corpo: COMUM }, 'GET /api/consulta/unidades': { status: 200, corpo: [] }, [`GET /api/visualizacao/escalas/e9/mes/${MES}`]: { status: 200, corpo } });
   abrir('/escalas-da-corporacao/e9');
 };
 const doDia = async (n: number) => within(await screen.findByRole('region', { name: `Dia ${n}` }));
@@ -109,6 +110,41 @@ describe('o painel compacto da escala aberta (6.160.1)', () => {
     const grade = document.querySelector('[data-dias-compactos]')!;
     expect(grade).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Dia 2' }).getAttribute('style')).toMatch(/animation-delay: 25ms/);
+  });
+});
+
+// 6.203 (item 171): a marca de quem entrou por permuta, e "Sem escalado" só onde falta gente
+describe('a escala aberta: a permuta e as vagas vazias (6.203)', () => {
+  const opcional = (nome: string, ...ocupantes: OcupanteDaVaga[]): FuncaoNoCard => ({ ...funcao(nome, ...ocupantes), minimo: 0 });
+  const porPermuta = (posto: string, nome: string): OcupanteDaVaga => ({ ...ocupante(posto, nome), permuta: { numero: '12/2026', deixou: { posto: 'CB', nomeGuerra: 'LEAL' } } });
+
+  it('quem entrou por permuta tem a marca "permuta", em cinza, depois do nome; com ou sem função', async () => {
+    abrirCom([dia(1, 1, [faixa('07:00', '19:00', [guarnicao('Defensoria', funcao('Chefe', porPermuta('3º SGT', 'ROCHA')), funcao('Motorista', ocupante('CB', 'MOURA')))], [porPermuta('SD', 'LIMA')])])]);
+    const d = await doDia(1);
+    expect(linhas(d)).toEqual(['Chefe3º SGT ROCHApermuta', 'MotoristaCB MOURA', 'Sem funçãoSD LIMApermuta']);
+    const marcas = d.getAllByText('permuta');
+    expect(marcas).toHaveLength(2);
+    expect(marcas[0]!.className).toMatch(/text-apagado/);
+  });
+
+  it('a função opcional (mínimo 0) vazia some; a ocupada e a obrigatória vazia ficam', async () => {
+    abrirCom([dia(2, 2, [faixa('07:00', '19:00', [guarnicao('Defensoria', funcao('Chefe'), opcional('Auxiliar'), opcional('Motorista', ocupante('CB', 'MOURA')))])])]);
+    expect(linhas(await doDia(2))).toEqual(['ChefeSem escalado', 'MotoristaCB MOURA']);
+  });
+
+  it('a guarnição sem linha nenhuma não deixa o nome solto', async () => {
+    abrirCom([dia(3, 3, [faixa('07:00', '19:00', [DEFENSORIA, guarnicao('ABS', opcional('Motorista'))])])]);
+    const d = await doDia(3);
+    expect(d.getByText('Defensoria')).toBeInTheDocument();
+    expect(d.queryByText('ABS')).toBeNull();
+  });
+
+  it('com "só os escalados no documento", nenhum "Sem escalado" (nem o nome da guarnição vazia)', async () => {
+    abrirCom([dia(4, 4, [faixa('07:00', '19:00', [DEFENSORIA, guarnicao('ABS', funcao('Motorista'))])])], 'escalados');
+    const d = await doDia(4);
+    expect(linhas(d)).toEqual(['Chefe3º SGT ROCHA']);
+    expect(d.queryByText('Sem escalado')).toBeNull();
+    expect(d.queryByText('ABS')).toBeNull();
   });
 });
 
