@@ -2,7 +2,7 @@
 
 Todas as 106 tabelas e as 241 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0102_voluntariado_sem_coleta.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -321,7 +321,7 @@ erDiagram
     escala |o--o{ registro_de_alteracao : "escala_id"
     militar |o--o{ registro_de_alteracao : "militar_id"
     unidade ||--o{ registro_de_alteracao : "unidade_id"
-    usuario ||--o{ registro_de_alteracao : "usuario_id"
+    usuario |o--o{ registro_de_alteracao : "usuario_id"
     escala |o--o{ remocao : "escala_id"
     funcao |o--o{ remocao : "funcao_id"
     guarnicao |o--o{ remocao : "guarnicao_id"
