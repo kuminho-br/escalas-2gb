@@ -6,6 +6,7 @@ import type { Consulta } from '../banco/banco.ts';
 import { versaoNoMes } from '../cadastros/guarnicoes-regras.ts';
 import { versoesDasGuarnicoes } from '../cadastros/guarnicoes.ts';
 import { somarDias } from '../datas.ts';
+import { diaDoServico } from './dia-de-servico.ts';
 import { permutasAutorizadas } from '../permutas/permutas.ts';
 import { visibilidadeDoMes } from './visibilidade.ts';
 
@@ -23,16 +24,15 @@ type Ocupacao = {
 };
 
 /**
- * O trecho `where` do dia de serviço (`$2` é o dia D): a alocação que começa (a data mais o início do turno) entre as 08h de D e as 08h de D+1, de escala (o serviço sem escala não entra), com
+ * O trecho `where` do que pode ser do dia de serviço D (`$2`): a alocação de D−1 a D+1 (quem decide o dia é `diaDoServico`, 6.202), de escala (o serviço sem escala não entra), com
  * guarnição e função, sem o expediente e fora do rascunho (a linha do estado só existe fora dele). O militar afastado no dia em que o serviço começa fica na consulta: é o serviço mantido (6.175), que leva o tipo do afastamento
  * e que a montagem do cartão tira da função (6.181).
  */
-const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between $2::date and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
-   and (a.data + t.inicio) >= ($2::date + time '08:00') and (a.data + t.inicio) < ($2::date + 1 + time '08:00')
+const DO_DIA_DE_SERVICO = `a.unidade_id = $1 and a.data between ($2::date - 1) and ($2::date + 1) and a.guarnicao_id is not null and a.funcao_id is not null and k.estado <> 'rascunho'
    and not (s.fixo and lower(btrim(s.nome)) = 'expediente')`;
 
 async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Promise<Ocupacao[]> {
-  const { rows } = await c.query<{
+  const { rows: perto } = await c.query<{
     id: string; data: string; inicio: string; fim: string; letra: string; escala_id: string; escala: string; oficiais: boolean; estado: EstadoVisivel; em_retificacao: boolean;
     guarnicao_id: string; funcao_id: string; servico: string; cor: string; militar_id: string; nome_guerra: string; matricula: string; posto: string; ordem: number; antiguidade: number | null;
     afastamento: string | null;
@@ -52,6 +52,7 @@ async function ocupacoesDoDia(c: Consulta, unidadeId: string, dia: string): Prom
       where ${DO_DIA_DE_SERVICO}`,
     [unidadeId, dia],
   );
+  const rows = perto.filter((r) => diaDoServico(r.data, r.inicio, r.fim) === dia);
   if (!rows.length) return [];
   const acumulos = (
     await c.query<{ alocacao_id: string; guarnicao_id: string; funcao_id: string }>('select alocacao_id, guarnicao_id, funcao_id from alocacao_acumulo where alocacao_id = any($1::uuid[])', [rows.map((r) => r.id)])

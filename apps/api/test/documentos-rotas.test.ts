@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { criarApp } from '../src/app.ts';
 import { hojeRecife } from '../src/datas.ts';
 import { diaPorExtenso } from '../src/documentos/comum.ts';
-import { horarioProprio, turnoDoDia } from '../src/documentos/efetivo-do-dia.ts';
+import { horarioProprio } from '../src/documentos/efetivo-do-dia.ts';
 import { linhasDaFaixa } from '../src/documentos/escala-do-mes.ts';
 import type { Documento } from '../src/documentos/folha.ts';
 import { gravarMetaDoDia } from '../src/efetivo/meta.ts';
@@ -451,8 +451,8 @@ describe('o PDF do efetivo do dia', () => {
     expect(ordem()).toEqual([['Turno A', 'APH', null], ['Turno A', 'ABT', '10h às 18h']]);
   });
 
-  it('o turno do dia e o horário próprio (6.161.3)', () => {
-    expect([turnoDoDia('08:00'), turnoDoDia('19:59'), turnoDoDia('20:00'), turnoDoDia('06:00')]).toEqual(['A', 'A', 'B', 'B']);
+  // o turno A ou B do documento é testado em dia-de-servico.test.ts (6.202)
+  it('o horário próprio (6.161.3)', () => {
     expect(horarioProprio('08:00', '20:00', 'A')).toBeNull();
     expect(horarioProprio('20:00', '08:00', 'B')).toBeNull();
     expect(horarioProprio('08:00', '16:00', 'A')).toBe('8h às 16h');

@@ -81,6 +81,7 @@ beforeAll(async () => {
   await criarServico('Pronto', 'ordinario', '#2F8F5B', [['A', '08:00', '20:00'], ['B', '20:00', '08:00']]);
   await criarServico('JES', 'pjes', '#6E56A8', [['A', '08:00', '20:00']]);
   await criarServico('Madrugada', 'ordinario', '#3C5F9C', [['C', '06:00', '08:00']]);
+  await criarServico('Alvorada', 'ordinario', '#3C5F9C', [['A', '02:00', '08:00'], ['B', '02:00', '14:00']]);
   await criarServico('Cedo', 'ordinario', '#8C4A7A', [['A', '07:00', '19:00']]);
   await criarServico('Expediente', 'ordinario', '#8A94A1', [['A', '08:00', '16:00']]);
   // o serviço lançado sem escala: o banco só o aceita num serviço marcado para isso
@@ -95,7 +96,7 @@ beforeAll(async () => {
     for (const [i, s] of servicos.entries()) await inserir(api.banco, 'escala_servico', { escala_id: id, servico_id: servico[s]!.id, ordem: i + 1 }, 'escala_id');
     return id;
   };
-  ordinario = await escala('Ordinário', ['Pronto', 'Cedo', 'Madrugada', 'Expediente']);
+  ordinario = await escala('Ordinário', ['Pronto', 'Cedo', 'Madrugada', 'Alvorada', 'Expediente']);
   jes = await escala('Escala JES', ['JES']);
   rascunho = await escala('Rascunho', ['Pronto']);
   virada = await escala('Virada', ['Pronto', 'Madrugada']);
@@ -293,15 +294,24 @@ describe('quem manteve o serviço num afastamento abre a vaga da função, com q
 });
 
 describe('a que dia de serviço pertence cada serviço', () => {
-  it('o que começa às 06h do dia seguinte é do dia D; o que começa às 07h de D é de D−1', async () => {
+  // 6.202 (item 166): no dia em que passa a maior parte das horas; no empate, no dia em que começa
+  it('o que começa às 06h do dia seguinte é do dia D; o das 07h às 19h é do próprio dia', async () => {
     await alocar('FARIAS', dia(16), { servico: 'Madrugada', turno: 'C', funcao: chefe });
     await alocar('PINTO', dia(17), { servico: 'Cedo', turno: 'A', funcao: chefe });
     const d15 = await efetivoDe(daUnidade, dia(15));
     expect(turnoDe(d15, 'C', '06:00')).toMatchObject({ letra: 'C', inicio: '06:00', fim: '08:00', fimNoDiaSeguinte: true });
     expect(nomesDe(d15)).toEqual(['FARIAS']);
-    const d16 = await efetivoDe(daUnidade, dia(16));
-    expect(nomesDe(d16)).toEqual(['PINTO']);
-    expect(nomesDe(await efetivoDe(daUnidade, dia(17)))).toEqual([]);
+    expect(nomesDe(await efetivoDe(daUnidade, dia(16)))).toEqual([]);
+    const d17 = await efetivoDe(daUnidade, dia(17));
+    expect(nomesDe(d17)).toEqual(['PINTO']);
+    expect(turnoDe(d17, 'A', '07:00')).toMatchObject({ inicio: '07:00', fim: '19:00', fimNoDiaSeguinte: false });
+  });
+
+  it('o das 02h às 08h e o das 02h às 14h (empate) ficam no dia anterior', async () => {
+    await alocar('BARRETO', dia(25), { servico: 'Alvorada', turno: 'A', funcao: chefe });
+    await alocar('ALMEIDA', dia(25), { servico: 'Alvorada', turno: 'B', funcao: motorista });
+    expect(nomesDe(await efetivoDe(daUnidade, dia(24))).sort()).toEqual(['ALMEIDA', 'BARRETO']);
+    expect(nomesDe(await efetivoDe(daUnidade, dia(25)))).toEqual([]);
   });
 
   it('a virada de mês: o turno da noite do último dia tem a visibilidade do mês dele; o das 06h do dia 1 tem a do mês seguinte', async () => {
