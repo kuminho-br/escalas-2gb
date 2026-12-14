@@ -675,7 +675,7 @@ describe('subir e descer as funções na composição (6.189)', () => {
   });
 
   it('salvar manda a composição na ordem nova, e a ficha recarregada a mostra sem alteração pendente', async () => {
-    const mapa = { ...rotas(), 'PUT /api/guarnicoes/g1/versoes/2099-03': { status: 200, corpo: FICHA } };
+    const mapa: Parameters<typeof simularApi>[0] = { ...rotas(), 'PUT /api/guarnicoes/g1/versoes/2099-03': { status: 200, corpo: FICHA } };
     const f = await abrirFicha(mapa);
     await userEvent.click(botao('Descer Chefe de linha'));
     mapa['GET /api/guarnicoes/g1'] = { status: 200, corpo: comOrdem(AUX, CHEFE, MOT) };
