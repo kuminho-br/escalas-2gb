@@ -32,16 +32,3 @@ export async function alterarVoluntariado(queryClient: QueryClient, militarId: s
 /** As correções que o escalante fez no que o militar marcou, da mais nova para a mais velha. */
 export const consultaRegistroDoVoluntariado = (militarId: string, mes: string) =>
   queryOptions({ queryKey: ['voluntariado-registro', militarId, mes], queryFn: () => pedir<RegistroDeAlteracao[]>('GET', `/api/militares/${militarId}/voluntariado/${mes}/registro`) });
-
-/** O gestor abre (true) ou fecha (false) a coleta do mês na unidade. A API devolve a lista do mês, que entra no lugar da que estava. */
-export async function alterarColeta(queryClient: QueryClient, unidadeId: string, mes: string, aberta: boolean): Promise<VoluntariadoDoMes> {
-  try {
-    const lista = await pedir<VoluntariadoDoMes>('PUT', `/api/unidades/${unidadeId}/voluntariado/${mes}/coleta`, { aberta });
-    queryClient.setQueryData(['voluntariado', unidadeId, mes], lista);
-    void queryClient.invalidateQueries({ queryKey: ['eu'] });
-    return lista;
-  } catch (e) {
-    void queryClient.invalidateQueries({ queryKey: ['voluntariado', unidadeId, mes] });
-    throw e;
-  }
-}

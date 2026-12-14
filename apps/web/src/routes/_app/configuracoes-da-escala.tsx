@@ -10,7 +10,6 @@ import { ehAdministrador, ehGestorNaUnidade, ehGestorOuAdministrador, ehMilitarC
 import { useTravadoPor } from '@/api/travas';
 import { AvisoDeTrava } from '@/componentes/AvisoDeTrava';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
-import { ColetaDoVoluntariado } from '@/componentes/configuracoes/ColetaDoVoluntariado';
 import { EquipesDaUnidade } from '@/componentes/configuracoes/EquipesDaUnidade';
 import { MetaDeAtivacao } from '@/componentes/configuracoes/MetaDeAtivacao';
 import { TextosDeAjuda } from '@/componentes/configuracoes/TextosDeAjuda';
@@ -75,9 +74,7 @@ function ConfiguracoesDaEscala() {
           </TabsContent>
         )}
         <TabsContent value="voluntariado">
-          {/* a coleta é do gestor NA unidade de trabalho (ou de uma acima dela): gestor só em outra unidade vê o estado e não muda */}
-          <ColetaDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu)} />
-          <div className="my-3"><AvisoDeTrava assunto="voluntariado" unidadeId={eu.unidade.id} /></div>
+          <div className="mb-3"><AvisoDeTrava assunto="voluntariado" unidadeId={eu.unidade.id} /></div>
           <BlocosDoVoluntariado unidadeId={eu.unidade.id} podeMudar={ehGestorNaUnidade(eu) && !travadoVoluntariado} />
         </TabsContent>
         <TabsContent value="modelos">

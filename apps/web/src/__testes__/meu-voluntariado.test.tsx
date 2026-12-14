@@ -13,7 +13,7 @@ fixarHoje('2026-12-13');
 // Cenário fictício: o militar comum (sem nível de acesso), lotado na 1ª SB. Hoje é 13/12/2026, e MES (o mês seguinte) se edita inteiro.
 const MES = somarMeses(mesAtual(), 1);
 const UNIDADE = EU_EXEMPLO.unidades[0]!;
-const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [], unidades: [UNIDADE], lotacao: UNIDADE, coletasAbertas: [MES] };
+const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [], unidades: [UNIDADE], lotacao: UNIDADE };
 const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
 const dia = (n: number, mes = MES) => `${mes}-${String(n).padStart(2, '0')}`;
 const faixa = (data: string, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data, inicio, fim });
@@ -133,8 +133,8 @@ describe('Meu voluntariado (7.2)', () => {
 });
 
 describe('as cartas da Visualização e do Meu voluntariado na tela inicial (7.2, 6.113)', () => {
-  it('a Visualização é um link para Minha escala (7.5) e não fala mais do voluntariado; a carta Meu voluntariado avisa quando há coleta aberta', async () => {
-    api();
+  it('a Visualização é um link para Minha escala (7.5) e não fala mais do voluntariado; a carta Meu voluntariado lembra quem não marcou o mês seguinte (6.186.1)', async () => {
+    api({}, { ...COMUM, lembreteVoluntariado: '2027-01' });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
@@ -143,11 +143,11 @@ describe('as cartas da Visualização e do Meu voluntariado na tela inicial (7.2
     expect(within(atalho).getByText('Sua escala e as da corporação')).toBeInTheDocument();
     const carta = screen.getByText('Meu voluntariado').closest('a')!;
     expect(carta).toHaveAttribute('href', '/meu-voluntariado');
-    expect(within(carta).getByText(/^O voluntariado de .+ está aberto$/)).toBeInTheDocument();
+    expect(within(carta).getByText('Você ainda não marcou nada para janeiro')).toBeInTheDocument();
   });
 
-  it('sem coleta aberta, a carta diz o que fazer', async () => {
-    simularApi({ '/api/eu': { status: 200, corpo: { ...COMUM, coletasAbertas: [] } } });
+  it('sem lembrete, a carta diz o que fazer', async () => {
+    simularApi({ '/api/eu': { status: 200, corpo: { ...COMUM, lembreteVoluntariado: null } } });
     abrir('/');
     await screen.findByRole('heading', { level: 1 });
     await cartasProntas();
