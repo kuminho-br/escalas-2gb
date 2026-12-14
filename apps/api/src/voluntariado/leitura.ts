@@ -156,7 +156,7 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
 }
 
 /** "08:00" -> "08h"; "08:30" -> "08h30". */
-const horaCurta = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
+export const horaCurta = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
 
 /**
  * Os serviços em que o militar está escalado no mês, recortados por dia (o que passa da meia-noite dá uma parte em cada dia, e o do último dia do mês anterior entra no dia 1). Em qualquer unidade

@@ -19,7 +19,6 @@ const passado = somarMeses(atual, -1);
 const secao = () => `/api/unidades/${api.ids.secao}`;
 const dia = (m: string, n: number) => `${m}-${String(n).padStart(2, '0')}`;
 
-const fechada = (m: string) => `A coleta de ${mesPorExtenso(m)} está fechada. Fale com o escalante da sua seção.`;
 const soAPartirDe = `Só dá para marcar a partir de ${mesPorExtenso(atual)}.`;
 const jaPassou = (m: string) => `${nomeDoMes(m).replace(/^./, (l) => l.toUpperCase())} já passou: fica só para ver.`;
 
@@ -107,13 +106,12 @@ describe('a coleta esquecida em um mês que passou', () => {
 });
 
 describe('o militar marca o próprio voluntariado', () => {
-  it('com a coleta fechada ele vê o mês, não marca, e a resposta traz o motivo em texto pronto (409 ao tentar)', async () => {
+  it('com a coleta fechada ele vê o mês e marca do mesmo jeito: não há coleta (6.186)', async () => {
     await fechar();
     const v = await meu(marcador);
     expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: true, motivo: null, lotacao: '1ª SB / 2º GB', voluntarioPjes: false });
     const r = await marcar(marcador, mes, [{ data: dia(mes, 5), inicio: '08:00', fim: '16:00' }]);
-    expect(r.status).toBe(409);
-    expect(((await r.json()) as { erro: string }).erro).toBe(fechada(mes));
+    expect(r.status).toBe(200);
   });
 
   it('com a coleta aberta ele marca; os blocos vêm da seção dele; o escalante vê a marcação como "pelo militar"', async () => {
@@ -206,24 +204,18 @@ describe('o militar marca o próprio voluntariado', () => {
     expect(r.status).toBe(401);
   });
 
-  it('Review Focus 1: o militar que muda de seção no mês marca na seção em que fica o maior trecho, e é a coleta dela que vale', async () => {
+  it('Review Focus 1: o militar que muda de seção no mês marca na seção em que fica o maior trecho', async () => {
     const mudou = await entrarComo(api, { matricula: '100954-4', nome: 'MUDOU' });
     await lotar(mudou.militarId, api.ids.secao, { desde: `${atual}-01`, ate: `${mes}-09` });
     await lotar(mudou.militarId, outra, { desde: `${mes}-10` });
-    await abrir(mes, api.ids.secao);
-    await fechar(mes, outra);
     const fechadaLa = await mudou.pedir('GET', `/api/eu/voluntariado/${mes}`);
     expect(await fechadaLa.json()).toMatchObject({ lotacao: 'SEC-COLETA / 2º GB', coletaAberta: false, podeMarcar: true });
-    expect((await marcar(mudou, mes, [{ data: dia(mes, 20), inicio: '08:00', fim: '16:00' }])).status).toBe(409);
-    await abrir(mes, outra);
     const aberta = await mudou.pedir('PUT', `/api/eu/voluntariado/${mes}`, { faixas: [{ data: dia(mes, 20), inicio: '08:00', fim: '16:00' }] });
     expect(aberta.status).toBe(200);
     expect(((await aberta.json()) as MeuVoluntariado).lotacao).toBe('SEC-COLETA / 2º GB');
     // o que ele marcou aparece na lista da seção em que ele está no mês, e não na da outra
     const lista = (await (await api.pedir('admin', 'GET', `/api/unidades/${outra}/voluntariado/${mes}`)).json()) as VoluntariadoDoMes;
     expect(lista.militares.find((m) => m.militarId === mudou.militarId)).toMatchObject({ lancado: true, peloMilitar: true });
-    await fechar(mes, api.ids.secao);
-    await fechar(mes, outra);
   });
 
   it('Review Focus 5: o gestor que também é militar marca o próprio pela rota pessoal; conta como militar e não deixa registro', async () => {
@@ -233,9 +225,10 @@ describe('o militar marca o próprio voluntariado', () => {
     const lista = (await doMes()).militares.find((m) => m.militarId === gestorMil.militarId)!;
     expect(lista).toMatchObject({ peloMilitar: true, correcoes: 0 });
     expect(await registros(gestorMil.militarId)).toBe(0);
-    // e a coleta fechada vale para ele também, apesar do nível de acesso
+    // sem coleta, ele muda o próprio de novo e continua sem registro
     await fechar();
-    expect((await marcar(gestorMil, mes, [])).status).toBe(409);
+    expect((await marcar(gestorMil, mes, [])).status).toBe(200);
+    expect(await registros(gestorMil.militarId)).toBe(0);
   });
 });
 
@@ -332,8 +325,8 @@ describe('o registro das correções do escalante', () => {
     expect(await naLista(id)).toMatchObject({ lancado: true, peloMilitar: false, correcoes: 0 });
   });
 
-  it('só quem lê a escala da seção lê o registro: o escalante lê; o militar comum recebe 403; mês ou militar inválido dão 400 e 404', async () => {
-    expect((await marcador.pedir('GET', `/api/militares/${alvo.militarId}/voluntariado/${mes}/registro`)).status).toBe(403);
+  it('toda conta lê o registro, como o voluntariado (6.186); mês ou militar inválido dão 400 e 404', async () => {
+    expect((await marcador.pedir('GET', `/api/militares/${alvo.militarId}/voluntariado/${mes}/registro`)).status).toBe(200);
     expect((await api.pedir('escalante', 'GET', `/api/militares/${alvo.militarId}/voluntariado/2026-13/registro`)).status).toBe(400);
     expect((await api.pedir('escalante', 'GET', `/api/militares/00000000-0000-4000-8000-000000000000/voluntariado/${mes}/registro`)).status).toBe(404);
   });

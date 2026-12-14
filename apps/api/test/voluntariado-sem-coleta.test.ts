@@ -1,4 +1,4 @@
-import { nomeDoMes, somarMeses, type FichaMilitar, type MeuVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMilitar } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type FichaMilitar, type MeuVoluntariado, type RegistroDeAlteracao, type ServicoNoVoluntariado, type VoluntariadoDoMilitar } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { podeNoAssunto } from '../src/acesso.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
@@ -209,5 +209,183 @@ describe('o Meu voluntariado sem coleta', () => {
     const v = await meu(mes);
     expect(v.faixas).toEqual([{ data: dia(20), inicio: '08:00', fim: '16:00' }]);
     expect(v.servicos.length).toBeGreaterThan(0);
+  });
+});
+
+describe('gravar só os dias que mudaram', () => {
+  let alvo: Pessoa;
+  const f = (inicio: string, fim: string) => ({ inicio, fim });
+  const d = (n: number, ...faixas: { inicio: string; fim: string }[]) => ({ data: dia(n), faixas });
+  const doAlvo = (quem: 'escalante' | 'admin' | 'semPapel', dias: unknown, m = mes) => api.pedir(quem, 'PATCH', `/api/militares/${alvo.militarId}/voluntariado/${m}`, { dias });
+  const meus = (dias: unknown, m = mes) => alvo.pedir('PATCH', `/api/eu/voluntariado/${m}`, { dias });
+  const doDia = async (n: number) => ((await (await alvo.pedir('GET', `/api/eu/voluntariado/${mes}`)).json()) as MeuVoluntariado).faixas.filter((x) => x.data === dia(n)).map((x) => `${x.inicio}-${x.fim}`);
+  const registro = async (quem: Pessoa = alvo): Promise<RegistroDeAlteracao[]> => (await quem.pedir('GET', `/api/militares/${alvo.militarId}/voluntariado/${mes}/registro`)).json();
+  const linhasDoDia = async (n: number) => (await registro()).filter((l) => l.data === dia(n));
+  const erroDe = async (r: Response, status: number) => {
+    expect(r.status).toBe(status);
+    return ((await r.json()) as { erro: string }).erro;
+  };
+  const maiuscula = (t: string) => t[0]!.toUpperCase() + t.slice(1);
+
+  beforeAll(async () => {
+    alvo = await entrarComo(api, { matricula: '107111-1', nome: 'ALVO' });
+    await lotar(alvo.militarId, api.ids.secao);
+  });
+
+  it('o militar grava um dia e o escalante outro, um depois do outro, e os dois ficam (Review Focus 4)', async () => {
+    const dele = await meus([d(20, f('08:00', '12:00'), f('12:00', '16:00'))]);
+    expect(dele.status).toBe(200);
+    // as faixas que se tocam viram uma, e a resposta é o Meu voluntariado gravado
+    expect(await dele.json()).toMatchObject({ militarId: alvo.militarId, podeMarcar: true, faixas: [{ data: dia(20), inicio: '08:00', fim: '16:00' }] });
+    const doEscalante = await doAlvo('escalante', [d(21, f('16:00', '24:00'))]);
+    expect(doEscalante.status).toBe(200);
+    expect(await doEscalante.json()).toMatchObject({ militarId: alvo.militarId, podeEditar: true, faixas: [{ data: dia(20) }, { data: dia(21) }] });
+    expect(await doDia(20)).toEqual(['08:00-16:00']);
+    expect(await doDia(21)).toEqual(['16:00-24:00']);
+    const origens = (await api.banco.query<{ v: string }>("select distinct to_char(data, 'DD') || ' ' || origem as v from disponibilidade where militar_id = $1 order by 1", [alvo.militarId])).rows.map((x) => x.v);
+    expect(origens).toEqual(['20 militar', '21 manual']);
+    expect((await api.banco.query<{ pelo_militar: boolean }>('select pelo_militar from voluntariado_lancamento where militar_id = $1 and mes = $2::date', [alvo.militarId, `${mes}-01`])).rows).toEqual([{ pelo_militar: true }]);
+  });
+
+  it('lista vazia apaga o dia, e só ele', async () => {
+    await meus([d(8, f('08:00', '12:00')), d(9, f('08:00', '12:00'))]);
+    expect((await meus([d(8)])).status).toBe(200);
+    expect(await doDia(8)).toEqual([]);
+    expect(await doDia(9)).toEqual(['08:00-12:00']);
+  });
+
+  it('dia que passou não muda (409), o mês depois do seguinte ainda não (409), e o dia de outro mês é recusado (400)', async () => {
+    const ontem = somarDias(hoje, -1);
+    expect(await erroDe(await meus([{ data: ontem, faixas: [f('08:00', '12:00')] }], ontem.slice(0, 7)), 409)).toBe('Dia que passou não muda.');
+    expect(await erroDe(await doAlvo('escalante', [{ data: ontem, faixas: [] }], ontem.slice(0, 7)), 409)).toBe('Dia que passou não muda.');
+    const depois = somarMeses(atual, 2);
+    const aindaNao = `${maiuscula(nomeDoMes(depois))} ainda não dá para marcar. Abre em 1º de ${nomeDoMes(mes)}.`;
+    expect(await erroDe(await meus([{ data: `${depois}-01`, faixas: [] }], depois), 409)).toBe(aindaNao);
+    expect(await erroDe(await doAlvo('escalante', [{ data: `${depois}-01`, faixas: [] }], depois), 409)).toBe(aindaNao);
+    for (const r of [await meus([d(9), { data: `${depois}-01`, faixas: [] }]), await doAlvo('escalante', [d(9), { data: `${depois}-01`, faixas: [] }])]) {
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as { campos: Record<string, string> }).campos).toEqual({ 'dias.1': `Use um dia de ${mesPorExtenso(mes)}.` });
+    }
+    expect((await meus([])).status).toBe(400);
+    expect(await doDia(9)).toEqual(['08:00-12:00']);
+  });
+
+  it('quem não pode editar recebe 403, antes de qualquer outra recusa', async () => {
+    const ontem = somarDias(hoje, -1);
+    const texto = 'Só para ver: quem edita é ele ou quem cuida das escalas dele.';
+    expect(await erroDe(await doAlvo('semPapel', [d(9, f('08:00', '16:00'))]), 403)).toBe(texto);
+    expect(await erroDe(await doAlvo('semPapel', [{ data: ontem, faixas: [] }], ontem.slice(0, 7)), 403)).toBe(texto);
+    expect(await doDia(9)).toEqual(['08:00-12:00']);
+  });
+
+  it('marcar por cima de um serviço que não considera é 409, com o texto de quem grava, nos dois dias dele; fora do horário dele pode', async () => {
+    await escalar(alvo.militarId, pronto, dia(10));
+    expect(await erroDe(await meus([d(10, f('04:00', '09:00'))]), 409)).toBe('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(await erroDe(await doAlvo('escalante', [d(10, f('20:00', '24:00'))]), 409)).toBe('Escalado em Pronto 08h–08h: tire o serviço antes.');
+    expect(await erroDe(await meus([d(11, f('07:00', '10:00'))]), 409)).toBe('Você já está escalado: Pronto até 08h. Este horário não se marca.');
+    // um dia recusado derruba a gravação inteira
+    expect(await erroDe(await meus([d(12, f('08:00', '12:00')), d(11, f('00:00', '01:00'))]), 409)).toContain('Pronto até 08h');
+    expect(await doDia(12)).toEqual([]);
+    expect((await meus([d(10, f('00:00', '08:00')), d(11, f('08:00', '24:00'))])).status).toBe(200);
+  });
+
+  it('a marca que já estava sob um serviço que não considera (de antes dele) pode ficar ou sair; o que não entra é marca nova', async () => {
+    await escalar(alvo.militarId, pronto, dia(13));
+    await marcar(alvo.militarId, dia(13), 8, 12);
+    expect((await meus([d(13, f('00:00', '02:00'), f('08:00', '12:00'))])).status).toBe(200);
+    expect((await meus([d(13, f('08:00', '13:00'))])).status).toBe(409);
+    expect((await meus([d(13)])).status).toBe(200);
+  });
+
+  it('no serviço que considera, a marca fica travada: nem se tira nem se põe; o resto do dia muda', async () => {
+    await marcar(alvo.militarId, dia(23), 16, 24);
+    await escalar(alvo.militarId, pjes, dia(23));
+    const dele = 'Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir.';
+    const doOutro = 'Escalado em PJES 16h–00h: tire o serviço antes.';
+    expect(await erroDe(await meus([d(23)]), 409)).toBe(dele);
+    expect(await erroDe(await meus([d(23, f('16:00', '20:00'))]), 409)).toBe(dele);
+    expect(await erroDe(await doAlvo('escalante', [d(23)]), 409)).toBe(doOutro);
+    // escalado sem ter marcado: não se marca
+    await escalar(alvo.militarId, pjes, dia(24));
+    expect(await erroDe(await meus([d(24, f('18:00', '19:00'))]), 409)).toBe(dele);
+    expect((await meus([d(23, f('08:00', '12:00'), f('16:00', '24:00'))])).status).toBe(200);
+    expect(await doDia(23)).toEqual(['08:00-12:00', '16:00-24:00']);
+  });
+
+  it('dois serviços no mesmo dia: o que não considera apaga só a parte dele, e a marca do que considera segue travada (Review Focus 3)', async () => {
+    await marcar(alvo.militarId, dia(25), 8, 24);
+    await escalar(alvo.militarId, pjes, dia(25));
+    await escalar(alvo.militarId, tarde, dia(25));
+    expect(await doDia(25)).toEqual(['08:00-08:30', '12:00-24:00']);
+    expect(await erroDe(await meus([d(25, f('08:00', '08:30'), f('12:00', '16:00'))]), 409)).toContain('PJES 16h–00h');
+    expect(await erroDe(await meus([d(25, f('08:00', '09:00'), f('12:00', '24:00'))]), 409)).toContain('Guarda 08h30–12h');
+  });
+
+  it('o que outra pessoa muda entra nas Correções, uma linha por dia que mudou de verdade, com a frase; o que o militar muda não entra', async () => {
+    await meus([d(26, f('08:00', '12:00'))]);
+    const antes = (await registro()).length;
+    const r = await doAlvo('escalante', [d(26, f('16:00', '24:00')), d(27, f('08:00', '16:00')), d(20, f('08:00', '16:00'))]);
+    expect(r.status).toBe(200);
+    expect((await registro()).length).toBe(antes + 2);
+    expect(await linhasDoDia(26)).toEqual([
+      expect.objectContaining({ tipo: 'voluntariado_corrigido', por: { patente: 'SD', nomeGuerra: 'ESCALANTE' }, texto: 'Dia 26: marcou das 16h às 00h; tirou a marca das 08h às 12h.', antes: [{ data: dia(26), inicio: '08:00', fim: '12:00' }], depois: [{ data: dia(26), inicio: '16:00', fim: '24:00' }] }),
+    ]);
+    expect((await linhasDoDia(27))[0]!.texto).toBe('Dia 27: marcou das 08h às 16h.');
+    expect(await linhasDoDia(20)).toEqual([]);
+    await doAlvo('escalante', [d(27)]);
+    expect((await linhasDoDia(27))[0]!.texto).toBe('Dia 27: tirou a marca das 08h às 16h.');
+    // nada do que o próprio militar gravou nesta suíte virou linha
+    expect((await registro()).every((l) => l.por?.nomeGuerra !== 'ALVO')).toBe(true);
+  });
+
+  it('o que o serviço apagou também aparece nas Correções, sem autor quando não houve sessão, e toda conta lê', async () => {
+    await marcar(alvo.militarId, dia(28), 8, 12);
+    await marcar(alvo.militarId, dia(28), 14, 24);
+    await escalar(alvo.militarId, pronto, dia(28));
+    const [linha] = (await registro(avulso)).filter((l) => l.data === dia(28));
+    expect(linha).toMatchObject({ tipo: 'voluntariado_apagado', por: null, texto: `Dia 28: o Pronto 08h–08h ocupou o horário e apagou a marca das 08h às 12h e das 14h às 00h.` });
+  });
+});
+
+describe('o PUT do Meu voluntariado, das telas de hoje, com as mesmas travas', () => {
+  let antigo: Pessoa;
+  const put = (m: string, faixas: { data: string; inicio: string; fim: string }[]) => antigo.pedir('PUT', `/api/eu/voluntariado/${m}`, { faixas });
+  const x = (data: string, inicio = '08:00', fim = '12:00') => ({ data, inicio, fim });
+
+  beforeAll(async () => {
+    antigo = await entrarComo(api, { matricula: '107112-2', nome: 'ANTIGO' });
+    await lotar(antigo.militarId, api.ids.secao);
+  });
+
+  it('grava sem coleta', async () => {
+    expect((await api.banco.query('select 1 from voluntariado_coleta')).rows).toEqual([]);
+    expect((await put(mes, [x(dia(5))])).status).toBe(200);
+  });
+
+  it('o dia que passou fica como está: igual passa, mudado é 409', async () => {
+    const ontem = somarDias(hoje, -1);
+    // no dia 1 o mês de hoje não tem dia passado: não há o que conferir
+    if (ontem.slice(0, 7) !== atual) return;
+    await marcar(antigo.militarId, ontem, 8, 12);
+    expect((await put(atual, [x(ontem), x(hoje)])).status).toBe(200);
+    for (const faixas of [[x(hoje)], [x(ontem, '08:00', '13:00'), x(hoje)]]) {
+      const r = await put(atual, faixas);
+      expect(r.status).toBe(409);
+      expect(((await r.json()) as { erro: string }).erro).toBe('Dia que passou não muda.');
+    }
+  });
+
+  it('o mês depois do seguinte é 409', async () => {
+    const depois = somarMeses(atual, 2);
+    const r = await put(depois, [x(`${depois}-01`)]);
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { erro: string }).erro).toContain('ainda não dá para marcar');
+  });
+
+  it('o horário do serviço também trava', async () => {
+    await escalar(antigo.militarId, pronto, dia(6));
+    const r = await put(mes, [x(dia(5)), x(dia(6))]);
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { erro: string }).erro).toBe('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
   });
 });
