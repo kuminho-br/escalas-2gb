@@ -22,6 +22,12 @@ const deFaixa = (f: Faixa): Linha => ({ inicio: horaDe(f.inicio), fim: horaDe(f.
  */
 function conferir(l: Linha, conflito?: (f: Faixa) => string | null, jaTinha?: Faixa[]) {
   if (vazia(l)) return { erroInicio: null, erroFim: null, faixa: null, erra: false };
+  // a hora de dentro de um serviço é acusada no campo dela, sem esperar o outro (6.191): o começo vale o minuto seguinte, e o fim, o anterior
+  const doInicio = conflito && !jaTinha?.some((f) => horaDe(f.inicio) === l.inicio) ? validarHorario(l.inicio, '24:00').faixa : null;
+  const doFim = conflito && !jaTinha?.some((f) => (f.fim === 1440 ? '24:00' : horaDe(f.fim)) === l.fim) ? validarHorario('00:00', l.fim).faixa : null;
+  const noInicio = doInicio ? conflito!({ inicio: doInicio.inicio, fim: doInicio.inicio + 1 }) : null;
+  const noFim = doFim ? conflito!({ inicio: doFim.fim - 1, fim: doFim.fim }) : null;
+  if (noInicio || noFim) return { erroInicio: noInicio, erroFim: noFim, faixa: null, erra: true };
   const v = validarHorario(l.inicio, l.fim);
   const bate = v.faixa && conflito && !jaTinha?.some((f) => f.inicio === v.faixa!.inicio && f.fim === v.faixa!.fim) ? conflito(v.faixa) : null;
   if (bate) return { erroInicio: bate, erroFim: null, faixa: null, erra: true };
@@ -85,6 +91,9 @@ export function OutroHorario({ dia, faixas, aoMudar, soLeitura = false, celular 
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={4} collisionPadding={16} aria-label={`Horários extras do dia ${dia}`} className="z-50 grid w-[min(20rem,calc(100vw-2rem))] gap-3 rounded-lg border border-linha bg-superficie p-3 shadow-lg">
           <p className="font-cond text-base font-semibold">{`Outro horário, dia ${dia}`}</p>
+          {!soLeitura && servicos.length > 0 && (
+            <p className="text-apoio text-apagado">{`Não dá para marcar: ${servicos.map((s) => `${s.inicio} às ${s.fim} (${s.rotulo})`).join('; ')}.`}</p>
+          )}
           {linhas.length === 0 && <p className="text-sm text-apagado">{soLeitura ? 'Nenhum horário fora dos blocos.' : 'Nenhum horário fora dos blocos. Adicione um para marcar, por exemplo, das 09:30 às 11:00.'}</p>}
           <ul className="grid gap-2">
             {linhas.map((l, i) => {

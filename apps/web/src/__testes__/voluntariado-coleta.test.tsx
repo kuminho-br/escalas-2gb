@@ -132,6 +132,15 @@ describe('alterar o que o militar preencheu pede confirmação (7.2)', () => {
     await waitFor(() => expect(corpoEnviado(f, `PATCH /api/militares/m4/voluntariado/${MES}`)).toBeTruthy());
   });
 
+  it('na Confecção, o próprio escalante lê os recados na segunda pessoa (6.191)', async () => {
+    const lista = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm4' ? { ...m, matricula: EU_EXEMPLO.militar.matricula } : m)) };
+    const servicos = [{ data: dia(6), inicio: '16:00', fim: '24:00', servico: 'Pronto', cor: '#2F8F5B', rotulo: 'Pronto 16h–00h', consideraVoluntariado: false }];
+    api({ [`GET /api/unidades/u-1sb/voluntariado/${MES}`]: { status: 200, corpo: lista }, [`GET /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4', { servicos }) } });
+    await abrirOMilitar('m4', 'DANTAS');
+    await userEvent.click(within(calendario()).getByRole('button', { name: 'Dia 6, 16h às 00h: ocupado, Pronto 16h–00h' }));
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: Pronto 16h–00h. Este horário não se marca.');
+  });
+
   it('o próprio voluntariado, lançado pela tela da Confecção, não pede confirmação', async () => {
     const lista = { ...LISTA, militares: LISTA.militares.map((m) => (m.militarId === 'm4' ? { ...m, matricula: EU_EXEMPLO.militar.matricula } : m)) };
     const f = api({ [`GET /api/unidades/u-1sb/voluntariado/${MES}`]: { status: 200, corpo: lista }, [`PATCH /api/militares/m4/voluntariado/${MES}`]: { status: 200, corpo: doMilitar('m4') } });

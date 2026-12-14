@@ -9,7 +9,7 @@ import { usePendencia, useTrava } from '@/componentes/AlteracoesPendentes';
 import { Button } from '@/componentes/ui/button';
 import {
   copiarDoMes, cortesDosBlocos, diasMudados, dividirMarcas, estadoDoBloco, faixasForaDosBlocos, faixasSoNosServicos, fimDeSemana, horaDe, juntar, marcarBloco, marcasDoServidor, mesclarComOServidor, servicosDoBloco,
-  situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
+  semOsBlocosCinzas, situacaoDoBloco, textoDoRodape, tirarBloco, type Estado, type Marcas, type SituacaoDoBloco,
 } from '@/lib/voluntariado';
 import { hoje } from '@/lib/meses';
 import { cn } from '@/lib/utils';
@@ -261,6 +261,7 @@ export function CalendarioDoVoluntariado({
           const passado = d < hojeData;
           const situacoes = blocos.map((b) => situacaoDoBloco(d, b, efetivas, servicos));
           const livres = livresNoDia(d);
+          const ocupadoInteiro = livres.length === 0;
           const cheioNosLivres = livres.length > 0 && livres.every((b) => estadoDoBloco(efetivas, d, b) === 'cheio');
           const algum = situacoes.some((x) => x.situacao === 'marcado' || x.situacao === 'travado');
           const doDia = servicos.filter((x) => x.data === d).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
@@ -293,8 +294,10 @@ export function CalendarioDoVoluntariado({
                   <button
                     type="button"
                     data-dia={d}
-                    aria-label={`Dia ${n}: ${cheioNosLivres ? 'desmarcar' : 'marcar'} o dia inteiro`}
-                    title={`${cheioNosLivres ? 'Desmarcar' : 'Marcar'} o dia inteiro`}
+                    // todo ocupado não há o que marcar (6.191): a tecla fica, para o teclado andar pelo mês, e não faz nada
+                    aria-label={ocupadoInteiro ? `Dia ${n}: ocupado` : `Dia ${n}: ${cheioNosLivres ? 'desmarcar' : 'marcar'} o dia inteiro`}
+                    title={ocupadoInteiro ? 'Ocupado' : `${cheioNosLivres ? 'Desmarcar' : 'Marcar'} o dia inteiro`}
+                    aria-disabled={ocupadoInteiro ? true : undefined}
                     onPointerDown={(e) => {
                       if (e.button !== 0) return;
                       ponteiro.current = e.pointerType;
@@ -315,7 +318,8 @@ export function CalendarioDoVoluntariado({
                     className={cn(
                       // uma tecla: igual em qualquer estado do dia; ao apertar "afunda"
                       CLASSE_DA_TECLA,
-                      'inline-flex items-center justify-self-start hover:border-apagado hover:bg-accent active:translate-y-px active:shadow-none',
+                      'inline-flex items-center justify-self-start',
+                      ocupadoInteiro ? 'cursor-not-allowed text-apagado' : 'hover:border-apagado hover:bg-accent active:translate-y-px active:shadow-none',
                       celular ? 'col-start-1 row-start-1 h-10' : 'min-h-7 min-w-8',
                     )}
                   >
@@ -430,7 +434,7 @@ export function CalendarioDoVoluntariado({
                 </p>
               )}
               {doDia.length > 0 && (
-                <p className={cn('grid gap-px text-xs leading-4 text-tinta', celular && 'col-span-2 col-start-2 row-start-3 grid-flow-col justify-start gap-2.5')}>
+                <p className={cn('grid gap-px text-xs leading-4 text-tinta', celular && cn('col-span-2 col-start-2 grid-flow-col justify-start gap-2.5', faixasForaDosBlocos(efetivas, d, cortes).length > 0 ? 'row-start-3' : 'row-start-2'))}>
                   {doDia.map((x) => (
                     <span key={`${x.inicio}|${x.rotulo}`} data-servico style={{ '--serv': x.cor } as CSSProperties} className="flex items-start gap-1.5">
                       <i aria-hidden className="mt-1 size-2 shrink-0 rounded-xs bg-[var(--serv)]" />
@@ -472,7 +476,7 @@ export function CalendarioDoVoluntariado({
       )}
       {/* no celular o resumo e o Salvar ficam numa barra fixa embaixo: o botão não fica depois das 31 linhas */}
       <div data-barra-de-salvar className={cn('grid gap-2', celular && 'sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-linha bg-superficie px-4 py-3')}>
-        <p className="text-apoio break-words text-apagado">{textoDoRodape(efetivas)}</p>
+        <p className="text-apoio break-words text-apagado">{textoDoRodape(semOsBlocosCinzas(efetivas, blocos, servicos))}</p>
         {algumEditavel && (
           <>
             {!celular && <p className="text-xs text-apagado">{seguirParaOProximo ? 'Atalhos de teclado: setas movem, espaço marca, Enter salva e passa ao próximo.' : 'Atalhos de teclado: setas movem, espaço marca, Enter salva.'}</p>}

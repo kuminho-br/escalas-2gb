@@ -81,6 +81,8 @@ function Voluntariado() {
                   key={`${aberto.militarId}|${mes}`}
                   militar={aberto}
                   seguirParaOProximo
+                  // o próprio escalante lendo o seu: os recados falam com ele (6.191)
+                  proprio={aberto.matricula === eu.militar.matricula}
                   mes={mes}
                   dados={dados.data}
                   focarAoAbrir={focoAoAbrir.current}
