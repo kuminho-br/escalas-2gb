@@ -82,13 +82,14 @@ describe('o rascunho não ocupa nem apaga', () => {
     expect(((await (await p.pedir('GET', `/api/eu/voluntariado/${mes}`)).json()) as MeuVoluntariado).servicos).toEqual([]);
   });
 
-  it('o horário do serviço em rascunho se marca e se desmarca, pelo PATCH e pelo PUT do militar e pelo PATCH do escalante', async () => {
+  it('o horário do serviço em rascunho se marca e se desmarca, pelo PATCH do militar e pelo do escalante', async () => {
     await preEscala();
     const p = equipes[0]!;
     const d = await diaDeServico(p);
     expect((await p.pedir('PATCH', `/api/eu/voluntariado/${mes}`, { dias: [{ data: d, faixas: HORAS }] })).status).toBe(200);
     expect((await api.pedir('escalante', 'PATCH', `/api/militares/${p.militarId}/voluntariado/${mes}`, { dias: [{ data: d, faixas: [] }] })).status).toBe(200);
-    expect((await p.pedir('PUT', `/api/eu/voluntariado/${mes}`, { faixas: [{ data: d, inicio: '00:00', fim: '24:00' }] })).status).toBe(200);
+    // depois de o escalante apagar, o militar marca de novo o dia inteiro
+    expect((await p.pedir('PATCH', `/api/eu/voluntariado/${mes}`, { dias: [{ data: d, faixas: [{ inicio: '00:00', fim: '24:00' }] }] })).status).toBe(200);
   });
 });
 
