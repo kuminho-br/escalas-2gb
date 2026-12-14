@@ -65,6 +65,9 @@ const abrirTroca = async () => {
   await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
   return screen.findByRole('dialog', { name: 'Trocar' });
 };
+// o cabeçalho de um grupo recolhível (6.189) é um botão "{título} ({quantos})"; "Já escalados neste dia" é o único que abre fechado
+const cabecalho = (d: HTMLElement, titulo: string) => within(d).getByRole('button', { name: new RegExp(`^${titulo} \\(\\d+\\)$`) });
+const abrirEscalados = async (d: HTMLElement) => userEvent.click(await within(d).findByRole('button', { name: /^Já escalados neste dia \(\d+\)$/ }));
 
 describe('grade geral: trocar', () => {
   it('"Trocar" lista os livres e os já escalados no dia, com onde eles estão', async () => {
@@ -73,7 +76,8 @@ describe('grade geral: trocar', () => {
     const d = await abrirTroca();
     expect(await within(d).findByRole('button', { name: /CHARLIE/ })).toBeInTheDocument();
     expect(within(d).getByText('Ficaram de fora: 2 afastados')).toBeInTheDocument();
-    expect(within(d).getByRole('heading', { name: 'Já escalados neste dia' })).toBeInTheDocument();
+    expect(within(d).getByRole('heading', { name: 'Já escalados neste dia (1)' })).toBeInTheDocument();
+    await abrirEscalados(d);
     expect(within(d).getByText('SD BRAVO')).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Ordinário, 08h–16h, sem guarnição' })).toBeInTheDocument();
@@ -96,6 +100,7 @@ describe('grade geral: trocar', () => {
     const f = api();
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     expect(within(d).getByText('BRAVO está no Ordinário, 20h–08h, Motorista do ABT.')).toBeInTheDocument();
     // a troca do painel do dia não é permuta (6.109)
@@ -109,6 +114,7 @@ describe('grade geral: trocar', () => {
     const f = api();
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 08h–16h, sem guarnição' }));
     expect(within(d).getByText('BRAVO está no Ordinário, 08h–16h, sem guarnição.')).toBeInTheDocument();
     expect(within(d).queryByText('Trocar os serviços')).toBeNull();
@@ -125,24 +131,25 @@ describe('grade geral: trocar', () => {
     const foxtrot = pessoa('fox', 'FOXTROT', 6, { externo: true, voluntario: false });
     const trocas = (livres: Partial<OpcoesDeTroca['livres']>) => ({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: { ...TROCAS, livres: { ...TROCAS.livres, ...livres } } } });
 
-    it('a seção "Sem voluntariado neste horário" não existe mais, e "Da unidade" sempre aparece; "Externos" só com alguém', async () => {
+    it('a seção "Sem voluntariado neste horário" não existe mais, e os grupos aparecem mesmo vazios, com a contagem', async () => {
       api();
       abrir(ABERTA);
       const d = await abrirTroca();
       await within(d).findByRole('button', { name: /CHARLIE/ });
       expect(within(d).queryByRole('region', { name: 'Sem voluntariado neste horário' })).toBeNull();
       expect(within(d).queryByRole('heading', { name: 'Sem voluntariado neste horário' })).toBeNull();
-      expect(within(d).getByRole('heading', { name: 'Da unidade' })).toBeInTheDocument();
-      expect(within(d).queryByRole('heading', { name: 'Externos' })).toBeNull();
+      expect(within(d).getByRole('heading', { name: 'Da unidade (1)' })).toBeInTheDocument();
+      expect(within(d).getByRole('heading', { name: 'Externos (0)' })).toBeInTheDocument();
       expect(within(d).queryByRole('checkbox', { name: CHAVE })).toBeNull();
     });
 
-    it('sem ninguém livre, "Da unidade" diz o texto de hoje', async () => {
+    it('sem ninguém livre, "Da unidade" diz que o grupo está vazio', async () => {
       api(trocas({ aptos: [] }));
       abrir(ABERTA);
       const d = await abrirTroca();
-      expect(await within(d).findByText('Ninguém livre pode ocupar este serviço agora.')).toBeInTheDocument();
-      expect(within(d).getByRole('heading', { name: 'Da unidade' })).toBeInTheDocument();
+      const daUnidade = await within(d).findByRole('region', { name: 'Da unidade' });
+      expect(within(daUnidade).getByText('Ninguém neste grupo.')).toBeInTheDocument();
+      expect(within(d).getByRole('heading', { name: 'Da unidade (0)' })).toBeInTheDocument();
     });
 
     it('com consideraVoluntariado, a chave abre marcada e a lista mostra quem marcou; desmarcada, só quem não marcou, e escolher leva à confirmação com o aviso', async () => {
@@ -187,13 +194,14 @@ describe('grade geral: trocar', () => {
       expect(within(within(d).getByRole('region', { name: 'Externos' })).queryByRole('button', { name: /ECO/ })).toBeNull();
     });
 
-    it('com a chave desmarcada e sem externo que não marcou, a seção "Externos" some', async () => {
+    it('com a chave desmarcada e sem externo que não marcou, "Externos" fica vazio', async () => {
       api(trocas({ consideraVoluntariado: true, aptos: [...TROCAS.livres.aptos, delta, eco] }));
       abrir(ABERTA);
       const d = await abrirTroca();
       await within(d).findByRole('region', { name: 'Externos' });
       await userEvent.click(within(d).getByRole('checkbox', { name: CHAVE }));
-      expect(within(d).queryByRole('region', { name: 'Externos' })).toBeNull();
+      expect(within(within(d).getByRole('region', { name: 'Externos' })).getByText('Ninguém neste grupo.')).toBeInTheDocument();
+      expect(within(d).getByRole('heading', { name: 'Externos (0)' })).toBeInTheDocument();
       expect(within(d).getByRole('button', { name: /DELTA/ })).toBeInTheDocument();
     });
 
@@ -213,7 +221,7 @@ describe('grade geral: trocar', () => {
     const emChoque = (id: string, nome: string, n: number, choque: Record<string, unknown> = deLa, extra: Record<string, unknown> = {}) => ({ ...pessoa(id, nome, n, extra), servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', choque }] });
     const livres = (l: Record<string, unknown>) => ({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: { ...TROCAS, livres: { ...TROCAS.livres, ...l } } } });
 
-    it('"Acumulando" e "Em choque" aparecem depois de "Da unidade" e "Externos", cada uma só quando tem alguém', async () => {
+    it('"Acumulando" e "Em choque" aparecem depois de "Da unidade" e "Externos"', async () => {
       api(livres({ acumular: [acumula('gama', 'GAMA', 7)], emChoque: [emChoque('hotel', 'HOTEL', 8)] }));
       abrir(ABERTA);
       const d = await abrirTroca();
@@ -227,13 +235,15 @@ describe('grade geral: trocar', () => {
       expect(within(choque).getByText('HOTEL')).toBeInTheDocument();
     });
 
-    it('sem ninguém para acumular nem em choque, as duas seções não aparecem', async () => {
+    it('sem ninguém para acumular nem em choque, os dois grupos dizem que estão vazios', async () => {
       api();
       abrir(ABERTA);
       const d = await abrirTroca();
       await within(d).findByRole('button', { name: /CHARLIE/ });
-      expect(within(d).queryByRole('region', { name: 'Acumulando' })).toBeNull();
-      expect(within(d).queryByRole('region', { name: 'Em choque' })).toBeNull();
+      for (const nome of ['Acumulando', 'Em choque']) {
+        expect(within(within(d).getByRole('region', { name: nome })).getByText('Ninguém neste grupo.')).toBeInTheDocument();
+        expect(within(d).getByRole('heading', { name: `${nome} (0)` })).toBeInTheDocument();
+      }
     });
 
     it('escolher quem acumula leva à confirmação com a frase exata, e "Trocar" manda { acumularEm }', async () => {
@@ -361,6 +371,7 @@ describe('grade geral: trocar', () => {
     const f = api();
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Voltar' }));
     expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toBeInTheDocument();
@@ -371,6 +382,7 @@ describe('grade geral: trocar', () => {
     const f = api();
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     expect(chamadasA(f, 'GET /api/alocacoes/a-1/trocas')).toBe(1);
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
@@ -385,6 +397,7 @@ describe('grade geral: trocar', () => {
     const f = api({ [POST]: { status: 409, corpo: { erro: 'Sem a CNH exigida' } } });
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
@@ -395,11 +408,107 @@ describe('grade geral: trocar', () => {
     const f = api({ [POST]: { status: 409, corpo: { erro: 'Sem a CNH exigida' } } });
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Sem a CNH exigida');
     expect(screen.getByRole('dialog', { name: 'Trocar' })).toBeInTheDocument();
     await waitFor(() => expect(chamadasA(f, ROTA_GRADE)).toBe(2));
+  });
+});
+
+describe('grade geral: trocar, a busca e os grupos recolhíveis (6.189)', () => {
+  const BUSCA = 'Buscar por nome ou matrícula';
+  const GRUPOS = ['Da unidade', 'Externos', 'Acumulando', 'Em choque', 'Já escalados neste dia'];
+  const livre = (id: string, nome: string, matricula: string, extra: Record<string, unknown> = {}) => ({ militarId: `m-${id}`, posto: 'SD', nomeGuerra: nome, matricula, equipe: 'Alfa', jornada: 'pronto' as const, servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto' }], ...extra });
+  const CHEIAS: OpcoesDeTroca = {
+    ...TROCAS,
+    livres: {
+      aptos: [livre('livre', 'CHARLIE', '100003-3'), livre('jose', 'JOSÉ', '100011-4'), livre('eco', 'ECO', '100005-5', { externo: true })],
+      acumular: [{ alocacaoId: 'a-gama', militarId: 'm-gama', posto: 'SD', nomeGuerra: 'GAMA', matricula: '100007-7', vaga: 'Chefe ABT' }],
+      emChoque: [{ ...livre('hotel', 'HOTEL', '100008-8'), servicos: [{ servicoId: 's-pronto', turnoId: 't-a', nome: 'Pronto', choque: { tipo: 'expediente' as const, data: DIA, podeResolver: true } }] }],
+      fora: [],
+    },
+  };
+  const abrirCheia = async (extra: Parameters<typeof simularApi>[0] = {}) => {
+    const f = api({ 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: CHEIAS }, ...extra });
+    abrir(ABERTA);
+    const d = await abrirTroca();
+    await within(d).findByRole('button', { name: /CHARLIE/ });
+    return { f, d };
+  };
+  const contagens = (d: HTMLElement) => GRUPOS.map((g) => cabecalho(d, g).textContent);
+
+  it('"Por outro militar" tem a busca; "Por outra função" não (Review Focus 2)', async () => {
+    const { d } = await abrirCheia();
+    expect(within(d).getByRole('textbox', { name: BUSCA })).toHaveAttribute('placeholder', BUSCA);
+    await userEvent.click(within(d).getByRole('tab', { name: 'Por outra função' }));
+    expect(within(d).queryByRole('textbox', { name: BUSCA })).toBeNull();
+  });
+
+  it('os cinco grupos com a contagem; ao abrir, só "Já escalados neste dia" vem fechado; o cabeçalho abre e fecha', async () => {
+    const { d } = await abrirCheia();
+    expect(contagens(d)).toEqual(['Da unidade (2)', 'Externos (1)', 'Acumulando (1)', 'Em choque (1)', 'Já escalados neste dia (1)']);
+    for (const g of GRUPOS.slice(0, 4)) expect(cabecalho(d, g)).toHaveAttribute('aria-expanded', 'true');
+    const escalados = cabecalho(d, 'Já escalados neste dia');
+    expect(escalados).toHaveAttribute('aria-expanded', 'false');
+    expect(within(d).queryByText('SD BRAVO')).toBeNull();
+    await userEvent.click(escalados);
+    expect(escalados).toHaveAttribute('aria-expanded', 'true');
+    expect(within(d).getByText('SD BRAVO')).toBeInTheDocument();
+    const daUnidade = cabecalho(d, 'Da unidade');
+    await userEvent.click(daUnidade);
+    expect(daUnidade).toHaveAttribute('aria-expanded', 'false');
+    expect(within(d).queryByRole('button', { name: /CHARLIE/ })).toBeNull();
+    expect(daUnidade.textContent).toBe('Da unidade (2)');
+  });
+
+  it('buscar atualiza a contagem também do grupo fechado, e abrir mostra só quem a busca achou (Review Focus 1)', async () => {
+    const { d } = await abrirCheia();
+    await userEvent.type(within(d).getByRole('textbox', { name: BUSCA }), 'bravo');
+    expect(contagens(d)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (0)', 'Em choque (0)', 'Já escalados neste dia (1)']);
+    expect(cabecalho(d, 'Já escalados neste dia')).toHaveAttribute('aria-expanded', 'false');
+    expect(within(within(d).getByRole('region', { name: 'Da unidade' })).getByText('Ninguém com esse nome neste grupo.')).toBeInTheDocument();
+    await abrirEscalados(d);
+    expect(within(d).getByText('SD BRAVO')).toBeInTheDocument();
+    await userEvent.clear(within(d).getByRole('textbox', { name: BUSCA }));
+    await userEvent.type(within(d).getByRole('textbox', { name: BUSCA }), 'gama');
+    expect(contagens(d)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (1)', 'Em choque (0)', 'Já escalados neste dia (0)']);
+    expect(within(d).queryByText('SD BRAVO')).toBeNull();
+    expect(within(within(d).getByRole('region', { name: 'Já escalados neste dia' })).getByText('Ninguém com esse nome neste grupo.')).toBeInTheDocument();
+  });
+
+  it('a busca acha sem acento e sem caixa, e pela matrícula', async () => {
+    const { d } = await abrirCheia();
+    const busca = within(d).getByRole('textbox', { name: BUSCA });
+    await userEvent.type(busca, 'jose');
+    expect(within(d).getByRole('button', { name: /JOSÉ/ })).toBeInTheDocument();
+    expect(within(d).queryByRole('button', { name: /CHARLIE/ })).toBeNull();
+    await userEvent.clear(busca);
+    await userEvent.type(busca, '100008');
+    expect(contagens(d)).toEqual(['Da unidade (0)', 'Externos (0)', 'Acumulando (0)', 'Em choque (1)', 'Já escalados neste dia (0)']);
+    expect(within(d).getByText('HOTEL')).toBeInTheDocument();
+  });
+
+  it('"Voltar" da confirmação mantém a busca e o grupo que a pessoa abriu ou fechou', async () => {
+    const { d } = await abrirCheia();
+    await userEvent.click(cabecalho(d, 'Externos'));
+    await userEvent.type(within(d).getByRole('textbox', { name: BUSCA }), 'bravo');
+    await abrirEscalados(d);
+    await userEvent.click(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Voltar' }));
+    expect(within(d).getByRole('textbox', { name: BUSCA })).toHaveValue('bravo');
+    expect(cabecalho(d, 'Já escalados neste dia')).toHaveAttribute('aria-expanded', 'true');
+    expect(cabecalho(d, 'Externos')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a recusa que diz um militar de grupo fechado abre o grupo, para o contorno aparecer', async () => {
+    const { d } = await abrirCheia({ [POST]: { status: 409, corpo: { erro: 'Não dá para trocar: BRAVO já tem outro serviço neste horário.', militarId: 'm-bravo' } } });
+    await userEvent.click(within(d).getByRole('button', { name: /CHARLIE/ }));
+    await userEvent.click(within(d).getByRole('button', { name: 'Trocar' }));
+    await within(d).findByRole('alert');
+    expect(cabecalho(d, 'Já escalados neste dia')).toHaveAttribute('aria-expanded', 'true');
+    expect(within(d).getByRole('button', { name: 'Ordinário, 20h–08h, Motorista do ABT' })).toHaveAttribute('data-impede');
   });
 });
 

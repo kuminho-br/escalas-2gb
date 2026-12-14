@@ -59,6 +59,29 @@ describe('o acompanhamento dos oficiais', () => {
     expect(document.documentElement.dataset.tema).toBe('escuro');
   });
 
+  it('as barras dos grupos saem da maior participação para a menor; "Faltam" e "Votos" seguem a ordem de hoje (6.189)', async () => {
+    const grupos = [{ nome: 'Grupo Dois', votaram: 2, total: 10 }, { nome: 'Grupo Cinco', votaram: 5, total: 5 }, { nome: 'Grupo Seis', votaram: 3, total: 6 }];
+    simularApi(rotas({ ...ACOMPANHAMENTO, grupos }));
+    abrir('/destaques/acompanhamento');
+    const participacao = await regiao('Participação');
+    expect(within(participacao).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Grupo Cinco5 de 5', 'Grupo Seis3 de 6', 'Grupo Dois2 de 10']);
+    for (const tela of [await regiao(/Ainda não votaram/), await regiao('Votos')]) {
+      const filtro = within(tela).getByRole('group', { name: 'Unidade' });
+      expect(within(filtro).getAllByRole('button').map((b) => b.textContent)).toEqual(['Todas', 'Grupo Dois', 'Grupo Cinco', 'Grupo Seis']);
+    }
+  });
+
+  it('grupos empatados na participação saem pelo nome, e o grupo sem ninguém conta como zero (6.189)', async () => {
+    const grupos = [
+      { nome: 'Zulu', votaram: 1, total: 2 }, { nome: 'Vazio', votaram: 0, total: 0 }, { nome: 'Bravo', votaram: 3, total: 6 },
+      { nome: 'Alfa', votaram: 0, total: 4 }, { nome: 'Ábaco', votaram: 2, total: 4 },
+    ];
+    simularApi(rotas({ ...ACOMPANHAMENTO, grupos }));
+    abrir('/destaques/acompanhamento');
+    const participacao = await regiao('Participação');
+    expect(within(participacao).getAllByRole('listitem').map((li) => li.querySelector('span')!.textContent)).toEqual(['Ábaco', 'Bravo', 'Zulu', 'Alfa', 'Vazio']);
+  });
+
   it('as marcas da conta', async () => {
     simularApi(rotas());
     abrir('/destaques/acompanhamento');

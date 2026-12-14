@@ -106,12 +106,15 @@ describe('a troca recusada que diz quem (6.70)', () => {
     await userEvent.click(within(servico).getByRole('button', { name: 'Trocar' }));
     return screen.findByRole('dialog', { name: 'Trocar' });
   };
+  // "Já escalados neste dia" abre fechado (6.189)
+  const abrirEscalados = async (d: HTMLElement) => userEvent.click(await within(d).findByRole('button', { name: /^Já escalados neste dia \(\d+\)$/ }));
   const apiDaTroca = (resposta: unknown) => api(comServico(), { 'GET /api/alocacoes/a-1/trocas': { status: 200, corpo: TROCAS }, 'POST /api/alocacoes/a-1/trocar': { status: 409, corpo: resposta } });
 
   it('volta à lista com o texto da API e a linha do militar que impede marcada com o contorno', async () => {
     apiDaTroca({ erro: 'Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.', militarId: 'm-bravo' });
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent('Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.');
@@ -136,6 +139,7 @@ describe('a troca recusada que diz quem (6.70)', () => {
     apiDaTroca({ erro: 'Não dá para permutar: BRAVO ficaria com o Pronto (08h às 20h) e já está no Bioma deste dia.', militarId: 'm-bravo' });
     abrir(ABERTA);
     const d = await abrirTroca();
+    await abrirEscalados(d);
     await userEvent.click(await within(d).findByRole('button', { name: 'Ordinário, 20h–08h, sem guarnição' }));
     await userEvent.click(within(d).getByRole('button', { name: 'Trocar os serviços' }));
     await within(d).findByRole('alert');

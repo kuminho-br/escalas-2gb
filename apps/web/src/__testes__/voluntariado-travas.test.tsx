@@ -269,3 +269,57 @@ describe('o que muda no servidor com a tela aberta (revisão final da 6.186.1)',
   });
 });
 
+describe('os acabamentos das telas (6.191)', () => {
+  const abrirExtra = async (n: number) => {
+    await userEvent.click(screen.getByRole('button', { name: `Outro horário do dia ${n}` }));
+    return within(screen.getByRole('dialog', { name: `Horários extras do dia ${n}` }));
+  };
+
+  it('o "Outro horário" diz o que não dá para marcar no dia, e a hora de dentro de um serviço é acusada no campo assim que é digitada (Review Focus 3)', async () => {
+    api();
+    await abrirTela();
+    const painel = await abrirExtra(16);
+    expect(painel.getByText('Não dá para marcar: 08:00 às 24:00 (Pronto 08h–08h).')).toBeInTheDocument();
+    await userEvent.click(painel.getByRole('button', { name: 'Adicionar horário' }));
+    // só o início, ainda sem o fim
+    await userEvent.type(painel.getByLabelText('Início do horário 1'), '1000');
+    expect(painel.getByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(painel.getByLabelText('Início do horário 1')).toHaveAttribute('aria-invalid', 'true');
+    // o começo do serviço pode ser o fim do horário: 06:00 às 08:00 é livre
+    await userEvent.clear(painel.getByLabelText('Início do horário 1'));
+    await userEvent.type(painel.getByLabelText('Início do horário 1'), '0600');
+    await userEvent.type(painel.getByLabelText('Fim do horário 1'), '0800');
+    expect(painel.queryByRole('alert')).toBeNull();
+  });
+
+  it('a marca antiga por baixo de um bloco cinza não entra na conta das horas', async () => {
+    api(meu({ faixas: [...meu().faixas, faixa(16, '08:00', '16:00')] }));
+    await abrirTela();
+    expect(screen.getByText('24 horas em 3 dias.')).toBeInTheDocument();
+  });
+
+  it('o dia todo ocupado não oferece "marcar o dia inteiro": o botão diz que está ocupado e não marca', async () => {
+    api(meu({ faixas: [], servicos: [...SERVICOS, servico(25, '00:00', '24:00', 'Guarda 00h–00h', '#2F8F5B')] }));
+    const cal = await abrirTela();
+    const botao = within(cal).getByRole('button', { name: 'Dia 25: ocupado' });
+    expect(botao).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(botao);
+    expect(screen.queryByRole('status', { name: 'Alterações' })).toBeNull();
+  });
+
+  it('no celular, os serviços vão na linha de baixo da barra, sem a linha vazia dos outros horários', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((consulta: string) => ({ matches: consulta === '(max-width: 767px)', media: consulta, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      api(meu({ faixas: [faixa(17, '09:00', '09:30')] }));
+      const cal = await abrirTela();
+      const servicos = (n: number) => within(linha(cal, n)).getByText(/Pronto/).closest('p')!;
+      expect(servicos(16)).toHaveClass('row-start-2');
+      // com um "outro horário" no dia, a linha dele vem antes
+      expect(servicos(17)).toHaveClass('row-start-3');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+

@@ -23,6 +23,12 @@ const estadoDe = (d: Estado): Estado => ({ participacao: d.participacao, grupos:
 const naVolta = (d: Dados) => d.antes !== null && d.antes.ultimaOrdem < d.ultimaOrdem;
 const por = (a: number, b: number) => `${b ? (a / b) * 100 : 0}%`;
 
+/** As barras da participação, da maior para a menor (6.189); no empate, pelo nome, para a ordem não pular entre uma resposta e outra. Grupo sem ninguém conta como zero. */
+const daMaiorParticipacao = (grupos: Dados['grupos']) => {
+  const taxa = (g: Dados['grupos'][number]) => (g.total ? g.votaram / g.total : 0);
+  return [...grupos].sort((a, b) => taxa(b) - taxa(a) || a.nome.localeCompare(b.nome, 'pt-BR'));
+};
+
 /** A sala dos oficiais (6.122, mockup `oficiais`): a participação, a apuração em ranking, quem falta e os votos; ao vivo, e na volta anda do que o oficial viu até o de agora. */
 export function Acompanhamento({ minha }: { minha: NonNullable<MinhaEnquete> }) {
   const consulta = useQuery(consultaAcompanhamento(minha.enquete.id));
@@ -96,7 +102,7 @@ function Sala({ minha, dados }: { minha: NonNullable<MinhaEnquete>; dados: Dados
           </div>
           <span aria-hidden className="enq-barra geral"><i style={{ width: por(votaram, total) }} /></span>
           <ul className="of-grupos">
-            {agora.grupos.map((g) => {
+            {daMaiorParticipacao(agora.grupos).map((g) => {
               const era = antes?.grupos.find((x) => x.nome === g.nome);
               return (
                 <li key={g.nome}>

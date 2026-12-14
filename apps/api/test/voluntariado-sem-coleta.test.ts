@@ -4,7 +4,7 @@ import { podeNoAssunto } from '../src/acesso.ts';
 import { hojeRecife, somarDias } from '../src/datas.ts';
 import { janelaDeEdicao, mensagemSemJanela, quemEdita } from '../src/voluntariado/edicao.ts';
 import { lembreteDoVoluntariado, servicosDoMilitarNoMes } from '../src/voluntariado/leitura.ts';
-import { inserir } from './banco-teste.ts';
+import { inserir, situacaoDoMilitar } from './banco-teste.ts';
 import { entrarComo, montarApi, type ApiDeTeste, type Pessoa } from './apoio-api.ts';
 
 // 6.186: o voluntariado sem coleta. Cenário fictício (D7): a 1ª SB (o escalante do `montarApi`) e uma seção de fora, no mesmo grupamento. O MILITAR é da 1ª SB e o DEFORA da outra;
@@ -236,6 +236,22 @@ describe('gravar só os dias que mudaram', () => {
   beforeAll(async () => {
     alvo = await entrarComo(api, { matricula: '107111-1', nome: 'ALVO' });
     await lotar(alvo.militarId, api.ids.secao);
+  });
+
+  it('o de outro com a situação que não permite escala no mês é recusado com a frase de hoje; o de outra seção, ativo, grava (6.191, Review Focus 4)', async () => {
+    const parado = await entrarComo(api, { matricula: '107113-3', nome: 'PARADO' });
+    await inserir(api.banco, 'rastreio', { militar_id: parado.militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Desativado') });
+    const dele = () => api.pedir('escalante', 'PATCH', `/api/militares/${parado.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] });
+    expect(await erroDe(await dele(), 409)).toBe(`A sua situação em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do seu cadastro.`);
+    // o próprio, pelo mesmo caminho, também
+    expect(await erroDe(await parado.pedir('PATCH', `/api/militares/${parado.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] }), 409)).toContain('não permite escala');
+    expect((await api.banco.query('select 1 from disponibilidade where militar_id = $1', [parado.militarId])).rows).toEqual([]);
+    // o de outra seção, ativo, que a conta alcança, grava
+    expect((await api.pedir('admin', 'PATCH', `/api/militares/${deFora.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] })).status).toBe(200);
+    // a lotação não é conferida: quem já não estará em seção nenhuma no mês também grava
+    const saindo = await entrarComo(api, { matricula: '107114-4', nome: 'SAINDO' });
+    await inserir(api.banco, 'rastreio', { militar_id: saindo.militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: '2026-01-01', ate: somarDias(`${mes}-01`, -1) });
+    expect((await api.pedir('escalante', 'PATCH', `/api/militares/${saindo.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] })).status).toBe(200);
   });
 
   it('o militar grava um dia e o escalante outro, um depois do outro, e os dois ficam (Review Focus 4)', async () => {
