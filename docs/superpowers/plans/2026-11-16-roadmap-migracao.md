@@ -34,10 +34,7 @@
 | Revisões antes da fase 4 | Pendências, testes com pessoas e revisão de código | Você e alguns usuários | concluídas |
 | 4. Montagem da escala | Montar e conferir a escala do mês à mão, nas telas de trabalho | Você e os escalantes | concluída |
 | 5. Pecúlio | A base de militares do 2º GB inteiro e o módulo Pecúlio | Você e a administração do GB | concluída |
-| 6.192 | Funções padrão: o acúmulo e as vagas descobertas (item 200, partes 1 e 2, modelado com o usuário em 14/12; sem mockup, por decisão dele): o "+" acrescenta até 3 funções acumuladas na linha do militar, que a pré-escala aplica depois de todas as principais (RN-104 muda: a automação acumula só o configurado); no alto de cada equipe, "Faltam: …" com as vagas do mínimo sem ninguém e quem pode cobri-las. Decisão do usuário de 14/12: quem tem acúmulo continua sem permuta, troca ou mudança de função (tira o acúmulo antes), e a janela avisa. Migração 0105 | Plano pronto: [2026-12-14-fase6-192-acumulo-e-vagas-descobertas.md](2026-12-14-fase6-192-acumulo-e-vagas-descobertas.md); com a DESENVOLVIMENTO, pronta (falta o aviso da janela) |
 | 6.193 | Funções padrão: a reserva (item 200, parte 3): na linha do titular, a reserva da mesma equipe; nos dias de afastamento do titular, a pré-escala põe a reserva na vaga dele, e ela sai da própria vaga, que fica descoberta com aviso (decisão do usuário de 14/12); sem reserva da reserva; não vale para o adjunto. Migração 0106; depois da 6.192 | Plano pronto: [2026-12-14-fase6-193-reserva-das-funcoes-padrao.md](2026-12-14-fase6-193-reserva-das-funcoes-padrao.md) |
-| 6.194 | Acertos das buscas, do foco e de uma frase (menores da 6.189 e da 6.191): a matrícula sem hífen no Trocar e no Escolher militar; o foco depois de Subir/Descer; quem impede a troca à vista com a busca; a recusa do voluntariado de outro fala do militar. Sem migração | Plano pronto: [2026-12-14-fase6-194-acertos-das-buscas-e-das-frases.md](2026-12-14-fase6-194-acertos-das-buscas-e-das-frases.md); pronta no #680 (conflito com a main a resolver) |
-| 6.195 | Acabamentos da tela inicial v5 (menores da 6.183): a evidência vencida não trava a exclusão da unidade; a imagem do módulo sem arquivo órfão; o título do menu para o leitor de tela; o teste da tela inicial no Laboratório. Sem migração | Plano pronto: [2026-12-14-fase6-195-acabamentos-da-inicial-v5.md](2026-12-14-fase6-195-acabamentos-da-inicial-v5.md); com a DESENVOLVIMENTO 2 |
 | 6. Usuários e módulos | Tipos de usuário, contas, acesso por lotação, tela inicial | Todos os militares | concluída |
 | 7. Visualização de escalas | Estados da escala (prévia, publicada, retificada), Minha escala, próprio voluntariado | Todos os militares | concluída; recebe as melhorias vistas no piloto |
 | 8. Primeiro mês real | Distribuições automáticas, documento e o piloto | ~5 escalantes (piloto 1ª SB) | **em andamento** (o piloto de dezembro) |
@@ -60,12 +57,9 @@ Design: `docs/superpowers/specs/2026-11-21-usuarios-e-modulos-design.md`. Plano:
 
 **A fila agora** (14/12/2026; o usuário saiu à tarde: "cuida da pipeline e crie/implemente o máximo de planos possíveis", com as duas sessões de desenvolvimento em paralelo):
 
-1. **6.192** Funções padrão: o acúmulo e as vagas descobertas (item 200; migração 0105): com a DESENVOLVIMENTO desde 14/12, pronta; falta o aviso da janela pela decisão do usuário de 14/12 (manter a recusa da permuta com acúmulo).
-2. **6.194** Acertos das buscas, do foco e de uma frase (sem migração): pronta no #680; a DESENVOLVIMENTO 2 resolve o conflito com a main.
-3. **6.195** Acabamentos da tela inicial v5 (sem migração): com a DESENVOLVIMENTO 2 desde 14/12.
-4. **6.193** Funções padrão: a reserva (migração 0106): plano pronto; depois da 6.192.
+1. **6.193** Funções padrão: a reserva (item 200; migração 0106): com a DESENVOLVIMENTO desde 14/12, pronta; recebe a decisão do usuário de 14/12 (gerar de novo tira o titular afastado e põe a reserva, só no que a pré-escala pôs e não começou).
 
-Em produção em 14/12: a 6.188 (#677), a 6.189 (#678) e a 6.191 (#679, migração 0104 aplicada depois do deploy).
+Em produção em 14/12: a 6.188 (#677), a 6.189 (#678), a 6.191 (#679, migração 0104), a 6.195 (#682), a 6.194 (#680) e a 6.192 (#683, migração 0105).
 
 A 6.190 (o teste da permuta sempre no mesmo mês, que travava a CI de 14 a 17/12) está em produção desde 14/12 (#670).
 
