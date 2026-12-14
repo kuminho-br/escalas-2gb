@@ -44,8 +44,9 @@ async function criarMilitar(nome: string, o: { posto: string; equipe: string; an
   await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: equipe[o.equipe], jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
 }
 const nomeDe = (id: string) => Object.entries(militar).find(([, v]) => v === id)![0];
-const gravar = async (padroes: [string, string, string][], m = mes) => {
-  const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f]) => ({ militarId: militar[n]!, guarnicaoId: g, funcaoId: f })) });
+/** Cada padrão: nome, guarnição e função principais e, se houver, os acúmulos (guarnição e função). */
+const gravar = async (padroes: [string, string, string, [string, string][]?][], m = mes) => {
+  const r = await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/mes/${m}/funcoes-padrao`, { padroes: padroes.map(([n, g, f, acumulos = []]) => ({ militarId: militar[n]!, guarnicaoId: g, funcaoId: f, acumulos: acumulos.map(([ag, af]) => ({ guarnicaoId: ag, funcaoId: af })) })) });
   expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
 };
 const limpar = async () => {
@@ -370,6 +371,127 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
       // o DIAS (sem padrão) e o SOUZA (nos dias da Bravo) entram sem função
       expect(previa).toMatchObject({ naFuncaoPadrao: diasDaAlfa.length * 4, semFuncao: { total: (diasDaAlfa.length + diasDaBravo.length) * 2, semPadrao: (diasDaAlfa.length + diasDaBravo.length) * 2 }, naoCouberam: [] });
       expect(previa.entramNoTurno).toBe(diasDaAlfa.length * 6 + diasDaBravo.length * 2);
+    } finally {
+      await limpar();
+    }
+  });
+});
+
+describe('a pré-escala acumula o que foi configurado (6.192)', () => {
+  type Planejado = { militarId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string };
+  const acumulados = (lista: Planejado[], d: string, turnoId: string) => lista.filter((x) => x.data === d && x.turnoId === turnoId).map((x) => [nomeDe(x.militarId), guarnicaoDe(x.guarnicaoId), funcaoDe(x.funcaoId)]);
+  const gerar = async () => {
+    const r = await api.pedir('escalante', 'POST', `/api/escalas/${escala}/mes/${mes}/pre-escala`, { equipeDia1Id: equipe.Alfa });
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(201);
+    return (await r.json()) as { gravadas: number; acumulos: number };
+  };
+  /** Os acúmulos gravados na escala: dia, turno, militar, guarnição e função. */
+  const noBanco = async () =>
+    (await api.banco.query<{ data: string; turno_id: string; militar_id: string; g: string; f: string }>(
+      `select to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.militar_id, x.guarnicao_id as g, x.funcao_id as f
+         from alocacao_acumulo x join alocacao a on a.id = x.alocacao_id where a.escala_id = $1 order by 1, 2, 3`,
+      [escala],
+    )).rows;
+  const desfazer = async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escala]);
+    await limpar();
+  };
+
+  it('a gravação põe o acúmulo na alocação principal do militar, e a prévia conta', async () => {
+    await gravar([['LIMA', gd, graduado], ['ROCHA', abt, combatente, [[salv, combatente]]]]);
+    try {
+      const { previa, acumulos } = await planejar();
+      // a SALV só tem o turno A: no B ele fica só na principal
+      expect(previa.acumulos).toBe(diasDaAlfa.length);
+      expect(acumulados(acumulos, diasDaAlfa[0]!, turnoA)).toEqual([['ROCHA', 'SALV', 'combatente']]);
+      expect(acumulados(acumulos, diasDaAlfa[0]!, turnoB)).toEqual([]);
+      expect(previa.naoCouberam).toEqual([{ motivo: 'sem_o_turno', acumulo: true, texto: 'SALV não tem o turno B. SD ROCHA fica sem o acúmulo nesse turno.', servicos: diasDaAlfa.length }]);
+      const feito = await gerar();
+      expect(feito.acumulos).toBe(diasDaAlfa.length);
+      const linhas = await noBanco();
+      expect(linhas).toHaveLength(diasDaAlfa.length);
+      expect(linhas[0]).toEqual({ data: diasDaAlfa[0], turno_id: turnoA, militar_id: militar.ROCHA, g: salv, f: combatente });
+    } finally {
+      await desfazer();
+    }
+  });
+
+  it('a vaga acumulada de um é a principal de outro: a principal vem primeiro, mesmo de quem é mais moderno', async () => {
+    // o ROCHA é mais antigo que o DIAS, e mesmo assim a vaga é do DIAS, que a tem como principal
+    await gravar([['ROCHA', abt, combatente, [[praia, vigia]]], ['DIAS', praia, vigia]]);
+    try {
+      const { novas, acumulos, previa } = await planejar();
+      const d = diasDaAlfa[0]!;
+      expect(no(novas, d, turnoA).filter((x) => x[0] !== 'LIMA')).toEqual([['DIAS', 'PRAIA', 'vigia'], ['ROCHA', 'ABT', 'combatente']]);
+      expect(acumulos).toEqual([]);
+      expect(previa.acumulos).toBe(0);
+      expect(previa.naoCouberam).toEqual([{ motivo: 'vaga_ocupada', acumulo: true, texto: `Vaga já ocupada. ${textoDosDias(diasDaAlfa.map((x) => Number(x.slice(8))))}, turnos A e B: Vigia da PRAIA já tem o SD DIAS, posto pela pré-escala. SD ROCHA fica sem o acúmulo.`, servicos: diasDaAlfa.length * 2 }]);
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('o acúmulo que pede uma CNH que o militar não tem não entra, e a prévia avisa', async () => {
+    await gravar([['ROCHA', abt, combatente, [[abt, motorista]]]]);
+    try {
+      const { novas, acumulos, previa } = await planejar();
+      expect(no(novas, diasDaAlfa[0]!, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', 'ABT', 'combatente']);
+      expect(acumulos).toEqual([]);
+      expect(previa.naoCouberam).toEqual([{ motivo: 'cnh', acumulo: true, texto: 'Sem a CNH. SD ROCHA acumularia como Motorista do ABT, que pede CNH D, e no cadastro tem B.', servicos: diasDaAlfa.length * 2 }]);
+    } finally {
+      await limpar();
+    }
+  });
+
+  it('o afastado no dia fica sem a principal e sem o acúmulo, mesmo quem a pré-escala já tinha posto', async () => {
+    await gravar([['ROCHA', abt, combatente, [[praia, vigia]]]]);
+    const d = diasDaAlfa[1]!;
+    await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d, guarnicao_id: abt, funcao_id: combatente, origem: 'pre_escala' });
+    try {
+      await comAfastamento('ROCHA', d, d, 'Férias', async () => {
+        const { novas, acumulos } = await planejar();
+        expect(novas.filter((x) => x.data === d && x.militarId === militar.ROCHA)).toEqual([]);
+        expect(acumulos.filter((x) => x.data === d)).toEqual([]);
+        expect(acumulos.length).toBe((diasDaAlfa.length - 1) * 2);
+      });
+    } finally {
+      await desfazer();
+    }
+  });
+
+  it('gerar de novo completa o acúmulo só nas alocações que a pré-escala fez, na vaga principal do padrão, sem duplicar nem tirar o posto à mão', async () => {
+    const [d1, d2, d3] = [diasDaAlfa[0]!, diasDaAlfa[1]!, diasDaAlfa[2]!];
+    await gravar([['ROCHA', abt, combatente]]);
+    try {
+      await gerar();
+      expect(await noBanco()).toEqual([]);
+      // no d2, o turno A foi movido à mão para outra vaga; no d3, o turno A é um lançamento à mão
+      await api.banco.query('update alocacao set guarnicao_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date and turno_id = $6', [salv, combatente, escala, militar.ROCHA, d2, turnoA]);
+      await api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date and turno_id = $4", [escala, militar.ROCHA, d3, turnoA]);
+      // um acúmulo posto à mão no d1
+      const doD1 = (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2 and data = $3::date and turno_id = $4', [escala, militar.ROCHA, d1, turnoA])).rows[0]!.id;
+      await inserir(api.banco, 'alocacao_acumulo', { alocacao_id: doD1, guarnicao_id: salv, funcao_id: combatente });
+      await gravar([['ROCHA', abt, combatente, [[praia, vigia]]]]);
+      const esperados = diasDaAlfa.length * 2 - 2;
+      expect((await planejar()).previa.acumulos).toBe(esperados);
+      expect(await gerar()).toMatchObject({ acumulos: esperados });
+      const linhas = await noBanco();
+      expect(linhas.filter((l) => l.g === praia)).toHaveLength(esperados);
+      expect(linhas.filter((l) => l.g === praia && l.turno_id === turnoA && (l.data === d2 || l.data === d3))).toEqual([]);
+      expect(linhas.filter((l) => l.g === salv)).toHaveLength(1);
+      // gerar outra vez não acrescenta nada
+      expect(await gerar()).toMatchObject({ gravadas: 0, acumulos: 0 });
+      expect((await noBanco())).toHaveLength(esperados + 1);
+    } finally {
+      await desfazer();
+    }
+  });
+
+  it('a função do adjunto de dia não se acumula, mesmo com o acúmulo gravado antes de ela virar a do adjunto', async () => {
+    await gravar([['ROCHA', abt, combatente]]);
+    await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.ROCHA, gd, graduado]);
+    try {
+      expect((await planejar()).acumulos).toEqual([]);
     } finally {
       await limpar();
     }

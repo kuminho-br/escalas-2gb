@@ -129,11 +129,24 @@ describe('os padrões de um mês sem padrões gravados nem mês anterior', () =>
     const p = await ler();
     expect(p.guarnicoes.map((g) => [g.nome, g.turnos])).toEqual([['GD', ['A', 'B']], ['ABT', ['A', 'B']], ['SALV', ['A']]]);
     expect(p.guarnicoes.find((g) => g.nome === 'ABT')!.funcoes).toEqual([
-      { funcaoId: motorista, funcao: 'Motorista', maximo: 1, cnhExigida: 'D' },
-      { funcaoId: combatente, funcao: 'Combatente', maximo: 3, cnhExigida: null },
+      { funcaoId: motorista, funcao: 'Motorista', minimo: 1, maximo: 1, cnhExigida: 'D' },
+      { funcaoId: combatente, funcao: 'Combatente', minimo: 2, maximo: 3, cnhExigida: null },
     ]);
     // a guarnição de fora da escala não entra
     expect(p.guarnicoes.some((g) => g.guarnicaoId === outra)).toBe(false);
+  });
+});
+
+describe('o afastado o mês inteiro (6.192)', () => {
+  it('só quando os afastamentos cobrem todos os dias do mês, mesmo em dois períodos', async () => {
+    const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).getUTCDate();
+    const doLima = async () => daEquipe(await ler(), 'Alfa')[0]!.afastadoOMesInteiro;
+    await comAfastamento('LIMA', dia(mes, 1), dia(mes, 15), 'Férias', async () => {
+      expect(await doLima()).toBe(false);
+      await comAfastamento('LIMA', dia(mes, 16), dia(mes, ultimo), 'Curso', async () => {
+        expect(await doLima()).toBe(true);
+      });
+    });
   });
 });
 
@@ -415,7 +428,7 @@ describe('os acúmulos do padrão (6.192)', () => {
       await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, outra, combatente]);
       expect(await doLima()).toMatchObject({
         padrao: { guarnicaoId: abt, funcaoId: combatente, acumulos: [] },
-        avisoGuarnicao: 'A guarnição de um acúmulo (Fora da escala) não está mais nesta escala. Ele sai quando você salvar.',
+        avisoGuarnicao: 'A guarnição de um acúmulo (Fora da escala) não está mais nesta escala. Ele sai no próximo salvamento.',
       });
     } finally {
       await limpar();

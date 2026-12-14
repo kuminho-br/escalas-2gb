@@ -147,6 +147,7 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
       const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas, unidadeId);
       plano.previa.entramNoTurno = novas.filter((n) => n.escalaId !== null).length;
       plano.previa.entramNoExpediente = novas.filter((n) => n.escalaId === null).length;
+      plano.previa.acumulos = (await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.acumulos, unidadeId)).novas.length;
       return c.json(plano.previa);
     } catch (e) {
       if (e instanceof PreEscalaInvalida) return c.json({ erro: e.message, campos: { equipe: e.message } }, 400);
@@ -194,13 +195,10 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
               )
             ).rows.length
           : 0;
-        // a escala publicada que recebe o preenchimento (novas ou a vaga do adjunto) entra em retificação: as duas listas são a mesma escala do mês
-        const aRetificar = retificar.length ? retificar : retificarDoAdjunto;
-        if (!novas.length) {
-          if (atualizadas) await marcarRetificacao(tx, aRetificar);
-          return atualizadas;
-        }
-        const { rows } = await tx.query<{ id: string }>(
+        const { novas: acumulos, retificar: retificarDoAcumulo } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.acumulos, unidadeId);
+        // a escala publicada que recebe o preenchimento (novas, a vaga do adjunto ou um acúmulo) entra em retificação: as três listas são a mesma escala do mês
+        const aRetificar = [retificar, retificarDoAdjunto, retificarDoAcumulo].find((l) => l.length) ?? [];
+        const { rows } = !novas.length ? { rows: [] } : await tx.query<{ id: string }>(
           `insert into alocacao (militar_id, escala_id, unidade_id, servico_id, turno_id, data, guarnicao_id, funcao_id, origem)
            select x.m, x.e, $8::uuid, x.s, x.t, x.d, x.g, x.f, 'pre_escala'
              from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::date[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, s, t, d, g, f, e)
@@ -208,10 +206,23 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
           // o expediente do Adm (6.40) não tem escala: `escalaId` nulo
           [novas.map((n) => n.militarId), novas.map((n) => n.servicoId), novas.map((n) => n.turnoId), novas.map((n) => n.data), novas.map((n) => n.guarnicaoId), novas.map((n) => n.funcaoId), novas.map((n) => (n.escalaId === null ? null : id)), unidadeId],
         );
-        if (rows.length || atualizadas) await marcarRetificacao(tx, aRetificar);
-        return rows.length + atualizadas;
+        // 6.192: o acúmulo entra na alocação que a pré-escala pôs na vaga principal do padrão (a de agora ou a de antes); o que já existe não se repete
+        const acumuladas = acumulos.length
+          ? (
+              await tx.query<{ id: string }>(
+                `insert into alocacao_acumulo (alocacao_id, guarnicao_id, funcao_id)
+                 select a.id, x.g, x.f from unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, d, t, g, f, pg, pf)
+                   join alocacao a on a.militar_id = x.m and a.data = x.d and a.turno_id = x.t and a.guarnicao_id = x.pg and a.funcao_id = x.pf
+                  where a.escala_id = $8 and a.unidade_id = $9 and a.origem = 'pre_escala'
+                 on conflict do nothing returning id`,
+                [acumulos.map((a) => a.militarId), acumulos.map((a) => a.data), acumulos.map((a) => a.turnoId), acumulos.map((a) => a.guarnicaoId), acumulos.map((a) => a.funcaoId), acumulos.map((a) => a.principal.guarnicaoId), acumulos.map((a) => a.principal.funcaoId), id, unidadeId],
+              )
+            ).rows.length
+          : 0;
+        if (rows.length || atualizadas || acumuladas) await marcarRetificacao(tx, aRetificar);
+        return { gravadas: rows.length + atualizadas, acumulos: acumuladas };
       });
-      return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), gravadas }, 201);
+      return c.json({ escala: await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId), ...gravadas }, 201);
     } catch (e) {
       if (e instanceof PreEscalaInvalida) return c.json({ erro: e.message, campos: { equipeDia1Id: e.message } }, 400);
       if (e instanceof Proibida) return c.json({ erro: e.message }, 403);

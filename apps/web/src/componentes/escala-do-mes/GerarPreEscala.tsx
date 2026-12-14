@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaPreEscala, gravarPreEscala } from '@/api/escala-do-mes';
 import { useTrava } from '@/componentes/AlteracoesPendentes';
@@ -17,7 +17,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * expediente) e a gravação. Não aloca guarnições: o escalante move cada um do turno para uma vaga, à mão. Gerar de novo só completa lacunas: ninguém é tirado e quem foi
  * removido não volta.
  */
-export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, aoAbrirPadroes }: { escalaId: string; unidadeId: string; mes: string; aoFechar: () => void; aoGravar: (gravadas: number) => void; aoAbrirPadroes: () => void }) {
+export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, aoAbrirPadroes }: { escalaId: string; unidadeId: string; mes: string; aoFechar: () => void; aoGravar: (resultado: { gravadas: number; acumulos: number }) => void; aoAbrirPadroes: () => void }) {
   const queryClient = useQueryClient();
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -28,6 +28,9 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, a
   const nomeDetectada = p?.equipes.find((e) => e.id === p.equipeDetectada.equipeId)?.nome;
   // 6.182: com funções padrão no mês (gravadas ou copiadas), a conta é de serviços e fala da função padrão; sem elas, a prévia é a de sempre
   const comPadrao = p ? p.naFuncaoPadrao + p.semFuncao.total > 0 : false;
+  // 6.192: o que não coube como função e o que não coube como acúmulo (o militar entra na principal) vão em listas separadas
+  const semFuncao = p?.naoCouberam.filter((n) => !n.acumulo) ?? [];
+  const semAcumulo = p?.naoCouberam.filter((n) => n.acumulo) ?? [];
 
   const gravar = travar(async () => {
     setErro(null);
@@ -81,21 +84,25 @@ export function GerarPreEscala({ escalaId, unidadeId, mes, aoFechar, aoGravar, a
                     <button type="button" onClick={aoAbrirPadroes} className="font-medium text-tinta underline underline-offset-3">Funções padrão</button>
                   </p>
                 )}
+                {p.acumulos > 0 && <p>{plural(p.acumulos, 'acúmulo', 'acúmulos')} das funções padrão.</p>}
                 {/* 6.163 (RN-139): os dias em que o mais antigo do Pronto sai na vaga do adjunto de dia, com o nome da função cadastrada; sem a função, o aviso da API já diz */}
                 {p.adjuntos > 0 && p.funcaoDoAdjunto && <p>{`${plural(p.adjuntos, 'dia', 'dias')} com o ${p.funcaoDoAdjunto.toLowerCase()}.`}</p>}
                 {p.removidosQueNaoVoltam > 0 && <p>{plural(p.removidosQueNaoVoltam, 'removido não volta', 'removidos não voltam')}.</p>}
               </div>
             )}
             {(p.naoCouberam.length > 0 || p.adjuntoTrocado.length > 0) && (
-              <div role="status" aria-labelledby={p.naoCouberam.length > 0 ? 'pe-motivos' : 'pe-adjunto'} className="grid gap-2 rounded-controle bg-pendencia-fundo px-3 py-2.5 text-apoio leading-[18px]">
-                {p.naoCouberam.length > 0 && (
-                  <>
-                    <h5 id="pe-motivos" className="text-corpo font-semibold text-pendencia">Entram sem função, por estes motivos</h5>
+              <div role="status" aria-labelledby={semFuncao.length > 0 ? 'pe-motivos' : semAcumulo.length > 0 ? 'pe-acumulo' : 'pe-adjunto'} className="grid gap-2 rounded-controle bg-pendencia-fundo px-3 py-2.5 text-apoio leading-[18px]">
+                {[
+                  { id: 'pe-motivos', titulo: 'Entram sem função, por estes motivos', itens: semFuncao },
+                  { id: 'pe-acumulo', titulo: 'Ficam sem o acúmulo, por estes motivos', itens: semAcumulo },
+                ].filter((q) => q.itens.length > 0).map((q) => (
+                  <Fragment key={q.id}>
+                    <h5 id={q.id} className="text-corpo font-semibold text-pendencia">{q.titulo}</h5>
                     <ul className="grid gap-2">
-                      {p.naoCouberam.map((n) => <ItemDoQuadro key={n.texto} texto={n.texto} servicos={n.servicos} />)}
+                      {q.itens.map((n) => <ItemDoQuadro key={n.texto} texto={n.texto} servicos={n.servicos} />)}
                     </ul>
-                  </>
-                )}
+                  </Fragment>
+                ))}
                 {p.adjuntoTrocado.length > 0 && (
                   <>
                     <h5 id="pe-adjunto" className="text-corpo font-semibold text-pendencia">Adjunto trocado</h5>

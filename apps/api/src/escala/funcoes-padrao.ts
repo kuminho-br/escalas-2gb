@@ -1,7 +1,7 @@
 // As funções padrão do Pronto (6.182): a guarnição e a função em que a pré-escala põe cada militar do Pronto nos turnos A e B, por escala, unidade e mês. "Sem padrão" é a ausência de linha. A janela
 // "Funções padrão" lê (`padroesDoMes`) e grava (`gravarPadroes`) o mês inteiro. Mês nunca salvo copia o último mês salvo (a marca de `funcao_padrao_mes`, mesmo vazio); sem ele, só a sugestão do adjunto de dia (RN-144).
 import { mesParaData, somarMeses, type NovosPadroes, type PadraoDoMilitar, type PadroesDoMes, type VagaDoPadrao } from 'contratos';
-import { cnhParaEscala, compararAntiguidade, motivoDaCnh, normalizar, PRE_ESCALA, type Militar } from 'dominio';
+import { cnhParaEscala, compararAntiguidade, diasDoMes, motivoDaCnh, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { configDoAdjunto } from '../instrucoes/cronograma.ts';
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
@@ -39,7 +39,7 @@ export async function guarnicoesDoPronto(c: Consulta, escalaId: string, unidadeI
     for (const g of porFaixa.get(chaveDaFaixa(t.inicio, t.fim)) ?? []) {
       const ja = lista.get(g.guarnicaoId);
       if (ja) ja.turnos.push(t.letra);
-      else lista.set(g.guarnicaoId, { guarnicaoId: g.guarnicaoId, nome: g.nome, sigla: g.viatura, turnos: [t.letra], funcoes: g.composicao.map((f) => ({ funcaoId: f.funcaoId, funcao: f.funcao, maximo: f.maximo, cnhExigida: f.cnhExigida })) });
+      else lista.set(g.guarnicaoId, { guarnicaoId: g.guarnicaoId, nome: g.nome, sigla: g.viatura, turnos: [t.letra], funcoes: g.composicao.map((f) => ({ funcaoId: f.funcaoId, funcao: f.funcao, minimo: f.minimo, maximo: f.maximo, cnhExigida: f.cnhExigida })) });
     }
   }
   return [...lista.values()];
@@ -129,6 +129,8 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
       ).rows
     : [];
   const dia1 = `${mes}-01`;
+  const dias = diasDoMes(mes);
+  const afastadoOMesInteiro = (id: string) => dias.every((d) => afastamentos.some((a) => a.militar_id === id && a.inicio <= d && a.fim >= d));
   const afastadoNoDia1 = (id: string) => afastamentos.some((a) => a.militar_id === id && a.inicio <= dia1 && a.fim >= dia1);
 
   let origem: PadroesDoMes['origem'] = 'gravado';
@@ -170,11 +172,13 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
 
   // o acúmulo que não cabe mais na escala sai da lista (a janela não teria como mostrar), e vai à parte para os avisos
   const acumulosDeFora = new Map<string, VagaDoPadrao[]>();
+  // o da função que passou a ser a do adjunto de dia também não se aplica
+  const aplica = (a: VagaDoPadrao) => valido(a) && a.funcaoId !== funcaoDoAdjunto;
   for (const [id, p] of padrao) {
-    const fora = p.acumulos.filter((a) => !valido(a));
-    if (!fora.length) continue;
-    acumulosDeFora.set(id, fora);
-    padrao.set(id, { ...p, acumulos: p.acumulos.filter(valido) });
+    const deFora = p.acumulos.filter((a) => !aplica(a));
+    if (!deFora.length) continue;
+    acumulosDeFora.set(id, deFora);
+    padrao.set(id, { ...p, acumulos: p.acumulos.filter(aplica) });
   }
 
   // a guarnição do padrão guardado que saiu do Pronto da escala: o militar volta sem padrão, e a linha dele diz qual era (só quando não ficou com outro padrão, como a sugestão do adjunto)
@@ -185,7 +189,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
     const guardado = invalidos.get(m.militarId);
     if (guardado && !padrao.has(m.militarId) && fora(guardado.guarnicaoId)) return `A guarnição do padrão (${nomesDeFora.get(guardado.guarnicaoId) ?? 'sem nome'}) não está mais nesta escala. Ele fica sem padrão até você trocar.`;
     const acumulo = acumulosDeFora.get(m.militarId)?.find((a) => fora(a.guarnicaoId));
-    return acumulo ? `A guarnição de um acúmulo (${nomesDeFora.get(acumulo.guarnicaoId) ?? 'sem nome'}) não está mais nesta escala. Ele sai quando você salvar.` : null;
+    return acumulo ? `A guarnição de um acúmulo (${nomesDeFora.get(acumulo.guarnicaoId) ?? 'sem nome'}) não está mais nesta escala. Ele sai no próximo salvamento.` : null;
   };
   const avisoCnh = (m: MilitarDoPronto, p: PadraoDoMilitar | undefined): string | null => {
     const exigida = p ? guarnicoes.find((g) => g.guarnicaoId === p.guarnicaoId)?.funcoes.find((f) => f.funcaoId === p.funcaoId)?.cnhExigida : null;
@@ -206,6 +210,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
         .map((m) => ({
           militarId: m.militarId, posto: m.posto, nomeGuerra: m.nomeGuerra, matricula: m.matricula, cnh: m.cnh, motorista: m.motorista,
           afastamento: afastamentos.filter((a) => a.militar_id === m.militarId).map((a) => textoDoAfastamento(a.tipo, a.inicio, a.fim, mes)).join('; ') || null,
+          afastadoOMesInteiro: afastadoOMesInteiro(m.militarId),
           padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)), avisoGuarnicao: avisoGuarnicao(m),
         })),
     })),
