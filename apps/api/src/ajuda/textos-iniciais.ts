@@ -147,12 +147,14 @@ ${FIM}`,
   lote: `O lote escala ou tira vários militares seguidos, sem abrir o painel de cada dia.
 
 1. Ligue "Em lote", ao lado de "Permutas".
-2. Na faixa, escolha Escalar ou Remover, o serviço e o turno. No Escalar, escolha também a vaga: sem função ou "escolher a cada clique".
+2. Na faixa, escolha Escalar ou Remover, o serviço e o turno. No Escalar, escolha também a vaga: sem função, "escolher a cada clique" ou uma função de guarnição, em que cada clique já grava.
 3. Clique nas células livres. Cada clique grava na hora.
 4. A célula hachurada está travada: o motivo aparece ao passar o mouse (no celular, na faixa). A de contorno vinho foi feita neste lote.
 5. "Desfazer" abre o histórico, onde dá para desfazer um clique ou tudo. "Concluir" fecha o lote e conta o que foi feito.
 
-No Remover, "Qualquer serviço" tira o que estiver na célula, seja qual for: confira antes de clicar.
+No Escalar, "Ignorar voluntariado" destrava só quem não marcou o horário: os outros motivos continuam travando.
+
+No Remover, o serviço começa em "Todos": clique no quadradinho do serviço que sai (com um só na célula, clicar em qualquer parte dela o tira). Escolhendo um serviço e um turno, só os quadradinhos dele acendem.
 
 ${FIM}`,
 

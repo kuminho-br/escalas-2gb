@@ -294,10 +294,15 @@ export type OpcoesDeTroca = { livres: Candidatos; escalados: EscaladoNoDia[]; va
 export type ResultadoDaTroca = { escalas: { escalaId: string; mes: string }[] };
 
 // 6.84: escalar e remover em lote na Grade geral.
-/** A célula de um militar num dia, para o serviço e o turno do lote: `motivo` nulo quer dizer livre; senão é a frase de por que a célula trava (só no lote). */
-export type CelulaDoLote = { militarId: string; data: string; motivo: string | null };
-/** O mapa do lote no mês: uma célula por militar e dia, e a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado. */
-export type MapaDoLote = { turnoId: string; servico: string; cota: { quantidade: number; usadas: number } | null; celulas: CelulaDoLote[] };
+/**
+ * A célula de um militar num dia, para o serviço e o turno do lote: `motivo` nulo quer dizer livre; senão é a frase de por que a célula trava (só no lote).
+ * `motivoSemVoluntariado` (6.187) só vem quando o motivo é o do voluntariado: o que sobra sem ele (a vaga cheia ou a cota), ou null se a célula ficaria livre.
+ */
+export type CelulaDoLote = { militarId: string; data: string; motivo: string | null; motivoSemVoluntariado?: string | null };
+/** Uma vaga de função que o lote pode escolher antes dos cliques (6.187): "Motorista, ABT". */
+export type VagaDoLote = { guarnicaoId: string; funcaoId: string; rotulo: string };
+/** O mapa do lote no mês: uma célula por militar e dia, a cota do serviço (só PJES e diária com cota cadastrada) com o que já foi escalado, e as vagas das guarnições do turno. */
+export type MapaDoLote = { turnoId: string; servico: string; cota: { quantidade: number; usadas: number } | null; celulas: CelulaDoLote[]; vagas: VagaDoLote[] };
 
 /** Desfazer uma escalada do lote: a vaga é a que a tela escalou (a API confere que a alocação continua nela). */
 export const DesfazerEscalada = z.object({ guarnicaoId: Id.nullable(), funcaoId: Id.nullable(), justificativa: Justificativa });

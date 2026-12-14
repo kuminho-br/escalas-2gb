@@ -432,10 +432,14 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     if (await daRodada(id)) return c.json({ erro: MSG_RODADA }, 409);
     const mes = c.req.param('mes');
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
-    const q = z.object({ turnoId: Id }).safeParse(c.req.query());
+    const q = z.object({ turnoId: Id, guarnicaoId: Id.optional(), funcaoId: Id.optional() }).safeParse(c.req.query());
     if (!q.success) return c.json({ erro: 'Escolha o turno.', campos: { turnoId: 'Escolha o turno.' } }, 400);
-    const mapa = await mapaDoLote(dep.banco, id, mes, q.data.turnoId, unidadeId);
-    if (!mapa) return c.json({ erro: 'Este turno não faz parte desta escala.' }, 404);
+    const { turnoId, guarnicaoId, funcaoId } = q.data;
+    // a vaga (6.187) é o par guarnição e função: os dois ou nenhum
+    if (Boolean(guarnicaoId) !== Boolean(funcaoId)) return c.json({ erro: 'Escolha a vaga: a guarnição e a função.' }, 400);
+    const vaga = guarnicaoId && funcaoId ? { guarnicaoId, funcaoId } : undefined;
+    const mapa = await mapaDoLote(dep.banco, id, mes, turnoId, unidadeId, { vaga });
+    if (!mapa) return c.json({ erro: vaga ? 'Esta vaga não faz parte deste turno neste mês.' : 'Este turno não faz parte desta escala.' }, 404);
     return c.json(mapa);
   });
 
