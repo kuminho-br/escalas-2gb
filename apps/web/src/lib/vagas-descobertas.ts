@@ -5,8 +5,8 @@ import { cnhHabilitadas } from 'dominio';
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
 type Guarnicoes = PadroesDoMes['guarnicoes'];
 
-/** O que está escolhido para um militar: a guarnição e a função principais (vazias são "sem padrão") e os acúmulos. */
-export type LinhaDoPadrao = { g: string; f: string; acumulos: { g: string; f: string }[] };
+/** O que está escolhido para um militar: a guarnição e a função principais (vazias são "sem padrão"), os acúmulos e a reserva (6.193; só vale nos dias de afastamento, e não entra nesta conta). */
+export type LinhaDoPadrao = { g: string; f: string; acumulos: { g: string; f: string }[]; r?: string };
 /** Uma função do mínimo sem gente: quantos faltam e quem da equipe pode cobrir. */
 export type VagaDescoberta = { guarnicaoId: string; funcaoId: string; funcao: string; guarnicao: string; rotulo: string; faltam: number; podem: string[] };
 
