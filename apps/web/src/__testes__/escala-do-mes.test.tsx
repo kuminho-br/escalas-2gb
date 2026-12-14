@@ -578,7 +578,7 @@ describe('escolher militar e remover', () => {
     it('escolher manda a escolha de sempre; o aviso diz que ele foi para a vaga e o "Desfazer" o devolve ao turno sem guarnição', async () => {
       const f = api(ESCALA, {
         [rotaCandidatos]: { status: 200, corpo: NO_TURNO },
-        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: COM_ZULU },
+        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, alocacaoId: 'a-turno', movida: true } },
         'POST /api/alocacoes/a-turno/voltar-ao-turno': { status: 200, corpo: ESCALA },
       });
       abrir('/escala-do-mes');
@@ -593,7 +593,7 @@ describe('escolher militar e remover', () => {
 
     it('quem sai do turno sem função e é mais antigo que o adjunto: o aviso junta as duas frases e mantém o "Desfazer" (6.163)', async () => {
       const FRASE = 'SD NOTURNO é mais antigo que o graduado de dia (SD YURI).';
-      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: NO_TURNO }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, aviso: FRASE } } });
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: NO_TURNO }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, alocacaoId: 'a-turno', movida: true, aviso: FRASE } } });
       abrir('/escala-do-mes');
       await screen.findByRole('region', { name: 'Dia 2' });
       const dialogo = await abrirVaga();
@@ -609,6 +609,32 @@ describe('escolher militar e remover', () => {
       const dialogo = await abrirVaga();
       await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    });
+
+    it('com a lista velha (o militar entrou no turno depois de ela ser lida), o aviso diz "saiu do turno" pelo que a API fez, e o "Desfazer" devolve a alocação da resposta (6.199)', async () => {
+      const f = api(ESCALA, {
+        [rotaCandidatos]: { status: 200, corpo: NO_TURNO },
+        'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, alocacaoId: 'a-depois', movida: true } },
+        'POST /api/alocacoes/a-depois/voltar-ao-turno': { status: 200, corpo: ESCALA },
+      });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /ZULU/ }));
+      expect(await screen.findByText('SD ZULU saiu do turno sem função e foi para a vaga de Combatente na ABT.')).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+      await waitFor(() => expect(corpoEnviado(f, 'POST /api/alocacoes/a-depois/voltar-ao-turno')).toEqual({ guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+    });
+
+    it('a lista dizia "no turno", mas a API criou a alocação (ele já tinha saído do turno): sem o aviso de que saiu e sem "Desfazer" (6.199)', async () => {
+      api(ESCALA, { [rotaCandidatos]: { status: 200, corpo: NO_TURNO }, 'POST /api/escalas/e1/alocacoes': { status: 201, corpo: { ...COM_ZULU, alocacaoId: 'a-criada', movida: false } } });
+      abrir('/escala-do-mes');
+      await screen.findByRole('region', { name: 'Dia 2' });
+      const dialogo = await abrirVaga();
+      await userEvent.click(await within(dialogo).findByRole('button', { name: /NOTURNO/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByText(/saiu do turno sem função/)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
     });
   });

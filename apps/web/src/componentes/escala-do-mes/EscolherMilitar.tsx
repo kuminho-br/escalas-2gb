@@ -37,15 +37,16 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
   const { salvando, travar } = useTrava();
   const dia = Number(vaga.data.slice(8));
 
-  const escolher = travar(async (militarId: string, turnoId: string, noTurno?: { alocacaoId: string }, quem?: string) => {
+  const escolher = travar(async (militarId: string, turnoId: string, quem: string) => {
     setErro(null);
     try {
-      const { aviso } = await escalar(queryClient, escalaId, unidadeId, { militarId, data: vaga.data, turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
-      // quem estava no turno sem função (6.40) foi movido para a vaga: o aviso diz e o "Desfazer" o devolve ao turno; o de quem é mais antigo que o adjunto de dia (6.163) vai junto, em atenção
-      if (noTurno) {
+      const { aviso, movida, alocacaoId } = await escalar(queryClient, escalaId, unidadeId, { militarId, data: vaga.data, turnoId, guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId, ...(justificativa ? { justificativa } : {}) });
+      // quem estava no turno sem função (6.40) foi movido para a vaga: o aviso diz e o "Desfazer" o devolve ao turno; o de quem é mais antigo que o adjunto de dia (6.163) vai junto, em atenção.
+      // Quem diz se moveu é a resposta, e não a lista lida antes, que pode estar velha (6.199)
+      if (movida && alocacaoId) {
         avisar({
           texto: [`${quem} saiu do turno sem função e foi para a vaga de ${vaga.funcao} na ${vaga.guarnicao}.`, aviso].filter(Boolean).join(' '),
-          desfazer: async () => void (await voltarAoTurno(queryClient, noTurno.alocacaoId, { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId })),
+          desfazer: async () => void (await voltarAoTurno(queryClient, alocacaoId, { guarnicaoId: vaga.guarnicaoId, funcaoId: vaga.funcaoId })),
           ...(aviso ? { atencao: true } : {}),
         });
       } else if (aviso) avisar({ texto: aviso, atencao: true });
@@ -116,7 +117,7 @@ export function EscolherMilitar({ escalaId, unidadeId, vaga, justificativa, aoFe
         <button
           type="button"
           disabled={salvando}
-          onClick={() => void escolher(c.militarId, turnoId, c.noTurno, `${c.posto} ${c.nomeGuerra}`)}
+          onClick={() => void escolher(c.militarId, turnoId, `${c.posto} ${c.nomeGuerra}`)}
           className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-md border border-linha px-3 py-2 text-left hover:bg-accent disabled:opacity-60"
         >
           <span className="text-xs text-apagado">{c.posto}</span>
