@@ -1,7 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardarPesquisa, lerUltimas } from '@/lib/ultimas-pesquisas';
+import { QueryClient } from '@tanstack/react-query';
+import { consultaEu, type EuDaApi } from '@/api/eu';
+import { contaDoLaboratorio, emLaboratorio, entrarNoModo, sairDoModo } from '@/laboratorio/modo';
+import { trocarDeMundo } from '@/laboratorio/trocar-de-mundo';
+import { esquecerPesquisas, guardarPesquisa, lerUltimas } from '@/lib/ultimas-pesquisas';
 import { abrir, EU_EXEMPLO, simularApi } from './apoio';
 
 // 6.102.8, Tarefa 2: as últimas pesquisas da tela inicial. Até 4 atalhos, o mais recente primeiro, sem repetir, no navegador (localStorage, chave `busca-da-inicial:<id da conta>`).
@@ -165,5 +169,90 @@ describe('a linha "Últimas pesquisas" na foto da tela inicial', () => {
     localStorage.setItem(CHAVE, JSON.stringify([longo]));
     await abrirBusca();
     expect(within(linha()!).getByRole('button', { name: longo })).toHaveAttribute('title', longo);
+  });
+});
+
+describe('as últimas pesquisas no Laboratório e ao sair (6.188)', () => {
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => {
+    sairDoModo();
+    sessionStorage.clear();
+  });
+  const rotasDoLaboratorio = {
+    '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/laboratorio/perfil': { status: 200, corpo: { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor', unidade: '1ª SB' } },
+    '/api/laboratorio/ferramentas': { status: 200, corpo: [] }, '/api/laboratorio/perfis': { status: 200, corpo: [] },
+  };
+  const chaves = () => Object.keys(localStorage).filter((k) => k.startsWith('busca-da-inicial')).sort();
+  const guardado = () => {
+    guardarPesquisa(CONTA, 'do real');
+    guardarPesquisa('outra', 'da outra conta');
+    entrarNoModo(CONTA);
+    guardarPesquisa('perfil-de-teste', 'do laboratório');
+    sairDoModo();
+  };
+
+  it('no Laboratório as pesquisas são outras, guardadas pela conta real e não pelo perfil de teste (Review Focus 4)', () => {
+    guardado();
+    expect(lerUltimas(CONTA)).toEqual(['do real']);
+    entrarNoModo(CONTA);
+    expect(lerUltimas('perfil-de-teste')).toEqual(['do laboratório']);
+    // trocar de perfil no Laboratório não troca de lista
+    expect(lerUltimas('outro-perfil')).toEqual(['do laboratório']);
+    expect(chaves()).toEqual(['busca-da-inicial:lab:u1', 'busca-da-inicial:outra', 'busca-da-inicial:u1']);
+  });
+
+  it('esquecer apaga as duas listas da conta e não toca nas de outra (Review Focus 2)', () => {
+    guardado();
+    esquecerPesquisas(CONTA);
+    expect(chaves()).toEqual(['busca-da-inicial:outra']);
+  });
+
+  it('entrar no Laboratório guarda a conta real na aba; trocar de perfil a mantém; voltar ao real a esquece', () => {
+    const cliente = new QueryClient();
+    const eu = EU_EXEMPLO as unknown as EuDaApi;
+    cliente.setQueryData(consultaEu.queryKey, eu);
+    trocarDeMundo(true, cliente);
+    expect(contaDoLaboratorio()).toBe(EU_EXEMPLO.usuario.id);
+    // já no Laboratório, o `eu` guardado é o do perfil de teste: a conta não muda
+    const doPerfil: EuDaApi = { ...eu, usuario: { ...eu.usuario, id: 'perfil-de-teste' } };
+    cliente.setQueryData(consultaEu.queryKey, doPerfil);
+    trocarDeMundo(true, cliente);
+    expect(contaDoLaboratorio()).toBe(EU_EXEMPLO.usuario.id);
+    trocarDeMundo(false, cliente);
+    expect(emLaboratorio()).toBe(false);
+    expect(contaDoLaboratorio()).toBeNull();
+  });
+
+  it('sair pelo rodapé apaga as duas listas da conta (Review Focus 1); sem sair, nada some (Review Focus 3)', async () => {
+    guardado();
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/auth/sign-out': { status: 200, corpo: { success: true } } });
+    abrir('/');
+    await screen.findByRole('heading', { level: 1 });
+    expect(chaves()).toHaveLength(3);
+    const rodape = await screen.findByRole('contentinfo');
+    await userEvent.click(within(rodape).getByRole('button', { name: 'Sair' }));
+    await waitFor(() => expect(chaves()).toEqual(['busca-da-inicial:outra']));
+  });
+
+  it('sair pelo menu do alto apaga as duas listas da conta, também de dentro do Laboratório (a conta que sai é a real)', async () => {
+    guardado();
+    entrarNoModo(EU_EXEMPLO.usuario.id);
+    const perfil = { ...EU_EXEMPLO, usuario: { ...EU_EXEMPLO.usuario, id: 'perfil-de-teste' } };
+    simularApi({ ...rotasDoLaboratorio, '/api/lab/eu': { status: 200, corpo: perfil }, '/api/auth/sign-out': { status: 200, corpo: { success: true } } });
+    abrir('/minha-ficha');
+    await userEvent.click(await screen.findByRole('button', { name: /SD ANDRADE/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+    await waitFor(() => expect(chaves()).toEqual(['busca-da-inicial:outra']));
+  });
+
+  it('"Sair do Laboratório" é só trocar de ambiente: não apaga nada', async () => {
+    guardado();
+    entrarNoModo(EU_EXEMPLO.usuario.id);
+    simularApi(rotasDoLaboratorio);
+    abrir('/');
+    const faixa = await screen.findByRole('region', { name: 'Laboratório' });
+    await userEvent.click(within(faixa).getByRole('button', { name: 'Sair do Laboratório' }));
+    await waitFor(() => expect(emLaboratorio()).toBe(false));
+    expect(chaves()).toEqual(['busca-da-inicial:lab:u1', 'busca-da-inicial:outra', 'busca-da-inicial:u1']);
   });
 });

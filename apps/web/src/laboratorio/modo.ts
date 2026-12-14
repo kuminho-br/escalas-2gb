@@ -22,8 +22,33 @@ function mudar(ligado: boolean) {
   window.dispatchEvent(new Event(EVENTO));
 }
 
-export const entrarNoModo = () => mudar(true);
-export const sairDoModo = () => mudar(false);
+// a conta real de quem está no Laboratório (6.188): lá dentro o `eu` é o do perfil de teste, e o que é da pessoa (as últimas pesquisas, o "Sair") precisa dela
+const CHAVE_DA_CONTA = 'laboratorio:conta';
+export function contaDoLaboratorio(): string | null {
+  try {
+    return sessionStorage.getItem(CHAVE_DA_CONTA);
+  } catch {
+    return null;
+  }
+}
+
+/** Liga o modo. `contaReal`: só ao vir do real; ao trocar de perfil fica a que já está. */
+export const entrarNoModo = (contaReal?: string) => {
+  try {
+    if (contaReal) sessionStorage.setItem(CHAVE_DA_CONTA, contaReal);
+  } catch {
+    // sem armazenamento da aba: o modo também não liga
+  }
+  mudar(true);
+};
+export const sairDoModo = () => {
+  try {
+    sessionStorage.removeItem(CHAVE_DA_CONTA);
+  } catch {
+    // sem armazenamento da aba
+  }
+  mudar(false);
+};
 
 /** Quem avisa o React quando o modo muda (`useSyncExternalStore`). */
 export function aoMudarModo(f: () => void): () => void {
