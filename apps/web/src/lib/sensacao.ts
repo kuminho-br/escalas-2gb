@@ -6,8 +6,6 @@ import { pedir } from '@/api/cliente';
 import { emLaboratorio } from '@/laboratorio/modo';
 
 const CHAVE = 'som-e-vibracao';
-/** A marca de que a escolha que este aparelho já tinha foi para a conta (a migração da 6.102.9): ela só vai uma vez. */
-const MARCA_DA_MIGRACAO = 'som-e-vibracao-migrado';
 
 export type Sensacao = 'encaixe' | 'recusa' | 'abrir' | 'clique' | 'carimbo' | 'entrar' | 'voltar';
 
@@ -58,43 +56,14 @@ export function ligarSomEVibracao(ligado: boolean): Promise<void> {
   return gravarNaConta(ligado);
 }
 
-function lerMarca(): boolean {
-  try {
-    return localStorage.getItem(MARCA_DA_MIGRACAO) === '1';
-  } catch {
-    return false;
-  }
-}
-function marcarMigracao(): void {
-  try {
-    localStorage.setItem(MARCA_DA_MIGRACAO, '1');
-  } catch {
-    // sem armazenamento: a migração, se for o caso, repete na próxima entrada (e grava a mesma coisa)
-  }
-}
-
 /**
- * Ao entrar no sistema vale o da conta (`naConta`, do `/api/eu`): o aparelho a copia. Uma exceção, uma vez só: quem ligou o som neste aparelho antes de a escolha ir para a conta (6.136) tem
- * "ligado" gravado na conta, se ela ainda está desligada (a marca no aparelho diz que isso já foi feito). Devolve o valor que a conta passa a ter, ou `undefined` se nada mudou ou não foi possível
- * (sem o dado, no Laboratório, ou com a gravação da migração falhando: ela tenta de novo na entrada seguinte).
+ * Ao entrar no sistema vale o da conta (`naConta`, do `/api/eu`): o aparelho a copia, e o que o aparelho tinha nunca vai para a conta (6.196: todos começam desligados, e quem quer liga). Sem o dado
+ * ou no Laboratório nada muda.
  */
-export async function sincronizarSomEVibracao(naConta: boolean | undefined): Promise<boolean | undefined> {
+export function sincronizarSomEVibracao(naConta: boolean | undefined): void {
   // o Laboratório mostra a conta de um perfil de teste, e não a da pessoa
-  if (naConta === undefined || emLaboratorio()) return undefined;
-  if (!lerMarca()) {
-    if (somEVibracaoLigados() && !naConta) {
-      try {
-        await gravarNaConta(true);
-      } catch {
-        return undefined;
-      }
-      marcarMigracao();
-      return true;
-    }
-    marcarMigracao();
-  }
+  if (naConta === undefined || emLaboratorio()) return;
   guardarNoAparelho(naConta);
-  return naConta;
 }
 
 /** Um contexto de áudio só para a sessão; trocar a classe (nos testes) cria outro. */
