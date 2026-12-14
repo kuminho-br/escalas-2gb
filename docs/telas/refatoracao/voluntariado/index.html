@@ -17,8 +17,8 @@
   <p class="de-quem"><a class="voltar" href="../index.html">Manual de Identidade Visual</a></p>
   <h1>Voluntariado sem coleta</h1>
   <p>O voluntariado deixa de depender do abrir e fechar do gestor: o militar marca quando quiser, de hoje até o fim do mês seguinte. O calendário passa a saber dos serviços em que ele já está escalado: o horário ocupado não se marca, e a marca usada por um serviço voluntário fica travada. E qualquer um vê o voluntariado de qualquer militar, pelo campo "Ver o voluntariado de".</p>
-  <p class="menor">Prancha 1, de 13/12/2026, item 197 do pool da VALIDAÇÃO, com a modelagem que você aprovou no mesmo dia. A base é a tela em produção (o calendário em blocos da 7.2). No exemplo, hoje é 13/12/2026 e quem abre a tela é o 2º Sgt BARRETO, escalante da 1ª SB. Nomes e matrículas são inventados; as cores dos serviços são as do cadastro do exemplo. O calendário responde: marque, salve, troque o mês e veja o de outro militar.</p>
-  <nav class="indice" aria-label="Nesta página"><a href="#calendario">O calendário</a><a href="#horarios">Os horários de perto</a><a href="#ver">Ver o de outro militar</a><a href="#correcoes">As correções</a><a href="#inicial">O lembrete da tela inicial</a><a href="#config">O que sai das Configurações</a><a href="#regras">As regras</a><a href="#decidir">Para você decidir</a></nav>
+  <p class="menor">Prancha 1, de 13/12/2026, item 197 do pool da VALIDAÇÃO, com a modelagem que você aprovou no mesmo dia. A base é a tela em produção (o calendário em blocos da 7.2). No exemplo, hoje é 13/12/2026 e quem abre a tela é o 2º Sgt BARRETO, escalante da 1ª SB. Nomes e matrículas são inventados; as cores dos serviços são as do cadastro do exemplo. O calendário responde: marque, salve, troque o mês e veja o de outro militar. Enviada à PLANEJAMENTO em 13/12/2026, com o máximo de urgência, antes da sua revisão, como você mandou; os quatro pontos do fim da página seguem com a minha recomendação até você revisar.</p>
+  <nav class="indice" aria-label="Nesta página"><a href="#calendario">O calendário</a><a href="#horarios">Os horários de perto</a><a href="#ver">Ver o de outro militar</a><a href="#correcoes">As correções</a><a href="#inicial">O lembrete da tela inicial</a><a href="#config">O que sai das Configurações</a><a href="#regras">As regras</a><a href="#decidir">Para a sua revisão</a></nav>
 </header>
 
 <section class="bloco largo" id="calendario">
@@ -39,7 +39,7 @@
   <div class="regra">
     <h2>Os horários de perto</h2>
     <p>O bloco ocupado é cinza, com um fio na cor do serviço, e o nome do serviço vai escrito embaixo da barra: "Pronto 08h–08h". O bloco travado continua vinho, que é a cor da marca, e ganha o cadeado e o mesmo fio. A cor nunca fala sozinha: o nome do serviço está sempre escrito, e quem usa leitor de tela ouve "ocupado" ou "marcado e travado".</p>
-    <p>Ao clicar num cadeado, a tela diz: "Escalado em PJES 16h–00h: tire o serviço antes." Ao clicar num bloco cinza: "Você já está escalado: Pronto 08h–08h. Este horário não se marca."</p>
+    <p>Ao clicar num cadeado no voluntariado de outro militar, a tela diz: "Escalado em PJES 16h–00h: tire o serviço antes." No próprio, que não tira o próprio serviço: "Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir." Ao clicar num bloco cinza: "Você já está escalado: Pronto 08h–08h. Este horário não se marca."</p>
   </div>
   <div class="vo-perto" data-vo-perto></div>
   <div class="vo-antes" data-vo-antes></div>
@@ -96,12 +96,13 @@
 </section>
 
 <section class="fecho" id="decidir">
-  <h2>Para você decidir</h2>
+  <h2>Para a sua revisão</h2>
+  <p>A prancha foi à PLANEJAMENTO em 13/12/2026 antes da sua revisão, como você mandou. Estes quatro pontos seguem com a minha recomendação, e a PLANEJAMENTO sabe que você ainda pode mudá-los.</p>
   <ul>
-    <li><b>Quanto tempo o lembrete fica:</b> proponho do dia 1º ao dia 10, só para quem não marcou nada no mês seguinte, porque quem não quer serviço extra nunca vai marcar e ficaria com o lembrete o mês inteiro. Alternativa: o mês todo, até ele marcar.</li>
-    <li><b>A frase da marca travada para o próprio militar:</b> a modelagem diz "Escalado em PJES 16h–00h: tire o serviço antes.", mas o militar não tira o próprio serviço. Proponho, só para ele: "Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir." Alternativa: a mesma frase para todos, como está no mockup.</li>
-    <li><b>O que entra nas Correções:</b> proponho o que outra pessoa mudou e o que um serviço apagou; o que o próprio militar muda não entra, como hoje. Alternativa: tudo, inclusive as mudanças dele.</li>
-    <li><b>A confirmação ao editar o de outro:</b> hoje ela só aparece quando o mês foi preenchido pelo militar. Proponho que apareça sempre que alguém salva o voluntariado de outro, porque agora os dois mexem no mesmo mês. Alternativa: sem confirmação, só o registro.</li>
+    <li><b>Quanto tempo o lembrete fica:</b> segue do dia 1º ao dia 10, só para quem não marcou nada no mês seguinte, porque quem não quer serviço extra nunca vai marcar e ficaria com o lembrete o mês inteiro. Alternativa: o mês todo, até ele marcar.</li>
+    <li><b>A frase da marca travada para o próprio militar:</b> segue "Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir.", porque ele não tira o próprio serviço; para quem edita o de outro, a frase da modelagem. Alternativa: a frase da modelagem para todos.</li>
+    <li><b>O que entra nas Correções:</b> segue o que outra pessoa mudou e o que um serviço apagou; o que o próprio militar muda não entra, como hoje. Alternativa: tudo, inclusive as mudanças dele.</li>
+    <li><b>A confirmação ao editar o de outro:</b> segue sempre que alguém salva o voluntariado de outro, porque agora os dois mexem no mesmo mês. Hoje ela só aparece quando o mês foi preenchido pelo militar. Alternativa: sem confirmação, só o registro.</li>
   </ul>
   <p><a class="voltar" href="../index.html">Voltar ao Manual</a></p>
 </section>

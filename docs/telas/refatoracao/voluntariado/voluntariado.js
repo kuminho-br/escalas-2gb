@@ -164,7 +164,7 @@
       var q = t.dataset.voBl.split(':'), a = +q[0], k = +q[1], id = E.quem, s = servico(P[id], a, k), est = estado(id, a, k);
       if (!editavel(id, a) || E.mes === 'nov' || E.mes === 'fev') return;
       E.salvo = null;
-      if (est === 'trav') E.recado = 'Escalado em ' + s.txt + ': tire o serviço antes.';
+      if (est === 'trav') E.recado = id === 'eu' ? 'Você está escalado em ' + s.txt + ': a marca fica enquanto o serviço existir.' : 'Escalado em ' + s.txt + ': tire o serviço antes.';
       else if (est === 'ocup') E.recado = (id === 'eu' ? 'Você já está escalado: ' : 'Ele já está escalado: ') + s.txt + '. Este horário não se marca.';
       else { E.recado = null; por(id, a, k, est !== 'marc'); }
       var alvo = t.closest('[data-vo-tela]').dataset.voTela; telas();
