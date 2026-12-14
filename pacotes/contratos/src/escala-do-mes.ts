@@ -125,11 +125,14 @@ export type RemocaoFeita = EscalaDoMes & { remocaoId: string };
  * é mais antigo que o adjunto de dia (6.163).
  */
 export type AlocacaoCriada = EscalaDoMes & { alocacaoId?: string; movida: boolean; aviso?: string };
-/** A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação nova e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). */
-export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null }; aviso?: string };
+/**
+ * A resposta de escalar resolvendo um choque: o que o "Desfazer" precisa (a alocação daqui e a remoção de lá; `remocaoId` nulo quando só se passou por cima do expediente). `movida` (6.199): a alocação
+ * já existia no turno sem guarnição e foi para esta vaga; o "Desfazer" a devolve ao turno. Nula: ela foi criada, e o "Desfazer" a apaga.
+ */
+export type AlocacaoResolvida = EscalaDoMes & { desfazer: { alocacaoId: string; remocaoId: string | null; movida: { guarnicaoId: string; funcaoId: string } | null }; aviso?: string };
 
-/** "Desfazer" a resolução: tira a alocação nova e devolve a de lá. */
-export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), justificativa: Justificativa });
+/** "Desfazer" a resolução: tira a alocação nova (ou, com `movida`, devolve ao turno sem função a que foi movida daquela vaga) e devolve a de lá. */
+export const DesfazerResolucao = z.object({ alocacaoId: Id, remocaoId: Id.nullable(), movida: z.object({ guarnicaoId: Id, funcaoId: Id }).nullish(), justificativa: Justificativa });
 export type DesfazerResolucao = z.infer<typeof DesfazerResolucao>;
 
 export type EscalaDoMes = {
