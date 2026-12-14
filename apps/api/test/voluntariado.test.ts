@@ -167,12 +167,14 @@ describe('voluntariado do mês', () => {
     expect((await doMilitar('CHARLIE1', somarMeses(atual, 3))).folgas).toBeNull();
   });
 
-  it('mês inválido é 400 e quem não é escalante recebe 403 nas duas rotas', async () => {
+  it('mês inválido é 400; quem não é escalante não lê a lista da seção (403), mas lê o de um militar sem poder editar (6.186)', async () => {
     const ruim = await api.pedir('escalante', 'GET', `${secao()}/voluntariado/2026-13`);
     expect(ruim.status).toBe(400);
     expect((await ruim.json()).erro).toBe('Mês inválido: use o formato aaaa-mm.');
     expect((await api.pedir('semPapel', 'GET', `${secao()}/voluntariado/${mes}`)).status).toBe(403);
-    expect((await api.pedir('semPapel', 'GET', `/api/militares/${militar.ANDRADE}/voluntariado/${mes}`)).status).toBe(403);
+    const deUm = await api.pedir('semPapel', 'GET', `/api/militares/${militar.ANDRADE}/voluntariado/${mes}`);
+    expect(deUm.status).toBe(200);
+    expect(await deUm.json()).toMatchObject({ podeEditar: false });
   });
 });
 
@@ -246,8 +248,8 @@ describe('militar com transferência cadastrada (Fase 4.2, revisão final)', () 
     const lancou = await lancar('TRANSF', [f(`${mes}-05`, '08:00', '20:00')]);
     expect(lancou.status).toBe(200);
     expect(daLista(await lancou.json(), 'TRANSF').horas).toBe(12);
-    // a partir do mês seguinte ele é da outra seção: o escalante desta já não mexe
-    expect((await api.pedir('escalante', 'GET', `/api/militares/${militar.TRANSF}/voluntariado/${somarMeses(mes, 1)}`)).status).toBe(403);
+    // a partir do mês seguinte ele é da outra seção: o escalante desta já não lança por aqui (a leitura é de toda conta, 6.186)
+    expect((await api.pedir('escalante', 'GET', `/api/militares/${militar.TRANSF}/voluntariado/${somarMeses(mes, 1)}`)).status).toBe(200);
     expect((await lancar('TRANSF', [], 'escalante', somarMeses(mes, 1))).status).toBe(403);
   });
 });

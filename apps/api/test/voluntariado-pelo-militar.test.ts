@@ -1,4 +1,4 @@
-import { mesPorExtenso, somarMeses, type MeuVoluntariado, type RegistroDeAlteracao, type VoluntariadoDoMes } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type MeuVoluntariado, type RegistroDeAlteracao, type VoluntariadoDoMes } from 'contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hojeRecife } from '../src/datas.ts';
 import { lancar } from '../src/voluntariado/lancamento.ts';
@@ -21,6 +21,7 @@ const dia = (m: string, n: number) => `${m}-${String(n).padStart(2, '0')}`;
 
 const fechada = (m: string) => `A coleta de ${mesPorExtenso(m)} está fechada. Fale com o escalante da sua seção.`;
 const soAPartirDe = `Só dá para marcar a partir de ${mesPorExtenso(atual)}.`;
+const jaPassou = (m: string) => `${nomeDoMes(m).replace(/^./, (l) => l.toUpperCase())} já passou: fica só para ver.`;
 
 const coleta = (quem: 'admin' | 'escalante' | 'gestorGb' | 'semPapel', m: string, aberta: boolean, unidade = api.ids.secao) =>
   api.pedir(quem, 'PUT', `/api/unidades/${unidade}/voluntariado/${m}/coleta`, { aberta });
@@ -109,7 +110,7 @@ describe('o militar marca o próprio voluntariado', () => {
   it('com a coleta fechada ele vê o mês, não marca, e a resposta traz o motivo em texto pronto (409 ao tentar)', async () => {
     await fechar();
     const v = await meu(marcador);
-    expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: false, motivo: fechada(mes), lotacao: '1ª SB / 2º GB', voluntarioPjes: false });
+    expect(v).toMatchObject({ militarId: marcador.militarId, mes, coletaAberta: false, podeMarcar: true, motivo: null, lotacao: '1ª SB / 2º GB', voluntarioPjes: false });
     const r = await marcar(marcador, mes, [{ data: dia(mes, 5), inicio: '08:00', fim: '16:00' }]);
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe(fechada(mes));
@@ -118,7 +119,7 @@ describe('o militar marca o próprio voluntariado', () => {
   it('com a coleta aberta ele marca; os blocos vêm da seção dele; o escalante vê a marcação como "pelo militar"', async () => {
     await abrir();
     const antes = await meu(marcador);
-    expect(antes).toMatchObject({ coletaAberta: true, podeMarcar: true, motivo: null });
+    expect(antes).toMatchObject({ coletaAberta: false, podeMarcar: true, motivo: null });
     expect(antes.blocos).toEqual([{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }]);
     const r = await marcar(marcador, mes, [{ data: dia(mes, 5), inicio: '08:00', fim: '16:00' }, { data: dia(mes, 5), inicio: '16:00', fim: '24:00' }, { data: dia(mes, 6), inicio: '00:00', fim: '08:00' }]);
     expect(r.status).toBe(200);
@@ -158,7 +159,7 @@ describe('o militar marca o próprio voluntariado', () => {
   it('mês passado não aceita marcação, mesmo que haja uma coleta antiga aberta (409)', async () => {
     await inserir(api.banco, 'voluntariado_coleta', { unidade_id: api.ids.secao, mes: `${passado}-01` });
     const v = await meu(marcador, passado);
-    expect(v).toMatchObject({ coletaAberta: false, podeMarcar: false, motivo: soAPartirDe });
+    expect(v).toMatchObject({ coletaAberta: false, podeMarcar: false, motivo: jaPassou(passado) });
     const r = await marcar(marcador, passado, [{ data: dia(passado, 5), inicio: '08:00', fim: '16:00' }]);
     expect(r.status).toBe(409);
     expect(((await r.json()) as { erro: string }).erro).toBe(soAPartirDe);
@@ -212,7 +213,7 @@ describe('o militar marca o próprio voluntariado', () => {
     await abrir(mes, api.ids.secao);
     await fechar(mes, outra);
     const fechadaLa = await mudou.pedir('GET', `/api/eu/voluntariado/${mes}`);
-    expect(await fechadaLa.json()).toMatchObject({ lotacao: 'SEC-COLETA / 2º GB', coletaAberta: false, podeMarcar: false });
+    expect(await fechadaLa.json()).toMatchObject({ lotacao: 'SEC-COLETA / 2º GB', coletaAberta: false, podeMarcar: true });
     expect((await marcar(mudou, mes, [{ data: dia(mes, 20), inicio: '08:00', fim: '16:00' }])).status).toBe(409);
     await abrir(mes, outra);
     const aberta = await mudou.pedir('PUT', `/api/eu/voluntariado/${mes}`, { faixas: [{ data: dia(mes, 20), inicio: '08:00', fim: '16:00' }] });

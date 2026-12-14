@@ -1,12 +1,13 @@
 // Voluntariado lançado à mão: a lista do mês (quem já foi lançado e quem falta) e as marcações de um militar.
-import { hojeRecife } from '../datas.ts';
+import { hojeRecife, somarDias } from '../datas.ts';
 import { idsParaLeitura } from '../cadastros/heranca.ts';
 import { rotuloDaLotacao } from '../cadastros/rotulo-da-lotacao.ts';
-import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
+import { mesParaData, type FaixaDeDisponibilidade, type MeuVoluntariado, type MilitarDoVoluntariado, type ServicoNoVoluntariado, type VoluntariadoDoMes, type VoluntariadoDoMilitar } from 'contratos';
 import { blocosDoDia, cicloDe, cortesDoDia, detectarEquipeInicial, diasDoMes, equipeDoDia, equipeNoDia, mesAnterior, rotuloDoCiclo, PRE_ESCALA, unirFaixas, type Faixa, type Militar } from 'dominio';
 import { unidadeDoRegistro } from '../acesso.ts';
 import type { Consulta } from '../banco/banco.ts';
-import { coletaAberta, mensagemColetaFechada, mensagemSoAPartirDe } from './coleta.ts';
+import { coletaAberta } from './coleta.ts';
+import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { ancoraQueVale } from '../escala/ancora-do-ciclo.ts';
 import { tamanhoDoCiclo } from '../escala/ciclo-do-pronto.ts';
 import { PODE_SER_ESCALADO, SO_QBMG_OU_SEM_QUADRO } from '../escala/quadros-da-escala.ts';
@@ -154,18 +155,54 @@ async function folgasDoMilitar(c: Consulta, unidadeId: string, mes: string, doMi
   return equipe ? folgas(equipe) : null;
 }
 
-/** O que a leitura já devolve: os campos da 6.186 (serviços, janela, quem edita, o militar) entram na Task 3 do plano, que tira este tipo. */
-export type LeituraSemEdicao<T extends VoluntariadoDoMilitar> = Omit<T, 'servicos' | 'editavel' | 'podeEditar' | 'motivoDaEdicao' | 'militar'>;
+/** "08:00" -> "08h"; "08:30" -> "08h30". */
+const horaCurta = (h: string) => `${h.slice(0, 2)}h${h.slice(3) === '00' ? '' : h.slice(3)}`;
 
-export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string, militarId: string, mes: string): Promise<LeituraSemEdicao<VoluntariadoDoMilitar>> {
-  const doMilitar = (await lotadosNoMes(c, unidadeId, mes, militarId))[0];
+/**
+ * Os serviços em que o militar está escalado no mês, recortados por dia (o que passa da meia-noite dá uma parte em cada dia, e o do último dia do mês anterior entra no dia 1). Em qualquer unidade
+ * e em qualquer estado da escala (rascunho também), e a alocação de expediente, sem escala.
+ */
+export async function servicosDoMilitarNoMes(c: Consulta, militarId: string, mes: string): Promise<ServicoNoVoluntariado[]> {
+  const { rows } = await c.query<{ data: string; inicio: string; fim: string; servico: string; cor: string; considera: boolean }>(
+    `select to_char(a.data, 'YYYY-MM-DD') as data, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.cor, s.considera_voluntariado as considera
+       from alocacao a join turno t on t.id = a.turno_id join servico s on s.id = a.servico_id
+      where a.militar_id = $1 and a.data >= $2::date - 1 and a.data < ($2::date + interval '1 month')`,
+    [militarId, mesParaData(mes)],
+  );
+  const partes = rows.flatMap((r): ServicoNoVoluntariado[] => {
+    const parte = (data: string, inicio: string, fim: string, rotulo: string) => ({ data, inicio, fim, servico: r.servico, cor: r.cor, rotulo, consideraVoluntariado: r.considera });
+    // o turno que não termina depois do início passa da meia-noite
+    const vira = r.fim <= r.inicio;
+    return [
+      parte(r.data, r.inicio, vira ? '24:00' : r.fim, `${r.servico} ${horaCurta(r.inicio)}–${horaCurta(r.fim)}`),
+      ...(vira && r.fim !== '00:00' ? [parte(somarDias(r.data, 1), '00:00', r.fim, `${r.servico} até ${horaCurta(r.fim)}`)] : []),
+    ];
+  });
+  return partes.filter((p) => p.data.slice(0, 7) === mes).sort((a, b) => a.data.localeCompare(b.data) || a.inicio.localeCompare(b.inicio) || a.servico.localeCompare(b.servico, 'pt-BR'));
+}
+
+/** O voluntariado de um militar num mês, como a conta `usuarioId` o lê. Sem seção no mês (`unidadeId` null), sem blocos nem folgas. */
+export async function voluntariadoDoMilitar(c: Consulta, unidadeId: string | null, militarId: string, mes: string, usuarioId: string): Promise<VoluntariadoDoMilitar> {
+  const hoje = hojeRecife();
+  const doMilitar = unidadeId ? (await lotadosNoMes(c, unidadeId, mes, militarId))[0] : undefined;
+  const ele = (await c.query<{ posto: string; nome_guerra: string; matricula: string }>(
+    'select p.sigla as posto, m.nome_guerra, m.matricula from militar m join posto_grad p on p.id = m.posto_grad_id where m.id = $1',
+    [militarId],
+  )).rows[0]!;
+  const quem = await quemEdita(c, usuarioId, militarId, hoje);
   return {
     militarId,
     mes,
     faixas: await faixasDoMes(c, militarId, mes),
-    doMesAnterior: await faixasDoMes(c, militarId, mesAnterior(mes)),
-    blocos: (await blocosDaSecao(c, unidadeId, mes)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })),
-    folgas: doMilitar ? await folgasDoMilitar(c, unidadeId, mes, doMilitar) : null,
+    doMesAnterior: unidadeId ? await faixasDoMes(c, militarId, mesAnterior(mes)) : [],
+    blocos: unidadeId ? (await blocosDaSecao(c, unidadeId, mes)).map((b) => ({ inicio: horaDe(b.inicio), fim: horaDe(b.fim) })) : [],
+    folgas: unidadeId && doMilitar ? await folgasDoMilitar(c, unidadeId, mes, doMilitar) : null,
+    servicos: await servicosDoMilitarNoMes(c, militarId, mes),
+    editavel: janelaDeEdicao(mes, hoje),
+    podeEditar: quem.podeEditar,
+    motivoDaEdicao: quem.motivo,
+    // a seção do militar no mês pelo rótulo da 6.92
+    militar: { posto: ele.posto, nomeGuerra: ele.nome_guerra, matricula: ele.matricula, lotacao: unidadeId ? ((await rotuloDaLotacao(c, [unidadeId], hoje)).get(unidadeId) ?? '') : '' },
   };
 }
 
@@ -206,23 +243,18 @@ export async function coletasAbertasDoMilitar(c: Consulta, militarId: string, aP
 }
 
 /**
- * O que o militar vê do próprio voluntariado no mês, na seção em que ele fica nele. `podeMarcar` é a coleta aberta (nunca em mês passado);
- * sem poder marcar, `motivo` é o texto pronto para a tela.
+ * O que o militar vê do próprio voluntariado no mês, na seção em que ele fica nele. `podeMarcar` é o mês ter janela de edição; sem ela, `motivo` é o texto pronto para a tela.
  */
-export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, mesAtual: string): Promise<LeituraSemEdicao<MeuVoluntariado>> {
-  const passado = mes < mesAtual;
-  const aberta = !passado && (await coletaAberta(c, unidadeId, mes));
-  const { rows } = await c.query<{ sigla: string; voluntario_pjes: boolean }>(
-    'select u.sigla, m.voluntario_pjes from unidade u, militar m where u.id = $1 and m.id = $2',
-    [unidadeId, militarId],
-  );
+export async function meuVoluntariado(c: Consulta, militarId: string, unidadeId: string, mes: string, usuarioId: string): Promise<MeuVoluntariado> {
+  const base = await voluntariadoDoMilitar(c, unidadeId, militarId, mes, usuarioId);
+  const { rows } = await c.query<{ voluntario_pjes: boolean }>('select voluntario_pjes from militar where id = $1', [militarId]);
   return {
-    ...(await voluntariadoDoMilitar(c, unidadeId, militarId, mes)),
-    coletaAberta: aberta,
-    podeMarcar: aberta,
-    motivo: aberta ? null : passado ? mensagemSoAPartirDe(mesAtual) : mensagemColetaFechada(mes),
+    ...base,
+    // não há mais coleta: o campo sai junto com as telas de hoje (6.186.1)
+    coletaAberta: false,
+    podeMarcar: base.editavel !== null,
+    motivo: base.editavel ? null : mensagemSemJanela(mes, hojeRecife()),
     voluntarioPjes: rows[0]?.voluntario_pjes ?? false,
-    // a seção do militar no mês pelo rótulo da 6.92 (a sigla só, se a unidade não vier do cadastro)
-    lotacao: (await rotuloDaLotacao(c, [unidadeId], hojeRecife())).get(unidadeId) ?? rows[0]?.sigla ?? '',
+    lotacao: base.militar.lotacao,
   };
 }

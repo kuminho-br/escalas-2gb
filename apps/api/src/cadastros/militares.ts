@@ -31,7 +31,7 @@ import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { hojeRecife } from '../datas.ts';
 import { postoCurto } from '../oficiais/participantes.ts';
-import { faixasDoMes, unidadeDoMilitarNoMes, voluntariadoDoMilitar, type LeituraSemEdicao } from '../voluntariado/leitura.ts';
+import { unidadeDoMilitarNoMes, voluntariadoDoMilitar } from '../voluntariado/leitura.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { removerServicosDoAfastamento, removerSoOExpedienteDoAfastamento, servicosNoAfastamento } from './afastamento-e-escala.ts';
 import { temVotoDeVerdade } from '../enquete/quem.ts';
@@ -652,9 +652,7 @@ export function rotasMilitares(dep: { banco: Banco; auth: Auth }): Hono<Ambiente
     const mes = mesDaConsulta(c);
     if (!Mes.safeParse(mes).success) return c.json({ erro: 'Mês inválido: use o formato aaaa-mm.' }, 400);
     const unidadeId = await unidadeDoMilitarNoMes(dep.banco, id, mes);
-    const dados: LeituraSemEdicao<VoluntariadoDoMilitar> = unidadeId
-      ? await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes)
-      : { militarId: id, mes, faixas: await faixasDoMes(dep.banco, id, mes), doMesAnterior: [], blocos: [], folgas: null };
+    const dados: VoluntariadoDoMilitar = await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes, c.get('usuarioId'));
     return c.json(dados);
   });
 

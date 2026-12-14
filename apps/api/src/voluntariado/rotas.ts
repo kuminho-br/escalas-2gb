@@ -58,9 +58,8 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     if (!Mes.safeParse(mes).success) return c.json({ erro: MES_INVALIDO }, 400);
     const unidadeId = await unidadeDoMilitarNoMes(dep.banco, id, mes);
     if (!unidadeId) return c.json({ erro: 'Militar não encontrado.' }, 404);
-    const negado = await exigirLeituraDaEscala(c, unidadeId);
-    if (negado) return negado;
-    return c.json(await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes));
+    // todos veem o de todos (6.186): basta a sessão; `podeEditar` diz o que a conta pode mudar
+    return c.json(await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes, c.get('usuarioId')));
   });
 
   /** Lança o mês inteiro do militar (substitui o que havia) e devolve a lista do mês para a tela passar ao próximo. */
@@ -136,7 +135,7 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     // mês passado só se lê; de hoje em diante, quem não está lotado na seção no mês não tem o que marcar
     const semGet = mes >= mesAtual ? await semEscala(dep.banco, conta, mes) : null;
     if (semGet) return c.json({ erro: semGet }, 409);
-    return c.json(await meuVoluntariado(dep.banco, conta.militarId, conta.unidadeId, mes, mesAtual));
+    return c.json(await meuVoluntariado(dep.banco, conta.militarId, conta.unidadeId, mes, c.get('usuarioId')));
   });
 
   /** O militar marca o próprio mês (substitui o que havia) enquanto a coleta da seção dele está aberta. */
@@ -159,7 +158,7 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth }): Hono<Ambie
     } catch (e) {
       return respostaDoErroDoBanco(c, e);
     }
-    return c.json(await meuVoluntariado(dep.banco, conta.militarId, conta.unidadeId, mes, mesAtual));
+    return c.json(await meuVoluntariado(dep.banco, conta.militarId, conta.unidadeId, mes, c.get('usuarioId')));
   });
 
   return r;
