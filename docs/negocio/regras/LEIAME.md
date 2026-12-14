@@ -11,7 +11,7 @@ Origem: catálogo do claude.ai (rev. 160, 15/11/2026), feito para o protótipo. 
 |---|---|
 | [servicos-e-guarnicoes.md](servicos-e-guarnicoes.md) | Serviços e escalas, modelos de guarnição, meta de ativação, ordem de escalação e acúmulo |
 | [carga-expediente-choques.md](carga-expediente-choques.md) | Carga horária, saldos, expediente do Adm, pré-escala e choques |
-| [cotas-voluntariado-permutas.md](cotas-voluntariado-permutas.md) | Cotas, voluntariado (a coleta e o que o militar marca), distribuição dos extras, situações boas e ruins, permutas |
+| [cotas-voluntariado-permutas.md](cotas-voluntariado-permutas.md) | Cotas, voluntariado (quando se edita, o que o militar marca e o que o serviço apaga), distribuição dos extras, situações boas e ruins, permutas |
 | [estados-e-visualizacao.md](estados-e-visualizacao.md) | Estados da escala (rascunho a remessada), a trava do passado, o registro e a Minha escala |
 | [escala-dos-oficiais.md](escala-dos-oficiais.md) | Escala dos oficiais: participantes, cota de saldo, momentos do mês, saldo, dias vermelhos e memorial |
 | [sistema-e-interface.md](sistema-e-interface.md) | Escopo e árvore de unidades, níveis de acesso e camadas de visão, cadastro do militar, configurações, interface e requisitos RS-XX |
@@ -31,7 +31,7 @@ O andamento do trabalho (planejado, em execução) é do roadmap, não deste cat
 
 ## Como mudar o catálogo
 
-- O ID nunca é reaproveitado. A próxima regra nova é a **RN-146** (a RN-140 ficou sem uso); o próximo requisito, o **RS-09**.
+- O ID nunca é reaproveitado. A próxima regra nova é a **RN-147** (a RN-140 ficou sem uso); o próximo requisito, o **RS-09**.
 - Regra que deixa de valer vai para "Regras que saíram", em [normativo-a-validar.md](normativo-a-validar.md), com o motivo. Regra trocada por outra fica no lugar, como `Substituída por RN-XX`.
 - Decisão do usuário que cria ou muda uma regra ganha uma linha em [decisoes.md](../../decisoes.md), no mesmo PR (sem adendos).
 - O código deve citar o ID da regra que implementa (ex.: `// RN-36`).

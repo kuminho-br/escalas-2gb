@@ -390,3 +390,30 @@ describe('a busca unificada: escalas, documentos e sistemas (6.102.8)', () => {
     expect(screen.queryByText('Nada encontrado com esse texto.')).toBeNull();
   });
 });
+
+describe('o texto da busca no celular (6.188, item 181)', () => {
+  const noCelular = (ligado: boolean) => {
+    window.matchMedia = ((consulta: string) => ({ matches: ligado && consulta === '(max-width: 767px)', media: consulta, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+  };
+  const original = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it('no celular o campo diz "Buscar militar, escala, sistema…", no texto e no nome acessível', async () => {
+    noCelular(true);
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+    abrir('/');
+    const campo = await screen.findByRole('combobox', { name: 'Buscar militar, escala, sistema…' });
+    expect(campo).toHaveAttribute('placeholder', 'Buscar militar, escala, sistema…');
+  });
+
+  it('no computador, o texto de sempre', async () => {
+    noCelular(false);
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO } });
+    abrir('/');
+    const campo = await screen.findByRole('combobox', { name: 'Buscar militar, escala, documento ou sistema' });
+    expect(campo).toHaveAttribute('placeholder', 'Buscar militar, escala, documento ou sistema');
+  });
+});
+

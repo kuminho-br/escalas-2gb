@@ -12,8 +12,8 @@ export type NovoAcesso = z.infer<typeof NovoAcesso>;
 /** Quantas vezes a pessoa entrou em cada carta nos últimos 30 dias (hoje incluído); só as cartas com acesso aparecem. */
 export type AcessosDaPessoa = { acessos: Partial<Record<CartaContada, number>> };
 
-/** Um dos quatro números da "Gestão à vista" (6.102.6): o valor já escrito ("3", "24 h", "18/24", "—"), a legenda no singular ou no plural e se pede atenção (âmbar). */
-export type NumeroDaVista = { valor: string; legenda: string; atencao: boolean };
+/** Um dos quatro números da "Gestão à vista" (6.102.6): o valor já escrito ("3", "24 h", "18/24", "—"), a legenda no singular ou no plural e se pede atenção (âmbar). `instrucao` marca o que vem das Instruções (6.188): a tela só o mostra onde elas existem. */
+export type NumeroDaVista = { valor: string; legenda: string; atencao: boolean; instrucao?: true };
 
 /**
  * A "Gestão à vista" da tela inicial (6.102.6), com os quatro números sempre na mesma ordem. `perfil: 'gestao'`: quem tem nível de acesso na unidade de trabalho (vagas vazias no mês, de serviço hoje,

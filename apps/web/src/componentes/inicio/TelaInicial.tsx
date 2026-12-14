@@ -195,7 +195,8 @@ export function TelaInicial({ eu }: { eu: Eu }) {
       {dadosDaVista ? (
         <div data-chegada={chegadaDosCartoes} style={atrasoDaChegada(ATRASO_DA_CHEGADA.resto, chegadaDosCartoes)} className="cartao-da-chegada min-w-0 pb-8 md:pb-10"><GestaoAVista dados={dadosDaVista} /></div>
       ) : vista.isPending ? (
-        <div aria-hidden="true" data-lugar-da-vista className="chanfrado mb-8 h-56 bg-casco/60 p-4 md:mb-10 md:h-32"><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
+        // no celular o lugar tem a altura do que vem: três números numa linha, ou quatro em duas no Laboratório (6.188)
+        <div aria-hidden="true" data-lugar-da-vista className={cn('chanfrado mb-8 bg-casco/60 p-4 md:mb-10 md:h-32', emLaboratorio ? 'h-56' : 'h-32')}><FaixaRefletiva modo="enchendo" tamanho="fina" /></div>
       ) : null}
       <RodapeDaInicial eu={eu} chegada={chegadaDosCartoes} />
       {/* a janela de publicar (6.102.5): ao publicar, abre a publicação nova */}
@@ -262,5 +263,5 @@ function CartaDaInicial({ carta: { modulo, tamanho, acessos, emEvidenciaAte }, e
   // a carta das Instruções (6.88) lê do servidor o que há de novo para a pessoa
   const usos = comDica ? acessos : undefined;
   if (modulo.id === 'instrucoes') return <AtalhoDeInstrucoes tamanho={tamanho} acessos={usos} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} />;
-  return <CartaDoModulo chave={modulo.id === 'quiz' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} Icone={modulo.icone} foto={null} modulo={modulo.id} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
+  return <CartaDoModulo chave={modulo.id === 'quiz' ? undefined : modulo.id} nome={modulo.nome} situacao={modulo.situacao(eu, agora)} situacaoInteira={modulo.id === 'meu-voluntariado' && Boolean(eu.lembreteVoluntariado)} Icone={modulo.icone} foto={null} modulo={modulo.id} fotoDaUnidade={foto} emEvidenciaAte={emEvidenciaAte} tamanho={tamanho} acessos={usos} suaFuncao={modulo.daFuncao?.(eu)} marca={modulo.id === 'meu-voluntariado' && eu.lembreteVoluntariado ? <span className="v5-lembra"><i aria-hidden />Lembrete</span> : pendentes > 0 && <Losango n={pendentes} />} para={modulo.rotaDe?.(eu) ?? modulo.rota ?? undefined} />;
 }

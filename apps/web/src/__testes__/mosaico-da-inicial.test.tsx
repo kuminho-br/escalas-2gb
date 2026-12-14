@@ -96,15 +96,19 @@ describe('o mosaico dos módulos (6.102.1)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pecúlio Geral' })).toBeInTheDocument();
   });
 
-  it('Meu voluntariado é carta própria de todo militar, com a coleta aberta ou o que fazer', async () => {
-    const aberta = await cartas({ ...EU_EXEMPLO, coletasAbertas: ['2026-12'] });
-    const carta = within(aberta.nav).getByRole('link', { name: /Meu voluntariado/ });
+  it('Meu voluntariado é carta própria de todo militar, com o lembrete ou o que fazer (6.186.1)', async () => {
+    const lembrando = await cartas({ ...EU_EXEMPLO, lembreteVoluntariado: '2027-01' });
+    const carta = within(lembrando.nav).getByRole('link', { name: /Meu voluntariado/ });
     expect(carta).toHaveAttribute('href', '/meu-voluntariado');
-    expect(carta).toHaveTextContent('O voluntariado de dezembro está aberto');
-    expect(within(aberta.nav).getByRole('link', { name: /Visualização de escalas/ })).toHaveTextContent('Sua escala e as da corporação');
+    expect(carta).toHaveTextContent('Você ainda não marcou nada para janeiro');
+    // o selo âmbar no alto do bloco (mockup do voluntariado)
+    expect(within(carta).getByText('Lembrete')).toHaveClass('v5-lembra');
+    expect(within(lembrando.nav).queryAllByText('Lembrete')).toHaveLength(1);
+    expect(within(lembrando.nav).getByRole('link', { name: /Visualização de escalas/ })).toHaveTextContent('Sua escala e as da corporação');
     cleanup();
-    const fechada = await cartas();
-    expect(within(fechada.nav).getByRole('link', { name: /Meu voluntariado/ })).toHaveTextContent('Marque os dias em que pode trabalhar');
+    const semLembrete = await cartas({ ...EU_EXEMPLO, lembreteVoluntariado: null });
+    expect(within(semLembrete.nav).getByRole('link', { name: /Meu voluntariado/ })).toHaveTextContent('Marque os dias em que pode trabalhar');
+    expect(within(semLembrete.nav).queryByText('Lembrete')).toBeNull();
   });
 
   it('a conta sem militar (o administrador de instalação) não tem a carta Meu voluntariado, e o resto continua', () => {

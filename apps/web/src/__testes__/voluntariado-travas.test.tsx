@@ -1,0 +1,271 @@
+import type { FaixaDeDisponibilidade, MeuVoluntariado, ServicoNoVoluntariado } from 'contratos';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { EuDaApi } from '@/api/eu';
+import { abrir, cartasProntas, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
+import { fixarHoje } from './relogio-fixo';
+
+// 6.186.1, Tarefa 1: o calendário sem coleta: a janela de edição, os serviços que ocupam e travam. Dados fictícios: hoje é 13/12/2026.
+fixarHoje('2026-12-13');
+const MES = '2026-12';
+const UNIDADE = EU_EXEMPLO.unidades[0]!;
+const COMUM: EuDaApi = { ...EU_EXEMPLO, papeis: [], unidades: [UNIDADE], lotacao: UNIDADE };
+const BLOCOS = [{ inicio: '00:00', fim: '08:00' }, { inicio: '08:00', fim: '16:00' }, { inicio: '16:00', fim: '24:00' }];
+const dia = (n: number) => `${MES}-${String(n).padStart(2, '0')}`;
+const faixa = (n: number, inicio: string, fim: string): FaixaDeDisponibilidade => ({ data: dia(n), inicio, fim });
+const servico = (n: number, inicio: string, fim: string, rotulo: string, cor: string, consideraVoluntariado = false): ServicoNoVoluntariado => ({ data: dia(n), inicio, fim, servico: rotulo.split(' ')[0]!, cor, rotulo, consideraVoluntariado });
+const SERVICOS = [
+  servico(16, '08:00', '24:00', 'Pronto 08h–08h', '#2F8F5B'),
+  servico(17, '00:00', '08:00', 'Pronto até 08h', '#2F8F5B'),
+  servico(18, '16:00', '24:00', 'PJES 16h–00h', '#6E56A8', true),
+  servico(30, '08:00', '16:00', 'PJES 08h–16h', '#6E56A8', true),
+];
+const meu = (extra: Partial<MeuVoluntariado> = {}): MeuVoluntariado => ({
+  militarId: 'm-eu', mes: MES, faixas: [faixa(10, '08:00', '16:00'), faixa(18, '16:00', '24:00'), faixa(20, '08:00', '16:00')], doMesAnterior: [], blocos: BLOCOS, folgas: null, servicos: SERVICOS,
+  editavel: { de: dia(13), ate: dia(31) }, podeEditar: true, motivoDaEdicao: null, militar: { posto: 'Sd', nomeGuerra: 'FICTICIO', matricula: '100200-1', lotacao: '1ª SB / 2º GB' },
+  podeMarcar: true, motivo: null, voluntarioPjes: true, lotacao: '1ª SB', ...extra,
+});
+function api(dados: MeuVoluntariado = meu(), extra: Parameters<typeof simularApi>[0] = {}) {
+  return simularApi({ '/api/eu': { status: 200, corpo: COMUM }, [`GET /api/eu/voluntariado/${MES}`]: { status: 200, corpo: dados }, ...extra });
+}
+const abrirTela = async () => {
+  abrir(`/meu-voluntariado?mes=${MES}`);
+  return screen.findByRole('group', { name: 'Calendário do voluntariado' });
+};
+const linha = (cal: HTMLElement, n: number) => cal.querySelector<HTMLElement>(`[data-linha-do-dia="${dia(n)}"]`)!;
+const bloco = (cal: HTMLElement, n: number, de: string, ate: string, resto = '') => within(cal).getByRole('button', { name: `Dia ${n}, ${de} às ${ate}${resto}` });
+
+afterEach(() => window.localStorage.clear());
+
+describe('o calendário sem coleta: a janela e o que o serviço faz (6.186.1)', () => {
+  it('a frase do alto diz até quando dá para mudar, e o cartão traz o posto, o nome e a lotação', async () => {
+    api();
+    await abrirTela();
+    expect(screen.getByText('Marque os dias e horários em que você aceita tirar serviço extra. Dá para mudar de hoje, 13/12, até 31 de janeiro. Dia que passou não muda.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /SD ANDRADE/ })).toBeInTheDocument();
+    expect(screen.queryByText(/coleta/i)).toBeNull();
+  });
+
+  it('o dia que passou fica apagado, sem a tecla do número e sem o "Outro horário", e o bloco não se marca; o de hoje leva o selo "hoje"', async () => {
+    api();
+    const cal = await abrirTela();
+    const passado = linha(cal, 10);
+    expect(passado).toHaveClass('opacity-50');
+    expect(within(passado).queryByRole('button', { name: /marcar o dia inteiro/ })).toBeNull();
+    expect(within(passado).queryByRole('button', { name: 'Outro horário do dia 10' })).toBeNull();
+    expect(within(passado).queryByRole('button', { name: /^Dia 10, 08h/ })).toBeNull();
+    expect(within(passado).getByRole('img', { name: 'Dia 10, 08h às 16h: marcado' })).toBeInTheDocument();
+    const hoje = linha(cal, 13);
+    expect(within(hoje).getByText('hoje')).toBeInTheDocument();
+    expect(within(hoje).getByRole('button', { name: 'Dia 13: marcar o dia inteiro' })).toBeInTheDocument();
+    expect(within(linha(cal, 12)).queryByText('hoje')).toBeNull();
+  });
+
+  it('os serviços do dia vão escritos embaixo da barra, com o quadradinho na cor do cadastro, e o dia seguinte diz "Pronto até 08h"', async () => {
+    api();
+    const cal = await abrirTela();
+    expect(within(linha(cal, 16)).getByText('Pronto 08h–08h')).toBeInTheDocument();
+    expect(within(linha(cal, 17)).getByText('Pronto até 08h')).toBeInTheDocument();
+    const s = within(linha(cal, 18)).getByText('PJES 16h–00h').closest('[data-servico]') as HTMLElement;
+    expect(s.style.getPropertyValue('--serv')).toBe('#6E56A8');
+  });
+
+  it('o bloco que um serviço toca fica ocupado (cinza), com o nome do serviço no leitor de tela; clicar dá o recado e não marca', async () => {
+    api();
+    const cal = await abrirTela();
+    for (const [n, de, ate] of [[16, '08h', '16h'], [16, '16h', '00h'], [17, '00h', '08h']] as const) {
+      expect(bloco(cal, n, de, ate, ': ocupado, ' + (n === 17 ? 'Pronto até 08h' : 'Pronto 08h–08h'))).toHaveAttribute('aria-disabled', 'true');
+    }
+    const ocupado = bloco(cal, 16, '08h', '16h', ': ocupado, Pronto 08h–08h');
+    await userEvent.click(ocupado);
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    expect(screen.queryByText(/Alterações não salvas/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  });
+
+  it('o bloco marcado que um serviço voluntário usa fica travado, com o cadeado; clicar dá o recado do próprio, e a marca continua', async () => {
+    api();
+    const cal = await abrirTela();
+    const travado = bloco(cal, 18, '16h', '00h', ': marcado e travado, PJES 16h–00h');
+    expect(travado).toHaveAttribute('aria-pressed', 'true');
+    expect(travado.querySelector('svg')).not.toBeNull();
+    await userEvent.click(travado);
+    expect(screen.getByRole('status', { name: 'Aviso do calendário' })).toHaveTextContent('Você está escalado em PJES 16h–00h: a marca fica enquanto o serviço existir.');
+    expect(bloco(cal, 18, '16h', '00h', ': marcado e travado, PJES 16h–00h')).toBeInTheDocument();
+    // escalado sem ter marcado: ocupado, sem marca
+    expect(bloco(cal, 30, '08h', '16h', ': ocupado, PJES 08h–16h')).toBeInTheDocument();
+  });
+
+  it('a legenda explica as três marcas', async () => {
+    api();
+    await abrirTela();
+    expect(screen.getByText('Ocupado por um serviço')).toBeInTheDocument();
+    expect(screen.getByText('Marcado e travado pelo serviço')).toBeInTheDocument();
+    expect(screen.getByText('Marcado')).toBeInTheDocument();
+  });
+
+  it('o número do dia marca só os blocos livres: o ocupado fica vazio e o travado fica', async () => {
+    api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    const cal = await abrirTela();
+    await userEvent.click(within(cal).getByRole('button', { name: 'Dia 18: marcar o dia inteiro' }));
+    expect(bloco(cal, 18, '00h', '08h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(cal, 18, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(cal, 18, '16h', '00h', ': marcado e travado, PJES 16h–00h')).toBeInTheDocument();
+    // o 16 só tem a madrugada livre
+    await userEvent.click(within(cal).getByRole('button', { name: 'Dia 16: marcar o dia inteiro' }));
+    expect(bloco(cal, 16, '00h', '08h')).toHaveAttribute('aria-pressed', 'true');
+    expect(bloco(cal, 16, '08h', '16h', ': ocupado, Pronto 08h–08h')).toBeInTheDocument();
+  });
+
+  it('"Limpar" só mexe nos dias que se editam: o passado e a marca travada ficam; o PATCH leva só o que mudou (Review Focus 2)', async () => {
+    const f = api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(1));
+    expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual({ dias: [{ data: dia(20), faixas: [] }] });
+  });
+
+  it('"Todos os sábados e domingos" pula os blocos com serviço e os dias que passaram', async () => {
+    const f = api(meu({ faixas: [] }), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [] }) } });
+    const cal = await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Todos os sábados e domingos' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(1));
+    const enviados = (corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`) as { dias: { data: string }[] }).dias.map((d) => d.data);
+    // sábados e domingos de dezembro de 2026 a partir do 13: 13, 19, 20, 26, 27
+    expect(enviados).toEqual([13, 19, 20, 26, 27].map(dia));
+    expect(cal).toBeInTheDocument();
+  });
+
+  it('salvar manda só os dias que mudaram e diz quantos', async () => {
+    const f = api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [...meu().faixas, faixa(19, '08:00', '16:00')] }) } });
+    const cal = await abrirTela();
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Voluntariado de dezembro salvo: 1 dia mudado.')).toBeInTheDocument();
+    expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual({ dias: [{ data: dia(19), faixas: [{ inicio: '08:00', fim: '16:00' }] }] });
+  });
+
+  it('o "Outro horário" que bate com um serviço é recusado na própria janela (Review Focus 3)', async () => {
+    api();
+    await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Outro horário do dia 16' }));
+    const painel = screen.getByRole('dialog', { name: 'Horários extras do dia 16' });
+    await userEvent.click(within(painel).getByRole('button', { name: 'Adicionar horário' }));
+    await userEvent.type(within(painel).getByLabelText('Início do horário 1'), '1000');
+    await userEvent.type(within(painel).getByLabelText('Fim do horário 1'), '1200');
+    await userEvent.tab();
+    expect(within(painel).getByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–08h. Este horário não se marca.');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('status', { name: 'Alterações' })).toBeNull();
+  });
+
+  it('o mês que não se edita (a API diz o motivo) fica só para ver: sem teclas, atalhos, "Limpar" nem "Salvar"', async () => {
+    api(meu({ editavel: null, podeMarcar: false, motivo: 'Dezembro já passou: fica só para ver.' }));
+    const cal = await abrirTela();
+    expect(screen.getByText('Dezembro já passou: fica só para ver.')).toBeInTheDocument();
+    expect(within(cal).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Limpar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Todos os sábados/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Como marcar' })).toBeNull();
+  });
+
+  it('arrastar com o mouse de um bloco livre por cima de um ocupado não marca o ocupado', async () => {
+    const f = api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    const cal = await abrirTela();
+    const mouse = { button: 0, pointerType: 'mouse' };
+    fireEvent.pointerDown(bloco(cal, 16, '00h', '08h'), mouse);
+    fireEvent.pointerEnter(bloco(cal, 16, '08h', '16h', ': ocupado, Pronto 08h–08h'), mouse);
+    fireEvent.pointerUp(window);
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(1));
+    expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual({ dias: [{ data: dia(16), faixas: [{ inicio: '00:00', fim: '08:00' }] }] });
+  });
+
+  it('"Copiar de …" não põe marca em bloco com serviço nem tira a travada (Review Focus 2)', async () => {
+    const doMesAnterior = [{ data: '2026-11-16', inicio: '00:00', fim: '24:00' }, { data: '2026-11-18', inicio: '00:00', fim: '08:00' }];
+    const f = api(meu({ doMesAnterior }), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ doMesAnterior }) } });
+    await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Copiar de novembro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(1));
+    expect(corpoEnviado(f, `PATCH /api/eu/voluntariado/${MES}`)).toEqual({ dias: [
+      // no 16 só a madrugada é livre; no 18 vem a do mês anterior e fica a travada; o 20 (sem nada em novembro) se esvazia
+      { data: dia(16), faixas: [{ inicio: '00:00', fim: '08:00' }] },
+      { data: dia(18), faixas: [{ inicio: '00:00', fim: '08:00' }, { inicio: '16:00', fim: '24:00' }] },
+      { data: dia(20), faixas: [] },
+    ] });
+  });
+
+  it('o horário extra que um serviço voluntário usa não se tira no "Outro horário"', async () => {
+    api(meu({ faixas: [faixa(18, '17:00', '19:00'), faixa(21, '17:00', '19:00')] }));
+    await abrirTela();
+    await userEvent.click(screen.getByRole('button', { name: 'Outro horário do dia 18' }));
+    expect(within(screen.getByRole('dialog', { name: 'Horários extras do dia 18' })).queryByRole('button', { name: 'Tirar o horário 1' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Outro horário do dia 21' }));
+    expect(within(screen.getByRole('dialog', { name: 'Horários extras do dia 21' })).getByRole('button', { name: 'Tirar o horário 1' })).toBeInTheDocument();
+  });
+});
+
+// a API que muda de estado depois do primeiro PATCH: `depois` diz o que cada caminho passa a responder
+function mudaDepoisDeGravar(f: ReturnType<typeof simularApi>, depois: Record<string, unknown>) {
+  const antes = f.getMockImplementation()!;
+  let gravou = false;
+  f.mockImplementation(async (entrada, init) => {
+    const caminho = new URL(String(entrada), 'http://localhost').pathname;
+    if (init?.method === 'PATCH') gravou = true;
+    else if (gravou && caminho in depois) return new Response(JSON.stringify(depois[caminho]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return antes(entrada, init);
+  });
+  return f;
+}
+
+describe('o que muda no servidor com a tela aberta (revisão final da 6.186.1)', () => {
+  it('escalado enquanto marcava: depois da recusa, o que o serviço passou a ocupar volta atrás, o resto fica e dá para salvar', async () => {
+    const comOServico = meu({ servicos: [...SERVICOS, servico(19, '08:00', '16:00', 'Pronto 08h–16h', '#2F8F5B')] });
+    const f = mudaDepoisDeGravar(api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 409, corpo: { erro: 'Você já está escalado: Pronto 08h–16h. Este horário não se marca.' } } }), { [`/api/eu/voluntariado/${MES}`]: comOServico });
+    const cal = await abrirTela();
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    await userEvent.click(bloco(cal, 21, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você já está escalado: Pronto 08h–16h.');
+    await waitFor(() => expect(bloco(cal, 19, '08h', '16h', ': ocupado, Pronto 08h–16h')).toBeInTheDocument());
+    expect(bloco(cal, 21, '08h', '16h')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status', { name: 'Alterações' })).toHaveTextContent('Alterações não salvas: 1 dia');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadasA(f, `PATCH /api/eu/voluntariado/${MES}`)).toBe(2));
+    const [, segundo] = f.mock.calls.filter(([, init]) => init?.method === 'PATCH');
+    expect(JSON.parse(String(segundo![1]!.body))).toEqual({ dias: [{ data: dia(21), faixas: [{ inicio: '08:00', fim: '16:00' }] }] });
+  });
+
+  it('salvo o voluntariado, o lembrete some da tela inicial sem recarregar a página', async () => {
+    const f = api(meu(), { '/api/eu': { status: 200, corpo: { ...COMUM, lembreteVoluntariado: '2027-01' } }, [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu() } });
+    mudaDepoisDeGravar(f, { '/api/eu': { ...COMUM, lembreteVoluntariado: null } });
+    const router = abrir(`/meu-voluntariado?mes=${MES}`);
+    const cal = await screen.findByRole('group', { name: 'Calendário do voluntariado' });
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByText(/salvo: 1 dia mudado/);
+    await act(() => router.navigate({ to: '/' }));
+    await cartasProntas();
+    expect(screen.getByText('Meu voluntariado').closest('a')).toHaveTextContent('Marque os dias em que pode trabalhar');
+  });
+
+  it('o aviso "salvo" some na primeira mudança seguinte', async () => {
+    api(meu(), { [`PATCH /api/eu/voluntariado/${MES}`]: { status: 200, corpo: meu({ faixas: [...meu().faixas, faixa(19, '08:00', '16:00')] }) } });
+    const cal = await abrirTela();
+    await userEvent.click(bloco(cal, 19, '08h', '16h'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Voluntariado de dezembro salvo: 1 dia mudado.')).toBeInTheDocument();
+    await userEvent.click(bloco(cal, 21, '08h', '16h'));
+    expect(screen.queryByText(/salvo:/)).toBeNull();
+  });
+});
+

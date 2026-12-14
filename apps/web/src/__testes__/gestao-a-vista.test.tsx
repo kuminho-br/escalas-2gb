@@ -1,7 +1,8 @@
 import type { GestaoAVista as Dados } from 'contratos';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { consultaGestaoAVista } from '@/api/inicio';
+import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { GestaoAVista } from '@/componentes/inicio/GestaoAVista';
 import { abrir, chamadasA, EU_EXEMPLO, simularApi, trava } from './apoio';
 
@@ -175,3 +176,25 @@ describe('a Gestão à vista guardada (6.176)', () => {
     expect(chamadasA(fetchFalso, ROTA)).toBe(1);
   });
 });
+
+describe('o número das instruções fora do Laboratório (6.188, item 182)', () => {
+  const marcada = (d: Dados): Dados => ({ ...d, numeros: d.numeros.map((n) => (/instrução/.test(n.legenda) ? { ...n, instrucao: true } : n)) });
+  afterEach(() => sairDoModo());
+
+  it.each([['da gestão', DA_GESTAO], ['do militar', DO_MILITAR]])('no real, os números %s são três, sem o das instruções (Review Focus 5)', (_, dados) => {
+    render(<GestaoAVista dados={marcada(dados)} />);
+    const itens = screen.getAllByRole('listitem');
+    expect(itens).toHaveLength(3);
+    expect(screen.queryByText(/instrução/)).toBeNull();
+    // três colunas, para não sobrar um buraco na grade
+    expect(screen.getByRole('list')).toHaveClass('grid-cols-3');
+  });
+
+  it('no Laboratório, onde as Instruções existem, são os quatro', () => {
+    entrarNoModo();
+    render(<GestaoAVista dados={marcada(DA_GESTAO)} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByRole('list')).toHaveClass('grid-cols-2', 'md:grid-cols-4');
+  });
+});
+

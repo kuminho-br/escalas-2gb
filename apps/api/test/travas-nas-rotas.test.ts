@@ -139,14 +139,14 @@ describe('as rotas que gravam um assunto recusam a trava de cima', () => {
     }
   });
 
-  it('a trava não alcança o que é do mês: a Grade, a escala lançada e a coleta do voluntariado seguem', async () => {
+  it('a trava não alcança o que é do mês: a Grade, a escala lançada e o voluntariado seguem', async () => {
     for (const a of ASSUNTOS) await travar(a);
     try {
       const doMes: [string, string, unknown][] = [
         ['POST', `/api/escalas/${ids.escalas}/alocacoes`, {}],
         ['POST', `/api/escalas/${ids.escalas}/mes/${mes}/pre-escala`, {}],
-        ['PUT', `/api/unidades/${api.ids.secao}/voluntariado/${mes}/coleta`, {}],
         ['PUT', `/api/escalas/${ids.escalas}/ordem/${mes}`, {}],
+        ['PATCH', `/api/militares/${ids.militares}/voluntariado/${mes}`, {}],
       ];
       for (const [metodo, caminho, corpo] of doMes) expect(await travado(await api.pedir('gestorGb', metodo, caminho, corpo)), `${metodo} ${caminho}`).not.toMatch(/Travado por/);
     } finally {
