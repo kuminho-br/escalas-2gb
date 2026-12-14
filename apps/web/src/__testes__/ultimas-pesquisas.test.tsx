@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
@@ -255,4 +255,34 @@ describe('as últimas pesquisas no Laboratório e ao sair (6.188)', () => {
     await waitFor(() => expect(emLaboratorio()).toBe(false));
     expect(chaves()).toEqual(['busca-da-inicial:lab:u1', 'busca-da-inicial:outra', 'busca-da-inicial:u1']);
   });
+
+  it('trocar de ambiente com a tela inicial aberta troca a linha dos atalhos: nada do outro ambiente continua à vista', async () => {
+    guardado();
+    simularApi(rotasDoLaboratorio);
+    abrir('/');
+    const atalhos = () => within(screen.getByRole('group', { name: 'Últimas pesquisas' })).getAllByRole('button').map((b) => b.textContent);
+    await screen.findByRole('group', { name: 'Últimas pesquisas' });
+    expect(atalhos()).toEqual(['do real']);
+    act(() => entrarNoModo(EU_EXEMPLO.usuario.id));
+    await waitFor(() => expect(atalhos()).toEqual(['do laboratório']));
+    act(() => sairDoModo());
+    await waitFor(() => expect(atalhos()).toEqual(['do real']));
+  });
+
+  it('a aba no Laboratório cuja conta já é outra volta ao real: as pesquisas de uma conta não caem na lista da outra', async () => {
+    entrarNoModo('outra');
+    simularApi({ ...rotasDoLaboratorio, '/api/auth/get-session': { status: 200, corpo: { session: { id: 's' }, user: { id: EU_EXEMPLO.usuario.id } } } });
+    abrir('/');
+    await waitFor(() => expect(emLaboratorio()).toBe(false));
+    expect(contaDoLaboratorio()).toBeNull();
+  });
+
+  it('com a mesma conta a aba fica no Laboratório; sem conta guardada (aba de antes desta entrega), guarda a da sessão', async () => {
+    entrarNoModo();
+    simularApi({ ...rotasDoLaboratorio, '/api/auth/get-session': { status: 200, corpo: { session: { id: 's' }, user: { id: EU_EXEMPLO.usuario.id } } } });
+    abrir('/');
+    await waitFor(() => expect(contaDoLaboratorio()).toBe(EU_EXEMPLO.usuario.id));
+    expect(emLaboratorio()).toBe(true);
+  });
 });
+
