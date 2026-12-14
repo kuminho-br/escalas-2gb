@@ -342,6 +342,11 @@ describe('gravar só os dias que mudaram', () => {
     expect((await linhasDoDia(27))[0]!.texto).toBe('Dia 27: tirou a marca das 08h às 16h.');
     // nada do que o próprio militar gravou nesta suíte virou linha
     expect((await registro()).every((l) => l.por?.nomeGuerra !== 'ALVO')).toBe(true);
+    // a lista do mês (a Confecção) conta as correções do militar
+    const corrigidas = (await registro()).filter((l) => l.tipo === 'voluntariado_corrigido').length;
+    expect(corrigidas).toBeGreaterThan(1);
+    const lista = (await (await api.pedir('escalante', 'GET', `/api/unidades/${api.ids.secao}/voluntariado/${mes}`)).json()) as { militares: { militarId: string; correcoes: number }[] };
+    expect(lista.militares.find((m) => m.militarId === alvo.militarId)!.correcoes).toBe(corrigidas);
   });
 
   it('o que o serviço apagou também aparece nas Correções, sem autor quando não houve sessão, e toda conta lê', async () => {

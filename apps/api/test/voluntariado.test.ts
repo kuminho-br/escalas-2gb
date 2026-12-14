@@ -190,6 +190,8 @@ describe('gravar o voluntariado de um militar', () => {
     expect(r.status).toBe(200);
     const lista = await doMes();
     expect([daLista(lista, 'BRAVO1').lancado, daLista(lista, 'BRAVO1').horas, daLista(lista, 'BRAVO1').dias]).toEqual([true, 24, 2]);
+    // quem lançou foi outra pessoa: o mês não é "preenchido pelo militar"
+    expect(daLista(lista, 'BRAVO1').peloMilitar).toBe(false);
     const quem = (await api.banco.query<{ lancado_por: string }>('select lancado_por from voluntariado_lancamento where militar_id = $1', [militar.BRAVO1])).rows;
     expect(quem).toEqual([{ lancado_por: api.usuarios.escalante }]);
     // 08–16 e 16–20 do dia 3 viraram uma faixa só (480–1200)
@@ -220,6 +222,7 @@ describe('gravar o voluntariado de um militar', () => {
     expect((await fora.json()).campos).toEqual({ 'dias.1': `Use um dia de ${mesPorExtenso(mes)}.` });
     const invertida = await gravar('BRAVO1', [um(`${mes}-03`, ['16:00', '08:00'])]);
     expect(invertida.status).toBe(400);
+    expect(Object.values((await invertida.json()).campos)).toEqual(['O fim precisa ser depois do início.']);
     expect((await doMilitar('BRAVO1')).faixas).toEqual([f(`${mes}-07`, '20:00', '24:00')]);
   });
 
