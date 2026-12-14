@@ -10,7 +10,7 @@ const GUARNICOES: PadroesDoMes['guarnicoes'] = [
   { guarnicaoId: 'g2', nome: 'Resgate', sigla: 'AR', turnos: ['A'], funcoes: [fn('comb', 'Combatente', 1), fn('res', 'Resgatista', 0)] },
 ];
 const mil = (militarId: string, nomeGuerra: string, extra: Partial<Militar> = {}): Militar => ({
-  militarId, posto: 'Sd', nomeGuerra, matricula: '100000-0', cnh: [], motorista: false, afastamento: null, afastadoOMesInteiro: false, padrao: null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
+  militarId, posto: 'Sd', nomeGuerra, matricula: '100000-0', cnh: [], motorista: false, afastamento: null, afastadoOMesInteiro: false, acumulosQueSairam: [], padrao: null, sugestao: false, avisoCnh: null, avisoGuarnicao: null, ...extra,
 });
 const EQUIPE = [mil('a', 'ALFA'), mil('b', 'BETO', { cnh: ['D'], motorista: true }), mil('c', 'CAIO'), mil('d', 'DUDA', { afastadoOMesInteiro: true })];
 const linhas = (l: Record<string, LinhaDoPadrao>) => new Map(Object.entries(l));
@@ -34,5 +34,12 @@ describe('vagasDescobertas (6.192)', () => {
   it('não conta quem não tem a CNH da vaga nem quem está afastado o mês inteiro', () => {
     const vagas = resumo({ a: linha('g1', 'mot'), d: linha('g2', 'comb') });
     expect(vagas.map((v) => v[0])).toEqual(['Motorista', 'Combatente (Incêndio)', 'Combatente (Resgate)']);
+  });
+
+  it('quem já tem 3 acúmulos não aparece em "podem cobrir" (não cabe mais um)', () => {
+    const cheio = linha('g2', 'res', ['g2', 'x'], ['g2', 'y'], ['g2', 'z']);
+    expect(resumo({ a: cheio }).find((v) => v[0] === 'Combatente (Incêndio)')![2]).toEqual(['Sd BETO', 'Sd CAIO']);
+    // com dois, ainda cabe
+    expect(resumo({ a: linha('g2', 'res', ['g2', 'x'], ['g2', 'y']) }).find((v) => v[0] === 'Combatente (Incêndio)')![2]).toEqual(['Sd ALFA', 'Sd BETO', 'Sd CAIO']);
   });
 });
