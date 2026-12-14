@@ -80,6 +80,7 @@ function Voluntariado() {
                 <CalendarioDoVoluntariado
                   key={`${aberto.militarId}|${mes}`}
                   militar={aberto}
+                  seguirParaOProximo
                   mes={mes}
                   dados={dados.data}
                   focarAoAbrir={focoAoAbrir.current}
@@ -113,7 +114,7 @@ function Voluntariado() {
                   }}
                 />
               )}
-              {aberto.correcoes > 0 && <RegistroDeCorrecoes key={`${aberto.militarId}|${mes}`} militarId={aberto.militarId} mes={mes} />}
+              <RegistroDeCorrecoes key={`correcoes|${aberto.militarId}|${mes}`} militarId={aberto.militarId} mes={mes} quem={aberto.matricula === eu.militar.matricula ? null : `${aberto.posto} ${aberto.nomeGuerra}`} />
               {!celular && todosLancados && <p role="status" className="text-sm text-apagado">Todos os militares deste mês foram lançados.</p>}
             </div>
             )}

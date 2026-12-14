@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { DiaDoVoluntariado, RegistroDeAlteracao, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
+import type { DiaDoVoluntariado, MilitarParaVerVoluntariado, RegistroDeAlteracao, VoluntariadoDoMes, VoluntariadoDoMilitar } from 'contratos';
 import { pedir } from './cliente';
 
 export const consultaVoluntariadoDoMes = (unidadeId: string, mes: string) =>
@@ -7,6 +7,10 @@ export const consultaVoluntariadoDoMes = (unidadeId: string, mes: string) =>
 
 export const consultaVoluntariadoDoMilitar = (militarId: string, mes: string) =>
   queryOptions({ queryKey: ['voluntariado-militar', militarId, mes], queryFn: () => pedir<VoluntariadoDoMilitar>('GET', `/api/militares/${militarId}/voluntariado/${mes}`) });
+
+/** "Ver o voluntariado de": quem casa com o nome ou a matrícula, com o "pode editar" de cada um (6.186). */
+export const consultaMilitaresParaVer = (texto: string) =>
+  queryOptions({ queryKey: ['voluntariado-busca', texto], queryFn: () => pedir<MilitarParaVerVoluntariado[]>('GET', `/api/voluntariado/militares?texto=${encodeURIComponent(texto)}`) });
 
 /** Grava os dias que mudaram no mês de um militar (6.186). A API devolve o mês dele como ficou; a lista do mês e as Correções são buscadas de novo. */
 export async function alterarVoluntariado(queryClient: QueryClient, militarId: string, mes: string, dias: DiaDoVoluntariado[]): Promise<VoluntariadoDoMilitar> {

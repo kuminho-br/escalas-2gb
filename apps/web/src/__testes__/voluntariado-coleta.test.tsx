@@ -90,11 +90,11 @@ describe('as correções de um militar (7.2)', () => {
     expect(itens[1]).toHaveTextContent('por CAP LINS');
   });
 
-  it('quem nunca foi corrigido não tem a seção (e a tela não busca o registro dele)', async () => {
-    const f = api();
+  it('sem linhas no registro, a seção não aparece (6.186.1: o que um serviço apagou não conta nas correções da lista, então o registro é sempre buscado)', async () => {
+    const f = api({ [`GET /api/militares/m4/voluntariado/${MES}/registro`]: { status: 200, corpo: [] } });
     await abrirOMilitar('m4', 'DANTAS');
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('/m4/voluntariado/') && String(u).includes('/registro'))).toBe(true));
     expect(screen.queryByRole('region', { name: 'Correções' })).toBeNull();
-    expect(f.mock.calls.some(([u]) => String(u).includes('/registro'))).toBe(false);
   });
 });
 
