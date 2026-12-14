@@ -85,7 +85,7 @@ describe('o cadastro: a caixa "Sem limite" em cada função', () => {
   it('a caixa "Sem limite" fica embaixo do mínimo e do máximo, na mesma célula, e a linha segue numa grade', async () => {
     apiDoCadastro();
     abrir('/configuracoes/modelos-de-guarnicao/g1');
-    const linha = (await screen.findByRole('button', { name: 'Remover Auxiliar' })).parentElement!;
+    const linha = (await screen.findByRole('button', { name: 'Remover Auxiliar' })).parentElement!.parentElement!;
     expect(linha.className).toContain('sm:grid-cols-[');
     expect(linha).not.toHaveClass('flex-wrap');
     const celula = screen.getByLabelText('Sem limite para Auxiliar').closest('label')!.parentElement!;
