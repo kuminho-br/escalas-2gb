@@ -19,6 +19,9 @@ export const MSG_GUARNICAO_FORA = 'Esta guarnição não é do Pronto desta esca
 export const MSG_FUNCAO_FORA = 'Esta função não é da guarnição.';
 export const MSG_ACUMULO_REPETIDO = 'O acúmulo repete uma função que ele já tem.';
 export const MSG_ACUMULO_DO_ADJUNTO = 'A função do adjunto de dia não se acumula.';
+export const MSG_RESERVA_DE_OUTRA_EQUIPE = 'A reserva precisa ser da mesma equipe.';
+export const MSG_RESERVA_DE_SI = 'A reserva precisa ser outro militar.';
+export const MSG_RESERVA_DO_ADJUNTO = 'A vaga do adjunto de dia não tem reserva.';
 
 type Guarnicao = PadroesDoMes['guarnicoes'][number];
 type MilitarDoPronto = { militarId: string; equipeId: string; posto: string; postoOrdem: number; nomeGuerra: string; matricula: string; antiguidade: number | null; motorista: boolean; cnh: string[] };
@@ -74,11 +77,11 @@ function textoDoAfastamento(tipo: string, inicio: string, fim: string, mes: stri
 /** O que está gravado para o mês: as linhas da escala e da unidade, com os acúmulos de cada militar na ordem gravada. */
 async function linhasDoMes(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<Map<string, PadraoDoMilitar>> {
   const chave = [escalaId, unidadeId, mesParaData(mes)];
-  const { rows } = await c.query<{ militar_id: string; guarnicao_id: string; funcao_id: string }>(
-    'select militar_id, guarnicao_id, funcao_id from funcao_padrao where escala_id = $1 and unidade_id = $2 and mes = $3::date',
+  const { rows } = await c.query<{ militar_id: string; guarnicao_id: string; funcao_id: string; reserva_militar_id: string | null }>(
+    'select militar_id, guarnicao_id, funcao_id, reserva_militar_id from funcao_padrao where escala_id = $1 and unidade_id = $2 and mes = $3::date',
     chave,
   );
-  const linhas = new Map<string, PadraoDoMilitar>(rows.map((r) => [r.militar_id, { guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id, acumulos: [] }]));
+  const linhas = new Map<string, PadraoDoMilitar>(rows.map((r) => [r.militar_id, { guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id, acumulos: [], reservaId: r.reserva_militar_id }]));
   const acumulos = (
     await c.query<{ militar_id: string; guarnicao_id: string; funcao_id: string }>(
       'select militar_id, guarnicao_id, funcao_id from funcao_padrao_acumulo where escala_id = $1 and unidade_id = $2 and mes = $3::date order by ordem',
@@ -115,7 +118,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
   const militares = (await militaresDoPronto(c, unidadeId, mes, equipes.map((e) => e.id))).sort(porAntiguidadeDoPronto);
   const funcaoDoAdjunto = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
   const guarnicaoDoAdjunto = funcaoDoAdjunto ? guarnicoes.find((g) => g.funcoes.some((f) => f.funcaoId === funcaoDoAdjunto)) : undefined;
-  const adjunto: PadraoDoMilitar | null = funcaoDoAdjunto && guarnicaoDoAdjunto ? { guarnicaoId: guarnicaoDoAdjunto.guarnicaoId, funcaoId: funcaoDoAdjunto, acumulos: [] } : null;
+  const adjunto: PadraoDoMilitar | null = funcaoDoAdjunto && guarnicaoDoAdjunto ? { guarnicaoId: guarnicaoDoAdjunto.guarnicaoId, funcaoId: funcaoDoAdjunto, acumulos: [], reservaId: null } : null;
 
   const ids = militares.map((m) => m.militarId);
   const afastamentos = ids.length
@@ -168,6 +171,12 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
         sugeridos.add(primeiro.militarId);
       }
     }
+  }
+
+  // 6.193: a reserva só vale na mesma equipe do titular neste mês (a copiada de quem mudou de equipe não vem), e a vaga do adjunto não tem reserva
+  const equipeDe = new Map(militares.map((m) => [m.militarId, m.equipeId]));
+  for (const [id, p] of padrao) {
+    if (p.reservaId && (p.funcaoId === funcaoDoAdjunto || equipeDe.get(p.reservaId) !== equipeDe.get(id))) padrao.set(id, { ...p, reservaId: null });
   }
 
   // o acúmulo que não cabe mais na escala sai da lista (a janela não teria como mostrar), e vai à parte para os avisos
@@ -232,7 +241,7 @@ export async function gravarPadroes(c: Consulta, usuarioId: string, escalaId: st
   await c.query('select pg_advisory_xact_lock(hashtext($1))', [`funcao-padrao|${escalaId}|${unidadeId}|${mes}`]);
   const guarnicoes = await guarnicoesDoPronto(c, escalaId, unidadeId, mes);
   const equipes = (await equipesDoCiclo(c, unidadeId, mes)).equipes;
-  const doPronto = new Set((await militaresDoPronto(c, unidadeId, mes, equipes.map((e) => e.id))).map((m) => m.militarId));
+  const equipeDe = new Map((await militaresDoPronto(c, unidadeId, mes, equipes.map((e) => e.id))).map((m) => [m.militarId, m.equipeId]));
   const funcaoDoAdjunto = (await configDoAdjunto(c, unidadeId)).funcaoAdjuntoId;
   const recusaDaVaga = (v: VagaDoPadrao) => {
     const g = guarnicoes.find((x) => x.guarnicaoId === v.guarnicaoId);
@@ -250,13 +259,19 @@ export async function gravarPadroes(c: Consulta, usuarioId: string, escalaId: st
     }
     return null;
   };
+  const recusaDaReserva = (p: NovosPadroes['padroes'][number]) => {
+    if (!p.reservaId) return null;
+    if (p.funcaoId === funcaoDoAdjunto) return MSG_RESERVA_DO_ADJUNTO;
+    if (p.reservaId === p.militarId) return MSG_RESERVA_DE_SI;
+    return equipeDe.get(p.reservaId) === equipeDe.get(p.militarId) ? null : MSG_RESERVA_DE_OUTRA_EQUIPE;
+  };
   const campos: Record<string, string> = {};
   const vistos = new Set<string>();
   for (const p of corpo.padroes) {
     let recusa: string | null = null;
-    if (!doPronto.has(p.militarId)) recusa = MSG_MILITAR_FORA;
+    if (!equipeDe.has(p.militarId)) recusa = MSG_MILITAR_FORA;
     else if (vistos.has(p.militarId)) recusa = 'Este militar aparece mais de uma vez.';
-    else recusa = recusaDaVaga(p) ?? recusaDoAcumulo(p);
+    else recusa = recusaDaVaga(p) ?? recusaDoAcumulo(p) ?? recusaDaReserva(p);
     if (recusa) campos[p.militarId] = recusa;
     vistos.add(p.militarId);
   }
@@ -264,9 +279,9 @@ export async function gravarPadroes(c: Consulta, usuarioId: string, escalaId: st
   await c.query('delete from funcao_padrao where escala_id = $1 and unidade_id = $2 and mes = $3::date', [escalaId, unidadeId, mesParaData(mes)]);
   if (corpo.padroes.length) {
     await c.query(
-      `insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id)
-       select $1, $2, $3::date, x.m, x.g, x.f from unnest($4::uuid[], $5::uuid[], $6::uuid[]) as x(m, g, f)`,
-      [escalaId, unidadeId, mesParaData(mes), corpo.padroes.map((p) => p.militarId), corpo.padroes.map((p) => p.guarnicaoId), corpo.padroes.map((p) => p.funcaoId)],
+      `insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, reserva_militar_id)
+       select $1, $2, $3::date, x.m, x.g, x.f, x.r from unnest($4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) as x(m, g, f, r)`,
+      [escalaId, unidadeId, mesParaData(mes), corpo.padroes.map((p) => p.militarId), corpo.padroes.map((p) => p.guarnicaoId), corpo.padroes.map((p) => p.funcaoId), corpo.padroes.map((p) => p.reservaId)],
     );
   }
   // os acúmulos das linhas apagadas saíram na cascata
