@@ -801,6 +801,63 @@ describe('gerar de novo move a reserva (6.193)', () => {
     });
   });
 
+  it('o serviço com oferta aberta no mural, ou que responde a uma, não sai nem muda de vaga', async () => {
+    const doNome = async (nome: string) => (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2 and data = $3::date order by turno_id', [escala, militar[nome], d1])).rows;
+    const oferta = async (alocacao: string, quem: string) => inserir(api.banco, 'oferta_de_permuta', { alocacao_id: alocacao, motivo: 'consulta médica', publicada_por: militar[quem] });
+    // o titular ofereceu o serviço dele
+    await comAtestado(async () => {
+      expect(daReserva((await naoMexe()).previa.avisos)).toEqual([`${dia1}: SD ROCHA está afastado e continua na vaga Vigia, PRAIA: tire-o e gere de novo para a reserva SD DIAS entrar.`]);
+    }, async () => {
+      for (const a of await doNome('ROCHA')) await oferta(a.id, 'ROCHA');
+    });
+    // a reserva respondeu a uma oferta com o serviço dela
+    await comAtestado(async () => {
+      await naoMexe();
+    }, async () => {
+      const deOutro = (await api.banco.query<{ id: string }>('select id from alocacao where escala_id = $1 and militar_id = $2 limit 1', [escala, militar.LIMA])).rows[0]!.id;
+      const o = await oferta(deOutro, 'LIMA');
+      const [a] = await doNome('DIAS');
+      await inserir(api.banco, 'resposta_a_oferta', { oferta_id: o, militar_id: militar.DIAS, alocacao_id: a!.id });
+      await api.banco.query('update alocacao set origem = $1 where id = $2', ['manual', (await doNome('DIAS'))[1]!.id]);
+    });
+  });
+
+  it('a gravação que não se completa desfaz tudo: o titular não sai se a reserva não entrar', async () => {
+    const pedir = () => api.pedir('escalante', 'POST', `/api/escalas/${escala}/mes/${mes}/pre-escala`, { equipeDia1Id: equipe.Alfa });
+    // o banco engole uma das escritas, como se a escala tivesse mudado entre o plano e a gravação
+    const engolir = async (evento: 'update' | 'delete', nome: string) => {
+      await api.banco.exec(`create or replace function engole_teste() returns trigger language plpgsql as $f$ begin if old.militar_id = '${militar[nome]}' then return null; end if; return ${evento === 'delete' ? 'old' : 'new'}; end $f$`);
+      await api.banco.exec(`create trigger engole_teste before ${evento} on alocacao for each row execute function engole_teste()`);
+    };
+    for (const [evento, nome] of [['update', 'DIAS'], ['delete', 'ROCHA']] as const) {
+      await comAtestado(async () => {
+        const antes = await no2(turnoA);
+        await engolir(evento, nome);
+        try {
+          const r = await pedir();
+          expect(r.status, evento).toBe(409);
+          expect(await no2(turnoA)).toEqual(antes);
+          expect(await no2(turnoB)).toHaveLength(antes.length);
+        } finally {
+          await api.banco.exec('drop trigger engole_teste on alocacao');
+        }
+      });
+    }
+  });
+
+  it('a reserva que já acumula a vaga do titular, mas também está afastada: ninguém é tirado', async () => {
+    await gravar([['ROCHA', salv, combatente, [], 'DIAS'], ['DIAS', abt, combatente, [[salv, combatente]]]]);
+    try {
+      await gerar();
+      await comAfastamento('ROCHA', d1, d1, 'Férias', () => comAfastamento('DIAS', d1, d1, 'Férias', async () => {
+        const { previa } = await naoMexe();
+        expect(daReserva(previa.avisos)).toEqual([`${dia1}: SD ROCHA e a reserva SD DIAS afastados; SD ROCHA continua na vaga Combatente, SALV: tire-o.`]);
+      }));
+    } finally {
+      await desfazer();
+    }
+  });
+
   it('a escala publicada recebe a troca e entra em retificação', async () => {
     await comAtestado(async () => {
       await gerar();

@@ -27,10 +27,19 @@ export type AlocacaoPlanejada = { militarId: string; data: string; servicoId: st
 export type AtualizacaoDoAdjunto = { alocacaoId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string };
 /** 6.192: um acúmulo a gravar na alocação do militar no dia e turno, que está na vaga principal (`principal`) do padrão dele. */
 export type AcumuloPlanejado = { militarId: string; data: string; turnoId: string; guarnicaoId: string; funcaoId: string; principal: { guarnicaoId: string; funcaoId: string } };
-/** 6.193: a alocação que a pré-escala tinha posto e tira (o titular afastado, quando a reserva assume). */
-export type SaidaPlanejada = { alocacaoId: string; data: string; turnoId: string };
-/** 6.193: a alocação da reserva, que sai da própria vaga (`de`) para a do titular (`para`); os acúmulos dela saem junto. */
-export type MovidaPlanejada = { alocacaoId: string; data: string; turnoId: string; de: VagaDoPadrao; para: VagaDoPadrao };
+/**
+ * 6.193: a alocação que a pré-escala tinha posto e tira (o titular afastado, quando a reserva assume). `militarId`, `g` e `f` são o que o plano viu (a gravação só apaga se ainda for assim), e `reserva` é
+ * quem tem de estar na vaga dele ao fim da gravação (senão, tudo é desfeito).
+ */
+export type SaidaPlanejada = { alocacaoId: string; data: string; turnoId: string; militarId: string; g: string | null; f: string | null; reserva: VagaDoPadrao & { militarId: string } };
+/** 6.193: a alocação da reserva, que sai da própria vaga (`de`) para a do titular (`para`); os acúmulos que o plano viu (`acumulos`, "guarnição|função") saem junto. */
+export type MovidaPlanejada = { alocacaoId: string; data: string; turnoId: string; de: VagaDoPadrao; para: VagaDoPadrao; acumulos: string[] };
+/**
+ * O serviço que a reserva nunca mexe: o de uma permuta vigente e o que está no mural (com oferta aberta, ou respondendo a uma). Apagar levaria a oferta e as respostas junto. `a` é a alocação da consulta.
+ */
+export const EM_PERMUTA_OU_NO_MURAL = `(exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente)
+  or exists (select 1 from oferta_de_permuta o where o.alocacao_id = a.id and o.situacao = 'aberta')
+  or exists (select 1 from resposta_a_oferta r join oferta_de_permuta o on o.id = r.oferta_id where r.alocacao_id = a.id and o.situacao = 'aberta'))`;
 /** O que um militar já tem num dia e turno desta escala. */
 type Posta = { id: string; militarId: string; g: string | null; f: string | null; origem: string; naPermuta: boolean; acumulos: string[] };
 
@@ -476,7 +485,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
     for (const r of (
       await c.query<{ id: string; militar_id: string; data: string; turno_id: string; g: string | null; f: string | null; origem: string; na_permuta: boolean; acumulos: string[] }>(
         `select a.id, a.militar_id, to_char(a.data, 'YYYY-MM-DD') as data, a.turno_id, a.guarnicao_id as g, a.funcao_id as f, a.origem,
-                exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) as na_permuta,
+                ${EM_PERMUTA_OU_NO_MURAL} as na_permuta,
                 array(select x.guarnicao_id::text || '|' || x.funcao_id::text from alocacao_acumulo x where x.alocacao_id = a.id) as acumulos
            from alocacao a
           where a.escala_id = $1 and a.unidade_id = $2 and a.data >= $3::date and a.data < $4::date and a.turno_id = any($5::uuid[]) and a.militar_id = any($6::uuid[])`,
@@ -686,12 +695,13 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         const outro = cobrindo.get(reservaId);
         const motivo = foraDoTurno.get(reservaId) ?? JA_ESCALADO;
         let porque: string | null = null;
-        if (!jaEsta || mesma) {
-          if (afastadoNo(reservaId, data)) porque = `${dono} e a reserva ${reserva} afastados`;
-          else if ((x && x === adjunto) || (!!dela && dela.f === ctx.funcaoDoAdjuntoId)) porque = `${dono} afastado e a reserva ${reserva} é o adjunto de dia`;
-          else if (outro) porque = `${dono} afastado e a reserva ${reserva} já cobre ${outro}`;
+        // estas valem mesmo com ela já na vaga (por um acúmulo): ninguém é tirado para deixar no lugar quem não vai estar
+        if (afastadoNo(reservaId, data)) porque = `${dono} e a reserva ${reserva} afastados`;
+        else if ((x && x === adjunto) || (!!dela && dela.f === ctx.funcaoDoAdjuntoId)) porque = `${dono} afastado e a reserva ${reserva} é o adjunto de dia`;
+        else if (outro) porque = `${dono} afastado e a reserva ${reserva} já cobre ${outro}`;
+        else if (!jaEsta || mesma) {
           // a reserva que já tem essa função como principal não sai do lugar (nem perde os acúmulos dela): a função fica com um a menos
-          else if (mesma && (x || jaEsta)) porque = `${dono} afastado e a reserva ${reserva} já está nessa função`;
+          if (mesma && (x || jaEsta)) porque = `${dono} afastado e a reserva ${reserva} já está nessa função`;
           else if (!x && !muda && motivo === JA_ESCALADO) porque = `${dono} afastado e a reserva ${reserva} já está escalada neste horário (mova-a à mão)`;
           else if (!x && !muda) porque = `${dono} afastado e a reserva ${reserva} não está disponível (${motivo.charAt(0).toLowerCase()}${motivo.slice(1)})`;
           else if (f.cnhExigida && !cnhDela.includes(f.cnhExigida)) porque = `${dono} afastado e a reserva ${reserva} não tem a CNH ${f.cnhExigida}`;
@@ -708,7 +718,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         if (sai) {
           tirarDasContas(dele, dono, data, t);
           mexidos.add(titular.militarId);
-          saem.push({ alocacaoId: dele.id, data, turnoId: t.turno_id });
+          saem.push({ alocacaoId: dele.id, data, turnoId: t.turno_id, militarId: titular.militarId, g: dele.g, f: dele.f, reserva: { militarId: reservaId, guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId } });
           depois.push(() => avisarReserva(`${dono} sai, afastado; ${reserva} assume ${nomeDaVaga(p)}`, data));
         }
         cobrindo.set(reservaId, dono);
@@ -718,7 +728,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
           } else {
             tirarDasContas(dela!, reserva, data, t);
             mexidos.add(reservaId);
-            movem.push({ alocacaoId: dela!.id, data, turnoId: t.turno_id, de: { guarnicaoId: dela!.g!, funcaoId: dela!.f! }, para: { guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId } });
+            movem.push({ alocacaoId: dela!.id, data, turnoId: t.turno_id, de: { guarnicaoId: dela!.g!, funcaoId: dela!.f! }, para: { guarnicaoId: p.guarnicaoId, funcaoId: p.funcaoId }, acumulos: dela!.acumulos });
             await conferir({ militarId: reservaId, nome: reserva, mat: '', posto: '', postoOrdem: 0, antig: null, cnh: cnhDela }, p, data, t, false);
             naFuncao++;
           }

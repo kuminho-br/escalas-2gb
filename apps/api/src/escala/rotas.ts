@@ -7,7 +7,7 @@ import { exigirLeituraDaEscala } from '../visao/leitura.ts';
 import type { Auth } from '../auth.ts';
 import { comUsuario, type Banco, type Consulta } from '../banco/banco.ts';
 import { mesPassado } from '../cadastros/guarnicoes.ts';
-import { hojeRecife } from '../datas.ts';
+import { agoraRecife, hojeRecife } from '../datas.ts';
 import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { acumular, desfazerEscalada, desfazerRemocao, desfazerResolucao, devolverRemocao, escalar, escalarResolvendo, escalarSemEscala, MSG_ESCALA_MUDOU, moverNoTurno, NAO_DA_PARA_DESFAZER, Proibida, Recusa, remover, tirarAcumulo, UsaEscala, voltarAoTurno } from './alocacoes.ts';
 import { avaliarCandidatos } from './elegibilidade.ts';
@@ -20,7 +20,7 @@ import { marcarRetificacao, mudarEstado, MSG_SO_GESTOR_MONTA_OFICIAIS, MSG_SO_GE
 import { registrarMudanca } from '../cadastros/mudanca.ts';
 import { gravarOrdem, ordemDoMes } from './ordem-do-mes.ts';
 import { gravarPadroes, PadraoInvalido, padroesDoMes } from './funcoes-padrao.ts';
-import { planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
+import { EM_PERMUTA_OU_NO_MURAL, planejarPreEscala, PreEscalaInvalida } from './pre-escala.ts';
 import { previaDoZerar, zerar } from './zerar.ts';
 import { NaoEncontrada, opcoesDeTroca, trocar } from './trocar.ts';
 
@@ -142,12 +142,13 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     const equipe = c.req.query('equipe');
     if (equipe !== undefined && !Id.safeParse(equipe).success) return c.json({ erro: 'Equipe inválida.', campos: { equipe: 'Equipe inválida.' } }, 400);
     try {
-      const plano = await planejarPreEscala(dep.banco, id, mes, equipe ?? null, unidadeId);
+      const agora = agoraRecife();
+      const plano = await planejarPreEscala(dep.banco, id, mes, equipe ?? null, unidadeId, agora);
       // fora do rascunho, o que já começou não é preenchido (o POST não os grava): a prévia conta só o que será gravado
-      const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas, unidadeId);
+      const { novas } = await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.novas, unidadeId, agora);
       plano.previa.entramNoTurno = novas.filter((n) => n.escalaId !== null).length;
       plano.previa.entramNoExpediente = novas.filter((n) => n.escalaId === null).length;
-      plano.previa.acumulos = (await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.acumulos, unidadeId)).novas.length;
+      plano.previa.acumulos = (await semOsQueJaComecaram(dep.banco, c.get('usuarioId'), id, mes, plano.acumulos, unidadeId, agora)).novas.length;
       return c.json(plano.previa);
     } catch (e) {
       if (e instanceof PreEscalaInvalida) return c.json({ erro: e.message, campos: { equipe: e.message } }, 400);
@@ -178,12 +179,13 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
     try {
       const gravadas = await comUsuario(dep.banco, c.get('usuarioId'), async (tx) => {
         await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`pre-escala|${id}|${mes}`]);
-        const planejada = await planejarPreEscala(tx, id, mes, corpo.dados.equipeDia1Id, unidadeId);
+        const agora = agoraRecife();
+        const planejada = await planejarPreEscala(tx, id, mes, corpo.dados.equipeDia1Id, unidadeId, agora);
         if (planejada.conflito) throw new Recusa(planejada.conflito);
         // fora do rascunho, o que já começou não é preenchido (e não deixa registro); a escala publicada que recebe o preenchimento entra em retificação
-        const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas, unidadeId);
+        const { novas, retificar } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.novas, unidadeId, agora);
         // 6.163: a vaga do adjunto de dia dada a quem a pré-escala já tinha posto no turno: só a guarnição e a função mudam (e só se ele continua sem elas); o que já começou fica como está
-        const { novas: atualizar, retificar: retificarDoAdjunto } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.atualizar, unidadeId);
+        const { novas: atualizar, retificar: retificarDoAdjunto } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.atualizar, unidadeId, agora);
         const atualizadas = atualizar.length
           ? (
               await tx.query<{ id: string }>(
@@ -195,28 +197,32 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
               )
             ).rows.length
           : 0;
-        const { novas: acumulos, retificar: retificarDoAcumulo } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.acumulos, unidadeId);
+        const { novas: acumulos, retificar: retificarDoAcumulo } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.acumulos, unidadeId, agora);
         // 6.193: o titular afastado sai e a reserva muda de vaga, só no que a pré-escala pôs e ainda não começou (o plano já filtra o começado, também no rascunho)
-        const { novas: saem, retificar: retificarDaSaida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.saem, unidadeId);
-        const { novas: movem, retificar: retificarDaMovida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.movem, unidadeId);
+        const { novas: saem, retificar: retificarDaSaida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.saem, unidadeId, agora);
+        const { novas: movem, retificar: retificarDaMovida } = await semOsQueJaComecaram(tx, c.get('usuarioId'), id, mes, planejada.movem, unidadeId, agora);
+        // só sai o que continua como o plano viu (militar e vaga); se algo mudou no meio, a transação inteira é desfeita
         const sairam = saem.length
           ? (
               await tx.query<{ id: string }>(
-                `delete from alocacao a where a.id = any($1::uuid[]) and a.origem = 'pre_escala' and not exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) returning a.id`,
-                [saem.map((x) => x.alocacaoId)],
+                `delete from alocacao a using unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[]) as x(id, m, g, f)
+                  where a.id = x.id and a.militar_id = x.m and a.guarnicao_id is not distinct from x.g and a.funcao_id is not distinct from x.f and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL}
+                  returning a.id`,
+                [saem.map((x) => x.alocacaoId), saem.map((x) => x.militarId), saem.map((x) => x.g), saem.map((x) => x.f)],
               )
             ).rows.length
           : 0;
+        if (sairam !== saem.length) throw new Recusa(MSG_ESCALA_MUDOU);
         let movidas = 0;
         for (const x of movem) {
           const mudou = await tx.query<{ id: string }>(
             `update alocacao a set guarnicao_id = $4, funcao_id = $5
-              where a.id = $1 and a.guarnicao_id = $2 and a.funcao_id = $3 and a.origem = 'pre_escala' and not exists (select 1 from permuta_item i where i.alocacao_id = a.id and i.vigente) returning a.id`,
+              where a.id = $1 and a.guarnicao_id = $2 and a.funcao_id = $3 and a.origem = 'pre_escala' and not ${EM_PERMUTA_OU_NO_MURAL} returning a.id`,
             [x.alocacaoId, x.de.guarnicaoId, x.de.funcaoId, x.para.guarnicaoId, x.para.funcaoId],
           );
-          if (!mudou.rows.length) continue;
+          if (!mudou.rows.length) throw new Recusa(MSG_ESCALA_MUDOU);
           // os acúmulos dela eram da vaga que deixou: na do titular, como na geração de primeira, ela não acumula
-          await tx.query('delete from alocacao_acumulo where alocacao_id = $1', [x.alocacaoId]);
+          await tx.query("delete from alocacao_acumulo where alocacao_id = $1 and guarnicao_id::text || '|' || funcao_id::text = any($2::text[])", [x.alocacaoId, x.acumulos]);
           movidas++;
         }
         // a escala publicada que recebe o preenchimento (novas, a vaga do adjunto ou um acúmulo) entra em retificação: as três listas são a mesma escala do mês
@@ -242,6 +248,16 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
               )
             ).rows.length
           : 0;
+        // o titular só sai com a reserva de fato na vaga dele (movida, lançada agora ou já acumulando)
+        if (saem.length) {
+          const semReserva = await tx.query(
+            `select 1 from unnest($1::uuid[], $2::date[], $3::uuid[], $4::uuid[], $5::uuid[]) as x(m, d, t, g, f)
+              where not exists (select 1 from alocacao a where a.escala_id = $6 and a.militar_id = x.m and a.data = x.d and a.turno_id = x.t
+                and ((a.guarnicao_id = x.g and a.funcao_id = x.f) or exists (select 1 from alocacao_acumulo c where c.alocacao_id = a.id and c.guarnicao_id = x.g and c.funcao_id = x.f))) limit 1`,
+            [saem.map((x) => x.reserva.militarId), saem.map((x) => x.data), saem.map((x) => x.turnoId), saem.map((x) => x.reserva.guarnicaoId), saem.map((x) => x.reserva.funcaoId), id],
+          );
+          if (semReserva.rows.length) throw new Recusa(MSG_ESCALA_MUDOU);
+        }
         if (rows.length || atualizadas || acumuladas || sairam || movidas) await marcarRetificacao(tx, aRetificar);
         return { gravadas: rows.length + atualizadas + movidas, acumulos: acumuladas };
       });
