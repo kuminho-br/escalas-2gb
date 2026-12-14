@@ -11,7 +11,11 @@ export type CamposDoLote = {
   servico: string;
   turnos: { id: string; texto: string }[];
   turno: string;
-  vaga: 'sem' | 'cada';
+  /** 'sem', 'cada' ou a chave de uma das `vagas` (6.187) */
+  vaga: string;
+  /** as vagas por função do serviço e do turno (6.187): "Motorista, ABT" */
+  vagas: { chave: string; rotulo: string }[];
+  ignorarVoluntariado: boolean;
   qualquer: boolean;
   /** "Feitos neste lote: n." e, com cota, "Resta da cota: m." */
   feitos: number;
@@ -27,7 +31,7 @@ const AVISO_DO_QUALQUER = 'Com "Qualquer serviço", o clique tira o serviço que
  * A faixa do lote (6.84), entre a legenda e a tabela, sem rótulo em cima: o texto de cada campo está dentro da própria caixa ("Serviço: JES"). Escalar ou Remover, o serviço, o turno, a vaga (só
  * no Escalar) e "Qualquer serviço" (só no Remover, com o aviso do risco antes de ligar); a contagem do que foi feito e do que resta da cota; "Desfazer" abre o histórico e "Concluir" fecha o lote.
  */
-export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }: { campos: CamposDoLote; aoMudar: (parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'qualquer'>>) => void; aoAlternarHistorico: () => void; aoConcluir: () => void }) {
+export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }: { campos: CamposDoLote; aoMudar: (parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'ignorarVoluntariado' | 'qualquer'>>) => void; aoAlternarHistorico: () => void; aoConcluir: () => void }) {
   const confirmar = useConfirmar();
   const { modo } = campos;
   async function mudarQualquer(ligar: boolean) {
@@ -66,10 +70,17 @@ export function FaixaDoLote({ campos, aoMudar, aoAlternarHistorico, aoConcluir }
             {campos.turnos.map((t) => <option key={t.id} value={t.id}>{t.texto}</option>)}
           </Selecao>
           {modo === 'escalar' && (
-            <Selecao aria-label="Vaga" className={campo} value={campos.vaga} onChange={(e) => aoMudar({ vaga: e.target.value as 'sem' | 'cada' })}>
-              <option value="sem">Vaga: sem função</option>
-              <option value="cada">Vaga: escolher a cada clique</option>
-            </Selecao>
+            <>
+              <Selecao aria-label="Vaga" className={campo} value={campos.vaga} onChange={(e) => aoMudar({ vaga: e.target.value })}>
+                <option value="sem">Vaga: sem função</option>
+                <option value="cada">Vaga: escolher a cada clique</option>
+                {campos.vagas.map((v) => <option key={v.chave} value={v.chave}>{`Vaga: ${v.rotulo}`}</option>)}
+              </Selecao>
+              <label className="flex h-(--altura-controle) cursor-pointer items-center gap-2 text-corpo max-md:h-11">
+                <Checkbox checked={campos.ignorarVoluntariado} onChange={(e) => aoMudar({ ignorarVoluntariado: e.target.checked })} />
+                Ignorar voluntariado
+              </label>
+            </>
           )}
           {modo === 'remover' && (
             <label className="flex h-(--altura-controle) cursor-pointer items-center gap-2 text-corpo max-md:h-11">

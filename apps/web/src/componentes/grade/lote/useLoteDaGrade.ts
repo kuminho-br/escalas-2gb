@@ -1,5 +1,5 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import type { BlocoDaGrade, LinhaDaGrade, Servico } from 'contratos';
+import type { BlocoDaGrade, CelulaDoLote, LinhaDaGrade, Servico, VagaDoLote } from 'contratos';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
 import { consultaEscalas } from '@/api/escalas';
@@ -15,7 +15,9 @@ import { MOTIVO_FORA_DO_VINCULO, type EstadoDaCelulaDoLote, type ItemDoHistorico
 type Vaga = { guarnicaoId: string | null; funcaoId: string | null; rotulo: string };
 const MOTIVO_DE_OUTRA_ESCALA = 'Esta escala não é da unidade deste militar.';
 const SEM_FUNCAO: Vaga = { guarnicaoId: null, funcaoId: null, rotulo: 'sem função' };
-type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada'; qualquer: boolean };
+/** `vaga` (6.187): sem função, escolher a cada clique, ou uma função de guarnição escolhida antes, em que cada clique grava direto. */
+type Configuracao = { modo: 'escalar' | 'remover'; servico: string; turno: string; vaga: 'sem' | 'cada' | VagaDoLote; ignorarVoluntariado: boolean; qualquer: boolean };
+export const chaveDaVaga = (v: { guarnicaoId: string; funcaoId: string }) => `${v.guarnicaoId}|${v.funcaoId}`;
 type Menu = { tipo: 'vaga'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; vagas: Vaga[] | null } | { tipo: 'saida'; linha: LinhaDaGrade; data: string; elemento: HTMLElement; blocos: BlocoDaGrade[] };
 
 /**
@@ -41,7 +43,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const queryClient = useQueryClient();
   const avisar = useAviso();
   const [ligado, setLigado] = useState(false);
-  const [config, setConfig] = useState<Configuracao>({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', qualquer: false });
+  const [config, setConfig] = useState<Configuracao>({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', ignorarVoluntariado: false, qualquer: false });
   const [historico, setHistorico] = useState<ItemDoHistorico[]>([]);
   const [historicoAberto, setHistoricoAberto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -83,9 +85,19 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   const turno = atual?.turnos.find((t) => t.id === config.turno) ?? atual?.turnos[0] ?? null;
   // o mapa de cada unidade que lê a escala escolhida
   const unidadesDoMapa = atual?.unidades ?? [];
-  const mapas = useQueries({ queries: unidadesDoMapa.map((u) => ({ ...consultaMapaDoLote(atual?.escalaId ?? '', u, mes, turno?.id ?? ''), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno })) });
-  const porChave = new Map<string, string | null>(unidadesDoMapa.flatMap((u, i) => (mapas[i]?.data?.celulas ?? []).map((c) => [`${u}|${chaveDa(c.militarId, c.data)}`, c.motivo] as const)));
+  const vagaDeFuncao = typeof config.vaga === 'object' ? config.vaga : null;
+  const mapas = useQueries({ queries: unidadesDoMapa.map((u) => ({ ...consultaMapaDoLote(atual?.escalaId ?? '', u, mes, turno?.id ?? '', vagaDeFuncao), enabled: ligado && config.modo === 'escalar' && !!atual && !!turno })) });
+  const porChave = new Map<string, CelulaDoLote>(unidadesDoMapa.flatMap((u, i) => (mapas[i]?.data?.celulas ?? []).map((c) => [`${u}|${chaveDa(c.militarId, c.data)}`, c] as const)));
   const mapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.data;
+  const erroDoMapaDa = (u: string) => mapas[unidadesDoMapa.indexOf(u)]?.error;
+  // as vagas por função da lista: as que os mapas deste serviço e turno trouxeram. Ficam guardadas para a lista não encolher enquanto o mapa de uma vaga é buscado
+  const vagasVistas = useRef<{ de: string; vagas: VagaDoLote[] }>({ de: '', vagas: [] });
+  const deAgora = `${atual?.chave}|${turno?.id}|${mes}`;
+  const vindas = [...new Map(mapas.flatMap((m) => m.data?.vagas ?? []).map((v) => [chaveDaVaga(v), v])).values()];
+  if (vindas.length) vagasVistas.current = { de: deAgora, vagas: vindas };
+  const vagasDaLista = vagasVistas.current.de === deAgora ? vagasVistas.current.vagas : [];
+  // a escolhida continua na lista mesmo que o mapa dela falhe
+  const vagasComAEscolhida = vagaDeFuncao && !vagasDaLista.some((v) => chaveDaVaga(v) === chaveDaVaga(vagaDeFuncao)) ? [...vagasDaLista, vagaDeFuncao] : vagasDaLista;
   // as células "feitas": no Escalar, só as do turno de agora (em outro turno do mesmo dia quem diz é o mapa); no Remover, as do que foi removido
   const feitasDoEscalar = useMemo(() => new Set(historico.filter((i) => i.estado === 'feito' && i.tipo === 'escalou' && i.turnoId === turno?.id).map((i) => chaveDa(i.militarId, i.data))), [historico, turno?.id]);
   const feitasDoRemover = useMemo(() => new Set(historico.filter((i) => i.estado === 'feito' && i.tipo === 'removeu').map((i) => chaveDa(i.militarId, i.data))), [historico]);
@@ -102,7 +114,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
   function ligar() {
     if (ligado) return;
     aoLigar();
-    setConfig({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', qualquer: false });
+    setConfig({ modo: 'escalar', servico: '', turno: '', vaga: 'sem', ignorarVoluntariado: false, qualquer: false });
     setHistorico([]);
     idsDevolvidos.current.clear();
     setHistoricoAberto(false);
@@ -134,13 +146,19 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mes]);
 
-  function mudar(parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'qualquer'>>) {
+  function mudar(parcial: Partial<Pick<CamposDoLote, 'modo' | 'servico' | 'turno' | 'vaga' | 'ignorarVoluntariado' | 'qualquer'>>) {
     setMenu(null);
     setAviso(null);
     // as recusas do servidor valem para o turno em que vieram; trocar de serviço, turno ou modo recomeça do que o mapa diz
     setTravadas(new Map());
     setConfig((c) => {
-      const novo = { ...c, ...parcial, servico: parcial.servico ?? (c.servico || atual?.chave || ''), turno: parcial.turno ?? (c.turno || turno?.id || '') };
+      const { vaga: escolhida, ...resto } = parcial;
+      const novo = { ...c, ...resto, servico: parcial.servico ?? (c.servico || atual?.chave || ''), turno: parcial.turno ?? (c.turno || turno?.id || '') };
+      if (escolhida !== undefined) novo.vaga = escolhida === 'sem' || escolhida === 'cada' ? escolhida : (vagasComAEscolhida.find((v) => chaveDaVaga(v) === escolhida) ?? 'sem');
+      // a vaga por função é do serviço e do turno: trocando um deles, volta a "sem função"
+      if ((parcial.servico !== undefined || parcial.turno !== undefined) && typeof novo.vaga === 'object') novo.vaga = 'sem';
+      // "Ignorar voluntariado" nasce desligada ao abrir e ao trocar de modo
+      if (parcial.modo !== undefined) novo.ignorarVoluntariado = false;
       // trocar o serviço leva ao primeiro turno dele; o histórico fica (é do lote inteiro) e as células são recalculadas pelo mapa
       if (parcial.servico !== undefined && parcial.turno === undefined) novo.turno = '';
       if (parcial.modo === 'escalar') novo.qualquer = false;
@@ -158,6 +176,7 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     if (e.tipo !== 'livre' && e.tipo !== 'alvo') return;
     if (config.modo === 'escalar') {
       if (config.vaga === 'sem') return void escalarNa(linha, data, SEM_FUNCAO);
+      if (vagaDeFuncao) return void escalarNa(linha, data, vagaDeFuncao);
       // escolher a cada clique: o menu abre colado na célula e busca as vagas livres do dia (o painel do dia já as lê, com a CNH e as vagas ocupadas)
       const meu = ++pedidoDoMenu.current;
       setMenu({ tipo: 'vaga', linha, data, elemento, vagas: null });
@@ -287,11 +306,15 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     if (feitasDoEscalar.has(chave)) return { tipo: 'feita', motivo: null, ocupada, acesos: null };
     if (foraDoVinculo) return { tipo: 'travada', motivo: MOTIVO_FORA_DO_VINCULO, ocupada, acesos: null };
     if (atual && !atual.unidades.includes(linha.unidadeId)) return { tipo: 'travada', motivo: MOTIVO_DE_OUTRA_ESCALA, ocupada, acesos: null };
-    if (!mapaDa(linha.unidadeId)) return { tipo: 'travada', motivo: 'Buscando o mapa do lote…', ocupada, acesos: null };
+    const erroDoMapa = erroDoMapaDa(linha.unidadeId);
+    if (!mapaDa(linha.unidadeId)) return { tipo: 'travada', motivo: erroDoMapa ? mensagemDe(erroDoMapa) : 'Buscando o mapa do lote…', ocupada, acesos: null };
     // quem o mapa não traz num dia fora do vínculo (6.103: o escalado aqui sem vínculo, mesmo com serviço no dia) diz o mesmo motivo do painel
     const semCelula = linha.foraDoVinculo?.includes(data) ? MOTIVO_FORA_DO_VINCULO : 'Este militar não está no lote.';
     const noMapa = `${linha.unidadeId}|${chave}`;
-    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? (porChave.has(noMapa) ? porChave.get(noMapa)! : semCelula);
+    const celula = porChave.get(noMapa);
+    // com "Ignorar voluntariado" (6.187), quem só o voluntariado trava fica com o que sobra sem ele (a vaga cheia, a cota, ou nada)
+    const doMapa = !celula ? semCelula : config.ignorarVoluntariado && celula.motivoSemVoluntariado !== undefined ? celula.motivoSemVoluntariado : celula.motivo;
+    const motivo = travadas.get(`${chave}|${turno?.id}`) ?? doMapa;
     return motivo === null ? { tipo: 'livre', motivo: null, ocupada, acesos: null } : { tipo: 'travada', motivo, ocupada, acesos: null };
   };
 
@@ -305,7 +328,9 @@ export function useLoteDaGrade({ unidadeId, unidades, mes, aoLigar }: { unidadeI
     servico: atual?.chave ?? '',
     turnos: (atual?.turnos ?? []).map((t) => ({ id: t.id, texto: `Turno ${t.letra}, ${t.inicio} às ${t.fim}` })),
     turno: turno?.id ?? '',
-    vaga: config.vaga,
+    vaga: typeof config.vaga === 'object' ? chaveDaVaga(config.vaga) : config.vaga,
+    vagas: vagasComAEscolhida.map((v) => ({ chave: chaveDaVaga(v), rotulo: v.rotulo })),
+    ignorarVoluntariado: config.ignorarVoluntariado,
     qualquer: config.qualquer,
     feitos,
     resta,

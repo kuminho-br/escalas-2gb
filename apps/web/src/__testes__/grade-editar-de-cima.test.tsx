@@ -29,7 +29,7 @@ const servico = (id: string, nome: string, t: string): Servico => ({ id, nome, c
 const escala = (id: string, nome: string, servicos: string[]): LinhaEscala => ({ id, nome, ativa: true, servicos, montaBlocosVoluntariado: false, distribuicao: 'pre_escala' });
 const E1 = escala('e-1', 'Ordinário', ['JES']);
 const E3 = escala('e-3', 'Ordinário 3ª', ['Pronto']);
-const mapa = (militarId: string): MapaDoLote => ({ turnoId: 't', servico: 'x', cota: null, celulas: DIAS.map((d) => ({ militarId, data: d.data, motivo: null })) });
+const mapa = (militarId: string): MapaDoLote => ({ turnoId: 't', servico: 'x', cota: null, vagas: [], celulas: DIAS.map((d) => ({ militarId, data: d.data, motivo: null })) });
 const painel = (militarId: string, nome: string, escalaId: string, servicoId: string, turnoId: string): PainelDoDia => ({
   semLancar: null,
   militar: { militarId, posto: 'SD', nomeGuerra: nome, matricula: '100001-1', equipe: 'Alfa', jornada: 'pronto', cnh: [], voluntarioPjes: false },
