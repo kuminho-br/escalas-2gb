@@ -374,15 +374,15 @@ describe('cotas restantes com a sobra (6.178)', () => {
     await api.banco.query("delete from cota where mes >= '2028-03-01' and mes < '2028-06-01'");
   };
 
-  it('a cota de abril (40) com 6 de sobra de março traz 46 e as usadas do mês; maio, sem cota e com a sobra de abril (6), traz o JES com 6', async () => {
+  it('a cota de abril (40) com 6 de sobra de março traz 46 e as usadas do mês; abril gasta primeiro as 6 de março, e maio, sem cota, traz as 12 que restaram da própria (6.200)', async () => {
     try {
       await cotaDoMes(A, 40);
       await jesNoMes(A, 34);
       await cotaDoMes(B, 40);
       await jesNoMes(B, 34);
       expect((await ler(`${B}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 46, usadas: 34 }]);
-      // a sobra de abril é a da cota recebida (40 − 34): não encadeia a de março
-      expect((await ler(`${C}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 6, usadas: 0 }]);
+      // 34 usadas: as 6 de março e 28 das 40 de abril; a sobra recebida não passa adiante, só as 12 da própria
+      expect((await ler(`${C}-10`)).cotas).toEqual([{ servicoId: jes.id, servico: 'JES', cor: '#6E56A8', quantidade: 12, usadas: 0 }]);
     } finally {
       await limpar();
     }

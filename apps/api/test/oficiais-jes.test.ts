@@ -105,9 +105,9 @@ describe('a cota de JES com a sobra do mês anterior (6.178)', () => {
     await jesNoMes('2027-11', 3);
     expect((await abrir('2027-11')).status).toBe(200);
     expect((await ler('2027-11')).jes).toEqual({ cota: 12, usados: 3, usadaPeloSeguinte: 0 });
-    // dezembro não tem cota, mas novembro deixou 7 (10 recebidas − 3 escaladas)
+    // dezembro não tem cota; novembro gastou as 2 de outubro e 1 das próprias 10: deixou 9 (6.200)
     expect((await abrir('2027-12')).status).toBe(200);
-    expect((await ler('2027-12')).jes).toEqual({ cota: 7, usados: 0, usadaPeloSeguinte: 0 });
+    expect((await ler('2027-12')).jes).toEqual({ cota: 9, usados: 0, usadaPeloSeguinte: 0 });
   });
 });
 
