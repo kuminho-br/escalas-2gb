@@ -166,13 +166,16 @@ export function Composicao({ linhas, aoMudar, funcoes, unidadeId, aoMudarFuncao 
                     </Selecao>
                   )}
                 </span>
-                <span className="inline-flex items-center gap-0.5 justify-self-end">
-                  <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Subir ${nome}`} disabled={i === 0} onClick={() => mover(l.chave, -1)}>
-                    <ArrowUp aria-hidden />
-                  </Button>
-                  <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Descer ${nome}`} disabled={i === linhas.length - 1} onClick={() => mover(l.chave, 1)}>
-                    <ArrowDown aria-hidden />
-                  </Button>
+                {/* no computador as setas ficam em cima do "Remover": lado a lado, a linha ficava mais larga que o cartão (achado da foto, a 1440 px) */}
+                <span className="flex items-center justify-end gap-0.5 sm:flex-col sm:items-end">
+                  <span className="inline-flex">
+                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Subir ${nome}`} disabled={i === 0} onClick={() => mover(l.chave, -1)}>
+                      <ArrowUp aria-hidden />
+                    </Button>
+                    <Button type="button" variant="discreto" size="icon-sm" className="max-md:size-11" aria-label={`Descer ${nome}`} disabled={i === linhas.length - 1} onClick={() => mover(l.chave, 1)}>
+                      <ArrowDown aria-hidden />
+                    </Button>
+                  </span>
                   <Button type="button" variant="discreto" size="xs" aria-label={`Remover ${nome}`} onClick={() => remover(l.chave)}>
                     Remover
                   </Button>

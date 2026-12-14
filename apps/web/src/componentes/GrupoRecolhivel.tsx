@@ -25,7 +25,7 @@ export function GrupoRecolhivel({ titulo, quantos, abertoAoAbrir, comBusca, aoAl
   return (
     <section aria-label={titulo} className="grid min-w-0 gap-1.5">
       <h3 className="text-sm font-medium">
-        <button type="button" aria-expanded={aberto} aria-controls={aberto ? id : undefined} onClick={alternar} className="flex min-h-8 w-full items-center gap-1.5 rounded-md border-b border-linha text-left hover:bg-accent max-md:min-h-11">
+        <button type="button" aria-expanded={aberto} aria-controls={aberto ? id : undefined} onClick={alternar} className="flex min-h-8 w-full items-center gap-1.5 border-b border-linha text-left hover:bg-accent max-md:min-h-11">
           <ChevronRight aria-hidden className={cn('size-4 shrink-0 transition-transform', aberto && 'rotate-90')} />
           <span>{titulo}</span>{' '}
           <span className="font-normal text-apagado">({quantos})</span>
