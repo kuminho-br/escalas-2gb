@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { GestaoAVista, ListaDePublicacoes, ModuloEmEvidencia, ModulosDaInicial, MinhasMissoes } from 'contratos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { abrir, cartasProntas, EU_EXEMPLO, simularApi } from './apoio';
 import { fixarHoje } from './relogio-fixo';
 
@@ -196,5 +197,33 @@ describe('o módulo em evidência (6.183)', () => {
     const nav = await prontas();
     await waitFor(() => expect(carta(nav, /Pecúlio/).querySelector('svg.arte-do-modulo')).not.toBeNull());
     expect(screen.queryByText(/Em evidência/)).toBeNull();
+  });
+});
+
+// 6.195: o que a tela inicial mostra dentro do Laboratório. O bloco do próprio Laboratório não aparece lá (6.59), e os módulos ficam com a arte do sistema e sem evidência (6.183)
+describe('a tela inicial dentro do Laboratório (6.195)', () => {
+  afterEach(() => {
+    sairDoModo();
+    sessionStorage.clear();
+  });
+
+  it('não tem o bloco do Laboratório nem consulta os módulos: mesmo com foto e evidência postas, os blocos ficam com a arte do sistema', async () => {
+    const imagens = arte().map((i) => ({ ...i, origem: 'herdada', daUnidade: { id: 'u-gb', sigla: '2º GB' }, postaPor: 'CAP MOURA', postaEm: '2026-12-13T12:00:00.000Z' })) as ModulosDaInicial['imagens'];
+    const postos = { status: 200, corpo: { evidencias: [evid('peculio')], imagens } };
+    entrarNoModo();
+    const f = montar({}, {
+      '/api/lab/eu': { status: 200, corpo: EU_EXEMPLO },
+      'GET /api/laboratorio/eu': { status: 200, corpo: { perfilId: 'p-gestor', nome: 'Gestor de teste', nivel: 'gestor' } },
+      '/api/laboratorio/ferramentas': { status: 200, corpo: [] },
+      'GET /api/inicio/modulos': postos,
+      'GET /api/lab/inicio/modulos': postos,
+    });
+    const nav = await prontas();
+    expect(document.querySelector('[data-colunas-do-laboratorio]')).not.toBeNull();
+    expect(within(nav).queryByRole('button', { name: /Laboratório/ })).toBeNull();
+    expect(carta(nav, /Pecúlio/).querySelector('svg.arte-do-modulo')).not.toBeNull();
+    expect(nav.querySelector('img')).toBeNull();
+    expect(screen.queryByText(/Em evidência/)).toBeNull();
+    expect(f.mock.calls.map(([e]) => String(e)).filter((u) => u.includes('inicio/modulos'))).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ import { lerCorpo, respostaDoErroDoBanco } from '../erros.ts';
 import { limitarPorConta } from '../limites.ts';
 import { lerRegistro } from '../registro.ts';
 import { MSG_BUSCA, MSG_MUITAS_BUSCAS } from '../visao/consulta.ts';
-import { janelaDeEdicao, mensagemSemJanela, quemEdita } from './edicao.ts';
+import { janelaDeEdicao, mensagemSemEscala, mensagemSemJanela, quemEdita } from './edicao.ts';
 import { alterarDias, recusaPeloServico, travarMes } from './lancamento.ts';
 import { lotadosNoMes, meuVoluntariado, militaresParaVer, temLotacaoNoMes, unidadeDoMilitarNoMes, voluntariadoDoMes, voluntariadoDoMilitar } from './leitura.ts';
 
@@ -18,7 +18,6 @@ const MES_INVALIDO = 'Mês inválido: use o formato aaaa-mm.';
 const DIA_PASSADO = 'Dia que passou não muda.';
 // os textos que o militar lê quando não pode marcar (fixos: as telas e os testes os repetem)
 const mensagemNaoLotado = (mes: string) => `Você não está lotado em nenhuma seção em ${mesPorExtenso(mes)}.`;
-const mensagemSemEscala = (mes: string) => `A sua situação em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do seu cadastro.`;
 
 /** As recusas dos dias de uma gravação (6.186): de outro mês que não o do endereço (400), que já passou ou de depois do mês seguinte (409); null se pode. */
 function recusaDosDias(c: Context<AmbienteApi>, dias: DiaDoVoluntariado[], mes: string): Response | null {
@@ -35,7 +34,7 @@ function recusaDosDias(c: Context<AmbienteApi>, dias: DiaDoVoluntariado[], mes: 
 /** Sem poder ser escalado no mês: a frase certa (sem lotação na seção, ou lotado mas com uma situação que não permite escala); null se pode. */
 async function semEscala(banco: Consulta, conta: { militarId: string; unidadeId: string }, mes: string): Promise<string | null> {
   if ((await lotadosNoMes(banco, conta.unidadeId, mes, conta.militarId)).length) return null;
-  return (await temLotacaoNoMes(banco, conta.unidadeId, mes, conta.militarId)) ? mensagemSemEscala(mes) : mensagemNaoLotado(mes);
+  return (await temLotacaoNoMes(banco, conta.unidadeId, mes, conta.militarId)) ? mensagemSemEscala(banco, conta.militarId, mes, true) : mensagemNaoLotado(mes);
 }
 
 /** O militar da conta (a sessão) e a seção em que ele fica no mês; ou a resposta de erro: 404 se a conta não é de um militar, 409 se ele não está lotado. */
@@ -108,8 +107,8 @@ export function rotasVoluntariado(dep: { banco: Banco; auth: Auth; limiteDeBusca
     const foraDaJanela = recusaDosDias(c, corpo.dados.dias, mes);
     if (foraDaJanela) return foraDaJanela;
     // quem está na seção no mês com situação que não permite escala não tem voluntariado a gravar (6.191); a lotação não é conferida: o voluntariado é do militar, e quem não está na seção grava
-    if (!(await lotadosNoMes(dep.banco, unidadeId, mes, id)).length && (await temLotacaoNoMes(dep.banco, unidadeId, mes, id))) return c.json({ erro: mensagemSemEscala(mes) }, 409);
-    // sem linha de motivo, quem grava é o próprio militar
+    if (!(await lotadosNoMes(dep.banco, unidadeId, mes, id)).length && (await temLotacaoNoMes(dep.banco, unidadeId, mes, id))) return c.json({ erro: await mensagemSemEscala(dep.banco, id, mes, quem.motivo === null) }, 409);
+    // sem linha de motivo (acima e aqui), quem grava é o próprio militar
     const recusa = (await gravarDias(c, id, mes, corpo.dados.dias, quem.motivo === null));
     return recusa ?? c.json(await voluntariadoDoMilitar(dep.banco, unidadeId, id, mes, c.get('usuarioId')));
   });

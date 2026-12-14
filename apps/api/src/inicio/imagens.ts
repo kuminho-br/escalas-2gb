@@ -79,6 +79,8 @@ export function rotasImagens(dep: { banco: Banco; auth: Auth }): Hono<AmbienteAp
     if (!tipo || declarado !== tipo || PELA_EXTENSAO[arquivo.name.toLowerCase().split('.').at(-1) ?? ''] !== tipo) return c.json({ erro: MSG_IMAGEM }, 400);
     const usuarioId = c.get('usuarioId');
     await comUsuario(dep.banco, usuarioId, async (tx) => {
+      // um envio por vez em cada unidade e módulo (6.195): sem foto ainda, o `for update` não tem linha para travar, e dois envios juntos deixariam um arquivo sem dono
+      await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`imagem:${u.toLowerCase()}:${modulo}`]);
       const anterior = (await tx.query<{ arquivo_id: string }>('select arquivo_id from imagem_do_modulo where unidade_id = $1 and modulo = $2 for update', [u, modulo])).rows[0]?.arquivo_id;
       const nome = arquivo.name.trim().slice(0, 200) || 'imagem';
       const novo = (await tx.query<{ id: string }>('insert into arquivo (unidade_id, nome, tipo, tamanho, conteudo, enviado_por) values ($1, $2, $3, $4, $5, $6) returning id', [u, nome, tipo, conteudo.byteLength, conteudo, usuarioId])).rows[0]!.id;

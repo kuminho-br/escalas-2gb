@@ -14,9 +14,3 @@ export function correspondeABusca(item: string, busca: string): boolean {
 export function normalizarBusca(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
-
-/** A busca das listas de militares ("Trocar" e "Escolher militar"): pelo nome de guerra ou pela matrícula, sem acento e sem caixa. */
-export function achaMilitar(militar: { nomeGuerra: string; matricula: string }, busca: string): boolean {
-  const b = normalizarBusca(busca);
-  return !b || normalizarBusca(militar.nomeGuerra).includes(b) || militar.matricula.includes(b);
-}
