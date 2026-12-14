@@ -50,7 +50,7 @@ export type ProximosServicos = { servicos: MeuServico[] };
  * permuta; a vaga comum não leva o campo.
  */
 export type LinhaDaFuncaoNaCorporacao =
-  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string }; saiu?: { posto: string; nomeGuerra: string; matricula: string } }
+  | { funcao: string; vaga: false; posto: string; nomeGuerra: string; matricula: string; servico: { nome: string; cor: string }; saiu?: { posto: string; nomeGuerra: string; matricula: string; /** 6.196: o número do SEI da permuta; só o documento em PDF o pede (a tela não o recebe) */ sei?: string } }
   | { funcao: string; vaga: true; saiuPorAfastamento?: { posto: string; nomeGuerra: string; matricula: string; afastamento: string } };
 /** `descricao` é o tipo de viatura da versão do mês; `escala` é a que o cartão diz (a prévia, quando há prévia no cartão), com o id (6.161: o documento do dia segue os "Dias no documento" dela). */
 export type GuarnicaoNaCorporacao = {

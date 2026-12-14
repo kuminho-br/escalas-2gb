@@ -35,14 +35,14 @@ export const paraAFolha = (g: GuarnicaoNaCorporacao, horario: string | null): Gu
         }
       : {
           funcao: l.funcao, vaga: false, posto: l.posto, nome: l.nomeGuerra, matricula: l.matricula, servico: l.servico.nome,
-          saiu: l.saiu ? { posto: l.saiu.posto, nome: l.saiu.nomeGuerra, matricula: l.saiu.matricula } : null,
+          saiu: l.saiu ? { posto: l.saiu.posto, nome: l.saiu.nomeGuerra, matricula: l.saiu.matricula, sei: l.saiu.sei ?? null } : null,
         },
   ),
 });
 
 /** O PDF do efetivo do dia de serviço da unidade; 'vazio' quando nenhuma escala do dia está aberta para a conta. */
 export async function documentoDoDia(c: Consulta, usuarioId: string, unidadeId: string, dia: string, agora: Date = new Date()): Promise<{ pdf: Uint8Array; previa: boolean; titulo: string; previas: PreviaNoEfetivo[] } | 'vazio'> {
-  const { efetivo: e, previas } = await montarEfetivoComPrevias(c, usuarioId, unidadeId, dia, { agrupar: 'horario' });
+  const { efetivo: e, previas } = await montarEfetivoComPrevias(c, usuarioId, unidadeId, dia, { agrupar: 'horario', comSei: true });
   if (!e.turnos.length) return 'vazio';
   const escalaIds = e.escalas.map((x) => x.escalaId);
   const { rows } = await c.query<{ id: string; dias_doc: 'todos' | 'com_escalados'; em: string | null }>(

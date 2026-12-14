@@ -149,7 +149,7 @@ ${FIM}`,
 
 1. Ligue "Em lote", ao lado de "Permutas".
 2. Na faixa, escolha Escalar ou Remover, o serviço e o turno. No Escalar, escolha também a vaga: sem função, "escolher a cada clique" ou uma função de guarnição, em que cada clique já grava.
-3. Clique nas células livres. Cada clique grava na hora.
+3. Clique nas células livres. Cada clique grava na hora. Com uma vaga (ou "escolher a cada clique"), quem já está no turno sem função é movido para ela.
 4. A célula hachurada está travada: o motivo aparece ao passar o mouse (no celular, na faixa). A de contorno vinho foi feita neste lote.
 5. "Desfazer" abre o histórico, onde dá para desfazer um clique ou tudo. "Concluir" fecha o lote e conta o que foi feito.
 

@@ -27,14 +27,15 @@ export type LoteNaTabela = {
 /** Um clique do lote no histórico: o que foi feito, com o que o "Desfazer" precisa. */
 export type ItemDoHistorico = {
   id: number;
-  tipo: 'escalou' | 'removeu';
+  /** `moveu` (6.196): quem estava no turno sem função foi para a vaga; o "Desfazer" o devolve ao turno */
+  tipo: 'escalou' | 'moveu' | 'removeu';
   militarId: string;
   /** "SD ALFA" */
   quem: string;
   data: string;
   /** "JES A" */
   servico: string;
-  /** "sem função" ou "Motorista, ABT"; só no escalar */
+  /** "sem função" ou "Motorista, ABT"; só no escalar e no mover */
   vaga: string | null;
   alocacaoId: string | null;
   /** o turno em que escalou (a célula "feita" vale só para ele: em outro turno do mesmo dia o mapa é quem diz) */

@@ -379,3 +379,94 @@ describe('o mapa do lote com a vaga e sem o voluntariado (6.187)', () => {
     expect((await naVaga('Pronto', 'B', abt, chefe)).status).toBe(404);
   });
 });
+
+// 6.196 (item 199): quem está no turno sem guarnição (a pré-escala o pôs ali, 6.40) vai para a vaga com o clique do lote. Fica no fim do arquivo: refaz as alocações e os vínculos.
+describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', () => {
+  const SEM = 'Não marcou voluntariado neste horário';
+  const NO_TURNO = 'Já está neste turno.';
+  const motorABT = () => ({ guarnicaoId: abt, funcaoId: motorista });
+  const chefeABT = () => ({ guarnicaoId: abt, funcaoId: chefe });
+  const rotulada = { motorista: () => ({ ...motorABT(), rotulo: 'Motorista, ABT' }), chefe: () => ({ ...chefeABT(), rotulo: 'Chefe, ABT' }) };
+  const limpar = async () => {
+    await api.banco.query('delete from alocacao where escala_id = $1', [escalaId]);
+    await api.banco.query('delete from cota where unidade_id = $1', [api.ids.secao]);
+  };
+  const naVaga = async (servicoNome: string, vaga: { guarnicaoId: string; funcaoId: string }) =>
+    (await (await api.pedir('escalante', 'GET', `/api/escalas/${escalaId}/mes/${mes}/lote?turnoId=${servico[servicoNome]!.A}&guarnicaoId=${vaga.guarnicaoId}&funcaoId=${vaga.funcaoId}`)).json()) as MapaDoLote;
+  const solto = (nome: string, servicoNome: string, data: string) => alocar(nome, servicoNome, 'A', data, { origem: 'pre_escala' });
+  const vagaDa = async (alocacaoId: string) => (await api.banco.query<{ guarnicao_id: string | null; funcao_id: string | null }>('select guarnicao_id, funcao_id from alocacao where id = $1', [alocacaoId])).rows[0]!;
+
+  beforeAll(async () => {
+    await limpar();
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escalaId}/vinculos/${mes}`, { itens: [{ guarnicaoId: abt, inicio: '07:00', fim: '19:00' }] })).status).toBe(200);
+  });
+
+  it('com a vaga, quem está no turno sem guarnição fica livre e marcado para mover; o clique move a mesma alocação e o "voltar ao turno" a devolve (Review Focus 3)', async () => {
+    const id = await solto('ALFA', 'Pronto', dia(6));
+    const mapaDaVaga = await naVaga('Pronto', motorABT());
+    expect(celula(mapaDaVaga, 'ALFA', dia(6))).toEqual({ militarId: militar.ALFA, data: dia(6), motivo: null, moverAlocacaoId: id });
+    // quem não está no turno não ganha a marca
+    expect(celula(mapaDaVaga, 'ECHO', dia(6))).toEqual({ militarId: militar.ECHO, data: dia(6), motivo: null });
+    const r = await escalar('ALFA', 'Pronto', 'A', dia(6), motorABT());
+    expect(r.status).toBe(201);
+    expect(((await r.json()) as { alocacaoId: string }).alocacaoId).toBe(id);
+    expect(await vagaDa(id)).toEqual({ guarnicao_id: abt, funcao_id: motorista });
+    // agora ele tem função no turno: continua travado
+    expect(celula(await naVaga('Pronto', motorABT()), 'ALFA', dia(6))!.motivo).toBe(NO_TURNO);
+    expect((await api.pedir('escalante', 'POST', `/api/alocacoes/${id}/voltar-ao-turno`, motorABT())).status).toBe(200);
+    expect(await vagaDa(id)).toEqual({ guarnicao_id: null, funcao_id: null });
+  });
+
+  it('mover não gasta cota: com a cota esgotada, quem já está no turno segue livre para a vaga e a conta não muda', async () => {
+    await limpar();
+    await criarCota(1);
+    await disponivel('ECHO', dia(7));
+    const id = await solto('ECHO', 'JES', dia(7));
+    const mapaDaVaga = await naVaga('JES', motorABT());
+    expect(mapaDaVaga.cota).toEqual({ quantidade: 1, usadas: 1 });
+    expect(celula(mapaDaVaga, 'ECHO', dia(7))).toEqual({ militarId: militar.ECHO, data: dia(7), motivo: null, moverAlocacaoId: id });
+    expect(celula(mapaDaVaga, 'ALFA', dia(5))!.motivo).toBe(`A cota de JES em ${mesPorExtenso(mes)} acabou. Para escalar mais, aumente a cota na tela Cotas.`);
+    expect((await escalar('ECHO', 'JES', 'A', dia(7), motorABT())).status).toBe(201);
+    expect((await naVaga('JES', motorABT())).cota).toEqual({ quantidade: 1, usadas: 1 });
+  });
+
+  it('a CNH e a vaga cheia continuam travando quem está no turno, com o motivo delas', async () => {
+    await limpar();
+    await solto('DELTA', 'Pronto', dia(8));
+    await solto('LIMA', 'Pronto', dia(8));
+    await alocar('JULIET', 'Pronto', 'A', dia(8), { guarnicao_id: abt, funcao_id: chefe });
+    const doChefe = await naVaga('Pronto', chefeABT());
+    expect(celula(doChefe, 'DELTA', dia(8))!.motivo).toBe('pede CNH D');
+    expect(celula(doChefe, 'LIMA', dia(8))!.motivo).toBe('Chefe, ABT já preenchido');
+    expect(celula(doChefe, 'JULIET', dia(8))!.motivo).toBe(NO_TURNO);
+  });
+
+  it('só o voluntariado trava o movimento: diz o que sobra sem ele', async () => {
+    await limpar();
+    await criarCota(20);
+    const id = await solto('DELTA', 'JES', dia(9));
+    expect(celula(await naVaga('JES', motorABT()), 'DELTA', dia(9))).toEqual({ militarId: militar.DELTA, data: dia(9), motivo: SEM, motivoSemVoluntariado: null, moverAlocacaoId: id });
+    expect(celula((await mapa('JES', 'A')).corpo, 'DELTA', dia(9))!.aoEscolher).toEqual({ motivo: SEM, motivoSemVoluntariado: null, vagas: [rotulada.motorista()] });
+  });
+
+  it('sem a vaga no pedido continua "Já está neste turno.", e vêm as vagas do dia em que ele cabe, para o "escolher a cada clique"', async () => {
+    await limpar();
+    const semCnh = await solto('ALFA', 'Pronto', dia(10));
+    await solto('LIMA', 'Pronto', dia(10));
+    await solto('ALFA', 'Pronto', dia(11));
+    // no dia 11 o Motorista (máximo 3) está cheio: ALFA, sem CNH D, não cabe em vaga nenhuma
+    for (const nome of ['BRAVO', 'DELTA', 'ECHO']) await alocar(nome, 'Pronto', 'A', dia(11), { guarnicao_id: abt, funcao_id: motorista });
+    const corpo = (await mapa('Pronto', 'A')).corpo;
+    expect(celula(corpo, 'ALFA', dia(10))).toEqual({ militarId: militar.ALFA, data: dia(10), motivo: NO_TURNO, moverAlocacaoId: semCnh, aoEscolher: { motivo: null, vagas: [rotulada.motorista()] } });
+    expect(celula(corpo, 'LIMA', dia(10))!.aoEscolher!.vagas).toEqual([rotulada.motorista(), rotulada.chefe()]);
+    expect(celula(corpo, 'ALFA', dia(11))).toEqual({ militarId: militar.ALFA, data: dia(11), motivo: NO_TURNO });
+    // quem tem função no turno não se move
+    expect(celula(corpo, 'BRAVO', dia(11))).toEqual({ militarId: militar.BRAVO, data: dia(11), motivo: NO_TURNO });
+  });
+
+  it('o turno sem vaga nenhuma não tem movimento', async () => {
+    await limpar();
+    await alocar('ALFA', 'Pronto', 'B', dia(12), { origem: 'pre_escala' });
+    expect(celula((await mapa('Pronto', 'B')).corpo, 'ALFA', dia(12))).toEqual({ militarId: militar.ALFA, data: dia(12), motivo: NO_TURNO });
+  });
+});

@@ -90,7 +90,7 @@ export async function montarEfetivoComPrevias(
   usuarioId: string,
   unidadeId: string,
   dia: string,
-  opcoes: { agrupar?: 'letra' | 'horario' } = {},
+  opcoes: { agrupar?: 'letra' | 'horario'; /** 6.196: o número do SEI junto de quem saiu por permuta (só o documento em PDF) */ comSei?: boolean } = {},
 ): Promise<{ efetivo: EfetivoDaCorporacao; previas: PreviaNoEfetivo[] }> {
   const unidade = (await c.query<{ sigla: string }>('select sigla from unidade where id = $1', [unidadeId])).rows[0];
   const base: EfetivoDaCorporacao = { dia, unidadeId, unidadeSigla: unidade?.sigla ?? '', turnos: [], escalas: [] };
@@ -149,10 +149,12 @@ export async function montarEfetivoComPrevias(
           const presentes = doDia.filter((o) => !o.afastamento);
           const sairam = doDia.filter((o) => o.afastamento);
           for (const o of presentes) {
-            const original = permutas.get(o.alocacaoId)?.original;
+            const permuta = permutas.get(o.alocacaoId);
+            const original = permuta?.original;
+            const sei = opcoes.comSei ? permuta?.numeroSei : null;
             linhas.push({
               funcao: f.funcao, vaga: false, posto: o.posto, nomeGuerra: o.nomeGuerra, matricula: o.matricula, servico: { nome: o.servico, cor: o.cor },
-              ...(original ? { saiu: { posto: original.posto, nomeGuerra: original.nomeGuerra, matricula: original.matricula } } : {}),
+              ...(original ? { saiu: { posto: original.posto, nomeGuerra: original.nomeGuerra, matricula: original.matricula, ...(sei ? { sei } : {}) } } : {}),
             });
           }
           // quem saiu por afastamento e entrou por permuta mostra só o afastamento (a linha da permuta não vem)
