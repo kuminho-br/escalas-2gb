@@ -172,6 +172,24 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     }
   });
 
+  it('a função que não aceita ninguém (máximo 0) não diz "já tem a vaga ocupada": repete a frase do painel do dia (6.191)', async () => {
+    const reserva = (await (await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, { nome: 'RESERVA', vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade: 5, ativa: true, composicao: [{ funcaoId: vigia, minimo: 0, maximo: 0, cnhExigida: null }] } })).json()).id as string;
+    const todos = [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }, { guarnicaoId: praia, ...A }, { guarnicaoId: praia, ...B }];
+    const vincular = async (itens: unknown[]) => {
+      for (const m of [atual, mes]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${escala}/vinculos/${m}`, { itens })).status).toBe(200);
+    };
+    await vincular([...todos, { guarnicaoId: reserva, ...A }, { guarnicaoId: reserva, ...B }]);
+    await gravar([['LIMA', reserva, vigia]]);
+    try {
+      const { previa } = await planejar();
+      const dias = textoDosDias(diasDaAlfa.map((x) => Number(x.slice(8))));
+      expect(previa.naoCouberam).toEqual([{ motivo: 'vaga_ocupada', texto: `Função completa. ${dias}, turnos A e B: a função Vigia da RESERVA já está completa. CB LIMA entra sem função.`, servicos: diasDaAlfa.length * 2 }]);
+    } finally {
+      await limpar();
+      await vincular(todos);
+    }
+  });
+
   it('vaga já ocupada traz o dia, o turno e quem ocupa', async () => {
     await gravar([['LIMA', praia, vigia]]);
     const d = diasDaAlfa[1]!;
@@ -223,7 +241,9 @@ describe('a pré-escala com as funções padrão (6.182)', () => {
     expect(textoDosDias([18, 19, 20, 21, 22])).toBe('Dias 18 a 22');
     expect(textoDosDias([3, 5, 7])).toBe('Dias 3, 5 e 7');
     expect(textoDosDias([3, 4, 5, 9])).toBe('Dias 3 a 5 e 9');
-    expect(textoDosDias([18, 19])).toBe('Dias 18 a 19');
+    // dois dias seguidos não são um intervalo (6.191)
+    expect(textoDosDias([18, 19])).toBe('Dias 18 e 19');
+    expect(textoDosDias([18, 19, 21])).toBe('Dias 18, 19 e 21');
     expect(textoDosDias([7, 3, 5])).toBe('Dias 3, 5 e 7');
   });
 

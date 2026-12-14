@@ -230,3 +230,10 @@ export function mesclarComOServidor(local: Marcas, base: Marcas, servidor: Marca
   return novo;
 }
 
+/** O mês sem o que ficou por baixo de um bloco cinza (6.191): a marca antiga que um serviço que não considera o voluntariado cobre não aparece, então não entra na conta das horas. */
+export function semOsBlocosCinzas(c: Marcas, blocos: Faixa[], servicos: ServicoNoVoluntariado[]): Marcas {
+  let novo = c;
+  for (const dia of c.keys()) for (const b of blocos) if (situacaoDoBloco(dia, b, c, servicos).situacao === 'ocupado') novo = tirarBloco(novo, dia, b);
+  return novo;
+}
+
