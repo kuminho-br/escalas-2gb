@@ -851,9 +851,78 @@ describe('gerar de novo move a reserva (6.193)', () => {
       await gerar();
       await comAfastamento('ROCHA', d1, d1, 'Férias', () => comAfastamento('DIAS', d1, d1, 'Férias', async () => {
         const { previa } = await naoMexe();
-        expect(daReserva(previa.avisos)).toEqual([`${dia1}: SD ROCHA e a reserva SD DIAS afastados; SD ROCHA continua na vaga Combatente, SALV: tire-o.`]);
+        // no turno B, sem a SALV, ele segue escalado sem vaga: o segundo aviso é desse turno
+        expect(daReserva(previa.avisos)).toEqual([`${dia1}: SD ROCHA e a reserva SD DIAS afastados; SD ROCHA continua na vaga Combatente, SALV: tire-o.`, `${dia1}: SD ROCHA está afastado e continua na escala; tire à mão.`]);
       }));
     } finally {
+      await desfazer();
+    }
+  });
+
+  // 6.197: os avisos que faltavam
+  const continua = `${dia1}: SD ROCHA está afastado e continua na escala; tire à mão.`;
+
+  it('o titular afastado que fica ganha o aviso: movido à mão, ou sem vaga posto à mão', async () => {
+    for (const mexer of [
+      // movido para outra vaga
+      () => api.banco.query('update alocacao set guarnicao_id = $1, funcao_id = $2 where escala_id = $3 and militar_id = $4 and data = $5::date', [gd, graduado, escala, militar.ROCHA, d1]),
+      // lançado à mão, sem vaga
+      () => api.banco.query("update alocacao set guarnicao_id = null, funcao_id = null, origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.ROCHA, d1]),
+    ]) {
+      await comAtestado(async () => {
+        expect((await planejar()).previa.avisos.filter((a) => a.includes('continua na escala'))).toEqual([continua]);
+      }, async () => {
+        await mexer();
+      });
+    }
+  });
+
+  it('o titular que sai, ou que já tem o aviso da vaga, não ganha o segundo aviso', async () => {
+    await comAtestado(async () => {
+      expect((await planejar()).previa.avisos.join(' ')).not.toContain('continua na escala');
+    });
+    await comAtestado(async () => {
+      expect((await planejar()).previa.avisos.join(' ')).not.toContain('continua na escala');
+    }, async () => {
+      await api.banco.query("update alocacao set origem = 'manual' where escala_id = $1 and militar_id = $2 and data = $3::date", [escala, militar.ROCHA, d1]);
+    });
+  });
+
+  it('o afastamento apagado depois de a reserva cobrir: gerar de novo não traz o titular de volta, e a prévia avisa', async () => {
+    await gravar([['ROCHA', praia, vigia, [[salv, combatente]], 'DIAS'], ['DIAS', abt, combatente]]);
+    const cobre = `${dia1}: SD DIAS cobre SD ROCHA, que não está mais afastado; troque à mão se quiser.`;
+    try {
+      // o atestado vem antes da primeira geração num caso, e depois dela no outro
+      for (const depois of [false, true]) {
+        if (depois) await gerar();
+        await comAfastamento('ROCHA', d1, d1, 'Férias', async () => {
+          await gerar();
+          expect(semMim(await no2(turnoA))).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
+        });
+        const { previa, novas } = await planejar();
+        expect(novas.filter((x) => x.data === d1 && x.militarId === militar.ROCHA)).toEqual([]);
+        expect(previa.avisos).toContain(cobre);
+        await gerar();
+        for (const turno of [turnoA, turnoB]) expect(semMim(await no2(turno))).toEqual([['DIAS', 'PRAIA', 'vigia', 0]]);
+        // posto o titular à mão, o aviso sai
+        for (const turno of [turnoA, turnoB]) await inserir(api.banco, 'alocacao', { militar_id: militar.ROCHA, escala_id: escala, servico_id: pronto, turno_id: turno, data: d1, origem: 'manual' });
+        expect((await planejar()).previa.avisos).not.toContain(cobre);
+        await api.banco.query('delete from alocacao where escala_id = $1', [escala]);
+      }
+    } finally {
+      await desfazer();
+    }
+  });
+
+  it('a reserva posta à mão na vaga do titular não segura o titular fora', async () => {
+    await gravar([['ROCHA', praia, vigia, [], 'DIAS']]);
+    const id = await inserir(api.banco, 'alocacao', { militar_id: militar.DIAS, escala_id: escala, servico_id: pronto, turno_id: turnoA, data: d1, guarnicao_id: praia, funcao_id: vigia, origem: 'manual' });
+    try {
+      const { novas, previa } = await planejar();
+      expect(no(novas, d1, turnoA).find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', null, null]);
+      expect(previa.avisos.join(' ')).not.toContain('não está mais afastado');
+    } finally {
+      await api.banco.query('delete from alocacao where id = $1', [id]);
       await desfazer();
     }
   });

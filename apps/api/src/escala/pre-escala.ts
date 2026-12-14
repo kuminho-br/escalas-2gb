@@ -608,7 +608,23 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       const atualizar: AtualizacaoDoAdjunto[] = [];
       /** as vagas "guarnição|função" que existem neste turno, das que a reserva pode deixar vazias */
       const existentes = new Set<string>();
-      const fila = [...candidatos, ...(jaPostos.get(`${data}|${t.turno_id}`) ?? [])].sort(porAntiguidadeDoCandidato);
+      const equipeHoje = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares ?? [];
+      const nomeDe = (militarId: string) => {
+        const m = equipeHoje.find((x) => x.militarId === militarId);
+        return m ? `${m.posto} ${m.nomeGuerra}` : 'o militar';
+      };
+      const comecou = jaComecou(data, t.inicio, agora);
+      // 6.197: o afastamento apagado depois de a reserva cobrir: a que a pré-escala pôs no lugar fica, o titular não volta sozinho (nem sem função), e a prévia diz
+      const cobertos = new Set<string>();
+      for (const titular of equipeHoje) {
+        const p = titular.padrao;
+        if (!p?.reservaId || afastadoNo(titular.militarId, data) || postas.has(`${data}|${t.turno_id}|${titular.militarId}`)) continue;
+        const dela = postas.get(`${data}|${t.turno_id}|${p.reservaId}`);
+        if (!dela || dela.origem !== 'pre_escala' || dela.g !== p.guarnicaoId || dela.f !== p.funcaoId || mesmoPadrao(padraoDe.get(p.reservaId), p) || !(await existeNoTurno(p, data, t))) continue;
+        cobertos.add(titular.militarId);
+        if (!comecou) avisarReserva(`${nomeDe(p.reservaId)} cobre ${nomeDe(titular.militarId)}, que não está mais afastado; troque à mão se quiser`, data);
+      }
+      const fila = [...candidatos, ...(jaPostos.get(`${data}|${t.turno_id}`) ?? [])].filter((x) => !!x.alocacaoId || !cobertos.has(x.militarId)).sort(porAntiguidadeDoCandidato);
       const adj = ctx.adjunto;
       // o adjunto: quem tem o padrão do adjunto de dia e está disponível; senão, o próximo mais antigo da equipe, com a CNH da vaga, só nos dias dele (a vaga padrão de quem assumiu fica sem ele)
       let adjunto: CandidatoAoAdjunto | undefined = adj ? fila.find((x) => mesmoPadrao(padraoDe.get(x.militarId), adj)) : undefined;
@@ -653,16 +669,12 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       // 6.193: as reservas dos titulares afastados, do titular mais antigo ao mais moderno, antes das principais dos outros
       const cobrindo = new Map<string, string>();
       const depois: (() => void)[] = [];
-      const equipeHoje = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares ?? [];
-      const nomeDe = (militarId: string) => {
-        const m = equipeHoje.find((x) => x.militarId === militarId);
-        return m ? `${m.posto} ${m.nomeGuerra}` : 'o militar';
-      };
-      const comecou = jaComecou(data, t.inicio, agora);
       /** quem saiu ou mudou de vaga neste turno: não acumula o que tinha como principal */
       const mexidos = new Set<string>();
       const saem: SaidaPlanejada[] = [];
       const movem: MovidaPlanejada[] = [];
+      /** os titulares que já têm o aviso "continua na vaga" */
+      const ditos = new Set<string>();
       for (const titular of equipeHoje) {
         const p = titular.padrao;
         if (!p?.reservaId || !afastadoNo(titular.militarId, data) || !(await existeNoTurno(p, data, t))) continue;
@@ -708,10 +720,12 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         }
         if (porque) {
           // sem quem assuma, ninguém é tirado: o titular que continua na vaga é dito
+          if (noLugar) ditos.add(titular.militarId);
           depois.push(() => avisarReserva(noLugar ? `${porque}; ${dono} continua na vaga ${nomeDaVaga(p)}: tire-o` : `${porque}; ${nomeDaVaga(p)} ficou ${quantosNaVaga(p, data, t) === 0 ? 'sem ninguém' : 'com um a menos'}`, data));
           continue;
         }
         if (noLugar && !sai) {
+          ditos.add(titular.militarId);
           depois.push(() => avisarReserva(`${dono} está afastado e continua na vaga ${nomeDaVaga(p)}: tire-o e gere de novo para a reserva ${reserva} entrar`, data));
           continue;
         }
@@ -745,6 +759,12 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
           // as vagas que existem neste turno, entre as que a cobertura pode deixar vazias
           for (const v of [propria, ...(propria?.acumulos ?? []), ...p.acumulos]) if (v && (await existeNoTurno(v, data, t))) existentes.add(`${v.guarnicaoId}|${v.funcaoId}`);
         }
+      }
+
+      // 6.197: o titular afastado que fica neste turno (movido à mão, sem vaga, ou a vaga já cheia) e não saiu nem tem o aviso da vaga
+      for (const titular of equipeHoje) {
+        if (!titular.padrao?.reservaId || comecou || !afastadoNo(titular.militarId, data) || !postas.has(`${data}|${t.turno_id}|${titular.militarId}`)) continue;
+        if (!mexidos.has(titular.militarId) && !ditos.has(titular.militarId)) depois.push(() => avisarReserva(`${nomeDe(titular.militarId)} está afastado e continua na escala; tire à mão`, data));
       }
 
       for (const x of fila) if (x !== adjunto && !cobrindo.has(x.militarId)) await porNaVagaDoPadrao(x);
