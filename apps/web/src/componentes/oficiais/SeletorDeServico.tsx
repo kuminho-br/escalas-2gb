@@ -16,7 +16,8 @@ interface Props {
  * cadastrada, avisa; com a cota acabada, o número fica âmbar e avisa (nada impede de lançar).
  */
 export function SeletorDeServico({ servico, aoMudar, jes, temJes }: Props) {
-  const restam = jes.cota === null ? null : jes.cota - jes.usados;
+  // 6.200: a sobra do mês que o seguinte já usou não resta mais
+  const restam = jes.cota === null ? null : jes.cota - jes.usados - jes.usadaPeloSeguinte;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div className="flex items-center gap-2">

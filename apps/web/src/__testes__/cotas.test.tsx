@@ -1,4 +1,4 @@
-import { mesPorExtenso, somarMeses, type Cota, type DiaDaCota, type Servico } from 'contratos';
+import { mesPorExtenso, nomeDoMes, somarMeses, type Cota, type DiaDaCota, type Servico } from 'contratos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi, trava, responde
 const mes = mesAtual();
 const anterior = somarMeses(mes, -1);
 const cota = (c: Partial<Cota>): Cota => ({
-  id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c,
+  id: 'c1', mes, servicoId: 'sv-jes', quantidade: 30, prioridade: 1, servico: 'JES', cor: '#6E56A8', distribuidas: 12, usadaPeloSeguinte: 0, dias: [], acumula: true, sobra: null, disponivel: c.quantidade ?? 30, ...c,
 });
 const COTAS: Cota[] = [
   cota({}),
@@ -169,6 +169,24 @@ describe('cotas', () => {
     const jes = await linhaDe('JES');
     expect(within(jes).getByRole('progressbar')).not.toHaveAttribute('aria-valuetext');
     expect(within(await linhaDe('PE Seguro')).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '47 de 46: passou da cota');
+  });
+
+  it('6.200: o que o mês seguinte já usou da sobra conta na barra, e a linha embaixo explica (a etiqueta nunca vira "passou da cota" por causa disso)', async () => {
+    const [aqui, seguinte] = [nomeDoMes(mes), nomeDoMes(somarMeses(mes, 1))];
+    api({}, [
+      cota({ quantidade: 166, distribuidas: 165, usadaPeloSeguinte: 1 }),
+      cota({ id: 'c2', servicoId: 'sv-pe', servico: 'PE Seguro', quantidade: 10, distribuidas: 5, usadaPeloSeguinte: 2, prioridade: 2 }),
+    ]);
+    abrir('/cotas');
+    const jes = await linhaDe('JES');
+    expect(within(jes).getByText('166 de 166')).toBeInTheDocument();
+    expect(within(jes).getByText(`165 em ${aqui} + 1 usada em ${seguinte}`)).toBeInTheDocument();
+    const barra = within(jes).getByRole('progressbar');
+    expect(barra).toHaveAttribute('aria-valuenow', '166');
+    expect(barra).not.toHaveAttribute('aria-valuetext');
+    const pe = await linhaDe('PE Seguro');
+    expect(within(pe).getByText('7 de 10')).toBeInTheDocument();
+    expect(within(pe).getByText(`5 em ${aqui} + 2 usadas em ${seguinte}`)).toBeInTheDocument();
   });
 
   it('a linha só da sobra (sem cota no mês) mostra "0 do mês + 6 de dezembro" e não tem editar, remover nem o calendário dos dias', async () => {
@@ -514,6 +532,10 @@ describe('restantesPorServico', () => {
   it('junta no mesmo serviço o que vier de mais de uma cota (desde a 6.72 há uma só por serviço)', () => {
     const r = restantesPorServico([jes({ id: 'a', quantidade: 30, distribuidas: 5 }), jes({ id: 'b', quantidade: 10, distribuidas: 0 })]);
     expect(r).toEqual([{ servicoId: 'sv-jes', servico: 'JES', cor: '#6E56A8', quantidade: 40, usadas: 5 }]);
+  });
+
+  it('6.200: o que o mês seguinte usou entra nas usadas', () => {
+    expect(restantesPorServico([jes({ id: 'a', quantidade: 166, distribuidas: 165, usadaPeloSeguinte: 1 })])[0]).toMatchObject({ quantidade: 166, usadas: 166 });
   });
 
   it('mantém os serviços na ordem das cotas e filtra pelos serviços pedidos', () => {
