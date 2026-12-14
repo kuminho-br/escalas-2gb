@@ -75,6 +75,7 @@ function Confirmacao({ escalaId, unidadeId, mes, aoFechar }: { escalaId: string;
               {p && !p.pode && <p>{p.motivo}</p>}
               {p?.pode && <p>{saem(p.saem)}{remocoes(p.remocoes)}</p>}
               {p?.pode && quadro && <p className="rounded-controle bg-passa px-3 py-2.5 text-apoio leading-[18px]">{quadro}</p>}
+              {p?.pode && p.expedienteFica && <p className="text-apoio leading-[18px]">O expediente fica, porque outra escala da unidade também o gera.</p>}
             </div>
           </AlertDialog.Description>
           {erro && <p role="alert" className="text-sm text-alerta">{erro}</p>}

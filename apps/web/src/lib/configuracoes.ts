@@ -1,23 +1,32 @@
-import { ehAdministrador, ehMilitarComum, type EuDaApi } from '@/api/eu';
+import { ehAdministrador, ehGestorNaUnidade, ehMilitarComum, type Eu } from '@/api/eu';
 import type { SecaoDoMenu } from '@/componentes/PainelComMenu';
 
 /** As abas das configurações da escala (entrega 6.26): valem para a unidade de trabalho e ficam no módulo de escalas. As gerais ficam em /configuracoes. */
 export const ABAS_DA_ESCALA = ['regras', 'equipes', 'voluntariado', 'modelos', 'meta', 'ajuda'] as const;
 export type AbaDaEscala = (typeof ABAS_DA_ESCALA)[number];
 
-/** As abas das configurações gerais. A das enquetes (6.122) tem o endereço próprio, /destaques/enquetes. */
-export const ABAS_GERAIS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'tipos', 'travas', 'quem-ve-o-que', 'enquetes'] as const;
+/** As abas das configurações gerais. A das enquetes (6.122) tem o endereço próprio, /destaques/enquetes, e saiu do menu na 6.183 (o endereço antigo continua levando a ela). */
+export const ABAS_GERAIS = ['preferencias', 'postos', 'funcoes', 'situacoes', 'tipos', 'travas', 'quem-ve-o-que', 'evidencias', 'imagens', 'enquetes'] as const;
 export type AbaGeral = (typeof ABAS_GERAIS)[number];
 
-/** As seções das configurações gerais que esta pessoa vê, na ordem do menu. */
-export function secoesDasConfiguracoes(eu: EuDaApi): (SecaoDoMenu & { valor: AbaGeral })[] {
+/** Os blocos do menu das configurações gerais (6.183). */
+export const BLOCO_PREFERENCIAS = 'Minhas preferências';
+export const BLOCO_DO_SISTEMA = 'Configurações do Sistema';
+
+/**
+ * As seções das configurações gerais que esta pessoa vê, na ordem do menu, em dois blocos: "Minhas preferências", para todos, e "Configurações do Sistema", para quem tem nível de acesso, cada uma com o
+ * portão de hoje. As duas novas, "Módulos em evidência" e "Imagens dos módulos" (com o selo "Nova"), são do gestor e do administrador da unidade de trabalho. As Enquetes saíram do menu.
+ */
+export function secoesDasConfiguracoes(eu: Eu): (SecaoDoMenu & { valor: AbaGeral })[] {
+  const sistema = (valor: AbaGeral, nome: string, nova = false) => ({ valor, nome, bloco: BLOCO_DO_SISTEMA, ...(nova ? { nova } : {}) });
   return [
-    { valor: 'preferencias', nome: 'Minhas preferências' },
-    ...(ehMilitarComum(eu) ? [] : ([
-      { valor: 'postos', nome: 'Patentes' }, { valor: 'funcoes', nome: 'Funções do militar' },
-      { valor: 'situacoes', nome: 'Situações do militar' }, { valor: 'tipos', nome: 'Tipos de afastamento' },
-      { valor: 'travas', nome: 'Travas' },
-    ] as const)),
-    ...(ehAdministrador(eu) ? ([{ valor: 'quem-ve-o-que', nome: 'Quem vê o quê' }, { valor: 'enquetes', nome: 'Enquetes' }] as const) : []),
+    { valor: 'preferencias', nome: 'Preferências', bloco: BLOCO_PREFERENCIAS },
+    ...(ehMilitarComum(eu)
+      ? []
+      : [
+          sistema('postos', 'Patentes'), sistema('funcoes', 'Funções do militar'), sistema('situacoes', 'Situações do militar'), sistema('tipos', 'Tipos de afastamento'), sistema('travas', 'Travas'),
+          ...(ehAdministrador(eu) ? [sistema('quem-ve-o-que', 'Quem vê o quê')] : []),
+          ...(ehGestorNaUnidade(eu) ? [sistema('evidencias', 'Módulos em evidência', true), sistema('imagens', 'Imagens dos módulos', true)] : []),
+        ]),
   ];
 }

@@ -1,6 +1,6 @@
 # DER: visão geral
 
-Todas as 106 tabelas e as 241 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 109 tabelas e as 249 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
 Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0102_voluntariado_sem_coleta.sql`. Não edite à mão: rode o script de novo.
 
@@ -43,8 +43,10 @@ erDiagram
     funcao
     funcao_militar
     funcao_padrao
+    funcao_padrao_mes
     guarnicao
     guarnicao_versao
+    imagem_do_modulo
     instrucao
     instrucao_aplicacao
     instrucao_config
@@ -62,6 +64,7 @@ erDiagram
     missao
     missao_destinatario
     modelo_impressao
+    modulo_em_evidencia
     mudanca_de_cima
     nota_do_militar
     nota_lembrete
@@ -187,10 +190,16 @@ erDiagram
     guarnicao ||--o{ funcao_padrao : "guarnicao_id"
     militar ||--o{ funcao_padrao : "militar_id"
     unidade ||--o{ funcao_padrao : "unidade_id"
+    escala ||--o{ funcao_padrao_mes : "escala_id"
+    usuario |o--o{ funcao_padrao_mes : "salvo_por"
+    unidade ||--o{ funcao_padrao_mes : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
     unidade ||--o{ guarnicao : "unidade_id"
     guarnicao ||--o{ guarnicao_versao : "guarnicao_id"
+    arquivo ||--o{ imagem_do_modulo : "arquivo_id"
+    usuario |o--o{ imagem_do_modulo : "posta_por"
+    unidade ||--o{ imagem_do_modulo : "unidade_id"
     usuario |o--o{ instrucao : "cadastrada_por"
     unidade ||--o{ instrucao : "unidade_id"
     militar |o--o{ instrucao_aplicacao : "adjunto_id"
@@ -232,6 +241,8 @@ erDiagram
     usuario |o--o{ missao_destinatario : "tirado_por"
     usuario |o--o{ modelo_impressao : "enviado_por"
     unidade ||--o{ modelo_impressao : "unidade_id"
+    usuario |o--o{ modulo_em_evidencia : "posto_por"
+    unidade ||--o{ modulo_em_evidencia : "unidade_id"
     usuario ||--o{ mudanca_de_cima : "feita_por"
     usuario |o--o{ mudanca_de_cima : "forcada_por"
     unidade ||--o{ mudanca_de_cima : "unidade_id"

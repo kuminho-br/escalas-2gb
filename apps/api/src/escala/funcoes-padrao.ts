@@ -1,5 +1,5 @@
 // As funções padrão do Pronto (6.182): a guarnição e a função em que a pré-escala põe cada militar do Pronto nos turnos A e B, por escala, unidade e mês. "Sem padrão" é a ausência de linha. A janela
-// "Funções padrão" lê (`padroesDoMes`) e grava (`gravarPadroes`) o mês inteiro. Sem linhas no mês, vale a cópia do mês anterior; sem ela, só a sugestão do adjunto de dia (RN-144).
+// "Funções padrão" lê (`padroesDoMes`) e grava (`gravarPadroes`) o mês inteiro. Mês nunca salvo copia o último mês salvo (a marca de `funcao_padrao_mes`, mesmo vazio); sem ele, só a sugestão do adjunto de dia (RN-144).
 import { mesParaData, somarMeses, type NovosPadroes, type PadraoDoMilitar, type PadroesDoMes } from 'contratos';
 import { cnhParaEscala, compararAntiguidade, motivoDaCnh, normalizar, PRE_ESCALA, type Militar } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
@@ -78,6 +78,12 @@ async function linhasDoMes(c: Consulta, escalaId: string, unidadeId: string, mes
   return new Map(rows.map((r) => [r.militar_id, { guarnicaoId: r.guarnicao_id, funcaoId: r.funcao_id }]));
 }
 
+/** O mês foi salvo alguma vez (6.182.1: a marca, que existe mesmo quando o mês foi salvo sem nenhum padrão)? */
+async function mesSalvo(c: Consulta, escalaId: string, unidadeId: string, mes: string): Promise<boolean> {
+  const { rows } = await c.query('select 1 from funcao_padrao_mes where escala_id = $1 and unidade_id = $2 and mes = $3::date', [escalaId, unidadeId, mesParaData(mes)]);
+  return rows.length > 0;
+}
+
 /** O que a pré-escala e a janela leem do mês: os padrões (gravados, copiados do mês anterior ou só a sugestão) e o contexto do Pronto. */
 export type ContextoDosPadroes = PadroesDoMes & {
   /** o padrão do adjunto de dia: a primeira guarnição do Pronto que tem a função cadastrada nas Instruções (nulo sem a função ou sem guarnição com ela) */
@@ -114,21 +120,21 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
 
   let origem: PadroesDoMes['origem'] = 'gravado';
   let copiadoDe: string | null = null;
-  let brutos = await linhasDoMes(c, escalaId, unidadeId, mes);
-  if (!brutos.size) {
-    // o último mês anterior que tem padrões gravados (e não só o imediatamente anterior: o mês copiado que ninguém salvou não quebra a cadeia)
+  let brutos = new Map<string, PadraoDoMilitar>();
+  if (await mesSalvo(c, escalaId, unidadeId, mes)) brutos = await linhasDoMes(c, escalaId, unidadeId, mes);
+  else {
+    // o último mês anterior salvo (com a marca, mesmo que vazio) e não só o imediatamente anterior: o mês copiado que ninguém salvou não quebra a cadeia, e o mês salvo vazio copia o vazio
     const anterior = (
       await c.query<{ mes: string }>(
-        `select to_char(max(mes), 'YYYY-MM') as mes from funcao_padrao where escala_id = $1 and unidade_id = $2 and mes < $3::date`,
+        `select to_char(max(mes), 'YYYY-MM') as mes from funcao_padrao_mes where escala_id = $1 and unidade_id = $2 and mes < $3::date`,
         [escalaId, unidadeId, mesParaData(mes)],
       )
     ).rows[0]?.mes;
-    const doAnterior = anterior ? await linhasDoMes(c, escalaId, unidadeId, anterior) : new Map<string, PadraoDoMilitar>();
-    if (anterior && doAnterior.size) {
+    if (anterior) {
       origem = 'copiado';
       copiadoDe = anterior;
       // a cópia leva tudo, menos o padrão de adjunto: a sugestão do mês novo o refaz
-      brutos = new Map([...doAnterior].filter(([, p]) => p.funcaoId !== funcaoDoAdjunto));
+      brutos = new Map([...(await linhasDoMes(c, escalaId, unidadeId, anterior))].filter(([, p]) => p.funcaoId !== funcaoDoAdjunto));
     } else origem = 'primeiro';
   }
   const valido = (p: PadraoDoMilitar) => guarnicoes.find((g) => g.guarnicaoId === p.guarnicaoId)?.funcoes.some((f) => f.funcaoId === p.funcaoId) ?? false;
@@ -145,6 +151,14 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
     }
   }
 
+  // a guarnição do padrão guardado que saiu do Pronto da escala: o militar volta sem padrão, e a linha dele diz qual era (só quando não ficou com outro padrão, como a sugestão do adjunto)
+  const idsDeFora = [...new Set([...invalidos.values()].map((p) => p.guarnicaoId).filter((g) => !guarnicoes.some((x) => x.guarnicaoId === g)))];
+  const nomesDeFora = new Map(idsDeFora.length ? (await c.query<{ id: string; nome: string }>('select id, nome from guarnicao where id = any($1::uuid[])', [idsDeFora])).rows.map((g) => [g.id, g.nome]) : []);
+  const avisoGuarnicao = (m: MilitarDoPronto): string | null => {
+    const guardado = invalidos.get(m.militarId);
+    if (!guardado || padrao.has(m.militarId) || guarnicoes.some((g) => g.guarnicaoId === guardado.guarnicaoId)) return null;
+    return `A guarnição do padrão (${nomesDeFora.get(guardado.guarnicaoId) ?? 'sem nome'}) não está mais nesta escala. Ele fica sem padrão até você trocar.`;
+  };
   const avisoCnh = (m: MilitarDoPronto, p: PadraoDoMilitar | undefined): string | null => {
     const exigida = p ? guarnicoes.find((g) => g.guarnicaoId === p.guarnicaoId)?.funcoes.find((f) => f.funcaoId === p.funcaoId)?.cnhExigida : null;
     if (!exigida) return null;
@@ -164,7 +178,7 @@ export async function padroesDoMesComContexto(c: Consulta, escalaId: string, uni
         .map((m) => ({
           militarId: m.militarId, posto: m.posto, nomeGuerra: m.nomeGuerra, matricula: m.matricula, cnh: m.cnh, motorista: m.motorista,
           afastamento: afastamentos.filter((a) => a.militar_id === m.militarId).map((a) => textoDoAfastamento(a.tipo, a.inicio, a.fim, mes)).join('; ') || null,
-          padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)),
+          padrao: padrao.get(m.militarId) ?? null, sugestao: sugeridos.has(m.militarId), avisoCnh: avisoCnh(m, padrao.get(m.militarId)), avisoGuarnicao: avisoGuarnicao(m),
         })),
     })),
   };
@@ -177,10 +191,12 @@ export async function padroesDoMes(c: Consulta, escalaId: string, unidadeId: str
 }
 
 /**
- * Grava o mês inteiro: a lista substitui as linhas do mês (quem não está nela fica sem padrão), numa transação só. Recusa, por militar, o padrão que não cabe (a janela não o deixa escolher):
- * militar que não é do Pronto da escala, guarnição que não é do Pronto dela, função que não é da guarnição, militar repetido.
+ * Grava o mês inteiro: a lista substitui as linhas do mês (quem não está nela fica sem padrão), numa transação só, e marca o mês como salvo, mesmo com a lista vazia (6.182.1). Pega a trava de escala,
+ * unidade e mês: dois salvamentos ao mesmo tempo esperam um ao outro, e o último grava por cima, sem erro de chave. Recusa, por militar, o padrão que não cabe (a janela não o deixa escolher): militar que
+ * não é do Pronto da escala, guarnição que não é do Pronto dela, função que não é da guarnição, militar repetido.
  */
-export async function gravarPadroes(c: Consulta, escalaId: string, unidadeId: string, mes: string, corpo: NovosPadroes): Promise<void> {
+export async function gravarPadroes(c: Consulta, usuarioId: string, escalaId: string, unidadeId: string, mes: string, corpo: NovosPadroes): Promise<void> {
+  await c.query('select pg_advisory_xact_lock(hashtext($1))', [`funcao-padrao|${escalaId}|${unidadeId}|${mes}`]);
   const guarnicoes = await guarnicoesDoPronto(c, escalaId, unidadeId, mes);
   const equipes = (await equipesDoCiclo(c, unidadeId, mes)).equipes;
   const doPronto = new Set((await militaresDoPronto(c, unidadeId, mes, equipes.map((e) => e.id))).map((m) => m.militarId));
@@ -196,10 +212,16 @@ export async function gravarPadroes(c: Consulta, escalaId: string, unidadeId: st
   }
   if (Object.keys(campos).length) throw new PadraoInvalido(campos);
   await c.query('delete from funcao_padrao where escala_id = $1 and unidade_id = $2 and mes = $3::date', [escalaId, unidadeId, mesParaData(mes)]);
-  if (!corpo.padroes.length) return;
+  if (corpo.padroes.length) {
+    await c.query(
+      `insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id)
+       select $1, $2, $3::date, x.m, x.g, x.f from unnest($4::uuid[], $5::uuid[], $6::uuid[]) as x(m, g, f)`,
+      [escalaId, unidadeId, mesParaData(mes), corpo.padroes.map((p) => p.militarId), corpo.padroes.map((p) => p.guarnicaoId), corpo.padroes.map((p) => p.funcaoId)],
+    );
+  }
   await c.query(
-    `insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id)
-     select $1, $2, $3::date, x.m, x.g, x.f from unnest($4::uuid[], $5::uuid[], $6::uuid[]) as x(m, g, f)`,
-    [escalaId, unidadeId, mesParaData(mes), corpo.padroes.map((p) => p.militarId), corpo.padroes.map((p) => p.guarnicaoId), corpo.padroes.map((p) => p.funcaoId)],
+    `insert into funcao_padrao_mes (escala_id, unidade_id, mes, salvo_por) values ($1, $2, $3::date, $4)
+     on conflict (escala_id, unidade_id, mes) do update set salvo_por = excluded.salvo_por, salvo_em = now()`,
+    [escalaId, unidadeId, mesParaData(mes), usuarioId],
   );
 }

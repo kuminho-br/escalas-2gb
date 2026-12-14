@@ -9,7 +9,7 @@ export type PadraoDoMilitar = { guarnicaoId: string; funcaoId: string };
  * Os padrões de um mês, para a janela "Funções padrão". `origem`: `gravado` (o mês tem linhas gravadas), `copiado` (sem linhas, mas o mês anterior tem: a janela abre com elas, e só grava em "Salvar padrões")
  * ou `primeiro` (nenhum mês tem). Fora do `gravado`, o mais antigo que não está afastado no dia 1 de cada equipe vem com o padrão do adjunto de dia (`sugestao`). As equipes seguem a ordem do ciclo; os
  * militares, do mais antigo ao mais moderno. `guarnicoes` são só as do Pronto desta escala no mês, com os turnos em que cada uma existe; `maximo` nulo é a função sem limite; `afastamento` é o texto do
- * afastamento que toca o mês ("férias de 1 a 15/1"); `motorista` e `cnh` (as categorias do cadastro) dizem se ele serve a uma função que pede CNH (só quem está no quadro de motoristas serve); `avisoCnh` diz quando o padrão pede uma CNH que o militar não tem (ele entra sem função até a troca).
+ * afastamento que toca o mês ("férias de 1 a 15/1"); `motorista` e `cnh` (as categorias do cadastro) dizem se ele serve a uma função que pede CNH (só quem está no quadro de motoristas serve); `avisoCnh` diz quando o padrão pede uma CNH que o militar não tem (ele entra sem função até a troca); `avisoGuarnicao` diz quando o padrão guardado era de uma guarnição que saiu do Pronto da escala (ele volta sem padrão até a troca).
  */
 export type PadroesDoMes = {
   mes: string;
@@ -19,16 +19,16 @@ export type PadroesDoMes = {
   equipes: {
     equipeId: string;
     nome: string;
-    militares: { militarId: string; posto: string; nomeGuerra: string; matricula: string; cnh: string[]; motorista: boolean; afastamento: string | null; padrao: PadraoDoMilitar | null; sugestao: boolean; avisoCnh: string | null }[];
+    militares: { militarId: string; posto: string; nomeGuerra: string; matricula: string; cnh: string[]; motorista: boolean; afastamento: string | null; padrao: PadraoDoMilitar | null; sugestao: boolean; avisoCnh: string | null; avisoGuarnicao: string | null }[];
   }[];
 };
 
 /**
  * O que o "Zerar escala" faria no mês (6.182): `pode` e, quando não, o `motivo`; `saem` os serviços da pré-escala (o Pronto, inclusive o que já está numa função, e o expediente) que saem; `remocoes` as
  * remoções do mês dos serviços do Pronto e do expediente da escala, que são esquecidas; `ficam` o que foi lançado à mão (o que não é da pré-escala, e a alocação de uma permuta vigente), por tipo: PJES,
- * diárias e o resto ("trocas").
+ * diárias e o resto ("trocas"). `expedienteFica`: o expediente e as remoções dele ficam, porque outra escala da unidade também gerou a pré-escala no mês (o expediente é da unidade, e não de uma escala só).
  */
-export type PreviaDoZerar = { pode: boolean; motivo: string | null; saem: number; remocoes: number; ficam: { total: number; pjes: number; diarias: number; trocas: number } };
+export type PreviaDoZerar = { pode: boolean; motivo: string | null; saem: number; remocoes: number; expedienteFica: boolean; ficam: { total: number; pjes: number; diarias: number; trocas: number } };
 
 /** O corpo do PUT: a lista completa do mês (quem não está nela fica sem padrão). */
 export const NovosPadroes = z.object({ padroes: z.array(z.object({ militarId: Id, guarnicaoId: Id, funcaoId: Id })).max(2000) });
