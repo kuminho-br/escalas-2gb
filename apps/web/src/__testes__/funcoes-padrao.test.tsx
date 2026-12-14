@@ -485,8 +485,8 @@ describe('o acúmulo que saiu (6.197)', () => {
   it('a linha diz qual acúmulo não vale mais, e "Salvar padrões" liga mesmo sem outra mudança', async () => {
     const f = api(comSaidas(['Resgatista, Resgate', 'Despachante, Apoio Aquartelado']));
     const d = await abrirJanela();
-    expect(within(d).getByText('O acúmulo Resgatista, Resgate não vale mais e saiu ao salvar.')).toBeInTheDocument();
-    expect(within(d).getByText('O acúmulo Despachante, Apoio Aquartelado não vale mais e saiu ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByText('O acúmulo Resgatista, Resgate não vale mais e sai ao salvar.')).toBeInTheDocument();
+    expect(within(d).getByText('O acúmulo Despachante, Apoio Aquartelado não vale mais e sai ao salvar.')).toBeInTheDocument();
     expect(within(d).getByText('Nenhuma mudança sua. 2 acúmulos saem ao salvar.')).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Descartar' })).toBeDisabled();
     await userEvent.click(within(d).getByRole('button', { name: 'Salvar padrões' }));
