@@ -20,6 +20,8 @@ export type LoteNaTabela = {
   estado: (linha: LinhaDaGrade, data: string, blocos: BlocoDaGrade[]) => EstadoDaCelulaDoLote;
   /** `elemento`: a célula clicada, onde o menu de vagas se cola */
   aoClicar: (linha: LinhaDaGrade, data: string, elemento: HTMLElement) => void;
+  /** no Remover, com mais de um serviço aceso na célula (6.187): o quadradinho clicado sai */
+  aoClicarNoBloco: (linha: LinhaDaGrade, data: string, alocacaoId: string) => void;
 };
 
 /** Um clique do lote no histórico: o que foi feito, com o que o "Desfazer" precisa. */

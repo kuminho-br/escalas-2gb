@@ -230,67 +230,67 @@ describe('o lote na Grade (6.84)', () => {
     expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(0);
   });
 
-  it('com dois serviços no dia que podem sair, as plaquinhas perguntam qual, ou Os dois', async () => {
-    const f = api(
-      { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } }, 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } } },
-      gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }),
-    );
+  const remover = async () => {
     abrir(`/grade?mes=${MES}`);
     const faixa = await ligar();
     await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
-    await userEvent.click(within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
-    await userEvent.click(await celula('ANDRADE', 5));
-    const menu = await screen.findByRole('dialog', { name: 'Escolher o que sai' });
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['JES A', 'Pronto A', 'Os dois']);
-    await userEvent.click(within(menu).getByRole('button', { name: 'Os dois' }));
-    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
+    return faixa;
+  };
+  const grupo = (nome: string, n: number) => screen.findByRole('group', { name: new RegExp(`^SD ${nome}, dia ${n}:`) });
+  const APAGAR = { 'DELETE /api/alocacoes/a-1': { status: 200, corpo: { escalaId: null, remocaoId: 'r-1' } }, 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' } } };
+
+  it('o Remover abre em "Serviço: Todos", sem o Turno nem a caixa "Qualquer serviço", com todos os quadradinhos acesos (6.187)', async () => {
+    api({}, gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }));
+    const faixa = await remover();
+    expect(within(faixa).getByRole('combobox', { name: 'Serviço' })).toHaveDisplayValue('Serviço: Todos');
+    expect(within(faixa).queryByRole('combobox', { name: 'Turno' })).toBeNull();
+    expect(within(faixa).queryByRole('checkbox', { name: 'Qualquer serviço' })).toBeNull();
+    const c = await grupo('ANDRADE', 5);
+    expect(c.querySelectorAll('[data-aceso]')).toHaveLength(2);
+    // um serviço escolhido traz o Turno de volta
+    await userEvent.selectOptions(within(faixa).getByRole('combobox', { name: 'Serviço' }), 'e-1|s-pronto');
+    expect(within(faixa).getByRole('combobox', { name: 'Turno' })).toBeInTheDocument();
+  });
+
+  it('com dois serviços na célula, o clique no quadradinho tira só aquele; o outro fica aceso e sai com outro clique (Review Focus 3)', async () => {
+    const f = api(APAGAR, gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }));
+    await remover();
+    const c = await grupo('ANDRADE', 5);
+    await userEvent.click(within(c).getByRole('button', { name: 'Tirar Pronto A, SD ANDRADE, dia 5' }));
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(0);
+    // o clique no quadradinho não passa para a célula (senão a faixa mandaria clicar nele)
+    expect(screen.queryByText('Clique no quadradinho do serviço que sai.')).toBeNull();
+    // sobrou um só aceso: a célula inteira volta a ser o alvo
+    const resto = await celula('ANDRADE', 5);
+    await waitFor(() => expect(resto).toHaveAttribute('data-lote-estado', 'alvo'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(resto);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
   });
 
-  // o menu do Remover com "Qualquer serviço", numa célula com estes blocos: devolve o texto de cada plaquinha
-  async function plaquinhasDoRemover(blocos: BlocoDaGrade[]) {
-    api({}, gradeCom({ [dia(5)]: blocos }));
-    abrir(`/grade?mes=${MES}`);
-    const faixa = await ligar();
-    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
-    await userEvent.click(within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
-    await userEvent.click(await celula('ANDRADE', 5));
-    const menu = await screen.findByRole('dialog', { name: 'Escolher o que sai' });
-    return within(menu).getAllByRole('button').map((b) => b.textContent);
-  }
-
-  it('três serviços no dia: a última plaquinha diz Todos; com dois, Os dois (item 97)', async () => {
-    expect(await plaquinhasDoRemover([bloco('a-1', JES), bloco('a-2', PRONTO), bloco('a-3', PRONTO, 'B')])).toEqual(['JES A', 'Pronto A', 'Pronto B', 'Todos']);
+  it('com dois acesos, o clique fora dos quadradinhos não tira nada: a faixa diz onde clicar', async () => {
+    const f = api(APAGAR, gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }));
+    const faixa = await remover();
+    await userEvent.click(await grupo('ANDRADE', 5));
+    expect(await within(faixa).findByText('Clique no quadradinho do serviço que sai.')).toBeInTheDocument();
+    expect(chamadasA(f, 'DELETE /api/alocacoes/a-1') + chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(0);
   });
 
-  it('dois serviços com o mesmo nome, de escalas diferentes: as plaquinhas dizem "Pronto A · Escala X" e "Pronto A · Escala Y" (item 97)', async () => {
-    expect(await plaquinhasDoRemover([bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')])).toEqual(['Pronto A · Escala X', 'Pronto A · Escala Y', 'Os dois']);
+  it('com um só serviço na célula, clicar em qualquer parte dela o tira', async () => {
+    const f = api(APAGAR, gradeCom({ [dia(5)]: [bloco('a-1', JES)] }));
+    await remover();
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('data-lote-estado', 'alvo'));
+    await userEvent.click(c);
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
   });
 
-  it('o mesmo serviço em dois turnos já se distingue pela letra: as plaquinhas não ganham o nome da escala (item 97, Review Focus 5)', async () => {
-    expect(await plaquinhasDoRemover([bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'B', 'Escala X')])).toEqual(['Pronto A', 'Pronto B', 'Os dois']);
-  });
-
-  it('serviços de nomes diferentes não ganham o nome da escala, nem o repetido sem nome de escala fica com texto sobrando (item 97)', async () => {
-    expect(await plaquinhasDoRemover([bloco('a-1', JES, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')])).toEqual(['JES A', 'Pronto A', 'Os dois']);
-  });
-
-  it('Qualquer serviço pede a confirmação, e Cancelar não liga', async () => {
-    api();
-    abrir(`/grade?mes=${MES}`);
-    const faixa = await ligar();
-    await userEvent.click(within(faixa).getByRole('button', { name: 'Remover' }));
-    const caixa = within(faixa).getByRole('checkbox', { name: 'Qualquer serviço' });
-    await userEvent.click(caixa);
-    expect(await screen.findByText('Com "Qualquer serviço", o clique tira o serviço que estiver na célula, seja qual for. Confira antes de clicar.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ligar mesmo assim' })).toBeNull());
-    expect(caixa).not.toBeChecked();
-    await userEvent.click(caixa);
-    await userEvent.click(await screen.findByRole('button', { name: 'Ligar mesmo assim' }));
-    await waitFor(() => expect(caixa).toBeChecked());
+  it('dois serviços com o mesmo nome, de escalas diferentes: os botões dizem de qual escala são (item 97)', async () => {
+    api({}, gradeCom({ [dia(5)]: [bloco('a-1', PRONTO, 'A', 'Escala X'), bloco('a-2', PRONTO, 'A', 'Escala Y')] }));
+    await remover();
+    const c = await grupo('ANDRADE', 5);
+    expect(within(c).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tirar Pronto A (Escala X), SD ANDRADE, dia 5', 'Tirar Pronto A (Escala Y), SD ANDRADE, dia 5']);
   });
 
   it('o histórico desfaz um clique e risca; Desfazer tudo para no primeiro erro', async () => {

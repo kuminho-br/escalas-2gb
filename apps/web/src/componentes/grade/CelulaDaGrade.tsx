@@ -72,9 +72,14 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   const noLote = lote?.estado(linha, data, blocos.filter((b) => !b.deOutraUnidade)) ?? null;
   const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} filtro={filtro} />;
+  // no Remover com mais de um serviço aceso (6.187), cada quadradinho é um botão: a célula vira um grupo (botão não vai dentro de botão)
+  const porQuadradinho = noLote?.tipo === 'alvo' && (noLote.acesos?.size ?? 0) > 1;
+  const Celula = porQuadradinho ? 'div' : 'button';
+  // o mesmo serviço e turno em escalas diferentes: o nome do botão diz a escala
+  const nomeDoBloco = (b: BlocoDaGrade) => `${b.servico.nome} ${b.letra}${b.escalaNome && blocos.some((o) => o !== b && o.servico.nome === b.servico.nome && o.letra === b.letra) ? ` (${b.escalaNome})` : ''}`;
   return (
-    <button
-      type="button"
+    <Celula
+      {...(porQuadradinho ? { role: 'group' } : { type: 'button' as const })}
       aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
       data-data={data}
@@ -87,7 +92,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
       data-choque-seguinte={choque ? (ligacao.seguinte ?? undefined) : undefined}
       data-escolhida={escolhida ? '' : undefined}
       data-afastado={afastado ? '' : undefined}
-      onClick={lote ? (e) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
+      onClick={lote ? (e: React.MouseEvent<HTMLElement>) => lote.aoClicar(linha, data, e.currentTarget) : aoEscolher}
       className={cn(
         'group/celula relative isolate flex h-7 w-full min-w-12 items-center justify-evenly max-md:h-11 rounded px-px outline-none focus-visible:ring-2 focus-visible:ring-tinta',
         // o lote (6.84): sem verde e sem vermelho: encaixe tracejado, hachura e contorno vinho
@@ -112,15 +117,28 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
       {blocos.map((b, i) => {
         // o serviço que o lote vai tirar continua aceso, mesmo fora do filtro
         const foraDoFiltro = !passaNoFiltro(b, filtro) && !noLote?.acesos?.has(b.alocacaoId);
+        const tira = porQuadradinho && !!noLote?.acesos?.has(b.alocacaoId);
+        const Bloco = tira ? 'button' : 'span';
         return (
-          <span
+          <Bloco
             key={`${b.alocacaoId}|${i}`}
-            aria-hidden
+            {...(tira
+              ? {
+                  type: 'button' as const,
+                  'aria-label': `Tirar ${nomeDoBloco(b)}, ${linha.posto} ${linha.nomeGuerra}, dia ${dia}`,
+                  onClick: (e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    lote!.aoClicarNoBloco(linha, data, b.alocacaoId);
+                  },
+                }
+              : { 'aria-hidden': true })}
             data-bloco={b.servico.id}
             data-fora-do-filtro={foraDoFiltro ? '' : undefined}
             data-aceso={noLote?.acesos?.has(b.alocacaoId) ? '' : undefined}
             className={cn(
               'relative z-10 grid h-[18px] w-5 shrink-0 place-items-center rounded-[3px] font-cond text-[11px] leading-none font-bold',
+              // o quadradinho que se clica: foco à vista e, no celular, do tamanho do dedo
+              tira && 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-tinta max-md:h-7 max-md:w-7',
               b.deOutraUnidade && 'de-outra-unidade',
               // a escala em prévia (6.159, na Grade da Visualização): vazado, com o contorno tracejado na cor do serviço (estilo.css)
               b.previa && 'bloco-em-previa',
@@ -144,10 +162,10 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
           >
             {b.letra}
             {b.permuta && <MarcaDePermuta />}
-          </span>
+          </Bloco>
         );
       })}
-    </button>
+    </Celula>
   );
 }
 
