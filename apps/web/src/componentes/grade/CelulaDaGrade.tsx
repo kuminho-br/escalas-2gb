@@ -1,4 +1,5 @@
 import type { BlocoDaGrade, LinhaDaGrade } from 'contratos';
+import { useLayoutEffect, useRef } from 'react';
 import { motivoDoQueNaoVeio, type EscolhaNaTabela } from '@/componentes/permutas/escolha-da-permuta';
 import type { ModoDaTabela } from '@/componentes/permutas/ModoPermutas';
 import { MarcaDePermuta } from './MarcaDePermuta';
@@ -71,6 +72,17 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   // o serviço de outra unidade (6.96) é só para ler: o lote e as permutas só enxergam os daqui
   const noLote = lote?.estado(linha, data, blocos.filter((b) => !b.deOutraUnidade)) ?? null;
   const travadaNoLote = noLote?.tipo === 'travada' || noLote?.tipo === 'apagada';
+  // tirado um quadradinho, o botão que tinha o foco some (a célula muda de grupo para botão): o foco volta à célula, ou a um quadradinho se a remoção falhar (6.187)
+  const raiz = useRef<HTMLElement>(null);
+  const devolverFoco = useRef(false);
+  useLayoutEffect(() => {
+    if (!devolverFoco.current || !raiz.current) return;
+    if (!noLote?.ocupada) devolverFoco.current = false;
+    // quem já pôs o foco noutro lugar não é puxado de volta
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const el = raiz.current;
+    (el.tagName === 'BUTTON' ? el : el.querySelector('button'))?.focus();
+  });
   if (escolha) return <CelulaDeEscolha linha={linha} dia={dia} data={data} blocos={blocos} choque={choque} ligacao={ligacao} afastado={afastado} escolha={escolha} filtro={filtro} />;
   // no Remover com mais de um serviço aceso (6.187), cada quadradinho é um botão: a célula vira um grupo (botão não vai dentro de botão)
   const porQuadradinho = noLote?.tipo === 'alvo' && (noLote.acesos?.size ?? 0) > 1;
@@ -79,6 +91,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
   const nomeDoBloco = (b: BlocoDaGrade) => `${b.servico.nome} ${b.letra}${b.escalaNome && blocos.some((o) => o !== b && o.servico.nome === b.servico.nome && o.letra === b.letra) ? ` (${b.escalaNome})` : ''}`;
   return (
     <Celula
+      ref={raiz as never}
       {...(porQuadradinho ? { role: 'group' } : { type: 'button' as const })}
       aria-label={nomeDaCelula(linha, dia, blocos, choque, afastado?.tipo) + (noLote?.tipo === 'travada' ? `, travada: ${noLote.motivo}` : noLote?.tipo === 'livre' ? ', livre no lote' : noLote?.tipo === 'feita' ? ', feito neste lote' : '') + blocos.flatMap((b) => (b.permuta ? [`, permuta nº ${b.permuta.numero}`] : permutas?.mapa.get(b.alocacaoId)?.pendente ? [', permuta pendente'] : [])).join('') + (permutas && blocos.some((b) => permutas.mapa.has(b.alocacaoId)) ? ', abrir a permuta' : '')}
       title={noLote?.tipo === 'travada' ? (noLote.motivo ?? undefined) : afastado ? dicaDoAfastamento(afastado) : undefined}
@@ -128,6 +141,7 @@ export function CelulaDaGrade({ linha, dia, data, blocos, choque, ligacao = SEM_
                   'aria-label': `Tirar ${nomeDoBloco(b)}, ${linha.posto} ${linha.nomeGuerra}, dia ${dia}`,
                   onClick: (e: React.MouseEvent) => {
                     e.stopPropagation();
+                    devolverFoco.current = true;
                     lote!.aoClicarNoBloco(linha, data, b.alocacaoId);
                   },
                 }

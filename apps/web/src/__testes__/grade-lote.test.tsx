@@ -269,6 +269,31 @@ describe('o lote na Grade (6.84)', () => {
     await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-1')).toBe(1));
   });
 
+  it('tirado um quadradinho pelo teclado, o foco fica na célula, e não no começo da página', async () => {
+    let soltar!: () => void;
+    const espera = new Promise<void>((r) => (soltar = r));
+    const f = api({ 'DELETE /api/alocacoes/a-2': { status: 200, corpo: { escalaId: null, remocaoId: 'r-2' }, espera } }, gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }));
+    await remover();
+    const c = await grupo('ANDRADE', 5);
+    within(c).getByRole('button', { name: 'Tirar Pronto A, SD ANDRADE, dia 5' }).focus();
+    await userEvent.keyboard('{Enter}');
+    // enquanto grava
+    await waitFor(async () => expect(await celula('ANDRADE', 5)).toHaveFocus());
+    soltar();
+    await waitFor(() => expect(chamadasA(f, 'DELETE /api/alocacoes/a-2')).toBe(1));
+    await waitFor(async () => expect(await celula('ANDRADE', 5)).toHaveAttribute('data-lote-estado', 'alvo'));
+    expect(await celula('ANDRADE', 5)).toHaveFocus();
+  });
+
+  it('se a remoção pelo quadradinho falha, o foco volta a um quadradinho', async () => {
+    api({ 'DELETE /api/alocacoes/a-2': { status: 409, corpo: { erro: 'A escala mudou.' } } }, gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }));
+    await remover();
+    within(await grupo('ANDRADE', 5)).getByRole('button', { name: 'Tirar Pronto A, SD ANDRADE, dia 5' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByText('A escala mudou.');
+    await waitFor(async () => expect(within(await grupo('ANDRADE', 5)).getAllByRole('button')).toContain(document.activeElement));
+  });
+
   it('com dois acesos, o clique fora dos quadradinhos não tira nada: a faixa diz onde clicar', async () => {
     const f = api(APAGAR, gradeCom({ [dia(5)]: [bloco('a-1', JES), bloco('a-2', PRONTO)] }));
     const faixa = await remover();
