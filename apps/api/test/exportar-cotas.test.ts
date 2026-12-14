@@ -193,6 +193,7 @@ describe('o que a conta vê do militar (Review Focus 3)', () => {
     // o ECO foi para a 2ª SB no dia 12: o serviço do dia 14 já é de lá, e o de 30/11 (fora do mês) não entra. A mudança do rastreio é desfeita no fim, para não valer para os testes seguintes
     let periodoNovo: string | undefined;
     let doDia8: string | undefined;
+    const original = (await api.banco.query<{ id: string }>('select id from rastreio where militar_id = $1 and ate is null', [militar.ECO])).rows[0]!.id;
     try {
       await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.ECO, dia(11)]);
       periodoNovo = await inserir(api.banco, 'rastreio', { militar_id: militar.ECO, unidade_id: sb2, jornada: 'pronto', desde: dia(12) });
@@ -209,7 +210,7 @@ describe('o que a conta vê do militar (Review Focus 3)', () => {
     } finally {
       if (doDia8) await api.banco.query('delete from alocacao where id = $1', [doDia8]);
       if (periodoNovo) await api.banco.query('delete from rastreio where id = $1', [periodoNovo]);
-      await api.banco.query('update rastreio set ate = null where militar_id = $1 and desde = $2', [militar.ECO, '2026-01-01']);
+      await api.banco.query('update rastreio set ate = null where id = $1', [original]);
     }
   });
 });
@@ -222,12 +223,16 @@ describe('o que a conta vê da ficha segue a lotação de hoje, e não a do dia 
     // o MUDOU serviu na 1ª SB e foi para a 2ª SB em janeiro; o CHEGOU serviu como emprestado da 2ª SB e foi para a 1ª SB em dezembro
     await criarMilitar('MUDOU', { posto: 'TS-B', antiguidade: 60, unidade: sb1, cpf: '12345678909' });
     await criarMilitar('CHEGOU', { posto: 'TS-B', antiguidade: 70, unidade: sb2, cpf: '98765432100' });
-    await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.MUDOU, '2026-12-31']);
-    await inserir(api.banco, 'rastreio', { militar_id: militar.MUDOU, unidade_id: sb2, jornada: 'pronto', desde: '2027-01-01' });
-    await api.banco.query('update rastreio set ate = $2 where militar_id = $1', [militar.CHEGOU, '2026-12-19']);
-    await inserir(api.banco, 'rastreio', { militar_id: militar.CHEGOU, unidade_id: sb1, jornada: 'pronto', desde: '2026-12-20' });
-    const alocacoes = [await alocar('MUDOU', servicoNovo, 'mudanca', dia(10)), await alocar('CHEGOU', servicoNovo, 'mudanca', dia(10))];
+    const periodos = async (nome: string) => (await api.banco.query<{ id: string }>('select id from rastreio where militar_id = $1 order by desde', [militar[nome]])).rows.map((r) => r.id);
+    const [doMudou, doChegou] = [(await periodos('MUDOU'))[0]!, (await periodos('CHEGOU'))[0]!];
+    const novos: string[] = [];
+    const alocacoes: string[] = [];
     try {
+      await api.banco.query('update rastreio set ate = $2 where id = $1', [doMudou, '2026-12-31']);
+      novos.push(await inserir(api.banco, 'rastreio', { militar_id: militar.MUDOU, unidade_id: sb2, jornada: 'pronto', desde: '2027-01-01' }));
+      await api.banco.query('update rastreio set ate = $2 where id = $1', [doChegou, '2026-12-19']);
+      novos.push(await inserir(api.banco, 'rastreio', { militar_id: militar.CHEGOU, unidade_id: sb1, jornada: 'pronto', desde: '2026-12-20' }));
+      alocacoes.push(await alocar('MUDOU', servicoNovo, 'mudanca', dia(10)), await alocar('CHEGOU', servicoNovo, 'mudanca', dia(10)));
       const pedido = { mes: MES, forma: 'servico' as const, servicoIds: [servicoNovo], colunas: ['NOME COMPLETO', 'LOTAÇÃO', 'CPF'] };
       // hoje é 15/01/2027: o MUDOU já é da 2ª SB, e o CHEGOU, da 1ª SB
       const deQuem = async (usuarioId: string) => {
@@ -242,7 +247,10 @@ describe('o que a conta vê da ficha segue a lotação de hoje, e não a do dia 
       const doGestor = await deQuem(api.usuarios.gestorGb);
       expect(doGestor.map((l) => l['CPF']).sort()).toEqual(['12345678909', '98765432100']);
     } finally {
+      // o rastreio volta ao de antes: os períodos novos saem e os dois originais voltam a abertos
       await api.banco.query('delete from alocacao where id = any($1::uuid[])', [alocacoes]);
+      await api.banco.query('delete from rastreio where id = any($1::uuid[])', [novos]);
+      await api.banco.query('update rastreio set ate = null where id = any($1::uuid[])', [[doMudou, doChegou]]);
       await api.banco.query('delete from cota where id = $1', [cotaNova.id]);
     }
   });
@@ -324,27 +332,32 @@ describe('a linha por militar em cada cota (Review Focus 5)', () => {
 describe('o serviço sai uma vez só, na cota do serviço adaptado (6.179.1)', () => {
   /** Um serviço de diária do GB, a adaptação dele pela 1ª SB (em vigor em dezembro), as cotas de dezembro dos dois e duas alocações de militares fictícios na adaptação; desfeito no fim. */
   async function comAdaptacao(teste: (c: { deCima: string; adaptada: string; cotaDeCima: Cota & { id: string } }) => Promise<void>, extra?: { sobraDeNovembro: boolean }) {
-    const deCima = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Diária do GB', tipo: 'diaria', cor: '#C08A1E', sem_escala: true });
-    const adaptada = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária adaptada', tipo: 'diaria', cor: '#C08A1E', sem_escala: true, adapta_id: deCima, adaptacao_desde: '2026-12-01' });
-    turno.deCima = await inserir(api.banco, 'turno', { servico_id: deCima, letra: 'A', inicio: '07:00', fim: '19:00' });
-    turno.adaptada = await inserir(api.banco, 'turno', { servico_id: adaptada, letra: 'A', inicio: '07:00', fim: '19:00' });
+    let deCima: string | undefined;
+    let adaptada: string | undefined;
     try {
+      deCima = await inserir(api.banco, 'servico', { unidade_id: api.ids.gb, nome: 'Diária do GB', tipo: 'diaria', cor: '#C08A1E', sem_escala: true });
+      adaptada = await inserir(api.banco, 'servico', { unidade_id: sb1, nome: 'Diária adaptada', tipo: 'diaria', cor: '#C08A1E', sem_escala: true, adapta_id: deCima, adaptacao_desde: '2026-12-01' });
+      turno.deCima = await inserir(api.banco, 'turno', { servico_id: deCima, letra: 'A', inicio: '07:00', fim: '19:00' });
+      turno.adaptada = await inserir(api.banco, 'turno', { servico_id: adaptada, letra: 'A', inicio: '07:00', fim: '19:00' });
       if (extra?.sobraDeNovembro) {
         // novembro: cota de 40 no serviço de cima e nenhuma alocação, então dezembro recebe 40 de sobra no serviço em vigor (a adaptação)
         const r = await api.pedir('escalante', 'POST', `/api/unidades/${sb1}/cotas`, { mes: '2026-11', servicoId: deCima, quantidade: 40, prioridade: 1 });
         expect(r.status).toBe(201);
       }
       const cotaDeCima = await cotaDe(deCima, 1);
-      await cotaDe(adaptada, 3);
+      // gravada direto: a API não aceita mais as duas cotas no mesmo serviço em vigor (6.178.1), e esta é a que já existia antes da regra (decisão B do plano)
+      await inserir(api.banco, 'cota', { mes: `${MES}-01`, unidade_id: sb1, servico_id: adaptada, quantidade: 40, prioridade: 3 });
       await alocar('ALFA', adaptada, 'adaptada', dia(15));
       await alocar('BRAVO', adaptada, 'adaptada', dia(16));
-      await teste({ deCima: deCima, adaptada, cotaDeCima });
+      await teste({ deCima, adaptada, cotaDeCima });
     } finally {
-      await api.banco.query('delete from alocacao where servico_id = any($1::uuid[])', [[deCima, adaptada]]);
-      await api.banco.query('delete from cota where servico_id = any($1::uuid[])', [[deCima, adaptada]]);
-      await api.banco.query('delete from turno where servico_id = any($1::uuid[])', [[deCima, adaptada]]);
-      await api.banco.query('delete from servico where id = $1', [adaptada]);
-      await api.banco.query('delete from servico where id = $1', [deCima]);
+      // o que chegou a ser criado sai, mesmo quando a criação parou no meio
+      const ids = [deCima, adaptada].filter((x): x is string => !!x);
+      await api.banco.query('delete from alocacao where servico_id = any($1::uuid[])', [ids]);
+      await api.banco.query('delete from cota where servico_id = any($1::uuid[])', [ids]);
+      await api.banco.query('delete from turno where servico_id = any($1::uuid[])', [ids]);
+      if (adaptada) await api.banco.query('delete from servico where id = $1', [adaptada]);
+      if (deCima) await api.banco.query('delete from servico where id = $1', [deCima]);
     }
   }
 

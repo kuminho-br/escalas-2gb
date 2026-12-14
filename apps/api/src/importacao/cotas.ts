@@ -18,8 +18,14 @@ const COLUNAS = {
   prioridade: { rotulo: 'PRIORIDADE', obrigatoria: false, ajuda: `1 é preenchida primeiro (até ${MAX_PRIORIDADE}). Vazio segue a ordem das linhas do mês.` },
 } satisfies Record<string, ColunaModelo>;
 
-type Linha = { linha: number; mes: string; servicoId: string; servico: string; quantidade: number; prioridade: number };
+type Linha = { linha: number; mes: string; servicoId: string; servico: string; quantidade: number; prioridade: number; vale: string };
 type Plano = { novas: Linha[]; alteradas: { id: string; quantidade: number; prioridade: number }[] };
+
+/** O problema da linha cujo serviço dá no mesmo serviço em vigor de outra cota do mês (6.178.1): a quantidade se soma na cota que já existe. */
+const jaTemOutra = (servico: string, mes: string) => ({
+  mensagem: `Já existe uma cota de ${servico} em ${mesPorExtenso(mes)}, que vale para o mesmo serviço`,
+  solucao: `Some as quantidades numa linha só, na cota de ${servico}.`,
+});
 
 const pega = (cel: string[], i: number) => (i < 0 ? '' : (cel[i] ?? '').trim());
 
@@ -95,8 +101,15 @@ export const importadorCotas: Importador<Plano> = {
       return { problema: { mensagem: `Não achei o serviço da operação "${operacao}"`, solucao: 'Escreva o nome do serviço na coluna SERVIÇO.' } };
     }
 
-    const doSistema = new Map<string, { id: string; quantidade: number; prioridade: number }>();
-    const vistas = new Set<string>();
+    // 6.178.1: a cota é uma só por serviço em vigor no mês (o serviço de cima e a adaptação dele pela seção dão no mesmo serviço): a chave é o mês e o serviço que vale nele
+    const doSistema = new Map<string, { id: string; servicoId: string; servico: string; quantidade: number; prioridade: number }[]>();
+    const valeNoMes = new Map<string, string>();
+    const vale = async (mes: string, servicoId: string) => {
+      const chave = `${mes}|${servicoId}`;
+      if (!valeNoMes.has(chave)) valeNoMes.set(chave, (await tx.query<{ v: string }>('select servico_em_vigor($1, $2, $3::date) as v', [servicoId, unidadeId, mesParaData(mes)])).rows[0]!.v);
+      return valeNoMes.get(chave)!;
+    };
+    const vistas = new Map<string, { servicoId: string; servico: string }>();
     const ordemNoMes = new Map<string, number>();
     const plano: Plano = { novas: [], alteradas: [] };
     const lidas: Linha[] = [];
@@ -152,36 +165,53 @@ export const importadorCotas: Importador<Plano> = {
         problema(`Prioridade "${pBruta}" de ${alvo}`, `Use um número inteiro de 1 a ${MAX_PRIORIDADE} na coluna PRIORIDADE.`);
         continue;
       }
-      const chave = `${mes}|${servico.id}`;
-      if (vistas.has(chave)) {
+      const valeAgora = await vale(mes, servico.id);
+      const chave = `${mes}|${valeAgora}`;
+      const vista = vistas.get(chave);
+      if (vista && vista.servicoId === servico.id) {
         problema(`Cota repetida: ${servico.nome} em ${mesPorExtenso(mes)}`, 'Apague a linha repetida e mantenha só a certa.');
         continue;
       }
-      vistas.add(chave);
+      if (vista) {
+        const outra = jaTemOutra(vista.servico, mes);
+        problema(outra.mensagem, outra.solucao);
+        continue;
+      }
+      vistas.set(chave, { servicoId: servico.id, servico: servico.nome });
       // prioridade vazia: a posição da linha entre as aceitas do mês
       const posicao = (ordemNoMes.get(mes) ?? 0) + 1;
       ordemNoMes.set(mes, posicao);
-      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, quantidade, prioridade: pBruta ? Number(pBruta) : posicao });
+      lidas.push({ linha: l.linha, mes, servicoId: servico.id, servico: servico.nome, quantidade, prioridade: pBruta ? Number(pBruta) : posicao, vale: valeAgora });
     }
 
     // contra o que já está no sistema (só os meses da planilha)
     const meses = [...new Set(lidas.map((x) => x.mes))];
     if (meses.length) {
-      const { rows } = await tx.query<{ id: string; mes: string; servico_id: string; quantidade: number; prioridade: number }>(
-        "select id, to_char(mes, 'YYYY-MM') as mes, servico_id, quantidade, prioridade from cota where unidade_id = $1 and mes = any($2::date[])",
+      const { rows } = await tx.query<{ id: string; mes: string; servico_id: string; servico: string; vale: string; quantidade: number; prioridade: number }>(
+        `select c.id, to_char(c.mes, 'YYYY-MM') as mes, c.servico_id, s.nome as servico, servico_em_vigor(c.servico_id, c.unidade_id, c.mes) as vale, c.quantidade, c.prioridade
+           from cota c join servico s on s.id = c.servico_id where c.unidade_id = $1 and c.mes = any($2::date[])`,
         [unidadeId, meses.map(mesParaData)],
       );
-      for (const r of rows) doSistema.set(`${r.mes}|${r.servico_id}`, { id: r.id, quantidade: r.quantidade, prioridade: r.prioridade });
+      for (const r of rows) {
+        const chave = `${r.mes}|${r.vale}`;
+        doSistema.set(chave, [...(doSistema.get(chave) ?? []), { id: r.id, servicoId: r.servico_id, servico: r.servico, quantidade: r.quantidade, prioridade: r.prioridade }]);
+      }
     }
     // 6.72: a quantidade nova não pode ficar abaixo da soma das metas dos dias que a cota já tem
     const metasDasCotas = new Map<string, number>();
     if (doSistema.size) {
-      const { rows } = await tx.query<{ cota_id: string; soma: number }>('select cota_id, sum(minimo)::int as soma from cota_dia where cota_id = any($1::uuid[]) group by cota_id', [[...doSistema.values()].map((v) => v.id)]);
+      const { rows } = await tx.query<{ cota_id: string; soma: number }>('select cota_id, sum(minimo)::int as soma from cota_dia where cota_id = any($1::uuid[]) group by cota_id', [[...doSistema.values()].flat().map((v) => v.id)]);
       for (const r of rows) metasDasCotas.set(r.cota_id, r.soma);
     }
     let iguais = 0;
     for (const x of lidas) {
-      const atual = doSistema.get(`${x.mes}|${x.servicoId}`);
+      // a cota do próprio serviço vem antes (um par antigo no mesmo serviço em vigor continua sendo lido por ele); a de outro serviço que dá no mesmo serviço em vigor recusa a linha
+      const doMes = doSistema.get(`${x.mes}|${x.vale}`) ?? [];
+      const atual = doMes.find((v) => v.servicoId === x.servicoId);
+      if (!atual && doMes.length) {
+        problemas.push({ aba: ABA, linha: x.linha, ...jaTemOutra(doMes[0]!.servico, x.mes) });
+        continue;
+      }
       if (atual && x.quantidade < (metasDasCotas.get(atual.id) ?? 0)) {
         problemas.push({ aba: ABA, linha: x.linha, mensagem: `A quantidade ${x.quantidade} de ${x.servico} em ${mesPorExtenso(x.mes)} fica abaixo da soma das metas dos dias (${metasDasCotas.get(atual.id)})`, solucao: 'Aumente a quantidade na planilha, ou ajuste os dias na tela Cotas e importe de novo.' });
         continue;

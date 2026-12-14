@@ -1,0 +1,228 @@
+import type { PadroesDoMes } from 'contratos';
+import { somarMeses } from 'contratos';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hojeRecife } from '../src/datas.ts';
+import { montarApi, type ApiDeTeste } from './apoio-api.ts';
+import { equipePadrao, inserir, situacaoDoMilitar } from './banco-teste.ts';
+
+// 6.182, Tarefa 1: as funções padrão do mês (migração 0098). Cenário fictício (D7): a seção com o ciclo de 4 equipes, Pronto A (08h–20h) e B (20h–08h), a GD (Graduado de dia 1–1, a função da unidade de cima, que é
+// a do adjunto de dia) e a ABT (Motorista 1–1 CNH D e Combatente 2–3) nas duas faixas, e a SALV (Combatente 1–2) só na faixa A. Alfa: CB LIMA (o mais antigo), SD ROCHA (CNH B) e SD DIAS (sem CNH). Bravo: CB SOUZA e SD TAVARES (CNH D).
+let api: ApiDeTeste;
+let escala: string;
+let dosOficiais: string;
+let pronto: string;
+let gd: string;
+let abt: string;
+let salv: string;
+let outra: string;
+let graduado: string;
+let combatente: string;
+let motorista: string;
+const equipe: Record<string, string> = {};
+const militar: Record<string, string> = {};
+const atual = hojeRecife().slice(0, 7);
+const mes = somarMeses(atual, 1);
+const dia = (m: string, n: number) => `${m}-${String(n).padStart(2, '0')}`;
+const secao = () => `/api/unidades/${api.ids.secao}`;
+const A = { inicio: '08:00', fim: '20:00' };
+const B = { inicio: '20:00', fim: '08:00' };
+const rota = (id = escala, m = mes) => `/api/escalas/${id}/mes/${m}/funcoes-padrao`;
+
+let seq = 0;
+async function criarMilitar(nome: string, o: { posto: string; equipe: string; antiguidade: number; cnh?: string[] }) {
+  seq++;
+  const posto = (await api.banco.query<{ id: string }>('select id from posto_grad where sigla = $1', [o.posto])).rows[0]!.id;
+  militar[nome] = await inserir(api.banco, 'militar', {
+    matricula: `10${String(7200 + seq).padStart(4, '0')}-${seq % 10}`, posto_grad_id: posto, nome_guerra: nome, motorista: (o.cnh ?? []).length > 0, cnh: o.cnh ?? [], voluntario_pjes: false, antiguidade: o.antiguidade, de_teste: true,
+  });
+  await inserir(api.banco, 'rastreio', { militar_id: militar[nome], unidade_id: api.ids.secao, equipe_id: equipe[o.equipe], jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Ativa') });
+}
+const ler = async (m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escalante'): Promise<PadroesDoMes> => {
+  const r = await api.pedir(quem, 'GET', rota(id, m));
+  expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+  return r.json();
+};
+const gravar = (padroes: { militarId: string; guarnicaoId: string; funcaoId: string }[], m = mes, id = escala, quem: 'escalante' | 'semPapel' = 'escalante') => api.pedir(quem, 'PUT', rota(id, m), { padroes });
+const daEquipe = (p: PadroesDoMes, nome: string) => p.equipes.find((e) => e.nome === nome)!.militares;
+const resumo = (p: PadroesDoMes, nome: string) => daEquipe(p, nome).map((x) => [x.nomeGuerra, x.padrao ? `${x.padrao.guarnicaoId === gd ? 'GD' : x.padrao.guarnicaoId === abt ? 'ABT' : '?'}` : null, x.sugestao]);
+/** O afastamento é do teste: sai no fim, para não mudar os outros (a restrição do banco impede dois que se sobrepõem). */
+async function comAfastamento(nome: string, inicio: string, fim: string, tipo: string, teste: () => Promise<void>) {
+  const tipoId = (await api.banco.query<{ id: string }>('select id from tipo_afastamento where nome = $1', [tipo])).rows[0]!.id;
+  const af = await inserir(api.banco, 'afastamento', { militar_id: militar[nome], tipo_afastamento_id: tipoId, inicio, fim });
+  try {
+    await teste();
+  } finally {
+    await api.banco.query('delete from afastamento where id = $1', [af]);
+  }
+}
+
+beforeAll(async () => {
+  api = await montarApi();
+  for (const nome of ['Alfa', 'Bravo', 'Charlie', 'Delta']) equipe[nome] = await equipePadrao(api.banco, nome);
+  graduado = await inserir(api.banco, 'funcao', { unidade_id: api.ids.gb, nome: 'Graduado de dia' });
+  combatente = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Combatente' });
+  motorista = await inserir(api.banco, 'funcao', { unidade_id: api.ids.secao, nome: 'Motorista' });
+  pronto = ((await (await api.pedir('escalante', 'POST', `${secao()}/servicos`, { nome: 'Pronto', tipo: 'ordinario', operacao: null, rotuloImpressao: null, cor: '#2F8F5B' })).json()) as { id: string }).id;
+  await api.pedir('escalante', 'POST', `/api/servicos/${pronto}/turnos`, { letra: 'A', ...A });
+  await api.pedir('escalante', 'POST', `/api/servicos/${pronto}/turnos`, { letra: 'B', ...B });
+  const guarnicao = async (nome: string, prioridade: number, composicao: unknown[]) =>
+    (await (await api.pedir('escalante', 'POST', `${secao()}/guarnicoes`, { nome, vigencia: atual, versao: { viatura: null, tipoViatura: null, prioridade, ativa: true, composicao } })).json()).id as string;
+  gd = await guarnicao('GD', 1, [{ funcaoId: graduado, minimo: 1, maximo: 1, cnhExigida: null }]);
+  abt = await guarnicao('ABT', 2, [{ funcaoId: motorista, minimo: 1, maximo: 1, cnhExigida: 'D' }, { funcaoId: combatente, minimo: 2, maximo: 3, cnhExigida: null }]);
+  salv = await guarnicao('SALV', 3, [{ funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }]);
+  outra = await guarnicao('Fora da escala', 4, [{ funcaoId: combatente, minimo: 1, maximo: 2, cnhExigida: null }]);
+  const nova = async (nome: string, vinculos: unknown[]) => {
+    const id = (await (await api.pedir('escalante', 'POST', `${secao()}/escalas`, { nome })).json()).id as string;
+    expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/servicos`, { servicoIds: [pronto] })).status).toBe(200);
+    for (const m of [atual, mes]) expect((await api.pedir('escalante', 'PUT', `/api/escalas/${id}/vinculos/${m}`, { itens: vinculos })).status).toBe(200);
+    return id;
+  };
+  escala = await nova('Ordinário', [{ guarnicaoId: gd, ...A }, { guarnicaoId: gd, ...B }, { guarnicaoId: abt, ...A }, { guarnicaoId: abt, ...B }, { guarnicaoId: salv, ...A }]);
+  dosOficiais = await inserir(api.banco, 'escala', { unidade_id: api.ids.secao, nome: 'Oficiais', titulo: 'Oficiais', militares_doc: 'todos', dias_doc: 'todos', distribuicao: 'rodada_de_cotas' });
+  expect((await api.pedir('gestorGb', 'PUT', `/api/unidades/${api.ids.gb}/instrucoes/config`, { funcaoAdjuntoId: graduado })).status).toBe(200);
+  await criarMilitar('LIMA', { posto: 'CB', equipe: 'Alfa', antiguidade: 9 });
+  await criarMilitar('ROCHA', { posto: 'SD', equipe: 'Alfa', antiguidade: 1, cnh: ['B'] });
+  await criarMilitar('DIAS', { posto: 'SD', equipe: 'Alfa', antiguidade: 2 });
+  await criarMilitar('SOUZA', { posto: 'CB', equipe: 'Bravo', antiguidade: 8 });
+  await criarMilitar('TAVARES', { posto: 'SD', equipe: 'Bravo', antiguidade: 3, cnh: ['D'] });
+}, 120000);
+afterAll(async () => {
+  await api.fechar();
+});
+
+describe('os padrões de um mês sem padrões gravados nem mês anterior', () => {
+  it('origem primeiro: todos sem padrão, fora a sugestão do adjunto de cada equipe (o mais antigo, com o selo)', async () => {
+    const p = await ler();
+    expect(p).toMatchObject({ mes, origem: 'primeiro', copiadoDe: null });
+    // as equipes na ordem do ciclo; os militares do mais antigo ao mais moderno (o posto, depois a antiguidade)
+    // (a Charlie e a Delta, sem militar do Pronto, não entram)
+    expect(p.equipes.map((e) => e.nome)).toEqual(['Alfa', 'Bravo']);
+    expect(daEquipe(p, 'Alfa').map((x) => x.nomeGuerra)).toEqual(['LIMA', 'ROCHA', 'DIAS']);
+    expect(resumo(p, 'Alfa')).toEqual([['LIMA', 'GD', true], ['ROCHA', null, false], ['DIAS', null, false]]);
+    expect(resumo(p, 'Bravo')).toEqual([['SOUZA', 'GD', true], ['TAVARES', null, false]]);
+    expect(daEquipe(p, 'Alfa')[0]).toMatchObject({ posto: 'CB', matricula: expect.any(String), cnh: [], motorista: false, afastamento: null, padrao: { guarnicaoId: gd, funcaoId: graduado }, avisoCnh: null });
+  });
+
+  it('a sugestão pula quem está afastado no dia 1, e a linha dele traz o afastamento', async () => {
+    await comAfastamento('LIMA', dia(mes, 1), dia(mes, 15), 'Férias', async () => {
+      const p = await ler();
+      expect(resumo(p, 'Alfa')).toEqual([['LIMA', null, false], ['ROCHA', 'GD', true], ['DIAS', null, false]]);
+      const [m, n] = [Number(mes.slice(5)), 15];
+      expect(daEquipe(p, 'Alfa')[0]!.afastamento).toBe(`férias de 1 a ${n}/${m}`);
+    });
+    // afastado só depois do dia 1: continua sendo o sugerido, e o afastamento aparece na linha
+    await comAfastamento('LIMA', dia(mes, 5), dia(mes, 8), 'Curso', async () => {
+      const p = await ler();
+      expect(resumo(p, 'Alfa')[0]).toEqual(['LIMA', 'GD', true]);
+      expect(daEquipe(p, 'Alfa')[0]!.afastamento).toBe(`curso de 5 a 8/${Number(mes.slice(5))}`);
+    });
+  });
+
+  it('a guarnição que só existe numa faixa traz só aquele turno; a das duas, os dois; a função traz o máximo e a CNH', async () => {
+    const p = await ler();
+    expect(p.guarnicoes.map((g) => [g.nome, g.turnos])).toEqual([['GD', ['A', 'B']], ['ABT', ['A', 'B']], ['SALV', ['A']]]);
+    expect(p.guarnicoes.find((g) => g.nome === 'ABT')!.funcoes).toEqual([
+      { funcaoId: motorista, funcao: 'Motorista', maximo: 1, cnhExigida: 'D' },
+      { funcaoId: combatente, funcao: 'Combatente', maximo: 3, cnhExigida: null },
+    ]);
+    // a guarnição de fora da escala não entra
+    expect(p.guarnicoes.some((g) => g.guarnicaoId === outra)).toBe(false);
+  });
+});
+
+describe('o PUT grava o mês inteiro', () => {
+  it('o GET devolve origem gravado, sem sugestão; o segundo PUT substitui o primeiro (não acrescenta)', async () => {
+    expect((await gravar([{ militarId: militar.LIMA!, guarnicaoId: abt, funcaoId: combatente }, { militarId: militar.ROCHA!, guarnicaoId: gd, funcaoId: graduado }])).status).toBe(200);
+    const p = await ler();
+    expect(p).toMatchObject({ origem: 'gravado', copiadoDe: null });
+    // gravado: nada de sugestão, nem para quem ficou sem padrão (o DIAS) e nem para o mais antigo de cada equipe
+    expect(resumo(p, 'Alfa')).toEqual([['LIMA', 'ABT', false], ['ROCHA', 'GD', false], ['DIAS', null, false]]);
+    expect(resumo(p, 'Bravo')).toEqual([['SOUZA', null, false], ['TAVARES', null, false]]);
+    expect((await gravar([{ militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente }])).status).toBe(200);
+    const q = await ler();
+    expect(resumo(q, 'Alfa')).toEqual([['LIMA', null, false], ['ROCHA', null, false], ['DIAS', 'ABT', false]]);
+    // lista vazia vale e apaga o mês: sem linhas, o mês volta a ser "sem padrões gravados" (aqui, sem mês anterior: só a sugestão)
+    expect((await gravar([])).status).toBe(200);
+    expect((await api.banco.query('select 1 from funcao_padrao where escala_id = $1', [escala])).rows).toEqual([]);
+    expect((await ler()).origem).toBe('primeiro');
+  });
+
+  it('recusa, com 400 por militar, a guarnição que não é do Pronto da escala e a função que não é da guarnição', async () => {
+    const r = await gravar([{ militarId: militar.LIMA!, guarnicaoId: outra, funcaoId: combatente }, { militarId: militar.ROCHA!, guarnicaoId: gd, funcaoId: combatente }, { militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente }]);
+    expect(r.status).toBe(400);
+    const corpo = (await r.json()) as { erro: string; campos: Record<string, string> };
+    expect(Object.keys(corpo.campos).sort()).toEqual([militar.LIMA!, militar.ROCHA!].sort());
+    // nada foi gravado (a transação é uma só)
+    expect((await api.banco.query('select 1 from funcao_padrao where escala_id = $1', [escala])).rows).toEqual([]);
+    // militar que não é do Pronto da escala também
+    const fora = await api.pedir('escalante', 'PUT', rota(), { padroes: [{ militarId: '00000000-0000-4000-8000-000000000000', guarnicaoId: gd, funcaoId: graduado }] });
+    expect(fora.status).toBe(400);
+  });
+});
+
+describe('o mês copiado do anterior', () => {
+  it('sem padrões gravados no mês, copia o anterior, com copiadoDe e a sugestão refeita; só o que muda vale ao salvar', async () => {
+    expect((await gravar([{ militarId: militar.LIMA!, guarnicaoId: gd, funcaoId: graduado }, { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }, { militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: combatente }], atual)).status).toBe(200);
+    try {
+      const p = await ler();
+      expect(p).toMatchObject({ origem: 'copiado', copiadoDe: atual });
+      // o LIMA tinha o adjunto copiado: sai, e a sugestão do mês novo entra (ele de novo, o mais antigo); os outros ficam como estavam
+      expect(resumo(p, 'Alfa')).toEqual([['LIMA', 'GD', true], ['ROCHA', 'ABT', false], ['DIAS', 'ABT', false]]);
+      // a Bravo não tinha nada: só a sugestão
+      expect(resumo(p, 'Bravo')).toEqual([['SOUZA', 'GD', true], ['TAVARES', null, false]]);
+      // ler não grava: o mês continua sem linhas
+      expect((await api.banco.query('select 1 from funcao_padrao where escala_id = $1 and mes = $2::date', [escala, `${mes}-01`])).rows).toEqual([]);
+      // quem tinha o adjunto copiado e está afastado no dia 1 fica sem padrão, e a sugestão vai para o seguinte não afastado
+      await comAfastamento('LIMA', dia(mes, 1), dia(mes, 3), 'Férias', async () => {
+        const q = await ler();
+        expect(resumo(q, 'Alfa')).toEqual([['LIMA', null, false], ['ROCHA', 'GD', true], ['DIAS', 'ABT', false]]);
+      });
+    } finally {
+      await api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
+    }
+  });
+});
+
+describe('o mês copiado do anterior', () => {
+  it('o mês anterior sem padrões gravados (ninguém abriu e salvou): copia do último mês que tem, e a cópia não se perde mês a mês (revisão final)', async () => {
+    expect((await gravar([{ militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: combatente }], atual)).status).toBe(200);
+    try {
+      // `mes` (o seguinte ao atual) não tem nada gravado; o mês depois dele copia do atual, e não cai em "primeiro"
+      const dois = somarMeses(mes, 1);
+      const p = await ler(dois);
+      expect(p).toMatchObject({ origem: 'copiado', copiadoDe: atual });
+      expect(resumo(p, 'Alfa').find((x) => x[0] === 'ROCHA')).toEqual(['ROCHA', 'ABT', false]);
+      // um mês anterior a todos os gravados não copia de um mês de depois
+      expect(await ler(somarMeses(atual, -1))).toMatchObject({ origem: 'primeiro', copiadoDe: null });
+    } finally {
+      await api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
+    }
+  });
+});
+
+describe('o aviso de CNH', () => {
+  it('vem quando o padrão pede uma CNH que o militar não tem (com o que ele tem, ou "não tem CNH"), e some quando ele a tem', async () => {
+    expect((await gravar([
+      { militarId: militar.ROCHA!, guarnicaoId: abt, funcaoId: motorista }, { militarId: militar.DIAS!, guarnicaoId: abt, funcaoId: motorista }, { militarId: militar.TAVARES!, guarnicaoId: abt, funcaoId: motorista },
+    ])).status).toBe(200);
+    try {
+      const p = await ler();
+      expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'ROCHA')!.avisoCnh).toBe('Pede CNH D; no cadastro ele tem B. Entra sem função até você trocar.');
+      expect(daEquipe(p, 'Alfa').find((x) => x.nomeGuerra === 'DIAS')!.avisoCnh).toBe('Pede CNH D; no cadastro ele não tem CNH. Entra sem função até você trocar.');
+      expect(daEquipe(p, 'Bravo').find((x) => x.nomeGuerra === 'TAVARES')!.avisoCnh).toBeNull();
+    } finally {
+      await api.banco.query('delete from funcao_padrao where escala_id = $1', [escala]);
+    }
+  });
+});
+
+describe('quem pode e em que escala', () => {
+  it('quem só consulta recebe 403 (no GET e no PUT); a escala dos oficiais recebe 409', async () => {
+    expect((await api.pedir('semPapel', 'GET', rota())).status).toBe(403);
+    expect((await gravar([], mes, escala, 'semPapel')).status).toBe(403);
+    const get = await api.pedir('escalante', 'GET', rota(dosOficiais));
+    expect(get.status).toBe(409);
+    expect((await gravar([], mes, dosOficiais)).status).toBe(409);
+    expect((await api.pedir('escalante', 'GET', `/api/escalas/${escala}/mes/2026-13/funcoes-padrao`)).status).toBe(400);
+  });
+});

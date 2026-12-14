@@ -156,7 +156,7 @@ No Remover, "Qualquer serviço" tira o que estiver na célula, seja qual for: co
 
 ${FIM}`,
 
-  'pre-escala': `A pré-escala põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Ela não distribui ninguém nas guarnições: depois, cada um é movido do turno para uma vaga, à mão.
+  'pre-escala': `A pré-escala põe a equipe de cada dia no turno do Pronto e o ADM no expediente dos dias úteis. Quem tem função padrão (botão "Funções padrão", na Escala do mês) já entra na guarnição e na função dele; quem não tem entra no turno sem função, e depois cada um é movido para uma vaga, à mão.
 
 1. Na Escala do mês, clique em "Gerar pré-escala".
 2. Confira a equipe do dia 1. O sistema sugere a do mês anterior, e dá para trocar.

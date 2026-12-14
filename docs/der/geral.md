@@ -1,8 +1,8 @@
 # DER: visão geral
 
-Todas as 105 tabelas e as 235 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
+Todas as 106 tabelas e as 241 relações num desenho só, sem as colunas. As colunas estão nos blocos do [índice do DER](LEIAME.md).
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0097_cota_acumula.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
 
 ```mermaid
 erDiagram
@@ -42,6 +42,7 @@ erDiagram
     ferramenta_teste
     funcao
     funcao_militar
+    funcao_padrao
     guarnicao
     guarnicao_versao
     instrucao
@@ -169,6 +170,7 @@ erDiagram
     equipe ||--o{ equipe_desligada : "equipe_id"
     unidade ||--o{ equipe_desligada : "unidade_id"
     escala |o--o{ escala : "adapta_id"
+    militar |o--o{ escala : "assinante_id"
     unidade ||--o{ escala : "unidade_id"
     escala ||--o{ escala_estado : "escala_id"
     usuario |o--o{ escala_estado : "mudou_por"
@@ -180,6 +182,11 @@ erDiagram
     escala ||--o{ escala_vinculo_versao : "escala_id"
     unidade ||--o{ feriado : "unidade_id"
     unidade ||--o{ funcao : "unidade_id"
+    escala ||--o{ funcao_padrao : "escala_id"
+    funcao ||--o{ funcao_padrao : "funcao_id"
+    guarnicao ||--o{ funcao_padrao : "guarnicao_id"
+    militar ||--o{ funcao_padrao : "militar_id"
+    unidade ||--o{ funcao_padrao : "unidade_id"
     guarnicao |o--o{ guarnicao : "adapta_id"
     atividade |o--o{ guarnicao : "atividade_id"
     unidade ||--o{ guarnicao : "unidade_id"

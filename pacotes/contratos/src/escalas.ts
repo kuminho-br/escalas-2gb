@@ -11,8 +11,20 @@ export const DiasDoc = z.enum(['todos', 'com_escalados']);
 export const Distribuicao = z.enum(['pre_escala', 'rodada_de_cotas']);
 export type Distribuicao = z.infer<typeof Distribuicao>;
 
-/** `distribuicao` e `resumoPorMilitar` são opcionais na edição: sem eles, o jeito de distribuir e o resumo do documento não mudam. */
-export const DadosEscala = z.object({ nome: Nome, titulo: Nome, militaresDoc: MilitaresDoc, diasDoc: DiasDoc, resumoPorMilitar: z.boolean().optional(), distribuicao: Distribuicao.optional() });
+/**
+ * `distribuicao` e `resumoPorMilitar` são opcionais na edição: sem eles, o jeito de distribuir e o resumo do documento não mudam. 6.161.1: o mesmo vale para quem assina a escala (`assinanteId`, `assinanteFuncao`):
+ * ausente não muda nada, `null` tira.
+ */
+export const DadosEscala = z.object({
+  nome: Nome,
+  titulo: Nome,
+  militaresDoc: MilitaresDoc,
+  diasDoc: DiasDoc,
+  resumoPorMilitar: z.boolean().optional(),
+  distribuicao: Distribuicao.optional(),
+  assinanteId: z.string().uuid().nullable().optional(),
+  assinanteFuncao: z.string().trim().max(80).nullable().optional(),
+});
 export type DadosEscala = z.infer<typeof DadosEscala>;
 
 export const NovaEscala = z.object({ nome: Nome });
@@ -61,6 +73,9 @@ export type Escala = NaFicha & {
   diasDoc: z.infer<typeof DiasDoc>;
   /** o PDF da escala do mês leva, depois da tabela, uma linha por militar escalado com os serviços dele (6.173) */
   resumoPorMilitar: boolean;
+  /** 6.161.1: o militar que assina o PDF da escala do mês (nulo: sai "Comandante da {sigla}") e a função dele, digitada (impressa abaixo do nome; só vale com o militar) */
+  assinante: { militarId: string; posto: string; nomeGuerra: string } | null;
+  assinanteFuncao: string | null;
   ativa: boolean;
   distribuicao: Distribuicao;
   /** os serviços desta escala que pedem voluntariado cortam o dia em blocos no voluntariado */

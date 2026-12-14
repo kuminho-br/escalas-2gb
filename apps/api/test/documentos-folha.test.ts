@@ -314,6 +314,33 @@ describe('a folha A4 do documento', () => {
     expect(registro.find((t) => t.texto === 'MEDEIROS')!.italico).toBe(false);
   });
 
+  it('a assinatura sem a função (cargo null) desenha só a primeira linha, e a de cima fica onde estava (6.161.1)', async () => {
+    const blocos: BlocoDaFolha[] = [{ tipo: 'tabela-do-mes', dias: dias(2) }];
+    const com = await desenhar(blocos, false, { assinatura: { nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: 'Comandante da 1ª SB' } });
+    const sem = await desenhar(blocos, false, { assinatura: { nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: null } });
+    const textos = (r: typeof com) => r.registro.map((t) => t.texto);
+    expect(textos(com)).toContain('Comandante da 1ª SB');
+    expect(textos(sem)).toContain('JOAO DA SILVA ASSINA · SD');
+    expect(textos(sem)).not.toContain('Comandante da 1ª SB');
+    // a segunda linha não é desenhada: sem a função, sai exatamente um texto a menos
+    expect(sem.registro.length).toBe(com.registro.length - 1);
+    const nome = (r: typeof com) => r.registro.find((t) => t.texto === 'JOAO DA SILVA ASSINA · SD')!;
+    expect(nome(sem).y).toBe(nome(com).y);
+  });
+
+  it('a assinatura sem a função, de qualquer altura de tabela, fica inteira numa folha só: a linha e o nome na mesma folha e acima do rodapé (revisão final, 6.161.1)', async () => {
+    const assinatura = { nome: 'JOAO DA SILVA ASSINA', posto: 'SD', cargo: null };
+    for (let n = 1; n <= 26; n++) {
+      const { registro, fios } = await desenhar([{ tipo: 'tabela-do-mes', dias: dias(n, 3) }], false, { assinatura });
+      const nome = registro.filter((t) => t.texto === 'JOAO DA SILVA ASSINA · SD');
+      expect(nome, `${n} dias: o nome sai uma vez`).toHaveLength(1);
+      const linha = fios.filter((f) => f.pagina === nome[0]!.pagina && Math.abs(f.x2 - f.x1 - 300 * 0.75) < 0.5 && f.y > nome[0]!.y);
+      expect(linha.length, `${n} dias: a linha da assinatura na mesma folha, acima do nome`).toBe(1);
+      // o rodapé começa em 44 px (o fio dele): o nome, com a parte de baixo das letras, fica acima
+      expect(nome[0]!.y - 3, `${n} dias: o nome acima do rodapé`).toBeGreaterThan(44 * 0.75);
+    }
+  });
+
   it('sem assinatura, o documento termina no último turno (6.161.3)', async () => {
     const blocos: BlocoDaFolha[] = [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [guarnicao('Resgate', [ocupada('Chefe', 'MEDEIROS')])] }];
     expect((await desenhar(blocos, false, { assinatura: null })).registro.map((t) => t.texto)).not.toContain('Comandante da 1ª SB');

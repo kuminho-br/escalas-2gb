@@ -7,7 +7,6 @@ import { montarEscalaDoMes } from '../escala/leitura.ts';
 import { podeVerEscala } from '../escala/visibilidade.ts';
 import { antiguidadeDe } from '../enquete/quem.ts';
 import { ORDEM_DO_TURNO } from '../permutas/texto-do-documento.ts';
-import { comandanteDaUnidade } from './comandante.ts';
 import { dataDoInstante, geradoEm, horaCurta, linhaDaUnidade, mesComMaiuscula, quemGerou, semanaSemFeira } from './comum.ts';
 import { desenharFolhas, type BlocoDaFolha, type DiaNaFolha, type LinhaDoMes } from './folha.ts';
 import { militaresDosDias, resumoPorMilitar } from './resumo-por-militar.ts';
@@ -60,9 +59,11 @@ export async function documentoDaEscala(
   const e = await montarEscalaDoMes(c, escalaId, mes, undefined, unidadeId);
   if (e.estado.estado === 'rascunho') return null;
   const cadastro = (
-    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean }>(
-      "select titulo, militares_doc, dias_doc, resumo_por_militar, (distribuicao <> 'pre_escala') as oficiais from escala where id = $1",
-      [escalaId],
+    await c.query<{ titulo: string; militares_doc: 'todos' | 'escalados'; dias_doc: 'todos' | 'com_escalados'; resumo_por_militar: boolean; oficiais: boolean; da_unidade: boolean; assinante_nome: string | null; assinante_posto: string | null; assinante_funcao: string | null }>(
+      `select e.titulo, e.militares_doc, e.dias_doc, e.resumo_por_militar, (e.distribuicao <> 'pre_escala') as oficiais, (e.unidade_id = $2) as da_unidade, e.assinante_funcao,
+              upper(coalesce(nullif(btrim(m.nome_completo), ''), m.nome_guerra)) as assinante_nome, p.sigla as assinante_posto
+         from escala e left join militar m on m.id = e.assinante_id left join posto_grad p on p.id = m.posto_grad_id where e.id = $1`,
+      [escalaId, unidadeId],
     )
   ).rows[0]!;
   const dias = diasDoDocumento(e.dias, cadastro.dias_doc);
@@ -74,14 +75,14 @@ export async function documentoDaEscala(
     const linhas = resumoPorMilitar(e.dias, await antiguidadeDe(c, militaresDosDias(e.dias)));
     if (linhas.length) blocos.push({ tipo: 'resumo', linhas });
   }
-  const comandante = await comandanteDaUnidade(c, unidadeId);
   const titulo = cadastro.titulo || e.nome;
   const pdf = await desenharFolhas({
     cabecalho: { linhaDaUnidade: linha, estado: previa ? { previa: true, sigla, aviso: true } : { previa: false, em: e.estado.em ? dataDoInstante(e.estado.em) : '' } },
     titulo,
     subtitulo: `${mesComMaiuscula(mes)} · ${cadastro.dias_doc === 'todos' ? 'todos os dias do mês' : `${dias.length} ${dias.length === 1 ? 'dia' : 'dias'} com escalados`}`,
     blocos,
-    assinatura: { nome: comandante?.nome ?? null, posto: comandante?.posto ?? null, cargo: `Comandante da ${sigla}` },
+    // 6.161.1: a assinatura é de quem o cadastro da escala indica (o nome completo e o posto da ficha, e a função digitada); sem ninguém indicado (ou na unidade de baixo, onde a escala desce: quem assina é da dona, e a de baixo mantém a linha da própria unidade), a linha com "Comandante da {sigla}"
+    assinatura: cadastro.da_unidade && cadastro.assinante_nome ? { nome: cadastro.assinante_nome, posto: cadastro.assinante_posto, cargo: cadastro.assinante_funcao } : { nome: null, posto: null, cargo: `Comandante da ${sigla}` },
     rodape: { geradoEm: geradoEm(agora), por: await quemGerou(c, usuarioId) },
   });
   return { pdf, previa, titulo, unidadeId, previas: previa ? [{ escalaId, mes, oficiais: cadastro.oficiais }] : [] };

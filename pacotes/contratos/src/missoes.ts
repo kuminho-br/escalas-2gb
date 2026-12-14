@@ -68,6 +68,18 @@ export type MissaoCadastrada = {
   possoDesmarcar: boolean;
 };
 
+export const SITUACOES_DAS_MISSOES = ['pendentes', 'atrasadas', 'cumpridas', 'todas'] as const;
+export const PERIODOS_DAS_MISSOES = ['7d', '30d', 'mes', 'tudo'] as const;
+
+/** O filtro da tela de Missões, aba "Para mim": a situação e o período (sem dizer nada, Pendentes nos últimos 30 dias). */
+export const FiltroDasMissoes = z.object({ situacao: z.enum(SITUACOES_DAS_MISSOES).default('pendentes'), periodo: z.enum(PERIODOS_DAS_MISSOES).default('30d') }).strict();
+export type FiltroDasMissoes = z.infer<typeof FiltroDasMissoes>;
+export type SituacaoDasMissoes = (typeof SITUACOES_DAS_MISSOES)[number];
+export type PeriodoDasMissoes = (typeof PERIODOS_DAS_MISSOES)[number];
+
+/** A lista da situação pedida e a contagem das quatro, no período. `pendentes` inclui as atrasadas; `todas` é pendentes mais cumpridas. */
+export type MissoesParaMim = { itens: MissaoCadastrada[]; contagens: Record<SituacaoDasMissoes, number> };
+
 export type MinhasMissoes = { abertas: MissaoCadastrada[]; cumpridas: MissaoCadastrada[]; podeCadastrar: boolean; cadastrei: boolean };
 
 /** Uma missão do ponto de vista do autor: para quem foi, quem cumpriu e quem falta. */

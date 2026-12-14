@@ -263,3 +263,75 @@ describe('copiar sem o índice único (antes da migração 0013 ser aplicada)', 
   });
 });
 
+// 6.178.1: uma cota só por serviço em vigor no mês. O serviço do GB e a adaptação dele pela seção (6.98.6) dão no mesmo serviço a partir de abril de 2031; antes, são dois serviços.
+describe('uma cota por serviço em vigor (6.178.1)', () => {
+  let deCima: string;
+  let adaptada: string;
+  const mensagem = (outra: string, mes: string) => `Já existe uma cota de ${outra} em ${mesPorExtenso(mes)}, que vale para o mesmo serviço. Aumente a quantidade dela.`;
+  const cotaInserida = (mes: string, servicoId: string, prioridade: number) =>
+    inserir(api.banco, 'cota', { mes: `${mes}-01`, unidade_id: api.ids.secao, servico_id: servicoId, quantidade: 5, prioridade });
+  const nova = (mes: string, servicoId: string, prioridade = 1) => api.pedir('escalante', 'POST', `${secao()}/cotas`, { mes, servicoId, quantidade: 5, prioridade });
+
+  beforeAll(async () => {
+    deCima = await servico(api.ids.gb, 'Diária do GB', 'diaria', '#C08A1E');
+    adaptada = await inserir(api.banco, 'servico', { unidade_id: api.ids.secao, nome: 'Diária adaptada', tipo: 'diaria', cor: '#C08A1E', adapta_id: deCima, adaptacao_desde: '2031-04-01' });
+  });
+
+  it('a cota na adaptação é recusada quando o mês já tem a do serviço de cima, e o contrário', async () => {
+    expect((await nova('2031-05', deCima)).status).toBe(201);
+    const r = await nova('2031-05', adaptada, 2);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(mensagem('Diária do GB', '2031-05'));
+    expect((await nova('2031-06', adaptada)).status).toBe(201);
+    const contrario = await nova('2031-06', deCima, 2);
+    expect(contrario.status).toBe(409);
+    expect((await contrario.json()).erro).toBe(mensagem('Diária adaptada', '2031-06'));
+    expect((await lista('2031-05')).map((c) => c.servico)).toEqual(['Diária do GB']);
+  });
+
+  it('a cota do mesmo serviço continua com a frase de hoje', async () => {
+    expect((await nova('2031-07', deCima)).status).toBe(201);
+    const r = await nova('2031-07', deCima, 2);
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(`Já existe uma cota de Diária do GB em ${mesPorExtenso('2031-07')}.`);
+  });
+
+  it('a adaptação que só começa no mês seguinte não conflita: as duas cotas de março são aceitas', async () => {
+    expect((await nova('2031-03', deCima)).status).toBe(201);
+    expect((await nova('2031-03', adaptada, 2)).status).toBe(201);
+    expect((await lista('2031-03')).map((c) => c.servico)).toEqual(['Diária do GB', 'Diária adaptada']);
+  });
+
+  it('o PATCH que troca o serviço para um que vale para o mesmo serviço de outra cota é recusado; o que mantém o serviço da própria cota passa', async () => {
+    const dela = (await (await nova('2031-08', deCima)).json()) as Cota;
+    const outra = (await (await nova('2031-08', peSeguro, 2)).json()) as Cota;
+    const troca = await api.pedir('escalante', 'PATCH', `/api/cotas/${outra.id}`, { servicoId: adaptada });
+    expect(troca.status).toBe(409);
+    expect((await troca.json()).erro).toBe(mensagem('Diária do GB', '2031-08'));
+    const mantem = await api.pedir('escalante', 'PATCH', `/api/cotas/${dela.id}`, { servicoId: deCima, quantidade: 9 });
+    expect(mantem.status).toBe(200);
+    expect(await mantem.json()).toMatchObject({ servico: 'Diária do GB', quantidade: 9 });
+    // a cota que é a única do serviço em vigor pode passar para a adaptação dele
+    const paraAdaptada = await api.pedir('escalante', 'PATCH', `/api/cotas/${dela.id}`, { servicoId: adaptada });
+    expect(paraAdaptada.status).toBe(200);
+  });
+
+  it('a cópia não leva a cota que dá no mesmo serviço em vigor de uma que o destino já tem', async () => {
+    await criar(deCima, { mes: '2031-09', quantidade: 5 });
+    await criar(adaptada, { mes: '2031-10', quantidade: 7 });
+    const r = await api.pedir('escalante', 'POST', `${secao()}/cotas/copiar`, { de: '2031-09', para: '2031-10' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ copiados: 0, puladas: 0 });
+    expect((await lista('2031-10')).map((c) => [c.servico, c.quantidade])).toEqual([['Diária adaptada', 7]]);
+  });
+
+  it('a origem com duas cotas no mesmo serviço em vigor do destino (dado antigo) leva só a do serviço mais adaptado', async () => {
+    // a de cima tem a prioridade 1 e a da adaptação, a 2: vale a adaptação, e não a de menor número; gravadas direto, como as que já existiam antes da regra
+    await cotaInserida('2031-11', deCima, 1);
+    await cotaInserida('2031-11', adaptada, 2);
+    const r = await api.pedir('escalante', 'POST', `${secao()}/cotas/copiar`, { de: '2031-11', para: '2031-12' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ copiados: 1, puladas: 0 });
+    expect((await lista('2031-12')).map((c) => [c.servico, c.prioridade])).toEqual([['Diária adaptada', 2]]);
+  });
+});

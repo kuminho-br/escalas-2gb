@@ -4,8 +4,11 @@ import type { MissaoEnviada } from 'contratos';
 import { ChevronDown } from 'lucide-react';
 import { useId, useState } from 'react';
 import { mensagemDe } from '@/api/cliente';
+import type { Eu } from '@/api/eu';
 import { atualizarMissoes, cancelarMissao, consultaMissoesEnviadas, desmarcarMissao, marcarMissao, tirarDestinatario } from '@/api/missoes';
+import { useMissoes } from '@/componentes/inicio/PainelDeMissoes';
 import { JanelaDaMissao } from '@/componentes/missoes/JanelaDaMissao';
+import { MissoesParaMim } from '@/componentes/missoes/MissoesParaMim';
 import { Moldura } from '@/componentes/Moldura';
 import { Espera } from '@/componentes/resposta/Espera';
 import { useAviso } from '@/componentes/resposta/useAviso';
@@ -15,15 +18,53 @@ import { hoje } from '@/lib/meses';
 import { prazoPorExtenso } from '@/lib/missoes';
 import { cn } from '@/lib/utils';
 
-export const Route = createFileRoute('/_app/missoes')({ component: MissoesQueCadastrei });
+const ABAS = [['para-mim', 'Para mim'], ['cadastrei', 'Que cadastrei']] as const;
+type Aba = (typeof ABAS)[number][0];
 
-/** "Missões que cadastrei" (6.102.4): para quem foi cada uma, quanto andou e quem falta; o autor marca por alguém, tira da lista, edita o texto e o prazo ou cancela. */
-function MissoesQueCadastrei() {
+export const Route = createFileRoute('/_app/missoes')({
+  component: Missoes,
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba } => ({ aba: ABAS.find(([a]) => a === s.aba)?.[0] }),
+});
+
+/**
+ * A tela de Missões (6.183.1), com duas abas: "Para mim" (o que a pessoa recebeu, com o filtro por situação e período) e "Que cadastrei" (a tela de antes, 6.102.4). "Nova missão" fica no alto, para quem pode cadastrar.
+ * A aba vem do endereço (`?aba=`): sem ela, "Para mim".
+ */
+function Missoes() {
   const { eu } = Route.useRouteContext();
+  const { aba = 'para-mim' } = Route.useSearch();
+  const navegar = Route.useNavigate();
+  const { dados, automaticas, automaticasSabidas } = useMissoes(eu);
+  const [cadastrando, setCadastrando] = useState(false);
+  return (
+    <Moldura titulo="Missões" leitura acaoPrincipal={dados?.podeCadastrar ? <Button type="button" onClick={() => setCadastrando(true)}>Nova missão</Button> : undefined}>
+      <nav aria-label="De quem">
+        <span role="group" className="inline-flex flex-wrap rounded-controle border border-encaixe bg-superficie p-[3px]">
+          {ABAS.map(([chave, rotulo]) => (
+            <button
+              key={chave}
+              type="button"
+              aria-pressed={aba === chave}
+              onClick={() => void navegar({ search: { aba: chave } })}
+              className="inline-flex min-h-8 items-center rounded-xs px-3 text-apoio font-medium text-tinta transition-colors hover:bg-passa aria-pressed:bg-tinta aria-pressed:text-white max-md:min-h-11"
+            >
+              {rotulo}
+            </button>
+          ))}
+        </span>
+      </nav>
+      {aba === 'para-mim' ? <MissoesParaMim eu={eu} automaticas={automaticas} automaticasSabidas={automaticasSabidas} /> : <MissoesQueCadastrei eu={eu} />}
+      {cadastrando && <JanelaDaMissao eu={eu} aoFechar={() => setCadastrando(false)} />}
+    </Moldura>
+  );
+}
+
+/** "Que cadastrei" (6.102.4): para quem foi cada uma, quanto andou e quem falta; o autor marca por alguém, tira da lista, edita o texto e o prazo ou cancela. */
+function MissoesQueCadastrei({ eu }: { eu: Eu }) {
   const lista = useQuery(consultaMissoesEnviadas);
   const [editando, setEditando] = useState<MissaoEnviada | null>(null);
   return (
-    <Moldura titulo="Missões que cadastrei" leitura>
+    <>
       {lista.isPending && <Espera />}
       {lista.isError && <p role="alert" className="text-corpo text-alerta">{mensagemDe(lista.error)}</p>}
       {lista.data?.length === 0 && <p className="py-6 text-corpo text-apagado">Você não cadastrou nenhuma missão.</p>}
@@ -33,7 +74,7 @@ function MissoesQueCadastrei() {
         </div>
       )}
       {editando && <JanelaDaMissao eu={eu} missao={editando} aoFechar={() => setEditando(null)} />}
-    </Moldura>
+    </>
   );
 }
 

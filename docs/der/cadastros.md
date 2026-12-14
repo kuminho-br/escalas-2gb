@@ -2,11 +2,11 @@
 
 Serviços e turnos, funções e guarnições (com versões e composição), as escalas e as metas que dizem quantas vagas cada dia tem; cotas e dias vermelhos.
 
-Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0097_cota_acumula.sql`. Não edite à mão: rode o script de novo.
+Gerado por `docs/ferramentas/der/gerar-der.mjs` a partir das migrações até `0099_escala_assinante.sql`. Não edite à mão: rode o script de novo.
 
 - **Tabelas do bloco (20):** `servico`, `turno`, `funcao`, `atividade`, `guarnicao`, `guarnicao_versao`, `composicao`, `escala`, `escala_servico`, `escala_vinculo_versao`, `escala_guarnicao`, `meta_padrao_versao`, `meta_padrao_item`, `meta_dia`, `meta_dia_item`, `ordem_escala_versao`, `ordem_escala_item`, `cota`, `cota_dia`, `dia_vermelho`.
-- **De outros blocos, só como caixa:** `unidade`.
-- **Relações:** 32. A legenda está no [índice do DER](LEIAME.md).
+- **De outros blocos, só como caixa:** `militar`, `unidade`.
+- **Relações:** 33. A legenda está no [índice do DER](LEIAME.md).
 
 ```mermaid
 erDiagram
@@ -85,6 +85,8 @@ erDiagram
         date adaptacao_desde
         date adaptacao_ate
         bool resumo_por_militar
+        uuid assinante_id FK
+        text assinante_funcao
     }
     escala_servico {
         uuid escala_id PK,FK
@@ -160,6 +162,7 @@ erDiagram
         date dia PK
         uuid unidade_id PK,FK
     }
+    militar
     unidade
     funcao ||--o{ composicao : "funcao_id"
     guarnicao_versao ||--o{ composicao : "guarnicao_versao_id"
@@ -169,6 +172,7 @@ erDiagram
     escala ||--o{ dia_vermelho : "escala_id"
     unidade ||--o{ dia_vermelho : "unidade_id"
     escala |o--o{ escala : "adapta_id"
+    militar |o--o{ escala : "assinante_id"
     unidade ||--o{ escala : "unidade_id"
     guarnicao ||--o{ escala_guarnicao : "guarnicao_id"
     escala_vinculo_versao ||--o{ escala_guarnicao : "versao_id"

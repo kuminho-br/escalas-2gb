@@ -56,7 +56,7 @@ function rotas(extra: Rotas = {}, quadro: MinhasMissoes = minhas()): Rotas {
 async function abrirJanela(extra: Rotas = {}) {
   const fetchFalso = simularApi(rotas(extra));
   abrir('/');
-  const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
+  const painel = await screen.findByRole('region', { name: 'Missões' });
   await userEvent.click(within(painel).getByRole('button', { name: 'Nova missão' }));
   const janela = await screen.findByRole('dialog', { name: 'Nova missão' });
   await waitFor(() => expect(within(janela).getByRole('combobox', { name: 'Em nome de' })).toHaveTextContent('1ª SB'));
@@ -162,7 +162,7 @@ describe('a janela "Nova missão" (6.102.4)', () => {
   it('quem não pode cadastrar não vê Nova missão', async () => {
     simularApi(rotas({}, minhas({ podeCadastrar: false })));
     abrir('/');
-    const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
+    const painel = await screen.findByRole('region', { name: 'Missões' });
     expect(within(painel).queryByRole('button', { name: 'Nova missão' })).toBeNull();
     expect(within(painel).queryByRole('link', { name: 'Acompanhar as que cadastrei' })).toBeNull();
   });
@@ -170,8 +170,8 @@ describe('a janela "Nova missão" (6.102.4)', () => {
   it('quem cadastrou acompanha pelo painel', async () => {
     simularApi(rotas({}, minhas({ cadastrei: true })));
     abrir('/');
-    const painel = await screen.findByRole('region', { name: /Missões pendentes/ });
-    expect(within(painel).getByRole('link', { name: 'Acompanhar as que cadastrei' })).toHaveAttribute('href', '/missoes');
+    const painel = await screen.findByRole('region', { name: 'Missões' });
+    expect(within(painel).getByRole('link', { name: 'Acompanhar as que cadastrei' })).toHaveAttribute('href', '/missoes?aba=cadastrei');
   });
 });
 
@@ -185,18 +185,19 @@ describe('a tela "Missões que cadastrei" (6.102.4)', () => {
   const montar = (lista: MissaoEnviada[], extra: Rotas = {}) => {
     const r = rotas({ 'GET /api/missoes/enviadas': { status: 200, corpo: lista }, ...extra });
     const fetchFalso = simularApi(r);
-    abrir('/missoes');
+    abrir('/missoes?aba=cadastrei');
     return { fetchFalso, rotas: r };
   };
   const cartao = async (texto = 'Conferir os extintores') => (await screen.findByRole('heading', { level: 2, name: texto })).closest('article')!;
 
   it('o título da aba é o da tela', () => {
-    expect(tituloDaAba('/missoes')).toBe('Missões que cadastrei · Sistema de Gestão - 2º GB');
+    expect(tituloDaAba('/missoes')).toBe('Missões · Sistema de Gestão - 2º GB');
   });
 
   it('a tela mostra 1 de 3 cumpriram e deixa tirar da lista', async () => {
     const { fetchFalso, rotas: r } = montar([enviada()], { [`POST /api/missoes/${M1}/destinatarios/m-ana/tirar`]: { status: 204 }, [`POST /api/missoes/${M1}/cumprir`]: { status: 204 }, [`POST /api/missoes/${M1}/desmarcar`]: { status: 204 } });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Missões que cadastrei' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Missões' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Que cadastrei' })).toHaveAttribute('aria-pressed', 'true');
     const c = await cartao();
     expect(within(c).getByText('1 de 3 cumpriram')).toBeInTheDocument();
     expect(within(c).getByText('Para 3 pessoas, até sexta, 4')).toBeInTheDocument();

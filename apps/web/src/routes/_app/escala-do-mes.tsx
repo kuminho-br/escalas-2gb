@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Data, Mes, type OcupanteDaVaga } from 'contratos';
+import { Info } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { foiCancelado, justificativa, mensagemDe } from '@/api/cliente';
 import { consultaCotas } from '@/api/cotas';
@@ -16,7 +17,9 @@ import { DarFuncao } from '@/componentes/dar-funcao/DarFuncao';
 import { DiaDaEscalaVista } from '@/componentes/escala-do-mes/DiaDaEscala';
 import { EscolherMilitar } from '@/componentes/escala-do-mes/EscolherMilitar';
 import { EstadoDaEscala } from '@/componentes/escala-do-mes/EstadoDaEscala';
+import { FuncoesPadrao } from '@/componentes/escala-do-mes/FuncoesPadrao';
 import { GerarPreEscala } from '@/componentes/escala-do-mes/GerarPreEscala';
+import { ID_DO_MOTIVO_DO_ZERAR, motivoDoZerar, ZerarEscala } from '@/componentes/escala-do-mes/ZerarEscala';
 import { CampoDeMes } from '@/componentes/CampoDeMes';
 import { CotasRestantes } from '@/componentes/CotasRestantes';
 import { Selecao } from '@/componentes/Selecao';
@@ -62,6 +65,7 @@ function EscalaDoMes() {
   const [vaga, setVaga] = useState<VagaDaTela | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
+  const [editandoPadroes, setEditandoPadroes] = useState(false);
   const [gravadas, setGravadas] = useState<number | null>(null);
   // a escala de rodada de cotas (a dos oficiais) é montada na Escala dos oficiais: não aparece aqui
   // a adaptação fora dos meses em que vale não se oferece (6.98.6)
@@ -167,14 +171,23 @@ function EscalaDoMes() {
           </p>
         )}
         {!soConsulta && (
-          <Button type="button" onClick={() => setGerando(true)} className="ml-auto">
-            Gerar pré-escala
-          </Button>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button type="button" variant="secundario" onClick={() => setEditandoPadroes(true)}>Funções padrão</Button>
+            <ZerarEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} preEscala={dados.data?.preEscala} />
+            <Button type="button" onClick={() => setGerando(true)}>Gerar pré-escala</Button>
+          </div>
         )}
         <Button type="button" variant="secundario" aria-pressed={soVazias} onClick={() => setSoVazias(!soVazias)} className={soConsulta ? 'ml-auto' : undefined}>
           Ocultar guarnições completas
         </Button>
       </div>
+      {/* 6.182: o motivo do "Zerar escala" desligado, numa linha abaixo da barra (o botão aponta para ela) */}
+      {!soConsulta && motivoDoZerar(dados.data?.preEscala) && (
+        <p id={ID_DO_MOTIVO_DO_ZERAR} className="-mt-1 flex items-start justify-end gap-1.5 text-right text-apoio leading-[18px] text-apagado">
+          <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span>{motivoDoZerar(dados.data?.preEscala)}</span>
+        </p>
+      )}
 
       {dados.data && <EstadoDaEscala escala={dados.data} soConsulta={soConsulta} />}
       <CotasRestantes cotas={restantesPorServico(cotas.data ?? [], servicosDaEscala)} />
@@ -191,7 +204,8 @@ function EscalaDoMes() {
           {dados.data.dias.map((d) => <DiaDaEscalaVista key={d.data} dia={d} escalaId={soConsulta ? undefined : escalaId} soVazias={soVazias} aoEscolher={soConsulta ? undefined : setVaga} aoRemover={soConsulta ? undefined : (o, g, n, v, daVaga) => void remover(o, g, n, v, daVaga)} aoTrocar={soConsulta ? undefined : (o, g, _n, _v, daVaga) => void trocar(o, g, daVaga)} aoDesfazer={soConsulta ? undefined : (id, quem) => void desfazer(id, quem)} />)}
         </div>
       )}
-      {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} />}
+      {editandoPadroes && <FuncoesPadrao escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} nomeDaEscala={dados.data?.nome ?? ''} aoFechar={() => setEditandoPadroes(false)} />}
+      {gerando && <GerarPreEscala escalaId={escalaId} unidadeId={eu.unidade.id} mes={mes} aoFechar={() => setGerando(false)} aoGravar={setGravadas} aoAbrirPadroes={() => { setGerando(false); setEditandoPadroes(true); }} />}
       {vaga && (
         <EscolherMilitar
           key={`${vaga.data}|${vaga.inicio}|${vaga.guarnicaoId}|${vaga.funcaoId}`}

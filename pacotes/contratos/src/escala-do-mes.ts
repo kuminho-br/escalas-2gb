@@ -143,6 +143,8 @@ export type EscalaDoMes = {
   podePublicar: boolean;
   /** quem pede é gestor ou administrador da unidade: só esses alteram um turno que já começou, numa escala que não é rascunho */
   podeAlterarPassado: boolean;
+  /** 6.182: só nas escalas com pré-escala (a dos oficiais não tem): quantos serviços a pré-escala pôs no mês e se dá para zerar (com o motivo, quando não); quem monta usa para os botões */
+  preEscala?: { gerados: number; zerar: { pode: true } | { pode: false; motivo: string } };
   /** o cadastro do documento da escala (6.160): o título, os militares e os dias; só a leitura da Visualização o traz, e a escala aberta obedece a ele */
   documento?: DocumentoDaEscala;
 };
