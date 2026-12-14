@@ -163,3 +163,36 @@ describe('a madrugada e as vagas opcionais juntas (6.133 e 6.134)', () => {
     expect(within(card).getByText('2 militares')).toBeInTheDocument();
   });
 });
+
+// 6.185: a API passa a mandar a vaga opcional na mesma linha de quem está na função (horários separados)
+describe('a linha mista, com quem ocupa e a vaga opcional no buraco (6.185)', () => {
+  const trecho = (t: TrechoNoEfetivo, inicio: number, fim: number): TrechoNoEfetivo => ({ ...t, inicio, fim });
+  const misto = efetivo(guarnicao({
+    horarios: [{ inicio: '08:00', fim: '20:00' }],
+    funcoes: [{ funcaoId: 'f-mot', funcao: 'Motorista', minimo: 0, cnhExigida: null, linhas: [[trecho(ocupado('ALFA'), 480, 720), trecho(opcional('vaga'), 720, 840), trecho(ocupado('BRAVO'), 840, 1080), trecho(opcional('vaga'), 1080, 1200)]] }],
+  }));
+  const linhaDe = (el: HTMLElement) => el.closest('[data-linha-da-regua]');
+
+  it('a vaga opcional aparece na mesma linha do militar, e não numa linha abaixo; a linha tem a altura da placa', async () => {
+    api(misto);
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const card = await screen.findByRole('region', { name: 'Expediente' });
+    expect(card.querySelectorAll('[data-linha-da-regua]')).toHaveLength(1);
+    const linha = card.querySelector('[data-linha-da-regua]')!;
+    expect(linha.querySelectorAll('[data-placa]')).toHaveLength(2);
+    expect(linha.querySelectorAll('[data-opcional]')).toHaveLength(2);
+    expect(linha).toHaveClass('min-h-16');
+    for (const v of within(card).getAllByRole('button', { name: /^Motorista: vaga opcional/ })) expect(linhaDe(v)).toBe(linha);
+  });
+
+  it('a unidade só de consulta continua vendo a linha mista (o filtro tira só a linha toda fina)', async () => {
+    api(misto, { ...EU_EXEMPLO, papeis: [], unidadesSoConsulta: EU_EXEMPLO.unidades });
+    abrir(`/efetivo-por-dia?data=${DIA}`);
+    const card = await screen.findByRole('region', { name: 'Expediente' });
+    expect(card.querySelectorAll('[data-linha-da-regua]')).toHaveLength(1);
+    expect(card.querySelectorAll('[data-linha-da-regua] [data-placa]')).toHaveLength(2);
+    // de consulta: nada se clica, e a vaga opcional continua desenhada na linha
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+    expect(card.querySelectorAll('[data-linha-da-regua] [data-opcional]')).toHaveLength(2);
+  });
+});

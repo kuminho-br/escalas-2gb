@@ -608,6 +608,22 @@ describe('a vaga opcional e a linha da função sem limite (6.134)', () => {
     expect(opcionaisDe(g)).toEqual([['Auxiliar', 480, 1200, 'linha', ['Opcionais 08:00–20:00']]]);
   });
 
+  // 6.185: o defeito do cartão com horários separados: a vaga opcional vai no buraco da linha de quem está na função, e não numa linha só dela
+  it('função de mínimo 0 e máximo 1 com dois militares em horários separados: uma linha só, com a vaga opcional no buraco e no fim', async () => {
+    const d = dia(704);
+    const turnos = (await servicoComTurnos('Buracos', 'ordinario', '#667788', [['A', '08:00', '12:00'], ['B', '14:00', '18:00'], ['C', '08:00', '20:00']])) as { id: string; a: string; b: string };
+    // o turno C (o dia todo) dá a faixa 08–20 em que a guarnição vale; os dois militares estão nos turnos curtos, em horários separados
+    const uma = await criarModelo('Uma', [{ funcaoId: auxiliar, minimo: 0, maximo: 1 }]);
+    const escala = await criarEscala('Buracos', [turnos.id], [{ guarnicaoId: uma, inicio: '08:00', fim: '20:00' }]);
+    await definirMeta(d, [uma]);
+    await alocar('MOT-A', escala, turnos.id, turnos.a, d, uma, auxiliar);
+    await alocar('MOT-B', escala, turnos.id, turnos.b, d, uma, auxiliar);
+    const g = card(await ler(d), 'Uma');
+    expect(g.funcoes[0]!.linhas).toHaveLength(1);
+    expect(opcionaisDe(g).map((o) => [o[1], o[2]])).toEqual([[720, 840], [1080, 1200]]);
+    expect(g.funcoes[0]!.linhas[0]!.map((t) => t.ocupante?.nomeGuerra ?? (t.opcional ? 'opcional' : 'vaga'))).toEqual(['MOT-A', 'opcional', 'MOT-B', 'opcional']);
+  });
+
   // Review Focus 4: soltar na vaga opcional grava a alocação na função; a guarnição não muda de "ativada", e a vaga opcional livre nunca vira "Falta"
   it('quem é solto na vaga opcional fica na função, a guarnição segue ativada e a opcional livre diminui', async () => {
     const d = dia(703);
