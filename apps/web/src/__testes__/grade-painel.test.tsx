@@ -297,7 +297,19 @@ describe('grade geral: adicionar serviço neste dia', () => {
     expect(corpoEnviado(f, POST_SEM)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-sobre' });
   });
 
-  it('a lista do serviço acompanha a vaga, e "não marcou" segue o serviço marcado (Review Focus 4)', async () => {
+  it('o serviço escolhido fica quando a vaga muda de "Sem guarnição" para a função na guarnição, e é o que o "Escalar" grava (6.201)', async () => {
+    const comJes: PainelDoDia = { ...PAINEL, opcoes: [opcao({ ...dia, ...vaga('g-abt', 'ABT', 'f-comb', 'Combatente'), servicos: [pronto('t-a'), jes] }), opcao({ ...dia, servicos: [pronto('t-a'), jes] })] };
+    const { f, p } = await abrirAdicionar(comJes, { [POST]: { status: 201, corpo: ESCALA } });
+    const linha = linhaDe(p, '08h–20h');
+    await userEvent.selectOptions(within(linha).getByLabelText('Serviço de 08h–20h'), 't-jes');
+    await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Combatente');
+    expect(within(linha).getByLabelText('Serviço de 08h–20h')).toHaveValue('t-jes');
+    expect(within(linha).getByText('não marcou')).toBeInTheDocument();
+    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+  });
+
+  it('a vaga que não aceita o serviço escolhido mostra o primeiro dela; de volta a uma que aceita, o escolhido reaparece (6.201)', async () => {
     const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
     const linha = linhaDe(p, '08h–20h');
     const servico = () => within(linha).queryByLabelText('Serviço de 08h–20h');
@@ -311,12 +323,21 @@ describe('grade geral: adicionar serviço neste dia', () => {
     expect(servico()).toBeNull();
     expect(within(linha).getByText('Pronto')).toBeInTheDocument();
     expect(within(linha).queryByText('não marcou')).toBeNull();
-    // de volta à primeira vaga, o serviço volta ao primeiro (Pronto)
+    // de volta à primeira vaga, que aceita JES, o JES reaparece sem escolher de novo
     await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'ABT · Combatente');
-    expect(servico()).toHaveValue('t-a');
-    await userEvent.selectOptions(servico()!, 't-jes');
+    expect(servico()).toHaveValue('t-jes');
+    expect(within(linha).getByText('não marcou')).toBeInTheDocument();
     await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
     await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-jes', guarnicaoId: 'g-abt', funcaoId: 'f-comb' }));
+  });
+
+  it('na vaga que não aceita o serviço escolhido, o "Escalar" grava o serviço que a tela mostra (6.201)', async () => {
+    const { f, p } = await abrirAdicionar(COM_ABAS, { [POST]: { status: 201, corpo: ESCALA } });
+    const linha = linhaDe(p, '08h–20h');
+    await userEvent.selectOptions(within(linha).getByLabelText('Serviço de 08h–20h'), 't-jes');
+    await userEvent.selectOptions(within(linha).getByLabelText('Vaga de 08h–20h'), 'Resgate · Chefe');
+    await userEvent.click(within(linha).getByRole('button', { name: /^Escalar/ }));
+    await waitFor(() => expect(corpoEnviado(f, POST)).toEqual({ militarId: 'm-CABO', data: DIA, turnoId: 't-a', guarnicaoId: 'g-res', funcaoId: 'f-chefe' }));
   });
 
   it('com um serviço só, o nome aparece em Adicionar serviço, no lugar do seletor (6.97)', async () => {

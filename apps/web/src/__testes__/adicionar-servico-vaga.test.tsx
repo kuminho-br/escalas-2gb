@@ -89,6 +89,18 @@ describe('o "Adicionar serviço" guarda a vaga pela guarnição e pela função 
     expect(aoEscolher).toHaveBeenLastCalledWith(SEM, 't-pronto');
   });
 
+  it('o serviço que sumiu junto com a vaga não volta ao escolher outra vaga: ela abre no primeiro serviço, o que a tela mostrava (6.201)', async () => {
+    const socorrista = vaga('g-aph', 'APH', 'f-soc', 'Socorrista', [servico('t-pronto', 'Pronto'), servico('t-saldo', 'Saldo')]);
+    const { aoEscolher, rerenderCom } = montar([CHEFE, socorrista, SEM]);
+    await userEvent.selectOptions(screen.getByLabelText(VAGA_DO_TURNO), 'ABT · Chefe');
+    await userEvent.selectOptions(screen.getByLabelText('Serviço de 08h–20h'), 't-saldo');
+    rerenderCom([socorrista, SEM]);
+    await userEvent.selectOptions(screen.getByLabelText(VAGA_DO_TURNO), 'Socorrista');
+    expect(screen.getByLabelText('Serviço de 08h–20h')).toHaveValue('t-pronto');
+    await escalar();
+    expect(aoEscolher).toHaveBeenCalledWith(socorrista, 't-pronto');
+  });
+
   it('o serviço sem escala (6.106) não tem vaga para escolher, e o "Escalar" segue mandando a opção dele (Review Focus 3)', async () => {
     const sem = { ...vaga(null, null, null, null, [servico('t-exp', 'Expediente')]), escalaId: null, escala: 'Sem escala', semEscala: true, inicio: '08:00', fim: '16:00' } as OpcaoDeServico;
     const { aoEscolher } = montar([sem]);
