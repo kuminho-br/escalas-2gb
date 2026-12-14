@@ -238,13 +238,13 @@ describe('gravar só os dias que mudaram', () => {
     await lotar(alvo.militarId, api.ids.secao);
   });
 
-  it('o de outro com a situação que não permite escala no mês é recusado com a frase de hoje; o de outra seção, ativo, grava (6.191, Review Focus 4)', async () => {
+  it('o de outro com a situação que não permite escala no mês é recusado com a frase que fala dele; o de outra seção, ativo, grava (6.191; 6.194, Review Focus 4)', async () => {
     const parado = await entrarComo(api, { matricula: '107113-3', nome: 'PARADO' });
     await inserir(api.banco, 'rastreio', { militar_id: parado.militarId, unidade_id: api.ids.secao, jornada: 'pronto', desde: `${atual}-01`, situacao_id: await situacaoDoMilitar(api.banco, 'Desativado') });
     const dele = () => api.pedir('escalante', 'PATCH', `/api/militares/${parado.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] });
-    expect(await erroDe(await dele(), 409)).toBe(`A sua situação em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do seu cadastro.`);
-    // o próprio, pelo mesmo caminho, também
-    expect(await erroDe(await parado.pedir('PATCH', `/api/militares/${parado.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] }), 409)).toContain('não permite escala');
+    expect(await erroDe(await dele(), 409)).toBe(`A situação de SD PARADO em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do cadastro dele.`);
+    // o próprio, pelo mesmo caminho, é recusado com a frase que fala dele mesmo
+    expect(await erroDe(await parado.pedir('PATCH', `/api/militares/${parado.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] }), 409)).toBe(`A sua situação em ${mesPorExtenso(mes)} não permite escala. Fale com quem cuida do seu cadastro.`);
     expect((await api.banco.query('select 1 from disponibilidade where militar_id = $1', [parado.militarId])).rows).toEqual([]);
     // o de outra seção, ativo, que a conta alcança, grava
     expect((await api.pedir('admin', 'PATCH', `/api/militares/${deFora.militarId}/voluntariado/${mes}`, { dias: [d(9, f('08:00', '16:00'))] })).status).toBe(200);

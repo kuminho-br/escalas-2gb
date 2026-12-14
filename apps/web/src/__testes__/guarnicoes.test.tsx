@@ -674,6 +674,25 @@ describe('subir e descer as funções na composição (6.189)', () => {
     expect(botao('Descer Motorista')).toBeEnabled();
   });
 
+  it('pelo teclado, o foco segue a função movida: a mesma seta e, na ponta, a outra (6.194)', async () => {
+    await abrirFicha();
+    botao('Descer Chefe de linha').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(ordem()).toEqual(['f-aux', 'f-chefe', 'f-mot']);
+    expect(botao('Descer Chefe de linha')).toHaveFocus();
+    // chegou ao fim: a seta de descer apaga e o foco vai à de subir
+    await userEvent.keyboard('{Enter}');
+    expect(ordem()).toEqual(['f-aux', 'f-mot', 'f-chefe']);
+    expect(botao('Subir Chefe de linha')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(ordem()).toEqual(['f-aux', 'f-chefe', 'f-mot']);
+    expect(botao('Subir Chefe de linha')).toHaveFocus();
+    // chegou ao topo: o foco vai à de descer
+    await userEvent.keyboard('{Enter}');
+    expect(ordem()).toEqual(['f-chefe', 'f-aux', 'f-mot']);
+    expect(botao('Descer Chefe de linha')).toHaveFocus();
+  });
+
   it('salvar manda a composição na ordem nova, e a ficha recarregada a mostra sem alteração pendente', async () => {
     const mapa: Parameters<typeof simularApi>[0] = { ...rotas(), 'PUT /api/guarnicoes/g1/versoes/2099-03': { status: 200, corpo: FICHA } };
     const f = await abrirFicha(mapa);
