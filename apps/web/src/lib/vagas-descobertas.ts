@@ -1,5 +1,5 @@
 // As vagas descobertas de uma equipe na janela "Funções padrão" (6.192): uma conta sobre o que está escolhido na tela, ainda sem salvar.
-import type { PadroesDoMes } from 'contratos';
+import { MAXIMO_DE_ACUMULOS, type PadroesDoMes } from 'contratos';
 import { cnhHabilitadas } from 'dominio';
 
 type Militar = PadroesDoMes['equipes'][number]['militares'][number];
@@ -15,7 +15,7 @@ export const temACnh = (m: Militar, pede: string | null) => !pede || (m.motorist
 
 /**
  * Para cada função de cada guarnição do Pronto, o mínimo menos quantos da equipe estão nela, como principal ou acumulada. Não conta quem a pré-escala não poria lá: o afastado o mês inteiro, quem não tem a
- * CNH da vaga e o acúmulo de quem está sem principal. `podem` são os da equipe que cumprem a CNH e ainda não estão na vaga, na ordem de antiguidade em que chegam. A guarnição só entra no rótulo quando a
+ * CNH da vaga e o acúmulo de quem está sem principal. `podem` são os da equipe que cumprem a CNH, ainda não estão na vaga e não têm o máximo de acúmulos, na ordem de antiguidade em que chegam. A guarnição só entra no rótulo quando a
  * função tem o mesmo nome em mais de uma.
  */
 export function vagasDescobertas(equipe: Militar[], guarnicoes: Guarnicoes, linhas: Map<string, LinhaDoPadrao>): VagaDescoberta[] {
@@ -36,7 +36,7 @@ export function vagasDescobertas(equipe: Militar[], guarnicoes: Guarnicoes, linh
         guarnicaoId: g.guarnicaoId, funcaoId: f.funcaoId, funcao: f.funcao, guarnicao: g.nome,
         rotulo: repetido(f.funcao) ? `${f.funcao} (${g.nome})` : f.funcao,
         faltam,
-        podem: disponiveis.filter((m) => !naVaga(m) && temACnh(m, f.cnhExigida)).map((m) => `${m.posto} ${m.nomeGuerra}`),
+        podem: disponiveis.filter((m) => !naVaga(m) && temACnh(m, f.cnhExigida) && (linhas.get(m.militarId)?.acumulos.filter((a) => a.g && a.f).length ?? 0) < MAXIMO_DE_ACUMULOS).map((m) => `${m.posto} ${m.nomeGuerra}`),
       }];
     }),
   );

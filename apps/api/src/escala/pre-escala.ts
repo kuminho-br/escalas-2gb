@@ -608,7 +608,25 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       const atualizar: AtualizacaoDoAdjunto[] = [];
       /** as vagas "guarnição|função" que existem neste turno, das que a reserva pode deixar vazias */
       const existentes = new Set<string>();
+      const equipeHoje = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares ?? [];
+      const nomeDe = (militarId: string) => {
+        const m = equipeHoje.find((x) => x.militarId === militarId);
+        return m ? `${m.posto} ${m.nomeGuerra}` : 'o militar';
+      };
+      const comecou = jaComecou(data, t.inicio, agora);
       const fila = [...candidatos, ...(jaPostos.get(`${data}|${t.turno_id}`) ?? [])].sort(porAntiguidadeDoCandidato);
+      // 6.197: o afastamento apagado depois de a reserva cobrir: a que a pré-escala pôs no lugar fica, o titular não volta à vaga sozinho (entra sem função, ou segue sem ela), e a prévia diz
+      const cobertos = new Set<string>();
+      for (const titular of equipeHoje) {
+        const p = titular.padrao;
+        if (!p?.reservaId || afastadoNo(titular.militarId, data) || !fila.some((x) => x.militarId === titular.militarId)) continue;
+        const dele = postas.get(`${data}|${t.turno_id}|${titular.militarId}`);
+        if (dele && (dele.g !== null || dele.origem !== 'pre_escala')) continue;
+        const dela = postas.get(`${data}|${t.turno_id}|${p.reservaId}`);
+        if (!dela || dela.origem !== 'pre_escala' || dela.g !== p.guarnicaoId || dela.f !== p.funcaoId || mesmoPadrao(padraoDe.get(p.reservaId), p) || !(await existeNoTurno(p, data, t))) continue;
+        cobertos.add(titular.militarId);
+        avisarReserva(`${nomeDe(p.reservaId)} cobre ${nomeDe(titular.militarId)}, que não está mais afastado; troque à mão se quiser`, data);
+      }
       const adj = ctx.adjunto;
       // o adjunto: quem tem o padrão do adjunto de dia e está disponível; senão, o próximo mais antigo da equipe, com a CNH da vaga, só nos dias dele (a vaga padrão de quem assumiu fica sem ele)
       let adjunto: CandidatoAoAdjunto | undefined = adj ? fila.find((x) => mesmoPadrao(padraoDe.get(x.militarId), adj)) : undefined;
@@ -617,7 +635,7 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         const fAdj = funcaoDe(adj);
         const vagaLivre = fAdj && cabeMaisUm(ocupacao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.guarnicaoId}|${adj.funcaoId}`) ?? 0, fAdj.maximo) && (ocupacaoDaFuncao.get(`${data}|${chaveDaFaixa(t.inicio, t.fim)}|${adj.funcaoId}`) ?? 0) === 0;
         if (dono && vagaLivre) {
-          const substituto = fila.find((x) => x.militarId !== dono.militarId && (!fAdj.cnhExigida || x.cnh.includes(fAdj.cnhExigida)));
+          const substituto = fila.find((x) => x.militarId !== dono.militarId && !cobertos.has(x.militarId) && (!fAdj.cnhExigida || x.cnh.includes(fAdj.cnhExigida)));
           if (substituto) {
             adjunto = substituto;
             const tipo = afastamentos.find((a) => a.militar_id === dono.militarId && a.inicio <= data && a.fim >= data)?.tipo;
@@ -653,16 +671,12 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
       // 6.193: as reservas dos titulares afastados, do titular mais antigo ao mais moderno, antes das principais dos outros
       const cobrindo = new Map<string, string>();
       const depois: (() => void)[] = [];
-      const equipeHoje = ctx.equipes.find((e) => e.equipeId === equipeId)?.militares ?? [];
-      const nomeDe = (militarId: string) => {
-        const m = equipeHoje.find((x) => x.militarId === militarId);
-        return m ? `${m.posto} ${m.nomeGuerra}` : 'o militar';
-      };
-      const comecou = jaComecou(data, t.inicio, agora);
       /** quem saiu ou mudou de vaga neste turno: não acumula o que tinha como principal */
       const mexidos = new Set<string>();
       const saem: SaidaPlanejada[] = [];
       const movem: MovidaPlanejada[] = [];
+      /** os titulares que já têm o aviso "continua na vaga" */
+      const ditos = new Set<string>();
       for (const titular of equipeHoje) {
         const p = titular.padrao;
         if (!p?.reservaId || !afastadoNo(titular.militarId, data) || !(await existeNoTurno(p, data, t))) continue;
@@ -708,10 +722,12 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         }
         if (porque) {
           // sem quem assuma, ninguém é tirado: o titular que continua na vaga é dito
+          if (noLugar) ditos.add(titular.militarId);
           depois.push(() => avisarReserva(noLugar ? `${porque}; ${dono} continua na vaga ${nomeDaVaga(p)}: tire-o` : `${porque}; ${nomeDaVaga(p)} ficou ${quantosNaVaga(p, data, t) === 0 ? 'sem ninguém' : 'com um a menos'}`, data));
           continue;
         }
         if (noLugar && !sai) {
+          ditos.add(titular.militarId);
           depois.push(() => avisarReserva(`${dono} está afastado e continua na vaga ${nomeDaVaga(p)}: tire-o e gere de novo para a reserva ${reserva} entrar`, data));
           continue;
         }
@@ -747,7 +763,20 @@ async function prepararPadroes(c: Consulta, escalaId: string, unidadeId: string,
         }
       }
 
-      for (const x of fila) if (x !== adjunto && !cobrindo.has(x.militarId)) await porNaVagaDoPadrao(x);
+      // 6.197: o titular afastado que fica neste turno (movido à mão, sem vaga, ou a vaga já cheia) e não saiu nem tem o aviso da vaga
+      for (const titular of equipeHoje) {
+        if (!titular.padrao?.reservaId || comecou || !afastadoNo(titular.militarId, data) || !postas.has(`${data}|${t.turno_id}|${titular.militarId}`)) continue;
+        if (!mexidos.has(titular.militarId) && !ditos.has(titular.militarId)) depois.push(() => avisarReserva(`${nomeDe(titular.militarId)} está afastado e continua na escala; tire à mão`, data));
+      }
+
+      for (const x of fila) {
+        if (x === adjunto || cobrindo.has(x.militarId)) continue;
+        if (!cobertos.has(x.militarId)) await porNaVagaDoPadrao(x);
+        else if (!x.alocacaoId) {
+          semFuncao.total++;
+          novas.push({ militarId: x.militarId, guarnicaoId: null, funcaoId: null });
+        }
+      }
       for (const avisar of depois) avisar();
       // 6.192: os acúmulos, só depois de todas as principais; a vaga do adjunto de dia não recebe acúmulo de ninguém
       const acumulos: AcumuloPlanejado[] = [];

@@ -475,3 +475,38 @@ describe('a reserva do padrão (6.193)', () => {
     }
   });
 });
+
+describe('o acúmulo que saiu (6.197)', () => {
+  const doLima = async () => daEquipe(await ler(), 'Alfa').find((x) => x.nomeGuerra === 'LIMA')!;
+  /** Grava o padrão do LIMA e, direto no banco, um acúmulo que o PUT recusaria (deixou de valer depois). */
+  async function comAcumuloGravado(guarnicaoId: string, funcaoId: string, principal: Vaga = { guarnicaoId: abt, funcaoId: combatente }) {
+    await api.banco.query('insert into funcao_padrao (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id) values ($1, $2, $3::date, $4, $5, $6)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, principal.guarnicaoId, principal.funcaoId]);
+    await api.banco.query('insert into funcao_padrao_mes (escala_id, unidade_id, mes) values ($1, $2, $3::date)', [escala, api.ids.secao, `${mes}-01`]);
+    await api.banco.query('insert into funcao_padrao_acumulo (escala_id, unidade_id, mes, militar_id, guarnicao_id, funcao_id, ordem) values ($1, $2, $3::date, $4, $5, $6, 1)', [escala, api.ids.secao, `${mes}-01`, militar.LIMA, guarnicaoId, funcaoId]);
+  }
+  const caso = async (guarnicaoId: () => string, funcaoId: () => string, saiu: string[], principal?: () => Vaga) => {
+    await comAcumuloGravado(guarnicaoId(), funcaoId(), principal?.());
+    try {
+      expect((await doLima()).acumulosQueSairam).toEqual(saiu);
+    } finally {
+      await limpar();
+    }
+  };
+
+  it('a função que saiu da composição, a que virou a do adjunto e a principal que deixou de valer', async () => {
+    await caso(() => salv, () => motorista, ['Motorista, SALV']);
+    await caso(() => gd, () => graduado, ['Graduado de dia, GD']);
+    // a principal não vale mais (a função não é da guarnição): o militar fica sem padrão, e o acúmulo dele é dito
+    await caso(() => salv, () => combatente, ['Combatente, SALV'], () => ({ guarnicaoId: salv, funcaoId: motorista }));
+  });
+
+  it('o que vale não aparece; a guarnição que saiu da escala segue só no aviso dela', async () => {
+    await caso(() => salv, () => combatente, []);
+    await comAcumuloGravado(outra, combatente);
+    try {
+      expect(await doLima()).toMatchObject({ acumulosQueSairam: [], avisoGuarnicao: 'A guarnição de um acúmulo (Fora da escala) não está mais nesta escala. Ele sai no próximo salvamento.' });
+    } finally {
+      await limpar();
+    }
+  });
+});

@@ -68,6 +68,8 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
   const funcaoEscolhida = (m: Militar) => guarnicaoDe.get(escolha(m).g)?.funcoes.find((f) => f.funcaoId === escolha(m).f);
   const mudou = (m: Militar) => !igual(escolha(m), inicial.get(m.militarId) ?? SEM);
   const mudancas = militares.filter(mudou).length;
+  // 6.197: o que saiu sozinho também se grava, mesmo sem mudança da pessoa
+  const saidas = militares.reduce((n, m) => n + m.acumulosQueSairam.length, 0);
   const nomeDoMesNovo = nomeDoMes(mes);
 
   // a equipe abre sozinha quando tem algo a ver: alguém sem padrão ou um padrão que pede uma CNH que o militar não tem (lido uma vez, ao abrir)
@@ -267,6 +269,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
                           })}
                           {/* 6.192 (decisão de 14/12): o acúmulo trava a permuta e a troca, e a janela avisa onde ele é posto */}
                           {c.acumulos.length > 0 && <p className="text-apoio text-apagado md:text-right">Com acúmulo, a permuta e a troca pedem que o acúmulo saia antes.</p>}
+                          {m.acumulosQueSairam.map((a) => <p key={a} className="text-apoio text-pendencia md:text-right">O acúmulo {a} não vale mais e sai ao salvar.</p>)}
                         </div>
                       );
                     })}
@@ -281,7 +284,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
         <DialogFooter className={cn('flex-row flex-wrap items-center gap-x-3 gap-y-2 border-t border-linha px-3 py-3 sm:justify-start sm:px-6', saindo ? 'bg-alerta-fundo' : 'bg-superficie')}>
           {/* uma região só, que muda de texto: a troca para "Sair sem salvar?" é anunciada ao leitor de tela */}
           <p role="status" className="font-medium">
-            {saindo ? `Sair sem salvar? ${mudancas === 1 ? 'A mudança se perde.' : `As ${mudancas} mudanças se perdem.`}` : mudancas === 0 ? 'Nenhuma mudança' : mudancas === 1 ? '1 mudança sem salvar' : `${mudancas} mudanças sem salvar`}
+            {saindo ? `Sair sem salvar? ${mudancas === 1 ? 'A mudança se perde.' : `As ${mudancas} mudanças se perdem.`}` : mudancas === 0 ? (saidas === 0 ? 'Nenhuma mudança' : `Nenhuma mudança sua. ${saidas === 1 ? '1 acúmulo sai' : `${saidas} acúmulos saem`} ao salvar.`) : mudancas === 1 ? '1 mudança sem salvar' : `${mudancas} mudanças sem salvar`}
           </p>
           {saindo ? (
             <span className="flex flex-wrap gap-2 sm:ml-auto">
@@ -291,7 +294,7 @@ function Janela({ dados, escalaId, unidadeId, mes, nomeDaEscala, aoFechar }: { d
           ) : (
             <span className="flex flex-wrap gap-2 sm:ml-auto">
               <Button type="button" variant="secundario" disabled={mudancas === 0 || salvando} onClick={() => setEscolhas(new Map(inicial))}>Descartar</Button>
-              <Button type="button" disabled={mudancas === 0 || salvando} onClick={() => void salvar()}>Salvar padrões</Button>
+              <Button type="button" disabled={(mudancas === 0 && saidas === 0) || salvando} onClick={() => void salvar()}>Salvar padrões</Button>
             </span>
           )}
         </DialogFooter>
@@ -317,7 +320,7 @@ function VagasDaEquipe({ equipe, vagas }: { equipe: string; vagas: VagaDescobert
             <Fragment key={chave(v)}>
               {i > 0 && ', '}
               <button type="button" aria-expanded={aberta === chave(v)} aria-controls={aberta === chave(v) ? id : undefined} onClick={() => setAberta(aberta === chave(v) ? null : chave(v))} className={cn('rounded-controle py-1 font-medium text-tinta underline underline-offset-3 hover:bg-passa', aberta === chave(v) && 'bg-pendencia-fundo')}>
-                {v.faltam > 1 ? `${v.faltam} ${v.rotulo}` : v.rotulo}
+                {v.faltam > 1 ? `${v.rotulo} (${v.faltam})` : v.rotulo}
               </button>
             </Fragment>
           ))}

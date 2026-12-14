@@ -245,7 +245,8 @@ describe('a pré-escala com acúmulos (6.192)', () => {
     expect(within(semFuncao).getAllByRole('listitem')).toHaveLength(1);
     expect(semFuncao).toHaveTextContent('Sem a CNH.');
     expect(within(semAcumulo).getAllByRole('listitem')).toHaveLength(1);
-    expect(semAcumulo).toHaveTextContent('SD DIAS fica sem o acúmulo. (1 serviço)');
+    expect(semAcumulo).toHaveTextContent('SD DIAS fica sem o acúmulo. (1 acúmulo)');
+    expect(semFuncao).toHaveTextContent('(4 serviços)');
   });
 
   it('só o acúmulo não coube: o quadro traz só ele; um acúmulo vai no singular; o aviso da gravação conta os dois', async () => {
@@ -253,7 +254,7 @@ describe('a pré-escala com acúmulos (6.192)', () => {
     const d = await abrirPrevia();
     expect(await within(d).findByText('1 acúmulo das funções padrão.')).toBeInTheDocument();
     expect(within(d).queryByRole('heading', { name: 'Entram sem função, por estes motivos' })).toBeNull();
-    expect(within(d).getByRole('status', { name: 'Ficam sem o acúmulo, por estes motivos' })).toBeInTheDocument();
+    expect(within(d).getByRole('status', { name: 'Ficam sem o acúmulo, por estes motivos' })).toHaveTextContent('(8 acúmulos)');
     await userEvent.click(within(d).getByRole('button', { name: 'Gravar pré-escala' }));
     expect(await screen.findByText('Pré-escala gravada: 22 serviços e 3 acúmulos.')).toBeInTheDocument();
   });
