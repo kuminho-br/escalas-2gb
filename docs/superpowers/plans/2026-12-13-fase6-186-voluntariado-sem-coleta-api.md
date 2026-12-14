@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Mudança de 14/12 (decisão do usuário, depois da revisão):** o serviço só conta no voluntariado a partir da prévia (a escala com linha em `escala_estado` no mês, ou a alocação sem escala). Em rascunho ele não ocupa nem aparece; o apagar acontece no lançamento da prévia (gatilho novo em `escala_estado`) ou ao escalar numa escala já em prévia. Onde este plano diz "em qualquer estado da escala (rascunho inclusive)", vale isto.
+
 **Goal:** A API do voluntariado sem coleta (item 197): quem edita, de quando a quando, o serviço que ocupa e trava o horário, o serviço que apaga a marca, as Correções e o lembrete. As telas vêm na 6.186.1.
 
 **Architecture:** Mudança **aditiva**: as rotas e os campos de hoje continuam funcionando até a 6.186.1 trocar as telas (ela tira o que sobrar e apaga a tabela da coleta). Entram uma rota nova de gravar por dia (`PATCH`), a leitura aberta a toda conta com os serviços do militar e o "pode editar", a busca "Ver o voluntariado de" e o lembrete em `/eu`. O serviço que não considera o voluntariado apaga as marcas por um gatilho no banco em `alocacao` (migração 0102): é o único ponto por onde passam todos os caminhos que gravam alocação (pré-escala, à mão, permuta, oficiais, meta, expediente).
