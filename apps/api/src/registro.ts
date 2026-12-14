@@ -90,7 +90,7 @@ export async function lerRegistro(c: Consulta, filtro: { militarId?: string; esc
        left join militar m on m.id = u.militar_id
        left join posto_grad p on p.id = m.posto_grad_id
       where r.mes = $1::date and ($2::uuid is null or r.militar_id = $2) and ($3::uuid is null or r.escala_id = $3) and ($4::text[] is null or r.tipo = any($4::text[])) and ($5::uuid is null or r.unidade_id = $5)
-      order by r.em desc, r.data desc nulls last, r.id desc`,
+      order by r.em desc, r.ordem desc`,
     [mesParaData(filtro.mes), filtro.militarId ?? null, filtro.escalaId ?? null, filtro.tipo ? [filtro.tipo].flat() : null, filtro.unidadeId ?? null],
   );
   return rows.map(

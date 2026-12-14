@@ -13,7 +13,8 @@ const unidas = (faixas: { inicio: string; fim: string }[]): Faixa[] => unirFaixa
  * escalante poderia ler `pelo_militar` antes da marcação do militar e gravar sem registro, ou as faixas dos dois se misturariam. Pode ser chamada mais de uma vez.
  */
 export async function travarMes(tx: Consulta, militarId: string, mes: string): Promise<void> {
-  await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`voluntariado:${militarId}:${mes}`]);
+  // o gatilho do serviço (migração 0104) monta a mesma chave a partir do uuid, que o banco escreve em minúsculas
+  await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`voluntariado:${militarId.toLowerCase()}:${mes}`]);
 }
 
 async function inserirFaixas(tx: Consulta, militarId: string, faixas: (Faixa & { data: string })[], origem: 'manual' | 'militar'): Promise<void> {
