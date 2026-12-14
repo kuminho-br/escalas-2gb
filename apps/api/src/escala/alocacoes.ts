@@ -87,8 +87,11 @@ const travaDaFaixa = (tx: Consulta, escalaId: string, data: string, faixa: { ini
   // dois escalantes na mesma vaga ao mesmo tempo: o segundo espera o primeiro e confere de novo
   tx.query('select pg_advisory_xact_lock(hashtext($1))', [`${escalaId}|${data}|${faixa.inicio}|${faixa.fim}`]);
 
-/** Escala o militar na vaga e devolve o mês da alocação. */
-export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, unidadeId: string, opcoes: { tirarDoExpediente?: boolean; /** a troca tira e põe de volta: o total do serviço não muda, então a cota não é conferida (6.72); o "Desfazer" confere (6.81) */ cotaJaContada?: boolean } = {}): Promise<string> {
+/**
+ * Escala o militar na vaga e devolve o mês da alocação e `movida`: se, em vez de criar, ela moveu para a vaga quem já estava no turno sem guarnição (6.40). Quem chama não adivinha pela tela nem
+ * relendo depois: o "Desfazer" do movido devolve ao turno, e o do criado apaga (6.198).
+ */
+export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocacao, 'resolverChoque'>, unidadeId: string, opcoes: { tirarDoExpediente?: boolean; /** a troca tira e põe de volta: o total do serviço não muda, então a cota não é conferida (6.72); o "Desfazer" confere (6.81) */ cotaJaContada?: boolean } = {}): Promise<{ mes: string; movida: boolean }> {
   const turno = (
     await tx.query<{ servico_id: string; inicio: string; fim: string; servico: string; tipo: string }>(
       `select t.servico_id, to_char(t.inicio, 'HH24:MI') as inicio, to_char(t.fim, 'HH24:MI') as fim, s.nome as servico, s.tipo
@@ -121,7 +124,7 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
 
   if (mover) {
     await tx.query('update alocacao set guarnicao_id = $2, funcao_id = $3 where id = $1', [mover.id, d.guarnicaoId, d.funcaoId]);
-    return mes;
+    return { mes, movida: true };
   }
   // 6.72: a cota esgotada bloqueia escalar mais um militar em PJES ou diária (a alocação movida acima já está contada); remover nunca é bloqueado
   if (turno.tipo !== 'ordinario' && !opcoes.cotaJaContada) {
@@ -140,7 +143,7 @@ export async function escalar(tx: Consulta, escalaId: string, d: Omit<NovaAlocac
     if ((e as { code?: string } | null)?.code === '23505') throw new Recusa(JA_ESCALADO_NO_TURNO);
     throw e;
   }
-  return mes;
+  return { mes, movida: false };
 }
 
 /**
@@ -446,7 +449,7 @@ export async function escalarResolvendo(
     if (turnoDaVaga.tira && lotacao && !(await podeTirarDoExpediente(tx, { usuarioId, hoje }, lotacao.unidade_id, lancado?.unidadeId))) throw new Proibida(MSG_SEM_PODER_NA_LOTACAO);
     let remocaoId: string | null = null;
     if (lancado) remocaoId = (await remover(tx, lancado.id, usuarioId)).remocaoId;
-    const mes = await escalar(tx, escalaId, d, unidadeId, { tirarDoExpediente: true });
+    const { mes } = await escalar(tx, escalaId, d, unidadeId, { tirarDoExpediente: true });
     return { mes, desfazer: { alocacaoId: await novaAlocacao(), remocaoId } };
   }
 

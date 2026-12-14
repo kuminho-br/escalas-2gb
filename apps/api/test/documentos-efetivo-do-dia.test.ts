@@ -37,4 +37,12 @@ describe('paraAFolha: quem saiu por afastamento', () => {
     expect(motorista).toEqual({ funcao: 'Motorista', vaga: true });
     expect(folha.horario).toBe('8h às 16h');
   });
+
+  it('6.196: o número do SEI da permuta vai junto de quem saiu', () => {
+    const folha = paraAFolha(
+      cartao([{ funcao: 'Chefe', vaga: false, posto: '3º SGT', nomeGuerra: 'FULANA', matricula: '100001-1', servico: SERVICO, saiu: { posto: 'SD', nomeGuerra: 'ANTIGO', matricula: '100003-3', sei: '12/2026' } }]),
+      null,
+    );
+    expect(folha.linhas[0]).toMatchObject({ saiu: { nome: 'ANTIGO', sei: '12/2026' } });
+  });
 });

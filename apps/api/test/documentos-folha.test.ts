@@ -211,6 +211,38 @@ describe('a folha A4 do documento', () => {
     expect(risco!.y).toBeLessThan(vieira.y + vieira.tamanho * 0.6);
   });
 
+  // 6.196 (item 201): o número do SEI da permuta vai entre parênteses, só no PDF (o número é fictício)
+  const comSei = (sei: string | null) =>
+    desenhar([{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes: [
+      guarnicao('Incêndio', [ocupada('Motorista', 'MORAES', { saiu: { posto: '3º SGT', nome: 'VIEIRA', matricula: '102448-8', sei } }), ocupada('Chefe', 'BARRETO')]),
+    ] }]);
+
+  it('a permuta com o número do SEI diz "entrou por permuta (número)"; sem o número, como antes (6.196, Review Focus 5)', async () => {
+    const textos = (await comSei('12/2026')).registro.map((t) => t.texto);
+    expect(textos).toContain('entrou por permuta (12/2026)');
+    for (const sei of [null, '']) {
+      const semNumero = (await comSei(sei)).registro.map((t) => t.texto);
+      expect(semNumero).toContain('entrou por permuta');
+      expect(semNumero.join('|')).not.toContain('(');
+    }
+  });
+
+  it('o número do SEI comprido quebra a linha dentro da coluna do nome, sem cobrir o nome nem a linha de quem saiu (6.196, Review Focus 4)', async () => {
+    const sei = '9999999999.000000/2026-00-ANEXO-FICTICIO-ABCDEFGHIJKLMNOPQRS';
+    expect(sei).toHaveLength(60);
+    const { registro } = await comSei(sei);
+    const nome = registro.find((t) => t.texto === 'MORAES')!;
+    const inicio = registro.findIndex((t) => t.texto.startsWith('entrou por permuta'));
+    // os pedaços da frase: o mesmo corpo de letra e a mesma coluna do nome, um embaixo do outro
+    const pedacos = registro.filter((t, i) => i >= inicio && t.tamanho === registro[inicio]!.tamanho && Math.abs(t.x - nome.x) < 0.01);
+    expect(pedacos.length).toBeGreaterThan(1);
+    expect(pedacos.map((t) => t.texto).join('').replaceAll(' ', '')).toBe(`entrou por permuta (${sei})`.replaceAll(' ', ''));
+    const matricula = registro.find((t) => t.texto === 'Matrícula')!;
+    for (const p of pedacos) expect(p.x + p.largura).toBeLessThan(matricula.x);
+    const ys = [nome.y, ...pedacos.map((t) => t.y), registro.find((t) => t.texto === 'VIEIRA')!.y];
+    for (let i = 1; i < ys.length; i++) expect(ys[i - 1]! - ys[i]!, `linha ${i}`).toBeGreaterThan(registro[inicio]!.tamanho);
+  });
+
   // 6.181 (item 190): o afastado que manteve o serviço sai como numa permuta: em cima, a função "(vago)"; embaixo, a seta vermelha para baixo, "saiu", o nome riscado e o motivo
   describe('quem saiu por afastamento (6.181)', () => {
     const turno = (guarnicoes: GuarnicaoNaFolha[]): BlocoDaFolha[] => [{ tipo: 'turno', titulo: 'Turno A', horario: '8h às 20h', guarnicoes }];

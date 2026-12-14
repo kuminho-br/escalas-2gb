@@ -20,7 +20,7 @@ export const TEXTOS = {
   colunasDoTurno: ['Guarnição', 'Função', 'Grad.', 'Nome', 'Matrícula', 'Serviço'] as const,
   vaga: 'vaga',
   vago: '(vago)',
-  entrouPorPermuta: 'entrou por permuta',
+  entrouPorPermuta: (sei: string | null) => (sei ? `entrou por permuta (${sei})` : 'entrou por permuta'),
   saiu: 'saiu',
   geradoPeloSistema: 'Gerado pelo Sistema de Escalas em ',
   porQuem: (por: string) => `, por ${por}`,

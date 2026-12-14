@@ -333,10 +333,10 @@ export function rotasEscalaDoMes(dep: { banco: Banco; auth: Auth }): Hono<Ambien
         const feito = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalarResolvendo(tx, id, vaga, resolverChoque, c.get('usuarioId'), hojeRecife(), unidadeId)));
         return c.json({ ...(await montarEscalaDoMes(dep.banco, id, feito.mes, c.get('usuarioId'), unidadeId)), desfazer: feito.desfazer, ...(await avisoDoDia()) }, 201);
       }
-      const mes = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga, unidadeId)));
-      // o id da alocação criada (6.84): o histórico do lote desfaz por ele
+      const { mes, movida } = await comUsuario(dep.banco, c.get('usuarioId'), (tx) => comPassado(tx, c.get('usuarioId'), tocar, justificativa, () => escalar(tx, id, vaga, unidadeId)));
+      // o id da alocação criada ou movida (6.84): o histórico do lote desfaz por ele, e `movida` diz como (6.198)
       const criada = (await dep.banco.query<{ id: string }>('select id from alocacao where militar_id = $1 and data = $2::date and turno_id = $3', [vaga.militarId, vaga.data, vaga.turnoId])).rows[0];
-      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}), ...(await avisoDoDia()) }, 201);
+      return c.json({ ...(await montarEscalaDoMes(dep.banco, id, mes, c.get('usuarioId'), unidadeId)), ...(criada ? { alocacaoId: criada.id } : {}), movida, ...(await avisoDoDia()) }, 201);
     } catch (e) {
       const p = respostaDoPassado(c, e);
       if (p) return p;

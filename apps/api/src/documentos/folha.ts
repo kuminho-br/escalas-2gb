@@ -24,7 +24,7 @@ export type DiaNaFolha = { dia: number; semana: string; feriado: string | null; 
  */
 export type LinhaDaGuarnicao =
   | { funcao: string; vaga: true; saiuPorAfastamento?: { posto: string; nome: string; matricula: string; motivo: string } }
-  | { funcao: string; vaga: false; posto: string; nome: string; matricula: string; servico: string; saiu: { posto: string; nome: string; matricula: string } | null };
+  | { funcao: string; vaga: false; posto: string; nome: string; matricula: string; servico: string; saiu: { posto: string; nome: string; matricula: string; /** 6.196: o número do SEI da permuta */ sei?: string | null } | null };
 /** `viatura`: a sigla na plaquinha; `horario`: o da guarnição que não é o do turno ("8h às 16h"), embaixo do nome. */
 export type GuarnicaoNaFolha = { nome: string; viatura: string | null; horario: string | null; linhas: LinhaDaGuarnicao[] };
 export type BlocoDaFolha =
@@ -531,11 +531,12 @@ class Folhas {
         { coluna: 5, linhas: this.quebrar(l.servico, this.util(5), E.servico), e: E.servico },
       ];
       if (l.saiu) {
-        // "entrou por permuta" 6 px depois do nome, na mesma linha quando cabe; senão, na linha de baixo
+        // "entrou por permuta", com o número do SEI quando há (6.196), 6 px depois do nome, na mesma linha quando cabe; senão, na linha de baixo, quebrada na largura da coluna
         const ultima = nome.at(-1) ?? '';
         const dx = this.largura(ultima, E.nome) + 6 * PX;
-        const cabeAoLado = dx + this.largura(TEXTOS.entrouPorPermuta, E.entrou) <= this.util(3);
-        celulas.push({ coluna: 3, linhas: [TEXTOS.entrouPorPermuta], e: E.entrou, dx: cabeAoLado ? dx : 0, desde: cabeAoLado ? Math.max(0, nome.length - 1) : nome.length });
+        const entrou = TEXTOS.entrouPorPermuta(l.saiu.sei ?? null);
+        const cabeAoLado = dx + this.largura(entrou, E.entrou) <= this.util(3);
+        celulas.push({ coluna: 3, linhas: cabeAoLado ? [entrou] : this.quebrar(entrou, this.util(3), E.entrou), e: E.entrou, dx: cabeAoLado ? dx : 0, desde: cabeAoLado ? Math.max(0, nome.length - 1) : nome.length });
         linhas.push(this.linhaDoTurno(celulas, { fio: false }));
         // quem saiu: a graduação, o ícone de troca, "saiu" e o nome riscado, a matrícula
         const antes = 12 * PX + 5 * PX;

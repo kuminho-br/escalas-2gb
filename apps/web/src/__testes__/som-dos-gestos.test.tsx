@@ -46,8 +46,8 @@ afterEach(() => {
   reiniciarEntrada();
 });
 
-function ParaOClique() {
-  useSomDoClique();
+function ParaOClique({ naInicial = true }: { naInicial?: boolean }) {
+  useSomDoClique(naInicial);
   return (
     <>
       <Button>Salvar</Button>
@@ -80,6 +80,33 @@ describe('o clique', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(AC).not.toHaveBeenCalled();
     expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('6.196: fora da tela inicial o mesmo botão não soa nem vibra', async () => {
+    guardarNoAparelho(true);
+    render(<ParaOClique naInicial={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(AC).not.toHaveBeenCalled();
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('6.196: noutra tela do sistema o botão com peso não faz clique; de volta à tela inicial, faz', async () => {
+    guardarNoAparelho(true);
+    simularApi({ '/api/eu': { status: 200, corpo: EU_EXEMPLO }, '/api/eu/acessos': { status: 200, corpo: { acessos: {} } } });
+    const router = abrir('/configuracoes');
+    await screen.findByRole('checkbox', { name: 'Som e vibração' });
+    // um botão com a marca do botão com peso, solto no documento: o ouvinte é um só, no documento
+    const botao = document.body.appendChild(document.createElement('button'));
+    botao.className = 'com-peso';
+    await userEvent.click(botao);
+    expect(toques).toHaveLength(0);
+    expect(vibrate).not.toHaveBeenCalled();
+    await router.navigate({ to: '/' });
+    await cartasProntas();
+    await userEvent.click(botao);
+    // (a volta para a tela inicial tem o som dela, o "voltar")
+    expect(quais().filter((q) => q === 'clique')).toEqual(['clique']);
+    botao.remove();
   });
 
   it('a tela inicial instala o clique: um módulo (que tem o botão com peso) soa ao ser tocado, e um texto solto não', async () => {

@@ -5,10 +5,9 @@ import { entrarNoModo, sairDoModo } from '@/laboratorio/modo';
 import { guardarNoAparelho, ligarSomEVibracao, sincronizarSomEVibracao, somEVibracaoLigados } from '@/lib/sensacao';
 import { abrir, chamadasA, corpoEnviado, EU_EXEMPLO, simularApi } from './apoio';
 
-// 6.102.9, Tarefa 1: "Som e vibração" na conta. O aparelho (localStorage) é só o espelho; ao entrar vale o da conta; quem tinha ligado no aparelho tem a escolha gravada na conta uma vez.
+// 6.102.9, Tarefa 1: "Som e vibração" na conta. O aparelho (localStorage) é só o espelho; ao entrar vale o da conta, e o aparelho não passa o "ligado" dele para ela (6.196).
 const PUT = 'PUT /api/eu/preferencias';
 const ESPELHO = 'som-e-vibracao';
-const MARCA = 'som-e-vibracao-migrado';
 const ligadoNoAparelho = () => localStorage.getItem(ESPELHO) === '1';
 
 beforeEach(() => {
@@ -44,88 +43,53 @@ describe('ligarSomEVibracao: o aparelho e a conta', () => {
 });
 
 describe('sincronizarSomEVibracao: ao entrar vale o da conta', () => {
-  it('Review Focus 2: a conta ligada liga o aparelho, sem pedido e sem o usuário ligar de novo', async () => {
+  it('Review Focus 2: a conta ligada liga o aparelho, sem pedido e sem o usuário ligar de novo', () => {
     const f = simularApi({ [PUT]: { status: 204 } });
     expect(ligadoNoAparelho()).toBe(false);
-    expect(await sincronizarSomEVibracao(true)).toBe(true);
+    sincronizarSomEVibracao(true);
     expect(ligadoNoAparelho()).toBe(true);
     expect(chamadasA(f, PUT)).toBe(0);
-    expect(localStorage.getItem(MARCA)).toBe('1');
   });
 
-  it('Review Focus 1: a conta desligada, num aparelho sem nada, fica desligada e nada é gravado', async () => {
-    const f = simularApi({ [PUT]: { status: 204 } });
-    expect(await sincronizarSomEVibracao(false)).toBe(false);
-    expect(ligadoNoAparelho()).toBe(false);
-    expect(chamadasA(f, PUT)).toBe(0);
-  });
-
-  it('a migração: aparelho ligado e conta desligada grava "ligado" na conta uma vez, e o aparelho segue ligado', async () => {
+  it('6.196: um aparelho com o som ligado não passa o "ligado" para a conta desligada; é o aparelho que desliga', () => {
     const f = simularApi({ [PUT]: { status: 204 } });
     guardarNoAparelho(true);
-    expect(await sincronizarSomEVibracao(false)).toBe(true);
-    expect(corpoEnviado(f, PUT)).toEqual({ somEVibracao: true });
-    expect(ligadoNoAparelho()).toBe(true);
-    expect(localStorage.getItem(MARCA)).toBe('1');
-    // a entrada seguinte, já com a conta ligada: nada mais é gravado
-    expect(await sincronizarSomEVibracao(true)).toBe(true);
-    expect(chamadasA(f, PUT)).toBe(1);
-  });
-
-  it('depois da migração vale o da conta: se ela foi desligada em outro aparelho, este desliga', async () => {
-    const f = simularApi({ [PUT]: { status: 204 } });
-    localStorage.setItem(MARCA, '1');
-    guardarNoAparelho(true);
-    expect(await sincronizarSomEVibracao(false)).toBe(false);
+    sincronizarSomEVibracao(false);
     expect(ligadoNoAparelho()).toBe(false);
     expect(chamadasA(f, PUT)).toBe(0);
   });
 
-  it('se a migração falha, não marca (tenta de novo na entrada seguinte) e o aparelho segue ligado', async () => {
-    simularApi({ [PUT]: 'rede' });
-    guardarNoAparelho(true);
-    await expect(sincronizarSomEVibracao(false)).resolves.toBeUndefined();
-    expect(localStorage.getItem(MARCA)).toBeNull();
-    expect(ligadoNoAparelho()).toBe(true);
-    const f = simularApi({ [PUT]: { status: 204 } });
-    expect(await sincronizarSomEVibracao(false)).toBe(true);
-    expect(chamadasA(f, PUT)).toBe(1);
-    expect(localStorage.getItem(MARCA)).toBe('1');
-  });
-
-  it('a resposta antiga do servidor, sem o campo, não muda nada', async () => {
+  it('a resposta antiga do servidor, sem o campo, não muda nada', () => {
     const f = simularApi({ [PUT]: { status: 204 } });
     guardarNoAparelho(true);
-    expect(await sincronizarSomEVibracao(undefined)).toBeUndefined();
+    sincronizarSomEVibracao(undefined);
     expect(ligadoNoAparelho()).toBe(true);
-    expect(localStorage.getItem(MARCA)).toBeNull();
     expect(chamadasA(f, PUT)).toBe(0);
   });
 
-  it('no Laboratório (os dados do espelho de teste) nada é sincronizado nem gravado', async () => {
+  it('no Laboratório (os dados do espelho de teste) nada é sincronizado nem gravado', () => {
     const f = simularApi({ [PUT]: { status: 204 } });
     entrarNoModo();
     guardarNoAparelho(true);
-    expect(await sincronizarSomEVibracao(false)).toBeUndefined();
+    sincronizarSomEVibracao(false);
     expect(ligadoNoAparelho()).toBe(true);
     expect(chamadasA(f, PUT)).toBe(0);
   });
 
-  it('com o armazenamento bloqueado nada quebra', async () => {
-    simularApi({ [PUT]: { status: 204 } });
+  it('com o armazenamento bloqueado nada quebra', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('bloqueado', 'SecurityError');
     });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('bloqueado', 'SecurityError');
     });
-    await expect(sincronizarSomEVibracao(true)).resolves.not.toThrow();
+    expect(() => sincronizarSomEVibracao(true)).not.toThrow();
   });
 });
 
 describe('ao entrar no sistema', () => {
-  const abrirComConta = (somEVibracao: boolean | undefined, rotas: Parameters<typeof simularApi>[0] = {}) => {
-    const f = simularApi({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, ...(somEVibracao === undefined ? {} : { somEVibracao }) } }, [PUT]: { status: 204 }, ...rotas });
+  const abrirComConta = (somEVibracao: boolean) => {
+    const f = simularApi({ '/api/eu': { status: 200, corpo: { ...EU_EXEMPLO, somEVibracao } }, [PUT]: { status: 204 } });
     abrir('/');
     return f;
   };
@@ -135,25 +99,11 @@ describe('ao entrar no sistema', () => {
     await waitFor(() => expect(ligadoNoAparelho()).toBe(true));
   });
 
-  it('a migração acontece uma vez: reabrir o sistema não grava de novo', async () => {
+  it('6.196: quem entra num aparelho com o som ligado e a conta desligada continua com a conta desligada, e o aparelho passa a seguir a conta', async () => {
     guardarNoAparelho(true);
     const f = abrirComConta(false);
-    await waitFor(() => expect(chamadasA(f, PUT)).toBe(1));
-    expect(corpoEnviado(f, PUT)).toEqual({ somEVibracao: true });
-    await waitFor(() => expect(localStorage.getItem(MARCA)).toBe('1'));
-    cleanup();
-    // a conta já vem ligada do servidor, como viria na segunda entrada
-    const g = abrirComConta(true);
     await screen.findByRole('heading', { level: 1 });
-    expect(chamadasA(g, PUT)).toBe(0);
-    expect(ligadoNoAparelho()).toBe(true);
-  });
-
-  it('a conta desligada, num aparelho que nunca ligou, não liga nada', async () => {
-    const f = abrirComConta(false);
-    await screen.findByRole('heading', { level: 1 });
-    await waitFor(() => expect(localStorage.getItem(MARCA)).toBe('1'));
-    expect(ligadoNoAparelho()).toBe(false);
+    await waitFor(() => expect(ligadoNoAparelho()).toBe(false));
     expect(chamadasA(f, PUT)).toBe(0);
   });
 });
