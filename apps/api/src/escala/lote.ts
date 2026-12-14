@@ -2,7 +2,7 @@
 // todo motivo que a elegibilidade dá (afastado, choque, CNH, voluntário PJES, voluntariado, o descanso depois do PJES, a cota) trava a célula, e o painel do dia continua sem bloquear nada.
 // 6.196: quem está neste turno desta escala sem guarnição (6.40) não está travado para uma vaga: o clique o move para ela, sem gastar cota.
 import { mesParaData, type CelulaDoLote, type MapaDoLote, type VagaDoLote } from 'contratos';
-import { diasDoMes } from 'dominio';
+import { diasDoMes, motivoDaCnh } from 'dominio';
 import type { Consulta } from '../banco/banco.ts';
 import { cotaDoServico, escaladosDosServicos, frasePelaCota } from '../cadastros/cota-do-servico.ts';
 import { cabeMaisUm } from './alocacoes.ts';
@@ -10,6 +10,9 @@ import { avaliarFaixa, JA_ESCALADO, lerLeiturasDoMes, SEM_VOLUNTARIADO } from '.
 import { chaveDaFaixa, guarnicoesPorFaixa } from './leitura.ts';
 
 export const JA_NO_TURNO = 'Já está neste turno.';
+
+/** A frase do lote para quem não tem a CNH da vaga diz qual ela pede; os outros motivos passam como vêm. */
+const fraseDaCnh = (motivo: string | null, exigida: string | null | undefined) => (motivo === 'Sem a CNH exigida' ? `pede CNH ${exigida}` : motivo);
 
 /**
  * O mapa do lote no mês, ou null se o turno não é de um serviço desta escala. As células são as dos militares que a seção tem no mês (os mesmos que a Grade mostra) em cada dia. O que vale para o mês
@@ -87,7 +90,7 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
       const daElegibilidade = a.militarMotivo ?? noOutro ?? doTurno?.motivo ?? (doTurno ? null : 'Este turno não faz parte desta faixa.');
       // a célula: o que trava o militar e, depois, o que trava o dia para qualquer um (a vaga completa ou a cota)
       const celula = (dele: string | null, doDiaTodo: string | null): CelulaDoLote => {
-        const motivo = (dele === 'Sem a CNH exigida' ? `pede CNH ${funcao?.cnhExigida}` : dele) ?? doDiaTodo;
+        const motivo = fraseDaCnh(dele, funcao?.cnhExigida) ?? doDiaTodo;
         return { militarId: id, data, motivo, ...(motivo === SEM_VOLUNTARIADO ? { motivoSemVoluntariado: doDiaTodo } : {}) };
       };
       if (funcao) {
@@ -97,9 +100,19 @@ export async function mapaDoLote(c: Consulta, escalaId: string, mes: string, tur
       }
       const semVaga = celula(jaNoTurno.has(chave) ? JA_NO_TURNO : daElegibilidade, recusaDaCotaNoDia);
       // 6.196: sem vaga no pedido ("sem função" continua travado); para o "escolher a cada clique" vão as vagas em que ele cabe no dia
-      const livres = solto && a.noTurno ? funcoes.filter((f) => !cheia(f, data) && (!f.cnhExigida || a.cnh.includes(f.cnhExigida))) : [];
-      if (!livres.length) return semVaga;
-      const { motivo, motivoSemVoluntariado } = celula(daElegibilidade, null);
+      if (!solto) return semVaga;
+      const podeOcupar = (f: (typeof funcoes)[number]) => !f.cnhExigida || !motivoDaCnh(a.habilitacao, f.cnhExigida);
+      // o que o trava como militar (o afastamento, por exemplo) vale para qualquer vaga: nenhuma é oferecida
+      const livres = a.militarMotivo ? [] : funcoes.filter((f) => !cheia(f, data) && podeOcupar(f));
+      // 6.198: sem vaga em que caiba, o motivo das vagas: a primeira que ele poderia ocupar está cheia; se a CNH o barra em todas, o que a primeira pede
+      const dasVagas = () => {
+        const cheiaDele = funcoes.find(podeOcupar);
+        if (cheiaDele) return `${cheiaDele.rotulo} já preenchido`;
+        const { cnhExigida } = funcoes[0]!;
+        return fraseDaCnh(motivoDaCnh(a.habilitacao, cnhExigida!), cnhExigida);
+      };
+      // o que trava o militar vem antes das vagas; com vaga livre, só o dele
+      const { motivo, motivoSemVoluntariado } = celula(daElegibilidade, livres.length ? null : dasVagas());
       return {
         ...semVaga,
         moverAlocacaoId: solto!,

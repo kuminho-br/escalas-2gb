@@ -675,10 +675,10 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     const m = mapa();
     return { ...m, celulas: m.celulas.map((c) => (c.militarId === 'm-ANDRADE' && c.data === dia(5) ? { ...c, ...campos } : c)) };
   };
-  /** A API: o mapa sem vaga (`sem`), o com vaga (`comVaga`) e a gravação devolvendo a alocação `gravada`. */
-  function apiDoMovimento({ sem = mapa(), comVaga = mapa(), gravada = 'a-turno' }: { sem?: MapaDoLote; comVaga?: MapaDoLote; gravada?: string } = {}) {
+  /** A API: o mapa sem vaga (`sem`), o com vaga (`comVaga`) e a gravação devolvendo a alocação `gravada` e se ela foi `movida` (6.198). */
+  function apiDoMovimento({ sem = mapa(), comVaga = mapa(), gravada = 'a-turno', movida = true }: { sem?: MapaDoLote; comVaga?: MapaDoLote; gravada?: string; movida?: boolean } = {}) {
     const f = api({
-      'POST /api/escalas/e-1/alocacoes': { status: 201, corpo: { alocacaoId: gravada } },
+      'POST /api/escalas/e-1/alocacoes': { status: 201, corpo: { alocacaoId: gravada, movida } },
       [VOLTAR]: { status: 200, corpo: {} },
       [APAGAR]: { status: 200, corpo: { escalaId: 'e-1', mes: MES } },
       [`GET /api/unidades/u-1sb/grade/${MES}/militares/m-BRAVO/dias/${dia(5)}`]: { status: 200, corpo: painel() },
@@ -720,8 +720,21 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     expect(chamadasA(f, APAGAR)).toBe(0);
   });
 
-  it('se a escala mudou e o clique criou outra alocação, o histórico diz "Escalou" e o "Desfazer" a apaga', async () => {
-    const f = apiDoMovimento({ comVaga: mapaCom({ moverAlocacaoId: 'a-velha' }) });
+  // 6.198 (Review Focus 1): o mapa desta tela não via ninguém no turno; outra pessoa pôs o militar lá e a API moveu. O "Desfazer" não pode apagar o serviço dela
+  it('com o mapa velho, o que a API moveu é "Moveu" no histórico, e o "Desfazer" devolve ao turno sem apagar', async () => {
+    const f = apiDoMovimento();
+    const faixa = await escolher('Vaga: Motorista, ABT');
+    await userEvent.click(await livre('ANDRADE', 5));
+    const h = await historico(faixa);
+    await waitFor(() => expect(within(h).getByRole('listitem').querySelector('p')!.textContent).toBe('Moveu SD ANDRADE para Motorista, ABT, dia 5'));
+    await userEvent.click(within(h).getByRole('button', { name: /^Desfazer: SD ANDRADE/ }));
+    await waitFor(() => expect(within(h).getByRole('listitem')).toHaveAttribute('data-estado', 'desfeito'));
+    expect(corpoEnviado(f, VOLTAR)).toEqual(ABT);
+    expect(chamadasA(f, APAGAR)).toBe(0);
+  });
+
+  it('se a escala mudou e o clique criou a alocação, o histórico diz "Escalou" e o "Desfazer" a apaga', async () => {
+    const f = apiDoMovimento({ comVaga: mapaCom({ moverAlocacaoId: 'a-velha' }), movida: false });
     const faixa = await escolher('Vaga: Motorista, ABT');
     await userEvent.click(await livre('ANDRADE', 5));
     const h = await historico(faixa);
@@ -753,6 +766,18 @@ describe('o lote move para a vaga quem está no turno sem guarnição (6.196)', 
     await waitFor(() => expect(corpoEnviado(f, 'POST /api/escalas/e-1/alocacoes')).toMatchObject({ militarId: 'm-ANDRADE', ...ABT }));
     const h = await historico(faixa);
     await waitFor(() => expect(within(h).getByRole('listitem')).toHaveTextContent('Moveu SD ANDRADE para Motorista, ABT, dia 5'));
+  });
+
+  // 6.198: o mapa manda o motivo com a lista de vagas vazia
+  it('com "escolher a cada clique", quem não cabe em vaga nenhuma mostra o motivo, e o clique não abre o menu nem grava', async () => {
+    const f = apiDoMovimento({ sem: semVaga({ motivo: 'pede CNH D', vagas: [] }) });
+    await escolher('Vaga: escolher a cada clique');
+    const c = await celula('ANDRADE', 5);
+    await waitFor(() => expect(c).toHaveAttribute('title', 'pede CNH D'));
+    await userEvent.click(c);
+    expect(await screen.findByRole('alert')).toHaveTextContent('pede CNH D');
+    expect(screen.queryByRole('dialog', { name: 'Escolher a vaga' })).toBeNull();
+    expect(chamadasA(f, 'POST /api/escalas/e-1/alocacoes')).toBe(0);
   });
 
   it('com "escolher a cada clique", o movimento que só o voluntariado trava abre com "Ignorar voluntariado"', async () => {

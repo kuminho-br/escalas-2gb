@@ -60,6 +60,8 @@ export type Avaliado = {
   voluntario: boolean;
   externo: boolean; origem: OrigemDoCandidato; candidato: Omit<Candidato, 'servicos'>; militarMotivo: string | null; porTurno: { turno: TurnoDaFaixa; motivo: string | null; conflito?: Conflito }[];
   antig: number | null; postoOrdem: number; cnh: string[]; lotacaoUnidadeId: string;
+  /** o quadro de motoristas e a CNH do cadastro (`cnh`, acima, já é a que vale para escala): com eles o motivo da CNH de uma vaga é o mesmo de quem a avalia (6.198) */
+  habilitacao: { motorista: boolean; cnh: string[] };
   /** a alocação que a pré-escala pôs neste turno sem guarnição (6.40) e o turno dela */
   noTurno?: { alocacaoId: string; turnoId: string };
 };
@@ -259,7 +261,7 @@ export async function avaliarFaixa(c: Consulta, v: VagaConsultada, somenteMilita
     const base = { militarId: m.id, posto: m.posto, nomeGuerra: m.nome_guerra, matricula: m.matricula, equipe: m.equipe, jornada: m.jornada, ...(m.origem === 'alcance' ? { unidade: m.lotacao_sigla! } : {}) };
     const externo = m.origem === 'externo';
     let noTurno: AlocacaoDaJanela | undefined;
-    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), lotacaoUnidadeId: m.lotacao_unidade, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
+    const pronto = (militarMotivo: string | null, porTurno: Avaliado['porTurno'] = []): Avaliado => ({ voluntario, externo, origem: m.origem, candidato: base, militarMotivo, porTurno, antig: m.antiguidade, postoOrdem: m.posto_ordem, cnh: cnhParaEscala(m), habilitacao: { motorista: m.motorista, cnh: m.cnh }, lotacaoUnidadeId: m.lotacao_unidade, ...(noTurno ? { noTurno: { alocacaoId: noTurno.id, turnoId: noTurno.turnoId } } : {}) });
     if (!m.lotado_no_dia) return pronto(NAO_LOTADO);
     if (ehOficial(m.quadro)) return pronto(MOTIVO_OFICIAL);
     if (!m.ativo) return pronto(m.situacao);
